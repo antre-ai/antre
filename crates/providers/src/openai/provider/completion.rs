@@ -302,7 +302,8 @@ impl OpenAiProvider {
         let fut = async {
             match self.wire_api {
                 moltis_config::schema::WireApi::Responses => self.probe_responses().await,
-                moltis_config::schema::WireApi::ChatCompletions => {
+                moltis_config::schema::WireApi::Anthropic
+                | moltis_config::schema::WireApi::ChatCompletions => {
                     self.probe_chat_completions().await
                 },
             }

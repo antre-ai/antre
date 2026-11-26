@@ -53,6 +53,26 @@ base_url = "https://my-service.example.com/v1"
 models = ["my-model"]
 ```
 
+### Custom Anthropic endpoints (`wire_api = "anthropic"`)
+
+A `custom-*` provider can speak the Anthropic Messages API instead of the
+OpenAI format, for Anthropic-compatible endpoints (Anthropic itself, MiniMax,
+proxies, …). Each instance appears in the model selector as
+`custom-<name>::<model>`:
+
+```toml
+[providers.custom-minimax]
+wire_api = "anthropic"
+api_key = "${MINIMAX_API_KEY}"
+base_url = "https://api.minimax.io/anthropic"
+models = ["MiniMax-M3.1-Flash", "MiniMax-M3"]
+```
+
+`base_url` defaults to `https://api.anthropic.com`; the provider appends
+`/v1/messages` and `/v1/models`, so keep the endpoint's root path. Configured
+`models` are preferred; without them the catalog is discovered from the
+endpoint.
+
 ## Chat images
 
 Send up to 16 images per message. Each image URL, including its base64 data, can be at most 8 MiB. All image URLs together can be at most 16 MiB. If a message exceeds these limits, resize the images or send fewer at a time. Providers may impose lower limits.
