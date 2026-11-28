@@ -456,6 +456,38 @@ impl LearningService {
         }
     }
 
+    /// Replace the text a staged proposal adds. The revision goes through the
+    /// guard again; target, operation and base stay as proposed.
+    pub async fn revise(
+        &self,
+        id: &str,
+        text: String,
+        reason: Option<String>,
+        reserved: &HashSet<String>,
+    ) -> Result<PendingView> {
+        let inner = self.inner.lock().await;
+        let mut proposal = inner.staging.get(id)?;
+        proposal.change = proposal
+            .change
+            .with_added_text(text)
+            .ok_or_else(|| Error::Refused("an archive has no text to edit".into()))?;
+        if let Some(reason) = reason.filter(|reason| !reason.trim().is_empty()) {
+            proposal.reason = reason;
+        }
+        let current = inner.ledger.current_text(&proposal.target)?;
+        let ctx = self.guard_context(&inner.curator, reserved.clone());
+        match guard::check(&proposal, current.as_deref(), &ctx) {
+            Verdict::Accept => {},
+            Verdict::Duplicate => {
+                return Err(Error::Refused("the file already says this".into()));
+            },
+            Verdict::Refuse(reason) => return Err(Error::Refused(reason)),
+        }
+        inner.staging.replace(&proposal)?;
+        log_info!(id, target = %proposal.target, "learning change revised");
+        Ok(self.pending_view(&inner.ledger, proposal))
+    }
+
     /// Apply a staged proposal.
     pub async fn approve(&self, id: &str) -> Result<LedgerEntry> {
         let mut inner = self.inner.lock().await;

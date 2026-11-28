@@ -4,8 +4,10 @@ import type { VNode } from "preact";
 import { render } from "preact";
 import { useEffect, useRef } from "preact/hooks";
 import * as gon from "../gon";
+import { t } from "../i18n";
 import { navigate, registerPrefix } from "../router";
 import { routes, settingsPath } from "../routes";
+import { learningPendingCount } from "../stores/learning-store";
 import { initAgents, teardownAgents } from "./AgentsPage";
 import { initChannels, teardownChannels } from "./ChannelsPage";
 import { initConnectors, teardownConnectors } from "./ConnectorsPage";
@@ -45,6 +47,7 @@ import { FilesSection } from "./sections/FilesSection";
 import { IdentitySection } from "./sections/IdentitySection";
 import { ImportSection } from "./sections/ImportSection";
 import { InstrumentationSection } from "./sections/InstrumentationSection";
+import { LearningSection } from "./sections/learning/LearningSection";
 import { MemorySection } from "./sections/MemorySection";
 import { ModsSection } from "./sections/ModsSection";
 import { NotificationsSection } from "./sections/NotificationsSection";
@@ -97,6 +100,11 @@ const sections: SectionItem[] = [
 		id: "memory",
 		label: "Memory",
 		icon: <span className="icon icon-database" />,
+	},
+	{
+		id: "learning",
+		label: "Learning",
+		icon: <span className="icon icon-brain" />,
 	},
 	{
 		id: "notifications",
@@ -289,6 +297,9 @@ function SettingsSidebar(): VNode {
 							}}
 						>
 							{s.label}
+							{s.id === "learning" && learningPendingCount.value ? (
+								<span className="settings-nav-dot" role="img" aria-label={t("learning:notify.navDot")} />
+							) : null}
 						</button>
 					),
 				)}
@@ -408,6 +419,7 @@ function SettingsPage(): VNode {
 					{section === "profile" ? <IdentitySection /> : null}
 					{section === "files" ? <FilesSection /> : null}
 					{section === "memory" ? <MemorySection /> : null}
+					{section === "learning" ? <LearningSection subPath={subPath} /> : null}
 					{section === "environment" ? <EnvironmentSection /> : null}
 					{section === "tools" ? <ToolsSection /> : null}
 					{section === "security" ? <SecuritySection /> : null}

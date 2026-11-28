@@ -99,6 +99,16 @@ impl Staging {
         Ok(serde_json::from_slice(&bytes)?)
     }
 
+    /// Overwrite a staged proposal that a person revised.
+    pub fn replace(&self, proposal: &Proposal) -> Result<()> {
+        let path = self.path(&proposal.id)?;
+        if !path.exists() {
+            return Err(Error::NotFound(format!("pending change {}", proposal.id)));
+        }
+        write_atomic(&path, &serde_json::to_vec_pretty(proposal)?)?;
+        Ok(())
+    }
+
     /// Drop a proposal once it has been applied.
     pub fn remove(&self, id: &str) -> Result<()> {
         match std::fs::remove_file(self.path(id)?) {

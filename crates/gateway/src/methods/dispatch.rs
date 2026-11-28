@@ -115,6 +115,7 @@ const READ_METHODS: &[&str] = &[
     "learning.pending.get",
     "learning.ledger.list",
     "learning.ledger.diff",
+    "learning.config.get",
     "instrumentation.status",
     "heartbeat.status",
     "heartbeat.runs",
@@ -311,6 +312,8 @@ const WRITE_METHODS: &[&str] = &[
     // Learned changes write skills and memory, or start a model call.
     "learning.pending.approve",
     "learning.pending.reject",
+    "learning.pending.update",
+    "learning.config.update",
     "learning.ledger.rollback",
     "learning.skill.set",
     "learning.review.run",
@@ -615,11 +618,14 @@ mod tests {
             "learning.status",
             "learning.pending.list",
             "learning.ledger.diff",
+            "learning.config.get",
         ] {
             assert!(authorize_method(method, "operator", &scopes(&["operator.read"])).is_none());
         }
         for method in [
             "learning.pending.approve",
+            "learning.pending.update",
+            "learning.config.update",
             "learning.ledger.rollback",
             "learning.skill.set",
             "learning.review.run",

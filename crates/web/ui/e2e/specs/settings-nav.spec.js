@@ -94,6 +94,7 @@ test.describe("Settings navigation", () => {
 	const settingsSections = [
 		{ id: "profile", heading: "User Profile" },
 		{ id: "memory", heading: "Memory" },
+		{ id: "learning", heading: "Learning" },
 		{ id: "environment", heading: "Environment" },
 		{ id: "crons", heading: "Cron Jobs" },
 		{ id: "voice", heading: "Voice" },
@@ -663,6 +664,7 @@ test.describe("Settings navigation", () => {
 			"Files",
 			"Environment",
 			"Memory",
+			"Learning",
 			"Notifications",
 			"Crons",
 			"Webhooks",

@@ -518,3 +518,74 @@ async fn state_survives_a_restart() {
     let fresh = LearningService::new(tmp.path(), config(true), AgentMemoryWriteMode::Hybrid);
     assert!(fresh.status().await.unwrap().locked_skills.is_empty());
 }
+
+#[tokio::test]
+async fn revised_proposals_are_guarded_then_apply_the_new_text() {
+    let (_tmp, service) = service(true);
+    write_skill(
+        &service,
+        "release-process",
+        "1. Update the branch.\n2. Tag.",
+    );
+    let turns = conversation();
+    let loaded = HashSet::from(["release-process".to_string()]);
+    service
+        .run_review(
+            &CannedModel::new(ANSWER),
+            "main",
+            &turns,
+            &loaded,
+            &HashSet::new(),
+            20_000,
+        )
+        .await
+        .unwrap();
+    let pending = service.pending().await.unwrap();
+    let memory_id = pending[1].proposal.id.clone();
+
+    let refused = service
+        .revise(
+            &memory_id,
+            "- -----BEGIN RSA PRIVATE KEY----- abc".into(),
+            None,
+            &HashSet::new(),
+        )
+        .await;
+    assert!(matches!(refused, Err(Error::Refused(_))));
+    assert!(
+        service
+            .pending_get(&memory_id)
+            .await
+            .unwrap()
+            .proposal
+            .change
+            == Change::Append {
+                text: "- Releases are cut from main.".into()
+            }
+    );
+
+    let view = service
+        .revise(
+            &memory_id,
+            "- Releases are cut from main, on Tuesdays.".into(),
+            Some("edited by hand".into()),
+            &HashSet::new(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(view.proposal.reason, "edited by hand");
+    assert!(
+        view.diff
+            .contains("+- Releases are cut from main, on Tuesdays.")
+    );
+    assert!(
+        service
+            .revise("missing", "x".into(), None, &HashSet::new())
+            .await
+            .is_err()
+    );
+
+    service.approve(&memory_id).await.unwrap();
+    let memory = std::fs::read_to_string(service.paths().data_dir().join("MEMORY.md")).unwrap();
+    assert!(memory.contains("on Tuesdays"));
+}

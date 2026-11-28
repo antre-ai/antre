@@ -50,6 +50,22 @@ impl Change {
         }
     }
 
+    /// The same edit with its added text replaced, for a person revising a
+    /// staged proposal. `None` for [`Change::Archive`], which adds no text.
+    #[must_use]
+    pub fn with_added_text(&self, text: String) -> Option<Self> {
+        match self {
+            Self::Create { .. } => Some(Self::Create { content: text }),
+            Self::Rewrite { .. } => Some(Self::Rewrite { content: text }),
+            Self::Replace { old, .. } => Some(Self::Replace {
+                old: old.clone(),
+                new: text,
+            }),
+            Self::Append { .. } => Some(Self::Append { text }),
+            Self::Archive => None,
+        }
+    }
+
     /// Compute the next content of a file from its current content. Not
     /// meaningful for [`Change::Archive`], which moves a directory.
     pub fn apply(&self, current: Option<&str>) -> Result<String> {
@@ -233,6 +249,38 @@ mod tests {
         assert!(Change::Archive.apply(Some("x")).is_err());
         assert_eq!(Change::Archive.added_text(), "");
         assert_eq!(Change::Archive.verb(), "archive");
+    }
+
+    #[test]
+    fn added_text_can_be_revised_except_for_archives() {
+        let replace = Change::Replace {
+            old: "a".into(),
+            new: "b".into(),
+        };
+        assert_eq!(
+            replace.with_added_text("c".into()),
+            Some(Change::Replace {
+                old: "a".into(),
+                new: "c".into(),
+            })
+        );
+        let append = Change::Append { text: "x".into() };
+        assert_eq!(
+            append.with_added_text("y".into()).unwrap().added_text(),
+            "y"
+        );
+        let create = Change::Create {
+            content: "x".into(),
+        };
+        assert_eq!(create.with_added_text("z".into()).unwrap().verb(), "create");
+        let rewrite = Change::Rewrite {
+            content: "x".into(),
+        };
+        assert_eq!(
+            rewrite.with_added_text("z".into()).unwrap().verb(),
+            "rewrite"
+        );
+        assert_eq!(Change::Archive.with_added_text("z".into()), None);
     }
 
     #[test]

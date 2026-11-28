@@ -135,10 +135,30 @@ overlapping narrow skills into class-level umbrellas. A merge rewrites or
 creates the umbrella and archives the absorbed skills, as one group of changes
 that follows `write_approval`.
 
+## In the web UI
+
+**Settings → Learning** shows everything the loop does:
+
+- **To review** lists staged changes. Select one to see its reason, where it
+  came from and its diff in a side pane, then approve, reject (with an optional
+  note the next reviews will see) or edit the text it adds. An edit goes
+  through the guard again, so it cannot slip in a secret. Changes whose file
+  moved since the proposal are marked; ones that can no longer apply cannot be
+  approved.
+- **History** is the ledger, newest first. Select an entry to see its diff, and
+  roll it back from the pane or its menu.
+- **Skills** lists the personal skills the loop manages, with Pin and Lock
+  toggles and a link to each skill's history.
+- **Settings** edits `[learning]` in `antre.toml`. The loop reads these
+  settings at startup, so the page says when a restart is needed.
+
+Every row also opens its actions from a right-click, a long-press or its "…"
+button. When new changes are staged, a toast offers to review them, and a dot
+on the account button and on the Learning entry stays until the list is empty.
+
 ## RPC
 
-The `learning.*` methods let a client show and act on learned changes. There is
-no web UI for them yet.
+The `learning.*` methods let a client show and act on learned changes.
 
 | Method | Scope | Parameters | Returns |
 |--------|-------|------------|---------|
@@ -147,15 +167,19 @@ no web UI for them yet.
 | `learning.pending.get` | read | `id` | One pending change |
 | `learning.pending.approve` | write | `id` | The ledger `entry` |
 | `learning.pending.reject` | write | `id`, optional `note` | `rejected: true` |
+| `learning.pending.update` | write | `id`, `text`, optional `reason` | The pending change with its new `diff`; refused when the guard refuses the new text or the change is an archive |
 | `learning.ledger.list` | read | optional `skill`, `limit` (50, max 500) | `entries`, newest first, each with `reverted_by` |
 | `learning.ledger.diff` | read | `id` | The `diff` recorded by an entry |
 | `learning.ledger.rollback` | write | `id`, optional `reason` | The rollback `entry` |
 | `learning.skill.set` | write | `name`, `pinned` and/or `locked` | The new flags |
 | `learning.review.run` | write | `sessionKey` | Review report, whatever the thresholds say |
 | `learning.curator.run` | write | optional `dryRun` | Curator report |
+| `learning.config.get` | read | — | The saved `[learning]` `config`, and `restartRequired` when the running loop still uses older settings |
+| `learning.config.update` | write | `config`: any part of `[learning]` | Same as `learning.config.get`, after saving |
 
 Each change broadcasts a `learning` event with a `kind` (`review`, `approved`,
-`rejected`, `rolled_back`, `curator`, `consolidation`) and the details.
+`rejected`, `revised`, `rolled_back`, `curator`, `consolidation`) and the
+details.
 
 ## Files
 

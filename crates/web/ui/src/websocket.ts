@@ -38,6 +38,7 @@ import {
 
 // ── Types ────────────────────────────────────────────────────
 
+import { startLearningNotifications } from "./stores/learning-store";
 import type { StreamMeta, WsFrame } from "./types/ws-events";
 
 // Extend Window for antre-specific global
@@ -135,10 +136,12 @@ const connectOpts: ConnectOptions = {
 				"canvas.design.unpublished",
 				"canvas.design.exported",
 				"canvas.comments.changed",
+				"learning",
 			]),
 		);
 		S.setSubscribed(true);
 		void refreshPendingApprovals();
+		startLearningNotifications();
 		// Keep initial hydration authoritative via app bootstrap/gon.
 		// On reconnect, force a fresh snapshot in case realtime events were missed.
 		if (isReconnect) {

@@ -156,6 +156,9 @@ export function Modal(props: ModalProps): VNode | null {
 		>
 			<div
 				class="modal-box"
+				role="dialog"
+				aria-modal="true"
+				aria-label={typeof title === "string" ? title : undefined}
 				style="background:var(--surface);border-radius:var(--radius);padding:20px;max-width:500px;width:90%;max-height:85vh;overflow-y:auto;box-shadow:0 8px 32px rgba(0,0,0,.25);border:1px solid var(--border);"
 			>
 				<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">

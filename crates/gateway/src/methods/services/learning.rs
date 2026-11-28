@@ -1,11 +1,13 @@
 //! `learning.*` RPC methods: review of staged changes, the ledger with
 //! single-entry rollback, skill pins and locks, and on-demand review and
-//! curator runs. Reads are `operator.read`; anything that changes files or
-//! starts a model call is `operator.write`.
+//! curator runs, and the `[learning]` settings. Reads are `operator.read`;
+//! anything that changes files, settings or starts a model call is
+//! `operator.write`.
 
 use std::sync::Arc;
 
 use {
+    antre_config::LearningConfig,
     antre_learning::LearningService,
     antre_protocol::{ErrorShape, error_codes},
     serde_json::Value,
@@ -60,6 +62,44 @@ fn rpc_error(error: antre_learning::Error) -> ErrorShape {
     ErrorShape::new(code, error.to_string())
 }
 
+/// Deep-merge `patch` into `base`: objects merge key by key, anything else
+/// replaces.
+fn merge_json(base: &mut Value, patch: &Value) {
+    match (base, patch) {
+        (Value::Object(base), Value::Object(patch)) => {
+            for (key, value) in patch {
+                merge_json(base.entry(key.clone()).or_insert(Value::Null), value);
+            }
+        },
+        (base, patch) => *base = patch.clone(),
+    }
+}
+
+/// Apply a partial `[learning]` patch to the saved settings, keeping the
+/// typed shape so a wrong field type is refused rather than written.
+fn patched_config(current: &LearningConfig, patch: &Value) -> Result<LearningConfig, ErrorShape> {
+    if !patch.is_object() {
+        return Err(ErrorShape::new(
+            error_codes::INVALID_REQUEST,
+            "config must be an object",
+        ));
+    }
+    let mut value = to_value(current)?;
+    merge_json(&mut value, patch);
+    serde_json::from_value(value)
+        .map_err(|error| ErrorShape::new(error_codes::INVALID_REQUEST, error.to_string()))
+}
+
+/// Saved settings and whether the running service still uses older ones:
+/// the service reads `[learning]` once at startup.
+fn config_view(saved: &LearningConfig) -> Result<Value, ErrorShape> {
+    let restart_required = learning::service().is_some_and(|service| service.config() != saved);
+    Ok(serde_json::json!({
+        "config": to_value(saved)?,
+        "restartRequired": restart_required,
+    }))
+}
+
 async fn changed(state: &Arc<GatewayState>, kind: &str, detail: Value) {
     announce(state, kind, detail).await;
 }
@@ -94,6 +134,55 @@ pub(super) fn register(reg: &mut MethodRegistry) {
                 let service = learning_service()?;
                 let id = required_str(&ctx.params, "id")?;
                 to_value(&service.pending_get(id).await.map_err(rpc_error)?)
+            })
+        }),
+    );
+
+    reg.register(
+        "learning.pending.update",
+        Box::new(|ctx| {
+            Box::pin(async move {
+                let service = learning_service()?;
+                let id = required_str(&ctx.params, "id")?;
+                let text = ctx
+                    .params
+                    .get("text")
+                    .and_then(Value::as_str)
+                    .ok_or_else(|| ErrorShape::new(error_codes::INVALID_REQUEST, "missing text"))?
+                    .to_string();
+                let reason = ctx
+                    .params
+                    .get("reason")
+                    .and_then(Value::as_str)
+                    .map(str::to_string);
+                let reserved = learning::reserved_skill_names(service.paths().data_dir()).await;
+                let view = service
+                    .revise(id, text, reason, &reserved)
+                    .await
+                    .map_err(rpc_error)?;
+                changed(&ctx.state, "revised", serde_json::json!({ "id": id })).await;
+                to_value(&view)
+            })
+        }),
+    );
+
+    reg.register(
+        "learning.config.get",
+        Box::new(|_ctx| {
+            Box::pin(async move { config_view(&antre_config::discover_and_load().learning) })
+        }),
+    );
+
+    reg.register(
+        "learning.config.update",
+        Box::new(|ctx| {
+            Box::pin(async move {
+                let patch = ctx.params.get("config").cloned().unwrap_or(Value::Null);
+                let next = patched_config(&antre_config::discover_and_load().learning, &patch)?;
+                let saved = next.clone();
+                antre_config::update_config(move |config| config.learning = next)
+                    .map_err(|error| ErrorShape::new(error_codes::INTERNAL, error.to_string()))?;
+                config_view(&saved)
             })
         }),
     );
@@ -253,6 +342,32 @@ mod tests {
         assert_eq!(caller.code, error_codes::INVALID_REQUEST);
         let server = rpc_error(antre_learning::Error::Model("timeout".into()));
         assert_eq!(server.code, error_codes::UNAVAILABLE);
+    }
+
+    #[test]
+    fn config_patches_merge_and_keep_types() {
+        let current = LearningConfig::default();
+        let next = patched_config(
+            &current,
+            &serde_json::json!({ "enabled": true, "review": { "max_changes": 5 } }),
+        )
+        .unwrap();
+        assert!(next.enabled);
+        assert_eq!(next.review.max_changes, 5);
+        assert_eq!(
+            next.review.every_user_turns,
+            current.review.every_user_turns
+        );
+        assert_eq!(next.curator, current.curator);
+
+        let cleared = patched_config(&next, &serde_json::json!({ "model": null })).unwrap();
+        assert_eq!(cleared.model, None);
+        let model =
+            patched_config(&next, &serde_json::json!({ "model": "openai::gpt-5-mini" })).unwrap();
+        assert_eq!(model.model.as_deref(), Some("openai::gpt-5-mini"));
+
+        assert!(patched_config(&current, &serde_json::json!({ "enabled": "yes" })).is_err());
+        assert!(patched_config(&current, &serde_json::json!(["enabled"])).is_err());
     }
 
     #[test]

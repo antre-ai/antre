@@ -7,8 +7,9 @@ import { render } from "preact";
 import * as gon from "../gon";
 import { t, useTranslation } from "../i18n";
 import { navigate } from "../router";
-import { routes } from "../routes";
+import { routes, settingsPath } from "../routes";
 import { togglePalette } from "../stores/command-store";
+import { learningPendingCount } from "../stores/learning-store";
 import { setThemeMode } from "../theme";
 import { MenuButton, type MenuItem, type MenuSpec } from "./ContextMenu";
 
@@ -43,6 +44,16 @@ function accountMenu(): MenuSpec {
 			icon: "icon-settings",
 			onSelect: () => navigate(routes.profile as string),
 		},
+		...(learningPendingCount.value
+			? [
+					{
+						id: "learning",
+						label: t("learning:notify.menuItem", { count: learningPendingCount.value }),
+						icon: "icon-brain",
+						onSelect: () => navigate(settingsPath("learning")),
+					},
+				]
+			: []),
 		{ id: "palette", label: t("common:header.commandPalette"), icon: "icon-search", onSelect: () => togglePalette() },
 		{
 			id: "theme-light",
@@ -90,6 +101,7 @@ export function SidebarAccount() {
 	const { t: commonT } = useTranslation("common");
 	const identity = gon.get("identity");
 	const name = identity?.user_name || commonT("header.settings");
+	const pending = learningPendingCount.value;
 	return (
 		<div className="sidebar-account flex items-center gap-2 px-1 py-1.5">
 			<button
@@ -97,12 +109,14 @@ export function SidebarAccount() {
 				className="sidebar-account-btn flex-1 min-w-0 flex items-center gap-2 bg-transparent border-0 cursor-pointer text-left p-1 rounded-corner-m"
 				onClick={() => navigate(routes.profile as string)}
 				title={commonT("header.settings")}
+				aria-label={pending ? `${name}, ${commonT("learning:notify.awaiting", { count: pending })}` : undefined}
 			>
 				<span
-					className="sidebar-account-avatar shrink-0 w-7 h-7 grid place-items-center rounded-corner-m bg-raised-2 border border-line font-display text-[11px] font-semibold text-ink-strong"
+					className="sidebar-account-avatar relative shrink-0 w-7 h-7 grid place-items-center rounded-corner-m bg-raised-2 border border-line font-display text-[11px] font-semibold text-ink-strong"
 					aria-hidden="true"
 				>
 					{initials(name)}
+					{pending ? <span className="sidebar-account-dot" /> : null}
 				</span>
 				<span className="truncate font-display text-label text-ink-strong">{name}</span>
 			</button>
