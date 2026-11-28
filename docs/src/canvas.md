@@ -46,10 +46,41 @@ the conversation:
   the call succeeded. Enable `mcp.apps_enabled` so servers know the host can
   show views.
 - **HTML snippets**: ```` ```html ```` and ```` ```svg ```` blocks in replies
-  get a *Preview* button.
+  get a card under them: *Open* shows the snippet in the pane, *Preview*
+  shows it right under the block.
 
 Both are staged in memory on the render origin (`canvas.stage`) behind a
-signed link, never served by the app.
+signed link, never served by the app. *Open in preview* on an MCP App's tool
+card shows the view in the pane as well.
+
+### Artifacts in the chat
+
+Artifacts show up in the conversation where the agent made them:
+
+- after a successful `design_create` or `design_open` call, a card names the
+  design and its version;
+- when a turn edits a design, a card after that turn's reply names the version
+  the turn recorded (versions carry the turn's `run_id`);
+- snippets get the card described above.
+
+A card opens its artifact in the pane (a design card opens the version it
+stands for, or the live files when that version is the latest) and shows
+*Shown* while the pane displays it. Cards come back when the chat is
+reloaded.
+
+### Artifact list
+
+The pane's *Artifacts* tab lists everything the chat produced, newest first:
+
+- **Designs** created or edited in the chat, with their last versions and
+  the exports made from them. A version opens in the pane; an export link
+  downloads the same format of the same version again.
+- **HTML previews** and **App views** found in the conversation. *Show in the
+  chat* scrolls to the message they came from.
+
+*Project* switches the list to every design of the chat's project (snippets
+and app views stay listed in their own chat). The header's pane button opens
+the list when nothing is being previewed.
 
 ## Designs and versions
 
@@ -256,6 +287,7 @@ authentication. Reads need `operator.read`, writes `operator.write`.
 | `canvas.design_systems` | (in `config`) | read |
 | `canvas.stage {kind: "artifact"\|"mcp-app", html, network?, host?}` | — | read |
 | `canvas.comments.list {designId, version?, includeResolved?}` | — | read |
+| `canvas.artifacts {sessionKey?, projectId?, limit?}` | — | read |
 | — | `GET /api/canvas/designs/{id}/export/{html,zip,png,pdf}?version=&width=&height=&fullPage=` | read |
 | `canvas.create {title, html?, designSystem?, sessionKey?, projectId?}` | — | write |
 | `canvas.revert {designId, version}` | `POST /api/canvas/designs/{id}/revert` | write |
@@ -266,7 +298,11 @@ authentication. Reads need `operator.read`, writes `operator.write`.
 | `canvas.comments.resolve {designId, commentIds}` | — | write |
 | `canvas.comments.delete {designId, commentId}` | — | write |
 
-`canvas.get` also returns the design's directory (`dir`). Comments need an
+`canvas.get` also returns the design's directory (`dir`). `canvas.artifacts`
+returns `{entries: [{design, versions, exports}]}`: with `sessionKey`, the
+designs created in that session and those it edited; up to 50 versions and
+the last 50 exports per design, newest first. Every export is recorded
+(design, version, format), not the file itself. Comments need an
 anchor (`mid`, `selector`, or both `x` and `y`) and at most 2000
 characters; a version holds at most 500.
 
@@ -285,6 +321,7 @@ Pushed on the WebSocket event bus:
 | `canvas.design.published` | `{designId, shareId, version, visibility}` |
 | `canvas.design.unpublished` | `{designId, shareId}` |
 | `canvas.comments.changed` | `{designId, commentsVersion?}` |
+| `canvas.design.exported` | `{designId, export: {id, version, format, createdAt}}` |
 
 ## Preview contract
 
