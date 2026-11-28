@@ -10,7 +10,7 @@
 use {
     antre_push_protocol::relay::MAX_REGISTRATION_KEY_LEN,
     base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD},
-    hmac::{Hmac, Mac},
+    hmac::{Hmac, KeyInit, Mac},
     sha2::{Digest, Sha256},
     std::collections::HashSet,
 };
