@@ -74,6 +74,7 @@
 - [Skill Self-Extension](skill-tools.md)
   - [Learning Loop](learning.md)
 - [Mobile PWA](mobile-pwa.md)
+- [Push Notifications](push-notifications.md)
 - [Native Swift Embedding (POC)](native-swift-embedding.md)
 - [macOS App FFI Bridge (WIP)](macos-app-ffi-bridge.md)
 - [OpenClaw Import](openclaw-import.md)

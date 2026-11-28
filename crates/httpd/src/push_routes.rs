@@ -1,5 +1,8 @@
 //! Push notification API routes.
 
+#[path = "push_device_routes.rs"]
+mod devices;
+
 use {
     crate::server::AppState,
     antre_gateway::{
@@ -14,7 +17,7 @@ use {
         extract::{ConnectInfo, State},
         http::{HeaderMap, StatusCode},
         response::IntoResponse,
-        routing::{get, post},
+        routing::{get, post, put},
     },
     chrono::Utc,
     serde::{Deserialize, Serialize},
@@ -92,13 +95,13 @@ struct PushStatusResponse {
 }
 
 #[derive(Clone, Copy)]
-enum PushAccess {
+pub(crate) enum PushAccess {
     Read,
     Write,
     Admin,
 }
 
-fn require_push_access(
+pub(crate) fn require_push_access(
     identity: Option<&AuthIdentity>,
     access: PushAccess,
 ) -> Result<(), StatusCode> {
@@ -127,7 +130,7 @@ fn require_push_access(
     }
 }
 
-fn subscription_error_status(error: &anyhow::Error) -> StatusCode {
+pub(crate) fn subscription_error_status(error: &anyhow::Error) -> StatusCode {
     match error.downcast_ref::<PushSubscriptionValidationError>() {
         Some(PushSubscriptionValidationError::LimitReached) => StatusCode::TOO_MANY_REQUESTS,
         Some(PushSubscriptionValidationError::Revoked) => StatusCode::GONE,
@@ -449,6 +452,15 @@ pub fn push_router() -> Router<AppState> {
         .route("/presence", post(presence_handler))
         .route("/test", post(test_handler))
         .route("/status", get(status_handler))
+        .route("/devices", get(devices::list_devices_handler))
+        .route(
+            "/devices/{id}",
+            put(devices::put_device_handler).delete(devices::delete_device_handler),
+        )
+        .route(
+            "/devices/{id}/presence",
+            post(devices::device_presence_handler),
+        )
 }
 
 #[cfg(test)]
@@ -552,7 +564,7 @@ mod tests {
 
     // ── Handlers ────────────────────────────────────────────────────────────
 
-    fn identity(method: AuthMethod, scopes: &[&str]) -> AuthIdentity {
+    pub(super) fn identity(method: AuthMethod, scopes: &[&str]) -> AuthIdentity {
         AuthIdentity {
             method,
             scopes: scopes.iter().map(|scope| (*scope).to_string()).collect(),
@@ -599,7 +611,7 @@ mod tests {
         assert!(require_push_access(Some(&unscoped), PushAccess::Admin).is_ok());
     }
 
-    fn test_state(push_service: Option<Arc<PushService>>) -> AppState {
+    pub(super) fn test_state(push_service: Option<Arc<PushService>>) -> AppState {
         let gateway = GatewayState::new(auth::resolve_auth(None, None), GatewayServices::noop());
         let cloudflare_tunnel_runtime = Arc::new(tokio::sync::RwLock::new(None));
         #[cfg(feature = "netbird")]
@@ -638,7 +650,7 @@ mod tests {
         }
     }
 
-    async fn state_with_push() -> (AppState, tempfile::TempDir) {
+    pub(super) async fn state_with_push() -> (AppState, tempfile::TempDir) {
         let dir = tempfile::tempdir().expect("tempdir");
         let service = PushService::new(dir.path()).await.expect("push service");
         (test_state(Some(service)), dir)

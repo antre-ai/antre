@@ -413,6 +413,7 @@ pub(super) fn check_semantic_warnings(config: &AntreConfig, diagnostics: &mut Ve
     }
 
     check_catalog(&config.catalog, diagnostics);
+    check_push(&config.push, diagnostics);
     delivery::check_delivery(&config.chat.delivery, diagnostics);
     learning::check_learning(&config.learning, diagnostics);
     let quota_wait = &config.chat.quota_wait;

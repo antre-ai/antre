@@ -27,6 +27,8 @@ mod memory;
 mod mods;
 #[path = "tests/providers.rs"]
 mod providers;
+#[path = "tests/push.rs"]
+mod push;
 #[path = "tests/security.rs"]
 mod security;
 #[path = "tests/structural.rs"]

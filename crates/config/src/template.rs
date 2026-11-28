@@ -346,6 +346,19 @@ loopback_http = true                # Plain HTTP on loopback binds: http://local
 # refresh_interval_hours = 12        # Minimum hours between downloads
 
 # ══════════════════════════════════════════════════════════════════════════════
+# PUSH NOTIFICATIONS
+# ══════════════════════════════════════════════════════════════════════════════
+# Browsers, the PWA and desktop shells get Web Push straight from this daemon.
+# Mobile apps on APNS (iOS) or FCM (Android) go through a push relay
+# (antre-courier); UnifiedPush devices can use either. Every payload is
+# end-to-end encrypted for the device: the relay, Apple and Google only see a
+# token and an opaque blob. See docs: push-notifications.md.
+#
+# [push.relay]
+# url = "https://push.example.org"   # Unset = relayed transports disabled
+# registration_key = "..."           # Only for relays that require one
+
+# ══════════════════════════════════════════════════════════════════════════════
 # LEARNING LOOP
 # ══════════════════════════════════════════════════════════════════════════════
 # After conversations, a cheap model reviews the chat and proposes skill and

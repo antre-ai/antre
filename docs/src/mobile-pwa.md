@@ -44,6 +44,10 @@ When installed as a PWA, antre provides:
 
 Push notifications allow you to receive alerts when the LLM responds, even when you're not actively viewing the app.
 
+Browsers get Web Push straight from the daemon. Native apps (APNS, FCM,
+UnifiedPush), the push relay and end-to-end encryption are described in
+[Push Notifications](push-notifications.md).
+
 ### Enabling Push Notifications
 
 1. Open the antre app (must be installed as PWA on Safari/iOS)
@@ -238,6 +242,8 @@ Push notification data is stored in `push.json` in the data directory:
 - **VAPID keys**: Generated once and reused
 - **Subscriptions**: List of all registered browser subscriptions
 - **Revocations**: Removed endpoints that automatic recovery must not recreate
+- **Native devices** and the **push relay token**: see
+  [Push Notifications](push-notifications.md#storage)
 
 The store is replaced atomically, and malformed JSON disables push initialization
 instead of silently rotating VAPID keys and invalidating every subscription. The

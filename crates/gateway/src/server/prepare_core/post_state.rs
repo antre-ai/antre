@@ -1314,7 +1314,11 @@ pub(super) async fn complete_startup(
     let push_service: Option<Arc<crate::push::PushService>> = if profile.is_headless() {
         None
     } else {
-        match crate::push::PushService::new(&data_dir).await {
+        let relay = crate::push::RelaySettings::from_config(&config.push.relay);
+        if relay.is_none() {
+            tracing::debug!("no push relay configured; APNS and FCM devices are not reachable");
+        }
+        match crate::push::PushService::new_with_relay(&data_dir, relay).await {
             Ok(svc) => {
                 info!("push notification service initialized");
                 state.set_push_service(Arc::clone(&svc)).await;

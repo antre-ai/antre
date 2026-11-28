@@ -50,6 +50,7 @@ antre-projects           = { workspace = true }
 antre-protocol           = { workspace = true }
 antre-provider-setup     = { workspace = true }
 antre-providers          = { workspace = true }
+antre-push-protocol      = { optional = true, workspace = true }
 antre-qmd                = { optional = true, workspace = true }
 antre-routing            = { workspace = true }
 antre-secret-store       = { workspace = true }
@@ -75,10 +76,12 @@ cap-std                  = { workspace = true }
 chrono                   = { features = ["serde"], optional = true, workspace = true }
 chrono-tz                = { workspace = true }
 dashmap                  = { workspace = true }
+ece                      = { optional = true, workspace = true }
 ed25519-dalek            = { workspace = true }
 flate2                   = { workspace = true }
 futures                  = { workspace = true }
 gix                      = { workspace = true }
+hmac                     = { optional = true, workspace = true }
 hostname                 = { workspace = true }
 http                     = { workspace = true }
 include_dir              = { optional = true, workspace = true }
@@ -235,7 +238,10 @@ provider-openai-codex = [
 ]
 push-notifications = [
   "antre-chat/push-notifications",
+  "dep:antre-push-protocol",
   "dep:chrono",
+  "dep:ece",
+  "dep:hmac",
   "dep:isahc",
   "dep:p256",
   "dep:web-push",
@@ -263,6 +269,7 @@ zvec = ["dep:antre-memory-zvec"]
 [dev-dependencies]
 serial_test = { workspace = true }
 tokio       = { features = ["test-util"], workspace = true }
+wiremock    = { workspace = true }
 
 [lints]
 workspace = true

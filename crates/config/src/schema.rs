@@ -32,6 +32,8 @@ mod modes;
 mod phone;
 #[path = "schema/providers.rs"]
 mod providers;
+#[path = "schema/push.rs"]
+mod push;
 #[path = "schema/runtime.rs"]
 mod runtime;
 #[path = "schema/system.rs"]
@@ -43,8 +45,8 @@ mod voice;
 
 pub use {
     agents::*, canvas::*, catalog::*, chat::*, code_index::*, hooks::*, instrumentation::*,
-    learning::*, memory::*, modes::*, mods::*, phone::*, providers::*, runtime::*, system::*,
-    tools::*, voice::*,
+    learning::*, memory::*, modes::*, mods::*, phone::*, providers::*, push::*, runtime::*,
+    system::*, tools::*, voice::*,
 };
 
 // ── Reasoning effort ──────────────────────────────────────────────────────
@@ -362,6 +364,9 @@ pub struct AntreConfig {
     /// Background learning loop (`[learning]`).
     #[serde(default)]
     pub learning: LearningConfig,
+    /// Push notifications to mobile devices (`[push]`).
+    #[serde(default)]
+    pub push: PushConfig,
     /// Upstream HTTP/SOCKS proxy for all outbound requests.
     ///
     /// Supports `http://`, `https://`, `socks5://`, and `socks5h://` schemes.

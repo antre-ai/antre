@@ -173,6 +173,34 @@ pub(super) fn check_catalog(
     }
 }
 
+/// The relay sees device tokens, so it must be reached over TLS. Plain HTTP
+/// is accepted on loopback, for a relay running next to the daemon.
+pub(super) fn check_push(push: &crate::schema::PushConfig, diagnostics: &mut Vec<Diagnostic>) {
+    let Some(url) = push.relay.url.as_deref() else {
+        return;
+    };
+    let acceptable = url::Url::parse(url).is_ok_and(|parsed| match parsed.scheme() {
+        "https" => parsed.host().is_some(),
+        "http" => match parsed.host() {
+            Some(url::Host::Domain(host)) => host == "localhost",
+            Some(url::Host::Ipv4(ip)) => ip.is_loopback(),
+            Some(url::Host::Ipv6(ip)) => ip.is_loopback(),
+            None => false,
+        },
+        _ => false,
+    });
+    if !acceptable {
+        diagnostics.push(Diagnostic {
+            severity: Severity::Error,
+            category: "invalid-value",
+            path: "push.relay.url".into(),
+            message: format!(
+                "push.relay.url must be an https URL (http only on loopback), got \"{url}\""
+            ),
+        });
+    }
+}
+
 pub(super) fn check_mcp_sampling(
     name: &str,
     server: &crate::schema::McpServerEntry,

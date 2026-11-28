@@ -1040,6 +1040,13 @@ pub(super) fn build_schema_map() -> KnownKeys {
             ])),
         ),
         (
+            "push",
+            Struct(HashMap::from([(
+                "relay",
+                Struct(HashMap::from([("url", Leaf), ("registration_key", Leaf)])),
+            )])),
+        ),
+        (
             "learning",
             Struct(HashMap::from([
                 ("enabled", Leaf),
