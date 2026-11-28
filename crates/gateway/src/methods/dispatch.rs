@@ -109,6 +109,7 @@ const READ_METHODS: &[&str] = &[
     "canvas.design_systems",
     "canvas.stage",
     "canvas.comments.list",
+    "canvas.artifacts",
     "learning.status",
     "learning.pending.list",
     "learning.pending.get",
@@ -580,6 +581,7 @@ mod tests {
             "canvas.preview_url",
             "canvas.stage",
             "canvas.comments.list",
+            "canvas.artifacts",
         ] {
             assert!(
                 authorize_method(method, "operator", &scopes(&["operator.read"])).is_none(),

@@ -239,6 +239,7 @@ pub struct CanvasService {
     pub(crate) vendor: Vendor,
     pub(crate) frames: crate::frames::FrameStore,
     pub(crate) comment_store: crate::comments::CommentStore,
+    pub(crate) export_store: crate::artifacts::ExportStore,
     catalog: DesignSystemCatalog,
     renderer: Option<Arc<dyn DesignRenderer>>,
     pub(crate) shares: Option<Arc<dyn ShareBackend>>,
@@ -300,6 +301,7 @@ impl CanvasService {
             settings: parts.settings,
             designs_root,
             comment_store: crate::comments::CommentStore::new(parts.pool.clone()),
+            export_store: crate::artifacts::ExportStore::new(parts.pool.clone()),
             store: DesignStore::new(parts.pool),
             frames: crate::frames::FrameStore::default(),
             versions: VersionStorage::new(parts.data_dir.join("design-versions")),
@@ -782,6 +784,8 @@ impl CanvasService {
         #[cfg(feature = "metrics")]
         antre_metrics::counter!(antre_metrics::canvas::EXPORTS_TOTAL, "format" => format.label())
             .increment(1);
+        self.record_export(id, version.unwrap_or(design.current_version), format)
+            .await;
         Ok(export)
     }
 

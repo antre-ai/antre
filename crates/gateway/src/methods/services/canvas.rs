@@ -5,8 +5,8 @@ use std::sync::Arc;
 
 use {
     antre_canvas::{
-        CanvasService, DesignFilter, DesignId, FrameKind, FrameNetwork, NewComment, StageFrame,
-        Visibility,
+        ArtifactFilter, CanvasService, DesignFilter, DesignId, FrameKind, FrameNetwork, NewComment,
+        StageFrame, Visibility,
     },
     antre_protocol::{ErrorShape, error_codes},
     serde::{Deserialize, de::DeserializeOwned},
@@ -203,6 +203,21 @@ pub(super) fn register(reg: &mut MethodRegistry) {
                     .await
                     .map_err(|error| error_shape(&error))?;
                 Ok(json!({ "designs": to_value(&designs)? }))
+            })
+        }),
+    );
+
+    reg.register(
+        "canvas.artifacts",
+        Box::new(|ctx| {
+            Box::pin(async move {
+                let service = service(&ctx)?;
+                let filter: ArtifactFilter = params(&ctx)?;
+                let entries = service
+                    .artifacts(&filter)
+                    .await
+                    .map_err(|error| error_shape(&error))?;
+                Ok(json!({ "entries": to_value(&entries)? }))
             })
         }),
     );
@@ -484,6 +499,15 @@ mod tests {
             error_shape(&antre_canvas::Error::message("boom")).code,
             error_codes::INTERNAL
         );
+    }
+
+    #[test]
+    fn artifact_filter_parses_camel_case() {
+        let filter: ArtifactFilter =
+            serde_json::from_value(json!({"sessionKey": "main", "limit": 5})).unwrap();
+        assert_eq!(filter.session_key.as_deref(), Some("main"));
+        assert_eq!(filter.limit, Some(5));
+        assert!(filter.project_id.is_none());
     }
 
     #[test]

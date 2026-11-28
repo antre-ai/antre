@@ -6,6 +6,7 @@
 //! The agent edits it with the regular file tools; [`hook`] versions it once
 //! per turn. See `docs/src/canvas.md`.
 
+pub mod artifacts;
 pub mod bridge;
 pub mod comments;
 pub mod csp;
@@ -27,6 +28,7 @@ pub mod vendor;
 pub mod versions;
 
 pub use {
+    artifacts::{ArtifactFilter, DesignArtifacts, ExportRecord},
     comments::{Comment, NewComment},
     error::{Error, Result},
     events::{CanvasEvent, CanvasEventSink, Visibility},

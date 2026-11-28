@@ -133,6 +133,7 @@ const connectOpts: ConnectOptions = {
 				"canvas.version.created",
 				"canvas.design.published",
 				"canvas.design.unpublished",
+				"canvas.design.exported",
 				"canvas.comments.changed",
 			]),
 		);

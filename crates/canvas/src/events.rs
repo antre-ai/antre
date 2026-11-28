@@ -2,7 +2,7 @@
 
 use serde::Serialize;
 
-use crate::{Design, DesignId, DesignVersion};
+use crate::{Design, DesignId, DesignVersion, artifacts::ExportRecord};
 
 /// Visibility of a published design link.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, serde::Deserialize)]
@@ -41,6 +41,11 @@ pub enum CanvasEvent {
         #[serde(rename = "shareId")]
         share_id: String,
     },
+    Exported {
+        #[serde(rename = "designId")]
+        design_id: DesignId,
+        export: ExportRecord,
+    },
     CommentsChanged {
         #[serde(rename = "designId")]
         design_id: DesignId,
@@ -59,6 +64,7 @@ impl CanvasEvent {
             Self::VersionCreated { .. } => "canvas.version.created",
             Self::Published { .. } => "canvas.design.published",
             Self::Unpublished { .. } => "canvas.design.unpublished",
+            Self::Exported { .. } => "canvas.design.exported",
             Self::CommentsChanged { .. } => "canvas.comments.changed",
         }
     }

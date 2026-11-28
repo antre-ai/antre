@@ -215,6 +215,28 @@ impl DesignStore {
         rows.into_iter().map(Design::try_from).collect()
     }
 
+    /// Like [`Self::list`], but a session also matches designs it edited
+    /// (has versions from) without having created them.
+    pub async fn list_with_edits(&self, filter: &DesignFilter) -> Result<Vec<Design>> {
+        let limit = filter
+            .limit
+            .unwrap_or(DEFAULT_LIST_LIMIT)
+            .clamp(1, MAX_LIST_LIMIT);
+        let rows = sqlx::query_as::<_, DesignRow>(
+            "SELECT * FROM canvas_designs \
+             WHERE (?1 IS NULL OR session_key = ?1 OR id IN \
+                    (SELECT design_id FROM canvas_design_versions WHERE session_key = ?1)) \
+               AND (?2 IS NULL OR project_id = ?2) \
+             ORDER BY updated_at DESC, id ASC LIMIT ?3",
+        )
+        .bind(&filter.session_key)
+        .bind(&filter.project_id)
+        .bind(i64::from(limit))
+        .fetch_all(&self.pool)
+        .await?;
+        rows.into_iter().map(Design::try_from).collect()
+    }
+
     pub async fn rename(&self, id: &DesignId, title: &str) -> Result<Design> {
         let result =
             sqlx::query("UPDATE canvas_designs SET title = ?, updated_at = ? WHERE id = ?")

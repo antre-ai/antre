@@ -5,6 +5,7 @@ use std::sync::Arc;
 use {
     super::*,
     crate::{
+        ArtifactFilter,
         events::{Visibility, tests::RecordingSink},
         publish::tests::MemoryShares,
         render::tests::FakeRenderer,
@@ -406,6 +407,84 @@ async fn exports_in_every_format() {
             .all(|r| r.html.contains("Content-Security-Policy"))
     );
     assert_eq!(requests[1].format, RenderFormat::Pdf);
+}
+
+#[tokio::test]
+async fn artifacts_list_session_designs_with_versions_and_exports() {
+    let (_tmp, service, sink) = service_with(None).await;
+    let mine = create(&service, "Mine").await;
+    let other = service
+        .create(CreateDesign {
+            title: "Elsewhere".into(),
+            session_key: Some("other".into()),
+            project_id: Some("proj".into()),
+            ..CreateDesign::default()
+        })
+        .await
+        .unwrap();
+    let untouched = service
+        .create(CreateDesign {
+            title: "Untouched".into(),
+            session_key: Some("other".into()),
+            ..CreateDesign::default()
+        })
+        .await
+        .unwrap();
+    std::fs::write(other.dir.join("index.html"), "<p>edited from main</p>").unwrap();
+    service
+        .commit(&other.design.id, &CommitContext {
+            reason: "turn".into(),
+            session_key: Some("main".into()),
+            run_id: Some("run-7".into()),
+        })
+        .await
+        .unwrap();
+    service
+        .export(
+            &mine.design.id,
+            None,
+            ExportFormat::Html,
+            Viewport::default(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(sink.names().last(), Some(&"canvas.design.exported"));
+
+    let listed = service
+        .artifacts(&ArtifactFilter {
+            session_key: Some("main".into()),
+            ..ArtifactFilter::default()
+        })
+        .await
+        .unwrap();
+    let ids: Vec<&DesignId> = listed.iter().map(|entry| &entry.design.id).collect();
+    assert!(ids.contains(&&mine.design.id));
+    assert!(
+        ids.contains(&&other.design.id),
+        "edited designs are included"
+    );
+    assert!(!ids.contains(&&untouched.design.id));
+    let edited = listed
+        .iter()
+        .find(|entry| entry.design.id == other.design.id)
+        .unwrap();
+    assert_eq!(edited.versions[0].run_id.as_deref(), Some("run-7"));
+    let exported = listed
+        .iter()
+        .find(|entry| entry.design.id == mine.design.id)
+        .unwrap();
+    assert_eq!(exported.exports.len(), 1);
+    assert_eq!(exported.exports[0].version, 1);
+
+    let project = service
+        .artifacts(&ArtifactFilter {
+            project_id: Some("proj".into()),
+            ..ArtifactFilter::default()
+        })
+        .await
+        .unwrap();
+    assert_eq!(project.len(), 1);
+    assert_eq!(project[0].design.id, other.design.id);
 }
 
 #[tokio::test]
