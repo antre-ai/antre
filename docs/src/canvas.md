@@ -133,7 +133,8 @@ Designs follow these rules (returned to the agent with every create/open):
 
 - no network: no `fetch`, XHR, WebSocket, remote images, fonts or scripts;
 - no forms, no navigation of the top window;
-- shared libraries only from the vendored set at `/_vendor/<name>`;
+- shared libraries only from the vendored set at `/_vendor/<name>`
+  (Tailwind classes through `/_vendor/tailwind.js`);
 - `data-mid="<stable-id>"` on every semantic block, kept stable across
   edits, so selections and comments survive.
 
@@ -222,19 +223,36 @@ render origin; keep it rather than serving previews from the app origin to
 work around the throttling.
 ```
 
-Vendored scripts (Preact and Preact hooks) are compiled into the binary.
+Vendored scripts are compiled into the binary, so designs work offline and
+never load from a third-party CDN:
+
+| Name | Content |
+|---|---|
+| `tailwind.js` | Tailwind CSS 4.1.18 browser build. Add `<script src="/_vendor/tailwind.js"></script>` to the `<head>` and use Tailwind classes; `<style type="text/tailwindcss">` holds `@theme` and custom utilities. It needs no `'unsafe-eval'`. |
+| `preact.js`, `preact-hooks.js` | Preact 10.29.1 and its hooks (UMD, `window.preact`, `window.preactHooks`). |
+
 Operators can add `.js`/`.css` files to `~/.antre/canvas/vendor/`; they are
 served at `/_vendor/<name>` and listed with their SRI hash by
 `canvas.config`. Extra CDN origins are opt-in through
 `canvas.script_sources`.
 
-```admonish warning title="TLS"
-The render origin listens over plain HTTP. Browsers allow an
-`http://localhost` or `http://127.0.0.1` iframe inside an HTTPS page, but
-not other hosts. When the app is served over HTTPS on another host, put the
-render origin behind the same TLS proxy (its own hostname or port) and set
-`canvas.public_url`.
-```
+### TLS
+
+When the app is served over HTTPS by Antre itself (`[tls]`), the render
+origin is served over HTTPS too, with the same certificate on its own port,
+and preview links use `https://`. Plain HTTP requests to the render port are
+redirected to HTTPS. Without TLS (`--no-tls`, `tls.loopback_http`) it stays
+on plain HTTP. Behind a TLS proxy, put the render origin behind the same
+proxy (its own hostname or port) and set `canvas.public_url`.
+
+### Desktop shell
+
+The desktop shell (`apps/tauri`) serves the render origin of a daemon on the
+same machine under its own scheme: preview links to `http://127.0.0.1:<port>`
+are framed as `antre-render://<port>/...`, which the shell proxies to that
+port (render routes only). The shell tells the render origin which origin the
+page has there (`X-Antre-Render-Origin`), so the design CSP names it. A remote
+daemon, a daemon with TLS and Windows keep the direct links.
 
 ## Exports and publishing
 
