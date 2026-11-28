@@ -87,8 +87,8 @@ export interface NoticeItem {
 	id: string;
 	level: "system" | "error";
 	text: string;
-	/** `text` is already-escaped markdown HTML. */
-	html?: boolean;
+	/** `text` is markdown. */
+	markdown?: boolean;
 	className?: string;
 	historyIndex?: number;
 }

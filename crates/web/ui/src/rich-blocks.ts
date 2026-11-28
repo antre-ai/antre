@@ -73,6 +73,31 @@ async function renderDiagrams(container: HTMLElement): Promise<void> {
 	}
 }
 
+/** Typeset `tex` into `element`. KaTeX builds DOM nodes; no HTML string is parsed. */
+export async function typesetMath(element: HTMLElement, tex: string, display: boolean): Promise<void> {
+	const katex = await loadKatex();
+	if (!element.isConnected) return;
+	katex.default.render(tex, element, { displayMode: display, throwOnError: false, trust: false });
+}
+
+/**
+ * Render a mermaid diagram as an SVG element, or `null` if the source is
+ * invalid. Mermaid returns markup; it is parsed by a detached document
+ * (scripts never run there) and the SVG node imported, instead of being
+ * assigned to `innerHTML`.
+ */
+export async function renderMermaidSvg(source: string): Promise<SVGElement | null> {
+	const mermaid = await loadMermaid();
+	try {
+		diagramCounter += 1;
+		const { svg } = await mermaid.render(`antre-mermaid-${diagramCounter}`, source);
+		const parsed = new DOMParser().parseFromString(svg, "text/html").body.querySelector("svg");
+		return parsed ? (document.importNode(parsed, true) as SVGElement) : null;
+	} catch {
+		return null;
+	}
+}
+
 /** Render math placeholders and mermaid fences inside `container`. */
 export async function enhanceRichBlocks(container: HTMLElement | null): Promise<void> {
 	if (!container) return;

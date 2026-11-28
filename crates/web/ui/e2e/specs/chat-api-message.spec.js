@@ -106,8 +106,7 @@ test.describe("API-sent user messages (GH #729)", () => {
 			var prefix = appUrl.href.slice(0, appUrl.href.length - "js/app.js".length);
 			var chatUi = await import(`${prefix}js/chat-ui.js`);
 			var state = await import(`${prefix}js/state.js`);
-			var { renderMarkdown } = await import(`${prefix}js/helpers.js`);
-			chatUi.chatAddMsg("user", renderMarkdown("Hello from UI"), true);
+			chatUi.chatAddMsg("user", "Hello from UI", true);
 			state.setChatSeq(1);
 		});
 

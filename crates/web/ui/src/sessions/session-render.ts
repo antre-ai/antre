@@ -11,7 +11,7 @@ import {
 	updateTokenBar,
 } from "../chat-ui";
 import * as gon from "../gon";
-import { parseAgentsListPayload, renderMarkdown, sendRpc } from "../helpers";
+import { parseAgentsListPayload, sendRpc } from "../helpers";
 import { t } from "../i18n";
 import {
 	appendNode,
@@ -265,8 +265,8 @@ export function historyToItems(history: HistoryMessage[], sessionKey: string): T
 				kind: "notice",
 				id: historyItemId("notice", msg, position),
 				level: "system",
-				text: renderMarkdown(typeof msg.content === "string" ? msg.content : ""),
-				html: true,
+				text: typeof msg.content === "string" ? msg.content : "",
+				markdown: true,
 				historyIndex: historyIndexFromMessage(msg) ?? undefined,
 			});
 		}

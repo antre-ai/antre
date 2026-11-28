@@ -1,7 +1,9 @@
 // ── Chat UI ─────────────────────────────────────────────────
 
-import { formatTokens, parseErrorMessage, renderDocument, sendRpc, updateCountdown } from "./helpers";
+import { h, render } from "preact";
+import { formatTokens, parseErrorMessage, sendRpc, updateCountdown } from "./helpers";
 import { t } from "./i18n";
+import { Markdown } from "./markdown/MarkdownView";
 import { appendNode, hideThinking } from "./pages/chat/transcript/actions";
 import { removeItem } from "./pages/chat/transcript/store";
 import * as S from "./state";
@@ -12,11 +14,6 @@ interface ErrorCardData {
 	detail?: string;
 	provider?: string;
 	resetsAt?: number | null;
-}
-
-interface ImageAttachment {
-	dataUrl: string;
-	name: string;
 }
 
 export interface DocumentAttachment {
@@ -107,7 +104,8 @@ export function hideNewContentIndicator(): void {
 
 export type MessageRole = "user" | "assistant" | "system" | "error";
 
-export function chatAddMsg(cls: MessageRole, content: string, isHtml?: boolean): HTMLDivElement | null {
+/** Append a message; `markdown` renders `content` as markdown components. */
+export function chatAddMsg(cls: MessageRole, content: string, markdown?: boolean): HTMLDivElement | null {
 	if (!S.chatMsgBox) return null;
 	clearChatEmptyState();
 	const el = document.createElement("div");
@@ -117,77 +115,11 @@ export function chatAddMsg(cls: MessageRole, content: string, isHtml?: boolean):
 	} else if (cls === "error") {
 		el.setAttribute("role", "alert");
 	}
-	if (isHtml) {
-		// Safe: content is produced by renderMarkdown which escapes via esc() first,
-		// then only adds our own formatting tags (pre, code, strong).
-		el.innerHTML = content; // eslint-disable-line no-unsanitized/property
+	if (markdown) {
+		render(h(Markdown, { text: content }), el);
 	} else {
 		el.textContent = content;
 	}
-	appendNode(el);
-	if (!S.chatBatchLoading && cls === "user") scrollChatToBottom(true);
-	return el;
-}
-
-/**
- * Add a user message with image thumbnails below the text.
- */
-export function chatAddMsgWithImages(
-	cls: MessageRole,
-	htmlContent: string,
-	images: ImageAttachment[],
-): HTMLDivElement | null {
-	return chatAddMsgWithAttachments(cls, htmlContent, images, []);
-}
-
-function appendHtmlContent(el: HTMLElement, htmlContent: string): void {
-	if (!htmlContent) return;
-	const textDiv = document.createElement("div");
-	// Safe: htmlContent is produced by renderMarkdown which escapes user
-	// input via esc() first, then only adds our own formatting tags.
-	// This is the same pattern used in chatAddMsg above.
-	textDiv.innerHTML = htmlContent; // eslint-disable-line no-unsanitized/property
-	el.appendChild(textDiv);
-}
-
-function appendImageAttachments(el: HTMLElement, images: ImageAttachment[]): void {
-	if (images.length === 0) return;
-	const thumbRow = document.createElement("div");
-	thumbRow.className = "msg-image-row";
-	for (const img of images) {
-		const thumb = document.createElement("img");
-		thumb.className = "msg-image-thumb";
-		thumb.src = img.dataUrl;
-		thumb.alt = img.name;
-		thumbRow.appendChild(thumb);
-	}
-	el.appendChild(thumbRow);
-}
-
-function appendDocumentAttachments(el: HTMLElement, documents: DocumentAttachment[]): void {
-	for (const doc of documents) {
-		const mediaSrc =
-			doc.url ||
-			(doc.stored_filename
-				? `/api/sessions/${encodeURIComponent(S.activeSessionKey)}/media/${encodeURIComponent(doc.stored_filename)}`
-				: "#");
-		renderDocument(el, mediaSrc, doc.display_name || doc.stored_filename, doc.mime_type, doc.size_bytes);
-	}
-}
-
-export function chatAddMsgWithAttachments(
-	cls: MessageRole,
-	htmlContent: string,
-	images: ImageAttachment[],
-	documents: DocumentAttachment[],
-): HTMLDivElement | null {
-	if (!S.chatMsgBox) return null;
-	clearChatEmptyState();
-	const el = document.createElement("div");
-	el.className = `msg ${cls}`;
-	appendHtmlContent(el, htmlContent);
-	appendImageAttachments(el, images);
-	appendDocumentAttachments(el, documents);
 	appendNode(el);
 	if (!S.chatBatchLoading && cls === "user") scrollChatToBottom(true);
 	return el;

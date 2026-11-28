@@ -108,7 +108,8 @@ jobs:
           cache: npm
           cache-dependency-path: crates/web/ui/package-lock.json
       - run: npm ci --ignore-scripts --prefix crates/web/ui
-      - run: ./crates/web/ui/node_modules/.bin/biome ci crates/web/ui/src/ crates/web/ui/e2e/
+      - run: ./crates/web/ui/node_modules/.bin/biome ci crates/web/ui/src/ crates/web/ui/e2e/ crates/web/ui/unit/
+      - run: npm run test:unit --prefix crates/web/ui
       - run: ./scripts/i18n-check.sh
 
   fmt:

@@ -1,7 +1,7 @@
 // ── Slash command UI ─────────────────────────────────────────
 
 import { chatAddMsg, updateCommandInputUI } from "../../chat-ui";
-import { renderMarkdown, sendRpc } from "../../helpers";
+import { sendRpc } from "../../helpers";
 import { clearActiveSession, fetchSessions, switchSession } from "../../sessions";
 import * as S from "../../state";
 import { type ContextData, renderContextCard } from "./context-card";
@@ -341,7 +341,7 @@ function handleModeCommand(cmdArgs: string): void {
 		}
 		const modes = parseModesListPayload(listRes.payload).modes;
 		if (!args) {
-			chatAddMsg("system", renderMarkdown(formatModeList(modes)), true);
+			chatAddMsg("system", formatModeList(modes), true);
 			return;
 		}
 		const normalized = args.toLowerCase();
@@ -352,7 +352,7 @@ function handleModeCommand(cmdArgs: string): void {
 					return;
 				}
 				fetchSessions();
-				chatAddMsg("system", renderMarkdown("**Mode:** cleared"), true);
+				chatAddMsg("system", "**Mode:** cleared", true);
 			});
 			return;
 		}
@@ -367,7 +367,7 @@ function handleModeCommand(cmdArgs: string): void {
 				return;
 			}
 			fetchSessions();
-			chatAddMsg("system", renderMarkdown(`**Mode:** ${selected.name}`), true);
+			chatAddMsg("system", `**Mode:** ${selected.name}`, true);
 		});
 	});
 }
@@ -415,7 +415,7 @@ function handleRollbackCommand(cmdArgs: string): void {
 					chatAddMsg("error", res?.error?.message || "Failed to list checkpoints");
 					return;
 				}
-				chatAddMsg("system", renderMarkdown(formatRollbackTurns(res.payload?.turns || [])), true);
+				chatAddMsg("system", formatRollbackTurns(res.payload?.turns || []), true);
 			},
 		);
 		return;
@@ -488,15 +488,11 @@ const slashHandlers: Record<SlashCommandName, SlashHandler> = {
 		const normalized = (args || "").toLowerCase();
 		if (normalized === "off" || normalized === "exit") {
 			setCommandMode(false);
-			chatAddMsg("system", renderMarkdown("**Command:** mode disabled"), true);
+			chatAddMsg("system", "**Command:** mode disabled", true);
 			return;
 		}
 		setCommandMode(true);
-		chatAddMsg(
-			"system",
-			renderMarkdown(`**Command:** mode enabled (${commandModeSummary()}) \u00b7 exit with /sh off or Esc`),
-			true,
-		);
+		chatAddMsg("system", `**Command:** mode enabled (${commandModeSummary()}) \u00b7 exit with /sh off or Esc`, true);
 	},
 
 	insights: (args) => {
@@ -533,7 +529,7 @@ const slashHandlers: Record<SlashCommandName, SlashHandler> = {
 					}
 				}
 				lines.push(`\n*${fmtNum(data.data_points)} data points over ${data.span_hours.toFixed(1)} hours*`);
-				chatAddMsg("system", renderMarkdown(lines.join("\n")), true);
+				chatAddMsg("system", lines.join("\n"), true);
 			})
 			.catch((err: Error) => chatAddMsg("error", `Insights failed: ${err.message}`));
 	},
@@ -548,7 +544,7 @@ const slashHandlers: Record<SlashCommandName, SlashHandler> = {
 			removeNode(placeholder);
 			if (res.ok && res.payload) {
 				const text = typeof res.payload === "string" ? res.payload : (res.payload as UnknownRecord).text;
-				chatAddMsg("system", renderMarkdown(String(text || "(no response)")), true);
+				chatAddMsg("system", String(text || "(no response)"), true);
 			} else chatAddMsg("error", res.error?.message || "/btw failed");
 		});
 	},

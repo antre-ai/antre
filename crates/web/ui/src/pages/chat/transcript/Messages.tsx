@@ -214,15 +214,11 @@ export function AssistantMessage({ item, sessionKey, isLast, children }: Assista
 
 export function NoticeMessage({ item }: { item: NoticeItem }) {
 	const className = `msg ${item.level}${item.level === "system" ? " system-notice" : ""}${item.className ? ` ${item.className}` : ""}`;
-	if (item.html) {
+	if (item.markdown) {
 		return (
-			<div
-				className={className}
-				data-item-id={item.id}
-				role={item.level === "error" ? "alert" : undefined}
-				// biome-ignore lint/security/noDangerouslySetInnerHtml: html notices come from renderMarkdown, which escapes first.
-				dangerouslySetInnerHTML={{ __html: item.text }}
-			/>
+			<div className={className} data-item-id={item.id} role={item.level === "error" ? "alert" : undefined}>
+				<Markdown text={item.text} />
+			</div>
 		);
 	}
 	return (

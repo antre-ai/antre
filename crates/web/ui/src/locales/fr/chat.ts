@@ -416,4 +416,9 @@ export default {
 		finished: "Réponse prête dans « {{session}} »",
 		open: "Ouvrir",
 	},
+	code: {
+		copy: "Copier",
+		copied: "Copié",
+		copyLabel: "Copier le code",
+	},
 };

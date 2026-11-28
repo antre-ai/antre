@@ -110,6 +110,29 @@ async function highlightCodeElement(codeEl: HTMLElement): Promise<void> {
 	}
 }
 
+/** A highlighted token: its text and the inline colors for both themes. */
+export interface CodeToken {
+	content: string;
+	style: Record<string, string>;
+}
+
+/** Highlight `code` into lines of colored tokens, or `null` for an unknown language. */
+export async function highlightToTokens(code: string, lang: string): Promise<CodeToken[][] | null> {
+	await initHighlighter();
+	if (!(highlighter && (await ensureLanguageLoaded(lang)))) return null;
+	try {
+		const result = highlighter.codeToTokens(code, {
+			lang: lang as BundledLanguage,
+			themes: { light: "github-light", dark: "github-dark" },
+		});
+		return result.tokens.map((line) =>
+			line.map((token) => ({ content: token.content, style: token.htmlStyle ?? { color: token.color ?? "" } })),
+		);
+	} catch {
+		return null;
+	}
+}
+
 export async function highlightCodeBlocks(containerEl: HTMLElement | null): Promise<void> {
 	if (!containerEl) return;
 	await initHighlighter();

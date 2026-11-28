@@ -152,6 +152,33 @@ Reusable components in `components/forms/`:
 - **Navigation**: `TabBar`
 - **State**: `useSaveState()` hook, `SaveButton`, `StatusMessage`
 
+## Chat Markdown
+
+Replies in the chat are rendered by `src/markdown/`, as Preact components:
+no HTML string is built or assigned to `innerHTML`.
+
+- `lexer.ts` runs marked's lexer (GFM, line breaks) with extensions for TeX
+  math and `+---+` ASCII tables. Marked's HTML renderer is not used.
+- `streaming.ts` (`BlockStream`) makes a streamed reply incremental. Once
+  the lexer starts a new top-level block, the blocks before it are final: their
+  token objects and keys are kept and never lexed again, so only the text
+  after them is lexed on each delta and their components never re-render
+  (text selection and DOM state survive the stream). The last, unfinished
+  block has its unclosed `**`, `*`, `~~` and backticks closed and a half-typed
+  link reduced to its text before it is lexed, so it renders as it will look.
+- `MarkdownView.tsx` renders tokens. Raw HTML in a reply is shown as text;
+  `links.ts` lets only `http(s):`, `mailto:` and `#` links be clickable and only
+  web images load; `entities.ts` decodes the HTML entities marked leaves in text.
+- `CodeBlock.tsx` shows the language badge and copy button, colors the code
+  with Shiki tokens (`highlightToTokens`) once the block is complete, renders
+  mermaid fences as diagrams and offers a sandboxed preview for HTML and SVG.
+  KaTeX builds its DOM nodes itself; Mermaid's SVG is parsed in a detached
+  document and imported.
+
+`renderMarkdown` in `helpers.ts` still produces HTML strings for the pages
+outside the chat. Unit tests for the parsing modules live in `unit/` and run
+with `npm run test:unit` (esbuild bundles them for `node --test`).
+
 ## Asset Serving
 
 The Rust `antre-web` crate serves assets with three-tier resolution:

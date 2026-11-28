@@ -9,7 +9,7 @@ import {
 	setComposerStopButton,
 	updateTokenBar,
 } from "../chat-ui";
-import { localizeStructuredError, renderMarkdown } from "../helpers";
+import { localizeStructuredError } from "../helpers";
 import { t } from "../i18n";
 import { maybeRefreshFullContext, renderCompactCard } from "../pages/ChatPage";
 import { noteReplyFinished } from "../pages/chat/background-notify";
@@ -650,8 +650,8 @@ function handleChatNotice(p: ChatPayload, isActive: boolean, isChatPage: boolean
 		return;
 	}
 	// Titled notices are markdown so the title can be bold.
-	addNotice("system", renderMarkdown(`**${p.title}:** ${p.message}`), {
-		html: true,
+	addNotice("system", `**${p.title}:** ${p.message}`, {
+		markdown: true,
 		className: noticeClassName(p),
 	});
 }

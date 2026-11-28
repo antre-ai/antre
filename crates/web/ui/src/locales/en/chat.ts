@@ -415,4 +415,9 @@ export default {
 		finished: "Reply ready in “{{session}}”",
 		open: "Open",
 	},
+	code: {
+		copy: "Copy",
+		copied: "Copied",
+		copyLabel: "Copy code",
+	},
 };

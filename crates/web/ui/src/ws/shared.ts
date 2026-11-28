@@ -1,7 +1,6 @@
 // ── Shared helpers used across ws/ sub-modules ───────────────
 
 import { clearChatEmptyState } from "../chat-ui";
-import { renderMarkdown } from "../helpers";
 import { moveFirstQueuedToTranscript } from "../pages/chat/queue";
 import { transcriptItems } from "../pages/chat/transcript/store";
 import { setSessionActiveRunId } from "../sessions";
@@ -41,20 +40,6 @@ export function updateSessionHistoryIndex(sessionKey: string, messageIndex: numb
 export function moveFirstQueuedToChat(): void {
 	clearChatEmptyState();
 	moveFirstQueuedToTranscript(sessionStore.activeSessionKey.value || S.activeSessionKey);
-}
-
-// ── Markdown rendering ────────────────────────────────────────
-
-/**
- * Safe wrapper: renderMarkdown uses the `marked` library which HTML-escapes
- * all input by default. No raw user content reaches innerHTML.
- */
-export function setSafeMarkdownHtml(el: HTMLElement, text: string): void {
-	const rendered = renderMarkdown(text);
-	el.textContent = "";
-	const wrapper = document.createElement("span");
-	wrapper.insertAdjacentHTML("afterbegin", rendered);
-	while (wrapper.firstChild) el.appendChild(wrapper.firstChild);
 }
 
 export function hasNonWhitespaceContent(text: string | null | undefined): boolean {
