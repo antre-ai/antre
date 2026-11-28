@@ -41,6 +41,11 @@ cd apps/tauri && cargo tauri build --config tauri.bundle.conf.json
 `tauri.bundle.conf.json` adds the `externalBin` entry; it is kept out of
 `tauri.conf.json` so plain `cargo build` does not require a staged binary.
 
+On Windows, `--bundles msi,nsis` builds per-user MSI and NSIS installers
+(WebView2 is downloaded during install if missing). The `Windows` CI workflow
+builds both and uploads them as the `antre-shell-windows-x64` artifact. The
+daemon is started without a console window.
+
 ## Benchmarks
 
 ```bash

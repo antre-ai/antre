@@ -22,6 +22,9 @@ use crate::probe;
 // Generous: a cold debug daemon migrates databases and probes runtimes.
 const STARTUP_TIMEOUT: Duration = Duration::from_secs(120);
 const MAX_RESTARTS: u32 = 5;
+/// `CREATE_NO_WINDOW` process creation flag (winbase.h).
+#[cfg(windows)]
+const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
 /// Directories for an isolated daemon (not the user's `~/.antre`).
 #[derive(Debug, Clone)]
@@ -151,9 +154,13 @@ pub async fn start(
     let base = Url::parse(&format!("http://127.0.0.1:{port}/"))?;
     let args = gateway_args(port, dirs.as_ref());
     let spawn = move || {
-        Command::new(&binary)
-            .args(&args)
-            .kill_on_drop(true)
+        let mut command = Command::new(&binary);
+        command.args(&args).kill_on_drop(true);
+        // `antre.exe` is a console program: without this flag Windows opens
+        // a console window next to the shell for as long as the daemon runs.
+        #[cfg(windows)]
+        command.creation_flags(CREATE_NO_WINDOW);
+        command
             .spawn()
             .with_context(|| format!("starting {}", binary.display()))
     };

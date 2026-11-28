@@ -209,6 +209,7 @@ dependencies = [
  "secrecy 0.8.0",
  "serde",
  "serde_json",
+ "sha2 0.10.9",
  "thiserror 2.0.18",
  "time",
  "tokio",
@@ -1149,6 +1150,7 @@ dependencies = [
 name = "antre-projects"
 version = "0.1.0"
 dependencies = [
+ "antre-common",
  "async-trait",
  "ignore",
  "serde",
