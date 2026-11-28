@@ -1,6 +1,7 @@
 //! Configuration loading, validation, env substitution, and legacy migration.
 //!
-//! Config files: `antre.toml`, `antre.yaml`, or `antre.json`
+//! Config file: `antre.toml` (`antre.yaml` and `antre.json` are deprecated and
+//! converted to TOML at startup).
 //! Searched in `./` then `~/.config/antre/`.
 //!
 //! Supports `${ENV_VAR}` substitution in all string values.
@@ -12,6 +13,7 @@ pub mod container_mounts;
 pub mod defaults;
 pub mod env_subst;
 pub mod error;
+pub mod human_file;
 pub mod legacy_brand;
 pub mod loader;
 pub mod migrate;

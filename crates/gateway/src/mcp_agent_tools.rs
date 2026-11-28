@@ -109,7 +109,7 @@ impl AgentTool for McpAddTool {
             "properties": {
                 "name": {
                     "type": "string",
-                    "description": "Server name (identifier for mcp-servers.json)"
+                    "description": "Server name (identifier in mcp-servers.toml)"
                 },
                 "command": {
                     "type": "string",

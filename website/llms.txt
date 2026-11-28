@@ -33,7 +33,7 @@ After install, if OpenClaw data is present:
 - **Memory**: `MEMORY.md` + all `memory/*.md` files (daily logs, project notes)
 - **Channels**: Telegram and Discord bot configuration
 - **Sessions**: JSONL conversations → SQLite + markdown transcripts (prefixed `oc:`)
-- **MCP Servers**: `mcp-servers.json` (merged, skips duplicates)
+- **MCP Servers**: `mcp-servers.json` into `mcp-servers.toml` (merged, skips duplicates)
 - **Workspace Files**: `SOUL.md`, `IDENTITY.md`, `USER.md`, `TOOLS.md`, `AGENTS.md`, `HEARTBEAT.md`, `BOOT.md`
 
 ### Multi-agent

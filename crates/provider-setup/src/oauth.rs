@@ -17,7 +17,7 @@ use crate::config_helpers::home_token_store;
 ///
 /// Built-in defaults (e.g. `openai-codex`) already use
 /// `http://localhost:1455/auth/callback`, but `load_oauth_config` also
-/// reads from `~/.config/antre/oauth_providers.json` and
+/// reads from `~/.config/antre/oauth_providers.toml` and
 /// `ANTRE_OAUTH_{PROVIDER}_REDIRECT_URI`, either of which could
 /// accidentally specify `https://localhost`. Without normalization:
 ///

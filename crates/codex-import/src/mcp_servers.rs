@@ -1,7 +1,7 @@
 //! Import MCP server configurations from Codex CLI.
 //!
 //! Reads MCP servers from `~/.codex/config.toml` under `[mcp_servers]`
-//! and merges them into Antre's `mcp-servers.json`.
+//! and merges them into Antre's `mcp-servers.toml`.
 
 use std::{collections::HashMap, path::Path};
 
@@ -191,7 +191,7 @@ args = []
         )
         .unwrap();
 
-        let dest = tmp.path().join("mcp-servers.json");
+        let dest = tmp.path().join("mcp-servers.toml");
         let mut detection = make_detection();
         detection.config_path = Some(config);
 
@@ -199,7 +199,8 @@ args = []
         assert_eq!(report.items_imported, 1);
 
         let content = std::fs::read_to_string(&dest).unwrap();
-        let loaded: HashMap<String, serde_json::Value> = serde_json::from_str(&content).unwrap();
+        let loaded: toml::Table = toml::from_str(&content).unwrap();
+        let loaded = loaded["servers"].as_table().unwrap();
         assert!(loaded.contains_key("server-a"));
     }
 
@@ -210,7 +211,7 @@ args = []
         let config = tmp.path().join("config.toml");
         std::fs::write(&config, "[model]\nname = \"o3\"\n").unwrap();
 
-        let dest = tmp.path().join("mcp-servers.json");
+        let dest = tmp.path().join("mcp-servers.toml");
         let mut detection = make_detection();
         detection.config_path = Some(config);
 
@@ -224,7 +225,7 @@ args = []
     #[test]
     fn no_config_returns_skipped() {
         let tmp = tempfile::tempdir().unwrap();
-        let dest = tmp.path().join("mcp-servers.json");
+        let dest = tmp.path().join("mcp-servers.toml");
         let detection = make_detection();
         let report = import_mcp_servers(&detection, &dest);
         assert_eq!(

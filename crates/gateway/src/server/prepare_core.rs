@@ -391,7 +391,8 @@ pub async fn prepare_gateway_core_with_profile(
     let mcp_configured_count;
     let live_mcp: Arc<crate::mcp_service::LiveMcpService>;
     {
-        let mcp_registry_path = antre_config::data_dir().join("mcp-servers.json");
+        let mcp_registry_path =
+            antre_config::human_file::mcp_servers_path(&antre_config::data_dir());
         let mcp_reg = antre_mcp::McpRegistry::load(&mcp_registry_path).unwrap_or_default();
         let mut merged = mcp_reg;
         for (name, entry) in &config.mcp.servers {

@@ -98,7 +98,7 @@ Antre uses two directories that should be persisted:
 
 | Path | Contents |
 |------|----------|
-| `/home/antre/.config/antre` | Configuration files: `antre.toml`, `credentials.json`, `mcp-servers.json` |
+| `/home/antre/.config/antre` | Configuration files: `antre.toml`, `oauth_providers.toml`, `provider_keys.json` |
 | `/home/antre/.antre` | Runtime data: databases, sessions, memory files, logs |
 | `/home/antre/.npm` | npm cache (used by stdio-based MCP servers) |
 

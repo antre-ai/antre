@@ -258,7 +258,8 @@ in `default_sandbox_packages()`. CLI: `antre sandbox {list,build,remove,clean}`.
 
 ## Data and Config Directories
 
-- **Config**: `antre_config::config_dir()` (`~/.antre/`). Contains `antre.toml`, `credentials.json`, `mcp-servers.json`.
+- **Config**: `antre_config::config_dir()` (`~/.antre/`). Contains `antre.toml`, `oauth_providers.toml`, `provider_keys.json`.
+- Files people edit are TOML (`antre.toml`, `data_dir()/mcp-servers.toml`, agent `+++` frontmatter); JSON is for app-managed state and external formats. Load them through `antre_config::human_file`, which migrates legacy JSON once. See `docs/src/config-files.md`.
 - **Data**: `antre_config::data_dir()` (`~/.antre/`). Contains DBs, sessions, logs, memory files.
 - **Never** use `directories::BaseDirs` outside `antre-config`. Never use `std::env::current_dir()` for storage.
 - Workspace-scoped files (`MEMORY.md`, `memory/*.md`, etc.) resolve relative to `data_dir()`.

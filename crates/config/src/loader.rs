@@ -2,9 +2,12 @@ use std::{net::TcpListener, path::PathBuf, sync::Mutex};
 
 #[path = "loader/config_io.rs"]
 mod config_io;
+#[path = "loader/format_migration.rs"]
+mod format_migration;
 #[path = "loader/workspace.rs"]
 mod workspace;
 
+pub(crate) use format_migration::{config_to_toml, is_toml};
 pub use {config_io::*, workspace::*};
 
 /// Generate a random available port by binding to port 0 and reading the assigned port.

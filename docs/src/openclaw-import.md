@@ -23,7 +23,7 @@ If the directory exists and contains recognizable OpenClaw files (`openclaw.json
 | **Memory** | `MEMORY.md` and all `memory/*.md` files | `~/.antre/MEMORY.md` and `~/.antre/memory/` | Imports daily logs, project notes, and all other markdown memory files. Appends with `<!-- Imported from OpenClaw -->` separator for idempotency |
 | **Channels** | Telegram and Discord bot configuration in `openclaw.json` | `antre.toml` channels section | Supports both flat and multi-account Telegram configs |
 | **Sessions** | Per-agent SQLite database `agents/*/agent/openclaw-agent.sqlite` (current OpenClaw) and JSONL conversation files under `agents/*/sessions/` (older releases) | `~/.antre/sessions/v1/` and `~/.antre/memory/sessions/` | Converts OpenClaw message format to Antre format; prefixes keys with `oc:`. Also generates markdown transcripts for memory search indexing |
-| **MCP Servers** | `mcp-servers.json` | `~/.antre/mcp-servers.json` | Merges with existing servers; skips duplicates by name |
+| **MCP Servers** | `mcp-servers.json` | `~/.antre/mcp-servers.toml` | Merges with existing servers; skips duplicates by name |
 | **Workspace Files** | `SOUL.md`, `IDENTITY.md`, `USER.md`, `TOOLS.md`, `AGENTS.md`, `HEARTBEAT.md`, `BOOT.md` | `~/.antre/` (root) or `~/.antre/agents/<id>/` | Copies raw workspace files; skips if destination already has user content. Replaces auto-seeded defaults |
 | **Agent Presets** | Non-default agents in `agents.list` | `antre.toml` `[agents.presets.*]` | Creates `spawn_agent` presets with name, theme, and model. Existing presets are preserved |
 

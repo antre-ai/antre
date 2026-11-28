@@ -6,9 +6,11 @@ name              = "antre-import-core"
 version.workspace = true
 
 [dependencies]
-serde      = { workspace = true }
-serde_json = { workspace = true }
-tracing    = { workspace = true }
+antre-config = { workspace = true }
+serde        = { workspace = true }
+serde_json   = { workspace = true }
+toml         = { workspace = true }
+tracing      = { workspace = true }
 
 [dev-dependencies]
 tempfile = { workspace = true }

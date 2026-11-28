@@ -8,6 +8,7 @@ version.workspace = true
 [dependencies]
 antre-common          = { workspace = true }
 antre-config          = { workspace = true }
+antre-import-core     = { workspace = true }
 antre-oauth           = { workspace = true }
 antre-sessions        = { workspace = true }
 dirs-next             = { workspace = true }

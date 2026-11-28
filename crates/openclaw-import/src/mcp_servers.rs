@@ -1,11 +1,9 @@
 //! Import MCP server configuration from OpenClaw.
 //!
-//! Merges OpenClaw's `mcp-servers.json` into Antre's MCP registry,
+//! Merges OpenClaw's `mcp-servers.json` into Antre's `mcp-servers.toml`,
 //! skipping servers with duplicate names.
 
 use std::{collections::HashMap, path::Path};
-
-use tracing::debug;
 
 use crate::{
     detect::OpenClawDetection,
@@ -15,7 +13,7 @@ use crate::{
 
 /// Import MCP servers from OpenClaw into the Antre MCP registry.
 ///
-/// `dest_mcp_path` is the path to Antre's `mcp-servers.json`.
+/// `dest_mcp_path` is the path to Antre's `mcp-servers.toml`.
 pub fn import_mcp_servers(detection: &OpenClawDetection, dest_mcp_path: &Path) -> CategoryReport {
     let src_path = detection.home_dir.join("mcp-servers.json");
     if !src_path.is_file() {
@@ -36,53 +34,11 @@ pub fn import_mcp_servers(detection: &OpenClawDetection, dest_mcp_path: &Path) -
         return CategoryReport::skipped(ImportCategory::McpServers);
     }
 
-    // Load existing Antre MCP servers
-    let mut existing = if dest_mcp_path.is_file() {
-        load_mcp_servers(dest_mcp_path).unwrap_or_default()
-    } else {
-        HashMap::new()
-    };
-
-    let mut imported = 0;
-    let mut skipped = 0;
-
-    for (name, server) in &src_servers {
-        if existing.contains_key(name) {
-            debug!(name, "MCP server already exists, skipping");
-            skipped += 1;
-            continue;
-        }
-
-        debug!(name, command = %server.command, "importing MCP server");
-        existing.insert(name.clone(), server.clone());
-        imported += 1;
-    }
-
-    if imported > 0 {
-        if let Some(parent) = dest_mcp_path.parent()
-            && let Err(e) = std::fs::create_dir_all(parent)
-        {
-            return CategoryReport::failed(
-                ImportCategory::McpServers,
-                format!("failed to create directory: {e}"),
-            );
-        }
-        let json = match serde_json::to_string_pretty(&existing) {
-            Ok(j) => j,
-            Err(e) => {
-                return CategoryReport::failed(
-                    ImportCategory::McpServers,
-                    format!("failed to serialize MCP servers: {e}"),
-                );
-            },
+    let antre_import_core::mcp::MergeCounts { imported, skipped } =
+        match antre_import_core::mcp::merge_registry_entries(src_servers, dest_mcp_path) {
+            Ok(counts) => counts,
+            Err(message) => return CategoryReport::failed(ImportCategory::McpServers, message),
         };
-        if let Err(e) = std::fs::write(dest_mcp_path, json) {
-            return CategoryReport::failed(
-                ImportCategory::McpServers,
-                format!("failed to write mcp-servers.json: {e}"),
-            );
-        }
-    }
 
     let status = if imported == 0 {
         ImportStatus::Skipped
@@ -133,7 +89,7 @@ mod tests {
     fn import_new_mcp_servers() {
         let tmp = tempfile::tempdir().unwrap();
         let home = tmp.path();
-        let dest = tmp.path().join("antre").join("mcp-servers.json");
+        let dest = tmp.path().join("antre").join("mcp-servers.toml");
 
         std::fs::write(
             home.join("mcp-servers.json"),
@@ -149,7 +105,8 @@ mod tests {
         assert!(dest.is_file());
 
         let content = std::fs::read_to_string(&dest).unwrap();
-        let loaded: HashMap<String, OpenClawMcpServer> = serde_json::from_str(&content).unwrap();
+        let loaded: toml::Table = toml::from_str(&content).unwrap();
+        let loaded = loaded["servers"].as_table().unwrap();
         assert!(loaded.contains_key("my-server"));
     }
 
@@ -159,14 +116,10 @@ mod tests {
         let home = tmp.path();
         let dest_dir = tmp.path().join("antre");
         std::fs::create_dir_all(&dest_dir).unwrap();
-        let dest = dest_dir.join("mcp-servers.json");
+        let dest = dest_dir.join("mcp-servers.toml");
 
         // Existing Antre servers
-        std::fs::write(
-            &dest,
-            r#"{"existing-server":{"command":"existing","args":[],"env":{},"enabled":true}}"#,
-        )
-        .unwrap();
+        std::fs::write(&dest, "[servers.existing-server]\ncommand = \"existing\"\n").unwrap();
 
         // OpenClaw servers
         std::fs::write(
@@ -181,7 +134,8 @@ mod tests {
         assert_eq!(report.items_imported, 1);
 
         let content = std::fs::read_to_string(&dest).unwrap();
-        let loaded: HashMap<String, OpenClawMcpServer> = serde_json::from_str(&content).unwrap();
+        let loaded: toml::Table = toml::from_str(&content).unwrap();
+        let loaded = loaded["servers"].as_table().unwrap();
         assert!(loaded.contains_key("existing-server"));
         assert!(loaded.contains_key("new-server"));
     }
@@ -192,13 +146,9 @@ mod tests {
         let home = tmp.path();
         let dest_dir = tmp.path().join("antre");
         std::fs::create_dir_all(&dest_dir).unwrap();
-        let dest = dest_dir.join("mcp-servers.json");
+        let dest = dest_dir.join("mcp-servers.toml");
 
-        std::fs::write(
-            &dest,
-            r#"{"same-name":{"command":"existing","args":[],"env":{},"enabled":true}}"#,
-        )
-        .unwrap();
+        std::fs::write(&dest, "[servers.same-name]\ncommand = \"existing\"\n").unwrap();
 
         std::fs::write(
             home.join("mcp-servers.json"),
@@ -217,7 +167,7 @@ mod tests {
     fn no_mcp_file_returns_skipped() {
         let tmp = tempfile::tempdir().unwrap();
         let detection = make_detection(tmp.path());
-        let report = import_mcp_servers(&detection, &tmp.path().join("dest.json"));
+        let report = import_mcp_servers(&detection, &tmp.path().join("dest.toml"));
         assert_eq!(report.status, ImportStatus::Skipped);
     }
 }

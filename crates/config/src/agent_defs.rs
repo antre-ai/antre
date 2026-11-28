@@ -1,19 +1,22 @@
-//! Markdown-based agent definitions with YAML frontmatter.
+//! Markdown-based agent definitions with TOML frontmatter.
 //!
 //! Scans `~/.antre/agents/` and `.antre/agents/` for `.md` files,
-//! parsing YAML frontmatter into [`AgentPreset`] fields and using the
+//! parsing the frontmatter into [`AgentPreset`] fields and using the
 //! body as `system_prompt_suffix`.
 //!
 //! # Format
 //!
 //! ```markdown
-//! ---
-//! name: code-reviewer
-//! tools: Read, Grep, Glob
-//! model: sonnet
-//! ---
+//! +++
+//! name = "code-reviewer"
+//! tools = "Read, Grep, Glob"
+//! model = "sonnet"
+//! +++
 //! System prompt body here...
 //! ```
+//!
+//! YAML frontmatter between `---` lines is the deprecated older format. It
+//! still loads; user-global files are rewritten to TOML once.
 
 use std::{collections::HashMap, path::Path};
 
@@ -24,7 +27,7 @@ use crate::schema::{
     is_default_agent_preset,
 };
 
-/// Frontmatter fields parsed from the YAML block.
+/// Frontmatter fields.
 #[derive(Debug, Default, serde::Deserialize)]
 #[serde(default)]
 struct AgentFrontmatter {
@@ -85,8 +88,36 @@ struct AgentFrontmatterOut {
 ///
 /// Returns `(preset_name, AgentPreset)` or an error if parsing fails.
 pub fn parse_agent_md(content: &str) -> anyhow::Result<(String, AgentPreset)> {
-    let (frontmatter_str, body) = split_frontmatter(content)?;
-    let fm: AgentFrontmatter = serde_yaml::from_str(&frontmatter_str)?;
+    parse_agent_md_with_format(content).map(|(name, preset, _)| (name, preset))
+}
+
+/// Frontmatter syntax of an agent definition.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FrontmatterFormat {
+    /// `+++` delimiters, TOML.
+    Toml,
+    /// `---` delimiters, YAML. Deprecated.
+    Yaml,
+}
+
+impl FrontmatterFormat {
+    fn delimiter(self) -> &'static str {
+        match self {
+            Self::Toml => "+++",
+            Self::Yaml => "---",
+        }
+    }
+}
+
+/// [`parse_agent_md`], also returning the frontmatter syntax.
+pub fn parse_agent_md_with_format(
+    content: &str,
+) -> anyhow::Result<(String, AgentPreset, FrontmatterFormat)> {
+    let (format, frontmatter_str, body) = split_frontmatter(content)?;
+    let fm: AgentFrontmatter = match format {
+        FrontmatterFormat::Toml => toml::from_str(&frontmatter_str)?,
+        FrontmatterFormat::Yaml => serde_yaml::from_str(&frontmatter_str)?,
+    };
 
     let name = fm
         .name
@@ -135,7 +166,7 @@ pub fn parse_agent_md(content: &str) -> anyhow::Result<(String, AgentPreset)> {
         ..Default::default()
     };
 
-    Ok((name, preset))
+    Ok((name, preset, format))
 }
 
 /// Render a markdown sidecar file for an agent preset.
@@ -174,9 +205,9 @@ pub fn render_agent_md(name: &str, preset: &AgentPreset) -> anyhow::Result<Strin
             .as_ref()
             .and_then(|values| non_empty_join(values)),
     };
-    let frontmatter = serde_yaml::to_string(&fm)?;
+    let frontmatter = toml::to_string(&fm)?;
     let body = preset.system_prompt_suffix.as_deref().unwrap_or_default();
-    Ok(format!("---\n{frontmatter}---\n{body}\n"))
+    Ok(format!("+++\n{frontmatter}+++\n{body}\n"))
 }
 
 /// Write a user-global markdown agent definition under `data_dir()/agents`.
@@ -187,7 +218,7 @@ pub fn write_user_agent_def(
     let dir = crate::loader::data_dir().join("agents");
     std::fs::create_dir_all(&dir)?;
     let path = dir.join(format!("{name}.md"));
-    std::fs::write(&path, render_agent_md(name, preset)?)?;
+    crate::human_file::write_atomic(&path, &render_agent_md(name, preset)?)?;
     Ok(path)
 }
 
@@ -250,22 +281,35 @@ fn is_false(value: &bool) -> bool {
     !*value
 }
 
-/// Split frontmatter (between `---` delimiters) from the body.
-fn split_frontmatter(content: &str) -> anyhow::Result<(String, String)> {
+/// Split the frontmatter (between `+++` or `---` lines) from the body.
+fn split_frontmatter(content: &str) -> anyhow::Result<(FrontmatterFormat, String, String)> {
     let trimmed = content.trim_start();
-    if !trimmed.starts_with("---") {
-        anyhow::bail!("agent definition must start with '---' frontmatter delimiter");
-    }
+    let format = [FrontmatterFormat::Toml, FrontmatterFormat::Yaml]
+        .into_iter()
+        .find(|format| trimmed.starts_with(format.delimiter()))
+        .ok_or_else(|| {
+            anyhow::anyhow!("agent definition must start with a '+++' frontmatter delimiter")
+        })?;
+    let delimiter = format.delimiter();
 
-    // Skip the opening `---` and find the closing one.
-    let after_open = &trimmed[3..];
+    let after_open = &trimmed[delimiter.len()..];
+    let closing = format!("\n{delimiter}");
     let close_pos = after_open
-        .find("\n---")
-        .ok_or_else(|| anyhow::anyhow!("missing closing '---' frontmatter delimiter"))?;
+        .find(&closing)
+        .ok_or_else(|| anyhow::anyhow!("missing closing '{delimiter}' frontmatter delimiter"))?;
 
     let frontmatter = after_open[..close_pos].to_string();
-    let body = after_open[close_pos + 4..].to_string(); // skip "\n---"
-    Ok((frontmatter, body))
+    let body = after_open[close_pos + closing.len()..].to_string();
+    Ok((format, frontmatter, body))
+}
+
+/// What to do with a definition still written in YAML.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum LegacyYaml {
+    /// Rewrite it as TOML, keeping the original as `<file>.md.bak`.
+    Rewrite,
+    /// Leave it alone (project files belong to the repository).
+    Warn,
 }
 
 /// Discover agent definition files from standard directories.
@@ -277,11 +321,11 @@ pub fn discover_agent_defs() -> HashMap<String, AgentPreset> {
 
     // User-global: ~/.antre/agents/
     let user_dir = crate::loader::data_dir().join("agents");
-    load_defs_from_dir(&user_dir, &mut defs);
+    load_defs_from_dir(&user_dir, &mut defs, LegacyYaml::Rewrite);
 
     // Project-local: .antre/agents/
     let project_dir = std::path::PathBuf::from(".antre").join("agents");
-    load_defs_from_dir(&project_dir, &mut defs);
+    load_defs_from_dir(&project_dir, &mut defs, LegacyYaml::Warn);
 
     defs
 }
@@ -304,7 +348,7 @@ pub fn merge_agent_defs(
     }
 }
 
-fn load_defs_from_dir(dir: &Path, defs: &mut HashMap<String, AgentPreset>) {
+fn load_defs_from_dir(dir: &Path, defs: &mut HashMap<String, AgentPreset>, legacy: LegacyYaml) {
     let entries = match std::fs::read_dir(dir) {
         Ok(e) => e,
         Err(_) => return, // Directory doesn't exist — that's fine.
@@ -312,22 +356,60 @@ fn load_defs_from_dir(dir: &Path, defs: &mut HashMap<String, AgentPreset>) {
 
     for entry in entries.flatten() {
         let path = entry.path();
-        if path.extension().is_some_and(|ext| ext == "md") {
-            match std::fs::read_to_string(&path) {
-                Ok(content) => match parse_agent_md(&content) {
-                    Ok((name, preset)) => {
-                        debug!(name = %name, path = %path.display(), "loaded agent definition");
-                        defs.insert(name, preset);
-                    },
-                    Err(e) => {
-                        warn!(path = %path.display(), error = %e, "failed to parse agent definition");
-                    },
-                },
-                Err(e) => {
-                    warn!(path = %path.display(), error = %e, "failed to read agent definition");
-                },
-            }
+        if path.extension().is_none_or(|ext| ext != "md") {
+            continue;
         }
+        let content = match std::fs::read_to_string(&path) {
+            Ok(content) => content,
+            Err(e) => {
+                warn!(path = %path.display(), error = %e, "failed to read agent definition");
+                continue;
+            },
+        };
+        match parse_agent_md_with_format(&content) {
+            Ok((name, preset, format)) => {
+                debug!(name = %name, path = %path.display(), "loaded agent definition");
+                if format == FrontmatterFormat::Yaml {
+                    upgrade_yaml_definition(&path, &content, &name, &preset, legacy);
+                }
+                defs.insert(name, preset);
+            },
+            Err(e) => {
+                warn!(path = %path.display(), error = %e, "failed to parse agent definition");
+            },
+        }
+    }
+}
+
+fn upgrade_yaml_definition(
+    path: &Path,
+    original: &str,
+    name: &str,
+    preset: &AgentPreset,
+    legacy: LegacyYaml,
+) {
+    if legacy == LegacyYaml::Warn {
+        warn!(
+            path = %path.display(),
+            "YAML frontmatter in agent definitions is deprecated: use TOML between '+++' lines"
+        );
+        return;
+    }
+    let result = render_agent_md(name, preset).and_then(|rendered| {
+        std::fs::write(crate::human_file::backup_path(path), original)?;
+        crate::human_file::write_atomic(path, &rendered)?;
+        Ok(())
+    });
+    match result {
+        Ok(()) => warn!(
+            path = %path.display(),
+            "YAML frontmatter in agent definitions is deprecated: converted to TOML"
+        ),
+        Err(error) => warn!(
+            path = %path.display(),
+            %error,
+            "deprecated YAML agent definition still in use: converting it to TOML failed"
+        ),
     }
 }
 
@@ -412,7 +494,7 @@ Search thoroughly.
             result
                 .unwrap_err()
                 .to_string()
-                .contains("must start with '---'")
+                .contains("must start with a '+++'")
         );
     }
 
@@ -450,18 +532,60 @@ Search thoroughly.
         .unwrap();
         std::fs::write(
             agents_dir.join("scout.md"),
-            "---\nname: scout\ntools: Read\n---\nSearch.",
+            "+++\nname = \"scout\"\ntools = \"Read\"\n+++\nSearch.",
         )
         .unwrap();
         // Non-md file should be ignored.
         std::fs::write(agents_dir.join("notes.txt"), "not an agent").unwrap();
 
         let mut defs = HashMap::new();
-        load_defs_from_dir(&agents_dir, &mut defs);
+        load_defs_from_dir(&agents_dir, &mut defs, LegacyYaml::Rewrite);
 
         assert_eq!(defs.len(), 2);
         assert!(defs.contains_key("reviewer"));
-        assert!(defs.contains_key("scout"));
+        assert_eq!(defs["scout"].tools.allow, vec!["Read"]);
+
+        // The YAML file was rewritten as TOML, the original kept as a backup.
+        let rewritten = std::fs::read_to_string(agents_dir.join("reviewer.md")).unwrap();
+        assert!(rewritten.starts_with("+++\n"), "{rewritten}");
+        assert!(rewritten.contains("name = \"reviewer\""), "{rewritten}");
+        assert_eq!(
+            std::fs::read_to_string(agents_dir.join("reviewer.md.bak")).unwrap(),
+            "---\nname: reviewer\n---\nReview code."
+        );
+        let (_, preset, format) = parse_agent_md_with_format(&rewritten).unwrap();
+        assert_eq!(format, FrontmatterFormat::Toml);
+        assert_eq!(preset.system_prompt_suffix.as_deref(), Some("Review code."));
+
+        // A second pass finds nothing left to convert.
+        let mut again = HashMap::new();
+        load_defs_from_dir(&agents_dir, &mut again, LegacyYaml::Rewrite);
+        assert_eq!(again.len(), 2);
+    }
+
+    #[test]
+    fn test_project_yaml_definitions_are_left_alone() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("reviewer.md");
+        let original = "---\nname: reviewer\n---\nReview code.";
+        std::fs::write(&path, original).unwrap();
+        let mut defs = HashMap::new();
+        load_defs_from_dir(dir.path(), &mut defs, LegacyYaml::Warn);
+        assert!(defs.contains_key("reviewer"));
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), original);
+        assert!(!dir.path().join("reviewer.md.bak").exists());
+    }
+
+    #[test]
+    fn test_parse_toml_frontmatter() {
+        let content = "+++\nname = \"scout\"\ntools = \"Read, Grep\"\ndelegate_only = true\nmax_iterations = 5\n+++\nSearch.\n";
+        let (name, preset, format) = parse_agent_md_with_format(content).unwrap();
+        assert_eq!(name, "scout");
+        assert_eq!(format, FrontmatterFormat::Toml);
+        assert_eq!(preset.tools.allow, vec!["Read", "Grep"]);
+        assert!(preset.delegate_only);
+        assert_eq!(preset.max_iterations, Some(5));
+        assert!(parse_agent_md("+++\nname = \"x\"\nno closing").is_err());
     }
 
     #[test]
@@ -534,8 +658,8 @@ Search thoroughly.
         .unwrap();
 
         let mut defs = HashMap::new();
-        load_defs_from_dir(&user_agents, &mut defs);
-        load_defs_from_dir(&project_agents, &mut defs); // project overrides user
+        load_defs_from_dir(&user_agents, &mut defs, LegacyYaml::Warn);
+        load_defs_from_dir(&project_agents, &mut defs, LegacyYaml::Warn); // project overrides user
 
         assert_eq!(defs["reviewer"].model.as_deref(), Some("sonnet"));
         assert_eq!(

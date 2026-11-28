@@ -28,6 +28,12 @@ MCP is an open protocol that lets AI assistants connect to external tools and da
 
 After saving a remote server, Antre only shows a sanitized URL plus header names/count in the UI and status views. Stored header values stay hidden.
 
+Servers added from the web UI, `antre import` or the agent are saved in
+`~/.antre/mcp-servers.toml`, under `[servers.<name>]` with the same fields as
+below. You can edit that file by hand too. An older `mcp-servers.json` is
+converted to it once ([details](config-files.md#moving-from-older-formats)).
+When a name exists in both files, `mcp-servers.toml` wins.
+
 ### Via Configuration
 
 Add servers to `antre.toml`:

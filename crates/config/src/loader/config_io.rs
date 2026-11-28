@@ -86,6 +86,12 @@ pub fn load_config_value(path: &Path) -> crate::Result<serde_json::Value> {
 ///
 /// After this, use [`discover_and_load`] (read-only) to load config.
 pub fn initialize_config() {
+    if let Some(path) = find_config_file()
+        && let Err(e) = format_migration::migrate_config_format(&path)
+    {
+        warn!(path = %path.display(), error = %e, "deprecated config format still in use: converting it to TOML failed");
+    }
+
     // Refresh Antre-managed defaults.toml.
     if let Some(dir) = config_dir()
         && let Err(e) = crate::defaults::write_defaults_toml(&dir)
@@ -219,15 +225,11 @@ fn load_layered_config(
     user_path: &Path,
     apply_third_party_aliases: bool,
 ) -> crate::Result<AntreConfig> {
-    let is_toml = user_path
-        .extension()
-        .and_then(|e| e.to_str())
-        .is_some_and(|ext| ext.eq_ignore_ascii_case("toml"));
-
-    if is_toml {
+    if is_toml(user_path) {
         load_layered_config_toml(user_path, apply_third_party_aliases)
     } else {
         // YAML/JSON: simple struct-level load (no TOML-level merge).
+        format_migration::warn_deprecated_format(user_path);
         load_config_with_aliases(user_path, apply_third_party_aliases)
     }
 }
@@ -1030,7 +1032,7 @@ pub(super) fn parse_config(raw: &str, path: &Path) -> crate::Result<AntreConfig>
     }
 }
 
-fn parse_config_value(raw: &str, path: &Path) -> crate::Result<serde_json::Value> {
+pub(super) fn parse_config_value(raw: &str, path: &Path) -> crate::Result<serde_json::Value> {
     let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("toml");
 
     match ext {

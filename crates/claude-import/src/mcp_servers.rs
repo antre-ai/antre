@@ -1,7 +1,7 @@
 //! Import MCP server configurations from Claude Code and Claude Desktop.
 //!
 //! Collects MCP servers from three sources, deduplicates, and merges into
-//! Antre's `mcp-servers.json`.
+//! Antre's `mcp-servers.toml`.
 //!
 //! Sources:
 //! 1. `~/.claude.json` → `mcpServers` (user-level)
@@ -203,7 +203,7 @@ mod tests {
         )
         .unwrap();
 
-        let dest = tmp.path().join("mcp-servers.json");
+        let dest = tmp.path().join("mcp-servers.toml");
         let mut detection = make_detection();
         detection.user_claude_json_path = Some(claude_json);
         detection.desktop_config_path = Some(desktop_config);
@@ -212,7 +212,8 @@ mod tests {
         assert_eq!(report.items_imported, 2);
 
         let content = std::fs::read_to_string(&dest).unwrap();
-        let loaded: HashMap<String, serde_json::Value> = serde_json::from_str(&content).unwrap();
+        let loaded: toml::Table = toml::from_str(&content).unwrap();
+        let loaded = loaded["servers"].as_table().unwrap();
         assert!(loaded.contains_key("server-a"));
         assert!(loaded.contains_key("server-b"));
     }
@@ -235,7 +236,7 @@ mod tests {
         )
         .unwrap();
 
-        let dest = tmp.path().join("mcp-servers.json");
+        let dest = tmp.path().join("mcp-servers.toml");
         let mut detection = make_detection();
         detection.user_claude_json_path = Some(claude_json);
         detection.desktop_config_path = Some(desktop_config);
@@ -248,7 +249,7 @@ mod tests {
     #[test]
     fn no_sources_returns_skipped() {
         let tmp = tempfile::tempdir().unwrap();
-        let dest = tmp.path().join("mcp-servers.json");
+        let dest = tmp.path().join("mcp-servers.toml");
         let detection = make_detection();
         let report = import_mcp_servers(&detection, &dest);
         assert_eq!(

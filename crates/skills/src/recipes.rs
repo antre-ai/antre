@@ -33,7 +33,7 @@ pub struct PostInstallRecipe {
 /// An MCP server that a recipe wants to register.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct McpRecipeServer {
-    /// Server name for `mcp-servers.json`.
+    /// Server name for `mcp-servers.toml`.
     pub name: String,
     /// Transport type: `"stdio"`, `"sse"`, or `"streamable-http"`.
     #[serde(default = "default_stdio")]

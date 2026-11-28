@@ -564,6 +564,7 @@ dependencies = [
  "serde",
  "serde_json",
  "tempfile",
+ "toml 0.8.23",
  "tracing",
 ]
 
@@ -1127,9 +1128,11 @@ dependencies = [
 name = "antre-import-core"
 version = "0.1.0"
 dependencies = [
+ "antre-config",
  "serde",
  "serde_json",
  "tempfile",
+ "toml 0.8.23",
  "tracing",
 ]
 
@@ -1199,6 +1202,7 @@ dependencies = [
  "tokio",
  "tokio-test",
  "tokio-util",
+ "toml 0.8.23",
  "tracing",
  "url",
  "uuid",
@@ -1534,6 +1538,7 @@ version = "0.1.0"
 dependencies = [
  "antre-common",
  "antre-config",
+ "antre-import-core",
  "antre-oauth",
  "antre-sessions",
  "dirs-next",

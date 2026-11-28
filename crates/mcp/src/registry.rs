@@ -8,7 +8,7 @@ use std::{
 use {
     secrecy::{ExposeSecret, Secret},
     serde::{Deserialize, Serialize},
-    tracing::{debug, info},
+    tracing::{debug, info, warn},
 };
 
 use crate::error::{Context, Result};
@@ -120,6 +120,16 @@ impl Default for McpServerConfig {
     }
 }
 
+/// On-disk shape. Imports from older releases wrote servers at the top level
+/// instead of under `[servers]`; those land in `stray`.
+#[derive(Deserialize)]
+struct RegistryFile {
+    #[serde(default)]
+    servers: HashMap<String, McpServerConfig>,
+    #[serde(flatten)]
+    stray: HashMap<String, serde_json::Value>,
+}
+
 /// Persisted registry of MCP server configurations.
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct McpRegistry {
@@ -136,32 +146,42 @@ impl McpRegistry {
         Self::default()
     }
 
-    /// Load from a JSON file, or return empty if the file doesn't exist.
+    /// Load `mcp-servers.toml`, or return empty if it doesn't exist. A legacy
+    /// `mcp-servers.json` next to it is converted once.
     pub fn load(path: &Path) -> Result<Self> {
-        if !path.exists() {
+        let file: Option<RegistryFile> = antre_config::human_file::load(path)
+            .map_err(|error| crate::error::Error::external("failed to load MCP registry", error))?;
+        let Some(file) = file else {
             debug!(path = %path.display(), "MCP registry file not found, using empty");
             return Ok(Self {
                 path: Some(path.to_path_buf()),
                 ..Default::default()
             });
+        };
+        let mut servers = file.servers;
+        for (name, value) in file.stray {
+            if servers.contains_key(&name) {
+                continue;
+            }
+            match serde_json::from_value::<McpServerConfig>(value) {
+                Ok(server) if !server.command.is_empty() || server.url.is_some() => {
+                    warn!(server = %name, "MCP server found outside [servers]; moving it there");
+                    servers.insert(name, server);
+                },
+                _ => debug!(key = %name, "ignoring unknown key in MCP registry"),
+            }
         }
-
-        let data = std::fs::read_to_string(path)
-            .with_context(|| format!("failed to read MCP registry: {}", path.display()))?;
-        let mut registry: Self = serde_json::from_str(&data)
-            .with_context(|| format!("failed to parse MCP registry: {}", path.display()))?;
-        registry.path = Some(path.to_path_buf());
-        Ok(registry)
+        Ok(Self {
+            servers,
+            path: Some(path.to_path_buf()),
+        })
     }
 
     /// Save to the registry file.
     pub fn save(&self) -> Result<()> {
         let path = self.path.as_ref().context("no path set for MCP registry")?;
-        let data = serde_json::to_string_pretty(self)?;
-        if let Some(parent) = path.parent() {
-            std::fs::create_dir_all(parent)?;
-        }
-        std::fs::write(path, data)?;
+        antre_config::human_file::save(path, self)
+            .map_err(|error| crate::error::Error::external("failed to save MCP registry", error))?;
         info!(path = %path.display(), "saved MCP registry");
         Ok(())
     }
@@ -314,14 +334,14 @@ mod tests {
 
     #[test]
     fn test_load_nonexistent_returns_empty() {
-        let reg = McpRegistry::load(Path::new("/nonexistent/path/mcp.json")).unwrap();
+        let reg = McpRegistry::load(Path::new("/nonexistent/path/mcp-servers.toml")).unwrap();
         assert!(reg.servers.is_empty());
     }
 
     #[test]
     fn test_load_and_save_roundtrip() {
         let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("mcp.json");
+        let path = dir.path().join("mcp-servers.toml");
 
         let mut reg = McpRegistry::load(&path).unwrap();
         reg.servers.insert("test".into(), McpServerConfig {
@@ -388,5 +408,50 @@ mod tests {
             .and_then(|oauth| oauth.client_secret.as_ref())
             .map(ExposeSecret::expose_secret);
         assert_eq!(secret.map(String::as_str), Some("secret"));
+    }
+
+    #[test]
+    fn legacy_json_is_migrated_and_stray_servers_are_kept() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("mcp-servers.toml");
+        std::fs::write(
+            dir.path().join("mcp-servers.json"),
+            r#"{
+                "servers": {"fs": {"command": "npx", "args": ["fs"], "env": {"TOKEN": "t"}}},
+                "imported": {"command": "uvx", "enabled": false},
+                "noise": 3
+            }"#,
+        )
+        .unwrap();
+
+        let mut reg = McpRegistry::load(&path).unwrap();
+        assert_eq!(reg.servers["fs"].env["TOKEN"].expose_secret(), "t");
+        assert!(!reg.servers["imported"].enabled);
+        assert!(!reg.servers.contains_key("noise"));
+        assert!(path.exists());
+        assert!(dir.path().join("mcp-servers.json.bak").exists());
+
+        reg.disable("fs").unwrap();
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert!(text.contains("[servers.imported]"), "{text}");
+        let reloaded = McpRegistry::load(&path).unwrap();
+        assert_eq!(reloaded.servers.len(), 2);
+        assert!(!reloaded.servers["fs"].enabled);
+    }
+
+    #[test]
+    fn saved_registry_is_toml() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("mcp-servers.toml");
+        let mut reg = McpRegistry::load(&path).unwrap();
+        reg.add("remote".into(), McpServerConfig {
+            transport: TransportType::StreamableHttp,
+            url: Some(Secret::new("https://example.com/mcp".into())),
+            ..Default::default()
+        })
+        .unwrap();
+        let text = std::fs::read_to_string(&path).unwrap();
+        let parsed: toml::Table = toml::from_str(&text).unwrap();
+        assert!(parsed["servers"]["remote"]["url"].as_str().is_some());
     }
 }

@@ -292,7 +292,7 @@ pub fn import(
 
     // MCP Servers
     if selection.mcp_servers {
-        let mcp_path = data_dir.join("mcp-servers.json");
+        let mcp_path = antre_config::human_file::mcp_servers_path(data_dir);
         report.add_category(mcp_servers::import_mcp_servers(detection, &mcp_path));
     }
 
@@ -813,7 +813,7 @@ mod tests {
 
         // Check specific imports
         assert!(config_dir.join("provider_keys.json").is_file());
-        assert!(data_dir.join("mcp-servers.json").is_file());
+        assert!(data_dir.join("mcp-servers.toml").is_file());
         assert!(data_dir.join("MEMORY.md").is_file());
         assert!(
             data_dir

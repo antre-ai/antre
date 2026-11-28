@@ -1038,7 +1038,7 @@ mod tests {
     #[tokio::test]
     async fn test_update_server_restarts_with_new_slot_during_restart() {
         let registry_dir = tempfile::tempdir().unwrap();
-        let registry_path = registry_dir.path().join("mcp-servers.json");
+        let registry_path = registry_dir.path().join("mcp-servers.toml");
         let mut registry = McpRegistry::load(&registry_path).unwrap();
         registry
             .servers

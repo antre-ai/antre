@@ -13,6 +13,7 @@
 - [Configuration](configuration.md)
   - [Upstream Proxy](upstream-proxy.md)
   - [Configuration Reference](configuration-reference.md)
+  - [Config Files and Formats](config-files.md)
 - [Local Validation](local-validation.md)
 - [End-to-End Testing](e2e-testing.md)
 

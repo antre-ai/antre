@@ -364,7 +364,7 @@ impl OnboardingService for GatewayOnboardingService {
             .ok_or_else(|| "no Claude Code installation found".to_string())?;
 
         let data_dir = antre_config::data_dir();
-        let mcp_path = data_dir.join("mcp-servers.json");
+        let mcp_path = antre_config::human_file::mcp_servers_path(&data_dir);
         let skills_dir = data_dir.join("skills");
 
         let import_mcp = params
@@ -454,7 +454,7 @@ impl OnboardingService for GatewayOnboardingService {
             .ok_or_else(|| "no Codex CLI installation found".to_string())?;
 
         let data_dir = antre_config::data_dir();
-        let mcp_path = data_dir.join("mcp-servers.json");
+        let mcp_path = antre_config::human_file::mcp_servers_path(&data_dir);
 
         let import_mcp = params
             .get("mcp_servers")

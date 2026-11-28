@@ -52,15 +52,26 @@ fn builtin_defaults() -> HashMap<String, OAuthConfig> {
     m
 }
 
-/// Path to the OAuth providers config file.
+/// Path to the OAuth providers config file. A legacy `oauth_providers.json`
+/// next to it is converted on first read.
 fn config_path() -> std::path::PathBuf {
-    antre_config_dir().join("oauth_providers.json")
+    antre_config_dir().join(antre_config::human_file::OAUTH_PROVIDERS_FILE)
+}
+
+fn file_overrides(path: &std::path::Path) -> HashMap<String, OAuthConfig> {
+    match antre_config::human_file::load(path) {
+        Ok(overrides) => overrides.unwrap_or_default(),
+        Err(error) => {
+            tracing::warn!(path = %path.display(), %error, "ignoring unreadable OAuth provider overrides");
+            HashMap::new()
+        },
+    }
 }
 
 /// Load the OAuth config for a provider.
 ///
 /// Priority:
-/// 1. User config file (`~/.config/antre/oauth_providers.json`)
+/// 1. User config file (`~/.config/antre/oauth_providers.toml`)
 /// 2. Environment variables (`ANTRE_OAUTH_{PROVIDER}_CLIENT_ID`, etc.)
 /// 3. Built-in defaults
 pub fn load_oauth_config(provider: &str) -> Option<OAuthConfig> {
@@ -68,11 +79,8 @@ pub fn load_oauth_config(provider: &str) -> Option<OAuthConfig> {
     let mut config = builtin_defaults().remove(provider)?;
 
     // Override from config file
-    if let Ok(data) = std::fs::read_to_string(config_path())
-        && let Ok(file_configs) = serde_json::from_str::<HashMap<String, OAuthConfig>>(&data)
-        && let Some(file_config) = file_configs.get(provider)
-    {
-        config = file_config.clone();
+    if let Some(file_config) = file_overrides(&config_path()).remove(provider) {
+        config = file_config;
     }
 
     // Override individual fields from env vars
@@ -105,6 +113,31 @@ pub fn callback_port(config: &OAuthConfig) -> u16 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn overrides_load_from_toml_and_migrate_from_json() {
+        let tmp = tempfile::tempdir().unwrap();
+        let path = tmp.path().join("oauth_providers.toml");
+        assert!(file_overrides(&path).is_empty());
+
+        std::fs::write(
+            tmp.path().join("oauth_providers.json"),
+            r#"{"custom":{"client_id":"id","auth_url":"https://a/auth","token_url":"https://a/token","redirect_uri":"http://localhost:1999/cb","scopes":["x"],"extra_auth_params":[["k","v"]],"device_flow":false}}"#,
+        )
+        .unwrap();
+        let custom = file_overrides(&path).remove("custom").unwrap();
+        assert_eq!(custom.client_id, "id");
+        assert_eq!(callback_port(&custom), 1999);
+        assert!(path.exists());
+        assert!(tmp.path().join("oauth_providers.json.bak").exists());
+        assert_eq!(file_overrides(&path)["custom"].extra_auth_params, vec![(
+            "k".to_string(),
+            "v".to_string()
+        )]);
+
+        std::fs::write(&path, "not toml [").unwrap();
+        assert!(file_overrides(&path).is_empty());
+    }
 
     #[test]
     fn load_github_copilot_config() {

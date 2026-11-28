@@ -13,6 +13,8 @@ mod agent_presets;
 mod delivery;
 #[path = "validate/learning.rs"]
 mod learning;
+#[path = "validate/legacy_files.rs"]
+mod legacy_files;
 #[path = "validate/schema_map.rs"]
 mod schema_map;
 #[path = "validate/semantic.rs"]
@@ -93,13 +95,19 @@ pub fn validate(path: Option<&Path>) -> ValidationResult {
         };
     };
 
-    match std::fs::read_to_string(actual_path) {
-        Ok(content) => {
+    match read_as_toml(actual_path) {
+        Ok((content, deprecated)) => {
             let mut result = validate_toml_str(&content);
             result.config_path = Some(actual_path.clone());
+            result.diagnostics.extend(deprecated);
             semantic::check_file_references(&content, actual_path, &mut result.diagnostics);
             check_shadowed_defaults(&content, &mut result.diagnostics);
             check_defaults_toml_health(&mut result.diagnostics);
+            legacy_files::check_legacy_files(
+                crate::loader::config_dir().as_deref(),
+                &crate::loader::data_dir(),
+                &mut result.diagnostics,
+            );
             result
         },
         Err(e) => ValidationResult {
@@ -111,6 +119,20 @@ pub fn validate(path: Option<&Path>) -> ValidationResult {
             }],
             config_path: Some(actual_path.clone()),
         },
+    }
+}
+
+/// Read a config file as TOML text. A YAML or JSON file is converted in
+/// memory and reported as deprecated.
+fn read_as_toml(path: &Path) -> std::io::Result<(String, Option<Diagnostic>)> {
+    let raw = std::fs::read_to_string(path)?;
+    if crate::loader::is_toml(path) {
+        return Ok((raw, None));
+    }
+    let deprecated = legacy_files::deprecated_config_format(path);
+    match crate::loader::config_to_toml(&raw, path) {
+        Ok(converted) => Ok((converted, Some(deprecated))),
+        Err(error) => Err(std::io::Error::other(error.to_string())),
     }
 }
 

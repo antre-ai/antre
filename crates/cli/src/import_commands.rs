@@ -387,7 +387,7 @@ fn import_claude_all(
             println!("Importing from Claude Code ...");
         }
 
-        let mcp_path = data_dir.join("mcp-servers.json");
+        let mcp_path = antre_config::human_file::mcp_servers_path(data_dir);
         let skills_dir = data_dir.join("skills");
 
         let categories = vec![
@@ -554,7 +554,7 @@ fn import_claude_select(
 
         let cats: Vec<String> = categories.iter().map(|c| c.trim().to_lowercase()).collect();
 
-        let mcp_path = data_dir.join("mcp-servers.json");
+        let mcp_path = antre_config::human_file::mcp_servers_path(data_dir);
         let skills_dir = data_dir.join("skills");
 
         let mut reports = Vec::new();

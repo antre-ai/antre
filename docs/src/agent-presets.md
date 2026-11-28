@@ -185,7 +185,8 @@ For direct chat / channel turns, model choice is:
 
 ## Markdown Agent Definitions
 
-Presets can also be defined as markdown files with YAML frontmatter, discovered from:
+Presets can also be defined as markdown files with TOML frontmatter between
+`+++` lines, discovered from:
 
 - `~/.antre/agents/*.md` (user-global)
 - `.antre/agents/*.md` (project-local)
@@ -207,15 +208,15 @@ TOML preset wins over the markdown file.
 Example `~/.antre/agents/reviewer.md`:
 
 ```markdown
----
-name: reviewer
-tools: Read, Grep, Glob
-model: sonnet
-emoji: 🔍
-theme: focused and efficient
-max_iterations: 20
-timeout_secs: 60
----
++++
+name = "reviewer"
+tools = "Read, Grep, Glob"
+model = "sonnet"
+emoji = "🔍"
+theme = "focused and efficient"
+max_iterations = 20
+timeout_secs = 60
++++
 You are a code reviewer. Focus on correctness and security.
 ```
 
@@ -224,3 +225,7 @@ Frontmatter fields: `name` (required), `tools`, `deny_tools`, `model`, `emoji`,
 `reasoning_effort`, `mcp_allow_servers`, `mcp_deny_servers`, `sandbox_mode`,
 `skills_allow`, and `skills_deny`.
 The markdown body becomes `system_prompt_suffix`.
+
+YAML frontmatter between `---` lines still loads but is deprecated:
+user-global files are converted to TOML once, project-local files only log a
+warning. See [Config Files and Formats](config-files.md#moving-from-older-formats).

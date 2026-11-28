@@ -334,7 +334,7 @@ Both platforms apply the same deny-by-default policy:
 
 Some paths stay denied even inside an allowed root: Antre secrets in the
 data directory (`credentials.json`, `provider_keys.json`, OAuth token files,
-`mcp-servers.json`, `antre.toml`, `.env`, `logs/`, `browser/`, and every
+`mcp-servers.toml` (and its legacy `.json`), `antre.toml`, `.env`, `logs/`, `browser/`, and every
 `*.db`/`*.sqlite` file with its WAL and journal), the config directory, and
 credential stores under `$HOME` (`.ssh`, `.gnupg`, `.aws`, `.azure`, `.kube`,
 `.docker`, `.netrc`, `.npmrc`, `.pypirc`, `.git-credentials`,

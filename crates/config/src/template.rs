@@ -683,6 +683,8 @@ loopback_http = true                # Plain HTTP on loopback binds: http://local
 # ══════════════════════════════════════════════════════════════════════════════
 # Model Context Protocol servers provide additional tools and capabilities.
 # See https://modelcontextprotocol.io for available servers.
+# Servers added from the web UI or `antre import` live in
+# ~/.antre/mcp-servers.toml under [servers.<name>], with the same fields.
 
 # [mcp]
 # request_timeout_secs = 30         # Default timeout for MCP requests

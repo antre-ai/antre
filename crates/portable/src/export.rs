@@ -147,7 +147,7 @@ pub(crate) async fn export_archive_from_dirs<W: Write>(
     add_config_file(
         &mut builder,
         config_dir,
-        "mcp-servers.json",
+        antre_config::human_file::MCP_SERVERS_FILE,
         &prefix,
         &mut inventory,
     )?;
