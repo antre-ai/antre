@@ -176,11 +176,21 @@ pub struct ToolApprovalRequest {
     pub session_key: Option<String>,
 }
 
+/// The user's answer to a tool approval request.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ToolApproval {
+    Denied,
+    /// Run this call only.
+    Once,
+    /// Run this call, and later calls of the same tool when the server's tier
+    /// remembers approvals.
+    Always,
+}
+
 /// Asks the user whether a tool call may run.
 #[async_trait]
 pub trait McpToolApprover: Send + Sync {
-    /// `Ok(true)` runs the call; `Ok(false)` refuses it.
-    async fn approve(&self, request: ToolApprovalRequest) -> Result<bool>;
+    async fn approve(&self, request: ToolApprovalRequest) -> Result<ToolApproval>;
 }
 
 /// Shared, replaceable tool approver. Empty means calls that need approval

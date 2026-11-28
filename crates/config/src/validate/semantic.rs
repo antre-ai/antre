@@ -537,6 +537,7 @@ pub(super) fn check_semantic_warnings(config: &AntreConfig, diagnostics: &mut Ve
         }
 
         check_mcp_sampling(name.as_str(), server, diagnostics);
+        check_mcp_always_allow(name.as_str(), server, diagnostics);
 
         if !server.transport.is_empty()
             && !matches!(

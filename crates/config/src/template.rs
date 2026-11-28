@@ -719,7 +719,14 @@ loopback_http = true                # Plain HTTP on loopback binds: http://local
 # args = ["-y", "@package/name"]    # Command arguments
 # env = {{ KEY = "value" }}           # Environment variables
 # transport = "stdio"               # "stdio" | "sse" | "streamable-http"
-# trust = "trusted"                 # "trusted" | "ask" (approve each call) | "untrusted"
+# Tool approval policy:
+#   "read-only" (default) read-only tools run, others ask; "always allow" is remembered per tool
+#   "remember"            every tool asks until "always allow" is chosen for it
+#   "ask"                 every call asks, nothing is remembered
+#   "trusted"             allow everything
+#   "untrusted"           every call asks, results flagged, no sampling/elicitation/roots
+# trust = "read-only"
+# always_allow = ["search"]         # Tools approved with "always allow" (filled in for you)
 
 # [mcp.servers.server-name.sampling] # Let the server ask the session's model
 # enabled = false

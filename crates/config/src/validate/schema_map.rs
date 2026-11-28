@@ -286,6 +286,7 @@ pub(super) fn build_schema_map() -> KnownKeys {
             ("oauth", mcp_oauth_override()),
             ("display_name", Leaf),
             ("trust", Leaf),
+            ("always_allow", Leaf),
             (
                 "sampling",
                 Struct(HashMap::from([

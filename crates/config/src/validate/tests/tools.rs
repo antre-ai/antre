@@ -509,6 +509,67 @@ trust = "untrusted"
 }
 
 #[test]
+fn mcp_approval_policies_parse_and_always_allow_is_known() {
+    for trust in [
+        "read-only",
+        "read_only",
+        "remember",
+        "ask",
+        "trusted",
+        "untrusted",
+    ] {
+        let toml = format!(
+            "[mcp.servers.notes]\ncommand = \"npx\"\ntrust = \"{trust}\"\nalways_allow = [\"search\"]\n"
+        );
+        let result = validate_toml_str(&toml);
+        assert!(
+            !result
+                .diagnostics
+                .iter()
+                .any(|d| d.severity == Severity::Error || d.category == "unknown-field"),
+            "{trust}: {:?}",
+            result.diagnostics
+        );
+    }
+    let invalid = validate_toml_str("[mcp.servers.notes]\ncommand = \"npx\"\ntrust = \"maybe\"\n");
+    assert!(
+        invalid
+            .diagnostics
+            .iter()
+            .any(|d| d.severity == Severity::Error),
+        "{:?}",
+        invalid.diagnostics
+    );
+}
+
+#[test]
+fn mcp_always_allow_warns_when_the_tier_does_not_remember() {
+    let paths_for = |trust: &str| -> Vec<String> {
+        let toml = format!(
+            "[mcp.servers.notes]\ncommand = \"npx\"\ntrust = \"{trust}\"\nalways_allow = [\"search\"]\n"
+        );
+        validate_toml_str(&toml)
+            .diagnostics
+            .into_iter()
+            .filter(|d| d.severity == Severity::Warning)
+            .map(|d| d.path)
+            .collect()
+    };
+    for trust in ["ask", "trusted", "untrusted"] {
+        assert!(
+            paths_for(trust).contains(&"mcp.servers.notes.always_allow".to_string()),
+            "{trust}"
+        );
+    }
+    for trust in ["read-only", "remember"] {
+        assert!(
+            !paths_for(trust).contains(&"mcp.servers.notes.always_allow".to_string()),
+            "{trust}"
+        );
+    }
+}
+
+#[test]
 fn memory_reranker_keys_are_known_and_custom_needs_a_base_url() {
     let toml = r#"
 [memory]

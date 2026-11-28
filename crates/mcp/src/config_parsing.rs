@@ -175,9 +175,26 @@ pub fn parse_server_config(
 
     let trust = match params.get("trust") {
         Some(value) if !value.is_null() => serde_json::from_value(value.clone()).map_err(|_| {
-            Error::message("invalid 'trust' parameter; expected trusted, ask or untrusted")
+            Error::message(
+                "invalid 'trust' parameter; expected read-only, remember, ask, trusted or untrusted",
+            )
         })?,
         _ => existing.map(|cfg| cfg.trust).unwrap_or_default(),
+    };
+
+    let always_allow = match params.get("always_allow") {
+        Some(value) if !value.is_null() => {
+            let mut tools: Vec<String> = serde_json::from_value(value.clone()).map_err(|_| {
+                Error::message("invalid 'always_allow' parameter; expected a list of tool names")
+            })?;
+            tools.retain(|tool| !tool.trim().is_empty());
+            tools.sort();
+            tools.dedup();
+            tools
+        },
+        _ => existing
+            .map(|cfg| cfg.always_allow.clone())
+            .unwrap_or_default(),
     };
 
     let sampling = match params.get("sampling") {
@@ -205,6 +222,7 @@ pub fn parse_server_config(
         oauth,
         display_name,
         trust,
+        always_allow,
         sampling,
     })
 }
@@ -233,6 +251,7 @@ impl From<&antre_config::schema::McpServerEntry> for McpServerConfig {
             }),
             display_name: entry.display_name.clone(),
             trust: entry.trust,
+            always_allow: entry.always_allow.clone(),
             sampling: entry.sampling.clone(),
         }
     }
@@ -382,6 +401,7 @@ mod tests {
             oauth: None,
             display_name: Some("My Server".to_string()),
             trust: Default::default(),
+            always_allow: Vec::new(),
             sampling: Default::default(),
         };
 
@@ -427,6 +447,7 @@ mod tests {
             }),
             display_name: None,
             trust: Default::default(),
+            always_allow: Vec::new(),
             sampling: Default::default(),
         };
 
@@ -499,6 +520,7 @@ mod tests {
             oauth: None,
             display_name: None,
             trust: Default::default(),
+            always_allow: Vec::new(),
             sampling: Default::default(),
         };
 
@@ -544,6 +566,7 @@ mod tests {
             oauth: None,
             display_name: None,
             trust: Default::default(),
+            always_allow: Vec::new(),
             sampling: Default::default(),
         };
 
@@ -595,6 +618,7 @@ mod tests {
             oauth: None,
             display_name: None,
             trust: Default::default(),
+            always_allow: Vec::new(),
             sampling: Default::default(),
         };
 
@@ -649,6 +673,7 @@ mod tests {
             oauth: None,
             display_name: None,
             trust: Default::default(),
+            always_allow: Vec::new(),
             sampling: Default::default(),
         };
 
@@ -692,6 +717,7 @@ mod tests {
             oauth: None,
             display_name: None,
             trust: Default::default(),
+            always_allow: Vec::new(),
             sampling: Default::default(),
         };
 

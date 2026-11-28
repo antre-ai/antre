@@ -79,9 +79,13 @@ pub struct McpServerConfig {
     /// Custom display name for the server (shown in UI instead of technical ID).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub display_name: Option<String>,
-    /// Trust tier gating tool approval, sampling, elicitation and roots.
+    /// Trust tier: the tool approval policy, and gating of sampling,
+    /// elicitation and roots.
     #[serde(default)]
     pub trust: McpTrustTier,
+    /// Tools approved with "always allow" (names as the server lists them).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub always_allow: Vec<String>,
     /// Sampling permission and spend limits.
     #[serde(default)]
     pub sampling: McpSamplingConfig,
@@ -115,6 +119,7 @@ impl Default for McpServerConfig {
             oauth: None,
             display_name: None,
             trust: McpTrustTier::default(),
+            always_allow: Vec::new(),
             sampling: McpSamplingConfig::default(),
         }
     }

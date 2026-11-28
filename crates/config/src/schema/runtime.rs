@@ -176,24 +176,60 @@ fn default_mcp_elicitation_timeout_secs() -> u64 {
     300
 }
 
-/// How much an MCP server is trusted.
+/// How much an MCP server is trusted: its tool approval policy, plus what it
+/// may ask of the host.
 ///
 /// The tier gates tool calls (approval), sampling, elicitation and the roots
 /// a server can see. See `docs/src/mcp.md` for the full matrix.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Default)]
 #[serde(rename_all = "lowercase")]
 pub enum McpTrustTier {
-    /// Tools run without approval; sampling runs without approval when enabled.
-    #[default]
+    /// Allow everything: tools run without approval; sampling runs without
+    /// approval when enabled.
     Trusted,
-    /// Every tool call and sampling request needs user approval.
+    /// Tools the server marks read-only (`readOnlyHint`) run without asking;
+    /// the others ask, and "always allow" is remembered per tool.
+    #[default]
+    #[serde(rename = "read-only", alias = "read_only", alias = "readonly")]
+    ReadOnly,
+    /// Every tool asks until "always allow" is chosen for it.
+    Remember,
+    /// Every tool call asks; nothing is remembered.
     Ask,
-    /// Every tool call needs approval, results are marked untrusted, and the
-    /// server gets no roots, sampling or elicitation.
+    /// Every tool call asks, results are marked untrusted, and the server gets
+    /// no roots, sampling or elicitation.
     Untrusted,
 }
 
 impl McpTrustTier {
+    /// Every tier, in the order the settings UI lists them.
+    pub const ALL: [Self; 5] = [
+        Self::ReadOnly,
+        Self::Remember,
+        Self::Ask,
+        Self::Trusted,
+        Self::Untrusted,
+    ];
+
+    /// Whether a call of a tool runs without asking, given whether the server
+    /// marks it read-only and whether the user chose "always allow" for it.
+    #[must_use]
+    pub fn allows_without_asking(self, read_only: bool, always_allowed: bool) -> bool {
+        match self {
+            Self::Trusted => true,
+            Self::ReadOnly => read_only || always_allowed,
+            Self::Remember => always_allowed,
+            Self::Ask | Self::Untrusted => false,
+        }
+    }
+
+    /// Whether "always allow" answers are remembered per tool.
+    #[must_use]
+    pub fn remembers_approvals(self) -> bool {
+        matches!(self, Self::ReadOnly | Self::Remember)
+    }
+
+    /// Whether any tool call can need approval under this tier.
     #[must_use]
     pub fn requires_tool_approval(self) -> bool {
         !matches!(self, Self::Trusted)
@@ -203,6 +239,8 @@ impl McpTrustTier {
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Trusted => "trusted",
+            Self::ReadOnly => "read-only",
+            Self::Remember => "remember",
             Self::Ask => "ask",
             Self::Untrusted => "untrusted",
         }
@@ -284,9 +322,14 @@ pub struct McpServerEntry {
     /// Custom display name for the server (shown in UI instead of technical ID).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub display_name: Option<String>,
-    /// Trust tier: "trusted" (default), "ask" or "untrusted".
+    /// Tool approval policy and trust tier: "read-only" (default),
+    /// "remember", "ask", "trusted" or "untrusted".
     #[serde(default)]
     pub trust: McpTrustTier,
+    /// Tools (names as the server lists them) approved with "always allow".
+    /// Used by the "read-only" and "remember" tiers.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub always_allow: Vec<String>,
     /// Sampling (`sampling/createMessage`) permission and spend limits.
     #[serde(default)]
     pub sampling: McpSamplingConfig,

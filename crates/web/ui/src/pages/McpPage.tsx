@@ -8,6 +8,7 @@ import { onEvent } from "../events";
 import { sendRpc } from "../helpers";
 import { updateNavCount } from "../nav-counts";
 import { ConfirmDialog, requestConfirm } from "../ui";
+import { ApprovalPolicy, policyLabel } from "./mcp/ApprovalPolicy";
 
 // ── Types ────────────────────────────────────────────────────
 
@@ -31,11 +32,14 @@ interface McpServer {
 	auth_state?: string;
 	request_timeout_secs?: number | null;
 	configured_request_timeout_secs?: number;
+	trust?: string;
+	always_allow?: string[];
 }
 
 interface McpTool {
 	name: string;
 	description?: string;
+	annotations?: { readOnlyHint?: boolean };
 }
 interface ToastItem {
 	id: number;
@@ -834,6 +838,9 @@ function ServerCard({ server }: { server: McpServer }): VNode {
 					<span className="text-xs text-[var(--muted)]">
 						{server.tool_count} tool{server.tool_count === 1 ? "" : "s"}
 					</span>
+					<span className="text-[0.62rem] px-1.5 py-px rounded-full bg-[var(--surface2)] text-[var(--muted)] font-medium">
+						{policyLabel(server.trust)}
+					</span>
 					{needsReauth && (
 						<span className="text-[0.62rem] px-1.5 py-px rounded-full bg-state-error text-ground font-medium">
 							{server.auth_state === "failed" ? "Auth failed" : "OAuth required"}
@@ -1062,6 +1069,15 @@ function ServerCard({ server }: { server: McpServer }): VNode {
 			)}
 			{expanded.value && (
 				<div className="skills-repo-detail" style={{ display: "block" }}>
+					<ApprovalPolicy
+						serverName={server.name}
+						trust={server.trust}
+						alwaysAllow={server.always_allow || []}
+						onSaved={(message, ok) => {
+							showToast(message, ok ? "success" : "error");
+							void refreshServers();
+						}}
+					/>
 					{isSse ? (
 						<div>
 							<div className="flex items-center gap-1.5 py-1.5 text-xs text-[var(--muted)]">
@@ -1096,6 +1112,11 @@ function ServerCard({ server }: { server: McpServer }): VNode {
 										<span className="font-mono text-sm font-medium text-[var(--text-strong)] whitespace-nowrap">
 											{t.name}
 										</span>
+										{t.annotations?.readOnlyHint && (
+											<span className="text-[0.62rem] px-1.5 py-px rounded-full bg-[var(--surface2)] text-[var(--muted)] font-medium">
+												read-only
+											</span>
+										)}
 										{t.description && (
 											<span className="text-[var(--muted)] text-xs overflow-hidden text-ellipsis whitespace-nowrap">
 												{t.description}

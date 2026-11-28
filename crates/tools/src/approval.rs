@@ -493,6 +493,9 @@ struct PendingApproval {
     session_key: Option<String>,
     expires_at_ms: u64,
     tx: oneshot::Sender<ApprovalDecision>,
+    /// "Always allow" adds `command` to the approved commands. False for
+    /// requests whose caller remembers the answer itself (MCP tools).
+    remember_command: bool,
 }
 
 /// Serializable summary of a pending approval request.
@@ -525,6 +528,9 @@ pub struct ApprovalManager {
     /// JSON file holding "always allow" commands across restarts.
     approved_commands_path: Option<PathBuf>,
     auto_reviewer: std::sync::OnceLock<Arc<dyn AutoReviewer>>,
+    /// Ids of external requests answered with "always allow", until their
+    /// caller collects them with [`Self::take_always`].
+    always_answers: Arc<RwLock<HashSet<String>>>,
 }
 
 /// What the auto mode decided before a human is asked.
@@ -548,6 +554,7 @@ impl Default for ApprovalManager {
             approved_commands: Arc::new(RwLock::new(HashSet::new())),
             approved_commands_path: None,
             auto_reviewer: std::sync::OnceLock::new(),
+            always_answers: Arc::new(RwLock::new(HashSet::new())),
         }
     }
 }
@@ -823,6 +830,36 @@ impl ApprovalManager {
         session_key: Option<&str>,
         reason: Option<String>,
     ) -> (String, oneshot::Receiver<ApprovalDecision>) {
+        self.create_request_inner(command, session_key, reason, true)
+            .await
+    }
+
+    /// Register a request whose "always allow" answer the caller remembers
+    /// itself: the description is not added to the approved commands, and
+    /// [`Self::take_always`] tells whether "always allow" was chosen.
+    pub async fn create_external_request(
+        &self,
+        description: &str,
+        session_key: Option<&str>,
+        reason: Option<String>,
+    ) -> (String, oneshot::Receiver<ApprovalDecision>) {
+        self.create_request_inner(description, session_key, reason, false)
+            .await
+    }
+
+    /// Whether the external request `id` was approved with "always allow".
+    /// Answers once per request.
+    pub async fn take_always(&self, id: &str) -> bool {
+        self.always_answers.write().await.remove(id)
+    }
+
+    async fn create_request_inner(
+        &self,
+        command: &str,
+        session_key: Option<&str>,
+        reason: Option<String>,
+        remember_command: bool,
+    ) -> (String, oneshot::Receiver<ApprovalDecision>) {
         let id = uuid::Uuid::new_v4().to_string();
         let (tx, rx) = oneshot::channel();
         let timeout_ms = u64::try_from(self.timeout.as_millis()).unwrap_or(u64::MAX);
@@ -835,6 +872,7 @@ impl ApprovalManager {
                 session_key: session_key.map(str::to_string),
                 expires_at_ms: now_epoch_ms().saturating_add(timeout_ms),
                 tx,
+                remember_command,
             });
         debug!(id = %id, command, session_key, "approval request created");
         (id, rx)
@@ -844,7 +882,12 @@ impl ApprovalManager {
     pub async fn resolve(&self, id: &str, decision: ApprovalDecision, command: Option<&str>) {
         let removed = self.pending.write().await.remove(id);
         if let Some(pending) = removed {
-            if decision == ApprovalDecision::Approved && command.is_some() {
+            if decision == ApprovalDecision::Approved
+                && command.is_some()
+                && !pending.remember_command
+            {
+                self.always_answers.write().await.insert(id.to_string());
+            } else if decision == ApprovalDecision::Approved && command.is_some() {
                 let inserted = self
                     .approved_commands
                     .write()
@@ -1489,5 +1532,34 @@ EOF\n";
     }
 
     mod auto_review;
+
+    #[tokio::test]
+    async fn external_always_answers_are_reported_not_stored_as_commands() {
+        let manager = ApprovalManager::default();
+        let (id, rx) = manager
+            .create_external_request("MCP tool srv/write {}", None, None)
+            .await;
+        manager
+            .resolve(
+                &id,
+                ApprovalDecision::Approved,
+                Some("MCP tool srv/write {}"),
+            )
+            .await;
+        assert_eq!(rx.await.unwrap(), ApprovalDecision::Approved);
+        assert!(manager.take_always(&id).await);
+        assert!(!manager.take_always(&id).await);
+        assert!(manager.approved_commands().await.is_empty());
+
+        let (once, rx) = manager
+            .create_external_request("MCP tool srv/write {}", None, None)
+            .await;
+        manager
+            .resolve(&once, ApprovalDecision::Approved, None)
+            .await;
+        assert_eq!(rx.await.unwrap(), ApprovalDecision::Approved);
+        assert!(!manager.take_always(&once).await);
+    }
+
     mod env_prefix;
 }

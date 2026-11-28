@@ -219,7 +219,10 @@ pub(super) fn check_mcp_sampling(
                 "sampling is never allowed for untrusted MCP servers; this setting has no effect"
                     .into(),
         }),
-        crate::schema::McpTrustTier::Trusted | crate::schema::McpTrustTier::Ask => {},
+        crate::schema::McpTrustTier::Trusted
+        | crate::schema::McpTrustTier::ReadOnly
+        | crate::schema::McpTrustTier::Remember
+        | crate::schema::McpTrustTier::Ask => {},
     }
     let zero_limits = [
         (
@@ -242,4 +245,24 @@ pub(super) fn check_mcp_sampling(
             });
         }
     }
+}
+
+/// `always_allow` only counts for tiers that remember approvals.
+pub(super) fn check_mcp_always_allow(
+    name: &str,
+    server: &crate::schema::McpServerEntry,
+    diagnostics: &mut Vec<Diagnostic>,
+) {
+    if server.always_allow.is_empty() || server.trust.remembers_approvals() {
+        return;
+    }
+    diagnostics.push(Diagnostic {
+        severity: Severity::Warning,
+        category: "invalid-value",
+        path: format!("mcp.servers.{name}.always_allow"),
+        message: format!(
+            "always_allow has no effect with trust = \"{}\"; use \"read-only\" or \"remember\"",
+            server.trust
+        ),
+    });
 }

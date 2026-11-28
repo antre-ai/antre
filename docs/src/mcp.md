@@ -261,24 +261,50 @@ triggered it (or `model`, or the first configured provider). Output stops at
 the request's token cap. Counters are per chat session and kept in memory.
 Each completed request broadcasts `mcp.sampling.completed`.
 
-### Trust tiers
+### Tool approval and trust tiers
 
-| | `trusted` (default) | `ask` | `untrusted` |
+Each server has a `trust` setting that decides when its tools ask for
+approval, and what else the server may do. Set it in **Settings → MCP**
+(open a server and pick a card under *Tool approval*) or in the config:
+
+| `trust` | Tool calls |
+|---|---|
+| `read-only` (default) | Tools the server marks read-only (`readOnlyHint`) run directly. Others ask; **Always allow** is remembered for that tool |
+| `remember` | Every tool asks until you choose **Always allow** for it |
+| `ask` | Every call asks; **Always allow** counts as this call only |
+| `trusted` | Every tool runs directly ("allow everything") |
+| `untrusted` | Every call asks, results are flagged, and the server loses sampling, elicitation and roots |
+
+| | `read-only`, `remember`, `ask` | `trusted` | `untrusted` |
 |---|---|---|---|
-| Tool calls | run directly | user approves each call | user approves each call |
 | Tool results | as returned | as returned | wrapped as untrusted data |
-| Sampling | if enabled | if enabled, approved per request | never |
+| Sampling | if enabled, approved per request | if enabled | never |
 | Elicitation | yes | yes | declined |
 | Roots | workspace + projects | workspace + projects | none |
 
 ```toml
+[mcp.servers.notes]
+trust = "read-only"
+always_allow = ["search"]   # filled in when you choose "Always allow"
+
 [mcp.servers.web-scraper]
 trust = "untrusted"
 ```
 
+`readOnlyHint` is a claim made by the server, not something Antre can check.
+For a server you do not control, use `remember`, `ask` or `untrusted`.
+
+Tools approved with **Always allow** are listed under the server in Settings →
+MCP, where **×** makes a tool ask again. They are stored in `always_allow` in
+`mcp-servers.json`. Servers defined in `antre.toml` are written to that file
+the next time it is saved (remembering a tool saves it), and from then on that
+copy wins over `antre.toml`.
+
 Approvals go through the same flow as shell command approvals: the web UI
 shows them, and channel users get `/approve N` / `/deny N`. With no approval
-flow available a call that needs approval is refused.
+flow available a call that needs approval is refused. That includes cron jobs
+and other runs with nobody watching, so give servers used there `trusted`, or
+remember their tools first.
 
 ### Many servers: deferred tool schemas
 
@@ -482,7 +508,7 @@ MCP servers run with the same permissions as Antre. Only use servers from truste
 - **Use environment variables** for secrets
 - **Prefer placeholders** in remote URLs and headers (`$NAME` / `${NAME}`) instead of hardcoding secrets repeatedly
 - **Network isolation** — run untrusted servers in containers
-- **Set a trust tier** — `trust = "ask"` or `"untrusted"` for servers you do not control
+- **Set a trust tier** — `trust = "remember"`, `"ask"` or `"untrusted"` for servers you do not control
 
 ## Troubleshooting
 

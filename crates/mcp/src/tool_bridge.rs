@@ -8,7 +8,7 @@ use {
     crate::{
         client_slot::ClientSlot,
         error::{Error, Result},
-        host::{HostContext, ToolApprovalRequest, TrustTier},
+        host::{HostContext, ToolApproval, ToolApprovalRequest, TrustTier},
         sampling::CallContext,
         traits::McpClientTrait,
         types::{McpToolDef, ToolContent},
@@ -53,8 +53,16 @@ pub struct McpToolBridge {
     input_schema: serde_json::Value,
     client_slot: Arc<ClientSlot>,
     trust: TrustTier,
+    /// The server marks this tool read-only (`readOnlyHint`).
+    read_only: bool,
+    /// Tools of this server approved with "always allow", shared with the
+    /// manager so a new answer applies to every bridge at once.
+    always_allow: AlwaysAllowSet,
     host: Option<HostContext>,
 }
+
+/// Tool names a server's user approved with "always allow".
+pub type AlwaysAllowSet = Arc<std::sync::RwLock<std::collections::HashSet<String>>>;
 
 impl McpToolBridge {
     /// Create a bridge for a single MCP tool.
@@ -86,6 +94,8 @@ impl McpToolBridge {
             input_schema: tool_def.input_schema.clone(),
             client_slot,
             trust: TrustTier::default(),
+            read_only: tool_def.is_read_only(),
+            always_allow: AlwaysAllowSet::default(),
             host: None,
         }
     }
@@ -119,6 +129,26 @@ impl McpToolBridge {
     pub fn with_trust(mut self, trust: TrustTier) -> Self {
         self.trust = trust;
         self
+    }
+
+    /// Share the server's "always allow" set with this bridge.
+    #[must_use]
+    pub fn with_always_allow(mut self, always_allow: AlwaysAllowSet) -> Self {
+        self.always_allow = always_allow;
+        self
+    }
+
+    /// Whether a call needs the user's approval under the server's tier.
+    #[must_use]
+    pub fn needs_approval(&self) -> bool {
+        let always_allowed = self
+            .always_allow
+            .read()
+            .unwrap_or_else(|error| error.into_inner())
+            .contains(&self.original_name);
+        !self
+            .trust
+            .allows_without_asking(self.read_only, always_allowed)
     }
 
     /// Attach the host context: server requests made during a call are
@@ -176,7 +206,7 @@ impl McpAgentTool for McpToolBridge {
             .get("_session_key")
             .and_then(|v| v.as_str())
             .map(str::to_string);
-        if self.trust.requires_tool_approval() {
+        if self.needs_approval() {
             self.require_approval(&params, session_key.clone()).await?;
         }
         let _call_context = self.host.as_ref().map(|host| {
@@ -225,13 +255,22 @@ impl McpToolBridge {
             arguments,
             session_key,
         };
-        if approver.approve(request).await? {
-            return Ok(());
+        match approver.approve(request).await? {
+            ToolApproval::Denied => Err(Error::message(format!(
+                "MCP tool '{}' was not approved",
+                self.prefixed_name
+            ))),
+            ToolApproval::Once => Ok(()),
+            ToolApproval::Always => {
+                if self.trust.remembers_approvals() {
+                    self.always_allow
+                        .write()
+                        .unwrap_or_else(|error| error.into_inner())
+                        .insert(self.original_name.clone());
+                }
+                Ok(())
+            },
         }
-        Err(Error::message(format!(
-            "MCP tool '{}' was not approved",
-            self.prefixed_name
-        )))
     }
 
     async fn call(&self, params: serde_json::Value) -> Result<serde_json::Value> {
@@ -400,7 +439,7 @@ mod tests {
             input_schema: serde_json::json!({"type": "object"}),
             ..Default::default()
         };
-        let bridge = McpToolBridge::new("fs", &tool_def, client);
+        let bridge = McpToolBridge::new("fs", &tool_def, client).with_trust(TrustTier::Trusted);
 
         let params = serde_json::json!({
             "path": "/tmp/test.txt",
@@ -445,7 +484,7 @@ mod tests {
             input_schema: serde_json::json!({"type": "string"}),
             ..Default::default()
         };
-        let bridge = McpToolBridge::new("test", &tool_def, client);
+        let bridge = McpToolBridge::new("test", &tool_def, client).with_trust(TrustTier::Trusted);
 
         let params = serde_json::json!("hello");
         let result = bridge.execute(params).await;
@@ -469,7 +508,8 @@ mod tests {
             input_schema: serde_json::json!({"type": "object"}),
             ..Default::default()
         };
-        let bridge = McpToolBridge::new("todoist", &tool_def, client);
+        let bridge =
+            McpToolBridge::new("todoist", &tool_def, client).with_trust(TrustTier::Trusted);
 
         // Simulate what the LLM sends when optional fields are nullable:
         // real values for used fields, null for unused optional fields.
@@ -517,7 +557,7 @@ mod tests {
             input_schema: serde_json::json!({"type": "object"}),
             ..Default::default()
         };
-        let bridge = McpToolBridge::new("svc", &tool_def, client);
+        let bridge = McpToolBridge::new("svc", &tool_def, client).with_trust(TrustTier::Trusted);
 
         let params = serde_json::json!({
             "tasks": [
@@ -566,7 +606,8 @@ mod tests {
             input_schema: serde_json::json!({"type": "object"}),
             ..Default::default()
         };
-        let bridge = McpToolBridge::from_slot_tool("search", &tool_def, Arc::clone(&slot));
+        let bridge = McpToolBridge::from_slot_tool("search", &tool_def, Arc::clone(&slot))
+            .with_trust(TrustTier::Trusted);
 
         let replacement_received = Arc::new(tokio::sync::Mutex::new(None));
         let replacement: Arc<RwLock<dyn McpClientTrait>> = Arc::new(RwLock::new(MockMcpClient {
@@ -595,7 +636,8 @@ mod tests {
             input_schema: serde_json::json!({"type": "object"}),
             ..Default::default()
         };
-        let bridge = McpToolBridge::from_slot_tool("search", &tool_def, Arc::clone(&old_slot));
+        let bridge = McpToolBridge::from_slot_tool("search", &tool_def, Arc::clone(&old_slot))
+            .with_trust(TrustTier::Trusted);
 
         let _ = old_slot.take().await;
         let replacement_received = Arc::new(tokio::sync::Mutex::new(None));
@@ -615,13 +657,13 @@ mod tests {
     }
 
     struct FixedApprover {
-        answer: bool,
+        answer: ToolApproval,
         seen: std::sync::Mutex<Vec<crate::host::ToolApprovalRequest>>,
     }
 
     #[async_trait]
     impl crate::host::McpToolApprover for FixedApprover {
-        async fn approve(&self, request: crate::host::ToolApprovalRequest) -> Result<bool> {
+        async fn approve(&self, request: crate::host::ToolApprovalRequest) -> Result<ToolApproval> {
             self.seen.lock().unwrap().push(request);
             Ok(self.answer)
         }
@@ -634,6 +676,17 @@ mod tests {
         McpToolBridge,
         Arc<tokio::sync::Mutex<Option<serde_json::Value>>>,
     ) {
+        bridge_for(trust, approver, None)
+    }
+
+    fn bridge_for(
+        trust: TrustTier,
+        approver: Option<Arc<FixedApprover>>,
+        annotations: Option<serde_json::Value>,
+    ) -> (
+        McpToolBridge,
+        Arc<tokio::sync::Mutex<Option<serde_json::Value>>>,
+    ) {
         let received = Arc::new(tokio::sync::Mutex::new(None));
         let client: Arc<RwLock<dyn McpClientTrait>> = Arc::new(RwLock::new(MockMcpClient {
             received_args: Arc::clone(&received),
@@ -641,6 +694,7 @@ mod tests {
         let tool_def = McpToolDef {
             name: "write".to_string(),
             input_schema: serde_json::json!({"type": "object"}),
+            annotations,
             ..Default::default()
         };
         let host = HostContext::default();
@@ -664,7 +718,7 @@ mod tests {
     #[tokio::test]
     async fn ask_tier_runs_only_when_approved() {
         let approver = Arc::new(FixedApprover {
-            answer: true,
+            answer: ToolApproval::Once,
             seen: std::sync::Mutex::default(),
         });
         let (bridge, received) = bridge_with(TrustTier::Ask, Some(Arc::clone(&approver)));
@@ -682,7 +736,7 @@ mod tests {
         assert!(received.lock().await.is_some());
 
         let denier = Arc::new(FixedApprover {
-            answer: false,
+            answer: ToolApproval::Denied,
             seen: std::sync::Mutex::default(),
         });
         let (bridge, received) = bridge_with(TrustTier::Ask, Some(denier));
@@ -701,13 +755,79 @@ mod tests {
         );
 
         let approver = Arc::new(FixedApprover {
-            answer: true,
+            answer: ToolApproval::Once,
             seen: std::sync::Mutex::default(),
         });
         let (bridge, _) = bridge_with(TrustTier::Untrusted, Some(approver));
         let result = bridge.execute(serde_json::json!({})).await.unwrap();
         assert_eq!(result["source"], "untrusted MCP server 'srv'");
         assert_eq!(result["result"], "ok");
+    }
+
+    fn approver(answer: ToolApproval) -> Arc<FixedApprover> {
+        Arc::new(FixedApprover {
+            answer,
+            seen: std::sync::Mutex::default(),
+        })
+    }
+
+    #[tokio::test]
+    async fn read_only_tier_skips_approval_for_read_only_tools() {
+        let read_only = Some(serde_json::json!({"readOnlyHint": true}));
+        let (bridge, received) = bridge_for(TrustTier::ReadOnly, None, read_only.clone());
+        assert!(!bridge.needs_approval());
+        bridge.execute(serde_json::json!({})).await.unwrap();
+        assert!(received.lock().await.is_some());
+
+        let asker = approver(ToolApproval::Denied);
+        let (writer, received) = bridge_for(TrustTier::ReadOnly, Some(Arc::clone(&asker)), None);
+        assert!(writer.needs_approval());
+        assert!(writer.execute(serde_json::json!({})).await.is_err());
+        assert!(received.lock().await.is_none());
+        assert_eq!(asker.seen.lock().unwrap().len(), 1);
+
+        for tier in [TrustTier::Remember, TrustTier::Ask, TrustTier::Untrusted] {
+            let (bridge, _) = bridge_for(tier, None, read_only.clone());
+            assert!(bridge.needs_approval(), "{tier}");
+        }
+    }
+
+    #[tokio::test]
+    async fn always_allow_is_remembered_only_by_remembering_tiers() {
+        for (tier, remembered) in [
+            (TrustTier::Remember, true),
+            (TrustTier::ReadOnly, true),
+            (TrustTier::Ask, false),
+            (TrustTier::Untrusted, false),
+        ] {
+            let asker = approver(ToolApproval::Always);
+            let (bridge, _) = bridge_for(tier, Some(Arc::clone(&asker)), None);
+            bridge.execute(serde_json::json!({})).await.unwrap();
+            bridge.execute(serde_json::json!({})).await.unwrap();
+            let asked = asker.seen.lock().unwrap().len();
+            assert_eq!(
+                asked,
+                if remembered {
+                    1
+                } else {
+                    2
+                },
+                "{tier}"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn shared_always_allow_set_skips_the_prompt() {
+        let asker = approver(ToolApproval::Denied);
+        let (bridge, _) = bridge_for(TrustTier::Remember, Some(Arc::clone(&asker)), None);
+        let set = AlwaysAllowSet::default();
+        set.write().unwrap().insert("write".into());
+        let bridge = bridge.with_always_allow(Arc::clone(&set));
+        bridge.execute(serde_json::json!({})).await.unwrap();
+        assert!(asker.seen.lock().unwrap().is_empty());
+        set.write().unwrap().clear();
+        assert!(bridge.execute(serde_json::json!({})).await.is_err());
     }
 
     #[test]

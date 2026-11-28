@@ -42,7 +42,7 @@ pub use {
     error::{Context, Error, Result},
     host::{
         ElicitationRequest, HostContext, McpHost, McpToolApprover, SamplingRequest,
-        SamplingResponse, ServerPolicy, ToolApprovalRequest, TrustTier,
+        SamplingResponse, ServerPolicy, ToolApproval, ToolApprovalRequest, TrustTier,
     },
     manager::McpManager,
     manager_features::McpServerSummary,

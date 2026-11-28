@@ -17,7 +17,7 @@ use {
     antre_agents::model::{ChatMessage, ContentPart, LlmProvider, StreamEvent},
     antre_mcp::{
         ElicitationRequest, McpHost, McpToolApprover, PendingElicitations, SamplingRequest,
-        SamplingResponse, ToolApprovalRequest,
+        SamplingResponse, ToolApproval, ToolApprovalRequest,
         protocol::{
             CreateMessageParams, CreateMessageResult, ElicitResult, Role, Root, ServerNotification,
         },
@@ -72,30 +72,32 @@ impl GatewayMcpHost {
 
     /// Ask the user through the shared approval flow (web UI and channels).
     /// With `review`, the session's auto mode may let the call run instead;
-    /// sampling requests always go to the user.
+    /// sampling requests always go to the user. "Always allow" is reported,
+    /// not stored as an approved command: the description holds call
+    /// arguments and is never repeated as such.
     async fn ask(
         &self,
         review: Option<ReviewKind>,
         description: &str,
         session_key: Option<&str>,
-    ) -> bool {
+    ) -> ToolApproval {
         let reason = match review {
             Some(kind) => match self
                 .approvals
                 .auto_review(kind, description, session_key)
                 .await
             {
-                AutoOutcome::Approved => return true,
+                AutoOutcome::Approved => return ToolApproval::Once,
                 AutoOutcome::Ask { reason } => reason,
             },
             None => None,
         };
         let (request_id, rx) = self
             .approvals
-            .create_request_with_reason(description, session_key, reason.clone())
+            .create_external_request(description, session_key, reason.clone())
             .await;
         let view = PendingApprovalView {
-            id: request_id,
+            id: request_id.clone(),
             command: description.to_string(),
             reason,
             session_key: session_key.map(str::to_string),
@@ -104,10 +106,13 @@ impl GatewayMcpHost {
         if let Err(error) = self.broadcaster.broadcast_pending(&view).await {
             warn!(%error, "failed to broadcast MCP approval request");
         }
-        matches!(
-            self.approvals.wait_for_decision(rx).await,
-            ApprovalDecision::Approved
-        )
+        match self.approvals.wait_for_decision(rx).await {
+            ApprovalDecision::Approved if self.approvals.take_always(&request_id).await => {
+                ToolApproval::Always
+            },
+            ApprovalDecision::Approved => ToolApproval::Once,
+            ApprovalDecision::Denied | ApprovalDecision::Timeout => ToolApproval::Denied,
+        }
     }
 
     async fn resolve_provider(
@@ -270,9 +275,10 @@ impl McpHost for GatewayMcpHost {
     ) -> antre_mcp::Result<SamplingResponse> {
         let session_key = request.session_key.as_deref();
         if request.requires_approval
-            && !self
+            && self
                 .ask(None, &sampling_preview(&request), session_key)
                 .await
+                == ToolApproval::Denied
         {
             return Err(antre_mcp::Error::message(
                 "the user declined the sampling request",
@@ -431,20 +437,30 @@ impl McpHost for GatewayMcpHost {
 
 #[async_trait]
 impl McpToolApprover for GatewayMcpHost {
-    async fn approve(&self, request: ToolApprovalRequest) -> antre_mcp::Result<bool> {
+    async fn approve(&self, request: ToolApprovalRequest) -> antre_mcp::Result<ToolApproval> {
         let arguments = request.arguments.to_string();
         let preview = truncate_command_preview(&arguments, MAX_COMMAND_PREVIEW_LEN);
         let description = format!(
             "MCP tool {}/{} ({} server) {preview}",
             request.server, request.tool, request.trust
         );
-        Ok(self
+        let answer = self
             .ask(
                 Some(ReviewKind::McpTool),
                 &description,
                 request.session_key.as_deref(),
             )
-            .await)
+            .await;
+        if answer == ToolApproval::Always
+            && let Err(error) = self
+                .mcp
+                .manager()
+                .remember_tool(&request.server, &request.tool)
+                .await
+        {
+            warn!(%error, server = %request.server, tool = %request.tool, "failed to remember MCP tool approval");
+        }
+        Ok(answer)
     }
 }
 

@@ -300,6 +300,7 @@ fn mcp_server_entry_maps_transport_aliases_to_shared_type() {
             oauth: None,
             display_name: None,
             trust: Default::default(),
+            always_allow: Vec::new(),
             sampling: Default::default(),
         };
 

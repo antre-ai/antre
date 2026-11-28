@@ -24,7 +24,7 @@ use crate::{
     registry::{McpOAuthConfig, McpRegistry, McpServerConfig, TransportType},
     remote::{ResolvedRemoteConfig, header_names, sanitize_url_for_display},
     sampling::{CallContexts, SamplingBudget},
-    tool_bridge::McpToolBridge,
+    tool_bridge::{AlwaysAllowSet, McpToolBridge},
     traits::McpClientTrait,
     transport::StdioLaunchOptions,
     types::{McpManagerError, McpToolDef, McpTransportError},
@@ -60,6 +60,8 @@ pub struct ServerStatus {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub display_name: Option<String>,
     pub trust: crate::registry::McpTrustTier,
+    /// Tools approved with "always allow".
+    pub always_allow: Vec<String>,
     pub sampling_enabled: bool,
 }
 
@@ -80,6 +82,8 @@ pub struct McpManager {
     /// Host services shared by every server's request dispatcher.
     pub(crate) host: HostContext,
     apps_enabled: AtomicBool,
+    /// Per-server "always allow" sets shared with the tool bridges.
+    always_allow: std::sync::Mutex<HashMap<String, AlwaysAllowSet>>,
 }
 
 fn env_names(config: &McpServerConfig) -> Vec<String> {
@@ -121,6 +125,7 @@ impl McpManager {
             request_timeout_secs: AtomicU64::new(request_timeout_secs),
             host: HostContext::default(),
             apps_enabled: AtomicBool::new(false),
+            always_allow: std::sync::Mutex::default(),
         }
     }
 
@@ -773,6 +778,7 @@ impl McpManager {
                 auth_url: None,
                 display_name: config.display_name.clone(),
                 trust: config.trust,
+                always_allow: config.always_allow.clone(),
                 sampling_enabled: config.policy().sampling_allowed(),
             });
         }
@@ -791,20 +797,63 @@ impl McpManager {
 
         for (name, slot) in &inner.clients {
             if let Some(tool_defs) = inner.tools.get(name) {
-                let trust = inner
-                    .registry
-                    .get(name)
-                    .map(|config| config.trust)
-                    .unwrap_or_default();
+                let config = inner.registry.get(name);
+                let trust = config.map(|config| config.trust).unwrap_or_default();
+                let always_allow =
+                    self.refresh_always_allow(name, config.map_or(&[], |c| &c.always_allow));
                 bridges.extend(
                     McpToolBridge::from_slot(name, tool_defs, Arc::clone(slot))
                         .into_iter()
-                        .map(|bridge| bridge.with_trust(trust).with_host(self.host.clone())),
+                        .map(|bridge| {
+                            bridge
+                                .with_trust(trust)
+                                .with_always_allow(Arc::clone(&always_allow))
+                                .with_host(self.host.clone())
+                        }),
                 );
             }
         }
 
         bridges
+    }
+
+    /// The shared "always allow" set of `server`, reset to `tools`.
+    fn refresh_always_allow(&self, server: &str, tools: &[String]) -> AlwaysAllowSet {
+        let set = Arc::clone(
+            self.always_allow
+                .lock()
+                .unwrap_or_else(|error| error.into_inner())
+                .entry(server.to_string())
+                .or_default(),
+        );
+        *set.write().unwrap_or_else(|error| error.into_inner()) = tools.iter().cloned().collect();
+        set
+    }
+
+    /// Record an "always allow" answer for `tool` of `server` and persist it.
+    /// `Ok(false)` when the server is unknown, its tier does not remember
+    /// approvals, or the tool was already allowed.
+    pub async fn remember_tool(&self, server: &str, tool: &str) -> Result<bool> {
+        let tools = {
+            let mut inner = self.inner.write().await;
+            let Some(config) = inner.registry.get(server) else {
+                return Ok(false);
+            };
+            if !config.trust.remembers_approvals()
+                || config.always_allow.iter().any(|known| known == tool)
+            {
+                return Ok(false);
+            }
+            let mut config = config.clone();
+            config.always_allow.push(tool.to_string());
+            config.always_allow.sort();
+            let tools = config.always_allow.clone();
+            inner.registry.add(server.to_string(), config)?;
+            tools
+        };
+        self.refresh_always_allow(server, &tools);
+        info!(server, tool, "MCP tool always allowed");
+        Ok(true)
     }
 
     /// Get tools for a specific server.
@@ -884,6 +933,7 @@ impl McpManager {
             inner.registry.add(name.to_string(), new_config.clone())?;
             new_config
         };
+        self.refresh_always_allow(name, &updated_config.always_allow);
         // A configuration change may point this name at a different trust
         // boundary. Always invalidate the old slot, including while a restart
         // has temporarily removed its client.
@@ -914,6 +964,7 @@ mod tests {
         super::*,
         crate::{
             auth::{McpAuthProvider, McpAuthState},
+            registry::McpTrustTier,
             types::ToolsCallResult,
         },
     };
@@ -1365,5 +1416,41 @@ mod tests {
             Some(McpAuthState::Failed),
             "StreamableHttp auth_state must be Failed for re-auth button"
         );
+    }
+
+    #[tokio::test]
+    async fn remember_tool_persists_only_for_remembering_tiers() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("mcp-servers.json");
+        let mut reg = McpRegistry::load(&path).unwrap();
+        for (name, trust) in [
+            ("notes", McpTrustTier::Remember),
+            ("files", McpTrustTier::ReadOnly),
+            ("shell", McpTrustTier::Ask),
+            ("web", McpTrustTier::Untrusted),
+        ] {
+            reg.servers.insert(name.into(), McpServerConfig {
+                command: "echo".into(),
+                trust,
+                ..Default::default()
+            });
+        }
+        let mgr = McpManager::new(reg);
+
+        assert!(mgr.remember_tool("notes", "search").await.unwrap());
+        assert!(!mgr.remember_tool("notes", "search").await.unwrap());
+        assert!(mgr.remember_tool("notes", "add").await.unwrap());
+        assert!(mgr.remember_tool("files", "write").await.unwrap());
+        assert!(!mgr.remember_tool("shell", "run").await.unwrap());
+        assert!(!mgr.remember_tool("web", "fetch").await.unwrap());
+        assert!(!mgr.remember_tool("missing", "x").await.unwrap());
+
+        let reloaded = McpRegistry::load(&path).unwrap();
+        assert_eq!(reloaded.servers["notes"].always_allow, ["add", "search"]);
+        assert_eq!(reloaded.servers["files"].always_allow, ["write"]);
+        assert!(reloaded.servers["shell"].always_allow.is_empty());
+        let status = mgr.status("notes").await.unwrap();
+        assert_eq!(status.always_allow, ["add", "search"]);
+        assert_eq!(status.trust, McpTrustTier::Remember);
     }
 }

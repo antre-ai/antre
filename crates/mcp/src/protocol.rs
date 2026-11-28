@@ -499,6 +499,18 @@ impl McpToolDef {
         (ui.resource_uri.is_some() || !ui.visibility.is_empty()).then_some(ui)
     }
 
+    /// Whether the server marks this tool as not modifying its environment
+    /// (`annotations.readOnlyHint`). A hint from the server, used only to
+    /// skip the approval prompt under the `read-only` trust tier.
+    #[must_use]
+    pub fn is_read_only(&self) -> bool {
+        self.annotations
+            .as_ref()
+            .and_then(|annotations| annotations.get("readOnlyHint"))
+            .and_then(serde_json::Value::as_bool)
+            .unwrap_or(false)
+    }
+
     /// Whether the model may call this tool. Tools marked app-only by MCP
     /// Apps are reachable from their UI, never from the agent.
     #[must_use]

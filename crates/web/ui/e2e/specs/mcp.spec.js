@@ -233,6 +233,56 @@ test.describe("MCP page", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	test("approval policy shows the server tier and its always-allowed tools", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await page.route("**/api/mcp", async (route) => {
+			await route.fulfill({
+				status: 200,
+				contentType: "application/json",
+				body: JSON.stringify([
+					{
+						name: "notes",
+						state: "stopped",
+						enabled: true,
+						tool_count: 2,
+						transport: "stdio",
+						command: "npx",
+						trust: "remember",
+						always_allow: ["search"],
+					},
+					{
+						name: "files",
+						state: "stopped",
+						enabled: true,
+						tool_count: 0,
+						transport: "stdio",
+						command: "npx",
+					},
+				]),
+			});
+		});
+
+		await navigateAndWait(page, "/settings/mcp");
+		const notes = page.locator(".skills-repo-card").filter({ has: page.getByText("notes", { exact: true }) });
+		await expect(notes.getByText("Ask, then remember", { exact: true })).toBeVisible();
+		await notes.getByText("notes", { exact: true }).click();
+
+		const policy = notes.getByRole("group", { name: "Tool approval" });
+		await expect(policy.getByRole("radio", { name: "Ask, then remember" })).toBeChecked();
+		await expect(policy.getByRole("radio", { name: "Allow everything" })).not.toBeChecked();
+		await expect(notes.getByRole("list", { name: "Always allowed tools" }).getByText("search")).toBeVisible();
+		await expect(notes.getByRole("button", { name: "Forget search", exact: true })).toBeVisible();
+
+		const files = page.locator(".skills-repo-card").filter({ has: page.getByText("files", { exact: true }) });
+		await expect(files.getByText("Allow read-only tools", { exact: true })).toBeVisible();
+		await files.getByText("files", { exact: true }).click();
+		await expect(
+			files.getByRole("group", { name: "Tool approval" }).getByRole("radio", { name: "Allow read-only tools" }),
+		).toBeChecked();
+		await expect(files.getByText("None yet.", { exact: false })).toBeVisible();
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("page has no JS errors", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await navigateAndWait(page, "/settings/mcp");
