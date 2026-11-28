@@ -706,7 +706,7 @@ pub fn auto_detect_backend(config: SandboxConfig) -> Arc<dyn Sandbox> {
 
     if is_cli_available("docker") {
         tracing::warn!(
-            "docker CLI detected but daemon is not accessible; \
+            "docker CLI detected but the daemon is not accessible or runs Windows containers; \
              falling back to restricted-host sandbox"
         );
     }
@@ -728,12 +728,20 @@ pub fn auto_detect_backend(config: SandboxConfig) -> Arc<dyn Sandbox> {
         return os_backend;
     }
 
-    // Use restricted-host sandbox as last resort.
-    tracing::warn!(
+    tracing::warn!("{}", restricted_host_fallback_message());
+    Arc::new(RestrictedHostSandbox::new(config))
+}
+
+/// Why `auto` ended on restricted-host, for the startup log.
+pub(crate) fn restricted_host_fallback_message() -> &'static str {
+    if cfg!(windows) {
+        "sandbox backend: restricted-host (environment clearing only; the OS sandbox has no \
+         Windows backend yet and no Docker daemon in Linux containers mode was found, so \
+         commands run unisolated with your account and need approval)"
+    } else {
         "sandbox backend: restricted-host (env clearing, rlimits only; no container runtime \
          or OS sandbox available, so commands are not isolated and need approval)"
-    );
-    Arc::new(RestrictedHostSandbox::new(config))
+    }
 }
 
 /// Events emitted by the sandbox subsystem for UI feedback.

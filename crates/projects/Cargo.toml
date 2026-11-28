@@ -4,6 +4,7 @@ name              = "antre-projects"
 version.workspace = true
 
 [dependencies]
+antre-common  = { workspace = true }
 antre-metrics = { optional = true, workspace = true }
 async-trait   = { workspace = true }
 ignore        = { workspace = true }

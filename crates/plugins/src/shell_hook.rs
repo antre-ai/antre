@@ -14,7 +14,7 @@ use {
     async_trait::async_trait,
     serde::{Deserialize, Serialize},
     serde_json::Value,
-    tokio::{io::AsyncWriteExt, process::Command},
+    tokio::io::AsyncWriteExt,
     tracing::{debug, warn},
 };
 
@@ -113,10 +113,8 @@ impl HookHandler for ShellHookHandler {
             "spawning shell hook"
         );
 
-        let mut cmd = Command::new("sh");
-        cmd.arg("-c")
-            .arg(&self.command)
-            .envs(&self.env)
+        let mut cmd = antre_common::shell::shell_command(&self.command);
+        cmd.envs(&self.env)
             .stdin(std::process::Stdio::piped())
             .stdout(std::process::Stdio::piped())
             .stderr(std::process::Stdio::piped());

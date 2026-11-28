@@ -7,6 +7,7 @@ pub mod http_client;
 #[cfg(feature = "process")]
 pub mod process_tree;
 pub mod secret_serde;
+pub mod shell;
 pub mod ssrf;
 pub mod types;
 

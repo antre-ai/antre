@@ -198,8 +198,7 @@ impl WorktreeManager {
         session_id: &str,
     ) -> Result<()> {
         debug!(cmd = %setup_command, dir = %wt_dir.display(), "running setup command");
-        let output = Command::new("sh")
-            .args(["-c", setup_command])
+        let output = antre_common::shell::shell_command(setup_command)
             .current_dir(wt_dir)
             .env("ANTRE_WORKSPACE_NAME", session_id)
             .env("ANTRE_ROOT_PATH", project_dir.as_os_str())
@@ -222,8 +221,7 @@ impl WorktreeManager {
         session_id: &str,
     ) -> Result<()> {
         debug!(cmd = %teardown_command, dir = %wt_dir.display(), "running teardown command");
-        let output = Command::new("sh")
-            .args(["-c", teardown_command])
+        let output = antre_common::shell::shell_command(teardown_command)
             .current_dir(wt_dir)
             .env("ANTRE_WORKSPACE_NAME", session_id)
             .env("ANTRE_ROOT_PATH", project_dir.as_os_str())

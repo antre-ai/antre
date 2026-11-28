@@ -1,8 +1,10 @@
 //! Lightweight platform-specific sandbox backends.
 
-use async_trait::async_trait;
+use std::ffi::OsString;
+
 #[cfg(target_os = "linux")]
 use tracing::debug;
+use {antre_common::shell::HostShell, async_trait::async_trait};
 
 use {
     super::types::{
@@ -181,7 +183,7 @@ impl Sandbox for CgroupSandbox {
 
 /// Restricted host sandbox providing OS-level isolation (env clearing,
 /// restricted PATH, rlimits) without containers or WASM. Commands run on the
-/// host via `sh -c` with sanitised environment and ulimit wrappers.
+/// host shell with a sanitised environment, plus ulimit wrappers on Unix.
 pub struct RestrictedHostSandbox {
     config: SandboxConfig,
 }
@@ -227,6 +229,62 @@ pub(crate) fn ulimit_wrapped_command(limits: &ResourceLimits, command: &str) -> 
     format!("{}; {command}", preamble.join("; "))
 }
 
+/// Variables Windows programs need to start (system paths, executable lookup,
+/// temp and profile directories). Everything else, API keys included, is
+/// cleared as on Unix.
+pub(crate) const WINDOWS_RESTRICTED_ENV: &[&str] = &[
+    "APPDATA",
+    "ComSpec",
+    "LOCALAPPDATA",
+    "NUMBER_OF_PROCESSORS",
+    "OS",
+    "PATH",
+    "PATHEXT",
+    "PROCESSOR_ARCHITECTURE",
+    "ProgramData",
+    "ProgramFiles",
+    "ProgramFiles(x86)",
+    "SystemDrive",
+    "SystemRoot",
+    "TEMP",
+    "TMP",
+    "USERPROFILE",
+    "windir",
+];
+
+/// The restricted-host command for `shell`, with a scrubbed environment.
+///
+/// Unix: `ulimit` caps and a fixed `PATH`/`HOME`. Windows has no `ulimit`
+/// equivalent reachable from a shell, so commands run without resource caps,
+/// with only [`WINDOWS_RESTRICTED_ENV`] copied from `inherited`.
+pub(crate) fn restricted_host_command(
+    shell: HostShell,
+    limits: &ResourceLimits,
+    command: &str,
+    inherited: impl Fn(&str) -> Option<OsString>,
+) -> tokio::process::Command {
+    match shell {
+        HostShell::Posix => {
+            let mut cmd = shell.tokio_command(&ulimit_wrapped_command(limits, command));
+            cmd.env_clear();
+            cmd.env("PATH", "/usr/local/bin:/usr/bin:/bin");
+            cmd.env("HOME", "/tmp");
+            cmd.env("LANG", "C.UTF-8");
+            cmd
+        },
+        HostShell::PowerShell => {
+            let mut cmd = shell.tokio_command(command);
+            cmd.env_clear();
+            for name in WINDOWS_RESTRICTED_ENV {
+                if let Some(value) = inherited(name) {
+                    cmd.env(name, value);
+                }
+            }
+            cmd
+        },
+    }
+}
+
 /// Parse a human-readable memory limit like "512M" or "1G" into bytes.
 pub(crate) fn parse_memory_limit(s: &str) -> Option<u64> {
     let s = s.trim();
@@ -262,19 +320,12 @@ impl Sandbox for RestrictedHostSandbox {
     }
 
     async fn exec(&self, _id: &SandboxId, command: &str, opts: &ExecOpts) -> Result<ExecResult> {
-        // Wrap the command with shell ulimit calls for resource isolation.
-        let wrapped = ulimit_wrapped_command(&self.config.resource_limits, command);
-
-        let mut cmd = tokio::process::Command::new("sh");
-        cmd.args(["-c", &wrapped]);
-
-        // Scrub all inherited env vars for isolation.
-        cmd.env_clear();
-
-        // Set minimal safe environment.
-        cmd.env("PATH", "/usr/local/bin:/usr/bin:/bin");
-        cmd.env("HOME", "/tmp");
-        cmd.env("LANG", "C.UTF-8");
+        let mut cmd = restricted_host_command(
+            HostShell::current(),
+            &self.config.resource_limits,
+            command,
+            |name| std::env::var_os(name),
+        );
 
         // Apply user-specified env vars.
         for (k, v) in &opts.env {
@@ -355,6 +406,15 @@ impl Sandbox for RestrictedHostSandbox {
     }
 }
 
+/// Windows temp directories, derived from the profile path rather than
+/// `TEMP` for the same reason `TMPDIR` is not trusted on Unix.
+pub(crate) fn windows_temp_dirs(home: &std::path::Path) -> [std::path::PathBuf; 2] {
+    [
+        home.join("AppData").join("Local").join("Temp"),
+        std::path::PathBuf::from(r"C:\Windows\Temp"),
+    ]
+}
+
 /// Validate that a file path is within the allowed set for the restricted-host
 /// sandbox. Without container-level filesystem isolation, we restrict access
 /// to the Antre data directory and temp directories to prevent sandbox escapes.
@@ -373,6 +433,15 @@ pub(crate) fn check_restricted_host_path(path: &str) -> Result<()> {
         || target.starts_with("/private/tmp")
         || target.starts_with("/var/tmp")
         || target.starts_with("/var/folders/")
+    {
+        return Ok(());
+    }
+
+    if cfg!(windows)
+        && let Some(home) = antre_config::home_dir()
+        && windows_temp_dirs(&home)
+            .iter()
+            .any(|dir| target.starts_with(dir))
     {
         return Ok(());
     }

@@ -48,6 +48,7 @@ use {
 
 const SANDBOX_HOST_PODMAN_SOCKET: &str = "/tmp/antre-host-podman.sock";
 const PODMAN_MODE_LABEL: &str = "ai.antre.podman-mode";
+#[cfg_attr(not(unix), allow(dead_code))]
 const PODMAN_SOCKET_PROBE_TIMEOUT: Duration = Duration::from_secs(2);
 
 /// Distinguishes Docker from Podman for behaviour that differs between the two

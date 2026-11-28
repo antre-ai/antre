@@ -1605,6 +1605,7 @@ dependencies = [
 name = "antre-projects"
 version = "0.1.0"
 dependencies = [
+ "antre-common",
  "antre-metrics",
  "async-trait",
  "ignore",

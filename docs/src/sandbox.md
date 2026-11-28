@@ -403,8 +403,8 @@ listed above stay denied even when a parent directory is granted.
 ## Restricted Host Sandbox
 
 The restricted-host sandbox provides lightweight isolation by running commands
-on the host via `sh -c` with environment clearing and `ulimit` resource
-wrappers. This is the fallback when no container runtime is available.
+on the host via `sh -c` (PowerShell on Windows) with environment clearing and
+`ulimit` resource wrappers. This is the fallback when no container runtime is available.
 
 ### How It Works
 
@@ -424,6 +424,17 @@ When the restricted-host sandbox runs a command, it:
 
 User-specified environment variables from `opts.env` are re-applied after the
 environment is cleared, so the LLM tool can still pass required variables.
+
+### On Windows
+
+Windows has no `sh` and no `ulimit`. There, restricted-host runs commands in
+Windows PowerShell (`powershell.exe -NoProfile -NonInteractive -Command`),
+clears the environment except the variables programs need to start
+(`SystemRoot`, `PATH`, `PATHEXT`, `ComSpec`, `TEMP`/`TMP`, the profile and
+program directories), and applies no resource limits. The native OS sandbox
+has no Windows backend yet, and Docker in Windows containers mode is skipped
+because sandbox images are Linux images, so restricted-host is what `auto`
+picks unless Docker Desktop runs Linux containers.
 
 ### Limitations
 

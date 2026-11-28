@@ -128,7 +128,7 @@ fn share_dir_override() -> Option<PathBuf> {
 /// Resolution order:
 /// 1. Programmatic override via `set_share_dir()`
 /// 2. `ANTRE_SHARE_DIR` env var
-/// 3. `/usr/share/antre/` (Linux system packages) - only if it exists
+/// 3. `/usr/share/antre/` (Linux system packages, Unix only) - only if it exists
 /// 4. `data_dir()/share/` (`~/.antre/share/`) - only if it exists
 /// 5. `None` (fall back to embedded assets)
 pub fn share_dir() -> Option<PathBuf> {
@@ -140,9 +140,12 @@ pub fn share_dir() -> Option<PathBuf> {
     {
         return Some(PathBuf::from(dir));
     }
-    let system = PathBuf::from("/usr/share/antre");
-    if system.is_dir() {
-        return Some(system);
+    #[cfg(unix)]
+    {
+        let system = PathBuf::from("/usr/share/antre");
+        if system.is_dir() {
+            return Some(system);
+        }
     }
     let user = data_dir().join("share");
     if user.is_dir() {

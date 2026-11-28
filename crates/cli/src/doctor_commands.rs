@@ -362,6 +362,15 @@ fn check_security(config: &AntreConfig, config_dir: Option<&Path>, data_dir: &Pa
         }
     }
 
+    #[cfg(not(unix))]
+    {
+        let _ = (config_dir, data_dir);
+        section.push(
+            Status::Info,
+            "File permission checks skipped (Unix modes only; Windows uses ACLs)",
+        );
+    }
+
     section
 }
 

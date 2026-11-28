@@ -9,12 +9,10 @@ use std::{
 use std::time::Instant;
 
 use {
+    antre_common::shell::HostShell,
     async_trait::async_trait,
     serde::{Deserialize, Serialize},
-    tokio::{
-        io::{AsyncRead, AsyncReadExt},
-        process::Command,
-    },
+    tokio::io::{AsyncRead, AsyncReadExt},
     tracing::{debug, info, warn},
 };
 
@@ -189,7 +187,23 @@ fn exec_start_error(error: std::io::Error, working_dir: Option<&Path>) -> Error 
         ));
     }
 
-    Error::message("failed to start command: shell 'sh' not found in PATH")
+    Error::message(format!(
+        "failed to start command: shell '{}' not found in PATH",
+        HostShell::current().program()
+    ))
+}
+
+/// Container sandboxes always run `sh`; only host execution follows the
+/// platform shell, so the hint names both on Windows.
+fn command_param_description(shell: HostShell) -> String {
+    match shell {
+        HostShell::Posix => "The shell command to execute".to_string(),
+        HostShell::PowerShell => format!(
+            "The shell command to execute. Inside a container sandbox it runs with `sh -c`; \
+             on this Windows host otherwise. {}",
+            shell.describe()
+        ),
+    }
 }
 
 /// Execute a shell command with timeout and output limits.
@@ -201,8 +215,7 @@ pub async fn exec_command(command: &str, opts: &ExecOpts) -> Result<ExecResult> 
         "exec_command"
     );
 
-    let mut cmd = Command::new("sh");
-    cmd.arg("-c").arg(command);
+    let mut cmd = antre_common::shell::shell_command(command);
 
     if let Some(ref dir) = opts.working_dir {
         cmd.current_dir(dir);
@@ -440,7 +453,7 @@ impl AgentTool for ExecTool {
         let mut properties = serde_json::json!({
             "command": {
                 "type": "string",
-                "description": "The shell command to execute"
+                "description": command_param_description(HostShell::current())
             },
             "timeout": {
                 "type": "integer",

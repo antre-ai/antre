@@ -1058,11 +1058,18 @@ pub(crate) const RUNTIME_PROBE_TIMEOUT: std::time::Duration =
     antre_config::process_probe::RUNTIME_COMMAND_TIMEOUT;
 
 pub(crate) fn is_docker_daemon_available() -> bool {
-    command_succeeds_within(
+    antre_config::process_probe::output_within(
         "docker",
-        &["info", "--format", "{{.ServerVersion}}"],
+        &["info", "--format", "{{.OSType}}"],
         RUNTIME_PROBE_TIMEOUT,
     )
+    .is_some_and(|output| output.status.success() && daemon_runs_linux_containers(&output.stdout))
+}
+
+/// Sandbox images are Linux images. Docker on Windows can be switched to
+/// Windows containers, where they cannot run.
+pub(crate) fn daemon_runs_linux_containers(os_type: &[u8]) -> bool {
+    String::from_utf8_lossy(os_type).trim() == "linux"
 }
 
 /// Check whether a CLI tool is available on PATH.

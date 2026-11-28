@@ -1470,3 +1470,14 @@ async fn test_exec_tool_os_sandbox_keeps_existing_host_dir() {
     .await;
     assert_eq!(dir, project.path());
 }
+
+#[test]
+fn windows_command_hint_names_powershell_and_sandbox_shell() {
+    let hint = command_param_description(HostShell::PowerShell);
+    assert!(hint.contains("PowerShell"));
+    assert!(hint.contains("sh -c"));
+    assert_eq!(
+        command_param_description(HostShell::Posix),
+        "The shell command to execute"
+    );
+}

@@ -29,7 +29,7 @@ pub async fn run_context_command(
 ) -> Option<String> {
     let command = command.map(str::trim).filter(|value| !value.is_empty())?;
 
-    let mut cmd = shell_command(command);
+    let mut cmd = crate::shell::shell_command(command);
     cmd.stdin(Stdio::null());
     cmd.stdout(Stdio::piped());
     cmd.stderr(Stdio::piped());
@@ -136,22 +136,6 @@ async fn run_capped(mut cmd: Command) -> Option<String> {
     } else {
         debug!(len = text.len(), "context_command produced dynamic context");
         Some(text)
-    }
-}
-
-fn shell_command(command: &str) -> Command {
-    #[cfg(windows)]
-    {
-        let mut cmd = Command::new("cmd");
-        cmd.args(["/C", command]);
-        cmd
-    }
-
-    #[cfg(not(windows))]
-    {
-        let mut cmd = Command::new("sh");
-        cmd.args(["-c", command]);
-        cmd
     }
 }
 
