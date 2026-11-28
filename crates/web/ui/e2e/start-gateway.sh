@@ -12,9 +12,9 @@ DATA_DIR="${RUNTIME_ROOT}/data"
 rm -rf "${RUNTIME_ROOT}"
 mkdir -p "${CONFIG_DIR}" "${DATA_DIR}"
 
-cat > "${DATA_DIR}/IDENTITY.md" <<'EOF'
+cat > "${DATA_DIR}/IDENTITY.md" <<EOF
 ---
-name: e2e-bot
+name: ${ANTRE_E2E_BOT_NAME:-e2e-bot}
 ---
 
 # IDENTITY.md
@@ -22,9 +22,9 @@ name: e2e-bot
 This file is managed by Antre settings.
 EOF
 
-cat > "${DATA_DIR}/USER.md" <<'EOF'
+cat > "${DATA_DIR}/USER.md" <<EOF
 ---
-name: e2e-user
+name: ${ANTRE_E2E_USER_NAME:-e2e-user}
 ---
 
 # USER.md

@@ -31,6 +31,8 @@ module.exports = defineConfig({
 				timeout: 240_000,
 				env: {
 					ANTRE_E2E_PORT: port,
+					ANTRE_E2E_BOT_NAME: "Antre",
+					ANTRE_E2E_USER_NAME: "Sam",
 					ANTRE_E2E_RUNTIME_DIR: path.join(repoRoot, "target/site-screenshots-runtime"),
 				},
 			},

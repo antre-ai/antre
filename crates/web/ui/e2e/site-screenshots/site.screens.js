@@ -126,14 +126,23 @@ async function openChat(page) {
 	await waitForChatSessionReady(page);
 	await seedSessions(page);
 	await showConversation(page);
-	await settle(page);
+}
+
+/** Writes `<name>-dark.png` and `<name>-light.png`; the site shows the one matching its theme. */
+async function captureBothThemes(page, name) {
+	for (const colorScheme of ["dark", "light"]) {
+		await page.emulateMedia({ colorScheme });
+		await expect(page.locator("html")).toHaveAttribute("data-theme", colorScheme);
+		await settle(page);
+		await page.screenshot({ path: path.join(outDir, `${name}-${colorScheme}.png`), animations: "disabled" });
+	}
 }
 
 test("chat, desktop", async ({ page }) => {
 	const errors = watchPageErrors(page);
 	await page.setViewportSize({ width: 1440, height: 900 });
 	await openChat(page);
-	await page.screenshot({ path: path.join(outDir, "chat-desktop.png"), animations: "disabled" });
+	await captureBothThemes(page, "chat-desktop");
 	expect(errors).toEqual([]);
 });
 
@@ -143,15 +152,27 @@ test("settings, desktop", async ({ page }) => {
 	await navigateAndWait(page, "/settings/sandboxes");
 	await waitForWsConnected(page);
 	await expect(page.getByText(/Loading/)).toHaveCount(0, { timeout: 15_000 });
-	await settle(page);
-	await page.screenshot({ path: path.join(outDir, "settings-desktop.png"), animations: "disabled" });
+	await captureBothThemes(page, "settings-desktop");
 	expect(errors).toEqual([]);
 });
 
-test("chat, phone", async ({ page }) => {
-	const errors = watchPageErrors(page);
-	await page.setViewportSize({ width: 390, height: 844 });
-	await openChat(page);
-	await page.screenshot({ path: path.join(outDir, "chat-phone.png"), animations: "disabled" });
-	expect(errors).toEqual([]);
+test.describe("phone", () => {
+	// A touch device, so `(hover: none)` styles apply as on a real phone (message actions, tap targets).
+	test.use({ viewport: { width: 393, height: 852 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
+
+	test("chat, phone", async ({ page }) => {
+		const errors = watchPageErrors(page);
+		await openChat(page);
+		await captureBothThemes(page, "chat-phone");
+		expect(errors).toEqual([]);
+	});
+
+	test("sessions drawer, phone", async ({ page }) => {
+		const errors = watchPageErrors(page);
+		await openChat(page);
+		await page.getByRole("button", { name: "Open sidebar" }).click();
+		await expect(page.getByRole("button", { name: "Close sidebar" })).toBeVisible();
+		await captureBothThemes(page, "drawer-phone");
+		expect(errors).toEqual([]);
+	});
 });
