@@ -658,6 +658,12 @@ pub mod delivery {
     pub const ATTEMPTS_TOTAL: &str = "antre_delivery_attempts_total";
 }
 
+/// Release update check metrics
+pub mod update_check {
+    /// Release feed fetches (label: status=fetched|not_modified|rate_limited|error)
+    pub const FETCHES_TOTAL: &str = "antre_update_check_fetches_total";
+}
+
 /// Common/shared metrics
 pub mod common {
     /// Application errors by type

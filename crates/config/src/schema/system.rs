@@ -24,9 +24,10 @@ pub struct ServerConfig {
     /// Defaults to 1000. Increase for busy servers, decrease for memory-constrained devices.
     #[serde(default = "default_log_buffer_size")]
     pub log_buffer_size: usize,
-    /// URL of the releases manifest (`releases.json`) used by the update checker.
+    /// Release feed read by the update checker: a GitHub Releases API list
+    /// URL, or a `releases.json` manifest.
     ///
-    /// Defaults to `https://www.moltis.org/releases.json` when unset.
+    /// Defaults to the GitHub releases of `antre-ai/antre` when unset.
     pub update_releases_url: Option<String>,
     /// Maximum number of SQLite pool connections. Lower values reduce memory
     /// usage for personal gateways. Defaults to 5.

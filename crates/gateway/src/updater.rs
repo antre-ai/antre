@@ -298,7 +298,6 @@ async fn resolve_target_version(
         return Ok(ver.trim().trim_start_matches(['v', 'V']).to_owned());
     }
 
-    // Fetch latest from the releases manifest (same logic as update_check).
     let current = antre_config::version::VERSION;
     let availability = update_check::fetch_update_availability(client, releases_url, current).await;
 
@@ -306,7 +305,7 @@ async fn resolve_target_version(
         Ok(ver)
     } else {
         Err(UpdateError::VersionResolution(
-            "could not determine latest version from releases manifest".into(),
+            "could not determine latest version from the release feed".into(),
         ))
     }
 }

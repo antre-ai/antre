@@ -162,6 +162,31 @@ antre --version
 
 ## Updating
 
+### Update notifications
+
+Release builds check the [GitHub releases of
+`antre-ai/antre`](https://github.com/antre-ai/antre/releases) once an hour
+and show a banner in the web UI when a newer version exists. `/update` and the
+update button use the same check.
+
+- Stable builds are offered stable releases only; pre-release builds also see
+  pre-releases. Drafts are ignored.
+- Versions are compared as `YYYYMMDD.NN` (date, then sequence number), so the
+  highest version wins, not the most recently published release.
+- The check uses the unauthenticated GitHub API (60 requests per hour per IP
+  address). It revalidates with `ETag`, and when GitHub reports the limit as
+  spent it waits until the reset time (or the `Retry-After` delay) before
+  asking again, keeping the last known result meanwhile.
+- Development builds (no `ANTRE_VERSION` at build time) never check.
+
+To read releases from a fork or a mirror, set `update_releases_url` under
+`[server]` to its GitHub Releases API URL, or to a `releases.json` manifest:
+
+```json
+{ "stable": { "version": "20261201.01", "release_url": "https://…" } }
+```
+
+
 ### Homebrew
 
 ```bash

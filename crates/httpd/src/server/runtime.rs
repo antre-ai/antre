@@ -341,7 +341,7 @@ pub(super) async fn finalize_prepared_gateway(
         });
     }
 
-    // Spawn periodic update check against the releases manifest.
+    // Spawn periodic update check against the release feed.
     let update_state = Arc::clone(&state);
     let releases_url = resolve_releases_url(config.server.update_releases_url.as_deref());
     tokio::spawn(async move {

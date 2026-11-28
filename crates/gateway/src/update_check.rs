@@ -1,4 +1,33 @@
-use std::time::Duration;
+//! Periodic check for a newer Antre release.
+//!
+//! The default feed is the GitHub Releases API of `antre-ai/antre`. A
+//! `releases.json` manifest URL is still accepted through
+//! `server.update_releases_url`. See `docs/src/configuration-reference.md`.
+
+mod cache;
+mod feed;
+#[cfg(test)]
+mod tests;
+mod version;
+
+use std::{
+    sync::{Arc, LazyLock},
+    time::{Duration, Instant},
+};
+
+use {
+    reqwest::{
+        StatusCode,
+        header::{ACCEPT, ETAG, IF_NONE_MATCH},
+    },
+    time::OffsetDateTime,
+};
+
+use self::{
+    cache::{FeedCache, Gate, rate_limit_backoff},
+    feed::ReleaseFeed,
+    version::is_newer_version,
+};
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize)]
 pub struct UpdateAvailability {
@@ -9,25 +38,30 @@ pub struct UpdateAvailability {
     pub release_url: Option<String>,
 }
 
-/// A channel entry in the releases manifest.
-#[derive(Debug, Clone, serde::Deserialize)]
-struct ReleaseChannel {
-    version: String,
-    release_url: Option<String>,
-}
-
-/// The `releases.json` manifest served at the configured URL.
-#[derive(Debug, serde::Deserialize)]
-struct ReleasesManifest {
-    stable: Option<ReleaseChannel>,
-    unstable: Option<ReleaseChannel>,
-}
-
 pub const UPDATE_CHECK_INTERVAL: Duration = Duration::from_secs(60 * 60);
 
-const DEFAULT_RELEASES_URL: &str = "https://www.moltis.org/releases.json";
+pub const DEFAULT_RELEASES_URL: &str =
+    "https://api.github.com/repos/antre-ai/antre/releases?per_page=30";
 
-/// Resolve the releases manifest URL from config, falling back to the default.
+const GITHUB_API_VERSION: &str = "2022-11-28";
+
+/// Shared by every caller (periodic check, `/update`, the update API) so they
+/// draw on one rate-limit budget and one `ETag`.
+static FEED_CACHE: LazyLock<FeedCache> = LazyLock::new(FeedCache::default);
+
+#[derive(Debug, thiserror::Error)]
+enum FeedError {
+    #[error("request failed: {0}")]
+    Request(#[from] reqwest::Error),
+    #[error("HTTP {0}")]
+    Status(StatusCode),
+    #[error("rate limited, retrying in {}s", .0.as_secs())]
+    RateLimited(Duration),
+    #[error("HTTP 304 without a cached feed")]
+    NotModifiedWithoutCache,
+}
+
+/// Resolve the release feed URL from config, falling back to the default.
 #[must_use]
 pub fn resolve_releases_url(configured: Option<&str>) -> String {
     configured
@@ -37,11 +71,13 @@ pub fn resolve_releases_url(configured: Option<&str>) -> String {
         .to_owned()
 }
 
-/// Fetch update availability from the releases manifest.
+/// Fetch update availability from the release feed.
 ///
 /// Returns a default (no update) on any error — 404, parse failure, network
-/// issues — so callers never have to handle errors.
+/// issues, rate limiting without a cached feed — so callers never have to
+/// handle errors.
 /// Dev builds (no `ANTRE_VERSION` at compile time) always return "no update".
+#[tracing::instrument(skip(client))]
 pub async fn fetch_update_availability(
     client: &reqwest::Client,
     releases_url: &str,
@@ -51,8 +87,17 @@ pub async fn fetch_update_availability(
         tracing::debug!("update check skipped: dev build");
         return UpdateAvailability::default();
     }
-    match try_fetch_update(client, releases_url, current_version).await {
-        Ok(update) => update,
+    check_feed(client, &FEED_CACHE, releases_url, current_version).await
+}
+
+async fn check_feed(
+    client: &reqwest::Client,
+    cache: &FeedCache,
+    releases_url: &str,
+    current_version: &str,
+) -> UpdateAvailability {
+    match fetch_feed(client, cache, releases_url).await {
+        Ok(feed) => availability(&feed, current_version),
         Err(e) => {
             tracing::debug!("update check skipped: {e}");
             UpdateAvailability::default()
@@ -60,285 +105,95 @@ pub async fn fetch_update_availability(
     }
 }
 
-async fn try_fetch_update(
-    client: &reqwest::Client,
-    releases_url: &str,
-    current_version: &str,
-) -> Result<UpdateAvailability, Box<dyn std::error::Error + Send + Sync>> {
-    let response = client.get(releases_url).send().await?;
-    if !response.status().is_success() {
-        return Err(format!("HTTP {}", response.status()).into());
-    }
-    let manifest: ReleasesManifest = response.json().await?;
+fn availability(feed: &ReleaseFeed, current: &str) -> UpdateAvailability {
+    feed.latest_for(current)
+        .map(|latest| UpdateAvailability {
+            available: is_newer_version(&latest.version, current),
+            latest_version: Some(latest.version),
+            release_url: latest.release_url,
+        })
+        .unwrap_or_default()
+}
 
-    let channel = if is_pre_release(current_version) {
-        manifest.unstable.or(manifest.stable)
-    } else {
-        manifest.stable
+async fn fetch_feed(
+    client: &reqwest::Client,
+    cache: &FeedCache,
+    url: &str,
+) -> Result<Arc<ReleaseFeed>, FeedError> {
+    let etag = match cache.gate(url, Instant::now()) {
+        Gate::Send { etag } => etag,
+        Gate::Wait { cached, retry_in } => {
+            record_fetch("rate_limited");
+            return cached.ok_or(FeedError::RateLimited(retry_in));
+        },
     };
 
-    match channel {
-        Some(release) => Ok(update_from_release(
-            &release.version,
-            release.release_url.as_deref(),
-            current_version,
-        )),
-        None => Ok(UpdateAvailability::default()),
+    let mut request = client
+        .get(url)
+        .header(ACCEPT, "application/vnd.github+json")
+        .header("x-github-api-version", GITHUB_API_VERSION);
+    if let Some(etag) = etag {
+        request = request.header(IF_NONE_MATCH, etag);
     }
-}
-
-fn update_from_release(
-    tag_name: &str,
-    release_url: Option<&str>,
-    current: &str,
-) -> UpdateAvailability {
-    let latest = normalize_version(tag_name);
-    UpdateAvailability {
-        available: is_newer_version(&latest, current),
-        latest_version: Some(latest),
-        release_url: release_url.map(str::to_owned),
-    }
-}
-
-fn is_pre_release(version: &str) -> bool {
-    let normalized = normalize_version(version);
-    normalized.contains('-')
-}
-
-/// Compare two version strings. Handles three cases:
-/// 1. Both date-based (`YYYYMMDD.NN`) — compare as `(date, seq)` tuples.
-/// 2. Both semver (`x.y.z`) — compare as `(major, minor, patch)` tuples.
-/// 3. Mixed: any date-based version is considered newer than any semver version,
-///    ensuring users on old semver builds see the update to the new scheme.
-fn is_newer_version(latest: &str, current: &str) -> bool {
-    let latest_n = normalize_version(latest);
-    let current_n = normalize_version(current);
-
-    match (
-        parse_date_version(&latest_n),
-        parse_date_version(&current_n),
-    ) {
-        // Both date-based
-        (Some(l), Some(c)) => l > c,
-        // Latest is date-based, current is semver → latest wins
-        (Some(_), None) => true,
-        // Latest is semver, current is date-based → no update
-        (None, Some(_)) => false,
-        // Neither is date-based — try semver
-        (None, None) => {
-            matches!(
-                (parse_semver_triplet(&latest_n), parse_semver_triplet(&current_n)),
-                (Some(l), Some(c)) if l > c
-            )
+    let response = match request.send().await {
+        Ok(response) => response,
+        Err(e) => {
+            record_fetch("error");
+            return Err(e.into());
         },
+    };
+
+    let status = response.status();
+    let backoff = rate_limit_backoff(status, response.headers(), OffsetDateTime::now_utc());
+    let now = Instant::now();
+
+    if status == StatusCode::NOT_MODIFIED {
+        record_fetch("not_modified");
+        return cache
+            .keep(url, backoff, now)
+            .ok_or(FeedError::NotModifiedWithoutCache);
     }
-}
-
-fn normalize_version(value: &str) -> String {
-    value.trim().trim_start_matches(['v', 'V']).to_owned()
-}
-
-/// Parse a date-based version `YYYYMMDD.NN` into `(date, sequence)`.
-fn parse_date_version(version: &str) -> Option<(u32, u32)> {
-    let (date_str, seq_str) = version.split_once('.')?;
-    // Date part must be exactly 8 digits
-    if date_str.len() != 8 || !date_str.chars().all(|c| c.is_ascii_digit()) {
-        return None;
-    }
-    // Sequence part must be 1-2 digits (no extra segments)
-    if seq_str.contains('.') || !seq_str.chars().all(|c| c.is_ascii_digit()) || seq_str.is_empty() {
-        return None;
-    }
-    let date: u32 = date_str.parse().ok()?;
-    let seq: u32 = seq_str.parse().ok()?;
-    Some((date, seq))
-}
-
-fn parse_semver_triplet(version: &str) -> Option<(u64, u64, u64)> {
-    let normalized = normalize_version(version);
-    let core = normalized
-        .split_once(['-', '+'])
-        .map(|(v, _)| v)
-        .unwrap_or(&normalized);
-    let mut parts = core.split('.');
-    let major = parts.next()?.parse().ok()?;
-    let minor = parts.next()?.parse().ok()?;
-    let patch = parts.next()?.parse().ok()?;
-    if parts.next().is_some() {
-        return None;
-    }
-    Some((major, minor, patch))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    // --- date version parsing ---
-
-    #[test]
-    fn parses_valid_date_versions() {
-        assert_eq!(parse_date_version("20260311.01"), Some((20260311, 1)));
-        assert_eq!(parse_date_version("20260311.1"), Some((20260311, 1)));
-        assert_eq!(parse_date_version("20260101.99"), Some((20260101, 99)));
-    }
-
-    #[test]
-    fn rejects_invalid_date_versions() {
-        assert_eq!(parse_date_version("0.10.18"), None);
-        assert_eq!(parse_date_version("v0.10.18"), None);
-        assert_eq!(parse_date_version("latest"), None);
-        assert_eq!(parse_date_version("2026031.01"), None); // 7 digits
-        assert_eq!(parse_date_version("202603110.01"), None); // 9 digits
-    }
-
-    #[test]
-    fn semver_not_confused_with_date() {
-        assert_eq!(parse_date_version("1.2.3"), None);
-        assert_eq!(parse_date_version("0.10.18"), None);
-    }
-
-    // --- semver parsing ---
-
-    #[test]
-    fn parses_valid_semver() {
-        assert_eq!(parse_semver_triplet("0.10.18"), Some((0, 10, 18)));
-        assert_eq!(parse_semver_triplet("v1.2.3"), Some((1, 2, 3)));
-        assert_eq!(parse_semver_triplet("0.11.0-rc.1"), Some((0, 11, 0)));
-    }
-
-    #[test]
-    fn rejects_date_version_as_semver() {
-        // Date versions have only two segments, so semver parse fails
-        assert_eq!(parse_semver_triplet("20260311.01"), None);
-    }
-
-    // --- version comparison ---
-
-    #[test]
-    fn compares_semver_versions() {
-        assert!(is_newer_version("0.3.0", "0.2.9"));
-        assert!(is_newer_version("v1.0.0", "0.9.9"));
-        assert!(!is_newer_version("0.2.5", "0.2.5"));
-        assert!(!is_newer_version("0.2.4", "0.2.5"));
-        assert!(!is_newer_version("latest", "0.2.5"));
-    }
-
-    #[test]
-    fn compares_date_versions() {
-        assert!(is_newer_version("20260312.01", "20260311.01"));
-        assert!(is_newer_version("20260311.02", "20260311.01"));
-        assert!(!is_newer_version("20260311.01", "20260311.01"));
-        assert!(!is_newer_version("20260310.01", "20260311.01"));
-    }
-
-    #[test]
-    fn date_version_newer_than_any_semver() {
-        // Users on old semver builds should see date-based updates
-        assert!(is_newer_version("20260311.01", "0.10.18"));
-        assert!(is_newer_version("20260311.01", "99.99.99"));
-    }
-
-    #[test]
-    fn semver_not_newer_than_date_version() {
-        assert!(!is_newer_version("0.10.18", "20260311.01"));
-        assert!(!is_newer_version("99.99.99", "20260311.01"));
-    }
-
-    // --- existing tests updated ---
-
-    #[test]
-    fn resolves_releases_url_with_config_override() {
-        assert_eq!(
-            resolve_releases_url(Some(" https://example.com/releases.json ")),
-            "https://example.com/releases.json"
-        );
-    }
-
-    #[test]
-    fn resolves_releases_url_default_when_missing_or_blank() {
-        assert_eq!(resolve_releases_url(Some("   ")), DEFAULT_RELEASES_URL);
-        assert_eq!(resolve_releases_url(None), DEFAULT_RELEASES_URL);
-    }
-
-    #[test]
-    fn strips_pre_release_metadata_before_compare() {
-        assert!(is_newer_version("v0.3.0-rc.1", "0.2.9"));
-        assert!(!is_newer_version("v0.2.5+build.42", "0.2.5"));
-    }
-
-    #[test]
-    fn builds_update_payload_from_release() {
-        let update = update_from_release(
-            "20260311.01",
-            Some("https://github.com/moltis-org/moltis/releases/tag/20260311.01"),
-            "0.10.18",
-        );
-
-        assert!(update.available);
-        assert_eq!(update.latest_version.as_deref(), Some("20260311.01"));
-        assert_eq!(
-            update.release_url.as_deref(),
-            Some("https://github.com/moltis-org/moltis/releases/tag/20260311.01")
-        );
-    }
-
-    #[test]
-    fn builds_update_payload_date_to_date() {
-        let update = update_from_release(
-            "20260312.01",
-            Some("https://github.com/moltis-org/moltis/releases/tag/20260312.01"),
-            "20260311.01",
-        );
-
-        assert!(update.available);
-        assert_eq!(update.latest_version.as_deref(), Some("20260312.01"));
-    }
-
-    #[test]
-    fn detects_pre_release_versions() {
-        assert!(is_pre_release("0.11.0-rc.1"));
-        assert!(is_pre_release("v0.11.0-beta.2"));
-        assert!(!is_pre_release("0.10.7"));
-        assert!(!is_pre_release("v0.10.7"));
-        assert!(!is_pre_release("20260311.01"));
-    }
-
-    #[test]
-    fn selects_channel_based_on_current_version() {
-        let stable = ReleaseChannel {
-            version: "20260311.01".into(),
-            release_url: Some(
-                "https://github.com/moltis-org/moltis/releases/tag/20260311.01".into(),
-            ),
+    if !status.is_success() {
+        let cached = cache.keep(url, backoff, now);
+        return match (backoff, cached) {
+            (Some(_), Some(cached)) => {
+                record_fetch("rate_limited");
+                tracing::debug!("update check rate limited (HTTP {status}), using cached feed");
+                Ok(cached)
+            },
+            (Some(wait), None) => {
+                record_fetch("rate_limited");
+                Err(FeedError::RateLimited(wait))
+            },
+            (None, _) => {
+                record_fetch("error");
+                Err(FeedError::Status(status))
+            },
         };
-        let unstable = ReleaseChannel {
-            version: "0.11.0-rc.2".into(),
-            release_url: Some(
-                "https://github.com/moltis-org/moltis/releases/tag/v0.11.0-rc.2".into(),
-            ),
-        };
+    }
 
-        // Stable current → picks stable channel, date version is newer
-        let current_stable = "0.10.18";
-        assert!(!is_pre_release(current_stable));
-        let update = update_from_release(
-            &stable.version,
-            stable.release_url.as_deref(),
-            current_stable,
-        );
-        assert!(update.available);
-        assert_eq!(update.latest_version.as_deref(), Some("20260311.01"));
+    let new_etag = response
+        .headers()
+        .get(ETAG)
+        .and_then(|value| value.to_str().ok())
+        .map(str::to_owned);
+    let feed: ReleaseFeed = match response.json().await {
+        Ok(feed) => feed,
+        Err(e) => {
+            record_fetch("error");
+            cache.keep(url, backoff, now);
+            return Err(e.into());
+        },
+    };
+    record_fetch("fetched");
+    Ok(cache.store(url, feed, new_etag, backoff, now))
+}
 
-        // Pre-release current → would pick unstable channel
-        let current_pre = "0.11.0-rc.1";
-        assert!(is_pre_release(current_pre));
-        let update = update_from_release(
-            &unstable.version,
-            unstable.release_url.as_deref(),
-            current_pre,
-        );
-        // Both are 0.11.0 after stripping pre-release suffix, so no update
-        assert!(!update.available);
+#[cfg_attr(not(feature = "metrics"), allow(unused_variables))]
+fn record_fetch(status: &'static str) {
+    #[cfg(feature = "metrics")]
+    {
+        use antre_metrics::{counter, labels};
+        counter!(antre_metrics::update_check::FETCHES_TOTAL, labels::STATUS => status).increment(1);
     }
 }
