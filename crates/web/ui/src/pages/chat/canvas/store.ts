@@ -319,6 +319,9 @@ function onDesignCreated(payload: DesignCreatedEvent): void {
 function onVersionCreated(payload: VersionCreatedEvent): void {
 	const shown = activeDesign.value;
 	if (shown?.id === payload.designId) {
+		// The event of a version the pane already loaded (the first one, when
+		// it arrives after the design was opened) must not reload the frame.
+		if (payload.version.version <= shown.currentVersion) return;
 		activeDesign.value = { ...shown, currentVersion: payload.version.version };
 		versions.value = [payload.version, ...versions.value.filter((v) => v.version !== payload.version.version)];
 		if (shownVersion.value === null) {

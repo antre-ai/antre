@@ -123,13 +123,18 @@ function VersionPicker() {
 export function DesignPreview() {
 	const { t } = useTranslation("canvas");
 	const frameRef = useRef<HTMLIFrameElement | null>(null);
-	const [ready, setReady] = useState(false);
+	// Key of the frame whose bridge reported ready. Compared with the current
+	// key instead of reset in an effect: a fast frame can report before the
+	// effect would run, and the reset would then lose its "ready".
+	const [readyFrame, setReadyFrame] = useState<string | null>(null);
 	const [focusedComment, setFocusedComment] = useState<string | null>(null);
 	const [published, setPublished] = useState<PublishedLink | null>(null);
 	const [busy, setBusy] = useState(false);
 	const design = activeDesign.value;
 	const link = previewLink.value;
 	const currentMode = mode.value;
+	const frameKey = link ? `${link.url}#${reloadNonce.value}` : null;
+	const ready = frameKey !== null && readyFrame === frameKey;
 
 	const onFrame = useCallback((frame: HTMLIFrameElement | null) => {
 		frameRef.current = frame;
@@ -155,10 +160,6 @@ export function DesignPreview() {
 	}, [pinsKey, ready]);
 
 	useEffect(() => {
-		setReady(false);
-	}, [link?.url, reloadNonce.value]);
-
-	useEffect(() => {
 		setPublished(null);
 	}, [design?.id]);
 
@@ -168,7 +169,7 @@ export function DesignPreview() {
 		if (!message) return;
 		switch (message.type) {
 			case "ready":
-				setReady(true);
+				setReadyFrame(frameKey);
 				break;
 			case "pick.result":
 				if (mode.value === "pick") {
@@ -314,7 +315,7 @@ export function DesignPreview() {
 				<div className="canvas-stage">
 					{link ? (
 						<SandboxFrame
-							key={`${link.url}#${reloadNonce.value}`}
+							key={frameKey ?? undefined}
 							src={withHostHash(link.url)}
 							title={t("frameTitle", { title: design?.title ?? "" })}
 							className="canvas-frame"
