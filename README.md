@@ -1,6 +1,9 @@
 <div align="center">
 
-<a href="https://moltis.org"><img src="https://raw.githubusercontent.com/antre-ai/antre/main/website/favicon.svg" alt="Antre" width="64"></a>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/brand/antre-mark-on-dark.svg">
+  <img src="assets/brand/antre-mark-on-light.svg" alt="Antre" width="64" height="64">
+</picture>
 
 # Antre — A secure persistent personal agent server in Rust
 

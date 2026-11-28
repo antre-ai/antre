@@ -8,8 +8,8 @@
   "start_url": "/chats",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#0f1115",
-  "theme_color": "#f97316",
+  "background_color": "#0d1214",
+  "theme_color": "#0d1214",
   "orientation": "any",
   "launch_handler": {
     "client_mode": "navigate-existing"

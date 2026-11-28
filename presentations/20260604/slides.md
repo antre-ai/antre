@@ -19,7 +19,7 @@ drawings:
       <span class="opacity-50">•</span>
       <span>June 4, 2026</span>
     </div>
-    <img src="https://www.moltis.org/favicon.svg" alt="Antre logo" class="h-16 w-16" />
+    <img src="../../assets/brand/antre-icon.svg" alt="Antre logo" class="h-16 w-16" />
   </div>
 
   <div class="mt-9 max-w-5xl text-6xl leading-[1.05] font-semibold tracking-tight text-gray-950">

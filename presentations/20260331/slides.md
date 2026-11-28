@@ -18,7 +18,7 @@ drawings:
       <span class="opacity-50">•</span>
       <span>March 31, 2026</span>
     </div>
-    <img src="https://www.moltis.org/favicon.svg" alt="Antre logo" class="h-16 w-16 rounded-2xl shadow-md" />
+    <img src="../../assets/brand/antre-icon.svg" alt="Antre logo" class="h-16 w-16 rounded-2xl shadow-md" />
   </div>
 
   <div class="mt-10 text-5xl font-semibold uppercase tracking-[0.25em] text-orange-600">

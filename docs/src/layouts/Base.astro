@@ -17,6 +17,7 @@ const { title, description = "Documentation for Antre, a secure persistent perso
     <meta name="description" content={description} />
     <meta name="theme-color" content="#f7f7f5" />
     <title>{title}</title>
+    <link rel="icon" type="image/svg+xml" href="/antre-icon.svg" />
     <script is:inline>
       const storedTheme = localStorage.getItem('antre-docs-theme') || 'auto'
       const media = window.matchMedia('(prefers-color-scheme: dark)')

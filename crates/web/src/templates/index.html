@@ -35,7 +35,7 @@
 <meta name="twitter:title" content="{{ share_title }}">
 <meta name="twitter:description" content="{{ share_description }}">
 <link rel="icon" type="image/png" sizes="96x96" href="{{ asset_prefix }}icons/icon-96.png">
-<link rel="icon" type="image/png" sizes="32x32" href="{{ asset_prefix }}icons/icon-72.png">
+<link rel="icon" type="image/svg+xml" href="{{ asset_prefix }}icons/icon.svg">
 <meta name="build-ts" content="{{ build_ts }}">
 <script nonce="{{ nonce }}">window.__ANTRE__={{ gon_json|safe }};</script>
 <link rel="stylesheet" href="{{ asset_prefix }}css/base.css">
@@ -84,7 +84,7 @@
 <!-- PWA Install Banner (shown on mobile when not installed) -->
 <div id="installBanner" class="hidden fixed bottom-0 left-0 right-0 z-50 bg-[var(--surface)] border-t border-[var(--border)] p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-lg flex-col gap-3 md:hidden">
   <div class="flex items-start gap-3">
-    <img src="{{ asset_prefix }}icons/icon-72.png" alt="antre" class="w-12 h-12 rounded-lg shrink-0">
+    <img src="{{ asset_prefix }}icons/icon-72.png" alt="Antre" class="w-12 h-12 rounded-lg shrink-0">
     <div data-instructions class="flex-1 min-w-0"></div>
   </div>
   <div class="flex gap-2 justify-end">

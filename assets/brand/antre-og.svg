@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630" role="img" aria-label="Antre">
+  <rect width="1200" height="630" fill="#0d1214"/>
+  <g transform="translate(120 195) scale(7.5)"><path d="M7 25.5V16a9 9 0 0 1 18 0v9.5" fill="none" stroke="#f0f5f6" stroke-width="3.2" stroke-linecap="round"/><path d="M4 25.5h24" fill="none" stroke="#f0f5f6" stroke-width="3.2" stroke-linecap="round"/><circle cx="16" cy="20" r="2.6" fill="#e9b04f"/></g>
+  <text x="400" y="318" fill="#f0f5f6" font-family="Geologica, 'Avenir Next', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="132" font-weight="600" letter-spacing="-3">antre</text>
+  <text x="404" y="388" fill="#9db0b6" font-family="'Avenir Next', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="36" font-weight="400">Your agent, at home.</text>
+</svg>

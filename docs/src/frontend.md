@@ -35,7 +35,7 @@ crates/web/
 │   │   ├── dist/                # Vite build output (committed)
 │   │   ├── css/                 # Stylesheets (Tailwind + custom)
 │   │   ├── js/                  # E2E test shims + share page
-│   │   ├── icons/               # Favicons & PWA icons
+│   │   ├── icons/               # Favicons & PWA icons (generated from assets/brand/)
 │   │   └── sw.js                # Service worker
 │   └── templates/               # Askama HTML templates
 ```
