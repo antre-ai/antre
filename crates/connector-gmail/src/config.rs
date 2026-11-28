@@ -1,5 +1,5 @@
 use {
-    secrecy::Secret,
+    secrecy::SecretString,
     serde::{Deserialize, Deserializer, Serialize},
     std::fmt,
 };
@@ -99,9 +99,9 @@ impl GmailDatasetConfig {
 pub struct AuthorizedUserToken {
     pub client_id: String,
     #[serde(deserialize_with = "deserialize_secret")]
-    pub client_secret: Secret<String>,
+    pub client_secret: SecretString,
     #[serde(deserialize_with = "deserialize_secret")]
-    pub refresh_token: Secret<String>,
+    pub refresh_token: SecretString,
     #[serde(default, deserialize_with = "deserialize_scopes")]
     pub scopes: Vec<String>,
     #[serde(default, rename = "type")]
@@ -169,11 +169,11 @@ impl AuthorizedUserToken {
     }
 }
 
-fn deserialize_secret<'de, D>(deserializer: D) -> std::result::Result<Secret<String>, D::Error>
+fn deserialize_secret<'de, D>(deserializer: D) -> std::result::Result<SecretString, D::Error>
 where
     D: Deserializer<'de>,
 {
-    String::deserialize(deserializer).map(Secret::new)
+    String::deserialize(deserializer).map(SecretString::from)
 }
 
 fn deserialize_scopes<'de, D>(deserializer: D) -> std::result::Result<Vec<String>, D::Error>

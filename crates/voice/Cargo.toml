@@ -10,7 +10,7 @@ anyhow              = { workspace = true }
 async-trait         = "0.1"
 base64              = { workspace = true }
 bytes               = { workspace = true }
-dirs                = "6"
+dirs                = "7"
 futures             = { workspace = true }
 reqwest             = { features = ["multipart"], workspace = true }
 secrecy             = { workspace = true }
@@ -22,7 +22,7 @@ tokio               = { features = ["process"], workspace = true }
 tokio-tungstenite   = { features = ["rustls-tls-webpki-roots"], workspace = true }
 tracing             = { workspace = true }
 urlencoding         = "2"
-which               = "7"
+which               = "8"
 
 [dev-dependencies]
 tokio    = { features = ["macros", "test-util"], workspace = true }

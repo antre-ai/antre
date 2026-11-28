@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use {super::common::LocalModelConfigTestGuard, secrecy::Secret};
+use {super::common::LocalModelConfigTestGuard, secrecy::SecretString};
 
 #[cfg(feature = "local-llm")]
 #[test]
@@ -28,7 +28,7 @@ fn restore_saved_local_llm_models_rehydrates_custom_models_after_registry_rebuil
 
     let mut rebuilt_registry = antre_providers::ProviderRegistry::empty();
     let remote_provider = Arc::new(antre_providers::openai::OpenAiProvider::new(
-        Secret::new("test-key".into()),
+        SecretString::from("test-key"),
         "remote-model".into(),
         "https://example.com".into(),
     ));

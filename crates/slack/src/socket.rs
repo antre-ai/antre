@@ -57,8 +57,8 @@ pub async fn start_socket_mode(
     message_log: Option<Arc<dyn antre_channels::message_log::MessageLog>>,
     event_sink: Option<Arc<dyn ChannelEventSink>>,
 ) -> antre_channels::Result<()> {
-    let bot_token_str = config.bot_token.expose_secret().clone();
-    let app_token_str = config.app_token.expose_secret().clone();
+    let bot_token_str = config.bot_token.expose_secret().to_owned();
+    let app_token_str = config.app_token.expose_secret().to_owned();
 
     if bot_token_str.is_empty() {
         return Err(antre_channels::Error::invalid_input(

@@ -43,7 +43,7 @@ impl PoolKey {
     /// Build a pool key from a WebSocket URL and an API key.
     ///
     /// The API key is hashed immediately — we never store the secret.
-    pub fn new(ws_url: &str, api_key: &secrecy::Secret<String>) -> Self {
+    pub fn new(ws_url: &str, api_key: &secrecy::SecretString) -> Self {
         use secrecy::ExposeSecret;
         let mut hasher = DefaultHasher::new();
         api_key.expose_secret().hash(&mut hasher);
@@ -185,7 +185,7 @@ mod tests {
     use {
         super::*,
         futures::{SinkExt, StreamExt},
-        secrecy::Secret,
+        secrecy::SecretString,
         tokio_tungstenite::tungstenite::Message,
     };
 
@@ -216,7 +216,7 @@ mod tests {
     }
 
     fn test_key(url: &str, secret: &str) -> PoolKey {
-        PoolKey::new(url, &Secret::new(secret.to_string()))
+        PoolKey::new(url, &SecretString::from(secret.to_string()))
     }
 
     #[tokio::test]

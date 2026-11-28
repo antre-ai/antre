@@ -18,7 +18,7 @@ const PROBE_TIMEOUT: Duration = Duration::from_secs(20);
 pub async fn probe_context_window(
     client: &reqwest::Client,
     base_url: &str,
-    api_key: &secrecy::Secret<String>,
+    api_key: &secrecy::SecretString,
     headers: reqwest::header::HeaderMap,
     model: &str,
 ) -> Option<u32> {
@@ -93,7 +93,7 @@ mod tests {
         let window = probe_context_window(
             &reqwest::Client::new(),
             &format!("{}/v1/", server.url()),
-            &secrecy::Secret::new("k".into()),
+            &secrecy::SecretString::from("k"),
             headers,
             "m",
         )
@@ -115,7 +115,7 @@ mod tests {
         let window = probe_context_window(
             &reqwest::Client::new(),
             &server.url(),
-            &secrecy::Secret::new(String::new()),
+            &secrecy::SecretString::from(String::new()),
             reqwest::header::HeaderMap::new(),
             "m",
         )

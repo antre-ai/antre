@@ -1,6 +1,6 @@
 use {
     super::*,
-    secrecy::Secret,
+    secrecy::SecretString,
     serde::{Deserialize, Serialize},
     std::collections::HashMap,
 };
@@ -324,7 +324,7 @@ pub struct WebSearchConfig {
         serialize_with = "serialize_option_secret",
         skip_serializing_if = "Option::is_none"
     )]
-    pub api_key: Option<Secret<String>>,
+    pub api_key: Option<SecretString>,
     /// Maximum number of results to return (1-10).
     pub max_results: u8,
     /// HTTP request timeout in seconds.
@@ -379,7 +379,7 @@ pub struct PerplexityConfig {
         serialize_with = "serialize_option_secret",
         skip_serializing_if = "Option::is_none"
     )]
-    pub api_key: Option<Secret<String>>,
+    pub api_key: Option<SecretString>,
     /// Base URL override. Auto-detected from key prefix if empty.
     pub base_url: Option<String>,
     /// Model for the OpenRouter / proxy chat route. Ignored with a direct
@@ -439,7 +439,7 @@ pub struct FirecrawlConfig {
         serialize_with = "serialize_option_secret",
         skip_serializing_if = "Option::is_none"
     )]
-    pub api_key: Option<Secret<String>>,
+    pub api_key: Option<SecretString>,
     /// Firecrawl API base URL (for self-hosted instances).
     pub base_url: String,
     /// Only extract main content (skip navs, footers, etc.).
@@ -822,7 +822,7 @@ pub struct SandboxConfig {
         serialize_with = "serialize_option_secret",
         deserialize_with = "deserialize_option_secret"
     )]
-    pub vercel_token: Option<Secret<String>>,
+    pub vercel_token: Option<SecretString>,
     /// Vercel project ID.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub vercel_project_id: Option<String>,
@@ -846,7 +846,7 @@ pub struct SandboxConfig {
         serialize_with = "serialize_option_secret",
         deserialize_with = "deserialize_option_secret"
     )]
-    pub daytona_api_key: Option<Secret<String>>,
+    pub daytona_api_key: Option<SecretString>,
     /// Daytona API URL (default: https://app.daytona.io/api).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub daytona_api_url: Option<String>,

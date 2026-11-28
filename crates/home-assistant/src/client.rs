@@ -78,7 +78,7 @@ pub(crate) fn check_status_metrics(
 /// REST API client for a single Home Assistant instance.
 pub struct HomeAssistantClient {
     pub(crate) base_url: String,
-    pub(crate) token: secrecy::Secret<String>,
+    pub(crate) token: secrecy::SecretString,
     pub(crate) http: Client,
 }
 
@@ -599,7 +599,7 @@ mod tests {
     fn test_account(url: &str) -> HomeAssistantAccountConfig {
         HomeAssistantAccountConfig {
             url: Some(url.to_owned()),
-            token: Some(secrecy::Secret::new("test-token".to_owned())),
+            token: Some(secrecy::SecretString::from("test-token".to_owned())),
             timeout_seconds: 10,
         }
     }
@@ -1235,7 +1235,7 @@ mod tests {
     fn new_rejects_missing_url() {
         let account = HomeAssistantAccountConfig {
             url: None,
-            token: Some(secrecy::Secret::new("tok".to_owned())),
+            token: Some(secrecy::SecretString::from("tok".to_owned())),
             timeout_seconds: 10,
         };
         assert!(HomeAssistantClient::new(&account).is_err());

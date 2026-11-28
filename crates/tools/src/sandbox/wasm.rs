@@ -177,7 +177,8 @@ impl WasmSandbox {
                 .compile_module(&wasm_bytes)
                 .context("compile wasm module")?;
             let mut linker = wasmtime::Linker::new(&engine);
-            wasmtime_wasi::preview1::add_to_linker_sync(&mut linker, |ctx| ctx)
+            wasmtime_wasi::p1::add_to_linker_sync(&mut linker, |ctx| ctx)
+                .map_err(anyhow::Error::from)
                 .context("link wasi preview1")?;
 
             let instance = linker

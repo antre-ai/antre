@@ -29,7 +29,7 @@ impl Default for StdioLaunchOptions {
 
 use {
     futures::StreamExt,
-    secrecy::{ExposeSecret, Secret},
+    secrecy::{ExposeSecret, SecretString},
     tokio::{
         io::{AsyncRead, AsyncWrite, AsyncWriteExt},
         process::Command,
@@ -134,7 +134,7 @@ impl StdioTransport {
     pub async fn spawn(
         command: &str,
         args: &[String],
-        env: &HashMap<String, Secret<String>>,
+        env: &HashMap<String, SecretString>,
     ) -> Result<Arc<Self>> {
         Self::spawn_with_timeout(command, args, env, Duration::from_secs(30)).await
     }
@@ -143,7 +143,7 @@ impl StdioTransport {
     pub async fn spawn_with_timeout(
         command: &str,
         args: &[String],
-        env: &HashMap<String, Secret<String>>,
+        env: &HashMap<String, SecretString>,
         request_timeout: Duration,
     ) -> Result<Arc<Self>> {
         Self::spawn_with_options(
@@ -160,7 +160,7 @@ impl StdioTransport {
     pub async fn spawn_with_options(
         command: &str,
         args: &[String],
-        env: &HashMap<String, Secret<String>>,
+        env: &HashMap<String, SecretString>,
         request_timeout: Duration,
         options: &StdioLaunchOptions,
     ) -> Result<Arc<Self>> {

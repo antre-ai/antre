@@ -414,7 +414,7 @@ exit 0
         let fallback = Arc::new(MemoryManager::keyword_only(config, store));
         fallback.sync().await.unwrap();
 
-        let docid = format!("{:x}", Sha256::digest(content.as_bytes()))[..6].to_string();
+        let docid = hex::encode(Sha256::digest(content.as_bytes()))[..6].to_string();
         let manager = Arc::new(QmdManager::new(crate::manager::QmdManagerConfig {
             command: script.to_string_lossy().into_owned(),
             timeout_ms: 5_000,

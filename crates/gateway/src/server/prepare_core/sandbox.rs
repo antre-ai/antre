@@ -7,7 +7,7 @@ use std::sync::{Arc, atomic::Ordering};
 
 use {
     antre_tools::sandbox::SandboxConfig,
-    secrecy::{ExposeSecret, Secret},
+    secrecy::{ExposeSecret, SecretString},
     tracing::{debug, info, warn},
 };
 
@@ -20,7 +20,7 @@ use crate::{
 /// Type alias for the deferred state used in prepare_core.
 type DeferredState = tokio::sync::OnceCell<Arc<GatewayState>>;
 
-fn has_secret(secret: &Option<Secret<String>>) -> bool {
+fn has_secret(secret: &Option<SecretString>) -> bool {
     secret
         .as_ref()
         .is_some_and(|secret| !secret.expose_secret().is_empty())

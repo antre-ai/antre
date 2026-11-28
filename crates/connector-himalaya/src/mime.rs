@@ -31,7 +31,7 @@ pub fn parse_message(
         );
     }
 
-    let sha = format!("{:x}", Sha256::digest(raw));
+    let sha = hex::encode(Sha256::digest(raw));
     let Some(message) = MessageParser::default().parse(raw) else {
         return envelope_only(
             backend,

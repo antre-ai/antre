@@ -41,6 +41,7 @@ bytemuck              = { workspace = true }
 chrono                = { features = ["serde"], workspace = true }
 directories.workspace = true
 futures               = { workspace = true }
+hex                   = { workspace = true }
 llama-cpp-2           = { optional = true, workspace = true }
 notify-debouncer-full = { optional = true, workspace = true }
 reqwest               = { workspace = true }

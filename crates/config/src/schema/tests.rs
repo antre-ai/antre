@@ -1,4 +1,4 @@
-use secrecy::{ExposeSecret, Secret};
+use secrecy::{ExposeSecret, SecretString};
 
 use super::*;
 
@@ -153,8 +153,8 @@ hostname = "antre.example.com"
             .cloudflare_tunnel
             .token
             .as_ref()
-            .map(Secret::expose_secret),
-        Some(&"cf-token".to_string())
+            .map(SecretString::expose_secret),
+        Some("cf-token")
     );
     assert_eq!(
         config.cloudflare_tunnel.hostname.as_deref(),
@@ -348,7 +348,7 @@ GITHUB_PERSONAL_ACCESS_TOKEN = "ghp-secret"
         .get("github")
         .and_then(|entry| entry.env.get("GITHUB_PERSONAL_ACCESS_TOKEN"))
         .map(ExposeSecret::expose_secret);
-    assert_eq!(secret.map(String::as_str), Some("ghp-secret"));
+    assert_eq!(secret, Some("ghp-secret"));
 
     let debug = format!("{:?}", config.mcp.servers.get("github").unwrap().env);
     assert!(!debug.contains("ghp-secret"));
@@ -378,7 +378,7 @@ token_url = "https://mcp.hubspot.com/oauth/v3/token"
         .and_then(|entry| entry.oauth.as_ref())
         .and_then(|oauth| oauth.client_secret.as_ref())
         .map(ExposeSecret::expose_secret);
-    assert_eq!(secret.map(String::as_str), Some("client-secret"));
+    assert_eq!(secret, Some("client-secret"));
 }
 
 #[test]
@@ -783,8 +783,8 @@ fn sandbox_managed_files_mount_rejects_unknown_mode() {
 #[test]
 fn sandbox_config_debug_redacts_remote_backend_credentials() {
     let sandbox = SandboxConfig {
-        vercel_token: Some(Secret::new("vercel-secret-value".into())),
-        daytona_api_key: Some(Secret::new("daytona-secret-value".into())),
+        vercel_token: Some(SecretString::from("vercel-secret-value")),
+        daytona_api_key: Some(SecretString::from("daytona-secret-value")),
         ..SandboxConfig::default()
     };
 
@@ -810,16 +810,14 @@ daytona_api_key = "daytona-secret-value"
         sandbox
             .vercel_token
             .as_ref()
-            .map(ExposeSecret::expose_secret)
-            .map(String::as_str),
+            .map(ExposeSecret::expose_secret),
         Some("vercel-secret-value")
     );
     assert_eq!(
         sandbox
             .daytona_api_key
             .as_ref()
-            .map(ExposeSecret::expose_secret)
-            .map(String::as_str),
+            .map(ExposeSecret::expose_secret),
         Some("daytona-secret-value")
     );
 }
@@ -1009,8 +1007,7 @@ embedding_api_key = "secret-key"
             .memory
             .api_key
             .as_ref()
-            .map(ExposeSecret::expose_secret)
-            .map(String::as_str),
+            .map(ExposeSecret::expose_secret),
         Some("secret-key")
     );
 }

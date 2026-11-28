@@ -703,7 +703,7 @@ mod tests {
         },
         antre_channels::{ChannelPlugin, ChannelStatus, ChannelType, InboundMode, otp::OtpState},
         matrix_sdk::encryption::recovery::RecoveryState,
-        secrecy::{ExposeSecret, Secret},
+        secrecy::{ExposeSecret, SecretString},
         std::sync::{Mutex, atomic::AtomicBool},
         tokio_util::sync::CancellationToken,
     };
@@ -718,7 +718,7 @@ mod tests {
             account_id: "test".into(),
             config: MatrixAccountConfig {
                 homeserver: "https://matrix.example.com".into(),
-                access_token: Secret::new("test_token".into()),
+                access_token: SecretString::from("test_token"),
                 user_id: Some("@antre:example.com".into()),
                 ..Default::default()
             },
@@ -809,8 +809,8 @@ mod tests {
         let cancel = CancellationToken::new();
         let mut state = test_account_state(cancel).await;
         state.config.ownership_mode = crate::config::MatrixOwnershipMode::AntreOwned;
-        state.config.password = Some(Secret::new("wordpass".into()));
-        state.config.access_token = Secret::new(String::new());
+        state.config.password = Some(SecretString::from("wordpass"));
+        state.config.access_token = SecretString::from(String::new());
         state.config.device_id = Some("ANTREBOT".into());
         state.config.device_display_name = Some("Antre Matrix Bot".into());
         state.ownership_startup_error = Some("ownership setup failed".into());
@@ -1060,7 +1060,7 @@ mod tests {
                 .config
                 .password
                 .as_ref()
-                .map(|secret| secret.expose_secret().as_str()),
+                .map(|secret| secret.expose_secret()),
             Some("wordpass")
         );
         assert!(matches!(
@@ -1074,8 +1074,8 @@ mod tests {
         let plugin = MatrixPlugin::new();
         let cancel = CancellationToken::new();
         let mut state = test_account_state(cancel).await;
-        state.config.access_token = Secret::new(String::new());
-        state.config.password = Some(Secret::new("wordpass".into()));
+        state.config.access_token = SecretString::from(String::new());
+        state.config.password = Some(SecretString::from("wordpass"));
         {
             let mut map = plugin.accounts.write().unwrap_or_else(|e| e.into_inner());
             map.insert("test".into(), state);
@@ -1103,7 +1103,7 @@ mod tests {
                 .config
                 .password
                 .as_ref()
-                .map(|secret| secret.expose_secret().as_str()),
+                .map(|secret| secret.expose_secret()),
             Some("wordpass")
         );
         assert_eq!(

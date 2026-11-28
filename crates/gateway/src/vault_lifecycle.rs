@@ -1,7 +1,7 @@
 use {
     crate::{auth::CredentialStore, state::GatewayState},
     anyhow::Context,
-    secrecy::{ExposeSecret, Secret},
+    secrecy::{ExposeSecret, SecretString},
     std::{
         path::PathBuf,
         sync::{
@@ -42,7 +42,7 @@ enum AutoUnsealSourceKind {
 }
 
 struct AutoUnsealSecret {
-    value: Secret<String>,
+    value: SecretString,
     kind: AutoUnsealSourceKind,
 }
 
@@ -108,7 +108,7 @@ async fn auto_unseal_secret_from_env() -> Option<AutoUnsealSecret> {
                 "vault auto-unseal recovery key supplied directly through the process environment; use a secret file when possible"
             );
             Some(AutoUnsealSecret {
-                value: Secret::new(value),
+                value: SecretString::from(value),
                 kind: AutoUnsealSourceKind::Env,
             })
         },
@@ -128,7 +128,7 @@ async fn auto_unseal_secret_from_env() -> Option<AutoUnsealSecret> {
 async fn read_auto_unseal_secret_file(path: PathBuf) -> Option<AutoUnsealSecret> {
     match tokio::fs::read_to_string(&path).await {
         Ok(value) => Some(AutoUnsealSecret {
-            value: Secret::new(value),
+            value: SecretString::from(value),
             kind: AutoUnsealSourceKind::File,
         }),
         Err(error) => {
@@ -644,7 +644,7 @@ mod tests {
             disable_vault_and_decrypt_all, is_vault_encryption_runtime_enabled,
             set_vault_encryption_runtime_enabled,
         },
-        secrecy::Secret,
+        secrecy::SecretString,
         sqlx::SqlitePool,
         std::sync::Arc,
     };
@@ -685,7 +685,7 @@ mod tests {
         vault.seal().await;
 
         let result = auto_unseal_with_secret(&vault, AutoUnsealSecret {
-            value: Secret::new(recovery_phrase),
+            value: SecretString::from(recovery_phrase),
             kind: AutoUnsealSourceKind::Env,
         })
         .await;
@@ -704,7 +704,7 @@ mod tests {
         let recovery_phrase = recovery_key.phrase().to_owned();
 
         let result = auto_unseal_with_secret(&vault, AutoUnsealSecret {
-            value: Secret::new(recovery_phrase),
+            value: SecretString::from(recovery_phrase),
             kind: AutoUnsealSourceKind::Env,
         })
         .await;
@@ -723,7 +723,7 @@ mod tests {
         vault.seal().await;
 
         let result = auto_unseal_with_secret(&vault, AutoUnsealSecret {
-            value: Secret::new("WRNG-WRNG-WRNG-WRNG-WRNG-WRNG-WRNG-WRNG".to_string()),
+            value: SecretString::from("WRNG-WRNG-WRNG-WRNG-WRNG-WRNG-WRNG-WRNG".to_string()),
             kind: AutoUnsealSourceKind::Env,
         })
         .await;
@@ -742,7 +742,7 @@ mod tests {
         vault.seal().await;
 
         let result = auto_unseal_with_secret(&vault, AutoUnsealSecret {
-            value: Secret::new(" \n ".to_string()),
+            value: SecretString::from(" \n ".to_string()),
             kind: AutoUnsealSourceKind::File,
         })
         .await;
@@ -836,7 +836,7 @@ mod tests {
                     name: "Calendar".to_owned(),
                     server_url: "https://calendar.example.com".to_owned(),
                     username: "user@example.com".to_owned(),
-                    password: Secret::new("connector-password".to_owned()),
+                    password: SecretString::from("connector-password".to_owned()),
                     timeout_seconds: 30,
                     allow_insecure_http: false,
                     allow_private_network: false,

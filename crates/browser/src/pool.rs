@@ -658,7 +658,7 @@ impl BrowserPool {
         builder = builder.chrome_executable(selected.path.clone());
 
         for arg in &self.config.chrome_args {
-            builder = builder.arg(arg);
+            builder = builder.arg(arg.as_str());
         }
 
         // Set persistent profile directory if configured

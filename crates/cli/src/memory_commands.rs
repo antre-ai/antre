@@ -616,7 +616,7 @@ async fn handle_reindex(
         .memory
         .api_key
         .as_ref()
-        .map(|k| k.expose_secret().clone())
+        .map(|k| k.expose_secret().to_owned())
         .or_else(|| std::env::var("OPENAI_API_KEY").ok())
         .unwrap_or_default();
 

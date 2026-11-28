@@ -9,7 +9,7 @@ use {
     async_trait::async_trait,
     bytes::Bytes,
     reqwest::Client,
-    secrecy::{ExposeSecret, Secret},
+    secrecy::{ExposeSecret, SecretString},
     serde::{Deserialize, Serialize},
 };
 
@@ -22,7 +22,7 @@ use {
 ///   model is configured or requested. Supports free-form voice direction via
 ///   the `instructions` field on [`SynthesizeRequest`].
 pub struct GoogleTts {
-    api_key: Option<Secret<String>>,
+    api_key: Option<SecretString>,
     voice: Option<String>,
     /// Default model. When set to a `gemini-*` value, uses the Gemini TTS API.
     model: Option<String>,
@@ -39,7 +39,7 @@ impl GoogleTts {
         let api_key = config
             .api_key
             .clone()
-            .or_else(|| std::env::var("GOOGLE_API_KEY").ok().map(Secret::new));
+            .or_else(|| std::env::var("GOOGLE_API_KEY").ok().map(SecretString::from));
 
         Self {
             api_key,
@@ -165,7 +165,7 @@ impl GoogleTts {
     /// Standard Google Cloud TTS v1 synthesis.
     async fn synthesize_cloud_v1(
         &self,
-        api_key: &Secret<String>,
+        api_key: &SecretString,
         request: SynthesizeRequest,
     ) -> Result<AudioOutput> {
         let voice_name = request
@@ -248,7 +248,7 @@ impl GoogleTts {
     /// Voice persona instructions are passed as a system instruction.
     async fn synthesize_gemini(
         &self,
-        api_key: &Secret<String>,
+        api_key: &SecretString,
         model: &str,
         request: SynthesizeRequest,
     ) -> Result<AudioOutput> {
@@ -418,7 +418,7 @@ mod tests {
     #[test]
     fn test_with_model() {
         let config = GoogleTtsConfig {
-            api_key: Some(Secret::new("test".to_string())),
+            api_key: Some(SecretString::from("test".to_string())),
             ..Default::default()
         };
         let tts = GoogleTts::new(&config).with_model(Some("gemini-3.8-flash-tts".into()));
@@ -428,7 +428,7 @@ mod tests {
     #[test]
     fn language_prefix_extraction_handles_short_tags() {
         let config = GoogleTtsConfig {
-            api_key: Some(Secret::new("test".to_string())),
+            api_key: Some(SecretString::from("test".to_string())),
             language_code: Some("e".to_string()),
             ..Default::default()
         };

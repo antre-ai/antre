@@ -99,7 +99,7 @@ impl WasmComponentEngine {
     }
 
     pub fn compile_module(&self, wasm_bytes: &[u8]) -> Result<wasmtime::Module> {
-        wasmtime::Module::new(&self.engine, wasm_bytes)
+        wasmtime::Module::new(&self.engine, wasm_bytes).map_err(anyhow::Error::from)
     }
 
     pub fn create_http_linker<T>(

@@ -109,7 +109,7 @@ pub(crate) enum SystemMessageRewriteStrategy {
 }
 
 pub struct OpenAiProvider {
-    api_key: secrecy::Secret<String>,
+    api_key: secrecy::SecretString,
     model: String,
     base_url: String,
     provider_name: String,

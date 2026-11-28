@@ -1,6 +1,6 @@
 use {
     antre_agents::model::{CompletionResponse, StreamEvent},
-    secrecy::Secret,
+    secrecy::SecretString,
     tracing::{debug, info, warn},
 };
 
@@ -34,7 +34,7 @@ pub(super) fn completion_to_stream_events(completion: CompletionResponse) -> Vec
 
 #[derive(serde::Deserialize)]
 pub(super) struct CopilotTokenResponse {
-    pub(super) token: Secret<String>,
+    pub(super) token: SecretString,
     pub(super) expires_at: u64,
     pub(super) sku: Option<String>,
     pub(super) endpoints: Option<CopilotTokenEndpoints>,

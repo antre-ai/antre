@@ -7,7 +7,7 @@
 use std::sync::Arc;
 
 use {
-    hmac::{Hmac, Mac},
+    hmac::{Hmac, KeyInit, Mac},
     secrecy::ExposeSecret,
     sha2::Sha256,
     slack_morphism::prelude::*,
@@ -40,7 +40,7 @@ pub async fn register_events_api_account(
     message_log: Option<Arc<dyn MessageLog>>,
     event_sink: Option<Arc<dyn ChannelEventSink>>,
 ) -> antre_channels::Result<()> {
-    let bot_token_str = config.bot_token.expose_secret().clone();
+    let bot_token_str = config.bot_token.expose_secret().to_owned();
 
     if bot_token_str.is_empty() {
         return Err(antre_channels::Error::invalid_input(
@@ -151,7 +151,7 @@ pub async fn handle_webhook(
             .config
             .signing_secret
             .as_ref()
-            .map(|s| s.expose_secret().clone())
+            .map(|s| s.expose_secret().to_owned())
             .ok_or_else(|| antre_channels::Error::invalid_input("signing_secret not configured"))?
     };
 
@@ -490,7 +490,7 @@ pub async fn handle_interaction_webhook(
             .config
             .signing_secret
             .as_ref()
-            .map(|s| s.expose_secret().clone())
+            .map(|s| s.expose_secret().to_owned())
             .ok_or_else(|| antre_channels::Error::invalid_input("signing_secret not configured"))?
     };
 

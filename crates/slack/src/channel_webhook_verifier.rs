@@ -12,7 +12,7 @@ use {
     },
     bytes::Bytes,
     http::HeaderMap,
-    secrecy::{ExposeSecret, Secret},
+    secrecy::{ExposeSecret, SecretString},
 };
 
 use crate::webhook::verify_signature;
@@ -22,11 +22,11 @@ use crate::webhook::verify_signature;
 /// Wraps the existing HMAC-SHA256 [`verify_signature`] function behind the
 /// shared [`ChannelWebhookVerifier`] trait.
 pub struct SlackChannelWebhookVerifier {
-    signing_secret: Secret<String>,
+    signing_secret: SecretString,
 }
 
 impl SlackChannelWebhookVerifier {
-    pub fn new(signing_secret: Secret<String>) -> Self {
+    pub fn new(signing_secret: SecretString) -> Self {
         Self { signing_secret }
     }
 }
@@ -139,7 +139,7 @@ mod tests {
     use super::*;
 
     use {
-        hmac::{Hmac, Mac},
+        hmac::{Hmac, KeyInit, Mac},
         sha2::Sha256,
     };
 
@@ -163,7 +163,7 @@ mod tests {
 
     #[test]
     fn valid_signature_passes() {
-        let verifier = SlackChannelWebhookVerifier::new(Secret::new(TEST_SECRET.into()));
+        let verifier = SlackChannelWebhookVerifier::new(SecretString::from(TEST_SECRET));
         let body = br#"{"type":"event_callback","event_id":"Ev123"}"#;
         let ts = "1700000000";
         let headers = make_signed_headers(TEST_SECRET, ts, body);
@@ -178,7 +178,7 @@ mod tests {
 
     #[test]
     fn bad_signature_rejects() {
-        let verifier = SlackChannelWebhookVerifier::new(Secret::new(TEST_SECRET.into()));
+        let verifier = SlackChannelWebhookVerifier::new(SecretString::from(TEST_SECRET));
         let body = b"hello";
         let mut headers = HeaderMap::new();
         headers.insert("x-slack-request-timestamp", "1700000000".parse().unwrap());
@@ -198,7 +198,7 @@ mod tests {
 
     #[test]
     fn missing_timestamp_header_rejects() {
-        let verifier = SlackChannelWebhookVerifier::new(Secret::new(TEST_SECRET.into()));
+        let verifier = SlackChannelWebhookVerifier::new(SecretString::from(TEST_SECRET));
         let mut headers = HeaderMap::new();
         headers.insert("x-slack-signature", "v0=abc".parse().unwrap());
 
@@ -211,7 +211,7 @@ mod tests {
 
     #[test]
     fn missing_signature_header_rejects() {
-        let verifier = SlackChannelWebhookVerifier::new(Secret::new(TEST_SECRET.into()));
+        let verifier = SlackChannelWebhookVerifier::new(SecretString::from(TEST_SECRET));
         let mut headers = HeaderMap::new();
         headers.insert("x-slack-request-timestamp", "1700000000".parse().unwrap());
 
@@ -224,7 +224,7 @@ mod tests {
 
     #[test]
     fn malformed_timestamp_rejects_even_with_matching_signature() {
-        let verifier = SlackChannelWebhookVerifier::new(Secret::new(TEST_SECRET.into()));
+        let verifier = SlackChannelWebhookVerifier::new(SecretString::from(TEST_SECRET));
         let body = b"body";
         let headers = make_signed_headers(TEST_SECRET, "not-an-epoch", body);
 
@@ -236,7 +236,7 @@ mod tests {
 
     #[test]
     fn no_event_id_yields_none_idempotency_key() {
-        let verifier = SlackChannelWebhookVerifier::new(Secret::new(TEST_SECRET.into()));
+        let verifier = SlackChannelWebhookVerifier::new(SecretString::from(TEST_SECRET));
         let body = br#"{"type":"url_verification","challenge":"abc"}"#;
         let ts = "1700000000";
         let headers = make_signed_headers(TEST_SECRET, ts, body);
@@ -247,7 +247,7 @@ mod tests {
 
     #[test]
     fn command_trigger_id_is_used_for_idempotency() {
-        let verifier = SlackChannelWebhookVerifier::new(Secret::new(TEST_SECRET.into()));
+        let verifier = SlackChannelWebhookVerifier::new(SecretString::from(TEST_SECRET));
         let body = b"command=%2Fantre&trigger_id=1337.42.command&text=hello+world";
         let headers = make_signed_headers(TEST_SECRET, "1700000000", body);
 
@@ -257,7 +257,7 @@ mod tests {
 
     #[test]
     fn interaction_payload_trigger_id_is_used_for_idempotency() {
-        let verifier = SlackChannelWebhookVerifier::new(Secret::new(TEST_SECRET.into()));
+        let verifier = SlackChannelWebhookVerifier::new(SecretString::from(TEST_SECRET));
         let body = b"payload=%7B%22type%22%3A%22block_actions%22%2C%22trigger_id%22%3A%221337.42.interaction%22%7D";
         let headers = make_signed_headers(TEST_SECRET, "1700000000", body);
 
@@ -270,7 +270,7 @@ mod tests {
 
     #[test]
     fn malformed_form_value_does_not_create_idempotency_key() {
-        let verifier = SlackChannelWebhookVerifier::new(Secret::new(TEST_SECRET.into()));
+        let verifier = SlackChannelWebhookVerifier::new(SecretString::from(TEST_SECRET));
         let body = b"trigger_id=%GG";
         let headers = make_signed_headers(TEST_SECRET, "1700000000", body);
 
@@ -291,13 +291,13 @@ mod tests {
 
     #[test]
     fn channel_type_is_slack() {
-        let verifier = SlackChannelWebhookVerifier::new(Secret::new(TEST_SECRET.into()));
+        let verifier = SlackChannelWebhookVerifier::new(SecretString::from(TEST_SECRET));
         assert_eq!(verifier.channel_type(), ChannelType::Slack);
     }
 
     #[test]
     fn rate_policy_has_callback_headroom() {
-        let verifier = SlackChannelWebhookVerifier::new(Secret::new(TEST_SECRET.into()));
+        let verifier = SlackChannelWebhookVerifier::new(SecretString::from(TEST_SECRET));
         let policy = verifier.rate_policy();
         assert_eq!(policy.max_requests_per_minute, 600);
         assert_eq!(policy.burst, 200);
@@ -307,13 +307,13 @@ mod tests {
 
     #[test]
     fn contract_rejects_empty_signature() {
-        let verifier = SlackChannelWebhookVerifier::new(Secret::new(TEST_SECRET.into()));
+        let verifier = SlackChannelWebhookVerifier::new(SecretString::from(TEST_SECRET));
         antre_channels::contract::channel_webhook_verifier_rejects_empty_signature(&verifier);
     }
 
     #[test]
     fn contract_rejects_bad_signature() {
-        let verifier = SlackChannelWebhookVerifier::new(Secret::new(TEST_SECRET.into()));
+        let verifier = SlackChannelWebhookVerifier::new(SecretString::from(TEST_SECRET));
         let mut headers = HeaderMap::new();
         headers.insert("x-slack-request-timestamp", "1700000000".parse().unwrap());
         headers.insert(
@@ -329,19 +329,19 @@ mod tests {
 
     #[test]
     fn contract_has_channel_type() {
-        let verifier = SlackChannelWebhookVerifier::new(Secret::new(TEST_SECRET.into()));
+        let verifier = SlackChannelWebhookVerifier::new(SecretString::from(TEST_SECRET));
         antre_channels::contract::channel_webhook_verifier_has_channel_type(&verifier);
     }
 
     #[test]
     fn contract_has_positive_max_age() {
-        let verifier = SlackChannelWebhookVerifier::new(Secret::new(TEST_SECRET.into()));
+        let verifier = SlackChannelWebhookVerifier::new(SecretString::from(TEST_SECRET));
         antre_channels::contract::channel_webhook_verifier_has_positive_max_age(&verifier);
     }
 
     #[test]
     fn contract_has_valid_rate_policy() {
-        let verifier = SlackChannelWebhookVerifier::new(Secret::new(TEST_SECRET.into()));
+        let verifier = SlackChannelWebhookVerifier::new(SecretString::from(TEST_SECRET));
         antre_channels::contract::channel_webhook_verifier_has_valid_rate_policy(&verifier);
     }
 }

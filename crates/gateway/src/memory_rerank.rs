@@ -13,7 +13,7 @@ use {
     antre_model_catalog::{ModelKind, global},
     antre_providers::ProviderRegistry,
     async_trait::async_trait,
-    secrecy::Secret,
+    secrecy::SecretString,
     tokio::sync::RwLock,
     tracing::{info, warn},
 };
@@ -74,7 +74,7 @@ pub(crate) fn build_reranker(
     let api_key = config.rerank_api_key.clone().or_else(|| {
         kind.env_key()
             .and_then(|key| antre_config::env_value_with_overrides(env_overrides, key))
-            .map(Secret::new)
+            .map(SecretString::from)
     });
     if api_key.is_none() && kind != MemoryReranker::Custom {
         warn!(

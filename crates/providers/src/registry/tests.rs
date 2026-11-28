@@ -4,7 +4,7 @@ use {
     antre_agents::model::{ChatMessage, ToolCall},
     antre_config::schema::{ProviderEntry, ProvidersConfig},
     anyhow::Context as _,
-    secrecy::Secret,
+    secrecy::SecretString,
     serde_json::Value,
     std::{
         collections::HashMap,
@@ -31,7 +31,7 @@ fn reasoning_provider_id_round_trips_and_replaces_suffix() -> anyhow::Result<()>
             capabilities: crate::ModelCapabilities::infer("o3"),
         },
         Arc::new(crate::openai::OpenAiProvider::new(
-            Secret::new("test-key".into()),
+            SecretString::from("test-key"),
             "o3".into(),
             "https://api.openai.com/v1".into(),
         )),
@@ -174,7 +174,7 @@ async fn capture_fireworks_kimi_request(
         ..ProvidersConfig::default()
     };
     config.providers.insert("fireworks".into(), ProviderEntry {
-        api_key: Some(Secret::new("test-key".into())),
+        api_key: Some(SecretString::from("test-key")),
         base_url: Some(base_url),
         models: vec![model.into()],
         strict_tools,
@@ -229,7 +229,7 @@ async fn initial_openai_compat_registration_applies_provider_rewrite_quirks() ->
         ..ProvidersConfig::default()
     };
     config.providers.insert("minimax".into(), ProviderEntry {
-        api_key: Some(Secret::new("test-key".into())),
+        api_key: Some(SecretString::from("test-key")),
         base_url: Some(base_url),
         models: vec!["MiniMax-M2.7".into()],
         ..ProviderEntry::default()
@@ -357,7 +357,7 @@ fn custom_anthropic_setup_token_is_skipped_without_opt_in() {
         .providers
         .insert("custom-anthropic-sub".into(), ProviderEntry {
             wire_api: antre_config::WireApi::Anthropic,
-            setup_token: Some(Secret::new("sk-ant-oat01-sub".into())),
+            setup_token: Some(SecretString::from("sk-ant-oat01-sub")),
             models: vec!["claude-opus-5-5".into()],
             ..ProviderEntry::default()
         });
@@ -386,7 +386,7 @@ async fn custom_anthropic_provider_registers_with_setup_token() -> anyhow::Resul
         .providers
         .insert("custom-anthropic-healabs".into(), ProviderEntry {
             wire_api: antre_config::WireApi::Anthropic,
-            setup_token: Some(Secret::new("sk-ant-oat01-healabs".into())),
+            setup_token: Some(SecretString::from("sk-ant-oat01-healabs")),
             base_url: Some(base_url),
             models: vec!["claude-opus-5-5".into()],
             ..ProviderEntry::default()
@@ -434,7 +434,7 @@ async fn custom_anthropic_provider_uses_plain_api_key_without_identity() -> anyh
         .providers
         .insert("custom-anthropic-paid".into(), ProviderEntry {
             wire_api: antre_config::WireApi::Anthropic,
-            api_key: Some(Secret::new("sk-ant-api03-paid".into())),
+            api_key: Some(SecretString::from("sk-ant-api03-paid")),
             base_url: Some(base_url),
             models: vec!["claude-opus-5-5".into()],
             ..ProviderEntry::default()

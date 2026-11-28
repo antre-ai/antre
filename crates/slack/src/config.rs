@@ -6,7 +6,7 @@ use {
         gating::{DmPolicy, GroupPolicy, MentionMode},
     },
     antre_common::secret_serde,
-    secrecy::Secret,
+    secrecy::SecretString,
     serde::{Deserialize, Serialize, ser::SerializeStruct},
 };
 
@@ -60,12 +60,12 @@ pub enum StreamMode {
 pub struct SlackAccountConfig {
     /// Bot user OAuth token (`xoxb-...`).
     #[serde(serialize_with = "secret_serde::serialize_secret")]
-    pub bot_token: Secret<String>,
+    pub bot_token: SecretString,
 
     /// App-level token for Socket Mode (`xapp-...`).
     /// Required when `connection_mode` is `socket_mode`.
     #[serde(serialize_with = "secret_serde::serialize_secret")]
-    pub app_token: Secret<String>,
+    pub app_token: SecretString,
 
     /// Slack Web API base URL.
     pub api_base_url: String,
@@ -80,7 +80,7 @@ pub struct SlackAccountConfig {
         skip_serializing_if = "Option::is_none",
         serialize_with = "secret_serde::serialize_option_secret"
     )]
-    pub signing_secret: Option<Secret<String>>,
+    pub signing_secret: Option<SecretString>,
 
     /// DM access policy.
     pub dm_policy: DmPolicy,
@@ -211,8 +211,8 @@ impl std::fmt::Debug for SlackAccountConfig {
 impl Default for SlackAccountConfig {
     fn default() -> Self {
         Self {
-            bot_token: Secret::new(String::new()),
-            app_token: Secret::new(String::new()),
+            bot_token: SecretString::from(String::new()),
+            app_token: SecretString::from(String::new()),
             api_base_url: DEFAULT_SLACK_API_BASE_URL.to_string(),
             connection_mode: ConnectionMode::SocketMode,
             signing_secret: None,
@@ -455,8 +455,8 @@ mod tests {
     #[test]
     fn debug_redacts_tokens() {
         let cfg = SlackAccountConfig {
-            bot_token: Secret::new("super-secret-bot".into()),
-            app_token: Secret::new("super-secret-app".into()),
+            bot_token: SecretString::from("super-secret-bot"),
+            app_token: SecretString::from("super-secret-app"),
             ..Default::default()
         };
         let debug = format!("{cfg:?}");
@@ -568,9 +568,9 @@ mod tests {
     #[test]
     fn redacted_hides_all_secrets() {
         let cfg = SlackAccountConfig {
-            bot_token: Secret::new("xoxb-secret".into()),
-            app_token: Secret::new("xapp-secret".into()),
-            signing_secret: Some(Secret::new("sign-secret".into())),
+            bot_token: SecretString::from("xoxb-secret"),
+            app_token: SecretString::from("xapp-secret"),
+            signing_secret: Some(SecretString::from("sign-secret")),
             model: Some("gpt-4o".into()),
             ..Default::default()
         };
@@ -636,7 +636,7 @@ mod tests {
     #[test]
     fn debug_redacts_signing_secret() {
         let cfg = SlackAccountConfig {
-            signing_secret: Some(Secret::new("very-secret".into())),
+            signing_secret: Some(SecretString::from("very-secret")),
             ..Default::default()
         };
         let debug = format!("{cfg:?}");

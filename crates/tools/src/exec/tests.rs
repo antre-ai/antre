@@ -602,10 +602,10 @@ struct TestEnvProvider;
 
 #[async_trait]
 impl EnvVarProvider for TestEnvProvider {
-    async fn get_env_vars(&self) -> Vec<(String, secrecy::Secret<String>)> {
+    async fn get_env_vars(&self) -> Vec<(String, secrecy::SecretString)> {
         vec![(
             "TEST_INJECTED".into(),
-            secrecy::Secret::new("hello_from_env".into()),
+            secrecy::SecretString::from("hello_from_env"),
         )]
     }
 }

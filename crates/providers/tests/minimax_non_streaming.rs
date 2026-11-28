@@ -17,7 +17,7 @@ use {
     antre_providers::ProviderRegistry,
     async_trait::async_trait,
     axum::{Json, Router, extract::State, routing::post},
-    secrecy::Secret,
+    secrecy::SecretString,
     serde_json::{Value, json},
 };
 
@@ -101,7 +101,7 @@ async fn assert_round_trip(
         ..Default::default()
     };
     config.providers.insert("minimax".into(), ProviderEntry {
-        api_key: Some(Secret::new("test-only-key".into())),
+        api_key: Some(SecretString::from("test-only-key")),
         base_url: Some(base_url),
         models: vec!["MiniMax-M3.1-Flash".into()],
         ..Default::default()

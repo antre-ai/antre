@@ -17,6 +17,7 @@ antre-common     = { features = ["process"], workspace = true }
 antre-connectors = { workspace = true }
 anyhow           = { workspace = true }
 async-trait      = { workspace = true }
+hex              = { workspace = true }
 mail-parser      = { workspace = true }
 metrics          = { optional = true, workspace = true }
 serde            = { workspace = true }

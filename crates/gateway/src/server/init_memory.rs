@@ -86,7 +86,7 @@ pub(crate) async fn init_memory_system(
                     let api_key = mem_cfg
                         .api_key
                         .as_ref()
-                        .map(|k| k.expose_secret().clone())
+                        .map(|k| k.expose_secret().to_owned())
                         .or_else(|| {
                             env_value_with_overrides(runtime_env_overrides, "OPENAI_API_KEY")
                         })
@@ -150,7 +150,7 @@ pub(crate) async fn init_memory_system(
         for (config_name, env_key, default_base) in EMBEDDING_CANDIDATES {
             let key = effective_providers
                 .get(config_name)
-                .and_then(|e| e.api_key.as_ref().map(|k| k.expose_secret().clone()))
+                .and_then(|e| e.api_key.as_ref().map(|k| k.expose_secret().to_owned()))
                 .or_else(|| env_value_with_overrides(runtime_env_overrides, env_key))
                 .filter(|k| !k.is_empty());
             if let Some(api_key) = key {

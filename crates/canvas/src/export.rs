@@ -429,7 +429,10 @@ mod tests {
         std::fs::write(tmp.path().join(".env"), "SECRET=1").unwrap();
         let bytes = zip_design(tmp.path(), "my-design", 1 << 20).unwrap();
         let mut archive = zip::ZipArchive::new(Cursor::new(bytes)).unwrap();
-        let mut names: Vec<_> = archive.file_names().map(str::to_string).collect();
+        let mut names: Vec<_> = archive
+            .file_names()
+            .map(|name| name.unwrap().into_owned())
+            .collect();
         names.sort();
         assert_eq!(names, vec![
             "my-design/app.js",

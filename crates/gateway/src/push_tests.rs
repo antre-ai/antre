@@ -47,7 +47,7 @@ impl WebPushClient for MockClient {
 }
 
 fn subscription(endpoint: &str) -> PushSubscription {
-    let signing_key = SigningKey::random(&mut OsRng);
+    let signing_key = SigningKey::generate();
     let public_key = PublicKey::from(signing_key.verifying_key());
     PushSubscription {
         endpoint: endpoint.to_string(),

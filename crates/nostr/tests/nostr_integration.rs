@@ -14,7 +14,7 @@
 
 use std::time::Duration;
 
-use {nostr_sdk::prelude::*, secrecy::Secret};
+use {nostr_sdk::prelude::*, secrecy::SecretString};
 
 const DEFAULT_RELAYS: &[&str] = &[
     "wss://relay.damus.io",
@@ -22,14 +22,16 @@ const DEFAULT_RELAYS: &[&str] = &[
     "wss://nos.lol",
 ];
 
-fn bot_secret() -> Secret<String> {
+fn bot_secret() -> SecretString {
     let key = std::env::var("NOSTR_TEST_BOT_KEY")
         .expect("NOSTR_TEST_BOT_KEY must be set for integration tests");
-    Secret::new(key)
+    SecretString::from(key)
 }
 
-fn sender_secret() -> Option<Secret<String>> {
-    std::env::var("NOSTR_TEST_SENDER_KEY").ok().map(Secret::new)
+fn sender_secret() -> Option<SecretString> {
+    std::env::var("NOSTR_TEST_SENDER_KEY")
+        .ok()
+        .map(SecretString::from)
 }
 
 // ── Key parsing ─────────────────────────────────────────────

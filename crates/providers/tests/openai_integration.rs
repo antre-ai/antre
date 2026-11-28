@@ -14,7 +14,7 @@ use {
     antre_agents::model::{ChatMessage, LlmProvider, ReasoningEffort, StreamEvent, ToolCall},
     antre_providers::openai::OpenAiProvider,
     futures::StreamExt,
-    secrecy::{ExposeSecret, Secret},
+    secrecy::{ExposeSecret, SecretString},
 };
 
 const OPENAI_BASE_URL: &str = "https://api.openai.com/v1";
@@ -32,10 +32,10 @@ const KNOWN_MODELS: &[&str] = &[
     TEST_MODEL,
 ];
 
-fn api_key() -> Secret<String> {
+fn api_key() -> SecretString {
     let key =
         std::env::var("OPENAI_API_KEY").expect("OPENAI_API_KEY must be set for integration tests");
-    Secret::new(key)
+    SecretString::from(key)
 }
 
 fn make_provider(model: &str) -> OpenAiProvider {

@@ -4,7 +4,7 @@ use {
         gating::{DmPolicy, GroupPolicy, MentionMode},
     },
     antre_common::secret_serde,
-    secrecy::Secret,
+    secrecy::SecretString,
     serde::{Deserialize, Serialize, ser::SerializeStruct},
     std::collections::HashMap,
 };
@@ -78,7 +78,7 @@ pub struct MsTeamsAccountConfig {
 
     /// Microsoft App Password (client secret).
     #[serde(serialize_with = "secret_serde::serialize_secret")]
-    pub app_password: Secret<String>,
+    pub app_password: SecretString,
 
     /// Azure AD tenant ID for JWT validation. Set to a specific tenant for
     /// single-tenant bots. Defaults to `"botframework.com"`.
@@ -122,7 +122,7 @@ pub struct MsTeamsAccountConfig {
         skip_serializing_if = "Option::is_none",
         serialize_with = "secret_serde::serialize_option_secret"
     )]
-    pub webhook_secret: Option<Secret<String>>,
+    pub webhook_secret: Option<SecretString>,
 
     /// Default model ID for this channel account.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -343,7 +343,7 @@ impl Default for MsTeamsAccountConfig {
     fn default() -> Self {
         Self {
             app_id: String::new(),
-            app_password: Secret::new(String::new()),
+            app_password: SecretString::from(String::new()),
             tenant_id: "botframework.com".into(),
             oauth_tenant: "botframework.com".into(),
             oauth_scope: "https://api.botframework.com/.default".into(),
@@ -441,8 +441,8 @@ mod tests {
     fn redacted_hides_secrets() {
         let cfg = MsTeamsAccountConfig {
             app_id: "my-app-id".into(),
-            app_password: Secret::new("super-secret-pw".into()),
-            webhook_secret: Some(Secret::new("webhook-sec".into())),
+            app_password: SecretString::from("super-secret-pw"),
+            webhook_secret: Some(SecretString::from("webhook-sec")),
             model: Some("gpt-4o".into()),
             ..Default::default()
         };

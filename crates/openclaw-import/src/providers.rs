@@ -10,7 +10,7 @@ use std::{
 
 use {
     antre_oauth::{OAuthTokens, TokenStore},
-    secrecy::Secret,
+    secrecy::SecretString,
     serde::{Deserialize, Serialize},
     tracing::debug,
 };
@@ -260,7 +260,7 @@ fn extract_oauth_tokens(profile: &OpenClawAuthProfile) -> Option<OAuthTokens> {
                 return None;
             }
             Some(OAuthTokens {
-                access_token: Secret::new(access.to_string()),
+                access_token: SecretString::from(access.to_string()),
                 refresh_token: None,
                 id_token: None,
                 account_id: None,
@@ -279,12 +279,12 @@ fn extract_oauth_tokens(profile: &OpenClawAuthProfile) -> Option<OAuthTokens> {
                 return None;
             }
             Some(OAuthTokens {
-                access_token: Secret::new(access.to_string()),
+                access_token: SecretString::from(access.to_string()),
                 refresh_token: refresh_token
                     .as_ref()
                     .map(|s| s.trim())
                     .filter(|s| !s.is_empty())
-                    .map(|s| Secret::new(s.to_string())),
+                    .map(|s| SecretString::from(s.to_string())),
                 id_token: None,
                 account_id: account_id.clone(),
                 expires_at: normalize_expiry(*expires),
@@ -338,7 +338,7 @@ mod tests {
     use {
         super::*,
         crate::detect::OpenClawDetection,
-        secrecy::{ExposeSecret, Secret},
+        secrecy::{ExposeSecret, SecretString},
     };
 
     #[test]
@@ -518,7 +518,7 @@ mod tests {
             tokens
                 .refresh_token
                 .as_ref()
-                .map(|token| token.expose_secret().as_str()),
+                .map(|token| token.expose_secret()),
             Some("rt-456")
         );
         // OpenClaw stores milliseconds; Antre token store expects seconds.
@@ -533,8 +533,8 @@ mod tests {
 
         let mut tokens = HashMap::new();
         tokens.insert("openai-codex".to_string(), OAuthTokens {
-            access_token: Secret::new("at-123".to_string()),
-            refresh_token: Some(Secret::new("rt-456".to_string())),
+            access_token: SecretString::from("at-123".to_string()),
+            refresh_token: Some(SecretString::from("rt-456".to_string())),
             id_token: None,
             account_id: Some("acct-1".to_string()),
             expires_at: Some(1_770_231_225),
@@ -549,7 +549,7 @@ mod tests {
             loaded
                 .refresh_token
                 .as_ref()
-                .map(|token| token.expose_secret().as_str()),
+                .map(|token| token.expose_secret()),
             Some("rt-456")
         );
         assert_eq!(loaded.account_id.as_deref(), Some("acct-1"));

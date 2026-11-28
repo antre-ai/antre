@@ -334,7 +334,7 @@ mod tests {
         let tool = GenerateImageTool::with_api(ImagesApiProvider::new(
             ImagesApi::Xai,
             server.url(),
-            secrecy::Secret::new("x".into()),
+            secrecy::SecretString::from("x"),
         ));
         assert!(tool.description().contains("xai"));
         let schema = tool.parameters_schema();

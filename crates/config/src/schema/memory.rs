@@ -1,5 +1,5 @@
 use {
-    secrecy::Secret,
+    secrecy::SecretString,
     serde::{Deserialize, Deserializer, Serialize},
     std::collections::HashMap,
 };
@@ -38,7 +38,7 @@ pub struct MemoryEmbeddingConfig {
         serialize_with = "crate::schema::serialize_option_secret",
         skip_serializing_if = "Option::is_none"
     )]
-    pub api_key: Option<Secret<String>>,
+    pub api_key: Option<SecretString>,
     /// Override the embedding vector dimension (auto-detected from provider by default).
     #[serde(default, alias = "embedding_dimensions")]
     pub embedding_dimension: Option<u32>,
@@ -60,7 +60,7 @@ pub struct MemoryEmbeddingConfig {
         serialize_with = "crate::schema::serialize_option_secret",
         skip_serializing_if = "Option::is_none"
     )]
-    pub rerank_api_key: Option<Secret<String>>,
+    pub rerank_api_key: Option<SecretString>,
     /// Merge strategy for hybrid search results.
     pub search_merge_strategy: MemorySearchMergeStrategy,
     /// How session transcripts are exported into searchable memory.

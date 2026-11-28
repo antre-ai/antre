@@ -5,19 +5,19 @@
 
 use {
     nostr_sdk::prelude::{Keys, PublicKey, SecretKey},
-    secrecy::{ExposeSecret, Secret},
+    secrecy::{ExposeSecret, SecretString},
 };
 
 use crate::error::Error;
 
 /// Parse a secret key from either `nsec1...` bech32 or 64-char hex.
-pub fn parse_secret_key(input: &Secret<String>) -> Result<SecretKey, Error> {
+pub fn parse_secret_key(input: &SecretString) -> Result<SecretKey, Error> {
     let raw = input.expose_secret();
     SecretKey::parse(raw).map_err(|e| Error::Config(format!("invalid secret key: {e}")))
 }
 
 /// Derive the full `Keys` (secret + public) from a secret key string.
-pub fn derive_keys(secret: &Secret<String>) -> Result<Keys, Error> {
+pub fn derive_keys(secret: &SecretString) -> Result<Keys, Error> {
     let sk = parse_secret_key(secret)?;
     Ok(Keys::new(sk))
 }
@@ -43,7 +43,7 @@ pub fn normalize_pubkeys(raw: &[String]) -> Vec<PublicKey> {
 
 #[cfg(test)]
 mod tests {
-    use {nostr_sdk::prelude::ToBech32, secrecy::Secret};
+    use {nostr_sdk::prelude::ToBech32, secrecy::SecretString};
 
     use super::*;
 
@@ -51,7 +51,7 @@ mod tests {
     fn parse_hex_secret_key() {
         let keys = Keys::generate();
         let hex = keys.secret_key().to_secret_hex();
-        let secret = Secret::new(hex);
+        let secret = SecretString::from(hex);
         let parsed = parse_secret_key(&secret);
         assert!(parsed.is_ok());
         assert_eq!(
@@ -65,7 +65,7 @@ mod tests {
         let keys = Keys::generate();
         // to_bech32() returns Result<String, Infallible>
         let nsec = keys.secret_key().to_bech32().unwrap_or_default();
-        let secret = Secret::new(nsec);
+        let secret = SecretString::from(nsec);
         let parsed = parse_secret_key(&secret);
         assert!(parsed.is_ok());
         assert_eq!(
@@ -77,7 +77,7 @@ mod tests {
     #[test]
     fn derive_keys_from_secret() {
         let original = Keys::generate();
-        let secret = Secret::new(original.secret_key().to_secret_hex());
+        let secret = SecretString::from(original.secret_key().to_secret_hex());
         let derived = derive_keys(&secret);
         assert!(derived.is_ok());
         let derived = derived.unwrap_or_else(|e| panic!("derive_keys failed: {e}"));
@@ -104,7 +104,7 @@ mod tests {
 
     #[test]
     fn invalid_secret_key_rejected() {
-        let secret = Secret::new("not-a-key".to_string());
+        let secret = SecretString::from("not-a-key".to_string());
         assert!(parse_secret_key(&secret).is_err());
     }
 

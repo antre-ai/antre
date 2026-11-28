@@ -36,6 +36,7 @@ fn main() -> Result<()> {
 
         let precompiled = engine
             .precompile_component(&wasm_bytes)
+            .map_err(anyhow::Error::from)
             .with_context(|| format!("failed to precompile {}", wasm_path.display()))?;
 
         std::fs::write(&cwasm_path, &precompiled)

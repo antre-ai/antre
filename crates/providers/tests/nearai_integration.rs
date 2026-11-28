@@ -12,7 +12,7 @@ use {
     antre_agents::model::{ChatMessage, LlmProvider, StreamEvent},
     antre_providers::nearai,
     futures::StreamExt,
-    secrecy::Secret,
+    secrecy::SecretString,
     std::sync::Arc,
 };
 
@@ -20,8 +20,8 @@ const BASE_URL: &str = "https://cloud-api.near.ai/v1";
 // The catalog lists canonical IDs; GLM-5.1-FP8 remains a completion alias only.
 const DEFAULT_TEST_MODEL: &str = "z-ai/glm-5.3-flash";
 
-fn api_key() -> Secret<String> {
-    Secret::new(
+fn api_key() -> SecretString {
+    SecretString::from(
         std::env::var("NEARAI_API_KEY").expect("NEARAI_API_KEY must be set for integration tests"),
     )
 }

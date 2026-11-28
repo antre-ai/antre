@@ -214,7 +214,7 @@ mod tests {
             langfuse: LangfuseSettings {
                 enabled: true,
                 public_key: "pk-test".into(),
-                secret_key: Some(secrecy::Secret::new("sk-test".to_string())),
+                secret_key: Some(secrecy::SecretString::from("sk-test".to_string())),
                 ..Default::default()
             },
             ..Default::default()

@@ -34,7 +34,7 @@ pub(super) fn check_plaintext_api_keys(config: &AntreConfig, diagnostics: &mut V
     }
 
     // Voice TTS keys
-    let voice_tts_keys: &[(&str, &Option<secrecy::Secret<String>>)] = &[
+    let voice_tts_keys: &[(&str, &Option<secrecy::SecretString>)] = &[
         (
             "voice.tts.elevenlabs.api_key",
             &config.voice.tts.elevenlabs.api_key,
@@ -60,7 +60,7 @@ pub(super) fn check_plaintext_api_keys(config: &AntreConfig, diagnostics: &mut V
     }
 
     // Voice STT keys
-    let voice_stt_keys: &[(&str, &Option<secrecy::Secret<String>>)] = &[
+    let voice_stt_keys: &[(&str, &Option<secrecy::SecretString>)] = &[
         (
             "voice.stt.whisper.api_key",
             &config.voice.stt.whisper.api_key,

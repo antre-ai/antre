@@ -17,7 +17,7 @@ pub use service::*;
 
 // Re-export items needed by tests via `super::*`.
 #[cfg(test)]
-use {crate::known_providers::known_providers, secrecy::Secret};
+use {crate::known_providers::known_providers, secrecy::SecretString};
 
 #[cfg(test)]
 #[path = "../tests.rs"]

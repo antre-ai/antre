@@ -133,7 +133,7 @@ fn apply_thinking_injects_budget_for_high_effort() {
     let provider = AnthropicProvider {
         context_window_global: std::collections::HashMap::new(),
         context_window_provider: std::collections::HashMap::new(),
-        auth: AnthropicAuth::from_single(secrecy::Secret::new("test".into())),
+        auth: AnthropicAuth::from_single(secrecy::SecretString::from("test")),
         model: "claude-opus-4-5-20251101".into(),
         base_url: "https://api.anthropic.com".into(),
         client: crate::shared_http_client(),
@@ -152,7 +152,7 @@ fn apply_thinking_injects_budget_for_high_effort() {
 #[test]
 fn apply_thinking_skipped_when_no_effort() {
     let provider = AnthropicProvider::new(
-        secrecy::Secret::new("test".into()),
+        secrecy::SecretString::from("test"),
         "claude-opus-4-5-20251101".into(),
         "https://api.anthropic.com".into(),
     );
@@ -166,7 +166,7 @@ fn apply_thinking_low_effort_budget() {
     let provider = AnthropicProvider {
         context_window_global: std::collections::HashMap::new(),
         context_window_provider: std::collections::HashMap::new(),
-        auth: AnthropicAuth::from_single(secrecy::Secret::new("test".into())),
+        auth: AnthropicAuth::from_single(secrecy::SecretString::from("test")),
         model: "claude-sonnet-4-5-20250929".into(),
         base_url: "https://api.anthropic.com".into(),
         client: crate::shared_http_client(),
@@ -186,7 +186,7 @@ fn with_reasoning_effort_creates_new_provider() {
     use std::sync::Arc;
 
     let provider = Arc::new(AnthropicProvider::new(
-        secrecy::Secret::new("test-key".into()),
+        secrecy::SecretString::from("test-key"),
         "claude-opus-4-5-20251101".into(),
         "https://api.anthropic.com".into(),
     ));
@@ -206,7 +206,7 @@ fn with_reasoning_effort_creates_new_provider() {
 async fn probe_request_caps_anthropic_output_to_one_token() {
     let (base_url, captured) = start_probe_mock().await;
     let provider = AnthropicProvider::new(
-        secrecy::Secret::new("test-key".into()),
+        secrecy::SecretString::from("test-key"),
         "claude-sonnet-4-5-20250929".into(),
         base_url,
     );
@@ -223,7 +223,7 @@ async fn probe_request_caps_anthropic_output_to_one_token() {
 async fn probe_request_appends_messages_path_to_anthropic_base_url() {
     let (base_url, captured) = start_probe_mock().await;
     let provider = AnthropicProvider::new(
-        secrecy::Secret::new("test-key".into()),
+        secrecy::SecretString::from("test-key"),
         "MiniMax-M3".into(),
         format!("{base_url}/anthropic"),
     );
@@ -269,7 +269,7 @@ async fn fetch_models_from_api_paginates_deduplicates_and_marks_first_three_once
     let base_url = start_models_mock(Arc::new(Mutex::new(responses))).await;
 
     let models = fetch_models_from_api(
-        AnthropicAuth::from_single(secrecy::Secret::new("test-key".into())),
+        AnthropicAuth::from_single(secrecy::SecretString::from("test-key")),
         base_url,
     )
     .await
@@ -308,7 +308,7 @@ async fn fetch_models_from_api_ignores_non_chat_entries() {
     let base_url = start_models_mock(Arc::new(Mutex::new(responses))).await;
 
     let models = fetch_models_from_api(
-        AnthropicAuth::from_single(secrecy::Secret::new("test-key".into())),
+        AnthropicAuth::from_single(secrecy::SecretString::from("test-key")),
         base_url,
     )
     .await
@@ -331,7 +331,7 @@ async fn fetch_models_from_api_errors_on_http_failure() {
     let base_url = start_models_mock(Arc::new(Mutex::new(responses))).await;
 
     let err = fetch_models_from_api(
-        AnthropicAuth::from_single(secrecy::Secret::new("test-key".into())),
+        AnthropicAuth::from_single(secrecy::SecretString::from("test-key")),
         base_url,
     )
     .await
@@ -358,7 +358,7 @@ async fn fetch_models_from_api_errors_when_no_chat_models_are_returned() {
     let base_url = start_models_mock(Arc::new(Mutex::new(responses))).await;
 
     let err = fetch_models_from_api(
-        AnthropicAuth::from_single(secrecy::Secret::new("test-key".into())),
+        AnthropicAuth::from_single(secrecy::SecretString::from("test-key")),
         base_url,
     )
     .await
@@ -547,7 +547,7 @@ fn cache_retention_none_skips_cache_control() {
     let provider = AnthropicProvider {
         context_window_global: std::collections::HashMap::new(),
         context_window_provider: std::collections::HashMap::new(),
-        auth: AnthropicAuth::from_single(secrecy::Secret::new("test".into())),
+        auth: AnthropicAuth::from_single(secrecy::SecretString::from("test")),
         model: "claude-sonnet-4-5-20250929".into(),
         base_url: "https://api.anthropic.com".into(),
         client: crate::shared_http_client(),
@@ -561,7 +561,7 @@ fn cache_retention_none_skips_cache_control() {
 #[test]
 fn cache_retention_short_enables_caching() {
     let provider = AnthropicProvider::new(
-        secrecy::Secret::new("test".into()),
+        secrecy::SecretString::from("test"),
         "claude-sonnet-4-5-20250929".into(),
         "https://api.anthropic.com".into(),
     );
@@ -619,18 +619,18 @@ fn mark_recommended_models_marks_first_three_globally() {
 #[test]
 fn from_single_detects_setup_token_and_api_keys() {
     assert!(matches!(
-        AnthropicAuth::from_single(secrecy::Secret::new("sk-ant-oat01-subscription".into())),
+        AnthropicAuth::from_single(secrecy::SecretString::from("sk-ant-oat01-subscription")),
         AnthropicAuth::SetupToken(_)
     ));
     assert!(matches!(
-        AnthropicAuth::from_single(secrecy::Secret::new("sk-ant-api03-paid".into())),
+        AnthropicAuth::from_single(secrecy::SecretString::from("sk-ant-api03-paid")),
         AnthropicAuth::ApiKey(_)
     ));
 }
 
 #[test]
 fn apply_uses_x_api_key_for_api_keys() {
-    let auth = AnthropicAuth::from_single(secrecy::Secret::new("sk-ant-api03-paid".into()));
+    let auth = AnthropicAuth::from_single(secrecy::SecretString::from("sk-ant-api03-paid"));
     let request = auth
         .apply(reqwest::Client::new().get("http://localhost/"))
         .build()
@@ -645,7 +645,7 @@ fn apply_uses_x_api_key_for_api_keys() {
 
 #[test]
 fn apply_uses_claude_code_identity_for_setup_token() {
-    let auth = AnthropicAuth::setup_token(secrecy::Secret::new("sk-ant-oat01-a".into()));
+    let auth = AnthropicAuth::setup_token(secrecy::SecretString::from("sk-ant-oat01-a"));
     let request = auth
         .apply(reqwest::Client::new().get("http://localhost/"))
         .build()
@@ -673,14 +673,14 @@ fn apply_uses_claude_code_identity_for_setup_token() {
 
 #[test]
 fn wrap_system_passes_through_api_keys() {
-    let auth = AnthropicAuth::from_single(secrecy::Secret::new("sk-ant-api03-paid".into()));
+    let auth = AnthropicAuth::from_single(secrecy::SecretString::from("sk-ant-api03-paid"));
     let system = Some(serde_json::Value::String("be helpful".into()));
     assert_eq!(auth.wrap_system(system.clone(), false), system);
 }
 
 #[test]
 fn wrap_system_prepends_identity_blocks_without_system_prompt() {
-    let auth = AnthropicAuth::setup_token(secrecy::Secret::new("sk-ant-oat01-a".into()));
+    let auth = AnthropicAuth::setup_token(secrecy::SecretString::from("sk-ant-oat01-a"));
     let system = auth.wrap_system(None, false).unwrap();
     let blocks = system.as_array().unwrap();
     assert_eq!(blocks.len(), 2);
@@ -699,7 +699,7 @@ fn wrap_system_prepends_identity_blocks_without_system_prompt() {
 
 #[test]
 fn wrap_system_keeps_application_prompt_after_identity_blocks() {
-    let auth = AnthropicAuth::setup_token(secrecy::Secret::new("sk-ant-oat01-a".into()));
+    let auth = AnthropicAuth::setup_token(secrecy::SecretString::from("sk-ant-oat01-a"));
     let system = auth
         .wrap_system(Some(serde_json::Value::String("be helpful".into())), false)
         .unwrap();
@@ -711,7 +711,7 @@ fn wrap_system_keeps_application_prompt_after_identity_blocks() {
 
 #[test]
 fn wrap_system_preserves_existing_cache_control() {
-    let auth = AnthropicAuth::setup_token(secrecy::Secret::new("sk-ant-oat01-a".into()));
+    let auth = AnthropicAuth::setup_token(secrecy::SecretString::from("sk-ant-oat01-a"));
     let cached = serde_json::json!([{
         "type": "text",
         "text": "be helpful",
@@ -731,7 +731,7 @@ fn wrap_system_preserves_existing_cache_control() {
 
 #[test]
 fn wrap_system_caches_identity_when_no_application_prompt() {
-    let auth = AnthropicAuth::setup_token(secrecy::Secret::new("sk-ant-oat01-a".into()));
+    let auth = AnthropicAuth::setup_token(secrecy::SecretString::from("sk-ant-oat01-a"));
     let system = auth.wrap_system(None, true).unwrap();
     let blocks = system.as_array().unwrap();
     assert_eq!(
@@ -817,7 +817,7 @@ async fn send_json_does_not_retry_on_auth_failure() {
         ("sk-ant-oat01-b".into(), StatusCode::OK),
     ]))
     .await;
-    let auth = AnthropicAuth::setup_token(secrecy::Secret::new("sk-ant-oat01-a".into()));
+    let auth = AnthropicAuth::setup_token(secrecy::SecretString::from("sk-ant-oat01-a"));
     let response = auth
         .send_json(
             crate::shared_http_client(),
@@ -835,7 +835,7 @@ async fn complete_with_setup_token_sends_identity_blocks() {
     let (base_url, seen) =
         start_rotation_mock(HashMap::from([("sk-ant-oat01-a".into(), StatusCode::OK)])).await;
     let provider = AnthropicProvider::with_auth(
-        AnthropicAuth::setup_token(secrecy::Secret::new("sk-ant-oat01-a".into())),
+        AnthropicAuth::setup_token(secrecy::SecretString::from("sk-ant-oat01-a")),
         "claude-opus-5-5".into(),
         base_url,
         None,

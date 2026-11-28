@@ -302,7 +302,7 @@ impl DockerSandbox {
             source.display(),
             self.workspace_args().join("\0")
         );
-        format!("{:x}", Sha256::digest(input.as_bytes()))
+        hex::encode(Sha256::digest(input.as_bytes()))
     }
 
     fn mounted_host_path(&self, id: &SandboxId, guest_path: &str) -> Option<PathBuf> {

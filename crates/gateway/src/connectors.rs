@@ -396,7 +396,6 @@ impl ConnectorManager {
             .password
             .as_ref()
             .map(ExposeSecret::expose_secret)
-            .map(String::as_str)
             .filter(|password| *password != REDACTED_PASSWORD);
         let stored: StoredAccountConfigView = serde_json::from_value(existing.config.clone())
             .map_err(|error| internal(error, "deserialize connector account"))?;

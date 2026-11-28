@@ -58,7 +58,7 @@ fn compact_component(value: &str, hash_source: &str, max_len: usize, force: bool
         return value.to_string();
     }
 
-    let digest = format!("{:x}", Sha256::digest(hash_source.as_bytes()));
+    let digest = hex::encode(Sha256::digest(hash_source.as_bytes()));
     if max_len <= DIGEST_LEN {
         return digest.get(..max_len).unwrap_or(digest.as_str()).to_string();
     }

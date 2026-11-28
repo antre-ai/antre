@@ -314,6 +314,7 @@ impl WasmToolRunner {
         let mut store = new_store(engine.engine(), memory_limit_bytes, http_host.cloned());
         store
             .set_fuel(METADATA_FUEL_BUDGET)
+            .map_err(anyhow::Error::from)
             .context("failed to set metadata fuel budget")?;
         store.set_epoch_deadline(METADATA_EPOCH_DEADLINE_TICKS);
 
@@ -707,13 +708,16 @@ impl WasmToolInstance {
                 })
                 .context("failed to create http-tool linker")?;
             let tool = http_tool::HttpTool::instantiate(store, component, &linker)
+                .map_err(anyhow::Error::from)
                 .with_context(|| format!("failed to instantiate http-tool component `{label}`"))?;
             Ok(Self::Http(tool))
         } else {
             let mut linker = wasmtime::component::Linker::new(engine.engine());
             wasmtime_wasi::p2::add_to_linker_sync(&mut linker)
+                .map_err(anyhow::Error::from)
                 .context("failed to link wasi preview2")?;
             let tool = pure_tool::PureTool::instantiate(store, component, &linker)
+                .map_err(anyhow::Error::from)
                 .with_context(|| format!("failed to instantiate pure-tool component `{label}`"))?;
             Ok(Self::Pure(tool))
         }
@@ -721,15 +725,27 @@ impl WasmToolInstance {
 
     fn call_name(&self, store: &mut wasmtime::Store<WasmStoreState>) -> Result<String> {
         match self {
-            Self::Pure(t) => t.call_name(store).context("call_name failed"),
-            Self::Http(t) => t.call_name(store).context("call_name failed"),
+            Self::Pure(t) => t
+                .call_name(store)
+                .map_err(anyhow::Error::from)
+                .context("call_name failed"),
+            Self::Http(t) => t
+                .call_name(store)
+                .map_err(anyhow::Error::from)
+                .context("call_name failed"),
         }
     }
 
     fn call_description(&self, store: &mut wasmtime::Store<WasmStoreState>) -> Result<String> {
         match self {
-            Self::Pure(t) => t.call_description(store).context("call_description failed"),
-            Self::Http(t) => t.call_description(store).context("call_description failed"),
+            Self::Pure(t) => t
+                .call_description(store)
+                .map_err(anyhow::Error::from)
+                .context("call_description failed"),
+            Self::Http(t) => t
+                .call_description(store)
+                .map_err(anyhow::Error::from)
+                .context("call_description failed"),
         }
     }
 
@@ -740,9 +756,11 @@ impl WasmToolInstance {
         match self {
             Self::Pure(t) => t
                 .call_parameters_schema(store)
+                .map_err(anyhow::Error::from)
                 .context("call_parameters_schema failed"),
             Self::Http(t) => t
                 .call_parameters_schema(store)
+                .map_err(anyhow::Error::from)
                 .context("call_parameters_schema failed"),
         }
     }
@@ -756,10 +774,12 @@ impl WasmToolInstance {
             Self::Pure(t) => t
                 .call_execute(store, params_json)
                 .map(ToolResult::from_pure)
+                .map_err(anyhow::Error::from)
                 .context("pure-tool execute failed"),
             Self::Http(t) => t
                 .call_execute(store, params_json)
                 .map(ToolResult::from_http)
+                .map_err(anyhow::Error::from)
                 .context("http-tool execute failed"),
         }
     }

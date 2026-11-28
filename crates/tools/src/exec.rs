@@ -85,7 +85,7 @@ pub trait ApprovalBroadcaster: Send + Sync {
 /// Values are wrapped in `Secret` to prevent accidental logging.
 #[async_trait]
 pub trait EnvVarProvider: Send + Sync {
-    async fn get_env_vars(&self) -> Vec<(String, secrecy::Secret<String>)>;
+    async fn get_env_vars(&self) -> Vec<(String, secrecy::SecretString)>;
 }
 
 /// Provider that routes command execution to a remote node.
@@ -750,7 +750,7 @@ impl AgentTool for ExecTool {
         use secrecy::ExposeSecret;
         let mut env: Vec<(String, String)> = secret_env
             .iter()
-            .map(|(k, v)| (k.clone(), v.expose_secret().clone()))
+            .map(|(k, v)| (k.clone(), v.expose_secret().to_owned()))
             .collect();
         inject_antre_data_dir(&mut env, runs_on_host);
         inject_antre_files_dir(&mut env, files_dir);

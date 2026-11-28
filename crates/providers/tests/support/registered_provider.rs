@@ -4,7 +4,7 @@ use {
     antre_agents::model::LlmProvider,
     antre_config::schema::{ProviderEntry, ProvidersConfig},
     antre_providers::ProviderRegistry,
-    secrecy::Secret,
+    secrecy::SecretString,
     std::{collections::HashMap, sync::Arc},
 };
 
@@ -12,7 +12,7 @@ pub fn registered_provider(
     name: &str,
     model: &str,
     base_url: &str,
-    key: Secret<String>,
+    key: SecretString,
 ) -> Arc<dyn LlmProvider> {
     let mut config = ProvidersConfig {
         offered: vec![name.into()],

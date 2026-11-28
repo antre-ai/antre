@@ -559,7 +559,7 @@ fn create_daytona_backend(config: SandboxConfig) -> Arc<dyn Sandbox> {
     Arc::new(DaytonaSandbox::new(config, daytona_config))
 }
 
-fn has_secret(secret: &Option<secrecy::Secret<String>>) -> bool {
+fn has_secret(secret: &Option<secrecy::SecretString>) -> bool {
     secret
         .as_ref()
         .is_some_and(|secret| !secret.expose_secret().is_empty())
@@ -1014,7 +1014,7 @@ impl SandboxRouter {
         hasher.update(session_key.as_bytes());
         SandboxId {
             scope: self.config.scope.clone(),
-            key: format!("v2-{:x}", hasher.finalize()),
+            key: format!("v2-{}", hex::encode(hasher.finalize())),
         }
     }
 

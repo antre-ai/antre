@@ -270,6 +270,7 @@ where
         T,
         wasmtime::component::HasSelf<HttpHostImpl>,
     >(linker, host_getter)
+    .map_err(anyhow::Error::from)
     .context("failed to add outgoing-handler to linker")?;
     Ok(())
 }

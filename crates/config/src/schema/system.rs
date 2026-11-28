@@ -1,6 +1,6 @@
 use {
     super::*,
-    secrecy::Secret,
+    secrecy::SecretString,
     serde::{Deserialize, Serialize},
 };
 
@@ -157,7 +157,7 @@ pub struct NgrokConfig {
         serialize_with = "serialize_option_secret",
         deserialize_with = "deserialize_option_secret"
     )]
-    pub authtoken: Option<Secret<String>>,
+    pub authtoken: Option<SecretString>,
     /// Optional reserved/static domain to request from ngrok.
     pub domain: Option<String>,
 }
@@ -174,7 +174,7 @@ pub struct CloudflareTunnelConfig {
         serialize_with = "serialize_option_secret",
         deserialize_with = "deserialize_option_secret"
     )]
-    pub token: Option<Secret<String>>,
+    pub token: Option<SecretString>,
     /// Optional public hostname for status display and WebAuthn origin updates.
     pub hostname: Option<String>,
 }
@@ -378,7 +378,7 @@ pub struct CalDavAccountConfig {
         serialize_with = "serialize_option_secret",
         deserialize_with = "deserialize_option_secret"
     )]
-    pub password: Option<Secret<String>>,
+    pub password: Option<SecretString>,
     /// Provider hint: "fastmail", "icloud", or "generic".
     pub provider: Option<String>,
     /// HTTP request timeout in seconds.
@@ -472,7 +472,7 @@ pub struct HomeAssistantAccountConfig {
         serialize_with = "serialize_option_secret",
         deserialize_with = "deserialize_option_secret"
     )]
-    pub token: Option<Secret<String>>,
+    pub token: Option<SecretString>,
     /// HTTP request timeout in seconds.
     #[serde(default = "default_ha_timeout")]
     pub timeout_seconds: u64,

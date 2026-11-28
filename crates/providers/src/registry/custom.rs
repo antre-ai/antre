@@ -22,7 +22,7 @@ impl ProviderRegistry {
         &self,
         name: &str,
         entry: &ProviderEntry,
-        api_key: &secrecy::Secret<String>,
+        api_key: &secrecy::SecretString,
         base_url: &str,
         model_id: String,
         capabilities: ModelCapabilities,

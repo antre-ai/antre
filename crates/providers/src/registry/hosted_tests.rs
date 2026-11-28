@@ -3,7 +3,7 @@ use {
     antre_agents::model::ChatMessage,
     antre_config::schema::{ProviderEntry, ProvidersConfig},
     anyhow::Context as _,
-    secrecy::Secret,
+    secrecy::SecretString,
     serde_json::Value,
     std::{
         collections::HashMap,
@@ -80,7 +80,7 @@ fn offered(name: &str, entry: ProviderEntry) -> ProvidersConfig {
 async fn hosted_provider_sends_bearer_chat_without_strict_tools() -> anyhow::Result<()> {
     let (base_url, rx) = capture_one_request()?;
     let config = offered("together", ProviderEntry {
-        api_key: Some(Secret::new("tg-test".into())),
+        api_key: Some(SecretString::from("tg-test")),
         base_url: Some(base_url),
         models: vec!["zai-org/GLM-5.3".into()],
         ..ProviderEntry::default()
@@ -115,7 +115,7 @@ async fn hosted_provider_sends_bearer_chat_without_strict_tools() -> anyhow::Res
 #[test]
 fn cloudflare_base_url_takes_the_account_id_from_env() {
     let config = offered("cloudflare", ProviderEntry {
-        api_key: Some(Secret::new("cf-test".into())),
+        api_key: Some(SecretString::from("cf-test")),
         models: vec!["@cf/openai/gpt-oss-120b".into()],
         ..ProviderEntry::default()
     });
@@ -136,7 +136,7 @@ fn cloudflare_without_account_id_is_skipped() {
         return;
     }
     let config = offered("cloudflare", ProviderEntry {
-        api_key: Some(Secret::new("cf-test".into())),
+        api_key: Some(SecretString::from("cf-test")),
         models: vec!["@cf/openai/gpt-oss-120b".into()],
         ..ProviderEntry::default()
     });
@@ -153,7 +153,7 @@ fn cloudflare_without_account_id_is_skipped() {
 #[test]
 fn cloudflare_without_models_falls_back_to_the_catalog() {
     let config = offered("cloudflare", ProviderEntry {
-        api_key: Some(Secret::new("cf-test".into())),
+        api_key: Some(SecretString::from("cf-test")),
         ..ProviderEntry::default()
     });
     let env = HashMap::from([("CLOUDFLARE_ACCOUNT_ID".to_string(), "acct123".to_string())]);
@@ -171,7 +171,7 @@ fn cloudflare_without_models_falls_back_to_the_catalog() {
 fn azure_registers_only_configured_deployments() {
     let env = HashMap::from([("AZURE_RESOURCE_NAME".to_string(), "contoso".to_string())]);
     let empty = offered("azure", ProviderEntry {
-        api_key: Some(Secret::new("az-test".into())),
+        api_key: Some(SecretString::from("az-test")),
         ..ProviderEntry::default()
     });
     let mut registry = ProviderRegistry::empty();
@@ -179,7 +179,7 @@ fn azure_registers_only_configured_deployments() {
     assert!(registry.list_models().iter().all(|m| m.provider != "azure"));
 
     let configured = offered("azure", ProviderEntry {
-        api_key: Some(Secret::new("az-test".into())),
+        api_key: Some(SecretString::from("az-test")),
         models: vec!["my-gpt-deployment".into()],
         ..ProviderEntry::default()
     });

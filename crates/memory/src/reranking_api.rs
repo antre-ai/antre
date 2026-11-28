@@ -6,7 +6,7 @@
 
 use {
     async_trait::async_trait,
-    secrecy::{ExposeSecret, Secret},
+    secrecy::{ExposeSecret, SecretString},
     serde::Deserialize,
     tracing::{debug, warn},
 };
@@ -26,7 +26,7 @@ const MAX_DOCUMENT_CHARS: usize = 4_000;
 pub struct ApiReranker {
     api: RerankApi,
     endpoint: String,
-    api_key: Option<Secret<String>>,
+    api_key: Option<SecretString>,
     model: String,
     client: reqwest::Client,
     max_candidates: usize,
@@ -51,7 +51,7 @@ impl ApiReranker {
     pub fn new(
         api: RerankApi,
         base_url: Option<&str>,
-        api_key: Option<Secret<String>>,
+        api_key: Option<SecretString>,
         model: impl Into<String>,
     ) -> Option<Self> {
         if api == RerankApi::Llm {
@@ -222,7 +222,7 @@ mod tests {
         let reranker = ApiReranker::new(
             RerankApi::Cohere,
             Some(&format!("{}/v2", server.url())),
-            Some(Secret::new("co-test".into())),
+            Some(SecretString::from("co-test")),
             "rerank-v5.0-fast",
         )
         .unwrap();

@@ -11,7 +11,7 @@ use {
     antre_agents::model::{ChatMessage, LlmProvider, StreamEvent, ToolCall},
     antre_providers::openai::OpenAiProvider,
     futures::StreamExt,
-    secrecy::{ExposeSecret, Secret},
+    secrecy::{ExposeSecret, SecretString},
 };
 
 const BASE_URL: &str = "https://api.mistral.ai/v1";
@@ -19,8 +19,8 @@ const TEST_MODEL: &str = "mistral-large-latest";
 
 const KNOWN_MODELS: &[&str] = &["mistral-large-latest", "codestral-latest"];
 
-fn api_key() -> Secret<String> {
-    Secret::new(
+fn api_key() -> SecretString {
+    SecretString::from(
         std::env::var("MISTRAL_API_KEY")
             .expect("MISTRAL_API_KEY must be set for integration tests"),
     )

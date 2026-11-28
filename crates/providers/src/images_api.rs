@@ -6,7 +6,7 @@ use std::collections::HashMap;
 use {
     antre_config::schema::ProvidersConfig,
     antre_model_catalog::{ModelKind, global},
-    secrecy::{ExposeSecret, Secret},
+    secrecy::{ExposeSecret, SecretString},
     serde::Deserialize,
 };
 
@@ -177,7 +177,7 @@ impl ImagesApi {
 pub struct ImagesApiProvider {
     api: ImagesApi,
     base_url: String,
-    api_key: Secret<String>,
+    api_key: SecretString,
     client: &'static reqwest::Client,
 }
 
@@ -197,7 +197,7 @@ struct ImageData {
 
 impl ImagesApiProvider {
     #[must_use]
-    pub fn new(api: ImagesApi, base_url: impl Into<String>, api_key: Secret<String>) -> Self {
+    pub fn new(api: ImagesApi, base_url: impl Into<String>, api_key: SecretString) -> Self {
         Self {
             api,
             base_url: base_url.into(),
@@ -226,7 +226,7 @@ impl ImagesApiProvider {
                                 crate::config_helpers::env_value(env_overrides, "GOOGLE_API_KEY")
                             })
                             .flatten()
-                            .map(Secret::new)
+                            .map(SecretString::from)
                     })?;
             let base_url = config
                 .get(name)
@@ -371,7 +371,7 @@ mod tests {
         let provider = ImagesApiProvider::new(
             ImagesApi::OpenAi,
             format!("{}/v1", server.url()),
-            Secret::new("sk-test".into()),
+            SecretString::from("sk-test"),
         );
         let result = provider
             .generate_image(request("gpt-image-2.6-flare"))
@@ -399,7 +399,7 @@ mod tests {
             .create_async()
             .await;
         let provider =
-            ImagesApiProvider::new(ImagesApi::Gemini, server.url(), Secret::new("g".into()));
+            ImagesApiProvider::new(ImagesApi::Gemini, server.url(), SecretString::from("g"));
         let body = ImagesApi::Gemini.body(&request("gemini-3-pro-image"));
         assert!(body.get("quality").is_none());
         let result = provider
@@ -420,7 +420,7 @@ mod tests {
             .create_async()
             .await;
         let provider =
-            ImagesApiProvider::new(ImagesApi::Xai, server.url(), Secret::new("x".into()));
+            ImagesApiProvider::new(ImagesApi::Xai, server.url(), SecretString::from("x"));
         let error = provider
             .generate_image(request("grok-imagine-image"))
             .await
@@ -436,7 +436,7 @@ mod tests {
             .create_async()
             .await;
         let provider =
-            ImagesApiProvider::new(ImagesApi::Xai, empty_server.url(), Secret::new("x".into()));
+            ImagesApiProvider::new(ImagesApi::Xai, empty_server.url(), SecretString::from("x"));
         assert!(provider.generate_image(request("m")).await.is_err());
         assert!(
             provider
@@ -450,7 +450,7 @@ mod tests {
     fn from_config_picks_the_first_provider_with_a_key() {
         let mut config = ProvidersConfig::default();
         config.providers.insert("xai".into(), ProviderEntry {
-            api_key: Some(Secret::new("x".into())),
+            api_key: Some(SecretString::from("x")),
             ..ProviderEntry::default()
         });
         let env = HashMap::from([("GEMINI_API_KEY".to_string(), "g".to_string())]);
@@ -466,7 +466,7 @@ mod tests {
         }
         let mut openai = ProvidersConfig::default();
         openai.providers.insert("openai".into(), ProviderEntry {
-            api_key: Some(Secret::new("sk".into())),
+            api_key: Some(SecretString::from("sk")),
             base_url: Some("https://proxy.example/v1".into()),
             ..ProviderEntry::default()
         });

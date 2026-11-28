@@ -300,7 +300,7 @@ pub struct McpServerEntry {
         serialize_with = "super::serialize_secret_string_map",
         deserialize_with = "super::deserialize_secret_string_map"
     )]
-    pub env: HashMap<String, Secret<String>>,
+    pub env: HashMap<String, SecretString>,
     /// Whether this server is enabled. Defaults to true.
     #[serde(default = "default_true")]
     pub enabled: bool,
@@ -389,7 +389,7 @@ pub struct McpOAuthOverrideEntry {
         serialize_with = "super::serialize_option_secret",
         deserialize_with = "super::deserialize_option_secret"
     )]
-    pub client_secret: Option<Secret<String>>,
+    pub client_secret: Option<SecretString>,
     /// The authorization endpoint URL.
     pub auth_url: String,
     /// The token endpoint URL.

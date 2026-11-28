@@ -6,7 +6,7 @@ use {
         gating::{DmPolicy, GroupPolicy, MentionMode},
     },
     antre_common::secret_serde,
-    secrecy::Secret,
+    secrecy::SecretString,
     serde::{Deserialize, Serialize, ser::SerializeStruct},
 };
 
@@ -89,7 +89,7 @@ pub struct MatrixAccountConfig {
 
     /// Access token for authentication.
     #[serde(serialize_with = "secret_serde::serialize_secret")]
-    pub access_token: Secret<String>,
+    pub access_token: SecretString,
 
     /// Password for interactive login when an access token is not available.
     #[serde(
@@ -97,7 +97,7 @@ pub struct MatrixAccountConfig {
         skip_serializing_if = "Option::is_none",
         serialize_with = "secret_serde::serialize_option_secret"
     )]
-    pub password: Option<Secret<String>>,
+    pub password: Option<SecretString>,
 
     /// Matrix user ID (auto-detected from whoami if not set).
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -186,7 +186,7 @@ impl Default for MatrixAccountConfig {
         Self {
             homeserver: String::new(),
             auth_mode: None,
-            access_token: Secret::new(String::new()),
+            access_token: SecretString::from(String::new()),
             password: None,
             user_id: None,
             device_id: None,
@@ -415,9 +415,7 @@ mod tests {
             serde_json::from_value(json).unwrap_or_else(|error| panic!("parse failed: {error}"));
         assert_eq!(cfg.homeserver, "https://matrix.example.com");
         assert_eq!(
-            cfg.password
-                .as_ref()
-                .map(|secret| secret.expose_secret().as_str()),
+            cfg.password.as_ref().map(|secret| secret.expose_secret()),
             Some("wordpass")
         );
         assert_eq!(cfg.dm_policy, DmPolicy::Allowlist);
@@ -458,8 +456,8 @@ mod tests {
     #[test]
     fn debug_redacts_token() {
         let cfg = MatrixAccountConfig {
-            access_token: Secret::new("super-secret".into()),
-            password: Some(Secret::new("hunter2".into())),
+            access_token: SecretString::from("super-secret"),
+            password: Some(SecretString::from("hunter2")),
             ..Default::default()
         };
         let debug = format!("{cfg:?}");
@@ -471,8 +469,8 @@ mod tests {
     #[test]
     fn redacted_config_hides_access_token() {
         let cfg = MatrixAccountConfig {
-            access_token: Secret::new("super-secret".into()),
-            password: Some(Secret::new("hunter2".into())),
+            access_token: SecretString::from("super-secret"),
+            password: Some(SecretString::from("hunter2")),
             ..Default::default()
         };
 
@@ -519,7 +517,7 @@ mod tests {
     #[test]
     fn redacted_config_includes_override_maps_without_token() {
         let mut cfg = MatrixAccountConfig {
-            access_token: Secret::new("super-secret".into()),
+            access_token: SecretString::from("super-secret"),
             ..Default::default()
         };
         cfg.channel_overrides = HashMap::from([("!room:example.com".into(), ChannelOverride {

@@ -112,7 +112,7 @@ impl AuthClient {
             .iter()
             .filter_map(|value| value.to_str().ok())
             .find_map(session_token)
-            .map(SecretString::new)
+            .map(SecretString::from)
             .ok_or_else(|| Error::Unauthorized("login returned no session".into()))
     }
 
@@ -134,7 +134,7 @@ impl AuthClient {
             .send()
             .await?;
         let created: CreatedKey = check(response).await?.json().await?;
-        Ok(SecretString::new(created.key))
+        Ok(SecretString::from(created.key))
     }
 
     /// End a session from [`Self::login`]. Best effort.
@@ -292,7 +292,7 @@ mod tests {
         assert!(client.status(None).await.unwrap().can_login_with_password());
 
         let key = client
-            .exchange_password_for_key(&SecretString::new("secret".into()), "Antre Desktop")
+            .exchange_password_for_key(&SecretString::from("secret"), "Antre Desktop")
             .await
             .unwrap();
         assert_eq!(key.expose_secret(), "mk_new");
@@ -307,10 +307,7 @@ mod tests {
     #[tokio::test]
     async fn wrong_password_is_unauthorized() {
         let client = AuthClient::new(serve(Arc::new(Mutex::new(Seen::default()))).await).unwrap();
-        let error = client
-            .login(&SecretString::new("nope".into()))
-            .await
-            .unwrap_err();
+        let error = client.login(&SecretString::from("nope")).await.unwrap_err();
         assert!(error.is_auth());
     }
 }

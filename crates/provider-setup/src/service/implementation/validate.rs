@@ -1,6 +1,6 @@
 //! Key validation — `validate_key` implementation.
 
-use {secrecy::Secret, serde_json::Value, tracing::info};
+use {secrecy::SecretString, serde_json::Value, tracing::info};
 
 use antre_service_traits::{ServiceError, ServiceResult};
 
@@ -138,7 +138,7 @@ impl LiveProviderSetupService {
             validation_provider_name.clone(),
             antre_config::schema::ProviderEntry {
                 enabled: true,
-                api_key: api_key.map(|k| Secret::new(k.to_string())),
+                api_key: api_key.map(|k| SecretString::from(k.to_string())),
                 base_url: normalized_base_url,
                 models: preferred_models.into_iter().map(Into::into).collect(),
                 ..Default::default()
@@ -328,7 +328,7 @@ impl LiveProviderSetupService {
         base_url: &str,
     ) -> ServiceResult {
         match antre_providers::openai::fetch_models_from_api(
-            Secret::new(api_key.to_string()),
+            SecretString::from(api_key.to_string()),
             base_url.to_string(),
         )
         .await

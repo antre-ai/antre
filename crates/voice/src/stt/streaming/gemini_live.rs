@@ -11,7 +11,7 @@ use {
     async_trait::async_trait,
     base64::Engine,
     futures::{SinkExt, StreamExt},
-    secrecy::{ExposeSecret, Secret},
+    secrecy::{ExposeSecret, SecretString},
     serde::Deserialize,
     serde_json::{Value, json},
     tokio::{
@@ -52,7 +52,7 @@ type WsStream = WebSocketStream<MaybeTlsStream<TcpStream>>;
 
 /// Gemini Live API live transcription provider.
 pub struct GeminiLiveStt {
-    api_key: Option<Secret<String>>,
+    api_key: Option<SecretString>,
     url: String,
     model: String,
     connect_timeout: Duration,
@@ -71,7 +71,7 @@ impl std::fmt::Debug for GeminiLiveStt {
 
 impl GeminiLiveStt {
     #[must_use]
-    pub fn new(api_key: Option<Secret<String>>, model: Option<String>) -> Self {
+    pub fn new(api_key: Option<SecretString>, model: Option<String>) -> Self {
         Self {
             api_key,
             url: LIVE_URL.into(),
@@ -500,7 +500,7 @@ mod tests {
     }
 
     fn provider(url: String) -> GeminiLiveStt {
-        GeminiLiveStt::new(Some(Secret::new("gm-test".into())), None)
+        GeminiLiveStt::new(Some(SecretString::from("gm-test")), None)
             .with_url(url)
             .with_timeouts(Duration::from_secs(5), Duration::from_secs(5))
     }
@@ -544,7 +544,7 @@ mod tests {
         );
         let debug = format!(
             "{:?}",
-            GeminiLiveStt::new(Some(Secret::new("gm-secret".into())), None)
+            GeminiLiveStt::new(Some(SecretString::from("gm-secret")), None)
         );
         assert!(!debug.contains("gm-secret"));
     }

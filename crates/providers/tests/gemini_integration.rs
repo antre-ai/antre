@@ -11,7 +11,7 @@ use {
     antre_agents::model::{ChatMessage, LlmProvider, StreamEvent, ToolCall},
     antre_providers::openai::OpenAiProvider,
     futures::StreamExt,
-    secrecy::{ExposeSecret, Secret},
+    secrecy::{ExposeSecret, SecretString},
 };
 
 const BASE_URL: &str = "https://generativelanguage.googleapis.com/v1beta/openai";
@@ -26,8 +26,8 @@ const KNOWN_MODELS: &[&str] = &[
     "gemini-2.5-pro",
 ];
 
-fn api_key() -> Secret<String> {
-    Secret::new(
+fn api_key() -> SecretString {
+    SecretString::from(
         std::env::var("GEMINI_API_KEY").expect("GEMINI_API_KEY must be set for integration tests"),
     )
 }

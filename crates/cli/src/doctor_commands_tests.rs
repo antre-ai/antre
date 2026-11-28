@@ -63,7 +63,7 @@ fn check_providers_empty_config() {
 fn check_providers_with_config_key() {
     let mut config = AntreConfig::default();
     let entry = antre_config::schema::ProviderEntry {
-        api_key: Some(secrecy::Secret::new("sk-test-fake".to_string())),
+        api_key: Some(secrecy::SecretString::from("sk-test-fake".to_string())),
         ..Default::default()
     };
     config.providers.providers.insert("anthropic".into(), entry);
@@ -656,7 +656,7 @@ fn check_security_no_api_keys_in_config() {
 fn check_security_api_keys_in_config_warns() {
     let mut config = AntreConfig::default();
     let entry = antre_config::schema::ProviderEntry {
-        api_key: Some(secrecy::Secret::new("sk-test".to_string())),
+        api_key: Some(secrecy::SecretString::from("sk-test".to_string())),
         ..Default::default()
     };
     config.providers.providers.insert("anthropic".into(), entry);

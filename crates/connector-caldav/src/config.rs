@@ -1,7 +1,7 @@
 use std::{collections::HashSet, fmt, net::SocketAddr};
 
 use {
-    secrecy::{ExposeSecret, Secret},
+    secrecy::{ExposeSecret, SecretString},
     serde::{Deserialize, Serialize},
     time::{Date, format_description::well_known::Iso8601},
     url::Url,
@@ -17,7 +17,7 @@ const fn default_timeout_seconds() -> u64 {
 pub struct CalDavAccountConfig {
     pub server_url: String,
     pub username: String,
-    pub password: Secret<String>,
+    pub password: SecretString,
     #[serde(default = "default_timeout_seconds")]
     pub timeout_seconds: u64,
     #[serde(default)]

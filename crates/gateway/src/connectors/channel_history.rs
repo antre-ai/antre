@@ -134,7 +134,7 @@ impl ConnectorManager {
                     occurred_at: (!message.timestamp.is_empty()).then_some(message.timestamp),
                     updated_at: None,
                     search_text: format!("{} {}", message.sender_id, message.text),
-                    content_hash: format!("{:x}", Sha256::digest(encoded)),
+                    content_hash: hex::encode(Sha256::digest(encoded)),
                     body_json: body,
                 })
             })

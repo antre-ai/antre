@@ -11,7 +11,7 @@ use {
         protocol::Root, registry::TransportType, remote::ResolvedRemoteConfig,
         sse_transport::SseTransport, types::ToolContent,
     },
-    secrecy::Secret,
+    secrecy::SecretString,
     serde_json::{Value, json},
     tokio::{
         io::{AsyncReadExt, AsyncWriteExt},
@@ -161,7 +161,7 @@ async fn server_request_inside_sse_response_is_answered() {
 
     let config = McpServerConfig {
         transport: TransportType::StreamableHttp,
-        url: Some(Secret::new(format!("http://{address}/mcp"))),
+        url: Some(SecretString::from(format!("http://{address}/mcp"))),
         ..Default::default()
     };
     let remote = ResolvedRemoteConfig::from_server_config(&config, &Default::default()).unwrap();

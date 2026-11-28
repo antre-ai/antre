@@ -16,7 +16,7 @@ use {
     },
     async_trait::async_trait,
     axum::{Json, Router, body::Bytes, extract::State, http::Uri, routing::post},
-    secrecy::Secret,
+    secrecy::SecretString,
     serde::{Deserialize, Serialize},
     serde_json::json,
     tokio::sync::oneshot,

@@ -11,7 +11,7 @@ use std::{collections::HashMap, sync::Arc, time::Duration};
 use {
     async_trait::async_trait,
     flate2::{Compression, write::GzEncoder},
-    secrecy::{ExposeSecret, Secret},
+    secrecy::{ExposeSecret, SecretString},
     tokio::sync::{RwLock, Semaphore},
     tracing::{debug, info, warn},
 };
@@ -54,7 +54,7 @@ struct VercelCommandEvents {
 /// Vercel Sandbox backend configuration.
 #[derive(Debug, Clone)]
 pub struct VercelSandboxConfig {
-    pub token: Secret<String>,
+    pub token: SecretString,
     pub project_id: Option<String>,
     pub team_id: Option<String>,
     pub runtime: String,
@@ -66,7 +66,7 @@ pub struct VercelSandboxConfig {
 impl Default for VercelSandboxConfig {
     fn default() -> Self {
         Self {
-            token: Secret::new(String::new()),
+            token: SecretString::from(String::new()),
             project_id: None,
             team_id: None,
             runtime: "node24".into(),

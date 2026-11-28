@@ -17,6 +17,7 @@ async-trait       = { workspace = true }
 axum              = { workspace = true }
 base64            = { workspace = true }
 dashmap           = { workspace = true }
+hex               = { workspace = true }
 hmac              = { workspace = true }
 password-hash     = { workspace = true }
 rand              = { workspace = true }

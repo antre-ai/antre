@@ -8,7 +8,8 @@ use std::{
 
 use {
     rcgen::{
-        CertificateParams, DnType, ExtendedKeyUsagePurpose, KeyPair, KeyUsagePurpose, SanType,
+        CertificateParams, DnType, ExtendedKeyUsagePurpose, Issuer, KeyPair, KeyUsagePurpose,
+        SanType,
     },
     rustls::ServerConfig,
     time::OffsetDateTime,
@@ -297,7 +298,8 @@ fn issue_server_cert(
     // 1-year validity from today.
     server_params.not_before = now;
     server_params.not_after = now + time::Duration::days(365);
-    let server_cert = server_params.signed_by(&server_key, &ca.cert, &ca.key)?;
+    let issuer = Issuer::from_params(&ca.params, &ca.key);
+    let server_cert = server_params.signed_by(&server_key, &issuer)?;
 
     Ok((server_cert.pem(), server_key.serialize_pem()))
 }

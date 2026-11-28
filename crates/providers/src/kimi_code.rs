@@ -9,7 +9,7 @@ use {
     antre_oauth::{OAuthTokens, TokenStore, kimi_headers},
     async_trait::async_trait,
     futures::StreamExt,
-    secrecy::{ExposeSecret, Secret},
+    secrecy::{ExposeSecret, SecretString},
     tokio_stream::Stream,
     tracing::{debug, trace, warn},
 };
@@ -38,7 +38,7 @@ const REFRESH_THRESHOLD_SECS: u64 = 300;
 
 enum AuthMode {
     OAuthTokenStore { token_store: TokenStore },
-    ApiKey { api_key: Secret<String> },
+    ApiKey { api_key: SecretString },
 }
 
 pub struct KimiCodeProvider {
@@ -64,7 +64,7 @@ impl KimiCodeProvider {
     }
 
     /// Build a provider that authenticates via API key.
-    pub fn new_with_api_key(api_key: Secret<String>, model: String, base_url: String) -> Self {
+    pub fn new_with_api_key(api_key: SecretString, model: String, base_url: String) -> Self {
         Self {
             model,
             client: crate::shared_http_client(),
@@ -80,7 +80,7 @@ impl KimiCodeProvider {
 
     async fn get_auth_token(&self) -> anyhow::Result<String> {
         match &self.auth_mode {
-            AuthMode::ApiKey { api_key } => Ok(api_key.expose_secret().clone()),
+            AuthMode::ApiKey { api_key } => Ok(api_key.expose_secret().to_owned()),
             AuthMode::OAuthTokenStore { .. } => self.get_valid_oauth_token().await,
         }
     }
@@ -114,7 +114,7 @@ impl KimiCodeProvider {
                     let new_tokens =
                         refresh_access_token(self.client, refresh_token.expose_secret()).await?;
                     token_store.save(PROVIDER_NAME, &new_tokens)?;
-                    return Ok(new_tokens.access_token.expose_secret().clone());
+                    return Ok(new_tokens.access_token.expose_secret().to_owned());
                 }
                 return Err(anyhow::anyhow!(
                     "kimi-code token expired and no refresh token available"
@@ -122,7 +122,7 @@ impl KimiCodeProvider {
             }
         }
 
-        Ok(tokens.access_token.expose_secret().clone())
+        Ok(tokens.access_token.expose_secret().to_owned())
     }
 }
 
@@ -175,8 +175,8 @@ pub async fn refresh_access_token(
     });
 
     Ok(OAuthTokens {
-        access_token: Secret::new(body.access_token),
-        refresh_token: body.refresh_token.map(Secret::new),
+        access_token: SecretString::from(body.access_token),
+        refresh_token: body.refresh_token.map(SecretString::from),
         id_token: None,
         account_id: None,
         expires_at,
@@ -487,7 +487,7 @@ impl LlmProvider for KimiCodeProvider {
                     token_store: TokenStore::new(),
                 },
                 AuthMode::ApiKey { api_key } => AuthMode::ApiKey {
-                    api_key: Secret::new(api_key.expose_secret().clone()),
+                    api_key: SecretString::from(api_key.expose_secret().to_owned()),
                 },
             },
             reasoning_effort: Some(effort),
@@ -720,7 +720,7 @@ mod tests {
     async fn complete_with_api_key_does_not_send_kimi_headers() {
         let (base_url, captured) = start_mock_with_capture(mock_completion_response()).await;
         let provider = KimiCodeProvider::new_with_api_key(
-            Secret::new("sk-kimi".into()),
+            SecretString::from("sk-kimi"),
             "kimi-for-coding".into(),
             base_url,
         );
@@ -798,7 +798,7 @@ mod tests {
     async fn complete_sends_reasoning_effort_as_max() {
         let (base_url, captured) = start_mock_with_capture(mock_completion_response()).await;
         let provider = Arc::new(KimiCodeProvider::new_with_api_key(
-            Secret::new("sk-kimi".into()),
+            SecretString::from("sk-kimi"),
             "kimi-k3".into(),
             base_url,
         ))
@@ -821,7 +821,7 @@ mod tests {
 
         let (base_url, captured) = start_mock_sse_with_capture("data: [DONE]\n\n").await;
         let provider = Arc::new(KimiCodeProvider::new_with_api_key(
-            Secret::new("sk-kimi".into()),
+            SecretString::from("sk-kimi"),
             "kimi-k2.7-code-highspeed".into(),
             base_url,
         ))

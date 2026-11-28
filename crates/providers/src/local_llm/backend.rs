@@ -406,9 +406,7 @@ pub mod gguf {
                 .new_context(backend, ctx_params)
                 .map_err(|e| anyhow::anyhow!("failed to create llama context: {e}"))?;
 
-            let tokens = model
-                .str_to_token(prompt, llama_cpp_2::model::AddBos::Always)
-                .map_err(|e| anyhow::anyhow!("tokenization failed: {e}"))?;
+            let tokens = crate::llama_text::tokenize(&model, prompt);
 
             let input_tokens = tokens.len() as u32;
             debug!(input_tokens, batch_size, "tokenized prompt");
@@ -459,7 +457,7 @@ pub mod gguf {
 
             let mut output_tokens = Vec::new();
             let base_pos = tokens.len() as i32;
-            let eos_token = model.token_eos();
+            let eos_token = model.vocab().eos();
 
             for (i, _) in (0..max_tokens).enumerate() {
                 let token = sampler.sample(&ctx, batch.n_tokens() - 1);
@@ -491,9 +489,7 @@ pub mod gguf {
         let mut decoder = encoding_rs::UTF_8.new_decoder();
         let mut output = String::new();
         for &token in tokens {
-            let piece = model
-                .token_to_piece(token, &mut decoder, true, None)
-                .map_err(|e| anyhow::anyhow!("detokenization failed: {e}"))?;
+            let piece = crate::llama_text::token_piece(model, token, &mut decoder);
             output.push_str(&piece);
         }
         Ok(output)
@@ -657,9 +653,7 @@ pub mod gguf {
                 .new_context(backend, ctx_params)
                 .map_err(|e| anyhow::anyhow!("failed to create llama context: {e}"))?;
 
-            let tokens = model
-                .str_to_token(prompt, llama_cpp_2::model::AddBos::Always)
-                .map_err(|e| anyhow::anyhow!("tokenization failed: {e}"))?;
+            let tokens = crate::llama_text::tokenize(&model, prompt);
 
             let input_tokens = tokens.len() as u32;
 
@@ -693,7 +687,7 @@ pub mod gguf {
 
             let mut output_tokens = 0u32;
             let base_pos = tokens.len() as i32;
-            let eos_token = model.token_eos();
+            let eos_token = model.vocab().eos();
             let mut decoder = encoding_rs::UTF_8.new_decoder();
 
             for (i, _) in (0..max_tokens).enumerate() {
@@ -706,9 +700,7 @@ pub mod gguf {
                 output_tokens += 1;
                 sampler.accept(token);
 
-                let piece = model
-                    .token_to_piece(token, &mut decoder, true, None)
-                    .map_err(|e| anyhow::anyhow!("detokenization failed: {e}"))?;
+                let piece = crate::llama_text::token_piece(&model, token, &mut decoder);
 
                 if tx.blocking_send(StreamEvent::Delta(piece)).is_err() {
                     break;

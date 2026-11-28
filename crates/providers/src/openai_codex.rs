@@ -168,7 +168,7 @@ impl OpenAiCodexProvider {
                     let oauth_config = load_oauth_config("openai-codex")
                         .ok_or_else(|| anyhow::anyhow!("missing oauth config for openai-codex"))?;
                     let flow = OAuthFlow::new(oauth_config);
-                    let refresh = refresh_token.expose_secret().clone();
+                    let refresh = refresh_token.expose_secret().to_owned();
                     let mut new_tokens = flow.refresh(&refresh).await?;
                     // OpenAI refresh responses may omit id/account identifiers.
                     // Preserve previous values so ChatGPT-Account-Id stays stable.
@@ -476,7 +476,7 @@ impl LlmProvider for OpenAiCodexProvider {
         self.ensure_supported_stream_transport()?;
 
         let tokens = self.get_valid_tokens().await?;
-        let token = tokens.access_token.expose_secret().clone();
+        let token = tokens.access_token.expose_secret().to_owned();
         let account_id = Self::resolve_account_id(&tokens)?;
 
         // Extract system message as instructions; pass the rest as input
@@ -684,7 +684,7 @@ impl LlmProvider for OpenAiCodexProvider {
                     return;
                 }
             };
-            let token = tokens.access_token.expose_secret().clone();
+            let token = tokens.access_token.expose_secret().to_owned();
 
             let instructions = messages
                 .iter()
@@ -1057,14 +1057,11 @@ mod tests {
         let tokens = parse_codex_cli_tokens(json).unwrap();
         assert_eq!(tokens.access_token.expose_secret(), "test_access_token");
         assert_eq!(
-            tokens
-                .refresh_token
-                .as_ref()
-                .map(|s| s.expose_secret().as_str()),
+            tokens.refresh_token.as_ref().map(|s| s.expose_secret()),
             Some("test_refresh_token")
         );
         assert_eq!(
-            tokens.id_token.as_ref().map(|s| s.expose_secret().as_str()),
+            tokens.id_token.as_ref().map(|s| s.expose_secret()),
             Some("some-id-token")
         );
         assert_eq!(tokens.account_id.as_deref(), Some("some-account-id"));

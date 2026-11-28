@@ -344,14 +344,14 @@ impl HaConnection {
 /// Use [`Self::subscribe`] to connect, authenticate, and obtain a [`HaConnection`].
 pub struct HaWebSocket {
     url: String,
-    token: secrecy::Secret<String>,
+    token: secrecy::SecretString,
     next_id: AtomicU64,
 }
 
 impl HaWebSocket {
     /// Create a new WebSocket client (does not connect yet).
     #[must_use]
-    pub fn new(url: &str, token: &secrecy::Secret<String>) -> Self {
+    pub fn new(url: &str, token: &secrecy::SecretString) -> Self {
         Self {
             url: url.to_owned(),
             token: token.clone(),
@@ -433,7 +433,7 @@ impl HaWebSocket {
     async fn authenticate(
         write: &mut WriteHandle,
         read: &mut futures_util::stream::SplitStream<WsStream>,
-        token: &secrecy::Secret<String>,
+        token: &secrecy::SecretString,
     ) -> Result<()> {
         // Wait for auth_required
         match read.next().await {
@@ -614,11 +614,11 @@ impl HaWebSocket {
 #[cfg(test)]
 #[allow(clippy::unwrap_used, clippy::expect_used)]
 mod tests {
-    use {super::*, secrecy::Secret, serde_json::json, tokio::net::TcpListener};
+    use {super::*, secrecy::SecretString, serde_json::json, tokio::net::TcpListener};
 
     /// Convenience for test token construction.
-    fn test_token(s: &str) -> Secret<String> {
-        Secret::new(s.to_owned())
+    fn test_token(s: &str) -> SecretString {
+        SecretString::from(s.to_owned())
     }
 
     /// Start a minimal HA-compatible WS server on a random port.

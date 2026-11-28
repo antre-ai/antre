@@ -235,9 +235,11 @@ impl ProviderRegistry {
 
             let key = resolve_api_key(config, def.config_name, def.env_key, env_overrides);
             let key = if !def.requires_api_key {
-                key.or_else(|| Some(secrecy::Secret::new(def.config_name.into())))
+                key.or_else(|| Some(secrecy::SecretString::from(def.config_name)))
             } else if def.config_name == "gemini" {
-                key.or_else(|| env_value(env_overrides, "GOOGLE_API_KEY").map(secrecy::Secret::new))
+                key.or_else(|| {
+                    env_value(env_overrides, "GOOGLE_API_KEY").map(secrecy::SecretString::from)
+                })
             } else {
                 key
             };
@@ -842,9 +844,11 @@ impl ProviderRegistry {
             // Local providers don't require an API key — use a dummy value.
             // Gemini accepts both GEMINI_API_KEY and GOOGLE_API_KEY.
             let key = if !def.requires_api_key {
-                key.or_else(|| Some(secrecy::Secret::new(def.config_name.into())))
+                key.or_else(|| Some(secrecy::SecretString::from(def.config_name)))
             } else if def.config_name == "gemini" {
-                key.or_else(|| env_value(env_overrides, "GOOGLE_API_KEY").map(secrecy::Secret::new))
+                key.or_else(|| {
+                    env_value(env_overrides, "GOOGLE_API_KEY").map(secrecy::SecretString::from)
+                })
             } else {
                 key
             };

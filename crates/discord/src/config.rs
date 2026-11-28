@@ -6,7 +6,7 @@ use {
         gating::{self, DmPolicy, GroupPolicy, MentionMode},
     },
     antre_common::secret_serde,
-    secrecy::Secret,
+    secrecy::SecretString,
     serde::{Deserialize, Serialize, ser::SerializeStruct},
 };
 
@@ -86,7 +86,7 @@ pub enum OnlineStatus {
 pub struct DiscordAccountConfig {
     /// Discord bot token.
     #[serde(serialize_with = "secret_serde::serialize_secret")]
-    pub token: Secret<String>,
+    pub token: SecretString,
 
     /// DM access policy.
     pub dm_policy: DmPolicy,
@@ -341,7 +341,7 @@ impl ChannelConfigView for DiscordAccountConfig {
 impl Default for DiscordAccountConfig {
     fn default() -> Self {
         Self {
-            token: Secret::new(String::new()),
+            token: SecretString::from(String::new()),
             dm_policy: DmPolicy::Allowlist,
             group_policy: GroupPolicy::Open,
             mention_mode: MentionMode::Mention,
@@ -647,7 +647,7 @@ mod tests {
     #[test]
     fn debug_redacts_token() {
         let cfg = DiscordAccountConfig {
-            token: Secret::new("super-secret-bot-token".into()),
+            token: SecretString::from("super-secret-bot-token"),
             ..Default::default()
         };
         let debug = format!("{cfg:?}");
@@ -771,7 +771,7 @@ mod tests {
     #[test]
     fn redacted_hides_token() {
         let cfg = DiscordAccountConfig {
-            token: Secret::new("super-secret-bot-token".into()),
+            token: SecretString::from("super-secret-bot-token"),
             model: Some("gpt-4o".into()),
             agent_id: Some("research".into()),
             ..Default::default()

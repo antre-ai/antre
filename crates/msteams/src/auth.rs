@@ -2,7 +2,7 @@ use std::time::{Duration, Instant};
 
 use {
     anyhow::Result,
-    secrecy::{ExposeSecret, Secret},
+    secrecy::{ExposeSecret, SecretString},
     serde::Deserialize,
 };
 
@@ -10,7 +10,7 @@ use crate::config::MsTeamsAccountConfig;
 
 #[derive(Clone)]
 pub struct CachedAccessToken {
-    pub token: Secret<String>,
+    pub token: SecretString,
     pub expires_at: Instant,
 }
 
@@ -34,7 +34,7 @@ pub async fn get_access_token(
     client: &reqwest::Client,
     config: &MsTeamsAccountConfig,
     cache: &tokio::sync::Mutex<Option<CachedAccessToken>>,
-) -> Result<Secret<String>> {
+) -> Result<SecretString> {
     acquire_token(
         client,
         &config.app_id,
@@ -51,7 +51,7 @@ pub async fn get_graph_token(
     client: &reqwest::Client,
     config: &MsTeamsAccountConfig,
     cache: &tokio::sync::Mutex<Option<CachedAccessToken>>,
-) -> Result<Secret<String>> {
+) -> Result<SecretString> {
     let tenant = config
         .graph_tenant_id
         .as_deref()
@@ -74,7 +74,7 @@ async fn acquire_token(
     tenant: &str,
     scope: &str,
     cache: &tokio::sync::Mutex<Option<CachedAccessToken>>,
-) -> Result<Secret<String>> {
+) -> Result<SecretString> {
     {
         let guard = cache.lock().await;
         if let Some(token) = guard.as_ref()
@@ -102,7 +102,7 @@ async fn acquire_token(
     let body: TokenResponse = resp.json().await?;
     let ttl = body.expires_in.unwrap_or(3600).max(120);
     let cached = CachedAccessToken {
-        token: Secret::new(body.access_token),
+        token: SecretString::from(body.access_token),
         expires_at: Instant::now() + Duration::from_secs(ttl),
     };
     let token = cached.token.clone();

@@ -94,8 +94,8 @@ mod tests {
     use {
         super::*,
         notify_debouncer_full::{
-            new_debouncer_opt,
-            notify::{Config, PollWatcher},
+            Config, new_debouncer_opt,
+            notify::{self, PollWatcher},
         },
     };
 
@@ -112,11 +112,12 @@ mod tests {
         let poll_interval = std::time::Duration::from_millis(250);
         let debounce = std::time::Duration::from_millis(500);
 
-        let config = Config::default().with_poll_interval(poll_interval);
+        let config = Config::default()
+            .with_timeout(debounce)
+            .with_notify_config(notify::Config::default().with_poll_interval(poll_interval));
 
         let mut debouncer = new_debouncer_opt::<_, PollWatcher, RecommendedCache>(
-            debounce,
-            None,
+            config,
             move |result: DebounceEventResult| {
                 if let Ok(events) = result {
                     let changed = events.iter().any(|event| {
@@ -133,7 +134,6 @@ mod tests {
                 }
             },
             RecommendedCache::default(),
-            config,
         )?;
 
         debouncer.watch(&sessions_dir, RecursiveMode::NonRecursive)?;

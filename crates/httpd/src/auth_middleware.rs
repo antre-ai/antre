@@ -598,7 +598,7 @@ mod tests {
                 response::IntoResponse,
                 routing::post,
             },
-            secrecy::Secret,
+            secrecy::SecretString,
             std::sync::RwLock,
         };
 
@@ -610,7 +610,7 @@ mod tests {
             headers: HeaderMap,
             body: Bytes,
         ) -> axum::response::Response {
-            let verifier = SlackChannelWebhookVerifier::new(Secret::new(
+            let verifier = SlackChannelWebhookVerifier::new(SecretString::from(
                 "test_signing_secret_123".to_string(),
             ));
             let verified = match verifier.verify(&headers, &body) {

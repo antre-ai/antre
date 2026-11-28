@@ -1,6 +1,6 @@
 use {
     reqwest::header::HeaderMap,
-    secrecy::{ExposeSecret, Secret},
+    secrecy::{ExposeSecret, SecretString},
 };
 
 use crate::{
@@ -42,7 +42,7 @@ pub async fn request_device_code_with_headers(
 ) -> Result<DeviceCodeResponse> {
     let mut form = vec![("client_id", config.client_id.as_str()), ("scope", "")];
     if let Some(client_secret) = &config.client_secret {
-        form.push(("client_secret", client_secret.expose_secret().as_str()));
+        form.push(("client_secret", client_secret.expose_secret()));
     }
 
     let mut req = client
@@ -104,7 +104,7 @@ pub async fn poll_for_token_with_headers(
             ("grant_type", "urn:ietf:params:oauth:grant-type:device_code"),
         ];
         if let Some(client_secret) = &config.client_secret {
-            form.push(("client_secret", client_secret.expose_secret().as_str()));
+            form.push(("client_secret", client_secret.expose_secret()));
         }
 
         let mut req = client
@@ -128,8 +128,8 @@ pub async fn poll_for_token_with_headers(
                     .map(|d| d.as_secs() + secs)
             });
             return Ok(OAuthTokens {
-                access_token: Secret::new(token),
-                refresh_token: body.refresh_token.map(Secret::new),
+                access_token: SecretString::from(token),
+                refresh_token: body.refresh_token.map(SecretString::from),
                 id_token: None,
                 account_id: None,
                 expires_at,
@@ -320,7 +320,7 @@ mod tests {
         );
         let base = start_mock(app).await;
         let mut config = test_config(format!("{base}/device/code"), String::new());
-        config.client_secret = Some(Secret::new("test-secret".to_string()));
+        config.client_secret = Some(SecretString::from("test-secret".to_string()));
 
         let client = reqwest::Client::new();
         let resp = request_device_code(&client, &config).await.unwrap();
@@ -391,10 +391,7 @@ mod tests {
         .unwrap();
         assert_eq!(tokens.access_token.expose_secret(), "at_123");
         assert_eq!(
-            tokens
-                .refresh_token
-                .as_ref()
-                .map(|s| s.expose_secret().as_str()),
+            tokens.refresh_token.as_ref().map(|s| s.expose_secret()),
             Some("rt_456")
         );
         assert!(tokens.expires_at.is_some());

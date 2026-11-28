@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use secrecy::Secret;
+use secrecy::SecretString;
 
 const PROVIDER_ENV_CANDIDATES: &[&str] = &["ANTRE_PROVIDER", "PROVIDER"];
 const API_KEY_ENV_CANDIDATES: &[&str] = &["ANTRE_API_KEY", "API_KEY"];
@@ -9,7 +9,7 @@ const API_KEY_ENV_CANDIDATES: &[&str] = &["ANTRE_API_KEY", "API_KEY"];
 pub struct GenericProviderEnv {
     pub provider: String,
     pub provider_var: &'static str,
-    pub api_key: Secret<String>,
+    pub api_key: SecretString,
     pub api_key_var: &'static str,
 }
 
@@ -55,7 +55,7 @@ pub fn generic_provider_env(env_overrides: &HashMap<String, String>) -> Option<G
     Some(GenericProviderEnv {
         provider: normalize_provider_name(&provider_raw)?,
         provider_var,
-        api_key: Secret::new(api_key),
+        api_key: SecretString::from(api_key),
         api_key_var,
     })
 }
@@ -63,7 +63,7 @@ pub fn generic_provider_env(env_overrides: &HashMap<String, String>) -> Option<G
 pub fn generic_provider_api_key_from_env(
     provider: &str,
     env_overrides: &HashMap<String, String>,
-) -> Option<Secret<String>> {
+) -> Option<SecretString> {
     let normalized_provider = normalize_provider_name(provider)?;
     let generic = generic_provider_env(env_overrides)?;
     (generic.provider == normalized_provider).then_some(generic.api_key)
@@ -217,8 +217,7 @@ mod tests {
         assert_eq!(
             generic_provider_api_key_from_env("openai", &env_overrides)
                 .as_ref()
-                .map(ExposeSecret::expose_secret)
-                .map(|value| value.as_str()),
+                .map(ExposeSecret::expose_secret),
             Some("sk-test")
         );
         assert!(generic_provider_api_key_from_env("anthropic", &env_overrides).is_none());

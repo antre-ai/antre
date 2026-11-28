@@ -369,7 +369,7 @@ mod tests {
     fn test_account(url: &str) -> HomeAssistantAccountConfig {
         HomeAssistantAccountConfig {
             url: Some(url.to_owned()),
-            token: Some(secrecy::Secret::new("test-token".to_owned())),
+            token: Some(secrecy::SecretString::from("test-token".to_owned())),
             timeout_seconds: 10,
         }
     }

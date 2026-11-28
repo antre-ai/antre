@@ -239,7 +239,7 @@ fn models_endpoint(base_url: &str) -> String {
 
 /// Fetch available models from the OpenAI-compatible `/models` endpoint.
 pub async fn fetch_models_from_api(
-    api_key: secrecy::Secret<String>,
+    api_key: secrecy::SecretString,
     base_url: String,
 ) -> anyhow::Result<Vec<DiscoveredModel>> {
     fetch_models_with_headers(api_key, base_url, reqwest::header::HeaderMap::new()).await
@@ -248,7 +248,7 @@ pub async fn fetch_models_from_api(
 /// Like [`fetch_models_from_api`], with extra request headers (a custom
 /// provider's `headers`). An empty key sends no `Authorization` header.
 pub async fn fetch_models_with_headers(
-    api_key: secrecy::Secret<String>,
+    api_key: secrecy::SecretString,
     base_url: String,
     headers: reqwest::header::HeaderMap,
 ) -> anyhow::Result<Vec<DiscoveredModel>> {
@@ -281,7 +281,7 @@ pub async fn fetch_models_with_headers(
 /// Spawn model discovery in a background thread and return the receiver
 /// immediately, without blocking. Call `.recv()` later to collect the result.
 pub fn start_model_discovery(
-    api_key: secrecy::Secret<String>,
+    api_key: secrecy::SecretString,
     base_url: String,
 ) -> mpsc::Receiver<anyhow::Result<Vec<DiscoveredModel>>> {
     start_model_discovery_with_headers(api_key, base_url, reqwest::header::HeaderMap::new())
@@ -289,7 +289,7 @@ pub fn start_model_discovery(
 
 /// Like [`start_model_discovery`], with extra request headers.
 pub fn start_model_discovery_with_headers(
-    api_key: secrecy::Secret<String>,
+    api_key: secrecy::SecretString,
     base_url: String,
     headers: reqwest::header::HeaderMap,
 ) -> mpsc::Receiver<anyhow::Result<Vec<DiscoveredModel>>> {
@@ -306,7 +306,7 @@ pub fn start_model_discovery_with_headers(
 }
 
 fn fetch_models_blocking(
-    api_key: secrecy::Secret<String>,
+    api_key: secrecy::SecretString,
     base_url: String,
 ) -> anyhow::Result<Vec<DiscoveredModel>> {
     start_model_discovery(api_key, base_url)
@@ -315,7 +315,7 @@ fn fetch_models_blocking(
 }
 
 pub fn live_models(
-    api_key: &secrecy::Secret<String>,
+    api_key: &secrecy::SecretString,
     base_url: &str,
 ) -> anyhow::Result<Vec<DiscoveredModel>> {
     let models = fetch_models_blocking(api_key.clone(), base_url.to_string())?;
@@ -324,7 +324,7 @@ pub fn live_models(
 }
 
 #[must_use]
-pub fn available_models(api_key: &secrecy::Secret<String>, base_url: &str) -> Vec<DiscoveredModel> {
+pub fn available_models(api_key: &secrecy::SecretString, base_url: &str) -> Vec<DiscoveredModel> {
     let fallback = default_model_catalog();
     if cfg!(test) {
         return fallback;

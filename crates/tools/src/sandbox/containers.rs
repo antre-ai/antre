@@ -218,7 +218,7 @@ pub(crate) fn container_exec_shell_args(
 pub fn sandbox_image_tag(repo: &str, base: &str, packages: &[String]) -> String {
     let dockerfile = sandbox_image_dockerfile(base, packages);
     let digest = Sha256::digest(dockerfile.as_bytes());
-    format!("{repo}:{digest:x}")
+    format!("{repo}:{}", hex::encode(digest))
 }
 
 pub(crate) fn is_sandbox_image_tag(tag: &str) -> bool {

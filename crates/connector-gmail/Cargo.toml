@@ -20,6 +20,7 @@ anyhow           = { workspace = true }
 async-trait      = { workspace = true }
 base64           = { workspace = true }
 futures          = { workspace = true }
+hex              = { workspace = true }
 html2text        = { workspace = true }
 metrics          = { optional = true, workspace = true }
 reqwest          = { workspace = true }

@@ -9,7 +9,7 @@ use {
     async_trait::async_trait,
     base64::Engine,
     reqwest::Client,
-    secrecy::{ExposeSecret, Secret},
+    secrecy::{ExposeSecret, SecretString},
     serde::{Deserialize, Serialize},
     std::time::Duration,
     tracing::warn,
@@ -42,7 +42,7 @@ const MAX_ERROR_BODY_CHARS: usize = 300;
 #[derive(Clone)]
 pub struct GeminiStt {
     client: Client,
-    api_key: Option<Secret<String>>,
+    api_key: Option<SecretString>,
     model: String,
     language: Option<String>,
     base_url: String,
@@ -81,14 +81,14 @@ impl GeminiStt {
 
     /// Create a new Gemini STT provider.
     #[must_use]
-    pub fn new(api_key: Option<Secret<String>>) -> Self {
+    pub fn new(api_key: Option<SecretString>) -> Self {
         Self::with_options(api_key, None, None)
     }
 
     /// Create with custom model and language.
     #[must_use]
     pub fn with_options(
-        api_key: Option<Secret<String>>,
+        api_key: Option<SecretString>,
         model: Option<String>,
         language: Option<String>,
     ) -> Self {
@@ -110,7 +110,7 @@ impl GeminiStt {
         self
     }
 
-    fn get_api_key(&self) -> Result<&Secret<String>> {
+    fn get_api_key(&self) -> Result<&SecretString> {
         self.api_key
             .as_ref()
             .ok_or_else(|| anyhow!("Gemini API key not configured"))
@@ -324,13 +324,13 @@ mod tests {
         assert!(!provider.is_configured());
         assert_eq!(provider.model, default_model());
 
-        let configured = GeminiStt::new(Some(Secret::new("test-key".into())));
+        let configured = GeminiStt::new(Some(SecretString::from("test-key")));
         assert!(configured.is_configured());
     }
 
     #[test]
     fn test_debug_redacts_api_key() {
-        let provider = GeminiStt::new(Some(Secret::new("super-secret-key".into())));
+        let provider = GeminiStt::new(Some(SecretString::from("super-secret-key")));
         let debug_output = format!("{provider:?}");
         assert!(debug_output.contains("[REDACTED]"));
         assert!(!debug_output.contains("super-secret-key"));
@@ -339,7 +339,7 @@ mod tests {
     #[test]
     fn test_with_options() {
         let provider = GeminiStt::with_options(
-            Some(Secret::new("key".into())),
+            Some(SecretString::from("key")),
             Some("gemini-3.5-transcribe-preview".into()),
             Some("fr-FR".into()),
         );
@@ -462,7 +462,7 @@ mod tests {
                 .mount(&mock_server)
                 .await;
 
-            let provider = GeminiStt::new(Some(Secret::new("test-api-key".into())))
+            let provider = GeminiStt::new(Some(SecretString::from("test-api-key")))
                 .with_base_url(mock_server.uri());
 
             let result = provider.transcribe(request(None)).await.unwrap();
@@ -493,7 +493,7 @@ mod tests {
                 .await;
 
             let provider = GeminiStt::with_options(
-                Some(Secret::new("key".into())),
+                Some(SecretString::from("key")),
                 Some("custom-transcribe".into()),
                 Some("en-US".into()),
             )
@@ -515,7 +515,7 @@ mod tests {
                 .await;
 
             let provider =
-                GeminiStt::new(Some(Secret::new("key".into()))).with_base_url(mock_server.uri());
+                GeminiStt::new(Some(SecretString::from("key"))).with_base_url(mock_server.uri());
 
             let error = provider
                 .transcribe(request(None))

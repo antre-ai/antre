@@ -730,7 +730,7 @@ async fn reenable_auth_after_reset() {
         .as_ref()
         .unwrap()
         .expose_secret()
-        .clone();
+        .to_owned();
 
     // Setup without code should fail.
     let resp = client
@@ -811,7 +811,7 @@ async fn setup_without_code_when_required_returns_403() {
     let (addr, _store, state) = start_auth_server_with_state().await;
     let setup_code = generated_setup_code();
     let password = generated_password();
-    state.inner.write().await.setup_code = Some(secrecy::Secret::new(setup_code));
+    state.inner.write().await.setup_code = Some(secrecy::SecretString::from(setup_code));
 
     let client = reqwest::Client::new();
     let resp = client
@@ -832,7 +832,7 @@ async fn setup_with_wrong_code_returns_403() {
     let setup_code = generated_setup_code();
     let wrong_code = different_setup_code(&setup_code);
     let password = generated_password();
-    state.inner.write().await.setup_code = Some(secrecy::Secret::new(setup_code));
+    state.inner.write().await.setup_code = Some(secrecy::SecretString::from(setup_code));
 
     let client = reqwest::Client::new();
     let resp = client
@@ -852,7 +852,7 @@ async fn setup_with_correct_code_succeeds() {
     let (addr, _store, state) = start_auth_server_with_state().await;
     let setup_code = generated_setup_code();
     let password = generated_password();
-    state.inner.write().await.setup_code = Some(secrecy::Secret::new(setup_code.clone()));
+    state.inner.write().await.setup_code = Some(secrecy::SecretString::from(setup_code.clone()));
 
     let client = reqwest::Client::new();
     let resp = client
@@ -891,7 +891,7 @@ async fn setup_code_not_required_when_already_setup() {
 async fn status_reports_setup_code_required() {
     let (addr, _store, state) = start_proxied_server().await;
     let setup_code = generated_setup_code();
-    state.inner.write().await.setup_code = Some(secrecy::Secret::new(setup_code));
+    state.inner.write().await.setup_code = Some(secrecy::SecretString::from(setup_code));
 
     let resp = reqwest::get(format!("http://{addr}/api/auth/status"))
         .await

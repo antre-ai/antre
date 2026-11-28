@@ -71,7 +71,7 @@ impl WebPushClient for ControlledClient {
 }
 
 fn subscription(index: usize) -> PushSubscription {
-    let signing_key = SigningKey::random(&mut OsRng);
+    let signing_key = SigningKey::generate();
     let public_key = PublicKey::from(signing_key.verifying_key());
     PushSubscription {
         endpoint: format!("https://8.8.8.8/device-{index}"),

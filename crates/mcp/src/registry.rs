@@ -6,7 +6,7 @@ use std::{
 };
 
 use {
-    secrecy::{ExposeSecret, Secret},
+    secrecy::{ExposeSecret, SecretString},
     serde::{Deserialize, Serialize},
     tracing::{debug, info, warn},
 };
@@ -30,7 +30,7 @@ pub struct McpOAuthConfig {
         serialize_with = "antre_oauth::types::serialize_option_secret",
         deserialize_with = "antre_oauth::types::deserialize_option_secret"
     )]
-    pub client_secret: Option<Secret<String>>,
+    pub client_secret: Option<SecretString>,
     pub auth_url: String,
     pub token_url: String,
     #[serde(default)]
@@ -50,7 +50,7 @@ pub struct McpServerConfig {
         serialize_with = "serialize_secret_string_map",
         deserialize_with = "deserialize_secret_string_map"
     )]
-    pub env: HashMap<String, Secret<String>>,
+    pub env: HashMap<String, SecretString>,
     #[serde(default = "default_true")]
     pub enabled: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -64,7 +64,7 @@ pub struct McpServerConfig {
         serialize_with = "antre_oauth::types::serialize_option_secret",
         deserialize_with = "antre_oauth::types::deserialize_option_secret"
     )]
-    pub url: Option<Secret<String>>,
+    pub url: Option<SecretString>,
     /// Custom headers for remote HTTP/SSE transport.
     #[serde(
         default,
@@ -72,7 +72,7 @@ pub struct McpServerConfig {
         serialize_with = "serialize_secret_string_map",
         deserialize_with = "deserialize_secret_string_map"
     )]
-    pub headers: HashMap<String, Secret<String>>,
+    pub headers: HashMap<String, SecretString>,
     /// Manual OAuth override (skip discovery/dynamic registration).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub oauth: Option<McpOAuthConfig>,
@@ -251,26 +251,26 @@ impl McpRegistry {
 }
 
 fn serialize_secret_string_map<S: serde::Serializer>(
-    values: &HashMap<String, Secret<String>>,
+    values: &HashMap<String, SecretString>,
     serializer: S,
 ) -> std::result::Result<S::Ok, S::Error> {
     let plain: HashMap<&str, &str> = values
         .iter()
-        .map(|(key, value)| (key.as_str(), value.expose_secret().as_str()))
+        .map(|(key, value)| (key.as_str(), value.expose_secret()))
         .collect();
     plain.serialize(serializer)
 }
 
 fn deserialize_secret_string_map<'de, D>(
     deserializer: D,
-) -> std::result::Result<HashMap<String, Secret<String>>, D::Error>
+) -> std::result::Result<HashMap<String, SecretString>, D::Error>
 where
     D: serde::Deserializer<'de>,
 {
     let plain: HashMap<String, String> = HashMap::deserialize(deserializer)?;
     Ok(plain
         .into_iter()
-        .map(|(key, value)| (key, Secret::new(value)))
+        .map(|(key, value)| (key, SecretString::from(value)))
         .collect())
 }
 
@@ -352,7 +352,7 @@ mod tests {
         reg.servers.insert("test".into(), McpServerConfig {
             command: "echo".into(),
             args: vec!["hello".into()],
-            env: HashMap::from([("FOO".into(), Secret::new("bar".into()))]),
+            env: HashMap::from([("FOO".into(), SecretString::from("bar"))]),
             ..Default::default()
         });
         reg.save().unwrap();
@@ -367,12 +367,12 @@ mod tests {
         let mut reg = McpRegistry::new();
         reg.servers.insert("remote".into(), McpServerConfig {
             transport: TransportType::Sse,
-            url: Some(Secret::new(
+            url: Some(SecretString::from(
                 "https://example.com/mcp?api_key=secret-value".to_string(),
             )),
             headers: HashMap::from([(
                 "x-api-key".to_string(),
-                Secret::new("header-secret".to_string()),
+                SecretString::from("header-secret".to_string()),
             )]),
             ..Default::default()
         });
@@ -381,11 +381,7 @@ mod tests {
         let parsed: McpRegistry = serde_json::from_str(&json).unwrap();
         let server = &parsed.servers["remote"];
         assert_eq!(
-            server
-                .url
-                .as_ref()
-                .map(ExposeSecret::expose_secret)
-                .map(String::as_str),
+            server.url.as_ref().map(ExposeSecret::expose_secret),
             Some("https://example.com/mcp?api_key=secret-value")
         );
         assert_eq!(server.headers["x-api-key"].expose_secret(), "header-secret");
@@ -397,7 +393,7 @@ mod tests {
         reg.servers.insert("remote".into(), McpServerConfig {
             oauth: Some(McpOAuthConfig {
                 client_id: "client".to_string(),
-                client_secret: Some(Secret::new("secret".to_string())),
+                client_secret: Some(SecretString::from("secret".to_string())),
                 auth_url: "https://auth.example.com/authorize".to_string(),
                 token_url: "https://auth.example.com/token".to_string(),
                 scopes: Vec::new(),
@@ -412,7 +408,7 @@ mod tests {
             .as_ref()
             .and_then(|oauth| oauth.client_secret.as_ref())
             .map(ExposeSecret::expose_secret);
-        assert_eq!(secret.map(String::as_str), Some("secret"));
+        assert_eq!(secret, Some("secret"));
     }
 
     #[test]

@@ -5,7 +5,7 @@ use std::{
     path::PathBuf,
 };
 
-use secrecy::{ExposeSecret, Secret};
+use secrecy::{ExposeSecret, SecretString};
 
 use {antre_config::schema::ProvidersConfig, antre_oauth::TokenStore};
 
@@ -164,7 +164,7 @@ pub fn config_with_saved_keys(
                 .as_ref()
                 .is_none_or(|k| k.expose_secret().is_empty())
         {
-            entry.api_key = Some(Secret::new(key));
+            entry.api_key = Some(SecretString::from(key));
         }
 
         // Only override base_url if config doesn't already have one.
@@ -365,7 +365,7 @@ mod tests {
         let merged = config_with_saved_keys(&base, &store, &[]);
         let entry = merged.get("openai").unwrap();
         assert_eq!(
-            entry.api_key.as_ref().map(|s| s.expose_secret().as_str()),
+            entry.api_key.as_ref().map(|s| s.expose_secret()),
             Some("sk-saved")
         );
         assert_eq!(entry.base_url.as_deref(), Some("https://custom.api.com/v1"));
@@ -382,7 +382,7 @@ mod tests {
         let merged = config_with_saved_keys(&base, &store, &[]);
         let entry = merged.get("anthropic").unwrap();
         assert_eq!(
-            entry.api_key.as_ref().map(|s| s.expose_secret().as_str()),
+            entry.api_key.as_ref().map(|s| s.expose_secret()),
             Some("sk-saved")
         );
     }
@@ -395,14 +395,14 @@ mod tests {
 
         let mut base = ProvidersConfig::default();
         base.providers.insert("anthropic".into(), ProviderEntry {
-            api_key: Some(Secret::new("sk-config".into())),
+            api_key: Some(SecretString::from("sk-config")),
             ..Default::default()
         });
         let merged = config_with_saved_keys(&base, &store, &[]);
         let entry = merged.get("anthropic").unwrap();
         // Config key takes precedence over saved key.
         assert_eq!(
-            entry.api_key.as_ref().map(|s| s.expose_secret().as_str()),
+            entry.api_key.as_ref().map(|s| s.expose_secret()),
             Some("sk-config")
         );
     }
@@ -413,7 +413,7 @@ mod tests {
         assert!(!has_explicit_provider_settings(&empty));
 
         empty.providers.insert("openai".into(), ProviderEntry {
-            api_key: Some(Secret::new("sk-test".into())),
+            api_key: Some(SecretString::from("sk-test")),
             ..Default::default()
         });
         assert!(has_explicit_provider_settings(&empty));

@@ -1,5 +1,5 @@
 use {
-    secrecy::Secret,
+    secrecy::SecretString,
     serde::{Deserialize, Serialize},
 };
 
@@ -71,7 +71,7 @@ pub struct VoiceElevenLabsConfig {
         serialize_with = "crate::schema::serialize_option_secret",
         deserialize_with = "crate::schema::deserialize_option_secret"
     )]
-    pub api_key: Option<Secret<String>>,
+    pub api_key: Option<SecretString>,
     /// Default voice ID.
     pub voice_id: Option<String>,
     /// Model to use (e.g., "eleven_flash_v2_5" for lowest latency).
@@ -103,7 +103,7 @@ pub struct VoiceOpenAiConfig {
         serialize_with = "crate::schema::serialize_option_secret",
         deserialize_with = "crate::schema::deserialize_option_secret"
     )]
-    pub api_key: Option<Secret<String>>,
+    pub api_key: Option<SecretString>,
     /// Override the OpenAI TTS endpoint for compatible local servers.
     pub base_url: Option<String>,
     /// Voice to use for TTS (alloy, echo, fable, onyx, nova, shimmer).
@@ -138,7 +138,7 @@ pub struct VoiceGoogleTtsConfig {
         serialize_with = "crate::schema::serialize_option_secret",
         deserialize_with = "crate::schema::deserialize_option_secret"
     )]
-    pub api_key: Option<Secret<String>>,
+    pub api_key: Option<SecretString>,
     /// Voice name (e.g., "en-US-Neural2-A", "Algieba" for Gemini TTS).
     pub voice: Option<String>,
     /// Model to use. Set to a `gemini-*` value for Gemini TTS
@@ -490,7 +490,7 @@ pub struct VoiceWhisperConfig {
         serialize_with = "crate::schema::serialize_option_secret",
         deserialize_with = "crate::schema::deserialize_option_secret"
     )]
-    pub api_key: Option<Secret<String>>,
+    pub api_key: Option<SecretString>,
     /// Override the Whisper endpoint for compatible local servers.
     pub base_url: Option<String>,
     /// Model to use (default `gpt-transcribe`).
@@ -529,7 +529,7 @@ pub struct VoiceGroqSttConfig {
         serialize_with = "crate::schema::serialize_option_secret",
         deserialize_with = "crate::schema::deserialize_option_secret"
     )]
-    pub api_key: Option<Secret<String>>,
+    pub api_key: Option<SecretString>,
     /// Model to use (e.g., "whisper-large-v3-turbo").
     pub model: Option<String>,
     /// Language hint (ISO 639-1 code).
@@ -561,7 +561,7 @@ pub struct VoiceDeepgramConfig {
         serialize_with = "crate::schema::serialize_option_secret",
         deserialize_with = "crate::schema::deserialize_option_secret"
     )]
-    pub api_key: Option<Secret<String>>,
+    pub api_key: Option<SecretString>,
     /// Model to use (e.g., "nova-3").
     pub model: Option<String>,
     /// Language hint (e.g., "en-US").
@@ -596,7 +596,7 @@ pub struct VoiceGoogleSttConfig {
         serialize_with = "crate::schema::serialize_option_secret",
         deserialize_with = "crate::schema::deserialize_option_secret"
     )]
-    pub api_key: Option<Secret<String>>,
+    pub api_key: Option<SecretString>,
     /// Path to service account JSON file (alternative to API key).
     pub service_account_json: Option<String>,
     /// Language code (e.g., "en-US").
@@ -631,7 +631,7 @@ pub struct VoiceMistralSttConfig {
         serialize_with = "crate::schema::serialize_option_secret",
         deserialize_with = "crate::schema::deserialize_option_secret"
     )]
-    pub api_key: Option<Secret<String>>,
+    pub api_key: Option<SecretString>,
     /// Model to use (default "voxtral-small-transcribe-latest").
     pub model: Option<String>,
     /// Language hint (ISO 639-1 code).
@@ -663,7 +663,7 @@ pub struct VoiceGeminiSttConfig {
         serialize_with = "crate::schema::serialize_option_secret",
         deserialize_with = "crate::schema::deserialize_option_secret"
     )]
-    pub api_key: Option<Secret<String>>,
+    pub api_key: Option<SecretString>,
     /// Model to use (e.g., "gemini-3.5-transcribe").
     pub model: Option<String>,
     /// Live API model for live transcription (e.g., "gemini-3.5-transcribe-live").
@@ -699,7 +699,7 @@ pub struct VoiceElevenLabsSttConfig {
         serialize_with = "crate::schema::serialize_option_secret",
         deserialize_with = "crate::schema::deserialize_option_secret"
     )]
-    pub api_key: Option<Secret<String>>,
+    pub api_key: Option<SecretString>,
     /// Model to use (scribe_v1 or scribe_v2).
     pub model: Option<String>,
     /// Language hint (ISO 639-1 code).

@@ -135,7 +135,7 @@ impl ChannelPlugin for DiscordPlugin {
         let cancel = tokio_util::sync::CancellationToken::new();
         let accounts_clone = Arc::clone(&self.accounts);
         let account_id_owned = account_id.to_string();
-        let token = cfg.token.expose_secret().clone();
+        let token = cfg.token.expose_secret().to_owned();
 
         {
             let otp_cooldown = cfg.otp_cooldown_secs;

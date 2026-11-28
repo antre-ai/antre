@@ -41,7 +41,7 @@ const MAX_DOWNLOAD_SIZE: usize = 50 * 1024 * 1024;
 /// Download an attachment from its content URL using the bot's access token.
 pub async fn download_attachment(
     http: &reqwest::Client,
-    token: &secrecy::Secret<String>,
+    token: &secrecy::SecretString,
     attachment: &ActivityAttachment,
 ) -> anyhow::Result<Option<DownloadedAttachment>> {
     let url = match attachment.content_url.as_deref() {

@@ -10,7 +10,7 @@ use {
         Client,
         multipart::{Form, Part},
     },
-    secrecy::{ExposeSecret, Secret},
+    secrecy::{ExposeSecret, SecretString},
     serde::Deserialize,
 };
 
@@ -29,7 +29,7 @@ const DEFAULT_MODEL: &str = "whisper-large-v3-turbo";
 #[derive(Clone)]
 pub struct GroqStt {
     client: Client,
-    api_key: Option<Secret<String>>,
+    api_key: Option<SecretString>,
     model: String,
     language: Option<String>,
 }
@@ -53,7 +53,7 @@ impl Default for GroqStt {
 impl GroqStt {
     /// Create a new Groq STT provider.
     #[must_use]
-    pub fn new(api_key: Option<Secret<String>>) -> Self {
+    pub fn new(api_key: Option<SecretString>) -> Self {
         Self {
             client: Client::new(),
             api_key,
@@ -65,7 +65,7 @@ impl GroqStt {
     /// Create with custom model and language.
     #[must_use]
     pub fn with_options(
-        api_key: Option<Secret<String>>,
+        api_key: Option<SecretString>,
         model: Option<String>,
         language: Option<String>,
     ) -> Self {
@@ -78,7 +78,7 @@ impl GroqStt {
     }
 
     /// Get the API key, returning an error if not configured.
-    fn get_api_key(&self) -> Result<&Secret<String>> {
+    fn get_api_key(&self) -> Result<&SecretString> {
         self.api_key
             .as_ref()
             .ok_or_else(|| anyhow!("Groq API key not configured"))
@@ -213,13 +213,13 @@ mod tests {
         assert_eq!(provider.name(), "Groq");
         assert!(!provider.is_configured());
 
-        let configured = GroqStt::new(Some(Secret::new("test-key".into())));
+        let configured = GroqStt::new(Some(SecretString::from("test-key")));
         assert!(configured.is_configured());
     }
 
     #[test]
     fn test_debug_redacts_api_key() {
-        let provider = GroqStt::new(Some(Secret::new("super-secret-key".into())));
+        let provider = GroqStt::new(Some(SecretString::from("super-secret-key")));
         let debug_output = format!("{:?}", provider);
         assert!(debug_output.contains("[REDACTED]"));
         assert!(!debug_output.contains("super-secret-key"));
@@ -228,7 +228,7 @@ mod tests {
     #[test]
     fn test_with_options() {
         let provider = GroqStt::with_options(
-            Some(Secret::new("key".into())),
+            Some(SecretString::from("key")),
             Some("whisper-large-v3".into()),
             Some("en".into()),
         );

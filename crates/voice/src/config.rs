@@ -1,7 +1,7 @@
 //! Voice configuration types.
 
 use {
-    secrecy::Secret,
+    secrecy::SecretString,
     serde::{Deserialize, Serialize},
 };
 
@@ -101,7 +101,7 @@ pub struct ElevenLabsConfig {
         serialize_with = "serialize_option_secret",
         deserialize_with = "deserialize_option_secret"
     )]
-    pub api_key: Option<Secret<String>>,
+    pub api_key: Option<SecretString>,
 
     /// Default voice ID.
     pub voice_id: Option<String>,
@@ -127,7 +127,7 @@ pub struct OpenAiTtsConfig {
         serialize_with = "serialize_option_secret",
         deserialize_with = "deserialize_option_secret"
     )]
-    pub api_key: Option<Secret<String>>,
+    pub api_key: Option<SecretString>,
 
     /// API base URL (default: https://api.openai.com/v1).
     /// Override for OpenAI-compatible TTS servers (e.g. Chatterbox, local TTS).
@@ -158,7 +158,7 @@ pub struct GoogleTtsConfig {
         serialize_with = "serialize_option_secret",
         deserialize_with = "deserialize_option_secret"
     )]
-    pub api_key: Option<Secret<String>>,
+    pub api_key: Option<SecretString>,
 
     /// Voice name (e.g., "en-US-Neural2-A", "Algieba" for Gemini).
     pub voice: Option<String>,
@@ -236,7 +236,7 @@ pub struct ElevenLabsSttConfig {
         serialize_with = "serialize_option_secret",
         deserialize_with = "deserialize_option_secret"
     )]
-    pub api_key: Option<Secret<String>>,
+    pub api_key: Option<SecretString>,
 
     /// Model to use (e.g., "scribe_v2").
     pub model: Option<String>,
@@ -320,7 +320,7 @@ pub struct WhisperConfig {
         serialize_with = "serialize_option_secret",
         deserialize_with = "deserialize_option_secret"
     )]
-    pub api_key: Option<Secret<String>>,
+    pub api_key: Option<SecretString>,
 
     /// API base URL (default: https://api.openai.com/v1).
     /// Override for OpenAI-compatible STT servers (e.g. faster-whisper-server).
@@ -344,7 +344,7 @@ pub struct GroqSttConfig {
         serialize_with = "serialize_option_secret",
         deserialize_with = "deserialize_option_secret"
     )]
-    pub api_key: Option<Secret<String>>,
+    pub api_key: Option<SecretString>,
 
     /// Model to use (e.g., "whisper-large-v3-turbo").
     pub model: Option<String>,
@@ -364,7 +364,7 @@ pub struct DeepgramConfig {
         serialize_with = "serialize_option_secret",
         deserialize_with = "deserialize_option_secret"
     )]
-    pub api_key: Option<Secret<String>>,
+    pub api_key: Option<SecretString>,
 
     /// Model to use (e.g., "nova-3").
     pub model: Option<String>,
@@ -387,7 +387,7 @@ pub struct GoogleSttConfig {
         serialize_with = "serialize_option_secret",
         deserialize_with = "deserialize_option_secret"
     )]
-    pub api_key: Option<Secret<String>>,
+    pub api_key: Option<SecretString>,
 
     /// Path to service account JSON file (alternative to API key).
     pub service_account_json: Option<String>,
@@ -410,7 +410,7 @@ pub struct MistralSttConfig {
         serialize_with = "serialize_option_secret",
         deserialize_with = "deserialize_option_secret"
     )]
-    pub api_key: Option<Secret<String>>,
+    pub api_key: Option<SecretString>,
 
     /// Model to use (default "voxtral-small-transcribe-latest").
     pub model: Option<String>,
@@ -430,7 +430,7 @@ pub struct GeminiSttConfig {
         serialize_with = "serialize_option_secret",
         deserialize_with = "deserialize_option_secret"
     )]
-    pub api_key: Option<Secret<String>>,
+    pub api_key: Option<SecretString>,
 
     /// Model to use (e.g., "gemini-3.5-transcribe").
     pub model: Option<String>,
@@ -680,7 +680,7 @@ impl VoicePersona {
 // ── Secret serialization helpers ───────────────────────────────────────────
 
 fn serialize_option_secret<S>(
-    value: &Option<Secret<String>>,
+    value: &Option<SecretString>,
     serializer: S,
 ) -> Result<S::Ok, S::Error>
 where
@@ -693,12 +693,12 @@ where
     }
 }
 
-fn deserialize_option_secret<'de, D>(deserializer: D) -> Result<Option<Secret<String>>, D::Error>
+fn deserialize_option_secret<'de, D>(deserializer: D) -> Result<Option<SecretString>, D::Error>
 where
     D: serde::Deserializer<'de>,
 {
     let opt: Option<String> = Option::deserialize(deserializer)?;
-    Ok(opt.map(Secret::new))
+    Ok(opt.map(SecretString::from))
 }
 
 #[allow(clippy::unwrap_used, clippy::expect_used)]

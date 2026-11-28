@@ -2,7 +2,7 @@
 
 use {
     antre_config::schema::AntreConfig,
-    secrecy::{ExposeSecret, Secret},
+    secrecy::{ExposeSecret, SecretString},
 };
 
 #[cfg(feature = "telephony")]
@@ -20,16 +20,16 @@ pub(crate) fn merge_phone_keys(cfg: &mut AntreConfig) {
 
     if let Some(stored) = store.load_config(&phone_key_store_name("twilio")) {
         if let Some(account_sid) = stored.api_key {
-            cfg.phone.twilio.account_sid = Some(Secret::new(account_sid));
+            cfg.phone.twilio.account_sid = Some(SecretString::from(account_sid));
         }
         if let Some(auth_token) = stored.base_url {
-            cfg.phone.twilio.auth_token = Some(Secret::new(auth_token));
+            cfg.phone.twilio.auth_token = Some(SecretString::from(auth_token));
         }
     }
 
     if let Some(stored) = store.load_config(&phone_key_store_name("telnyx")) {
         if let Some(api_key) = stored.api_key {
-            cfg.phone.telnyx.api_key = Some(Secret::new(api_key));
+            cfg.phone.telnyx.api_key = Some(SecretString::from(api_key));
         }
         if let Some(connection_id) = stored.base_url {
             cfg.phone.telnyx.connection_id = Some(connection_id);
@@ -41,7 +41,7 @@ pub(crate) fn merge_phone_keys(cfg: &mut AntreConfig) {
             cfg.phone.plivo.auth_id = Some(auth_id);
         }
         if let Some(auth_token) = stored.base_url {
-            cfg.phone.plivo.auth_token = Some(Secret::new(auth_token));
+            cfg.phone.plivo.auth_token = Some(SecretString::from(auth_token));
         }
     }
 }
@@ -363,7 +363,7 @@ mod tests {
             phone_channel_account, phone_key_store_name,
         },
         antre_config::schema::AntreConfig,
-        secrecy::{ExposeSecret, Secret},
+        secrecy::{ExposeSecret, SecretString},
     };
 
     struct PhoneConfigTestGuard {
@@ -414,7 +414,7 @@ mod tests {
         let mut config = AntreConfig::default();
         config.phone.enabled = true;
         config.phone.provider = "twilio".to_string();
-        config.phone.twilio.account_sid = Some(Secret::new("AC_test_sid".to_string()));
+        config.phone.twilio.account_sid = Some(SecretString::from("AC_test_sid".to_string()));
         let result = detect_phone_providers(&config);
         let providers = result["providers"]
             .as_array()
@@ -429,7 +429,7 @@ mod tests {
         let mut config = AntreConfig::default();
         config.phone.enabled = true;
         config.phone.provider = "telnyx".to_string();
-        config.phone.telnyx.api_key = Some(Secret::new("KEY_test".to_string()));
+        config.phone.telnyx.api_key = Some(SecretString::from("KEY_test".to_string()));
         let result = detect_phone_providers(&config);
         let providers = result["providers"]
             .as_array()
@@ -485,8 +485,8 @@ mod tests {
         config.phone.provider = "twilio".to_string();
         config.phone.inbound_policy = "allowlist".to_string();
         config.phone.allowlist = vec!["+15557654321".to_string()];
-        config.phone.twilio.account_sid = Some(Secret::new("AC_test_sid".to_string()));
-        config.phone.twilio.auth_token = Some(Secret::new("test_token".to_string()));
+        config.phone.twilio.account_sid = Some(SecretString::from("AC_test_sid".to_string()));
+        config.phone.twilio.auth_token = Some(SecretString::from("test_token".to_string()));
         config.phone.twilio.from_number = Some("+15551234567".to_string());
         config.phone.twilio.webhook_url = Some("https://phone.example.com".to_string());
 
@@ -506,9 +506,9 @@ mod tests {
     #[test]
     fn clear_inline_phone_credentials_removes_selected_provider_only() {
         let mut config = AntreConfig::default();
-        config.phone.twilio.account_sid = Some(Secret::new("AC_test_sid".to_string()));
-        config.phone.twilio.auth_token = Some(Secret::new("test_token".to_string()));
-        config.phone.telnyx.api_key = Some(Secret::new("KEY_test".to_string()));
+        config.phone.twilio.account_sid = Some(SecretString::from("AC_test_sid".to_string()));
+        config.phone.twilio.auth_token = Some(SecretString::from("test_token".to_string()));
+        config.phone.telnyx.api_key = Some(SecretString::from("KEY_test".to_string()));
         config.phone.telnyx.connection_id = Some("conn_test".to_string());
 
         clear_inline_phone_credentials(&mut config, "telnyx");
@@ -521,7 +521,7 @@ mod tests {
                 .twilio
                 .account_sid
                 .as_ref()
-                .map(|secret| secret.expose_secret().as_str()),
+                .map(|secret| secret.expose_secret()),
             Some("AC_test_sid")
         );
     }

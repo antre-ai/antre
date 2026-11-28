@@ -9,7 +9,7 @@
 
 use {
     reqwest::RequestBuilder,
-    secrecy::{ExposeSecret, Secret},
+    secrecy::{ExposeSecret, SecretString},
     serde_json::Value,
 };
 
@@ -29,8 +29,8 @@ pub fn is_setup_token(key: &str) -> bool {
 /// setup-token. Multiple Claude accounts live as separate provider instances
 /// (the builtin and `custom-*` entries), never as a rotation inside one.
 pub enum AnthropicAuth {
-    ApiKey(Secret<String>),
-    SetupToken(Secret<String>),
+    ApiKey(SecretString),
+    SetupToken(SecretString),
 }
 
 impl Clone for AnthropicAuth {
@@ -51,7 +51,7 @@ impl std::fmt::Debug for AnthropicAuth {
 impl AnthropicAuth {
     /// Build from a single configured credential, detecting setup-tokens by
     /// their `sk-ant-oat` marker (as OpenClaw's `isAnthropicOAuthApiKey`).
-    pub fn from_single(key: Secret<String>) -> Self {
+    pub fn from_single(key: SecretString) -> Self {
         if is_setup_token(key.expose_secret()) {
             Self::SetupToken(key)
         } else {
@@ -60,7 +60,7 @@ impl AnthropicAuth {
     }
 
     /// Build from an explicit `claude setup-token` subscription credential.
-    pub fn setup_token(token: Secret<String>) -> Self {
+    pub fn setup_token(token: SecretString) -> Self {
         Self::SetupToken(token)
     }
 
@@ -155,7 +155,7 @@ impl AnthropicAuth {
     }
 }
 
-fn oauth_headers(request: RequestBuilder, token: &Secret<String>) -> RequestBuilder {
+fn oauth_headers(request: RequestBuilder, token: &SecretString) -> RequestBuilder {
     request
         .header("authorization", format!("Bearer {}", token.expose_secret()))
         .header("anthropic-beta", OAUTH_BETA_FLAGS)

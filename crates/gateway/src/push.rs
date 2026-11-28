@@ -28,9 +28,7 @@ use {
     base64::Engine,
     chrono::{DateTime, Utc},
     futures::{StreamExt, stream},
-    p256::{
-        PublicKey, ecdsa::SigningKey, elliptic_curve::rand_core::OsRng, pkcs8::EncodePrivateKey,
-    },
+    p256::{PublicKey, ecdsa::SigningKey, elliptic_curve::Generate, pkcs8::EncodePrivateKey},
     serde::{Deserialize, Serialize},
     std::{
         collections::HashMap,
@@ -448,7 +446,7 @@ impl PushService {
         info!("Generating new VAPID keys for push notifications");
 
         // Generate a new ECDSA P-256 key pair.
-        let signing_key = SigningKey::random(&mut OsRng);
+        let signing_key = SigningKey::generate();
         let public_key = PublicKey::from(signing_key.verifying_key());
 
         // Get the public key in uncompressed point format and encode as base64 URL-safe.

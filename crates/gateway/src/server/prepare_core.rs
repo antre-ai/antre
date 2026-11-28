@@ -1050,10 +1050,7 @@ pub async fn prepare_gateway_core_with_profile(
     ));
 
     // ── Upstream proxy (user-configured) ─────────────────────────────────
-    let upstream_proxy = config
-        .upstream_proxy
-        .as_ref()
-        .map(|s| s.expose_secret().as_str());
+    let upstream_proxy = config.upstream_proxy.as_ref().map(|s| s.expose_secret());
     if let Some(url) = upstream_proxy {
         antre_common::http_client::set_upstream_proxy(url);
         let redacted = antre_common::http_client::redact_proxy_url(url);

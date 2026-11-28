@@ -38,13 +38,13 @@ pub struct AnthropicProvider {
 const ANTHROPIC_MODELS_ENDPOINT_PATH: &str = "/v1/models";
 
 impl AnthropicProvider {
-    pub fn new(api_key: secrecy::Secret<String>, model: String, base_url: String) -> Self {
+    pub fn new(api_key: secrecy::SecretString, model: String, base_url: String) -> Self {
         Self::with_auth(AnthropicAuth::from_single(api_key), model, base_url, None)
     }
 
     /// Create a new provider with a custom alias for metrics.
     pub fn with_alias(
-        api_key: secrecy::Secret<String>,
+        api_key: secrecy::SecretString,
         model: String,
         base_url: String,
         alias: Option<String>,

@@ -12,7 +12,7 @@ use {
     antre_common::types::ReplyPayload,
     antre_connectors::ProjectionConfig,
     async_trait::async_trait,
-    secrecy::Secret,
+    secrecy::SecretString,
     serde_json::Value,
 };
 
@@ -227,7 +227,7 @@ async fn channel_history_reuses_registry_fetch_and_commits_native_message_ids() 
             name: "Slack planning".to_owned(),
             server_url: String::new(),
             username: String::new(),
-            password: Secret::new(String::new()),
+            password: SecretString::from(String::new()),
             channel_type: Some(ChannelType::Slack),
             channel_account_id: Some("slack-work".to_owned()),
             himalaya_account_name: None,

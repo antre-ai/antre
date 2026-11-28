@@ -530,7 +530,7 @@ mod tests {
             .instances
             .insert("home".to_owned(), HomeAssistantAccountConfig {
                 url: Some(server.uri()),
-                token: Some(secrecy::Secret::new("test-token".to_owned())),
+                token: Some(secrecy::SecretString::from("test-token".to_owned())),
                 timeout_seconds: 10,
             });
         HomeAssistantTool::from_config(&config).unwrap()

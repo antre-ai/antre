@@ -7,7 +7,7 @@
 
 use {
     base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD},
-    hmac::{Hmac, Mac},
+    hmac::{Hmac, KeyInit, Mac},
     rand::Rng,
     sha2::Sha256,
     time::OffsetDateTime,

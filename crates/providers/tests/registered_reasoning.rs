@@ -8,7 +8,7 @@ mod registered_provider;
 use {
     antre_agents::model::{ChatMessage, ReasoningEffort, ToolCall},
     axum::{Json, Router, extract::State, routing::post},
-    secrecy::Secret,
+    secrecy::SecretString,
     serde_json::{Value, json},
     std::sync::{Arc, Mutex},
 };
@@ -33,7 +33,7 @@ async fn assert_request(provider_name: &str, model: &str, effort: ReasoningEffor
         provider_name,
         model,
         &base_url,
-        Secret::new("test-only-key".into()),
+        SecretString::from("test-only-key"),
     )
     .with_reasoning_effort(effort)
     .expect("reasoning provider");

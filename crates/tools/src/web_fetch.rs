@@ -34,7 +34,7 @@ pub struct WebFetchTool {
     /// Firecrawl fallback: API key for calling Firecrawl when local extraction
     /// produces poor results.
     #[cfg(feature = "firecrawl")]
-    firecrawl_api_key: Option<secrecy::Secret<String>>,
+    firecrawl_api_key: Option<secrecy::SecretString>,
     /// Firecrawl base URL.
     #[cfg(feature = "firecrawl")]
     firecrawl_base_url: String,

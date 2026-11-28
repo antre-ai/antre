@@ -17,7 +17,7 @@ use {
     },
     antre_connectors::{SourceDisposition, SourceState, SourceStateMap},
     async_trait::async_trait,
-    secrecy::Secret,
+    secrecy::SecretString,
     sha2::{Digest, Sha256},
     time::OffsetDateTime,
 };
@@ -671,7 +671,7 @@ async fn recurrence_raw_and_index_are_preserved() {
     assert_eq!(event.remote_version.as_deref(), Some("\"v1\""));
     assert_eq!(
         event.content_hash,
-        format!("{:x}", Sha256::digest(raw.as_bytes()))
+        hex::encode(Sha256::digest(raw.as_bytes()))
     );
     assert_eq!(event.occurred_at.as_deref(), Some("20260806T090000"));
 }
@@ -1079,7 +1079,7 @@ async fn private_url_is_blocked_unless_explicitly_allowed() {
     let blocked = CalDavAccountConfig {
         server_url: "https://127.0.0.1:9/caldav".to_string(),
         username: "user".to_string(),
-        password: Secret::new("password".to_string()),
+        password: SecretString::from("password".to_string()),
         timeout_seconds: 1,
         allow_insecure_http: false,
         allow_private_network: false,

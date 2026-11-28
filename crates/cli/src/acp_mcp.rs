@@ -4,7 +4,7 @@ use {
     agent_client_protocol as acp,
     antre_agents::tool_registry::ToolRegistry,
     antre_mcp::{McpManager, McpRegistry, McpServerConfig, StdioLaunchOptions, TransportType},
-    secrecy::Secret,
+    secrecy::SecretString,
     tokio::sync::RwLock,
 };
 
@@ -60,7 +60,12 @@ impl SessionMcpRuntime {
                 env: server
                     .env
                     .iter()
-                    .map(|variable| (variable.name.clone(), Secret::new(variable.value.clone())))
+                    .map(|variable| {
+                        (
+                            variable.name.clone(),
+                            SecretString::from(variable.value.clone()),
+                        )
+                    })
                     .collect::<HashMap<_, _>>(),
                 enabled: true,
                 transport: TransportType::Stdio,

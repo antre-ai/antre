@@ -2,7 +2,7 @@ use std::collections::HashSet;
 
 use {
     antre_connectors::{Account, AccountUpdate, ConnectorKind},
-    secrecy::{ExposeSecret, Secret},
+    secrecy::{ExposeSecret, SecretString},
     serde_json::{Value, from_value},
     url::Url,
 };
@@ -33,7 +33,7 @@ struct DesiredAccount {
     name: String,
     server_url: String,
     username: String,
-    password: Secret<String>,
+    password: SecretString,
     timeout_seconds: u64,
     enabled: bool,
 }

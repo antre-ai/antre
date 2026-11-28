@@ -6,7 +6,7 @@
 use crate::error::{Error, Result};
 use {
     async_trait::async_trait,
-    secrecy::{ExposeSecret, Secret},
+    secrecy::{ExposeSecret, SecretString},
     serde::Deserialize,
     tracing::{debug, info, warn},
 };
@@ -17,7 +17,7 @@ use crate::embeddings::EmbeddingProvider;
 pub struct BatchEmbeddingProvider {
     inner: Box<dyn EmbeddingProvider>,
     client: reqwest::Client,
-    api_key: Secret<String>,
+    api_key: SecretString,
     base_url: String,
     batch_threshold: usize,
 }
@@ -25,7 +25,7 @@ pub struct BatchEmbeddingProvider {
 impl BatchEmbeddingProvider {
     pub fn new(
         inner: Box<dyn EmbeddingProvider>,
-        api_key: Secret<String>,
+        api_key: SecretString,
         base_url: String,
         batch_threshold: usize,
     ) -> Self {
@@ -300,7 +300,7 @@ mod tests {
     async fn test_below_threshold_uses_inner() {
         let provider = BatchEmbeddingProvider::new(
             Box::new(MockInner),
-            Secret::new("test-key".into()),
+            SecretString::from("test-key"),
             "https://api.openai.com".into(),
             50, // threshold
         );
@@ -316,7 +316,7 @@ mod tests {
     async fn test_single_embed_uses_inner() {
         let provider = BatchEmbeddingProvider::new(
             Box::new(MockInner),
-            Secret::new("test-key".into()),
+            SecretString::from("test-key"),
             "https://api.openai.com".into(),
             50,
         );

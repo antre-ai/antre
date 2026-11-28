@@ -10,7 +10,7 @@ use std::{collections::HashMap, sync::Arc, time::Duration};
 
 use {
     async_trait::async_trait,
-    secrecy::{ExposeSecret, Secret},
+    secrecy::{ExposeSecret, SecretString},
     tokio::sync::{RwLock, Semaphore},
     tracing::{debug, info, warn},
 };
@@ -44,7 +44,7 @@ struct DaytonaSession {
 /// Daytona Sandbox backend configuration.
 #[derive(Debug, Clone)]
 pub struct DaytonaSandboxConfig {
-    pub api_key: Secret<String>,
+    pub api_key: SecretString,
     pub api_url: String,
     pub target: Option<String>,
     pub image: Option<String>,
@@ -54,7 +54,7 @@ pub struct DaytonaSandboxConfig {
 impl Default for DaytonaSandboxConfig {
     fn default() -> Self {
         Self {
-            api_key: Secret::new(String::new()),
+            api_key: SecretString::from(String::new()),
             api_url: DEFAULT_API_URL.into(),
             target: None,
             image: None,

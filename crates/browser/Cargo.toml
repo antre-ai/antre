@@ -9,7 +9,7 @@ antre-config  = { workspace = true }
 antre-metrics = { optional = true, workspace = true }
 async-trait   = "0.1"
 base64        = { workspace = true }
-chromiumoxide = { default-features = false, features = ["tokio-runtime"], version = "0.8" }
+chromiumoxide = { default-features = false, version = "0.9" }
 futures       = { workspace = true }
 rand          = { workspace = true }
 serde         = { workspace = true }

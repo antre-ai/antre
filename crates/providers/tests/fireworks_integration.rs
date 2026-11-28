@@ -14,7 +14,7 @@ use {
     antre_agents::model::{ChatMessage, CompletionResponse, LlmProvider, StreamEvent, ToolCall},
     antre_providers::openai::OpenAiProvider,
     futures::StreamExt,
-    secrecy::{ExposeSecret, Secret},
+    secrecy::{ExposeSecret, SecretString},
 };
 
 const FIREWORKS_BASE_URL: &str = "https://api.fireworks.ai/inference/v1";
@@ -26,10 +26,10 @@ const TRANSIENT_RETRY_DELAYS: [u64; 3] = [5, 15, 30];
 /// `crates/providers/src/model_catalogs.rs`.
 const KNOWN_MODELS: &[&str] = &[KIMI_MODEL, TEST_MODEL];
 
-fn api_key() -> Secret<String> {
+fn api_key() -> SecretString {
     let key = std::env::var("FIREWORKS_API_KEY")
         .expect("FIREWORKS_API_KEY must be set for integration tests");
-    Secret::new(key)
+    SecretString::from(key)
 }
 
 const FIREWORKS_PROVIDER_NAME: &str = "fireworks";

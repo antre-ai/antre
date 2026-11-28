@@ -31,7 +31,7 @@ pub struct AsyncOpenAiProvider {
 }
 
 impl AsyncOpenAiProvider {
-    pub fn new(api_key: secrecy::Secret<String>, model: String, base_url: String) -> Self {
+    pub fn new(api_key: secrecy::SecretString, model: String, base_url: String) -> Self {
         use secrecy::ExposeSecret;
         let config = OpenAIConfig::new()
             .with_api_key(api_key.expose_secret())
@@ -45,7 +45,7 @@ impl AsyncOpenAiProvider {
 
     /// Create a new provider with a custom alias for metrics.
     pub fn with_alias(
-        api_key: secrecy::Secret<String>,
+        api_key: secrecy::SecretString,
         model: String,
         base_url: String,
         alias: Option<String>,
@@ -102,7 +102,10 @@ fn build_messages(messages: &[ChatMessage]) -> anyhow::Result<Vec<ChatCompletion
                     .map(|p| match p {
                         antre_agents::model::ContentPart::Text(t) => {
                             ChatCompletionRequestUserMessageContentPart::Text(
-                                ChatCompletionRequestMessageContentPartText { text: t.clone() },
+                                ChatCompletionRequestMessageContentPartText {
+                                    text: t.clone(),
+                                    prompt_cache_breakpoint: None,
+                                },
                             )
                         },
                         antre_agents::model::ContentPart::Image { media_type, data } => {
@@ -113,6 +116,7 @@ fn build_messages(messages: &[ChatMessage]) -> anyhow::Result<Vec<ChatCompletion
                                         url: data_uri,
                                         detail: None,
                                     },
+                                    prompt_cache_breakpoint: None,
                                 },
                             )
                         },

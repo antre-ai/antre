@@ -3,7 +3,7 @@
 
 use std::path::{Path, PathBuf};
 
-use {secrecy::Secret, serde_json::Value, tracing::info};
+use {secrecy::SecretString, serde_json::Value, tracing::info};
 
 use antre_oauth::{TokenStore, normalize_loopback_redirect};
 
@@ -76,9 +76,9 @@ fn parse_codex_cli_tokens(data: &str) -> Option<antre_oauth::OAuthTokens> {
         .and_then(|v| v.as_str())
         .map(|s| s.to_string());
     Some(antre_oauth::OAuthTokens {
-        access_token: Secret::new(access_token),
-        refresh_token: refresh_token.map(Secret::new),
-        id_token: id_token.map(Secret::new),
+        access_token: SecretString::from(access_token),
+        refresh_token: refresh_token.map(SecretString::from),
+        id_token: id_token.map(SecretString::from),
         account_id,
         expires_at: None,
     })
@@ -394,7 +394,7 @@ mod tests {
         ));
 
         home.save("github-copilot", &OAuthTokens {
-            access_token: Secret::new("home-token".to_string()),
+            access_token: SecretString::from("home-token".to_string()),
             refresh_token: None,
             id_token: None,
             account_id: None,

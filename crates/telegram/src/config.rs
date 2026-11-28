@@ -6,7 +6,7 @@ use {
         gating::{DmPolicy, GroupPolicy, MentionMode},
     },
     antre_common::secret_serde,
-    secrecy::Secret,
+    secrecy::SecretString,
     serde::{Deserialize, Serialize, ser::SerializeStruct},
 };
 
@@ -51,7 +51,7 @@ pub enum StreamMode {
 pub struct TelegramAccountConfig {
     /// Bot token from @BotFather.
     #[serde(serialize_with = "secret_serde::serialize_secret")]
-    pub token: Secret<String>,
+    pub token: SecretString,
 
     /// DM access policy.
     pub dm_policy: DmPolicy,
@@ -273,7 +273,7 @@ impl ChannelConfigView for TelegramAccountConfig {
 impl Default for TelegramAccountConfig {
     fn default() -> Self {
         Self {
-            token: Secret::new(String::new()),
+            token: SecretString::from(String::new()),
             dm_policy: DmPolicy::default(),
             group_policy: GroupPolicy::default(),
             mention_mode: MentionMode::default(),
@@ -482,7 +482,7 @@ mod tests {
     #[test]
     fn redacted_hides_token() {
         let cfg = TelegramAccountConfig {
-            token: Secret::new("123:ABC".into()),
+            token: SecretString::from("123:ABC"),
             model: Some("gpt-4o".into()),
             agent_id: Some("research".into()),
             ..Default::default()
@@ -505,7 +505,7 @@ mod tests {
     #[test]
     fn serialize_roundtrip() {
         let cfg = TelegramAccountConfig {
-            token: Secret::new("tok".into()),
+            token: SecretString::from("tok"),
             dm_policy: DmPolicy::Disabled,
             ..Default::default()
         };

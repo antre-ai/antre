@@ -23,22 +23,22 @@ impl GenaiProvider {
         model: String,
         provider_name: String,
         input_token_accounting: InputTokenAccounting,
-        api_key: secrecy::Secret<String>,
-    ) -> Self {
+        api_key: secrecy::SecretString,
+    ) -> Result<Self, genai::Error> {
         use secrecy::ExposeSecret;
         // Expose the secret once to hand it to genai's auth resolver.
-        let key = api_key.expose_secret().clone();
+        let key = api_key.expose_secret().to_owned();
         let client = genai::Client::builder()
             .with_auth_resolver(genai::resolver::AuthResolver::from_resolver_fn(
                 move |_model_iden| Ok(Some(genai::resolver::AuthData::from_single(key.clone()))),
             ))
-            .build();
-        Self {
+            .build()?;
+        Ok(Self {
             model,
             provider_name,
             input_token_accounting,
             client,
-        }
+        })
     }
 }
 
@@ -187,6 +187,7 @@ mod tests {
             prompt_tokens_details: Some(genai::chat::PromptTokensDetails {
                 cached_tokens: Some(30),
                 cache_creation_tokens: Some(20),
+                cache_creation_details: None,
                 audio_tokens: None,
             }),
             completion_tokens: Some(10),

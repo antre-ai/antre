@@ -13,7 +13,7 @@ use std::{collections::HashSet, sync::Arc, time::Duration};
 use {
     antre_agents::model::{ChatMessage, LlmProvider, ReasoningEffort, StreamEvent},
     futures::StreamExt,
-    secrecy::{ExposeSecret, Secret},
+    secrecy::{ExposeSecret, SecretString},
 };
 
 const BASE_URL: &str = "https://api.z.ai/api/paas/v4";
@@ -42,8 +42,10 @@ const KNOWN_MODELS: &[&str] = &[
     "glm-4-32b-0414-128k",
 ];
 
-fn api_key() -> Secret<String> {
-    Secret::new(std::env::var("Z_API_KEY").expect("Z_API_KEY must be set for integration tests"))
+fn api_key() -> SecretString {
+    SecretString::from(
+        std::env::var("Z_API_KEY").expect("Z_API_KEY must be set for integration tests"),
+    )
 }
 
 fn make_provider(model: &str) -> Arc<dyn LlmProvider> {

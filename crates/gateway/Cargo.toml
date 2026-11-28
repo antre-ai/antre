@@ -80,6 +80,7 @@ ed25519-dalek            = { workspace = true }
 flate2                   = { workspace = true }
 futures                  = { workspace = true }
 gix                      = { workspace = true }
+hex                      = { workspace = true }
 hmac                     = { optional = true, workspace = true }
 hostname                 = { workspace = true }
 http                     = { workspace = true }

@@ -1,6 +1,6 @@
 //! CLI subcommands for Cloudflare Tunnel configuration.
 
-use {anyhow::Result, clap::Subcommand, secrecy::Secret};
+use {anyhow::Result, clap::Subcommand, secrecy::SecretString};
 
 #[derive(Subcommand)]
 pub enum CloudflareTunnelAction {
@@ -42,7 +42,7 @@ pub async fn handle_cloudflare_tunnel(action: CloudflareTunnelAction) -> Result<
             antre_config::update_config(|config| {
                 config.cloudflare_tunnel.enabled = true;
                 if let Some(token) = token.clone() {
-                    config.cloudflare_tunnel.token = Some(Secret::new(token));
+                    config.cloudflare_tunnel.token = Some(SecretString::from(token));
                 }
                 config.cloudflare_tunnel.hostname = hostname.clone();
             })?;

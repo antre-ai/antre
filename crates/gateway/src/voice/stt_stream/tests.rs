@@ -363,7 +363,7 @@ fn slots_cap_streams_per_ip() {
 #[test]
 fn openai_and_gemini_support_streaming() {
     let mut cfg = antre_config::AntreConfig::default();
-    cfg.voice.stt.whisper.api_key = Some(secrecy::Secret::new("sk-test".into()));
+    cfg.voice.stt.whisper.api_key = Some(secrecy::SecretString::from("sk-test"));
     let provider = create_streaming_provider(&cfg, SttProviderId::Whisper).unwrap();
     assert_eq!(provider.model(), antre_voice::OPENAI_DEFAULT_REALTIME_MODEL);
     assert_eq!(provider.input_sample_rate(), 24_000);
@@ -375,7 +375,7 @@ fn openai_and_gemini_support_streaming() {
     cfg.voice.stt.whisper.enabled = false;
     assert!(create_streaming_provider(&cfg, SttProviderId::Whisper).is_none());
 
-    cfg.voice.stt.gemini.api_key = Some(secrecy::Secret::new("gm-test".into()));
+    cfg.voice.stt.gemini.api_key = Some(secrecy::SecretString::from("gm-test"));
     let provider = create_streaming_provider(&cfg, SttProviderId::Gemini).unwrap();
     assert_eq!(provider.model(), antre_voice::GEMINI_DEFAULT_REALTIME_MODEL);
     assert_eq!(provider.input_sample_rate(), 16_000);

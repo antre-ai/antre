@@ -1,4 +1,4 @@
-use {super::*, secrecy::Secret};
+use {super::*, secrecy::SecretString};
 
 fn test_voice_provider(id: VoiceProviderId) -> VoiceProviderInfo {
     let meta = id.meta();
@@ -80,7 +80,7 @@ async fn detect_voice_providers_marks_selected_stt_provider_when_some() {
     let mut config = antre_config::AntreConfig::default();
     config.voice.stt.enabled = true;
     config.voice.stt.provider = Some(VoiceSttProvider::Whisper);
-    config.voice.stt.whisper.api_key = Some(Secret::new("test-whisper-key".to_string()));
+    config.voice.stt.whisper.api_key = Some(SecretString::from("test-whisper-key".to_string()));
 
     let detected = detect_voice_providers(&config).await;
     let Some(stt) = detected["stt"].as_array() else {
@@ -98,7 +98,7 @@ async fn detect_voice_providers_does_not_mark_stt_preferred_when_none() {
     let mut config = antre_config::AntreConfig::default();
     config.voice.stt.enabled = true;
     config.voice.stt.provider = None;
-    config.voice.stt.whisper.api_key = Some(Secret::new("test-whisper-key".to_string()));
+    config.voice.stt.whisper.api_key = Some(SecretString::from("test-whisper-key".to_string()));
 
     let detected = detect_voice_providers(&config).await;
     let Some(stt) = detected["stt"].as_array() else {

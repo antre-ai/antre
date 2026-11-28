@@ -95,7 +95,7 @@ async fn api_key_is_sent_in_header_and_connect() {
     .await;
     let options = server
         .options()
-        .with_api_key(Some(SecretString::new("mk_good".into())));
+        .with_api_key(Some(SecretString::from("mk_good")));
     Connection::connect(&options).await.unwrap();
     assert_eq!(
         server.log.authorization.lock().unwrap()[0].as_deref(),
@@ -114,7 +114,7 @@ async fn wrong_key_is_unauthorized() {
     .await;
     let options = server
         .options()
-        .with_api_key(Some(SecretString::new("mk_bad".into())));
+        .with_api_key(Some(SecretString::from("mk_bad")));
     let error = Connection::connect(&options).await.unwrap_err();
     assert!(error.is_auth(), "{error:?}");
 }

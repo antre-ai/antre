@@ -14,8 +14,8 @@ use std::{
 
 use {
     rcgen::{
-        BasicConstraints, Certificate, CertificateParams, CidrSubnet, DnType, GeneralSubtree, IsCa,
-        KeyPair, KeyUsagePurpose, NameConstraints,
+        BasicConstraints, CertificateParams, CidrSubnet, DnType, GeneralSubtree, IsCa, KeyPair,
+        KeyUsagePurpose, NameConstraints, PublicKeyData,
     },
     time::OffsetDateTime,
     tracing::{info, warn},
@@ -160,7 +160,7 @@ pub(crate) fn scope_covers(scope: &[PermittedName], san: &ServerSan) -> bool {
 
 /// The local CA, ready to sign server certificates.
 pub(crate) struct LocalCa {
-    pub(crate) cert: Certificate,
+    pub(crate) params: CertificateParams,
     pub(crate) key: KeyPair,
     pub(crate) cert_path: PathBuf,
     /// `true` when a new CA was created by this call.
@@ -179,9 +179,9 @@ pub(crate) fn load_or_create(dir: &Path, required_sans: &[ServerSan]) -> Result<
         Ok(Some((key, scope))) => {
             // Older releases wrote the CA key world-readable.
             restrict_permissions(&key_path)?;
-            let cert = ca_params(&scope)?.self_signed(&key)?;
+            let params = ca_params(&scope)?;
             return Ok(LocalCa {
-                cert,
+                params,
                 key,
                 cert_path,
                 created: false,
@@ -199,12 +199,13 @@ pub(crate) fn load_or_create(dir: &Path, required_sans: &[ServerSan]) -> Result<
     info!("generating local CA");
     let scope = scope_for(required_sans);
     let key = KeyPair::generate()?;
-    let cert = ca_params(&scope)?.self_signed(&key)?;
+    let params = ca_params(&scope)?;
+    let cert = params.self_signed(&key)?;
     std::fs::write(&cert_path, cert.pem()).context("write CA certificate")?;
     write_private(&key_path, &key.serialize_pem())?;
     std::fs::write(&scope_path, scope_metadata(&scope)).context("write CA scope")?;
     Ok(LocalCa {
-        cert,
+        params,
         key,
         cert_path,
         created: true,
@@ -251,7 +252,7 @@ fn cert_matches_key(cert_path: &Path, key: &KeyPair) -> bool {
     let Ok(pem) = std::fs::read(cert_path) else {
         return false;
     };
-    let spki = key.public_key_der();
+    let spki = key.subject_public_key_info();
     let mut reader = pem.as_slice();
     let mut certs = rustls_pemfile::certs(&mut reader);
     match (certs.next(), certs.next()) {

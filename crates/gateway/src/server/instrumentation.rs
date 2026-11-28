@@ -189,7 +189,7 @@ mod tests {
     use {
         antre_config::LangfuseSettings,
         async_trait::async_trait,
-        secrecy::Secret,
+        secrecy::SecretString,
         std::sync::{
             Mutex,
             atomic::{AtomicUsize, Ordering},
@@ -207,7 +207,7 @@ mod tests {
                 enabled: true,
                 host: "https://cloud.langfuse.com".into(),
                 public_key: "pk-lf-1".into(),
-                secret_key: Some(Secret::new("sk-lf-1".to_string())),
+                secret_key: Some(SecretString::from("sk-lf-1".to_string())),
                 ..Default::default()
             },
             ..Default::default()
@@ -359,7 +359,7 @@ mod tests {
                 enabled: true,
                 host: "https://cloud.langfuse.com".into(),
                 public_key: "pk-lf-1".into(),
-                secret_key: Some(Secret::new("sk-lf-1".to_string())),
+                secret_key: Some(SecretString::from("sk-lf-1".to_string())),
                 ..Default::default()
             },
             ..Default::default()

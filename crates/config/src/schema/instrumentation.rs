@@ -7,7 +7,7 @@
 //! infrastructure APM must not receive the same payload.
 
 use {
-    secrecy::Secret,
+    secrecy::SecretString,
     serde::{Deserialize, Serialize},
 };
 
@@ -208,7 +208,7 @@ pub struct LangfuseSettings {
         serialize_with = "serialize_option_secret",
         deserialize_with = "deserialize_option_secret"
     )]
-    pub secret_key: Option<Secret<String>>,
+    pub secret_key: Option<SecretString>,
     /// Whether to send turn and step inputs.
     #[serde(default = "default_true")]
     pub capture_input: bool,
@@ -320,7 +320,7 @@ pub struct DatadogSettings {
         serialize_with = "serialize_option_secret",
         deserialize_with = "deserialize_option_secret"
     )]
-    pub api_key: Option<Secret<String>>,
+    pub api_key: Option<SecretString>,
     /// Datadog service name.
     #[serde(default = "default_datadog_service")]
     pub service: String,
@@ -423,14 +423,14 @@ mod tests {
         assert_eq!(parsed.host, "https://self-hosted.example.com");
         assert_eq!(
             parsed.secret_key.as_ref().map(ExposeSecret::expose_secret),
-            Some(&"sk-lf-1".to_string())
+            Some("sk-lf-1")
         );
     }
 
     #[test]
     fn debug_output_does_not_leak_the_secret_key() {
         let settings = LangfuseSettings {
-            secret_key: Some(Secret::new("sk-lf-supersecret".to_string())),
+            secret_key: Some(SecretString::from("sk-lf-supersecret".to_string())),
             ..Default::default()
         };
         let rendered = format!("{settings:?}");

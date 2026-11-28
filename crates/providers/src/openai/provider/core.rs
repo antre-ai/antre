@@ -21,7 +21,7 @@ use super::super::{
 };
 
 impl OpenAiProvider {
-    pub fn new(api_key: secrecy::Secret<String>, model: String, base_url: String) -> Self {
+    pub fn new(api_key: secrecy::SecretString, model: String, base_url: String) -> Self {
         Self::new_with_name(api_key, model, base_url, "openai".into()).with_capabilities(
             OpenAiProviderCapabilities {
                 responses_websocket_policy: super::super::ResponsesWebSocketPolicy::OpenAiPlatform,
@@ -32,7 +32,7 @@ impl OpenAiProvider {
     }
 
     pub fn new_with_name(
-        api_key: secrecy::Secret<String>,
+        api_key: secrecy::SecretString,
         model: String,
         base_url: String,
         provider_name: String,
@@ -668,7 +668,7 @@ mod tests {
     fn nearai_does_not_accept_reasoning_effort_suffixes() {
         let provider = Arc::new(
             OpenAiProvider::new_with_name(
-                secrecy::Secret::new("test-key".to_string()),
+                secrecy::SecretString::from("test-key".to_string()),
                 "openai/gpt-oss-120b".to_string(),
                 "https://cloud-api.near.ai/v1".to_string(),
                 "nearai".to_string(),
@@ -690,7 +690,7 @@ mod tests {
     #[test]
     fn custom_provider_with_nearai_url_keeps_default_reasoning_effort_support() {
         let provider = Arc::new(OpenAiProvider::new_with_name(
-            secrecy::Secret::new("test-key".to_string()),
+            secrecy::SecretString::from("test-key".to_string()),
             "openai/gpt-oss-120b".to_string(),
             "https://cloud-api.near.ai/v1".to_string(),
             "custom-nearai".to_string(),
@@ -708,7 +708,7 @@ mod tests {
     fn openai_gpt_5_6_reasoning_with_tools_uses_responses_api() {
         for model in ["gpt-5.6-sol", "gpt-5.6-terra", "gpt-5.6-luna"] {
             let mut provider = OpenAiProvider::new(
-                secrecy::Secret::new("test-key".to_string()),
+                secrecy::SecretString::from("test-key".to_string()),
                 model.to_string(),
                 "https://api.openai.com/v1".to_string(),
             );
@@ -730,7 +730,7 @@ mod tests {
     #[test]
     fn openai_tools_without_reasoning_keep_configured_chat_api() {
         let provider = OpenAiProvider::new(
-            secrecy::Secret::new("test-key".to_string()),
+            secrecy::SecretString::from("test-key".to_string()),
             "gpt-5.6-sol".to_string(),
             "https://api.openai.com/v1".to_string(),
         );
@@ -744,7 +744,7 @@ mod tests {
     #[test]
     fn compatible_provider_does_not_switch_wire_api_implicitly() {
         let mut provider = OpenAiProvider::new_with_name(
-            secrecy::Secret::new("test-key".to_string()),
+            secrecy::SecretString::from("test-key".to_string()),
             "gpt-5.6-sol".to_string(),
             "https://example.com/v1".to_string(),
             "custom-openai".to_string(),
@@ -762,7 +762,7 @@ mod tests {
         let mut capabilities = ModelCapabilities::infer("custom-context-model");
         capabilities.context_window = 321_000;
         let provider = OpenAiProvider::new_with_name(
-            secrecy::Secret::new("test-key".to_string()),
+            secrecy::SecretString::from("test-key".to_string()),
             "custom-context-model".to_string(),
             "https://example.com/v1".to_string(),
             "custom-provider".to_string(),
@@ -777,7 +777,7 @@ mod tests {
         let mut capabilities = ModelCapabilities::infer("custom-context-model");
         capabilities.context_window = 321_000;
         let provider = OpenAiProvider::new_with_name(
-            secrecy::Secret::new("test-key".to_string()),
+            secrecy::SecretString::from("test-key".to_string()),
             "custom-context-model".to_string(),
             "https://example.com/v1".to_string(),
             "custom-provider".to_string(),

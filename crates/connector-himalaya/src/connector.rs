@@ -559,7 +559,7 @@ fn remote_id(
 
 fn envelope_version(envelope: &HimalayaEnvelope) -> Result<String> {
     let bytes = serde_json::to_vec(&("himalaya-envelope-v1", envelope))?;
-    Ok(format!("v1:{:x}", Sha256::digest(bytes)))
+    Ok(format!("v1:{}", hex::encode(Sha256::digest(bytes))))
 }
 
 fn message_item(
@@ -577,7 +577,7 @@ fn message_item(
         updated_at: None,
         body_json: serde_json::to_value(body)?,
         search_text,
-        content_hash: format!("{:x}", Sha256::digest(bytes)),
+        content_hash: hex::encode(Sha256::digest(bytes)),
     })
 }
 

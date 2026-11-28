@@ -23,7 +23,7 @@ use {
     antre_config::schema::{ProviderEntry, ProvidersConfig},
     antre_providers::ProviderRegistry,
     futures::StreamExt,
-    secrecy::{ExposeSecret, Secret},
+    secrecy::{ExposeSecret, SecretString},
 };
 
 const MINIMAX_BASE_URL: &str = "https://api.minimax.io/v1";
@@ -35,13 +35,13 @@ const TOOL_MODEL: &str = "MiniMax-M3";
 /// `crates/providers/src/model_catalogs.rs`.
 const KNOWN_MODELS: &[&str] = &[TEST_MODEL, TOOL_MODEL];
 
-fn api_key() -> Secret<String> {
+fn api_key() -> SecretString {
     let key = std::env::var("MINIMAX_API_KEY")
         .expect("MINIMAX_API_KEY must be set for integration tests");
-    Secret::new(key)
+    SecretString::from(key)
 }
 
-fn make_registry(key: Secret<String>, models: Vec<String>) -> ProviderRegistry {
+fn make_registry(key: SecretString, models: Vec<String>) -> ProviderRegistry {
     let mut config = ProvidersConfig {
         offered: vec!["minimax".into()],
         ..ProvidersConfig::default()
@@ -63,7 +63,7 @@ fn make_provider(model: &str) -> Arc<dyn LlmProvider> {
 
 #[test]
 fn known_models_match_production_catalog() {
-    let registry = make_registry(Secret::new("test-only-key".into()), Vec::new());
+    let registry = make_registry(SecretString::from("test-only-key"), Vec::new());
     let ids: HashSet<&str> = registry
         .list_models()
         .iter()

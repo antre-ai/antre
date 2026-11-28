@@ -14,7 +14,7 @@ use {
     async_trait::async_trait,
     base64::Engine,
     futures::{SinkExt, StreamExt},
-    secrecy::{ExposeSecret, Secret},
+    secrecy::{ExposeSecret, SecretString},
     serde::Deserialize,
     serde_json::{Value, json},
     tokio::{
@@ -56,7 +56,7 @@ type WsStream = WebSocketStream<MaybeTlsStream<TcpStream>>;
 
 /// OpenAI Realtime API live transcription provider.
 pub struct OpenAiRealtimeStt {
-    api_key: Option<Secret<String>>,
+    api_key: Option<SecretString>,
     base_url: String,
     model: String,
     language: Option<String>,
@@ -80,7 +80,7 @@ impl OpenAiRealtimeStt {
     /// (default `https://api.openai.com/v1`).
     #[must_use]
     pub fn new(
-        api_key: Option<Secret<String>>,
+        api_key: Option<SecretString>,
         base_url: Option<String>,
         model: Option<String>,
         language: Option<String>,
@@ -506,7 +506,7 @@ mod tests {
 
     fn provider(base_url: String, model: Option<&str>) -> OpenAiRealtimeStt {
         OpenAiRealtimeStt::new(
-            Some(Secret::new("sk-test".into())),
+            Some(SecretString::from("sk-test")),
             Some(base_url),
             model.map(String::from),
             None,
@@ -551,7 +551,7 @@ mod tests {
         assert!(!p.is_configured());
         let debug = format!(
             "{:?}",
-            OpenAiRealtimeStt::new(Some(Secret::new("sk-secret".into())), None, None, None)
+            OpenAiRealtimeStt::new(Some(SecretString::from("sk-secret")), None, None, None)
         );
         assert!(!debug.contains("sk-secret"));
     }

@@ -404,7 +404,7 @@ mod tests {
     use {
         super::*,
         antre_config::{CalDavAccountConfig, CalDavConfig},
-        secrecy::Secret,
+        secrecy::SecretString,
     };
 
     fn test_config() -> CalDavConfig {
@@ -412,7 +412,7 @@ mod tests {
         accounts.insert("test".to_string(), CalDavAccountConfig {
             url: Some("https://caldav.example.com".to_string()),
             username: Some("user".to_string()),
-            password: Some(Secret::new("pass".to_string())),
+            password: Some(SecretString::from("pass".to_string())),
             provider: Some("generic".to_string()),
             ..Default::default()
         });

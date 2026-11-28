@@ -6,7 +6,7 @@ use {
     antre_oauth::{OAuthTokens, TokenStore},
     async_trait::async_trait,
     futures::StreamExt,
-    secrecy::{ExposeSecret, Secret},
+    secrecy::{ExposeSecret, SecretString},
     tokio_stream::Stream,
     tracing::{debug, info, trace, warn},
 };
@@ -59,7 +59,7 @@ struct GithubTokenResponse {
 }
 
 pub(super) struct CopilotAuth {
-    token: Secret<String>,
+    token: SecretString,
     base_url: String,
     is_enterprise: bool,
 }
@@ -210,10 +210,7 @@ pub fn has_stored_tokens() -> bool {
     found
 }
 
-fn copilot_auth_from_parts(
-    token: Secret<String>,
-    endpoint: Option<CopilotEndpoint>,
-) -> CopilotAuth {
+fn copilot_auth_from_parts(token: SecretString, endpoint: Option<CopilotEndpoint>) -> CopilotAuth {
     if let Some(endpoint) = endpoint {
         return CopilotAuth {
             token,

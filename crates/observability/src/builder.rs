@@ -172,7 +172,7 @@ fn build_langfuse(
     let langfuse_config = LangfuseConfig {
         host: settings.host.clone(),
         public_key: settings.public_key.clone(),
-        secret_key: secrecy::SecretString::new(secret.expose_secret().clone()),
+        secret_key: secrecy::SecretString::from(secret.expose_secret().to_owned()),
         environment: Some(config.environment.clone()),
         release: Some(release.to_string()),
         timeout: Duration::from_secs(settings.timeout_secs),
@@ -239,7 +239,7 @@ fn build_datadog(
 
     let mut headers = std::collections::BTreeMap::new();
     if let Some(key) = &settings.api_key {
-        headers.insert("DD-API-KEY".to_string(), key.expose_secret().clone());
+        headers.insert("DD-API-KEY".to_string(), key.expose_secret().to_owned());
     }
 
     let profile = ExportProfile {
@@ -428,7 +428,7 @@ fn not_compiled_in(name: &str) -> SkippedBackend {
 mod tests {
     use {
         crate::{Event, ScoreRecord, ScoreValue, TraceId},
-        secrecy::Secret,
+        secrecy::SecretString,
     };
 
     use super::*;
@@ -445,7 +445,7 @@ mod tests {
             enabled: true,
             host: "https://cloud.langfuse.com".into(),
             public_key: "pk-lf-1".into(),
-            secret_key: Some(Secret::new("sk-lf-1".to_string())),
+            secret_key: Some(SecretString::from("sk-lf-1".to_string())),
             ..Default::default()
         }
     }
@@ -721,7 +721,7 @@ mod tests {
             datadog: DatadogSettings {
                 enabled: true,
                 endpoint: "https://otlp.datadoghq.com/v1/traces".into(),
-                api_key: Some(Secret::new("dd-key".to_string())),
+                api_key: Some(SecretString::from("dd-key".to_string())),
                 ..Default::default()
             },
             ..enabled_config()
@@ -749,7 +749,7 @@ mod tests {
 /// Coverage for builds that left an exporter out.
 #[cfg(all(test, not(feature = "langfuse")))]
 mod reduced_build_tests {
-    use {antre_config::LangfuseSettings, secrecy::Secret};
+    use {antre_config::LangfuseSettings, secrecy::SecretString};
 
     use super::*;
 
@@ -763,7 +763,7 @@ mod reduced_build_tests {
                 enabled: true,
                 host: "https://cloud.langfuse.com".into(),
                 public_key: "pk-lf-1".into(),
-                secret_key: Some(Secret::new("sk-lf-1".to_string())),
+                secret_key: Some(SecretString::from("sk-lf-1".to_string())),
                 ..Default::default()
             },
             ..Default::default()

@@ -11,7 +11,7 @@ use std::{collections::BTreeMap, time::Duration};
 use {
     antre_agents::model::{ChatMessage, LlmProvider},
     antre_providers::openai::OpenAiProvider,
-    secrecy::Secret,
+    secrecy::SecretString,
     serde::Deserialize,
 };
 
@@ -90,7 +90,7 @@ fn configured_provider(config: &ProviderConfig) -> Option<OpenAiProvider> {
     let model = optional_var(config.model_env).unwrap_or_else(|| config.default_model.to_string());
 
     Some(OpenAiProvider::new_with_name(
-        Secret::new(api_key),
+        SecretString::from(api_key),
         model,
         base_url,
         config.provider_name.to_string(),

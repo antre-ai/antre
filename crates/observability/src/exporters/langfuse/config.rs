@@ -140,7 +140,7 @@ mod tests {
         LangfuseConfig {
             host,
             public_key: "pk-lf-test".into(),
-            secret_key: SecretString::new("sk-lf-secret".to_string()),
+            secret_key: SecretString::from("sk-lf-secret".to_string()),
             environment: Some("production".into()),
             release: Some("20260726.01".into()),
             timeout: Duration::from_secs(5),

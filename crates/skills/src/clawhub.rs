@@ -659,7 +659,10 @@ fn extract_zip_into(zip_bytes: &[u8], target_dir: &Dir) -> Result<()> {
             .by_index(i)
             .map_err(|e| Error::Install(format!("zip entry error: {e}")))?;
 
-        let raw_name = file.name().to_string();
+        let raw_name = file
+            .name()
+            .map_err(|e| Error::Install(format!("zip entry name error: {e}")))?
+            .into_owned();
         if file.is_symlink() {
             return Err(Error::Install(format!(
                 "zip archive contains unsupported symlink entry: {raw_name:?}"

@@ -3,7 +3,7 @@
 use {
     async_trait::async_trait,
     base64::Engine,
-    secrecy::Secret,
+    secrecy::SecretString,
     serde_json::{Value, json},
     tracing::debug,
 };
@@ -36,18 +36,18 @@ impl std::fmt::Debug for LiveSttService {
 /// Configuration for constructing LiveSttService.
 pub struct SttServiceConfig {
     pub provider: String,
-    pub openai_key: Option<Secret<String>>,
-    pub groq_key: Option<Secret<String>>,
+    pub openai_key: Option<SecretString>,
+    pub groq_key: Option<SecretString>,
     pub groq_model: Option<String>,
     pub groq_language: Option<String>,
-    pub deepgram_key: Option<Secret<String>>,
+    pub deepgram_key: Option<SecretString>,
     pub deepgram_model: Option<String>,
     pub deepgram_language: Option<String>,
     pub deepgram_smart_format: bool,
-    pub google_key: Option<Secret<String>>,
+    pub google_key: Option<SecretString>,
     pub google_language: Option<String>,
     pub google_model: Option<String>,
-    pub mistral_key: Option<Secret<String>>,
+    pub mistral_key: Option<SecretString>,
     pub mistral_model: Option<String>,
     pub mistral_language: Option<String>,
     pub voxtral_local_endpoint: Option<String>,
@@ -59,7 +59,7 @@ pub struct SttServiceConfig {
     pub sherpa_onnx_binary: Option<String>,
     pub sherpa_onnx_model_dir: Option<String>,
     pub sherpa_onnx_language: Option<String>,
-    pub elevenlabs_key: Option<Secret<String>>,
+    pub elevenlabs_key: Option<SecretString>,
     pub elevenlabs_model: Option<String>,
     pub elevenlabs_language: Option<String>,
 }
@@ -265,11 +265,11 @@ impl LiveSttService {
         }
     }
 
-    fn env_secret(name: &str) -> Option<Secret<String>> {
+    fn env_secret(name: &str) -> Option<SecretString> {
         std::env::var(name)
             .ok()
             .filter(|value| !value.is_empty())
-            .map(Secret::new)
+            .map(SecretString::from)
     }
 
     /// List all providers with their configuration status (reads fresh config

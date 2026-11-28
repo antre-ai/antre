@@ -141,7 +141,7 @@ impl wasmtime::ResourceLimiter for WasmResourceLimiter {
         _current: usize,
         desired: usize,
         maximum: Option<usize>,
-    ) -> anyhow::Result<bool> {
+    ) -> wasmtime::Result<bool> {
         let within_limit = desired <= self.max_memory_bytes;
         let within_wasm_maximum = maximum.is_none_or(|max| desired <= max);
         Ok(within_limit && within_wasm_maximum)
@@ -152,7 +152,7 @@ impl wasmtime::ResourceLimiter for WasmResourceLimiter {
         _current: usize,
         desired: usize,
         maximum: Option<usize>,
-    ) -> anyhow::Result<bool> {
+    ) -> wasmtime::Result<bool> {
         let within_limit = desired <= self.max_table_elements;
         let within_wasm_maximum = maximum.is_none_or(|max| desired <= max);
         Ok(within_limit && within_wasm_maximum)

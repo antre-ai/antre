@@ -205,12 +205,12 @@ version      = "0.1.0"
 agent-client-protocol = "0.10.2"
 tokio                 = { features = ["full"], version = "1" }
 # HTTP/WS server
-askama     = "0.15"
+askama     = "0.16"
 axum       = { features = ["ws"], version = "0.8" }
-axum-extra = "0.10"
+axum-extra = "0.12"
 # Serialization
-postcard        = { features = ["alloc"], version = "1.1" }
-process-wrap    = { default-features = false, features = ["job-object", "kill-on-drop", "process-group", "tokio1"], version = "9.1" }
+postcard        = { features = ["alloc"], version = "1.2" }
+process-wrap    = { default-features = false, features = ["job-object", "kill-on-drop", "process-group", "tokio1"], version = "11.0" }
 schemars        = "1.2"
 serde           = { features = ["derive"], version = "1" }
 serde-big-array = "0.5"
@@ -221,15 +221,15 @@ thiserror = "2"
 # OpenSSL (vendored for cross-compilation)
 openssl = { features = ["vendored"], version = "0.10" }
 # Logging
-opentelemetry         = { version = "0.29" }
-opentelemetry-otlp    = { features = ["tonic"], version = "0.29" }
-opentelemetry_sdk     = { features = ["rt-tokio"], version = "0.29" }
+opentelemetry         = { version = "0.33" }
+opentelemetry-otlp    = { features = ["tonic"], version = "0.33" }
+opentelemetry_sdk     = { features = ["rt-tokio"], version = "0.33" }
 tracing               = "0.1"
-tracing-opentelemetry = "0.30"
+tracing-opentelemetry = "0.34"
 tracing-subscriber    = { features = ["env-filter", "json"], version = "0.3" }
 # CLI
 clap      = { features = ["derive", "env"], version = "4" }
-indicatif = "0.17"
+indicatif = "0.18"
 # Database
 sqlx = { features = ["migrate", "runtime-tokio", "sqlite"], version = "0.8" }
 # Synchronous read-only access to foreign SQLite files (OpenClaw import).
@@ -258,48 +258,48 @@ tokio-test   = "0.4"
 tokio-util   = "0.7"
 # Config formats
 serde_yaml        = "0.9"
-tokio-tungstenite = "0.26"
-toml              = "0.8"
-toml_edit         = "0.22"
-zip               = { default-features = false, features = ["deflate"], version = "2" }
-zstd              = "0.13"
+tokio-tungstenite = "0.30"
+toml              = "1.2"
+toml_edit         = "0.25"
+zip               = { default-features = false, features = ["deflate"], version = "9" }
+zstd              = "0.14"
 # LLM provider crates (optional, behind feature flags)
-async-openai    = { features = ["chat-completion"], version = "0.32" }
-base64          = "0.22"
+async-openai    = { features = ["chat-completion"], version = "0.43" }
+base64          = "0.23"
 bytemuck        = { features = ["derive"], version = "1" }
 bytes           = "1"
-ed25519-dalek   = "2.2"
+ed25519-dalek   = "3.0"
 encoding_rs     = "0.8"
 fd-lock         = "4"
-genai           = "0.5"
-json_schema_ast = "0.3.1"
+genai           = "0.7"
+json_schema_ast = "0.6.0"
 # GraphQL
 async-graphql       = "7"
 async-graphql-axum  = "7"
-gix                 = "0.83"
+gix                 = "0.90"
 half                = "2"
 hex                 = "0.4"
-hmac                = "0.12"
-jsonwebtoken        = { features = ["aws_lc_rs"], version = "10" }
+hmac                = "0.13"
+jsonwebtoken        = { features = ["aws_lc_rs"], version = "12" }
 libc                = "0.2"
 llama-cpp-2         = "0.1"
 matrix-sdk          = { default-features = false, features = ["e2e-encryption", "markdown", "native-tls", "sqlite"], version = "0.16" }
 mockito             = "1.7"
 nostr-relay-builder = { version = "0.44" }
 nostr-sdk           = { features = ["nip04", "nip44", "nip59"], version = "0.44" }
-open                = "5.3"
+open                = "5.4"
 rand                = "0.10"
 regex               = "1"
 ring                = "0.17"
 rustix              = { features = ["fs"], version = "1.1" }
-secrecy             = { features = ["serde"], version = "0.8" }
+secrecy             = { features = ["serde"], version = "0.10" }
 serenity            = { features = ["cache", "client", "gateway", "model", "rustls_backend"], version = "0.12" }
-sha1                = "0.10"
-sha2                = "0.10"
-similar             = "2.7"
-slack-morphism      = { features = ["axum", "hyper"], version = "2.20" }
+sha1                = "0.11"
+sha2                = "0.11"
+similar             = "3.2"
+slack-morphism      = { features = ["axum", "hyper"], version = "2.34" }
 sled                = "0.34"
-sysinfo             = "0.34"
+sysinfo             = "0.38"
 teloxide            = { features = ["macros"], version = "0.17" }
 # WhatsApp (sqlite-storage disabled to avoid libsqlite3-sys conflict with sqlx;
 # re-enable once sqlx 0.9 stabilises).
@@ -310,23 +310,23 @@ whatsapp-rust                  = { default-features = false, features = ["tokio-
 whatsapp-rust-tokio-transport  = "0.6"
 whatsapp-rust-ureq-http-client = "0.6"
 # QR code rendering
-qrcode = "0.14"
+qrcode = "0.15"
 # TLS / certificate generation
-axum-server              = { features = ["tls-rustls"], version = "0.7" }
-rcgen                    = "0.13"
+axum-server              = { features = ["tls-rustls"], version = "0.9" }
+rcgen                    = "0.14"
 rustls                   = { features = ["ring"], version = "0.23" }
 rustls-pemfile           = "2"
-rustls-platform-verifier = "0.6"
+rustls-platform-verifier = "0.7"
 time                     = { features = ["serde-human-readable"], version = "0.3" }
 tokio-rustls             = "0.26"
 # Cryptography / authentication
-argon2            = "0.5"
-chacha20poly1305  = { features = ["std"], version = "0.10" }
-p256              = "0.13"
-password-hash     = "0.5"
+argon2            = "0.6"
+chacha20poly1305  = { features = ["alloc", "getrandom"], version = "0.11" }
+p256              = "0.14"
+password-hash     = "0.6"
 subtle            = "2"
-webauthn-rs       = "0.5"
-webauthn-rs-proto = "0.5"
+webauthn-rs       = "0.6"
+webauthn-rs-proto = "0.6"
 webbrowser        = "1.2"
 # Web / HTTP utilities
 dashmap     = "6"
@@ -335,9 +335,9 @@ http        = "1"
 hyper       = { features = ["client", "http1", "http2", "server"], version = "1" }
 hyper-util  = { features = ["client-legacy", "http1", "http2", "server-auto", "service", "tokio"], version = "0.1" }
 isahc       = "1.8"
-ngrok       = "0.18"
+ngrok       = "0.19"
 tower       = "0.5"
-tower-http  = "0.6"
+tower-http  = "0.7"
 url         = "2"
 urlencoding = "2"
 # Form bodies (application/x-www-form-urlencoded)
@@ -347,17 +347,17 @@ web-push        = "0.11"
 ece = "2.3"
 # Metrics
 metrics                     = "0.24"
-metrics-exporter-prometheus = "0.16"
-metrics-tracing-context     = "0.16"
+metrics-exporter-prometheus = "0.18"
+metrics-tracing-context     = "0.18"
 # Content processing
-html2text      = "0.16"
+html2text      = "0.17"
 image          = { default-features = false, features = ["jpeg", "png", "webp"], version = "0.25" }
 ipnet          = "2"
-mdns-sd        = "0.18"
+mdns-sd        = "0.22"
 mime_guess     = "2"
-pulldown-cmark = { default-features = false, version = "0.12" }
+pulldown-cmark = { default-features = false, version = "0.13" }
 # Code splitting (tree-sitter based)
-text-splitter          = { default-features = false, features = ["code"], version = "0.29" }
+text-splitter          = { default-features = false, features = ["code"], version = "0.33" }
 tree-sitter-bash       = "0.25"
 tree-sitter-c          = "0.24"
 tree-sitter-cpp        = "0.23"
@@ -374,14 +374,14 @@ tree-sitter-rust       = "0.24"
 tree-sitter-toml-ng    = "0.7"
 tree-sitter-typescript = "0.23"
 # Allocator
-tikv-jemallocator = "0.6"
+tikv-jemallocator = "0.7"
 # Filesystem / archiving
 aws-lc-rs             = "1"
-cap-fs-ext            = "4.0.2"
-cap-std               = "4.0.2"
+cap-fs-ext            = "4.0.3"
+cap-std               = "4.0.3"
 chrono                = "0.4"
 chrono-tz             = { features = ["serde"], version = "0.10" }
-cron                  = "0.13"
+cron                  = "0.17"
 dirs-next             = "2"
 flate2                = "1"
 globset               = "0.4"
@@ -390,28 +390,28 @@ grep-regex            = "0.1"
 grep-searcher         = "0.1"
 ignore                = "0.4"
 include_dir           = "0.7"
-json5                 = "0.4"
-mail-parser           = "0.11.6"
-notify-debouncer-full = "0.7"
-pdf-extract           = "0.10"
+json5                 = "1.3"
+mail-parser           = "0.11.9"
+notify-debouncer-full = "0.8"
+pdf-extract           = "0.12"
 portable-pty          = "0.9"
-rstest                = "0.25"
+rstest                = "0.29"
 serial_test           = "3"
 shell-words           = "1"
 tar                   = "0.4"
 tempfile              = "3"
 walkdir               = "2"
-wasmtime              = { features = ["component-model"], version = "36" }
-wasmtime-wasi         = "36"
+wasmtime              = { features = ["component-model"], version = "43" }
+wasmtime-wasi         = "43"
 wat                   = "1"
 which                 = "8"
 wiremock              = "0.6"
-wit-bindgen           = "0.41"
-wit-bindgen-rt        = { features = ["bitflags"], version = "0.41" }
+wit-bindgen           = "0.63"
+wit-bindgen-rt        = { features = ["bitflags"], version = "0.44" }
 # CalDAV / iCalendar
 hyper-rustls  = { features = ["http1", "native-tokio", "ring", "tls12"], version = "0.27" }
 icalendar     = "0.17"
-libdav        = "0.10"
+libdav        = "0.11"
 tower-service = "0.3"
 zeroize       = { features = ["derive"], version = "1" }
 

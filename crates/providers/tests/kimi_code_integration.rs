@@ -13,7 +13,7 @@ use {
     antre_agents::model::{ChatMessage, LlmProvider, StreamEvent, ToolCall},
     antre_providers::openai::OpenAiProvider,
     futures::StreamExt,
-    secrecy::Secret,
+    secrecy::SecretString,
 };
 
 const BASE_URL: &str = "https://api.kimi.com/coding/v1";
@@ -27,8 +27,8 @@ const KNOWN_MODELS: &[&str] = &[
     "kimi-k2.5",
 ];
 
-fn api_key() -> Secret<String> {
-    Secret::new(
+fn api_key() -> SecretString {
+    SecretString::from(
         std::env::var("KIMI_API_KEY").expect("KIMI_API_KEY must be set for integration tests"),
     )
 }

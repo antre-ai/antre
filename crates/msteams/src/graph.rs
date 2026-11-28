@@ -32,7 +32,7 @@ pub const TEAMS_REACTION_TYPES: &[&str] = &["like", "heart", "laugh", "surprised
 /// Fetch recent messages from a chat via Graph API.
 pub async fn fetch_chat_messages(
     http: &reqwest::Client,
-    token: &secrecy::Secret<String>,
+    token: &secrecy::SecretString,
     chat_id: &str,
     limit: usize,
 ) -> anyhow::Result<Vec<GraphMessage>> {
@@ -65,7 +65,7 @@ pub async fn fetch_chat_messages(
 /// Add a reaction to a message via Graph API (beta).
 pub async fn add_reaction(
     http: &reqwest::Client,
-    token: &secrecy::Secret<String>,
+    token: &secrecy::SecretString,
     chat_id: &str,
     message_id: &str,
     reaction_type: &str,
@@ -103,7 +103,7 @@ pub async fn add_reaction(
 /// Remove a reaction from a message via Graph API (beta).
 pub async fn remove_reaction(
     http: &reqwest::Client,
-    token: &secrecy::Secret<String>,
+    token: &secrecy::SecretString,
     chat_id: &str,
     message_id: &str,
     reaction_type: &str,
@@ -133,7 +133,7 @@ pub async fn remove_reaction(
 /// List reactions on a message via Graph API.
 pub async fn list_reactions(
     http: &reqwest::Client,
-    token: &secrecy::Secret<String>,
+    token: &secrecy::SecretString,
     chat_id: &str,
     message_id: &str,
 ) -> anyhow::Result<Vec<ReactionSummary>> {
@@ -178,7 +178,7 @@ pub async fn list_reactions(
 /// Fetch a single message by ID via Graph API.
 pub async fn get_message(
     http: &reqwest::Client,
-    token: &secrecy::Secret<String>,
+    token: &secrecy::SecretString,
     chat_id: &str,
     message_id: &str,
 ) -> anyhow::Result<GraphMessage> {
@@ -219,7 +219,7 @@ pub struct SearchResult {
 /// `ConsistencyLevel: eventual` header.
 pub async fn search_messages(
     http: &reqwest::Client,
-    token: &secrecy::Secret<String>,
+    token: &secrecy::SecretString,
     chat_id: &str,
     query: &str,
     from_user: Option<&str>,
@@ -281,7 +281,7 @@ pub struct MemberInfo {
 /// Fetch user profile information via Graph API.
 pub async fn get_member_info(
     http: &reqwest::Client,
-    token: &secrecy::Secret<String>,
+    token: &secrecy::SecretString,
     user_id: &str,
 ) -> anyhow::Result<MemberInfo> {
     let url = format!(
@@ -330,7 +330,7 @@ pub struct PinnedMessage {
 /// Returns the pinned-message resource ID needed for unpinning.
 pub async fn pin_message(
     http: &reqwest::Client,
-    token: &secrecy::Secret<String>,
+    token: &secrecy::SecretString,
     chat_id: &str,
     message_id: &str,
 ) -> anyhow::Result<String> {
@@ -371,7 +371,7 @@ pub async fn pin_message(
 /// NOT the message ID.
 pub async fn unpin_message(
     http: &reqwest::Client,
-    token: &secrecy::Secret<String>,
+    token: &secrecy::SecretString,
     chat_id: &str,
     pinned_message_id: &str,
 ) -> anyhow::Result<()> {
@@ -399,7 +399,7 @@ pub async fn unpin_message(
 /// List all pinned messages in a chat via Graph API.
 pub async fn list_pins(
     http: &reqwest::Client,
-    token: &secrecy::Secret<String>,
+    token: &secrecy::SecretString,
     chat_id: &str,
 ) -> anyhow::Result<Vec<PinnedMessage>> {
     let url = format!(

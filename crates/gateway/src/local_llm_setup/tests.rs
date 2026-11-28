@@ -580,7 +580,7 @@ mod tests {
     fn test_register_local_model_entry_keeps_non_local_collisions() {
         let mut registry = ProviderRegistry::empty();
         let remote_provider = Arc::new(antre_providers::openai::OpenAiProvider::new(
-            secrecy::Secret::new("test-key".into()),
+            secrecy::SecretString::from("test-key"),
             "shared-model".into(),
             "https://example.com".into(),
         ));
@@ -660,7 +660,7 @@ mod tests {
         }
 
         let remote_provider = Arc::new(antre_providers::openai::OpenAiProvider::new(
-            secrecy::Secret::new("test-key".into()),
+            secrecy::SecretString::from("test-key"),
             "custom-stale".into(),
             "https://example.com".into(),
         ));

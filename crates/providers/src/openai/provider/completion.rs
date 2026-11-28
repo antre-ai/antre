@@ -605,7 +605,7 @@ mod tests {
 
     fn provider(model: &str, provider_name: &str, base_url: &str) -> OpenAiProvider {
         OpenAiProvider::new_with_name(
-            secrecy::Secret::new("test-key".to_string()),
+            secrecy::SecretString::from("test-key".to_string()),
             model.to_string(),
             base_url.to_string(),
             provider_name.to_string(),

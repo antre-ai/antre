@@ -16,6 +16,7 @@ antre-caldav     = { workspace = true }
 antre-common     = { workspace = true }
 antre-connectors = { workspace = true }
 async-trait      = { workspace = true }
+hex              = { workspace = true }
 metrics          = { optional = true, workspace = true }
 secrecy          = { workspace = true }
 serde            = { workspace = true }

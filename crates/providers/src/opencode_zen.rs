@@ -17,7 +17,7 @@ use {
     },
     antre_config::WireApi,
     async_trait::async_trait,
-    secrecy::Secret,
+    secrecy::SecretString,
     tokio_stream::Stream,
 };
 
@@ -94,7 +94,7 @@ impl ZenProvider {
     /// `global_cw` and `provider_cw` are the context-window override maps from
     /// `[models.<id>]` and `[providers.opencode-zen.model_overrides]` config respectively.
     pub fn new(
-        api_key: Secret<String>,
+        api_key: SecretString,
         model_id: String,
         base_url: String,
         global_cw: HashMap<String, u32>,
@@ -359,8 +359,8 @@ mod tests {
         }
     }
 
-    fn dummy_key() -> Secret<String> {
-        Secret::new("test-key".into())
+    fn dummy_key() -> SecretString {
+        SecretString::from("test-key")
     }
 
     #[test]

@@ -2,7 +2,7 @@ use {
     antre_oauth::{OAuthConfig, OAuthFlow},
     async_trait::async_trait,
     futures::TryStreamExt,
-    secrecy::{ExposeSecret, Secret},
+    secrecy::{ExposeSecret, SecretString},
     serde::de::DeserializeOwned,
     std::{path::Path, sync::Arc, time::Duration},
     tokio::io::AsyncReadExt,
@@ -39,7 +39,7 @@ pub trait GmailClient: Send + Sync {
 
 #[async_trait]
 trait AccessTokenProvider: Send + Sync {
-    async fn access_token(&self) -> Result<Secret<String>>;
+    async fn access_token(&self) -> Result<SecretString>;
 }
 
 struct OAuthAccessTokenProvider {
@@ -48,7 +48,7 @@ struct OAuthAccessTokenProvider {
 
 #[async_trait]
 impl AccessTokenProvider for OAuthAccessTokenProvider {
-    async fn access_token(&self) -> Result<Secret<String>> {
+    async fn access_token(&self) -> Result<SecretString> {
         let config = OAuthConfig {
             client_id: self.credential.client_id.clone(),
             client_secret: Some(self.credential.client_secret.clone()),
@@ -75,7 +75,7 @@ pub struct NativeGmailClient {
     client: reqwest::Client,
     base_url: Url,
     tokens: Arc<dyn AccessTokenProvider>,
-    access_token: tokio::sync::OnceCell<Secret<String>>,
+    access_token: tokio::sync::OnceCell<SecretString>,
     request_timeout: Duration,
 }
 
@@ -241,8 +241,8 @@ mod tests {
 
     #[async_trait]
     impl AccessTokenProvider for FixedToken {
-        async fn access_token(&self) -> Result<Secret<String>> {
-            Ok(Secret::new("token".to_owned()))
+        async fn access_token(&self) -> Result<SecretString> {
+            Ok(SecretString::from("token".to_owned()))
         }
     }
 
@@ -250,9 +250,9 @@ mod tests {
 
     #[async_trait]
     impl AccessTokenProvider for CountingToken {
-        async fn access_token(&self) -> Result<Secret<String>> {
+        async fn access_token(&self) -> Result<SecretString> {
             self.0.fetch_add(1, Ordering::Relaxed);
-            Ok(Secret::new("token".to_owned()))
+            Ok(SecretString::from("token".to_owned()))
         }
     }
 

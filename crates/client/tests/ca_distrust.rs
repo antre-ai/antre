@@ -53,7 +53,7 @@ fn distrusted_ca_keys_rejected_even_when_resigned_as_leaves() {
     let good_key = KeyPair::generate_for(&rcgen::PKCS_ECDSA_P384_SHA384).unwrap();
     let good_leaf = leaf_params
         .clone()
-        .signed_by(&good_key, &ca, &ca_key)
+        .signed_by(&good_key, &rcgen::Issuer::from_params(&ca_params, &ca_key))
         .unwrap();
     verifier
         .verify_server_cert(good_leaf.der(), &[], &server_name, &[], now)
@@ -64,7 +64,7 @@ fn distrusted_ca_keys_rejected_even_when_resigned_as_leaves() {
         SubjectPublicKeyInfoDer::pem_slice_iter(include_bytes!("fixtures/distrusted_ca_keys.pem"))
     {
         let key = key.unwrap();
-        let hash = format!("{:x}", Sha256::digest(key.as_ref()));
+        let hash = hex::encode(Sha256::digest(key.as_ref()));
         assert!(DISTRUSTED_SPKI_HASHES.contains(&hash.as_str()));
         assert!(seen.insert(hash.clone()), "duplicate fixture key: {hash}");
         let public_key = rcgen::SubjectPublicKeyInfo::from_der(key.as_ref()).unwrap();
@@ -75,7 +75,10 @@ fn distrusted_ca_keys_rejected_even_when_resigned_as_leaves() {
         // No private key belonging to a distrusted CA is needed or included.
         let leaf = leaf_params
             .clone()
-            .signed_by(&public_key, &ca, &ca_key)
+            .signed_by(
+                &public_key,
+                &rcgen::Issuer::from_params(&ca_params, &ca_key),
+            )
             .unwrap();
         let error = verifier
             .verify_server_cert(leaf.der(), &[], &server_name, &[], now)

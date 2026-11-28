@@ -57,6 +57,7 @@ globset              = { optional = true, workspace = true }
 grep-matcher         = { optional = true, workspace = true }
 grep-regex           = { optional = true, workspace = true }
 grep-searcher        = { optional = true, workspace = true }
+hex                  = { workspace = true }
 html2text            = { workspace = true }
 ignore               = { optional = true, workspace = true }
 image                = { workspace = true }

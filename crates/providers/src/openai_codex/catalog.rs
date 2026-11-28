@@ -2,7 +2,7 @@ use std::{collections::HashSet, sync::mpsc, time::Duration};
 
 use {
     antre_oauth::TokenStore,
-    secrecy::{ExposeSecret, Secret},
+    secrecy::{ExposeSecret, SecretString},
     tracing::{debug, info, warn},
 };
 
@@ -45,9 +45,9 @@ pub(super) fn parse_codex_cli_tokens(data: &str) -> Option<antre_oauth::OAuthTok
         .and_then(|v| v.as_str())
         .map(|s| s.to_string());
     Some(antre_oauth::OAuthTokens {
-        access_token: Secret::new(access_token),
-        refresh_token: refresh_token.map(Secret::new),
-        id_token: id_token.map(Secret::new),
+        access_token: SecretString::from(access_token),
+        refresh_token: refresh_token.map(SecretString::from),
+        id_token: id_token.map(SecretString::from),
         account_id,
         expires_at: None,
     })
@@ -321,7 +321,7 @@ fn load_access_token_and_account_id() -> anyhow::Result<(String, String)> {
             anyhow::anyhow!("openai-codex tokens not found")
         })?;
 
-    let access_token = tokens.access_token.expose_secret().clone();
+    let access_token = tokens.access_token.expose_secret().to_owned();
     let account_id = OpenAiCodexProvider::resolve_account_id(&tokens)?;
     Ok((access_token, account_id))
 }

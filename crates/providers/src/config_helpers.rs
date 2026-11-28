@@ -12,17 +12,17 @@ pub(crate) fn env_value(env_overrides: &HashMap<String, String>, key: &str) -> O
 }
 
 /// Resolve an API key from config (Secret) or environment variable,
-/// keeping the value wrapped in `Secret<String>` to avoid leaking it.
+/// keeping the value wrapped in `SecretString` to avoid leaking it.
 pub(crate) fn resolve_api_key(
     config: &ProvidersConfig,
     provider: &str,
     env_key: &str,
     env_overrides: &HashMap<String, String>,
-) -> Option<secrecy::Secret<String>> {
+) -> Option<secrecy::SecretString> {
     config
         .get(provider)
         .and_then(|e| e.api_key.clone())
-        .or_else(|| env_value(env_overrides, env_key).map(secrecy::Secret::new))
+        .or_else(|| env_value(env_overrides, env_key).map(secrecy::SecretString::from))
         .or_else(|| antre_config::generic_provider_api_key_from_env(provider, env_overrides))
         .filter(|s| !s.expose_secret().is_empty())
 }
@@ -124,7 +124,7 @@ pub(crate) fn resolve_anthropic_auth(
         .filter(|token| !token.is_empty())
         .and_then(|token| {
             gate(crate::anthropic::AnthropicAuth::setup_token(
-                secrecy::Secret::new(token),
+                secrecy::SecretString::from(token),
             ))
         })
     {
@@ -207,7 +207,7 @@ pub(crate) fn provider_headers(
 /// `Authorization` header is sent.
 pub(crate) fn custom_openai_endpoint(
     entry: &antre_config::schema::ProviderEntry,
-) -> Option<(secrecy::Secret<String>, String)> {
+) -> Option<(secrecy::SecretString, String)> {
     let base_url = entry
         .base_url
         .as_ref()
@@ -216,7 +216,7 @@ pub(crate) fn custom_openai_endpoint(
     let key = entry
         .api_key
         .clone()
-        .unwrap_or_else(|| secrecy::Secret::new(String::new()));
+        .unwrap_or_else(|| secrecy::SecretString::from(String::new()));
     Some((key, base_url))
 }
 
@@ -318,8 +318,8 @@ mod tests {
         setup_token: Option<&str>,
     ) -> antre_config::schema::ProviderEntry {
         antre_config::schema::ProviderEntry {
-            api_key: api_key.map(|key| secrecy::Secret::new(key.to_string())),
-            setup_token: setup_token.map(|token| secrecy::Secret::new(token.to_string())),
+            api_key: api_key.map(|key| secrecy::SecretString::from(key.to_string())),
+            setup_token: setup_token.map(|token| secrecy::SecretString::from(token.to_string())),
             ..Default::default()
         }
     }

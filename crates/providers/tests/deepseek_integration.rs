@@ -16,7 +16,7 @@ use std::{
 use {
     antre_agents::model::{ChatMessage, LlmProvider, ReasoningEffort, StreamEvent, ToolCall},
     futures::StreamExt,
-    secrecy::{ExposeSecret, Secret},
+    secrecy::{ExposeSecret, SecretString},
 };
 
 const BASE_URL: &str = "https://api.deepseek.com";
@@ -32,8 +32,8 @@ const KNOWN_MODELS: &[&str] = &[
     "deepseek-reasoner",
 ];
 
-fn api_key() -> Secret<String> {
-    Secret::new(
+fn api_key() -> SecretString {
+    SecretString::from(
         std::env::var("DEEPSEEK_API_KEY")
             .expect("DEEPSEEK_API_KEY must be set for integration tests"),
     )

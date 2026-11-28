@@ -13,7 +13,7 @@ use crate::embeddings::EmbeddingProvider;
 
 pub struct OpenAiEmbeddingProvider {
     client: reqwest::Client,
-    api_key: secrecy::Secret<String>,
+    api_key: secrecy::SecretString,
     base_url: String,
     model: String,
     dims: usize,
@@ -26,7 +26,7 @@ fn compute_provider_key(base_url: &str, model: &str) -> String {
     hasher.update(base_url.as_bytes());
     hasher.update(b":");
     hasher.update(model.as_bytes());
-    format!("{:x}", hasher.finalize())[..16].to_string()
+    hex::encode(hasher.finalize())[..16].to_string()
 }
 
 fn normalize_base_url(url: &str) -> String {
@@ -61,7 +61,7 @@ impl OpenAiEmbeddingProvider {
         let provider_key = compute_provider_key(&base_url, &model);
         Self {
             client: reqwest::Client::new(),
-            api_key: secrecy::Secret::new(api_key),
+            api_key: secrecy::SecretString::from(api_key),
             base_url,
             model,
             dims: 1536,

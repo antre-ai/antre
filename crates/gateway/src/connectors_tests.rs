@@ -3,7 +3,7 @@
 use {
     super::*,
     antre_connectors::ProjectionConfig,
-    secrecy::{ExposeSecret, Secret},
+    secrecy::{ExposeSecret, SecretString},
     uuid::Uuid,
 };
 
@@ -21,7 +21,7 @@ fn configured_caldav(
     accounts.insert(name.to_owned(), antre_config::CalDavAccountConfig {
         url: url.map(str::to_owned),
         username: Some(username.to_owned()),
-        password: Some(Secret::new(password.to_owned())),
+        password: Some(SecretString::from(password.to_owned())),
         provider: provider.map(str::to_owned),
         timeout_seconds: 45,
     });
@@ -61,7 +61,7 @@ fn create_request() -> AccountCreateRequest {
         name: "Calendar".to_owned(),
         server_url: "https://calendar.example.com".to_owned(),
         username: "user@example.com".to_owned(),
-        password: Secret::new(test_password()),
+        password: SecretString::from(test_password()),
         timeout_seconds: 30,
         allow_insecure_http: false,
         allow_private_network: false,
@@ -102,7 +102,7 @@ fn observation(
 async fn account_views_redact_password_and_redacted_updates_preserve_it() {
     let (_temp, manager) = manager().await;
     let request = create_request();
-    let password = request.password.expose_secret().clone();
+    let password = request.password.expose_secret().to_owned();
     let created = manager.add_account(request).await.unwrap();
     assert!(created.has_password);
     let serialized = serde_json::to_string(&created).unwrap();
@@ -114,7 +114,7 @@ async fn account_views_redact_password_and_redacted_updates_preserve_it() {
             name: "Work calendar".to_owned(),
             server_url: created.server_url.clone(),
             username: created.username.clone(),
-            password: Some(Secret::new(REDACTED_PASSWORD.to_owned())),
+            password: Some(SecretString::from(REDACTED_PASSWORD.to_owned())),
             timeout_seconds: created.timeout_seconds,
             allow_insecure_http: created.allow_insecure_http,
             allow_private_network: created.allow_private_network,
@@ -265,7 +265,7 @@ async fn configured_caldav_accounts_import_once_and_reconcile_changes() {
     let legacy = config.accounts.get_mut("work").unwrap();
     legacy.username = Some("calendar-user@example.com".to_owned());
     let rotated_password = test_password();
-    legacy.password = Some(Secret::new(rotated_password.clone()));
+    legacy.password = Some(SecretString::from(rotated_password.clone()));
     let updated = manager
         .reconcile_configured_caldav_accounts(&config)
         .await
@@ -329,7 +329,7 @@ async fn configured_caldav_accounts_import_once_and_reconcile_changes() {
 async fn configured_caldav_adopts_one_matching_manual_account() {
     let (_temp, manager) = manager().await;
     let request = create_request();
-    let password = request.password.expose_secret().clone();
+    let password = request.password.expose_secret().to_owned();
     let manual = manager.add_account(request).await.unwrap();
     let config = configured_caldav(
         "work",
@@ -358,10 +358,10 @@ async fn configured_caldav_adopts_one_matching_manual_account() {
 async fn configured_caldav_does_not_guess_between_duplicate_manual_accounts() {
     let (_temp, manager) = manager().await;
     let request = create_request();
-    let password = request.password.expose_secret().clone();
+    let password = request.password.expose_secret().to_owned();
     manager.add_account(request).await.unwrap();
     let mut duplicate = create_request();
-    duplicate.password = Secret::new(password.clone());
+    duplicate.password = SecretString::from(password.clone());
     duplicate.name = "Duplicate".to_owned();
     manager.add_account(duplicate).await.unwrap();
     let config = configured_caldav(
@@ -551,7 +551,7 @@ async fn email_accounts_and_datasets_keep_provider_owned_configs() {
             name: "Primary Gmail".to_owned(),
             server_url: String::new(),
             username: String::new(),
-            password: Secret::new(String::new()),
+            password: SecretString::from(String::new()),
             channel_type: None,
             channel_account_id: None,
             himalaya_account_name: None,
@@ -593,7 +593,7 @@ async fn email_accounts_and_datasets_keep_provider_owned_configs() {
             name: "Archive mail".to_owned(),
             server_url: String::new(),
             username: String::new(),
-            password: Secret::new(String::new()),
+            password: SecretString::from(String::new()),
             channel_type: None,
             channel_account_id: None,
             himalaya_account_name: Some("archive".to_owned()),
@@ -1314,7 +1314,7 @@ async fn sealed_vault_preserves_encrypted_password_on_redacted_update() {
             name: created.name,
             server_url: created.server_url,
             username: created.username,
-            password: Some(Secret::new(REDACTED_PASSWORD.to_owned())),
+            password: Some(SecretString::from(REDACTED_PASSWORD.to_owned())),
             timeout_seconds: created.timeout_seconds,
             allow_insecure_http: created.allow_insecure_http,
             allow_private_network: created.allow_private_network,

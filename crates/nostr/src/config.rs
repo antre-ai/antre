@@ -7,7 +7,7 @@ use {
     },
     antre_common::secret_serde,
     nostr_sdk::prelude::PublicKey,
-    secrecy::Secret,
+    secrecy::SecretString,
     serde::{Deserialize, Serialize, ser::SerializeStruct},
 };
 
@@ -40,7 +40,7 @@ pub struct NostrProfile {
 pub struct NostrAccountConfig {
     /// Secret key in `nsec1...` (bech32) or 64-char hex format.
     #[serde(serialize_with = "secret_serde::serialize_secret")]
-    pub secret_key: Secret<String>,
+    pub secret_key: SecretString,
 
     /// Relay WebSocket URLs (e.g. `wss://relay.damus.io`).
     pub relays: Vec<String>,
@@ -110,7 +110,7 @@ pub struct NostrAccountConfig {
 impl Default for NostrAccountConfig {
     fn default() -> Self {
         Self {
-            secret_key: Secret::new(String::new()),
+            secret_key: SecretString::from(String::new()),
             relays: default_relays(),
             dm_policy: DmPolicy::Allowlist,
             allowed_pubkeys: Vec::new(),
@@ -256,7 +256,7 @@ impl ChannelConfigView for NostrAccountConfig {
 
 #[cfg(test)]
 mod tests {
-    use secrecy::Secret;
+    use secrecy::SecretString;
 
     use super::*;
 
@@ -273,7 +273,7 @@ mod tests {
     #[test]
     fn redacted_config_hides_secret() {
         let cfg = NostrAccountConfig {
-            secret_key: Secret::new("nsec1test".into()),
+            secret_key: SecretString::from("nsec1test"),
             ..Default::default()
         };
         let json = serde_json::to_value(RedactedConfig(&cfg));
@@ -286,7 +286,7 @@ mod tests {
     #[test]
     fn round_trip_json() {
         let cfg = NostrAccountConfig {
-            secret_key: Secret::new("deadbeef".repeat(8)),
+            secret_key: SecretString::from("deadbeef".repeat(8)),
             relays: vec!["wss://test.relay".into()],
             dm_policy: DmPolicy::Open,
             allowed_pubkeys: vec!["npub1test".into()],
@@ -385,7 +385,7 @@ mod tests {
     #[test]
     fn groups_round_trip_json() {
         let cfg = NostrAccountConfig {
-            secret_key: Secret::new("deadbeef".repeat(8)),
+            secret_key: SecretString::from("deadbeef".repeat(8)),
             groups: vec!["buzz-general".into()],
             group_mention_mode: MentionMode::Always,
             ..Default::default()

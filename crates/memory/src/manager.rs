@@ -600,7 +600,7 @@ const CACHE_MAX_ROWS: usize = 50_000;
 fn sha256_hex(data: &str) -> String {
     let mut hasher = Sha256::new();
     hasher.update(data.as_bytes());
-    format!("{:x}", hasher.finalize())
+    hex::encode(hasher.finalize())
 }
 
 fn chrono_now() -> String {

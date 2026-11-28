@@ -14,7 +14,7 @@ use {
     antre_agents::model::{ChatMessage, CompletionResponse, LlmProvider, StreamEvent, ToolCall},
     antre_providers::openai::OpenAiProvider,
     futures::StreamExt,
-    secrecy::{ExposeSecret, Secret},
+    secrecy::{ExposeSecret, SecretString},
 };
 
 const MOONSHOT_BASE_URL: &str = "https://api.moonshot.ai/v1";
@@ -31,10 +31,10 @@ const KNOWN_MODELS: &[&str] = &[
 
 const TRANSIENT_RETRY_DELAYS: [u64; 3] = [5, 15, 30];
 
-fn api_key() -> Secret<String> {
+fn api_key() -> SecretString {
     let key = std::env::var("MOONSHOT_API_KEY")
         .expect("MOONSHOT_API_KEY must be set for integration tests");
-    Secret::new(key)
+    SecretString::from(key)
 }
 
 fn make_provider(model: &str) -> OpenAiProvider {

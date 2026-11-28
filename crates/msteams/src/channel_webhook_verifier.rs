@@ -13,7 +13,7 @@ use {
     },
     bytes::Bytes,
     http::HeaderMap,
-    secrecy::{ExposeSecret, Secret},
+    secrecy::{ExposeSecret, SecretString},
     subtle::ConstantTimeEq,
 };
 
@@ -23,12 +23,12 @@ use {
 /// and places it in the `x-antre-webhook-secret` header before calling this
 /// verifier.
 pub struct TeamsChannelWebhookVerifier {
-    webhook_secret: Option<Secret<String>>,
+    webhook_secret: Option<SecretString>,
     require_secret: bool,
 }
 
 impl TeamsChannelWebhookVerifier {
-    pub fn new(webhook_secret: Option<Secret<String>>, require_secret: bool) -> Self {
+    pub fn new(webhook_secret: Option<SecretString>, require_secret: bool) -> Self {
         Self {
             webhook_secret,
             require_secret,
@@ -96,7 +96,7 @@ mod tests {
     #[test]
     fn valid_secret_passes() {
         let verifier =
-            TeamsChannelWebhookVerifier::new(Some(Secret::new("my-secret".into())), true);
+            TeamsChannelWebhookVerifier::new(Some(SecretString::from("my-secret")), true);
         let body = br#"{"id":"act-123","type":"message","text":"hello"}"#;
         let headers = headers_with_secret("my-secret");
 
@@ -111,7 +111,7 @@ mod tests {
     #[test]
     fn wrong_secret_rejects() {
         let verifier =
-            TeamsChannelWebhookVerifier::new(Some(Secret::new("correct-secret".into())), true);
+            TeamsChannelWebhookVerifier::new(Some(SecretString::from("correct-secret")), true);
         let headers = headers_with_secret("wrong-secret");
 
         let result = verifier.verify(&headers, b"{}");
@@ -124,7 +124,7 @@ mod tests {
     #[test]
     fn missing_secret_header_rejects() {
         let verifier =
-            TeamsChannelWebhookVerifier::new(Some(Secret::new("my-secret".into())), true);
+            TeamsChannelWebhookVerifier::new(Some(SecretString::from("my-secret")), true);
         let headers = HeaderMap::new();
 
         let result = verifier.verify(&headers, b"{}");
@@ -161,7 +161,8 @@ mod tests {
 
     #[test]
     fn empty_secret_configured_and_not_required_passes() {
-        let verifier = TeamsChannelWebhookVerifier::new(Some(Secret::new(String::new())), false);
+        let verifier =
+            TeamsChannelWebhookVerifier::new(Some(SecretString::from(String::new())), false);
         let headers = HeaderMap::new();
 
         let result = verifier.verify(&headers, b"{}");
@@ -188,14 +189,14 @@ mod tests {
     #[test]
     fn contract_rejects_empty_signature() {
         // With require_secret=true, missing headers → BadSignature.
-        let verifier = TeamsChannelWebhookVerifier::new(Some(Secret::new("secret".into())), true);
+        let verifier = TeamsChannelWebhookVerifier::new(Some(SecretString::from("secret")), true);
         antre_channels::contract::channel_webhook_verifier_rejects_empty_signature(&verifier);
     }
 
     #[test]
     fn contract_rejects_bad_signature() {
         let verifier =
-            TeamsChannelWebhookVerifier::new(Some(Secret::new("correct-secret".into())), true);
+            TeamsChannelWebhookVerifier::new(Some(SecretString::from("correct-secret")), true);
         let headers = headers_with_secret("wrong-secret");
         antre_channels::contract::channel_webhook_verifier_rejects_bad_signature(
             &verifier, &headers,

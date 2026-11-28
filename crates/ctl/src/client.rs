@@ -24,7 +24,7 @@ impl CtlClient {
             platform: "cli".into(),
             ..ClientIdentity::new("antre-ctl", env!("CARGO_PKG_VERSION"))
         })
-        .with_api_key((!api_key.is_empty()).then(|| SecretString::new(api_key.into())));
+        .with_api_key((!api_key.is_empty()).then(|| SecretString::from(api_key)));
         options.request_timeout = Duration::from_secs(120);
         let connection = Connection::connect(&options).await?;
         Ok(Self { connection })

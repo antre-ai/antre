@@ -1,7 +1,7 @@
 use {
     super::{delivery::install_delivery, feedback::install_feedback},
     anyhow::Context as _,
-    secrecy::Secret,
+    secrecy::SecretString,
     std::{
         path::PathBuf,
         sync::{Arc, atomic::Ordering},
@@ -490,7 +490,7 @@ pub(super) async fn complete_startup(
                 .unwrap_or_else(|_| auth::generate_setup_code());
             {
                 let mut inner = state.inner.write().await;
-                inner.setup_code = Some(Secret::new(code.clone()));
+                inner.setup_code = Some(SecretString::from(code.clone()));
                 inner.setup_code_created_at = Some(std::time::Instant::now());
             }
             Some(code)
@@ -564,7 +564,7 @@ pub(super) async fn complete_startup(
             Arc::new(CredentialEnvVarProvider {
                 store: Arc::clone(&credential_store),
                 gateway_url: sandbox_gateway_url,
-                sandbox_api_key: sandbox_api_key.map(Secret::new),
+                sandbox_api_key: sandbox_api_key.map(SecretString::from),
             });
         let eq = cron_service.events_queue().clone();
         let cs = Arc::clone(&cron_service);
@@ -691,7 +691,7 @@ pub(super) async fn complete_startup(
                 .search
                 .api_key
                 .as_ref()
-                .map(|s| s.expose_secret().clone())
+                .map(|s| s.expose_secret().to_owned())
                 .or_else(|| env_value_with_overrides(&runtime_env_overrides, "BRAVE_API_KEY"))
                 .filter(|k| !k.trim().is_empty());
             if let Err(e) = antre_tools::wasm_tool_runner::register_wasm_tools(

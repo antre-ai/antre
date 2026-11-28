@@ -322,7 +322,7 @@ mod tests {
         super::*,
         crate::{otp::OtpState, outbound::TelegramOutbound, state::AccountState},
         antre_channels::gating::DmPolicy,
-        secrecy::{ExposeSecret, Secret},
+        secrecy::{ExposeSecret, SecretString},
         tokio_util::sync::CancellationToken,
     };
 
@@ -333,7 +333,7 @@ mod tests {
             bot_username: Some("test_bot".into()),
             account_id: "test".into(),
             config: TelegramAccountConfig {
-                token: Secret::new("test:fake_token_for_unit_tests".into()),
+                token: SecretString::from("test:fake_token_for_unit_tests"),
                 ..Default::default()
             },
             outbound: Arc::new(TelegramOutbound {

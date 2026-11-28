@@ -52,7 +52,7 @@ impl OpenAiCodexImageProvider {
         }
 
         let tokens = self.auth.get_valid_tokens().await?;
-        let token = tokens.access_token.expose_secret().clone();
+        let token = tokens.access_token.expose_secret().to_owned();
         let account_id = OpenAiCodexProvider::resolve_account_id(&tokens)?;
         let orchestrator = match crate::openai_codex::fetch_models_with_token(
             token.clone(),

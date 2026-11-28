@@ -565,7 +565,7 @@ fn access_token_session(
             device_id: device_id.into(),
         },
         tokens: matrix_sdk::SessionTokens {
-            access_token: config.access_token.expose_secret().clone(),
+            access_token: config.access_token.expose_secret().to_owned(),
             refresh_token: None,
         },
     }
@@ -649,7 +649,7 @@ async fn login_with_password(
 
 #[cfg(test)]
 mod tests {
-    use {super::*, secrecy::Secret};
+    use {super::*, secrecy::SecretString};
 
     fn config() -> MatrixAccountConfig {
         MatrixAccountConfig {
@@ -661,8 +661,8 @@ mod tests {
     #[test]
     fn access_token_auth_is_preferred_when_both_credentials_exist() {
         let cfg = MatrixAccountConfig {
-            access_token: Secret::new("syt_test".into()),
-            password: Some(Secret::new("wordpass".into())),
+            access_token: SecretString::from("syt_test"),
+            password: Some(SecretString::from("wordpass")),
             user_id: Some("@bot:example.com".into()),
             ..config()
         };
@@ -673,7 +673,7 @@ mod tests {
     #[test]
     fn password_auth_is_used_when_token_is_missing() {
         let cfg = MatrixAccountConfig {
-            password: Some(Secret::new("wordpass".into())),
+            password: Some(SecretString::from("wordpass")),
             user_id: Some("@bot:example.com".into()),
             ..config()
         };
@@ -684,7 +684,7 @@ mod tests {
     #[test]
     fn password_auth_requires_user_id() {
         let cfg = MatrixAccountConfig {
-            password: Some(Secret::new("wordpass".into())),
+            password: Some(SecretString::from("wordpass")),
             ..config()
         };
 
@@ -707,7 +707,7 @@ mod tests {
     #[test]
     fn access_token_session_uses_authenticated_user_and_device_identity() {
         let cfg = MatrixAccountConfig {
-            access_token: Secret::new("syt_test".into()),
+            access_token: SecretString::from("syt_test"),
             user_id: Some("@wrong:example.com".into()),
             device_id: Some("WRONG".into()),
             ..config()
@@ -729,7 +729,7 @@ mod tests {
     #[test]
     fn access_token_session_falls_back_to_stable_device_id_when_whoami_omits_it() {
         let cfg = MatrixAccountConfig {
-            access_token: Secret::new("syt_test".into()),
+            access_token: SecretString::from("syt_test"),
             ..config()
         };
         let actual_user_id = "@bot:example.com"
@@ -792,7 +792,7 @@ mod tests {
     #[test]
     fn stale_store_mismatch_triggers_rebuild_for_password_auth() {
         let cfg = MatrixAccountConfig {
-            password: Some(Secret::new("wordpass".into())),
+            password: Some(SecretString::from("wordpass")),
             user_id: Some("@bot:example.com".into()),
             ..config()
         };
@@ -809,12 +809,12 @@ mod tests {
     #[test]
     fn unrelated_auth_failures_do_not_reset_the_store() {
         let password_cfg = MatrixAccountConfig {
-            password: Some(Secret::new("wordpass".into())),
+            password: Some(SecretString::from("wordpass")),
             user_id: Some("@bot:example.com".into()),
             ..config()
         };
         let access_token_cfg = MatrixAccountConfig {
-            access_token: Secret::new("token".into()),
+            access_token: SecretString::from("token"),
             ..config()
         };
         let wrong_error = ChannelError::external(
@@ -876,13 +876,13 @@ mod tests {
     fn backward_compat_auto_detection_ignores_absent_auth_mode() {
         // No auth_mode field — should auto-detect from credentials.
         let token_cfg = MatrixAccountConfig {
-            access_token: Secret::new("syt_test".into()),
+            access_token: SecretString::from("syt_test"),
             ..config()
         };
         assert!(matches!(auth_mode(&token_cfg), Ok(AuthMode::AccessToken)));
 
         let password_cfg = MatrixAccountConfig {
-            password: Some(Secret::new("wordpass".into())),
+            password: Some(SecretString::from("wordpass")),
             user_id: Some("@bot:example.com".into()),
             ..config()
         };

@@ -321,7 +321,7 @@ async fn read_pipe_task(
 }
 
 fn write_temp_ssh_private_key(
-    private_key: &secrecy::Secret<String>,
+    private_key: &secrecy::SecretString,
 ) -> anyhow::Result<tempfile::NamedTempFile> {
     let mut file = tempfile::NamedTempFile::new()?;
     #[cfg(unix)]

@@ -12,7 +12,7 @@ use {
     antre_agents::model::{ChatMessage, LlmProvider, StreamEvent, ToolCall},
     antre_providers::{openai::OpenAiProvider, openai_compat::to_openai_tools},
     futures::StreamExt,
-    secrecy::{ExposeSecret, Secret},
+    secrecy::{ExposeSecret, SecretString},
 };
 
 const BASE_URL: &str = "https://openrouter.ai/api/v1";
@@ -20,8 +20,8 @@ const BASE_URL: &str = "https://openrouter.ai/api/v1";
 /// are discovered via API.
 const TEST_MODEL: &str = "openai/gpt-4o-mini";
 
-fn api_key() -> Secret<String> {
-    Secret::new(
+fn api_key() -> SecretString {
+    SecretString::from(
         std::env::var("OPENROUTER_API_KEY")
             .expect("OPENROUTER_API_KEY must be set for integration tests"),
     )

@@ -168,6 +168,8 @@ impl WhatsAppRenderer {
             | Tag::DefinitionList
             | Tag::DefinitionListTitle
             | Tag::DefinitionListDefinition
+            | Tag::Superscript
+            | Tag::Subscript
             | Tag::MetadataBlock(_) => {},
         }
     }
@@ -241,6 +243,8 @@ impl WhatsAppRenderer {
             | TagEnd::DefinitionList
             | TagEnd::DefinitionListTitle
             | TagEnd::DefinitionListDefinition
+            | TagEnd::Superscript
+            | TagEnd::Subscript
             | TagEnd::MetadataBlock(_) => {},
         }
     }

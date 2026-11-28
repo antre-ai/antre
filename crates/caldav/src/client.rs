@@ -12,7 +12,7 @@ use std::{
 use {
     async_trait::async_trait,
     hyper_util::client::legacy::connect::{HttpConnector, dns::Name},
-    secrecy::{ExposeSecret, Secret},
+    secrecy::{ExposeSecret, SecretString},
     tower_service::Service,
 };
 
@@ -151,11 +151,7 @@ impl LibDavCalDavClient {
     /// Connect to a CalDAV server.
     ///
     /// Uses service discovery to locate the CalDAV context path.
-    pub async fn connect(
-        base_url: &str,
-        username: &str,
-        password: &Secret<String>,
-    ) -> Result<Self> {
+    pub async fn connect(base_url: &str, username: &str, password: &SecretString) -> Result<Self> {
         Self::connect_with_options(
             base_url,
             username,
@@ -169,7 +165,7 @@ impl LibDavCalDavClient {
     pub async fn connect_with_options(
         base_url: &str,
         username: &str,
-        password: &Secret<String>,
+        password: &SecretString,
         options: CalDavConnectionOptions,
     ) -> Result<Self> {
         Self::connect_inner(base_url, username, password, options, true, None).await
@@ -179,7 +175,7 @@ impl LibDavCalDavClient {
     pub async fn connect_direct(
         base_url: &str,
         username: &str,
-        password: &Secret<String>,
+        password: &SecretString,
     ) -> Result<Self> {
         Self::connect_direct_with_options(
             base_url,
@@ -194,7 +190,7 @@ impl LibDavCalDavClient {
     pub async fn connect_direct_with_options(
         base_url: &str,
         username: &str,
-        password: &Secret<String>,
+        password: &SecretString,
         options: CalDavConnectionOptions,
     ) -> Result<Self> {
         Self::connect_inner(base_url, username, password, options, false, None).await
@@ -204,7 +200,7 @@ impl LibDavCalDavClient {
     pub async fn connect_direct_to_addresses_with_options(
         base_url: &str,
         username: &str,
-        password: &Secret<String>,
+        password: &SecretString,
         options: CalDavConnectionOptions,
         addresses: Vec<SocketAddr>,
     ) -> Result<Self> {
@@ -222,7 +218,7 @@ impl LibDavCalDavClient {
     async fn connect_inner(
         base_url: &str,
         username: &str,
-        password: &Secret<String>,
+        password: &SecretString,
         options: CalDavConnectionOptions,
         use_service_discovery: bool,
         addresses: Option<Vec<SocketAddr>>,
@@ -305,8 +301,9 @@ impl LibDavCalDavClient {
                 let response = self
                     .protocol(
                         "find calendar home set",
-                        self.inner
-                            .request(libdav::caldav::FindCalendarHomeSet::new(&principal_uri)),
+                        self.inner.request(libdav::caldav::FindCalendarHomeSet::new(
+                            principal_uri.path(),
+                        )),
                     )
                     .await?;
                 if response.home_sets.is_empty() {
@@ -332,9 +329,15 @@ fn build_time_range_query<'a>(
     start: &'a str,
     end: &'a str,
 ) -> Result<libdav::caldav::ListCalendarResources<'a>> {
-    libdav::caldav::ListCalendarResources::new(calendar_href)
-        .with_component_and_time_range("VEVENT", Some(start), Some(end))
-        .map_err(|e| Error::Validation(format!("invalid time-range filter: {e}")))
+    let invalid = |e: libdav::caldav::InvalidTimestamp| {
+        Error::Validation(format!("invalid time-range filter: {e}"))
+    };
+    let range = libdav::caldav::TimeRange::Between(
+        start.parse().map_err(invalid)?,
+        end.parse().map_err(invalid)?,
+    );
+    Ok(libdav::caldav::ListCalendarResources::new(calendar_href)
+        .with_component_and_time_range(libdav::caldav::CalendarComponent::VEvent, range))
 }
 
 struct GetExpandedCalendarResources<'a> {
@@ -360,9 +363,10 @@ impl libdav::requests::DavRequest for GetExpandedCalendarResources<'_> {
 
     fn prepare_request(
         &self,
-    ) -> std::result::Result<libdav::requests::PreparedRequest, http::Error> {
-        let mut request = self.inner.prepare_request()?;
-        request.body = request.body.replacen(
+        base_url: http::Uri,
+    ) -> std::result::Result<http::Request<String>, http::Error> {
+        let (parts, body) = self.inner.prepare_request(base_url)?.into_parts();
+        let body = body.replacen(
             "<C:calendar-data/>",
             &format!(
                 r#"<C:calendar-data><C:expand start="{}" end="{}"/></C:calendar-data>"#,
@@ -370,7 +374,7 @@ impl libdav::requests::DavRequest for GetExpandedCalendarResources<'_> {
             ),
             1,
         );
-        Ok(request)
+        Ok(http::Request::from_parts(parts, body))
     }
 
     fn parse_response(
@@ -449,7 +453,7 @@ impl CalDavClient for LibDavCalDavClient {
                 .protocol(
                     "find calendars",
                     self.inner
-                        .request(libdav::caldav::FindCalendars::new(home_url)),
+                        .request(libdav::caldav::FindCalendars::new(home_url.path())),
                 )
                 .await?;
 
@@ -590,10 +594,7 @@ impl CalDavClient for LibDavCalDavClient {
         calendar_href: &str,
     ) -> Result<Vec<CalendarResourceMetadata>> {
         let request = libdav::caldav::ListCalendarResources::new(calendar_href)
-            .with_component("VEVENT")
-            .map_err(|error| {
-                Error::Protocol(format!("failed to create VEVENT resource query: {error}"))
-            })?;
+            .with_component(libdav::caldav::CalendarComponent::VEvent);
         let response = self
             .protocol("list VEVENT resources", self.inner.request(request))
             .await?;
@@ -704,11 +705,7 @@ async fn list_user_addresses_for<C>(
     request_timeout: Duration,
 ) -> Result<Vec<String>>
 where
-    C: Service<http::Request<String>, Response = http::Response<hyper::body::Incoming>>
-        + Send
-        + Sync
-        + 'static,
-    C::Error: std::error::Error + Send + Sync,
+    C: libdav::HttpClient,
 {
     let principal = tokio::time::timeout(request_timeout, client.find_current_user_principal())
         .await
@@ -809,13 +806,15 @@ mod tests {
         let query =
             build_time_range_query("/cal/personal/", "20260101T000000Z", "20260201T000000Z")
                 .unwrap();
-        let prepared = query.prepare_request().unwrap();
+        let prepared = query
+            .prepare_request(http::Uri::from_static("https://cal.example.test/"))
+            .unwrap();
 
         assert_eq!(
-            prepared.method,
+            *prepared.method(),
             http::Method::from_bytes(b"REPORT").unwrap()
         );
-        assert!(prepared.body.contains(concat!(
+        assert!(prepared.body().contains(concat!(
             r#"<C:comp-filter name="VCALENDAR">"#,
             r#"<C:comp-filter name="VEVENT">"#,
             r#"<C:time-range start="20260101T000000Z" end="20260201T000000Z"/>"#,
@@ -831,15 +830,17 @@ mod tests {
             "20260201T000000Z",
             "20260301T000000Z",
         );
-        let prepared = request.prepare_request().unwrap();
+        let prepared = request
+            .prepare_request(http::Uri::from_static("https://cal.example.test/"))
+            .unwrap();
 
-        assert!(prepared.body.contains(concat!(
+        assert!(prepared.body().contains(concat!(
             r#"<C:calendar-data><C:expand start="20260201T000000Z" "#,
             r#"end="20260301T000000Z"/></C:calendar-data>"#,
         )));
         assert!(
             prepared
-                .body
+                .body()
                 .contains("<D:href>/cal/personal/series.ics</D:href>")
         );
     }
@@ -897,11 +898,13 @@ END:VCALENDAR
         let start = crate::time_filter::to_ical_utc("2026-01-01T02:00:00+02:00").unwrap();
         let end = crate::time_filter::to_ical_utc("2026-02-01").unwrap();
         let query = build_time_range_query("/cal/personal/", &start, &end).unwrap();
-        let prepared = query.prepare_request().unwrap();
+        let prepared = query
+            .prepare_request(http::Uri::from_static("https://cal.example.test/"))
+            .unwrap();
 
         assert!(
             prepared
-                .body
+                .body()
                 .contains(r#"<C:time-range start="20260101T000000Z" end="20260201T000000Z"/>"#)
         );
     }

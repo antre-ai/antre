@@ -17,6 +17,8 @@ pub mod images_api;
 pub mod kimi_code;
 mod live_metadata;
 #[cfg(feature = "local-llm")]
+mod llama_text;
+#[cfg(feature = "local-llm")]
 pub mod local_gguf;
 #[cfg(feature = "local-llm")]
 pub mod local_llm;

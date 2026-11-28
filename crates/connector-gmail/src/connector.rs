@@ -217,7 +217,7 @@ fn message_item(message: GmailApiMessage, include_body: bool) -> Result<Connecto
         updated_at: None,
         body_json: serde_json::to_value(normalized)?,
         search_text,
-        content_hash: format!("{:x}", Sha256::digest(encoded)),
+        content_hash: hex::encode(Sha256::digest(encoded)),
     })
 }
 

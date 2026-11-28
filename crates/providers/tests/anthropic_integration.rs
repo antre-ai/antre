@@ -14,7 +14,7 @@ use {
     antre_agents::model::{ChatMessage, LlmProvider, StreamEvent, ToolCall},
     antre_providers::anthropic::AnthropicProvider,
     futures::StreamExt,
-    secrecy::{ExposeSecret, Secret},
+    secrecy::{ExposeSecret, SecretString},
 };
 
 const ANTHROPIC_BASE_URL: &str = "https://api.anthropic.com";
@@ -36,10 +36,10 @@ const KNOWN_MODELS: &[&str] = &[
     "claude-3-haiku-20240307",
 ];
 
-fn api_key() -> Secret<String> {
+fn api_key() -> SecretString {
     let key = std::env::var("ANTHROPIC_API_KEY")
         .expect("ANTHROPIC_API_KEY must be set for integration tests");
-    Secret::new(key)
+    SecretString::from(key)
 }
 
 fn make_provider(model: &str) -> AnthropicProvider {

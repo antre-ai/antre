@@ -8,7 +8,7 @@ use {
         response::IntoResponse,
         routing::{get, post},
     },
-    secrecy::Secret,
+    secrecy::SecretString,
     serde::Deserialize,
 };
 
@@ -134,7 +134,7 @@ async fn save_config_handler(
         updated.ngrok.authtoken = None;
     }
     if let Some(authtoken) = new_authtoken.as_ref() {
-        updated.ngrok.authtoken = Some(Secret::new(authtoken.clone()));
+        updated.ngrok.authtoken = Some(SecretString::from(authtoken.clone()));
     }
 
     if let Err(error) = antre_config::update_config(|config| {

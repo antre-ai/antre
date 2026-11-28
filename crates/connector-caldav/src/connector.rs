@@ -713,7 +713,7 @@ fn event_remote_id(calendar_href: &str, resource_href: &str) -> Result<String> {
 }
 
 fn content_hash(content: &[u8]) -> String {
-    format!("{:x}", Sha256::digest(content))
+    hex::encode(Sha256::digest(content))
 }
 
 fn record_operation(operation: &'static str, started: Instant, item_count: usize) {

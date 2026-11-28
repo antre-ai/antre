@@ -18,7 +18,7 @@ use {
         ruma::serde::Raw,
         store::RoomLoadSettings,
     },
-    secrecy::{ExposeSecret, Secret},
+    secrecy::{ExposeSecret, SecretString},
     serde::{Deserialize, Serialize},
     tracing::{debug, info, instrument, warn},
     url::Url,
@@ -43,13 +43,13 @@ struct PersistedOidcSession {
     user_id: String,
     device_id: String,
     #[serde(serialize_with = "secret_serde::serialize_secret")]
-    access_token: Secret<String>,
+    access_token: SecretString,
     #[serde(
         default,
         skip_serializing_if = "Option::is_none",
         serialize_with = "secret_serde::serialize_option_secret"
     )]
-    refresh_token: Option<Secret<String>>,
+    refresh_token: Option<SecretString>,
 }
 
 impl fmt::Debug for PersistedOidcSession {
@@ -102,8 +102,13 @@ async fn save_oidc_session(account_id: &str, session: &OAuthSession) -> ChannelR
         client_id: session.client_id.to_string(),
         user_id: session.user.meta.user_id.to_string(),
         device_id: session.user.meta.device_id.to_string(),
-        access_token: Secret::new(session.user.tokens.access_token.clone()),
-        refresh_token: session.user.tokens.refresh_token.clone().map(Secret::new),
+        access_token: SecretString::from(session.user.tokens.access_token.clone()),
+        refresh_token: session
+            .user
+            .tokens
+            .refresh_token
+            .clone()
+            .map(SecretString::from),
     };
     let json = serde_json::to_string_pretty(&persisted)
         .map_err(|error| ChannelError::external("matrix oidc serialize session", error))?;
@@ -462,10 +467,10 @@ pub(crate) async fn restore_oidc_session(
                 device_id,
             },
             tokens: matrix_sdk::authentication::SessionTokens {
-                access_token: persisted.access_token.expose_secret().clone(),
+                access_token: persisted.access_token.expose_secret().to_owned(),
                 refresh_token: persisted
                     .refresh_token
-                    .map(|secret| secret.expose_secret().clone()),
+                    .map(|secret| secret.expose_secret().to_owned()),
             },
         },
     };
@@ -534,7 +539,7 @@ mod tests {
             authentication::oauth::registration::{ApplicationType, OAuthGrantType},
             ruma::serde::Raw,
         },
-        secrecy::{ExposeSecret, Secret},
+        secrecy::{ExposeSecret, SecretString},
         url::Url,
     };
 
@@ -791,8 +796,8 @@ mod tests {
             client_id: "test-client".into(),
             user_id: "@bot:example.com".into(),
             device_id: "TESTDEVICE".into(),
-            access_token: Secret::new("super-secret-token".into()),
-            refresh_token: Some(Secret::new("super-secret-refresh".into())),
+            access_token: SecretString::from("super-secret-token"),
+            refresh_token: Some(SecretString::from("super-secret-refresh")),
         };
         let debug = format!("{session:?}");
         assert!(debug.contains("[REDACTED]"));
@@ -810,8 +815,8 @@ mod tests {
             client_id: "test-client-id".into(),
             user_id: "@bot:example.com".into(),
             device_id: "TESTDEVICE".into(),
-            access_token: Secret::new("test-access-token".into()),
-            refresh_token: Some(Secret::new("test-refresh-token".into())),
+            access_token: SecretString::from("test-access-token"),
+            refresh_token: Some(SecretString::from("test-refresh-token")),
         };
         let path = dir.path().join(format!("{account_id}-oidc-session.json"));
         let json = serde_json::to_string_pretty(&persisted)
@@ -829,10 +834,7 @@ mod tests {
         assert_eq!(loaded.device_id, "TESTDEVICE");
         assert_eq!(loaded.access_token.expose_secret(), "test-access-token");
         assert_eq!(
-            loaded
-                .refresh_token
-                .as_ref()
-                .map(|s| s.expose_secret().as_str()),
+            loaded.refresh_token.as_ref().map(|s| s.expose_secret()),
             Some("test-refresh-token")
         );
     }

@@ -28,7 +28,7 @@ pub use tts_service::LiveTtsService;
 pub use crate::services::{NoopSttService, SttService};
 
 #[cfg(feature = "voice")]
-use secrecy::Secret;
+use secrecy::SecretString;
 
 // TTS/STT provider IDs are defined once in antre-config (VoiceTtsProvider,
 // VoiceSttProvider) and re-exported through antre-voice as TtsProviderId /
@@ -57,50 +57,50 @@ pub(crate) fn merge_voice_keys(cfg: &mut antre_config::AntreConfig) {
 
     // ElevenLabs (shared TTS + STT)
     if let Some(key) = store.load("voice-elevenlabs") {
-        let secret = Secret::new(key);
+        let secret = SecretString::from(key);
         cfg.voice.tts.elevenlabs.api_key = Some(secret.clone());
         cfg.voice.stt.elevenlabs.api_key = Some(secret);
     }
 
     // Google (shared TTS + STT)
     if let Some(key) = store.load("voice-google") {
-        let secret = Secret::new(key);
+        let secret = SecretString::from(key);
         cfg.voice.tts.google.api_key = Some(secret.clone());
         cfg.voice.stt.google.api_key = Some(secret);
     }
 
     // OpenAI TTS (voice-specific, separate from LLM provider key)
     if let Some(key) = store.load("voice-openai") {
-        cfg.voice.tts.openai.api_key = Some(Secret::new(key.clone()));
+        cfg.voice.tts.openai.api_key = Some(SecretString::from(key.clone()));
         // Also set STT whisper key since they share the same OpenAI API
         if cfg.voice.stt.whisper.api_key.is_none() {
-            cfg.voice.stt.whisper.api_key = Some(Secret::new(key));
+            cfg.voice.stt.whisper.api_key = Some(SecretString::from(key));
         }
     }
 
     // Whisper STT (voice-specific OpenAI key for STT only)
     if let Some(key) = store.load("voice-whisper") {
-        cfg.voice.stt.whisper.api_key = Some(Secret::new(key));
+        cfg.voice.stt.whisper.api_key = Some(SecretString::from(key));
     }
 
     // Groq STT
     if let Some(key) = store.load("voice-groq") {
-        cfg.voice.stt.groq.api_key = Some(Secret::new(key));
+        cfg.voice.stt.groq.api_key = Some(SecretString::from(key));
     }
 
     // Deepgram STT
     if let Some(key) = store.load("voice-deepgram") {
-        cfg.voice.stt.deepgram.api_key = Some(Secret::new(key));
+        cfg.voice.stt.deepgram.api_key = Some(SecretString::from(key));
     }
 
     // Mistral STT
     if let Some(key) = store.load("voice-mistral") {
-        cfg.voice.stt.mistral.api_key = Some(Secret::new(key));
+        cfg.voice.stt.mistral.api_key = Some(SecretString::from(key));
     }
 
     // Gemini STT
     if let Some(key) = store.load("voice-gemini") {
-        cfg.voice.stt.gemini.api_key = Some(Secret::new(key));
+        cfg.voice.stt.gemini.api_key = Some(SecretString::from(key));
     }
 }
 
@@ -136,7 +136,7 @@ pub(crate) fn migrate_voice_keys_to_key_store(config: &antre_config::AntreConfig
     let store = crate::provider_setup::KeyStore::new();
 
     // (store_key, tts_key, stt_key) — for shared providers both may be Some.
-    let candidates: Vec<(&str, Option<&Secret<String>>, Option<&Secret<String>>)> = vec![
+    let candidates: Vec<(&str, Option<&SecretString>, Option<&SecretString>)> = vec![
         (
             "voice-elevenlabs",
             config.voice.tts.elevenlabs.api_key.as_ref(),
@@ -249,12 +249,12 @@ pub(crate) fn migrate_voice_keys_to_key_store(config: &antre_config::AntreConfig
 /// env var -> LLM provider config (`providers.openai.api_key`).
 #[cfg(feature = "voice")]
 pub(crate) fn resolve_openai_key(
-    voice_key: Option<&Secret<String>>,
+    voice_key: Option<&SecretString>,
     cfg: &antre_config::AntreConfig,
-) -> Option<Secret<String>> {
+) -> Option<SecretString> {
     voice_key
         .cloned()
-        .or_else(|| std::env::var("OPENAI_API_KEY").ok().map(Secret::new))
+        .or_else(|| std::env::var("OPENAI_API_KEY").ok().map(SecretString::from))
         .or_else(|| cfg.providers.get("openai").and_then(|p| p.api_key.clone()))
 }
 
@@ -326,12 +326,15 @@ mod tests {
         cfg.providers
             .providers
             .insert("openai".to_string(), antre_config::schema::ProviderEntry {
-                api_key: Some(Secret::new("llm-openai-key".to_string())),
+                api_key: Some(SecretString::from("llm-openai-key".to_string())),
                 ..antre_config::schema::ProviderEntry::default()
             });
 
-        let resolved = resolve_openai_key(Some(&Secret::new("voice-openai-key".to_string())), &cfg)
-            .map(|value| value.expose_secret().to_string());
+        let resolved = resolve_openai_key(
+            Some(&SecretString::from("voice-openai-key".to_string())),
+            &cfg,
+        )
+        .map(|value| value.expose_secret().to_string());
         assert_eq!(resolved.as_deref(), Some("voice-openai-key"));
     }
 
@@ -345,7 +348,7 @@ mod tests {
         cfg.providers
             .providers
             .insert("openai".to_string(), antre_config::schema::ProviderEntry {
-                api_key: Some(Secret::new("llm-openai-key".to_string())),
+                api_key: Some(SecretString::from("llm-openai-key".to_string())),
                 ..antre_config::schema::ProviderEntry::default()
             });
 
@@ -466,8 +469,8 @@ mod tests {
 
         // Build a config with voice keys as if they came from TOML.
         let mut cfg = antre_config::AntreConfig::default();
-        cfg.voice.tts.elevenlabs.api_key = Some(Secret::new("el-legacy-key".to_string()));
-        cfg.voice.stt.groq.api_key = Some(Secret::new("groq-legacy-key".to_string()));
+        cfg.voice.tts.elevenlabs.api_key = Some(SecretString::from("el-legacy-key".to_string()));
+        cfg.voice.stt.groq.api_key = Some(SecretString::from("groq-legacy-key".to_string()));
 
         migrate_voice_keys_to_key_store(&cfg);
 
@@ -495,7 +498,8 @@ mod tests {
         let guard = VoiceConfigTestGuard::with_config("");
 
         let mut cfg = antre_config::AntreConfig::default();
-        cfg.voice.tts.elevenlabs.api_key = Some(Secret::new("${ELEVENLABS_API_KEY}".to_string()));
+        cfg.voice.tts.elevenlabs.api_key =
+            Some(SecretString::from("${ELEVENLABS_API_KEY}".to_string()));
 
         migrate_voice_keys_to_key_store(&cfg);
 

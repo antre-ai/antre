@@ -181,7 +181,7 @@ mod tests {
         crate::web_search::{ConfigSearchProvider, SearchProvider, WebSearchConfig, WebSearchTool},
         antre_agents::tool_registry::AgentTool,
         mockito::Matcher,
-        secrecy::Secret,
+        secrecy::SecretString,
     };
 
     fn response_body() -> String {
@@ -360,7 +360,7 @@ mod tests {
             SearchProvider::Keenable {
                 base_url: server.url(),
             },
-            Secret::new(String::new()),
+            SecretString::from(String::new()),
             5,
             Duration::from_secs(10),
             Duration::ZERO,

@@ -6,7 +6,7 @@ use {
     antre_connector_gmail::{GmailAccountConfig, GmailDatasetConfig},
     antre_connector_himalaya::{HimalayaAccountConfig, HimalayaBackend, HimalayaDatasetConfig},
     antre_connectors::{Account, ConnectorItem, ConnectorKind, Dataset, ProjectionConfig, SyncRun},
-    secrecy::Secret,
+    secrecy::SecretString,
     serde::{Deserialize, Serialize},
     serde_json::Value,
     time::OffsetDateTime,
@@ -31,7 +31,7 @@ pub struct AccountCreateRequest {
     #[serde(default)]
     pub username: String,
     #[serde(default = "empty_secret")]
-    pub password: Secret<String>,
+    pub password: SecretString,
     #[serde(default)]
     pub channel_type: Option<ChannelType>,
     #[serde(default)]
@@ -59,7 +59,7 @@ pub struct AccountUpdateRequest {
     #[serde(default)]
     pub username: String,
     #[serde(default)]
-    pub password: Option<Secret<String>>,
+    pub password: Option<SecretString>,
     #[serde(default = "default_timeout_seconds")]
     pub timeout_seconds: u64,
     #[serde(default)]
@@ -671,6 +671,6 @@ const fn default_schema_version() -> u32 {
     1
 }
 
-fn empty_secret() -> Secret<String> {
-    Secret::new(String::new())
+fn empty_secret() -> SecretString {
+    SecretString::from(String::new())
 }

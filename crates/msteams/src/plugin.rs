@@ -185,7 +185,7 @@ impl MsTeamsPlugin {
     pub async fn graph_client(
         &self,
         account_id: &str,
-    ) -> anyhow::Result<(reqwest::Client, secrecy::Secret<String>)> {
+    ) -> anyhow::Result<(reqwest::Client, secrecy::SecretString)> {
         let (http, config, graph_cache) = {
             let accounts = self.accounts.read().unwrap_or_else(|e| e.into_inner());
             let state = accounts

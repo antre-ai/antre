@@ -63,14 +63,20 @@ impl ProviderRegistry {
                 continue;
             }
 
-            let provider = Arc::new(genai_provider::GenaiProvider::new(
+            let provider = match genai_provider::GenaiProvider::new(
                 model_id.clone(),
                 genai_provider_name.clone(),
                 // genai normalizes every adapter to inclusive prompt tokens,
                 // including Anthropic's otherwise-exclusive API counters.
                 antre_agents::model::InputTokenAccounting::Inclusive,
                 resolved_key,
-            ));
+            ) {
+                Ok(provider) => Arc::new(provider),
+                Err(error) => {
+                    tracing::warn!(provider = %genai_provider_name, %error, "could not build genai client");
+                    continue;
+                },
+            };
             self.register(
                 ModelInfo {
                     id: model_id.clone(),

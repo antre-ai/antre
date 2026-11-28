@@ -10,7 +10,7 @@ use {
         Client,
         multipart::{Form, Part},
     },
-    secrecy::{ExposeSecret, Secret},
+    secrecy::{ExposeSecret, SecretString},
     serde::Deserialize,
 };
 
@@ -38,7 +38,7 @@ fn default_model() -> String {
 #[derive(Clone)]
 pub struct MistralStt {
     client: Client,
-    api_key: Option<Secret<String>>,
+    api_key: Option<SecretString>,
     model: String,
     language: Option<String>,
 }
@@ -62,7 +62,7 @@ impl Default for MistralStt {
 impl MistralStt {
     /// Create a new Mistral STT provider.
     #[must_use]
-    pub fn new(api_key: Option<Secret<String>>) -> Self {
+    pub fn new(api_key: Option<SecretString>) -> Self {
         Self {
             client: Client::new(),
             api_key,
@@ -74,7 +74,7 @@ impl MistralStt {
     /// Create with custom model and language.
     #[must_use]
     pub fn with_options(
-        api_key: Option<Secret<String>>,
+        api_key: Option<SecretString>,
         model: Option<String>,
         language: Option<String>,
     ) -> Self {
@@ -87,7 +87,7 @@ impl MistralStt {
     }
 
     /// Get the API key, returning an error if not configured.
-    fn get_api_key(&self) -> Result<&Secret<String>> {
+    fn get_api_key(&self) -> Result<&SecretString> {
         self.api_key
             .as_ref()
             .ok_or_else(|| anyhow!("Mistral API key not configured"))
@@ -219,13 +219,13 @@ mod tests {
         assert_eq!(provider.name(), "Mistral AI");
         assert!(!provider.is_configured());
 
-        let configured = MistralStt::new(Some(Secret::new("test-key".into())));
+        let configured = MistralStt::new(Some(SecretString::from("test-key")));
         assert!(configured.is_configured());
     }
 
     #[test]
     fn test_debug_redacts_api_key() {
-        let provider = MistralStt::new(Some(Secret::new("super-secret-key".into())));
+        let provider = MistralStt::new(Some(SecretString::from("super-secret-key")));
         let debug_output = format!("{:?}", provider);
         assert!(debug_output.contains("[REDACTED]"));
         assert!(!debug_output.contains("super-secret-key"));
@@ -234,7 +234,7 @@ mod tests {
     #[test]
     fn test_with_options() {
         let provider = MistralStt::with_options(
-            Some(Secret::new("key".into())),
+            Some(SecretString::from("key")),
             Some("voxtral-mini-2602".into()),
             Some("en".into()),
         );

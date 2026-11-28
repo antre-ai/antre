@@ -8,7 +8,7 @@ use {
         response::IntoResponse,
         routing::{get, post},
     },
-    secrecy::Secret,
+    secrecy::SecretString,
     serde::Deserialize,
 };
 
@@ -124,7 +124,7 @@ async fn save_config_handler(
         updated.cloudflare_tunnel.token = None;
     }
     if let Some(token) = new_token {
-        updated.cloudflare_tunnel.token = Some(Secret::new(token));
+        updated.cloudflare_tunnel.token = Some(SecretString::from(token));
     }
 
     if let Err(error) = antre_config::update_config(|config| {
@@ -179,7 +179,7 @@ mod tests {
             auth, methods::MethodRegistry, services::GatewayServices, state::GatewayState,
         },
         axum::body::to_bytes,
-        secrecy::Secret,
+        secrecy::SecretString,
     };
 
     #[cfg(feature = "netbird")]
@@ -205,7 +205,7 @@ mod tests {
         let mut config = antre_config::AntreConfig::default();
         config.cloudflare_tunnel.enabled = true;
         config.cloudflare_tunnel.hostname = Some("antre.example.com".to_string());
-        config.cloudflare_tunnel.token = Some(Secret::new("token".to_string()));
+        config.cloudflare_tunnel.token = Some(SecretString::from("token".to_string()));
         let runtime = CloudflareTunnelRuntimeStatus {
             public_url: Some("https://antre.example.com".to_string()),
             hostname: Some("antre.example.com".to_string()),

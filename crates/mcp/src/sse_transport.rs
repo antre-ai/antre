@@ -14,7 +14,7 @@ use std::{
 use {
     futures::StreamExt,
     reqwest::{Client, header::HeaderMap},
-    secrecy::{ExposeSecret, Secret},
+    secrecy::{ExposeSecret, SecretString},
     tokio::sync::{RwLock, mpsc},
     tracing::{debug, info, warn},
 };
@@ -39,7 +39,7 @@ const STREAMABLE_ACCEPT_HEADER: &str = "application/json, text/event-stream";
 /// HTTP/SSE-based transport for a remote MCP server.
 pub struct SseTransport {
     client: Client,
-    request_url: Secret<String>,
+    request_url: SecretString,
     display_url: String,
     default_headers: HeaderMap,
     next_id: AtomicU64,
@@ -66,7 +66,7 @@ impl SseTransport {
         let remote = ResolvedRemoteConfig::from_server_config(
             &crate::registry::McpServerConfig {
                 transport: crate::registry::TransportType::Sse,
-                url: Some(Secret::new(url.to_string())),
+                url: Some(SecretString::from(url.to_string())),
                 ..Default::default()
             },
             &std::collections::HashMap::new(),
@@ -95,7 +95,7 @@ impl SseTransport {
         let remote = ResolvedRemoteConfig::from_server_config(
             &crate::registry::McpServerConfig {
                 transport: crate::registry::TransportType::Sse,
-                url: Some(Secret::new(url.to_string())),
+                url: Some(SecretString::from(url.to_string())),
                 ..Default::default()
             },
             &std::collections::HashMap::new(),
@@ -125,7 +125,7 @@ impl SseTransport {
 
         Ok(Arc::new_cyclic(|weak_self| Self {
             client,
-            request_url: Secret::new(remote.request_url().to_string()),
+            request_url: SecretString::from(remote.request_url().to_string()),
             display_url: remote.display_url().to_string(),
             default_headers: remote.headers().clone(),
             next_id: AtomicU64::new(1),
@@ -788,10 +788,15 @@ mod tests {
     ) -> crate::remote::ResolvedRemoteConfig {
         let config = crate::registry::McpServerConfig {
             transport: crate::registry::TransportType::Sse,
-            url: Some(Secret::new(url.to_string())),
+            url: Some(SecretString::from(url.to_string())),
             headers: headers
                 .iter()
-                .map(|(name, value)| ((*name).to_string(), Secret::new((*value).to_string())))
+                .map(|(name, value)| {
+                    (
+                        (*name).to_string(),
+                        SecretString::from((*value).to_string()),
+                    )
+                })
                 .collect(),
             ..Default::default()
         };
@@ -834,8 +839,8 @@ mod tests {
 
         #[async_trait::async_trait]
         impl McpAuthProvider for FixedTokenProvider {
-            async fn access_token(&self) -> Result<Option<Secret<String>>> {
-                Ok(Some(Secret::new("test-token-123".to_string())))
+            async fn access_token(&self) -> Result<Option<SecretString>> {
+                Ok(Some(SecretString::from("test-token-123".to_string())))
             }
 
             async fn handle_unauthorized(&self, _: Option<&str>) -> Result<bool> {
@@ -888,8 +893,8 @@ mod tests {
 
         #[async_trait::async_trait]
         impl McpAuthProvider for FixedTokenProvider {
-            async fn access_token(&self) -> Result<Option<Secret<String>>> {
-                Ok(Some(Secret::new("oauth-token-123".to_string())))
+            async fn access_token(&self) -> Result<Option<SecretString>> {
+                Ok(Some(SecretString::from("oauth-token-123".to_string())))
             }
 
             async fn handle_unauthorized(&self, _: Option<&str>) -> Result<bool> {
@@ -974,7 +979,7 @@ mod tests {
     async fn test_sse_transport_401_with_session_replays_before_reauth() {
         use std::sync::atomic::{AtomicUsize, Ordering};
 
-        use secrecy::Secret;
+        use secrecy::SecretString;
 
         use crate::auth::{McpAuthProvider, McpAuthState};
 
@@ -984,8 +989,8 @@ mod tests {
 
         #[async_trait::async_trait]
         impl McpAuthProvider for CountingAuthProvider {
-            async fn access_token(&self) -> Result<Option<Secret<String>>> {
-                Ok(Some(Secret::new("token-123".to_string())))
+            async fn access_token(&self) -> Result<Option<SecretString>> {
+                Ok(Some(SecretString::from("token-123".to_string())))
             }
 
             async fn handle_unauthorized(&self, _www_authenticate: Option<&str>) -> Result<bool> {

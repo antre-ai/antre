@@ -237,7 +237,7 @@ async fn current_setup_code(state: &GatewayState) -> Option<String> {
         .await
         .setup_code
         .as_ref()
-        .map(|code| code.expose_secret().clone())
+        .map(|code| code.expose_secret().to_owned())
 }
 
 async fn is_onboarded() -> bool {

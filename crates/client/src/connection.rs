@@ -204,7 +204,7 @@ impl Connection {
             auth: options.api_key.as_ref().map(|key| ConnectAuth {
                 token: None,
                 password: None,
-                api_key: Some(key.expose_secret().clone()),
+                api_key: Some(key.expose_secret().to_owned()),
                 device_token: None,
                 public_key: None,
             }),

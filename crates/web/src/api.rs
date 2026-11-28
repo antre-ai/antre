@@ -13,7 +13,7 @@ use {
         http::StatusCode,
         response::{IntoResponse, Response},
     },
-    secrecy::{ExposeSecret, Secret},
+    secrecy::{ExposeSecret, SecretString},
     tracing::warn,
 };
 
@@ -61,7 +61,7 @@ fn api_error_response(status: StatusCode, code: &str, error: impl Into<String>) 
     (status, Json(api_error(code, error))).into_response()
 }
 
-fn configured_secret(secret: &Option<Secret<String>>) -> bool {
+fn configured_secret(secret: &Option<SecretString>) -> bool {
     secret
         .as_ref()
         .is_some_and(|secret| !secret.expose_secret().is_empty())
@@ -89,8 +89,8 @@ pub struct RemoteBackendUpdateRequest {
 #[derive(Default, serde::Deserialize)]
 struct RemoteBackendConfigUpdate {
     backend: Option<String>,
-    token: Option<Secret<String>>,
-    api_key: Option<Secret<String>>,
+    token: Option<SecretString>,
+    api_key: Option<SecretString>,
     project_id: Option<Option<String>>,
     team_id: Option<Option<String>>,
     runtime: Option<String>,

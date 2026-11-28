@@ -6,7 +6,7 @@ use std::{
 
 use {
     async_trait::async_trait,
-    secrecy::{ExposeSecret, Secret},
+    secrecy::{ExposeSecret, SecretString},
     serde::{Deserialize, Serialize},
     tracing::{debug, warn},
 };
@@ -44,7 +44,7 @@ struct CacheEntry {
 /// the tool falls back to DuckDuckGo HTML search.
 pub struct WebSearchTool {
     provider: SearchProvider,
-    configured_api_key: Secret<String>,
+    configured_api_key: SecretString,
     max_results: u8,
     timeout: Duration,
     cache_ttl: Duration,
@@ -121,7 +121,7 @@ impl WebSearchTool {
                 base_url_override: Some("https://api.perplexity.ai".into()),
                 model: "sonar-pro".into(),
             },
-            Secret::new(String::new()),
+            SecretString::from(String::new()),
             5,
             Duration::from_secs(10),
             Duration::from_secs(60),
@@ -174,7 +174,7 @@ impl WebSearchTool {
                 let api_key = config
                     .api_key
                     .as_ref()
-                    .map(|s| s.expose_secret().clone())
+                    .map(|s| s.expose_secret().to_owned())
                     .or_else(|| env_value_with_overrides(env_overrides, "BRAVE_API_KEY"))
                     .unwrap_or_default();
                 // Don't register when no API key and no fallback — the tool
@@ -184,7 +184,7 @@ impl WebSearchTool {
                 }
                 Some(Self::new(
                     SearchProvider::Brave,
-                    Secret::new(api_key),
+                    SecretString::from(api_key),
                     config.max_results,
                     Duration::from_secs(config.timeout_seconds),
                     Duration::from_secs(config.cache_ttl_minutes * 60),
@@ -196,7 +196,7 @@ impl WebSearchTool {
                     .perplexity
                     .api_key
                     .as_ref()
-                    .map(|s| s.expose_secret().clone())
+                    .map(|s| s.expose_secret().to_owned())
                     .or_else(|| env_value_with_overrides(env_overrides, "PERPLEXITY_API_KEY"))
                     .or_else(|| env_value_with_overrides(env_overrides, "OPENROUTER_API_KEY"))
                     .unwrap_or_default();
@@ -218,7 +218,7 @@ impl WebSearchTool {
                         base_url_override,
                         model,
                     },
-                    Secret::new(api_key),
+                    SecretString::from(api_key),
                     config.max_results,
                     Duration::from_secs(config.timeout_seconds),
                     Duration::from_secs(config.cache_ttl_minutes * 60),
@@ -237,14 +237,14 @@ impl WebSearchTool {
                 let api_key = config
                     .api_key
                     .as_ref()
-                    .map(|s| s.expose_secret().clone())
+                    .map(|s| s.expose_secret().to_owned())
                     .or_else(|| env_value_with_overrides(env_overrides, "FIRECRAWL_API_KEY"))
                     .unwrap_or_default();
                 Some(Self::new(
                     SearchProvider::Firecrawl {
                         base_url: crate::firecrawl::DEFAULT_BASE_URL.into(),
                     },
-                    Secret::new(api_key),
+                    SecretString::from(api_key),
                     config.max_results,
                     Duration::from_secs(config.timeout_seconds),
                     Duration::from_secs(config.cache_ttl_minutes * 60),
@@ -264,14 +264,14 @@ impl WebSearchTool {
                 let api_key = config
                     .api_key
                     .as_ref()
-                    .map(|s| s.expose_secret().clone())
+                    .map(|s| s.expose_secret().to_owned())
                     .or_else(|| env_value_with_overrides(env_overrides, "KEENABLE_API_KEY"))
                     .unwrap_or_default();
                 Some(Self::new(
                     SearchProvider::Keenable {
                         base_url: keenable::BASE_URL.into(),
                     },
-                    Secret::new(api_key),
+                    SecretString::from(api_key),
                     config.max_results,
                     Duration::from_secs(config.timeout_seconds),
                     Duration::from_secs(config.cache_ttl_minutes * 60),
@@ -282,7 +282,7 @@ impl WebSearchTool {
                 let api_key = config
                     .api_key
                     .as_ref()
-                    .map(|s| s.expose_secret().clone())
+                    .map(|s| s.expose_secret().to_owned())
                     .or_else(|| env_value_with_overrides(env_overrides, "OLLAMA_API_KEY"))
                     .unwrap_or_default();
                 if api_key.is_empty() && !config.duckduckgo_fallback {
@@ -292,7 +292,7 @@ impl WebSearchTool {
                     SearchProvider::Ollama {
                         base_url: ollama::BASE_URL.into(),
                     },
-                    Secret::new(api_key),
+                    SecretString::from(api_key),
                     config.max_results,
                     Duration::from_secs(config.timeout_seconds),
                     Duration::from_secs(config.cache_ttl_minutes * 60),
@@ -307,7 +307,7 @@ impl WebSearchTool {
 
     fn new(
         provider: SearchProvider,
-        configured_api_key: Secret<String>,
+        configured_api_key: SecretString,
         max_results: u8,
         timeout: Duration,
         cache_ttl: Duration,
@@ -381,7 +381,7 @@ impl WebSearchTool {
             .await
             .into_iter()
             .filter_map(|(key, value)| {
-                let value = value.expose_secret().clone();
+                let value = value.expose_secret().to_owned();
                 if key.trim().is_empty() || value.trim().is_empty() {
                     None
                 } else {
@@ -424,7 +424,7 @@ impl WebSearchTool {
     async fn current_api_key(&self) -> String {
         let configured = self.configured_api_key.expose_secret();
         if !configured.trim().is_empty() {
-            return configured.clone();
+            return configured.to_owned();
         }
 
         let runtime_env = self.runtime_env_values().await;
@@ -964,10 +964,10 @@ mod tests {
 
     #[async_trait]
     impl EnvVarProvider for MockEnvProvider {
-        async fn get_env_vars(&self) -> Vec<(String, Secret<String>)> {
+        async fn get_env_vars(&self) -> Vec<(String, SecretString)> {
             self.vars
                 .iter()
-                .map(|(k, v)| (k.clone(), Secret::new(v.clone())))
+                .map(|(k, v)| (k.clone(), SecretString::from(v.clone())))
                 .collect()
         }
     }
@@ -975,7 +975,7 @@ mod tests {
     fn brave_tool() -> WebSearchTool {
         WebSearchTool::new(
             SearchProvider::Brave,
-            Secret::new(String::new()),
+            SecretString::from(String::new()),
             5,
             Duration::from_secs(10),
             Duration::from_secs(60),
@@ -1187,7 +1187,7 @@ mod tests {
     fn test_cache_disabled_when_zero_ttl() {
         let tool = WebSearchTool::new(
             SearchProvider::Brave,
-            Secret::new(String::new()),
+            SecretString::from(String::new()),
             5,
             Duration::from_secs(10),
             Duration::ZERO,
@@ -1258,7 +1258,7 @@ mod tests {
         });
         let tool = WebSearchTool::new(
             SearchProvider::Brave,
-            Secret::new("configured-key".to_string()),
+            SecretString::from("configured-key".to_string()),
             5,
             Duration::from_secs(10),
             Duration::from_secs(60),

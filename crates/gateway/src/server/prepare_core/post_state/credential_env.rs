@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use {
     async_trait::async_trait,
-    secrecy::{ExposeSecret, Secret},
+    secrecy::{ExposeSecret, SecretString},
     tracing::{info, warn},
 };
 
@@ -20,17 +20,17 @@ pub(super) fn gateway_credentials_allowed(
 pub(super) struct CredentialEnvVarProvider {
     pub(super) store: Arc<auth::CredentialStore>,
     pub(super) gateway_url: Option<String>,
-    pub(super) sandbox_api_key: Option<Secret<String>>,
+    pub(super) sandbox_api_key: Option<SecretString>,
 }
 
 #[async_trait]
 impl antre_tools::exec::EnvVarProvider for CredentialEnvVarProvider {
-    async fn get_env_vars(&self) -> Vec<(String, Secret<String>)> {
+    async fn get_env_vars(&self) -> Vec<(String, SecretString)> {
         let mut vars = match self.store.get_all_env_values().await {
             Ok(values) => values
                 .into_iter()
                 .filter(|(key, _)| !key.starts_with("__ANTRE_"))
-                .map(|(key, value)| (key, Secret::new(value)))
+                .map(|(key, value)| (key, SecretString::from(value)))
                 .collect(),
             Err(error) => {
                 warn!(error = %error, "failed to load runtime env overrides for tools");
@@ -39,12 +39,12 @@ impl antre_tools::exec::EnvVarProvider for CredentialEnvVarProvider {
         };
 
         if let Some(ref url) = self.gateway_url {
-            vars.push(("ANTRE_GATEWAY_URL".into(), Secret::new(url.clone())));
+            vars.push(("ANTRE_GATEWAY_URL".into(), SecretString::from(url.clone())));
         }
         if let Some(ref key) = self.sandbox_api_key {
             vars.push((
                 "ANTRE_API_KEY".into(),
-                Secret::new(key.expose_secret().clone()),
+                SecretString::from(key.expose_secret().to_owned()),
             ));
         }
 

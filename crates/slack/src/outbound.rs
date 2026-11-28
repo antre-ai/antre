@@ -132,7 +132,7 @@ impl SlackOutbound {
             .get(account_id)
             .ok_or_else(|| ChannelError::unknown_account(account_id))?;
 
-        let token_str = state.config.bot_token.expose_secret().clone();
+        let token_str = state.config.bot_token.expose_secret().to_owned();
         let token = SlackApiToken::new(SlackApiTokenValue::from(token_str));
 
         let client = slack_client_for_base_url(&state.config.api_base_url)?;
@@ -191,7 +191,7 @@ impl SlackOutbound {
             .get(account_id)
             .ok_or_else(|| ChannelError::unknown_account(account_id))?;
         Ok((
-            state.config.bot_token.expose_secret().clone(),
+            state.config.bot_token.expose_secret().to_owned(),
             state.config.api_base_url.clone(),
             Duration::from_millis(state.config.edit_throttle_ms),
             state.stream_recipient(channel, thread_ts).cloned(),

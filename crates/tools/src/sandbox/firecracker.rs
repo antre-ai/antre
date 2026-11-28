@@ -682,7 +682,7 @@ impl Sandbox for FirecrackerSandbox {
             hasher.update(pkg.as_bytes());
             hasher.update(b"\n");
         }
-        let hash = format!("{:x}", hasher.finalize());
+        let hash = hex::encode(hasher.finalize());
         let tag = format!("antre-fc-{}", &hash[..12]);
 
         let data_dir = antre_config::data_dir();

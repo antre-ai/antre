@@ -28,7 +28,7 @@ pub fn resolve_instance<'a>(
 #[cfg(test)]
 #[allow(clippy::unwrap_used, clippy::expect_used)]
 mod tests {
-    use {super::*, secrecy::Secret};
+    use {super::*, secrecy::SecretString};
 
     fn make_config() -> HomeAssistantConfig {
         let mut config = HomeAssistantConfig {
@@ -39,7 +39,7 @@ mod tests {
             .instances
             .insert("home".to_owned(), HomeAssistantAccountConfig {
                 url: Some("http://localhost:8123".to_owned()),
-                token: Some(Secret::new("test-token".to_owned())),
+                token: Some(SecretString::from("test-token".to_owned())),
                 timeout_seconds: 10,
             });
         config
@@ -81,7 +81,7 @@ mod tests {
             .instances
             .insert("office".to_owned(), HomeAssistantAccountConfig {
                 url: Some("http://office:8123".to_owned()),
-                token: Some(Secret::new("office-token".to_owned())),
+                token: Some(SecretString::from("office-token".to_owned())),
                 timeout_seconds: 10,
             });
         let (name, _) = resolve_instance(&config, Some("office")).unwrap();
@@ -95,7 +95,7 @@ mod tests {
             .instances
             .insert("office".to_owned(), HomeAssistantAccountConfig {
                 url: Some("http://office:8123".to_owned()),
-                token: Some(Secret::new("office-token".to_owned())),
+                token: Some(SecretString::from("office-token".to_owned())),
                 timeout_seconds: 10,
             });
         // Two instances, no default, no explicit choice → error
@@ -113,7 +113,7 @@ mod tests {
             .instances
             .insert("office".to_owned(), HomeAssistantAccountConfig {
                 url: Some("http://office:8123".to_owned()),
-                token: Some(Secret::new("office-token".to_owned())),
+                token: Some(SecretString::from("office-token".to_owned())),
                 timeout_seconds: 10,
             });
         let (name, _) = resolve_instance(&config, None).unwrap();
@@ -128,7 +128,7 @@ mod tests {
             .instances
             .insert("office".to_owned(), HomeAssistantAccountConfig {
                 url: Some("http://office:8123".to_owned()),
-                token: Some(Secret::new("office-token".to_owned())),
+                token: Some(SecretString::from("office-token".to_owned())),
                 timeout_seconds: 10,
             });
         let (name, _) = resolve_instance(&config, Some("office")).unwrap();

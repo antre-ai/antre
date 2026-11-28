@@ -10,7 +10,7 @@ use {
         http::{StatusCode, Uri},
         routing::post,
     },
-    secrecy::Secret,
+    secrecy::SecretString,
     serde::{Deserialize, Serialize},
     std::{
         collections::HashMap,
@@ -479,7 +479,7 @@ async fn telegram_streaming_delivers_progress_and_final_streams_without_notify()
             account_id: account_id.to_string(),
             config: TelegramAccountConfig {
                 stream_notify_on_complete: false,
-                token: Secret::new("test-token".to_string()),
+                token: SecretString::from("test-token".to_string()),
                 dm_policy: DmPolicy::Open,
                 ..Default::default()
             },
@@ -609,7 +609,7 @@ async fn run_stream_lifecycle_with_edit_failure(
             bot_username: Some("test_bot".to_string()),
             account_id: account_id.to_string(),
             config: TelegramAccountConfig {
-                token: Secret::new("test-token".to_string()),
+                token: SecretString::from("test-token".to_string()),
                 dm_policy: DmPolicy::Open,
                 edit_throttle_ms: 250,
                 stream_notify_on_complete: notify_on_complete,
@@ -935,7 +935,7 @@ async fn send_html_fallback_sends_plain_text_without_raw_tags() {
             bot_username: Some("test_bot".to_string()),
             account_id: account_id.to_string(),
             config: TelegramAccountConfig {
-                token: Secret::new("test-token".to_string()),
+                token: SecretString::from("test-token".to_string()),
                 dm_policy: DmPolicy::Open,
                 ..Default::default()
             },
@@ -1038,7 +1038,7 @@ async fn send_document_to_topic_chat_does_not_panic() {
             bot_username: Some("test_bot".into()),
             account_id: account_id.to_string(),
             config: TelegramAccountConfig {
-                token: Secret::new("test-token".into()),
+                token: SecretString::from("test-token"),
                 ..Default::default()
             },
             outbound: Arc::clone(&outbound),

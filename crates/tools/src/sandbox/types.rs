@@ -4,7 +4,7 @@ use std::path::PathBuf;
 
 use {
     async_trait::async_trait,
-    secrecy::Secret,
+    secrecy::SecretString,
     serde::{Deserialize, Serialize},
 };
 
@@ -248,7 +248,7 @@ pub struct SandboxConfig {
 
     // ── Vercel sandbox configuration ────────────────────────────────────
     /// Vercel API token (`VERCEL_TOKEN` or `VERCEL_OIDC_TOKEN`).
-    pub vercel_token: Option<Secret<String>>,
+    pub vercel_token: Option<SecretString>,
     /// Vercel project ID.
     pub vercel_project_id: Option<String>,
     /// Vercel team ID.
@@ -264,7 +264,7 @@ pub struct SandboxConfig {
 
     // ── Daytona sandbox configuration ───────────────────────────────────
     /// Daytona API key (`DAYTONA_API_KEY`).
-    pub daytona_api_key: Option<Secret<String>>,
+    pub daytona_api_key: Option<SecretString>,
     /// Daytona API URL (default: `https://app.daytona.io/api`).
     pub daytona_api_url: Option<String>,
     /// Daytona target region/environment.
@@ -679,15 +679,15 @@ pub(crate) fn sanitize_path_component(input: &str) -> String {
 #[cfg(test)]
 #[allow(clippy::unwrap_used, clippy::expect_used)]
 mod tests {
-    use secrecy::{ExposeSecret, Secret};
+    use secrecy::{ExposeSecret, SecretString};
 
     use crate::sandbox::SandboxConfig;
 
     #[test]
     fn sandbox_config_debug_redacts_remote_backend_credentials() {
         let config = SandboxConfig {
-            vercel_token: Some(Secret::new("vercel-secret-value".into())),
-            daytona_api_key: Some(Secret::new("daytona-secret-value".into())),
+            vercel_token: Some(SecretString::from("vercel-secret-value")),
+            daytona_api_key: Some(SecretString::from("daytona-secret-value")),
             ..SandboxConfig::default()
         };
 
@@ -713,16 +713,14 @@ mod tests {
             config
                 .vercel_token
                 .as_ref()
-                .map(ExposeSecret::expose_secret)
-                .map(String::as_str),
+                .map(ExposeSecret::expose_secret),
             Some("vercel-secret-value")
         );
         assert_eq!(
             config
                 .daytona_api_key
                 .as_ref()
-                .map(ExposeSecret::expose_secret)
-                .map(String::as_str),
+                .map(ExposeSecret::expose_secret),
             Some("daytona-secret-value")
         );
     }

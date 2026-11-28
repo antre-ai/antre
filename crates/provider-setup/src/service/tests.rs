@@ -221,7 +221,7 @@ async fn available_hides_configured_provider_outside_offered() {
         ..ProvidersConfig::default()
     };
     config.providers.insert("anthropic".into(), ProviderEntry {
-        api_key: Some(Secret::new("sk-test".into())),
+        api_key: Some(SecretString::from("sk-test")),
         ..Default::default()
     });
     let svc = LiveProviderSetupService::new(registry, config, None);
@@ -252,7 +252,7 @@ async fn available_includes_subscription_provider_with_oauth_token_outside_offer
     let token_store = TokenStore::with_path(dir.path().join("oauth_tokens.json"));
     token_store
         .save("openai-codex", &OAuthTokens {
-            access_token: Secret::new("token".to_string()),
+            access_token: SecretString::from("token".to_string()),
             refresh_token: None,
             id_token: None,
             account_id: None,
