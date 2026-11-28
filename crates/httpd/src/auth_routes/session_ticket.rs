@@ -26,6 +26,7 @@ use axum::{
 use {
     super::{AuthState, blocked_response, localhost_cookie_domain, should_secure_cookie},
     crate::auth_middleware::{RequireAdmin, SESSION_COOKIE},
+    antre_gateway::auth::DeviceLabel,
 };
 
 /// How long a ticket stays redeemable. Long enough for a WebView to load
@@ -36,43 +37,61 @@ const MAX_PENDING_TICKETS: usize = 64;
 /// Login-guard account for failed redemptions (rate limits guessing).
 const TICKET_ACCOUNT: &str = "__session_ticket__";
 
-/// Single-use tickets waiting to be redeemed, with their expiry.
+struct PendingTicket {
+    expires: Instant,
+    device: Option<DeviceLabel>,
+}
+
+/// Single-use tickets waiting to be redeemed, with their expiry and the
+/// device the session will be named after.
 #[derive(Clone, Default)]
-pub struct SessionTickets(Arc<Mutex<HashMap<String, Instant>>>);
+pub struct SessionTickets(Arc<Mutex<HashMap<String, PendingTicket>>>);
 
 impl SessionTickets {
     /// A new random ticket, valid for [`TICKET_TTL`].
     pub(crate) fn issue(&self) -> String {
-        self.issue_at(Instant::now())
+        self.issue_at(Instant::now(), None)
     }
 
-    fn issue_at(&self, now: Instant) -> String {
+    /// A ticket whose session will be listed under `device`.
+    pub(crate) fn issue_for_device(&self, device: DeviceLabel) -> String {
+        self.issue_at(Instant::now(), Some(device))
+    }
+
+    fn issue_at(&self, now: Instant, device: Option<DeviceLabel>) -> String {
         let bytes: [u8; 32] = rand::random();
         let ticket: String = bytes.iter().map(|byte| format!("{byte:02x}")).collect();
         let mut pending = self.0.lock().unwrap_or_else(|e| e.into_inner());
-        pending.retain(|_, expires| *expires > now);
+        pending.retain(|_, ticket| ticket.expires > now);
         while pending.len() >= MAX_PENDING_TICKETS {
             let Some(oldest) = pending
                 .iter()
-                .min_by_key(|(_, expires)| **expires)
+                .min_by_key(|(_, ticket)| ticket.expires)
                 .map(|(ticket, _)| ticket.clone())
             else {
                 break;
             };
             pending.remove(&oldest);
         }
-        pending.insert(ticket.clone(), now + TICKET_TTL);
+        pending.insert(ticket.clone(), PendingTicket {
+            expires: now + TICKET_TTL,
+            device,
+        });
         ticket
     }
 
-    /// Consume `ticket`: true once, if it was issued and has not expired.
-    pub(crate) fn redeem(&self, ticket: &str) -> bool {
+    /// Consume `ticket`, once, if it was issued and has not expired. The
+    /// inner value is the device the session is for, if any.
+    pub(crate) fn redeem(&self, ticket: &str) -> Option<Option<DeviceLabel>> {
         self.redeem_at(ticket, Instant::now())
     }
 
-    fn redeem_at(&self, ticket: &str, now: Instant) -> bool {
+    fn redeem_at(&self, ticket: &str, now: Instant) -> Option<Option<DeviceLabel>> {
         let mut pending = self.0.lock().unwrap_or_else(|e| e.into_inner());
-        pending.remove(ticket).is_some_and(|expires| expires > now)
+        pending
+            .remove(ticket)
+            .filter(|ticket| ticket.expires > now)
+            .map(|ticket| ticket.device)
     }
 }
 
@@ -110,16 +129,20 @@ pub(super) async fn redeem_handler(
         return blocked_response(block);
     }
     let ip = client_ip.to_string();
-    if !state.session_tickets.redeem(&query.ticket) {
+    let Some(device) = state.session_tickets.redeem(&query.ticket) else {
         state.login_guard.record_failure(client_ip, TICKET_ACCOUNT);
         state
             .credential_store
             .audit_log("session_ticket_rejected", Some(&ip), None)
             .await;
         return (StatusCode::UNAUTHORIZED, "invalid or expired ticket").into_response();
-    }
+    };
     state.login_guard.record_success(client_ip);
-    let token = match state.credential_store.create_session().await {
+    let token = match state
+        .credential_store
+        .create_device_session(device.as_ref())
+        .await
+    {
         Ok(token) => token,
         Err(error) => {
             return (
@@ -131,7 +154,11 @@ pub(super) async fn redeem_handler(
     };
     state
         .credential_store
-        .audit_log("session_ticket_redeemed", Some(&ip), None)
+        .audit_log(
+            "session_ticket_redeemed",
+            Some(&ip),
+            device.as_ref().map(|device| device.name.as_str()),
+        )
         .await;
     let secure = should_secure_cookie(state.gateway_state.tls_active, behind_proxy, &headers);
     let domain_attr = localhost_cookie_domain(&headers, behind_proxy);
@@ -161,24 +188,27 @@ mod tests {
         let tickets = SessionTickets::default();
         let ticket = tickets.issue();
         assert_eq!(ticket.len(), 64);
-        assert!(tickets.redeem(&ticket));
-        assert!(!tickets.redeem(&ticket));
+        assert_eq!(tickets.redeem(&ticket), Some(None));
+        assert_eq!(tickets.redeem(&ticket), None);
     }
 
     #[test]
     fn unknown_tickets_are_rejected() {
         let tickets = SessionTickets::default();
         tickets.issue();
-        assert!(!tickets.redeem("not-a-ticket"));
-        assert!(!tickets.redeem(""));
+        assert_eq!(tickets.redeem("not-a-ticket"), None);
+        assert_eq!(tickets.redeem(""), None);
     }
 
     #[test]
     fn expired_tickets_are_rejected() {
         let tickets = SessionTickets::default();
         let now = Instant::now();
-        let ticket = tickets.issue_at(now);
-        assert!(!tickets.redeem_at(&ticket, now + TICKET_TTL + Duration::from_secs(1)));
+        let ticket = tickets.issue_at(now, None);
+        assert_eq!(
+            tickets.redeem_at(&ticket, now + TICKET_TTL + Duration::from_secs(1)),
+            None
+        );
     }
 
     #[test]
@@ -191,15 +221,25 @@ mod tests {
     fn pending_tickets_are_bounded() {
         let tickets = SessionTickets::default();
         let start = Instant::now();
-        let first = tickets.issue_at(start);
+        let first = tickets.issue_at(start, None);
         for step in 1..=MAX_PENDING_TICKETS {
-            tickets.issue_at(start + Duration::from_millis(step as u64));
+            tickets.issue_at(start + Duration::from_millis(step as u64), None);
         }
         let pending = tickets.0.lock().unwrap().len();
         assert!(pending <= MAX_PENDING_TICKETS);
-        assert!(
-            !tickets.redeem_at(&first, start),
+        assert_eq!(
+            tickets.redeem_at(&first, start),
+            None,
             "the oldest ticket is dropped first"
         );
+    }
+
+    #[test]
+    fn a_device_ticket_carries_its_label() {
+        use antre_gateway::auth::DeviceKind;
+        let tickets = SessionTickets::default();
+        let label = DeviceLabel::new("Laptop", DeviceKind::Desktop).unwrap();
+        let ticket = tickets.issue_for_device(label.clone());
+        assert_eq!(tickets.redeem(&ticket), Some(Some(label)));
     }
 }

@@ -117,6 +117,10 @@ pub(super) async fn ws_upgrade_handler(
     let header_identity =
         websocket_header_authenticate(&headers, state.gateway.credential_store.as_ref(), is_local)
             .await;
+    let auth_session_id = match (&header_identity, state.gateway.credential_store.as_ref()) {
+        (Some(_), Some(store)) => websocket_session_id(store, &headers).await,
+        _ => None,
+    };
     ws.on_upgrade(move |socket| {
         handle_connection(
             socket,
@@ -126,6 +130,7 @@ pub(super) async fn ws_upgrade_handler(
             accept_language,
             remote_ip,
             header_identity,
+            auth_session_id,
             is_local,
         )
     })
@@ -235,6 +240,19 @@ pub(super) async fn websocket_header_authenticate(
         crate::auth_middleware::AuthResult::Allowed(identity) => Some(identity),
         _ => None,
     }
+}
+
+/// The public id of the browser session behind a WebSocket upgrade, and a
+/// last-seen mark for the device list. `None` for API keys and loopback.
+async fn websocket_session_id(
+    store: &auth::CredentialStore,
+    headers: &axum::http::HeaderMap,
+) -> Option<String> {
+    let token = crate::auth_routes::extract_session_token(headers)?;
+    if let Err(error) = store.touch_session(token).await {
+        tracing::debug!(%error, "could not record session activity");
+    }
+    store.session_id(token).await.ok().flatten()
 }
 
 /// Resolve the machine's primary outbound IP address.

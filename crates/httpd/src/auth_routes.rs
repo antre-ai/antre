@@ -20,7 +20,7 @@ use {
     },
 };
 
-pub use session_ticket::SessionTickets;
+pub use {device_pairing::DevicePairing, session_ticket::SessionTickets};
 
 use crate::{
     auth_middleware::{AuthResult, AuthSession, SESSION_COOKIE, check_auth},
@@ -38,6 +38,7 @@ pub struct AuthState {
     pub gateway_state: Arc<GatewayState>,
     pub login_guard: LoginGuard,
     pub session_tickets: SessionTickets,
+    pub device_pairing: DevicePairing,
 }
 
 impl axum::extract::FromRef<AuthState> for Arc<CredentialStore> {
@@ -94,6 +95,9 @@ pub fn auth_router() -> axum::Router<AuthState> {
             "/session-ticket/redeem",
             get(session_ticket::redeem_handler),
         )
+        .nest("/pairing", device_pairing::pairing_router())
+        .route("/devices", get(devices::list_devices))
+        .route("/devices/{id}", delete(devices::revoke_device))
         // Vault endpoints (encryption-at-rest).
         .merge(vault_routes())
 }
@@ -1245,12 +1249,14 @@ async fn host_to_webauthn(
     registry.read().await.get_for_host(host)
 }
 
-fn extract_session_token(headers: &axum::http::HeaderMap) -> Option<&str> {
+pub(crate) fn extract_session_token(headers: &axum::http::HeaderMap) -> Option<&str> {
     let cookie_header = headers
         .get(axum::http::header::COOKIE)
         .and_then(|v| v.to_str().ok())?;
     crate::auth_middleware::parse_cookie(cookie_header, SESSION_COOKIE)
 }
 
+mod device_pairing;
+mod devices;
 mod session_ticket;
 mod vault;

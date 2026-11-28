@@ -12,7 +12,7 @@ use crate::{
     Error, Result,
     credential_store::{
         CredentialStore,
-        util::{DUMMY_ARGON2_HASH, generate_token, hash_password, verify_password},
+        util::{DUMMY_ARGON2_HASH, hash_password, verify_password},
     },
 };
 
@@ -66,8 +66,10 @@ fn map_vault_password_change_error(error: antre_vault::VaultError) -> PasswordVa
 }
 
 impl CredentialStore {
-    /// Maximum number of concurrent active sessions. Oldest sessions are evicted when the cap is reached.
-    const MAX_SESSIONS: i64 = 10;
+    /// Maximum number of concurrent active sessions. When the cap is reached,
+    /// unnamed sessions go first, oldest first, so paired devices outlive
+    /// repeated browser logins.
+    pub(super) const MAX_SESSIONS: i64 = 20;
 
     /// Open a database at the given path, reset all auth, and close it.
     pub async fn reset_from_db_path(db_path: &std::path::Path) -> Result<()> {
@@ -194,9 +196,13 @@ impl CredentialStore {
 
         sqlx::query(
             "CREATE TABLE IF NOT EXISTS auth_sessions (
-                token      TEXT PRIMARY KEY,
-                created_at TEXT NOT NULL DEFAULT (datetime('now')),
-                expires_at TEXT NOT NULL
+                token        TEXT PRIMARY KEY,
+                created_at   TEXT NOT NULL DEFAULT (datetime('now')),
+                expires_at   TEXT NOT NULL,
+                id           TEXT UNIQUE,
+                device_name  TEXT,
+                device_kind  TEXT,
+                last_seen_at TEXT
             )",
         )
         .execute(&self.pool)
@@ -615,36 +621,9 @@ impl CredentialStore {
         })
     }
 
-    /// Create a new session token (30-day expiry).
-    ///
-    /// Enforces a cap of [`MAX_SESSIONS`] active (non-expired) sessions.
-    /// When the cap is reached, the oldest sessions are deleted to make room.
+    /// Create a new unnamed session token (30-day expiry).
     pub async fn create_session(&self) -> Result<String> {
-        sqlx::query("DELETE FROM auth_sessions WHERE expires_at <= datetime('now')")
-            .execute(&self.pool)
-            .await?;
-
-        let count: (i64,) = sqlx::query_as("SELECT COUNT(*) FROM auth_sessions")
-            .fetch_one(&self.pool)
-            .await?;
-        if count.0 >= Self::MAX_SESSIONS {
-            let to_delete = count.0 - Self::MAX_SESSIONS + 1;
-            sqlx::query(
-                "DELETE FROM auth_sessions WHERE token IN (SELECT token FROM auth_sessions ORDER BY created_at ASC LIMIT ?)",
-            )
-            .bind(to_delete)
-            .execute(&self.pool)
-            .await?;
-        }
-
-        let token = generate_token();
-        sqlx::query(
-            "INSERT INTO auth_sessions (token, expires_at) VALUES (?, datetime('now', '+30 days'))",
-        )
-        .bind(&token)
-        .execute(&self.pool)
-        .await?;
-        Ok(token)
+        self.create_device_session(None).await
     }
 
     /// Validate a session token. Returns true if valid and not expired.

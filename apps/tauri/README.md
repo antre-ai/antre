@@ -10,7 +10,7 @@ cd apps/tauri
 node bench/build.mjs                  # dist/: connecting page + bench pages (needs crates/web/ui/node_modules and a built style.css)
 cargo run                             # default: sidecar daemon (reuses the configured one if already running)
 cargo run -- --sidecar --isolated     # always a sidecar, own data dir
-cargo run -- --remote https://host:13131   # ANTRE_API_KEY (operator.admin) opens the UI signed in
+cargo run -- --remote https://host:13131   # pair with a short code; ANTRE_API_KEY (operator.admin) skips pairing
 cargo run --features embedded -- --embedded   # needs `just build-web-assets` first
 cargo test
 ```
@@ -25,10 +25,13 @@ or `--antre PATH`.
   Antre" in the tray (or Cmd+Q / SIGTERM) stops the window and the sidecar.
 - **Notifications**: a native notification when the sidecar crashes and
   comes back, or keeps crashing.
-- **Remote**: with an API key that has `operator.admin`, the shell trades it
-  for a one-time session ticket (`POST /api/auth/session-ticket`) and opens
-  the redeem URL, so the user is signed in; with a weaker key or none, the
-  user logs in once in the window.
+- **Remote**: the window opens the daemon's pairing page
+  (`/login?pair`). The user types the code shown by Settings → Devices on a
+  signed-in device, or shows a code that a signed-in device approves; no
+  password is typed in the shell, and the session is listed (and revocable)
+  as "Antre desktop on …". For unattended setups, an API key with
+  `operator.admin` in `ANTRE_API_KEY` is traded for a one-time session ticket
+  (`POST /api/auth/session-ticket`) instead.
 - Pages served by a daemon get no Tauri IPC (`capabilities/local.json`).
 
 ## Not covered yet

@@ -1374,3 +1374,6 @@ mod more;
 
 #[path = "auth_middleware/session_ticket.rs"]
 mod session_ticket;
+
+#[path = "auth_middleware/device_pairing.rs"]
+mod device_pairing;

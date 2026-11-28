@@ -3,6 +3,8 @@ import { render } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { applyIdentityFavicon, formatLoginTitle } from "./branding";
 import { init as initI18n, t } from "./i18n";
+import { type DeviceView, guessDevice, parseDeviceKind } from "./pairing/api";
+import { PairThisDevice } from "./pairing/PairThisDevice";
 import * as S from "./state";
 import { initTheme } from "./theme";
 import type { VaultStatus } from "./types/gon";
@@ -44,6 +46,7 @@ interface LoginCardProps {
 	loading: boolean;
 	retrySecondsLeft: number;
 	error: string | null;
+	onPair: () => void;
 }
 
 // ── Init ─────────────────────────────────────────────────────
@@ -66,6 +69,23 @@ function showVaultBanner(status: VaultStatus | null): void {
 	const el = document.getElementById("vaultBanner");
 	if (!el) return;
 	el.style.display = status === "sealed" ? "" : "none";
+}
+
+// ── Pairing link parameters ──────────────────────────────────
+
+/** `/login?pair[=CODE]` opens the pairing panel. Shells add `device_name`
+ * and `device_kind` so the session is named after them. */
+function pairingParams(): { open: boolean; code: string; device: DeviceView } {
+	const params = new URLSearchParams(window.location.search);
+	const guessed = guessDevice();
+	return {
+		open: params.has("pair"),
+		code: params.get("pair") || "",
+		device: {
+			name: params.get("device_name") || guessed.name,
+			kind: parseDeviceKind(params.get("device_kind")) || guessed.kind,
+		},
+	};
 }
 
 // ── Login failure parser ─────────────────────────────────────
@@ -182,6 +202,7 @@ function renderLoginCard({
 	loading,
 	retrySecondsLeft,
 	error,
+	onPair,
 }: LoginCardProps): VNode {
 	return (
 		<div className="auth-card">
@@ -228,6 +249,13 @@ function renderLoginCard({
 				</button>
 			) : null}
 			{error ? <p className="auth-error mt-2">{error}</p> : null}
+			<button
+				type="button"
+				className="mt-3 w-full bg-transparent border-0 cursor-pointer text-xs text-[var(--muted)] underline hover:text-[var(--text)]"
+				onClick={onPair}
+			>
+				{t("login:pairing.open")}
+			</button>
 		</div>
 	);
 }
@@ -242,6 +270,8 @@ function LoginApp(): VNode {
 	const [hasPasskeys, setHasPasskeys] = useState(false);
 	const [hasPassword, setHasPassword] = useState(false);
 	const [ready, setReady] = useState(false);
+	const [pairing] = useState(pairingParams);
+	const [pairOpen, setPairOpen] = useState(pairing.open);
 
 	useEffect(() => {
 		fetch("/api/auth/status")
@@ -312,6 +342,12 @@ function LoginApp(): VNode {
 		);
 	}
 
+	if (pairOpen) {
+		return (
+			<PairThisDevice initialCode={pairing.code} initialDevice={pairing.device} onBack={() => setPairOpen(false)} />
+		);
+	}
+
 	const title = formatLoginTitle(identity);
 	const showPassword = hasPassword || !hasPasskeys;
 	const showPasskeys = hasPasskeys;
@@ -329,6 +365,7 @@ function LoginApp(): VNode {
 		loading,
 		retrySecondsLeft,
 		error,
+		onPair: () => setPairOpen(true),
 	});
 }
 

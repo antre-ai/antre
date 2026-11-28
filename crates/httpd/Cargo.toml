@@ -44,6 +44,7 @@ futures              = { workspace = true }
 hostname             = { workspace = true }
 ipnet                = { workspace = true }
 ngrok                = { optional = true, workspace = true }
+qrcode               = { workspace = true }
 rand                 = { workspace = true }
 reqwest              = { workspace = true }
 rustls               = { optional = true, workspace = true }

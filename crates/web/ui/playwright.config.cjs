@@ -60,6 +60,7 @@ function defaultSpecFiles() {
 		/onboarding\.spec\.js$/,
 		/onboarding-openai\.spec\.js$/,
 		/onboarding-auth\.spec\.js$/,
+		/device-pairing\.spec\.js$/,
 		/onboarding-anthropic\.spec\.js$/,
 		/openai-live\.spec\.js$/,
 		/ollama-qwen-live\.spec\.js$/,
@@ -139,6 +140,10 @@ const onboardingBaseURL = process.env.ANTRE_E2E_ONBOARDING_BASE_URL || `http://1
 const onboardingAuthPort = resolvePort("ANTRE_E2E_ONBOARDING_AUTH_PORT", usedPorts);
 const onboardingAuthBaseURL = `http://127.0.0.1:${onboardingAuthPort}`;
 
+const devicePairingPort = resolvePort("ANTRE_E2E_DEVICE_PAIRING_PORT", usedPorts);
+const devicePairingBaseURL =
+	process.env.ANTRE_E2E_DEVICE_PAIRING_BASE_URL || `http://127.0.0.1:${devicePairingPort}`;
+
 const oauthPort = resolvePort("ANTRE_E2E_OAUTH_PORT", usedPorts);
 const oauthBaseURL = `http://127.0.0.1:${oauthPort}`;
 const onboardingAnthropicPort = resolvePort("ANTRE_E2E_ONBOARDING_ANTHROPIC_PORT", usedPorts);
@@ -162,6 +167,7 @@ const defaultProjectIgnore = [
 	/onboarding\.spec/,
 	/onboarding-openai\.spec/,
 	/onboarding-auth\.spec/,
+	/device-pairing\.spec/,
 	/onboarding-anthropic\.spec/,
 	/openai-live\.spec/,
 	/ollama-qwen-live\.spec/,
@@ -239,6 +245,15 @@ const projects = defaultProjects.concat(
 					testMatch: /onboarding-auth\.spec/,
 					use: {
 						baseURL: onboardingAuthBaseURL,
+					},
+				}
+			: null,
+		includeProject("device-pairing")
+			? {
+					name: "device-pairing",
+					testMatch: /device-pairing\.spec/,
+					use: {
+						baseURL: devicePairingBaseURL,
 					},
 				}
 			: null,
@@ -362,6 +377,24 @@ const webServer = defaultWebServers.concat(
 					env: {
 						...process.env,
 						ANTRE_E2E_ONBOARDING_AUTH_PORT: onboardingAuthPort,
+					},
+				}
+			: null,
+		includeProject("device-pairing")
+			? {
+					command: "./e2e/start-gateway.sh",
+					cwd: __dirname,
+					url: `${devicePairingBaseURL}/health`,
+					reuseExistingServer: reuseExistingServer,
+					timeout: 60_000,
+					env: {
+						...process.env,
+						ANTRE_E2E_PORT: devicePairingPort,
+						ANTRE_E2E_RUNTIME_DIR: path.join(repoRoot, "target", "e2e-runtime-device-pairing"),
+						// Every request counts as remote, so sign-in is required once
+						// a password is set, and the setup code is known.
+						ANTRE_BEHIND_PROXY: "true",
+						ANTRE_E2E_SETUP_CODE: "123456",
 					},
 				}
 			: null,

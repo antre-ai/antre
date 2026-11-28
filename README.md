@@ -122,7 +122,7 @@ Use `--no-default-features --features lightweight` for constrained devices (Rasp
 - **Small unsafe surface** — core agent/gateway code stays safe Rust; unsafe is isolated to Swift FFI, local model wrappers, and precompiled WASM boundaries
 - **Sandboxed execution** — Docker + Apple Container, per-session isolation, and an OS-level sandbox (macOS Seatbelt, Linux bubblewrap) when no container runtime is installed
 - **Secret handling** — `secrecy::Secret`, zeroed on drop, redacted from tool output
-- **Authentication** — password + passkey (WebAuthn), rate-limited, per-IP throttle
+- **Authentication** — password + passkey (WebAuthn), rate-limited, per-IP throttle; pair a phone or the desktop shell with a QR or short code, and sign any device out from Settings → Devices
 - **SSRF protection** — DNS-resolved, blocks loopback/private/link-local
 - **Origin validation** — rejects cross-origin WebSocket upgrades
 - **Hook gating** — `BeforeToolCall` hooks can inspect/block any tool invocation

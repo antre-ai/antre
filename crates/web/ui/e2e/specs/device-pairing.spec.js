@@ -1,0 +1,171 @@
+const { expect, test } = require("../base-test");
+const { expectPageContentMounted, watchPageErrors } = require("../helpers");
+
+// Runs against its own daemon (project "device-pairing"): every request
+// counts as remote and the setup code is fixed, so a real password is set
+// once and new browser contexts really are signed out.
+
+const PASSWORD = "pairing-e2e-password";
+
+test.describe.configure({ mode: "serial" });
+
+/** Signed in once per file: repeated password logins from one address
+ * would trip the login rate limit. */
+let ownerState = null;
+
+/** Device names unique per test run, so repeated runs on one daemon do not collide. */
+let runCounter = 0;
+function uniqueName(base) {
+	runCounter += 1;
+	return `${base} ${Date.now().toString(36)}${runCounter}`;
+}
+
+/** A browser context signed in with the password. */
+async function signedInContext(browser, baseURL) {
+	if (!ownerState) {
+		const context = await browser.newContext({ baseURL });
+		const status = await (await context.request.get("/api/auth/status")).json();
+		const response = status.setup_complete
+			? await context.request.post("/api/auth/login", { data: { password: PASSWORD } })
+			: await context.request.post("/api/auth/setup", { data: { password: PASSWORD, setup_code: "123456" } });
+		expect(response.ok()).toBeTruthy();
+		ownerState = await context.storageState();
+		await context.close();
+	}
+	return browser.newContext({ baseURL, storageState: ownerState });
+}
+
+async function signedInPage(browser, baseURL) {
+	const context = await signedInContext(browser, baseURL);
+	const page = await context.newPage();
+	const errors = watchPageErrors(page);
+	await page.goto("/settings/devices");
+	await expectPageContentMounted(page);
+	await expect(page.getByRole("heading", { name: "Devices", exact: true })).toBeVisible();
+	return { context, page, errors };
+}
+
+async function newDevicePage(browser, baseURL, query = "?pair") {
+	const context = await browser.newContext({ baseURL });
+	const page = await context.newPage();
+	const errors = watchPageErrors(page);
+	await page.goto(`/login${query}`);
+	await expect(page.getByRole("heading", { name: "Connect this device", exact: true })).toBeVisible();
+	return { context, page, errors };
+}
+
+async function expectSignedIn(page) {
+	await expect.poll(() => new URL(page.url()).pathname, { timeout: 15_000 }).not.toBe("/login");
+	const status = await page.request.get("/api/auth/status");
+	expect((await status.json()).authenticated).toBeTruthy();
+}
+
+test.describe("Device pairing", () => {
+	test("a new device signs in with the code a signed-in device shows", async ({ browser, baseURL }) => {
+		const owner = await signedInPage(browser, baseURL);
+		await owner.page.getByRole("button", { name: "Connect a device", exact: true }).click();
+		const code = (await owner.page.getByTestId("pairing-code").textContent()).trim();
+		expect(code).toMatch(/^[0-9A-Z]{4}-[0-9A-Z]{4}$/);
+		await expect(owner.page.getByRole("img", { name: "QR code to connect a new device" })).toBeVisible();
+
+		const laptop = uniqueName("E2E laptop");
+		const device = await newDevicePage(browser, baseURL);
+		await device.page.getByLabel("Name of this device").fill(laptop);
+		await device.page.getByLabel("Pairing code").fill(code.toLowerCase());
+		await device.page.getByRole("button", { name: "Connect", exact: true }).click();
+		await expectSignedIn(device.page);
+
+		await expect(owner.page.getByText(`${laptop} is connected.`, { exact: true })).toBeVisible();
+		await expect(owner.page.getByTestId("device-list")).toContainText(laptop);
+
+		const reused = await newDevicePage(browser, baseURL, `?pair=${code}`);
+		await expect(reused.page.getByLabel("Pairing code")).toHaveValue(code);
+		await reused.page.getByRole("button", { name: "Connect", exact: true }).click();
+		await expect(reused.page.getByText("This code is wrong, already used or expired.", { exact: true })).toBeVisible();
+
+		expect(owner.errors).toEqual([]);
+		expect(device.errors).toEqual([]);
+		expect(reused.errors).toEqual([]);
+		await Promise.all([owner.context.close(), device.context.close(), reused.context.close()]);
+	});
+
+	test("a signed-in device approves the code a new device shows", async ({ browser, baseURL }) => {
+		const desktop = uniqueName("E2E desktop");
+		const query = `?pair&device_name=${encodeURIComponent(desktop)}&device_kind=desktop`;
+		const device = await newDevicePage(browser, baseURL, query);
+		await expect(device.page.getByLabel("Name of this device")).toHaveValue(desktop);
+		await device.page.getByRole("tab", { name: "Show a code" }).click();
+		await device.page.getByRole("button", { name: "Show a code", exact: true }).click();
+		const code = (await device.page.getByTestId("pairing-code").textContent()).trim();
+		await expect(device.page.getByRole("img", { name: "QR code to approve this device" })).toBeVisible();
+
+		const owner = await signedInContext(browser, baseURL);
+		const ownerPage = await owner.newPage();
+		const ownerErrors = watchPageErrors(ownerPage);
+		await ownerPage.goto(`/settings/devices?approve=${code}`);
+		await expectPageContentMounted(ownerPage);
+		const approval = ownerPage.getByTestId("approve-device");
+		await expect(approval.getByText(desktop, { exact: true })).toBeVisible();
+		await approval.getByRole("button", { name: "Approve", exact: true }).click();
+		await expect(ownerPage.getByText(`${desktop} is approved and signing in.`, { exact: true })).toBeVisible();
+
+		await expectSignedIn(device.page);
+		const list = ownerPage.getByTestId("device-list");
+		await expect(list.locator(".provider-item", { hasText: desktop })).toContainText("Desktop");
+
+		expect(ownerErrors).toEqual([]);
+		expect(device.errors).toEqual([]);
+		await Promise.all([owner.close(), device.context.close()]);
+	});
+
+	test("a denied device is told so and stays signed out", async ({ browser, baseURL }) => {
+		const tablet = uniqueName("Unknown tablet");
+		const device = await newDevicePage(browser, baseURL);
+		await device.page.getByLabel("Name of this device").fill(tablet);
+		await device.page.getByRole("tab", { name: "Show a code" }).click();
+		await device.page.getByRole("button", { name: "Show a code", exact: true }).click();
+		const code = (await device.page.getByTestId("pairing-code").textContent()).trim();
+
+		const owner = await signedInPage(browser, baseURL);
+		await owner.page.getByLabel("Code shown on the new device").fill(code);
+		await owner.page.getByRole("button", { name: "Check", exact: true }).click();
+		await owner.page.getByRole("button", { name: "Deny", exact: true }).click();
+		await expect(owner.page.getByText(`${tablet} was denied.`, { exact: true })).toBeVisible();
+
+		await expect(device.page.getByText("The request was denied.", { exact: true })).toBeVisible();
+		const status = await device.page.request.get("/api/auth/status");
+		expect((await status.json()).authenticated).toBeFalsy();
+
+		expect(owner.errors).toEqual([]);
+		expect(device.errors).toEqual([]);
+		await Promise.all([owner.context.close(), device.context.close()]);
+	});
+
+	test("signing a device out drops its session", async ({ browser, baseURL }) => {
+		const owner = await signedInPage(browser, baseURL);
+		await owner.page.getByRole("button", { name: "Connect a device", exact: true }).click();
+		const code = (await owner.page.getByTestId("pairing-code").textContent()).trim();
+
+		const phone = uniqueName("Phone to revoke");
+		const device = await newDevicePage(browser, baseURL);
+		await device.page.getByLabel("Name of this device").fill(phone);
+		await device.page.getByLabel("Pairing code").fill(code);
+		await device.page.getByRole("button", { name: "Connect", exact: true }).click();
+		await expectSignedIn(device.page);
+
+		await owner.page.reload();
+		await expectPageContentMounted(owner.page);
+		const row = owner.page.locator(".provider-item", { hasText: phone });
+		await row.getByRole("button", { name: "Sign out", exact: true }).click();
+		await owner.page.locator(".modal-box").getByRole("button", { name: "Sign out", exact: true }).click();
+		await expect(row).toHaveCount(0);
+
+		await expect.poll(() => new URL(device.page.url()).pathname, { timeout: 15_000 }).toBe("/login");
+		const status = await device.page.request.get("/api/auth/status");
+		expect((await status.json()).authenticated).toBeFalsy();
+
+		expect(owner.errors).toEqual([]);
+		expect(device.errors).toEqual([]);
+		await Promise.all([owner.context.close(), device.context.close()]);
+	});
+});

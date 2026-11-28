@@ -26,6 +26,14 @@ The app will appear on your home screen with the antre icon.
 
 The app will appear in your app drawer and home screen.
 
+### Signing in on the phone
+
+No need to type the password on the phone: open **Settings → Devices →
+Connect a device** on a signed-in computer and scan the QR code with the
+phone's camera, or choose **Connect this device without a password** on the
+phone's sign-in page and show its code to the computer. See
+[Device Pairing](device-pairing.md).
+
 ## PWA Features
 
 When installed as a PWA, antre provides:

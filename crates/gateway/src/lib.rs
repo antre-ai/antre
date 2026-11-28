@@ -69,6 +69,7 @@ pub mod push;
 pub mod server;
 pub mod services;
 pub mod session;
+mod session_revocation;
 pub mod session_types;
 pub mod share_store;
 pub mod state;

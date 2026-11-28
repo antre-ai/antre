@@ -142,3 +142,69 @@ pub struct SshResolvedTarget {
     pub key_id: Option<i64>,
     pub key_name: Option<String>,
 }
+
+/// What kind of device holds a browser session.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum DeviceKind {
+    Desktop,
+    Mobile,
+    Browser,
+}
+
+impl DeviceKind {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Desktop => "desktop",
+            Self::Mobile => "mobile",
+            Self::Browser => "browser",
+        }
+    }
+
+    pub fn parse(value: &str) -> Option<Self> {
+        match value {
+            "desktop" => Some(Self::Desktop),
+            "mobile" => Some(Self::Mobile),
+            "browser" => Some(Self::Browser),
+            _ => None,
+        }
+    }
+}
+
+/// The name a paired device goes by in the session list.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct DeviceLabel {
+    pub name: String,
+    pub kind: DeviceKind,
+}
+
+impl DeviceLabel {
+    pub const MAX_NAME_CHARS: usize = 64;
+
+    /// Trimmed, control characters dropped, cut to [`Self::MAX_NAME_CHARS`].
+    /// `None` when nothing printable is left.
+    pub fn new(name: &str, kind: DeviceKind) -> Option<Self> {
+        let name: String = name
+            .chars()
+            .filter(|character| !character.is_control())
+            .collect::<String>()
+            .trim()
+            .chars()
+            .take(Self::MAX_NAME_CHARS)
+            .collect();
+        let name = name.trim_end().to_string();
+        (!name.is_empty()).then_some(Self { name, kind })
+    }
+}
+
+/// An active browser session, as listed in the security settings. The
+/// session token is never part of it.
+#[derive(Debug, Clone, Serialize)]
+pub struct SessionEntry {
+    pub id: String,
+    pub device_name: Option<String>,
+    pub device_kind: Option<DeviceKind>,
+    pub created_at: String,
+    pub last_seen_at: Option<String>,
+    pub expires_at: String,
+}

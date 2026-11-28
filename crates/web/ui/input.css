@@ -2752,6 +2752,10 @@
     -webkit-mask-image: url("./icons/masks/phone.svg");
     mask-image: url("./icons/masks/phone.svg");
   }
+  .icon-devices {
+    -webkit-mask-image: url("./icons/masks/devices.svg");
+    mask-image: url("./icons/masks/devices.svg");
+  }
   .icon-cron {
     -webkit-mask-image: url("./icons/masks/mask-47feaf85cf1fb335.svg");
     mask-image: url("./icons/masks/mask-47feaf85cf1fb335.svg");

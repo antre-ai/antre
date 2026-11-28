@@ -84,6 +84,7 @@
 # Security
 
 - [Authentication](authentication.md)
+  - [Device Pairing](device-pairing.md)
 - [Encryption at Rest (Vault)](vault.md)
 - [Security Architecture](security.md)
 - [Isolation and Approvals](isolation-and-approvals.md)

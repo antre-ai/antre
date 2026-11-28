@@ -543,6 +543,7 @@ mod vault_unseal_tests {
             gateway_state,
             login_guard: LoginGuard::new(),
             session_tickets: crate::auth_routes::SessionTickets::default(),
+            device_pairing: crate::auth_routes::DevicePairing::default(),
         }
     }
 

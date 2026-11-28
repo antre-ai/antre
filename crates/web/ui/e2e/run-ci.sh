@@ -50,6 +50,7 @@ SPECIAL_PROJECTS=(
 	auth
 	onboarding
 	onboarding-auth
+	device-pairing
 	oauth
 	onboarding-anthropic
 )

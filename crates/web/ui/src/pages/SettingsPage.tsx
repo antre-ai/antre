@@ -42,6 +42,7 @@ import {
 	setRerenderFn,
 } from "./sections/_shared";
 import { ConfigSection, GraphqlSection } from "./sections/ConfigSection";
+import { DevicesSection } from "./sections/DevicesSection";
 import { EnvironmentSection } from "./sections/EnvironmentSection";
 import { FilesSection } from "./sections/FilesSection";
 import { IdentitySection } from "./sections/IdentitySection";
@@ -134,6 +135,11 @@ const sections: SectionItem[] = [
 		id: "security",
 		label: "Authentication",
 		icon: <span className="icon icon-key" />,
+	},
+	{
+		id: "devices",
+		label: "Devices",
+		icon: <span className="icon icon-devices" />,
 	},
 	{
 		id: "vault",
@@ -423,6 +429,7 @@ function SettingsPage(): VNode {
 					{section === "environment" ? <EnvironmentSection /> : null}
 					{section === "tools" ? <ToolsSection /> : null}
 					{section === "security" ? <SecuritySection /> : null}
+					{section === "devices" ? <DevicesSection /> : null}
 					{section === "vault" ? <VaultSection /> : null}
 					{section === "ssh" ? <SshSection /> : null}
 					{section === "remote-access" ? <RemoteAccessSection /> : null}

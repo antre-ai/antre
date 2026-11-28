@@ -81,6 +81,7 @@ pub async fn handle_connection(
     accept_language: Option<String>,
     remote_ip: Option<String>,
     header_identity: Option<AuthIdentity>,
+    auth_session_id: Option<String>,
     is_local: bool,
 ) {
     let conn_id = uuid::Uuid::new_v4().to_string();
@@ -966,6 +967,7 @@ pub async fn handle_connection(
         last_activity_ms: std::sync::atomic::AtomicU64::new(0),
         accept_language,
         remote_ip,
+        auth_session_id,
         timezone: browser_timezone,
         subscriptions,
         session_filter: None,

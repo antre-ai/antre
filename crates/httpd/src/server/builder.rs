@@ -56,6 +56,7 @@ pub(super) fn build_gateway_base_internal(
             gateway_state: Arc::clone(&state),
             login_guard: crate::login_guard::LoginGuard::new(),
             session_tickets: crate::auth_routes::SessionTickets::default(),
+            device_pairing: crate::auth_routes::DevicePairing::default(),
         };
         router = router.nest("/api/auth", auth_router().with_state(auth_state));
     }
@@ -183,6 +184,7 @@ pub(super) fn build_gateway_base_internal(
             gateway_state: Arc::clone(&state),
             login_guard: crate::login_guard::LoginGuard::new(),
             session_tickets: crate::auth_routes::SessionTickets::default(),
+            device_pairing: crate::auth_routes::DevicePairing::default(),
         };
         router = router.nest("/api/auth", auth_router().with_state(auth_state));
     }

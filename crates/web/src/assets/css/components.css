@@ -1269,6 +1269,10 @@
   -webkit-mask-image: url("../icons/masks/phone.svg");
   mask-image: url("../icons/masks/phone.svg");
 }
+.settings-nav-item[data-section="devices"]::before {
+  -webkit-mask-image: url("../icons/masks/devices.svg");
+  mask-image: url("../icons/masks/devices.svg");
+}
 .settings-nav-item[data-section="monitoring"]::before {
   -webkit-mask-image: url("../icons/masks/mask-b9bf0315417c03e4.svg");
   mask-image: url("../icons/masks/mask-b9bf0315417c03e4.svg");

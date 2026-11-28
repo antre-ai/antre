@@ -7,6 +7,7 @@ use antre_vault::Vault;
 use sqlx::SqlitePool;
 
 mod api_keys;
+mod devices;
 mod env_vars;
 mod legacy;
 mod passkeys;
@@ -20,8 +21,9 @@ mod util;
 pub use {
     legacy::{AuthMode, AuthResult, ResolvedAuth, authorize_connect, resolve_auth},
     types::{
-        ApiKeyEntry, ApiKeyVerification, AuthIdentity, AuthMethod, EnvVarEntry, PasskeyEntry,
-        SshAuthMode, SshKeyEntry, SshResolvedTarget, SshTargetEntry, VALID_SCOPES,
+        ApiKeyEntry, ApiKeyVerification, AuthIdentity, AuthMethod, DeviceKind, DeviceLabel,
+        EnvVarEntry, PasskeyEntry, SessionEntry, SshAuthMode, SshKeyEntry, SshResolvedTarget,
+        SshTargetEntry, VALID_SCOPES,
     },
     util::is_loopback,
 };

@@ -114,6 +114,9 @@ pub struct ConnectedClient {
     /// The client's public IP address (extracted from proxy headers or direct
     /// connection). `None` when the client connects from a private/loopback address.
     pub remote_ip: Option<String>,
+    /// Public id of the browser session the client connected with, so
+    /// revoking that session can drop the connection too.
+    pub auth_session_id: Option<String>,
     /// The client's IANA timezone (e.g. `Europe/Lisbon`), sent by the browser
     /// via `Intl.DateTimeFormat().resolvedOptions().timeZone`.
     pub timezone: Option<String>,
@@ -1113,7 +1116,7 @@ impl GatewayState {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     #![allow(clippy::unwrap_used, clippy::expect_used)]
 
     use {
@@ -1124,7 +1127,7 @@ mod tests {
         },
     };
 
-    fn test_state() -> Arc<GatewayState> {
+    pub(crate) fn test_state() -> Arc<GatewayState> {
         GatewayState::new(
             ResolvedAuth {
                 mode: AuthMode::Token,
@@ -1135,7 +1138,7 @@ mod tests {
         )
     }
 
-    fn mock_client(conn_id: &str) -> (ConnectedClient, mpsc::Receiver<String>) {
+    pub(crate) fn mock_client(conn_id: &str) -> (ConnectedClient, mpsc::Receiver<String>) {
         let (tx, rx) = mpsc::channel(512);
         let client = ConnectedClient {
             conn_id: conn_id.to_string(),
@@ -1170,6 +1173,7 @@ mod tests {
             last_activity_ms: std::sync::atomic::AtomicU64::new(0),
             accept_language: None,
             remote_ip: None,
+            auth_session_id: None,
             timezone: None,
             subscriptions: None,
             session_filter: None,

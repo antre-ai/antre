@@ -243,6 +243,7 @@ impl AntreBackend {
             last_activity_ms: AtomicU64::new(0),
             accept_language: None,
             remote_ip: None,
+            auth_session_id: None,
             timezone: None,
             subscriptions: Some(std::collections::HashSet::from(["chat".to_string()])),
             session_filter: Some(key.as_str().to_string()),

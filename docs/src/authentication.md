@@ -122,9 +122,13 @@ force the connection to be treated as remote.
 ### Session cookie
 
 - HTTP-only `antre_session` cookie, `SameSite=Strict`
-- Created on successful login (password or passkey)
+- Created on successful login (password, passkey or
+  [device pairing](device-pairing.md))
 - 30-day expiry
 - Validated against `auth_sessions` table
+- Listed in Settings > Devices, named after the device when it came from
+  pairing, and revocable one by one (revoking also closes the session's
+  open WebSockets); at most 20 are kept, unnamed ones evicted first
 - When the request arrives on a `.localhost` subdomain (e.g.
   `antre.localhost`), the cookie includes `Domain=localhost` so it is
   shared across all loopback hostnames
@@ -155,6 +159,9 @@ session instead:
 Tickets are random (256 bits), single-use and expire after 60 seconds; at
 most 64 are pending. Failed redemptions count against the login rate limit,
 and issue/redeem/reject events go to the auth audit log.
+
+Keep this for unattended clients. People connect a shell or a phone with
+[device pairing](device-pairing.md) instead, which needs no key.
 
 ## API Key Scopes
 
@@ -316,6 +323,9 @@ header snippet and passkey migration guidance.
 | Register passkey | `POST /api/auth/passkey/register/*` | Session |
 | Remove passkey | `DELETE /api/auth/passkeys/{id}` | Session |
 | Remove all auth | `POST /api/auth/reset` | Session |
+| List signed-in devices | `GET /api/auth/devices` | Session |
+| Sign a device out | `DELETE /api/auth/devices/{id}` | Session |
+| Device pairing | `/api/auth/pairing/*` | See [Device Pairing](device-pairing.md) |
 | Vault status | `GET /api/auth/vault/status` | No |
 | Vault unlock | `POST /api/auth/vault/unlock` | Session |
 | Vault recovery | `POST /api/auth/vault/recovery` | Session |
