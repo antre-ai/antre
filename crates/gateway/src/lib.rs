@@ -14,6 +14,7 @@ pub mod agent_persona;
 pub mod approval;
 pub mod auth;
 pub mod auth_webauthn;
+pub(crate) mod auto_approval;
 pub mod broadcast;
 #[cfg(feature = "canvas")]
 pub mod canvas;

@@ -12,6 +12,8 @@ export type ApprovalDecision = "approved" | "denied" | "timeout";
 export interface PendingApproval {
 	requestId: string;
 	command: string;
+	/** Why the auto permission mode asked instead of deciding. */
+	reason: string | null;
 	sessionKey: string | null;
 	/** Unix epoch ms when the server times the request out; 0 when unknown. */
 	expiresAtMs: number;
@@ -23,6 +25,7 @@ export interface PendingApproval {
 export interface ApprovalRequestedPayload {
 	requestId: string;
 	command: string;
+	reason?: string | null;
 	sessionKey?: string | null;
 	expiresAtMs?: number | null;
 }
@@ -36,6 +39,7 @@ export interface ApprovalResolvedPayload {
 interface PendingRequestView {
 	id: string;
 	command: string;
+	reason?: string | null;
 	session_key?: string | null;
 	expires_at_ms?: number;
 }
@@ -70,6 +74,7 @@ export function handleApprovalRequested(payload: ApprovalRequestedPayload): void
 	upsert({
 		requestId: payload.requestId,
 		command: payload.command || "",
+		reason: payload.reason || null,
 		sessionKey: payload.sessionKey ?? null,
 		expiresAtMs: Number(payload.expiresAtMs) || 0,
 		resolving: false,
@@ -90,6 +95,7 @@ export async function refreshPendingApprovals(): Promise<void> {
 	pendingApprovals.value = requests.map((r) => ({
 		requestId: r.id,
 		command: r.command,
+		reason: r.reason || null,
 		sessionKey: r.session_key ?? null,
 		expiresAtMs: Number(r.expires_at_ms) || 0,
 		resolving: false,

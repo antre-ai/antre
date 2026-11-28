@@ -420,4 +420,13 @@ export default {
 		copied: "Copied",
 		copyLabel: "Copy code",
 	},
+	permissions: {
+		label: "Permissions",
+		ask: "Ask",
+		askHint: "Follow the approval rules: ask before commands and changes that need it",
+		auto: "Auto",
+		autoHint: "A fast model reviews each call and asks you only for risky ones",
+		failed: "Could not change the permission mode",
+		flagged: "Auto mode flagged: {{reason}}",
+	},
 };

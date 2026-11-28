@@ -120,6 +120,7 @@ impl WriteTool {
                         self.approval_manager.as_ref(),
                         self.broadcaster.as_ref(),
                         &approval_request,
+                        Some(session_key),
                     )
                     .await?;
                     let sandbox_fs = sandbox_file_system_for_session(router, session_key).await?;
@@ -178,6 +179,7 @@ impl WriteTool {
                 self.approval_manager.as_ref(),
                 self.broadcaster.as_ref(),
                 &approval_request,
+                Some(session_key),
             )
             .await?;
 

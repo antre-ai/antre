@@ -339,6 +339,7 @@ impl EditTool {
                         self.approval_manager.as_ref(),
                         self.broadcaster.as_ref(),
                         &approval_request,
+                        Some(session_key),
                     )
                     .await?;
                     if let Some(payload) = sandbox_fs
@@ -402,6 +403,7 @@ impl EditTool {
                 self.approval_manager.as_ref(),
                 self.broadcaster.as_ref(),
                 &approval_request,
+                Some(session_key),
             )
             .await?;
 

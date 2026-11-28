@@ -219,15 +219,46 @@ See [Tool Policy](tool-policy.md#layer-4--per-channel-chat-type).
 | Exec approvals | whether a host command runs | `on-miss` + `allowlist` | you, per command |
 | File write approval | whether Write/Edit runs | off | you, per write |
 | MCP trust tier | whether an MCP tool call runs | `trusted` | you, per call (`ask`, `untrusted`) |
+| Auto permission mode | whether a call that would ask can run on its own | off, per session | a fast model, then you for risky calls |
 | MCP sampling | whether a server may use your model | off | you, per request (`ask`) |
 | MCP elicitation | a server asks you a question | allowed, except `untrusted` | you, in a form; cancelled after 300 s |
 | Egress proxy | which domains sandboxes reach | allow all, logged | configuration (no prompt yet) |
 | Mod capabilities | what a mod may do | nothing | you, once per capability set |
 | Node pairing / allowed programs | which machines and programs | closed / none | you, on each side |
 
-There is no session-wide permission mode like "plan", "accept edits" or
-"bypass". `/mode` switches prompt overlays ([Modes](modes.md)) and does not
-change permissions.
+The only session-wide permission mode is **Auto** (below); there is no
+"plan", "accept edits" or "bypass". `/mode` switches prompt overlays
+([Modes](modes.md)) and does not change permissions.
+
+### Auto permission mode
+
+Each session has a permission mode, picked in the composer next to the
+reasoning control: **Ask** (the default) or **Auto**. The choice is saved with
+the session.
+
+In Auto, every call that would ask you (an exec command, a file write when
+file approval is on, an MCP tool call from an `ask` or `untrusted` server) is
+first shown to a fast model: the model catalog's utility model for the
+session's provider, or the session's own model when the catalog has none.
+
+- It **allows** reads, searches, builds, tests and ordinary edits inside the
+  project: the call runs without a card.
+- It **asks** for anything that could delete or overwrite data in bulk or
+  outside the project, rewrite history or push to a shared remote, touch
+  secrets or credentials, send or publish something, spend money, change
+  system settings, install software or act on production. The approval card
+  then shows its reason under the command.
+- Only an explicit "allow" verdict runs a call. No model, an error, a timeout
+  (20 s) or an answer it cannot parse all ask you.
+- Commands matching a dangerous pattern always go to you; the model is not
+  consulted. MCP sampling requests always go to you too.
+- The rules above it still apply first: tool policy, security level, safe
+  binaries and "always allow" decide as before, and Auto only replaces the
+  question that would have reached you.
+
+The reviewer reads the command or the tool arguments, which the agent wrote.
+Its prompt treats them as data, but a crafted call could still try to talk it
+into allowing; keep Ask for sessions that handle untrusted input.
 
 ### Exec approval rules
 

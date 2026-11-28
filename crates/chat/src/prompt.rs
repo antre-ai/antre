@@ -1014,6 +1014,7 @@ mod tests {
             parent_session_key: None,
             fork_point: None,
             mcp_disabled: None,
+            auto_approve: None,
             preview: None,
             agent_id: None,
             mode_id: None,

@@ -3,7 +3,7 @@
 //! the review model. The loop itself lives in `antre-learning`.
 
 mod history;
-mod model;
+pub(crate) mod model;
 mod runtime;
 
 pub(crate) use runtime::{

@@ -25,7 +25,9 @@ use {
     },
     antre_providers::ProviderRegistry,
     antre_tools::{
-        approval::{ApprovalDecision, ApprovalManager},
+        approval::{
+            ApprovalDecision, ApprovalManager, AutoOutcome, PendingApprovalView, ReviewKind,
+        },
         exec::ApprovalBroadcaster,
     },
 };
@@ -69,16 +71,37 @@ impl GatewayMcpHost {
     }
 
     /// Ask the user through the shared approval flow (web UI and channels).
-    async fn ask(&self, description: &str, session_key: Option<&str>) -> bool {
+    /// With `review`, the session's auto mode may let the call run instead;
+    /// sampling requests always go to the user.
+    async fn ask(
+        &self,
+        review: Option<ReviewKind>,
+        description: &str,
+        session_key: Option<&str>,
+    ) -> bool {
+        let reason = match review {
+            Some(kind) => match self
+                .approvals
+                .auto_review(kind, description, session_key)
+                .await
+            {
+                AutoOutcome::Approved => return true,
+                AutoOutcome::Ask { reason } => reason,
+            },
+            None => None,
+        };
         let (request_id, rx) = self
             .approvals
-            .create_request(description, session_key)
+            .create_request_with_reason(description, session_key, reason.clone())
             .await;
-        if let Err(error) = self
-            .broadcaster
-            .broadcast_request(&request_id, description, session_key)
-            .await
-        {
+        let view = PendingApprovalView {
+            id: request_id,
+            command: description.to_string(),
+            reason,
+            session_key: session_key.map(str::to_string),
+            expires_at_ms: 0,
+        };
+        if let Err(error) = self.broadcaster.broadcast_pending(&view).await {
             warn!(%error, "failed to broadcast MCP approval request");
         }
         matches!(
@@ -246,7 +269,11 @@ impl McpHost for GatewayMcpHost {
         request: SamplingRequest,
     ) -> antre_mcp::Result<SamplingResponse> {
         let session_key = request.session_key.as_deref();
-        if request.requires_approval && !self.ask(&sampling_preview(&request), session_key).await {
+        if request.requires_approval
+            && !self
+                .ask(None, &sampling_preview(&request), session_key)
+                .await
+        {
             return Err(antre_mcp::Error::message(
                 "the user declined the sampling request",
             ));
@@ -411,7 +438,13 @@ impl McpToolApprover for GatewayMcpHost {
             "MCP tool {}/{} ({} server) {preview}",
             request.server, request.tool, request.trust
         );
-        Ok(self.ask(&description, request.session_key.as_deref()).await)
+        Ok(self
+            .ask(
+                Some(ReviewKind::McpTool),
+                &description,
+                request.session_key.as_deref(),
+            )
+            .await)
     }
 }
 

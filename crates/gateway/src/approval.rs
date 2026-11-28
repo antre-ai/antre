@@ -168,6 +168,7 @@ impl ApprovalBroadcaster for GatewayApprovalBroadcaster {
         self.broadcast_pending(&PendingApprovalView {
             id: request_id.to_string(),
             command: command.to_string(),
+            reason: None,
             session_key: session_key.map(str::to_string),
             expires_at_ms: 0,
         })
@@ -223,6 +224,7 @@ fn approval_requested_payload(request: &PendingApprovalView) -> Value {
     serde_json::json!({
         "requestId": request.id,
         "command": request.command,
+        "reason": request.reason,
         "sessionKey": request.session_key,
         "expiresAtMs": expires_at_ms,
     })
@@ -294,6 +296,7 @@ mod tests {
         let payload = approval_requested_payload(&PendingApprovalView {
             id: "r1".into(),
             command: "make".into(),
+            reason: None,
             session_key: Some("s1".into()),
             expires_at_ms: 42,
         });
@@ -304,6 +307,7 @@ mod tests {
         let without_expiry = approval_requested_payload(&PendingApprovalView {
             id: "r2".into(),
             command: "make".into(),
+            reason: None,
             session_key: None,
             expires_at_ms: 0,
         });
@@ -375,6 +379,7 @@ mod tests {
             parent_session_key: None,
             fork_point: None,
             mcp_disabled: None,
+            auto_approve: None,
             preview: None,
             agent_id: None,
             mode_id: None,
@@ -410,6 +415,7 @@ mod tests {
             parent_session_key: None,
             fork_point: None,
             mcp_disabled: None,
+            auto_approve: None,
             preview: None,
             agent_id: None,
             mode_id: None,

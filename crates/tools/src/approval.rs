@@ -17,6 +17,10 @@ use {
 
 use crate::exec::ApprovalBroadcaster;
 
+pub mod auto_review;
+
+pub use auto_review::{AutoReviewer, ReviewKind, ReviewRequest, ReviewVerdict};
+
 use crate::Result;
 
 /// Outcome of an approval request.
@@ -485,6 +489,7 @@ pub fn matches_allowlist(command: &str, allowlist: &[String]) -> bool {
 /// Pending approval request waiting for gateway resolution.
 struct PendingApproval {
     command: String,
+    reason: Option<String>,
     session_key: Option<String>,
     expires_at_ms: u64,
     tx: oneshot::Sender<ApprovalDecision>,
@@ -495,6 +500,9 @@ struct PendingApproval {
 pub struct PendingApprovalView {
     pub id: String,
     pub command: String,
+    /// Why the auto mode sent this call to the user.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub session_key: Option<String>,
     /// Unix epoch milliseconds after which the request times out.
@@ -516,6 +524,17 @@ pub struct ApprovalManager {
     approved_commands: Arc<RwLock<HashSet<String>>>,
     /// JSON file holding "always allow" commands across restarts.
     approved_commands_path: Option<PathBuf>,
+    auto_reviewer: std::sync::OnceLock<Arc<dyn AutoReviewer>>,
+}
+
+/// What the auto mode decided before a human is asked.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum AutoOutcome {
+    Approved,
+    /// Ask the user; `reason` is set when the reviewer flagged the call.
+    Ask {
+        reason: Option<String>,
+    },
 }
 
 impl Default for ApprovalManager {
@@ -528,6 +547,7 @@ impl Default for ApprovalManager {
             pending: Arc::new(RwLock::new(std::collections::HashMap::new())),
             approved_commands: Arc::new(RwLock::new(HashSet::new())),
             approved_commands_path: None,
+            auto_reviewer: std::sync::OnceLock::new(),
         }
     }
 }
@@ -583,16 +603,64 @@ impl ApprovalManager {
         }
     }
 
+    /// Install the reviewer the auto permission mode consults. Set once at
+    /// startup; later calls are ignored.
+    pub fn set_auto_reviewer(&self, reviewer: Arc<dyn AutoReviewer>) {
+        let _ = self.auto_reviewer.set(reviewer);
+    }
+
+    /// Let the auto mode decide a call that would ask the user. Commands that
+    /// match a dangerous pattern always go to the user, and so does any call
+    /// the reviewer cannot judge.
+    pub async fn auto_review(
+        &self,
+        kind: ReviewKind,
+        description: &str,
+        session_key: Option<&str>,
+    ) -> AutoOutcome {
+        let Some(reviewer) = self.auto_reviewer.get() else {
+            return AutoOutcome::Ask { reason: None };
+        };
+        if kind == ReviewKind::Command && check_dangerous(description).is_some() {
+            return AutoOutcome::Ask { reason: None };
+        }
+        let request = ReviewRequest {
+            kind,
+            description,
+            session_key,
+        };
+        match reviewer.review(request).await {
+            None => AutoOutcome::Ask { reason: None },
+            Some(ReviewVerdict::Allow) => {
+                debug!(
+                    kind = kind.label(),
+                    session_key, "auto mode allowed the call"
+                );
+                AutoOutcome::Approved
+            },
+            Some(ReviewVerdict::Ask { reason }) => AutoOutcome::Ask {
+                reason: Some(reason),
+            },
+        }
+    }
+
     /// Create a request, announce it, wait for the decision and announce the
-    /// outcome. A timed-out request is dropped from the pending set so it no
-    /// longer shows up in `pending_requests`.
+    /// outcome. The auto mode may decide first. A timed-out request is dropped
+    /// from the pending set so it no longer shows up in `pending_requests`.
     pub async fn request_and_wait(
         &self,
+        kind: ReviewKind,
         command: &str,
         session_key: Option<&str>,
         broadcaster: Option<&Arc<dyn ApprovalBroadcaster>>,
     ) -> ApprovalDecision {
-        let (request_id, receiver) = self.create_request(command, session_key).await;
+        let reason = match self.auto_review(kind, command, session_key).await {
+            AutoOutcome::Approved => return ApprovalDecision::Approved,
+            AutoOutcome::Ask { reason } => reason,
+        };
+        let (request_id, receiver) = self
+            .create_request_with_reason(command, session_key, reason.clone())
+            .await;
         let expires_at_ms = self
             .pending
             .read()
@@ -603,6 +671,7 @@ impl ApprovalManager {
         let view = PendingApprovalView {
             id: request_id.clone(),
             command: command.to_string(),
+            reason,
             session_key: session_key.map(str::to_string),
             expires_at_ms,
         };
@@ -743,6 +812,17 @@ impl ApprovalManager {
         command: &str,
         session_key: Option<&str>,
     ) -> (String, oneshot::Receiver<ApprovalDecision>) {
+        self.create_request_with_reason(command, session_key, None)
+            .await
+    }
+
+    /// Like [`Self::create_request`], keeping why the auto mode asked.
+    pub async fn create_request_with_reason(
+        &self,
+        command: &str,
+        session_key: Option<&str>,
+        reason: Option<String>,
+    ) -> (String, oneshot::Receiver<ApprovalDecision>) {
         let id = uuid::Uuid::new_v4().to_string();
         let (tx, rx) = oneshot::channel();
         let timeout_ms = u64::try_from(self.timeout.as_millis()).unwrap_or(u64::MAX);
@@ -751,6 +831,7 @@ impl ApprovalManager {
             .await
             .insert(id.clone(), PendingApproval {
                 command: command.to_string(),
+                reason,
                 session_key: session_key.map(str::to_string),
                 expires_at_ms: now_epoch_ms().saturating_add(timeout_ms),
                 tx,
@@ -797,6 +878,7 @@ impl ApprovalManager {
             .map(|(id, pending)| PendingApprovalView {
                 id: id.clone(),
                 command: pending.command.clone(),
+                reason: pending.reason.clone(),
                 session_key: pending.session_key.clone(),
                 expires_at_ms: pending.expires_at_ms,
             })
@@ -1387,7 +1469,12 @@ EOF\n";
         let recorder = Arc::new(RecordingBroadcaster::default());
         let broadcaster: Arc<dyn ApprovalBroadcaster> = recorder.clone();
         let decision = manager
-            .request_and_wait("sleep 1", Some("s1"), Some(&broadcaster))
+            .request_and_wait(
+                ReviewKind::Command,
+                "sleep 1",
+                Some("s1"),
+                Some(&broadcaster),
+            )
             .await;
         assert_eq!(decision, ApprovalDecision::Timeout);
         assert!(manager.pending_requests().await.is_empty());
@@ -1401,5 +1488,6 @@ EOF\n";
         )]);
     }
 
+    mod auto_review;
     mod env_prefix;
 }

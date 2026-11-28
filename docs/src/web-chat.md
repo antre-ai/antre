@@ -75,6 +75,11 @@ and marked in the session list.
 A request answered elsewhere (another tab, a channel `/approve`) or timed out
 disappears from every open page.
 
+The **Permissions** control in the composer switches the session between Ask
+and Auto. In Auto a fast model reviews each request first and only risky ones
+show a card, with the reason the model gave. See
+[Isolation and approvals](isolation-and-approvals.md#auto-permission-mode).
+
 ## Tool calls
 
 Each call is one line: what it did, on what, and a short result (`+12 −3`

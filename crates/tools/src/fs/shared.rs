@@ -447,13 +447,22 @@ pub async fn require_fs_mutation_approval(
     approval_manager: Option<&Arc<ApprovalManager>>,
     broadcaster: Option<&Arc<dyn ApprovalBroadcaster>>,
     request: &str,
+    session_key: Option<&str>,
 ) -> Result<()> {
     let Some(manager) = approval_manager else {
         return Ok(());
     };
 
     info!(request, "fs mutation needs approval, waiting...");
-    match manager.request_and_wait(request, None, broadcaster).await {
+    match manager
+        .request_and_wait(
+            crate::approval::ReviewKind::FileChange,
+            request,
+            session_key,
+            broadcaster,
+        )
+        .await
+    {
         ApprovalDecision::Approved => Ok(()),
         ApprovalDecision::Denied => Err(Error::message(format!(
             "filesystem mutation denied by user: {request}"

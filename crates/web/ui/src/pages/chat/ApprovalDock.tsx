@@ -52,6 +52,11 @@ function ApprovalCard({ approval, now, primary }: ApprovalCardProps) {
 		>
 			<div className="approval-label">{t("approvals.requires")}</div>
 			<code className="approval-cmd">{approval.command}</code>
+			{approval.reason ? (
+				<div className="approval-reason text-xs text-state-warn">
+					{t("permissions.flagged", { reason: approval.reason })}
+				</div>
+			) : null}
 			<div className="approval-btns">
 				<button
 					type="button"

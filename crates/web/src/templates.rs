@@ -261,6 +261,7 @@ async fn build_recent_sessions_snapshot(gw: &GatewayState, limit: usize) -> Vec<
             "parentSessionKey": entry.parent_session_key,
             "forkPoint": entry.fork_point,
             "mcpDisabled": entry.mcp_disabled,
+            "autoApprove": entry.auto_approve,
             "preview": preview,
             "archived": entry.archived,
             "agent_id": agent_id,

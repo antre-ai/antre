@@ -409,6 +409,7 @@ impl SessionService for LiveSessionService {
                 "parentSessionKey": e.parent_session_key,
                 "forkPoint": e.fork_point,
                 "mcpDisabled": e.mcp_disabled,
+                "autoApprove": e.auto_approve,
                 "preview": preview,
                 "archived": e.archived,
                 "agent_id": agent_id,
@@ -491,6 +492,7 @@ impl SessionService for LiveSessionService {
                     "sandbox_image": entry.sandbox_image,
                     "worktree_branch": entry.worktree_branch,
                     "mcpDisabled": entry.mcp_disabled,
+                    "autoApprove": entry.auto_approve,
                     "agent_id": entry.agent_id,
                     "agentId": entry.agent_id,
                     "mode_id": entry.mode_id,
@@ -549,6 +551,7 @@ impl SessionService for LiveSessionService {
                 "sandbox_image": entry.sandbox_image,
                 "worktree_branch": entry.worktree_branch,
                 "mcpDisabled": entry.mcp_disabled,
+                "autoApprove": entry.auto_approve,
                 "agent_id": entry.agent_id,
                 "agentId": entry.agent_id,
                 "mode_id": entry.mode_id,
@@ -617,6 +620,11 @@ impl SessionService for LiveSessionService {
         }
         if let Some(mcp_disabled) = p.mcp_disabled {
             self.metadata.set_mcp_disabled(key, mcp_disabled).await;
+        }
+        if let Some(auto_approve) = p.auto_approve {
+            self.metadata
+                .set_auto_approve(key, auto_approve.filter(|enabled| *enabled))
+                .await;
         }
         if let Some(channel_binding) = p.channel_binding {
             // Only clearing is supported. Creating a binding routes a chat's
@@ -704,6 +712,7 @@ impl SessionService for LiveSessionService {
             "sandbox_backend": entry.sandbox_backend,
             "worktree_branch": entry.worktree_branch,
             "mcpDisabled": entry.mcp_disabled,
+            "autoApprove": entry.auto_approve,
             "channelBinding": entry.channel_binding,
             "agent_id": entry.agent_id,
             "agentId": entry.agent_id,

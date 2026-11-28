@@ -56,6 +56,7 @@ import {
 } from "./chat/context-card";
 import { EditDialog, reportEditError } from "./chat/EditDialog";
 import { FileMentionMenu, mentionHandleInput, mentionHandleKeydown, resetMentions } from "./chat/FileMentions";
+import { mountPermissionModePicker } from "./chat/PermissionModePicker";
 import { QueueTray } from "./chat/QueueTray";
 import { editPickerOpen, fetchRewindPoints } from "./chat/rewind";
 // ── Sub-module imports ──────────────────────────────────────
@@ -649,6 +650,7 @@ function mountApprovalControls(): void {
 		render(<FileMentionMenu />, mentionMount);
 	}
 	mountComposerQueueBar();
+	mountPermissionModePicker();
 	const badgeMount = S.$("approvalsBadgeMount");
 	if (badgeMount) render(<ApprovalsBadge />, badgeMount);
 }

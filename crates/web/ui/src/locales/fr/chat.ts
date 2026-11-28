@@ -421,4 +421,13 @@ export default {
 		copied: "Copié",
 		copyLabel: "Copier le code",
 	},
+	permissions: {
+		label: "Permissions",
+		ask: "Demander",
+		askHint: "Suivre les règles d’approbation : demander avant les commandes et modifications qui l’exigent",
+		auto: "Auto",
+		autoHint: "Un modèle rapide examine chaque appel et ne vous demande que pour les actions risquées",
+		failed: "Impossible de changer le mode de permission",
+		flagged: "Signalé par le mode auto : {{reason}}",
+	},
 };

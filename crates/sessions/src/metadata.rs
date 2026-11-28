@@ -45,6 +45,10 @@ pub struct SessionEntry {
     pub fork_point: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mcp_disabled: Option<bool>,
+    /// Auto permission mode: a utility model reviews tool calls and only
+    /// risky ones are put to the user. Unset means off.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub auto_approve: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub preview: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -145,6 +149,7 @@ impl SessionMetadata {
                 parent_session_key: None,
                 fork_point: None,
                 mcp_disabled: None,
+                auto_approve: None,
                 preview: None,
                 agent_id: None,
                 mode_id: None,
@@ -231,6 +236,15 @@ impl SessionMetadata {
     pub fn set_mcp_disabled(&mut self, key: &str, disabled: Option<bool>) {
         if let Some(entry) = self.entries.get_mut(key) {
             entry.mcp_disabled = disabled;
+            entry.updated_at = now_ms();
+            entry.version += 1;
+        }
+    }
+
+    /// Turn the auto permission mode on or off for a session.
+    pub fn set_auto_approve(&mut self, key: &str, enabled: Option<bool>) {
+        if let Some(entry) = self.entries.get_mut(key) {
+            entry.auto_approve = enabled;
             entry.updated_at = now_ms();
             entry.version += 1;
         }
@@ -342,6 +356,7 @@ struct SessionRow {
     parent_session_key: Option<String>,
     fork_point: Option<i32>,
     mcp_disabled: Option<i32>,
+    auto_approve: Option<i32>,
     preview: Option<String>,
     agent_id: Option<String>,
     mode_id: Option<String>,
@@ -372,6 +387,7 @@ impl From<SessionRow> for SessionEntry {
             parent_session_key: r.parent_session_key,
             fork_point: r.fork_point.map(|v| v as u32),
             mcp_disabled: r.mcp_disabled.map(|v| v != 0),
+            auto_approve: r.auto_approve.map(|v| v != 0),
             preview: r.preview,
             agent_id: r.agent_id,
             mode_id: r.mode_id,
@@ -443,6 +459,7 @@ impl SqliteSessionMetadata {
                 parent_session_key  TEXT,
                 fork_point          INTEGER,
                 mcp_disabled        INTEGER,
+                auto_approve        INTEGER,
                 preview             TEXT,
                 agent_id            TEXT,
                 mode_id             TEXT,
@@ -749,6 +766,22 @@ impl SqliteSessionMetadata {
             .execute(&self.pool)
             .await
             .ok();
+        self.emit(crate::session_events::SessionEvent::Patched {
+            session_key: key.to_string(),
+        });
+    }
+
+    pub async fn set_auto_approve(&self, key: &str, enabled: Option<bool>) {
+        let now = now_ms() as i64;
+        sqlx::query(
+            "UPDATE sessions SET auto_approve = ?, updated_at = ?, version = version + 1 WHERE key = ?",
+        )
+        .bind(enabled.map(i32::from))
+        .bind(now)
+        .bind(key)
+        .execute(&self.pool)
+        .await
+        .ok();
         self.emit(crate::session_events::SessionEvent::Patched {
             session_key: key.to_string(),
         });

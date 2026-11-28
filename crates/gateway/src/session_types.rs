@@ -36,6 +36,8 @@ pub struct PatchParams {
     pub mode_id: Option<Option<String>>,
     #[serde(default, deserialize_with = "double_option", alias = "mcp_disabled")]
     pub mcp_disabled: Option<Option<bool>>,
+    #[serde(default, deserialize_with = "double_option", alias = "auto_approve")]
+    pub auto_approve: Option<Option<bool>>,
     #[serde(default, deserialize_with = "double_option", alias = "sandbox_enabled")]
     pub sandbox_enabled: Option<Option<bool>>,
     #[serde(default, deserialize_with = "double_option", alias = "sandbox_backend")]
@@ -135,6 +137,18 @@ mod tests {
         assert_eq!(p.archived, Some(true));
         assert_eq!(p.sandbox_enabled, Some(Some(true)));
         assert_eq!(p.mcp_disabled, Some(Some(false)));
+    }
+
+    #[test]
+    fn patch_params_auto_approve_sets_and_clears() {
+        let on: PatchParams =
+            serde_json::from_value(json!({ "key": "main", "autoApprove": true })).unwrap();
+        assert_eq!(on.auto_approve, Some(Some(true)));
+        let off: PatchParams =
+            serde_json::from_value(json!({ "key": "main", "auto_approve": null })).unwrap();
+        assert_eq!(off.auto_approve, Some(None));
+        let untouched: PatchParams = serde_json::from_value(json!({ "key": "main" })).unwrap();
+        assert!(untouched.auto_approve.is_none());
     }
 
     #[test]

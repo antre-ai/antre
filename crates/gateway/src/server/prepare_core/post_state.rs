@@ -1235,6 +1235,9 @@ pub(super) async fn complete_startup(
                 mcp_broadcaster,
                 Arc::clone(&live_mcp),
             ));
+            approval_manager.set_auto_reviewer(Arc::new(
+                crate::auto_approval::AutoApprovalJudge::new(Arc::clone(&state)),
+            ));
             live_mcp.manager().set_host(mcp_host.clone());
             live_mcp.manager().set_tool_approver(mcp_host);
             let roots = crate::mcp_host::workspace_roots(&data_dir, project_store.as_ref()).await;

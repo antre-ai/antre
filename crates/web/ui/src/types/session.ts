@@ -33,6 +33,8 @@ export interface SessionMeta {
 	parentSessionKey?: string | null;
 	forkPoint?: number | null;
 	mcpDisabled?: boolean;
+	/** Auto permission mode: a fast model reviews calls, risky ones ask. */
+	autoApprove?: boolean;
 	preview?: string | null;
 	archived?: boolean;
 	/** Snake_case form emitted by the server. */

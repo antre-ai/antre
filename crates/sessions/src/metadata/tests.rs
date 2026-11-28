@@ -691,6 +691,34 @@ async fn test_sqlite_mcp_disabled() {
 }
 
 #[tokio::test]
+async fn test_sqlite_auto_approve_defaults_off_and_round_trips() {
+    let pool = sqlite_pool().await;
+    let meta = SqliteSessionMetadata::new(pool);
+
+    meta.upsert("main", None).await.unwrap();
+    assert!(meta.get("main").await.unwrap().auto_approve.is_none());
+
+    meta.set_auto_approve("main", Some(true)).await;
+    assert_eq!(meta.get("main").await.unwrap().auto_approve, Some(true));
+
+    meta.set_auto_approve("main", None).await;
+    assert!(meta.get("main").await.unwrap().auto_approve.is_none());
+}
+
+#[test]
+fn test_auto_approve_survives_a_reload_of_the_json_index() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("meta.json");
+    let mut meta = SessionMetadata::load(path.clone()).unwrap();
+    meta.upsert("main", None);
+    meta.set_auto_approve("main", Some(true));
+    meta.save().unwrap();
+
+    let reloaded = SessionMetadata::load(path).unwrap();
+    assert_eq!(reloaded.get("main").unwrap().auto_approve, Some(true));
+}
+
+#[tokio::test]
 async fn test_version_starts_at_zero() {
     let pool = sqlite_pool().await;
     let meta = SqliteSessionMetadata::new(pool);

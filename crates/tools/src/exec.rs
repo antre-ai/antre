@@ -409,7 +409,12 @@ impl ExecTool {
             "command needs approval, waiting..."
         );
         match manager
-            .request_and_wait(command, session_key, self.broadcaster.as_ref())
+            .request_and_wait(
+                crate::approval::ReviewKind::Command,
+                command,
+                session_key,
+                self.broadcaster.as_ref(),
+            )
             .await
         {
             ApprovalDecision::Approved => {

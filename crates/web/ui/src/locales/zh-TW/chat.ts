@@ -417,4 +417,13 @@ export default {
 		copied: "已複製",
 		copyLabel: "複製程式碼",
 	},
+	permissions: {
+		label: "權限",
+		ask: "詢問",
+		askHint: "遵循核准規則：在需要時先詢問再執行命令和變更",
+		auto: "自動",
+		autoHint: "由快速模型審查每次呼叫，只在有風險時詢問你",
+		failed: "無法變更權限模式",
+		flagged: "自動模式標記：{{reason}}",
+	},
 };

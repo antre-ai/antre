@@ -22,6 +22,10 @@ export interface MenuItem {
 	title?: string;
 	/** Draw a divider above this item. */
 	separatorBefore?: boolean;
+	/** Set for a choice among options: the item shows as a radio. */
+	checked?: boolean;
+	/** A second, smaller line under the label. */
+	description?: string;
 	onSelect: () => void;
 }
 
@@ -176,13 +180,13 @@ export function MenuButton({ getMenu, label, className = "", children }: MenuBut
 }
 
 function focusItem(menu: HTMLElement | null, index: number): void {
-	const items = menu ? [...menu.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not([disabled])')] : [];
+	const items = menu ? [...menu.querySelectorAll<HTMLButtonElement>('[role^="menuitem"]:not([disabled])')] : [];
 	if (items.length === 0) return;
 	items[(index + items.length) % items.length].focus();
 }
 
 function currentIndex(menu: HTMLElement | null): number {
-	const items = menu ? [...menu.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not([disabled])')] : [];
+	const items = menu ? [...menu.querySelectorAll<HTMLButtonElement>('[role^="menuitem"]:not([disabled])')] : [];
 	return items.indexOf(document.activeElement as HTMLButtonElement);
 }
 
@@ -273,7 +277,9 @@ export function ContextMenuHost() {
 						{item.separatorBefore ? <hr className="context-menu-separator" /> : null}
 						<button
 							type="button"
-							role="menuitem"
+							{...(item.checked === undefined
+								? { role: "menuitem" }
+								: { role: "menuitemradio", "aria-checked": item.checked })}
 							className={`context-menu-item${item.danger ? " is-danger" : ""}`}
 							disabled={item.disabled}
 							data-menu-item={item.id}
@@ -284,7 +290,14 @@ export function ContextMenuHost() {
 							}}
 						>
 							{item.icon ? <span className={`icon icon-sm ${item.icon}`} aria-hidden="true" /> : null}
-							<span>{item.label}</span>
+							{item.description ? (
+								<span className="flex flex-col items-start text-left">
+									<span>{item.label}</span>
+									<span className="text-xs text-ink-muted">{item.description}</span>
+								</span>
+							) : (
+								<span>{item.label}</span>
+							)}
 						</button>
 					</Fragment>
 				))}

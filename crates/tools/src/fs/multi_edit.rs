@@ -167,6 +167,7 @@ impl MultiEditTool {
                         self.approval_manager.as_ref(),
                         self.broadcaster.as_ref(),
                         &approval_request,
+                        Some(session_key),
                     )
                     .await?;
                     if let Some(payload) =
@@ -236,6 +237,7 @@ impl MultiEditTool {
                 self.approval_manager.as_ref(),
                 self.broadcaster.as_ref(),
                 &approval_request,
+                Some(session_key),
             )
             .await?;
 
