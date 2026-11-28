@@ -53,7 +53,7 @@ use crate::{
     models::DisabledModelsStore,
     prompt::{
         append_preset_system_prompt_suffix, apply_runtime_tool_filters, build_policy_context,
-        build_tool_context, prompt_build_limits_from_config,
+        build_tool_context, prompt_build_limits_from_config, stamp_run_id,
     },
     runtime::ChatRuntime,
     service::{
@@ -1037,7 +1037,7 @@ pub(crate) async fn run_with_tools(
         conn_id.as_deref(),
         prompt_runtime_context,
     );
-    tool_context["_trace_correlation_key"] = serde_json::json!(run_id);
+    stamp_run_id(&mut tool_context, run_id);
     if let Some(controls) = tool_controls {
         if let Some(active_tools) = controls.active_tools {
             tool_context["active_tools"] = serde_json::json!(active_tools);

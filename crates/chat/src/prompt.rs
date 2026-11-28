@@ -404,6 +404,14 @@ pub(crate) fn channel_binding_from_runtime_context(
     (!binding.is_empty()).then_some(binding)
 }
 
+/// Tag tool arguments with the run they belong to: `_trace_correlation_key`
+/// for instrumentation, `_run_id` for hooks and tools that group work per run
+/// (auto-checkpoints, design versions).
+pub(crate) fn stamp_run_id(tool_context: &mut Value, run_id: &str) {
+    tool_context["_trace_correlation_key"] = serde_json::json!(run_id);
+    tool_context["_run_id"] = serde_json::json!(run_id);
+}
+
 pub(crate) fn build_tool_context(
     session_key: &str,
     accept_language: Option<&str>,
@@ -937,6 +945,15 @@ mod tests {
 
         assert_eq!(filtered.len(), 1);
         assert_eq!(filtered[0].name, "web-search");
+    }
+
+    #[test]
+    fn run_id_is_stamped_for_hooks_and_tracing() {
+        let mut context = build_tool_context("main", None, None, None);
+        stamp_run_id(&mut context, "run-1");
+        assert_eq!(context["_run_id"], "run-1");
+        assert_eq!(context["_trace_correlation_key"], "run-1");
+        assert_eq!(context["_session_key"], "main");
     }
 
     #[test]
