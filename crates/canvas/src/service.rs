@@ -245,6 +245,11 @@ pub struct CanvasService {
     pub(crate) shares: Option<Arc<dyn ShareBackend>>,
     events: OnceLock<Arc<dyn CanvasEventSink>>,
     render_address: OnceLock<std::net::SocketAddr>,
+    /// Preview links use `https://` (the render origin is served with TLS).
+    render_tls: std::sync::atomic::AtomicBool,
+    /// Render port bound before the TLS certificate is loaded; whoever loads
+    /// it takes the listener and serves it (see `server::bind_for_tls`).
+    parked_listener: Mutex<Option<tokio::net::TcpListener>>,
     activity: Mutex<HashMap<String, TurnActivity>>,
     /// Content hash of the latest version per design, guarded so concurrent
     /// commits of the same design cannot interleave.
@@ -312,6 +317,8 @@ impl CanvasService {
             shares: parts.shares,
             events: OnceLock::new(),
             render_address: OnceLock::new(),
+            render_tls: std::sync::atomic::AtomicBool::new(false),
+            parked_listener: Mutex::new(None),
             activity: Mutex::new(HashMap::new()),
             commits: tokio::sync::Mutex::new(HashMap::new()),
         })
@@ -325,6 +332,36 @@ impl CanvasService {
     /// Record the address the render server is bound to.
     pub fn set_render_address(&self, address: std::net::SocketAddr) {
         let _ = self.render_address.set(address);
+    }
+
+    pub fn set_render_tls(&self, tls: bool) {
+        self.render_tls
+            .store(tls, std::sync::atomic::Ordering::Relaxed);
+    }
+
+    pub(crate) fn render_scheme(&self) -> &'static str {
+        if self.render_tls.load(std::sync::atomic::Ordering::Relaxed) {
+            "https"
+        } else {
+            "http"
+        }
+    }
+
+    pub(crate) fn park_render_listener(&self, listener: tokio::net::TcpListener) {
+        *self
+            .parked_listener
+            .lock()
+            .unwrap_or_else(|e| e.into_inner()) = Some(listener);
+    }
+
+    /// The render port bound by [`crate::server::bind_for_tls`], to serve it
+    /// with the app's TLS configuration. `None` once taken.
+    #[must_use]
+    pub fn take_render_listener(&self) -> Option<tokio::net::TcpListener> {
+        self.parked_listener
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .take()
     }
 
     /// Port of the bound render server.
@@ -343,7 +380,11 @@ impl CanvasService {
         }
         let address = self.render_address.get()?;
         if let Some(host) = request_host.and_then(crate::csp::host_without_port) {
-            return Some(format!("http://{host}:{}", address.port()));
+            return Some(format!(
+                "{}://{host}:{}",
+                self.render_scheme(),
+                address.port()
+            ));
         }
         let ip = address.ip();
         let host = if ip.is_unspecified() {
@@ -353,7 +394,11 @@ impl CanvasService {
         } else {
             ip.to_string()
         };
-        Some(format!("http://{host}:{}", address.port()))
+        Some(format!(
+            "{}://{host}:{}",
+            self.render_scheme(),
+            address.port()
+        ))
     }
 
     pub(crate) fn emit(&self, event: CanvasEvent) {

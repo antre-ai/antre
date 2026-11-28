@@ -183,7 +183,19 @@ pub async fn init(
         state: Arc::clone(deferred_state),
     }));
     let address = render_address(config);
-    if let Err(error) = antre_canvas::server::spawn(Arc::clone(&service), address).await {
+    // With TLS, the certificate is loaded after the gateway is prepared: the
+    // port is bound now and the HTTP server serves it with the same
+    // certificate (a certificate is not tied to a port).
+    let started = if cfg!(feature = "tls") && config.tls.enabled {
+        antre_canvas::server::bind_for_tls(&service, address)
+            .await
+            .map(|_| ())
+    } else {
+        antre_canvas::server::spawn(Arc::clone(&service), address)
+            .await
+            .map(|_| ())
+    };
+    if let Err(error) = started {
         warn!(%address, %error, "canvas render origin failed to start; previews unavailable");
     }
     Some(service)
@@ -334,9 +346,14 @@ mod tests {
         );
 
         config.canvas.enabled = true;
+        config.tls.enabled = false;
         let service = init(&config, tmp.path(), &pool, &shares, &state, "test")
             .await
             .unwrap();
+        assert!(
+            service.take_render_listener().is_none(),
+            "served right away"
+        );
         let port = service.render_port().unwrap();
         assert_ne!(port, 0);
         assert!(
@@ -354,6 +371,28 @@ mod tests {
         for name in ["design_create", "design_open", "design_screenshot"] {
             assert!(registry.get(name).is_some(), "{name} registered");
         }
+    }
+
+    #[cfg(feature = "tls")]
+    #[tokio::test]
+    async fn with_tls_the_render_port_waits_for_the_certificate() {
+        let tmp = tempfile::tempdir().unwrap();
+        let pool = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
+        crate::run_migrations(&pool).await.unwrap();
+        let shares = Arc::new(ShareStore::new(pool.clone()));
+        let state = Arc::new(OnceCell::new());
+        let mut config = antre_config::AntreConfig::default();
+        config.server.bind = "127.0.0.1".into();
+        config.canvas.seed_design_systems = false;
+        config.tls.enabled = true;
+        let service = init(&config, tmp.path(), &pool, &shares, &state, "test")
+            .await
+            .unwrap();
+        let port = service.render_port().unwrap();
+        let info = service.info(Some("box.lan:13131")).await;
+        assert_eq!(info.origin, Some(format!("https://box.lan:{port}")));
+        let listener = service.take_render_listener().unwrap();
+        assert_eq!(listener.local_addr().unwrap().port(), port);
     }
 
     #[test]

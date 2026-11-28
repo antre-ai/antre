@@ -1398,7 +1398,10 @@ pub async fn start_gateway(
 
         // Run HTTPS server with automatic HTTP-to-HTTPS redirect on the same port.
         // Plain HTTP requests to this port get a 301 redirect instead of a TLS error.
-        let tls_cfg = rustls_config.expect("rustls config must be set when TLS is active");
+        let tls_cfg =
+            Arc::new(rustls_config.expect("rustls config must be set when TLS is active"));
+        #[cfg(feature = "canvas")]
+        canvas_origin::serve_parked_render_origin(state, Some(Arc::clone(&tls_cfg)), bind);
         let tcp_listener = tokio::net::TcpListener::bind(addr).await?;
         launch::spawn_after_listen(after_listen);
         antre_gateway::server::start_openclaw_background_tasks(banner.data_dir.clone());
@@ -1406,13 +1409,20 @@ pub async fn start_gateway(
             Arc::clone(&browser_for_warmup),
             browser_tool_for_warmup.clone(),
         );
-        antre_tls::serve_tls_with_http_redirect(tcp_listener, Arc::new(tls_cfg), app, port, bind)
+        antre_tls::serve_tls_with_http_redirect(tcp_listener, tls_cfg, app, port, bind)
             .await
             .map_err(|e| crate::Error::Tls(e.to_string()))?;
         return Ok(());
     }
 
     // Plain HTTP server (existing behavior, or TLS feature disabled).
+    #[cfg(feature = "canvas")]
+    canvas_origin::serve_parked_render_origin(
+        state,
+        #[cfg(feature = "tls")]
+        None,
+        bind,
+    );
     let listener = tokio::net::TcpListener::bind(addr).await?;
     launch::spawn_after_listen(after_listen);
     antre_gateway::server::start_openclaw_background_tasks(banner.data_dir.clone());

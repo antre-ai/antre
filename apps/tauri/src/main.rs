@@ -11,6 +11,7 @@ mod desktop;
 #[cfg(feature = "embedded")]
 mod embedded;
 mod probe;
+mod render_scheme;
 mod sidecar;
 
 use std::process::ExitCode;

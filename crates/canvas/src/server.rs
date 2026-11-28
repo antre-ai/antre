@@ -23,8 +23,8 @@ use crate::{
     CanvasService, Error, Result,
     bridge::inject_bridge,
     csp::{
-        ASSET_POLICY, CspOptions, Framing, SANDBOX_FLAGS, apply_common_headers, apply_policy,
-        design_policy, request_origin,
+        ASSET_POLICY, CspOptions, Framing, SANDBOX_FLAGS, SHELL_ORIGIN_HEADER,
+        apply_common_headers, apply_policy, design_policy, request_origin, shell_origin,
     },
     export::ENTRY_FILE,
     frames::FrameKind,
@@ -49,22 +49,49 @@ pub fn router(service: Arc<CanvasService>) -> Router {
         .with_state(service)
 }
 
-/// Bind the render origin and serve it in the background.
+/// Bind the render origin's port and record it on the service.
+async fn bind(service: &CanvasService, address: SocketAddr) -> Result<tokio::net::TcpListener> {
+    let listener = tokio::net::TcpListener::bind(address).await?;
+    service.set_render_address(listener.local_addr()?);
+    Ok(listener)
+}
+
+/// Serve the render origin over plain HTTP on `listener`, in the background.
+pub fn serve(
+    service: Arc<CanvasService>,
+    listener: tokio::net::TcpListener,
+) -> tokio::task::JoinHandle<()> {
+    service.set_render_tls(false);
+    let app = router(service);
+    tokio::spawn(async move {
+        if let Err(error) = axum::serve(listener, app).await {
+            warn!(%error, "canvas render origin stopped");
+        }
+    })
+}
+
+/// Bind the render origin and serve it over plain HTTP in the background.
 pub async fn spawn(
     service: Arc<CanvasService>,
     address: SocketAddr,
 ) -> Result<(SocketAddr, tokio::task::JoinHandle<()>)> {
-    let listener = tokio::net::TcpListener::bind(address).await?;
+    let listener = bind(&service, address).await?;
     let bound = listener.local_addr()?;
-    service.set_render_address(bound);
-    let app = router(service);
-    let handle = tokio::spawn(async move {
-        if let Err(error) = axum::serve(listener, app).await {
-            warn!(%error, "canvas render origin stopped");
-        }
-    });
+    let handle = serve(service, listener);
     info!(address = %bound, "canvas render origin listening");
     Ok((bound, handle))
+}
+
+/// Bind the render origin for a server that will use the app's TLS
+/// certificate, loaded later in startup. Preview links use `https://` from
+/// now on; the caller that loads the certificate takes the listener with
+/// [`CanvasService::take_render_listener`] and serves [`router`] on it.
+pub async fn bind_for_tls(service: &CanvasService, address: SocketAddr) -> Result<SocketAddr> {
+    let listener = bind(service, address).await?;
+    let bound = listener.local_addr()?;
+    service.set_render_tls(true);
+    service.park_render_listener(listener);
+    Ok(bound)
 }
 
 fn finish(mut response: Response, policy: &str) -> Response {
@@ -102,7 +129,16 @@ fn host(headers: &HeaderMap) -> Option<&str> {
 }
 
 fn origin_for(service: &CanvasService, headers: &HeaderMap) -> Option<String> {
-    request_origin(service.settings.public_url.as_deref(), host(headers))
+    let proxied = headers
+        .get(SHELL_ORIGIN_HEADER)
+        .and_then(|value| value.to_str().ok());
+    shell_origin(proxied).or_else(|| {
+        request_origin(
+            service.settings.public_url.as_deref(),
+            host(headers),
+            service.render_scheme(),
+        )
+    })
 }
 
 fn bytes_response(bytes: Vec<u8>, content_type: &str) -> Response {

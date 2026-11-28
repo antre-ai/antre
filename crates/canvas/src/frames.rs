@@ -201,15 +201,21 @@ impl crate::CanvasService {
 
     /// `frame-src` sources the app page needs to frame the render origin:
     /// `public_url` when set, else the render port on any host (preview links
-    /// reuse the host the browser used to reach the app).
+    /// reuse the host the browser used to reach the app); plus the desktop
+    /// shell's scheme, which proxies the render origin.
     #[must_use]
     pub fn frame_sources(&self) -> Vec<String> {
-        if let Some(url) = self.settings.public_url.clone() {
-            return vec![url];
+        let mut sources = match self.settings.public_url.clone() {
+            Some(url) => vec![url],
+            None => self
+                .render_port()
+                .map(|port| vec![format!("http://*:{port}"), format!("https://*:{port}")])
+                .unwrap_or_default(),
+        };
+        if !sources.is_empty() {
+            sources.push(format!("{}:", crate::csp::SHELL_SCHEME));
         }
-        self.render_port()
-            .map(|port| vec![format!("http://*:{port}"), format!("https://*:{port}")])
-            .unwrap_or_default()
+        sources
     }
 
     /// The staged document a frame token grants access to.

@@ -9,6 +9,7 @@ use crate::{
     cli::Mode,
     connect::{self, Connection},
     desktop::{self, MAIN_WINDOW as WINDOW},
+    render_scheme,
     sidecar::SidecarEvent,
 };
 
@@ -45,13 +46,24 @@ pub fn run(mode: Mode) -> anyhow::Result<()> {
             .plugin(tauri_plugin_notification::init())
             .manage(Daemon::default())
             .on_window_event(desktop::on_window_event)
+            .register_asynchronous_uri_scheme_protocol(
+                render_scheme::SCHEME,
+                |_context, request, responder| {
+                    tauri::async_runtime::spawn(async move {
+                        responder.respond(render_scheme::proxy(request).await);
+                    });
+                },
+            )
             .setup(move |app| {
                 desktop::install_tray(app.handle())?;
-                let window =
+                let mut builder =
                     WebviewWindowBuilder::new(app, WINDOW, WebviewUrl::App("index.html".into()))
                         .title("Antre")
-                        .inner_size(1280.0, 860.0)
-                        .build()?;
+                        .inner_size(1280.0, 860.0);
+                if render_scheme::applies(&mode) {
+                    builder = builder.initialization_script(render_scheme::init_script());
+                }
+                let window = builder.build()?;
                 let app_data = app.path().app_data_dir()?;
                 let handle = app.handle().clone();
                 tauri::async_runtime::spawn(exit_on_signal(handle.clone()));

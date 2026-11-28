@@ -332,6 +332,37 @@ async fn origin_is_unavailable_until_bound() {
 }
 
 #[tokio::test]
+async fn tls_render_origin_links_use_https_and_park_the_listener() {
+    let tmp = tempfile::tempdir().unwrap();
+    let service = Arc::new(
+        CanvasService::new(CanvasServiceParts {
+            data_dir: tmp.path().to_path_buf(),
+            pool: test_pool().await,
+            settings: CanvasSettings::default(),
+            renderer: None,
+            shares: None,
+        })
+        .unwrap(),
+    );
+    let bound = crate::server::bind_for_tls(&service, "127.0.0.1:0".parse().unwrap())
+        .await
+        .unwrap();
+    assert_eq!(
+        service.origin(Some("box.lan:13131")).as_deref(),
+        Some(format!("https://box.lan:{}", bound.port()).as_str())
+    );
+    let listener = service.take_render_listener().unwrap();
+    assert_eq!(listener.local_addr().unwrap(), bound);
+    assert!(service.take_render_listener().is_none(), "taken once");
+
+    crate::server::serve(Arc::clone(&service), listener);
+    assert!(
+        service.origin(None).unwrap().starts_with("http://"),
+        "served without TLS, links fall back to http"
+    );
+}
+
+#[tokio::test]
 async fn serve_file_respects_scope_and_size() {
     let (_tmp, service, _sink) = service_with(None).await;
     let created = create(&service, "x").await;

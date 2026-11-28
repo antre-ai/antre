@@ -190,7 +190,11 @@ pub fn host_without_port(host: &str) -> Option<&str> {
 /// the scheme and `Host` header the browser used. Hosts with characters that
 /// could break out of a CSP source expression are refused.
 #[must_use]
-pub fn request_origin(public_url: Option<&str>, host: Option<&str>) -> Option<String> {
+pub fn request_origin(
+    public_url: Option<&str>,
+    host: Option<&str>,
+    scheme: &str,
+) -> Option<String> {
     if let Some(url) = public_url.filter(|url| antre_config::schema::is_http_origin(url)) {
         return Some(url.trim_end_matches('/').to_string());
     }
@@ -200,7 +204,23 @@ pub fn request_origin(public_url: Option<&str>, host: Option<&str>) -> Option<St
         && host.bytes().all(|byte| {
             byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'-' | b':' | b'[' | b']')
         });
-    valid.then(|| format!("http://{host}"))
+    valid.then(|| format!("{scheme}://{host}"))
+}
+
+/// URL scheme the desktop shell serves the render origin under (it proxies
+/// `antre-render://<render port>/...` to the render port on loopback).
+pub const SHELL_SCHEME: &str = "antre-render";
+/// Header the desktop shell's proxy sends with the origin the page has there.
+pub const SHELL_ORIGIN_HEADER: &str = "x-antre-render-origin";
+
+/// The origin a page proxied by the desktop shell has (`antre-render://<port>`),
+/// when `value` is exactly that. Browsers cannot set this header on frame
+/// loads, so it only ever changes the CSP of a response its sender reads.
+#[must_use]
+pub fn shell_origin(value: Option<&str>) -> Option<String> {
+    let port = value?.strip_prefix(SHELL_SCHEME)?.strip_prefix("://")?;
+    let valid = (1..=5).contains(&port.len()) && port.bytes().all(|byte| byte.is_ascii_digit());
+    valid.then(|| format!("{SHELL_SCHEME}://{port}"))
 }
 
 #[cfg(test)]
@@ -377,20 +397,37 @@ mod tests {
     #[test]
     fn request_origin_prefers_public_url_and_validates_host() {
         assert_eq!(
-            request_origin(Some("https://designs.example.com/"), Some("evil")).unwrap(),
+            request_origin(Some("https://designs.example.com/"), Some("evil"), "http").unwrap(),
             "https://designs.example.com"
         );
         assert_eq!(
-            request_origin(None, Some("127.0.0.1:18790")).unwrap(),
+            request_origin(None, Some("127.0.0.1:18790"), "http").unwrap(),
             "http://127.0.0.1:18790"
         );
         assert_eq!(
-            request_origin(None, Some("[::1]:9")).unwrap(),
+            request_origin(None, Some("[::1]:9"), "http").unwrap(),
             "http://[::1]:9"
         );
-        assert!(request_origin(None, Some("a; script-src *")).is_none());
-        assert!(request_origin(None, Some("a b")).is_none());
-        assert!(request_origin(None, None).is_none());
-        assert!(request_origin(Some("not a url"), None).is_none());
+        assert!(request_origin(None, Some("a; script-src *"), "http").is_none());
+        assert!(request_origin(None, Some("a b"), "http").is_none());
+        assert!(request_origin(None, None, "http").is_none());
+        assert_eq!(
+            request_origin(None, Some("box.lan:4000"), "https").unwrap(),
+            "https://box.lan:4000"
+        );
+        assert!(request_origin(Some("not a url"), None, "http").is_none());
+    }
+
+    #[test]
+    fn shell_origin_accepts_only_the_shell_scheme_with_a_port() {
+        assert_eq!(
+            shell_origin(Some("antre-render://4000")).as_deref(),
+            Some("antre-render://4000")
+        );
+        assert!(shell_origin(Some("antre-render://evil.com")).is_none());
+        assert!(shell_origin(Some("https://4000")).is_none());
+        assert!(shell_origin(Some("antre-render://123456")).is_none());
+        assert!(shell_origin(Some("antre-render://4000; script-src *")).is_none());
+        assert!(shell_origin(None).is_none());
     }
 }

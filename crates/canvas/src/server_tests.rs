@@ -442,6 +442,7 @@ async fn app_frame_sources_name_the_render_port() {
     let (_tmp, service, _app, _id) = setup().await;
     assert_eq!(service.frame_sources(), vec![
         "http://*:18790".to_string(),
-        "https://*:18790".to_string()
+        "https://*:18790".to_string(),
+        "antre-render:".to_string()
     ]);
 }

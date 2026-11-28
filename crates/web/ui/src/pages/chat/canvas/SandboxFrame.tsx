@@ -12,6 +12,37 @@ import { useLayoutEffect, useRef } from "preact/hooks";
 /** Never add allow-same-origin: with a script it could remove its own sandbox. */
 export const FRAME_SANDBOX = "allow-scripts";
 
+/** Set by the desktop shell when it serves the render origin under its own scheme. */
+interface ShellInfo {
+	renderScheme?: string;
+}
+
+declare global {
+	interface Window {
+		__ANTRE_SHELL__?: ShellInfo;
+	}
+}
+
+const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "[::1]"]);
+
+/**
+ * The URL to frame: in the desktop shell, a plain-HTTP loopback render-origin
+ * URL is rewritten to the shell's scheme (`antre-render://<port>/...`), which
+ * the shell proxies to that port. HTTPS links are kept as they are.
+ */
+export function frameUrl(url: string): string {
+	const scheme = window.__ANTRE_SHELL__?.renderScheme;
+	if (!scheme) return url;
+	let parsed: URL;
+	try {
+		parsed = new URL(url);
+	} catch {
+		return url;
+	}
+	if (!(parsed.protocol === "http:" && LOOPBACK_HOSTS.has(parsed.hostname) && parsed.port)) return url;
+	return `${scheme}://${parsed.port}${parsed.pathname}${parsed.search}${parsed.hash}`;
+}
+
 interface SandboxFrameProps {
 	src: string;
 	title: string;
@@ -61,7 +92,7 @@ export function SandboxFrame({
 	return (
 		<iframe
 			ref={frameRef}
-			src={src}
+			src={frameUrl(src)}
 			title={title}
 			sandbox={FRAME_SANDBOX}
 			referrerpolicy="no-referrer"

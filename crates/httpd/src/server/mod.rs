@@ -50,6 +50,8 @@ use antre_tls::CertManager;
 // ── Submodules ───────────────────────────────────────────────────────────────
 
 mod builder;
+#[cfg(feature = "canvas")]
+mod canvas_origin;
 #[cfg(feature = "cloudflare-tunnel")]
 mod cloudflare_tunnel;
 mod gateway;
