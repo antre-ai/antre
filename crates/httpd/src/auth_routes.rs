@@ -2,15 +2,12 @@ use std::{net::SocketAddr, sync::Arc};
 
 use secrecy::ExposeSecret;
 
-use {
-    axum::{
-        Json,
-        extract::{ConnectInfo, State},
-        http::StatusCode,
-        response::IntoResponse,
-        routing::{delete, get, post},
-    },
-    axum_extra::extract::Host,
+use axum::{
+    Json,
+    extract::{ConnectInfo, State},
+    http::StatusCode,
+    response::IntoResponse,
+    routing::{delete, get, post},
 };
 
 use {
@@ -921,12 +918,13 @@ fn cookie_host(headers: &axum::http::HeaderMap, behind_proxy: bool) -> Option<&s
 async fn passkey_register_begin_handler(
     _session: AuthSession,
     State(state): State<AuthState>,
-    Host(host): Host,
+    headers: axum::http::HeaderMap,
 ) -> impl IntoResponse {
     let Some(ref registry) = state.webauthn_registry else {
         return (StatusCode::NOT_IMPLEMENTED, "passkeys not configured").into_response();
     };
-    let Some(wa) = host_to_webauthn(&host, registry).await else {
+    let host = cookie_host(&headers, state.gateway_state.behind_proxy).unwrap_or_default();
+    let Some(wa) = host_to_webauthn(host, registry).await else {
         return (
             StatusCode::BAD_REQUEST,
             "no passkey config for this hostname",
@@ -958,13 +956,14 @@ struct PasskeyRegisterFinishRequest {
 async fn passkey_register_finish_handler(
     _session: AuthSession,
     State(state): State<AuthState>,
-    Host(host): Host,
+    headers: axum::http::HeaderMap,
     Json(body): Json<PasskeyRegisterFinishRequest>,
 ) -> impl IntoResponse {
     let Some(ref registry) = state.webauthn_registry else {
         return (StatusCode::NOT_IMPLEMENTED, "passkeys not configured").into_response();
     };
-    let Some(wa) = host_to_webauthn(&host, registry).await else {
+    let host = cookie_host(&headers, state.gateway_state.behind_proxy).unwrap_or_default();
+    let Some(wa) = host_to_webauthn(host, registry).await else {
         return (
             StatusCode::BAD_REQUEST,
             "no passkey config for this hostname",
@@ -997,7 +996,7 @@ async fn passkey_register_finish_handler(
         Ok(id) => {
             state
                 .gateway_state
-                .clear_passkey_host_update_pending(&host)
+                .clear_passkey_host_update_pending(host)
                 .await;
             Json(serde_json::json!({ "id": id })).into_response()
         },
@@ -1009,12 +1008,13 @@ async fn passkey_register_finish_handler(
 
 async fn passkey_auth_begin_handler(
     State(state): State<AuthState>,
-    Host(host): Host,
+    headers: axum::http::HeaderMap,
 ) -> impl IntoResponse {
     let Some(ref registry) = state.webauthn_registry else {
         return (StatusCode::NOT_IMPLEMENTED, "passkeys not configured").into_response();
     };
-    let Some(wa) = host_to_webauthn(&host, registry).await else {
+    let host = cookie_host(&headers, state.gateway_state.behind_proxy).unwrap_or_default();
+    let Some(wa) = host_to_webauthn(host, registry).await else {
         return (
             StatusCode::BAD_REQUEST,
             "no passkey config for this hostname",
@@ -1047,7 +1047,6 @@ struct PasskeyAuthFinishRequest {
 async fn passkey_auth_finish_handler(
     State(state): State<AuthState>,
     ConnectInfo(addr): ConnectInfo<SocketAddr>,
-    Host(host): Host,
     headers: axum::http::HeaderMap,
     Json(body): Json<PasskeyAuthFinishRequest>,
 ) -> impl IntoResponse {
@@ -1065,7 +1064,8 @@ async fn passkey_auth_finish_handler(
     let Some(ref registry) = state.webauthn_registry else {
         return (StatusCode::NOT_IMPLEMENTED, "passkeys not configured").into_response();
     };
-    let Some(wa) = host_to_webauthn(&host, registry).await else {
+    let host = cookie_host(&headers, state.gateway_state.behind_proxy).unwrap_or_default();
+    let Some(wa) = host_to_webauthn(host, registry).await else {
         return (
             StatusCode::BAD_REQUEST,
             "no passkey config for this hostname",
@@ -1101,7 +1101,7 @@ struct SetupPasskeyBeginRequest {
 
 async fn setup_passkey_register_begin_handler(
     State(state): State<AuthState>,
-    Host(host): Host,
+    headers: axum::http::HeaderMap,
     Json(body): Json<SetupPasskeyBeginRequest>,
 ) -> impl IntoResponse {
     if state.credential_store.is_setup_complete() {
@@ -1121,7 +1121,8 @@ async fn setup_passkey_register_begin_handler(
     let Some(ref registry) = state.webauthn_registry else {
         return (StatusCode::NOT_IMPLEMENTED, "passkeys not configured").into_response();
     };
-    let Some(wa) = host_to_webauthn(&host, registry).await else {
+    let host = cookie_host(&headers, state.gateway_state.behind_proxy).unwrap_or_default();
+    let Some(wa) = host_to_webauthn(host, registry).await else {
         return (
             StatusCode::BAD_REQUEST,
             "no passkey config for this hostname",
@@ -1153,7 +1154,6 @@ struct SetupPasskeyFinishRequest {
 
 async fn setup_passkey_register_finish_handler(
     State(state): State<AuthState>,
-    Host(host): Host,
     headers: axum::http::HeaderMap,
     Json(body): Json<SetupPasskeyFinishRequest>,
 ) -> impl IntoResponse {
@@ -1174,7 +1174,8 @@ async fn setup_passkey_register_finish_handler(
     let Some(ref registry) = state.webauthn_registry else {
         return (StatusCode::NOT_IMPLEMENTED, "passkeys not configured").into_response();
     };
-    let Some(wa) = host_to_webauthn(&host, registry).await else {
+    let host = cookie_host(&headers, state.gateway_state.behind_proxy).unwrap_or_default();
+    let Some(wa) = host_to_webauthn(host, registry).await else {
         return (
             StatusCode::BAD_REQUEST,
             "no passkey config for this hostname",
@@ -1209,7 +1210,7 @@ async fn setup_passkey_register_finish_handler(
 
     state
         .gateway_state
-        .clear_passkey_host_update_pending(&host)
+        .clear_passkey_host_update_pending(host)
         .await;
 
     if let Err(e) = state.credential_store.mark_setup_complete().await {

@@ -447,7 +447,7 @@ mod tests {
         let mut reg = McpRegistry::load(&path).unwrap();
         reg.add("remote".into(), McpServerConfig {
             transport: TransportType::StreamableHttp,
-            url: Some(Secret::new("https://example.com/mcp".into())),
+            url: Some(SecretString::from("https://example.com/mcp")),
             ..Default::default()
         })
         .unwrap();

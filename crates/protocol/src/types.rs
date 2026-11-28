@@ -48,8 +48,10 @@ pub mod error_codes {
 pub struct ErrorShape {
     pub code: String,
     pub message: String,
+    /// Boxed: with serde_json `preserve_order` a `Value` is large enough to
+    /// make every `Result<_, ErrorShape>` trip `clippy::result_large_err`.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub details: Option<serde_json::Value>,
+    pub details: Option<Box<serde_json::Value>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub retryable: Option<bool>,
     #[serde(rename = "retryAfterMs", skip_serializing_if = "Option::is_none")]
