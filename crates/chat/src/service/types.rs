@@ -50,6 +50,15 @@ pub(in crate::service) struct QueuedMessage {
 pub(in crate::service) struct SessionMessageQueue {
     pub(in crate::service) messages: VecDeque<QueuedMessage>,
     pub(in crate::service) draining: bool,
+    /// Handed to the running reply as guidance; returned to the front of the
+    /// queue when the run ends without injecting them.
+    pub(in crate::service) steering: Vec<QueuedMessage>,
+}
+
+impl SessionMessageQueue {
+    pub(in crate::service) fn is_idle(&self) -> bool {
+        self.messages.is_empty() && !self.draining && self.steering.is_empty()
+    }
 }
 
 pub(in crate::service) enum TurnAdmission {

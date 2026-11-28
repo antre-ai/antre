@@ -359,6 +359,13 @@ pub trait ChatService: Send + Sync {
         Err("steering queued messages is not supported".into())
     }
 
+    /// Hand the queued message `seq` to the running reply as guidance,
+    /// without stopping it. A run that ends before injecting it puts the
+    /// message back at the front of the queue.
+    async fn inject_queued(&self, _params: Value) -> ServiceResult {
+        Err("steering a running reply is not supported".into())
+    }
+
     /// Cancel a session's run that waits for a provider quota, and let the
     /// turns queued behind it run.
     async fn cancel_quota_wait(&self, _params: Value) -> ServiceResult {

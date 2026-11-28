@@ -228,6 +228,7 @@ const WRITE_METHODS: &[&str] = &[
     "chat.cancel_queued",
     "chat.cancel_quota_wait",
     "chat.steer",
+    "chat.inject_queued",
     "external_agents.bind",
     "external_agents.unbind",
     "chat.clear",

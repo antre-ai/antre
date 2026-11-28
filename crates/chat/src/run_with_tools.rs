@@ -68,6 +68,8 @@ mod channel_tasks;
 use channel_tasks::channel_task_update;
 #[path = "run_with_tools/memory_recall.rs"]
 mod memory_recall;
+#[path = "run_with_tools/steering.rs"]
+mod steering;
 #[cfg(feature = "metrics")]
 use memory_recall::record_prefetch_metric;
 pub(crate) use memory_recall::{PREFETCH_BREAKER, Recall, format_recalled_context};
@@ -939,6 +941,9 @@ pub(crate) async fn run_with_tools(
                         "seq": seq,
                     })
                 },
+                RunnerEvent::SteerApplied { notes } => {
+                    steering::on_steer_applied(&state, store.as_ref(), &sk, &run_id, notes).await
+                },
                 RunnerEvent::ToolCallRejected {
                     id,
                     name,
@@ -1044,22 +1049,8 @@ pub(crate) async fn run_with_tools(
         }
     }
 
-    // Create a shared steer inbox that the gateway can push steering text into.
-    // A background task polls the ChatRuntime and forwards any `/steer` text.
     let steer_inbox: antre_agents::runner::SteerInbox = Arc::new(Mutex::new(Vec::new()));
-    let steer_inbox_writer = steer_inbox.clone();
-    let steer_state = state.clone();
-    let steer_session_key = session_key.to_string();
-    let steer_task = AbortTask::new(tokio::spawn(async move {
-        // Drain any stale steering text left over from a previous run.
-        let _ = steer_state.take_steer_text(&steer_session_key).await;
-        loop {
-            tokio::time::sleep(Duration::from_millis(500)).await;
-            if let Some(texts) = steer_state.take_steer_text(&steer_session_key).await {
-                steer_inbox_writer.lock().await.extend(texts);
-            }
-        }
-    }));
+    let steer_task = steering::spawn_steer_forwarder(state, session_key, &steer_inbox);
 
     let provider_ref = provider.clone();
     let first_agent_future = run_agent_loop_streaming_with_limits(

@@ -22,6 +22,7 @@ pub(crate) struct TestRuntime {
     tts: antre_service_traits::NoopTtsService,
     project: antre_service_traits::NoopProjectService,
     mcp: antre_service_traits::NoopMcpService,
+    steer_board: Option<Arc<crate::steering::SteerBoard>>,
 }
 
 #[async_trait]
@@ -172,6 +173,10 @@ impl ChatRuntime for TestRuntime {
     async fn connected_nodes(&self) -> Vec<crate::runtime::ConnectedNodeSummary> {
         Vec::new()
     }
+
+    fn steer_board(&self) -> Option<Arc<crate::steering::SteerBoard>> {
+        self.steer_board.clone()
+    }
 }
 
 impl TestRuntime {
@@ -186,7 +191,13 @@ impl TestRuntime {
             tts: antre_service_traits::NoopTtsService,
             project: antre_service_traits::NoopProjectService,
             mcp: antre_service_traits::NoopMcpService,
+            steer_board: None,
         }
+    }
+
+    pub(crate) fn with_steer_board(mut self, board: Arc<crate::steering::SteerBoard>) -> Self {
+        self.steer_board = Some(board);
+        self
     }
 
     pub(crate) fn with_outbound(

@@ -520,7 +520,9 @@ pub(in crate::channel_events) async fn handle_steer(
         ));
     }
 
-    state.set_steer_text(session_key, args.to_string()).await;
+    state
+        .steer_board
+        .push(session_key, antre_chat::steering::SteerNote::new(args));
 
     broadcast(
         state,

@@ -136,6 +136,7 @@ fn context_from_history_includes_project_context() {
             channel: None,
             seq: None,
             run_id: None,
+            steered: false,
         }
         .to_value(),
     ];

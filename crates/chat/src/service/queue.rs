@@ -10,14 +10,18 @@ pub(in crate::service) fn cancel_queued_messages(
     queues: &mut HashMap<String, SessionMessageQueue>,
     session_key: &str,
 ) -> Vec<QueuedMessage> {
-    match queues.get_mut(session_key) {
-        Some(queue) if queue.draining => queue.messages.drain(..).collect(),
-        Some(_) => queues
-            .remove(session_key)
-            .map(|queue| queue.messages.into_iter().collect())
-            .unwrap_or_default(),
-        None => Vec::new(),
+    let Some(queue) = queues.get_mut(session_key) else {
+        return Vec::new();
+    };
+    let removed = queue.messages.drain(..).collect();
+    if queue.is_idle() {
+        queues.remove(session_key);
     }
+    removed
+}
+
+fn client_seq(message: &QueuedMessage) -> Option<u64> {
+    message.params.get("_seq").and_then(Value::as_u64)
 }
 
 /// Remove the queued message the client sent with `seq` (its `_seq` param).
@@ -30,9 +34,9 @@ pub(in crate::service) fn cancel_one_queued_message(
     let position = queue
         .messages
         .iter()
-        .position(|message| message.params.get("_seq").and_then(Value::as_u64) == Some(seq))?;
+        .position(|message| client_seq(message) == Some(seq))?;
     let removed = queue.messages.remove(position);
-    if queue.messages.is_empty() && !queue.draining {
+    if queue.is_idle() {
         queues.remove(session_key);
     }
     removed
@@ -55,6 +59,45 @@ pub(in crate::service) fn promote_queued_message(
     true
 }
 
+/// Move the queued message `seq` to the session's steering list.
+pub(in crate::service) fn start_steering(
+    queues: &mut HashMap<String, SessionMessageQueue>,
+    session_key: &str,
+    seq: u64,
+) -> Option<QueuedMessage> {
+    let message = cancel_one_queued_message(queues, session_key, seq)?;
+    queues
+        .entry(session_key.to_string())
+        .or_default()
+        .steering
+        .push(message.clone());
+    Some(message)
+}
+
+/// The run ended: put the steering messages it did not inject back at the
+/// front of the queue, in their order, and return their sequence numbers.
+pub(in crate::service) fn return_unapplied_steering(
+    queues: &mut HashMap<String, SessionMessageQueue>,
+    session_key: &str,
+    applied: &[u64],
+) -> Vec<u64> {
+    let Some(queue) = queues.get_mut(session_key) else {
+        return Vec::new();
+    };
+    let returned: Vec<QueuedMessage> = std::mem::take(&mut queue.steering)
+        .into_iter()
+        .filter(|message| client_seq(message).is_none_or(|seq| !applied.contains(&seq)))
+        .collect();
+    let seqs = returned.iter().filter_map(client_seq).collect();
+    for message in returned.into_iter().rev() {
+        queue.messages.push_front(message);
+    }
+    if queue.is_idle() {
+        queues.remove(session_key);
+    }
+    seqs
+}
+
 #[cfg(test)]
 #[allow(clippy::unwrap_used, clippy::expect_used)]
 mod tests {
@@ -69,6 +112,7 @@ mod tests {
             .into_iter()
             .collect(),
             draining: true,
+            steering: Vec::new(),
         })]);
         let removed = cancel_queued_messages(&mut queues, "s");
         assert_eq!(removed.len(), 1);
@@ -86,6 +130,7 @@ mod tests {
                 })
                 .collect(),
             draining: false,
+            steering: Vec::new(),
         })]);
         let removed = cancel_one_queued_message(&mut queues, "s", 2).unwrap();
         assert_eq!(removed.params["text"], "m2");
@@ -111,6 +156,7 @@ mod tests {
                 })
                 .collect(),
             draining: false,
+            steering: Vec::new(),
         })]);
         assert!(promote_queued_message(&mut queues, "s", 3));
         let order: Vec<u64> = queues["s"]
@@ -120,5 +166,56 @@ mod tests {
             .collect();
         assert_eq!(order, vec![3, 1, 2]);
         assert!(!promote_queued_message(&mut queues, "s", 7));
+    }
+
+    fn queue_of(seqs: &[u64]) -> HashMap<String, SessionMessageQueue> {
+        HashMap::from([("s".to_string(), SessionMessageQueue {
+            messages: seqs
+                .iter()
+                .map(|seq| QueuedMessage {
+                    params: json!({"text": format!("m{seq}"), "_seq": seq}),
+                })
+                .collect(),
+            draining: false,
+            steering: Vec::new(),
+        })])
+    }
+
+    fn order(queues: &HashMap<String, SessionMessageQueue>) -> Vec<u64> {
+        queues["s"].messages.iter().filter_map(client_seq).collect()
+    }
+
+    #[test]
+    fn steering_keeps_the_session_queue_alive_until_the_run_ends() {
+        let mut queues = queue_of(&[1]);
+        let message = start_steering(&mut queues, "s", 1).unwrap();
+        assert_eq!(message.params["text"], "m1");
+        assert!(queues["s"].messages.is_empty());
+        assert_eq!(queues["s"].steering.len(), 1);
+        assert!(start_steering(&mut queues, "s", 1).is_none());
+
+        assert!(cancel_queued_messages(&mut queues, "s").is_empty());
+        assert_eq!(queues["s"].steering.len(), 1);
+
+        assert_eq!(
+            return_unapplied_steering(&mut queues, "s", &[1]),
+            Vec::<u64>::new()
+        );
+        assert!(!queues.contains_key("s"));
+    }
+
+    #[test]
+    fn unapplied_steering_returns_to_the_front_in_order() {
+        let mut queues = queue_of(&[1, 2, 3, 4]);
+        start_steering(&mut queues, "s", 2).unwrap();
+        start_steering(&mut queues, "s", 3).unwrap();
+        start_steering(&mut queues, "s", 4).unwrap();
+
+        assert_eq!(return_unapplied_steering(&mut queues, "s", &[3]), vec![
+            2, 4
+        ]);
+        assert_eq!(order(&queues), vec![2, 4, 1]);
+        assert!(queues["s"].steering.is_empty());
+        assert!(return_unapplied_steering(&mut queues, "other", &[]).is_empty());
     }
 }

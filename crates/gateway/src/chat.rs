@@ -338,8 +338,8 @@ impl ChatRuntime for GatewayChatRuntime {
             .collect()
     }
 
-    async fn take_steer_text(&self, session_key: &str) -> Option<Vec<String>> {
-        self.state.take_steer_text(session_key).await
+    fn steer_board(&self) -> Option<Arc<steering::SteerBoard>> {
+        Some(Arc::clone(&self.state.steer_board))
     }
 
     async fn is_fast_mode(&self, session_key: &str) -> bool {

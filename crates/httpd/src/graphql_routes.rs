@@ -64,6 +64,10 @@ impl ChatService for GraphqlChatServiceProxy {
         self.state.chat().steer(params).await
     }
 
+    async fn inject_queued(&self, params: Value) -> ServiceResult {
+        self.state.chat().inject_queued(params).await
+    }
+
     async fn cancel_quota_wait(&self, params: Value) -> ServiceResult {
         self.state.chat().cancel_quota_wait(params).await
     }

@@ -14,8 +14,10 @@ use crate::{
     runtime::ChatRuntime,
     service::{
         LiveChatService,
+        queue::return_unapplied_steering,
         types::{QueuedMessage, SessionMessageQueue},
     },
+    types::{BroadcastOpts, broadcast},
 };
 
 type MessageQueues = Arc<RwLock<HashMap<String, SessionMessageQueue>>>;
@@ -52,6 +54,7 @@ pub(super) async fn drain_and_replay(
     mode: MessageQueueMode,
     state: &Arc<dyn ChatRuntime>,
 ) {
+    return_steering_to_queue(message_queue, session_key, state).await;
     let chat = state.chat_service().await;
     loop {
         let queued = take_next(message_queue, session_key, mode).await;
@@ -89,6 +92,38 @@ pub(super) async fn drain_and_replay(
     }
 }
 
+/// Queued messages handed to the run that ended but never injected go back
+/// to the front of the queue, so they are answered next.
+async fn return_steering_to_queue(
+    message_queue: &MessageQueues,
+    session_key: &str,
+    state: &Arc<dyn ChatRuntime>,
+) {
+    let applied = state
+        .steer_board()
+        .map(|board| board.finish_run(session_key))
+        .unwrap_or_default();
+    let returned = {
+        let mut queues = message_queue.write().await;
+        return_unapplied_steering(&mut queues, session_key, &applied)
+    };
+    if returned.is_empty() {
+        return;
+    }
+    info!(session = %session_key, count = returned.len(), "steered messages returned to the queue");
+    broadcast(
+        state,
+        "chat",
+        serde_json::json!({
+            "sessionKey": session_key,
+            "state": "steer_returned",
+            "seqs": returned,
+        }),
+        BroadcastOpts::default(),
+    )
+    .await;
+}
+
 async fn take_next(
     message_queue: &MessageQueues,
     session_key: &str,
@@ -116,7 +151,7 @@ async fn finish_draining(message_queue: &MessageQueues, session_key: &str) {
     let mut queues = message_queue.write().await;
     let remove = if let Some(queue) = queues.get_mut(session_key) {
         queue.draining = false;
-        queue.messages.is_empty()
+        queue.is_idle()
     } else {
         false
     };
@@ -361,6 +396,7 @@ mod tests {
                 .into_iter()
                 .collect(),
                 draining: false,
+                steering: Vec::new(),
             },
         )])));
 
@@ -396,6 +432,7 @@ mod tests {
                 .into_iter()
                 .collect(),
                 draining: false,
+                steering: Vec::new(),
             },
         )])));
 
@@ -452,6 +489,7 @@ mod tests {
                     .into_iter()
                     .collect(),
                 draining: false,
+                steering: Vec::new(),
             },
         )])));
         let chat = Arc::new(ReplayChat {
@@ -473,6 +511,52 @@ mod tests {
         );
         assert!(!queues.read().await.contains_key("s"));
         task.abort();
+    }
+
+    #[tokio::test]
+    async fn drain_first_replays_steered_messages_the_run_never_read() {
+        let steered = |seq: u64| msg(serde_json::json!({"text": format!("m{seq}"), "_seq": seq}));
+        let queues = Arc::new(RwLock::new(HashMap::from([(
+            "s".to_string(),
+            SessionMessageQueue {
+                messages: [steered(3)].into_iter().collect(),
+                draining: false,
+                steering: vec![steered(1), steered(2)],
+            },
+        )])));
+        let board = Arc::new(crate::steering::SteerBoard::default());
+        board.mark_applied("s", &[crate::steering::SteerNote::from_queued("m1", 1)]);
+        let chat = Arc::new(ReplayChat {
+            semaphore: Arc::new(Semaphore::new(1)),
+            sent: Mutex::new(Vec::new()),
+            permits: Mutex::new(Vec::new()),
+        });
+        let test_runtime =
+            Arc::new(crate::test_runtime::TestRuntime::new(chat.clone()).with_steer_board(board));
+        let runtime: Arc<dyn ChatRuntime> = test_runtime.clone();
+
+        drain_and_replay(&queues, "s", MessageQueueMode::Followup, &runtime).await;
+
+        let first_sent =
+            chat.sent.lock().unwrap_or_else(|error| error.into_inner())[0]["_seq"].clone();
+        assert_eq!(first_sent, 2);
+        let queues = queues.read().await;
+        assert!(queues["s"].steering.is_empty());
+        let left: Vec<u64> = queues["s"]
+            .messages
+            .iter()
+            .filter_map(|m| m.params["_seq"].as_u64())
+            .collect();
+        assert_eq!(left, vec![3]);
+        let broadcasts = test_runtime
+            .broadcasts
+            .lock()
+            .unwrap_or_else(|error| error.into_inner());
+        let returned = broadcasts
+            .iter()
+            .find(|(_, payload)| payload["state"] == "steer_returned")
+            .map(|(_, payload)| payload["seqs"].clone());
+        assert_eq!(returned, Some(serde_json::json!([2])));
     }
 
     #[test]

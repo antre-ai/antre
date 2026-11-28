@@ -29,6 +29,7 @@ pub mod chat_error;
 pub mod error;
 pub mod request_params;
 pub mod runtime;
+pub mod steering;
 
 pub use {
     memory_tools::{AgentScopedMemoryWriter, MemoryForgetTool},

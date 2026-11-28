@@ -7,6 +7,7 @@ mod public_context;
 mod queue_drain;
 mod send;
 mod send_params;
+mod steering;
 pub(crate) mod sync_waiters;
 mod tool_policy;
 
@@ -304,6 +305,10 @@ impl ChatService for LiveChatService {
         self.abort(serde_json::json!({ "sessionKey": session_key }))
             .await?;
         Ok(serde_json::json!({ "steered": true, "seq": seq }))
+    }
+
+    async fn inject_queued(&self, params: Value) -> ServiceResult {
+        self.inject_queued_impl(params).await
     }
 
     async fn cancel_quota_wait(&self, params: Value) -> ServiceResult {

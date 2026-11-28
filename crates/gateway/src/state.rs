@@ -347,9 +347,6 @@ pub struct GatewayInner {
     pub channel_command_mode_sessions: HashSet<String>,
     /// Sessions with fast/priority mode enabled.
     pub fast_mode_sessions: HashSet<String>,
-    /// Per-session steering text queue injected mid-run via `/steer`.
-    /// Multiple `/steer` calls accumulate; all are drained on the next poll.
-    pub steer_text: HashMap<String, Vec<String>>,
     /// Which channel types are offered in the web UI (from config).
     pub channels_offered: Vec<String>,
     /// Hostnames that were discovered after passkeys already existed.
@@ -386,7 +383,6 @@ impl GatewayInner {
             channel_status_log: HashMap::new(),
             channel_command_mode_sessions: HashSet::new(),
             fast_mode_sessions: HashSet::new(),
-            steer_text: HashMap::new(),
             channels_offered: vec![
                 "telegram".into(),
                 "whatsapp".into(),
@@ -462,6 +458,8 @@ pub struct GatewayState {
     pub graphql_enabled: AtomicBool,
     /// Session event bus for cross-UI synchronisation (macOS ↔ web).
     pub session_event_bus: SessionEventBus,
+    /// Guidance sent while a run is active (`/steer`, steered queued messages).
+    pub steer_board: Arc<antre_chat::steering::SteerBoard>,
     /// Cloud deploy platform (e.g. "flyio", "digitalocean"), read from
     /// `ANTRE_DEPLOY_PLATFORM`. `None` when running locally.
     pub deploy_platform: Option<String>,
@@ -627,6 +625,7 @@ impl GatewayState {
             tls_active,
             ws_request_logs,
             session_event_bus: session_event_bus.unwrap_or_default(),
+            steer_board: Arc::default(),
             deploy_platform,
             port,
             node_pairing_enabled: AtomicBool::new(false),
@@ -901,28 +900,6 @@ impl GatewayState {
             .await
             .fast_mode_sessions
             .contains(session_key)
-    }
-
-    /// Append steering text for an active session run.
-    /// Multiple calls accumulate; all are drained on the next poll.
-    pub async fn set_steer_text(&self, session_key: &str, text: String) {
-        self.inner
-            .write()
-            .await
-            .steer_text
-            .entry(session_key.to_string())
-            .or_default()
-            .push(text);
-    }
-
-    /// Take (drain) all pending steering texts for a session.
-    pub async fn take_steer_text(&self, session_key: &str) -> Option<Vec<String>> {
-        let texts = self.inner.write().await.steer_text.remove(session_key)?;
-        if texts.is_empty() {
-            None
-        } else {
-            Some(texts)
-        }
     }
 
     /// Mark a hostname as needing passkey refresh.

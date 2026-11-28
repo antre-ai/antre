@@ -1145,6 +1145,26 @@ mod tests {
     }
 
     #[test]
+    fn values_to_chat_messages_replays_a_steered_user_message_as_a_system_note() {
+        let values = vec![serde_json::json!({
+            "role": "user",
+            "content": "use the other API",
+            "steered": true,
+        })];
+        let msgs = values_to_chat_messages(&values);
+        assert_eq!(msgs.len(), 1);
+        match &msgs[0] {
+            ChatMessage::System { content } => {
+                assert_eq!(
+                    content,
+                    &crate::runner::steering_system_note("use the other API")
+                );
+            },
+            _ => panic!("expected a system note"),
+        }
+    }
+
+    #[test]
     fn values_to_chat_messages_extracts_sender_name_from_channel() {
         let values = vec![serde_json::json!({
             "role": "user",

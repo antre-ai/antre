@@ -111,6 +111,13 @@ fn values_to_chat_messages_inner(
                 let content = val["content"].as_str().unwrap_or("").to_string();
                 messages.push(ChatMessage::system(content));
             },
+            "user" if val["steered"].as_bool() == Some(true) => {
+                // Sent mid-run: replay it the way the live loop showed it.
+                let text = val["content"].as_str().unwrap_or("");
+                messages.push(ChatMessage::system(crate::runner::steering_system_note(
+                    text,
+                )));
+            },
             "user" => {
                 // Extract sender name from persisted channel metadata.
                 let sender_name = val

@@ -168,6 +168,10 @@ pub enum RunnerEvent {
         stage: u8,
         tool_name: String,
     },
+    /// Steering notes reached the model between two iterations.
+    SteerApplied {
+        notes: Vec<super::SteerNote>,
+    },
 }
 
 // ── Shared helper functions ─────────────────────────────────────────────

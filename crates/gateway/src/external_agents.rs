@@ -642,6 +642,7 @@ impl ExternalAgentChatService {
             channel: params.get("channel").cloned(),
             seq,
             run_id: Some(run_id.clone()),
+            steered: false,
         };
         self.session_store
             .append(&session_key, &user_msg.to_value())
@@ -930,6 +931,10 @@ impl ChatService for ExternalAgentChatService {
 
     async fn steer(&self, params: Value) -> ServiceResult {
         self.inner.steer(params).await
+    }
+
+    async fn inject_queued(&self, params: Value) -> ServiceResult {
+        self.inner.inject_queued(params).await
     }
 
     async fn cancel_quota_wait(&self, params: Value) -> ServiceResult {

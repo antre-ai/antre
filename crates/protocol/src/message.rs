@@ -44,6 +44,9 @@ pub enum PersistedMessage {
         /// Agent run ID that processes this message (parent→child link).
         #[serde(skip_serializing_if = "Option::is_none")]
         run_id: Option<String>,
+        /// Sent while a run was active and injected into it as guidance.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        steered: bool,
     },
     Assistant {
         content: String,
@@ -203,6 +206,7 @@ impl PersistedMessage {
             channel: None,
             seq: None,
             run_id: None,
+            steered: false,
         }
     }
 
@@ -216,6 +220,7 @@ impl PersistedMessage {
             channel: Some(channel),
             seq: None,
             run_id: None,
+            steered: false,
         }
     }
 
@@ -229,6 +234,7 @@ impl PersistedMessage {
             channel: None,
             seq: None,
             run_id: None,
+            steered: false,
         }
     }
 
@@ -245,6 +251,7 @@ impl PersistedMessage {
             channel: Some(channel),
             seq: None,
             run_id: None,
+            steered: false,
         }
     }
 
@@ -420,6 +427,29 @@ mod tests {
     use super::*;
 
     #[test]
+    fn steered_flag_is_written_only_when_set_and_defaults_to_false() {
+        let plain = serde_json::to_value(PersistedMessage::user("plain")).unwrap();
+        assert!(plain.get("steered").is_none());
+
+        let steered: PersistedMessage = serde_json::from_value(
+            serde_json::json!({"role": "user", "content": "go", "steered": true}),
+        )
+        .unwrap();
+        let PersistedMessage::User { steered: flag, .. } = &steered else {
+            panic!("expected a user message");
+        };
+        assert!(*flag);
+        assert_eq!(serde_json::to_value(&steered).unwrap()["steered"], true);
+
+        let legacy: PersistedMessage =
+            serde_json::from_value(serde_json::json!({"role": "user", "content": "old"})).unwrap();
+        assert!(matches!(legacy, PersistedMessage::User {
+            steered: false,
+            ..
+        }));
+    }
+
+    #[test]
     fn user_text_serializes_correctly() {
         let msg = PersistedMessage::User {
             content: MessageContent::Text("hello".to_string()),
@@ -429,6 +459,7 @@ mod tests {
             channel: None,
             seq: None,
             run_id: None,
+            steered: false,
         };
         let json = serde_json::to_value(&msg).unwrap();
         assert_eq!(json["role"], "user");
@@ -450,6 +481,7 @@ mod tests {
             channel: None,
             seq: None,
             run_id: None,
+            steered: false,
         };
         let json = serde_json::to_value(&msg).unwrap();
         assert_eq!(json["role"], "user");
@@ -544,6 +576,7 @@ mod tests {
             channel: None,
             seq: None,
             run_id: None,
+            steered: false,
         };
         let json = serde_json::to_value(&msg).unwrap();
         assert_eq!(json["role"], "user");
@@ -568,6 +601,7 @@ mod tests {
             channel: None,
             seq: None,
             run_id: None,
+            steered: false,
         };
         let json = serde_json::to_value(&msg).unwrap();
         assert_eq!(json["documents"][0]["display_name"], "report.pdf");

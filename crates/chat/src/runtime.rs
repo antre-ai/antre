@@ -240,8 +240,9 @@ pub trait ChatRuntime: Send + Sync {
 
     // ── Mid-flight steering ──────────────────────────────────────────────
 
-    /// Take (drain) all pending `/steer` texts for a session.
-    async fn take_steer_text(&self, _session_key: &str) -> Option<Vec<String>> {
+    /// Mailbox for guidance sent while a run is active; `None` when the
+    /// runtime cannot steer runs.
+    fn steer_board(&self) -> Option<Arc<crate::steering::SteerBoard>> {
         None
     }
 

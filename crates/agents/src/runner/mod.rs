@@ -4,6 +4,7 @@ mod helpers;
 pub mod instrumentation;
 mod non_streaming;
 pub mod retry;
+mod steering;
 mod streaming;
 pub mod tool_result;
 
@@ -25,15 +26,10 @@ pub use {
         run_agent, run_agent_loop, run_agent_loop_with_context,
         run_agent_loop_with_context_and_limits,
     },
+    steering::{SteerInbox, SteerNote, steering_system_note},
     streaming::{run_agent_loop_streaming, run_agent_loop_streaming_with_limits},
     tool_result::{ExtractedImage, sanitize_tool_result, tool_result_to_content},
 };
-
-/// Shared inbox for mid-flight steering text (populated by `/steer` command).
-///
-/// The agent loop drains this between iterations and injects the text as a
-/// system notice so the LLM sees the guidance on its next call.
-pub type SteerInbox = std::sync::Arc<tokio::sync::Mutex<Vec<String>>>;
 
 // Re-export helpers at the module level so that sibling submodules
 // (`non_streaming`, `streaming`) can continue to import via `super::item_name`.

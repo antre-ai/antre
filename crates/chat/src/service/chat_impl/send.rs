@@ -281,6 +281,7 @@ impl LiveChatService {
                 channel: channel_meta,
                 seq: client_seq,
                 run_id: Some(run_id.clone()),
+                steered: false,
             };
 
             let history = match self.load_turn_history(&session_key, history_limits).await {
@@ -756,6 +757,7 @@ impl LiveChatService {
             channel: channel_meta,
             seq: client_seq,
             run_id: Some(run_id.clone()),
+            steered: false,
         };
 
         // Discover enabled skills/plugins for prompt injection (gated on
