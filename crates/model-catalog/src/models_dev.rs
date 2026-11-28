@@ -201,6 +201,7 @@ impl RawModel {
             tools: self.tool_call,
             structured_output: self.structured_output,
             caching,
+            web_search: None,
             reasoning,
             cost,
             cost_note: None,

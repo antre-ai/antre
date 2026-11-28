@@ -197,7 +197,8 @@ Configure the built-in `web_search` tool:
 ```toml
 [tools.web.search]
 enabled = true
-provider = "brave"               # "brave", "perplexity", "keenable", "firecrawl" or "ollama"
+provider = "brave"               # "brave", "perplexity", "keenable", "firecrawl", "ollama",
+                                 # "anthropic", "openai" or "gemini"
 max_results = 5                  # 1-10
 timeout_seconds = 30
 cache_ttl_minutes = 15
@@ -208,6 +209,10 @@ duckduckgo_fallback = false      # Default: do not use DuckDuckGo fallback
 # api_key = "..."                # Or use PERPLEXITY_API_KEY / OPENROUTER_API_KEY
 # base_url = "..."               # Optional override
 # model = "perplexity/sonar-pro" # OpenRouter/proxy keys only
+
+[tools.web.search.native]        # provider = "anthropic", "openai" or "gemini"
+# model = "claude-haiku-5-5"     # Default: picked from the model catalog
+# base_url = "..."               # Default: [providers.<name>].base_url
 ```
 
 A direct Perplexity key (`pplx-…`, or a `perplexity.ai` base URL) uses the
@@ -227,6 +232,10 @@ Set `KEENABLE_API_KEY` (or `api_key`) only to raise the keyless rate limits.
 `provider = "ollama"` uses Ollama's hosted web search with an ollama.com API
 key (`OLLAMA_API_KEY` or `api_key`), the same key as Ollama Cloud models. It
 returns at most 10 results.
+
+`provider = "anthropic"`, `"openai"` or `"gemini"` hands the query to a model
+that searches with its provider's own tool, then returns a short answer with
+its sources. See [Model-run web search](web-search.md).
 
 ## Skills
 

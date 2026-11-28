@@ -58,6 +58,7 @@ export type CountUnit =
 	| "file"
 	| "match"
 	| "result"
+	| "source"
 	| "task"
 	| "command"
 	| "read"

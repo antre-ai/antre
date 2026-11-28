@@ -112,6 +112,11 @@ pub mod tools {
     pub const EXECUTION_ERRORS_TOTAL: &str = "antre_tool_execution_errors_total";
     /// Number of currently running tool executions
     pub const EXECUTIONS_IN_FLIGHT: &str = "antre_tool_executions_in_flight";
+    /// Web searches run by an LLM provider's own search tool
+    /// (labels: `provider`, `status`)
+    pub const NATIVE_SEARCH_REQUESTS_TOTAL: &str = "antre_tool_native_search_requests_total";
+    /// Duration of a provider-run web search in seconds (label: `provider`)
+    pub const NATIVE_SEARCH_DURATION_SECONDS: &str = "antre_tool_native_search_duration_seconds";
 }
 
 /// Sandbox metrics

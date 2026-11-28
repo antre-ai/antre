@@ -626,7 +626,8 @@ loopback_http = true                # Plain HTTP on loopback binds: http://local
 
 # [tools.web.search]
 # enabled = true                    # Enable web search tool
-# provider = "brave"                # "brave", "perplexity", "keenable", "firecrawl" or "ollama"
+# provider = "brave"                # "brave", "perplexity", "keenable", "firecrawl", "ollama",
+#                                   # or a model's own search: "anthropic", "openai", "gemini"
 # max_results = 5                   # Number of results to return (1-10)
 # timeout_seconds = 30              # HTTP request timeout
 # cache_ttl_minutes = 15            # Cache results (0 = no cache)
@@ -639,6 +640,11 @@ loopback_http = true                # Plain HTTP on loopback binds: http://local
 # api_key = "..."                   # Or set PERPLEXITY_API_KEY env var
 #                                   # Direct pplx- keys use the Search API (POST /search)
 # model = "perplexity/sonar-pro"    # Only for OpenRouter/proxy keys (chat completions)
+
+# [tools.web.search.native]         # provider = "anthropic", "openai" or "gemini"
+#                                   # Key and base URL from [providers.<name>] or env vars
+# model = "claude-haiku-5-5"        # Default: a catalog model flagged web_search, cheapest pick first
+# base_url = "..."                  # Override the provider's base URL for searches
 
 # ── Web Fetch ─────────────────────────────────────────────────────────────────
 

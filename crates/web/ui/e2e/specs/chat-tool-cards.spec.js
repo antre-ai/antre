@@ -200,6 +200,75 @@ test.describe("Tool call cards", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	test("a model-run web search shows the answer and its sources", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await toolCall(page, {
+			runId: "run-search",
+			id: "s1",
+			name: "web_search",
+			args: { query: "euro 2024 winner" },
+			result: {
+				provider: "gemini",
+				model: "gemini-test",
+				query: "euro 2024 winner",
+				answer: "**Spain** won Euro 2024.",
+				results: [
+					{ title: "UEFA", url: "https://uefa.example/final", description: "Spain beat England", cited: true },
+					{ title: "Found only", url: "https://other.example", cited: false },
+				],
+			},
+		});
+		const card = page.locator("#tool-run-search-s1");
+		await expect(card.locator(".tool-card-verb")).toHaveText("Searched");
+		await expect(card.locator(".tool-card-badge")).toHaveText("2 sources");
+		await card.locator(".tool-card-header").click();
+		const body = card.locator(".tool-card-body");
+		await expect(body.locator(".tool-section-label").first()).toHaveText("Answer · gemini-test");
+		await expect(body.locator("strong").filter({ hasText: "Spain" })).toBeVisible();
+		await expect(body.getByText("Sources", { exact: true })).toBeVisible();
+		const cited = body.getByRole("link", { name: "UEFA", exact: true });
+		await expect(cited).toHaveAttribute("href", "https://uefa.example/final");
+		await expect(cited).toHaveAttribute("rel", "noopener noreferrer");
+		await expect(body.getByRole("link", { name: "Found only", exact: true })).toBeVisible();
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("Perplexity citations are listed as sources", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await toolCall(page, {
+			runId: "run-pplx",
+			id: "p1",
+			name: "web_search",
+			args: { query: "rust release" },
+			result: { provider: "perplexity", answer: "Rust 1.99 is out.", citations: ["https://blog.example/rust"] },
+		});
+		const card = page.locator("#tool-run-pplx-p1");
+		await expect(card.locator(".tool-card-badge")).toHaveText("1 source");
+		await card.locator(".tool-card-header").click();
+		await expect(
+			card.locator(".tool-card-body").getByRole("link", { name: "https://blog.example/rust", exact: true }),
+		).toBeVisible();
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("plain search results keep the result list", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await toolCall(page, {
+			runId: "run-brave",
+			id: "b1",
+			name: "web_search",
+			args: { query: "preact signals" },
+			result: { provider: "brave", results: [{ title: "Signals", url: "https://preactjs.example/signals" }] },
+		});
+		const card = page.locator("#tool-run-brave-b1");
+		await expect(card.locator(".tool-card-badge")).toHaveText("1 result");
+		await card.locator(".tool-card-header").click();
+		const body = card.locator(".tool-card-body");
+		await expect(body.getByRole("link", { name: "Signals", exact: true })).toBeVisible();
+		await expect(body.locator(".tool-section-label")).toHaveCount(0);
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("reloaded history renders tool calls with the same renderers", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await page.evaluate(() => window.__antre_modules["stores/session-history-cache"]?.clearSessionHistory?.("main"));

@@ -785,8 +785,9 @@ pub(super) async fn complete_startup(
                 .with_sandbox_router(Arc::clone(&sandbox_router))
                 .with_session_store(Arc::clone(&session_store)),
         ));
-        if let Some(t) = antre_tools::web_search::WebSearchTool::from_config_with_env_overrides(
+        if let Some(t) = antre_tools::web_search::WebSearchTool::from_config_with_providers(
             &config.tools.web.search,
+            &effective_providers,
             &runtime_env_overrides,
         ) {
             #[cfg(feature = "firecrawl")]

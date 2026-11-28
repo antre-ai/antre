@@ -12,6 +12,7 @@
 - [Comparison](comparison.md)
 - [Configuration](configuration.md)
   - [Upstream Proxy](upstream-proxy.md)
+  - [Model-run Web Search](web-search.md)
   - [Configuration Reference](configuration-reference.md)
   - [Config Files and Formats](config-files.md)
 - [Local Validation](local-validation.md)

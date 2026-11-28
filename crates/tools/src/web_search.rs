@@ -15,13 +15,17 @@ use crate::error::Error;
 
 use {
     antre_agents::tool_registry::AgentTool,
-    antre_config::schema::{SearchProvider as ConfigSearchProvider, WebSearchConfig},
+    antre_config::schema::{
+        ProvidersConfig, SearchProvider as ConfigSearchProvider, WebSearchConfig,
+    },
+    antre_providers::native_search::{NativeSearch, NativeSearchApi},
 };
 
 use crate::exec::EnvVarProvider;
 
 mod brave;
 mod keenable;
+mod native;
 mod ollama;
 
 mod perplexity;
@@ -76,6 +80,8 @@ enum SearchProvider {
     Ollama {
         base_url: String,
     },
+    /// Anthropic, OpenAI or Gemini running the search in a model request.
+    Native(NativeSearch),
 }
 
 impl SearchProvider {
@@ -136,8 +142,31 @@ impl WebSearchTool {
         config: &WebSearchConfig,
         env_overrides: &HashMap<String, String>,
     ) -> Option<Self> {
+        Self::from_config_with_providers(config, &ProvidersConfig::default(), env_overrides)
+    }
+
+    /// Like [`Self::from_config_with_env_overrides`], with the LLM provider
+    /// settings the `anthropic`, `openai` and `gemini` backends take their
+    /// key and base URL from.
+    pub fn from_config_with_providers(
+        config: &WebSearchConfig,
+        providers: &ProvidersConfig,
+        env_overrides: &HashMap<String, String>,
+    ) -> Option<Self> {
         if !config.enabled {
             return None;
+        }
+
+        if let Ok(api) = NativeSearchApi::try_from(&config.provider) {
+            let (backend, api_key) = native::backend(api, config, providers, env_overrides)?;
+            return Some(Self::new(
+                SearchProvider::Native(backend),
+                api_key,
+                config.max_results,
+                Duration::from_secs(config.timeout_seconds),
+                Duration::from_secs(config.cache_ttl_minutes * 60),
+                config.duckduckgo_fallback,
+            ));
         }
 
         match config.provider {
@@ -270,6 +299,9 @@ impl WebSearchTool {
                     config.duckduckgo_fallback,
                 ))
             },
+            ConfigSearchProvider::Anthropic
+            | ConfigSearchProvider::Openai
+            | ConfigSearchProvider::Gemini => None,
         }
     }
 
@@ -379,6 +411,7 @@ impl WebSearchTool {
             SearchProvider::Firecrawl { .. } => &["FIRECRAWL_API_KEY"],
             SearchProvider::Keenable { .. } => &["KEENABLE_API_KEY"],
             SearchProvider::Ollama { .. } => &["OLLAMA_API_KEY"],
+            SearchProvider::Native(backend) => backend.api().env_keys(),
         }
     }
 
@@ -894,6 +927,17 @@ impl AgentTool for WebSearchTool {
                     ollama::search(
                         crate::shared_http_client(),
                         base_url,
+                        &api_key,
+                        query,
+                        count,
+                        self.timeout,
+                    )
+                    .await?
+                },
+                SearchProvider::Native(backend) => {
+                    native::search(
+                        backend,
+                        crate::shared_http_client(),
                         &api_key,
                         query,
                         count,

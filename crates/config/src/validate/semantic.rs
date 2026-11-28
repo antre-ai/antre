@@ -559,6 +559,18 @@ pub(super) fn check_semantic_warnings(config: &AntreConfig, diagnostics: &mut Ve
         });
     }
 
+    let search = &config.tools.web.search;
+    if !search.provider.is_native() && search.native != Default::default() {
+        diagnostics.push(Diagnostic {
+            severity: Severity::Warning,
+            category: "invalid-value",
+            path: "tools.web.search.native".into(),
+            message: "tools.web.search.native is only used when provider is \
+                      \"anthropic\", \"openai\" or \"gemini\""
+                .into(),
+        });
+    }
+
     // agents.default_preset should reference an existing preset key.
     if let Some(default_preset) = config.agents.default_preset.as_deref()
         && !config.agents.presets.contains_key(default_preset)

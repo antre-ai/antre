@@ -137,6 +137,10 @@ pub(super) fn build_schema_map() -> KnownKeys {
             ("cache_ttl_minutes", Leaf),
             ("duckduckgo_fallback", Leaf),
             ("perplexity", perplexity()),
+            (
+                "native",
+                Struct(HashMap::from([("model", Leaf), ("base_url", Leaf)])),
+            ),
         ]))
     };
 

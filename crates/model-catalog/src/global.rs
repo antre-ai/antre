@@ -6,7 +6,7 @@ use std::sync::{OnceLock, RwLock};
 use crate::{
     catalog::{ModelCatalog, ResolvedModel},
     macros::log_warn,
-    roles::{RoleTable, pick, pick_utility},
+    roles::{RoleTable, pick, pick_utility, pick_web_search},
     types::ModelKind,
 };
 
@@ -55,6 +55,13 @@ pub fn pick_role(provider: &str, kind: ModelKind) -> Option<ResolvedModel> {
 #[must_use]
 pub fn pick_utility_chat(provider: &str) -> Option<ResolvedModel> {
     read(|catalog| pick_utility(catalog, roles(), provider, ModelKind::Chat))
+}
+
+/// The chat model a provider-run web search uses, chosen by the catalog's
+/// `web_search` flag.
+#[must_use]
+pub fn pick_web_search_chat(provider: &str) -> Option<ResolvedModel> {
+    read(|catalog| pick_web_search(catalog, roles(), provider))
 }
 
 /// Id of a role's pick, or `fallback` when the catalog has none.

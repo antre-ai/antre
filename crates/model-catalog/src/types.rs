@@ -209,6 +209,11 @@ pub struct ModelSpec {
     pub structured_output: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub caching: Option<bool>,
+    /// Searches the web through a tool the provider runs itself (Anthropic
+    /// web search, OpenAI Responses `web_search`, Gemini Google Search
+    /// grounding). models.dev has no such field; the supplement sets it.
+    #[serde(alias = "webSearch", skip_serializing_if = "Option::is_none")]
+    pub web_search: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub reasoning: Option<Reasoning>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -263,6 +268,7 @@ impl ModelSpec {
             tools,
             structured_output,
             caching,
+            web_search,
             reasoning,
             cost,
             cost_note,

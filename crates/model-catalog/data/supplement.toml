@@ -176,3 +176,32 @@ display_name = "Voyage Rerank 3 Lite"
 id           = "rerank-3-lite"
 kind         = "rerank"
 provider     = "voyage"
+
+# Server-side web search: Anthropic web search tool, OpenAI Responses
+# `web_search` tool, Gemini Google Search grounding. Used by
+# `tools.web.search.provider = "anthropic" | "openai" | "gemini"`.
+[[provider_defaults]]
+id         = "*"
+provider   = "anthropic"
+web_search = true
+
+[[provider_defaults]]
+id         = "*"
+provider   = "openai"
+web_search = true
+
+[[provider_defaults]]
+id         = "*"
+provider   = "gemini"
+web_search = true
+
+# Gemma models served by the Gemini API have no Google Search grounding.
+[[models]]
+id         = "gemma-4-26b-a4b-it"
+provider   = "gemini"
+web_search = false
+
+[[models]]
+id         = "gemma-4-31b-it"
+provider   = "gemini"
+web_search = false

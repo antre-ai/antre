@@ -15,6 +15,7 @@ For each provider model:
 | `context_window`, `max_output` | Token limits |
 | `input_modalities`, `output_modalities` | `text`, `image`, `pdf`, `audio`, `video` |
 | `tools`, `structured_output`, `caching`, `reasoning` | Capabilities (`reasoning` is a flag or the list of supported efforts) |
+| `web_search` | Searches the web with the provider's own tool; picks the model behind [model-run web search](web-search.md). models.dev has no such field, so Antre's supplement sets it per provider |
 | `cost` | USD per million tokens: `input`, `output`, `cache_read`, `cache_write` |
 | `status`, `retires_at`, `replacement` | Lifecycle: `active`, `alpha`, `beta`, `deprecated`, `retired` |
 | `rate_limit_tz` | Timezone of quota reset times the provider prints without an offset (Z.AI: `+08:00`) |

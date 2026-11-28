@@ -297,6 +297,49 @@ provider = "keenable"
 }
 
 #[test]
+fn native_search_providers_are_accepted() {
+    for provider in ["anthropic", "openai", "gemini"] {
+        let toml = format!(
+            r#"
+[tools.web.search]
+provider = "{provider}"
+
+[tools.web.search.native]
+model = "some-model"
+base_url = "http://127.0.0.1:9"
+"#
+        );
+        let result = validate_toml_str(&toml);
+        let search = result
+            .diagnostics
+            .iter()
+            .find(|d| d.path.starts_with("tools.web.search"));
+        assert!(
+            !result.has_errors() && search.is_none(),
+            "{provider} should be a valid search provider, got: {:?}",
+            result.diagnostics
+        );
+    }
+}
+
+#[test]
+fn native_search_settings_warn_with_another_provider() {
+    let toml = r#"
+[tools.web.search]
+provider = "brave"
+
+[tools.web.search.native]
+model = "claude-haiku-5-5"
+"#;
+    let result = validate_toml_str(toml);
+    let warning = result
+        .diagnostics
+        .iter()
+        .find(|d| d.path == "tools.web.search.native" && d.severity == Severity::Warning);
+    assert!(warning.is_some(), "{:?}", result.diagnostics);
+}
+
+#[test]
 fn tools_agent_max_iterations_must_be_positive() {
     let toml = r#"
 [tools]

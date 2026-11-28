@@ -579,8 +579,8 @@ Default `tool_overrides` entries:
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
 | enabled | bool | `true` | Enable the web search tool. |
-| provider | string (enum) | `"brave"` | Search provider. One of: `brave`, `perplexity`, `firecrawl`, `keenable`, `ollama`. |
-| api_key | optional string | — | API key (overrides `BRAVE_API_KEY` env var). Optional for `keenable` (overrides `KEENABLE_API_KEY`). For `ollama`, overrides `OLLAMA_API_KEY`. |
+| provider | string (enum) | `"brave"` | Search provider. One of: `brave`, `perplexity`, `firecrawl`, `keenable`, `ollama`, `anthropic`, `openai`, `gemini`. The last three run the search through the model provider's own search tool. |
+| api_key | optional string | — | API key (overrides `BRAVE_API_KEY` env var). Optional for `keenable` (overrides `KEENABLE_API_KEY`). For `ollama`, overrides `OLLAMA_API_KEY`. For `anthropic`, `openai` and `gemini`, overrides the `[providers.<name>]` key and `ANTHROPIC_API_KEY` / `OPENAI_API_KEY` / `GEMINI_API_KEY`. |
 | max_results | integer | `5` | Maximum number of results to return (1–10). |
 | timeout_seconds | integer | `30` | HTTP request timeout in seconds. |
 | cache_ttl_minutes | integer | `15` | In-memory cache TTL in minutes (0 to disable). |
@@ -594,6 +594,16 @@ Default `tool_overrides` entries:
 | api_key | optional string | — | API key (overrides `PERPLEXITY_API_KEY` / `OPENROUTER_API_KEY` env vars). |
 | base_url | optional string | — | Base URL override. Auto-detected from key prefix if empty. |
 | model | optional string | — | Model for the OpenRouter / proxy chat route. Ignored with a direct Perplexity key, which uses the Search API. |
+
+
+### `tools.web.search.native` — NativeSearchConfig
+
+Used when `provider` is `anthropic`, `openai` or `gemini`.
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| model | optional string | — | Model that runs the search. Unset picks a model the catalog flags with `web_search`, preferring the provider's cheap utility model. |
+| base_url | optional string | — | Base URL override. Defaults to `[providers.<name>].base_url`, then the provider's `*_BASE_URL` variable, then the public API. |
 
 
 ### `tools.web.fetch` — WebFetchConfig

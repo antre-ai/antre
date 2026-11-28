@@ -105,6 +105,34 @@ pub fn pick(
     })
 }
 
+/// Resolve the chat model a provider-run web search uses: the first curated
+/// utility pick, then the first default pick, then the newest active chat
+/// model, keeping only models the catalog flags with `web_search`.
+#[must_use]
+pub fn pick_web_search(
+    catalog: &ModelCatalog,
+    roles: &RoleTable,
+    provider: &str,
+) -> Option<ResolvedModel> {
+    let searches = |model: &ResolvedModel| {
+        model.kind() == ModelKind::Chat
+            && !model.status().is_deprecated()
+            && model.spec.web_search == Some(true)
+    };
+    roles
+        .recommended_tier(provider, ModelKind::Chat, RoleTier::Utility)
+        .iter()
+        .chain(roles.recommended(provider, ModelKind::Chat))
+        .map(|id| catalog.resolve(provider, id, None))
+        .find(searches)
+        .or_else(|| {
+            catalog
+                .models_of_kind(provider, ModelKind::Chat)
+                .into_iter()
+                .find(searches)
+        })
+}
+
 #[cfg(test)]
 #[allow(clippy::unwrap_used, clippy::expect_used)]
 mod tests {
@@ -179,5 +207,46 @@ mod tests {
         }]);
         let image = pick(&catalog, &roles, "openai", ModelKind::Image).unwrap();
         assert_eq!(image.id(), "gpt-image-2.6-sunburst");
+    }
+
+    #[test]
+    fn web_search_pick_uses_the_capability_flag() {
+        let catalog = ModelCatalog::bundled().unwrap();
+        let roles = RoleTable::bundled().unwrap();
+        for provider in ["anthropic", "openai", "gemini"] {
+            let model = pick_web_search(&catalog, &roles, provider)
+                .unwrap_or_else(|| panic!("no web search model for {provider}"));
+            assert_eq!(model.spec.web_search, Some(true), "{provider}");
+            assert_eq!(model.kind(), ModelKind::Chat, "{provider}");
+        }
+        assert!(pick_web_search(&catalog, &roles, "deepseek").is_none());
+        let gemma = catalog.resolve("gemini", "gemma-4-31b-it", None);
+        assert_eq!(gemma.spec.web_search, Some(false));
+    }
+
+    #[test]
+    fn web_search_pick_skips_curated_models_without_the_flag() {
+        let mut catalog = ModelCatalog::bundled().unwrap();
+        let roles = RoleTable::parse(
+            r#"
+            [[role]]
+            provider = "anthropic"
+            kind = "chat"
+            tier = "utility"
+            models = ["claude-haiku-5-5"]
+
+            [[role]]
+            provider = "anthropic"
+            kind = "chat"
+            models = ["claude-sonnet-5-5"]
+            "#,
+        )
+        .unwrap();
+        catalog.set_provider_rows(Source::Override, "anthropic", vec![ModelSpec {
+            web_search: Some(false),
+            ..ModelSpec::new("claude-haiku-5-5")
+        }]);
+        let model = pick_web_search(&catalog, &roles, "anthropic").unwrap();
+        assert_eq!(model.id(), "claude-sonnet-5-5");
     }
 }

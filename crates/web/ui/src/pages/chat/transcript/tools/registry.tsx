@@ -245,39 +245,83 @@ const renderWebFetch: Renderer = (item) => {
 	};
 };
 
+interface SearchSource {
+	title: string;
+	url: string;
+	description: string;
+	cited: boolean;
+}
+
+/** Sources of any backend: `results` objects, or Perplexity's `citations` URLs. */
+function searchSources(res: JsonRecord | null): SearchSource[] {
+	const results = Array.isArray(res?.results) ? res.results.filter(isRecord) : [];
+	if (results.length > 0) {
+		return results.map((r) => ({
+			title: str(r.title),
+			url: str(r.url) || str(r.link),
+			description: str(r.description) || str(r.snippet),
+			cited: r.cited === true,
+		}));
+	}
+	const citations = Array.isArray(res?.citations) ? res.citations : [];
+	return citations
+		.filter((url): url is string => typeof url === "string")
+		.map((url) => ({ title: "", url, description: "", cited: true }));
+}
+
+function SourceList({ sources }: { sources: SearchSource[] }) {
+	return (
+		<ul className="tool-link-list">
+			{sources.map((source, index) => (
+				// biome-ignore lint/suspicious/noArrayIndexKey: results are positional.
+				<li key={index} className={source.cited ? undefined : "text-ink-muted"}>
+					{/^https?:/i.test(source.url) ? (
+						<a href={source.url} target="_blank" rel="noopener noreferrer">
+							{source.title || source.url}
+						</a>
+					) : (
+						<span>{source.title || source.url}</span>
+					)}
+					{source.description ? (
+						<div className="text-ink-muted text-xs">{truncateText(source.description, 240).text}</div>
+					) : null}
+				</li>
+			))}
+		</ul>
+	);
+}
+
 const renderWebSearch: Renderer = (item) => {
 	const res = resultRecord(item);
-	const results = Array.isArray(res?.results) ? res.results.filter(isRecord) : [];
+	const sources = searchSources(res);
+	const answer = str(res?.answer);
+	const model = str(res?.model);
+	if (!answer) {
+		return {
+			icon: "icon-search",
+			verb: t("chat:tools.searched"),
+			target: `“${arg(item, "query")}”`,
+			badge: res ? countLabel(sources.length, "result") : undefined,
+			body: sources.length > 0 ? <SourceList sources={sources} /> : null,
+		};
+	}
 	return {
 		icon: "icon-search",
 		verb: t("chat:tools.searched"),
 		target: `“${arg(item, "query")}”`,
-		badge: res ? countLabel(results.length, "result") : undefined,
-		body:
-			results.length > 0 ? (
-				<ul className="tool-link-list">
-					{results.map((r, index) => {
-						const url = str(r.url) || str(r.link);
-						return (
-							// biome-ignore lint/suspicious/noArrayIndexKey: results are positional.
-							<li key={index}>
-								{/^https?:/i.test(url) ? (
-									<a href={url} target="_blank" rel="noopener noreferrer">
-										{str(r.title) || url}
-									</a>
-								) : (
-									<span>{str(r.title) || url}</span>
-								)}
-								{str(r.description) || str(r.snippet) ? (
-									<div className="text-ink-muted text-xs">
-										{truncateText(str(r.description) || str(r.snippet), 240).text}
-									</div>
-								) : null}
-							</li>
-						);
-					})}
-				</ul>
-			) : null,
+		badge: countLabel(sources.length, "source"),
+		body: (
+			<>
+				<Section label={model ? `${t("chat:tools.answer")} · ${model}` : t("chat:tools.answer")}>
+					<Markdown text={answer} />
+				</Section>
+				{sources.length > 0 ? (
+					<Section label={t("chat:tools.sources")}>
+						<SourceList sources={sources} />
+					</Section>
+				) : null}
+			</>
+		),
 	};
 };
 

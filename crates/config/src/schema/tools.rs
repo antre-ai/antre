@@ -294,6 +294,21 @@ pub enum SearchProvider {
     Keenable,
     /// Ollama hosted web search (`OLLAMA_API_KEY`).
     Ollama,
+    /// Claude with Anthropic's server-side web search tool.
+    Anthropic,
+    /// An OpenAI model with the Responses API `web_search` tool.
+    Openai,
+    /// A Gemini model grounded with Google Search.
+    Gemini,
+}
+
+impl SearchProvider {
+    /// Whether the search runs inside a model request of an LLM provider,
+    /// configured under `tools.web.search.native`.
+    #[must_use]
+    pub fn is_native(&self) -> bool {
+        matches!(self, Self::Anthropic | Self::Openai | Self::Gemini)
+    }
 }
 
 /// Web search tool configuration.
@@ -321,6 +336,8 @@ pub struct WebSearchConfig {
     pub duckduckgo_fallback: bool,
     /// Perplexity-specific settings.
     pub perplexity: PerplexityConfig,
+    /// Settings for the `anthropic`, `openai` and `gemini` providers.
+    pub native: NativeSearchConfig,
 }
 
 impl Default for WebSearchConfig {
@@ -334,8 +351,22 @@ impl Default for WebSearchConfig {
             cache_ttl_minutes: 15,
             duckduckgo_fallback: false,
             perplexity: PerplexityConfig::default(),
+            native: NativeSearchConfig::default(),
         }
     }
+}
+
+/// Provider-run web search (`provider = "anthropic" | "openai" | "gemini"`).
+/// The API key and base URL come from `[providers.<name>]` or the provider's
+/// environment variables, unless `tools.web.search.api_key` is set.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(default)]
+pub struct NativeSearchConfig {
+    /// Model that runs the search. Unset picks one the model catalog marks
+    /// as supporting web search, preferring the provider's cheap model.
+    pub model: Option<String>,
+    /// Base URL override for the search request.
+    pub base_url: Option<String>,
 }
 
 /// Perplexity search provider configuration.
