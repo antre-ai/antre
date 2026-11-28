@@ -1,0 +1,118 @@
+name: Windows
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions: {}
+
+env:
+  CARGO_TERM_COLOR: always
+  # Must match rust-toolchain.toml (single source of truth for the nightly pin).
+  NIGHTLY_TOOLCHAIN: nightly-2026-06-20
+  # Same feature set as the release .exe (release.yml, build-windows-exe).
+  ANTRE_WINDOWS_FEATURES: portable
+
+jobs:
+  build-and-test:
+    name: Build and test (x86_64-pc-windows-msvc)
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+        with:
+          persist-credentials: false
+
+      - uses: dtolnay/rust-toolchain@f7ccc83f9ed1e5b9c81d8a67d7ad1a747e22a561 # master
+        with:
+          toolchain: ${{ env.NIGHTLY_TOOLCHAIN }}
+
+      - uses: Swatinem/rust-cache@779680da715d629ac1d338a641029a2f4372abb5 # v2
+        with:
+          shared-key: windows-v1
+
+      - name: Configure Perl for vendored OpenSSL
+        shell: pwsh
+        run: |
+          $strawberryPerl = "C:\Strawberry\perl\bin\perl.exe"
+          if (-not (Test-Path $strawberryPerl)) {
+            Write-Error "Strawberry Perl not found at $strawberryPerl"
+          }
+          Add-Content -Path $env:GITHUB_ENV -Value "OPENSSL_SRC_PERL=$strawberryPerl"
+          Add-Content -Path $env:GITHUB_ENV -Value "PERL=$strawberryPerl"
+
+      - name: Build antre
+        shell: bash
+        run: cargo build --locked -p antre --no-default-features --features "$ANTRE_WINDOWS_FEATURES"
+
+      - name: Smoke test the binary
+        shell: pwsh
+        run: |
+          ./target/debug/antre.exe --version
+          ./target/debug/antre.exe --help | Out-Null
+
+      # Crates whose Windows code paths changed: directories, shell selection,
+      # sandbox fallback, process spawning. Other crates' tests still assume a
+      # POSIX shell in places and run on Linux and macOS only.
+      - name: Targeted tests
+        shell: bash
+        run: |
+          cargo test --locked -p antre-common --lib
+          cargo test --locked -p antre-config --lib
+          cargo test --locked -p antre-tools --lib -- windows shell sandbox::router
+
+  tauri-bundle:
+    name: Tauri shell bundle (MSI + NSIS)
+    runs-on: windows-latest
+    needs: build-and-test
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+        with:
+          persist-credentials: false
+
+      - uses: dtolnay/rust-toolchain@f7ccc83f9ed1e5b9c81d8a67d7ad1a747e22a561 # master
+        with:
+          toolchain: ${{ env.NIGHTLY_TOOLCHAIN }}
+
+      - uses: Swatinem/rust-cache@779680da715d629ac1d338a641029a2f4372abb5 # v2
+        with:
+          shared-key: windows-v1
+          workspaces: |
+            . -> target
+            apps/tauri -> target
+
+      - name: Configure Perl for vendored OpenSSL
+        shell: pwsh
+        run: |
+          $strawberryPerl = "C:\Strawberry\perl\bin\perl.exe"
+          Add-Content -Path $env:GITHUB_ENV -Value "OPENSSL_SRC_PERL=$strawberryPerl"
+          Add-Content -Path $env:GITHUB_ENV -Value "PERL=$strawberryPerl"
+
+      - name: Install Tauri CLI
+        run: cargo install tauri-cli --version "^2" --locked
+
+      - name: Stage the antre sidecar
+        shell: bash
+        run: apps/tauri/scripts/stage-sidecar.sh --locked --no-default-features --features "$ANTRE_WINDOWS_FEATURES"
+
+      - name: Bundle
+        working-directory: apps/tauri
+        run: cargo tauri build --config tauri.bundle.conf.json --bundles msi,nsis
+
+      - name: Upload installers
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: antre-shell-windows-x64
+          path: |
+            apps/tauri/target/release/bundle/msi/*.msi
+            apps/tauri/target/release/bundle/nsis/*.exe
+          if-no-files-found: error

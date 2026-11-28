@@ -11,6 +11,7 @@ curl -fsSL https://www.moltis.org/install.sh | sh
 ```
 
 This downloads the latest release for your platform and installs it to `~/.local/bin`.
+On Windows, see [Windows](#windows).
 
 ## Package Managers
 
@@ -71,6 +72,69 @@ The quick installer runs the same script when it detects a Proxmox VE host
 (or with `--method=proxmox`). Inside the container, config lives in
 `/etc/antre`, data in `/var/lib/antre`, and `update` installs the latest
 release. See [`deploy/proxmox/README.md`](https://github.com/antre-ai/antre/blob/main/deploy/proxmox/README.md).
+
+## Windows
+
+In PowerShell:
+
+```powershell
+irm https://raw.githubusercontent.com/antre-ai/antre/main/install.ps1 | iex
+```
+
+This downloads the latest `antre-<version>-x86_64-pc-windows-msvc.exe`
+release, checks its SHA-256, installs it as
+`%LOCALAPPDATA%\Programs\Antre\antre.exe` and adds that folder to your user
+`PATH`. Set `ANTRE_VERSION`, `ANTRE_INSTALL_DIR` or `ANTRE_NO_PATH=1` before
+running it to change that. You can also download the `.exe` from the
+[releases page](https://github.com/antre-ai/antre/releases) and run it
+directly.
+
+What differs from macOS and Linux:
+
+- **Directories**: config in `%USERPROFILE%\.config\antre`, data in
+  `%USERPROFILE%\.antre`, as on other platforms. `--config-dir`,
+  `--data-dir`, `ANTRE_CONFIG_DIR` and `ANTRE_DATA_DIR` work the same.
+- **Shell**: commands the agent runs on the host, hooks, and project setup
+  commands run in Windows PowerShell (`powershell.exe -Command`). Commands in
+  a container sandbox still run with `sh`.
+- **Sandbox**: with Docker Desktop in Linux containers mode, commands run in
+  a container as elsewhere. Without it, Antre falls back to `restricted-host`:
+  the environment is cleared but there is no filesystem isolation and no
+  resource limit, so every command asks for approval. The native OS sandbox
+  has no Windows backend yet. Docker in Windows containers mode is not used.
+- **Background service**: `antre service` is not available on Windows yet.
+  Start `antre` from a terminal, or use the desktop shell.
+
+### Desktop shell
+
+The Tauri desktop shell (`apps/tauri`) bundles for Windows as an MSI and an
+NSIS installer, both per-user, with the `antre` daemon inside. CI builds
+them on every change (`Windows` workflow, `antre-shell-windows-x64`
+artifact); they are not part of releases yet. To build them yourself on
+Windows:
+
+```powershell
+cargo install tauri-cli --version "^2" --locked
+bash apps/tauri/scripts/stage-sidecar.sh --no-default-features --features portable
+cd apps/tauri
+cargo tauri build --config tauri.bundle.conf.json --bundles msi,nsis
+```
+
+The installers download the WebView2 runtime if it is missing (it ships
+with Windows 11).
+
+### Building on Windows
+
+Install Rust, the Visual Studio Build Tools (C++ workload) and Strawberry
+Perl (vendored OpenSSL needs it), then build the same feature set as the
+release `.exe`:
+
+```powershell
+cargo build --release -p antre --no-default-features --features portable
+```
+
+The default `full` feature set adds zvec, whose native runtime release
+packages do not bundle; it has not been tried on Windows.
 
 ## Docker
 
@@ -210,9 +274,15 @@ just build-release
 brew uninstall antre
 ```
 
+### Windows
+
+Delete `%LOCALAPPDATA%\Programs\Antre` and remove it from your user `PATH`
+(Settings → System → About → Advanced system settings → Environment
+Variables).
+
 ### Remove Data
 
-Antre stores data in two directories:
+Antre stores data in two directories (under `%USERPROFILE%` on Windows):
 
 ```bash
 # Configuration

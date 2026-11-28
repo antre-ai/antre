@@ -222,6 +222,30 @@ if [[ -f "$WEBSITE_SH" ]]; then
   fi
 fi
 
+# ---------------------------------------------------------------------------
+# Check 10: Windows installer (install.ps1) matches the release .exe name
+# ---------------------------------------------------------------------------
+
+echo "Checking install.ps1..."
+
+INSTALL_PS1="$REPO_ROOT/install.ps1"
+if [[ -f "$INSTALL_PS1" ]]; then
+  # release.yml: antre-${VERSION}-${BUILD_TARGET}.exe, BUILD_TARGET x86_64-pc-windows-msvc
+  if grep -q '\$asset = "antre-\$Version-\$Target.exe"' "$INSTALL_PS1" \
+    && grep -q "\$Target = 'x86_64-pc-windows-msvc'" "$INSTALL_PS1" \
+    && grep -q 'antre-${VERSION}-${BUILD_TARGET}.exe' "$RELEASE_YML" \
+    && grep -q 'BUILD_TARGET: x86_64-pc-windows-msvc' "$RELEASE_YML"; then
+    pass "install.ps1: .exe naming matches release.yml"
+  else
+    fail "install.ps1: .exe naming does not match release.yml"
+  fi
+  if cmp -s "$INSTALL_PS1" "$REPO_ROOT/website/install.ps1"; then
+    pass "install.ps1 and website/install.ps1 are identical"
+  else
+    fail "install.ps1 and website/install.ps1 have diverged — run ./scripts/sync-website-install.sh"
+  fi
+fi
+
 # --- Summary ---
 echo ""
 if [[ "$FAILURES" -gt 0 ]]; then

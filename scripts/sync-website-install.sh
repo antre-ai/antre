@@ -20,3 +20,6 @@ cp "$source_path" "$target_path"
 chmod +x "$target_path"
 
 echo "synced $target_path from $source_path"
+
+cp "$repo_root/install.ps1" "$repo_root/website/install.ps1"
+echo "synced $repo_root/website/install.ps1 from $repo_root/install.ps1"

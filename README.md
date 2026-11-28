@@ -41,6 +41,9 @@ One binary — sandboxed, secure, yours.
 # One-liner install script (macOS / Linux)
 curl -fsSL https://www.moltis.org/install.sh | sh
 
+# Windows (PowerShell)
+irm https://raw.githubusercontent.com/antre-ai/antre/main/install.ps1 | iex
+
 # macOS / Linux via Homebrew
 brew install antre-ai/tap/antre
 

@@ -563,7 +563,7 @@ main() {
     info "Detected: $OS ($ARCH)"
 
     if [ "$OS" = "windows" ]; then
-        error "Windows is not supported by this installer. Please download the binary manually from:\nhttps://github.com/${GITHUB_REPO}/releases"
+        error "On Windows, use the PowerShell installer:\n  irm https://raw.githubusercontent.com/${GITHUB_REPO}/main/install.ps1 | iex"
     fi
 
     if [ "$OS" = "unknown" ]; then
