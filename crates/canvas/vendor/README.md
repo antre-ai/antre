@@ -8,7 +8,13 @@ without any third-party CDN. Each file is pinned and listed in
 |---|---|---|---|
 | `preact.js` | `preact/dist/preact.min.umd.js` | 10.29.1 | MIT (`LICENSE-preact`) |
 | `preact-hooks.js` | `preact/hooks/dist/hooks.umd.js` | 10.29.1 | MIT (`LICENSE-preact`) |
+| `tailwind.js` | `@tailwindcss/browser/dist/index.global.js` | 4.1.18 | MIT (`LICENSE-tailwindcss`) |
 
 The source-map comment is stripped. To update, copy the files from the same
-npm package version used by `crates/web/ui` and refresh the hashes with
-`cargo test -p antre-canvas vendor` (the test prints the expected values).
+npm package version used by `crates/web/ui` (`tailwind.js`: `npm pack
+@tailwindcss/browser@<tailwindcss version>`, it is not a dependency of the web
+UI) and check them with `cargo test -p antre-canvas vendor`.
+
+`tailwind.js` compiles the page's classes in the browser and injects a
+`<style>` element: it needs no `'unsafe-eval'`, and the design CSP already
+allows inline styles.

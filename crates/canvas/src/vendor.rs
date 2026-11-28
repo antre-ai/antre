@@ -20,6 +20,9 @@ struct BuiltIn {
     listed: bool,
 }
 
+/// Name of the Tailwind CSS browser build.
+pub const TAILWIND_SCRIPT: &str = "tailwind.js";
+
 /// Name of the preview bridge script, injected into previewed HTML.
 pub const BRIDGE_SCRIPT: &str = "canvas-bridge.js";
 
@@ -34,6 +37,14 @@ const BUILT_INS: &[BuiltIn] = &[
         name: "preact-hooks.js",
         description: "Preact hooks 10.29.1 UMD build, exposes window.preactHooks",
         bytes: include_bytes!("../vendor/preact-hooks.js"),
+        listed: true,
+    },
+    BuiltIn {
+        name: TAILWIND_SCRIPT,
+        description: "Tailwind CSS 4.1.18 browser build: load it with a <script> tag and use \
+                      Tailwind classes; <style type=\"text/tailwindcss\"> holds @theme and \
+                      custom utilities",
+        bytes: include_bytes!("../vendor/tailwind.js"),
         listed: true,
     },
     BuiltIn {
@@ -210,6 +221,18 @@ mod tests {
                 .all(|entry| entry.integrity.starts_with("sha384-"))
         );
         assert_eq!(listed[0].path, "/_vendor/preact.js");
+        let tailwind = listed
+            .iter()
+            .find(|entry| entry.name == TAILWIND_SCRIPT)
+            .unwrap();
+        assert_eq!(tailwind.path, "/_vendor/tailwind.js");
+        let source = vendor.get(TAILWIND_SCRIPT).await.unwrap();
+        let text = String::from_utf8_lossy(&source.bytes);
+        assert!(!text.contains("sourceMappingURL"));
+        assert!(
+            !text.contains("new Function") && !text.contains("eval("),
+            "runs under the design CSP without 'unsafe-eval'"
+        );
     }
 
     #[tokio::test]
@@ -232,7 +255,7 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         let dir = tmp.path().join("vendor");
         std::fs::create_dir_all(&dir).unwrap();
-        std::fs::write(dir.join("tailwind.js"), "console.log(1)").unwrap();
+        std::fs::write(dir.join("chart.js"), "console.log(1)").unwrap();
         std::fs::write(dir.join("preact.js"), "shadow").unwrap();
         std::fs::write(dir.join("notes.txt"), "x").unwrap();
         std::fs::write(tmp.path().join("secret.js"), "secret").unwrap();
@@ -241,13 +264,13 @@ mod tests {
 
         let vendor = Vendor::new(Some(dir));
         assert_eq!(
-            vendor.get("tailwind.js").await.unwrap().bytes,
+            vendor.get("chart.js").await.unwrap().bytes,
             b"console.log(1)"
         );
         assert_ne!(vendor.get("preact.js").await.unwrap().bytes, b"shadow");
         assert!(vendor.get("leak.js").await.is_none());
         let names: Vec<_> = vendor.list().await.into_iter().map(|e| e.name).collect();
-        assert!(names.contains(&"tailwind.js".to_string()));
+        assert!(names.contains(&"chart.js".to_string()));
         assert!(!names.contains(&"notes.txt".to_string()));
         assert!(!names.contains(&"leak.js".to_string()));
         assert_eq!(names.iter().filter(|n| *n == "preact.js").count(), 1);

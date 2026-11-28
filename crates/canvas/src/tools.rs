@@ -26,7 +26,8 @@ paths inside `dir`; the entry file is index.html. Files are versioned automatica
 of your turn. The page runs in a sandbox with no network: no fetch/XHR/WebSocket, no forms, no \
 navigation of the top window, no remote images, fonts or scripts. Inline your CSS and JS or put \
 them in files next to index.html; the only shared libraries are the vendored scripts listed in \
-`vendor` (reference them as /_vendor/<name>). Put data-mid=\"<stable-id>\" on every semantic \
+`vendor` (reference them as /_vendor/<name>). For Tailwind classes, add \
+<script src=\"/_vendor/tailwind.js\"></script> to the <head>. Put data-mid=\"<stable-id>\" on every semantic \
 block (header, section, card, nav item) and keep those ids stable across edits. Call \
 design_screenshot to check the result visually.";
 
