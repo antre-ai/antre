@@ -6,7 +6,7 @@
 // it runs in an opaque origin with no cookies, storage or access to this
 // page. See docs/src/canvas.md (including the WebKit frame-rate note).
 
-import type { JSX } from "preact";
+import type { CSSProperties } from "preact";
 import { useLayoutEffect, useRef } from "preact/hooks";
 
 /** Never add allow-same-origin: with a script it could remove its own sandbox. */
@@ -50,7 +50,7 @@ interface SandboxFrameProps {
 	title: string;
 	className?: string;
 	/** Dynamic size only (viewport width, reported height). */
-	style?: JSX.CSSProperties;
+	style?: CSSProperties;
 	/** Messages whose `source` is this frame; parse them with the right protocol. */
 	onMessage?: (event: MessageEvent) => void;
 	onFrame?: (frame: HTMLIFrameElement | null) => void;

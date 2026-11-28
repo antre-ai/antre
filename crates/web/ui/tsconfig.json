@@ -19,7 +19,6 @@
     "paths": {
       "@/*": ["./src/*"]
     },
-    "baseUrl": ".",
     "outDir": "dist",
     "declaration": false,
     "sourceMap": true

@@ -6,7 +6,7 @@
 // operable (arrows, Home/End, Enter, Esc). Styling is token-based only.
 
 import { signal } from "@preact/signals";
-import type { ComponentChildren, JSX } from "preact";
+import type { ComponentChildren, TargetedKeyboardEvent } from "preact";
 import { Fragment, render } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { t } from "../i18n";
@@ -232,7 +232,7 @@ export function ContextMenuHost() {
 
 	if (!open) return null;
 
-	const onKeyDown = (e: JSX.TargetedKeyboardEvent<HTMLDivElement>) => {
+	const onKeyDown = (e: TargetedKeyboardEvent<HTMLDivElement>) => {
 		const index = currentIndex(menuRef.current);
 		if (e.key === "ArrowDown") focusItem(menuRef.current, index + 1);
 		else if (e.key === "ArrowUp") focusItem(menuRef.current, index - 1);

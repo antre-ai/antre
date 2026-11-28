@@ -5,6 +5,7 @@
 
 import type { VNode } from "preact";
 import { targetChecked, targetValue } from "../../typed-events";
+import { PlainInput, type PlainInputType } from "./PlainInput";
 
 // ── Text input ──────────────────────────────────────────────
 
@@ -13,7 +14,7 @@ interface TextFieldProps {
 	value: string;
 	onInput: (value: string) => void;
 	id?: string;
-	type?: string;
+	type?: PlainInputType;
 	placeholder?: string;
 	help?: string;
 	disabled?: boolean;
@@ -60,7 +61,7 @@ export function TextField({
 					</span>
 				)}
 			</label>
-			<input
+			<PlainInput
 				id={fieldId}
 				aria-label={label}
 				type={type}

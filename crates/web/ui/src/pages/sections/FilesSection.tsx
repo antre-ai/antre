@@ -250,100 +250,103 @@ function EditorDialog({
 
 	return (
 		<div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4" role="presentation">
-			<form
+			<div
 				className="w-full max-w-lg rounded-lg border border-[var(--border)] bg-[var(--surface)] p-5 shadow-xl"
 				role="dialog"
 				aria-modal="true"
 				aria-labelledby="files-editor-title"
-				onSubmit={(event) => {
-					event.preventDefault();
-					onSubmit();
-				}}
 			>
-				<div className="flex items-center justify-between gap-3">
-					<h3 id="files-editor-title" className="text-base font-semibold text-[var(--text-strong)]">
-						{title}
-					</h3>
-					<button type="button" className="text-lg text-[var(--muted)]" aria-label="Close dialog" onClick={onClose}>
-						x
-					</button>
-				</div>
-				<label className="mt-4 block text-xs text-[var(--muted)]" htmlFor="files-editor-input">
-					{label}
-				</label>
-				<input
-					ref={inputRef}
-					id="files-editor-input"
-					className="provider-key-input mt-1"
-					value={value}
-					onInput={(event) => updateValue(targetValue(event))}
-					autoComplete="off"
-				/>
-
-				{state.kind === "move" ? (
-					<div className="mt-4 rounded-md border border-[var(--border)] bg-[var(--bg)] p-3">
-						<nav className="flex flex-wrap items-center gap-1 text-xs" aria-label="Browse destination folders">
-							<button
-								type="button"
-								className="text-[var(--accent)] hover:underline"
-								onClick={() => onChange({ ...state, browsePath: "" })}
-							>
-								Files
-							</button>
-							{breadcrumbParts(state.browsePath).map((part) => (
-								<span key={part.path} className="flex items-center gap-1">
-									<span aria-hidden="true">/</span>
-									<button
-										type="button"
-										className="text-[var(--accent)] hover:underline"
-										onClick={() => onChange({ ...state, browsePath: part.path })}
-									>
-										{part.label}
-									</button>
-								</span>
-							))}
-						</nav>
-						<button
-							type="button"
-							className="provider-btn provider-btn-secondary provider-btn-sm mt-3"
-							onClick={() => onChange({ ...state, destination: state.browsePath })}
-						>
-							Use this folder
+				<form
+					onSubmit={(event) => {
+						event.preventDefault();
+						onSubmit();
+					}}
+				>
+					<div className="flex items-center justify-between gap-3">
+						<h3 id="files-editor-title" className="text-base font-semibold text-[var(--text-strong)]">
+							{title}
+						</h3>
+						<button type="button" className="text-lg text-[var(--muted)]" aria-label="Close dialog" onClick={onClose}>
+							x
 						</button>
-						{browseLoading ? <p className="mt-3 text-xs text-[var(--muted)]">Loading folders...</p> : null}
-						{browseError ? (
-							<p className="mt-3 text-xs text-[var(--error)]" role="alert">
-								{browseError}
-							</p>
-						) : null}
-						{browseLoading || browseError ? null : (
-							<ul className="mt-3 max-h-36 space-y-1 overflow-y-auto" aria-label="Folders">
-								{browseFolders.length === 0 ? <li className="text-xs text-[var(--muted)]">No subfolders</li> : null}
-								{browseFolders.map((folder) => (
-									<li key={folder.path}>
+					</div>
+					<label className="mt-4 block text-xs text-[var(--muted)]" htmlFor="files-editor-input">
+						{label}
+					</label>
+					<input
+						ref={inputRef}
+						id="files-editor-input"
+						className="provider-key-input mt-1"
+						value={value}
+						onInput={(event) => updateValue(targetValue(event))}
+						autoComplete="off"
+					/>
+
+					{state.kind === "move" ? (
+						<div className="mt-4 rounded-md border border-[var(--border)] bg-[var(--bg)] p-3">
+							<nav className="flex flex-wrap items-center gap-1 text-xs" aria-label="Browse destination folders">
+								<button
+									type="button"
+									className="text-[var(--accent)] hover:underline"
+									onClick={() => onChange({ ...state, browsePath: "" })}
+								>
+									Files
+								</button>
+								{breadcrumbParts(state.browsePath).map((part) => (
+									<span key={part.path} className="flex items-center gap-1">
+										<span aria-hidden="true">/</span>
 										<button
 											type="button"
-											className="w-full rounded px-2 py-1 text-left text-xs text-[var(--text)] hover:bg-[var(--bg-hover)]"
-											onClick={() => onChange({ ...state, browsePath: joinPath(state.browsePath, folder.name) })}
+											className="text-[var(--accent)] hover:underline"
+											onClick={() => onChange({ ...state, browsePath: part.path })}
 										>
-											{folder.name}
+											{part.label}
 										</button>
-									</li>
+									</span>
 								))}
-							</ul>
-						)}
-					</div>
-				) : null}
+							</nav>
+							<button
+								type="button"
+								className="provider-btn provider-btn-secondary provider-btn-sm mt-3"
+								onClick={() => onChange({ ...state, destination: state.browsePath })}
+							>
+								Use this folder
+							</button>
+							{browseLoading ? <p className="mt-3 text-xs text-[var(--muted)]">Loading folders...</p> : null}
+							{browseError ? (
+								<p className="mt-3 text-xs text-[var(--error)]" role="alert">
+									{browseError}
+								</p>
+							) : null}
+							{browseLoading || browseError ? null : (
+								<ul className="mt-3 max-h-36 space-y-1 overflow-y-auto" aria-label="Folders">
+									{browseFolders.length === 0 ? <li className="text-xs text-[var(--muted)]">No subfolders</li> : null}
+									{browseFolders.map((folder) => (
+										<li key={folder.path}>
+											<button
+												type="button"
+												className="w-full rounded px-2 py-1 text-left text-xs text-[var(--text)] hover:bg-[var(--bg-hover)]"
+												onClick={() => onChange({ ...state, browsePath: joinPath(state.browsePath, folder.name) })}
+											>
+												{folder.name}
+											</button>
+										</li>
+									))}
+								</ul>
+							)}
+						</div>
+					) : null}
 
-				<div className="mt-5 flex justify-end gap-2">
-					<button type="button" className="provider-btn provider-btn-secondary" onClick={onClose}>
-						Cancel
-					</button>
-					<button type="submit" className="provider-btn">
-						{state.kind === "new-folder" ? "Create" : state.kind === "rename" ? "Rename" : "Move"}
-					</button>
-				</div>
-			</form>
+					<div className="mt-5 flex justify-end gap-2">
+						<button type="button" className="provider-btn provider-btn-secondary" onClick={onClose}>
+							Cancel
+						</button>
+						<button type="submit" className="provider-btn">
+							{state.kind === "new-folder" ? "Create" : state.kind === "rename" ? "Rename" : "Move"}
+						</button>
+					</div>
+				</form>
+			</div>
 		</div>
 	);
 }

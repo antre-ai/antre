@@ -3,6 +3,7 @@
 import { signal } from "@preact/signals";
 import type { VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
+import { PlainInput } from "../../components/forms/PlainInput";
 import {
 	fetchPhoneProviders,
 	type PhoneProviderData,
@@ -314,7 +315,7 @@ function PhoneConfigModal({ onSaved }: PhoneConfigModalProps): VNode {
 				<label className="text-xs text-[var(--muted)]" htmlFor="phone-primary-credential">
 					{credentialFields.primaryLabel}
 				</label>
-				<input
+				<PlainInput
 					id="phone-primary-credential"
 					type={credentialFields.primaryIsSecret ? "password" : "text"}
 					className="channel-input"
@@ -326,7 +327,7 @@ function PhoneConfigModal({ onSaved }: PhoneConfigModalProps): VNode {
 				<label className="text-xs text-[var(--muted)]" htmlFor="phone-secondary-credential">
 					{credentialFields.secondaryLabel}
 				</label>
-				<input
+				<PlainInput
 					id="phone-secondary-credential"
 					type={credentialFields.secondaryIsSecret ? "password" : "text"}
 					className="channel-input"
