@@ -28,7 +28,7 @@ fn parse_share_id(value: &str) -> Option<uuid::Uuid> {
     uuid::Uuid::parse_str(value).ok()
 }
 
-fn request_origin(headers: &axum::http::HeaderMap, tls_active: bool) -> Option<String> {
+pub(crate) fn request_origin(headers: &axum::http::HeaderMap, tls_active: bool) -> Option<String> {
     let host = headers
         .get(axum::http::header::HOST)
         .and_then(|v| v.to_str().ok())

@@ -4,7 +4,7 @@ use {
     antre_httpd::AppState,
     axum::{
         extract::State,
-        http::Uri,
+        http::{HeaderMap, Uri},
         response::{IntoResponse, Redirect},
     },
 };
@@ -14,7 +14,11 @@ use crate::templates::{
     render_spa_template, should_redirect_from_onboarding, should_redirect_to_onboarding,
 };
 
-pub async fn spa_fallback(State(state): State<AppState>, uri: Uri) -> impl IntoResponse {
+pub async fn spa_fallback(
+    State(state): State<AppState>,
+    uri: Uri,
+    headers: HeaderMap,
+) -> impl IntoResponse {
     let spa_start = std::time::Instant::now();
     let path = uri.path();
     tracing::warn!(path, "spa_fallback: entered");
@@ -39,7 +43,8 @@ pub async fn spa_fallback(State(state): State<AppState>, uri: Uri) -> impl IntoR
         );
     }
 
-    let response = render_spa_template(&state.gateway, SpaTemplate::Index).await;
+    let origin = crate::share::request_origin(&headers, state.gateway.tls_active);
+    let response = render_spa_template(&state.gateway, SpaTemplate::Index, origin.as_deref()).await;
     let elapsed = spa_start.elapsed().as_millis();
     if elapsed > 1000 {
         tracing::warn!(path, elapsed_ms = elapsed, "spa_fallback: SLOW response");
@@ -59,11 +64,11 @@ pub async fn onboarding_handler(State(state): State<AppState>) -> impl IntoRespo
         return Redirect::to("/").into_response();
     }
 
-    render_spa_template(&state.gateway, SpaTemplate::Onboarding).await
+    render_spa_template(&state.gateway, SpaTemplate::Onboarding, None).await
 }
 
 pub async fn login_handler_page(State(state): State<AppState>) -> impl IntoResponse {
-    render_spa_template(&state.gateway, SpaTemplate::Login).await
+    render_spa_template(&state.gateway, SpaTemplate::Login, None).await
 }
 
 pub async fn setup_required_handler(State(state): State<AppState>) -> impl IntoResponse {
@@ -74,7 +79,7 @@ pub async fn setup_required_handler(State(state): State<AppState>) -> impl IntoR
     {
         return Redirect::to("/login").into_response();
     }
-    render_spa_template(&state.gateway, SpaTemplate::SetupRequired)
+    render_spa_template(&state.gateway, SpaTemplate::SetupRequired, None)
         .await
         .into_response()
 }

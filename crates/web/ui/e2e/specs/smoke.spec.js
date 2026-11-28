@@ -33,12 +33,12 @@ test("index page exposes OG and Twitter share metadata", async ({ page }) => {
 		.toContain("personal AI assistant");
 	await expect(page.locator('meta[property="og:image"]')).toHaveAttribute(
 		"content",
-		"https://www.moltis.org/og-social.jpg?v=4",
+		/^http:\/\/127\.0\.0\.1:\d+\/assets\/icons\/og-social\.png$/,
 	);
 	await expect(page.locator('meta[name="twitter:card"]')).toHaveAttribute("content", "summary_large_image");
 	await expect(page.locator('meta[name="twitter:image"]')).toHaveAttribute(
 		"content",
-		"https://www.moltis.org/og-social.jpg?v=4",
+		/^http:\/\/127\.0\.0\.1:\d+\/assets\/icons\/og-social\.png$/,
 	);
 
 	expect(pageErrors).toEqual([]);

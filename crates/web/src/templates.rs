@@ -645,7 +645,8 @@ pub(crate) static PROCESS_STARTED_AT_MS: std::sync::LazyLock<u64> =
             .as_millis() as u64
     });
 
-pub(crate) const SHARE_IMAGE_URL: &str = "https://www.moltis.org/og-social.jpg?v=4";
+/// Served from the web assets; made absolute with the request origin when known.
+pub(crate) const SHARE_IMAGE_PATH: &str = "/assets/icons/og-social.png";
 
 // Shiki is now bundled by Vite — no CDN URL needed.
 
@@ -772,6 +773,13 @@ pub(crate) fn build_share_meta(identity: &antre_config::ResolvedIdentity) -> Sha
     }
 }
 
+pub(crate) fn share_image_url(request_origin: Option<&str>) -> String {
+    match request_origin {
+        Some(origin) => format!("{origin}{SHARE_IMAGE_PATH}"),
+        None => SHARE_IMAGE_PATH.to_owned(),
+    }
+}
+
 pub(crate) fn identity_name(identity: &antre_config::ResolvedIdentity) -> &str {
     let name = identity.name.trim();
     if name.is_empty() {
@@ -887,6 +895,7 @@ pub(crate) fn render_error_page(
 pub(crate) async fn render_spa_template(
     gateway: &GatewayState,
     template: SpaTemplate,
+    request_origin: Option<&str>,
 ) -> axum::response::Response {
     let build_ts = if is_dev_assets() {
         "dev".to_owned()
@@ -914,6 +923,7 @@ pub(crate) async fn render_spa_template(
     let body = match template {
         SpaTemplate::Index => {
             let share_meta = build_share_meta(&gon.identity);
+            let share_image_url = share_image_url(request_origin);
             let gon_json = script_safe_json(&gon);
             let template = IndexHtmlTemplate {
                 build_ts: &build_ts,
@@ -923,7 +933,7 @@ pub(crate) async fn render_spa_template(
                 share_title: &share_meta.title,
                 share_description: &share_meta.description,
                 share_site_name: &share_meta.site_name,
-                share_image_url: SHARE_IMAGE_URL,
+                share_image_url: &share_image_url,
                 share_image_alt: &share_meta.image_alt,
                 routes: &SPA_ROUTES,
             };
@@ -1064,6 +1074,15 @@ pub(crate) async fn onboarding_completed(_gw: &GatewayState) -> bool {
 #[allow(clippy::unwrap_used, clippy::expect_used)]
 mod tests {
     use {super::*, std::io::Write};
+
+    #[test]
+    fn share_image_url_uses_request_origin_when_known() {
+        assert_eq!(
+            share_image_url(Some("https://antre.example")),
+            "https://antre.example/assets/icons/og-social.png"
+        );
+        assert_eq!(share_image_url(None), "/assets/icons/og-social.png");
+    }
 
     #[test]
     fn parse_git_branch_filters_defaults() {
