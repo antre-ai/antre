@@ -19,7 +19,51 @@
       rust-overlay,
       crane,
     }:
-    flake-utils.lib.eachDefaultSystem (
+    let
+      nixosModule = import ./nix/modules/nixos.nix { inherit self; };
+      courierModule = import ./nix/modules/courier.nix { inherit self; };
+      darwinModule = import ./nix/modules/darwin.nix { inherit self; };
+      homeManagerModule = import ./nix/modules/home-manager.nix { inherit self; };
+
+      # rebrand:keep-start
+      # Configurations written for Moltis keep evaluating, with a warning.
+      withMoltisAlias =
+        module:
+        { lib, ... }:
+        {
+          imports = [
+            module
+            (lib.mkRenamedOptionModule [ "services" "moltis" ] [ "services" "antre" ])
+          ];
+        };
+      # rebrand:keep-end
+    in
+    {
+      nixosModules = {
+        antre = nixosModule;
+        default = nixosModule;
+        courier = courierModule;
+        moltis = withMoltisAlias nixosModule; # rebrand:keep
+      };
+
+      darwinModules = {
+        antre = darwinModule;
+        default = darwinModule;
+        moltis = withMoltisAlias darwinModule; # rebrand:keep
+      };
+
+      homeManagerModules = {
+        antre = homeManagerModule;
+        default = homeManagerModule;
+        moltis = withMoltisAlias homeManagerModule; # rebrand:keep
+      };
+
+      overlays.default = final: _prev: {
+        antre = self.packages.${final.stdenv.hostPlatform.system}.default;
+        antre-courier = self.packages.${final.stdenv.hostPlatform.system}.courier;
+      };
+    }
+    // flake-utils.lib.eachDefaultSystem (
       system:
       let
         overlays = [ (import rust-overlay) ];
@@ -198,6 +242,48 @@
         };
 
         packages.antre = self.packages.${system}.default;
+
+        packages.courier = rustPlatform.buildRustPackage {
+          pname = "antre-courier";
+          version = "0.1.0";
+          inherit src;
+          doCheck = false;
+          cargoDeps = rustPlatform.importCargoLock {
+            lockFile = ./Cargo.lock;
+            allowBuiltinFetchGit = true;
+          };
+          cargoBuildFlags = [
+            "-p"
+            "antre-courier"
+          ];
+          nativeBuildInputs = with pkgs; [
+            cmake
+            perl
+            pkg-config
+          ];
+          buildInputs = with pkgs; [ aws-lc ];
+          AWS_LC_SYS_USE_SYSTEM = "1";
+          meta = with pkgs.lib; {
+            description = "Push relay (APNS, FCM, UnifiedPush) for Antre daemons";
+            license = licenses.mit;
+            mainProgram = "antre-courier";
+          };
+        };
+
+        apps.default = {
+          type = "app";
+          program = pkgs.lib.getExe self.packages.${system}.default;
+          meta.description = "Run the Antre gateway";
+        };
+        apps.courier = {
+          type = "app";
+          program = pkgs.lib.getExe self.packages.${system}.courier;
+          meta.description = "Run the Antre Courier push relay";
+        };
+
+        checks = pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
+          nixos-module = import ./nix/tests/nixos.nix { inherit self pkgs; };
+        };
         # rebrand:keep-start
         packages.moltis =
           pkgs.lib.warn "the moltis package is deprecated, use antre (packages.default)"

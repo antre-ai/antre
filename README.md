@@ -50,6 +50,9 @@ brew install antre-ai/tap/antre
 # Docker (multi-arch: amd64/arm64)
 docker pull ghcr.io/antre-ai/antre:latest
 
+# Nix (NixOS, nix-darwin and Home Manager modules: docs/src/nix.md)
+nix run github:antre-ai/antre
+
 # Or build from source
 cargo install antre --git https://github.com/antre-ai/antre
 ```
@@ -146,7 +149,7 @@ Verify releases with `gh attestation verify <artifact> -R antre-ai/antre` or see
 - **Agent Client Protocol** — drives external ACP agents (`codex-acp`, `claude-agent-acp`, Cursor), and serves Antre to ACP clients over stdio via `antre acp`
 - **First Run** — Opens onboarding in your browser with the setup code pre-filled, serves certificate-free `http://localhost`, offers once to trust a name-constrained local CA for LAN HTTPS, and pins the web UI URL below the terminal logs (with an `ssh -L` hint over SSH)
 - **Security** — Encryption-at-rest vault (XChaCha20-Poly1305 + Argon2id), password + passkey + API key auth, sandbox isolation, SSRF/CSWSH protection
-- **Operations** — Cron scheduling, durable local CalDAV, Gmail, Himalaya email, and reusable Slack/Discord/Matrix/Teams message datasets, provider-specific read-only agent tools, fast full-text search, JSONL/Markdown projections, agent instrumentation (Langfuse for LLM traces, OTLP for Grafana/Datadog), Prometheus metrics, cloud deploy (Fly.io, DigitalOcean), Tailscale integration, managed SSH deploy keys, host-pinned remote targets, live tool inventory in Settings, and CLI/web remote-exec doctor flows
+- **Operations** — Cron scheduling, durable local CalDAV, Gmail, Himalaya email, and reusable Slack/Discord/Matrix/Teams message datasets, provider-specific read-only agent tools, fast full-text search, JSONL/Markdown projections, agent instrumentation (Langfuse for LLM traces, OTLP for Grafana/Datadog), Prometheus metrics, cloud deploy (Fly.io, DigitalOcean), NixOS, nix-darwin and Home Manager modules (hardened systemd unit, rootless Podman sandbox, declarative `antre.toml`), Tailscale integration, managed SSH deploy keys, host-pinned remote targets, live tool inventory in Settings, and CLI/web remote-exec doctor flows
 
 ## How It Works
 

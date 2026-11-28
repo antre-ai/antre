@@ -21,6 +21,15 @@ On Windows, see [Windows](#windows).
 brew install antre-ai/tap/antre
 ```
 
+### Nix
+
+```bash
+nix run github:antre-ai/antre
+```
+
+NixOS, nix-darwin and Home Manager modules: see
+[Nix, NixOS and Home Manager](nix.md).
+
 ## Linux Packages
 
 Package filenames are versioned on every release. Use the installer script below instead of hardcoding GitHub release asset names.

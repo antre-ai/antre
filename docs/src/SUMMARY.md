@@ -101,6 +101,7 @@
 - [Cloud Deploy](cloud-deploy.md)
 - [Remote Sandboxes](sandbox-remote.md)
 - [VPS Deployment](deploy-vps.md)
+- [Nix, NixOS and Home Manager](nix.md)
 
 ---
 
