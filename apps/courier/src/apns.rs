@@ -191,7 +191,7 @@ impl ApnsClient {
 pub(crate) mod tests {
     use {
         super::*,
-        p256::{ecdsa::SigningKey, elliptic_curve::rand_core::OsRng, pkcs8::EncodePrivateKey},
+        p256::{ecdsa::SigningKey, elliptic_curve::Generate, pkcs8::EncodePrivateKey},
         wiremock::{
             Mock, MockServer, ResponseTemplate,
             matchers::{header, header_exists, method, path},
@@ -202,7 +202,7 @@ pub(crate) mod tests {
         "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
 
     pub(crate) fn config(url: &str) -> ApnsConfig {
-        let key = SigningKey::random(&mut OsRng);
+        let key = SigningKey::generate();
         ApnsConfig {
             key_pem: key
                 .to_pkcs8_pem(p256::pkcs8::LineEnding::LF)
