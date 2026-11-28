@@ -21,8 +21,11 @@ export const SHORTCUTS: ShortcutSpec[] = [
 	{ id: "next", labelKey: "nextSession", keys: ["Alt", "Shift", "↓"] },
 	{ id: "prev", labelKey: "prevSession", keys: ["Alt", "Shift", "↑"] },
 	{ id: "copy", labelKey: "copyLast", keys: ["Alt", "Shift", "C"] },
+	{ id: "queueMessage", labelKey: "queueMessage", keys: ["Enter"] },
+	{ id: "steerQueued", labelKey: "steerQueued", keys: ["Alt", "Enter"] },
+	{ id: "sendQueuedNow", labelKey: "sendQueuedNow", keys: [MOD, "Enter"] },
 	{ id: "stop", labelKey: "stop", keys: ["Esc"] },
-	{ id: "rewind", labelKey: "rewind", keys: ["Esc", "Esc"] },
+	{ id: "edit", labelKey: "editEarlier", keys: ["Esc", "Esc"] },
 	{ id: "palette", labelKey: "palette", keys: [MOD, "K"] },
 	{ id: "help", labelKey: "help", keys: [MOD, "/"] },
 ];

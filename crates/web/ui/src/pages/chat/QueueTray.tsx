@@ -4,49 +4,59 @@ import { useLayoutEffect, useState } from "preact/hooks";
 import { useTranslation } from "../../i18n";
 import { sessionStore } from "../../stores/session-store";
 import { showToast } from "../../ui";
-import { editQueued, type QueuedEntry, queuedForSession, queuedMessages, removeQueued, steerQueued } from "./queue";
+import { applyQueueMode, editQueued, type QueuedEntry, queuedForSession, queuedMessages, removeQueued } from "./queue";
+import { shortcutText } from "./shortcut-keys";
 
 function QueuedItem({ entry, first }: { entry: QueuedEntry; first: boolean }) {
 	const { t } = useTranslation("chat");
 	const [busy, setBusy] = useState(false);
-	const act = async (action: (e: QueuedEntry) => Promise<boolean>, failure: string) => {
+	const act = async (action: () => Promise<boolean>, failure: string) => {
 		setBusy(true);
-		const ok = await action(entry);
-		if (!ok) {
-			showToast(failure, "error");
-			setBusy(false);
-		}
+		const ok = await action();
+		setBusy(false);
+		if (!ok) showToast(failure, "error");
 	};
+	const label = entry.steering ? t("queue.steering") : first ? t("queue.next") : t("queue.queued");
+	const locked = busy || !!entry.steering;
 	return (
-		<div className="msg user queued" data-queued-seq={entry.seq}>
+		<div className="msg user queued" data-queued-seq={entry.seq} data-steering={entry.steering ? "true" : undefined}>
 			<div className="queued-text">{entry.text}</div>
 			<div className="queued-badge">
-				<span className="queued-label">{first ? t("queue.next") : t("queue.queued")}</span>
+				<span className="queued-label">{label}</span>
 				<button
 					type="button"
 					className="queued-action"
-					disabled={busy}
-					title={t("queue.sendNowTitle")}
-					onClick={() => void act(steerQueued, t("queue.sendNowFailed"))}
+					disabled={locked}
+					title={first ? `${t("queue.steerTitle")} (${shortcutText("steerQueued")})` : t("queue.steerTitle")}
+					onClick={() => void act(() => applyQueueMode(entry, "steer"), t("queue.steerFailed"))}
+				>
+					{t("queue.steer")}
+				</button>
+				<button
+					type="button"
+					className="queued-action"
+					disabled={locked}
+					title={first ? `${t("queue.sendNowTitle")} (${shortcutText("sendQueuedNow")})` : t("queue.sendNowTitle")}
+					onClick={() => void act(() => applyQueueMode(entry, "now"), t("queue.sendNowFailed"))}
 				>
 					{t("queue.sendNow")}
 				</button>
 				<button
 					type="button"
 					className="queued-action"
-					disabled={busy}
+					disabled={locked}
 					title={t("queue.editTitle")}
-					onClick={() => void act(editQueued, t("queue.editFailed"))}
+					onClick={() => void act(() => editQueued(entry), t("queue.editFailed"))}
 				>
 					{t("queue.edit")}
 				</button>
 				<button
 					type="button"
 					className="queued-cancel"
-					disabled={busy}
+					disabled={locked}
 					title={t("queue.remove")}
 					aria-label={t("queue.remove")}
-					onClick={() => void act(removeQueued, t("queue.removeFailed"))}
+					onClick={() => void act(() => removeQueued(entry), t("queue.removeFailed"))}
 				>
 					{"✕"}
 				</button>
@@ -62,13 +72,14 @@ interface QueueTrayProps {
 export function QueueTray({ host }: QueueTrayProps) {
 	void queuedMessages.value;
 	const entries = queuedForSession(sessionStore.activeSessionKey.value);
+	const firstActionable = entries.find((entry) => !entry.steering);
 	useLayoutEffect(() => {
 		host.classList.toggle("hidden", entries.length === 0);
 	}, [entries.length, host]);
 	return (
 		<>
-			{entries.map((entry, index) => (
-				<QueuedItem key={entry.seq} entry={entry} first={index === 0} />
+			{entries.map((entry) => (
+				<QueuedItem key={entry.seq} entry={entry} first={entry === firstActionable} />
 			))}
 		</>
 	);

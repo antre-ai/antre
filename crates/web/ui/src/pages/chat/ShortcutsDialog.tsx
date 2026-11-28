@@ -39,7 +39,7 @@ export function ShortcutsDialog() {
 				<div className="provider-modal-header">
 					<div className="provider-item-name">{t("shortcuts.title")}</div>
 					<button type="button" className="provider-btn provider-btn-secondary provider-btn-sm" onClick={close}>
-						{t("rewind.close")}
+						{t("edit.close")}
 					</button>
 				</div>
 				<div className="provider-modal-body">

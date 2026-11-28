@@ -1,15 +1,18 @@
 # Web Chat
 
 The chat page of the web UI streams replies, shows each tool call the agent
-makes, and lets you approve commands, rewind, edit and queue messages.
+makes, and lets you approve commands, edit earlier messages and queue
+messages while a reply runs.
 
 ## Keyboard
 
 | Key | Where | Effect |
 |-----|-------|--------|
-| Enter | Composer | Send (Shift+Enter for a new line) |
+| Enter | Composer | Send (Shift+Enter for a new line); while a reply runs, queue it until the reply ends |
+| Alt+Enter | While a reply runs | Steer the running reply with the message (empty composer: the next queued one) |
+| Cmd/Ctrl+Enter | While a reply runs | Stop the reply and send the message now (empty composer: the next queued one) |
 | Esc | While a reply runs | Stop the reply |
-| Esc Esc | Idle, empty composer | Open the rewind picker |
+| Esc Esc | Idle, empty composer | Pick an earlier message to edit |
 | Enter / A / Esc | A command approval is pending | Allow once / always allow / deny |
 | `/` | Composer | Slash command menu: Enter runs a command without arguments, Tab inserts it |
 | `@` | Composer, session bound to a project | File picker; inserts `@relative/path` |
@@ -33,8 +36,7 @@ from the bottom of the screen.
   **Undo** for five seconds.
 - **The chat title**: the same session actions plus auto-title, Markdown
   export, MCP tools on/off, and the debug and full-context views.
-- **Messages**: copy, edit and resend, fork from here, rewind; on replies,
-  regenerate.
+- **Messages**: copy, edit, fork from here; on replies, regenerate.
 - **Tool cards**: copy the command or target, the output, the arguments.
 
 ## Layout
@@ -86,26 +88,37 @@ Consecutive calls are folded into one group line, open while they run.
 `task_list` calls are summarised as a checklist pinned under the
 conversation while a task is still open.
 
-## Rewind, regenerate, edit
+## Edit an earlier message, regenerate
 
-Hover a message you sent:
-
-- **Rewind** restores the state before that message: the conversation (the
-  message and everything after it is removed and its text goes back to the
-  composer), the files the later turns changed (from
-  [checkpoints](checkpoints.md)), or both.
-- **Edit** forks the session just before the message, switches to the fork
-  and sends the edited text there. The original session is unchanged.
+Hover a message you sent and choose **Edit** (the pencil). The conversation
+goes back to before that message: the message and everything after it are
+removed, and its text returns to the composer so you can change it and send
+it. Sending continues the same session from there. The dialog can also undo
+the file changes the dropped turns made (from [checkpoints](checkpoints.md));
+it is ticked when there are any. Attachments of the edited message are not
+put back. Esc Esc with an empty composer lists your messages to pick one.
 
 On a reply, **Retry → Regenerate** drops the last reply and asks the same
-question again. Rewinding is refused while a reply is running.
+question again. Both are refused while a reply is running.
 
-## Queued messages
+## Sending while a reply runs
 
-Messages sent while a reply runs wait in a tray above the composer and are
-sent in order when the reply ends. Each one can be removed, taken back to
-the composer to edit, or sent now, which stops the current reply and answers
-that message next.
+A message sent while a reply runs waits in a tray above the composer. While
+there is text in the composer, a bar above it offers the three ways to send:
+
+- **Send after** (Enter): the message waits and is sent when the reply ends.
+- **Steer** (Alt+Enter): the running reply gets the message between two of
+  its steps, as guidance, and keeps going. It shows in the conversation,
+  marked *Sent during the reply*, once the model has read it. If the reply
+  ends before that, the message goes back to the front of the queue and is
+  sent next. Only text can steer; a message with attachments waits.
+- **Stop and send** (Cmd/Ctrl+Enter): the reply stops and the message is
+  answered now.
+
+Each queued message has the same Steer and Stop and send buttons, and can be
+edited (it goes back to the composer, ahead of any draft) or removed until it
+is sent. With an empty composer, Alt+Enter and Cmd/Ctrl+Enter act on the next
+queued message.
 
 ## Rich content
 

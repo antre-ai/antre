@@ -2,6 +2,7 @@
 
 import { chatAddMsg, scrollChatToBottom, setComposerStopButton } from "../../chat-ui";
 import { sendRpc, warmAudioPlayback } from "../../helpers";
+import { t } from "../../i18n";
 import {
 	getPendingAttachments,
 	hasPendingAttachments,
@@ -23,9 +24,11 @@ import {
 import * as S from "../../state";
 import { modelStore } from "../../stores/model-store";
 import type { RpcResponse } from "../../types/rpc";
+import { showToast } from "../../ui";
 import { withElementContext } from "./canvas/prompts";
 import { elementContexts, takeElementContexts } from "./canvas/store";
-import { enqueueMessage } from "./queue";
+import { syncComposerHasText } from "./composer-modes";
+import { applyQueueMode, enqueueMessage, type QueuedEntry, type QueueMode } from "./queue";
 import { handleSlashCommand, parseSlashCommand, shouldHandleSlashLocally, slashHideMenu } from "./slash-commands";
 import { addNotice, addUserMessage, type UserMessageFields } from "./transcript/actions";
 import { removeItem, removeItems } from "./transcript/store";
@@ -69,6 +72,7 @@ function handleChatSendFailure(sessionKey: string, message: string): void {
 
 function chatAutoResize(): void {
 	if (!S.chatInput) return;
+	syncComposerHasText();
 	S.chatInput.style.height = "auto";
 	S.chatInput.style.height = `${Math.min(S.chatInput.scrollHeight, 120)}px`;
 }
@@ -146,6 +150,7 @@ export function handleChatSendRpcResponse(
 	userItemId: string | null,
 	sessionKey: string,
 	queued: { seq: number; text: string },
+	queueMode: QueueMode = "wait",
 ): void {
 	if (res.ok && res.payload?.runId) setSessionActiveRunId(sessionKey, res.payload.runId);
 	if (res.ok) {
@@ -155,7 +160,12 @@ export function handleChatSendRpcResponse(
 		});
 	}
 	if (res.payload?.queued) {
-		markMessageQueued(userItemId, sessionKey, queued.seq, queued.text);
+		const entry = markMessageQueued(userItemId, sessionKey, queued.seq, queued.text);
+		if (queueMode !== "wait") {
+			void applyQueueMode(entry, queueMode).then((ok) => {
+				if (!ok) showToast(t(queueMode === "now" ? "chat:queue.sendNowFailed" : "chat:queue.steerFailed"), "error");
+			});
+		}
 		return;
 	}
 	if (!res.ok && res.error) {
@@ -189,9 +199,11 @@ async function attachPendingFiles(
 }
 
 /** The server queued the message behind the running reply: move it to the tray. */
-function markMessageQueued(userItemId: string | null, sessionKey: string, seq: number, text: string): void {
+function markMessageQueued(userItemId: string | null, sessionKey: string, seq: number, text: string): QueuedEntry {
 	if (userItemId) removeItem(userItemId);
-	enqueueMessage({ seq, sessionKey, text });
+	const entry = { seq, sessionKey, text };
+	enqueueMessage(entry);
+	return entry;
 }
 
 export interface OutgoingMessage {
@@ -208,6 +220,8 @@ export interface OutgoingMessage {
 	display?: Partial<UserMessageFields> | false;
 	/** Runs once attachments uploaded, before `chat.send` (clear the composer here). */
 	onPrepared?: () => void;
+	/** If a reply is running and the server queues the message, what to do with it. */
+	queueMode?: QueueMode;
 }
 
 /**
@@ -249,7 +263,7 @@ export async function dispatchChatMessage(msg: OutgoingMessage): Promise<RpcResp
 	} catch {
 		res = { ok: false, error: { code: "UNAVAILABLE", message: "Request failed" } };
 	}
-	handleChatSendRpcResponse(res, userItemId, sessionKey, { seq: params._seq, text: shown || msg.text });
+	handleChatSendRpcResponse(res, userItemId, sessionKey, { seq: params._seq, text: shown || msg.text }, msg.queueMode);
 	forActiveSession(sessionKey, () => maybeRefreshFullContextFn?.());
 	return res;
 }
@@ -266,11 +280,12 @@ export function setMaybeRefreshFullContextFn(fn: () => void): void {
 
 let sendInProgress = false;
 
-export function sendChat(): void {
-	void sendChatAsync();
+/** Send the composer's message; `mode` applies when a reply is already running. */
+export function sendChat(mode: QueueMode = "wait"): void {
+	void sendChatAsync(mode);
 }
 
-async function sendChatAsync(): Promise<void> {
+async function sendChatAsync(mode: QueueMode): Promise<void> {
 	if (sendInProgress) return;
 	const text = (S.chatInput as HTMLTextAreaElement).value.trim();
 	const hasAttachments = hasPendingAttachments();
@@ -287,6 +302,7 @@ async function sendChatAsync(): Promise<void> {
 			text: outgoingText,
 			displayText: withElementContext(text, contexts),
 			withAttachments: hasAttachments,
+			queueMode: mode,
 			// After a successful upload only: a failed one keeps the typed text.
 			onPrepared: () => {
 				rememberChatHistory(text);

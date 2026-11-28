@@ -61,7 +61,7 @@ async function loadHistory(page, history = HISTORY, key = "main") {
 	await expect(page.locator("#messages .msg.user")).toHaveCount(history.filter((m) => m.role === "user").length);
 }
 
-test.describe("Rewind, regenerate and edit", () => {
+test.describe("Edit an earlier message, regenerate", () => {
 	test.beforeEach(async ({ page }) => {
 		await navigateAndWait(page, "/chats/main");
 		await waitForWsConnected(page);
@@ -76,7 +76,16 @@ test.describe("Rewind, regenerate and edit", () => {
 		});
 	});
 
-	test("rewinding the conversation truncates before the message and refills the composer", async ({ page }) => {
+	async function openEdit(page, text) {
+		const message = page.locator("#messages .msg.user").filter({ hasText: text });
+		await message.hover();
+		await message.getByRole("button", { name: "Edit message", exact: true }).click();
+		const dialog = page.getByRole("dialog", { name: "Edit message", exact: true });
+		await expect(dialog).toBeVisible();
+		return dialog;
+	}
+
+	test("editing goes back to before the message and puts its text in the composer", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await loadHistory(page);
 		await mockRpcs(page, {
@@ -84,60 +93,100 @@ test.describe("Rewind, regenerate and edit", () => {
 			"sessions.truncate": { messageCount: 2, removed: 2 },
 			"sessions.switch": switchPayload("main", HISTORY.slice(0, 2)),
 		});
-		const second = page.locator("#messages .msg.user").filter({ hasText: "second question" });
-		await second.hover();
-		await second.getByRole("button", { name: "Rewind", exact: true }).click();
-		const dialog = page.getByRole("dialog", { name: "Rewind" });
-		await expect(dialog).toBeVisible();
-		await expect(dialog.locator(".rewind-quote")).toHaveText("second question");
-		await dialog.getByRole("button", { name: "Restore conversation only", exact: true }).click();
+		const dialog = await openEdit(page, "second question");
+		await expect(dialog.locator(".edit-quote")).toHaveText("second question");
+		const restore = dialog.getByRole("checkbox", { name: "Also undo the file changes made after this message" });
+		await expect(restore).toBeChecked();
+		await restore.uncheck();
+		await dialog.getByRole("button", { name: "Edit message", exact: true }).click();
 		await expect(dialog).toHaveCount(0);
 		expect(await rpcCalls(page, "sessions.truncate")).toEqual([{ key: "main", keep: 2 }]);
 		expect(await rpcCalls(page, "checkpoints.restore")).toEqual([]);
+		expect(await rpcCalls(page, "sessions.fork")).toEqual([]);
 		await expect(page.locator("#chatInput")).toHaveValue("second question");
+		await expect(page.locator("#chatInput")).toBeFocused();
 		await expect(page.locator("#messages .msg.user")).toHaveCount(1);
 		expect(pageErrors).toEqual([]);
 	});
 
-	test("restoring files undoes the runs from that message on", async ({ page }) => {
+	test("editing can undo the file changes of the turns it drops", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await loadHistory(page);
 		await mockRpcs(page, {
 			"sessions.rewind_points": { points: POINTS },
 			"checkpoints.restore": { restored: 3, paths: ["/repo/a.rs"], errors: [] },
+			"sessions.truncate": { messageCount: 0, removed: 4 },
+			"sessions.switch": switchPayload("main", []),
 		});
-		const first = page.locator("#messages .msg.user").filter({ hasText: "first question" });
-		await first.hover();
-		await first.getByRole("button", { name: "Rewind", exact: true }).click();
-		await page.getByRole("button", { name: "Restore files only", exact: true }).click();
-		await expect(page.getByRole("dialog", { name: "Rewind" })).toHaveCount(0);
+		const dialog = await openEdit(page, "first question");
+		await dialog.getByRole("button", { name: "Edit message", exact: true }).click();
+		await expect(dialog).toHaveCount(0);
 		expect(await rpcCalls(page, "checkpoints.restore")).toEqual([{ sessionKey: "main", runIds: ["r1", "r2"] }]);
-		expect(await rpcCalls(page, "sessions.truncate")).toEqual([]);
+		expect(await rpcCalls(page, "sessions.truncate")).toEqual([{ key: "main", keep: 0 }]);
+		await expect(
+			page.getByText("Went back to the message and undid 3 file checkpoints", { exact: true }),
+		).toBeVisible();
+		await expect(page.locator("#chatInput")).toHaveValue("first question");
 		expect(pageErrors).toEqual([]);
 	});
 
-	test("editing a message forks before it, switches to the fork and sends the new text", async ({ page }) => {
+	test("sending the edited text continues the same session", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await loadHistory(page);
 		await mockRpcs(page, {
 			"sessions.rewind_points": { points: POINTS },
-			"sessions.fork": { sessionKey: "session:e2e-fork", forkPoint: 2 },
-			"sessions.switch": switchPayload("session:e2e-fork", HISTORY.slice(0, 2)),
-			"chat.send": { runId: "run-fork" },
+			"sessions.truncate": { messageCount: 2, removed: 2 },
+			"sessions.switch": switchPayload("main", HISTORY.slice(0, 2)),
+			"chat.send": { runId: "run-edit" },
 		});
-		const second = page.locator("#messages .msg.user").filter({ hasText: "second question" });
-		await second.hover();
-		await second.getByRole("button", { name: "Edit message", exact: true }).click();
-		const editor = second.getByRole("textbox", { name: "Edit message" });
-		await editor.fill("second question, rephrased");
-		await second.getByRole("button", { name: "Send as new branch", exact: true }).click();
+		const dialog = await openEdit(page, "second question");
+		await dialog.getByRole("checkbox").uncheck();
+		await dialog.getByRole("button", { name: "Edit message", exact: true }).click();
+		await expect(page.locator("#chatInput")).toHaveValue("second question");
+		await page.locator("#chatInput").fill("second question, rephrased");
+		await page.locator("#chatInput").press("Enter");
 		await expect.poll(() => rpcCalls(page, "chat.send")).toHaveLength(1);
-		expect(await rpcCalls(page, "sessions.fork")).toEqual([{ key: "main", forkPoint: 2 }]);
 		const [send] = await rpcCalls(page, "chat.send");
 		expect(send.text).toBe("second question, rephrased");
-		expect(send._session_key).toBe("session:e2e-fork");
-		await expect.poll(() => new URL(page.url()).pathname).toBe("/chats/session/e2e-fork");
-		await expect(page.locator("#messages .msg.user").last()).toContainText("second question, rephrased");
+		expect(send._session_key).toBe("main");
+		expect(await rpcCalls(page, "sessions.fork")).toEqual([]);
+		await expect(page.locator("#messages .msg.user")).toHaveText(["first question", "second question, rephrased"]);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("a message without later file changes offers no file undo", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await loadHistory(page);
+		await mockRpcs(page, {
+			"sessions.rewind_points": {
+				points: [
+					{ index: 0, text: "first question", hasAttachments: false, runIds: [] },
+					{ index: 2, text: "second question", hasAttachments: true, runIds: [] },
+				],
+			},
+		});
+		const dialog = await openEdit(page, "second question");
+		await expect(dialog.getByRole("checkbox")).toBeDisabled();
+		await expect(dialog.getByRole("checkbox")).not.toBeChecked();
+		await expect(dialog.getByText("No file changes after this message", { exact: true })).toBeVisible();
+		await expect(dialog.getByText("Its attachments are not put back.", { exact: true })).toBeVisible();
+		await dialog.getByRole("button", { name: "Close", exact: true }).click();
+		await expect(dialog).toHaveCount(0);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("the message menu has one Edit action and no separate rewind", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await loadHistory(page);
+		await mockRpcs(page, { "sessions.rewind_points": { points: POINTS } });
+		const message = page.locator("#messages .msg.user").filter({ hasText: "first question" });
+		await message.hover();
+		await expect(message.getByRole("button", { name: "Rewind", exact: true })).toHaveCount(0);
+		await message.getByRole("button", { name: "More actions", exact: true }).click();
+		const menu = page.getByRole("menu");
+		await expect(menu.getByRole("menuitem")).toHaveText(["Copy", "Edit message", "Fork from here"]);
+		await menu.getByRole("menuitem", { name: "Edit message" }).click();
+		await expect(page.getByRole("dialog", { name: "Edit message", exact: true })).toBeVisible();
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -163,7 +212,7 @@ test.describe("Rewind, regenerate and edit", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
-	test("Esc Esc opens the rewind picker", async ({ page }) => {
+	test("Esc Esc picks an earlier message to edit", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await loadHistory(page);
 		await mockRpcs(page, { "sessions.rewind_points": { points: POINTS } });
@@ -174,14 +223,26 @@ test.describe("Rewind, regenerate and edit", () => {
 				input.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
 			}
 		});
-		const dialog = page.getByRole("dialog", { name: "Rewind" });
-		await expect(dialog).toBeVisible();
-		await expect(dialog.locator(".rewind-turn")).toHaveCount(2);
-		await expect(dialog.locator(".rewind-turn").first()).toContainText("second question");
-		await dialog.locator(".rewind-turn").first().click();
-		await expect(dialog.getByRole("button", { name: "Restore conversation and files", exact: true })).toBeVisible();
+		const picker = page.getByRole("dialog", { name: "Edit an earlier message", exact: true });
+		await expect(picker).toBeVisible();
+		await expect(picker.locator(".edit-turn")).toHaveCount(2);
+		await expect(picker.locator(".edit-turn").first()).toContainText("second question");
+		await picker.locator(".edit-turn").first().click();
+		const dialog = page.getByRole("dialog", { name: "Edit message", exact: true });
+		await expect(dialog.getByRole("button", { name: "Edit message", exact: true })).toBeVisible();
 		await page.keyboard.press("Escape");
 		await expect(dialog).toHaveCount(0);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("phone layout shows the edit action and dialog", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await page.setViewportSize({ width: 390, height: 844 });
+		await loadHistory(page);
+		await mockRpcs(page, { "sessions.rewind_points": { points: POINTS } });
+		const dialog = await openEdit(page, "second question");
+		await expect(dialog.getByRole("button", { name: "Edit message", exact: true })).toBeInViewport();
+		await expect(dialog.getByRole("checkbox")).toBeInViewport();
 		expect(pageErrors).toEqual([]);
 	});
 });

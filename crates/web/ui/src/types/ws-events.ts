@@ -157,6 +157,10 @@ export interface ChatPayload {
 	phase?: string;
 	mode?: string;
 	seq?: number;
+	/** `steer_returned`: queued messages handed back to the queue. */
+	seqs?: number[];
+	/** `steer_applied`: queued messages the running reply read. */
+	messages?: { seq: number; text: string }[];
 	retryAfterMs?: number;
 	partialMessage?: PartialMessage;
 	canContinue?: boolean;

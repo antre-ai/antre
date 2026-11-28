@@ -13,7 +13,13 @@ import { localizeStructuredError, renderMarkdown } from "../helpers";
 import { t } from "../i18n";
 import { maybeRefreshFullContext, renderCompactCard } from "../pages/ChatPage";
 import { noteReplyFinished } from "../pages/chat/background-notify";
-import { clearQueuedMessages, handleQueueItemRemoved } from "../pages/chat/queue";
+import {
+	clearQueuedMessages,
+	handleQueueItemRemoved,
+	handleSteerApplied,
+	handleSteerPending,
+	handleSteerReturned,
+} from "../pages/chat/queue";
 import {
 	addNotice,
 	addUserMessage,
@@ -663,6 +669,18 @@ function handleChatQueueItemRemoved(
 	if (typeof p.seq === "number") handleQueueItemRemoved(eventSession, p.seq);
 }
 
+function handleChatSteerPending(p: ChatPayload, _isActive: boolean, _isChatPage: boolean, eventSession: string): void {
+	if (typeof p.seq === "number") handleSteerPending(eventSession, p.seq);
+}
+
+function handleChatSteerApplied(p: ChatPayload, _isActive: boolean, _isChatPage: boolean, eventSession: string): void {
+	if (p.messages?.length) handleSteerApplied(eventSession, p.messages);
+}
+
+function handleChatSteerReturned(p: ChatPayload, _isActive: boolean, _isChatPage: boolean, eventSession: string): void {
+	if (p.seqs?.length) handleSteerReturned(eventSession, p.seqs);
+}
+
 function handleChatSessionCleared(_p: ChatPayload, isActive: boolean, isChatPage: boolean, eventSession: string): void {
 	setSessionActiveRunId(eventSession, null);
 	clearSessionHistoryCache(eventSession);
@@ -724,6 +742,9 @@ export const chatHandlers: Record<string, ChatHandler> = {
 	notice: handleChatNotice,
 	queue_cleared: handleChatQueueCleared,
 	queue_item_removed: handleChatQueueItemRemoved,
+	steer_pending: handleChatSteerPending,
+	steer_applied: handleChatSteerApplied,
+	steer_returned: handleChatSteerReturned,
 	session_cleared: handleChatSessionCleared,
 };
 
@@ -743,7 +764,8 @@ export function handleChatEvent(p: ChatPayload): void {
 			p.state === "notice" ||
 			p.state === "session_cleared" ||
 			p.state === "queue_cleared" ||
-			p.state === "queue_item_removed";
+			p.state === "queue_item_removed" ||
+			p.state === "steer_returned";
 		if (!allowDuringSwitch) {
 			return;
 		}

@@ -10,7 +10,7 @@ import { regenerateLastTurn } from "../rewind";
 import type { AssistantItem, ToolItem, UserItem } from "./model";
 import { transcriptItems } from "./store";
 import { toolView } from "./tools/registry";
-import { editingUserItemId, openRewindFor, resolvePoint } from "./UserActions";
+import { openEditFor, resolvePoint } from "./UserActions";
 
 function replying(sessionKey: string): boolean {
 	return sessionStore.getByKey(sessionKey)?.replying.value === true;
@@ -34,19 +34,16 @@ async function forkAt(sessionKey: string, forkPoint: number): Promise<void> {
 
 export function userMessageMenu(item: UserItem, sessionKey: string): MenuSpec {
 	const busy = replying(sessionKey);
-	const hasAttachments = item.images.length > 0 || item.documents.length > 0;
 	return {
 		label: t("chat:menu.message"),
 		items: [
 			{ id: "copy", label: t("chat:menu.copy"), icon: "icon-copy", onSelect: () => copy(item.text) },
 			{
 				id: "edit",
-				label: t("chat:menu.editResend"),
-				icon: "icon-code",
-				disabled: busy || hasAttachments,
-				onSelect: () => {
-					editingUserItemId.value = item.id;
-				},
+				label: t("chat:edit.title"),
+				icon: "icon-pencil",
+				disabled: busy,
+				onSelect: () => void openEditFor(item, sessionKey),
 			},
 			{
 				id: "fork",
@@ -57,14 +54,6 @@ export function userMessageMenu(item: UserItem, sessionKey: string): MenuSpec {
 						.then(({ point }) => forkAt(sessionKey, point.index + 1))
 						.catch((err: unknown) => showToast(err instanceof Error ? err.message : "Fork failed", "error"));
 				},
-			},
-			{
-				id: "rewind",
-				label: t("chat:menu.rewindHere"),
-				icon: "icon-retry",
-				disabled: busy,
-				separatorBefore: true,
-				onSelect: () => void openRewindFor(item, sessionKey),
 			},
 		],
 	};

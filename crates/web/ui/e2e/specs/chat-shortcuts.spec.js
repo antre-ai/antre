@@ -33,6 +33,11 @@ test.describe("Chat keyboard shortcuts", () => {
 		await expect(dialog).toBeVisible();
 		await expect(dialog.getByText("New chat", { exact: true })).toBeVisible();
 		await expect(dialog.getByText("Copy the last reply", { exact: true })).toBeVisible();
+		await expect(
+			dialog.getByText("Steer the running reply (or with the next queued message)", { exact: true }),
+		).toBeVisible();
+		await expect(dialog.getByText("Stop the reply and send now", { exact: true })).toBeVisible();
+		await expect(dialog.getByText("Edit an earlier message (empty message box)", { exact: true })).toBeVisible();
 		await page.keyboard.press("Escape");
 		await expect(dialog).toHaveCount(0);
 		expect(pageErrors).toEqual([]);

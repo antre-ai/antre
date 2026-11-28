@@ -90,6 +90,8 @@ interface AssistantMsg extends HistoryMessage {
 
 interface UserMsg extends Omit<HistoryMessage, "content"> {
 	content?: string | unknown[];
+	/** Sent while a reply ran and injected into it. */
+	steered?: boolean;
 	documents?: Array<{
 		display_name?: string;
 		stored_filename?: string;
@@ -214,6 +216,7 @@ function userItemFromHistory(msg: UserMsg, sessionKey: string, position: number)
 		channel: msg.channel,
 		historyIndex: historyIndexFromMessage(msg) ?? undefined,
 		createdAt: (msg as SeqHistoryMessage).created_at,
+		footnote: msg.steered ? t("chat:queue.steeredNote") : undefined,
 	};
 }
 

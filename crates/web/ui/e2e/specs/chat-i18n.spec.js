@@ -110,7 +110,7 @@ test.describe("Chat strings follow the locale", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
-	test("queue tray and rewind dialog in French", async ({ page }) => {
+	test("queue tray, queue bar and edit dialog in French", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await setLocale(page, "fr");
 		await mockRpcs(page, { "sessions.rewind_points": { points: [] }, "chat.send": { queued: true } });
@@ -120,7 +120,7 @@ test.describe("Chat strings follow the locale", () => {
 				input.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
 			}
 		});
-		const dialog = page.getByRole("dialog", { name: "Revenir en arrière", exact: true });
+		const dialog = page.getByRole("dialog", { name: "Modifier un message précédent", exact: true });
 		await expect(dialog).toBeVisible();
 		await expect(dialog.getByRole("button", { name: "Fermer", exact: true })).toBeVisible();
 		await dialog.getByRole("button", { name: "Fermer", exact: true }).click();
@@ -129,8 +129,12 @@ test.describe("Chat strings follow the locale", () => {
 		await page.locator("#chatInput").press("Enter");
 		const queued = page.locator("#queuedMessages [data-queued-seq]");
 		await expect(queued.locator(".queued-label")).toHaveText("Suivant");
-		await expect(queued.getByRole("button", { name: "Envoyer maintenant", exact: true })).toBeVisible();
+		await expect(queued.getByRole("button", { name: "Orienter", exact: true })).toBeVisible();
+		await expect(queued.getByRole("button", { name: "Arrêter et envoyer", exact: true })).toBeVisible();
 		await expect(queued.getByRole("button", { name: "Retirer de la file", exact: true })).toBeVisible();
+		await page.locator("#chatInput").fill("encore un");
+		const bar = page.getByRole("group", { name: "Envoyer pendant la réponse", exact: true });
+		await expect(bar.getByRole("button", { name: "Envoyer après", exact: true })).toBeVisible();
 
 		expect(pageErrors).toEqual([]);
 	});

@@ -33,18 +33,24 @@ async function rpcCalls(page, method) {
 	return page.evaluate((m) => (window.__rpcCalls || []).filter((c) => c.method === m).map((c) => c.params), method);
 }
 
+function queuedItem(page, text) {
+	return page.locator("#queuedMessages [data-queued-seq]").filter({ hasText: text });
+}
+
 async function queueMessages(page, texts) {
 	for (const text of texts) {
 		await page.locator("#chatInput").fill(text);
 		await page.locator("#chatInput").press("Enter");
-		await expect(page.locator(`#queuedMessages [data-queued-seq]`).filter({ hasText: text })).toHaveCount(1);
+		await expect(queuedItem(page, text)).toHaveCount(1);
 	}
 }
 
 async function seqOf(page, text) {
-	return Number(
-		await page.locator("#queuedMessages [data-queued-seq]").filter({ hasText: text }).getAttribute("data-queued-seq"),
-	);
+	return Number(await queuedItem(page, text).getAttribute("data-queued-seq"));
+}
+
+async function chatEvent(page, payload) {
+	await expectRpcOk(page, "system-event", { event: "chat", payload: { sessionKey: "main", ...payload } });
 }
 
 test.describe("Queued messages", () => {
@@ -57,6 +63,7 @@ test.describe("Queued messages", () => {
 			"chat.send": { queued: true },
 			"chat.cancel_queued": { cleared: 1 },
 			"chat.steer": { steered: true },
+			"chat.inject_queued": { injected: true },
 		});
 	});
 
@@ -67,33 +74,32 @@ test.describe("Queued messages", () => {
 		});
 	});
 
-	test("queued messages wait in the tray, not in the transcript", async ({ page }) => {
+	test("by default a message waits in the tray until the reply ends", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await queueMessages(page, ["first queued", "second queued"]);
 		const tray = page.locator("#queuedMessages");
 		await expect(tray).not.toHaveClass(/\bhidden\b/);
-		await expect(tray.locator(".queued-label").first()).toHaveText("Next");
+		await expect(tray.locator(".queued-label")).toHaveText(["Next", "Queued"]);
 		await expect(page.locator("#messages .msg.user")).toHaveCount(0);
+		expect(await rpcCalls(page, "chat.inject_queued")).toEqual([]);
+		expect(await rpcCalls(page, "chat.steer")).toEqual([]);
+		// The run ends and the server replays the oldest message.
+		await chatEvent(page, { state: "aborted", runId: "run-wait" });
+		await expect(page.locator("#messages .msg.user")).toHaveText(["first queued"]);
+		await expect(tray.locator("[data-queued-seq]")).toHaveCount(1);
 		expect(pageErrors).toEqual([]);
 	});
 
-	test("remove and edit act on one queued message", async ({ page }) => {
+	test("drop and edit act on one queued message and keep the draft", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await queueMessages(page, ["drop me", "fix me", "keep me"]);
 		const dropSeq = await seqOf(page, "drop me");
-		await page
-			.locator("#queuedMessages [data-queued-seq]")
-			.filter({ hasText: "drop me" })
-			.getByRole("button", { name: "Remove from the queue", exact: true })
-			.click();
+		await queuedItem(page, "drop me").getByRole("button", { name: "Remove from the queue", exact: true }).click();
 		await expect(page.locator("#queuedMessages").getByText("drop me", { exact: true })).toHaveCount(0);
 		const fixSeq = await seqOf(page, "fix me");
-		await page
-			.locator("#queuedMessages [data-queued-seq]")
-			.filter({ hasText: "fix me" })
-			.getByRole("button", { name: "Edit", exact: true })
-			.click();
-		await expect(page.locator("#chatInput")).toHaveValue("fix me");
+		await page.locator("#chatInput").fill("draft in progress");
+		await queuedItem(page, "fix me").getByRole("button", { name: "Edit", exact: true }).click();
+		await expect(page.locator("#chatInput")).toHaveValue("fix me\n\ndraft in progress");
 		await expect(page.locator("#queuedMessages [data-queued-seq]")).toHaveCount(1);
 		expect(await rpcCalls(page, "chat.cancel_queued")).toEqual([
 			{ sessionKey: "main", seq: dropSeq },
@@ -102,36 +108,157 @@ test.describe("Queued messages", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
-	test("send now steers the message to the front and it is shown when replayed", async ({ page }) => {
+	test("stop and send moves the message first and shows it when replayed", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await queueMessages(page, ["later", "urgent"]);
 		const urgentSeq = await seqOf(page, "urgent");
-		await page
-			.locator("#queuedMessages [data-queued-seq]")
-			.filter({ hasText: "urgent" })
-			.getByRole("button", { name: "Send now", exact: true })
-			.click();
+		await queuedItem(page, "urgent").getByRole("button", { name: "Stop and send", exact: true }).click();
 		expect(await rpcCalls(page, "chat.steer")).toEqual([{ sessionKey: "main", seq: urgentSeq }]);
 		await expect(page.locator("#queuedMessages [data-queued-seq]").first()).toContainText("urgent");
-		// The steer aborts the running reply; the server then replays "urgent".
-		await expectRpcOk(page, "system-event", {
-			event: "chat",
-			payload: { sessionKey: "main", state: "aborted", runId: "run-steer" },
-		});
+		// The server aborts the running reply, then replays "urgent".
+		await chatEvent(page, { state: "aborted", runId: "run-steer" });
 		await expect(page.locator("#messages .msg.user")).toHaveText(["urgent"]);
 		await expect(page.locator("#queuedMessages [data-queued-seq]")).toHaveCount(1);
 		expect(pageErrors).toEqual([]);
 	});
 
-	test("a removal announced by the server updates the tray", async ({ page }) => {
+	test("steer hands the message to the running reply and shows it once read", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
-		await queueMessages(page, ["from another tab"]);
-		const seq = await seqOf(page, "from another tab");
-		await expectRpcOk(page, "system-event", {
-			event: "chat",
-			payload: { sessionKey: "main", state: "queue_item_removed", seq },
+		await queueMessages(page, ["use tabs, not spaces"]);
+		const seq = await seqOf(page, "use tabs, not spaces");
+		const item = queuedItem(page, "use tabs, not spaces");
+		await item.getByRole("button", { name: "Steer", exact: true }).click();
+		expect(await rpcCalls(page, "chat.inject_queued")).toEqual([{ sessionKey: "main", seq }]);
+		await expect(item.locator(".queued-label")).toHaveText("Steering the reply…");
+		await expect(item.getByRole("button", { name: "Edit", exact: true })).toBeDisabled();
+		await expect(item.getByRole("button", { name: "Remove from the queue", exact: true })).toBeDisabled();
+		await chatEvent(page, {
+			state: "steer_applied",
+			runId: "run-steer",
+			messages: [{ seq, text: "use tabs, not spaces" }],
 		});
 		await expect(page.locator("#queuedMessages")).toHaveClass(/\bhidden\b/);
+		const shown = page.locator("#messages .msg.user");
+		await expect(shown).toHaveCount(1);
+		await expect(shown).toContainText("use tabs, not spaces");
+		await expect(shown).toContainText("Sent during the reply");
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("a steered message the reply never read goes back to the front of the queue", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await queueMessages(page, ["queued first", "steer me"]);
+		const seq = await seqOf(page, "steer me");
+		await queuedItem(page, "steer me").getByRole("button", { name: "Steer", exact: true }).click();
+		await expect(queuedItem(page, "steer me").locator(".queued-label")).toHaveText("Steering the reply…");
+		await chatEvent(page, { state: "steer_returned", seqs: [seq] });
+		const items = page.locator("#queuedMessages [data-queued-seq]");
+		await expect(items.first()).toContainText("steer me");
+		await expect(items.first().locator(".queued-label")).toHaveText("Next");
+		await expect(items.first().getByRole("button", { name: "Edit", exact: true })).toBeEnabled();
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("keyboard: Alt+Enter steers and Mod+Enter stops and sends", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await queueMessages(page, ["running turn starter"]);
+		const input = page.locator("#chatInput");
+		await input.fill("steer with keys");
+		await input.press("Alt+Enter");
+		await expect(queuedItem(page, "steer with keys").locator(".queued-label")).toHaveText("Steering the reply…");
+		const steerSeq = await seqOf(page, "steer with keys");
+		expect(await rpcCalls(page, "chat.inject_queued")).toEqual([{ sessionKey: "main", seq: steerSeq }]);
+
+		await input.fill("stop with keys");
+		await input.press("ControlOrMeta+Enter");
+		await expect.poll(() => rpcCalls(page, "chat.steer")).toHaveLength(1);
+		const nowSeq = await seqOf(page, "stop with keys");
+		expect(await rpcCalls(page, "chat.steer")).toEqual([{ sessionKey: "main", seq: nowSeq }]);
+
+		// An empty message box applies the key to the next queued message.
+		await expect(input).toHaveValue("");
+		await input.press("Alt+Enter");
+		await expect.poll(() => rpcCalls(page, "chat.inject_queued")).toHaveLength(2);
+		expect((await rpcCalls(page, "chat.inject_queued"))[1]).toEqual({ sessionKey: "main", seq: nowSeq });
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("the queue bar offers the three modes while a reply runs", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await queueMessages(page, ["first"]);
+		const bar = page.getByRole("group", { name: "Send while the reply runs", exact: true });
+		await expect(bar).toHaveCount(0);
+		await page.locator("#chatInput").fill("from the bar");
+		await expect(bar).toBeVisible();
+		await expect(bar.getByRole("button")).toHaveText([/^Send after/, /^Steer/, /^Stop and send/]);
+		await bar.getByRole("button", { name: "Steer", exact: true }).click();
+		await expect(queuedItem(page, "from the bar").locator(".queued-label")).toHaveText("Steering the reply…");
+		await expect(bar).toHaveCount(0);
+		await page.locator("#chatInput").fill("wait from the bar");
+		await bar.getByRole("button", { name: "Send after", exact: true }).click();
+		await expect(queuedItem(page, "wait from the bar").locator(".queued-label")).toHaveText("Queued");
+		expect(await rpcCalls(page, "chat.inject_queued")).toHaveLength(1);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("a message with attachments cannot steer and stays queued", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await mockRpcs(page, {
+			"chat.send": { queued: true },
+			"chat.inject_queued": { injected: false, reason: "attachments" },
+		});
+		await queueMessages(page, ["with a picture"]);
+		await queuedItem(page, "with a picture").getByRole("button", { name: "Steer", exact: true }).click();
+		await expect(page.getByText("Messages with attachments wait for the reply to end", { exact: true })).toBeVisible();
+		await expect(queuedItem(page, "with a picture").locator(".queued-label")).toHaveText("Next");
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("another tab's steer and removal update the tray", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await queueMessages(page, ["from another tab", "removed elsewhere"]);
+		const steerSeq = await seqOf(page, "from another tab");
+		const removedSeq = await seqOf(page, "removed elsewhere");
+		await chatEvent(page, { state: "steer_pending", seq: steerSeq });
+		await expect(queuedItem(page, "from another tab").locator(".queued-label")).toHaveText("Steering the reply…");
+		await chatEvent(page, { state: "queue_item_removed", seq: removedSeq });
+		await expect(page.locator("#queuedMessages [data-queued-seq]")).toHaveCount(1);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("a steered message keeps its mark after a reload of the history", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const history = [
+			{ role: "user", content: "write the parser", historyIndex: 0, run_id: "r1" },
+			{ role: "user", content: "handle comments too", historyIndex: 1, run_id: "r1", steered: true },
+			{ role: "assistant", content: "done", historyIndex: 2, run_id: "r1", model: "m", provider: "p" },
+		];
+		await page.evaluate(() => window.__antre_modules["stores/session-history-cache"]?.clearSessionHistory?.("main"));
+		await mockRpcs(page, {
+			"sessions.switch": { entry: { key: "main", label: "main", messageCount: 3 }, history, replying: false },
+		});
+		await page.evaluate(() => window.__antre_modules.sessions.switchSession("main"));
+		const users = page.locator("#messages .msg.user");
+		await expect(users).toHaveCount(2);
+		await expect(users.nth(1)).toContainText("Sent during the reply");
+		await expect(users.nth(0)).not.toContainText("Sent during the reply");
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("phone layout keeps every queue action reachable", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await page.setViewportSize({ width: 390, height: 844 });
+		await queueMessages(page, ["on a phone"]);
+		const item = queuedItem(page, "on a phone");
+		for (const name of ["Steer", "Stop and send", "Edit", "Remove from the queue"]) {
+			await expect(item.getByRole("button", { name, exact: true })).toBeInViewport();
+		}
+		await page.locator("#chatInput").fill("typed on a phone");
+		const bar = page.getByRole("group", { name: "Send while the reply runs", exact: true });
+		for (const name of ["Send after", "Steer", "Stop and send"]) {
+			await expect(bar.getByRole("button", { name, exact: true })).toBeInViewport();
+		}
+		await expect(bar.locator("kbd").first()).toBeHidden();
 		expect(pageErrors).toEqual([]);
 	});
 });

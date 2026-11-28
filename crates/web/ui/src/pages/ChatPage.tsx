@@ -37,6 +37,7 @@ import {
 	setMaybeRefreshFullContextFn,
 } from "./chat/chat-send";
 import { mcpToolsEnabled } from "./chat/chat-toggles";
+import { mountComposerQueueBar, queueModeForKey, submitComposer } from "./chat/composer-modes";
 import {
 	buildPromptMemorySummary,
 	ctxEl,
@@ -53,10 +54,10 @@ import {
 	renderContextTokensSection,
 	renderContextToolsSection,
 } from "./chat/context-card";
+import { EditDialog, reportEditError } from "./chat/EditDialog";
 import { FileMentionMenu, mentionHandleInput, mentionHandleKeydown, resetMentions } from "./chat/FileMentions";
 import { QueueTray } from "./chat/QueueTray";
-import { RewindDialog, reportRewindError } from "./chat/RewindDialog";
-import { fetchRewindPoints, rewindPickerOpen } from "./chat/rewind";
+import { editPickerOpen, fetchRewindPoints } from "./chat/rewind";
 // ── Sub-module imports ──────────────────────────────────────
 import {
 	setSendChatFn,
@@ -636,7 +637,7 @@ function mountApprovalControls(): void {
 	const dockMount = S.$("approvalDockMount");
 	if (dockMount) render(<ApprovalDock />, dockMount);
 	const rewindMount = S.$("rewindDialogMount");
-	if (rewindMount) render(<RewindDialog />, rewindMount);
+	if (rewindMount) render(<EditDialog />, rewindMount);
 	const queueMount = S.$("queuedMessages");
 	if (queueMount) render(<QueueTray host={queueMount} />, queueMount);
 	const inputLine = S.chatInput?.parentElement;
@@ -647,6 +648,7 @@ function mountApprovalControls(): void {
 		inputLine.appendChild(mentionMount);
 		render(<FileMentionMenu />, mentionMount);
 	}
+	mountComposerQueueBar();
 	const badgeMount = S.$("approvalsBadgeMount");
 	if (badgeMount) render(<ApprovalsBadge />, badgeMount);
 }
@@ -716,7 +718,7 @@ function bindChatComposer(): void {
 		}
 		if (e.key === "Enter" && !e.shiftKey && !(e as any).isComposing) {
 			e.preventDefault();
-			sendChat();
+			submitComposer(queueModeForKey(e));
 			return;
 		}
 		if (e.key === "ArrowUp" && chatInput.selectionStart === 0 && !e.shiftKey) {
@@ -763,7 +765,7 @@ function anyChatModalOpen(): boolean {
 const DOUBLE_ESCAPE_MS = 600;
 let lastIdleEscapeAt = 0;
 
-/** Esc Esc with an empty composer and no running reply opens the rewind picker. */
+/** Esc Esc with an empty composer and no running reply picks a message to edit. */
 function handleDoubleEscape(e: KeyboardEvent): void {
 	if ((S.chatInput as HTMLTextAreaElement | null)?.value.trim()) return;
 	const now = Date.now();
@@ -776,9 +778,9 @@ function handleDoubleEscape(e: KeyboardEvent): void {
 	const sessionKey = S.activeSessionKey;
 	fetchRewindPoints(sessionKey)
 		.then((points) => {
-			rewindPickerOpen.value = { sessionKey, points };
+			editPickerOpen.value = { sessionKey, points };
 		})
-		.catch(reportRewindError);
+		.catch(reportEditError);
 }
 
 let approvalShortcutHandler: ((e: KeyboardEvent) => void) | null = null;

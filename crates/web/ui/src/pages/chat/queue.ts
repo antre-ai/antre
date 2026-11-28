@@ -1,25 +1,46 @@
 // ── Queued messages ─────────────────────────────────────────
 //
-// A message sent while a reply runs is queued by the server and replayed
-// when the run ends. The client keeps its own copy (keyed by the `_seq` it
-// sent) to show the tray, and moves the first one into the transcript when
-// the server starts replaying it.
+// A message sent while a reply runs is queued by the server and, by
+// default, replayed when the run ends. The user can instead steer the
+// running reply with it (`chat.inject_queued`: the model reads it between
+// two steps, the reply keeps going) or stop the reply and send it now
+// (`chat.steer`). Until it is sent it can be edited or dropped.
+//
+// The client keeps its own copy (keyed by the `_seq` it sent) to show the
+// tray, and moves an entry into the transcript once the server sends it.
 
 import { signal } from "@preact/signals";
 import { sendRpc } from "../../helpers";
+import { t } from "../../i18n";
 import * as S from "../../state";
-import { addUserMessage } from "./transcript/actions";
+import { sessionStore } from "../../stores/session-store";
+import { showToast } from "../../ui";
+import { addUserMessage, closeStream } from "./transcript/actions";
 
 export interface QueuedEntry {
 	seq: number;
 	sessionKey: string;
 	text: string;
+	/** Handed to the running reply, waiting for it to read it. */
+	steering?: boolean;
 }
+
+/** What to do with a message typed while a reply runs. */
+export type QueueMode = "wait" | "steer" | "now";
 
 export const queuedMessages = signal<QueuedEntry[]>([]);
 
 export function queuedForSession(sessionKey: string): QueuedEntry[] {
 	return queuedMessages.value.filter((entry) => entry.sessionKey === sessionKey);
+}
+
+/** The oldest entry the user can still act on. */
+export function nextActionableQueued(sessionKey: string): QueuedEntry | undefined {
+	return queuedForSession(sessionKey).find((entry) => !entry.steering);
+}
+
+function findEntry(sessionKey: string, seq: number): QueuedEntry | undefined {
+	return queuedMessages.value.find((e) => e.sessionKey === sessionKey && e.seq === seq);
 }
 
 export function enqueueMessage(entry: QueuedEntry): void {
@@ -30,13 +51,19 @@ export function enqueueMessage(entry: QueuedEntry): void {
 }
 
 function removeEntry(sessionKey: string, seq: number): QueuedEntry | undefined {
-	const entry = queuedMessages.value.find((e) => e.sessionKey === sessionKey && e.seq === seq);
+	const entry = findEntry(sessionKey, seq);
 	if (entry) queuedMessages.value = queuedMessages.value.filter((e) => e !== entry);
 	return entry;
 }
 
+function setSteering(sessionKey: string, seq: number, steering: boolean): void {
+	queuedMessages.value = queuedMessages.value.map((e) =>
+		e.sessionKey === sessionKey && e.seq === seq ? { ...e, steering } : e,
+	);
+}
+
 export function clearQueuedMessages(sessionKey: string): void {
-	queuedMessages.value = queuedMessages.value.filter((entry) => entry.sessionKey !== sessionKey);
+	queuedMessages.value = queuedMessages.value.filter((entry) => entry.sessionKey !== sessionKey || entry.steering);
 }
 
 /** Another client (or this one) removed a queued message on the server. */
@@ -46,10 +73,38 @@ export function handleQueueItemRemoved(sessionKey: string, seq: number): void {
 
 /** The server replays the oldest queued message: show it as sent. */
 export function moveFirstQueuedToTranscript(sessionKey: string): void {
-	const first = queuedForSession(sessionKey)[0];
+	const first = nextActionableQueued(sessionKey);
 	if (!first) return;
 	removeEntry(sessionKey, first.seq);
 	addUserMessage({ text: first.text });
+}
+
+/** A message was handed to the running reply (from any client). */
+export function handleSteerPending(sessionKey: string, seq: number): void {
+	setSteering(sessionKey, seq, true);
+}
+
+/** The running reply read these messages: show them in the transcript. */
+export function handleSteerApplied(sessionKey: string, messages: { seq: number; text: string }[]): void {
+	const active = sessionKey === sessionStore.activeSessionKey.value;
+	for (const message of messages) {
+		const entry = removeEntry(sessionKey, message.seq);
+		if (!active) continue;
+		closeStream();
+		addUserMessage({ text: entry?.text ?? message.text, footnote: t("chat:queue.steeredNote") });
+	}
+}
+
+/** The reply ended before reading them: they wait at the front of the queue again. */
+export function handleSteerReturned(sessionKey: string, seqs: number[]): void {
+	const returned = seqs
+		.map((seq) => findEntry(sessionKey, seq))
+		.filter((entry): entry is QueuedEntry => !!entry)
+		.map((entry) => ({ ...entry, steering: false }));
+	const rest = queuedMessages.value.filter(
+		(e) => !returned.some((r) => r.sessionKey === e.sessionKey && r.seq === e.seq),
+	);
+	queuedMessages.value = [...returned, ...rest];
 }
 
 async function cancelOnServer(entry: QueuedEntry): Promise<boolean> {
@@ -63,12 +118,13 @@ export async function removeQueued(entry: QueuedEntry): Promise<boolean> {
 	return true;
 }
 
-/** Take the message back into the composer to change it before sending. */
+/** Take the message back into the composer, ahead of any draft there. */
 export async function editQueued(entry: QueuedEntry): Promise<boolean> {
 	if (!(await removeQueued(entry))) return false;
 	const input = S.chatInput as HTMLTextAreaElement | null;
 	if (input) {
-		input.value = entry.text;
+		const draft = input.value.trim();
+		input.value = draft ? `${entry.text}\n\n${draft}` : entry.text;
 		input.dispatchEvent(new Event("input"));
 		input.focus();
 	}
@@ -76,10 +132,36 @@ export async function editQueued(entry: QueuedEntry): Promise<boolean> {
 }
 
 /** Stop the running reply and answer this message next. */
-export async function steerQueued(entry: QueuedEntry): Promise<boolean> {
+export async function sendQueuedNow(entry: QueuedEntry): Promise<boolean> {
 	const res = await sendRpc("chat.steer", { sessionKey: entry.sessionKey, seq: entry.seq });
 	if (!res?.ok) return false;
 	const rest = queuedMessages.value.filter((e) => e !== entry);
 	queuedMessages.value = [entry, ...rest];
+	return true;
+}
+
+export type SteerOutcome = "steering" | "idle" | "attachments" | "failed";
+
+/** Give the message to the running reply without stopping it. */
+export async function steerQueued(entry: QueuedEntry): Promise<SteerOutcome> {
+	const res = await sendRpc<{ injected?: boolean; reason?: string }>("chat.inject_queued", {
+		sessionKey: entry.sessionKey,
+		seq: entry.seq,
+	});
+	if (!res?.ok) return "failed";
+	if (res.payload?.injected) {
+		setSteering(entry.sessionKey, entry.seq, true);
+		return "steering";
+	}
+	return res.payload?.reason === "attachments" ? "attachments" : "idle";
+}
+
+/** Apply a queue mode to an entry; `wait` leaves it queued. Returns `false` on failure. */
+export async function applyQueueMode(entry: QueuedEntry, mode: QueueMode): Promise<boolean> {
+	if (mode === "now") return sendQueuedNow(entry);
+	if (mode === "wait") return true;
+	const outcome = await steerQueued(entry);
+	if (outcome === "failed") return false;
+	if (outcome === "attachments") showToast(t("chat:queue.steerAttachments"), "info");
 	return true;
 }
