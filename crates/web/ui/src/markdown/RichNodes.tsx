@@ -36,7 +36,7 @@ export function MathView({ tex, display, ready, inline = false }: MathProps) {
 export function useMermaid(
 	source: string,
 	enabled: boolean,
-): { figureRef: preact.RefObject<HTMLElement>; rendered: boolean } {
+): { figureRef: preact.RefObject<HTMLElement | null>; rendered: boolean } {
 	const figureRef = useRef<HTMLElement>(null);
 	const [rendered, setRendered] = useState(false);
 	useEffect(() => {
