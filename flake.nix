@@ -233,6 +233,12 @@
           '';
           # rebrand:keep-end
 
+          # The zvec dylib's install name is @rpath-relative and the Darwin
+          # linker wrapper adds no rpath, so the binary would not start.
+          postFixup = pkgs.lib.optionalString (zvecPrebuilt != null && pkgs.stdenv.hostPlatform.isDarwin) ''
+            install_name_tool -add_rpath ${zvecPrebuilt}/lib $out/bin/antre
+          '';
+
           meta = with pkgs.lib; {
             description = "Personal AI gateway inspired by OpenClaw";
             homepage = "https://www.moltis.org/";
