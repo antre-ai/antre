@@ -6,6 +6,7 @@
 use crate::{
     Error,
     plugin::{ChannelCapabilities, ChannelDescriptor, InboundMode},
+    prompt::PromptSupport,
 };
 
 /// Supported channel types.
@@ -137,13 +138,14 @@ impl ChannelType {
                     inbound_mode: InboundMode::Polling,
                     supports_outbound: true,
                     supports_streaming: true,
-                    supports_interactive: false,
+                    supports_interactive: true,
                     supports_threads: false,
                     supports_voice_ingest: true,
                     supports_pairing: false,
                     supports_otp: true,
                     supports_reactions: false,
                     supports_location: true,
+                    prompts: PromptSupport::buttons(20, 64, 2),
                 },
             },
             Self::Whatsapp => ChannelDescriptor {
@@ -160,6 +162,7 @@ impl ChannelType {
                     supports_otp: true,
                     supports_reactions: false,
                     supports_location: false,
+                    prompts: PromptSupport::TEXT,
                 },
             },
             Self::MsTeams => ChannelDescriptor {
@@ -176,6 +179,7 @@ impl ChannelType {
                     supports_otp: true,
                     supports_reactions: true,
                     supports_location: true,
+                    prompts: PromptSupport::buttons(10, 50, 3),
                 },
             },
             Self::Discord => ChannelDescriptor {
@@ -192,6 +196,7 @@ impl ChannelType {
                     supports_otp: false,
                     supports_reactions: false,
                     supports_location: true,
+                    prompts: PromptSupport::buttons(25, 80, 5),
                 },
             },
             Self::Slack => ChannelDescriptor {
@@ -208,6 +213,7 @@ impl ChannelType {
                     supports_otp: true,
                     supports_reactions: true,
                     supports_location: false,
+                    prompts: PromptSupport::buttons(25, 75, 5),
                 },
             },
             Self::Matrix => ChannelDescriptor {
@@ -224,6 +230,7 @@ impl ChannelType {
                     supports_otp: true,
                     supports_reactions: true,
                     supports_location: true,
+                    prompts: PromptSupport::poll(20, 100),
                 },
             },
             Self::Nostr => ChannelDescriptor {
@@ -240,6 +247,7 @@ impl ChannelType {
                     supports_otp: true,
                     supports_reactions: false,
                     supports_location: false,
+                    prompts: PromptSupport::TEXT,
                 },
             },
             Self::Signal => ChannelDescriptor {
@@ -256,6 +264,7 @@ impl ChannelType {
                     supports_otp: true,
                     supports_reactions: false,
                     supports_location: false,
+                    prompts: PromptSupport::TEXT,
                 },
             },
             Self::Telephony => ChannelDescriptor {
@@ -272,6 +281,7 @@ impl ChannelType {
                     supports_otp: false,
                     supports_reactions: false,
                     supports_location: false,
+                    prompts: PromptSupport::TEXT,
                 },
             },
         }

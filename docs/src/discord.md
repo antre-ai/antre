@@ -182,6 +182,13 @@ This is the same OTP mechanism used by the Telegram integration. It provides a
 simple access control flow without requiring manual allowlist management.
 ```
 
+## Approvals and Questions
+
+Approvals, MCP questions and the agent's `ask_user` questions appear as
+message buttons (five per row, up to 25 options). Clicking answers it; typing
+the option number or name works too. `/approve N` and `/deny N` still work for
+approvals. Longer lists fall back to numbered text. See [Approvals and Questions](channel-questions.md).
+
 ## Bot Presence
 
 Configure the bot's Discord presence (the "Playing..." / "Listening to..." status)

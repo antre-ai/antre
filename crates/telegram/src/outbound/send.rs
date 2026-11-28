@@ -388,6 +388,17 @@ impl ChannelOutbound for TelegramOutbound {
         super::media::send_media_reporting_ids_impl(self, account_id, to, payload, reply_to).await
     }
 
+    async fn send_interactive(
+        &self,
+        account_id: &str,
+        to: &str,
+        message: &antre_channels::plugin::InteractiveMessage,
+        reply_to: Option<&str>,
+    ) -> Result<()> {
+        self.send_interactive_impl(account_id, to, message, reply_to)
+            .await
+    }
+
     async fn send_location(
         &self,
         account_id: &str,

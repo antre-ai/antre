@@ -113,6 +113,12 @@ that is too large, cannot be downloaded, or cannot be saved is never dropped
 silently: the agent receives a note such as `[Document - download failed]` and
 can tell the sender.
 
+## Approvals and Questions
+
+Signal has no buttons, so approvals, MCP questions and the agent's `ask_user`
+questions arrive as numbered text. Reply with the number, the option name, a
+free answer when the question takes one, or `cancel`. See [Approvals and Questions](channel-questions.md).
+
 ## Current Limits
 
 Outbound media uses the text fallback: replies are sent as text only.

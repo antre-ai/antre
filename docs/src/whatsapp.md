@@ -272,6 +272,13 @@ your WhatsApp will get a bot response. If you're using your personal number,
 change this to `"disabled"` or `"allowlist"` before pairing.
 ```
 
+## Approvals and Questions
+
+WhatsApp has no buttons for bots on Linked Devices, so approvals, MCP
+questions and the agent's `ask_user` questions arrive as numbered text. Reply
+with the number, the option name, a free answer when the question takes one, or
+`cancel`. See [Approvals and Questions](channel-questions.md).
+
 ## Session Persistence
 
 WhatsApp uses the Signal Protocol for end-to-end encryption. The encryption

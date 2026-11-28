@@ -237,6 +237,48 @@ async fn is_sender_authorized_for_target(
     is_trusted_channel_turn(role, reply_to)
 }
 
+/// Whether `sender_id` may answer a prompt of `kind` in this chat. `Err`
+/// carries the refusal to show.
+///
+/// Approvals need an operator in a direct chat, like `/approve`. Questions
+/// (`ask_user`, MCP elicitation) take any operator, or a sender on the
+/// account allowlist; an empty (open) allowlist only counts in direct chats,
+/// so in a group an explicit allowlist entry is needed.
+pub(crate) async fn authorize_prompt_answer(
+    state: &Arc<GatewayState>,
+    kind: antre_channels::PromptKind,
+    reply_to: &ChannelReplyTarget,
+    sender_id: Option<&str>,
+) -> Result<(), String> {
+    if crate::channel_prompts::needs_operator(kind) {
+        return if is_sender_authorized_for_target(state, reply_to, sender_id).await {
+            Ok(())
+        } else {
+            Err(operator_denied_message("Answering approvals", sender_id))
+        };
+    }
+    let role = resolve_sender_role(state, &reply_to.account_id, sender_id).await;
+    if role.is_operator() {
+        return Ok(());
+    }
+    let config = match state.services.channel_registry.as_ref() {
+        Some(registry) => registry.account_config(&reply_to.account_id).await,
+        None => None,
+    };
+    let allowed = match (config, sender_id) {
+        (Some(config), Some(sender)) => {
+            config.sender_on_allowlist(sender)
+                && (!config.allowlist().is_empty() || !reply_to.is_shared_chat())
+        },
+        _ => false,
+    };
+    if allowed {
+        Ok(())
+    } else {
+        Err("Only this bot's operators or allowlisted users can answer this question.".into())
+    }
+}
+
 fn is_attachable_session(entry: &SessionEntry) -> bool {
     !entry.archived && !entry.key.starts_with("cron:")
 }

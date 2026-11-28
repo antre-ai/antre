@@ -38,7 +38,7 @@ pub use {
     auth::{McpAuthProvider, McpAuthState, McpOAuthOverride, McpOAuthProvider, SharedAuthProvider},
     client::{ClientSetup, McpClient, McpClientState},
     config_parsing::{merge_env_overrides, parse_server_config},
-    elicitation::{ElicitationSchema, ElicitationView, PendingElicitations},
+    elicitation::{ElicitationChoices, ElicitationSchema, ElicitationView, PendingElicitations},
     error::{Context, Error, Result},
     host::{
         ElicitationRequest, HostContext, McpHost, McpToolApprover, SamplingRequest,

@@ -109,50 +109,52 @@ impl GatewayApprovalBroadcaster {
         Self { state }
     }
 
-    async fn notify_origin_channel(
-        &self,
-        session_key: Option<&str>,
-        command: &str,
-    ) -> antre_tools::Result<()> {
-        let preview = truncate_command_preview(command, MAX_COMMAND_PREVIEW_LEN);
-        let message = format!(
-            "Approval needed for `{preview}`.\nUse /approvals to see the numbered list, then /approve N or /deny N. The web UI still works too.",
+    /// Ask in the chat the session is bound to, with buttons where the
+    /// channel has them. Web sessions have no chat and are skipped.
+    async fn ask_origin_channel(&self, request: &PendingApprovalView) -> anyhow::Result<()> {
+        let prompt = crate::channel_prompts::build::approval_prompt(
+            &request.command,
+            approval_time_left(request.expires_at_ms),
         );
-        notify_session_channel(&self.state, session_key, &message)
-            .await
-            .map_err(|error| {
-                antre_tools::Error::message(format!("send approval notification: {error}"))
-            })
+        self.state
+            .channel_prompts
+            .ask(
+                &self.state,
+                request.session_key.as_deref(),
+                prompt,
+                crate::channel_prompts::PromptHandler::Approval {
+                    request_id: request.id.clone(),
+                    command: request.command.clone(),
+                },
+            )
+            .await?;
+        Ok(())
     }
 }
 
-/// Send a text message to the channel a session is bound to. Sessions
-/// without a channel binding (web UI) are skipped.
-pub(crate) async fn notify_session_channel(
+/// How long a pending approval has left; requests broadcast without an
+/// expiry use the approval manager's default timeout.
+fn approval_time_left(expires_at_ms: u64) -> std::time::Duration {
+    const DEFAULT_APPROVAL_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(120);
+    if expires_at_ms == 0 {
+        return DEFAULT_APPROVAL_TIMEOUT;
+    }
+    let now_ms = u64::try_from(time::OffsetDateTime::now_utc().unix_timestamp_nanos() / 1_000_000)
+        .unwrap_or_default();
+    std::time::Duration::from_millis(expires_at_ms.saturating_sub(now_ms))
+}
+
+/// The chat a session is bound to, if any.
+pub(crate) async fn session_channel_target(
     state: &GatewayState,
     session_key: Option<&str>,
-    message: &str,
-) -> anyhow::Result<()> {
-    let Some(session_key) = session_key else {
-        return Ok(());
-    };
-    let Some(session_metadata) = state.services.session_metadata.as_ref() else {
-        return Ok(());
-    };
-    let Some(outbound) = state.services.channel_outbound_arc() else {
-        return Ok(());
-    };
-    let target = session_metadata
+) -> Option<ChannelReplyTarget> {
+    let session_key = session_key?;
+    let session_metadata = state.services.session_metadata.as_ref()?;
+    session_metadata
         .get(session_key)
         .await
-        .and_then(|entry| channel_reply_target_for_entry(&entry));
-    let Some(target) = target else {
-        return Ok(());
-    };
-    outbound
-        .send_text(&target.account_id, &target.outbound_to(), message, None)
-        .await?;
-    Ok(())
+        .and_then(|entry| channel_reply_target_for_entry(&entry))
 }
 
 #[async_trait]
@@ -181,10 +183,7 @@ impl ApprovalBroadcaster for GatewayApprovalBroadcaster {
             BroadcastOpts::default(),
         )
         .await;
-        if let Err(error) = self
-            .notify_origin_channel(session_key, &request.command)
-            .await
-        {
+        if let Err(error) = self.ask_origin_channel(request).await {
             warn!(%error, session_key, request_id = %request.id, "failed to notify originating channel about approval");
         }
         Ok(())
@@ -203,6 +202,18 @@ impl ApprovalBroadcaster for GatewayApprovalBroadcaster {
             BroadcastOpts::default(),
         )
         .await;
+        self.state
+            .channel_prompts
+            .close_approval(&self.state, request_id, |command| match decision {
+                ApprovalDecision::Timeout => {
+                    format!("The approval request for `{command}` expired; it did not run.")
+                },
+                ApprovalDecision::Approved => {
+                    format!("`{command}` was approved from another place.")
+                },
+                ApprovalDecision::Denied => format!("`{command}` was denied from another place."),
+            })
+            .await;
         Ok(())
     }
 }

@@ -139,6 +139,12 @@ When `otp_self_approval` is enabled and a non-allowlisted sender messages the
 bot, the sender appears in the Senders tab of the web UI where they can be
 approved or denied. This works the same as OTP for Telegram and Matrix.
 
+## Approvals and Questions
+
+Nostr DMs have no buttons, so approvals, MCP questions and the agent's
+`ask_user` questions arrive as numbered text. Reply with the number, the option
+name, a free answer when the question takes one, or `cancel`. See [Approvals and Questions](channel-questions.md).
+
 ## Buzz & NIP-29 Groups
 
 [Buzz](https://github.com/block/buzz) is Block's open-source team-chat and

@@ -19,6 +19,7 @@ pub mod message_log;
 pub mod operators;
 pub mod otp;
 pub mod plugin;
+pub mod prompt;
 pub mod registry;
 pub mod slack_api_url;
 pub mod store;
@@ -42,6 +43,10 @@ pub use {
         ChannelType, InboundMode, InteractiveButton, InteractiveMessage, SavedChannelFile,
         StreamEvent, StreamReceiver, StreamSender, ThreadMessage, resolve_session_channel_binding,
         web_session_channel_binding,
+    },
+    prompt::{
+        ChannelPrompt, NativePrompt, NativePromptStyle, PromptKind, PromptOption, PromptReply,
+        PromptSupport,
     },
     registry::{ChannelRegistry, RegistryOutboundRouter},
     slack_api_url::{normalize_slack_api_base_url, validate_slack_api_base_url},

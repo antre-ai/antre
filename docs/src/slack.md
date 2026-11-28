@@ -318,6 +318,12 @@ Allowlist entries support:
 - **Exact match** (case-insensitive): `"U0123456789"`
 - **Glob wildcards**: `"U012*"`, `"*admin*"`
 
+## Approvals and Questions
+
+Approvals, MCP questions and the agent's `ask_user` questions appear as Block
+Kit buttons (five per row, up to 25 options). Clicking answers it; typing the
+option number or name works too. Longer lists fall back to numbered text. See [Approvals and Questions](channel-questions.md).
+
 ## Streaming
 
 Slack supports three streaming modes:

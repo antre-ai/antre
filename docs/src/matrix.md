@@ -443,6 +443,10 @@ Matrix poll answers are single-choice and capped by the protocol at 20 options.
 If a generated interactive message exceeds that limit, Antre falls back to a
 plain numbered text list.
 
+Approvals, MCP questions and the agent's `ask_user` questions use the same poll
+(up to 20 options); voting answers them, and typing the option number or name
+works too. See [Approvals and Questions](channel-questions.md).
+
 ## OTP Self-Approval
 
 When `dm_policy = "allowlist"` and `otp_self_approval = true`, unknown DM users

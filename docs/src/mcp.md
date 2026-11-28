@@ -221,8 +221,10 @@ A server can ask the user a structured question while a tool runs
 
 1. The gateway broadcasts `mcp.elicitation.requested` with
    `{ id, server, sessionKey, message, schema, timeoutSecs }`.
-2. If the session belongs to a channel (Telegram, Discord…), the question and
-   its fields are also sent there as text, with a pointer to the web UI.
+2. If the session belongs to a channel (Telegram, Discord…), the question is
+   also asked there: a single choice or yes/no field as buttons (or numbered
+   options), other forms as typed `name: value` replies. See
+   [Approvals and Questions](channel-questions.md).
 3. The UI answers with `mcp.elicitation.resolve`
    (`requestId`, `action`: `accept` | `decline` | `cancel`, `content`).
    Accepted answers are checked against the schema; an invalid answer is

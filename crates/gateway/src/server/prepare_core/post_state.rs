@@ -1136,6 +1136,10 @@ pub(super) async fn complete_startup(
             ),
         ));
 
+        tool_registry.register(Box::new(antre_tools::ask_user::AskUserTool::new(Arc::new(
+            crate::channel_prompts::GatewayUserAsker::new(Arc::clone(&state)),
+        ))));
+
         let location_requester = Arc::new(crate::server::location::GatewayLocationRequester {
             state: Arc::clone(&state),
         });

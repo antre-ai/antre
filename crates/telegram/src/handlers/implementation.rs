@@ -894,7 +894,9 @@ pub async fn handle_callback_query(
         Some(format!("sandbox {val}"))
     } else if let Some(n_str) = data.strip_prefix("sandbox_image:") {
         Some(format!("sandbox image {n_str}"))
-    } else if data.starts_with("model_provider:") {
+    } else if data.starts_with("model_provider:")
+        || data.starts_with(antre_channels::prompt::PROMPT_CALLBACK_PREFIX)
+    {
         // Handled separately below — no simple cmd_text.
         None
     } else if data.contains("_choice:") {
@@ -944,6 +946,26 @@ pub async fn handle_callback_query(
         thread_id: callback_thread_id,
     };
     let outbound_to = reply_target.outbound_to().into_owned();
+
+    // Answer to a pending approval or question; the gateway posts the
+    // confirmation in the chat.
+    if data.starts_with(antre_channels::prompt::PROMPT_CALLBACK_PREFIX) {
+        let toast = match event_sink {
+            Some(ref sink) => sink
+                .dispatch_interaction(data, reply_target, Some(&sender_id))
+                .await
+                .unwrap_or_else(|error| error.to_string()),
+            None => "This bot is not connected to Antre.".to_string(),
+        };
+        if let Some(ref bot) = bot {
+            let toast = crate::markdown::truncate_at_char_boundary(&toast, 190);
+            let _ = bot
+                .answer_callback_query(query.id.clone())
+                .text(toast)
+                .await;
+        }
+        return Ok(());
+    }
 
     // Provider selection → fetch models for that provider and show a new keyboard.
     if let Some(provider_name) = data.strip_prefix("model_provider:") {

@@ -20,6 +20,7 @@ pub mod canvas;
 pub mod channel;
 pub mod channel_agent_tools;
 pub mod channel_events;
+pub mod channel_prompts;
 pub mod channel_reactions;
 pub mod channel_store;
 pub mod channel_webhook_dedup;

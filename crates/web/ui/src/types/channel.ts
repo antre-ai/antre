@@ -52,6 +52,21 @@ export interface ChannelCapabilities {
 	supports_otp: boolean;
 	supports_reactions: boolean;
 	supports_location: boolean;
+	/** How approvals and questions render on this channel. */
+	prompts: PromptSupport;
+}
+
+/** Native rendering of approvals and questions; mirrors `PromptSupport`. */
+export interface PromptSupport {
+	/** `null`: always sent as numbered text. */
+	native: NativePrompt | null;
+}
+
+export interface NativePrompt {
+	style: "buttons" | "poll";
+	max_options: number;
+	max_label_chars: number;
+	per_row: number;
 }
 
 /**

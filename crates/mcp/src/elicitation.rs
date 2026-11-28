@@ -15,6 +15,11 @@ use {
 
 use crate::protocol::{ElicitAction, ElicitResult};
 
+#[path = "elicitation/text_answers.rs"]
+mod text_answers;
+
+pub use text_answers::ElicitationChoices;
+
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum ElicitationFieldType {

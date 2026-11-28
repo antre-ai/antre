@@ -293,6 +293,13 @@ returns an interactive message (buttons), Antre renders it as an Adaptive
 Card with `Action.Submit` buttons. Clicking a button sends the callback data
 back to the bot as a regular message.
 
+## Approvals and Questions
+
+Approvals, MCP questions and the agent's `ask_user` questions appear as an
+Adaptive Card with one action per option (three per row, up to 10). Clicking
+an action posts its value back to the chat, which answers the question; typing
+the option number or name works too. Longer lists fall back to numbered text. See [Approvals and Questions](channel-questions.md).
+
 ## Attachments
 
 ### Inbound

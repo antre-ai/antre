@@ -43,6 +43,7 @@
 - [Remote Access](remote-access.md)
 - [Desktop App](desktop-app.md)
 - [Channels](channels.md)
+  - [Approvals and Questions](channel-questions.md)
   - [Telegram](telegram.md)
   - [Microsoft Teams](teams.md)
   - [Discord](discord.md)

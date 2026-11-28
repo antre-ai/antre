@@ -2,12 +2,14 @@
 //!
 //! Split into submodules by domain:
 //! - `formatting` -- HTML-to-plain-text fallback conversion
+//! - `interactive` -- inline keyboards for interactive messages
 //! - `media` -- image, audio, document, and URL-based media sending
 //! - `retry` -- rate-limit retry logic and request error helpers
 //! - `send` -- `ChannelOutbound` trait implementation (text, HTML, location)
 //! - `stream` -- `ChannelStreamOutbound` trait implementation (edit-in-place)
 
 mod formatting;
+mod interactive;
 mod media;
 mod retry;
 mod send;

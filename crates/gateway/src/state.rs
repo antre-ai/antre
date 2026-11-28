@@ -541,6 +541,9 @@ pub struct GatewayState {
     /// session key. Created when a channel message is received (adds 👀),
     /// driven by the agent run, and removed when the turn finalizes.
     pub channel_reaction_controllers: Arc<crate::channel_reactions::ReactionRegistry>,
+
+    /// Approvals and questions waiting for an answer in a channel chat.
+    pub channel_prompts: Arc<crate::channel_prompts::ChannelPromptBroker>,
 }
 
 impl GatewayState {
@@ -658,6 +661,7 @@ impl GatewayState {
             channel_reaction_controllers: Arc::new(
                 crate::channel_reactions::ReactionRegistry::default(),
             ),
+            channel_prompts: Arc::default(),
         })
     }
 

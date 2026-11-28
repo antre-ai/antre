@@ -249,6 +249,13 @@ After 3 failed attempts, the user is locked out for `otp_cooldown_secs` seconds
 Set `otp_self_approval = false` if you want to manually approve every user from
 the web UI.
 
+## Approvals and Questions
+
+Approvals, MCP questions and the agent's `ask_user` questions appear as an
+inline keyboard under the question (two buttons per row, up to 20 options).
+Tapping a button answers it and shows a short confirmation toast; typing the
+option number or name works too. Longer lists fall back to numbered text. See [Approvals and Questions](channel-questions.md).
+
 ## Streaming
 
 By default (`stream_mode = "edit_in_place"`), Telegram shows temporary progress

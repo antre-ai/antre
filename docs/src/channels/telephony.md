@@ -100,6 +100,12 @@ Available actions:
 - `get_status` - Check call state and transcript
 - `send_dtmf` - Send touch-tone digits
 
+## Approvals and Questions
+
+On a call, approvals and questions are read out as numbered options. Answer
+with the number, the option name, or `cancel`; free answers are taken as
+transcribed. See [Approvals and Questions](../channel-questions.md).
+
 ## CLI Commands
 
 ```bash

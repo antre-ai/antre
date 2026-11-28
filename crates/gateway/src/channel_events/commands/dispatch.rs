@@ -18,6 +18,16 @@ pub(in crate::channel_events) async fn dispatch_interaction(
     reply_to: ChannelReplyTarget,
     sender_id: Option<&str>,
 ) -> ChannelResult<String> {
+    if let Some(gateway) = state.get()
+        && let Some(response) = gateway
+            .channel_prompts
+            .answer_interaction(gateway, callback_data, &reply_to, sender_id)
+            .await
+    {
+        crate::channel_prompts::notify(gateway, &reply_to, &response).await;
+        return Ok(response);
+    }
+
     // Map callback_data prefixes to slash-command text, following the same
     // convention used by Telegram's handle_callback_query.
     let cmd_text = if let Some(n) = callback_data.strip_prefix("sessions_switch:") {

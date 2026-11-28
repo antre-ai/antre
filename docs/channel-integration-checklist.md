@@ -20,6 +20,8 @@ Use this when adding a new channel crate or bringing an existing one to parity.
 - Update config schema, semantic validation, and the config template.
 - Add account lifecycle support: start, stop, status, config export, runtime update.
 - Ensure runtime update paths merge config safely instead of replacing whole objects.
+- Declare the channel's `prompts` support in `ChannelType::descriptor()` (`PromptSupport::TEXT`, `::buttons(..)` or `::poll(..)`) so approvals, MCP elicitation and `ask_user` questions render as well as the platform allows. See `docs/src/channel-questions.md`.
+- For native prompts, implement `ChannelOutbound::send_interactive` and route button presses or poll votes to `ChannelEventSink::dispatch_interaction` with the callback data unchanged (`prompt:<id>:<n>`). Typed replies, authorization, timeouts and the numbered-text fallback are handled by the gateway.
 
 ## Feature inventory across current channels
 
@@ -27,6 +29,7 @@ Use this when adding a new channel crate or bringing an existing one to parity.
 - Outbound text plus basic rich text or HTML rendering.
 - Configurable streaming responses.
 - Interactive flows, native in some channels and fallback-driven in others.
+- Approvals and questions (tool approvals, MCP elicitation, `ask_user`): inline keyboards in Telegram, buttons in Discord and Slack, Adaptive Card actions in Microsoft Teams, polls in Matrix, numbered text in WhatsApp, Signal, Nostr and phone calls.
 - Reply support and thread support where the platform has a thread model.
 - Voice or audio ingest in Telegram, WhatsApp, and Matrix.
 - Pairing in WhatsApp.
@@ -42,6 +45,7 @@ Use this when adding a new channel crate or bringing an existing one to parity.
 - Typed config with defaults, redacted JSON export, and safe merge semantics on update.
 - Inbound text handling and outbound text replies.
 - No silent failures for access control, unsupported message types, or provider errors.
+- Approvals and questions reach the chat: at least the numbered-text fallback, and replies typed in the chat answer them.
 - DM policy plus allowlist support, and group or room activation controls when the platform supports shared spaces.
 - Web UI add and edit flows.
 - Onboarding support if the channel is offered there.
@@ -87,6 +91,7 @@ Use this when adding a new channel crate or bringing an existing one to parity.
 - Unit tests for config defaults and validation.
 - Unit tests for access control and OTP behavior.
 - Unit tests for any parsing helpers, thread/reaction/media helpers, and merge logic.
+- Unit tests for the native prompt renderer (button layout, platform limits, callback data kept intact) when the channel declares buttons or polls.
 - Web UI E2E coverage for add or edit flows.
 - Run the targeted Rust tests, JS formatting/linting, and relevant Playwright specs.
 

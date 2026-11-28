@@ -44,6 +44,8 @@ pub struct ChannelCapabilities {
     pub supports_otp: bool,
     pub supports_reactions: bool,
     pub supports_location: bool,
+    /// How approvals and questions render on this channel.
+    pub prompts: crate::prompt::PromptSupport,
 }
 
 /// Full descriptor for a channel type, including capabilities.
@@ -519,7 +521,7 @@ pub struct InteractiveButton {
 }
 
 /// Visual style for interactive buttons.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub enum ButtonStyle {
     #[default]
     Default,

@@ -7,6 +7,23 @@ pub(in crate::channel_events) async fn dispatch_to_chat(
     meta: ChannelMessageMeta,
 ) {
     if let Some(state) = state.get() {
+        // A reply to a pending approval or question is consumed here; any
+        // other message goes on to the agent, with a reminder when one waits.
+        match state
+            .channel_prompts
+            .answer_text(state, text, &reply_to, meta.sender_id.as_deref())
+            .await
+        {
+            crate::channel_prompts::TextAnswer::Handled(response) => {
+                crate::channel_prompts::notify(state, &reply_to, &response).await;
+                return;
+            },
+            crate::channel_prompts::TextAnswer::Reminder(reminder) => {
+                crate::channel_prompts::notify(state, &reply_to, &reminder).await;
+            },
+            crate::channel_prompts::TextAnswer::NotAnswer => {},
+        }
+
         // Start typing immediately so pre-run setup (session/model resolution)
         // does not delay channel feedback.
         let typing_done = start_channel_typing_loop(state, &reply_to);

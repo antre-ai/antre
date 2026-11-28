@@ -60,6 +60,7 @@ integrations (e.g. email, SMS).
 | `supports_otp` | Supports OTP-based sender approval |
 | `supports_reactions` | Can add/remove emoji reactions |
 | `supports_location` | Can receive and process location data |
+| `prompts` | How approvals and questions render: buttons, a poll, or numbered text, with the option and label limits. See [Approvals and Questions](channel-questions.md) |
 
 ## Setup
 

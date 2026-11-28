@@ -1,6 +1,6 @@
 //! Gateway side of server-initiated MCP requests: sampling through the
-//! session's provider, elicitation through the UI event bus (with a channel
-//! text fallback), approvals for tools of `ask`/`untrusted` servers, and
+//! session's provider, elicitation through the UI event bus and the bound
+//! chat channel, approvals for tools of `ask`/`untrusted` servers, and
 //! server notifications.
 
 use std::sync::Arc;
@@ -31,7 +31,7 @@ use {
 };
 
 use crate::{
-    approval::{MAX_COMMAND_PREVIEW_LEN, notify_session_channel, truncate_command_preview},
+    approval::{MAX_COMMAND_PREVIEW_LEN, truncate_command_preview},
     broadcast::{BroadcastOpts, broadcast},
     mcp_service::LiveMcpService,
     state::GatewayState,
@@ -307,12 +307,19 @@ impl McpHost for GatewayMcpHost {
             BroadcastOpts::default(),
         )
         .await;
-        if let Err(error) = notify_session_channel(
-            &self.state,
-            view.session_key.as_deref(),
-            &view.channel_text(),
-        )
-        .await
+        let (prompt, choices) = crate::channel_prompts::build::elicitation_prompt(&view);
+        let handler = crate::channel_prompts::PromptHandler::Elicitation {
+            store: Arc::clone(&self.elicitations),
+            id: view.id.clone(),
+            server: view.server.clone(),
+            schema: view.schema.clone(),
+            choices,
+        };
+        if let Err(error) = self
+            .state
+            .channel_prompts
+            .ask(&self.state, view.session_key.as_deref(), prompt, handler)
+            .await
         {
             warn!(%error, server = %view.server, "failed to send elicitation to channel");
         }
@@ -324,19 +331,21 @@ impl McpHost for GatewayMcpHost {
             BroadcastOpts::default(),
         )
         .await;
-        if result.action == antre_mcp::protocol::ElicitAction::Cancel
-            && let Err(error) = notify_session_channel(
-                &self.state,
-                view.session_key.as_deref(),
-                &format!(
-                    "MCP server '{}' stopped waiting for an answer.",
-                    view.server
-                ),
+        let notice = if result.action == antre_mcp::protocol::ElicitAction::Cancel {
+            format!(
+                "MCP server '{}' stopped waiting for an answer.",
+                view.server
             )
-            .await
-        {
-            debug!(%error, "failed to send elicitation cancel notice");
-        }
+        } else {
+            format!(
+                "The question from MCP server '{}' was answered from another place.",
+                view.server
+            )
+        };
+        self.state
+            .channel_prompts
+            .close_elicitation(&self.state, &view.id, &notice)
+            .await;
         Ok(result)
     }
 
