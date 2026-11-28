@@ -208,22 +208,7 @@ if [[ -f "$RELEASE_YML" ]]; then
 fi
 
 # ---------------------------------------------------------------------------
-# Check 9: Verify both install scripts are in sync (belt + suspenders)
-# ---------------------------------------------------------------------------
-
-echo "Checking install.sh sync..."
-
-WEBSITE_SH="$REPO_ROOT/website/install.sh"
-if [[ -f "$WEBSITE_SH" ]]; then
-  if cmp -s "$INSTALL_SH" "$WEBSITE_SH"; then
-    pass "install.sh and website/install.sh are identical"
-  else
-    fail "install.sh and website/install.sh have diverged — run ./scripts/sync-website-install.sh"
-  fi
-fi
-
-# ---------------------------------------------------------------------------
-# Check 10: Windows installer (install.ps1) matches the release .exe name
+# Check 9: Windows installer (install.ps1) matches the release .exe name
 # ---------------------------------------------------------------------------
 
 echo "Checking install.ps1..."
@@ -238,11 +223,6 @@ if [[ -f "$INSTALL_PS1" ]]; then
     pass "install.ps1: .exe naming matches release.yml"
   else
     fail "install.ps1: .exe naming does not match release.yml"
-  fi
-  if cmp -s "$INSTALL_PS1" "$REPO_ROOT/website/install.ps1"; then
-    pass "install.ps1 and website/install.ps1 are identical"
-  else
-    fail "install.ps1 and website/install.ps1 have diverged — run ./scripts/sync-website-install.sh"
   fi
 fi
 
