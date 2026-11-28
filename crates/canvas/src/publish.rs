@@ -95,7 +95,7 @@ impl CanvasService {
         version: Option<u32>,
         visibility: Visibility,
         session_key: Option<String>,
-        request_host: Option<&str>,
+        target: crate::service::LinkTarget<'_>,
     ) -> Result<Published> {
         let backend = share_backend(self)?;
         let design = self.store().get(id).await?;
@@ -124,9 +124,7 @@ impl CanvasService {
             .publish(id, visibility, serde_json::to_string(&snapshot)?, version)
             .await
             .map_err(|error| Error::message(format!("publish failed: {error}")))?;
-        let origin = self
-            .origin(request_host)
-            .ok_or(Error::Unavailable("canvas render origin"))?;
+        let origin = self.link_base(target);
         let url = match created.access_key.as_deref() {
             Some(key) => format!("{origin}/p/{}?k={key}", created.share_id),
             None => format!("{origin}/p/{}", created.share_id),

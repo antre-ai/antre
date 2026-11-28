@@ -1,8 +1,10 @@
-//! The render origin: a separate HTTP listener that serves designs.
+//! The render routes that serve designs, snippets and MCP App views.
 //!
-//! It shares nothing with the app origin: no cookies are read or set, no
-//! `/api` routes exist, and access is granted only by signed links
-//! (`/d/<token>/...`, `/f/<token>/`) or published share ids (`/p/<id>`).
+//! They are served on a separate listener (the render origin) and on the app
+//! port under `/_render/`. Either way no cookies are read or set, and access
+//! is granted only by signed links (`/d/<token>/...`, `/f/<token>/`) or
+//! published share ids (`/p/<id>`). Pages carry a CSP `sandbox`, so they run
+//! in an opaque origin even on the app port.
 
 use std::{net::SocketAddr, sync::Arc};
 
@@ -29,14 +31,53 @@ use crate::{
     export::ENTRY_FILE,
     frames::FrameKind,
     publish::valid_share_id,
+    render_base::{APP_PORT_PREFIX, Mount, RenderBase},
 };
 
-type AppState = Arc<CanvasService>;
+#[derive(Clone)]
+struct RenderState {
+    service: Arc<CanvasService>,
+    mount: Mount,
+}
 
-/// Router of the render origin.
+type AppState = RenderState;
+
+/// Router of the separate render origin.
 pub fn router(service: Arc<CanvasService>) -> Router {
+    routes(RenderState {
+        service,
+        mount: Mount::Separate,
+    })
+}
+
+/// Render routes for the app's own router: everything under `/_render/`, and
+/// the vendored scripts at `/_vendor/`, where designs reference them. Merge
+/// them after the app's middleware (auth, framing headers) is applied: they
+/// must not get it.
+pub fn app_port_routes(service: Arc<CanvasService>) -> Router {
+    let state = RenderState {
+        service,
+        mount: Mount::AppPort,
+    };
     Router::new()
-        .route("/healthz", get(|| async { "ok" }))
+        .route("/_vendor/{name}", get(vendor_handler))
+        .with_state(state.clone())
+        .nest(APP_PORT_PREFIX, routes(state))
+}
+
+async fn healthz() -> Response {
+    // Read cross-origin by the web UI to check it can reach this origin.
+    let mut response = "ok".into_response();
+    response.headers_mut().insert(
+        header::ACCESS_CONTROL_ALLOW_ORIGIN,
+        HeaderValue::from_static("*"),
+    );
+    finish(response, ASSET_POLICY)
+}
+
+fn routes(state: RenderState) -> Router {
+    Router::new()
+        .route("/healthz", get(healthz))
         .route("/_vendor/{name}", get(vendor_handler))
         .route("/d/{token}", get(design_root_redirect))
         .route("/d/{token}/", get(design_index_handler))
@@ -46,7 +87,7 @@ pub fn router(service: Arc<CanvasService>) -> Router {
         .route("/p/{share_id}", get(published_wrapper_handler))
         .route("/p/{share_id}/content", get(published_content_handler))
         .fallback(|| async { not_found() })
-        .with_state(service)
+        .with_state(state)
 }
 
 /// Bind the render origin's port and record it on the service.
@@ -128,17 +169,30 @@ fn host(headers: &HeaderMap) -> Option<&str> {
         .and_then(|value| value.to_str().ok())
 }
 
-fn origin_for(service: &CanvasService, headers: &HeaderMap) -> Option<String> {
+fn base_for(state: &RenderState, headers: &HeaderMap) -> Option<RenderBase> {
+    if state.mount == Mount::AppPort {
+        return RenderBase::app_port(host(headers)?);
+    }
     let proxied = headers
         .get(SHELL_ORIGIN_HEADER)
         .and_then(|value| value.to_str().ok());
-    shell_origin(proxied).or_else(|| {
+    let origin = shell_origin(proxied).or_else(|| {
         request_origin(
-            service.settings.public_url.as_deref(),
+            state.service.settings.public_url.as_deref(),
             host(headers),
-            service.render_scheme(),
+            state.service.render_scheme(),
         )
-    })
+    })?;
+    Some(RenderBase::separate(&origin))
+}
+
+/// `frame-ancestors` of a private page: the app's origins only.
+fn app_ancestors(state: &RenderState, headers: &HeaderMap) -> String {
+    state
+        .service
+        .settings
+        .app
+        .ancestors(state.mount, host(headers))
 }
 
 fn bytes_response(bytes: Vec<u8>, content_type: &str) -> Response {
@@ -149,31 +203,35 @@ fn bytes_response(bytes: Vec<u8>, content_type: &str) -> Response {
     response
 }
 
-async fn vendor_handler(State(service): State<AppState>, Path(name): Path<String>) -> Response {
-    match service.vendor.get(&name).await {
+async fn vendor_handler(State(state): State<AppState>, Path(name): Path<String>) -> Response {
+    match state.service.vendor.get(&name).await {
         Some(file) => finish(bytes_response(file.bytes, file.content_type), ASSET_POLICY),
         None => not_found(),
     }
 }
 
-async fn design_root_redirect(Path(token): Path<String>) -> Response {
+async fn design_root_redirect(
+    State(state): State<AppState>,
+    Path(token): Path<String>,
+) -> Response {
     // Relative asset URLs only resolve under the trailing slash.
+    let prefix = state.mount.prefix();
     finish(
-        Redirect::permanent(&format!("/d/{token}/")).into_response(),
+        Redirect::permanent(&format!("{prefix}/d/{token}/")).into_response(),
         ASSET_POLICY,
     )
 }
 
 async fn design_index_handler(
-    State(service): State<AppState>,
+    State(state): State<AppState>,
     Path(token): Path<String>,
     headers: HeaderMap,
 ) -> Response {
-    serve_design_file(&service, &token, ENTRY_FILE, &headers).await
+    serve_design_file(&state, &token, ENTRY_FILE, &headers).await
 }
 
 async fn design_file_handler(
-    State(service): State<AppState>,
+    State(state): State<AppState>,
     Path((token, path)): Path<(String, String)>,
     headers: HeaderMap,
 ) -> Response {
@@ -182,21 +240,22 @@ async fn design_file_handler(
     } else {
         path
     };
-    serve_design_file(&service, &token, &path, &headers).await
+    serve_design_file(&state, &token, &path, &headers).await
 }
 
 async fn serve_design_file(
-    service: &CanvasService,
+    state: &RenderState,
     token: &str,
     path: &str,
     headers: &HeaderMap,
 ) -> Response {
     #[cfg(feature = "metrics")]
     let started = std::time::Instant::now();
+    let service = &state.service;
     let Ok(claims) = service.verify_token(token) else {
         return not_found();
     };
-    let Some(origin) = origin_for(service, headers) else {
+    let Some(base) = base_for(state, headers) else {
         return not_found();
     };
     let file = match service.serve_file(&claims, path).await {
@@ -207,13 +266,14 @@ async fn serve_design_file(
     antre_metrics::histogram!(antre_metrics::canvas::CONTENT_SIZE_BYTES)
         .record(file.bytes.len() as f64);
     let policy = if file.is_html {
-        let design_path = format!("/d/{token}/");
+        let design_path = format!("d/{token}/");
+        let ancestors = app_ancestors(state, headers);
         design_policy(&CspOptions {
-            origin: &origin,
+            base: &base,
             design_path: Some(&design_path),
             extra_script_sources: &service.settings.script_sources,
             allow_eval: service.settings.allow_eval,
-            framing: Framing::AnyAncestor,
+            framing: Framing::Sources(&ancestors),
             connect_sources: &[],
             resource_sources: &[],
         })
@@ -249,35 +309,38 @@ fn with_bridge(bytes: Vec<u8>) -> Vec<u8> {
     }
 }
 
-async fn frame_root_redirect(Path(token): Path<String>) -> Response {
+async fn frame_root_redirect(State(state): State<AppState>, Path(token): Path<String>) -> Response {
+    let prefix = state.mount.prefix();
     finish(
-        Redirect::permanent(&format!("/f/{token}/")).into_response(),
+        Redirect::permanent(&format!("{prefix}/f/{token}/")).into_response(),
         ASSET_POLICY,
     )
 }
 
 async fn frame_handler(
-    State(service): State<AppState>,
+    State(state): State<AppState>,
     Path(token): Path<String>,
     headers: HeaderMap,
 ) -> Response {
+    let service = &state.service;
     let frame = match service.frame_for_token(&token) {
         Ok(frame) => frame,
         Err(error) => return error_response(&error),
     };
-    let Some(origin) = origin_for(&service, &headers) else {
+    let Some(base) = base_for(&state, &headers) else {
         return not_found();
     };
     let (body, network) = match frame.kind {
         FrameKind::Artifact => (inject_bridge(&frame.html), None),
         FrameKind::McpApp => (frame.html.clone(), Some(&frame.network)),
     };
+    let ancestors = app_ancestors(&state, &headers);
     let policy = design_policy(&CspOptions {
-        origin: &origin,
+        base: &base,
         design_path: None,
         extra_script_sources: &service.settings.script_sources,
         allow_eval: service.settings.allow_eval,
-        framing: Framing::AnyAncestor,
+        framing: Framing::Sources(&ancestors),
         connect_sources: network.map_or(&[], |network| &network.connect_domains),
         resource_sources: network.map_or(&[], |network| &network.resource_domains),
     });
@@ -313,23 +376,24 @@ fn escape_attr(text: &str) -> String {
 }
 
 async fn published_wrapper_handler(
-    State(service): State<AppState>,
+    State(state): State<AppState>,
     Path(share_id): Path<String>,
     Query(query): Query<AccessQuery>,
     headers: HeaderMap,
 ) -> Response {
     let key = query.k.as_deref().filter(|key| valid_access_key(key));
-    let Some(origin) = origin_for(&service, &headers) else {
+    let Some(base) = base_for(&state, &headers) else {
         return not_found();
     };
-    let snapshot = match service.published(&share_id, key).await {
+    let snapshot = match state.service.published(&share_id, key).await {
         Ok(Some(snapshot)) => snapshot,
         Ok(None) => return not_found(),
         Err(error) => return error_response(&error),
     };
+    let content_path = base.path(&format!("/p/{share_id}/content"));
     let content_url = match key {
-        Some(key) => format!("/p/{share_id}/content?k={key}"),
-        None => format!("/p/{share_id}/content"),
+        Some(key) => format!("{content_path}?k={key}"),
+        None => content_path,
     };
     let title = escape_attr(&snapshot.title);
     let body = format!(
@@ -348,9 +412,16 @@ src=\"{src}\"></iframe></body></html>",
         version = snapshot.version,
         src = escape_attr(&content_url),
     );
+    // Public links may be embedded anywhere; a private one (opened with its
+    // access key) only by the app.
+    let ancestors = match key {
+        Some(_) => app_ancestors(&state, &headers),
+        None => "*".to_string(),
+    };
     let policy = format!(
         "default-src 'none'; style-src 'unsafe-inline'; frame-src {origin}; \
-         base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+         base-uri 'none'; form-action 'none'; frame-ancestors {ancestors}",
+        origin = base.origin,
     );
     finish(
         bytes_response(body.into_bytes(), "text/html; charset=utf-8"),
@@ -359,7 +430,7 @@ src=\"{src}\"></iframe></body></html>",
 }
 
 async fn published_content_handler(
-    State(service): State<AppState>,
+    State(state): State<AppState>,
     Path(share_id): Path<String>,
     Query(query): Query<AccessQuery>,
     headers: HeaderMap,
@@ -368,20 +439,21 @@ async fn published_content_handler(
         return not_found();
     }
     let key = query.k.as_deref().filter(|key| valid_access_key(key));
-    let Some(origin) = origin_for(&service, &headers) else {
+    let Some(base) = base_for(&state, &headers) else {
         return not_found();
     };
+    let service = &state.service;
     let snapshot = match service.published(&share_id, key).await {
         Ok(Some(snapshot)) => snapshot,
         Ok(None) => return not_found(),
         Err(error) => return error_response(&error),
     };
     let policy = design_policy(&CspOptions {
-        origin: &origin,
+        base: &base,
         design_path: None,
         extra_script_sources: &service.settings.script_sources,
         allow_eval: service.settings.allow_eval,
-        framing: Framing::RenderOrigin,
+        framing: Framing::Sources(&base.origin),
         connect_sources: &[],
         resource_sources: &[],
     });

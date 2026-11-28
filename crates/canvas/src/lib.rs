@@ -19,6 +19,7 @@ pub mod hook;
 pub mod paths;
 pub mod publish;
 pub mod render;
+pub mod render_base;
 pub mod server;
 pub mod service;
 pub mod store;
@@ -36,7 +37,9 @@ pub use {
     paths::DesignId,
     publish::{CreatedShare, PublishedSnapshot, ShareBackend},
     render::{BrowserRenderer, DesignRenderer},
-    service::{CanvasService, CanvasServiceParts, CanvasSettings, ExportFormat, Viewport},
+    service::{
+        CanvasService, CanvasServiceParts, CanvasSettings, ExportFormat, LinkTarget, Viewport,
+    },
     store::{Design, DesignFilter, DesignStore, DesignVersion},
 };
 

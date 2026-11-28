@@ -801,6 +801,7 @@ pub(super) fn build_schema_map() -> KnownKeys {
             "canvas",
             Struct(HashMap::from([
                 ("enabled", Leaf),
+                ("separate_origin", Leaf),
                 ("bind", Leaf),
                 ("port", Leaf),
                 ("public_url", Leaf),

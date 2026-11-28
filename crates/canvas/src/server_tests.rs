@@ -12,18 +12,25 @@ use {
     super::*,
     crate::{
         events::Visibility,
-        service::{CreateDesign, tests::service_with},
+        service::{
+            CreateDesign, LinkTarget,
+            tests::{APP_PORT, SEPARATE, service_with},
+        },
     },
 };
 
 const HOST: &str = "127.0.0.1:18790";
 
 async fn get(app: &Router, uri: &str) -> Response {
+    get_from(app, HOST, uri).await
+}
+
+async fn get_from(app: &Router, host: &str, uri: &str) -> Response {
     app.clone()
         .oneshot(
             Request::builder()
                 .uri(uri)
-                .header(header::HOST, HOST)
+                .header(header::HOST, host)
                 .header(header::COOKIE, "antre_session=secret")
                 .body(Body::empty())
                 .unwrap(),
@@ -95,7 +102,7 @@ fn token_path(url: &str) -> String {
 #[tokio::test]
 async fn serves_design_with_strict_csp() {
     let (_tmp, service, app, id) = setup().await;
-    let link = service.preview_link(&id, None, None).await.unwrap();
+    let link = service.preview_link(&id, None, SEPARATE).await.unwrap();
     let path = token_path(&link.url);
 
     let response = get(&app, &path).await;
@@ -109,6 +116,13 @@ async fn serves_design_with_strict_csp() {
         "script-src 'unsafe-inline' http://{HOST}/_vendor/ http://{HOST}{path}"
     )));
     assert!(!policy.contains("allow-same-origin"));
+    assert!(
+        policy.ends_with(&format!(
+            "frame-ancestors http://localhost:{APP_PORT} https://localhost:{APP_PORT} \
+             http://127.0.0.1:{APP_PORT} https://127.0.0.1:{APP_PORT}"
+        )),
+        "private previews are framed by the app only: {policy}"
+    );
     assert_eq!(
         response.headers()[header::CONTENT_TYPE],
         "text/html; charset=utf-8"
@@ -135,7 +149,7 @@ async fn serves_design_with_strict_csp() {
 #[tokio::test]
 async fn trailing_slash_redirect_keeps_relative_urls_working() {
     let (_tmp, service, app, id) = setup().await;
-    let link = service.preview_link(&id, None, None).await.unwrap();
+    let link = service.preview_link(&id, None, SEPARATE).await.unwrap();
     let path = token_path(&link.url);
     let response = get(&app, path.trim_end_matches('/')).await;
     assert_eq!(response.status(), StatusCode::PERMANENT_REDIRECT);
@@ -145,7 +159,7 @@ async fn trailing_slash_redirect_keeps_relative_urls_working() {
 #[tokio::test]
 async fn refuses_traversal_hidden_files_and_symlinks() {
     let (_tmp, service, app, id) = setup().await;
-    let link = service.preview_link(&id, None, None).await.unwrap();
+    let link = service.preview_link(&id, None, SEPARATE).await.unwrap();
     let path = token_path(&link.url);
     for attempt in [
         format!("{path}../../outside.txt"),
@@ -165,7 +179,7 @@ async fn refuses_traversal_hidden_files_and_symlinks() {
 #[tokio::test]
 async fn refuses_bad_or_foreign_tokens() {
     let (_tmp, service, app, id) = setup().await;
-    let link = service.preview_link(&id, None, None).await.unwrap();
+    let link = service.preview_link(&id, None, SEPARATE).await.unwrap();
     let path = token_path(&link.url);
     let forged = path.replacen(id.as_str(), crate::DesignId::generate().as_str(), 1);
     for attempt in ["/d/garbage/".to_string(), forged, "/d//".to_string()] {
@@ -187,8 +201,8 @@ async fn pinned_version_serves_the_snapshot() {
     let (_tmp, service, app, id) = setup().await;
     let dir = service.design_dir(&id);
     std::fs::write(dir.join("index.html"), "<p>live edit</p>").unwrap();
-    let v1 = service.preview_link(&id, Some(1), None).await.unwrap();
-    let live = service.preview_link(&id, None, None).await.unwrap();
+    let v1 = service.preview_link(&id, Some(1), SEPARATE).await.unwrap();
+    let live = service.preview_link(&id, None, SEPARATE).await.unwrap();
     assert!(
         body(get(&app, &token_path(&v1.url)).await)
             .await
@@ -204,7 +218,7 @@ async fn pinned_version_serves_the_snapshot() {
 #[tokio::test]
 async fn rejects_hosts_that_could_inject_csp() {
     let (_tmp, service, app, id) = setup().await;
-    let link = service.preview_link(&id, None, None).await.unwrap();
+    let link = service.preview_link(&id, None, SEPARATE).await.unwrap();
     let response = app
         .clone()
         .oneshot(
@@ -244,7 +258,7 @@ async fn published_pages_need_the_key_and_stay_framed_by_the_wrapper() {
     let (_tmp, service, app, id) = setup().await;
     let _ = std::fs::remove_file(service.design_dir(&id).join("leak.txt"));
     let published = service
-        .publish(&id, None, Visibility::Private, None, None)
+        .publish(&id, None, Visibility::Private, None, SEPARATE)
         .await
         .unwrap();
     let key = published.access_key.unwrap();
@@ -267,7 +281,10 @@ async fn published_pages_need_the_key_and_stay_framed_by_the_wrapper() {
     assert_eq!(wrapper.status(), StatusCode::OK);
     assert_common_headers(&wrapper);
     let wrapper_csp = csp(&wrapper);
-    assert!(wrapper_csp.contains("frame-ancestors 'none'"));
+    assert!(
+        wrapper_csp.contains(&format!("frame-ancestors http://localhost:{APP_PORT}")),
+        "a private link is framed by the app only: {wrapper_csp}"
+    );
     assert!(wrapper_csp.contains(&format!("frame-src http://{HOST}")));
     assert!(!wrapper_csp.contains("script-src"));
     let html = body(wrapper).await;
@@ -305,7 +322,7 @@ async fn published_titles_are_escaped() {
         .await
         .unwrap();
     let published = service
-        .publish(&created.design.id, None, Visibility::Public, None, None)
+        .publish(&created.design.id, None, Visibility::Public, None, SEPARATE)
         .await
         .unwrap();
     let html = body(get(&app, &format!("/p/{}", published.share_id)).await).await;
@@ -339,7 +356,7 @@ async fn spawn_binds_and_records_address() {
 #[tokio::test]
 async fn previews_get_the_bridge_but_files_and_exports_do_not() {
     let (_tmp, service, app, id) = setup().await;
-    let link = service.preview_link(&id, None, None).await.unwrap();
+    let link = service.preview_link(&id, None, SEPARATE).await.unwrap();
     let path = token_path(&link.url);
     let html = body(get(&app, &path).await).await;
     assert!(
@@ -371,7 +388,10 @@ async fn staged_frames_are_served_by_token_only() {
                     resource_domains: Vec::new(),
                 },
             },
-            Some("localhost:9"),
+            LinkTarget {
+                host: Some("localhost:9"),
+                separate: true,
+            },
         )
         .unwrap();
     assert!(artifact.url.starts_with("http://localhost:18790/f/"));
@@ -401,7 +421,7 @@ async fn staged_frames_are_served_by_token_only() {
                     resource_domains: vec!["https://cdn.example.com".into()],
                 },
             },
-            None,
+            SEPARATE,
         )
         .unwrap();
     let response = get(&app, &token_path(&app_frame.url)).await;
@@ -421,7 +441,7 @@ async fn staged_frames_are_served_by_token_only() {
     let redirect = get(&app, token_path(&app_frame.url).trim_end_matches('/')).await;
     assert_eq!(redirect.status(), StatusCode::PERMANENT_REDIRECT);
 
-    let design_link = service.preview_link(&_id, None, None).await.unwrap();
+    let design_link = service.preview_link(&_id, None, SEPARATE).await.unwrap();
     let design_token = token_path(&design_link.url)
         .trim_start_matches("/d/")
         .trim_end_matches('/')
@@ -445,4 +465,98 @@ async fn app_frame_sources_name_the_render_port() {
         "https://*:18790".to_string(),
         "antre-render:".to_string()
     ]);
+}
+
+#[tokio::test]
+async fn app_port_routes_serve_under_render_prefix_without_app_middleware() {
+    let (_tmp, service, _app, id) = setup().await;
+    let app = Router::new()
+        .route("/api/secret", axum::routing::get(|| async { "secret" }))
+        .fallback(|| async { "app shell" })
+        .merge(app_port_routes(Arc::clone(&service)));
+    let host = "antre.example.com";
+    let link = service
+        .preview_link(&id, None, LinkTarget::default())
+        .await
+        .unwrap();
+    assert!(link.url.starts_with("/_render/d/"));
+
+    let response = get_from(&app, host, &link.url).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_common_headers(&response);
+    let policy = csp(&response);
+    assert!(policy.starts_with("sandbox allow-scripts;"), "{policy}");
+    assert!(policy.contains(&format!(
+        "script-src 'unsafe-inline' {host}/_vendor/ {host}{}",
+        link.url
+    )));
+    assert!(policy.contains(&format!(
+        "img-src {host}/_render/ {host}/_vendor/ data: blob:"
+    )));
+    assert!(
+        policy.ends_with(&format!("frame-ancestors 'self' {host}")),
+        "{policy}"
+    );
+
+    let redirect = get_from(&app, host, link.url.trim_end_matches('/')).await;
+    assert_eq!(redirect.status(), StatusCode::PERMANENT_REDIRECT);
+    assert_eq!(redirect.headers()[header::LOCATION], link.url.as_str());
+
+    let vendor = get_from(&app, host, "/_vendor/canvas-bridge.js").await;
+    assert_eq!(vendor.status(), StatusCode::OK);
+    let health = get_from(&app, host, "/_render/healthz").await;
+    assert_eq!(health.headers()[header::ACCESS_CONTROL_ALLOW_ORIGIN], "*");
+    assert_eq!(
+        get_from(&app, host, "/_render/nope").await.status(),
+        StatusCode::NOT_FOUND
+    );
+    assert_eq!(
+        body(get_from(&app, host, "/chats/main").await).await,
+        "app shell"
+    );
+
+    let fresh = service
+        .create(CreateDesign {
+            title: "shared".into(),
+            ..CreateDesign::default()
+        })
+        .await
+        .unwrap();
+    let published = service
+        .publish(
+            &fresh.design.id,
+            None,
+            Visibility::Public,
+            None,
+            LinkTarget::default(),
+        )
+        .await
+        .unwrap();
+    let wrapper = get_from(&app, host, &published.url).await;
+    assert_eq!(wrapper.status(), StatusCode::OK);
+    let wrapper_csp = csp(&wrapper);
+    assert!(
+        wrapper_csp.ends_with("frame-ancestors *"),
+        "public links may be embedded anywhere: {wrapper_csp}"
+    );
+    let html = body(wrapper).await;
+    assert!(html.contains(&format!(
+        "src=\"/_render/p/{}/content\"",
+        published.share_id
+    )));
+    let content = get_from(
+        &app,
+        host,
+        &format!("/_render/p/{}/content", published.share_id),
+    )
+    .await;
+    assert!(csp(&content).ends_with(&format!("frame-ancestors 'self' {host}")));
+}
+
+#[tokio::test]
+async fn healthz_is_readable_cross_origin() {
+    let (_tmp, _service, app, _id) = setup().await;
+    let response = get(&app, "/healthz").await;
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(response.headers()[header::ACCESS_CONTROL_ALLOW_ORIGIN], "*");
 }

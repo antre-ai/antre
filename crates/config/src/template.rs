@@ -735,12 +735,15 @@ loopback_http = true                # Plain HTTP on loopback binds: http://local
 # DESIGN CANVAS
 # ══════════════════════════════════════════════════════════════════════════════
 #
-# Design artifacts (data_dir/designs/<id>/) are served from a separate render
-# origin with a strict CSP: no network access, no forms, no top navigation,
-# scripts only inline or from the vendored /_vendor/ set. See docs/src/canvas.md.
+# Design artifacts (data_dir/designs/<id>/) are served in sandboxed frames with
+# a strict CSP: no network access, no forms, no top navigation, scripts only
+# inline or from the vendored /_vendor/ set. They are served on the app port
+# under /_render/, and the web UI moves them to a separate render origin (its
+# own port, same TLS certificate) when it can reach it. See docs/src/canvas.md.
 
 # [canvas]
 # enabled = true                    # Design tools, canvas.* API, render origin
+# separate_origin = "auto"          # "auto": use the render port when reachable; "off": app port only
 # bind = "127.0.0.1"                # Render origin address (default: server.bind)
 # port = 18790                      # Render origin port (default: free port at startup)
 # public_url = "https://designs.example.com"  # When behind a proxy or own hostname

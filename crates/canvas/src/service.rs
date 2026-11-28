@@ -21,6 +21,7 @@ use crate::{
     paths::{DesignFile, DesignsLocation, list_files, locate, resolve_in_dir},
     publish::ShareBackend,
     render::{DesignRenderer, format_label},
+    render_base::{APP_PORT_PREFIX, AppOrigin},
     store::{DesignFilter, NewDesign, NewVersion},
     token::{TokenClaims, TokenSigner},
     vendor::{Vendor, VendorEntry},
@@ -37,6 +38,10 @@ pub struct CanvasSettings {
     pub max_file_bytes: u64,
     pub render_sandbox: bool,
     pub render_timeout_secs: u64,
+    /// Offer the separate render origin to clients that can reach it.
+    pub separate_origin: bool,
+    /// The app's own origin, which alone may frame private previews.
+    pub app: AppOrigin,
 }
 
 impl From<&antre_config::schema::CanvasConfig> for CanvasSettings {
@@ -58,6 +63,8 @@ impl From<&antre_config::schema::CanvasConfig> for CanvasSettings {
             max_file_bytes: config.max_file_bytes.max(1024),
             render_sandbox: config.render_sandbox,
             render_timeout_secs: config.render_timeout_secs.clamp(1, 600),
+            separate_origin: config.separate_origin == antre_config::schema::SeparateOrigin::Auto,
+            app: AppOrigin::default(),
         }
     }
 }
@@ -116,10 +123,21 @@ pub struct CommitContext {
     pub run_id: Option<String>,
 }
 
+/// Where a link built for a client points.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct LinkTarget<'a> {
+    /// `Host` the client reached the app with.
+    pub host: Option<&'a str>,
+    /// The client can reach the separate render origin.
+    pub separate: bool,
+}
+
 /// A signed link to the render origin.
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PreviewLink {
+    /// Absolute on the separate render origin, else a path on the app port
+    /// that the client resolves against the app's origin.
     pub url: String,
     pub origin: String,
     pub expires_at: i64,
@@ -375,6 +393,9 @@ impl CanvasService {
     /// the render port, else the bound address.
     #[must_use]
     pub fn origin(&self, request_host: Option<&str>) -> Option<String> {
+        if !self.settings.separate_origin {
+            return None;
+        }
         if let Some(url) = self.settings.public_url.clone() {
             return Some(url);
         }
@@ -399,6 +420,17 @@ impl CanvasService {
             self.render_scheme(),
             address.port()
         ))
+    }
+
+    /// Base of a link for `target`: the separate render origin when the
+    /// client can reach it, else the render routes' path on the app port.
+    #[must_use]
+    pub fn link_base(&self, target: LinkTarget<'_>) -> String {
+        target
+            .separate
+            .then(|| self.origin(target.host))
+            .flatten()
+            .unwrap_or_else(|| APP_PORT_PREFIX.to_string())
     }
 
     pub(crate) fn emit(&self, event: CanvasEvent) {
@@ -685,16 +717,14 @@ impl CanvasService {
         &self,
         id: &DesignId,
         version: Option<u32>,
-        request_host: Option<&str>,
+        target: LinkTarget<'_>,
     ) -> Result<PreviewLink> {
         if let Some(number) = version {
             self.store.version(id, number).await?;
         } else if !self.store.exists(id).await? {
             return Err(Error::NotFound(id.to_string()));
         }
-        let origin = self
-            .origin(request_host)
-            .ok_or(Error::Unavailable("canvas render origin"))?;
+        let origin = self.link_base(target);
         let token = self.signer.sign(id, version, self.settings.token_ttl_secs);
         let claims = self.signer.verify(&token)?;
         Ok(PreviewLink {

@@ -10,7 +10,7 @@ use std::{
 use {
     antre_canvas::{
         CanvasEvent, CanvasEventSink, CanvasService, CanvasServiceParts, CanvasSettings,
-        CreatedShare, DesignId, ShareBackend, Visibility,
+        CreatedShare, DesignId, ShareBackend, Visibility, render_base::AppOrigin,
     },
     async_trait::async_trait,
     tokio::sync::OnceCell,
@@ -139,6 +139,20 @@ pub fn render_address(config: &antre_config::AntreConfig) -> SocketAddr {
     SocketAddr::new(bind_ip(bind), config.canvas.port.unwrap_or(0))
 }
 
+fn settings(config: &antre_config::AntreConfig) -> CanvasSettings {
+    CanvasSettings {
+        app: AppOrigin {
+            port: Some(config.server.port),
+            external_url: config
+                .server
+                .effective_external_url()
+                .filter(|url| antre_config::schema::is_http_origin(url))
+                .map(|url| url.trim_end_matches('/').to_string()),
+        },
+        ..CanvasSettings::from(&config.canvas)
+    }
+}
+
 /// Build the canvas service and start its render origin. `None` when the
 /// canvas is disabled or fails to initialize (the rest of the gateway runs).
 pub async fn init(
@@ -169,7 +183,7 @@ pub async fn init(
     let service = match CanvasService::new(CanvasServiceParts {
         data_dir: data_dir.to_path_buf(),
         pool: db_pool.clone(),
-        settings: CanvasSettings::from(&config.canvas),
+        settings: settings(config),
         renderer: Some(Arc::new(renderer)),
         shares: Some(Arc::new(ShareStoreBackend::new(Arc::clone(share_store)))),
     }) {
@@ -182,6 +196,10 @@ pub async fn init(
     service.set_event_sink(Arc::new(BroadcastSink {
         state: Arc::clone(deferred_state),
     }));
+    if config.canvas.separate_origin == antre_config::schema::SeparateOrigin::Off {
+        info!("canvas previews served on the app port only (canvas.separate_origin = \"off\")");
+        return Some(service);
+    }
     let address = render_address(config);
     // With TLS, the certificate is loaded after the gateway is prepared: the
     // port is bound now and the HTTP server serves it with the same
@@ -393,6 +411,24 @@ mod tests {
         assert_eq!(info.origin, Some(format!("https://box.lan:{port}")));
         let listener = service.take_render_listener().unwrap();
         assert_eq!(listener.local_addr().unwrap().port(), port);
+    }
+
+    #[tokio::test]
+    async fn separate_origin_off_serves_previews_on_the_app_port_only() {
+        let tmp = tempfile::tempdir().unwrap();
+        let pool = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
+        crate::run_migrations(&pool).await.unwrap();
+        let shares = Arc::new(ShareStore::new(pool.clone()));
+        let state = Arc::new(OnceCell::new());
+        let mut config = antre_config::AntreConfig::default();
+        config.canvas.seed_design_systems = false;
+        config.canvas.separate_origin = antre_config::schema::SeparateOrigin::Off;
+        let service = init(&config, tmp.path(), &pool, &shares, &state, "test")
+            .await
+            .unwrap();
+        assert!(service.render_port().is_none());
+        assert!(service.info(Some("box.lan:4000")).await.origin.is_none());
+        assert!(service.frame_sources().is_empty());
     }
 
     #[test]

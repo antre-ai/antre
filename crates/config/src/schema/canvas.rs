@@ -3,6 +3,7 @@
 /// ```toml
 /// [canvas]
 /// enabled = true
+/// # separate_origin = "auto"                # or "off": previews on the app port only
 /// # bind = "127.0.0.1"                      # default: server.bind
 /// # port = 18790                            # default: a free port picked at startup
 /// # public_url = "https://designs.example.com"
@@ -17,6 +18,11 @@ use serde::{Deserialize, Serialize};
 pub struct CanvasConfig {
     /// Enable design tools, the `canvas.*` API and the render origin.
     pub enabled: bool,
+    /// Whether previews may use a separate render origin (its own port or
+    /// hostname). Previews are always served on the app port under
+    /// `/_render/`; with `auto` the web UI switches to the separate origin
+    /// when it can reach it.
+    pub separate_origin: SeparateOrigin,
     /// Address the render origin listens on. `None` uses `server.bind`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bind: Option<String>,
@@ -47,10 +53,22 @@ pub struct CanvasConfig {
     pub seed_design_systems: bool,
 }
 
+/// Use of a separate render origin for previews.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum SeparateOrigin {
+    /// Start it, and let the web UI use it when it is reachable.
+    #[default]
+    Auto,
+    /// Never start it: previews use the app port only.
+    Off,
+}
+
 impl Default for CanvasConfig {
     fn default() -> Self {
         Self {
             enabled: true,
+            separate_origin: SeparateOrigin::Auto,
             bind: None,
             port: None,
             public_url: None,
@@ -123,6 +141,14 @@ mod tests {
         assert!(config.script_sources.is_empty());
         assert!(!config.allow_eval);
         assert_eq!(config.port, None);
+        assert_eq!(config.separate_origin, SeparateOrigin::Auto);
+    }
+
+    #[test]
+    fn separate_origin_parses_lowercase() {
+        let config: CanvasConfig = toml::from_str("separate_origin = \"off\"").unwrap();
+        assert_eq!(config.separate_origin, SeparateOrigin::Off);
+        assert!(toml::from_str::<CanvasConfig>("separate_origin = \"on\"").is_err());
     }
 
     #[test]

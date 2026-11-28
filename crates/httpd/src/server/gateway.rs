@@ -1253,6 +1253,13 @@ pub async fn prepare_gateway(
 
     let method_count = methods.method_names().len();
     let app = finalize_gateway_app(app, app_state, config.server.http_request_logs);
+    // After finalizing: render pages must not get the app's auth gate or
+    // framing headers; their own CSP and signed links protect them.
+    #[cfg(feature = "canvas")]
+    let app = match state.services.canvas.clone() {
+        Some(canvas) => app.merge(antre_canvas::server::app_port_routes(canvas)),
+        None => app,
+    };
 
     super::runtime::finalize_prepared_gateway(FinalizeGatewayArgs {
         bind,

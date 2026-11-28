@@ -13,6 +13,15 @@ use {
     },
 };
 
+/// Links to the separate render origin, as for a client that reaches it.
+pub(crate) const SEPARATE: LinkTarget<'static> = LinkTarget {
+    host: None,
+    separate: true,
+};
+
+/// Port the app listens on in tests.
+pub(crate) const APP_PORT: u16 = 4000;
+
 /// A service on a temp data dir with seeded design systems, an in-memory
 /// share store and a fake renderer (unless one is given).
 pub(crate) async fn service_with(
@@ -24,7 +33,13 @@ pub(crate) async fn service_with(
     let service = CanvasService::new(CanvasServiceParts {
         data_dir: tmp.path().to_path_buf(),
         pool: test_pool().await,
-        settings: CanvasSettings::default(),
+        settings: CanvasSettings {
+            app: AppOrigin {
+                port: Some(APP_PORT),
+                external_url: None,
+            },
+            ..CanvasSettings::default()
+        },
         renderer: Some(renderer),
         shares: Some(Arc::new(MemoryShares::default())),
     })
@@ -260,7 +275,7 @@ async fn preview_links_are_signed_and_scoped() {
     let (_tmp, service, _sink) = service_with(None).await;
     let created = create(&service, "x").await;
     let id = &created.design.id;
-    let link = service.preview_link(id, None, None).await.unwrap();
+    let link = service.preview_link(id, None, SEPARATE).await.unwrap();
     assert!(link.url.starts_with("http://127.0.0.1:18790/d/"));
     assert!(link.url.ends_with('/'));
     assert_eq!(link.sandbox, "allow-scripts");
@@ -273,18 +288,73 @@ async fn preview_links_are_signed_and_scoped() {
     assert_eq!(claims.version, None);
 
     let lan = service
-        .preview_link(id, Some(1), Some("192.168.1.5:13131"))
+        .preview_link(id, Some(1), LinkTarget {
+            host: Some("192.168.1.5:13131"),
+            separate: true,
+        })
         .await
         .unwrap();
     assert!(lan.url.starts_with("http://192.168.1.5:18790/d/"));
     assert_eq!(lan.version, Some(1));
-    assert!(service.preview_link(id, Some(5), None).await.is_err());
+    assert!(service.preview_link(id, Some(5), SEPARATE).await.is_err());
     assert!(
         service
-            .preview_link(&DesignId::generate(), None, None)
+            .preview_link(&DesignId::generate(), None, SEPARATE)
             .await
             .is_err()
     );
+}
+
+#[tokio::test]
+async fn links_use_the_app_port_unless_the_client_reaches_the_separate_origin() {
+    let (_tmp, service, _sink) = service_with(None).await;
+    let id = &create(&service, "x").await.design.id;
+    let app_port = service
+        .preview_link(id, None, LinkTarget::default())
+        .await
+        .unwrap();
+    assert!(app_port.url.starts_with("/_render/d/"), "{}", app_port.url);
+    let frame = service
+        .stage_frame(
+            crate::StageFrame {
+                kind: crate::FrameKind::Artifact,
+                html: "<p>x</p>".into(),
+                network: crate::FrameNetwork::default(),
+            },
+            LinkTarget::default(),
+        )
+        .unwrap();
+    assert!(frame.url.starts_with("/_render/f/"));
+    let published = service
+        .publish(id, None, Visibility::Public, None, LinkTarget::default())
+        .await
+        .unwrap();
+    assert!(published.url.starts_with("/_render/p/"));
+
+    let unbound = CanvasService::new(CanvasServiceParts {
+        data_dir: _tmp.path().join("other"),
+        pool: test_pool().await,
+        settings: CanvasSettings::default(),
+        renderer: None,
+        shares: None,
+    })
+    .unwrap();
+    assert_eq!(unbound.link_base(SEPARATE), "/_render", "no listener bound");
+    let off = CanvasService::new(CanvasServiceParts {
+        data_dir: _tmp.path().join("off"),
+        pool: test_pool().await,
+        settings: CanvasSettings::from(&antre_config::schema::CanvasConfig {
+            separate_origin: antre_config::schema::SeparateOrigin::Off,
+            public_url: Some("https://designs.example.com".into()),
+            ..Default::default()
+        }),
+        renderer: None,
+        shares: None,
+    })
+    .unwrap();
+    assert_eq!(off.link_base(SEPARATE), "/_render");
+    assert!(off.origin(None).is_none());
+    assert!(off.frame_sources().is_empty());
 }
 
 #[tokio::test]
@@ -542,7 +612,7 @@ async fn render_without_browser_is_unavailable() {
     assert!(matches!(err, Error::Unavailable(_)));
     assert!(matches!(
         service
-            .publish(&created.design.id, None, Visibility::Public, None, None)
+            .publish(&created.design.id, None, Visibility::Public, None, SEPARATE)
             .await
             .unwrap_err(),
         Error::Unavailable(_)
@@ -557,7 +627,7 @@ async fn publish_freezes_a_version_and_can_be_revoked() {
     std::fs::write(created.dir.join("index.html"), "<p>unsaved</p>").unwrap();
 
     let published = service
-        .publish(id, None, Visibility::Private, None, None)
+        .publish(id, None, Visibility::Private, None, SEPARATE)
         .await
         .unwrap();
     assert_eq!(
@@ -616,7 +686,7 @@ async fn publish_freezes_a_version_and_can_be_revoked() {
     assert!(sink.names().contains(&"canvas.design.unpublished"));
 
     let public = service
-        .publish(id, Some(1), Visibility::Public, None, None)
+        .publish(id, Some(1), Visibility::Public, None, SEPARATE)
         .await
         .unwrap();
     assert!(public.access_key.is_none());

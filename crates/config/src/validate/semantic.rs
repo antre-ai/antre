@@ -208,6 +208,20 @@ pub(super) fn check_semantic_warnings(config: &AntreConfig, diagnostics: &mut Ve
             message: "canvas.public_url must be an http(s)://host[:port] origin".into(),
         });
     }
+    if config.canvas.public_url.is_some()
+        && config.canvas.separate_origin == crate::schema::SeparateOrigin::Auto
+        && config.server.external_url.is_none()
+    {
+        diagnostics.push(Diagnostic {
+            severity: Severity::Warning,
+            category: "missing-field",
+            path: "canvas.public_url".into(),
+            message: "set server.external_url too: private previews on canvas.public_url \
+                      may only be framed by the app's origin, which the render server \
+                      cannot infer from another hostname"
+                .into(),
+        });
+    }
 
     // TLS cert without key or vice versa
     let has_cert = config.tls.cert_path.is_some();

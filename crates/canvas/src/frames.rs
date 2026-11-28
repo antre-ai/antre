@@ -178,11 +178,9 @@ impl crate::CanvasService {
     pub fn stage_frame(
         &self,
         frame: StageFrame,
-        request_host: Option<&str>,
+        target: crate::service::LinkTarget<'_>,
     ) -> Result<PreviewLink> {
-        let origin = self
-            .origin(request_host)
-            .ok_or(Error::Unavailable("canvas render origin"))?;
+        let origin = self.link_base(target);
         let max_bytes = usize::try_from(self.settings.max_file_bytes).unwrap_or(usize::MAX);
         let ttl = self.settings.token_ttl_secs;
         let expires_at = OffsetDateTime::now_utc()
@@ -199,19 +197,30 @@ impl crate::CanvasService {
         })
     }
 
-    /// `frame-src` sources the app page needs to frame the render origin:
-    /// `public_url` when set, else the render port on any host (preview links
-    /// reuse the host the browser used to reach the app); plus the desktop
-    /// shell's scheme, which proxies the render origin.
+    /// Sources of the separate render origin: `public_url` when set, else
+    /// the render port on any host (links reuse the host the browser used to
+    /// reach the app). Empty when it is off. The app page needs them in
+    /// `connect-src` to check it can reach it.
     #[must_use]
-    pub fn frame_sources(&self) -> Vec<String> {
-        let mut sources = match self.settings.public_url.clone() {
+    pub fn separate_sources(&self) -> Vec<String> {
+        if !self.settings.separate_origin {
+            return Vec::new();
+        }
+        match self.settings.public_url.clone() {
             Some(url) => vec![url],
             None => self
                 .render_port()
                 .map(|port| vec![format!("http://*:{port}"), format!("https://*:{port}")])
                 .unwrap_or_default(),
-        };
+        }
+    }
+
+    /// `frame-src` sources the app page needs on top of `'self'` (the render
+    /// routes on the app port): the separate render origin, and the desktop
+    /// shell's scheme, which proxies it.
+    #[must_use]
+    pub fn frame_sources(&self) -> Vec<String> {
+        let mut sources = self.separate_sources();
         if !sources.is_empty() {
             sources.push(format!("{}:", crate::csp::SHELL_SCHEME));
         }

@@ -1,6 +1,7 @@
 // ── Typed wrappers around the `canvas.*` RPC namespace ───────────
 
 import { sendRpc } from "../../../helpers";
+import { absoluteUrl, separateOriginReachable } from "./render-origin";
 import type {
 	Design,
 	DesignArtifacts,
@@ -24,9 +25,14 @@ async function call<T>(method: string, params: Record<string, unknown>): Promise
 	return res.payload;
 }
 
-/** The web UI's host, so preview links reuse the host name the user typed. */
-function host(): string {
-	return location.host;
+/** Where links should point: the host name the user typed, and the render origin this page reaches. */
+async function linkTarget(): Promise<{ host: string; separate: boolean }> {
+	return { host: location.host, separate: await separateOriginReachable() };
+}
+
+async function withAbsoluteUrl<T extends { url: string }>(link: Promise<T>): Promise<T> {
+	const resolved = await link;
+	return { ...resolved, url: absoluteUrl(resolved.url) };
 }
 
 export async function listDesigns(sessionKey: string): Promise<Design[]> {
@@ -49,8 +55,11 @@ export async function listVersions(designId: string): Promise<DesignVersion[]> {
 	return payload.versions;
 }
 
-export function previewUrl(designId: string, version: number | null): Promise<PreviewLink> {
-	return call("canvas.preview_url", { designId, version: version ?? undefined, host: host() });
+export async function previewUrl(designId: string, version: number | null): Promise<PreviewLink> {
+	const target = await linkTarget();
+	return withAbsoluteUrl(
+		call<PreviewLink>("canvas.preview_url", { designId, version: version ?? undefined, ...target }),
+	);
 }
 
 export async function revertTo(designId: string, version: number): Promise<DesignVersion> {
@@ -58,16 +67,20 @@ export async function revertTo(designId: string, version: number): Promise<Desig
 	return payload.version;
 }
 
-export function publishDesign(
+export async function publishDesign(
 	designId: string,
 	version: number | null,
 	visibility: "public" | "private",
 ): Promise<PublishedLink> {
-	return call("canvas.publish", { designId, version: version ?? undefined, visibility, host: host() });
+	const target = await linkTarget();
+	return withAbsoluteUrl(
+		call<PublishedLink>("canvas.publish", { designId, version: version ?? undefined, visibility, ...target }),
+	);
 }
 
-export function stageFrame(kind: FrameKind, html: string, network?: FrameNetwork): Promise<PreviewLink> {
-	return call("canvas.stage", { kind, html, network: network ?? {}, host: host() });
+export async function stageFrame(kind: FrameKind, html: string, network?: FrameNetwork): Promise<PreviewLink> {
+	const target = await linkTarget();
+	return withAbsoluteUrl(call<PreviewLink>("canvas.stage", { kind, html, network: network ?? {}, ...target }));
 }
 
 export async function listComments(designId: string, version: number | null): Promise<DesignComment[]> {

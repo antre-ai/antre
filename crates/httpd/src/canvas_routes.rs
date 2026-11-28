@@ -8,8 +8,8 @@ use std::sync::Arc;
 
 use {
     antre_canvas::{
-        CanvasService, DesignFilter, DesignId, Error as CanvasError, ExportFormat, Viewport,
-        Visibility,
+        CanvasService, DesignFilter, DesignId, Error as CanvasError, ExportFormat, LinkTarget,
+        Viewport, Visibility,
     },
     antre_gateway::auth::AuthIdentity,
     antre_protocol::scopes,
@@ -131,6 +131,8 @@ struct ListQuery {
 struct VersionQuery {
     version: Option<u32>,
     limit: Option<u32>,
+    /// Link to the separate render origin rather than the app port.
+    separate: bool,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -153,6 +155,8 @@ struct PublishBody {
     version: Option<u32>,
     #[serde(default = "default_visibility")]
     visibility: Visibility,
+    #[serde(default)]
+    separate: bool,
 }
 
 fn default_visibility() -> Visibility {
@@ -253,7 +257,10 @@ async fn preview_url_handler(
         async {
             require(identity_ref(&identity), Access::Read)?;
             let link = service(&state)?
-                .preview_link(&design_id(&id)?, query.version, host(&headers))
+                .preview_link(&design_id(&id)?, query.version, LinkTarget {
+                    host: host(&headers),
+                    separate: query.separate,
+                })
                 .await
                 .map_err(|error| canvas_error(&error))?;
             Ok(json_ok(&link))
@@ -351,7 +358,10 @@ async fn publish_handler(
                     body.version,
                     body.visibility,
                     None,
-                    host(&headers),
+                    LinkTarget {
+                        host: host(&headers),
+                        separate: body.separate,
+                    },
                 )
                 .await
                 .map_err(|error| canvas_error(&error))?;

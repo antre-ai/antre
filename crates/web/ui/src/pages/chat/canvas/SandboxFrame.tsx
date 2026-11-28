@@ -1,10 +1,10 @@
 // ── Isolated iframe host ────────────────────────────────────
 //
 // The one way the web UI shows untrusted HTML (designs, MCP Apps, reply
-// artifacts): a page on the separate render origin, framed with
-// `sandbox="allow-scripts"` and nothing else, so it runs in an opaque origin
-// with no cookies, storage or access to this page. See docs/src/canvas.md
-// (including the WebKit frame-rate note).
+// artifacts): a page from the render routes (on the app port or the separate
+// render origin), framed with `sandbox="allow-scripts"` and nothing else, so
+// it runs in an opaque origin with no cookies, storage or access to this
+// page. See docs/src/canvas.md (including the WebKit frame-rate note).
 
 import type { JSX } from "preact";
 import { useLayoutEffect, useRef } from "preact/hooks";
@@ -26,9 +26,10 @@ declare global {
 const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "[::1]"]);
 
 /**
- * The URL to frame: in the desktop shell, a plain-HTTP loopback render-origin
- * URL is rewritten to the shell's scheme (`antre-render://<port>/...`), which
- * the shell proxies to that port. HTTPS links are kept as they are.
+ * The URL to frame: in the desktop shell, a plain-HTTP loopback link to the
+ * separate render origin is rewritten to the shell's scheme
+ * (`antre-render://<port>/...`), which the shell proxies to that port. Links
+ * on the app port and HTTPS links are kept as they are.
  */
 export function frameUrl(url: string): string {
 	const scheme = window.__ANTRE_SHELL__?.renderScheme;
@@ -39,6 +40,7 @@ export function frameUrl(url: string): string {
 	} catch {
 		return url;
 	}
+	if (parsed.origin === location.origin) return url;
 	if (!(parsed.protocol === "http:" && LOOPBACK_HOSTS.has(parsed.hostname) && parsed.port)) return url;
 	return `${scheme}://${parsed.port}${parsed.pathname}${parsed.search}${parsed.hash}`;
 }

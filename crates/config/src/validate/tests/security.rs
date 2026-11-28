@@ -446,3 +446,22 @@ enabled = false
         "expected security warning for TLS disabled + non-localhost"
     );
 }
+
+#[test]
+fn canvas_public_url_without_external_url_warned() {
+    let missing = |toml: &str| {
+        validate_toml_str(toml)
+            .diagnostics
+            .iter()
+            .any(|d| d.category == "missing-field" && d.path == "canvas.public_url")
+    };
+    assert!(missing(
+        "[canvas]\npublic_url = \"https://designs.example.com\"\n"
+    ));
+    assert!(!missing(
+        "[server]\nexternal_url = \"https://antre.example.com\"\n\n[canvas]\npublic_url = \"https://designs.example.com\"\n"
+    ));
+    assert!(!missing(
+        "[canvas]\nseparate_origin = \"off\"\npublic_url = \"https://designs.example.com\"\n"
+    ));
+}

@@ -6,6 +6,8 @@
 
 use axum::http::{HeaderMap, HeaderName, HeaderValue, header};
 
+use crate::render_base::RenderBase;
+
 /// Sandbox flags shared by the CSP directive and the preview `<iframe>`.
 /// No `allow-same-origin`, `allow-forms`, `allow-popups` or
 /// `allow-top-navigation`.
@@ -16,29 +18,28 @@ pub const VENDOR_PREFIX: &str = "/_vendor/";
 
 /// How a page may be framed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Framing {
-    /// Live and version previews: framed by the web UI, whose public origin
-    /// the server cannot know for sure. The signed link is the protection.
+pub enum Framing<'a> {
+    /// Public published pages: any site may embed them.
     AnyAncestor,
-    /// Published pages: top-level only.
+    /// Top-level only.
     TopLevelOnly,
-    /// Published content: only inside the render origin's own wrapper page.
-    RenderOrigin,
+    /// Only by these sources: the app's origins for private previews, the
+    /// page's own origin for published content inside its wrapper.
+    Sources(&'a str),
 }
 
 /// Inputs of a design page policy.
 #[derive(Debug, Clone)]
 pub struct CspOptions<'a> {
-    /// Origin of the render server as seen by the browser
-    /// (`http://127.0.0.1:18790`).
-    pub origin: &'a str,
-    /// Path prefix of the design's own files (`/d/<token>/`), allowed for
-    /// scripts. `None` for single-file pages.
+    /// Where the page is served from.
+    pub base: &'a RenderBase,
+    /// Path of the design's own files under `base.files` (`d/<token>/`),
+    /// allowed for scripts. `None` for single-file pages.
     pub design_path: Option<&'a str>,
     /// Extra validated `https://` origins for `script-src`.
     pub extra_script_sources: &'a [String],
     pub allow_eval: bool,
-    pub framing: Framing,
+    pub framing: Framing<'a>,
     /// `https://` origins an MCP App declared for `connect-src`.
     pub connect_sources: &'a [String],
     /// `https://` origins an MCP App declared for scripts, styles, images,
@@ -63,13 +64,15 @@ fn with_sources(base: &str, sources: &[String]) -> String {
 /// CSP of a design page on the render origin.
 #[must_use]
 pub fn design_policy(options: &CspOptions<'_>) -> String {
-    let origin = options.origin;
-    let mut scripts = vec![
-        "'unsafe-inline'".to_string(),
-        format!("{origin}{VENDOR_PREFIX}"),
-    ];
+    let base = options.base;
+    let local = if base.vendor.starts_with(&base.files) {
+        base.files.clone()
+    } else {
+        format!("{} {}", base.files, base.vendor)
+    };
+    let mut scripts = vec!["'unsafe-inline'".to_string(), base.vendor.clone()];
     if let Some(path) = options.design_path {
-        scripts.push(format!("{origin}{path}"));
+        scripts.push(format!("{}{path}", base.files));
     }
     if options.allow_eval {
         scripts.push("'unsafe-eval'".to_string());
@@ -87,7 +90,7 @@ pub fn design_policy(options: &CspOptions<'_>) -> String {
     let frame_ancestors = match options.framing {
         Framing::AnyAncestor => "*".to_string(),
         Framing::TopLevelOnly => "'none'".to_string(),
-        Framing::RenderOrigin => origin.to_string(),
+        Framing::Sources(sources) => sources.to_string(),
     };
     [
         format!("sandbox {SANDBOX_FLAGS}"),
@@ -95,19 +98,19 @@ pub fn design_policy(options: &CspOptions<'_>) -> String {
         format!("script-src {}", scripts.join(" ")),
         format!(
             "style-src {}",
-            with_sources(&format!("'unsafe-inline' {origin}"), resources)
+            with_sources(&format!("'unsafe-inline' {local}"), resources)
         ),
         format!(
             "img-src {}",
-            with_sources(&format!("{origin} data: blob:"), resources)
+            with_sources(&format!("{local} data: blob:"), resources)
         ),
         format!(
             "font-src {}",
-            with_sources(&format!("{origin} data:"), resources)
+            with_sources(&format!("{local} data:"), resources)
         ),
         format!(
             "media-src {}",
-            with_sources(&format!("{origin} data: blob:"), resources)
+            with_sources(&format!("{local} data: blob:"), resources)
         ),
         format!("connect-src {connect}"),
         "worker-src 'none'".to_string(),
@@ -198,13 +201,7 @@ pub fn request_origin(
     if let Some(url) = public_url.filter(|url| antre_config::schema::is_http_origin(url)) {
         return Some(url.trim_end_matches('/').to_string());
     }
-    let host = host?.trim();
-    let valid = !host.is_empty()
-        && host.len() <= 255
-        && host.bytes().all(|byte| {
-            byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'-' | b':' | b'[' | b']')
-        });
-    valid.then(|| format!("{scheme}://{host}"))
+    crate::render_base::valid_host(host?).map(|host| format!("{scheme}://{host}"))
 }
 
 /// URL scheme the desktop shell serves the render origin under (it proxies
@@ -232,10 +229,15 @@ mod tests {
         policy.split(';').map(|d| d.trim().to_string()).collect()
     }
 
+    fn separate() -> &'static RenderBase {
+        static BASE: std::sync::OnceLock<RenderBase> = std::sync::OnceLock::new();
+        BASE.get_or_init(|| RenderBase::separate("http://127.0.0.1:18790"))
+    }
+
     fn options<'a>(extra: &'a [String]) -> CspOptions<'a> {
         CspOptions {
-            origin: "http://127.0.0.1:18790",
-            design_path: Some("/d/tok/"),
+            base: separate(),
+            design_path: Some("d/tok/"),
             extra_script_sources: extra,
             allow_eval: false,
             framing: Framing::AnyAncestor,
@@ -292,7 +294,7 @@ mod tests {
             "worker-src 'none'",
             "frame-src 'none'",
             "frame-ancestors *",
-            "img-src http://127.0.0.1:18790 data: blob:",
+            "img-src http://127.0.0.1:18790/ data: blob:",
         ] {
             assert!(
                 parts.iter().any(|p| p == required),
@@ -388,10 +390,33 @@ mod tests {
     }
 
     #[test]
-    fn render_origin_framing_names_the_origin() {
+    fn framing_sources_are_listed() {
         let mut opts = options(&[]);
-        opts.framing = Framing::RenderOrigin;
+        opts.framing = Framing::Sources("http://127.0.0.1:18790");
         assert!(design_policy(&opts).contains("frame-ancestors http://127.0.0.1:18790"));
+    }
+
+    #[test]
+    fn app_port_pages_load_only_render_and_vendor_paths() {
+        let base = RenderBase::app_port("antre.example.com").unwrap();
+        let mut opts = options(&[]);
+        opts.base = &base;
+        let policy = design_policy(&opts);
+        let parts = directives(&policy);
+        assert!(parts.contains(
+            &"script-src 'unsafe-inline' antre.example.com/_vendor/ antre.example.com/_render/d/tok/"
+                .to_string()
+        ));
+        assert!(
+            parts.contains(
+                &"img-src antre.example.com/_render/ antre.example.com/_vendor/ data: blob:"
+                    .to_string()
+            )
+        );
+        assert!(
+            !policy.contains("'self'"),
+            "no source covering /api: {policy}"
+        );
     }
 
     #[test]

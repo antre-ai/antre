@@ -188,8 +188,14 @@ sw.addEventListener("fetch", (event: FetchEvent) => {
 		return;
 	}
 
-	// API requests - network only (no caching)
-	if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/ws/")) {
+	// API requests and canvas render pages - network only (no caching, and a
+	// failed preview must never fall back to the cached app shell)
+	if (
+		url.pathname.startsWith("/api/") ||
+		url.pathname.startsWith("/ws/") ||
+		url.pathname.startsWith("/_render/") ||
+		url.pathname.startsWith("/_vendor/")
+	) {
 		return;
 	}
 

@@ -5,8 +5,8 @@ use std::sync::Arc;
 
 use {
     antre_canvas::{
-        ArtifactFilter, CanvasService, DesignFilter, DesignId, FrameKind, FrameNetwork, NewComment,
-        StageFrame, Visibility,
+        ArtifactFilter, CanvasService, DesignFilter, DesignId, FrameKind, FrameNetwork, LinkTarget,
+        NewComment, StageFrame, Visibility,
     },
     antre_protocol::{ErrorShape, error_codes},
     serde::{Deserialize, de::DeserializeOwned},
@@ -76,6 +76,9 @@ struct DesignParams {
     limit: Option<u32>,
     #[serde(default)]
     host: Option<String>,
+    /// The client reached the separate render origin.
+    #[serde(default)]
+    separate: bool,
 }
 
 #[derive(Deserialize)]
@@ -104,6 +107,9 @@ struct PublishParams {
     visibility: Visibility,
     #[serde(default)]
     host: Option<String>,
+    /// The client reached the separate render origin.
+    #[serde(default)]
+    separate: bool,
 }
 
 fn default_visibility() -> Visibility {
@@ -139,6 +145,9 @@ struct StageParams {
     network: FrameNetwork,
     #[serde(default)]
     host: Option<String>,
+    /// The client reached the separate render origin.
+    #[serde(default)]
+    separate: bool,
 }
 
 #[derive(Deserialize)]
@@ -264,11 +273,10 @@ pub(super) fn register(reg: &mut MethodRegistry) {
                 let service = service(&ctx)?;
                 let params: DesignParams = params(&ctx)?;
                 let link = service
-                    .preview_link(
-                        &design_id(&params.design_id)?,
-                        params.version,
-                        params.host.as_deref(),
-                    )
+                    .preview_link(&design_id(&params.design_id)?, params.version, LinkTarget {
+                        host: params.host.as_deref(),
+                        separate: params.separate,
+                    })
                     .await
                     .map_err(|error| error_shape(&error))?;
                 to_value(&link)
@@ -336,7 +344,10 @@ pub(super) fn register(reg: &mut MethodRegistry) {
                         params.version,
                         params.visibility,
                         None,
-                        params.host.as_deref(),
+                        LinkTarget {
+                            host: params.host.as_deref(),
+                            separate: params.separate,
+                        },
                     )
                     .await
                     .map_err(|error| error_shape(&error))?;
@@ -383,7 +394,10 @@ pub(super) fn register(reg: &mut MethodRegistry) {
                             html: params.html,
                             network: params.network,
                         },
-                        params.host.as_deref(),
+                        LinkTarget {
+                            host: params.host.as_deref(),
+                            separate: params.separate,
+                        },
                     )
                     .map_err(|error| error_shape(&error))?;
                 to_value(&link)
