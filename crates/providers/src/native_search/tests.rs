@@ -228,7 +228,7 @@ fn provider_keys_are_reused() {
     providers
         .providers
         .insert("anthropic".into(), ProviderEntry {
-            api_key: Some(Secret::new("sk-ant".into())),
+            api_key: Some(SecretString::from("sk-ant")),
             ..ProviderEntry::default()
         });
     let none = NativeSearchConfig::default();

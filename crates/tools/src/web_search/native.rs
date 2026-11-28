@@ -7,7 +7,7 @@ use std::{collections::HashMap, time::Duration};
 use {
     antre_config::schema::{ProvidersConfig, WebSearchConfig},
     antre_providers::native_search::{NativeSearch, NativeSearchApi},
-    secrecy::{ExposeSecret, Secret},
+    secrecy::{ExposeSecret, SecretString},
     tracing::warn,
 };
 
@@ -19,14 +19,14 @@ pub(super) fn backend(
     config: &WebSearchConfig,
     providers: &ProvidersConfig,
     env_overrides: &HashMap<String, String>,
-) -> Option<(NativeSearch, Secret<String>)> {
+) -> Option<(NativeSearch, SecretString)> {
     let backend = NativeSearch::from_config(api, providers, &config.native, env_overrides);
     let api_key = config
         .api_key
         .clone()
         .filter(|key| !key.expose_secret().trim().is_empty())
         .or_else(|| backend.provider_api_key(providers, env_overrides))
-        .unwrap_or_else(|| Secret::new(String::new()));
+        .unwrap_or_else(|| SecretString::from(String::new()));
     if api_key.expose_secret().is_empty() && !config.duckduckgo_fallback {
         warn!(
             provider = api.provider(),
@@ -86,7 +86,7 @@ mod tests {
     fn providers_with_key(provider: &str, key: &str) -> ProvidersConfig {
         let mut providers = ProvidersConfig::default();
         providers.providers.insert(provider.into(), ProviderEntry {
-            api_key: Some(Secret::new(key.into())),
+            api_key: Some(SecretString::from(key)),
             ..ProviderEntry::default()
         });
         providers
@@ -138,7 +138,7 @@ mod tests {
             .create_async()
             .await;
         let config = WebSearchConfig {
-            api_key: Some(Secret::new("g-search".into())),
+            api_key: Some(SecretString::from("g-search")),
             ..gemini_config(&server.url())
         };
         let tool = WebSearchTool::from_config_with_providers(

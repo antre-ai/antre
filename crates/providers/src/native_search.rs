@@ -7,7 +7,7 @@ use std::{collections::HashMap, time::Duration};
 
 use {
     antre_config::schema::{NativeSearchConfig, ProvidersConfig, SearchProvider},
-    secrecy::Secret,
+    secrecy::SecretString,
     serde::Serialize,
 };
 
@@ -177,14 +177,14 @@ impl NativeSearch {
         &self,
         providers: &ProvidersConfig,
         env_overrides: &HashMap<String, String>,
-    ) -> Option<Secret<String>> {
+    ) -> Option<SecretString> {
         let [first, rest @ ..] = self.api.env_keys() else {
             return None;
         };
         resolve_api_key(providers, self.api.provider(), first, env_overrides).or_else(|| {
             rest.iter()
                 .find_map(|key| env_value(env_overrides, key))
-                .map(Secret::new)
+                .map(SecretString::from)
         })
     }
 

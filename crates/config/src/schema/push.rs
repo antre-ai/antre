@@ -2,7 +2,7 @@
 
 use {
     super::{deserialize_option_secret, serialize_option_secret},
-    secrecy::Secret,
+    secrecy::SecretString,
     serde::{Deserialize, Serialize},
 };
 
@@ -31,7 +31,7 @@ pub struct PushRelayConfig {
         serialize_with = "serialize_option_secret",
         deserialize_with = "deserialize_option_secret"
     )]
-    pub registration_key: Option<Secret<String>>,
+    pub registration_key: Option<SecretString>,
 }
 
 #[cfg(test)]
@@ -54,7 +54,7 @@ mod tests {
                 .relay
                 .registration_key
                 .as_ref()
-                .map(|key| key.expose_secret().as_str()),
+                .map(|key| key.expose_secret()),
             Some("invite")
         );
         assert!(!format!("{parsed:?}").contains("invite"));

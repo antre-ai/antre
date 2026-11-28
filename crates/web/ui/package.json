@@ -19,7 +19,7 @@
   },
   "dependencies": {
     "@preact/signals": "^2.11.4",
-    "i18next": "^27.2.2",
+    "i18next": "^27.2.3",
     "katex": "0.19.1",
     "luxon": "^3.7.2",
     "marked": "^18.2.1",

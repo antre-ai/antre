@@ -10,7 +10,7 @@ use {
     antre_push_protocol::DeviceKeys,
     anyhow::{Context, Result},
     base64::Engine,
-    hmac::{Hmac, Mac},
+    hmac::{Hmac, KeyInit, Mac},
     sha2::Sha256,
 };
 

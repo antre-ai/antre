@@ -10,7 +10,7 @@ use {
         relay::{PUSH_PATH, REGISTER_PATH},
     },
     anyhow::{Context, Result},
-    secrecy::{ExposeSecret, Secret},
+    secrecy::{ExposeSecret, SecretString},
     serde::{Deserialize, Serialize},
     std::{fmt, time::Duration},
     tracing::{debug, info, warn},
@@ -22,7 +22,7 @@ const RELAY_TIMEOUT: Duration = Duration::from_secs(10);
 #[derive(Clone)]
 pub struct RelaySettings {
     pub url: String,
-    pub registration_key: Option<Secret<String>>,
+    pub registration_key: Option<SecretString>,
 }
 
 impl fmt::Debug for RelaySettings {
@@ -85,7 +85,7 @@ enum PostOutcome {
 pub(super) struct RelayClient {
     http: reqwest::Client,
     url: String,
-    registration_key: Option<Secret<String>>,
+    registration_key: Option<SecretString>,
     /// Token in use, loaded from the store on first need.
     credentials: tokio::sync::Mutex<Option<RelayCredentials>>,
 }
@@ -109,7 +109,7 @@ impl RelayClient {
             registration_key: self
                 .registration_key
                 .as_ref()
-                .map(|key| key.expose_secret().clone()),
+                .map(|key| key.expose_secret().to_owned()),
         };
         let response = self
             .http
@@ -238,7 +238,7 @@ mod tests {
         config.url = Some("  ".into());
         assert!(RelaySettings::from_config(&config).is_none());
         config.url = Some("https://push.example.org/".into());
-        config.registration_key = Some(Secret::new("invite".into()));
+        config.registration_key = Some(SecretString::from("invite"));
         let settings = RelaySettings::from_config(&config).unwrap();
         assert_eq!(settings.url, "https://push.example.org/");
         assert!(!format!("{settings:?}").contains("invite"));
