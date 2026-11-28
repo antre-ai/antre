@@ -57,7 +57,7 @@ pub async fn handle_voicecall(action: VoiceCallAction) -> Result<()> {
             host,
             api_key,
         } => {
-            let result = gateway_rpc(
+            let result = crate::gateway_client::rpc(
                 &host,
                 api_key.as_deref(),
                 "voicecall.initiate",
@@ -89,7 +89,7 @@ pub async fn handle_voicecall(action: VoiceCallAction) -> Result<()> {
             host,
             api_key,
         } => {
-            let result = gateway_rpc(
+            let result = crate::gateway_client::rpc(
                 &host,
                 api_key.as_deref(),
                 "voicecall.status",
@@ -127,7 +127,7 @@ pub async fn handle_voicecall(action: VoiceCallAction) -> Result<()> {
             host,
             api_key,
         } => {
-            let result = gateway_rpc(
+            let result = crate::gateway_client::rpc(
                 &host,
                 api_key.as_deref(),
                 "voicecall.end",
@@ -147,46 +147,4 @@ pub async fn handle_voicecall(action: VoiceCallAction) -> Result<()> {
             Ok(())
         },
     }
-}
-
-async fn gateway_rpc(
-    host: &str,
-    api_key: Option<&str>,
-    method: &str,
-    params: serde_json::Value,
-) -> Result<serde_json::Value> {
-    let url = format!("{}/api/rpc", host.trim_end_matches('/'));
-    let body = serde_json::json!({
-        "method": method,
-        "params": params,
-    });
-
-    let client = reqwest::Client::new();
-    let mut req = client.post(&url).json(&body);
-    if let Some(key) = api_key {
-        req = req.header("Authorization", format!("Bearer {key}"));
-    }
-
-    let resp = req
-        .send()
-        .await
-        .map_err(|e| anyhow::anyhow!("cannot reach gateway at {host}: {e}"))?;
-
-    if !resp.status().is_success() {
-        let status = resp.status();
-        let body = resp.text().await.unwrap_or_default();
-        anyhow::bail!("gateway returned {status}: {body}");
-    }
-
-    let result: serde_json::Value = resp.json().await?;
-    if result.get("ok").and_then(|value| value.as_bool()) == Some(false) {
-        let message = result
-            .get("error")
-            .and_then(|error| error.get("message"))
-            .and_then(|value| value.as_str())
-            .unwrap_or("unknown RPC error");
-        anyhow::bail!("RPC error: {message}");
-    }
-
-    Ok(result.get("payload").cloned().unwrap_or(result))
 }

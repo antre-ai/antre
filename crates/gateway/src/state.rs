@@ -409,8 +409,10 @@ pub struct GatewayState {
     pub version: String,
     /// Hostname for HelloOk.
     pub hostname: String,
-    /// Loaded configuration snapshot for read-mostly request helpers.
-    pub config: antre_config::schema::AntreConfig,
+    /// Current configuration. Replaced when the file changes; readers take a
+    /// snapshot with [`GatewayState::config`], so a run keeps the values it
+    /// started with.
+    config: std::sync::RwLock<Arc<antre_config::schema::AntreConfig>>,
     /// Auth configuration.
     pub auth: ResolvedAuth,
     /// Domain services.
@@ -545,6 +547,21 @@ pub struct GatewayState {
 }
 
 impl GatewayState {
+    /// Snapshot of the current configuration.
+    #[must_use]
+    pub fn config(&self) -> Arc<antre_config::schema::AntreConfig> {
+        Arc::clone(&self.config.read().unwrap_or_else(|e| e.into_inner()))
+    }
+
+    /// Swap in a new configuration; returns the previous one.
+    pub fn replace_config(
+        &self,
+        config: antre_config::schema::AntreConfig,
+    ) -> Arc<antre_config::schema::AntreConfig> {
+        let mut guard = self.config.write().unwrap_or_else(|e| e.into_inner());
+        std::mem::replace(&mut *guard, Arc::new(config))
+    }
+
     pub fn new(auth: ResolvedAuth, services: GatewayServices) -> Arc<Self> {
         Self::with_options(
             auth,
@@ -606,7 +623,7 @@ impl GatewayState {
         Arc::new(Self {
             version: antre_config::VERSION.to_string(),
             hostname,
-            config,
+            config: std::sync::RwLock::new(Arc::new(config)),
             auth,
             services,
             credential_store,

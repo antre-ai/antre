@@ -29,6 +29,7 @@ pub mod channel_webhook_middleware;
 pub mod channel_webhook_rate_limit;
 pub mod chat;
 pub mod chat_error;
+pub mod config_reload;
 #[cfg(feature = "connectors")]
 pub mod connector_agent_tools;
 #[cfg(feature = "connectors")]
@@ -79,6 +80,7 @@ pub mod trace_link_store;
 pub mod tts_phrases;
 pub mod update_check;
 pub mod updater;
+pub mod usage;
 #[cfg(feature = "vault")]
 pub mod vault_lifecycle;
 pub mod voice;

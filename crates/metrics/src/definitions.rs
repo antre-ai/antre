@@ -300,24 +300,6 @@ pub mod system {
     pub const CONNECTED_CLIENTS: &str = "antre_connected_clients";
 }
 
-/// Auto-reply pipeline metrics
-pub mod auto_reply {
-    /// Total messages received for processing
-    pub const MESSAGES_RECEIVED_TOTAL: &str = "antre_auto_reply_messages_received_total";
-    /// Message processing duration in seconds
-    pub const PROCESSING_DURATION_SECONDS: &str = "antre_auto_reply_processing_duration_seconds";
-    /// Queue size by mode (per_message, batch, debounce)
-    pub const QUEUE_SIZE: &str = "antre_auto_reply_queue_size";
-    /// Messages dropped due to policy
-    pub const MESSAGES_DROPPED_TOTAL: &str = "antre_auto_reply_messages_dropped_total";
-    /// Directive parse errors
-    pub const DIRECTIVE_PARSE_ERRORS_TOTAL: &str = "antre_auto_reply_directive_parse_errors_total";
-    /// Response chunk operations
-    pub const CHUNK_OPERATIONS_TOTAL: &str = "antre_auto_reply_chunk_operations_total";
-    /// Delivery failures by channel type
-    pub const DELIVERY_FAILURES_TOTAL: &str = "antre_auto_reply_delivery_failures_total";
-}
-
 /// Browser automation metrics
 pub mod browser {
     /// Active browser instances
@@ -514,20 +496,6 @@ pub mod external_agents {
     /// Session shutdown failures
     pub const SESSION_SHUTDOWN_ERRORS_TOTAL: &str =
         "antre_external_agents_session_shutdown_errors_total";
-}
-
-/// Routing metrics
-pub mod routing {
-    /// Route resolutions by binding level
-    pub const RESOLUTIONS_TOTAL: &str = "antre_routing_resolutions_total";
-    /// Resolution duration in seconds
-    pub const RESOLUTION_DURATION_SECONDS: &str = "antre_routing_resolution_duration_seconds";
-    /// Resolution errors by type
-    pub const RESOLUTION_ERRORS_TOTAL: &str = "antre_routing_resolution_errors_total";
-    /// Fallback to default agent
-    pub const FALLBACK_TO_DEFAULT_TOTAL: &str = "antre_routing_fallback_to_default_total";
-    /// Session key generations
-    pub const SESSION_KEY_GENERATIONS_TOTAL: &str = "antre_routing_session_key_generations_total";
 }
 
 /// Skills metrics

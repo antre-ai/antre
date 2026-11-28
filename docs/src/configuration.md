@@ -53,6 +53,61 @@ implementation. Antre regenerates `defaults.toml` from those built-in defaults
 on startup, while `antre.toml` should contain only values you intentionally
 override.
 
+### From the command line
+
+| Command | What it does |
+|---------|--------------|
+| `antre config check` | Validate the file (`--verbose` adds informational notes) |
+| `antre config get [path]` | Print a setting by dotted path (`server.port`), or the whole effective config |
+| `antre config set <path> <value>` | Set one setting, keeping comments. The value is read as TOML (`8080`, `true`, `["a"]`); anything else is stored as a string. The change is refused if it makes the config invalid |
+| `antre config edit` | Open the file in `$VISUAL` or `$EDITOR`, then validate it |
+| `antre config migrate [--dry-run]` | Bring the file up to the current `config_version` |
+| `antre config compact` | Strip values equal to the built-in defaults |
+
+## Applying Changes
+
+Saving `antre.toml` (from the web UI, `antre config set` or any editor)
+applies the change without a restart wherever that is safe. Antre watches the
+file, reloads it, and compares it with the running config:
+
+- **Applied right away**: settings read when they are used. Chat and agent
+  settings (`chat`, `agents`, `modes`), identity and user profile, voice and
+  phone, the agent loop limits and tool policy under `tools`
+  (`tools.policy`, `tools.agent_max_iterations`, `tools.max_tool_result_bytes`…),
+  prompt memory options (`memory.style`, `memory.citations`…), bundled skill
+  toggles and `mcp.request_timeout_secs`. The next chat turn or tool call uses
+  the new value.
+- **Restart required**: settings captured at startup, such as listeners
+  (`server.port`, `server.bind`, `tls`), authentication, providers, channels,
+  MCP servers, the sandbox, memory backends, hooks, mods and metrics. The web
+  UI save message lists them; the gateway logs them as a warning.
+
+A run in progress is never interrupted: it keeps the config it started with
+and the change applies to the next one. Any setting not known to apply live is
+reported as needing a restart, so "applied" always means applied.
+
+Clients are told about each reload through the `config.reloaded` event, with
+`applied` and `restartRequired` lists. The `config.reload` RPC (admin) reloads
+on demand and returns the same lists, for builds without the file watcher.
+
+## Config Versions and Migrations
+
+`antre.toml` starts with `config_version`. When a release changes the shape
+of the config, it adds a migration step and bumps the version. On startup,
+Antre runs the steps the file is missing, in order:
+
+1. It copies the file to `antre.toml.v<old version>.bak`.
+2. It edits the file in place, keeping your comments and layout.
+3. It logs each change.
+
+A file without `config_version` predates versioning and counts as version 0.
+A file with a higher version than the running build knows (written by a newer
+Antre) is left untouched, and `antre config check` warns about it.
+
+| Version | Change |
+|---------|--------|
+| 1 | `memory.embedding_provider`, `embedding_base_url`, `embedding_model` and `embedding_api_key` become `memory.provider`, `base_url`, `model` and `api_key`; `memory.embedding_dimensions` is removed |
+
 ## Agent-Readable Docs
 
 Antre packages the documentation as local markdown files when the install

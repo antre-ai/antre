@@ -929,7 +929,7 @@ pub(in crate::channel_events) async fn handle_update(
     };
 
     let releases_url = crate::update_check::resolve_releases_url(
-        state.config.server.update_releases_url.as_deref(),
+        state.config().server.update_releases_url.as_deref(),
     );
 
     let client = reqwest::Client::builder()

@@ -1,10 +1,5 @@
 use super::*;
 
-/// Convenience wrapper matching the old stub signature.
-pub async fn run_agent(_agent_id: &str, _session_key: &str, _message: &str) -> Result<String> {
-    bail!("run_agent requires a configured provider and tool registry; use run_agent_loop instead")
-}
-
 /// Streaming variant of the agent loop.
 ///
 /// Unlike `run_agent_loop_with_context`, this function uses streaming to send

@@ -14,12 +14,6 @@ const DEFAULT_OAUTH_SCOPE: &str = "https://api.botframework.com/.default";
 
 #[derive(Subcommand)]
 pub enum ChannelAction {
-    /// Show channel status (not yet implemented in CLI).
-    Status,
-    /// Log in a channel provider (not yet implemented in CLI).
-    Login,
-    /// Log out a channel provider (not yet implemented in CLI).
-    Logout,
     /// Microsoft Teams channel helpers.
     Teams {
         #[command(subcommand)]
@@ -73,10 +67,6 @@ pub struct TeamsBootstrapArgs {
 
 pub async fn handle_channels(action: ChannelAction) -> Result<()> {
     match action {
-        ChannelAction::Status | ChannelAction::Login | ChannelAction::Logout => {
-            eprintln!("not yet implemented");
-            Ok(())
-        },
         ChannelAction::Teams { action } => handle_teams(action),
     }
 }

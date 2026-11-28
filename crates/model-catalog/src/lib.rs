@@ -25,5 +25,6 @@ pub use {
     static_models::{CatalogMode, ModelEntry},
     types::{
         Cost, Modality, ModelKind, ModelSpec, ModelStatus, RateLimitTz, Reasoning, ReasoningLevel,
+        TokenCounts,
     },
 };

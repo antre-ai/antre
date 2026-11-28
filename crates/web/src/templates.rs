@@ -385,8 +385,8 @@ pub(crate) async fn build_nav_counts(gw: &GatewayState) -> NavCounts {
 fn voice_status(gw: &GatewayState) -> (bool, bool, bool) {
     (
         true,
-        gw.config.voice.stt.enabled,
-        gw.config.voice.tts.enabled,
+        gw.config().voice.stt.enabled,
+        gw.config().voice.tts.enabled,
     )
 }
 
@@ -566,9 +566,9 @@ pub(crate) async fn build_gon_data(gw: &GatewayState) -> GonData {
         tts_enabled,
         graphql_enabled: cfg!(feature = "graphql"),
         connectors_enabled: cfg!(feature = "connectors"),
-        terminal_enabled: gw.config.server.is_terminal_enabled(),
-        rpc_timeout_ms: gw.config.server.rpc_timeout_ms,
-        reasoning_default: gw.config.chat.reasoning_default,
+        terminal_enabled: gw.config().server.is_terminal_enabled(),
+        rpc_timeout_ms: gw.config().server.rpc_timeout_ms,
+        reasoning_default: gw.config().chat.reasoning_default,
         git_branch: tokio::task::spawn_blocking(detect_git_branch)
             .await
             .ok()

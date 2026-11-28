@@ -67,7 +67,7 @@ Top-level query fields include:
 - `tts`, `stt`, `voice`
 - `skills`, `models`, `providers`, `mcp`
 - `usage`, `execApprovals`, `projects`, `memory`, `hooks`, `agents`
-- `voicewake`, `device`
+- `device`
 
 Top-level mutation fields follow the same namespace pattern (for example:
 `chat.send`, `config.set`, `cron.add`, `providers.oauthStart`, `mcp.reauth`).

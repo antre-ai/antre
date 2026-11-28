@@ -1,7 +1,7 @@
 use std::{borrow::Cow, fmt::Write, sync::Arc};
 
 use {
-    anyhow::{Result, bail},
+    anyhow::Result,
     tracing::{debug, info, trace, warn},
 };
 

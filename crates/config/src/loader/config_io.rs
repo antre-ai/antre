@@ -91,6 +91,9 @@ pub fn initialize_config() {
     {
         warn!(path = %path.display(), error = %e, "deprecated config format still in use: converting it to TOML failed");
     }
+    if let Some(path) = find_config_file().filter(|path| is_toml(path)) {
+        crate::migrate::migrate_on_startup(&path);
+    }
 
     // Refresh Antre-managed defaults.toml.
     if let Some(dir) = config_dir()

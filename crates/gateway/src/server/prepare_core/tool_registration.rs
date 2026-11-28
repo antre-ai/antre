@@ -4,7 +4,7 @@ pub(super) async fn register_voice_call_tool(
     state: &crate::state::GatewayState,
 ) {
     let webhook_base = state
-        .config
+        .config()
         .server
         .effective_external_url()
         .unwrap_or_default();

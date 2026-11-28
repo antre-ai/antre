@@ -10,21 +10,6 @@ use std::{path::PathBuf, sync::Arc};
 use tracing::info;
 
 pub(super) fn register(reg: &mut MethodRegistry) {
-    // Update
-    reg.register(
-        "update.run",
-        Box::new(|ctx| {
-            Box::pin(async move {
-                ctx.state
-                    .services
-                    .update
-                    .run(ctx.params.clone())
-                    .await
-                    .map_err(ErrorShape::from)
-            })
-        }),
-    );
-
     // Onboarding / Wizard
     reg.register(
         "wizard.start",
@@ -73,34 +58,6 @@ pub(super) fn register(reg: &mut MethodRegistry) {
                     .services
                     .onboarding
                     .wizard_status()
-                    .await
-                    .map_err(ErrorShape::from)
-            })
-        }),
-    );
-
-    // Web login
-    reg.register(
-        "web.login.start",
-        Box::new(|ctx| {
-            Box::pin(async move {
-                ctx.state
-                    .services
-                    .web_login
-                    .start(ctx.params.clone())
-                    .await
-                    .map_err(ErrorShape::from)
-            })
-        }),
-    );
-    reg.register(
-        "web.login.wait",
-        Box::new(|ctx| {
-            Box::pin(async move {
-                ctx.state
-                    .services
-                    .web_login
-                    .wait(ctx.params.clone())
                     .await
                     .map_err(ErrorShape::from)
             })

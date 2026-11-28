@@ -11,6 +11,28 @@ import { showToast } from "../../ui";
 import type { RpcResponse } from "./_shared";
 import { rerender } from "./_shared";
 
+interface ConfigSaveResponse {
+	ok?: boolean;
+	error?: string;
+	restart_required?: boolean;
+	restart_paths?: string[];
+	applied_paths?: string[];
+}
+
+export function configSavedMessage(d: ConfigSaveResponse): string {
+	const restart = d.restart_paths ?? [];
+	if (d.restart_required && restart.length > 0) {
+		return `Configuration saved. Restart required for: ${restart.join(", ")}. Everything else is already applied.`;
+	}
+	if (d.restart_required) {
+		return "Configuration saved. Restart required for changes to take effect.";
+	}
+	if ((d.applied_paths ?? []).length > 0) {
+		return "Configuration saved and applied. No restart needed.";
+	}
+	return "Configuration saved. Nothing changed.";
+}
+
 export function GraphqlSection(): VNode {
 	const [loadingConfig, setLoadingConfig] = useState(true);
 	const [enabled, setEnabled] = useState(false);
@@ -275,10 +297,10 @@ export function ConfigSection(): VNode {
 			body: JSON.stringify({ toml }),
 		})
 			.then((r) => r.json().catch(() => ({ error: "Invalid JSON response" })))
-			.then((d: { ok?: boolean; error?: string }) => {
+			.then((d: ConfigSaveResponse) => {
 				setSaving(false);
 				if (d.ok) {
-					setMsg("Configuration saved. Restart required for changes to take effect.");
+					setMsg(configSavedMessage(d));
 				} else {
 					setErr(d.error || "Failed to save");
 				}

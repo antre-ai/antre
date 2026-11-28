@@ -108,12 +108,12 @@ Current Rust workspace: ~270K LoC across 59 crates. The table below groups the m
 | Memory and context | `antre-memory`, `antre-qmd`, `antre-code-index`, `antre-projects` | 11.7K |
 | Voice and browser | `antre-voice`, `antre-browser` | 9.2K |
 | Auth and security | `antre-auth`, `antre-oauth`, `antre-vault`, `antre-secret-store`, `antre-network-filter`, `antre-tls` | 8.5K |
-| Scheduling and automation | `antre-cron`, `antre-caldav`, `antre-auto-reply` | 4.7K |
+| Scheduling and automation | `antre-cron`, `antre-caldav` | 4.7K |
 | Setup and import | `antre-provider-setup`, `antre-openclaw-import`, `antre-onboarding` | 11.7K |
 | Native and node hosts | `antre-node-host`, `antre-courier` | 5.7K |
 | WASM tools | `antre-wasm-precompile`, `antre-wasm-calc`, `antre-wasm-web-fetch`, `antre-wasm-web-search` | 1.4K |
 | Mods | `antre-mods` | 5.7K |
-| Supporting crates | `antre-media`, `antre-metrics`, `antre-tailscale`, `antre-routing`, `antre-canvas`, `benchmarks` | 2.1K |
+| Supporting crates | `antre-media`, `antre-metrics`, `antre-tailscale`, `antre-canvas`, `benchmarks` | 2.1K |
 
 Use `--no-default-features --features lightweight` for constrained devices (Raspberry Pi, etc.).
 

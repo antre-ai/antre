@@ -1289,7 +1289,7 @@ WORKDIR /home/sandbox\n",
 
 pub async fn api_list_containers_handler(State(state): State<AppState>) -> impl IntoResponse {
     let prefixes = managed_container_prefixes(
-        &state.gateway.config,
+        &state.gateway.config(),
         state.gateway.sandbox_router.as_deref(),
     );
     match antre_tools::sandbox::list_running_containers_for_prefixes(&prefixes).await {
@@ -1307,7 +1307,7 @@ pub async fn api_stop_container_handler(
     Path(name): Path<String>,
 ) -> impl IntoResponse {
     if !managed_container_name(
-        &state.gateway.config,
+        &state.gateway.config(),
         state.gateway.sandbox_router.as_deref(),
         &name,
     ) {
@@ -1332,7 +1332,7 @@ pub async fn api_remove_container_handler(
     Path(name): Path<String>,
 ) -> impl IntoResponse {
     if !managed_container_name(
-        &state.gateway.config,
+        &state.gateway.config(),
         state.gateway.sandbox_router.as_deref(),
         &name,
     ) {
@@ -1355,7 +1355,7 @@ pub async fn api_remove_container_handler(
 pub async fn api_clean_all_containers_handler(State(state): State<AppState>) -> impl IntoResponse {
     let mut removed = 0usize;
     for prefix in managed_container_prefixes(
-        &state.gateway.config,
+        &state.gateway.config(),
         state.gateway.sandbox_router.as_deref(),
     ) {
         match antre_tools::sandbox::clean_all_containers(&prefix).await {

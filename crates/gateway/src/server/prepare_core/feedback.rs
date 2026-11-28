@@ -19,8 +19,8 @@ pub(super) fn install_feedback(state: &Arc<GatewayState>, db_pool: &SqlitePool) 
     );
     state.feedback.apply(
         links,
-        &state.config.instrumentation.feedback,
-        Some(state.config.instrumentation.environment.clone()),
+        &state.config().instrumentation.feedback,
+        Some(state.config().instrumentation.environment.clone()),
     );
 
     // Links accumulate one row per delivered reply; drop the ones too old

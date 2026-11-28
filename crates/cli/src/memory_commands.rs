@@ -1,52 +1,5 @@
 use clap::Subcommand;
 
-/// Call a gateway RPC method via the `/api/rpc` HTTP endpoint.
-///
-/// Used as a fallback when the zvec collection is locked by the running
-/// gateway and cannot be opened directly by the CLI.
-async fn gateway_rpc(method: &str, params: serde_json::Value) -> anyhow::Result<serde_json::Value> {
-    let config = antre_config::discover_and_load();
-    let port = config.server.port;
-    if port == 0 {
-        anyhow::bail!("gateway port not configured (server.port is 0)");
-    }
-    let url = format!("http://127.0.0.1:{port}/api/rpc");
-    let body = serde_json::json!({ "method": method, "params": params });
-
-    let client = reqwest::Client::builder()
-        .timeout(std::time::Duration::from_secs(15))
-        .build()
-        .map_err(|e| anyhow::anyhow!("failed to build HTTP client: {e}"))?;
-    let resp = client
-        .post(&url)
-        .json(&body)
-        .send()
-        .await
-        .map_err(|e| anyhow::anyhow!("cannot reach gateway at {url}: {e}"))?;
-
-    if resp.status() == reqwest::StatusCode::UNAUTHORIZED {
-        anyhow::bail!(
-            "gateway requires authentication. \
-             Set [auth] disabled = true in antre.toml, or use the web UI."
-        );
-    }
-    if !resp.status().is_success() {
-        let status = resp.status();
-        let body = resp.text().await.unwrap_or_default();
-        anyhow::bail!("gateway returned {status}: {body}");
-    }
-
-    let result: serde_json::Value = resp.json().await?;
-    if let Some(err) = result.get("error") {
-        let msg = err
-            .get("message")
-            .and_then(|v| v.as_str())
-            .unwrap_or("unknown error");
-        anyhow::bail!("RPC error: {msg}");
-    }
-    Ok(result.get("payload").cloned().unwrap_or(result))
-}
-
 #[derive(Subcommand)]
 pub enum MemoryAction {
     /// Search memories using keyword (FTS5) search.
@@ -328,11 +281,12 @@ async fn search_memory(query: &str, limit: usize, json: bool) -> anyhow::Result<
 }
 
 async fn search_via_rpc(query: &str, limit: usize, json: bool) -> anyhow::Result<()> {
-    let payload = gateway_rpc(
-        "memory.search",
-        serde_json::json!({ "query": query, "limit": limit }),
-    )
-    .await?;
+    let payload = crate::gateway_client::GatewayArgs::default()
+        .rpc(
+            "memory.search",
+            serde_json::json!({ "query": query, "limit": limit }),
+        )
+        .await?;
 
     if let Some(err) = payload.get("error").and_then(|v| v.as_str())
         && !err.is_empty()

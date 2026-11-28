@@ -281,7 +281,7 @@ struct WorkspacePromptFileStatusResponse {
 
 #[cfg(feature = "agent")]
 fn workspace_file_limit_chars(ctx: &MethodContext) -> usize {
-    ctx.state.config.chat.workspace_file_max_chars
+    ctx.state.config().chat.workspace_file_max_chars
 }
 
 fn invalid_memory_config_value(field: &str, value: &str) -> ErrorShape {

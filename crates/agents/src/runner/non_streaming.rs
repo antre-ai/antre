@@ -1003,10 +1003,3 @@ pub async fn run_agent_loop_with_context_and_limits(
     instrumentation::finish_turn(turn_recorder.as_ref().as_ref(), &result);
     result
 }
-
-/// Convenience wrapper matching the old stub signature.
-pub async fn run_agent(_agent_id: &str, _session_key: &str, _message: &str) -> Result<String> {
-    anyhow::bail!(
-        "run_agent requires a configured provider and tool registry; use run_agent_loop instead"
-    )
-}

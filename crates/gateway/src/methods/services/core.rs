@@ -91,6 +91,16 @@ async fn prepare_chat_send_params(ctx: &MethodContext) -> serde_json::Value {
 pub(super) fn register(reg: &mut MethodRegistry) {
     // Config
     reg.register(
+        "config.reload",
+        Box::new(|ctx| {
+            Box::pin(async move {
+                let plan = crate::config_reload::reload(&ctx.state).await;
+                serde_json::to_value(&plan)
+                    .map_err(|error| ErrorShape::new(error_codes::INTERNAL, error.to_string()))
+            })
+        }),
+    );
+    reg.register(
         "config.get",
         Box::new(|ctx| {
             Box::pin(async move {

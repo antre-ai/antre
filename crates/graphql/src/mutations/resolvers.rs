@@ -109,10 +109,6 @@ impl MutationRoot {
         AgentMutation
     }
 
-    async fn voicewake(&self) -> VoicewakeMutation {
-        VoicewakeMutation
-    }
-
     async fn browser(&self) -> BrowserMutation {
         BrowserMutation
     }
@@ -141,28 +137,6 @@ impl SystemMutation {
     async fn set_heartbeats(&self, ctx: &Context<'_>) -> Result<BoolResult> {
         let _ = ctx;
         from_service(Ok(serde_json::json!({ "ok": true })))
-    }
-
-    /// Trigger wake functionality.
-    async fn wake(&self, ctx: &Context<'_>) -> Result<BoolResult> {
-        let s = services!(ctx);
-        from_service(s.voicewake.wake(serde_json::json!({})).await)
-    }
-
-    /// Set talk mode.
-    async fn talk_mode(&self, ctx: &Context<'_>, mode: String) -> Result<BoolResult> {
-        let s = services!(ctx);
-        from_service(
-            s.voicewake
-                .talk_mode(serde_json::json!({ "mode": mode }))
-                .await,
-        )
-    }
-
-    /// Check for and run updates.
-    async fn update_run(&self, ctx: &Context<'_>) -> Result<BoolResult> {
-        let s = services!(ctx);
-        from_service(s.update.run(serde_json::json!({})).await)
     }
 }
 
@@ -993,19 +967,6 @@ impl AgentMutation {
     async fn update_soul(&self, ctx: &Context<'_>, soul: String) -> Result<BoolResult> {
         let s = services!(ctx);
         from_service(s.onboarding.identity_update_soul(Some(soul)).await)
-    }
-}
-
-// ── Voicewake ───────────────────────────────────────────────────────────────
-
-#[derive(Default)]
-pub struct VoicewakeMutation;
-
-#[Object]
-impl VoicewakeMutation {
-    async fn set(&self, ctx: &Context<'_>, input: Json) -> Result<BoolResult> {
-        let s = services!(ctx);
-        from_service(s.voicewake.set(input.0).await)
     }
 }
 

@@ -117,6 +117,50 @@ pub struct Cost {
     pub cache_write: Option<f64>,
 }
 
+/// Tokens spent by one or more requests, as providers report them.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TokenCounts {
+    pub input: u64,
+    pub output: u64,
+    pub cache_read: u64,
+    pub cache_write: u64,
+}
+
+impl TokenCounts {
+    #[must_use]
+    pub fn total(&self) -> u64 {
+        self.input + self.output + self.cache_read + self.cache_write
+    }
+}
+
+impl std::ops::AddAssign for TokenCounts {
+    fn add_assign(&mut self, other: Self) {
+        self.input += other.input;
+        self.output += other.output;
+        self.cache_read += other.cache_read;
+        self.cache_write += other.cache_write;
+    }
+}
+
+impl Cost {
+    /// USD for `tokens`. Cache reads and writes are billed at the input price
+    /// when the catalog has no cache price for the model.
+    #[must_use]
+    pub fn usd(&self, tokens: &TokenCounts) -> f64 {
+        let per_token = |count: u64, price_per_million: f64| {
+            // Token counts stay far below 2^53, so the conversion is exact.
+            #[allow(clippy::cast_precision_loss)]
+            let count = count as f64;
+            count * price_per_million / 1_000_000.0
+        };
+        per_token(tokens.input, self.input)
+            + per_token(tokens.output, self.output)
+            + per_token(tokens.cache_read, self.cache_read.unwrap_or(self.input))
+            + per_token(tokens.cache_write, self.cache_write.unwrap_or(self.input))
+    }
+}
+
 /// Timezone of reset times that a provider prints without an offset.
 ///
 /// Only fixed offsets are supported: every provider seen so far that omits
@@ -432,5 +476,28 @@ mod tests {
             Some(ModelKind::Rerank)
         );
         assert_eq!(ModelKind::from_models_dev("music"), None);
+    }
+
+    #[test]
+    fn cost_prices_each_token_kind() {
+        let cost = Cost {
+            input: 3.0,
+            output: 15.0,
+            cache_read: Some(0.3),
+            cache_write: None,
+        };
+        let mut tokens = TokenCounts {
+            input: 1_000_000,
+            output: 100_000,
+            cache_read: 2_000_000,
+            cache_write: 10_000,
+        };
+        let usd = cost.usd(&tokens);
+        assert!((usd - (3.0 + 1.5 + 0.6 + 0.03)).abs() < 1e-9, "{usd}");
+        tokens += TokenCounts {
+            input: 1,
+            ..TokenCounts::default()
+        };
+        assert_eq!(tokens.total(), 3_110_001);
     }
 }

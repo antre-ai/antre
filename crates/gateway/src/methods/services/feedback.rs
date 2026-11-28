@@ -22,7 +22,8 @@ pub(super) fn register(reg: &mut MethodRegistry) {
         "feedback.status",
         Box::new(|ctx| {
             Box::pin(async move {
-                let config = &ctx.state.config.instrumentation;
+                let snapshot = ctx.state.config();
+                let config = &snapshot.instrumentation;
                 Ok(serde_json::json!({
                     // The control is only useful when something is collecting
                     // the result, so the UI hides it unless both are on.

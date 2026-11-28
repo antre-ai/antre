@@ -682,7 +682,7 @@ impl ExternalAgentChatService {
 
         let context_working_dir = self.resolve_context_working_dir(&session_key).await;
         let context_command_output = antre_common::context_command::run_context_command(
-            self.state.config.chat.context_command.as_deref(),
+            self.state.config().chat.context_command.as_deref(),
             context_working_dir.as_deref(),
         )
         .await;

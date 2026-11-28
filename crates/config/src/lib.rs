@@ -19,8 +19,10 @@ pub mod loader;
 pub mod migrate;
 pub mod process_probe;
 pub mod provider_env;
+pub mod reload;
 pub mod schema;
 pub mod template;
+pub mod toml_path;
 pub mod validate;
 pub mod version;
 

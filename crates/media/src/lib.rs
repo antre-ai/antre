@@ -1,11 +1,8 @@
-//! Media pipeline: download, store, MIME detect, image resize, audio transcription, serve, TTL cleanup.
+//! Media helpers: MIME detection, image operations and document text extraction.
 
-pub mod cleanup;
 pub mod documents;
 pub mod error;
 pub mod image_ops;
 pub mod mime;
-pub mod server;
-pub mod store;
 
 pub use error::{Error, Result};

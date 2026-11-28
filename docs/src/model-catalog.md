@@ -88,3 +88,24 @@ id. `crates/model-catalog/data/recommended.toml` ranks the picks per provider
 and kind; if none is available the newest active model of that kind is used.
 A test fails CI when a recommended id, or an id in a provider's offline
 fallback list, is missing from the catalog or deprecated.
+
+## Usage and cost
+
+Each assistant message records the tokens the provider reported. The
+`usage.*` RPC methods add them up and price them with the catalog's `cost`
+(USD per million tokens):
+
+| Method | Parameters | Returns |
+|--------|------------|---------|
+| `usage.status` | — | Totals across every session, plus `sessions` and `requests` |
+| `usage.cost` | optional `sessionKey` | Totals for one session (all sessions without it), plus `cost` |
+
+Both return `totalCost` and `currency` (`USD`), `tokens` (`input`, `output`,
+`cacheRead`, `cacheWrite`), `turns`, `unpricedTurns` and a `models` list with
+the same figures per provider and model. A model without a catalog price
+counts in `unpricedTurns` and its `cost` is `null`; it never adds a guess to
+the total. Cache tokens use the cache prices when the catalog has them and the
+input price otherwise.
+
+From the command line, `antre sessions usage [key]` prints the same figures.
+

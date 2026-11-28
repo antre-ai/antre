@@ -167,7 +167,7 @@ export default {
 	config: {
 		title: "Configuration",
 		description:
-			"Edit the full antre configuration. This includes server, tools, LLM providers, auth, and all other settings. Test your changes before saving. Changes require a restart to take effect.",
+			"Edit the full antre configuration. This includes server, tools, LLM providers, auth, and all other settings. Test your changes before saving. Most changes apply as soon as you save; the save message lists any that need a restart.",
 		viewDocs: "View documentation \u2197",
 		fileLabel: "File:",
 		warnings: "Warnings:",

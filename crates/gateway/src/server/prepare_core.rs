@@ -1285,6 +1285,10 @@ pub async fn prepare_gateway_core_with_profile(
 
     services = services.with_session_metadata(Arc::clone(&session_metadata));
     services = services.with_session_store(Arc::clone(&session_store));
+    services = services.with_usage(Arc::new(crate::usage::LiveUsageService::new(
+        Arc::clone(&session_metadata),
+        Arc::clone(&session_store),
+    )));
     services = services.with_session_share_store(Arc::clone(&session_share_store));
     #[cfg(feature = "canvas")]
     {

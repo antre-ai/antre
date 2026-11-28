@@ -4,23 +4,22 @@ name              = "antre-telegram"
 version.workspace = true
 
 [dependencies]
-antre-auto-reply = { workspace = true }
-antre-channels   = { workspace = true }
-antre-common     = { workspace = true }
-antre-media      = { workspace = true }
-antre-metrics    = { optional = true, workspace = true }
-async-trait      = { workspace = true }
-base64           = { workspace = true }
-rand             = { workspace = true }
-reqwest          = { workspace = true }
-secrecy          = { workspace = true }
-serde            = { workspace = true }
-serde_json       = { workspace = true }
-teloxide         = { workspace = true }
-thiserror        = { workspace = true }
-tokio            = { workspace = true }
-tokio-util       = { workspace = true }
-tracing          = { workspace = true }
+antre-channels = { workspace = true }
+antre-common   = { workspace = true }
+antre-media    = { workspace = true }
+antre-metrics  = { optional = true, workspace = true }
+async-trait    = { workspace = true }
+base64         = { workspace = true }
+rand           = { workspace = true }
+reqwest        = { workspace = true }
+secrecy        = { workspace = true }
+serde          = { workspace = true }
+serde_json     = { workspace = true }
+teloxide       = { workspace = true }
+thiserror      = { workspace = true }
+tokio          = { workspace = true }
+tokio-util     = { workspace = true }
+tracing        = { workspace = true }
 
 [features]
 default = []

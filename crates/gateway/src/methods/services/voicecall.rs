@@ -135,7 +135,7 @@ pub(super) fn register(reg: &mut MethodRegistry) {
                                 .filter(|value| !value.is_empty())
                                 .map(ToOwned::to_owned)
                         })
-                        .or_else(|| ctx.state.config.server.effective_external_url())
+                        .or_else(|| ctx.state.config().server.effective_external_url())
                         .ok_or_else(|| {
                             ErrorShape::new(
                                 "not_configured",
@@ -248,7 +248,7 @@ pub(super) fn register(reg: &mut MethodRegistry) {
             "phone.providers.all",
             Box::new(|ctx| {
                 Box::pin(async move {
-                    let result = phone::detect_phone_providers(&ctx.state.config);
+                    let result = phone::detect_phone_providers(&ctx.state.config());
                     Ok(result)
                 })
             }),

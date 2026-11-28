@@ -62,13 +62,13 @@ fn idle_for() -> Duration {
 
 /// Start the service and, when enabled, the curator schedule.
 pub(crate) fn start(state: &Arc<GatewayState>, data_dir: &Path) {
-    let config = state.config.learning.clone();
+    let config = state.config().learning.clone();
     let enabled = config.enabled;
     let curator = config.curator.enabled;
     let service = Arc::new(LearningService::new(
         data_dir,
         config,
-        state.config.memory.agent_write_mode,
+        state.config().memory.agent_write_mode,
     ));
     if SERVICE.set(service).is_err() {
         debug!("learning service already started");
@@ -178,7 +178,7 @@ async fn session_turns(
         .map_err(|error| error.to_string())?;
     let messages = antre_agents::model::values_to_chat_messages_with_tool_result_limit(
         &history,
-        state.config.tools.max_tool_result_bytes,
+        state.config().tools.max_tool_result_bytes,
     );
     let (turns, loaded) = turns_from_messages(&messages);
     let session_model = match state.services.session_metadata.as_ref() {

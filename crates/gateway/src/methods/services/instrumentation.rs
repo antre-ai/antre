@@ -11,7 +11,8 @@ pub(super) fn register(reg: &mut MethodRegistry) {
         Box::new(|ctx| {
             Box::pin(async move {
                 let status = ctx.state.instrumentation.status();
-                let config = &ctx.state.config.instrumentation;
+                let snapshot = ctx.state.config();
+                let config = &snapshot.instrumentation;
 
                 // The secret key is deliberately absent: the UI shows whether
                 // one is configured, never its value.

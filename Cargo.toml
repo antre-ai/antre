@@ -4,7 +4,6 @@ default-members = [
   "crates/acp",
   "crates/agents",
   "crates/auth",
-  "crates/auto-reply",
   "crates/benchmarks",
   "crates/browser",
   "crates/caldav",
@@ -59,7 +58,6 @@ default-members = [
   "crates/providers",
   "crates/push-protocol",
   "crates/qmd",
-  "crates/routing",
   "crates/secret-store",
   "crates/service-traits",
   "crates/sessions",
@@ -87,7 +85,6 @@ members = [
   "crates/acp",
   "crates/agents",
   "crates/auth",
-  "crates/auto-reply",
   "crates/benchmarks",
   "crates/browser",
   "crates/caldav",
@@ -140,7 +137,6 @@ members = [
   "crates/providers",
   "crates/push-protocol",
   "crates/qmd",
-  "crates/routing",
   "crates/secret-store",
   "crates/service-traits",
   "crates/sessions",
@@ -424,7 +420,6 @@ antre                    = { path = "crates/cli" }
 antre-acp                = { path = "crates/acp" }
 antre-agents             = { path = "crates/agents" }
 antre-auth               = { path = "crates/auth" }
-antre-auto-reply         = { path = "crates/auto-reply" }
 antre-browser            = { path = "crates/browser" }
 antre-caldav             = { path = "crates/caldav" }
 antre-canvas             = { path = "crates/canvas" }
@@ -477,7 +472,6 @@ antre-provider-setup     = { path = "crates/provider-setup" }
 antre-providers          = { features = ["provider-kimi-code", "provider-openai-codex"], path = "crates/providers" }
 antre-push-protocol      = { path = "crates/push-protocol" }
 antre-qmd                = { path = "crates/qmd" }
-antre-routing            = { path = "crates/routing" }
 antre-secret-store       = { default-features = false, path = "crates/secret-store" }
 antre-service-traits     = { path = "crates/service-traits" }
 antre-sessions           = { path = "crates/sessions" }

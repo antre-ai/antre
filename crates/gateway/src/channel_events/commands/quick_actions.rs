@@ -60,7 +60,7 @@ pub(in crate::channel_events) async fn handle_btw(
         let history = store.read(session_key).await.unwrap_or_default();
         let chat_msgs = antre_agents::model::values_to_chat_messages_with_tool_result_limit(
             &history,
-            state.config.tools.max_tool_result_bytes,
+            state.config().tools.max_tool_result_bytes,
         );
         let tail_start = chat_msgs.len().saturating_sub(20);
         chat_msgs[tail_start..].to_vec()

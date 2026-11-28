@@ -49,7 +49,7 @@ fn host_terminal_windows_payload(
 // ── HTTP handlers ────────────────────────────────────────────────────────────
 
 pub async fn api_terminal_windows_handler(State(state): State<AppState>) -> impl IntoResponse {
-    if !state.gateway.config.server.is_terminal_enabled() {
+    if !state.gateway.config().server.is_terminal_enabled() {
         return (
             StatusCode::FORBIDDEN,
             Json(terminal_error(
@@ -101,7 +101,7 @@ pub async fn api_terminal_windows_create_handler(
     State(state): State<AppState>,
     Json(payload): Json<HostTerminalCreateWindowRequest>,
 ) -> impl IntoResponse {
-    if !state.gateway.config.server.is_terminal_enabled() {
+    if !state.gateway.config().server.is_terminal_enabled() {
         return (
             StatusCode::FORBIDDEN,
             Json(terminal_error(
@@ -193,7 +193,7 @@ pub async fn api_terminal_ws_upgrade_handler(
     ConnectInfo(addr): ConnectInfo<SocketAddr>,
     State(state): State<AppState>,
 ) -> impl IntoResponse {
-    if !state.gateway.config.server.is_terminal_enabled() {
+    if !state.gateway.config().server.is_terminal_enabled() {
         return (
             StatusCode::FORBIDDEN,
             "terminal has been disabled by the server administrator",

@@ -453,7 +453,8 @@ async fn cmd_generate_token(host: &str, api_key: Option<&str>, name: Option<&str
     }
     params.insert("platform".into(), serde_json::json!("remote"));
 
-    let result = gateway_rpc(host, api_key, "device.token.create", params.into()).await?;
+    let result =
+        crate::gateway_client::rpc(host, api_key, "device.token.create", params.into()).await?;
 
     let token = result
         .get("deviceToken")
@@ -478,7 +479,8 @@ async fn cmd_generate_token(host: &str, api_key: Option<&str>, name: Option<&str
 
 /// Call `node.list` on the gateway and print connected nodes.
 async fn cmd_list(host: &str, api_key: Option<&str>) -> Result<()> {
-    let result = gateway_rpc(host, api_key, "node.list", serde_json::json!({})).await?;
+    let result =
+        crate::gateway_client::rpc(host, api_key, "node.list", serde_json::json!({})).await?;
 
     let nodes = result
         .get("nodes")
@@ -505,56 +507,10 @@ async fn cmd_list(host: &str, api_key: Option<&str>) -> Result<()> {
     Ok(())
 }
 
-/// Send a single RPC request to the gateway over HTTP (JSON-RPC style).
-///
-/// The gateway exposes RPC methods over the WebSocket protocol, but for
-/// one-shot CLI commands we use the `/api/rpc` endpoint when available,
-/// falling back to a transient WebSocket connection.
-async fn gateway_rpc(
-    host: &str,
-    api_key: Option<&str>,
-    method: &str,
-    params: serde_json::Value,
-) -> Result<serde_json::Value> {
-    let url = format!("{}/api/rpc", host.trim_end_matches('/'));
-    let body = serde_json::json!({
-        "method": method,
-        "params": params,
-    });
-
-    let client = reqwest::Client::new();
-    let mut req = client.post(&url).json(&body);
-    if let Some(key) = api_key {
-        req = req.header("Authorization", format!("Bearer {key}"));
-    }
-
-    let resp = req
-        .send()
-        .await
-        .map_err(|e| anyhow::anyhow!("cannot reach gateway at {host}: {e}"))?;
-
-    if !resp.status().is_success() {
-        let status = resp.status();
-        let body = resp.text().await.unwrap_or_default();
-        anyhow::bail!("gateway returned {status}: {body}");
-    }
-
-    let result: serde_json::Value = resp.json().await?;
-
-    if let Some(err) = result.get("error") {
-        let msg = err
-            .get("message")
-            .and_then(|v| v.as_str())
-            .unwrap_or("unknown error");
-        anyhow::bail!("RPC error: {msg}");
-    }
-
-    Ok(result.get("payload").cloned().unwrap_or(result))
-}
-
 /// List pending pairing requests on the gateway.
 async fn cmd_pending(host: &str, api_key: Option<&str>) -> Result<()> {
-    let result = gateway_rpc(host, api_key, "node.pair.list", serde_json::json!({})).await?;
+    let result =
+        crate::gateway_client::rpc(host, api_key, "node.pair.list", serde_json::json!({})).await?;
 
     let requests = result
         .as_array()
@@ -587,19 +543,25 @@ async fn cmd_pending(host: &str, api_key: Option<&str>) -> Result<()> {
 }
 
 async fn cmd_pairing_enable(host: &str, api_key: Option<&str>) -> Result<()> {
-    let result = gateway_rpc(host, api_key, "node.pairing.enable", serde_json::json!({})).await?;
+    let result =
+        crate::gateway_client::rpc(host, api_key, "node.pairing.enable", serde_json::json!({}))
+            .await?;
     print_pairing_status(&result);
     Ok(())
 }
 
 async fn cmd_pairing_disable(host: &str, api_key: Option<&str>) -> Result<()> {
-    let result = gateway_rpc(host, api_key, "node.pairing.disable", serde_json::json!({})).await?;
+    let result =
+        crate::gateway_client::rpc(host, api_key, "node.pairing.disable", serde_json::json!({}))
+            .await?;
     print_pairing_status(&result);
     Ok(())
 }
 
 async fn cmd_pairing_status(host: &str, api_key: Option<&str>) -> Result<()> {
-    let result = gateway_rpc(host, api_key, "node.pairing.status", serde_json::json!({})).await?;
+    let result =
+        crate::gateway_client::rpc(host, api_key, "node.pairing.status", serde_json::json!({}))
+            .await?;
     print_pairing_status(&result);
     Ok(())
 }
@@ -622,7 +584,7 @@ fn print_pairing_status(result: &serde_json::Value) {
 /// Approve a pending pairing request.
 async fn cmd_approve(host: &str, api_key: Option<&str>, pair_id: &str) -> Result<()> {
     let params = serde_json::json!({ "id": pair_id });
-    gateway_rpc(host, api_key, "node.pair.approve", params).await?;
+    crate::gateway_client::rpc(host, api_key, "node.pair.approve", params).await?;
     println!("Pairing request {pair_id} approved.");
     Ok(())
 }
@@ -630,7 +592,7 @@ async fn cmd_approve(host: &str, api_key: Option<&str>, pair_id: &str) -> Result
 /// Reject a pending pairing request.
 async fn cmd_reject(host: &str, api_key: Option<&str>, pair_id: &str) -> Result<()> {
     let params = serde_json::json!({ "id": pair_id });
-    gateway_rpc(host, api_key, "node.pair.reject", params).await?;
+    crate::gateway_client::rpc(host, api_key, "node.pair.reject", params).await?;
     println!("Pairing request {pair_id} rejected.");
     Ok(())
 }

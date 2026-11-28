@@ -359,7 +359,7 @@ pub(super) async fn complete_startup(
     {
         let status = state
             .instrumentation
-            .apply(&state.config.instrumentation, &state.version);
+            .apply(&state.config().instrumentation, &state.version);
         if status.active {
             tracing::info!(backends = ?status.backends, "agent instrumentation enabled");
         }

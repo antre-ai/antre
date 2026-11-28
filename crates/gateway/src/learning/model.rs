@@ -68,8 +68,8 @@ pub(crate) async fn resolve_model(
 ) -> Option<ProviderModel> {
     let inner = state.inner.read().await;
     let registry = inner.llm_providers.as_ref()?.read().await;
-    let configured = state
-        .config
+    let snapshot = state.config();
+    let configured = snapshot
         .learning
         .model
         .as_deref()

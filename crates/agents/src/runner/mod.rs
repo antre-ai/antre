@@ -23,8 +23,7 @@ pub use {
         explicit_shell_command,
     },
     non_streaming::{
-        run_agent, run_agent_loop, run_agent_loop_with_context,
-        run_agent_loop_with_context_and_limits,
+        run_agent_loop, run_agent_loop_with_context, run_agent_loop_with_context_and_limits,
     },
     steering::{SteerInbox, SteerNote, steering_system_note},
     streaming::{run_agent_loop_streaming, run_agent_loop_streaming_with_limits},

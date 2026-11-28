@@ -662,7 +662,7 @@ pub(super) fn register(reg: &mut MethodRegistry) {
 
                 Ok(serde_json::json!({
                     "request_timeout_secs": request_timeout_secs,
-                    "restart_required": true,
+                    "restart_required": false,
                 }))
             })
         }),
@@ -1200,60 +1200,6 @@ pub(super) fn register(reg: &mut MethodRegistry) {
                     .services
                     .local_llm
                     .model_states()
-                    .await
-                    .map_err(ErrorShape::from)
-            })
-        }),
-    );
-
-    // Voicewake
-    reg.register(
-        "voicewake.get",
-        Box::new(|ctx| {
-            Box::pin(async move {
-                ctx.state
-                    .services
-                    .voicewake
-                    .get()
-                    .await
-                    .map_err(ErrorShape::from)
-            })
-        }),
-    );
-    reg.register(
-        "voicewake.set",
-        Box::new(|ctx| {
-            Box::pin(async move {
-                ctx.state
-                    .services
-                    .voicewake
-                    .set(ctx.params.clone())
-                    .await
-                    .map_err(ErrorShape::from)
-            })
-        }),
-    );
-    reg.register(
-        "wake",
-        Box::new(|ctx| {
-            Box::pin(async move {
-                ctx.state
-                    .services
-                    .voicewake
-                    .wake(ctx.params.clone())
-                    .await
-                    .map_err(ErrorShape::from)
-            })
-        }),
-    );
-    reg.register(
-        "talk.mode",
-        Box::new(|ctx| {
-            Box::pin(async move {
-                ctx.state
-                    .services
-                    .voicewake
-                    .talk_mode(ctx.params.clone())
                     .await
                     .map_err(ErrorShape::from)
             })

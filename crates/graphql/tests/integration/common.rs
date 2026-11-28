@@ -76,10 +76,7 @@ mock_svc_struct!(MockBrowser);
 mock_svc_struct!(MockUsage);
 mock_svc_struct!(MockExecApproval);
 mock_svc_struct!(MockOnboarding);
-mock_svc_struct!(MockUpdate);
 mock_svc_struct!(MockModel);
-mock_svc_struct!(MockWebLogin);
-mock_svc_struct!(MockVoicewake);
 mock_svc_struct!(MockLogs);
 mock_svc_struct!(MockProviderSetup);
 mock_svc_struct!(MockProject);
@@ -659,13 +656,6 @@ impl antre_service_traits::OnboardingService for MockOnboarding {
 }
 
 #[async_trait::async_trait]
-impl antre_service_traits::UpdateService for MockUpdate {
-    async fn run(&self, p: Value) -> ServiceResult {
-        self.0.call("update.run", p)
-    }
-}
-
-#[async_trait::async_trait]
 impl antre_service_traits::ModelService for MockModel {
     async fn list(&self) -> ServiceResult {
         self.0.call("models.list", json!({}))
@@ -693,36 +683,6 @@ impl antre_service_traits::ModelService for MockModel {
 
     async fn test(&self, p: Value) -> ServiceResult {
         self.0.call("models.test", p)
-    }
-}
-
-#[async_trait::async_trait]
-impl antre_service_traits::WebLoginService for MockWebLogin {
-    async fn start(&self, p: Value) -> ServiceResult {
-        self.0.call("web.login.start", p)
-    }
-
-    async fn wait(&self, p: Value) -> ServiceResult {
-        self.0.call("web.login.wait", p)
-    }
-}
-
-#[async_trait::async_trait]
-impl antre_service_traits::VoicewakeService for MockVoicewake {
-    async fn get(&self) -> ServiceResult {
-        self.0.call("voicewake.get", json!({}))
-    }
-
-    async fn set(&self, p: Value) -> ServiceResult {
-        self.0.call("voicewake.set", p)
-    }
-
-    async fn wake(&self, p: Value) -> ServiceResult {
-        self.0.call("wake", p)
-    }
-
-    async fn talk_mode(&self, p: Value) -> ServiceResult {
-        self.0.call("talk.mode", p)
     }
 }
 
@@ -917,10 +877,7 @@ fn build_mock_services(mock: &Arc<MockDispatch>) -> Arc<Services> {
         usage: Arc::new(MockUsage(mock.clone())),
         exec_approval: Arc::new(MockExecApproval(mock.clone())),
         onboarding: Arc::new(MockOnboarding(mock.clone())),
-        update: Arc::new(MockUpdate(mock.clone())),
         model: Arc::new(MockModel(mock.clone())),
-        web_login: Arc::new(MockWebLogin(mock.clone())),
-        voicewake: Arc::new(MockVoicewake(mock.clone())),
         logs: Arc::new(MockLogs(mock.clone())),
         provider_setup: Arc::new(MockProviderSetup(mock.clone())),
         project: Arc::new(MockProject(mock.clone())),

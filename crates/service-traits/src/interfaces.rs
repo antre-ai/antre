@@ -987,20 +987,6 @@ impl OnboardingService for NoopOnboardingService {
 }
 
 #[async_trait]
-pub trait UpdateService: Send + Sync {
-    async fn run(&self, params: Value) -> ServiceResult;
-}
-
-pub struct NoopUpdateService;
-
-#[async_trait]
-impl UpdateService for NoopUpdateService {
-    async fn run(&self, _p: Value) -> ServiceResult {
-        Err("update not available".into())
-    }
-}
-
-#[async_trait]
 pub trait ModelService: Send + Sync {
     async fn list(&self) -> ServiceResult;
     async fn list_all(&self) -> ServiceResult;
@@ -1051,54 +1037,6 @@ impl ModelService for NoopModelService {
 
     async fn test(&self, _params: Value) -> ServiceResult {
         Err(model_service_not_configured_error("models.test"))
-    }
-}
-
-#[async_trait]
-pub trait WebLoginService: Send + Sync {
-    async fn start(&self, params: Value) -> ServiceResult;
-    async fn wait(&self, params: Value) -> ServiceResult;
-}
-
-pub struct NoopWebLoginService;
-
-#[async_trait]
-impl WebLoginService for NoopWebLoginService {
-    async fn start(&self, _p: Value) -> ServiceResult {
-        Err("web login not available".into())
-    }
-
-    async fn wait(&self, _p: Value) -> ServiceResult {
-        Err("web login not available".into())
-    }
-}
-
-#[async_trait]
-pub trait VoicewakeService: Send + Sync {
-    async fn get(&self) -> ServiceResult;
-    async fn set(&self, params: Value) -> ServiceResult;
-    async fn wake(&self, params: Value) -> ServiceResult;
-    async fn talk_mode(&self, params: Value) -> ServiceResult;
-}
-
-pub struct NoopVoicewakeService;
-
-#[async_trait]
-impl VoicewakeService for NoopVoicewakeService {
-    async fn get(&self) -> ServiceResult {
-        Ok(serde_json::json!({ "enabled": false }))
-    }
-
-    async fn set(&self, _p: Value) -> ServiceResult {
-        Ok(serde_json::json!({}))
-    }
-
-    async fn wake(&self, _p: Value) -> ServiceResult {
-        Err("voicewake not available".into())
-    }
-
-    async fn talk_mode(&self, _p: Value) -> ServiceResult {
-        Ok(serde_json::json!({}))
     }
 }
 

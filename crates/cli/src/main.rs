@@ -39,6 +39,7 @@ mod config_commands;
 mod data_commands;
 mod db_commands;
 mod doctor_commands;
+mod gateway_client;
 mod hooks_commands;
 #[cfg(feature = "openclaw-import")]
 mod import_commands;
@@ -49,6 +50,7 @@ mod node_commands;
 mod providers_commands;
 mod sandbox_commands;
 mod service_commands;
+mod sessions_commands;
 mod status_line;
 #[cfg(feature = "tailscale")]
 mod tailscale_commands;
@@ -132,37 +134,29 @@ enum Commands {
     /// Serve Antre to an ACP client over stdio.
     #[cfg(feature = "acp")]
     Acp(acp_command::AcpArgs),
-    /// Invoke an agent directly.
-    Agent {
-        #[arg(short, long)]
-        message: String,
-        #[arg(long)]
-        thinking: Option<String>,
-    },
     /// Channel management.
     Channels {
         #[command(subcommand)]
         action: channel_commands::ChannelAction,
     },
-    /// Send a message.
-    Send {
-        #[arg(long)]
-        to: String,
-        #[arg(short, long)]
-        message: String,
-    },
-    /// Session management.
+    /// Inspect sessions on the running gateway.
     Sessions {
         #[command(subcommand)]
-        action: SessionAction,
+        action: sessions_commands::SessionAction,
     },
     /// Configuration management.
     Config {
         #[command(subcommand)]
         action: config_commands::ConfigAction,
     },
-    /// List available models.
-    Models,
+    /// List the models the running gateway can use.
+    Models {
+        /// Print the raw JSON.
+        #[arg(long)]
+        json: bool,
+        #[command(flatten)]
+        gateway: gateway_client::GatewayArgs,
+    },
     /// Provider diagnostics and inspection.
     Providers {
         #[command(subcommand)]
@@ -254,13 +248,6 @@ enum Commands {
     /// Install the Antre CA certificate into the system trust store.
     #[cfg(feature = "tls")]
     TrustCa,
-}
-
-#[derive(Subcommand)]
-enum SessionAction {
-    List,
-    Clear { key: String },
-    History { key: String },
 }
 
 #[derive(Subcommand)]
@@ -603,10 +590,9 @@ async fn run(legacy_env: Vec<antre_config::legacy_brand::EnvPromotion>) -> anyho
         },
         #[cfg(feature = "acp")]
         Some(Commands::Acp(args)) => acp_command::handle_acp(args).await,
-        Some(Commands::Agent { message, .. }) => {
-            let result = antre_agents::runner::run_agent("default", "main", &message).await?;
-            println!("{result}");
-            Ok(())
+        Some(Commands::Sessions { action }) => sessions_commands::handle_sessions(action).await,
+        Some(Commands::Models { json, gateway }) => {
+            sessions_commands::handle_models(json, gateway).await
         },
         Some(Commands::Onboard) => {
             antre_onboarding::wizard::run_onboarding().await?;
@@ -639,10 +625,6 @@ async fn run(legacy_env: Vec<antre_config::legacy_brand::EnvPromotion>) -> anyho
         Some(Commands::VoiceCall { action }) => voicecall_commands::handle_voicecall(action).await,
         #[cfg(feature = "tls")]
         Some(Commands::TrustCa) => trust_ca().await,
-        Some(_) => {
-            eprintln!("command not yet implemented");
-            Ok(())
-        },
     }
 }
 

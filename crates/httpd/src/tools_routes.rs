@@ -266,13 +266,17 @@ pub async fn config_save(
             .into_response();
     }
 
+    let before = state.gateway.config();
     match antre_config::save_raw_config(toml_str) {
         Ok(path) => {
             tracing::info!(path = %path.display(), "saved config (raw)");
+            let plan = antre_gateway::config_reload::reload_since(&state.gateway, &before).await;
             Json(serde_json::json!({
                 "ok": true,
                 "path": path.to_string_lossy(),
-                "restart_required": true,
+                "restart_required": plan.needs_restart(),
+                "restart_paths": plan.restart_required,
+                "applied_paths": plan.applied,
             }))
             .into_response()
         },
@@ -414,7 +418,7 @@ pub async fn update(
         .and_then(|v| v.as_str());
 
     let releases_url = antre_gateway::update_check::resolve_releases_url(
-        state.gateway.config.server.update_releases_url.as_deref(),
+        state.gateway.config().server.update_releases_url.as_deref(),
     );
 
     let client = match reqwest::Client::builder()

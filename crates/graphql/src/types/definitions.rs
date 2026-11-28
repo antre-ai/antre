@@ -826,15 +826,6 @@ pub struct MemoryStatus {
     pub backend: Option<String>,
 }
 
-// ── Voicewake ───────────────────────────────────────────────────────────────
-
-#[derive(Debug, SimpleObject, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct VoicewakeConfig {
-    #[serde(default)]
-    pub enabled: Option<bool>,
-}
-
 // ── Node Description ────────────────────────────────────────────────────────
 
 #[derive(Debug, SimpleObject, Deserialize)]

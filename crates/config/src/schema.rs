@@ -308,6 +308,8 @@ impl Default for ResolvedIdentity {
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct AntreConfig {
+    /// Schema version of the file; see `crate::migrate`. 0 means unversioned.
+    pub config_version: u32,
     pub server: ServerConfig,
     pub ngrok: NgrokConfig,
     pub cloudflare_tunnel: CloudflareTunnelConfig,

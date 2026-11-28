@@ -363,21 +363,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "antre-auto-reply"
-version = "0.1.0"
-dependencies = [
- "antre-agents",
- "antre-common",
- "antre-metrics",
- "antre-routing",
- "antre-sessions",
- "serde",
- "serde_json",
- "tokio",
- "tracing",
-]
-
-[[package]]
 name = "antre-browser"
 version = "0.1.0"
 dependencies = [
@@ -924,7 +909,6 @@ dependencies = [
  "antre-providers",
  "antre-push-protocol",
  "antre-qmd",
- "antre-routing",
  "antre-secret-store",
  "antre-service-traits",
  "antre-sessions",
@@ -959,6 +943,7 @@ dependencies = [
  "include_dir",
  "isahc",
  "mdns-sd",
+ "notify-debouncer-full",
  "p256",
  "portable-pty",
  "pulldown-cmark 0.12.2",
@@ -1721,19 +1706,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "antre-routing"
-version = "0.1.0"
-dependencies = [
- "antre-common",
- "antre-config",
- "antre-metrics",
- "antre-sessions",
- "serde_json",
- "thiserror 2.0.18",
- "tracing",
-]
-
-[[package]]
 name = "antre-secret-store"
 version = "0.1.0"
 dependencies = [
@@ -1890,7 +1862,6 @@ dependencies = [
 name = "antre-telegram"
 version = "0.1.0"
 dependencies = [
- "antre-auto-reply",
  "antre-channels",
  "antre-common",
  "antre-media",

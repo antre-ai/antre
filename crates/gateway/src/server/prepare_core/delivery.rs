@@ -13,7 +13,7 @@ use crate::state::GatewayState;
 pub(super) fn install_delivery(state: &Arc<GatewayState>, db_pool: &SqlitePool) {
     let outbox = antre_delivery::Outbox::new(
         antre_delivery::DeliveryStore::new(db_pool.clone()),
-        antre_delivery::RetryPolicy::from(&state.config.chat.delivery),
+        antre_delivery::RetryPolicy::from(&state.config().chat.delivery),
     );
     antre_chat::channel_delivery::install(
         &outbox,

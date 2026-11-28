@@ -15,6 +15,7 @@
 /// documentation so users can see what's available without accidentally
 /// freezing defaults.
 pub fn default_config_template(port: u16) -> String {
+    let config_version = crate::migrate::CURRENT_VERSION;
     format!(
         r##"# Antre User Configuration
 # =========================
@@ -22,7 +23,8 @@ pub fn default_config_template(port: u16) -> String {
 # defaults.toml (Antre-managed, regenerated on every startup).
 #
 # Uncomment and modify settings to override the built-in defaults.
-# Changes require a restart to take effect.
+# Most changes apply as soon as the file is saved; Antre logs the ones that
+# need a restart.
 #
 # ⚠️  Uncommenting a built-in default here creates a local override that
 #     shadows future built-in improvements on upgrade. Only uncomment
@@ -30,6 +32,8 @@ pub fn default_config_template(port: u16) -> String {
 #
 # Environment variable substitution is supported: ${{ENV_VAR}}
 # Example: api_key = "${{ANTHROPIC_API_KEY}}"
+
+config_version = {config_version}                      # Schema version; Antre migrates older files on startup
 
 # ══════════════════════════════════════════════════════════════════════════════
 # SERVER

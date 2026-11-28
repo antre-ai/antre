@@ -168,3 +168,19 @@ system.
 | Command | Description |
 |---------|-------------|
 | `/help` | Show available commands, marking which need an operator |
+
+## Command Line
+
+The `antre` binary reads the running gateway for these commands. They use
+`http://127.0.0.1:<server.port>` by default; pass `--host` for another
+gateway and `--api-key` (or `ANTRE_API_KEY`) when authentication is on.
+
+| Command | Description |
+|---------|-------------|
+| `antre sessions list [--all]` | List sessions, newest first (`--all` includes archived ones) |
+| `antre sessions history <key> [--limit N]` | Show the last messages of a session |
+| `antre sessions clear <key>` | Clear a session's history |
+| `antre sessions usage [key]` | Tokens and estimated cost, for one session or all of them |
+| `antre models` | List the models the gateway can use |
+
+`list`, `history`, `usage` and `models` take `--json` to print the raw RPC payload.

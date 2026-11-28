@@ -95,7 +95,8 @@ pub(crate) async fn generate_title_for_session(
         let reg = registry.read().await;
 
         // Try auxiliary title_generation model first.
-        let auxiliary_model = state.config.auxiliary.title_generation.as_deref();
+        let snapshot = state.config();
+        let auxiliary_model = snapshot.auxiliary.title_generation.as_deref();
         let from_auxiliary = auxiliary_model.and_then(|id| reg.get(id));
         if auxiliary_model.is_some() && from_auxiliary.is_none() {
             let available: Vec<_> = reg.list_models().iter().map(|m| m.id.as_str()).collect();
@@ -120,7 +121,7 @@ pub(crate) async fn generate_title_for_session(
 
     let chat_msgs = antre_agents::model::values_to_chat_messages_with_tool_result_limit(
         &history,
-        state.config.tools.max_tool_result_bytes,
+        state.config().tools.max_tool_result_bytes,
     );
     let title = antre_agents::title::generate_title(provider, &chat_msgs).await?;
     // Persist the title as the session label and read back the

@@ -23,6 +23,32 @@ pub(super) fn check_legacy_files(
     }
 }
 
+/// `config_version` older or newer than this build.
+pub(super) fn check_config_version(version: u32, diagnostics: &mut Vec<Diagnostic>) {
+    let current = crate::migrate::CURRENT_VERSION;
+    let (severity, message) = match version.cmp(&current) {
+        std::cmp::Ordering::Equal => return,
+        std::cmp::Ordering::Less => (
+            Severity::Info,
+            format!(
+                "config_version {version} is older than {current}; Antre migrates the file on next startup (or run `antre config migrate`)"
+            ),
+        ),
+        std::cmp::Ordering::Greater => (
+            Severity::Warning,
+            format!(
+                "config_version {version} was written by a newer Antre (this build knows {current}); settings it added may be ignored"
+            ),
+        ),
+    };
+    diagnostics.push(Diagnostic {
+        severity,
+        category: "config-version",
+        path: crate::migrate::VERSION_KEY.into(),
+        message,
+    });
+}
+
 /// A config file in YAML or JSON: deprecated, converted at next startup.
 pub(super) fn deprecated_config_format(path: &Path) -> Diagnostic {
     deprecated(path, &path.with_extension("toml"))
@@ -84,5 +110,17 @@ mod tests {
             result.diagnostics
         );
         assert!(path.exists(), "validation never converts files");
+    }
+
+    #[test]
+    fn config_version_mismatch_is_reported() {
+        let current = crate::migrate::CURRENT_VERSION;
+        let mut diagnostics = Vec::new();
+        check_config_version(current, &mut diagnostics);
+        assert!(diagnostics.is_empty());
+        check_config_version(0, &mut diagnostics);
+        check_config_version(current + 1, &mut diagnostics);
+        assert_eq!(diagnostics[0].severity, Severity::Info);
+        assert_eq!(diagnostics[1].severity, Severity::Warning);
     }
 }

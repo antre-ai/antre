@@ -16,8 +16,7 @@ use crate::{
         MemoryConfig, MemoryStatus, ModelInfo, NodeDescription, NodeInfo, Project, ProjectContext,
         ProviderInfo, SecurityScanResult, SecurityStatus, SessionActiveResult, SessionBranch,
         SessionEntry, SessionShareResult, SkillInfo, SkillRepo, StatusInfo, SttStatus,
-        SystemPresence, TtsStatus, UsageCost, UsageStatus, VoiceConfig, VoicewakeConfig,
-        VoxtralRequirements,
+        SystemPresence, TtsStatus, UsageCost, UsageStatus, VoiceConfig, VoxtralRequirements,
     },
 };
 
@@ -149,11 +148,6 @@ impl QueryRoot {
     /// Agent queries.
     async fn agents(&self) -> AgentQuery {
         AgentQuery
-    }
-
-    /// Voicewake configuration.
-    async fn voicewake(&self) -> VoicewakeQuery {
-        VoicewakeQuery
     }
 
     /// Device pairing queries.
@@ -827,20 +821,6 @@ impl AgentQuery {
     async fn identity(&self, ctx: &Context<'_>) -> Result<AgentIdentity> {
         let s = services!(ctx);
         from_service(s.agent.identity_get().await)
-    }
-}
-
-// ── Voicewake ───────────────────────────────────────────────────────────────
-
-#[derive(Default)]
-pub struct VoicewakeQuery;
-
-#[Object]
-impl VoicewakeQuery {
-    /// Get wake word configuration.
-    async fn get(&self, ctx: &Context<'_>) -> Result<VoicewakeConfig> {
-        let s = services!(ctx);
-        from_service(s.voicewake.get().await)
     }
 }
 

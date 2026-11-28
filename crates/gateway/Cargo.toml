@@ -52,7 +52,6 @@ antre-provider-setup     = { workspace = true }
 antre-providers          = { workspace = true }
 antre-push-protocol      = { optional = true, workspace = true }
 antre-qmd                = { optional = true, workspace = true }
-antre-routing            = { workspace = true }
 antre-secret-store       = { workspace = true }
 antre-service-traits     = { workspace = true }
 antre-sessions           = { workspace = true }
@@ -87,6 +86,7 @@ http                     = { workspace = true }
 include_dir              = { optional = true, workspace = true }
 isahc                    = { optional = true, workspace = true }
 mdns-sd                  = { optional = true, workspace = true }
+notify-debouncer-full    = { optional = true, workspace = true }
 p256                     = { features = ["ecdsa"], optional = true, workspace = true }
 portable-pty             = { optional = true, workspace = true }
 pulldown-cmark           = { features = ["html"], workspace = true }
@@ -189,6 +189,7 @@ file-watcher = [
   "antre-memory/file-watcher",
   "antre-openclaw-import?/file-watcher",
   "antre-skills/file-watcher",
+  "dep:notify-debouncer-full",
 ]
 firecrawl = ["antre-tools/firecrawl"]
 fs-tools = ["antre-tools/fs-tools"]

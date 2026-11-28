@@ -19,10 +19,7 @@ pub struct GatewayServices {
     pub usage: Arc<dyn UsageService>,
     pub exec_approval: Arc<dyn ExecApprovalService>,
     pub onboarding: Arc<dyn OnboardingService>,
-    pub update: Arc<dyn UpdateService>,
     pub model: Arc<dyn ModelService>,
-    pub web_login: Arc<dyn WebLoginService>,
-    pub voicewake: Arc<dyn VoicewakeService>,
     pub logs: Arc<dyn LogsService>,
     pub provider_setup: Arc<dyn ProviderSetupService>,
     pub project: Arc<dyn ProjectService>,
@@ -157,10 +154,7 @@ impl GatewayServices {
             usage: Arc::new(NoopUsageService),
             exec_approval: Arc::new(NoopExecApprovalService),
             onboarding: Arc::new(NoopOnboardingService),
-            update: Arc::new(NoopUpdateService),
             model: Arc::new(NoopModelService),
-            web_login: Arc::new(NoopWebLoginService),
-            voicewake: Arc::new(NoopVoicewakeService),
             logs: Arc::new(NoopLogsService),
             provider_setup: Arc::new(NoopProviderSetupService),
             project: Arc::new(NoopProjectService),
@@ -272,6 +266,11 @@ impl GatewayServices {
         self
     }
 
+    pub fn with_usage(mut self, usage: Arc<dyn UsageService>) -> Self {
+        self.usage = usage;
+        self
+    }
+
     /// Create a [`Services`] bundle with an injected `chat` and `system_info`.
     ///
     /// Clones all other service `Arc`s (cheap pointer bumps) into the shared
@@ -298,10 +297,7 @@ impl GatewayServices {
             usage: self.usage.clone(),
             exec_approval: self.exec_approval.clone(),
             onboarding: self.onboarding.clone(),
-            update: self.update.clone(),
             model: self.model.clone(),
-            web_login: self.web_login.clone(),
-            voicewake: self.voicewake.clone(),
             logs: self.logs.clone(),
             provider_setup: self.provider_setup.clone(),
             project: self.project.clone(),

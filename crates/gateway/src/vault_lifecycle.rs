@@ -556,7 +556,7 @@ pub async fn start_stored_channels_on_vault_unseal(state: &Arc<GatewayState>) {
             );
         }
         match manager
-            .reconcile_configured_caldav_accounts(&state.config.caldav)
+            .reconcile_configured_caldav_accounts(&state.config().caldav)
             .await
         {
             Ok(report) => tracing::debug!(
