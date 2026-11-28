@@ -1069,6 +1069,46 @@ test.describe("Session management", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	test("session rows show an unread dot, never the total message count", async ({ page }) => {
+		const pageErrors = await navigateAndWait(page, "/");
+		await waitForWsConnected(page);
+		await createSession(page);
+		const activeKey = await page.evaluate(() => window.__antre_stores.sessionStore.activeSessionKey.value);
+
+		const setCounts = (key, messageCount, lastSeenMessageCount) =>
+			page.evaluate(
+				({ sessionKey, total, seen }) => {
+					const session = window.__antre_stores?.sessionStore?.getByKey?.(sessionKey);
+					if (!session) return false;
+					session.messageCount = total;
+					session.lastSeenMessageCount = seen;
+					session.updateBadge();
+					session.dataVersion.value++;
+					return true;
+				},
+				{ sessionKey: key, total: messageCount, seen: lastSeenMessageCount },
+			);
+
+		const mainRow = page.locator('#sessionList .session-item[data-session-key="main"]');
+		const activeRow = page.locator(`#sessionList .session-item[data-session-key="${activeKey}"]`);
+		await expect(mainRow).toBeVisible();
+
+		await expect.poll(() => setCounts("main", 7, 3)).toBe(true);
+		await expect(mainRow.getByRole("img", { name: "Unread", exact: true })).toBeVisible();
+		await expect(mainRow).toHaveClass(/\bunread\b/);
+		await expect(mainRow.getByText("7", { exact: true })).toHaveCount(0);
+		await expect(mainRow.getByText("4", { exact: true })).toHaveCount(0);
+
+		await expect.poll(() => setCounts(activeKey, 12, 0)).toBe(true);
+		await expect(activeRow.getByRole("img", { name: "Unread", exact: true })).toHaveCount(0);
+		await expect(activeRow.getByText("12", { exact: true })).toHaveCount(0);
+
+		await expect.poll(() => setCounts("main", 7, 7)).toBe(true);
+		await expect(mainRow.getByRole("img", { name: "Unread", exact: true })).toHaveCount(0);
+
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("toggling sandbox updates toolbar state", async ({ page }) => {
 		const pageErrors = await navigateAndWait(page, "/chats/main");
 		await waitForWsConnected(page);

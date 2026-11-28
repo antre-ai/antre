@@ -92,8 +92,8 @@ export class Session {
 		this.toolsEnabled = signal(true);
 		this.lastToolOutput = signal("");
 		this.sendErrors = signal<string[]>([]);
-		// Total message count — reactive signal that drives the sidebar badge.
-		// Components read this to show/hide badge and compute unread tinting.
+		// Reactive mirror of messageCount; compared with lastSeenMessageCount
+		// to decide the sidebar unread dot. Never shown as a number.
 		this.badgeCount = signal(this.messageCount);
 		// Bumped whenever plain properties change so subscribed components re-render.
 		this.dataVersion = signal(0);

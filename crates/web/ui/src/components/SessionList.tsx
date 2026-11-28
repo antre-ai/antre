@@ -100,9 +100,11 @@ export function formatSessionTimestamp(epochMs: number, nowMs = Date.now()): str
 interface SessionIconProps {
 	session: Session;
 	isBranch: boolean;
+	unread: boolean;
 }
 
-function SessionIcon({ session, isBranch }: SessionIconProps): VNode {
+function SessionIcon({ session, isBranch, unread }: SessionIconProps): VNode {
+	const { t: chatT } = useTranslation("chat");
 	const iconRef = useRef<HTMLSpanElement>(null);
 	useEffect(() => {
 		if (!iconRef.current) return;
@@ -146,8 +148,6 @@ function SessionIcon({ session, isBranch }: SessionIconProps): VNode {
 			: `${channelLabel} session (inactive)`
 		: "";
 
-	// Read the reactive signal — auto-subscribes for badge updates.
-	const count = session.badgeCount.value;
 	const awaitingApproval = sessionHasPendingApproval(session.key);
 
 	return (
@@ -161,10 +161,14 @@ function SessionIcon({ session, isBranch }: SessionIconProps): VNode {
 					title="Waiting for approval"
 				/>
 			)}
-			{count > 0 && (
-				<span className="session-badge" data-session-key={session.key}>
-					{count > 99 ? "99+" : String(count)}
-				</span>
+			{unread && (
+				<span
+					className="session-unread-dot"
+					data-session-key={session.key}
+					role="img"
+					aria-label={chatT("a11y.unread")}
+					title={chatT("a11y.unread")}
+				/>
 			)}
 		</span>
 	);
@@ -273,8 +277,7 @@ function SessionItem({
 	const active = session.key === activeKey;
 	// Read per-session signals — auto-subscribes for re-render.
 	// dataVersion triggers re-render when plain properties (preview,
-	// updatedAt, label) change. Badge updates come from badgeCount
-	// signal read inside SessionIcon.
+	// updatedAt, label) change.
 	const replying = session.replying.value;
 	void session.dataVersion.value;
 	// Unread tint: true when not viewing this session and there are messages
@@ -341,7 +344,7 @@ function SessionItem({
 							<span className="session-toggle-count">{descendantCount}</span>
 						</button>
 					)}
-					<SessionIcon session={session} isBranch={isBranch} />
+					<SessionIcon session={session} isBranch={isBranch} unread={unread} />
 					{pinnedSessionKeys.value.has(session.key) ? (
 						<span
 							className="icon icon-xs icon-list-plus text-ink-muted"

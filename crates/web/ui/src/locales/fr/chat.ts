@@ -380,6 +380,7 @@ export default {
 		reasoning: "Raisonnement",
 		loadingSession: "Chargement de la session…",
 		pinned: "Épinglée",
+		unread: "Non lue",
 	},
 	shortcuts: {
 		title: "Raccourcis clavier",

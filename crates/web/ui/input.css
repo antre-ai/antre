@@ -1770,25 +1770,15 @@
     flex-shrink: 0;
     margin-right: 4px;
   }
-  .session-badge {
+  .session-unread-dot {
     position: absolute;
-    top: -6px;
-    right: -8px;
-    min-width: 14px;
-    height: 14px;
-    padding: 0 3px;
-    border-radius: 7px;
-    background: var(--muted);
-    color: var(--bg);
-    font-size: 9px;
-    font-weight: 700;
-    line-height: 14px;
-    text-align: center;
-    pointer-events: none;
-    box-sizing: border-box;
-  }
-  .session-item.unread .session-badge {
+    top: -2px;
+    right: -3px;
+    width: 7px;
+    height: 7px;
+    border-radius: 9999px;
     background: var(--accent);
+    pointer-events: none;
   }
   .session-spinner {
     display: none;

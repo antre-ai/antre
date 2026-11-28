@@ -365,6 +365,7 @@ export default {
 		reasoning: "推理",
 		loadingSession: "正在加载会话…",
 		pinned: "已置顶",
+		unread: "未读",
 	},
 	shortcuts: {
 		title: "键盘快捷键",

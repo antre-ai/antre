@@ -379,6 +379,7 @@ export default {
 		reasoning: "Reasoning",
 		loadingSession: "Loading session…",
 		pinned: "Pinned",
+		unread: "Unread",
 	},
 	shortcuts: {
 		title: "Keyboard shortcuts",

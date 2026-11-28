@@ -365,6 +365,7 @@ export default {
 		reasoning: "推理",
 		loadingSession: "正在載入工作階段…",
 		pinned: "已釘選",
+		unread: "未讀",
 	},
 	shortcuts: {
 		title: "鍵盤快速鍵",
