@@ -84,6 +84,7 @@
 - [Authentication](authentication.md)
 - [Encryption at Rest (Vault)](vault.md)
 - [Security Architecture](security.md)
+- [Isolation and Approvals](isolation-and-approvals.md)
 - [Third-Party Skills Security](skills-security.md)
 - [Release Verification](release-verification.md)
 

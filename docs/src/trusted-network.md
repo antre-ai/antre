@@ -60,10 +60,11 @@ trusted_domains = [
 | *(empty / default)* | Uses legacy `no_network` flag | Backward compatible |
 | `blocked` | No network at all | Maximum isolation |
 | `trusted` | Proxy-filtered by domain allowlist | Development tasks |
-| `open` | Unrestricted network | Fully trusted workloads |
+| `bypass` | Unrestricted network, not logged | Fully trusted workloads |
 
-```admonish warning title="open mode"
-`network = "open"` disables all network filtering. Only use this when you
+```admonish warning title="bypass mode"
+`network = "bypass"` disables all network filtering and auditing. Any other
+value, including `"open"`, is read as `"trusted"`. Only use this when you
 fully trust the LLM output or are running on a throw-away machine.
 ```
 
@@ -75,7 +76,7 @@ The `trusted_domains` list supports three pattern types:
 |---------|---------|---------|
 | Exact | `github.com` | Only `github.com` |
 | Wildcard subdomain | `*.npmjs.org` | `registry.npmjs.org`, `www.npmjs.org`, etc. |
-| Full wildcard | `*` | Everything (equivalent to `open` mode) |
+| Full wildcard | `*` | Everything (like `bypass`, but still logged) |
 
 ## How the proxy works
 
