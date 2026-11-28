@@ -31,6 +31,36 @@ or `--antre PATH`.
   user logs in once in the window.
 - Pages served by a daemon get no Tauri IPC (`capabilities/local.json`).
 
+## Not covered yet
+
+The shell replaces the gpui client (`apps/desktop`), the SwiftUI macOS app
+(`apps/macos`) and the iOS app (`apps/ios`), all removed after the spike.
+Chat, settings, onboarding, logs and the network audit come from the web UI.
+These are still missing:
+
+- **Releases**: no release job packages or notarizes the shell, so releases
+  ship no desktop app until one exists (`scripts/notarize-macos.sh` is kept
+  for it).
+- **Daemon as a service**: the sidecar stops when the shell quits. The gpui
+  app installed the daemon as a launchd/systemd user service ("Where should
+  Antre run?") so channels and cron kept running, restarted it when stopped,
+  and offered "Restart daemon" after an update. The shell reuses a daemon that
+  is already running, so `antre service install` covers this by hand.
+- **Servers**: one `--remote URL` on the command line; no saved servers,
+  switcher, Bonjour/mDNS discovery or SSH tunnel.
+- **Remote TLS**: the daemon's self-signed certificate is rejected unless its
+  CA is trusted by the system; the gpui app showed the fingerprint and pinned
+  it.
+- **Credentials**: no password-to-scoped-API-key exchange and no keychain
+  storage; a remote daemon needs an `operator.admin` key in `ANTRE_API_KEY`
+  or a sign-in in the window.
+- **Chat notifications**: only daemon crashes are notified; the gpui app
+  notified approvals and could approve short commands from the notification.
+- **Mobile**: the iOS app was removed too. Phones use the PWA with Web Push
+  until mobile builds of the shell exist; its share extension and home-screen
+  widget have no replacement. `apps/courier` (the APNs relay) stays for the
+  next mobile push design.
+
 ## Packaging with the sidecar
 
 ```bash

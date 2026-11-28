@@ -2,7 +2,7 @@
 #
 # Its own workspace (and lockfile) so Tauri's dependency tree (wry, tao and,
 # on Linux, webkit2gtk system libraries) stays out of the main workspace's
-# builds and CI, like `apps/desktop`. See `plans/research/tauri-spike.md`.
+# builds and CI. See `plans/research/tauri-spike.md`.
 [workspace]
 members  = ["."]
 resolver = "2"

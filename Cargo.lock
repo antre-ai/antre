@@ -1734,16 +1734,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "antre-schema-export"
-version = "0.1.0"
-dependencies = [
- "antre-graphql",
- "antre-service-traits",
- "serde_json",
- "tokio",
-]
-
-[[package]]
 name = "antre-secret-store"
 version = "0.1.0"
 dependencies = [
@@ -1882,35 +1872,6 @@ dependencies = [
  "tree-sitter-rust",
  "tree-sitter-toml-ng",
  "tree-sitter-typescript",
-]
-
-[[package]]
-name = "antre-swift-bridge"
-version = "0.1.0"
-dependencies = [
- "antre-agents",
- "antre-config",
- "antre-gateway",
- "antre-httpd",
- "antre-network-filter",
- "antre-projects",
- "antre-provider-setup",
- "antre-providers",
- "antre-sessions",
- "antre-tools",
- "antre-web",
- "anyhow",
- "axum",
- "metrics 0.24.3",
- "secrecy 0.8.0",
- "serde",
- "serde_json",
- "serial_test",
- "sqlx",
- "tokio",
- "tokio-stream",
- "tracing",
- "uuid",
 ]
 
 [[package]]

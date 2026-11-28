@@ -19,7 +19,7 @@ use {
 
 use antre_protocol::TICK_INTERVAL_MS;
 
-use antre_sessions::session_events::{SessionEvent, SessionEventBus};
+use antre_sessions::session_events::SessionEvent;
 
 #[cfg(feature = "ngrok")]
 use secrecy::ExposeSecret;
@@ -75,7 +75,7 @@ pub use {
     builder::{build_gateway_app, build_gateway_base, finalize_gateway_app},
     gateway::prepare_gateway,
     launch::{LaunchOptions, StartupStatus},
-    runtime::{prepare_httpd_embedded, start_gateway},
+    runtime::start_gateway,
     types::*,
 };
 

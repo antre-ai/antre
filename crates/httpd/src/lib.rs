@@ -49,6 +49,5 @@ pub use antre_tls as tls;
 #[cfg(feature = "tailscale")]
 pub use server::TailscaleOpts;
 pub use server::{
-    AppState, LaunchOptions, PreparedGateway, RouteEnhancer, StartupStatus, prepare_httpd_embedded,
-    start_gateway,
+    AppState, LaunchOptions, PreparedGateway, RouteEnhancer, StartupStatus, start_gateway,
 };

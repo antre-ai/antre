@@ -120,8 +120,7 @@ fn telnyx_call_fields(body: &[u8]) -> (String, String, String) {
 /// Prepare the full gateway: load config, run migrations, wire services,
 /// spawn background tasks, and return the composed axum application.
 ///
-/// This is the HTTP layer on top of [`prepare_gateway_core`]. The swift-bridge
-/// calls this directly and manages its own TCP listener + graceful shutdown.
+/// This is the HTTP layer on top of [`prepare_gateway_core`].
 ///
 /// `extra_routes` is an optional callback that returns additional routes
 /// (e.g. the web-UI) to merge before finalization.

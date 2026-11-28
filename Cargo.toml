@@ -66,7 +66,6 @@ default-members = [
   "crates/signal",
   "crates/skills",
   "crates/slack",
-  "crates/swift-bridge",
   "crates/tailscale",
   "crates/telegram",
   "crates/telephony",
@@ -82,7 +81,7 @@ default-members = [
   "crates/webhooks",
   "crates/whatsapp",
 ]
-exclude = ["apps/desktop", "vendor/agent-client-protocol"]
+exclude = ["vendor/agent-client-protocol"]
 members = [
   "apps/courier",
   "crates/acp",
@@ -142,7 +141,6 @@ members = [
   "crates/push-protocol",
   "crates/qmd",
   "crates/routing",
-  "crates/schema-export",
   "crates/secret-store",
   "crates/service-traits",
   "crates/sessions",
@@ -150,7 +148,6 @@ members = [
   "crates/skills",
   "crates/slack",
   "crates/splitter",
-  "crates/swift-bridge",
   "crates/tailscale",
   "crates/telegram",
   "crates/telephony",
@@ -481,7 +478,6 @@ antre-providers          = { features = ["provider-kimi-code", "provider-openai-
 antre-push-protocol      = { path = "crates/push-protocol" }
 antre-qmd                = { path = "crates/qmd" }
 antre-routing            = { path = "crates/routing" }
-antre-schema-export      = { path = "crates/schema-export" }
 antre-secret-store       = { default-features = false, path = "crates/secret-store" }
 antre-service-traits     = { path = "crates/service-traits" }
 antre-sessions           = { path = "crates/sessions" }
@@ -489,7 +485,6 @@ antre-signal             = { path = "crates/signal" }
 antre-skills             = { path = "crates/skills" }
 antre-slack              = { path = "crates/slack" }
 antre-splitter           = { path = "crates/splitter" }
-antre-swift-bridge       = { path = "crates/swift-bridge" }
 antre-tailscale          = { path = "crates/tailscale" }
 antre-telegram           = { path = "crates/telegram" }
 antre-telephony          = { path = "crates/telephony" }
@@ -511,11 +506,6 @@ strip         = true
 # stripped proc-macro dylib unloadable ("mis-aligned LINKEDIT string pool").
 [profile.release.build-override]
 strip = false
-
-[profile.swift-ci]
-debug    = 0
-inherits = "dev"
-panic    = "abort"
 
 [profile.dev]
 debug = "line-tables-only"

@@ -20,9 +20,6 @@ pub const LEGACY_CONFIG_FILENAMES: &[&str] =
 /// Main database entry in export archives made by Moltis.
 pub const LEGACY_ARCHIVE_DB_PATH: &str = "db/moltis.db";
 
-/// Keychain items of the desktop app were named `moltis-desktop://<server id>`.
-pub const LEGACY_DESKTOP_KEYCHAIN_SCHEME: &str = "moltis-desktop://";
-
 /// A user service installed under the Moltis name.
 #[derive(Debug, Clone, Copy)]
 pub struct LegacyService {

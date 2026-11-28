@@ -14,8 +14,10 @@ All attestations are publicly visible on the
 
 ## macOS Release Credentials
 
-The macOS app is signed with a Developer ID Application certificate and notarized
-using a **team App Store Connect API key** from
+No macOS app is released at the moment: the native apps were removed and the
+Tauri shell (`apps/tauri`) has no release job yet. These secrets and
+`scripts/notarize-macos.sh` are kept for it. macOS bundles are signed with a
+Developer ID Application certificate and notarized using a **team App Store Connect API key** from
 [Users and Access > Integrations](https://appstoreconnect.apple.com/access/integrations/api).
 No Apple ID password or app-specific password is required for notarization.
 

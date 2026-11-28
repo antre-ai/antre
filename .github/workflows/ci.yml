@@ -43,10 +43,6 @@ jobs:
             context: local/lint
           - label: test
             context: local/test
-          - label: macos-app
-            context: local/macos-app
-          - label: ios-app
-            context: local/ios-app
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
         with:
@@ -372,7 +368,7 @@ jobs:
           ./scripts/download-tailwindcss-cli.sh tailwindcss-linux-x64
           TAILWINDCSS=./tailwindcss-linux-x64 ./scripts/build-web-assets.sh
       - name: Generate coverage
-        run: cargo llvm-cov --workspace --exclude antre-tools --exclude antre-swift-bridge --lcov --output-path lcov.info
+        run: cargo llvm-cov --workspace --exclude antre-tools --lcov --output-path lcov.info
       - name: Upload to Codecov
         uses: codecov/codecov-action@671740ac38dd9b0130fbe1cec585b89eea48d3de # v5.5.2
         with:
@@ -457,113 +453,6 @@ jobs:
       - name: Clean E2E runtime directories
         if: ${{ always() }}
         run: sudo rm -rf target/e2e-runtime*
-
-  macos-app:
-    name: macOS App
-    if: ${{ github.event_name != 'pull_request' }}
-    needs: [fmt, biome]
-    runs-on: macos-latest
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
-        with:
-          persist-credentials: false
-
-      - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@f7ccc83f9ed1e5b9c81d8a67d7ad1a747e22a561 # master
-        with:
-          toolchain: stable
-          targets: aarch64-apple-darwin
-
-      - uses: Swatinem/rust-cache@779680da715d629ac1d338a641029a2f4372abb5 # v2
-        with:
-          shared-key: macos-app-v1
-          cache-all-crates: true
-
-      - name: Install Swift build dependencies
-        run: brew install xcodegen cbindgen swiftlint
-
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with:
-          node-version: "22"
-          package-manager-cache: false
-
-      - name: Install npm dependencies
-        working-directory: crates/web/ui
-        run: npm ci --ignore-scripts
-
-      - name: Build web assets
-        run: |
-          ./scripts/download-tailwindcss-cli.sh tailwindcss-macos-arm64
-          TAILWINDCSS=./tailwindcss-macos-arm64 ./scripts/build-web-assets.sh
-
-      - name: Build Swift bridge and generate Xcode project
-        env:
-          ANTRE_SWIFT_BRIDGE_PROFILE: swift-ci
-          ANTRE_SWIFT_BRIDGE_TARGETS: aarch64-apple-darwin
-          ANTRE_SWIFT_BRIDGE_SKIP_WASM_BUILD: "1"
-          ANTRE_SWIFT_BRIDGE_SKIP_WASM_PRECOMPILE: "1"
-        run: |
-          ./scripts/build-swift-bridge.sh
-          ./scripts/generate-swift-project.sh
-
-      - name: Lint Swift
-        run: ./scripts/lint-swift.sh
-
-      - name: Build macOS app
-        run: |
-          xcodebuild \
-            -project apps/macos/Antre.xcodeproj \
-            -scheme Antre \
-            -configuration Release \
-            -destination "platform=macOS" \
-            -derivedDataPath apps/macos/.derivedData-ci \
-            ARCHS=arm64 \
-            ONLY_ACTIVE_ARCH=YES \
-            build
-
-  ios-app:
-    name: iOS App
-    if: ${{ github.event_name != 'pull_request' }}
-    needs: [fmt, biome]
-    runs-on: macos-latest
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
-        with:
-          persist-credentials: false
-
-      - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@f7ccc83f9ed1e5b9c81d8a67d7ad1a747e22a561 # master
-        with:
-          toolchain: stable
-
-      - uses: Swatinem/rust-cache@779680da715d629ac1d338a641029a2f4372abb5 # v2
-        with:
-          shared-key: ios-app-v1
-          cache-all-crates: true
-
-      - name: Install xcodegen
-        run: brew install xcodegen
-
-      - name: Export GraphQL schema and generate project
-        run: |
-          cargo run -p antre-schema-export -- apps/ios/GraphQL/Schema/schema.graphqls
-          ./scripts/generate-ios-project.sh
-          ./scripts/generate-ios-graphql.sh
-          ./scripts/generate-ios-project.sh
-
-      - name: Build iOS app
-        run: |
-          xcodebuild \
-            -project apps/ios/Antre.xcodeproj \
-            -scheme Antre \
-            -configuration Debug \
-            -destination "generic/platform=iOS" \
-            CODE_SIGNING_ALLOWED=NO \
-            build
 
   rust-full-targets:
     name: Rust Full Targets (scheduled)

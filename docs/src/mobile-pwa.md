@@ -2,6 +2,10 @@
 
 Antre can be installed as a Progressive Web App (PWA) on mobile devices, providing a native app-like experience with push notifications.
 
+The PWA is the way to use Antre on a phone: there is no native mobile app.
+The iOS app was removed, and mobile builds of the Tauri shell (`apps/tauri`)
+are not available yet. Notifications go through Web Push.
+
 ## Installing on Mobile
 
 ### iOS (Safari)

@@ -22,8 +22,8 @@ drift re-trust, dependency install guards, kill switch, audit log), see
 ## Certificate trust updates
 
 Certificate-verification fixes and bundled root-store updates require new
-binaries. Keep both the Antre daemon and Antre Desktop current; they have
-separate dependency lockfiles. Also apply operating-system trust-store updates
+binaries. Keep the Antre daemon and the desktop shell (`apps/tauri`) current;
+they have separate dependency lockfiles. Also apply operating-system trust-store updates
 and refresh container images, since some integrations use native TLS libraries.
 
 For the October 2026 CA distrust incident (tracked by Go as CVE-2026-111943),

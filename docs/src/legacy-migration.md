@@ -15,7 +15,6 @@ what it owns on first start.
 | `moltis.toml` / `.yaml` / `.yml` / `.json` | `antre.*` | read as is, with a warning |
 | `MOLTIS_*` environment variables | `ANTRE_*` | accepted, with a warning |
 | `org.moltis.gateway` / `org.moltis.node` launchd agents, `moltis.service` / `moltis-node.service` systemd units | `ai.antre.*`, `antre*.service` | stopped and removed by `antre service install` / `antre node install` |
-| Desktop app keychain items `moltis-desktop://…` | `antre-desktop://…` | copied on first read, then the old item is deleted (macOS may ask once to allow access) |
 | Web UI `moltis-*` localStorage keys | `antre-*` | copied on first page load |
 | PWA service worker caches `moltis-state` / `moltis-shell-*` | `antre-state` / `antre-shell-*` | push state copied when the new worker activates, old caches deleted |
 
@@ -63,14 +62,11 @@ config directory), and rename `antre.db*` back to `moltis.db*`.
 
 ## What starts over
 
-The apps now have `ai.antre.*` identifiers (`ai.antre.app`, `ai.antre.ios`,
-`ai.antre.ios.widget`, App Group `group.ai.antre.ios`, desktop
-`ai.antre.desktop`). The system treats them as new apps:
-
-- the iOS and macOS apps cannot read the keychain or the App Group of the
-  Moltis apps: sign in again, and the widget starts empty;
-- app preferences and notification permissions start from defaults;
-- remove the old Moltis apps once the Antre ones work.
+Antre has no native apps: the Moltis macOS, desktop and iOS apps have no
+Antre version. Use the web UI, install it as a PWA on a phone
+([Mobile PWA](mobile-pwa.md)), or try the Tauri shell (`apps/tauri`). Web UI
+preferences and push subscriptions carry over (see the table above); remove
+the old Moltis apps when you no longer need them.
 
 Sandbox containers and images are now named `antre-*` with `ai.antre.*`
 labels: the ones Moltis created are left alone and new ones are built.

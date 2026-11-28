@@ -6,8 +6,6 @@ set -euo pipefail
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 BRAND="${ROOT}/assets/brand"
 WEB="${ROOT}/crates/web/src/assets/icons"
-MAC="${ROOT}/apps/macos/Assets.xcassets/AppIcon.appiconset"
-IOS="${ROOT}/apps/ios/Assets.xcassets/AppIcon.appiconset"
 TAURI="${ROOT}/apps/tauri/icons"
 
 TOOLS="$(mktemp -d)"
@@ -27,7 +25,7 @@ EOF
 
 render() { node "${TOOLS}/render.cjs" "$@"; }
 
-# iOS app icons and maskable/touch icons must not carry an alpha channel.
+# Maskable and touch icons must not carry an alpha channel.
 opaque() {
 	sips -s format jpeg -s formatOptions best "$1" --out "${TOOLS}/flat.jpg" >/dev/null
 	sips -s format png "${TOOLS}/flat.jpg" --out "$1" >/dev/null
@@ -45,13 +43,6 @@ cp "${BRAND}/antre-icon-square.svg" "${WEB}/icon-maskable.svg"
 for spec in apple-touch-icon:180 icon-maskable-192:192 icon-maskable-512:512; do
 	render "${BRAND}/antre-icon-square.svg" "${WEB}/${spec%%:*}.png" "${spec##*:}"
 	opaque "${WEB}/${spec%%:*}.png"
-done
-
-render "${BRAND}/antre-icon-square.svg" "${IOS}/icon-1024.png" 1024
-opaque "${IOS}/icon-1024.png"
-
-for size in 16 32 64 128 256 512 1024; do
-	render "${BRAND}/antre-icon-macos.svg" "${MAC}/icon-${size}.png" "${size}"
 done
 
 render "${BRAND}/antre-icon-macos.svg" "${TOOLS}/desktop-1024.png" 1024

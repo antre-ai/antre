@@ -8,7 +8,7 @@ for tests changed or added on the branch.
 
 - Faster feedback for Rust-heavy branches (no long runner queues for every push)
 - Better parity with a developer's local environment while iterating
-- Clear visibility in the PR UI (`fmt`, `biome`, `zizmor`, `clippy`, `test`, `macos-app`, `e2e`)
+- Clear visibility in the PR UI (`fmt`, `biome`, `zizmor`, `clippy`, `test`, `e2e`)
 
 ## Run local validation
 
@@ -40,7 +40,6 @@ The script runs these checks:
 - `local/lockfile` — verifies `Cargo.lock` is in sync (`cargo fetch --locked`)
 - `local/lint`
 - `local/test` — runs only changed or added Rust tests from the branch diff
-- `local/macos-app` — validates the native Swift macOS app build (`Darwin` only)
 - `local/e2e` — runs only changed or added gateway UI Playwright specs
 - `local/e2e-ollama` — opt-in live Ollama/Qwen Playwright regression check
 
@@ -67,9 +66,6 @@ checks in the PR.
   tests under `crates/<crate>/tests/*.rs` run as specific test targets;
   changed in-source test modules run by package with a filename filter. Override
   with `LOCAL_VALIDATE_TEST_CMD` when a branch needs broader local coverage.
-- `local/macos-app` runs only on macOS; on Linux it is marked skipped.
-- Override or disable macOS app validation with:
-  `LOCAL_VALIDATE_MACOS_APP_CMD` and `LOCAL_VALIDATE_SKIP_MACOS_APP=1`.
 - `local/e2e` auto-runs `npm ci` only when `crates/web/ui/node_modules`
   is missing, then runs `npm run e2e:install` and changed Playwright specs from
   `crates/web/ui/e2e/specs/`. Override with `LOCAL_VALIDATE_E2E_CMD`.

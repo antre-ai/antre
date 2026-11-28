@@ -239,7 +239,7 @@ pub(super) async fn finalize_prepared_gateway(
     });
 
     // Spawn session event → WebSocket forwarder.
-    // Events published by the swift-bridge (or any other bus producer) are
+    // Events published on the session event bus are
     // relayed to all connected WebSocket clients as `"session"` events,
     // enriched with full entry metadata so clients can update in-place.
     {
@@ -876,44 +876,6 @@ pub(super) async fn finalize_prepared_gateway(
         _proxy_shutdown_tx,
     })
 }
-
-/// Prepare the full gateway for embedded callers (for example swift-bridge)
-/// using a feature-stable argument list.
-///
-/// This wrapper intentionally hides `tailscale_opts`, which only exists when
-/// the `tailscale` feature is enabled.
-#[allow(clippy::expect_used)]
-pub async fn prepare_gateway_embedded(
-    bind: &str,
-    port: u16,
-    no_tls: bool,
-    log_buffer: Option<antre_gateway::logs::LogBuffer>,
-    config_dir: Option<PathBuf>,
-    data_dir: Option<PathBuf>,
-    extra_routes: Option<RouteEnhancer>,
-    session_event_bus: Option<SessionEventBus>,
-) -> crate::error::Result<PreparedGateway> {
-    let prepared = prepare_gateway(
-        bind,
-        port,
-        no_tls,
-        log_buffer,
-        config_dir,
-        data_dir,
-        #[cfg(feature = "tailscale")]
-        None,
-        extra_routes,
-        session_event_bus,
-    )
-    .await?;
-    // Embedded callers own the listener lifecycle, but still need non-blocking
-    // OpenClaw startup tasks.
-    antre_gateway::server::start_openclaw_background_tasks(prepared.banner.data_dir.clone());
-    Ok(prepared)
-}
-
-/// Alias for [`prepare_gateway_embedded`] used by swift-bridge consumers.
-pub use prepare_gateway_embedded as prepare_httpd_embedded;
 
 #[cfg(feature = "ngrok")]
 pub(super) fn ngrok_loopback_has_proxy_headers(headers: &axum::http::HeaderMap) -> bool {
