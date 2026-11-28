@@ -31,6 +31,7 @@ export class Session {
 	mode_id: string;
 	node_id: string | null;
 	external_agent_kind: string | null;
+	external_agent_id: string | null;
 	externalSessionId: string | null;
 	mcpDisabled: boolean | undefined;
 	autoApprove: boolean | undefined;
@@ -75,6 +76,7 @@ export class Session {
 		this.mode_id = serverData.mode_id || "";
 		this.node_id = serverData.node_id || null;
 		this.external_agent_kind = serverData.external_agent_kind || serverData.externalAgentKind || null;
+		this.external_agent_id = serverData.externalAgentId || null;
 		this.externalSessionId = serverData.externalSessionId || null;
 		this.mcpDisabled = serverData.mcpDisabled;
 		this.autoApprove = serverData.autoApprove;
@@ -136,6 +138,7 @@ export class Session {
 		this.mode_id = serverData.mode_id || "";
 		this.node_id = serverData.node_id || null;
 		this.external_agent_kind = serverData.external_agent_kind || serverData.externalAgentKind || null;
+		this.external_agent_id = serverData.externalAgentId || null;
 		this.externalSessionId = serverData.externalSessionId || null;
 		this.mcpDisabled = serverData.mcpDisabled;
 		this.autoApprove = serverData.autoApprove;
@@ -198,6 +201,7 @@ export class Session {
 			mode_id: this.mode_id,
 			node_id: this.node_id,
 			external_agent_kind: this.external_agent_kind,
+			externalAgentId: this.external_agent_id,
 			externalSessionId: this.externalSessionId,
 			version: this.version,
 		};

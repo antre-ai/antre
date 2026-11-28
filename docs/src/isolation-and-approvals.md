@@ -237,7 +237,8 @@ reasoning control: **Ask** (the default) or **Auto**. The choice is saved with
 the session.
 
 In Auto, every call that would ask you (an exec command, a file write when
-file approval is on, an MCP tool call from an `ask` or `untrusted` server) is
+file approval is on, an MCP tool call from an `ask` or `untrusted` server, a
+permission request from an [ACP coding agent](external-agents.md)) is
 first shown to a fast model: the model catalog's utility model for the
 session's provider, or the session's own model when the catalog has none.
 

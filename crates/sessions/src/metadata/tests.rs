@@ -705,6 +705,24 @@ async fn test_sqlite_auto_approve_defaults_off_and_round_trips() {
     assert!(meta.get("main").await.unwrap().auto_approve.is_none());
 }
 
+#[tokio::test]
+async fn test_sqlite_external_agent_id_round_trips() {
+    let pool = sqlite_pool().await;
+    let meta = SqliteSessionMetadata::new(pool);
+
+    meta.upsert("chat", None).await.unwrap();
+    meta.set_external_agent("chat", Some(ExternalAgentKind::Acp), None)
+        .await;
+    meta.set_external_agent_id("chat", Some("my-agent".into()))
+        .await;
+    let entry = meta.get("chat").await.unwrap();
+    assert_eq!(entry.external_agent_kind, Some(ExternalAgentKind::Acp));
+    assert_eq!(entry.external_agent_id.as_deref(), Some("my-agent"));
+
+    meta.set_external_agent_id("chat", None).await;
+    assert!(meta.get("chat").await.unwrap().external_agent_id.is_none());
+}
+
 #[test]
 fn test_auto_approve_survives_a_reload_of_the_json_index() {
     let dir = tempfile::tempdir().unwrap();

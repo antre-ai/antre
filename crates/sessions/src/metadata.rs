@@ -61,6 +61,10 @@ pub struct SessionEntry {
     pub external_agent_kind: Option<ExternalAgentKind>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub external_session_id: Option<String>,
+    /// User-added ACP agent the session runs on, when
+    /// `external_agent_kind` is the generic `acp` kind.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub external_agent_id: Option<String>,
     #[serde(default)]
     pub version: u64,
 }
@@ -156,6 +160,7 @@ impl SessionMetadata {
                 node_id: None,
                 external_agent_kind: None,
                 external_session_id: None,
+                external_agent_id: None,
                 version: 0,
             })
     }
@@ -363,6 +368,7 @@ struct SessionRow {
     node_id: Option<String>,
     external_agent_kind: Option<String>,
     external_session_id: Option<String>,
+    external_agent_id: Option<String>,
     version: i64,
 }
 
@@ -397,6 +403,7 @@ impl From<SessionRow> for SessionEntry {
                 .as_deref()
                 .and_then(|kind| kind.parse().ok()),
             external_session_id: r.external_session_id,
+            external_agent_id: r.external_agent_id,
             version: r.version as u64,
         }
     }
@@ -466,6 +473,7 @@ impl SqliteSessionMetadata {
                 node_id             TEXT,
                 external_agent_kind TEXT,
                 external_session_id TEXT,
+                external_agent_id   TEXT,
                 version             INTEGER NOT NULL DEFAULT 0
             )"#,
         )
@@ -576,6 +584,23 @@ impl SqliteSessionMetadata {
         )
         .bind(&kind)
         .bind(&external_session_id)
+        .bind(now)
+        .bind(key)
+        .execute(&self.pool)
+        .await
+        .ok();
+        self.emit(crate::session_events::SessionEvent::Patched {
+            session_key: key.to_string(),
+        });
+    }
+
+    /// Which user-added ACP agent a generic `acp` session runs on.
+    pub async fn set_external_agent_id(&self, key: &str, agent_id: Option<String>) {
+        let now = now_ms() as i64;
+        sqlx::query(
+            "UPDATE sessions SET external_agent_id = ?, updated_at = ?, version = version + 1 WHERE key = ?",
+        )
+        .bind(&agent_id)
         .bind(now)
         .bind(key)
         .execute(&self.pool)

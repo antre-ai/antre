@@ -15,21 +15,55 @@ pub use antre_sessions::metadata::ExternalAgentKind as AgentTransportKind;
 pub enum ExternalAgentEvent {
     TextDelta(String),
     ThinkingDelta(String),
+    /// `name` and `arguments` follow Antre's own tool names (`Edit`, `exec`,
+    /// `Read`...) where the agent's call maps to one, so the chat renders the
+    /// same cards.
     ToolCallStart {
         id: String,
         name: String,
-        arguments: String,
+        arguments: serde_json::Value,
     },
     ToolCallEnd {
         id: String,
         name: String,
         success: bool,
-        result: Option<String>,
+        /// Final arguments when the agent only revealed them at the end, such
+        /// as the diff of an edit.
+        arguments: Option<serde_json::Value>,
+        result: Option<serde_json::Value>,
     },
+    /// The agent's current plan; each update replaces the previous one.
+    Plan(Vec<PlanEntry>),
     Done {
         usage: Option<TokenUsage>,
     },
     Error(String),
+}
+
+/// One step of an agent plan.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PlanEntry {
+    pub content: String,
+    pub status: PlanEntryStatus,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PlanEntryStatus {
+    Pending,
+    InProgress,
+    Completed,
+}
+
+/// A past session an agent can resume, as listed by the agent itself.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExternalSessionSummary {
+    pub session_id: String,
+    pub title: Option<String>,
+    pub cwd: Option<PathBuf>,
+    /// RFC 3339 timestamp, as the agent reports it.
+    pub updated_at: Option<String>,
 }
 
 /// Token usage reported by an external agent.

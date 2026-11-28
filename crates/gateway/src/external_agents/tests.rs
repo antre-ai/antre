@@ -21,6 +21,7 @@ struct FakeAgentState {
     prompts: std::sync::Mutex<Vec<String>>,
     models: std::sync::Mutex<Vec<Option<String>>>,
     efforts: std::sync::Mutex<Vec<Option<String>>>,
+    binaries: std::sync::Mutex<Vec<Option<String>>>,
     shutdowns: std::sync::atomic::AtomicUsize,
 }
 
@@ -39,7 +40,7 @@ impl ExternalAgentTransport for FakeTransport {
     }
 
     fn supported_kinds(&self) -> &[AgentTransportKind] {
-        &[AgentTransportKind::Codex]
+        &[AgentTransportKind::Codex, AgentTransportKind::Acp]
     }
 
     async fn start_session(
@@ -57,10 +58,32 @@ impl ExternalAgentTransport for FakeTransport {
             .lock()
             .unwrap_or_else(|error| error.into_inner())
             .push(spec.effort.clone());
+        self.state
+            .binaries
+            .lock()
+            .unwrap_or_else(|error| error.into_inner())
+            .push(spec.binary.clone());
+        let replayed = match &spec.external_session_id {
+            Some(_) => vec![
+                ContextTurn {
+                    role: "user".into(),
+                    content: "earlier question".into(),
+                },
+                ContextTurn {
+                    role: "assistant".into(),
+                    content: "earlier answer".into(),
+                },
+            ],
+            None => Vec::new(),
+        };
         Ok(Box::new(FakeSession {
             state: Arc::clone(&self.state),
-            external_session_id: format!("fake-session-{start_index}"),
+            external_session_id: spec
+                .external_session_id
+                .clone()
+                .unwrap_or_else(|| format!("fake-session-{start_index}")),
             alive: true,
+            replayed,
         }))
     }
 }
@@ -69,6 +92,7 @@ struct FakeSession {
     state: Arc<FakeAgentState>,
     external_session_id: String,
     alive: bool,
+    replayed: Vec<ContextTurn>,
 }
 
 #[async_trait]
@@ -84,6 +108,32 @@ impl ExternalAgentSession for FakeSession {
     ) -> anyhow::Result<Pin<Box<dyn Stream<Item = ExternalAgentEvent> + Send>>> {
         if prompt == "fail" {
             anyhow::bail!("fake send failure");
+        }
+        if prompt == "use tools" {
+            return Ok(Box::pin(stream::iter([
+                ExternalAgentEvent::Plan(vec![antre_external_agents::PlanEntry {
+                    content: "Edit the file".into(),
+                    status: antre_external_agents::PlanEntryStatus::InProgress,
+                }]),
+                ExternalAgentEvent::ToolCallStart {
+                    id: "call-1".into(),
+                    name: "Edit".into(),
+                    arguments: serde_json::json!({ "file_path": "a.rs" }),
+                },
+                ExternalAgentEvent::ToolCallEnd {
+                    id: "call-1".into(),
+                    name: "Edit".into(),
+                    success: true,
+                    arguments: Some(serde_json::json!({
+                        "file_path": "a.rs",
+                        "old_string": "a",
+                        "new_string": "b",
+                    })),
+                    result: Some(serde_json::json!({})),
+                },
+                ExternalAgentEvent::TextDelta("edited".into()),
+                ExternalAgentEvent::Done { usage: None },
+            ])));
         }
         if prompt == "event-error" {
             return Ok(Box::pin(stream::iter([ExternalAgentEvent::Error(
@@ -122,6 +172,10 @@ impl ExternalAgentSession for FakeSession {
         } else {
             ExternalAgentStatus::Stopped
         }
+    }
+
+    fn take_replayed_history(&mut self) -> Vec<ContextTurn> {
+        std::mem::take(&mut self.replayed)
     }
 }
 
@@ -843,4 +897,184 @@ async fn session_wrapper_forwards_rewind_and_restarts_the_agent_on_truncate() {
         .expect("truncate");
     assert_eq!(store.read("main").await.unwrap().len(), 2);
     assert_eq!(agent_state.shutdowns.load(Ordering::SeqCst), 1);
+}
+
+fn config_with_custom_agent() -> ExternalAgentsConfig {
+    let mut config = ExternalAgentsConfig::default();
+    config.custom.insert("mock".into(), CustomAcpAgentConfig {
+        name: "Mock agent".into(),
+        command: "/opt/mock-acp".into(),
+        args: vec!["--stdio".into()],
+        ..CustomAcpAgentConfig::default()
+    });
+    config
+}
+
+#[tokio::test]
+async fn custom_agents_are_listed_and_launch_with_their_command() {
+    let metadata = Arc::new(SqliteSessionMetadata::new(sqlite_pool().await));
+    let agent_state = Arc::new(FakeAgentState::default());
+    let dir = tempfile::tempdir().unwrap();
+    let session_store = Arc::new(SessionStore::new(dir.path().to_path_buf()));
+    let service = fake_external_agents_with_config(
+        config_with_custom_agent(),
+        Arc::clone(&metadata),
+        Arc::clone(&agent_state),
+    );
+
+    let listed = service.list().await.unwrap();
+    let custom = listed
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|agent| agent["agentId"] == "mock")
+        .expect("custom agent listed");
+    assert_eq!(custom["name"], "Mock agent");
+    assert_eq!(custom["kind"], "acp");
+
+    let unknown = service
+        .bind(serde_json::json!({ "sessionKey": "s1", "kind": "acp", "agentId": "gone" }))
+        .await;
+    assert!(unknown.is_err());
+    let wrong_kind = service
+        .bind(serde_json::json!({ "sessionKey": "s1", "kind": "codex", "agentId": "mock" }))
+        .await;
+    assert!(wrong_kind.is_err());
+
+    service
+        .bind(serde_json::json!({ "sessionKey": "s1", "kind": "acp", "agentId": "mock" }))
+        .await
+        .expect("bind custom agent");
+    let entry = metadata.get("s1").await.unwrap();
+    assert_eq!(entry.external_agent_id.as_deref(), Some("mock"));
+
+    let chat = test_chat_service(Arc::clone(&service), Arc::clone(&metadata), session_store).await;
+    chat.send(serde_json::json!({ "sessionKey": "s1", "text": "hi" }))
+        .await
+        .expect("send to custom agent");
+    assert_eq!(
+        agent_state
+            .binaries
+            .lock()
+            .unwrap_or_else(|error| error.into_inner())
+            .as_slice(),
+        [Some("/opt/mock-acp".to_string())]
+    );
+
+    service
+        .unbind(serde_json::json!({ "sessionKey": "s1" }))
+        .await
+        .unwrap();
+    assert!(
+        metadata
+            .get("s1")
+            .await
+            .unwrap()
+            .external_agent_id
+            .is_none()
+    );
+}
+
+#[tokio::test]
+async fn binding_an_earlier_agent_session_imports_its_history_once() {
+    let metadata = Arc::new(SqliteSessionMetadata::new(sqlite_pool().await));
+    let agent_state = Arc::new(FakeAgentState::default());
+    let dir = tempfile::tempdir().unwrap();
+    let session_store = Arc::new(SessionStore::new(dir.path().to_path_buf()));
+    let mut registry = ExternalAgentRegistry::new();
+    registry.register(Box::new(FakeTransport {
+        state: Arc::clone(&agent_state),
+    }));
+    let service = Arc::new(
+        GatewayExternalAgentService::with_registry(
+            ExternalAgentsConfig::default(),
+            Arc::clone(&metadata),
+            registry,
+        )
+        .with_session_store(Arc::clone(&session_store)),
+    );
+
+    let bound = service
+        .bind(serde_json::json!({
+            "sessionKey": "imported",
+            "kind": "codex",
+            "externalSessionId": "agent-session-7",
+        }))
+        .await
+        .expect("bind with resume");
+    assert_eq!(bound["imported"], 2);
+    assert_eq!(bound["externalSessionId"], "agent-session-7");
+    let history = session_store.read("imported").await.unwrap();
+    assert_eq!(history.len(), 2);
+    assert_eq!(history[0]["role"], "user");
+    assert_eq!(history[1]["content"], "earlier answer");
+    let entry = metadata.get("imported").await.unwrap();
+    assert_eq!(
+        entry.external_session_id.as_deref(),
+        Some("agent-session-7")
+    );
+    assert_eq!(entry.message_count, 2);
+
+    let again = service
+        .bind(serde_json::json!({
+            "sessionKey": "imported",
+            "kind": "codex",
+            "externalSessionId": "agent-session-7",
+        }))
+        .await
+        .unwrap();
+    assert_eq!(
+        again["imported"], 0,
+        "a session with history is not overwritten"
+    );
+    assert_eq!(session_store.read("imported").await.unwrap().len(), 2);
+}
+
+#[tokio::test]
+async fn agent_tool_calls_and_plans_are_persisted_as_tool_results() {
+    let metadata = Arc::new(SqliteSessionMetadata::new(sqlite_pool().await));
+    let agent_state = Arc::new(FakeAgentState::default());
+    let dir = tempfile::tempdir().unwrap();
+    let session_store = Arc::new(SessionStore::new(dir.path().to_path_buf()));
+    let service = fake_external_agents(Arc::clone(&metadata), agent_state);
+    service
+        .bind(serde_json::json!({ "sessionKey": "main", "kind": "codex" }))
+        .await
+        .unwrap();
+    let chat = test_chat_service(service, Arc::clone(&metadata), Arc::clone(&session_store)).await;
+
+    chat.send(serde_json::json!({ "sessionKey": "main", "text": "use tools" }))
+        .await
+        .expect("send");
+
+    let history = session_store.read("main").await.unwrap();
+    let roles = history
+        .iter()
+        .map(|message| message["role"].as_str().unwrap_or_default())
+        .collect::<Vec<_>>();
+    assert_eq!(roles, ["user", "tool_result", "tool_result", "assistant"]);
+    assert_eq!(history[1]["tool_name"], "task_list");
+    assert_eq!(history[1]["result"]["tasks"][0]["subject"], "Edit the file");
+    assert_eq!(history[2]["tool_name"], "Edit");
+    assert_eq!(history[2]["arguments"]["new_string"], "b");
+    assert_eq!(metadata.get("main").await.unwrap().message_count, 4);
+}
+
+#[tokio::test]
+async fn custom_agent_sessions_fail_clearly_once_the_agent_is_removed() {
+    let metadata = Arc::new(SqliteSessionMetadata::new(sqlite_pool().await));
+    let service = fake_external_agents_with_config(
+        config_with_custom_agent(),
+        Arc::clone(&metadata),
+        Arc::new(FakeAgentState::default()),
+    );
+    service
+        .custom_agents
+        .write()
+        .unwrap_or_else(|error| error.into_inner())
+        .clear();
+    let error = service
+        .spec_for_binding(AgentTransportKind::Acp, Some("mock"), None)
+        .unwrap_err();
+    assert!(error.to_string().contains("was removed"));
 }

@@ -160,6 +160,7 @@ const READ_METHODS: &[&str] = &[
     "network.audit.stats",
     "external_agents.list",
     "external_agents.status",
+    "external_agents.sessions",
     "openclaw.detect",
     "openclaw.scan",
     "system.describe",
@@ -659,6 +660,28 @@ mod tests {
         );
         assert!(
             authorize_method("node.invoke", "operator", &scopes(&["operator.admin"])).is_none()
+        );
+    }
+
+    #[test]
+    fn custom_acp_agents_need_admin_and_session_lists_need_read() {
+        for method in [
+            "external_agents.custom.save",
+            "external_agents.custom.remove",
+        ] {
+            assert_error_code(
+                authorize_method(method, "operator", &scopes(&["operator.write"])),
+                "UNAUTHORIZED",
+            );
+            assert!(authorize_method(method, "operator", &scopes(&["operator.admin"])).is_none());
+        }
+        assert!(
+            authorize_method(
+                "external_agents.sessions",
+                "operator",
+                &scopes(&["operator.read"])
+            )
+            .is_none()
         );
     }
 

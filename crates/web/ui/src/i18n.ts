@@ -88,6 +88,7 @@ const namespaces: Record<string, (lng: string) => Promise<{ default?: Record<str
 	logs: (lng: string) => import(`./locales/${lng}/logs.ts`),
 	canvas: (lng: string) => import(`./locales/${lng}/canvas.ts`),
 	learning: (lng: string) => import(`./locales/${lng}/learning.ts`),
+	agents: (lng: string) => import(`./locales/${lng}/agents.ts`),
 };
 
 // ── Load all namespace bundles for a language ───────────────

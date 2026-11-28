@@ -1,0 +1,50 @@
+// ── Agents French strings ─────────────────────────────────
+
+export default {
+	coding: {
+		tab: "Agents de code",
+		title: "Agents de code",
+		intro:
+			"Claude Code, Codex, Gemini CLI, opencode et tout agent qui parle l’Agent Client Protocol (ACP). Leurs sessions utilisent le même chat, les mêmes cartes d’outils et les mêmes approbations que les agents d’Antre.",
+		installed: "Installé",
+		notInstalled: "Non installé",
+		notInstalledHint: "Installez-le ou ajoutez sa commande de lancement pour l’utiliser.",
+		acp: "ACP",
+		custom: "Ajouté",
+		start: "Nouvelle session",
+		resume: "Reprendre…",
+		resumeTitle: "Reprendre une session {{name}}",
+		resumeIntro:
+			"Choisissez une session précédente. Antre copie son historique dans un nouveau chat et l’agent reprend à partir de là.",
+		loadingSessions: "Chargement des sessions…",
+		noSessions: "Cet agent n’a aucune session précédente à reprendre.",
+		sessionsFailed: "Impossible de lister les sessions : {{error}}",
+		resumeAction: "Reprendre",
+		untitled: "Session sans titre",
+		imported_one: "Reprise avec {{count}} message importé.",
+		imported_other: "Reprise avec {{count}} messages importés.",
+		startFailed: "Impossible de démarrer la session : {{error}}",
+		add: "Ajouter un agent ACP",
+		addTitle: "Ajouter un agent ACP",
+		addIntro: "Tout programme qui parle ACP sur stdin et stdout. Antre l’enregistre dans antre.toml.",
+		name: "Nom",
+		command: "Commande de lancement",
+		commandHint: "Chemin du programme, ou un nom présent dans le PATH.",
+		args: "Arguments, un par ligne",
+		save: "Enregistrer",
+		cancel: "Annuler",
+		remove: "Retirer",
+		removeConfirm:
+			"Retirer {{name}} ? Ses sessions restent, mais ne pourront plus tourner tant que vous ne l’aurez pas rajouté.",
+		saveFailed: "Impossible d’enregistrer l’agent : {{error}}",
+		removeFailed: "Impossible de retirer l’agent : {{error}}",
+		empty: "Aucun agent de code n’est encore installé.",
+		close: "Fermer",
+	},
+	filter: {
+		label: "Filtrer les sessions par agent",
+		all: "Toutes",
+		antre: "Antre",
+		badgeTitle: "Tourne sur {{name}}",
+	},
+};

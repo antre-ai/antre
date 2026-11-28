@@ -48,6 +48,8 @@ export interface SessionMeta {
 	node_id?: string | null;
 	external_agent_kind?: string | null;
 	externalAgentKind?: string | null;
+	/** User-added ACP agent behind the generic `acp` kind. */
+	externalAgentId?: string | null;
 	externalSessionId?: string | null;
 	version?: number;
 	/** Client-side flag: set transiently during setAll merges. */

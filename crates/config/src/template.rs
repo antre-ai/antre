@@ -1109,6 +1109,16 @@ loopback_http = true                # Plain HTTP on loopback binds: http://local
 # binary = "opencode"
 # use_tmux = true                   # opencode requires tmux (TUI app)
 
+# Any other ACP agent, by its launch command (key = id used by sessions).
+# The Agents page adds and removes these entries for you.
+# [external_agents.custom.my-agent]
+# name = "My agent"
+# command = "/usr/local/bin/my-agent"
+# args = ["--acp"]
+# working_dir = "~/code"
+# [external_agents.custom.my-agent.env]
+# MY_AGENT_TOKEN = "..."
+
 # ══════════════════════════════════════════════════════════════════════════════
 # CHANNELS
 # ══════════════════════════════════════════════════════════════════════════════

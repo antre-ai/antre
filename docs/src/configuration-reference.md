@@ -85,6 +85,7 @@
   - [`mcp.servers.<name>.sampling`](#mcpserversnamesampling)
   - [`external_agents`](#external-agents)
   - [`external_agents.agents.<kind>`](#external-agentsagentskind)
+  - [`external_agents.custom.<id>`](#external-agentscustomid)
 - **Memory**
   - [`memory`](#memory)
   - [`memory.qmd`](#memoryqmd)
@@ -811,6 +812,7 @@ Each channel account (`channels.<channel_type>.<account_name>`) is an arbitrary 
 |-----|------|---------|-------------|
 | `enabled` | bool | `false` | Enable the external CLI agent bridge. |
 | `agents` | map | `{}` | Per-agent configuration keyed by agent kind, such as `claude-code` or `codex`. |
+| `custom` | map | `{}` | ACP agents added by launch command, keyed by id. See [`external_agents.custom.<id>`](#external-agentscustomid). |
 
 
 ### `external_agents.agents.<kind>`
@@ -827,6 +829,21 @@ Each channel account (`channels.<channel_type>.<account_name>`) is an arbitrary 
 | `working_dir` | optional string | `null` | Working directory for this external agent runtime. |
 | `timeout_secs` | optional integer | `null` | Timeout for external agent startup or turns. |
 | `use_tmux` | optional bool | `null` | Force tmux-backed runtime when supported. |
+
+
+### `external_agents.custom.<id>`
+
+**Struct:** `CustomAcpAgentConfig`
+
+ACP agents the user added; the Agents page writes these entries. The id may use lowercase letters, digits and dashes.
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| `name` | string | `""` | Name shown in the web UI. |
+| `command` | string | `""` | Program to launch: an absolute path or a name on `$PATH`. |
+| `args` | array of strings | `[]` | Arguments passed to the program. |
+| `env` | map | `{}` | Extra environment variables. |
+| `working_dir` | optional string | `null` | Working directory for the agent process. |
 
 
 ---

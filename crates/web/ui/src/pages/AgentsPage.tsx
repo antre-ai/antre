@@ -10,10 +10,12 @@ import { Loading, TabBar } from "../components/forms";
 import { EmojiPicker } from "../emoji-picker";
 import { refresh as refreshGon } from "../gon";
 import { parseAgentsListPayload, sendRpc } from "../helpers";
+import { useTranslation } from "../i18n";
 import { fetchSessions } from "../sessions";
 import { targetChecked, targetValue } from "../typed-events";
 import type { RpcResponse } from "../types";
 import { confirmDialog } from "../ui";
+import { CodingAgentsTab } from "./agents/CodingAgentsTab";
 
 // ── Types ───────────────────────────────────────────────────
 
@@ -1049,7 +1051,8 @@ function AgentsPageComponent({ subPath }: { subPath?: string }): VNode {
 	const [editing, setEditing] = useState<null | "new" | AgentPersona>(null);
 	const [editingPreset, setEditingPreset] = useState<null | "new" | ConfigPreset>(null);
 	const [creatingPresetId, setCreatingPresetId] = useState<string | null>(null);
-	const [activeTab, setActiveTab] = useState("chat");
+	const [activeTab, setActiveTab] = useState(subPath === "coding" ? "coding" : "chat");
+	const { t: codingT } = useTranslation("agents");
 	const [error, setError] = useState<string | null>(null);
 
 	function fetchAgents(): void {
@@ -1266,6 +1269,7 @@ function AgentsPageComponent({ subPath }: { subPath?: string }): VNode {
 					{ id: "chat", label: "Chat Agents", badge: agents.length || undefined },
 					{ id: "subagents", label: "Sub-Agents", badge: configPresets.length || undefined },
 					{ id: "modes", label: "Modes", badge: modes.length || undefined },
+					{ id: "coding", label: codingT("coding.tab") },
 				]}
 				active={activeTab}
 				onChange={setActiveTab}
@@ -1329,6 +1333,8 @@ function AgentsPageComponent({ subPath }: { subPath?: string }): VNode {
 					)}
 				</section>
 			)}
+
+			{activeTab === "coding" && <CodingAgentsTab />}
 
 			{activeTab === "modes" && (
 				<section className="flex flex-col gap-2 max-w-[600px]" aria-label="Modes panel">

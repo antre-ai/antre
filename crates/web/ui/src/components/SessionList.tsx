@@ -22,6 +22,15 @@ import { switchSession } from "../sessions";
 import { pendingDeleteKeys, pinnedSessionKeys, renameSession, renamingSessionKey } from "../sessions/session-actions";
 import { sessionMenu } from "../sessions/session-menu";
 import { sessionHasPendingApproval } from "../stores/approval-store";
+import {
+	ALL_AGENTS,
+	ANTRE_ONLY,
+	agentsWithSessions,
+	matchesAgentFilter,
+	sessionAgentFilter,
+	sessionAgentName,
+	setSessionAgentFilter,
+} from "../stores/external-agents-store";
 import * as projectStore from "../stores/project-store";
 import { type Session, sessionStore } from "../stores/session-store";
 import { ChannelType } from "../types";
@@ -273,6 +282,7 @@ function SessionItem({
 	expanded,
 }: SessionItemProps): VNode {
 	const { t: chatT } = useTranslation("chat");
+	const { t: agentsT } = useTranslation("agents");
 	const isBranch = depth > 0;
 	const active = session.key === activeKey;
 	// Read per-session signals — auto-subscribes for re-render.
@@ -300,6 +310,7 @@ function SessionItem({
 	const ts = session.updatedAt || 0;
 	const agentId = session.agent_id || "main";
 	const showAgentBadge = !!agentId && agentId !== "main";
+	const codingAgent = sessionAgentName(session);
 
 	const href = sessionPath(session.key);
 
@@ -365,6 +376,11 @@ function SessionItem({
 							@{agentId}
 						</span>
 					)}
+					{codingAgent && (
+						<span className="session-agent-badge" title={agentsT("filter.badgeTitle", { name: codingAgent })}>
+							{codingAgent}
+						</span>
+					)}
 					{ts > 0 && (
 						<span className="session-time" title={new Date(ts).toLocaleString()}>
 							{formatSessionTimestamp(ts, nowMs)}
@@ -380,6 +396,36 @@ function SessionItem({
 				<SessionMeta session={session} />
 			</div>
 		</a>
+	);
+}
+
+// ── Agent filter ────────────────────────────────────────────
+
+/** Chips shown once some session runs on an external agent. */
+function SessionAgentFilter(): VNode | null {
+	const { t } = useTranslation("agents");
+	const agents = agentsWithSessions.value;
+	const active = sessionAgentFilter.value;
+	if (agents.length === 0) return null;
+	const options = [
+		{ id: ALL_AGENTS, name: t("filter.all") },
+		{ id: ANTRE_ONLY, name: t("filter.antre") },
+		...agents.map((agent) => ({ id: agent.identity, name: agent.name })),
+	];
+	return (
+		<fieldset className="session-agent-filter" aria-label={t("filter.label")}>
+			{options.map((option) => (
+				<button
+					key={option.id}
+					type="button"
+					className="session-agent-filter-chip"
+					aria-pressed={active === option.id}
+					onClick={() => setSessionAgentFilter(option.id)}
+				>
+					{option.name}
+				</button>
+			))}
+		</fieldset>
 	);
 }
 
@@ -429,8 +475,18 @@ export function SessionList(): VNode {
 	let filtered = (filterId ? allSessions.filter((s) => s.projectId === filterId) : allSessions).filter(
 		(s) => !pendingDelete.has(s.key),
 	);
+	const agentFilter = sessionAgentFilter.value;
+	const knownFilter =
+		agentFilter === ALL_AGENTS ||
+		agentFilter === ANTRE_ONLY ||
+		agentsWithSessions.value.some((agent) => agent.identity === agentFilter);
 	if (tab === "sessions") {
-		filtered = filtered.filter((s) => !(s.key || "").startsWith("cron:") && (showArchived || !s.archived));
+		filtered = filtered.filter(
+			(s) =>
+				!(s.key || "").startsWith("cron:") &&
+				(showArchived || !s.archived) &&
+				(!knownFilter || matchesAgentFilter(s, agentFilter) || s.key === activeKey),
+		);
 	} else if (tab === "cron") {
 		filtered = filtered.filter((s) => (s.key || "").startsWith("cron:") && (showArchived || !s.archived));
 	}
@@ -493,5 +549,10 @@ export function SessionList(): VNode {
 		);
 	}
 
-	return <div ref={spinnersRef}>{roots.map((s) => renderTree(s, 0))}</div>;
+	return (
+		<div ref={spinnersRef}>
+			{tab === "sessions" && <SessionAgentFilter />}
+			{roots.map((s) => renderTree(s, 0))}
+		</div>
+	);
 }

@@ -20,6 +20,7 @@ pub use {
     types::{
         AcpPermissionHandler, AcpPermissionOption, AcpPermissionOptionKind, AcpPermissionRequest,
         AgentTransportKind, BridgeState, ContextSnapshot, ExternalAgentEvent, ExternalAgentInfo,
-        ExternalAgentSpec, ExternalAgentStatus, TokenUsage,
+        ExternalAgentSpec, ExternalAgentStatus, ExternalSessionSummary, PlanEntry, PlanEntryStatus,
+        TokenUsage,
     },
 };

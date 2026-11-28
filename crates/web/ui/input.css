@@ -1803,6 +1803,51 @@
     color: var(--muted);
     margin-top: 2px;
   }
+  .session-agent-badge {
+    font-size: 0.65rem;
+    line-height: 1.2;
+    color: var(--accent, var(--muted));
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 0 6px;
+    white-space: nowrap;
+    flex-shrink: 0;
+    max-width: 9rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .session-agent-filter {
+    border: 0;
+    margin: 0;
+    min-width: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    padding: 4px 8px 6px;
+  }
+  .session-agent-filter-chip {
+    font-size: 0.7rem;
+    line-height: 1.4;
+    padding: 1px 8px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+    max-width: 10rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .session-agent-filter-chip:hover {
+    color: var(--text);
+    border-color: var(--border-strong);
+  }
+  .session-agent-filter-chip[aria-pressed="true"] {
+    color: var(--text-strong);
+    background: var(--surface2, var(--surface));
+    border-color: var(--border-strong);
+  }
   .session-time {
     font-size: 0.7rem;
     color: var(--muted);

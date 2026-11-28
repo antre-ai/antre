@@ -399,6 +399,9 @@ pub struct ExternalAgentsConfig {
     pub enabled: bool,
     #[serde(default)]
     pub agents: HashMap<String, ExternalAgentConfig>,
+    /// ACP agents the user added, keyed by a short id.
+    #[serde(default)]
+    pub custom: std::collections::BTreeMap<String, CustomAcpAgentConfig>,
 }
 
 impl Default for ExternalAgentsConfig {
@@ -406,8 +409,21 @@ impl Default for ExternalAgentsConfig {
         Self {
             enabled: true,
             agents: HashMap::new(),
+            custom: std::collections::BTreeMap::new(),
         }
     }
+}
+
+/// An ACP agent the user added by its launch command.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct CustomAcpAgentConfig {
+    /// Name shown in the UI.
+    pub name: String,
+    pub command: String,
+    pub args: Vec<String>,
+    pub env: HashMap<String, String>,
+    pub working_dir: Option<String>,
 }
 
 /// Per-agent configuration for an external CLI agent.

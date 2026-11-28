@@ -565,6 +565,7 @@ fn attachable_session_filter_skips_archived_and_cron_sessions() {
         node_id: None,
         external_agent_kind: None,
         external_session_id: None,
+        external_agent_id: None,
         version: 0,
     };
     let cron = SessionEntry {
@@ -612,6 +613,7 @@ fn format_attachable_sessions_shows_session_keys_when_labels_are_present() {
             node_id: None,
             external_agent_kind: None,
             external_session_id: None,
+            external_agent_id: None,
             version: 0,
         },
         SessionEntry {
@@ -640,6 +642,7 @@ fn format_attachable_sessions_shows_session_keys_when_labels_are_present() {
             node_id: None,
             external_agent_kind: None,
             external_session_id: None,
+            external_agent_id: None,
             version: 0,
         },
     ];

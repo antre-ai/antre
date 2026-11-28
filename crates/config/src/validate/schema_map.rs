@@ -58,6 +58,15 @@ pub(super) fn build_schema_map() -> KnownKeys {
         ]))
     };
 
+    let custom_acp_agent_entry = || {
+        Struct(HashMap::from([
+            ("name", Leaf),
+            ("command", Leaf),
+            ("args", Array(Box::new(Leaf))),
+            ("env", Map(Box::new(Leaf))),
+            ("working_dir", Leaf),
+        ]))
+    };
     let external_agent_entry = || {
         Struct(HashMap::from([
             ("binary", Leaf),
@@ -276,7 +285,7 @@ pub(super) fn build_schema_map() -> KnownKeys {
     let mcp_server_entry = || {
         Struct(HashMap::from([
             ("command", Leaf),
-            ("args", Leaf),
+            ("args", Array(Box::new(Leaf))),
             ("env", Map(Box::new(Leaf))),
             ("enabled", Leaf),
             ("request_timeout_secs", Leaf),
@@ -477,6 +486,7 @@ pub(super) fn build_schema_map() -> KnownKeys {
             Struct(HashMap::from([
                 ("enabled", Leaf),
                 ("agents", Map(Box::new(external_agent_entry()))),
+                ("custom", Map(Box::new(custom_acp_agent_entry()))),
             ])),
         ),
         (

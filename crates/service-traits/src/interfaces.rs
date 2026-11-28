@@ -1255,6 +1255,17 @@ pub trait ExternalAgentService: Send + Sync {
     async fn bind(&self, params: Value) -> ServiceResult;
     async fn unbind(&self, params: Value) -> ServiceResult;
     async fn status(&self, params: Value) -> ServiceResult;
+    /// Past sessions an agent can resume or import.
+    async fn sessions(&self, _params: Value) -> ServiceResult {
+        Err("external agents not configured".into())
+    }
+    /// Add or replace a user-added ACP agent.
+    async fn save_custom(&self, _params: Value) -> ServiceResult {
+        Err("external agents not configured".into())
+    }
+    async fn remove_custom(&self, _params: Value) -> ServiceResult {
+        Err("external agents not configured".into())
+    }
 }
 
 pub struct NoopExternalAgentService;

@@ -3,7 +3,8 @@ use std::pin::Pin;
 use {async_trait::async_trait, futures::Stream};
 
 use crate::types::{
-    AgentTransportKind, ContextSnapshot, ExternalAgentEvent, ExternalAgentSpec, ExternalAgentStatus,
+    AgentTransportKind, ContextSnapshot, ContextTurn, ExternalAgentEvent, ExternalAgentSpec,
+    ExternalAgentStatus, ExternalSessionSummary,
 };
 
 /// A transport backend that can spawn and manage external agent sessions.
@@ -26,6 +27,15 @@ pub trait ExternalAgentTransport: Send + Sync {
         &self,
         spec: &ExternalAgentSpec,
     ) -> anyhow::Result<Box<dyn ExternalAgentSession>>;
+
+    /// Past sessions the agent can resume. Agents without a session list
+    /// return an error.
+    async fn list_sessions(
+        &self,
+        _spec: &ExternalAgentSpec,
+    ) -> anyhow::Result<Vec<ExternalSessionSummary>> {
+        anyhow::bail!("{} cannot list its sessions", self.name())
+    }
 }
 
 /// A live session with an external CLI agent.
@@ -54,4 +64,10 @@ pub trait ExternalAgentSession: Send + Sync {
 
     /// Current status of the session.
     fn status(&self) -> ExternalAgentStatus;
+
+    /// Turns the agent replayed while resuming an earlier session, drained
+    /// on the first call.
+    fn take_replayed_history(&mut self) -> Vec<ContextTurn> {
+        Vec::new()
+    }
 }

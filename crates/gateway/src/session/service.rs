@@ -419,6 +419,7 @@ impl SessionService for LiveSessionService {
                 "node_id": e.node_id,
                 "external_agent_kind": e.external_agent_kind.map(|kind| kind.as_str()),
                 "externalAgentKind": e.external_agent_kind.map(|kind| kind.as_str()),
+                "externalAgentId": e.external_agent_id,
                 "externalSessionId": e.external_session_id,
                 "version": e.version,
             }));
@@ -500,6 +501,7 @@ impl SessionService for LiveSessionService {
                     "node_id": entry.node_id,
                     "external_agent_kind": entry.external_agent_kind.map(|kind| kind.as_str()),
                     "externalAgentKind": entry.external_agent_kind.map(|kind| kind.as_str()),
+                    "externalAgentId": entry.external_agent_id,
                     "externalSessionId": entry.external_session_id,
                     "version": entry.version,
                 },

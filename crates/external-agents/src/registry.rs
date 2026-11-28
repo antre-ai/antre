@@ -11,8 +11,8 @@ use crate::{
     error::ExternalAgentError,
     transport::{ExternalAgentSession, ExternalAgentTransport},
     types::{
-        AgentTransportKind, ContextSnapshot, ExternalAgentEvent, ExternalAgentInfo,
-        ExternalAgentSpec, ExternalAgentStatus,
+        AgentTransportKind, ContextSnapshot, ContextTurn, ExternalAgentEvent, ExternalAgentInfo,
+        ExternalAgentSpec, ExternalAgentStatus, ExternalSessionSummary,
     },
 };
 
@@ -146,6 +146,25 @@ impl ExternalAgentRegistry {
     #[must_use]
     pub fn has_kind(&self, kind: AgentTransportKind) -> bool {
         self.kind_index.contains_key(&kind)
+    }
+
+    /// Past sessions of the agent behind `spec.kind`.
+    #[cfg_attr(feature = "tracing", tracing::instrument(skip(self, spec), fields(kind = %spec.kind)))]
+    pub async fn list_sessions(
+        &self,
+        spec: &ExternalAgentSpec,
+    ) -> Result<Vec<ExternalSessionSummary>, ExternalAgentError> {
+        let idx = self.kind_index.get(&spec.kind).ok_or_else(|| {
+            ExternalAgentError::NoRuntimeForKind {
+                kind: spec.kind.to_string(),
+            }
+        })?;
+        self.transports[*idx]
+            .list_sessions(spec)
+            .await
+            .map_err(|error| ExternalAgentError::SessionStartFailed {
+                reason: error.to_string(),
+            })
     }
 }
 
@@ -290,6 +309,10 @@ impl ExternalAgentSession for InstrumentedSession {
 
     fn status(&self) -> ExternalAgentStatus {
         self.inner.status()
+    }
+
+    fn take_replayed_history(&mut self) -> Vec<ContextTurn> {
+        self.inner.take_replayed_history()
     }
 }
 

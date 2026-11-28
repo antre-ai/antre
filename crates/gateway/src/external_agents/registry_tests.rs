@@ -11,6 +11,9 @@ async fn default_registry_includes_minimax_code_acp() {
     let service = GatewayExternalAgentService::new(
         ExternalAgentsConfig::default(),
         metadata,
+        Arc::new(antre_sessions::store::SessionStore::new(
+            std::env::temp_dir().join("antre-registry-test-sessions"),
+        )),
         Arc::new(ApprovalManager::default()),
     );
 

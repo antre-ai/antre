@@ -278,6 +278,7 @@ pub(super) async fn complete_startup(
     let external_agent_service = Arc::new(GatewayExternalAgentService::new(
         config.external_agents.clone(),
         Arc::clone(&session_metadata),
+        Arc::clone(&session_store),
         Arc::clone(&approval_manager),
     ));
     let session_service = Arc::clone(&services.session);
@@ -1213,6 +1214,9 @@ pub(super) async fn complete_startup(
         let live_chat = Arc::new(chat_service);
         background_announcer.attach(&live_chat);
         let inner_chat: Arc<dyn antre_service_traits::ChatService> = live_chat.clone();
+        external_agent_service.set_approval_broadcaster(Arc::new(GatewayApprovalBroadcaster::new(
+            Arc::clone(&state),
+        )));
         let chat_with_external_agents = Arc::new(ExternalAgentChatService::new(
             inner_chat,
             external_agent_service,

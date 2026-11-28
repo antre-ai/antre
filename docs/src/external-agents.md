@@ -154,6 +154,23 @@ timeout_secs = 300
 COPILOT_AGENT_MODE = "workspace"
 ```
 
+## Add any ACP agent from the web UI
+
+**Settings → Agents → Coding agents** lists every built-in agent with its install state and any ACP agent you added. **Add ACP agent** takes a name, the launch command (an absolute path or a name on `$PATH`) and its arguments, one per line. Antre saves the entry in `antre.toml`:
+
+```toml
+[external_agents.custom.my-agent]
+name = "My agent"
+command = "/usr/local/bin/my-agent"
+args = ["--acp"]
+working_dir = "/srv/my-project"   # optional
+
+[external_agents.custom.my-agent.env]
+MY_AGENT_TOKEN = "..."            # optional
+```
+
+The key (`my-agent`) is derived from the name and identifies the agent in sessions. Removing an agent leaves its sessions in place; they cannot run until an agent with the same key is added again. Adding and removing agents needs the `operator.admin` scope, because the command runs on the gateway host.
+
 ## Add native CLI agents
 
 Antre also supports native, non-ACP external agent integrations:
@@ -170,6 +187,27 @@ timeout_secs = 300
 binary = "codex"
 ```
 
+## Start, resume and filter agent sessions
+
+From **Settings → Agents → Coding agents**:
+
+- **New session** opens a chat bound to that agent.
+- **Resume…** asks the agent for its earlier sessions (ACP `session/list`). Picking one opens a new chat bound to it: Antre loads it with `session/load`, copies the turns the agent replays into the chat (only when the chat is empty), and the agent continues from there. Agents that do not advertise `loadSession` or a session list show an explanation instead.
+
+The session list shows the agent's name on every session bound to an external agent. Once one exists, chips above the list filter by agent: **All**, **Antre** (sessions on Antre's own agent), or one agent. The choice is remembered in the browser.
+
+A bound session keeps its agent session id. After a gateway restart, or when the idle process was stopped, the next turn reloads that session (`session/load`) when the agent supports it, so the agent keeps its own context.
+
+## Same chat for every agent
+
+ACP agents stream into the chat as they work:
+
+- Tool calls become the same cards as Antre's tools. Edits (`kind: edit`) show their diff with an Edit, Write or MultiEdit card; commands (`kind: execute`) show an exec card with their output and exit code; reads, searches and fetches use the Read, Grep and web fetch cards. Other tools show the agent's title and raw input.
+- Plans (`session/update` with `plan`) appear as the task checklist; each update replaces the previous state.
+- Agent stderr goes to the gateway debug log (`antre_external_agents::acp_stderr`), not into the chat.
+
+Tool calls and plans are stored as `tool_result` entries, so a reloaded session shows the same cards.
+
 ## Select an ACP agent for a session
 
 The model selector below the chat text field includes installed ACP agents, labeled with the protocol and agent name, such as `ACP: Copilot`. Selecting an ACP entry binds that chat session to the external agent. Select any normal model in the same menu to unbind the ACP agent and return the session to the provider-backed Antre agent.
@@ -180,7 +218,7 @@ Antre keeps live external sessions in memory while the gateway process is runnin
 
 ## ACP permissions and capabilities
 
-ACP agents can ask Antre for permission before running tools. Antre converts ACP permission requests into normal Antre approval prompts and selects the matching ACP allow or reject option based on the user decision.
+ACP agents can ask Antre for permission before running tools. Each request goes through the same approval queue as Antre's own tools: when the session uses the [auto permission mode](isolation-and-approvals.md#auto-permission-mode), the reviewer may allow it directly; otherwise the approval card shows the agent's tool title and target (for example `Edit notes.md: /repo/notes.md`), and a bound channel gets the usual approval prompt. **Allow once** and **Always allow** both select the agent's allow option for that call (Antre does not keep a standing rule for agent actions); **Deny** or a timeout selects its reject option.
 
 Antre advertises ACP file-system and terminal capabilities to agents. File reads and writes are handled through the ACP client bridge. Terminal requests are supported by the ACP bridge but run inside the Antre gateway environment, so configure `working_dir` and environment variables deliberately.
 
@@ -194,4 +232,5 @@ Antre advertises ACP file-system and terminal capabilities to agents. File reads
 Current limitations:
 
 - Claude Code persistence uses print-mode `--resume`; it does not yet keep an interactive PTY alive.
-- Live external processes are not restored automatically after a Antre gateway restart.
+- Live external processes are not kept across a gateway restart; the next turn starts the agent again and reloads its session when the agent supports `session/load`.
+- Resuming imports the text of the replayed turns; tool calls replayed by the agent are not imported.

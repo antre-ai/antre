@@ -4,13 +4,19 @@ import { sendRpc } from "./helpers";
 import { t } from "./i18n";
 import { showModelNotice } from "./pages/ChatPage";
 import * as S from "./state";
+import {
+	externalAgents,
+	externalAgentsLoaded,
+	fetchExternalAgents,
+	findAgent,
+	infoIdentity,
+	sessionAgentIdentity,
+} from "./stores/external-agents-store";
 import { modelStore, REASONING_SEP } from "./stores/model-store";
 import { sessionStore } from "./stores/session-store";
 import type { ExternalAgentInfo, ModelInfo } from "./types";
 import { showToast } from "./ui";
 
-let externalAgents: ExternalAgentInfo[] = [];
-let externalAgentsLoaded = false;
 let modelsLoaded = false;
 let fetchModelsGeneration = 0;
 const switchingBackendSessions = new Set<string>();
@@ -22,7 +28,7 @@ const ACP_AUTO_BIND_RETRY_BASE_MS = 1_000;
 const ACP_AUTO_BIND_RETRY_MAX_MS = 30_000;
 
 function installedAcpAgents(): ExternalAgentInfo[] {
-	return externalAgents.filter((agent) => agent.installed && agent.isAcp);
+	return externalAgents.value.filter((agent) => agent.installed && agent.isAcp);
 }
 
 function selectableAcpAgents(): ExternalAgentInfo[] {
@@ -30,9 +36,8 @@ function selectableAcpAgents(): ExternalAgentInfo[] {
 }
 
 function activeExternalAgent(): ExternalAgentInfo | null {
-	const kind = sessionStore.activeSession.value?.external_agent_kind || "";
-	if (!kind) return null;
-	return externalAgents.find((agent) => agent.kind === kind) || null;
+	const session = sessionStore.activeSession.value;
+	return session ? findAgent(sessionAgentIdentity(session)) : null;
 }
 
 export function updateModelComboAvailability(autoBindAcp = true): void {
@@ -69,27 +74,17 @@ export function updateModelComboAvailability(autoBindAcp = true): void {
 	if (autoBindAcp) maybeAutoBindAcp();
 }
 
-function fetchAcpAgents(): Promise<ExternalAgentInfo[] | null> {
-	return sendRpc<ExternalAgentInfo[]>("external_agents.list", {})
-		.then((res) => {
-			if (!res?.ok) return null;
-			return res.payload || [];
-		})
-		.catch(() => {
-			return null;
-		});
-}
-
 function updateAcpOnlyModelComboLabel(): void {
 	if (!(S.modelComboLabel && modelStore.models.value.length === 0 && selectableAcpAgents().length > 0)) return;
 	S.modelComboLabel.textContent = t("chat:modelSelector.acpAgent");
 	S.modelComboLabel.title = t("chat:modelSelector.selectAcpAgent");
 }
 
-function setExternalAgentKind(sessionKey: string, kind: string | null): void {
+function setExternalAgentKind(sessionKey: string, kind: string | null, agentId: string | null = null): void {
 	const session = sessionStore.getByKey(sessionKey);
 	if (!session) return;
 	session.external_agent_kind = kind;
+	session.external_agent_id = agentId;
 	session.dataVersion.value++;
 }
 
@@ -125,7 +120,7 @@ function maybeAutoBindAcp(): void {
 		sessionStore.refreshInProgressKey.value === sessionKey ||
 		switchingBackendSessions.has(sessionKey) ||
 		!modelsLoaded ||
-		!externalAgentsLoaded ||
+		!externalAgentsLoaded.value ||
 		modelStore.models.value.length > 0 ||
 		session.external_agent_kind ||
 		acpAutoBindAttempted.has(sessionKey) ||
@@ -154,19 +149,20 @@ async function bindAcpAgent(agent: ExternalAgentInfo, notifyFailure = true): Pro
 	if (sessionStore.refreshInProgressKey.value === sessionKey) return false;
 	if (!sessionKey || sessionKey.startsWith("cron:")) return false;
 	if (switchingBackendSessions.has(sessionKey)) return false;
-	if (sessionStore.activeSession.value?.external_agent_kind === agent.kind) {
+	const active = sessionStore.activeSession.value;
+	if (active && sessionAgentIdentity(active) === infoIdentity(agent)) {
 		closeModelDropdown();
 		return true;
 	}
 	switchingBackendSessions.add(sessionKey);
 	updateModelComboAvailability();
 	try {
-		const res = await sendRpc("external_agents.bind", { sessionKey, kind: agent.kind });
+		const res = await sendRpc("external_agents.bind", { sessionKey, kind: agent.kind, agentId: agent.agentId });
 		if (!res?.ok) {
 			if (notifyFailure) showToast(res?.error?.message || t("chat:modelSelector.selectAcpFailed"), "error");
 			return false;
 		}
-		setExternalAgentKind(sessionKey, agent.kind);
+		setExternalAgentKind(sessionKey, agent.kind, agent.agentId || null);
 		refreshSessionMetadata();
 		closeModelDropdown();
 		return true;
@@ -246,11 +242,9 @@ function updateModelComboLabel(model: ModelInfo): void {
 
 export function fetchModels(): Promise<void> {
 	const generation = ++fetchModelsGeneration;
-	return Promise.all([modelStore.fetch(), fetchAcpAgents()]).then(([didLoadModels, agents]) => {
+	return Promise.all([modelStore.fetch(), fetchExternalAgents()]).then(([didLoadModels]) => {
 		if (generation !== fetchModelsGeneration) return;
 		modelsLoaded = didLoadModels;
-		externalAgentsLoaded = agents !== null;
-		if (agents !== null) externalAgents = agents;
 		// Dual-write to state.js for backward compat
 		S.setModels(modelStore.models.value);
 		S.setSelectedModelId(modelStore.selectedModelId.value);
@@ -406,11 +400,12 @@ function buildModelItem(m: ModelInfo, currentId: string): HTMLDivElement {
 	return el;
 }
 
-function buildAcpItem(agent: ExternalAgentInfo, currentKind: string): HTMLDivElement {
+function buildAcpItem(agent: ExternalAgentInfo, currentIdentity: string | null): HTMLDivElement {
 	const el = document.createElement("div");
 	el.className = "model-dropdown-item";
 	el.dataset.externalAgentKind = agent.kind;
-	if (agent.kind === currentKind) el.classList.add("selected");
+	if (agent.agentId) el.dataset.externalAgentId = agent.agentId;
+	if (infoIdentity(agent) === currentIdentity) el.classList.add("selected");
 	el.title = `${agent.name} (${agent.kind})`;
 
 	const label = document.createElement("span");
@@ -466,9 +461,11 @@ export function renderModelList(query: string): void {
 		S.modelDropdownList.appendChild(empty);
 		return;
 	}
-	const currentKind = sessionStore.activeSession.value?.external_agent_kind || "";
+	const activeSession = sessionStore.activeSession.value;
+	const currentIdentity = activeSession ? sessionAgentIdentity(activeSession) : null;
+	const currentKind = activeSession?.external_agent_kind || "";
 	for (const agent of acpAgents) {
-		S.modelDropdownList.appendChild(buildAcpItem(agent, currentKind));
+		S.modelDropdownList.appendChild(buildAcpItem(agent, currentIdentity));
 	}
 	if (acpAgents.length > 0 && filtered.length > 0) appendDivider();
 	const currentId = currentKind ? "" : modelStore.selectedModelId.value;

@@ -36,7 +36,7 @@ export type {
 	JsonValue,
 } from "./connector";
 
-export type { ExternalAgentInfo } from "./external-agent";
+export type { ExternalAgentInfo, ExternalSessionSummary } from "./external-agent";
 
 export type {
 	ActiveHoursConfig,

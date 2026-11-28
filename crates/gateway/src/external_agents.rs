@@ -4,12 +4,14 @@ use std::{
     sync::Arc,
 };
 
+mod custom;
 mod helpers;
 mod permissions;
 mod security;
+mod turn;
 
 use {
-    antre_config::schema::ExternalAgentsConfig,
+    antre_config::schema::{CustomAcpAgentConfig, ExternalAgentsConfig},
     antre_external_agents::{
         AcpPermissionHandler, AgentTransportKind, ContextSnapshot, ExternalAgentEvent,
         ExternalAgentRegistry, ExternalAgentSession, ExternalAgentSpec,
@@ -31,7 +33,7 @@ use {
     permissions::{select_allowed_acp_option, select_rejected_acp_option},
 };
 
-use antre_tools::approval::ApprovalManager;
+use antre_tools::{approval::ApprovalManager, exec::ApprovalBroadcaster};
 
 use crate::{broadcast::BroadcastOpts, state::GatewayState};
 
@@ -43,7 +45,11 @@ use self::{
 pub struct GatewayExternalAgentService {
     registry: ExternalAgentRegistry,
     config: ExternalAgentsConfig,
+    /// Starts from `config.custom`; the Agents page edits it at runtime.
+    custom_agents: std::sync::RwLock<std::collections::BTreeMap<String, CustomAcpAgentConfig>>,
     session_metadata: Arc<antre_sessions::metadata::SqliteSessionMetadata>,
+    session_store: Option<Arc<antre_sessions::store::SessionStore>>,
+    approval_broadcaster: Arc<std::sync::OnceLock<Arc<dyn ApprovalBroadcaster>>>,
     live_sessions: Mutex<HashMap<LiveSessionKey, LiveSessionEntry>>,
 }
 
@@ -66,13 +72,16 @@ impl GatewayExternalAgentService {
     pub fn new(
         config: ExternalAgentsConfig,
         session_metadata: Arc<antre_sessions::metadata::SqliteSessionMetadata>,
+        session_store: Arc<antre_sessions::store::SessionStore>,
         approval_manager: Arc<ApprovalManager>,
     ) -> Self {
         let mut registry = ExternalAgentRegistry::new();
         registry.register(Box::new(ClaudeCodeTransport::new()));
         registry.register(Box::new(CodexTransport::new()));
-        let acp_permission_handler: Arc<dyn AcpPermissionHandler> =
-            Arc::new(GatewayAcpPermissionHandler::new(approval_manager));
+        let approval_broadcaster = Arc::new(std::sync::OnceLock::new());
+        let acp_permission_handler: Arc<dyn AcpPermissionHandler> = Arc::new(
+            GatewayAcpPermissionHandler::new(approval_manager, Arc::clone(&approval_broadcaster)),
+        );
         for (kind, binary, default_args) in [
             (AgentTransportKind::Acp, "acp", Vec::new()),
             (AgentTransportKind::AcpCopilot, "copilot", vec![
@@ -124,10 +133,19 @@ impl GatewayExternalAgentService {
         }
         Self {
             registry,
+            custom_agents: std::sync::RwLock::new(config.custom.clone()),
             config,
             session_metadata,
+            session_store: Some(session_store),
+            approval_broadcaster,
             live_sessions: Mutex::new(HashMap::new()),
         }
+    }
+
+    /// Lets ACP permission requests reach the approval cards; the broadcaster
+    /// needs the gateway state, which is built after this service.
+    pub fn set_approval_broadcaster(&self, broadcaster: Arc<dyn ApprovalBroadcaster>) {
+        let _ = self.approval_broadcaster.set(broadcaster);
     }
 
     #[cfg(test)]
@@ -138,10 +156,30 @@ impl GatewayExternalAgentService {
     ) -> Self {
         Self {
             registry,
+            custom_agents: std::sync::RwLock::new(config.custom.clone()),
             config,
             session_metadata,
+            session_store: None,
+            approval_broadcaster: Arc::new(std::sync::OnceLock::new()),
             live_sessions: Mutex::new(HashMap::new()),
         }
+    }
+
+    #[cfg(test)]
+    fn with_session_store(
+        mut self,
+        session_store: Arc<antre_sessions::store::SessionStore>,
+    ) -> Self {
+        self.session_store = Some(session_store);
+        self
+    }
+
+    fn custom_agent(&self, agent_id: &str) -> Option<CustomAcpAgentConfig> {
+        self.custom_agents
+            .read()
+            .unwrap_or_else(|error| error.into_inner())
+            .get(agent_id)
+            .cloned()
     }
 
     async fn session_for_binding(
@@ -166,8 +204,10 @@ impl GatewayExternalAgentService {
         let selected = entry
             .as_ref()
             .and_then(|entry| selected_external_agent(entry.model.as_deref(), kind));
-        let spec = self.spec_for_kind(kind, selected)?;
-        let mut spec = spec;
+        let agent_id = entry
+            .as_ref()
+            .and_then(|entry| entry.external_agent_id.clone());
+        let mut spec = self.spec_for_binding(kind, agent_id.as_deref(), selected)?;
         spec.session_key = Some(session_key.to_string());
         spec.external_session_id = entry.and_then(|entry| entry.external_session_id);
         let session = Arc::new(Mutex::new(self.registry.start_session(&spec).await?));
@@ -217,6 +257,65 @@ impl GatewayExternalAgentService {
                 warn!(%error, session_key, "failed to shut down external agent session");
             }
         }
+    }
+
+    /// Spec for a built-in kind, or for a user-added agent on the generic
+    /// `acp` kind.
+    fn spec_for_binding(
+        &self,
+        kind: AgentTransportKind,
+        agent_id: Option<&str>,
+        selected: Option<SelectedExternalAgent>,
+    ) -> anyhow::Result<ExternalAgentSpec> {
+        let mut spec = self.spec_for_kind(kind, selected)?;
+        let Some(agent_id) = agent_id.filter(|_| kind == AgentTransportKind::Acp) else {
+            return Ok(spec);
+        };
+        let custom = self
+            .custom_agent(agent_id)
+            .ok_or_else(|| anyhow::anyhow!("the ACP agent \"{agent_id}\" was removed"))?;
+        spec.binary = Some(custom.command);
+        spec.args = custom.args;
+        spec.args_configured = true;
+        spec.env = custom.env;
+        spec.working_dir = custom.working_dir.map(Into::into);
+        Ok(spec)
+    }
+
+    /// Starts the agent on its earlier session and copies the turns it
+    /// replays into an empty Antre session. Returns how many were copied.
+    async fn import_history(
+        &self,
+        session_key: &str,
+        kind: AgentTransportKind,
+    ) -> anyhow::Result<usize> {
+        let live = self.session_for_binding(session_key, kind).await?;
+        let replayed = live.lock().await.take_replayed_history();
+        let Some(store) = &self.session_store else {
+            return Ok(0);
+        };
+        if replayed.is_empty() || !store.read(session_key).await?.is_empty() {
+            return Ok(0);
+        }
+        let model = kind.display_name();
+        for turn in &replayed {
+            let message = match turn.role.as_str() {
+                "user" => PersistedMessage::user(turn.content.clone()),
+                _ => PersistedMessage::assistant(
+                    turn.content.clone(),
+                    model,
+                    "external-agent",
+                    0,
+                    0,
+                    None,
+                ),
+            };
+            store.append(session_key, &message.to_value()).await?;
+        }
+        self.session_metadata
+            .touch(session_key, replayed.len() as u32)
+            .await;
+        Ok(replayed.len())
     }
 
     fn spec_for_kind(
@@ -366,7 +465,7 @@ impl ExternalAgentService for GatewayExternalAgentService {
         let mut agents = serde_json::to_value(self.registry.list_agents().await)
             .unwrap_or_else(|_| serde_json::json!([]));
         if let Some(agents) = agents.as_array_mut() {
-            for agent in agents {
+            for agent in agents.iter_mut() {
                 let Some(kind) = agent.get("kind").and_then(Value::as_str) else {
                     continue;
                 };
@@ -385,6 +484,14 @@ impl ExternalAgentService for GatewayExternalAgentService {
                 agent["models"] = serde_json::json!(models);
                 agent["efforts"] = serde_json::json!(efforts);
             }
+            let custom = self
+                .custom_agents
+                .read()
+                .unwrap_or_else(|error| error.into_inner())
+                .iter()
+                .map(|(id, config)| custom::custom_agent_info(id, config))
+                .collect::<Vec<_>>();
+            agents.extend(custom);
         }
         Ok(agents)
     }
@@ -417,23 +524,46 @@ impl ExternalAgentService for GatewayExternalAgentService {
         if !self.registry.has_kind(kind) {
             return Err(format!("external agent kind is not registered: {kind}").into());
         }
+        let agent_id = string_param(&params, "agentId");
+        if let Some(agent_id) = &agent_id {
+            if kind != AgentTransportKind::Acp {
+                return Err("agentId only applies to the generic acp kind".into());
+            }
+            if self.custom_agent(agent_id).is_none() {
+                return Err(format!("unknown ACP agent: {agent_id}").into());
+            }
+        }
+        let resume_id = string_param(&params, "externalSessionId");
         self.shutdown_binding(session_key).await;
         let _ = self.session_metadata.upsert(session_key, None).await;
         self.session_metadata
-            .set_external_agent(session_key, Some(kind), None)
+            .set_external_agent(session_key, Some(kind), resume_id.clone())
+            .await;
+        self.session_metadata
+            .set_external_agent_id(session_key, agent_id.clone())
             .await;
         let selected_model_id =
             external_agent_model_id(kind.as_str(), model.as_deref(), effort.as_deref());
         self.session_metadata
             .set_model(session_key, Some(selected_model_id.clone()))
             .await;
+        let imported = match &resume_id {
+            Some(_) => self
+                .import_history(session_key, kind)
+                .await
+                .map_err(|error| format!("could not resume the agent session: {error}"))?,
+            None => 0,
+        };
         Ok(serde_json::json!({
             "ok": true,
             "sessionKey": session_key,
             "kind": kind.as_str(),
+            "agentId": agent_id,
             "model": model,
             "effort": effort,
             "modelId": selected_model_id,
+            "externalSessionId": resume_id,
+            "imported": imported,
         }))
     }
 
@@ -446,6 +576,9 @@ impl ExternalAgentService for GatewayExternalAgentService {
         self.shutdown_binding(session_key).await;
         self.session_metadata
             .set_external_agent(session_key, None, None)
+            .await;
+        self.session_metadata
+            .set_external_agent_id(session_key, None)
             .await;
         Ok(serde_json::json!({ "ok": true, "sessionKey": session_key }))
     }
@@ -470,9 +603,73 @@ impl ExternalAgentService for GatewayExternalAgentService {
                 let kind = entry.external_agent_kind?;
                 selected_external_agent(entry.model.as_deref(), kind).and_then(|selected| selected.effort)
             }),
+            "agentId": entry.as_ref().and_then(|entry| entry.external_agent_id.clone()),
             "externalSessionId": entry.and_then(|entry| entry.external_session_id),
         }))
     }
+
+    async fn sessions(&self, params: Value) -> ServiceResult {
+        if !self.config.enabled {
+            return Err("external agents are disabled".into());
+        }
+        let kind = string_param(&params, "kind")
+            .ok_or_else(|| "missing kind".to_string())?
+            .parse::<AgentTransportKind>()
+            .map_err(|error| error.to_string())?;
+        let agent_id = string_param(&params, "agentId");
+        let spec = self
+            .spec_for_binding(kind, agent_id.as_deref(), None)
+            .map_err(|error| error.to_string())?;
+        let sessions = self
+            .registry
+            .list_sessions(&spec)
+            .await
+            .map_err(|error| error.to_string())?;
+        Ok(serde_json::json!({ "sessions": sessions }))
+    }
+
+    async fn save_custom(&self, params: Value) -> ServiceResult {
+        let input: custom::CustomAgentInput =
+            serde_json::from_value(params).map_err(|error| error.to_string())?;
+        let (id, agent) = input.validate()?;
+        let saved = agent.clone();
+        let saved_id = id.clone();
+        antre_config::update_config(move |config| {
+            config.external_agents.custom.insert(saved_id, saved);
+        })
+        .map_err(|error| error.to_string())?;
+        let info = custom::custom_agent_info(&id, &agent);
+        self.custom_agents
+            .write()
+            .unwrap_or_else(|error| error.into_inner())
+            .insert(id, agent);
+        Ok(info)
+    }
+
+    async fn remove_custom(&self, params: Value) -> ServiceResult {
+        let id = string_param(&params, "id").ok_or_else(|| "missing id".to_string())?;
+        let removed_id = id.clone();
+        antre_config::update_config(move |config| {
+            config.external_agents.custom.remove(&removed_id);
+        })
+        .map_err(|error| error.to_string())?;
+        let removed = self
+            .custom_agents
+            .write()
+            .unwrap_or_else(|error| error.into_inner())
+            .remove(&id)
+            .is_some();
+        Ok(serde_json::json!({ "ok": true, "id": id, "removed": removed }))
+    }
+}
+
+fn string_param(params: &Value, key: &str) -> Option<String> {
+    params
+        .get(key)
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(ToOwned::to_owned)
 }
 
 pub(crate) const EXTERNAL_AGENT_MODEL_PREFIX: &str = "external-agent::";
@@ -725,6 +922,14 @@ impl ExternalAgentChatService {
         let mut thinking_text = String::new();
         let mut token_usage = None;
         let mut external_error = None;
+        let mut recorder = turn::TurnRecorder::new(
+            &self.state,
+            &self.session_store,
+            &session_key,
+            &run_id,
+            seq,
+            history.len(),
+        );
         while let Some(event) = events.next().await {
             match event {
                 ExternalAgentEvent::TextDelta(delta) => {
@@ -766,10 +971,33 @@ impl ExternalAgentChatService {
                 ExternalAgentEvent::Done { usage } => {
                     token_usage = usage;
                 },
-                ExternalAgentEvent::ToolCallStart { .. }
-                | ExternalAgentEvent::ToolCallEnd { .. } => {},
+                ExternalAgentEvent::ToolCallStart {
+                    id,
+                    name,
+                    arguments,
+                } => recorder.tool_start(&id, &name, &arguments).await,
+                ExternalAgentEvent::ToolCallEnd {
+                    id,
+                    name,
+                    success,
+                    arguments,
+                    result,
+                } => {
+                    if let Err(error) = recorder
+                        .tool_end(&id, &name, success, arguments, result)
+                        .await
+                    {
+                        warn!(session = %session_key, %error, "failed to record external-agent tool call");
+                    }
+                },
+                ExternalAgentEvent::Plan(entries) => {
+                    if let Err(error) = recorder.plan(&entries).await {
+                        warn!(session = %session_key, %error, "failed to record external-agent plan");
+                    }
+                },
             }
         }
+        let recorded_count = recorder.message_count;
         if let Some(external_session_id) = session.external_session_id().map(str::to_string) {
             self.session_metadata
                 .set_external_agent(&session_key, Some(kind), Some(external_session_id))
@@ -808,7 +1036,7 @@ impl ExternalAgentChatService {
             .append(&session_key, &assistant_msg.to_value())
             .await
             .map_err(|error| error.to_string())?;
-        let message_count = history.len() + 1;
+        let message_count = recorded_count + 1;
         self.session_metadata
             .touch(&session_key, message_count as u32)
             .await;
@@ -1017,6 +1245,7 @@ impl ExternalAgentChatService {
                 "entry": {
                     "key": session_key,
                     "externalAgentKind": entry.external_agent_kind.map(|kind| kind.as_str()),
+                    "externalAgentId": entry.external_agent_id,
                     "externalSessionId": entry.external_session_id,
                     "version": entry.version,
                 },

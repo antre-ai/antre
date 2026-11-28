@@ -9,6 +9,8 @@ pub enum ReviewKind {
     Command,
     FileChange,
     McpTool,
+    /// A permission request from an external coding agent (ACP).
+    AgentAction,
 }
 
 impl ReviewKind {
@@ -18,6 +20,7 @@ impl ReviewKind {
             Self::Command => "shell command",
             Self::FileChange => "file change",
             Self::McpTool => "MCP tool call",
+            Self::AgentAction => "coding agent action",
         }
     }
 }

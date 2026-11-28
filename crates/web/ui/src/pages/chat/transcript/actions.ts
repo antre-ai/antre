@@ -239,6 +239,9 @@ export function endTool(p: ChatPayload): string {
 		endedAt: Date.now(),
 	};
 	if (p.messageIndex !== undefined && p.messageIndex !== null) fields.historyIndex = p.messageIndex;
+	// External agents reveal some arguments (an edit's diff) only when the call ends.
+	if (p.arguments && typeof p.arguments === "object") fields.args = p.arguments as ToolItem["args"];
+	if (p.toolName) fields.name = p.toolName;
 	if (!updateItem(id, "tool", () => fields)) {
 		appendItem({
 			kind: "tool",
