@@ -14,9 +14,11 @@ export default {
 		generic: "学习服务没有响应。",
 	},
 	notify: {
+		awaiting_one: "有 {{count}} 项学到的更改等待你审核",
 		awaiting_other: "有 {{count}} 项学到的更改等待你审核",
 		review: "审核",
 		navDot: "有更改等待审核",
+		menuItem_one: "审核 {{count}} 项学到的更改",
 		menuItem_other: "审核 {{count}} 项学到的更改",
 	},
 	pane: {
