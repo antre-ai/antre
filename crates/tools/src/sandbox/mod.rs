@@ -12,6 +12,8 @@ pub(crate) mod file_system;
 #[cfg(target_os = "linux")]
 pub(crate) mod firecracker;
 pub(crate) mod host;
+pub(crate) mod no_sandbox;
+pub(crate) mod oci_host;
 #[cfg(feature = "os-sandbox")]
 pub mod os;
 pub(crate) mod paths;
@@ -54,8 +56,9 @@ pub use {
         remove_sandbox_image, restart_container_daemon, sandbox_image_tag, stop_container,
     },
     daytona::{DaytonaSandbox, DaytonaSandboxConfig},
-    docker::{DockerSandbox, NoSandbox},
+    docker::DockerSandbox,
     host::{HostProvisionResult, is_debian_host, provision_host_packages},
+    no_sandbox::NoSandbox,
     paths::shared_home_dir_path,
     platform::{RestrictedHostSandbox, is_wasm_sandbox_available},
     router::{

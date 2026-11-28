@@ -23,8 +23,9 @@ use {
             is_apple_container_corruption_error, is_cli_available, is_docker_daemon_available,
             should_use_docker_backend,
         },
-        docker::{DockerSandbox, NoSandbox},
+        docker::DockerSandbox,
         file_system::{SandboxGrepOptions, SandboxListFilesResult, SandboxReadResult},
+        no_sandbox::NoSandbox,
         platform::RestrictedHostSandbox,
         types::{
             BuildImageResult, DEFAULT_SANDBOX_IMAGE, Sandbox, SandboxConfig, SandboxId,

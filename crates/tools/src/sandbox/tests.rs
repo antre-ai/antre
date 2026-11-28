@@ -17,7 +17,10 @@ use crate::sandbox::file_system::{
 #[cfg(target_os = "macos")]
 use std::env;
 use {
-    super::{containers::*, docker::*, host::*, paths::*, platform::*, router::*, types::*, *},
+    super::{
+        containers::*, docker::*, host::*, no_sandbox::*, oci_host::*, paths::*, platform::*,
+        router::*, types::*, *,
+    },
     crate::{
         error::{Error, Result},
         exec::{ExecOpts, ExecResult},
