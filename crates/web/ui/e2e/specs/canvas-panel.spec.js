@@ -18,6 +18,25 @@ async function createDesign(page, title) {
 	return response.payload.design;
 }
 
+const TAILWIND_HTML =
+	'<!doctype html><html><head><meta charset="utf-8"><script src="/_vendor/tailwind.js"></script></head>' +
+	'<body><h1 data-mid="hero" class="text-[rgb(200,30,40)] font-bold">Tailwind heading</h1></body></html>';
+
+function escapeRegExp(text) {
+	return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/** The `frame-ancestors` directive a render page is served with. */
+async function frameAncestors(page, url) {
+	const response = await page.request.get(url);
+	expect(response.ok()).toBe(true);
+	return response
+		.headers()
+		["content-security-policy"].split(";")
+		.map((directive) => directive.trim())
+		.find((directive) => directive.startsWith("frame-ancestors"));
+}
+
 function pane(page) {
 	return page.getByRole("complementary", { name: "Design preview", exact: true });
 }
@@ -215,10 +234,7 @@ test.describe("Design canvas render origin", () => {
 
 	test("designs can use the vendored Tailwind build under the design CSP", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
-		const html =
-			'<!doctype html><html><head><meta charset="utf-8"><script src="/_vendor/tailwind.js"></script></head>' +
-			'<body><h1 data-mid="hero" class="text-[rgb(200,30,40)] font-bold">Tailwind heading</h1></body></html>';
-		await expectRpcOk(page, "canvas.create", { title: "Tailwind", sessionKey: "main", html });
+		await expectRpcOk(page, "canvas.create", { title: "Tailwind", sessionKey: "main", html: TAILWIND_HTML });
 		const heading = designFrame(page).getByText("Tailwind heading", { exact: true });
 		await expect(heading).toBeVisible();
 		await expect(heading).toHaveCSS("color", "rgb(200, 30, 40)");
@@ -237,6 +253,36 @@ test.describe("Design canvas render origin", () => {
 		const frame = page.getByTestId("canvas-frame");
 		await expect(frame).toHaveAttribute("src", /^antre-render:\/\/\d+\/d\/[^/]+\/#host=/);
 		await expect(frame).toHaveAttribute("sandbox", "allow-scripts");
+	});
+
+	test("private previews may only be framed by the app", async ({ page }) => {
+		await expectRpcOk(page, "canvas.create", { title: "Framing", sessionKey: "main", html: DESIGN_HTML });
+		const frame = page.getByTestId("canvas-frame");
+		await expect(frame).toHaveAttribute("src", /\/d\//);
+		const src = (await frame.getAttribute("src")).split("#")[0];
+		expect(new URL(src).port).not.toBe(new URL(page.url()).port);
+		const ancestors = await frameAncestors(page, src);
+		expect(ancestors).toContain(`${new URL(page.url()).hostname}:${new URL(page.url()).port}`);
+		expect(ancestors).not.toContain("*");
+	});
+
+	test("without a reachable render port, previews fall back to the app port", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await page.route("**/healthz", (route) => route.abort());
+		await page.reload();
+		await waitForWsConnected(page);
+		await waitForChatSessionReady(page);
+		await expectRpcOk(page, "canvas.create", { title: "Same port", sessionKey: "main", html: TAILWIND_HTML });
+		const frame = page.getByTestId("canvas-frame");
+		const appOrigin = new URL(page.url()).origin;
+		await expect(frame).toHaveAttribute("src", new RegExp(`^${escapeRegExp(appOrigin)}/_render/d/[^/]+/#host=`));
+		await expect(frame).toHaveAttribute("sandbox", "allow-scripts");
+		const heading = designFrame(page).getByText("Tailwind heading", { exact: true });
+		await expect(heading).toBeVisible();
+		await expect(heading).toHaveCSS("color", "rgb(200, 30, 40)");
+		const src = (await frame.getAttribute("src")).split("#")[0];
+		expect(await frameAncestors(page, src)).toMatch(/^frame-ancestors 'self'/);
+		expect(pageErrors).toEqual([]);
 	});
 });
 
