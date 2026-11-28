@@ -1,22 +1,37 @@
-# Domain name for the courier service (Caddy will provision TLS automatically).
+# Domain name for the relay (Caddy provisions TLS automatically).
 courier_domain: courier.example.com
 
-# iOS app bundle identifier (apns-topic).
-courier_bundle_id: com.example.Antre
-
-# Apple .p8 key settings (from App Store Connect).
-courier_key_id: XXXXXXXXXX
-courier_team_id: XXXXXXXXXX
-
-# Path to the .p8 key file on the Ansible controller (local machine).
-courier_p8_key_path: ~/path/to/AuthKey.p8
-
-# Shared secret that gateways must send in the Authorization header.
-# Generate one with: openssl rand -hex 32
-courier_auth_token: CHANGE_ME
-
-# Port the courier binary listens on (Caddy reverse-proxies to this).
+# Port the relay listens on locally (Caddy reverse-proxies to it).
 courier_port: 8090
 
-# Path to the cross-compiled binary on the controller.
+# Cross-compiled binary on the controller.
 courier_binary_path: "{{ playbook_dir }}/../../../target/x86_64-unknown-linux-gnu/release/antre-courier"
+
+# Registration keys handed to daemons by the operator. Empty list = open
+# registration, rate limited per IP. Removing a key revokes its daemons.
+courier_registration_keys: []
+
+# Daemon ids to refuse (from the relay's debug logs or a user report).
+courier_revoked_daemons: []
+
+# Rate limits.
+courier_registrations_per_hour_per_ip: 10
+courier_pushes_per_minute_per_daemon: 120
+courier_pushes_per_minute_per_ip: 600
+
+# APNS (iOS). Leave courier_apns_key_path empty to disable.
+courier_apns_key_path: ""          # .p8 file on the controller
+courier_apns_key_id: ""
+courier_apns_team_id: ""
+courier_apns_topic: ai.antre.app   # iOS bundle identifier
+courier_apns_alert_text: New message
+
+# FCM (Android). Leave empty to disable. Service account JSON on the controller,
+# with the "Firebase Cloud Messaging API Admin" role.
+courier_fcm_service_account_path: ""
+
+# UnifiedPush delivery for daemons that route it through the relay.
+courier_unified_push: true
+
+# Log level. "debug" adds the transport and outcome of each push, nothing more.
+courier_log_level: info

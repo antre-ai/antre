@@ -12,7 +12,7 @@
   ansible.builtin.file:
     path: /etc/antre-courier
     state: directory
-    owner: antre-courier
+    owner: root
     group: antre-courier
     mode: "0750"
 
@@ -26,14 +26,68 @@
     mode: "0755"
   notify: Restart courier
 
-# ── .p8 key ──────────────────────────────────────────────────
-- name: Upload .p8 key
-  ansible.builtin.copy:
-    src: "{{ courier_p8_key_path }}"
-    dest: /etc/antre-courier/AuthKey.p8
-    owner: antre-courier
+# ── Token secret (generated on the server, never on the controller) ──
+- name: Generate the daemon token secret
+  ansible.builtin.shell: |
+    umask 077
+    head -c 48 /dev/urandom | base64 > /etc/antre-courier/token-secret
+  args:
+    creates: /etc/antre-courier/token-secret
+  notify: Restart courier
+
+- name: Restrict the token secret
+  ansible.builtin.file:
+    path: /etc/antre-courier/token-secret
+    owner: root
     group: antre-courier
-    mode: "0600"
+    mode: "0640"
+
+# ── Registration keys and revocations ────────────────────────
+- name: Write registration keys
+  ansible.builtin.copy:
+    content: "{{ courier_registration_keys | join('\n') }}\n"
+    dest: /etc/antre-courier/registration-keys
+    owner: root
+    group: antre-courier
+    mode: "0640"
+  when: courier_registration_keys | length > 0
+  notify: Restart courier
+
+- name: Remove registration keys (open registration)
+  ansible.builtin.file:
+    path: /etc/antre-courier/registration-keys
+    state: absent
+  when: courier_registration_keys | length == 0
+  notify: Restart courier
+
+- name: Write revoked daemons
+  ansible.builtin.copy:
+    content: "{{ courier_revoked_daemons | join('\n') }}\n"
+    dest: /etc/antre-courier/revoked-daemons
+    owner: root
+    group: antre-courier
+    mode: "0640"
+  notify: Restart courier
+
+# ── Platform credentials ─────────────────────────────────────
+- name: Upload APNS .p8 key
+  ansible.builtin.copy:
+    src: "{{ courier_apns_key_path }}"
+    dest: /etc/antre-courier/apns.p8
+    owner: root
+    group: antre-courier
+    mode: "0640"
+  when: courier_apns_key_path | length > 0
+  notify: Restart courier
+
+- name: Upload FCM service account
+  ansible.builtin.copy:
+    src: "{{ courier_fcm_service_account_path }}"
+    dest: /etc/antre-courier/fcm.json
+    owner: root
+    group: antre-courier
+    mode: "0640"
+  when: courier_fcm_service_account_path | length > 0
   notify: Restart courier
 
 # ── Environment file ─────────────────────────────────────────
@@ -41,9 +95,9 @@
   ansible.builtin.template:
     src: antre-courier.env.j2
     dest: /etc/antre-courier/env
-    owner: antre-courier
+    owner: root
     group: antre-courier
-    mode: "0600"
+    mode: "0640"
   notify: Restart courier
 
 # ── Systemd unit ─────────────────────────────────────────────

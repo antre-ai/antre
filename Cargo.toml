@@ -57,6 +57,7 @@ default-members = [
   "crates/protocol",
   "crates/provider-setup",
   "crates/providers",
+  "crates/push-protocol",
   "crates/qmd",
   "crates/routing",
   "crates/secret-store",
@@ -138,6 +139,7 @@ members = [
   "crates/protocol",
   "crates/provider-setup",
   "crates/providers",
+  "crates/push-protocol",
   "crates/qmd",
   "crates/routing",
   "crates/schema-export",
@@ -206,8 +208,6 @@ rust-version = "1.91"
 version      = "0.1.0"
 
 [workspace.dependencies]
-# APNS
-a2 = { default-features = false, features = ["ring"], version = "0.10" }
 # Async runtime
 agent-client-protocol = "0.10.2"
 tokio                 = { features = ["full"], version = "1" }
@@ -350,6 +350,8 @@ urlencoding = "2"
 # Form bodies (application/x-www-form-urlencoded)
 form_urlencoded = "1"
 web-push        = "0.11"
+# Web Push payload encryption (RFC 8291), shared by every push transport
+ece = "2.3"
 # Metrics
 metrics                     = "0.24"
 metrics-exporter-prometheus = "0.16"
@@ -381,6 +383,7 @@ tree-sitter-typescript = "0.23"
 # Allocator
 tikv-jemallocator = "0.6"
 # Filesystem / archiving
+aws-lc-rs             = "1"
 cap-fs-ext            = "4.0.2"
 cap-std               = "4.0.2"
 chrono                = "0.4"
@@ -475,6 +478,7 @@ antre-projects           = { path = "crates/projects" }
 antre-protocol           = { path = "crates/protocol" }
 antre-provider-setup     = { path = "crates/provider-setup" }
 antre-providers          = { features = ["provider-kimi-code", "provider-openai-codex"], path = "crates/providers" }
+antre-push-protocol      = { path = "crates/push-protocol" }
 antre-qmd                = { path = "crates/qmd" }
 antre-routing            = { path = "crates/routing" }
 antre-schema-export      = { path = "crates/schema-export" }

@@ -1,5 +1,5 @@
 [Unit]
-Description=Antre Courier – APNS push relay
+Description=Antre Courier push relay (APNS, FCM, UnifiedPush)
 After=network-online.target
 Wants=network-online.target
 
@@ -8,14 +8,7 @@ Type=simple
 User=antre-courier
 Group=antre-courier
 EnvironmentFile=/etc/antre-courier/env
-ExecStart=/usr/local/bin/antre-courier \
-    --bind 127.0.0.1 \
-    --port {{ courier_port }} \
-    --key-path /etc/antre-courier/AuthKey.p8 \
-    --key-id ${COURIER_KEY_ID} \
-    --team-id ${COURIER_TEAM_ID} \
-    --bundle-id ${COURIER_BUNDLE_ID} \
-    --auth-token ${COURIER_AUTH_TOKEN}
+ExecStart=/usr/local/bin/antre-courier
 Restart=on-failure
 RestartSec=5
 
@@ -24,6 +17,15 @@ NoNewPrivileges=true
 ProtectSystem=strict
 ProtectHome=true
 PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+RestrictNamespaces=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+CapabilityBoundingSet=
 ReadOnlyPaths=/etc/antre-courier
 
 [Install]

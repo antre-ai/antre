@@ -1,5 +1,5 @@
 [package]
-description            = "Privacy-preserving APNS push relay for Antre gateways"
+description            = "Privacy-preserving push relay (APNS, FCM, UnifiedPush) for Antre daemons"
 edition.workspace      = true
 license.workspace      = true
 name                   = "antre-courier"
@@ -7,21 +7,40 @@ repository.workspace   = true
 rust-version.workspace = true
 version.workspace      = true
 
+[lib]
+path = "src/lib.rs"
+
 [[bin]]
 name = "antre-courier"
 path = "src/main.rs"
 
 [dependencies]
-a2                 = { workspace = true }
-anyhow             = { workspace = true }
-axum               = { workspace = true }
-clap               = { workspace = true }
-serde              = { workspace = true }
-serde_json         = { workspace = true }
-sha2               = { workspace = true }
-tokio              = { workspace = true }
-tracing            = { workspace = true }
-tracing-subscriber = { workspace = true }
+antre-common        = { workspace = true }
+antre-push-protocol = { workspace = true }
+anyhow              = { workspace = true }
+axum                = { workspace = true }
+base64              = { workspace = true }
+clap                = { workspace = true }
+hmac                = { workspace = true }
+jsonwebtoken        = { workspace = true }
+reqwest             = { workspace = true }
+serde               = { workspace = true }
+serde_json          = { workspace = true }
+sha2                = { workspace = true }
+thiserror           = { workspace = true }
+time                = { workspace = true }
+tokio               = { workspace = true }
+tracing             = { workspace = true }
+tracing-subscriber  = { workspace = true }
+url                 = { workspace = true }
+uuid                = { workspace = true }
+
+[dev-dependencies]
+aws-lc-rs = { workspace = true }
+p256      = { workspace = true }
+tempfile  = { workspace = true }
+tower     = { features = ["util"], workspace = true }
+wiremock  = { workspace = true }
 
 [lints]
 workspace = true

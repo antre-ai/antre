@@ -9,30 +9,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "fe438c63458706e03479442743baae6c88256498e6431708f6dfc520a26515d3"
 
 [[package]]
-name = "a2"
-version = "0.10.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f279fc8b1f1a64138f0f4b9cda9be488ae35bc2f8556c7ffe60730f1c07d005a"
-dependencies = [
- "base64 0.21.7",
- "erased-serde",
- "http 1.4.2",
- "http-body-util",
- "hyper",
- "hyper-rustls 0.26.0",
- "hyper-util",
- "parking_lot 0.12.5",
- "pem 3.0.6",
- "ring",
- "rustls 0.22.4",
- "rustls-pemfile",
- "serde",
- "serde_json",
- "thiserror 1.0.69",
- "tokio",
-]
-
-[[package]]
 name = "accessory"
 version = "2.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -436,7 +412,7 @@ dependencies = [
  "async-trait",
  "http 1.4.2",
  "hyper",
- "hyper-rustls 0.27.9",
+ "hyper-rustls",
  "hyper-util",
  "icalendar",
  "libdav",
@@ -677,6 +653,7 @@ dependencies = [
  "toml 0.8.23",
  "toml_edit 0.22.27",
  "tracing",
+ "url",
 ]
 
 [[package]]
@@ -768,16 +745,30 @@ dependencies = [
 name = "antre-courier"
 version = "0.1.0"
 dependencies = [
- "a2",
+ "antre-common",
+ "antre-push-protocol",
  "anyhow",
+ "aws-lc-rs",
  "axum",
+ "base64 0.22.1",
  "clap",
+ "hmac 0.12.1",
+ "jsonwebtoken",
+ "p256",
+ "reqwest 0.13.2",
  "serde",
  "serde_json",
  "sha2 0.10.9",
+ "tempfile",
+ "thiserror 2.0.18",
+ "time",
  "tokio",
+ "tower",
  "tracing",
  "tracing-subscriber",
+ "url",
+ "uuid",
+ "wiremock",
 ]
 
 [[package]]
@@ -931,6 +922,7 @@ dependencies = [
  "antre-protocol",
  "antre-provider-setup",
  "antre-providers",
+ "antre-push-protocol",
  "antre-qmd",
  "antre-routing",
  "antre-secret-store",
@@ -956,10 +948,12 @@ dependencies = [
  "chrono",
  "chrono-tz",
  "dashmap 6.1.0",
+ "ece",
  "ed25519-dalek",
  "flate2",
  "futures",
  "gix",
+ "hmac 0.12.1",
  "hostname 0.4.2",
  "http 1.4.2",
  "include_dir",
@@ -996,6 +990,7 @@ dependencies = [
  "web-push",
  "webauthn-rs",
  "which 8.0.2",
+ "wiremock",
 ]
 
 [[package]]
@@ -1694,6 +1689,17 @@ dependencies = [
  "tokio-tungstenite 0.26.2",
  "tracing",
  "uuid",
+]
+
+[[package]]
+name = "antre-push-protocol"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.18",
+ "url",
 ]
 
 [[package]]
@@ -5185,15 +5191,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "erased-serde"
-version = "0.3.31"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6c138974f9d5e7fe373eb04df7cae98833802ae4b11c24ac7039a21d5af4b26c"
-dependencies = [
- "serde",
-]
-
-[[package]]
 name = "errno"
 version = "0.3.14"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -7325,31 +7322,13 @@ dependencies = [
  "headers",
  "http 1.4.2",
  "hyper",
- "hyper-rustls 0.27.9",
+ "hyper-rustls",
  "hyper-util",
  "pin-project-lite",
  "rustls-native-certs 0.7.3",
  "tokio",
  "tokio-rustls 0.26.4",
  "tower-service",
-]
-
-[[package]]
-name = "hyper-rustls"
-version = "0.26.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a0bea761b46ae2b24eb4aef630d8d1c398157b6fc29e6350ecf090a0b70c952c"
-dependencies = [
- "futures-util",
- "http 1.4.2",
- "hyper",
- "hyper-util",
- "rustls 0.22.4",
- "rustls-pki-types",
- "tokio",
- "tokio-rustls 0.25.0",
- "tower-service",
- "webpki-roots 0.26.11",
 ]
 
 [[package]]
@@ -9037,7 +9016,7 @@ dependencies = [
  "base64 0.22.1",
  "http-body-util",
  "hyper",
- "hyper-rustls 0.27.9",
+ "hyper-rustls",
  "hyper-util",
  "indexmap 2.14.0",
  "ipnet",
@@ -11164,7 +11143,7 @@ dependencies = [
  "http-body",
  "http-body-util",
  "hyper",
- "hyper-rustls 0.27.9",
+ "hyper-rustls",
  "hyper-tls",
  "hyper-util",
  "js-sys",
@@ -11213,7 +11192,7 @@ dependencies = [
  "http-body",
  "http-body-util",
  "hyper",
- "hyper-rustls 0.27.9",
+ "hyper-rustls",
  "hyper-util",
  "js-sys",
  "log",
@@ -12544,7 +12523,7 @@ dependencies = [
  "http 1.4.2",
  "http-body-util",
  "hyper",
- "hyper-rustls 0.27.9",
+ "hyper-rustls",
  "hyper-util",
  "lazy_static",
  "mime",

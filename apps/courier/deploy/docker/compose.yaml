@@ -1,0 +1,35 @@
+# Antre Courier behind Caddy (automatic TLS).
+#
+#   cp courier.env.example courier.env    # then edit
+#   mkdir -p secrets && head -c 48 /dev/urandom | base64 > secrets/token-secret
+#   DOMAIN=push.example.org docker compose up -d
+#
+# Put apns.p8 and fcm.json in ./secrets when those transports are enabled.
+services:
+  courier:
+    build:
+      context: ../../../..
+      dockerfile: apps/courier/deploy/docker/Dockerfile
+    env_file: courier.env
+    environment:
+      COURIER_TOKEN_SECRET_FILE: /run/secrets/courier/token-secret
+      COURIER_TRUST_FORWARDED_FOR: "true"
+    volumes:
+      - ./secrets:/run/secrets/courier:ro
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2
+    command: caddy reverse-proxy --from ${DOMAIN:?set DOMAIN} --to courier:8090
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - caddy-data:/data
+    restart: unless-stopped
+
+volumes:
+  caddy-data:
