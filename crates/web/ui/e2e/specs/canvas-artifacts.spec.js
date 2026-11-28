@@ -1,0 +1,272 @@
+const { expect, test } = require("../base-test");
+const {
+	expectRpcOk,
+	navigateAndWait,
+	waitForChatSessionReady,
+	waitForWsConnected,
+	watchPageErrors,
+} = require("../helpers");
+
+const DESIGN_HTML =
+	'<!doctype html><html><head><meta charset="utf-8"><title>Landing</title></head>' +
+	'<body><h1 data-mid="hero">Hello canvas</h1></body></html>';
+
+const SNIPPET_REPLY = "Here it is:\n\n```html\n<title>Pricing card</title>\n<p>Snippet from the agent</p>\n```";
+
+function pane(page) {
+	return page.getByRole("complementary", { name: "Design preview", exact: true });
+}
+
+async function createDesign(page, title) {
+	const response = await expectRpcOk(page, "canvas.create", { title, sessionKey: "main", html: DESIGN_HTML });
+	return response.payload;
+}
+
+/** Answer `method` RPCs locally with `payload` for the rest of the test. */
+async function mockRpc(page, method, payload) {
+	await page.evaluate(
+		({ targetMethod, responsePayload }) => {
+			const state = window.__antre_modules.state;
+			const ws = state.ws;
+			const originalSend = ws.send.bind(ws);
+			ws.send = (raw) => {
+				const parsed = JSON.parse(raw);
+				if (parsed?.method === targetMethod) {
+					const resolve = state.pending?.[parsed.id];
+					if (typeof resolve === "function") {
+						delete state.pending[parsed.id];
+						resolve({ ok: true, payload: responsePayload });
+					}
+					return;
+				}
+				originalSend(raw);
+			};
+		},
+		{ targetMethod: method, responsePayload: payload },
+	);
+}
+
+async function agentReply(page, runId, text, messageIndex) {
+	await expectRpcOk(page, "system-event", {
+		event: "chat",
+		payload: { sessionKey: "main", state: "final", runId, text, messageIndex, replyMedium: "text" },
+	});
+}
+
+async function toolCall(page, runId, toolCallId, toolName, args, result) {
+	const base = { sessionKey: "main", runId, toolCallId, toolName };
+	await expectRpcOk(page, "system-event", {
+		event: "chat",
+		payload: { ...base, state: "tool_call_start", arguments: args },
+	});
+	await expectRpcOk(page, "system-event", {
+		event: "chat",
+		payload: { ...base, state: "tool_call_end", arguments: args, success: true, result },
+	});
+}
+
+const APP_HTML = `<!doctype html><html><body><div id="out">waiting</div><script>
+	const send = (message) => window.parent.postMessage(message, "*");
+	window.addEventListener("message", (event) => {
+		const data = event.data;
+		if (data && data.id === 1 && data.result) send({ jsonrpc: "2.0", method: "ui/notifications/initialized" });
+		if (data && data.method === "ui/notifications/tool-result") {
+			document.getElementById("out").textContent = "Result: " + data.params.structuredContent.total;
+		}
+	});
+	send({ jsonrpc: "2.0", id: 1, method: "ui/initialize", params: { protocolVersion: "2026-01-26" } });
+</script></body></html>`;
+
+async function mockApp(page) {
+	await mockRpc(page, "mcp.tools", [
+		{ name: "chart", inputSchema: {}, _meta: { ui: { resourceUri: "ui://demo/chart" } } },
+	]);
+	await mockRpc(page, "mcp.apps.resource", {
+		server: "demo",
+		uri: "ui://demo/chart",
+		mimeType: "text/html;profile=mcp-app",
+		html: APP_HTML,
+	});
+}
+
+test.describe("Artifacts in the chat", () => {
+	test.beforeEach(async ({ page }) => {
+		await navigateAndWait(page, "/chats/main");
+		await waitForWsConnected(page);
+		await waitForChatSessionReady(page);
+		await expectRpcOk(page, "chat.clear", {});
+	});
+
+	test("a design tool call leaves a card that opens the design in the pane", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const { design } = await createDesign(page, "Card landing");
+		await expect(pane(page)).toBeVisible();
+		await page.getByRole("button", { name: "Close preview", exact: true }).click();
+		await expect(pane(page)).toBeHidden();
+
+		await toolCall(
+			page,
+			"run-design",
+			"design-1",
+			"design_create",
+			{ title: "Card landing" },
+			{
+				design_id: design.id,
+				title: "Card landing",
+				version: 1,
+			},
+		);
+		const card = page.getByTestId("artifact-card");
+		await expect(card).toContainText("Card landing");
+		await expect(card).toContainText("Design · v1 (latest)");
+
+		await card.getByRole("button").click();
+		await expect(pane(page)).toBeVisible();
+		await expect(page.getByTestId("canvas-title")).toHaveText("Card landing");
+		await expect(
+			page.frameLocator('[data-testid="canvas-frame"]').getByText("Hello canvas", { exact: true }),
+		).toBeVisible();
+		await expect(card.getByRole("button")).toHaveAttribute("aria-pressed", "true");
+		await expect(card).toContainText("Shown");
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("a version recorded by a turn shows a card after that turn's reply", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const created = await createDesign(page, "Turn design");
+		const { design } = created;
+		await page.getByRole("button", { name: "Close preview", exact: true }).click();
+		const version = { ...created.version, version: 2, reason: "agent turn", runId: "run-turn", sessionKey: "main" };
+		await mockRpc(page, "canvas.artifacts", {
+			entries: [{ design: { ...design, currentVersion: 2 }, versions: [version, created.version], exports: [] }],
+		});
+		// Any canvas event reloads the list, now answered by the mock.
+		await createDesign(page, "Trigger reload");
+		await page.getByRole("button", { name: "Close preview", exact: true }).click();
+
+		await agentReply(page, "run-turn", "I tightened the hero.", 994001);
+		await expect(page.getByText("I tightened the hero.", { exact: true })).toBeVisible();
+		const card = page.getByTestId("artifact-card");
+		await expect(card).toHaveCount(1);
+		await expect(card).toContainText("Turn design");
+		await expect(card).toContainText("v2 (latest) · agent turn");
+		await card.getByRole("button").click();
+		await expect(page.getByTestId("canvas-title")).toHaveText("Turn design");
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("HTML snippets get a card that opens them in the pane or inline", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await agentReply(page, "run-snippet", SNIPPET_REPLY, 994101);
+		const card = page.getByTestId("snippet-card");
+		await expect(card).toContainText("Pricing card");
+		await expect(card).toContainText("HTML preview");
+
+		await card.getByRole("button", { name: /^Pricing card/ }).click();
+		await expect(pane(page)).toBeVisible();
+		await expect(page.getByTestId("canvas-title")).toHaveText("Pricing card");
+		const paneFrame = page.getByTestId("canvas-snippet-frame");
+		await expect(paneFrame).toHaveAttribute("sandbox", "allow-scripts");
+		await expect(
+			page.frameLocator('[data-testid="canvas-snippet-frame"]').getByText("Snippet from the agent", { exact: true }),
+		).toBeVisible();
+
+		await card.getByRole("button", { name: "Preview", exact: true }).click();
+		await expect(
+			page.frameLocator('[data-testid="artifact-frame"]').getByText("Snippet from the agent", { exact: true }),
+		).toBeVisible();
+		await card.getByRole("button", { name: "Hide preview", exact: true }).click();
+		await expect(page.getByTestId("artifact-frame")).toBeHidden();
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("MCP App views open in the pane from their tool card", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await mockApp(page);
+		await toolCall(page, "run-app", "app-1", "mcp__demo__chart", { query: "sales" }, { total: 42 });
+		await expect(
+			page.frameLocator('[data-testid="mcp-app-frame"]').getByText("Result: 42", { exact: true }),
+		).toBeVisible();
+		await page.getByRole("button", { name: "Open in preview", exact: true }).click();
+		await expect(pane(page)).toBeVisible();
+		await expect(page.getByTestId("canvas-title")).toHaveText("chart");
+		await expect(
+			page.frameLocator('[data-testid="canvas-app-frame"]').getByText("Result: 42", { exact: true }),
+		).toBeVisible();
+		expect(pageErrors).toEqual([]);
+	});
+});
+
+test.describe("Artifact list", () => {
+	test.beforeEach(async ({ page }) => {
+		await navigateAndWait(page, "/chats/main");
+		await waitForWsConnected(page);
+		await waitForChatSessionReady(page);
+		await expectRpcOk(page, "chat.clear", {});
+	});
+
+	test("lists designs, snippets and app views of the chat and reopens them", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const title = `Listed design ${Date.now()}`;
+		const { design } = await createDesign(page, title);
+		await expect(pane(page)).toBeVisible();
+		await mockApp(page);
+		await agentReply(page, "run-list", SNIPPET_REPLY, 994201);
+		await toolCall(page, "run-list-app", "app-2", "mcp__demo__chart", { query: "q3" }, { total: 7 });
+		await expect(page.getByTestId("mcp-app-frame")).toBeVisible();
+
+		await page.getByRole("button", { name: "Export", exact: true }).click();
+		const downloadPromise = page.waitForEvent("download");
+		await page.getByRole("menuitem", { name: "HTML (single file)", exact: true }).click();
+		await downloadPromise;
+
+		await page.getByRole("tab", { name: /Artifacts/ }).click();
+		const list = page.getByTestId("canvas-artifacts");
+		const designs = list.getByRole("list", { name: "Designs", exact: true });
+		const snippets = list.getByRole("list", { name: "HTML previews", exact: true });
+		const apps = list.getByRole("list", { name: "App views", exact: true });
+		await expect(designs.getByText(title, { exact: true })).toBeVisible();
+		await expect(snippets.getByText("Pricing card", { exact: true })).toBeVisible();
+		await expect(apps.getByText("chart", { exact: true })).toBeVisible();
+
+		const entry = designs.getByTestId("artifact-design").filter({ hasText: title });
+		await entry.getByText("1 version · 1 export", { exact: true }).click();
+		const exportsList = entry.getByRole("list", { name: `Exports of ${title}`, exact: true });
+		const exportLink = exportsList.getByRole("link", { name: /HTML \(single file\) · v1/ });
+		await expect(exportLink).toHaveAttribute("href", `/api/canvas/designs/${design.id}/export/html?version=1`);
+
+		await snippets.getByRole("button", { name: /^Pricing card/ }).click();
+		await expect(page.getByRole("tab", { name: "Pricing card" })).toHaveAttribute("aria-selected", "true");
+		await expect(
+			page.frameLocator('[data-testid="canvas-snippet-frame"]').getByText("Snippet from the agent", { exact: true }),
+		).toBeVisible();
+
+		await page.getByRole("tab", { name: /Artifacts/ }).click();
+		await apps.getByRole("button", { name: /^chart/ }).click();
+		await expect(
+			page.frameLocator('[data-testid="canvas-app-frame"]').getByText("Result: 7", { exact: true }),
+		).toBeVisible();
+
+		await page.getByRole("tab", { name: /Artifacts/ }).click();
+		await designs.getByRole("button", { name: new RegExp(`^${title}`) }).click();
+		await expect(page.getByTestId("canvas-title")).toHaveText(title);
+		await expect(
+			page.frameLocator('[data-testid="canvas-frame"]').getByText("Hello canvas", { exact: true }),
+		).toBeVisible();
+
+		await page.getByRole("tab", { name: /Artifacts/ }).click();
+		await expect(list.getByRole("button", { name: "Project", exact: true })).toBeDisabled();
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("the header toggle opens the list when nothing is previewed yet", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await agentReply(page, "run-toggle", SNIPPET_REPLY, 994301);
+		await expect(page.getByTestId("snippet-card")).toBeVisible();
+		await page.getByTestId("canvas-toggle").click();
+		await expect(pane(page)).toBeVisible();
+		await expect(page.getByRole("tab", { name: /Artifacts/ })).toHaveAttribute("aria-selected", "true");
+		await expect(page.getByTestId("canvas-artifacts").getByText("Pricing card", { exact: true })).toBeVisible();
+		expect(pageErrors).toEqual([]);
+	});
+});
