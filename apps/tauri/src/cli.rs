@@ -75,7 +75,7 @@ pub fn parse(
                 let url = parse_remote_url(&value("--remote")?)?;
                 let api_key = env(API_KEY_ENV)
                     .filter(|key| !key.trim().is_empty())
-                    .map(SecretString::new);
+                    .map(SecretString::from);
                 mode = Mode::Remote { url, api_key };
             },
             "--bench" => {

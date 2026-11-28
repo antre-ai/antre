@@ -128,7 +128,7 @@ mod tests {
     }
 
     fn key() -> SecretString {
-        SecretString::new("mk_x".into())
+        SecretString::from("mk_x")
     }
 
     #[tokio::test]
