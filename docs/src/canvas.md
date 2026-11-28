@@ -157,34 +157,69 @@ Any skill folder containing both files can be used by its folder name
 
 ## Render origin
 
-Designs are never served by the app. A second listener, the **render
-origin**, serves them on its own port (or a separate hostname behind a
-proxy). It has no API, reads no cookies and sets none.
+Designs, reply snippets and MCP App views are served by the **render
+routes**. They have no API, read no cookies and set none, and every page
+runs in an opaque origin (CSP `sandbox`). They are served in two places:
 
-| Path | Content |
+- **On the app port**, under `/_render/` (vendored scripts at `/_vendor/`).
+  This always works, including behind a reverse proxy that only forwards the
+  app's port. These routes skip the app's middleware (login, framing
+  headers): the signed links and the page CSP protect them.
+- **On a separate render origin**: a second listener on its own port (or
+  `canvas.public_url`, a separate hostname behind a proxy). A separate origin
+  adds browser isolation on top of the sandbox. It is optional
+  (`canvas.separate_origin`): with `auto`, the web UI checks once per page
+  load that it can reach `<render origin>/healthz` (port open, certificate
+  accepted) and only then asks for links there. Otherwise previews stay on
+  the app port.
+
+| Path (under `/_render` on the app port) | Content |
 |---|---|
 | `/d/<token>/<file>` | A design file. `<token>` is an HMAC-signed link naming the design, the version (or the live files) and an expiry. |
 | `/f/<token>/` | A staged single document (MCP App view or reply snippet), kept in memory until the link expires (at most 128 documents, 64 MiB). |
 | `/p/<share-id>?k=<key>` | A published design, wrapped in a notice banner and a sandboxed iframe. |
 | `/p/<share-id>/content?k=<key>` | The published single-file HTML (only frameable by the wrapper). |
 | `/_vendor/<name>` | Vendored scripts. |
-| `/healthz` | `ok` |
+| `/healthz` | `ok`, readable cross-origin (the web UI's reachability check) |
 
-Every HTML response carries this policy (origin shown as
-`http://127.0.0.1:18790`):
+Every HTML response carries this policy (separate origin shown as
+`http://127.0.0.1:18790`, app on port 13131):
 
 ```
 sandbox allow-scripts;
 default-src 'none';
 script-src 'unsafe-inline' http://127.0.0.1:18790/_vendor/ http://127.0.0.1:18790/d/<token>/;
-style-src 'unsafe-inline' http://127.0.0.1:18790;
-img-src http://127.0.0.1:18790 data: blob:;
-font-src http://127.0.0.1:18790 data:;
-media-src http://127.0.0.1:18790 data: blob:;
+style-src 'unsafe-inline' http://127.0.0.1:18790/;
+img-src http://127.0.0.1:18790/ data: blob:;
+font-src http://127.0.0.1:18790/ data:;
+media-src http://127.0.0.1:18790/ data: blob:;
 connect-src 'none'; worker-src 'none'; frame-src 'none'; child-src 'none';
 manifest-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none';
-frame-ancestors *
+frame-ancestors http://localhost:13131 https://localhost:13131 http://127.0.0.1:13131 https://127.0.0.1:13131
 ```
+
+On the app port the sources name only the render and vendor paths, without
+a scheme so they follow the one the browser used (also behind a
+TLS-terminating proxy), and `/api` stays out of reach:
+
+```
+script-src 'unsafe-inline' antre.example.com/_vendor/ antre.example.com/_render/d/<token>/;
+img-src antre.example.com/_render/ antre.example.com/_vendor/ data: blob:;
+...
+frame-ancestors 'self' antre.example.com
+```
+
+Who may frame a page:
+
+- Private previews (`/d/`, `/f/`) and private published links (opened with
+  their access key): the app only. On the app port that is the page's own
+  origin; on the separate origin, the request's host name on the app port
+  (every loopback spelling, both schemes for the desktop shell). The app's
+  public origin, `server.external_url` (the one passkeys use), is always
+  added. A separate origin on another hostname (`canvas.public_url`) cannot
+  infer the app's origin, so set `server.external_url` with it.
+- Public published links (`/p/<share-id>` without a key): any site.
+- Published content (`/p/<share-id>/content`): only its own wrapper page.
 
 - The CSP `sandbox` directive (no `allow-same-origin`, `allow-forms`,
   `allow-popups` or `allow-top-navigation`) puts the page in an opaque
@@ -218,9 +253,9 @@ WebKit (Safari, and the WKWebView of a desktop shell) throttles
 opaque-origin iframes to about 20 frames per second until the user first
 interacts with them. Every preview is opaque-origin by design, so
 animations in a design look choppy there until you click into the preview.
-Chromium and Firefox are not affected. Isolation comes from the separate
-render origin; keep it rather than serving previews from the app origin to
-work around the throttling.
+Chromium and Firefox are not affected. The sandbox is what isolates
+previews served on the app port; never drop it to work around the
+throttling.
 ```
 
 Vendored scripts are compiled into the binary, so designs work offline and
@@ -242,8 +277,11 @@ When the app is served over HTTPS by Antre itself (`[tls]`), the render
 origin is served over HTTPS too, with the same certificate on its own port,
 and preview links use `https://`. Plain HTTP requests to the render port are
 redirected to HTTPS. Without TLS (`--no-tls`, `tls.loopback_http`) it stays
-on plain HTTP. Behind a TLS proxy, put the render origin behind the same
-proxy (its own hostname or port) and set `canvas.public_url`.
+on plain HTTP. If the browser does not accept the certificate on the render
+port, the web UI's reachability check fails and previews stay on the app
+port. Behind a TLS proxy, previews use the app port unless you expose the
+render origin through the proxy too (its own hostname or port) and set
+`canvas.public_url` (and `server.external_url`).
 
 ### Desktop shell
 
@@ -268,14 +306,16 @@ sandbox`, so generated HTML never runs on the app origin.
 Publishing freezes one version into an immutable single-file snapshot in
 the same share store as session shares (private by default, with an access
 key; one active link per design; revocable). Published pages are served only
-by the render origin, framed by a banner warning that the content is
-AI-generated.
+by the render routes, framed by a banner warning that the content is
+AI-generated. The link points to the separate render origin when the web UI
+reaches it, else to `/_render/p/...` on the app.
 
 ## Configuration
 
 ```toml
 [canvas]
 enabled = true                    # Design tools, canvas.* API, render origin
+separate_origin = "auto"          # "auto": use the render port when the UI reaches it; "off": app port only
 # bind = "127.0.0.1"              # Default: server.bind
 # port = 18790                    # Default: a free port picked at startup
 # public_url = "https://designs.example.com"
@@ -324,9 +364,14 @@ the last 50 exports per design, newest first. Every export is recorded
 anchor (`mid`, `selector`, or both `x` and `y`) and at most 2000
 characters; a version holds at most 500.
 
-`host` is the web UI's `location.host`. Without `canvas.public_url`,
-preview links reuse that host name with the render port, so they work on
-loopback and on the LAN alike.
+`host` is the web UI's `location.host`. `canvas.preview_url`,
+`canvas.publish` and `canvas.stage` (and the REST preview and publish
+routes) take `separate`: `true` when the client reached the separate render
+origin. The link then points there (without `canvas.public_url`, on the
+host name the client used with the render port, so it works on loopback and
+on the LAN alike); otherwise, or when there is no separate origin, it is a
+path on the app port (`/_render/d/<token>/`) to resolve against the app's
+origin. `canvas.config` returns `origin`, the separate origin, or `null`.
 
 ### Events
 
