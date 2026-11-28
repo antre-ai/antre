@@ -7,7 +7,7 @@
 // (including the WebKit frame-rate note).
 
 import type { JSX } from "preact";
-import { useEffect, useRef } from "preact/hooks";
+import { useLayoutEffect, useRef } from "preact/hooks";
 
 /** Never add allow-same-origin: with a script it could remove its own sandbox. */
 export const FRAME_SANDBOX = "allow-scripts";
@@ -41,12 +41,14 @@ export function SandboxFrame({
 	const handlerRef = useRef(onMessage);
 	handlerRef.current = onMessage;
 
-	useEffect(() => {
+	// Layout effects: a fast frame can post its first message (MCP Apps send
+	// `ui/initialize` on load) before a passive effect would have run.
+	useLayoutEffect(() => {
 		onFrame?.(frameRef.current);
 		return () => onFrame?.(null);
 	}, [onFrame]);
 
-	useEffect(() => {
+	useLayoutEffect(() => {
 		const listener = (event: MessageEvent) => {
 			const frame = frameRef.current;
 			if (!frame || event.source !== frame.contentWindow) return;

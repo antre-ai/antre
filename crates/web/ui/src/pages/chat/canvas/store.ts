@@ -8,6 +8,7 @@
 import { signal } from "@preact/signals";
 import { onEvent } from "../../../events";
 import { activeSessionKey } from "../../../stores/session-store";
+import type { ToolItem } from "../transcript/model";
 import * as api from "./api";
 import type {
 	CommentsChangedEvent,
@@ -23,6 +24,12 @@ import type {
 } from "./types";
 
 export type PaneMode = "view" | "pick" | "comment";
+export type PaneView = "preview" | "artifacts";
+
+/** Something other than a design shown in the pane's preview tab. */
+export type FrameSubject =
+	| { kind: "snippet"; key: string; sessionKey: string; title: string; lang: string; code: string }
+	| { kind: "app"; key: string; sessionKey: string; title: string; item: ToolItem; uri: string };
 
 export interface FrameError {
 	message: string;
@@ -61,6 +68,9 @@ export const pendingComment = signal<PickedElement | null>(null);
 export const frameErrors = signal<FrameError[]>([]);
 export const paneError = signal<string | null>(null);
 export const elementContexts = signal<ElementContext[]>([]);
+export const paneView = signal<PaneView>("preview");
+/** When set, the preview tab shows this instead of `activeDesign`. */
+export const frameSubject = signal<FrameSubject | null>(null);
 
 /** Designs the user closed the pane on; agent updates do not reopen them. */
 const dismissed = new Set<string>();
@@ -114,6 +124,8 @@ export async function openDesign(designId: string, version: number | null = null
 	loadToken += 1;
 	const token = loadToken;
 	dismissed.delete(designId);
+	frameSubject.value = null;
+	paneView.value = "preview";
 	paneOpen.value = true;
 	paneError.value = null;
 	frameErrors.value = [];
@@ -143,13 +155,35 @@ export function closePane(): void {
 	pendingComment.value = null;
 }
 
+/** Show a snippet or an MCP App view in the preview tab. */
+export function openFrame(subject: FrameSubject): void {
+	loadToken += 1;
+	frameSubject.value = subject;
+	paneView.value = "preview";
+	paneOpen.value = true;
+	paneError.value = null;
+	mode.value = "view";
+	pendingComment.value = null;
+}
+
+/** Open the pane on the list of artifacts. */
+export function showArtifacts(): void {
+	paneView.value = "artifacts";
+	paneOpen.value = true;
+}
+
+/** Whether the preview tab has something to show. */
+export function hasPreview(): boolean {
+	return frameSubject.value !== null || activeDesign.value !== null;
+}
+
 export function togglePane(): void {
 	if (paneOpen.value) {
 		closePane();
 		return;
 	}
-	const target = activeDesign.value ?? designs.value[0];
-	if (target) void openDesign(target.id);
+	if (hasPreview()) paneOpen.value = true;
+	else showArtifacts();
 }
 
 export async function selectVersion(version: number | null): Promise<void> {
@@ -255,6 +289,10 @@ export async function loadSessionDesigns(sessionKey: string): Promise<void> {
 		if (activeSessionKey.value !== sessionKey) return;
 		designs.value = list;
 		const shown = activeDesign.value;
+		if (frameSubject.value && frameSubject.value.sessionKey !== sessionKey) {
+			frameSubject.value = null;
+			if (paneView.value === "preview" && !shown) paneOpen.value = false;
+		}
 		if (shown && !list.some((design) => design.id === shown.id)) {
 			loadToken += 1;
 			activeDesign.value = null;
@@ -332,6 +370,8 @@ export function resetCanvasPane(): void {
 	paneError.value = null;
 	mode.value = "view";
 	shownVersion.value = null;
+	frameSubject.value = null;
+	paneView.value = "preview";
 	if (linkTimer) clearTimeout(linkTimer);
 	linkTimer = null;
 }

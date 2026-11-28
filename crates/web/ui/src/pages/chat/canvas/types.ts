@@ -53,6 +53,23 @@ export interface PublishedLink {
 
 export type ExportFormat = "html" | "zip" | "png" | "pdf";
 
+export interface ExportRecord {
+	id: number;
+	designId: string;
+	version: number;
+	format: ExportFormat;
+	createdAt: number;
+}
+
+/** A design with its recent versions and exports (`canvas.artifacts`). */
+export interface DesignArtifacts {
+	design: Design;
+	/** Newest first. */
+	versions: DesignVersion[];
+	/** Newest first. */
+	exports: ExportRecord[];
+}
+
 export type FrameKind = "artifact" | "mcp-app";
 
 export interface FrameNetwork {
@@ -109,4 +126,9 @@ export interface PublishedEvent {
 	shareId: string;
 	version: number;
 	visibility: "public" | "private";
+}
+
+export interface ExportedEvent {
+	designId: string;
+	export: ExportRecord;
 }

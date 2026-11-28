@@ -5,6 +5,7 @@ import { render } from "preact";
 import { connected } from "../../../signals";
 import * as S from "../../../state";
 import { activeSessionKey } from "../../../stores/session-store";
+import { initArtifactEvents, loadArtifacts, resetArtifacts } from "./artifacts";
 import { CanvasPane, CanvasToggle } from "./CanvasPane";
 import { ElementChips } from "./ElementChips";
 import { initCanvasEvents, loadSessionDesigns, resetCanvasPane } from "./store";
@@ -13,6 +14,7 @@ const MOUNTS = ["canvasPaneMount", "canvasToggleMount", "canvasChipsMount"] as c
 
 let stopSessionWatch: (() => void) | null = null;
 let stopEvents: (() => void) | null = null;
+let stopArtifactEvents: (() => void) | null = null;
 
 export function mountCanvas(): void {
 	const pane = S.$("canvasPaneMount");
@@ -22,9 +24,12 @@ export function mountCanvas(): void {
 	if (toggle) render(<CanvasToggle />, toggle);
 	if (chips) render(<ElementChips />, chips);
 	stopEvents = initCanvasEvents();
+	stopArtifactEvents = initArtifactEvents();
 	stopSessionWatch = effect(() => {
 		const key = activeSessionKey.value;
-		if (connected.value) void loadSessionDesigns(key);
+		if (!connected.value) return;
+		void loadSessionDesigns(key);
+		void loadArtifacts();
 	});
 }
 
@@ -33,9 +38,12 @@ export function unmountCanvas(): void {
 	stopSessionWatch = null;
 	stopEvents?.();
 	stopEvents = null;
+	stopArtifactEvents?.();
+	stopArtifactEvents = null;
 	for (const id of MOUNTS) {
 		const mount = S.$(id);
 		if (mount) render(null, mount);
 	}
 	resetCanvasPane();
+	resetArtifacts();
 }

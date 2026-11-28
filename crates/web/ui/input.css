@@ -3052,6 +3052,174 @@
   }
 }
 
+/* Artifact cards in the transcript and the pane's artifact list. */
+.artifact-card {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: 520px;
+  margin: var(--space-2) 0;
+  padding: var(--space-1);
+  border: 1px solid var(--line);
+  border-radius: var(--corner-l);
+  background: var(--raised);
+}
+.artifact-card.is-active {
+  border-color: var(--lake);
+  box-shadow: 0 0 0 1px var(--lake);
+}
+.artifact-card__main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-1) var(--space-2);
+  border: 0;
+  border-radius: var(--corner-m);
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+.artifact-card__main:hover {
+  background: var(--ground-sunken);
+}
+.artifact-card__main:focus-visible {
+  outline: 2px solid var(--lake);
+  outline-offset: 1px;
+}
+.artifact-card__icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--corner-m);
+  background: var(--lake-wash);
+  color: var(--lake);
+}
+.artifact-card__text,
+.artifact-row__text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.artifact-card__title,
+.artifact-row__title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-display);
+  font-weight: 500;
+  color: var(--ink-strong);
+}
+.artifact-card__meta,
+.artifact-row__meta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  color: var(--ink-muted);
+}
+.artifact-card__action {
+  margin-left: auto;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--lake);
+}
+.artifact-card__extra {
+  flex: none;
+}
+.artifact-block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+.artifact-block > .artifact-card {
+  margin: 0;
+}
+.artifact-pane {
+  gap: var(--space-4);
+}
+.artifact-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.artifact-section__title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+}
+.artifact-list,
+.artifact-sublist {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.artifact-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  border-radius: var(--corner-m);
+}
+.artifact-row.is-active {
+  background: var(--lake-wash);
+}
+.artifact-row__main,
+.artifact-subrow {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  border: 0;
+  border-radius: var(--corner-m);
+  background: transparent;
+  color: var(--ink);
+  font-size: 13px;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+.artifact-row__main:hover,
+.artifact-subrow:hover {
+  background: var(--ground-sunken);
+}
+.artifact-subrow[aria-pressed="true"] {
+  color: var(--lake);
+}
+.artifact-subrow__text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.artifact-subrow__meta {
+  flex: none;
+  font-size: 12px;
+  color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+.artifact-entry__details {
+  margin-left: calc(var(--space-2) + 16px);
+}
+.artifact-entry__details > summary {
+  padding: var(--space-1) var(--space-2);
+  font-size: 12px;
+  color: var(--ink-muted);
+  cursor: pointer;
+}
+
 /* ── App shell: left sidebar, phone top bar and drawer ───────────────
    Layout described in the Antre design system README (Navigation model). */
 

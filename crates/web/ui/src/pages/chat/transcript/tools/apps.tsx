@@ -7,10 +7,11 @@ import { signal } from "@preact/signals";
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
 import { sendRpc } from "../../../../helpers";
 import { locale, useTranslation } from "../../../../i18n";
+import { activeSessionKey } from "../../../../stores/session-store";
 import { stageFrame } from "../../canvas/api";
 import { type HostContext, handleViewMessage, parseJsonRpc } from "../../canvas/mcp-app-host";
 import { SandboxFrame } from "../../canvas/SandboxFrame";
-import { openDesign } from "../../canvas/store";
+import { frameSubject, openDesign, openFrame, paneOpen, paneView } from "../../canvas/store";
 import type { FrameNetwork } from "../../canvas/types";
 import type { ToolItem } from "../model";
 import { isRecord, str } from "./shared";
@@ -78,9 +79,11 @@ function currentTheme(): "light" | "dark" {
 interface McpAppViewProps {
 	item: ToolItem;
 	uri: string;
+	/** Fill the pane instead of sizing to the view's reported height. */
+	fill?: boolean;
 }
 
-export function McpAppView({ item, uri }: McpAppViewProps) {
+export function McpAppView({ item, uri, fill = false }: McpAppViewProps) {
 	const { t } = useTranslation("canvas");
 	const parts = mcpToolParts(item.name);
 	const [url, setUrl] = useState<string | null>(null);
@@ -136,17 +139,35 @@ export function McpAppView({ item, uri }: McpAppViewProps) {
 		else if (action.kind === "send-tool-data") for (const out of action.messages) target.postMessage(out, "*");
 		else if (action.kind === "resize") setHeight(action.height);
 	};
-	return (
+	const frame = (
 		<SandboxFrame
 			src={url}
 			title={t("appTitle", { tool: parts.tool })}
-			className="inline-frame"
-			style={{ height: `${height}px` }}
+			className={fill ? "canvas-frame" : "inline-frame"}
+			style={fill ? undefined : { height: `${height}px` }}
 			onMessage={onMessage}
 			onFrame={onFrame}
-			lazy={true}
-			testId="mcp-app-frame"
+			lazy={!fill}
+			testId={fill ? "canvas-app-frame" : "mcp-app-frame"}
 		/>
+	);
+	if (fill) return frame;
+	const shown = paneOpen.value && paneView.value === "preview" && frameSubject.value?.key === item.id;
+	return (
+		<div className="flex flex-col gap-2">
+			<button
+				type="button"
+				className="an-btn an-btn--sm self-start"
+				aria-pressed={shown}
+				onClick={() =>
+					openFrame({ kind: "app", key: item.id, sessionKey: activeSessionKey.value, item, uri, title: parts.tool })
+				}
+			>
+				<span className="an-i an-i-pane an-i--sm" aria-hidden="true" />
+				{t("openAppInPane")}
+			</button>
+			{frame}
+		</div>
 	);
 }
 

@@ -430,7 +430,11 @@ function renderDesign(verbKey: string): Renderer {
 			verb: t(verbKey),
 			target: str(res?.title) || arg(item, "title") || (designId ? designId.slice(0, 8) : undefined),
 			badge: version ? `v${version}` : undefined,
-			body: designId && item.status === "ok" ? <OpenDesignButton designId={designId} /> : undefined,
+			// Created and opened designs get an artifact card after the call instead.
+			body:
+				designId && item.status === "ok" && item.name === "design_screenshot" ? (
+					<OpenDesignButton designId={designId} />
+				) : undefined,
 		};
 	};
 }

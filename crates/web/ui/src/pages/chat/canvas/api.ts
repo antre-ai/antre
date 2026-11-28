@@ -3,6 +3,7 @@
 import { sendRpc } from "../../../helpers";
 import type {
 	Design,
+	DesignArtifacts,
 	DesignComment,
 	DesignVersion,
 	ExportFormat,
@@ -31,6 +32,12 @@ function host(): string {
 export async function listDesigns(sessionKey: string): Promise<Design[]> {
 	const payload = await call<{ designs: Design[] }>("canvas.list", { sessionKey, limit: 50 });
 	return payload.designs;
+}
+
+/** Designs of a session (created or edited there) or of a project. */
+export async function listArtifacts(filter: { sessionKey?: string; projectId?: string }): Promise<DesignArtifacts[]> {
+	const payload = await call<{ entries: DesignArtifacts[] }>("canvas.artifacts", { ...filter, limit: 100 });
+	return payload.entries;
 }
 
 export async function getDesign(designId: string): Promise<{ design: Design; versions: DesignVersion[] }> {

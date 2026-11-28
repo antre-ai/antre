@@ -1,25 +1,29 @@
-// ── Inline previews of HTML code blocks in replies ──────────
+// ── HTML and SVG code blocks in replies ─────────────────────
 //
-// A "Preview" button on ```html blocks stages the snippet on the render
-// origin and shows it below the block in the shared sandboxed frame.
+// Each closed ```html / ```svg block gets a card under it: open the snippet
+// in the pane, or preview it right there. Both stage the snippet on the
+// render origin and show it in the shared sandboxed frame.
 
 import { useState } from "preact/hooks";
-import { t } from "../../../i18n";
+import { useTranslation } from "../../../i18n";
+import { activeSessionKey } from "../../../stores/session-store";
+import { SnippetCard } from "./ArtifactCard";
 import { stageFrame } from "./api";
 import { parseFrameMessage, withHostHash } from "./bridge";
 import { SandboxFrame } from "./SandboxFrame";
+import { normalizedSnippet, PREVIEWABLE_LANGS, snippetDocument, snippetKey, snippetTitle } from "./snippets";
 
-const PREVIEWABLE = new Set(["html", "htm", "svg"]);
 const MIN_HEIGHT = 80;
 const MAX_HEIGHT = 1200;
 
-export function ArtifactFrame({ url }: { url: string }) {
+function ArtifactFrame({ url }: { url: string }) {
+	const { t } = useTranslation("canvas");
 	const [height, setHeight] = useState(320);
 	return (
 		<SandboxFrame
 			src={withHostHash(url)}
-			title={t("canvas:artifactTitle")}
-			className="inline-frame mt-2"
+			title={t("artifactTitle")}
+			className="inline-frame"
 			style={{ height: `${height}px` }}
 			lazy={true}
 			testId="artifact-frame"
@@ -34,12 +38,53 @@ export function ArtifactFrame({ url }: { url: string }) {
 }
 
 export function isPreviewable(lang: string | undefined): boolean {
-	return PREVIEWABLE.has((lang ?? "").toLowerCase());
+	return PREVIEWABLE_LANGS.has((lang ?? "").toLowerCase());
 }
 
-/** Stage an HTML or SVG snippet on the render origin and return its URL. */
-export async function stageArtifact(lang: string, source: string): Promise<string> {
-	const html = lang.toLowerCase() === "svg" ? `<!doctype html><body style="margin:0">${source}</body>` : source;
-	const link = await stageFrame("artifact", html);
-	return link.url;
+/** The card under a closed HTML/SVG code block. */
+export function SnippetBlock({ lang, code }: { lang: string; code: string }) {
+	const { t } = useTranslation("canvas");
+	const [url, setUrl] = useState<string | null>(null);
+	const [busy, setBusy] = useState(false);
+	const [error, setError] = useState<string | null>(null);
+	const snippet = normalizedSnippet(lang, code);
+	const toggleInline = async () => {
+		if (url) {
+			setUrl(null);
+			return;
+		}
+		setBusy(true);
+		try {
+			setUrl((await stageFrame("artifact", snippetDocument(snippet))).url);
+			setError(null);
+		} catch (stageError) {
+			setError(stageError instanceof Error ? stageError.message : String(stageError));
+		} finally {
+			setBusy(false);
+		}
+	};
+	const title = snippetTitle(snippet) || t(snippet.lang === "svg" ? "svgKind" : "htmlKind");
+	return (
+		<div className="artifact-block" data-artifact-block="1">
+			<SnippetCard
+				snippetKey={snippetKey(snippet)}
+				sessionKey={activeSessionKey.value}
+				title={title}
+				lang={snippet.lang}
+				code={snippet.code}
+			>
+				<button
+					type="button"
+					className="an-btn an-btn--ghost an-btn--sm artifact-card__extra"
+					aria-expanded={url !== null}
+					disabled={busy}
+					onClick={() => void toggleInline()}
+				>
+					{t(url ? "artifactHide" : "artifactPreview")}
+				</button>
+			</SnippetCard>
+			{error ? <div className="an-hint is-error">{error}</div> : null}
+			{url ? <ArtifactFrame url={url} /> : null}
+		</div>
+	);
 }

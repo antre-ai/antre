@@ -5,11 +5,13 @@
 // `#messages` itself.
 
 import { effect } from "@preact/signals";
-import { render } from "preact";
+import { Fragment, render } from "preact";
 import { useLayoutEffect } from "preact/hooks";
 import { isChatAtBottom, scrollChatToBottom, showNewContentIndicator } from "../../../chat-ui";
 import * as S from "../../../state";
 import { sessionStore } from "../../../stores/session-store";
+import { DesignCard, type DesignCardRef, designCardAnchors } from "../canvas/ArtifactCard";
+import { sessionArtifacts } from "../canvas/artifacts";
 import { AssistantMessage, DomSlot, NoticeMessage, ThinkingIndicator, UserMessage } from "./Messages";
 import type { ToolItem, TranscriptItem } from "./model";
 import { transcriptItems } from "./store";
@@ -87,20 +89,41 @@ function followNewContent(): void {
 	showNewContentIndicator();
 }
 
+function cardsAfter(entry: TranscriptItem | ToolItem[], anchors: Map<string, DesignCardRef[]>): DesignCardRef[] {
+	const ids = Array.isArray(entry) ? entry.map((item) => item.id) : [entry.id];
+	return ids.flatMap((id) => anchors.get(id) ?? []);
+}
+
 export function Transcript() {
 	const items = transcriptItems.value;
 	const sessionKey = sessionStore.activeSessionKey.value || S.activeSessionKey;
 	const lastIndex = lastSettledIndex(items);
+	const entries = sessionArtifacts.value;
+	const anchors = designCardAnchors(items, entries, sessionKey);
 	useLayoutEffect(followNewContent, [items]);
 	return (
 		<>
-			{groupToolRuns(items).map((entry) =>
-				Array.isArray(entry) ? (
+			{groupToolRuns(items).map((entry) => {
+				const node = Array.isArray(entry) ? (
 					<ToolGroup key={`group-${entry[0].id}`} items={entry} sessionKey={sessionKey} />
 				) : (
 					renderItem(entry, sessionKey, items.indexOf(entry) === lastIndex)
-				),
-			)}
+				);
+				const cards = cardsAfter(entry, anchors);
+				const anchorId = Array.isArray(entry) ? `group-${entry[0].id}` : entry.id;
+				return (
+					<Fragment key={anchorId}>
+						{node}
+						{cards.map((cardRef) => (
+							<DesignCard
+								key={`card-${cardRef.designId}-${cardRef.runId ?? anchorId}`}
+								cardRef={cardRef}
+								entries={entries}
+							/>
+						))}
+					</Fragment>
+				);
+			})}
 			<PinnedTaskChecklist />
 		</>
 	);
