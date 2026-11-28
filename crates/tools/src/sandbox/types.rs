@@ -129,7 +129,7 @@ impl std::fmt::Display for SandboxScope {
 }
 
 /// Workspace mount mode.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 #[derive(Default)]
 pub enum WorkspaceMount {

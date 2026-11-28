@@ -294,6 +294,10 @@ impl OsSandbox {
         let tmp = self.session_dir(id).join("tmp");
         std::fs::create_dir_all(&home)?;
         std::fs::create_dir_all(&tmp)?;
+        crate::sandbox::workspace_entries::create_writable_dirs(
+            &self.dirs.data_dir,
+            self.config.workspace_mount,
+        )?;
         let data_dir = canonicalize_lossy(&self.dirs.data_dir);
         OsSandboxPolicy::build(&OsPolicyInputs {
             managed_files_dir: data_dir.join("files"),
@@ -302,7 +306,7 @@ impl OsSandbox {
             user_home: self.dirs.user_home.as_deref().map(canonicalize_lossy),
             home: canonicalize_lossy(&home),
             tmp: canonicalize_lossy(&tmp),
-            workspace_mount: self.config.workspace_mount.clone(),
+            workspace_mount: self.config.workspace_mount,
             managed_files_mount: self.config.managed_files_mount,
             network: self.kind.effective_network(self.requested_network()),
             system_read_roots: self.system_roots(),

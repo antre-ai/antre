@@ -475,7 +475,7 @@ Background [learning loop](learning.md): a post-conversation review, a skill cur
 |-----|------|---------|-------------|
 | `mode` | string | `"all"` | When sandboxing is active (`"all"`, `"auto"`, `"off"`). |
 | `scope` | string | `"session"` | Container lifetime (`"session"` or `"per-command"`). |
-| `workspace_mount` | string | `"ro"` | Workspace mount mode (`"ro"`, `"rw"`, `"none"`). |
+| `workspace_mount` | string | `"ro"` | Access to the allow-listed workspace entries of `data_dir()` (`"ro"`, `"rw"`, `"none"`); the rest of the data directory is never exposed. See [Workspace allow-list](sandbox.md#workspace-allow-list). |
 | `managed_files_mount` | enum: `"none"`, `"ro"`, `"rw"` | `"ro"` | Access to Managed Files at `/home/sandbox/files` in supported local container sandboxes. `none` disables the mount, `ro` allows reads, and `rw` allows mutations. Initially supported by Docker, Podman, and Apple Container; not yet by WASM or remote backends. |
 | `host_data_dir` | optional string | `null` | Host-visible path for Antre `data_dir()` when creating sandbox or browser containers from inside another container. |
 | `home_persistence` | enum: `"off"`, `"session"`, `"shared"` | `"shared"` | Persistence strategy for `/home/sandbox` in sandbox containers. |

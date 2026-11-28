@@ -2,58 +2,26 @@
 //! backends (Seatbelt on macOS, bubblewrap on Linux).
 //!
 //! The policy is deny-by-default: a sandboxed command may only read the
-//! system roots needed to run programs, the Antre workspace and its own
-//! home/temp directories, and may only write to its home, its temp directory
-//! and (when configured `rw`) the workspace and managed Files.
+//! system roots needed to run programs, the allow-listed workspace entries
+//! of the data directory ([`WORKSPACE_ENTRIES`]) and its own home/temp
+//! directories, and may only write to its home, its temp directory and (when
+//! configured `rw`) those entries and managed Files.
 
 use std::path::{Component, Path, PathBuf};
 
 use crate::{
     error::{Error, Result},
-    sandbox::types::{ManagedFilesMount, NetworkPolicy, WorkspaceMount},
+    sandbox::{
+        types::{ManagedFilesMount, NetworkPolicy},
+        workspace_entries::visible_entries,
+    },
 };
 
-/// Files directly under the Antre data directory that hold secrets or
-/// private state. They stay unreadable even when the workspace is mounted.
-pub(crate) const DENIED_DATA_DIR_ENTRIES: &[&str] = &[
-    "credentials.json",
-    "provider_keys.json",
-    "oauth_tokens.json",
-    "oauth_providers.toml",
-    "oauth_providers.json",
-    "oauth_providers.json.bak",
-    "mcp_oauth_registrations.json",
-    "mcp-servers.toml",
-    "mcp-servers.json",
-    "mcp-servers.json.bak",
-    "antre.toml",
-    ".env",
-    "logs",
-    "antre.log",
-    "kimi_device_id",
-    "browser",
-];
+#[cfg(doc)]
+use crate::sandbox::workspace_entries::WORKSPACE_ENTRIES;
 
-/// Entries under the data directory that Antre loads or executes on the
-/// host (hooks, plugins, service scripts). Readable, but never writable from
-/// the sandbox even with `workspace_mount = "rw"`: writing them would run
-/// code outside the sandbox.
-pub(crate) const READ_ONLY_DATA_DIR_ENTRIES: &[&str] = &[
-    "hooks",
-    "disabled_hooks.json",
-    "plugins",
-    "plugins-manifest.json",
-    "installed-skills",
-    "bundled-skills",
-    "skills-manifest.json",
-    "antre-service-supervisor.sh",
-    "antre.pid",
-    "antre-service.pid",
-    "antre-service.stop",
-];
-
-/// SQLite databases anywhere under the data directory (sessions, auth,
-/// memory) are denied by suffix.
+/// SQLite databases inside visible workspace entries (an agent's memory
+/// index, for instance) are denied by suffix.
 pub(crate) const DENIED_DATA_DIR_SUFFIXES: &[&str] = &[
     ".db",
     ".db-wal",
@@ -123,7 +91,7 @@ pub struct OsPolicyInputs {
     pub user_home: Option<PathBuf>,
     pub home: PathBuf,
     pub tmp: PathBuf,
-    pub workspace_mount: WorkspaceMount,
+    pub workspace_mount: crate::sandbox::types::WorkspaceMount,
     pub managed_files_dir: PathBuf,
     pub managed_files_mount: ManagedFilesMount,
     pub network: OsNetworkAccess,
@@ -142,8 +110,11 @@ pub struct OsSandboxPolicy {
     /// Exact paths (files or directories) denied for read and write, even
     /// inside an allowed root.
     pub denied: Vec<PathBuf>,
-    /// Exact paths readable where their root allows it, but never writable.
-    pub write_denied: Vec<PathBuf>,
+    /// Directories hidden when a broader root (an extra path such as `$HOME`)
+    /// contains them, except for the roots nested inside them, which are
+    /// reopened with their own access. Holds the data directory, so a
+    /// broad grant cannot expose more than the allow-listed entries.
+    pub masked: Vec<PathBuf>,
     /// Directories under which files ending in one of `denied_suffixes`
     /// are denied.
     pub denied_suffix_roots: Vec<PathBuf>,
@@ -166,10 +137,13 @@ impl OsSandboxPolicy {
         }
 
         let data_dir = checked_path(&inputs.data_dir)?;
-        match inputs.workspace_mount {
-            WorkspaceMount::Ro => read_only.push(data_dir.clone()),
-            WorkspaceMount::Rw => read_write.push(data_dir.clone()),
-            WorkspaceMount::None => {},
+        for entry in visible_entries(inputs.workspace_mount) {
+            let path = data_dir.join(entry.name);
+            if entry.writable(inputs.workspace_mount) {
+                read_write.push(path);
+            } else {
+                read_only.push(path);
+            }
         }
 
         let files_dir = checked_path(&inputs.managed_files_dir)?;
@@ -191,11 +165,6 @@ impl OsSandboxPolicy {
         read_write.push(home.clone());
         read_write.push(tmp.clone());
 
-        denied.extend(
-            DENIED_DATA_DIR_ENTRIES
-                .iter()
-                .map(|entry| data_dir.join(entry)),
-        );
         if let Some(config_dir) = &inputs.config_dir {
             denied.push(checked_path(config_dir)?);
         }
@@ -207,9 +176,9 @@ impl OsSandboxPolicy {
                     .map(|entry| user_home.join(entry)),
             );
         }
-        // A deny on an ancestor of the workspace or of the sandbox's own
-        // directories (config dir == data dir, data dir == `~/.antre`) would
-        // hide them entirely; the per-entry data dir denies cover that case.
+        // A deny on an ancestor of the data directory or of the sandbox's
+        // own directories (config dir == data dir, data dir == `~/.antre`)
+        // would hide them entirely; the data directory mask covers that case.
         let protected = [&data_dir, &home, &tmp];
         denied.retain(|path| !protected.iter().any(|kept| kept.starts_with(path)));
 
@@ -219,16 +188,21 @@ impl OsSandboxPolicy {
         // A root listed as writable does not need a read-only entry too.
         read_only.retain(|path| !read_write.contains(path));
 
-        let write_denied = READ_ONLY_DATA_DIR_ENTRIES
+        let covered_by_broader_root = read_only
             .iter()
-            .map(|entry| data_dir.join(entry))
-            .collect();
+            .chain(read_write.iter())
+            .any(|root| data_dir.starts_with(root));
+        let masked = if covered_by_broader_root {
+            vec![data_dir.clone()]
+        } else {
+            Vec::new()
+        };
 
         Ok(Self {
             read_only,
             read_write,
             denied,
-            write_denied,
+            masked,
             denied_suffix_roots: vec![data_dir],
             denied_suffixes: DENIED_DATA_DIR_SUFFIXES
                 .iter()
@@ -242,6 +216,12 @@ impl OsSandboxPolicy {
 
     fn is_denied(&self, path: &Path) -> bool {
         if self.denied.iter().any(|denied| path.starts_with(denied)) {
+            return true;
+        }
+        if self.masked.iter().any(|masked| {
+            path.starts_with(masked)
+                && !self.roots_inside(masked).any(|root| path.starts_with(root))
+        }) {
             return true;
         }
         let Some(name) = path.file_name().and_then(|name| name.to_str()) else {
@@ -270,15 +250,18 @@ impl OsSandboxPolicy {
             .any(|root| path.starts_with(root))
     }
 
+    /// Roots strictly inside `dir`, reopened after `dir` is masked.
+    pub fn roots_inside<'a>(&'a self, dir: &'a Path) -> impl Iterator<Item = &'a PathBuf> + 'a {
+        self.read_only
+            .iter()
+            .chain(self.read_write.iter())
+            .filter(move |root| root.starts_with(dir) && root.as_path() != dir)
+    }
+
     #[must_use]
     pub fn allows_write(&self, path: &Path) -> bool {
         let path = normalize(path);
-        if self.is_denied(&path)
-            || self
-                .write_denied
-                .iter()
-                .any(|denied| path.starts_with(denied))
-        {
+        if self.is_denied(&path) {
             return false;
         }
         // A read-only root nested inside a writable one (managed Files `ro`
@@ -416,7 +399,7 @@ pub(crate) fn canonicalize_lossy(path: &Path) -> PathBuf {
 #[cfg(test)]
 #[allow(clippy::unwrap_used, clippy::expect_used)]
 mod tests {
-    use super::*;
+    use {super::*, crate::sandbox::types::WorkspaceMount};
 
     fn inputs() -> OsPolicyInputs {
         OsPolicyInputs {
@@ -452,12 +435,14 @@ mod tests {
         })
         .unwrap();
         assert!(policy.allows_write(Path::new("/data/notes/a.md")));
-        // Managed Files stays read-only inside the writable workspace.
+        assert!(policy.allows_write(Path::new("/data/MEMORY.md")));
+        // Managed Files follows its own mount, not the workspace's.
         assert!(!policy.allows_write(Path::new("/data/files/doc.pdf")));
         assert!(policy.allows_read(Path::new("/data/files/doc.pdf")));
-        assert_eq!(policy.read_only_inside_writable(), vec![&PathBuf::from(
-            "/data/files"
-        )]);
+        assert!(
+            !policy.allows_write(Path::new("/data/new-file.md")),
+            "only allow-listed entries are writable"
+        );
     }
 
     #[test]
@@ -494,7 +479,7 @@ mod tests {
     }
 
     #[test]
-    fn host_executed_entries_stay_read_only_in_rw_workspace() {
+    fn only_allow_listed_entries_are_visible() {
         let policy = OsSandboxPolicy::build(&OsPolicyInputs {
             workspace_mount: WorkspaceMount::Rw,
             ..inputs()
@@ -503,13 +488,48 @@ mod tests {
         for path in [
             "/data/hooks/pre.sh",
             "/data/plugins/x/plugin.toml",
-            "/data/plugins-manifest.json",
+            "/data/push.json",
+            "/data/google_token.json",
+            "/data/whatsapp/session",
             "/data/antre-service-supervisor.sh",
+            "/data/future-secret.json",
         ] {
-            assert!(policy.allows_read(Path::new(path)), "{path} unreadable");
+            assert!(!policy.allows_read(Path::new(path)), "{path} readable");
             assert!(!policy.allows_write(Path::new(path)), "{path} writable");
         }
-        assert!(policy.allows_write(Path::new("/data/notes/today.md")));
+        assert!(policy.allows_read(Path::new("/data/installed-skills/repo/SKILL.md")));
+        assert!(
+            !policy.allows_write(Path::new("/data/installed-skills/repo/SKILL.md")),
+            "installed skills stay read-only in a writable workspace"
+        );
+        assert!(policy.allows_write(Path::new("/data/skills/mine/SKILL.md")));
+        assert!(policy.masked.is_empty());
+    }
+
+    #[test]
+    fn broad_extra_paths_cannot_expose_the_data_dir() {
+        let policy = OsSandboxPolicy::build(&OsPolicyInputs {
+            data_dir: PathBuf::from("/home/u/.antre"),
+            config_dir: None,
+            managed_files_dir: PathBuf::from("/home/u/.antre/files"),
+            home: PathBuf::from("/home/u/.antre/sandbox/home/shared"),
+            tmp: PathBuf::from("/home/u/.antre/sandbox/os/s1/tmp"),
+            extra_write: vec![PathBuf::from("/home/u")],
+            ..inputs()
+        })
+        .unwrap();
+        assert_eq!(policy.masked, vec![PathBuf::from("/home/u/.antre")]);
+        assert!(policy.allows_write(Path::new("/home/u/project/main.rs")));
+        assert!(!policy.allows_read(Path::new("/home/u/.antre/credentials.json")));
+        assert!(!policy.allows_write(Path::new("/home/u/.antre/hooks/pre.sh")));
+        assert!(policy.allows_read(Path::new("/home/u/.antre/MEMORY.md")));
+        assert!(
+            !policy.allows_write(Path::new("/home/u/.antre/MEMORY.md")),
+            "reopened entries keep the workspace's read-only mount"
+        );
+        assert!(policy.allows_write(Path::new("/home/u/.antre/sandbox/home/shared/x")));
+        let reopened: Vec<_> = policy.roots_inside(Path::new("/home/u/.antre")).collect();
+        assert!(reopened.contains(&&PathBuf::from("/home/u/.antre/MEMORY.md")));
     }
 
     #[test]

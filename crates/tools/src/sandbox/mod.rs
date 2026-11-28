@@ -22,6 +22,7 @@ pub(crate) mod types;
 #[cfg(feature = "vercel-sandbox")]
 pub(crate) mod vercel;
 pub(crate) mod wasm;
+pub(crate) mod workspace_entries;
 
 #[cfg(test)]
 mod tests;

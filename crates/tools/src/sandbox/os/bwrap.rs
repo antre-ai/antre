@@ -81,32 +81,57 @@ pub fn build_args(
     }
     args.extend(["--proc", "/proc", "--dev", "/dev", "--tmpfs", "/tmp"].map(String::from));
 
+    let inside_mask = |path: &Path| policy.masked.iter().any(|masked| path.starts_with(masked));
+    let bind_root = |args: &mut Vec<String>, root: &Path| {
+        let writable = policy.read_write.iter().any(|rw| rw == root);
+        let flag = if writable {
+            "--bind"
+        } else {
+            "--ro-bind"
+        };
+        match host.entry(root) {
+            // Symlinked system roots (merged `/usr`) are recreated; a
+            // writable symlink is refused rather than followed.
+            HostEntry::Symlink(target) if !writable => {
+                args.extend(["--symlink".to_string(), target.display().to_string()]);
+                args.push(root.display().to_string());
+            },
+            HostEntry::Dir | HostEntry::File => {
+                args.extend([flag.to_string(), root.display().to_string()]);
+                args.push(root.display().to_string());
+            },
+            HostEntry::Symlink(_) | HostEntry::Missing => {},
+        }
+    };
+    let roots: Vec<&PathBuf> = policy
+        .read_only
+        .iter()
+        .chain(policy.read_write.iter())
+        .collect();
+    for root in roots.iter().filter(|root| !inside_mask(root)) {
+        bind_root(&mut args, root);
+    }
+    // The data directory inside a broader bound root: hide it under an empty
+    // tmpfs, rebind the allow-listed roots on top, then make it read-only.
+    for masked in &policy.masked {
+        let visible = roots
+            .iter()
+            .any(|root| masked.starts_with(root) && *root != masked);
+        if visible && host.entry(masked) == HostEntry::Dir {
+            args.extend(["--tmpfs".to_string(), masked.display().to_string()]);
+        }
+        for root in policy.roots_inside(masked) {
+            bind_root(&mut args, root);
+        }
+        if visible && host.entry(masked) == HostEntry::Dir {
+            args.extend(["--remount-ro".to_string(), masked.display().to_string()]);
+        }
+    }
     let mut push = |flag: &str, paths: &[&Path]| {
         args.push(flag.to_string());
         args.extend(paths.iter().map(|path| path.display().to_string()));
     };
-
-    for root in &policy.read_only {
-        match host.entry(root) {
-            HostEntry::Symlink(target) => push("--symlink", &[&target, root]),
-            HostEntry::Dir | HostEntry::File => push("--ro-bind", &[root, root]),
-            HostEntry::Missing => {},
-        }
-    }
-    for root in &policy.read_write {
-        match host.entry(root) {
-            HostEntry::Dir | HostEntry::File => push("--bind", &[root, root]),
-            // Writable roots are created by the backend before launch; a
-            // symlink or missing entry here is refused rather than followed.
-            HostEntry::Symlink(_) | HostEntry::Missing => {},
-        }
-    }
-    let writable = |path: &Path| policy.read_write.iter().any(|root| path.starts_with(root));
-    for nested in policy
-        .read_only_inside_writable()
-        .into_iter()
-        .chain(policy.write_denied.iter().filter(|path| writable(path)))
-    {
+    for nested in policy.read_only_inside_writable() {
         if matches!(host.entry(nested), HostEntry::Dir | HostEntry::File) {
             push("--ro-bind", &[nested, nested]);
         }
@@ -134,13 +159,22 @@ pub fn build_args(
 }
 
 /// Only paths under a bound root need masking; anything else is already
-/// absent from the sandbox's empty root.
+/// absent from the sandbox's empty root. Inside a masked directory, only the
+/// roots rebound on top of the mask are visible (the mask itself is a
+/// read-only tmpfs where nothing else can be mounted).
 fn is_visible(policy: &OsSandboxPolicy, path: &Path) -> bool {
-    policy
+    let bound = policy
         .read_only
         .iter()
         .chain(policy.read_write.iter())
-        .any(|root| path.starts_with(root))
+        .any(|root| path.starts_with(root));
+    bound
+        && policy.masked.iter().all(|masked| {
+            !path.starts_with(masked)
+                || policy
+                    .roots_inside(masked)
+                    .any(|root| path.starts_with(root))
+        })
 }
 
 /// Find files matching the policy's denied suffixes, bounded in depth so a
@@ -149,10 +183,22 @@ fn is_visible(policy: &OsSandboxPolicy, path: &Path) -> bool {
 pub fn scan_denied_suffixes(policy: &OsSandboxPolicy, max_depth: usize) -> Vec<PathBuf> {
     let mut found = Vec::new();
     for root in &policy.denied_suffix_roots {
-        if !is_visible(policy, root) {
-            continue;
-        }
-        let mut stack = vec![(root.clone(), 0usize)];
+        // The data directory is not bound itself; only the allow-listed
+        // roots inside it are, so those are what needs scanning.
+        let starts: Vec<PathBuf> = if is_visible(policy, root) {
+            vec![root.clone()]
+        } else {
+            policy
+                .read_only
+                .iter()
+                .chain(policy.read_write.iter())
+                .filter(|inner| {
+                    inner.starts_with(root) && **inner != policy.home && **inner != policy.tmp
+                })
+                .cloned()
+                .collect()
+        };
+        let mut stack: Vec<(PathBuf, usize)> = starts.into_iter().map(|start| (start, 0)).collect();
         while let Some((dir, depth)) = stack.pop() {
             let Ok(entries) = std::fs::read_dir(&dir) else {
                 continue;
@@ -233,18 +279,28 @@ mod tests {
             "/home/u/.antre/sandbox/os/s1/tmp",
             "/home/u/.antre/logs",
             "/home/u/.antre/hooks",
+            "/home/u/.antre/notes",
+            "/home/u",
         ] {
             map.insert(PathBuf::from(dir), HostEntry::Dir);
         }
         map.insert(PathBuf::from("/bin"), HostEntry::Symlink("usr/bin".into()));
-        for file in ["/home/u/.antre/credentials.json", "/home/u/.antre/antre.db"] {
+        for file in [
+            "/home/u/.antre/credentials.json",
+            "/home/u/.antre/antre.db",
+            "/home/u/.antre/MEMORY.md",
+        ] {
             map.insert(PathBuf::from(file), HostEntry::File);
         }
         FakeFs(map)
     }
 
     fn policy(network: OsNetworkAccess, workspace: WorkspaceMount) -> OsSandboxPolicy {
-        OsSandboxPolicy::build(&OsPolicyInputs {
+        OsSandboxPolicy::build(&inputs(network, workspace)).unwrap()
+    }
+
+    fn inputs(network: OsNetworkAccess, workspace: WorkspaceMount) -> OsPolicyInputs {
+        OsPolicyInputs {
             data_dir: PathBuf::from("/home/u/.antre"),
             config_dir: Some(PathBuf::from("/home/u/.config/antre")),
             user_home: Some(PathBuf::from("/home/u")),
@@ -262,8 +318,7 @@ mod tests {
             ],
             extra_read: Vec::new(),
             extra_write: Vec::new(),
-        })
-        .unwrap()
+        }
     }
 
     fn args(policy: &OsSandboxPolicy) -> Vec<String> {
@@ -317,9 +372,18 @@ mod tests {
         assert!(has_seq(&args, &["--symlink", "usr/bin", "/bin"]));
         assert!(has_seq(&args, &[
             "--ro-bind",
-            "/home/u/.antre",
-            "/home/u/.antre"
+            "/home/u/.antre/MEMORY.md",
+            "/home/u/.antre/MEMORY.md"
         ]));
+        assert!(has_seq(&args, &[
+            "--ro-bind",
+            "/home/u/.antre/notes",
+            "/home/u/.antre/notes"
+        ]));
+        assert!(
+            !has_seq(&args, &["--ro-bind", "/home/u/.antre", "/home/u/.antre"]),
+            "the data directory itself is never bound"
+        );
         assert!(has_seq(&args, &[
             "--bind",
             "/home/u/.antre/sandbox/home/shared",
@@ -334,42 +398,58 @@ mod tests {
     }
 
     #[test]
-    fn masks_secrets_after_binds() {
+    fn only_allow_listed_entries_are_bound() {
         let args = args(&policy(OsNetworkAccess::Blocked, WorkspaceMount::Rw));
-        let bind = args
-            .windows(2)
-            .position(|w| w[0] == "--bind" && w[1] == "/home/u/.antre")
-            .unwrap();
-        let mask = args
-            .windows(3)
-            .position(|w| {
-                w[0] == "--ro-bind"
-                    && w[1] == "/dev/null"
-                    && w[2] == "/home/u/.antre/credentials.json"
-            })
-            .unwrap();
-        assert!(mask > bind);
         assert!(has_seq(&args, &[
-            "--ro-bind",
-            "/dev/null",
-            "/home/u/.antre/antre.db"
+            "--bind",
+            "/home/u/.antre/MEMORY.md",
+            "/home/u/.antre/MEMORY.md"
         ]));
-        assert!(has_seq(&args, &["--tmpfs", "/home/u/.antre/logs"]));
-        assert!(has_seq(&args, &["--remount-ro", "/home/u/.antre/logs"]));
-        // Managed Files stays read-only inside the writable workspace.
         assert!(has_seq(&args, &[
             "--ro-bind",
             "/home/u/.antre/files",
             "/home/u/.antre/files"
         ]));
-        // Hooks run on the host: read-only even in a writable workspace.
-        assert!(has_seq(&args, &[
+        for hidden in ["credentials.json", "antre.db", "logs", "hooks", ".ssh"] {
+            assert!(
+                !args.iter().any(|arg| arg.ends_with(hidden)),
+                "{hidden} must not appear: it is outside every bound root"
+            );
+        }
+    }
+
+    #[test]
+    fn data_dir_inside_a_broad_grant_is_masked_then_rebound() {
+        let policy = OsSandboxPolicy::build(&OsPolicyInputs {
+            extra_write: vec![PathBuf::from("/home/u")],
+            ..inputs(OsNetworkAccess::Blocked, WorkspaceMount::Ro)
+        })
+        .unwrap();
+        let args = args(&policy);
+        let position = |seq: &[&str]| {
+            args.windows(seq.len())
+                .position(|window| window.iter().zip(seq).all(|(a, b)| a == b))
+                .unwrap_or_else(|| panic!("missing {seq:?}"))
+        };
+        let home_bind = position(&["--bind", "/home/u", "/home/u"]);
+        let mask = position(&["--tmpfs", "/home/u/.antre"]);
+        let memory = position(&[
             "--ro-bind",
-            "/home/u/.antre/hooks",
-            "/home/u/.antre/hooks"
-        ]));
-        // Paths outside every bound root are never mentioned.
-        assert!(!args.iter().any(|arg| arg.contains(".ssh")));
+            "/home/u/.antre/MEMORY.md",
+            "/home/u/.antre/MEMORY.md",
+        ]);
+        let sandbox_home = position(&[
+            "--bind",
+            "/home/u/.antre/sandbox/home/shared",
+            "/home/u/.antre/sandbox/home/shared",
+        ]);
+        let remount = position(&["--remount-ro", "/home/u/.antre"]);
+        assert!(home_bind < mask && mask < memory && memory < remount);
+        assert!(mask < sandbox_home && sandbox_home < remount);
+        assert!(
+            !args.iter().any(|arg| arg == "/home/u/.antre/antre.db"),
+            "already hidden by the mask, nothing can be mounted on the read-only tmpfs"
+        );
     }
 
     #[test]
@@ -412,10 +492,11 @@ mod tests {
         })
         .unwrap();
         let found = scan_denied_suffixes(&policy, 4);
-        assert_eq!(found, vec![
-            data.join("agents/main/memory.db-wal"),
-            data.join("antre.db")
-        ]);
+        assert_eq!(
+            found,
+            vec![data.join("agents/main/memory.db-wal")],
+            "only databases inside visible entries need masking"
+        );
     }
 
     #[test]

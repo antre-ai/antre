@@ -202,12 +202,10 @@ pub(crate) fn resolve_workspace_guest_path_on_host(
     }
     let guest_workspace_dir = antre_config::data_dir();
     let relative_path = guest_path.strip_prefix(&guest_workspace_dir).ok()?;
-    let host_workspace_dir = host_visible_data_dir(config, cli);
-    Some(if relative_path.as_os_str().is_empty() {
-        host_workspace_dir
-    } else {
-        host_workspace_dir.join(relative_path)
-    })
+    // File tools read and write through this mapping on the host, so it must
+    // expose no more of the data directory than the sandbox mounts do.
+    super::workspace_entries::entry_for(relative_path)?;
+    Some(host_visible_data_dir(config, cli).join(relative_path))
 }
 
 pub(crate) fn sandbox_home_persistence_base_dir(

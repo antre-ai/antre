@@ -326,26 +326,21 @@ Both platforms apply the same deny-by-default policy:
 | Area | Allowed |
 |------|---------|
 | System | read and execute only: `/usr`, `/bin`, `/sbin`, `/etc`, system frameworks, Homebrew (`/opt/homebrew`), Nix store, Xcode command-line tools |
-| Workspace (`data_dir()`) | read-only with `workspace_mount = "ro"` (default), read-write with `"rw"`, hidden with `"none"` |
-| Managed Files | follows `managed_files_mount`; stays read-only inside a writable workspace when set to `"ro"` |
+| Workspace | the [allow-listed workspace entries](#workspace-allow-list) of `data_dir()` only: read-only with `workspace_mount = "ro"` (default), read-write with `"rw"`, hidden with `"none"` |
+| Managed Files | follows `managed_files_mount` |
 | Sandbox home | read-write. Follows `home_persistence`: `data_dir()/sandbox/home/shared` (default), one directory per session, or a temporary one removed at cleanup |
 | Temp | read-write `data_dir()/sandbox/os/<session>/tmp`, exported as `TMPDIR` and removed at cleanup. On Linux `/tmp` is a private tmpfs |
 | Everything else | denied: the user's home directory, other users' files, the system temp directories |
 
-Some paths stay denied even inside an allowed root: Antre secrets in the
-data directory (`credentials.json`, `provider_keys.json`, OAuth token files,
-`mcp-servers.toml` (and its legacy `.json`), `antre.toml`, `.env`, `logs/`, `browser/`, and every
-`*.db`/`*.sqlite` file with its WAL and journal), the config directory, and
-credential stores under `$HOME` (`.ssh`, `.gnupg`, `.aws`, `.azure`, `.kube`,
-`.docker`, `.netrc`, `.npmrc`, `.pypirc`, `.git-credentials`,
+Some paths stay denied even inside an allowed root: `*.db`/`*.sqlite` files
+(with their WAL and journal) inside workspace entries, the config directory,
+and credential stores under `$HOME` (`.ssh`, `.gnupg`, `.aws`, `.azure`,
+`.kube`, `.docker`, `.netrc`, `.npmrc`, `.pypirc`, `.git-credentials`,
 `.config/gcloud`, `.config/gh`, `Library/Keychains`, `Library/Cookies`).
-These denies also apply when you grant extra paths.
-
-Entries that Antre loads or runs on the host stay read-only even with
-`workspace_mount = "rw"`, so a sandboxed command cannot plant code that runs
-outside the sandbox: `hooks/`, `disabled_hooks.json`, `plugins/`,
-`plugins-manifest.json`, `installed-skills/`, `bundled-skills/`,
-`skills-manifest.json`, the service supervisor script and pid files.
+These denies also apply when you grant extra paths. If an extra path
+contains the data directory (for example `os_write_paths = ["~"]`), the data
+directory is hidden again and only the allow-listed entries, the sandbox
+home and temp, and managed Files are reopened, each with its own access.
 
 The environment is never inherited: commands get a fixed `PATH`,
 `HOME` pointing to the sandbox home, `TMPDIR`, `LANG=C.UTF-8`,
@@ -354,8 +349,10 @@ variables you configured in Antre. `LD_*` and `DYLD_*` variables are
 dropped so nothing runs in the launcher before the policy applies.
 
 Because the policy is kernel-enforced, commands in the OS sandbox do not need
-per-command approval, like container backends. Host paths stay valid: the
-working directory, the workspace and managed Files keep their host location.
+per-command approval, like container backends: the agent runs commands on its
+own, within the policy above. Only the restricted host (no isolation) asks for
+approval on every command. Host paths stay valid: the working directory, the
+workspace and managed Files keep their host location.
 
 ### Network
 
@@ -390,11 +387,10 @@ listed above stay denied even when a parent directory is granted.
 - bubblewrap needs unprivileged user namespaces. Ubuntu 24.04 and later
   restrict them through AppArmor; install the distribution's `bwrap` profile
   or allow them with `sysctl kernel.apparmor_restrict_unprivileged_userns=0`.
-- With `workspace_mount = "rw"` on Linux, a denied or read-only entry that
-  does not exist yet (for example no `.env` or no `hooks/` in the data
-  directory) is not masked, so a command could create it. Seatbelt denies
-  creation as well. Keep the default `workspace_mount = "ro"` on Linux unless
-  you need it.
+- bubblewrap only binds entries that exist. With `workspace_mount = "rw"`,
+  missing directory entries (`memory/`, `notes/`, `agents/`, `skills/`) are
+  created before launch, but a workspace file that does not exist yet (no
+  `MEMORY.md`) cannot be created from the sandbox on Linux. Seatbelt allows it.
 - Resource limits use `ulimit` like the restricted host, except that the
   process count limit is only applied when `pids_max` is set: the kernel
   counts every process of your user, not just the sandboxed ones.
@@ -508,6 +504,32 @@ startup discards legacy instance containers. Legacy home folders remain on disk
 but are not automatically reused because multiple session keys may have mapped
 to the same folder. Administrators can inspect and migrate trusted content
 manually.
+
+## Workspace allow-list
+
+Sandboxes never see the whole data directory. Every backend (OS sandbox,
+Docker, Podman, Apple Container, and the host-side shortcut sandbox file
+tools use) exposes only these entries of `data_dir()`:
+
+| Entry | Access |
+|-------|--------|
+| `AGENTS.md`, `BOOT.md`, `HEARTBEAT.md`, `IDENTITY.md`, `MEMORY.md`, `memory.md`, `SOUL.md`, `TOOLS.md`, `USER.md` | follows `workspace_mount` |
+| `memory/`, `notes/` | follows `workspace_mount` |
+| `agents/` (per-agent workspaces) | follows `workspace_mount` |
+| `skills/` (personal skills) | follows `workspace_mount` |
+| `installed-skills/` | read-only, even with `"rw"` |
+
+Everything else stays invisible: databases, credentials, OAuth and push
+tokens, `antre.toml`, `mcp-servers.json`, logs, channel state (WhatsApp,
+Matrix…), hooks and plugins (which Antre runs on the host), the browser
+profile, and any file Antre adds to the data directory later. Managed Files
+(`files/`) has its own mount, described below.
+
+Containers get one bind mount per entry that exists when the container is
+created. With `workspace_mount = "rw"`, missing directory entries are created
+first. A workspace file created on the host afterwards (a first `MEMORY.md`)
+changes the container's mount fingerprint, so the container is recreated on
+its next use.
 
 ## Managed Files mount
 

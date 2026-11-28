@@ -33,6 +33,7 @@ use {
             SANDBOX_FILES_DIR, SANDBOX_HOME_DIR, Sandbox, SandboxConfig, SandboxId, WorkspaceMount,
             canonical_sandbox_packages, tail_lines, truncate_output_for_display,
         },
+        workspace_entries::{create_writable_dirs, visible_entries},
     },
     crate::{
         error::{Error, Result},
@@ -284,13 +285,18 @@ impl DockerSandbox {
             && Self::podman_mode_matches(actual_podman_mode.as_deref(), podman_mode)
     }
 
+    /// Label value that changes whenever the container's mounts would. A
+    /// container created with other mounts (the whole data directory before
+    /// the workspace allow-list, or before a workspace file existed) is
+    /// recreated.
     pub(crate) fn managed_files_policy_fingerprint(&self) -> String {
         let source = host_visible_managed_files_dir(&self.config, Some(self.cli));
         let input = format!(
-            "{}\0{}\0{}",
+            "{}\0{}\0{}\0{}",
             self.config.managed_files_mount,
             self.config.workspace_mount,
-            source.display()
+            source.display(),
+            self.workspace_args().join("\0")
         );
         format!("{:x}", Sha256::digest(input.as_bytes()))
     }
@@ -562,22 +568,20 @@ impl DockerSandbox {
         ]
     }
 
+    /// One mount per allow-listed workspace entry that exists, never the
+    /// whole data directory (see `workspace_entries`).
     pub(crate) fn workspace_args(&self) -> Vec<String> {
+        let mount = self.config.workspace_mount;
         let guest_workspace_dir = antre_config::data_dir();
-        let host_workspace_dir = host_visible_data_dir(&self.config, Some(self.cli));
-        let guest_workspace_dir_str = guest_workspace_dir.display().to_string();
-        let host_workspace_dir_str = host_workspace_dir.display().to_string();
-        match self.config.workspace_mount {
-            WorkspaceMount::Ro => vec![
-                "-v".to_string(),
-                format!("{host_workspace_dir_str}:{guest_workspace_dir_str}:ro"),
-            ],
-            WorkspaceMount::Rw => vec![
-                "-v".to_string(),
-                format!("{host_workspace_dir_str}:{guest_workspace_dir_str}:rw"),
-            ],
-            WorkspaceMount::None => Vec::new(),
+        if let Err(error) = create_writable_dirs(&guest_workspace_dir, mount) {
+            tracing::debug!(%error, "could not create workspace directories for the sandbox");
         }
+        workspace_mount_args(
+            mount,
+            &guest_workspace_dir,
+            &host_visible_data_dir(&self.config, Some(self.cli)),
+            |path| path.exists(),
+        )
     }
 
     pub(crate) fn home_persistence_args(&self, id: &SandboxId) -> Result<Vec<String>> {
@@ -1471,4 +1475,33 @@ pub(crate) fn podman_resolve_host_ip() -> Option<String> {
     } else {
         Some(gateway)
     }
+}
+
+/// `-v` arguments for the workspace entries of `guest_dir` that exist
+/// (checked from this process's view), mounted from `host_dir`.
+pub(crate) fn workspace_mount_args(
+    mount: WorkspaceMount,
+    guest_dir: &Path,
+    host_dir: &Path,
+    exists: impl Fn(&Path) -> bool,
+) -> Vec<String> {
+    visible_entries(mount)
+        .iter()
+        .filter(|entry| exists(&guest_dir.join(entry.name)))
+        .flat_map(|entry| {
+            let mode = if entry.writable(mount) {
+                "rw"
+            } else {
+                "ro"
+            };
+            [
+                "-v".to_string(),
+                format!(
+                    "{}:{}:{mode}",
+                    host_dir.join(entry.name).display(),
+                    guest_dir.join(entry.name).display()
+                ),
+            ]
+        })
+        .collect()
 }

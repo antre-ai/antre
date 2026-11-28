@@ -495,57 +495,62 @@ fn test_docker_resource_args() {
     ]);
 }
 
-#[test]
-fn test_docker_workspace_args_ro() {
-    let config = SandboxConfig {
-        workspace_mount: WorkspaceMount::Ro,
-        ..Default::default()
-    };
-    let docker = DockerSandbox::new(config);
-    let args = docker.workspace_args();
-    assert_eq!(args.len(), 2);
-    assert_eq!(args[0], "-v");
-    let workspace_dir = antre_config::data_dir();
-    let expected_volume = format!("{}:{}:ro", workspace_dir.display(), workspace_dir.display());
-    assert_eq!(args[1], expected_volume);
+fn mounted(args: &[String]) -> Vec<String> {
+    assert!(args.chunks(2).all(|pair| pair[0] == "-v"));
+    args.chunks(2).map(|pair| pair[1].clone()).collect()
 }
 
 #[test]
-fn test_workspace_mount_points_sandbox_at_antre_data_dir_memory_files() {
-    let config = SandboxConfig {
-        workspace_mount: WorkspaceMount::Ro,
-        ..Default::default()
-    };
-    let docker = DockerSandbox::new(config);
-    let args = docker.workspace_args();
-    let workspace_dir = antre_config::data_dir();
-    let guest_memory_file = workspace_dir.join("MEMORY.md");
-    let guest_memory_dir = workspace_dir.join("memory");
-
-    assert_eq!(args.len(), 2);
-    assert_eq!(args[0], "-v");
+fn test_docker_workspace_mounts_only_existing_allow_listed_entries() {
+    let guest = PathBuf::from("/data");
+    let host = PathBuf::from("/host/antre-data");
+    let present = [
+        "/data/MEMORY.md",
+        "/data/memory",
+        "/data/installed-skills",
+        "/data/antre.db",
+    ];
+    let args = workspace_mount_args(WorkspaceMount::Ro, &guest, &host, |path| {
+        present.iter().any(|p| std::path::Path::new(p) == path)
+    });
+    assert_eq!(mounted(&args), vec![
+        "/host/antre-data/MEMORY.md:/data/MEMORY.md:ro".to_string(),
+        "/host/antre-data/memory:/data/memory:ro".to_string(),
+        "/host/antre-data/installed-skills:/data/installed-skills:ro".to_string(),
+    ]);
     assert!(
-        args[1].contains(&format!(":{}:ro", workspace_dir.display())),
-        "workspace mount should expose the Antre data dir inside the sandbox"
+        !args.iter().any(|arg| arg.contains("antre.db")),
+        "the data directory is never mounted whole"
     );
-    assert_eq!(guest_memory_file, workspace_dir.join("MEMORY.md"));
-    assert_eq!(guest_memory_dir, workspace_dir.join("memory"));
 }
 
 #[test]
-fn test_docker_workspace_args_uses_host_data_dir_override() {
-    let config = SandboxConfig {
+fn test_docker_workspace_rw_keeps_installed_skills_read_only() {
+    let guest = PathBuf::from("/data");
+    let args = workspace_mount_args(WorkspaceMount::Rw, &guest, &guest, |path| {
+        path == std::path::Path::new("/data/notes")
+            || path == std::path::Path::new("/data/installed-skills")
+    });
+    assert_eq!(mounted(&args), vec![
+        "/data/notes:/data/notes:rw".to_string(),
+        "/data/installed-skills:/data/installed-skills:ro".to_string(),
+    ]);
+}
+
+#[test]
+fn test_docker_workspace_args_never_mount_the_whole_data_dir() {
+    let docker = DockerSandbox::new(SandboxConfig {
         workspace_mount: WorkspaceMount::Ro,
         host_data_dir: Some(PathBuf::from("/host/antre-data")),
         ..Default::default()
-    };
-    let docker = DockerSandbox::new(config);
-    let args = docker.workspace_args();
-    assert_eq!(args.len(), 2);
-    assert_eq!(args[0], "-v");
-    let guest_workspace_dir = antre_config::data_dir();
-    let expected_volume = format!("/host/antre-data:{}:ro", guest_workspace_dir.display());
-    assert_eq!(args[1], expected_volume);
+    });
+    let guest = antre_config::data_dir();
+    for volume in mounted(&docker.workspace_args()) {
+        assert!(
+            !volume.starts_with(&format!("/host/antre-data:{}", guest.display())),
+            "whole data dir mounted: {volume}"
+        );
+    }
 }
 
 #[test]
@@ -891,6 +896,24 @@ fn test_resolve_workspace_guest_path_on_host_uses_host_override() {
         resolve_workspace_guest_path_on_host(&config, Some("docker"), &guest_file).unwrap();
 
     assert_eq!(resolved, host_data_dir.join("notes/todo.txt"));
+
+    for hidden in [
+        "antre.db",
+        "credentials.json",
+        "push.json",
+        "notes/../antre.db",
+        "",
+    ] {
+        assert!(
+            resolve_workspace_guest_path_on_host(
+                &config,
+                Some("docker"),
+                &antre_config::data_dir().join(hidden)
+            )
+            .is_none(),
+            "file tools must not reach {hidden:?} through the host mapping"
+        );
+    }
 }
 
 #[test]

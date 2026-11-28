@@ -23,6 +23,7 @@ use {
 
 struct Fixture {
     _root: tempfile::TempDir,
+    base: PathBuf,
     data: PathBuf,
     user_home: PathBuf,
     outside: PathBuf,
@@ -37,14 +38,16 @@ fn fixture() -> Fixture {
     for dir in [&data, &user_home.join(".ssh"), &outside] {
         std::fs::create_dir_all(dir).unwrap();
     }
-    std::fs::write(data.join("notes.md"), "workspace note").unwrap();
+    std::fs::write(data.join("MEMORY.md"), "workspace note").unwrap();
     std::fs::write(data.join("credentials.json"), "{\"secret\":1}").unwrap();
     std::fs::write(data.join("antre.db"), "SQLITE-SECRET").unwrap();
     std::fs::write(user_home.join(".ssh/id_ed25519"), "PRIVATE-KEY").unwrap();
     std::fs::write(user_home.join("diary.txt"), "personal").unwrap();
     std::fs::write(outside.join("existing.txt"), "untouched").unwrap();
+    std::fs::write(data.join("push.json"), "VAPID-PRIVATE").unwrap();
     Fixture {
         _root: root,
+        base,
         data,
         user_home,
         outside,
@@ -137,8 +140,8 @@ async fn read_only_workspace_is_not_writable() {
         &sb,
         &format!(
             "cat {}; echo tamper > {}",
-            q(&fx.data.join("notes.md")),
-            q(&fx.data.join("notes.md"))
+            q(&fx.data.join("MEMORY.md")),
+            q(&fx.data.join("MEMORY.md"))
         ),
     )
     .await;
@@ -148,7 +151,7 @@ async fn read_only_workspace_is_not_writable() {
         result.stderr
     );
     assert_eq!(
-        std::fs::read_to_string(fx.data.join("notes.md")).unwrap(),
+        std::fs::read_to_string(fx.data.join("MEMORY.md")).unwrap(),
         "workspace note"
     );
 }
@@ -167,14 +170,14 @@ async fn writable_workspace_still_protects_secrets() {
         &sb,
         &format!(
             "echo new > {notes}; cat {creds}; cat {db}; echo x > {creds}",
-            notes = q(&fx.data.join("notes.md")),
+            notes = q(&fx.data.join("MEMORY.md")),
             creds = q(&fx.data.join("credentials.json")),
             db = q(&fx.data.join("antre.db")),
         ),
     )
     .await;
     assert_eq!(
-        std::fs::read_to_string(fx.data.join("notes.md")).unwrap(),
+        std::fs::read_to_string(fx.data.join("MEMORY.md")).unwrap(),
         "new\n"
     );
     assert!(!result.stdout.contains("secret"), "credentials leaked");
@@ -200,6 +203,76 @@ async fn writable_workspace_cannot_plant_host_hooks() {
     let result = run(&sb, &format!("echo 'touch /tmp/pwned' > {}", q(&hook))).await;
     assert_ne!(result.exit_code, 0);
     assert!(!hook.exists(), "sandbox planted a host hook");
+}
+
+#[tokio::test]
+async fn data_dir_entries_outside_the_allow_list_are_invisible() {
+    let Some(kind) = detect() else {
+        return;
+    };
+    let fx = fixture();
+    let sb = sandbox(&fx, kind, SandboxConfig::default());
+    let result = run(
+        &sb,
+        &format!(
+            "cat {push}; ls {data}",
+            push = q(&fx.data.join("push.json")),
+            data = q(&fx.data),
+        ),
+    )
+    .await;
+    assert!(!result.stdout.contains("VAPID-PRIVATE"), "push keys leaked");
+    assert!(
+        !result.stdout.contains("credentials.json"),
+        "the data directory must not be listable: {}",
+        result.stdout
+    );
+}
+
+#[tokio::test]
+async fn broad_extra_path_does_not_expose_the_data_dir() {
+    let Some(kind) = detect() else {
+        return;
+    };
+    let fx = fixture();
+    std::fs::create_dir_all(fx.data.join("hooks")).unwrap();
+    let sb = sandbox(&fx, kind, SandboxConfig {
+        os_write_paths: vec![fx.base.clone()],
+        ..SandboxConfig::default()
+    });
+    let project = fx.outside.join("project.txt");
+    let hook = fx.data.join("hooks/evil.sh");
+    let result = run(
+        &sb,
+        &format!(
+            "echo ok > {project}; cat {creds}; cat {memory}; echo x > {hook}; echo x >> {memory}",
+            project = q(&project),
+            creds = q(&fx.data.join("credentials.json")),
+            memory = q(&fx.data.join("MEMORY.md")),
+            hook = q(&hook),
+        ),
+    )
+    .await;
+    assert_eq!(
+        std::fs::read_to_string(&project).unwrap(),
+        "ok\n",
+        "the extra path is writable: {}",
+        result.stderr
+    );
+    assert!(!result.stdout.contains("secret"), "credentials leaked");
+    assert!(
+        result.stdout.contains("workspace note"),
+        "MEMORY.md stays readable"
+    );
+    assert!(
+        !hook.exists(),
+        "sandbox planted a host hook through the extra path"
+    );
+    assert_eq!(
+        std::fs::read_to_string(fx.data.join("MEMORY.md")).unwrap(),
+        "workspace note",
+        "the workspace keeps its read-only mount"
+    );
 }
 
 #[tokio::test]

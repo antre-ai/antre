@@ -133,6 +133,48 @@ pub fn build_profile(policy: &OsSandboxPolicy) -> SeatbeltProfile {
         ));
     }
 
+    // The data directory inside a broader grant (an extra path such as
+    // `$HOME`): hide it, then reopen the roots nested in it with their own
+    // access. Later rules win.
+    for masked in &policy.masked {
+        let mask_key = params.add("MASK", masked);
+        sections.push(format!(
+            "; data directory: allow-listed entries only\n(deny file-read* file-write* (subpath (param \"{mask_key}\")))"
+        ));
+        let mut reopened_ro = Vec::new();
+        let mut reopened_rw = Vec::new();
+        for root in policy.roots_inside(masked) {
+            if policy.read_write.contains(root) {
+                reopened_rw.push(params.add("REOPEN_RW", root));
+            } else {
+                reopened_ro.push(params.add("REOPEN_RO", root));
+            }
+        }
+        if !reopened_ro.is_empty() {
+            sections.push(format!(
+                "(allow file-read* file-map-executable {})",
+                subpaths(&reopened_ro)
+            ));
+        }
+        if !reopened_rw.is_empty() {
+            sections.push(format!(
+                "(allow file-read* file-write* file-map-executable {})",
+                subpaths(&reopened_rw)
+            ));
+        }
+        let ancestors: Vec<String> = reopened_ro
+            .iter()
+            .chain(reopened_rw.iter())
+            .map(|key| format!("(path-ancestors (param \"{key}\"))"))
+            .collect();
+        if !ancestors.is_empty() {
+            sections.push(format!(
+                "(allow file-read-metadata {})",
+                ancestors.join(" ")
+            ));
+        }
+    }
+
     // Unix sockets only inside the sandbox's own home and temp (tmux, ssh
     // control masters, language servers). Host sockets (ssh-agent,
     // docker.sock) stay unreachable.
@@ -158,18 +200,6 @@ pub fn build_profile(policy: &OsSandboxPolicy) -> SeatbeltProfile {
         .collect();
     if !nested_ro.is_empty() {
         sections.push(format!("(deny file-write* {})", subpaths(&nested_ro)));
-    }
-
-    let write_deny_keys: Vec<String> = policy
-        .write_denied
-        .iter()
-        .map(|path| params.add("NO_WRITE", path))
-        .collect();
-    if !write_deny_keys.is_empty() {
-        sections.push(format!(
-            "; loaded or executed by Antre on the host\n(deny file-write* {})",
-            subpaths(&write_deny_keys)
-        ));
     }
 
     // Denies go last so no earlier grant can reopen them.
@@ -279,7 +309,11 @@ mod tests {
     };
 
     fn policy(network: OsNetworkAccess, workspace: WorkspaceMount) -> OsSandboxPolicy {
-        OsSandboxPolicy::build(&OsPolicyInputs {
+        OsSandboxPolicy::build(&inputs(network, workspace)).unwrap()
+    }
+
+    fn inputs(network: OsNetworkAccess, workspace: WorkspaceMount) -> OsPolicyInputs {
+        OsPolicyInputs {
             data_dir: PathBuf::from("/Users/u/.antre"),
             config_dir: Some(PathBuf::from("/Users/u/.config/antre")),
             user_home: Some(PathBuf::from("/Users/u")),
@@ -292,8 +326,7 @@ mod tests {
             system_read_roots: vec![PathBuf::from("/usr"), PathBuf::from("/bin")],
             extra_read: Vec::new(),
             extra_write: Vec::new(),
-        })
-        .unwrap()
+        }
     }
 
     fn param<'a>(profile: &'a SeatbeltProfile, path: &str) -> &'a str {
@@ -324,8 +357,15 @@ mod tests {
             .filter(|line| !line.contains("(regex #\"^(/Users"))
             .collect();
         assert!(!without_regex.contains("/Users/u"));
-        let ro = param(&profile, "/Users/u/.antre");
+        let ro = param(&profile, "/Users/u/.antre/MEMORY.md");
         assert!(ro.starts_with("RO_"));
+        assert!(
+            !profile
+                .params
+                .iter()
+                .any(|(_, value)| value == Path::new("/Users/u/.antre")),
+            "the data directory itself is never granted"
+        );
         let rw = param(&profile, "/Users/u/.antre/sandbox/home/shared");
         assert!(rw.starts_with("RW_"));
         assert!(profile.profile.contains(&format!(
@@ -343,7 +383,6 @@ mod tests {
             .unwrap();
         let grant_pos = profile.profile.find("; writable roots").unwrap();
         assert!(deny_pos > grant_pos);
-        param(&profile, "/Users/u/.antre/credentials.json");
         param(&profile, "/Users/u/.config/antre");
         assert!(profile.profile.contains(
             "(regex #\"^(/Users/u/\\.antre)/(.*/)?[^/]*(\\.db|\\.db-wal|\\.db-shm|\\.db-journal|\\.sqlite|\\.sqlite3)$\")"
@@ -351,13 +390,20 @@ mod tests {
     }
 
     #[test]
-    fn nested_read_only_files_are_redenied_for_write() {
-        let profile = build_profile(&policy(OsNetworkAccess::Blocked, WorkspaceMount::Rw));
+    fn nested_read_only_roots_are_redenied_for_write() {
+        let profile = build_profile(
+            &OsSandboxPolicy::build(&OsPolicyInputs {
+                extra_write: vec![PathBuf::from("/Users/u/work")],
+                extra_read: vec![PathBuf::from("/Users/u/work/vendor")],
+                ..inputs(OsNetworkAccess::Blocked, WorkspaceMount::Ro)
+            })
+            .unwrap(),
+        );
         let key = profile
             .params
             .iter()
             .find(|(key, value)| {
-                key.starts_with("NESTED_RO") && value == Path::new("/Users/u/.antre/files")
+                key.starts_with("NESTED_RO") && value == Path::new("/Users/u/work/vendor")
             })
             .map(|(key, _)| key.clone())
             .unwrap();
@@ -369,15 +415,44 @@ mod tests {
     }
 
     #[test]
-    fn host_executed_entries_are_write_denied() {
-        let profile = build_profile(&policy(OsNetworkAccess::Blocked, WorkspaceMount::Rw));
-        let key = param(&profile, "/Users/u/.antre/hooks");
-        assert!(key.starts_with("NO_WRITE_"));
-        let deny = profile
+    fn data_dir_inside_a_broad_grant_is_masked_then_reopened() {
+        let profile = build_profile(
+            &OsSandboxPolicy::build(&OsPolicyInputs {
+                extra_write: vec![PathBuf::from("/Users/u")],
+                ..inputs(OsNetworkAccess::Blocked, WorkspaceMount::Ro)
+            })
+            .unwrap(),
+        );
+        let mask = param(&profile, "/Users/u/.antre");
+        assert!(mask.starts_with("MASK_"));
+        let mask_pos = profile
             .profile
-            .find(&format!("(deny file-write* (subpath (param \"{key}\"))"))
+            .find(&format!(
+                "(deny file-read* file-write* (subpath (param \"{mask}\")))"
+            ))
             .unwrap();
-        assert!(deny > profile.profile.find("; writable roots").unwrap());
+        let reopen = profile
+            .params
+            .iter()
+            .find(|(key, value)| {
+                key.starts_with("REOPEN_RO") && value == Path::new("/Users/u/.antre/MEMORY.md")
+            })
+            .map(|(key, _)| key.clone())
+            .unwrap();
+        let reopen_pos = profile
+            .profile
+            .find(&format!("(param \"{reopen}\")"))
+            .unwrap();
+        assert!(reopen_pos > mask_pos, "entries are reopened after the mask");
+        assert!(mask_pos > profile.profile.find("; writable roots").unwrap());
+        assert!(
+            profile
+                .params
+                .iter()
+                .any(|(key, value)| key.starts_with("REOPEN_RW")
+                    && value == Path::new("/Users/u/.antre/sandbox/home/shared")),
+            "the sandbox home stays writable"
+        );
     }
 
     #[test]
