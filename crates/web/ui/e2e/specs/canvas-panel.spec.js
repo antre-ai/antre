@@ -205,6 +205,41 @@ test.describe("Design canvas pane", () => {
 	});
 });
 
+test.describe("Design canvas render origin", () => {
+	test.beforeEach(async ({ page }) => {
+		await navigateAndWait(page, "/chats/main");
+		await waitForWsConnected(page);
+		await waitForChatSessionReady(page);
+		await expectRpcOk(page, "chat.clear", {});
+	});
+
+	test("designs can use the vendored Tailwind build under the design CSP", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const html =
+			'<!doctype html><html><head><meta charset="utf-8"><script src="/_vendor/tailwind.js"></script></head>' +
+			'<body><h1 data-mid="hero" class="text-[rgb(200,30,40)] font-bold">Tailwind heading</h1></body></html>';
+		await expectRpcOk(page, "canvas.create", { title: "Tailwind", sessionKey: "main", html });
+		const heading = designFrame(page).getByText("Tailwind heading", { exact: true });
+		await expect(heading).toBeVisible();
+		await expect(heading).toHaveCSS("color", "rgb(200, 30, 40)");
+		await expect(heading).toHaveCSS("font-weight", "700");
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("in the desktop shell, loopback preview links use the shell scheme", async ({ page }) => {
+		await page.addInitScript(() => {
+			window.__ANTRE_SHELL__ = Object.freeze({ renderScheme: "antre-render" });
+		});
+		await page.reload();
+		await waitForWsConnected(page);
+		await waitForChatSessionReady(page);
+		await expectRpcOk(page, "canvas.create", { title: "Shell", sessionKey: "main", html: DESIGN_HTML });
+		const frame = page.getByTestId("canvas-frame");
+		await expect(frame).toHaveAttribute("src", /^antre-render:\/\/\d+\/d\/[^/]+\/#host=/);
+		await expect(frame).toHaveAttribute("sandbox", "allow-scripts");
+	});
+});
+
 test.describe("Inline sandboxed frames", () => {
 	test.beforeEach(async ({ page }) => {
 		await navigateAndWait(page, "/chats/main");
