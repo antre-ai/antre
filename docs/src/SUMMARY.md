@@ -61,6 +61,7 @@
 - [GraphQL API](graphql.md)
 - [Session State](session-state.md)
 - [Web Chat](web-chat.md)
+  - [Images](images.md)
 - [Slash Commands](commands.md)
 - [Modes](modes.md)
 - [Session Branching](session-branching.md)

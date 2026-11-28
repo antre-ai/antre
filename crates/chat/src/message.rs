@@ -7,7 +7,8 @@ use {
 
 use {
     antre_agents::{
-        ContentPart, UserContent, multimodal::parse_data_uri, prompt::VOICE_REPLY_SUFFIX,
+        ContentPart, UserContent, model_images::model_image, multimodal::parse_data_uri,
+        prompt::VOICE_REPLY_SUFFIX,
     },
     antre_sessions::{ContentBlock, MessageContent, UserDocument, store::SessionStore},
 };
@@ -62,6 +63,38 @@ pub(crate) fn append_user_documents_to_text(text: &str, documents: &[UserDocumen
     }
 }
 
+/// Derive the model copies of the images in `content` on the blocking pool, so
+/// building the request does not decode them on the async runtime.
+pub(crate) async fn prepare_message_images(content: &MessageContent) {
+    let MessageContent::Multimodal(blocks) = content else {
+        return;
+    };
+    let images = blocks
+        .iter()
+        .filter_map(|block| match block {
+            ContentBlock::ImageUrl { image_url } => parse_data_uri(&image_url.url),
+            ContentBlock::Text { .. } => None,
+        })
+        .map(|(_, data)| data.to_string())
+        .collect();
+    antre_agents::model_images::prepare(images).await;
+}
+
+/// [`prepare_message_images`] for the user images of a persisted history.
+pub(crate) async fn prepare_history_images(history: &[Value]) {
+    let images = history
+        .iter()
+        .filter(|message| message["role"] == "user")
+        .filter_map(|message| message["content"].as_array())
+        .flatten()
+        .filter(|block| block["type"] == "image_url")
+        .filter_map(|block| block["image_url"]["url"].as_str())
+        .filter_map(parse_data_uri)
+        .map(|(_, data)| data.to_string())
+        .collect();
+    antre_agents::model_images::prepare(images).await;
+}
+
 pub(crate) fn to_user_content(mc: &MessageContent, documents: &[UserDocument]) -> UserContent {
     match mc {
         MessageContent::Text(text) => {
@@ -79,9 +112,10 @@ pub(crate) fn to_user_content(mc: &MessageContent, documents: &[UserDocument]) -
                                 data_len = data.len(),
                                 "to_user_content: parsed image from data URI"
                             );
+                            let image = model_image(media_type, data);
                             Some(ContentPart::Image {
-                                media_type: media_type.to_string(),
-                                data: data.to_string(),
+                                media_type: image.media_type,
+                                data: image.data,
                             })
                         },
                         None => {
@@ -380,6 +414,95 @@ mod tests {
         assert_eq!(
             documents[0].media_ref,
             SessionStore::media_reference(session_key, filename).unwrap()
+        );
+    }
+
+    fn photo_data_uri(width: u32, height: u32) -> String {
+        use base64::Engine as _;
+        let buf = image::RgbImage::from_fn(width, height, |x, y| {
+            image::Rgb([
+                (x.wrapping_mul(73).wrapping_add(y.wrapping_mul(151)) & 0xFF) as u8,
+                (x.wrapping_mul(199).wrapping_add(y.wrapping_mul(37)) & 0xFF) as u8,
+                (x.wrapping_add(y).wrapping_mul(91) & 0xFF) as u8,
+            ])
+        });
+        let mut out = std::io::Cursor::new(Vec::new());
+        image::DynamicImage::ImageRgb8(buf)
+            .write_to(&mut out, image::ImageFormat::Png)
+            .unwrap();
+        let data = base64::engine::general_purpose::STANDARD.encode(out.into_inner());
+        format!("data:image/png;base64,{data}")
+    }
+
+    fn dims(data: &str) -> (u32, u32) {
+        use base64::Engine as _;
+        let bytes = base64::engine::general_purpose::STANDARD
+            .decode(data)
+            .unwrap();
+        let image = image::load_from_memory(&bytes).unwrap();
+        (image.width(), image.height())
+    }
+
+    #[tokio::test]
+    async fn the_model_gets_a_reduced_copy_while_the_message_keeps_the_original() {
+        let url = photo_data_uri(2400, 1800);
+        let content = MessageContent::Multimodal(vec![
+            ContentBlock::Text {
+                text: "what is this?".into(),
+            },
+            ContentBlock::ImageUrl {
+                image_url: antre_sessions::message::ImageUrl { url: url.clone() },
+            },
+        ]);
+
+        prepare_message_images(&content).await;
+        let user_content = to_user_content(&content, &[]);
+
+        let UserContent::Multimodal(parts) = user_content else {
+            panic!("expected multimodal content");
+        };
+        let Some(ContentPart::Image { media_type, data }) = parts.get(1) else {
+            panic!("expected an image part");
+        };
+        assert_eq!(media_type, "image/jpeg");
+        assert_eq!(dims(data).0, antre_agents::model_images::MAX_IMAGE_EDGE);
+
+        // What gets persisted (and shown in the UI) is untouched.
+        let MessageContent::Multimodal(blocks) = &content else {
+            unreachable!();
+        };
+        let ContentBlock::ImageUrl { image_url } = &blocks[1] else {
+            panic!("expected the image block");
+        };
+        assert_eq!(image_url.url, url);
+        let (_, original) = parse_data_uri(&image_url.url).unwrap();
+        assert_eq!(dims(original), (2400, 1800));
+    }
+
+    #[tokio::test]
+    async fn history_images_are_prepared_and_left_untouched() {
+        let url = photo_data_uri(2000, 1500);
+        let history = vec![serde_json::json!({
+            "role": "user",
+            "content": [{ "type": "image_url", "image_url": { "url": url } }],
+        })];
+        let before = history.clone();
+        prepare_history_images(&history).await;
+        let messages = antre_agents::model::values_to_chat_messages(&history);
+        assert_eq!(history, before);
+        let antre_agents::ChatMessage::User {
+            content: UserContent::Multimodal(parts),
+            ..
+        } = &messages[0]
+        else {
+            panic!("expected a multimodal user message");
+        };
+        let Some(ContentPart::Image { data, .. }) = parts.first() else {
+            panic!("expected an image part");
+        };
+        assert_eq!(
+            dims(data),
+            (antre_agents::model_images::MAX_IMAGE_EDGE, 1176)
         );
     }
 

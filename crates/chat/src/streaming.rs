@@ -249,6 +249,7 @@ pub(crate) async fn run_streaming(
     )
     .unwrap_or_else(|| user_content.clone());
 
+    crate::message::prepare_history_images(history_raw).await;
     let mut messages: Vec<ChatMessage> = Vec::new();
     messages.push(ChatMessage::system(system_prompt));
     // Convert persisted JSON history to typed ChatMessages for the LLM provider.

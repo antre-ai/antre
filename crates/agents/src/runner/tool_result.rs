@@ -283,7 +283,7 @@ pub fn tool_result_to_content(
 
     // Add image blocks
     for image in images {
-        // Reconstruct data URI for OpenAI format
+        let image = crate::model_images::model_image(&image.media_type, &image.data);
         let data_uri = format!("data:{};base64,{}", image.media_type, image.data);
         content_blocks.push(serde_json::json!({
             "type": "image_url",

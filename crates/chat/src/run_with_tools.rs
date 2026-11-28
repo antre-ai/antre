@@ -1006,6 +1006,7 @@ pub(crate) async fn run_with_tools(
         .await
         .insert(run_id.to_string(), event_forwarder);
 
+    crate::message::prepare_history_images(history_raw).await;
     // Convert persisted JSON history to typed ChatMessages for the LLM provider.
     let chat_history = values_to_chat_messages_with_tool_result_limit(
         history_raw,

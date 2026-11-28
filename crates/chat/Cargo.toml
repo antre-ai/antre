@@ -60,6 +60,7 @@ default = ["llm-compaction"]
 antre-channels = { workspace = true }
 antre-protocol = { workspace = true }
 async-stream   = { workspace = true }
+image          = { workspace = true }
 sqlx           = { workspace = true }
 tempfile       = { workspace = true }
 tokio          = { workspace = true }

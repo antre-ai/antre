@@ -100,8 +100,9 @@ download. A voice note cannot carry a mention, so with `mention_mode =
 Other attachments from approved senders are downloaded the same way and handed
 to the agent with the message text:
 
-- **Images** (JPEG, PNG, GIF, WebP, up to 20 MB) are resized for the model and
-  sent as image input, so a vision-capable model can see them.
+- **Images** (JPEG, PNG, GIF, WebP, up to 20 MB) are kept as received (up to
+  10 MB) and sent as image input, resized for the model only, so a
+  vision-capable model can see them. See [Images](images.md).
 - **Documents** (any other type, up to 25 MB) are saved to the session media
   directory and the agent receives their name, type and local path. Text-like
   files (plain text, Markdown, CSV, JSON, XML, YAML, TOML, HTML) and PDFs also

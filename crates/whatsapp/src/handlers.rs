@@ -561,32 +561,16 @@ async fn handle_photo(
                 .map(|document| vec![document]);
             }
 
-            let (final_data, media_type) = match antre_media::image_ops::optimize_for_llm(
-                &image_data,
-                None,
-            ) {
-                Ok(optimized) => {
-                    if optimized.was_resized {
-                        info!(
-                            account_id,
-                            original_size = image_data.len(),
-                            final_size = optimized.data.len(),
-                            original_dims = %format!("{}x{}", optimized.original_width, optimized.original_height),
-                            final_dims = %format!("{}x{}", optimized.final_width, optimized.final_height),
-                            "resized image for LLM"
-                        );
-                    }
-                    (optimized.data, optimized.media_type)
-                },
-                Err(e) => {
-                    warn!(account_id, error = %e, "failed to optimize image, using original");
-                    (image_data, mime)
-                },
-            };
-
+            let image = antre_media::image_ops::inbound_image(image_data, &mime);
+            if !image.original_kept {
+                info!(
+                    account_id,
+                    "image too large to keep inline, stored a reduced copy"
+                );
+            }
             let attachment = ChannelAttachment {
-                media_type,
-                data: final_data,
+                media_type: image.media_type,
+                data: image.data,
             };
             if let Some(ref sink) = state.event_sink {
                 sink.dispatch_to_chat_with_attachments(&caption, vec![attachment], reply_to, meta)

@@ -377,6 +377,8 @@ pub mod media {
     pub const IMAGE_RESIZES_TOTAL: &str = "antre_media_image_resizes_total";
     /// Image resize duration in seconds
     pub const IMAGE_RESIZE_DURATION_SECONDS: &str = "antre_media_image_resize_duration_seconds";
+    /// Lookups in the model image derivative cache, by status (hit/miss)
+    pub const IMAGE_CACHE_LOOKUPS_TOTAL: &str = "antre_media_image_cache_lookups_total";
     /// Audio transcription operations
     pub const TRANSCRIPTIONS_TOTAL: &str = "antre_media_transcriptions_total";
     /// Transcription duration in seconds

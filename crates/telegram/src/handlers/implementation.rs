@@ -281,33 +281,17 @@ pub async fn handle_message_direct(
                     "downloaded photo"
                 );
 
-                // Optimize image for LLM consumption (resize if needed, compress)
-                let (final_data, media_type) = match antre_media::image_ops::optimize_for_llm(
-                    &image_data,
-                    None,
-                ) {
-                    Ok(optimized) => {
-                        if optimized.was_resized {
-                            info!(
-                                account_id,
-                                original_size = image_data.len(),
-                                final_size = optimized.data.len(),
-                                original_dims = %format!("{}x{}", optimized.original_width, optimized.original_height),
-                                final_dims = %format!("{}x{}", optimized.final_width, optimized.final_height),
-                                "resized image for LLM"
-                            );
-                        }
-                        (optimized.data, optimized.media_type)
-                    },
-                    Err(e) => {
-                        warn!(account_id, error = %e, "failed to optimize image, using original");
-                        (image_data, photo_file.media_type)
-                    },
-                };
-
+                let image =
+                    antre_media::image_ops::inbound_image(image_data, &photo_file.media_type);
+                if !image.original_kept {
+                    info!(
+                        account_id,
+                        "photo too large to keep as received, stored a reduced copy"
+                    );
+                }
                 let attachment = ChannelAttachment {
-                    media_type,
-                    data: final_data,
+                    media_type: image.media_type,
+                    data: image.data,
                 };
                 // Use caption as text, or empty string if no caption
                 let caption = text.clone().unwrap_or_default();
@@ -376,30 +360,19 @@ pub async fn handle_message_direct(
                     });
 
                     if document_file.media_type.starts_with("image/") {
-                        // Optimize image documents the same way as photo messages
-                        let (final_data, media_type) =
-                            match antre_media::image_ops::optimize_for_llm(&document_data, None) {
-                                Ok(optimized) => {
-                                    if optimized.was_resized {
-                                        info!(
-                                            account_id,
-                                            original_size = document_data.len(),
-                                            final_size = optimized.data.len(),
-                                            original_dims = %format!("{}x{}", optimized.original_width, optimized.original_height),
-                                            final_dims = %format!("{}x{}", optimized.final_width, optimized.final_height),
-                                            "resized document image for LLM"
-                                        );
-                                    }
-                                    (optimized.data, optimized.media_type)
-                                },
-                                Err(e) => {
-                                    warn!(account_id, error = %e, "failed to optimize document image, using original");
-                                    (document_data, document_file.media_type.clone())
-                                },
-                            };
+                        let image = antre_media::image_ops::inbound_image(
+                            document_data,
+                            &document_file.media_type,
+                        );
+                        if !image.original_kept {
+                            info!(
+                                account_id,
+                                "image document too large to keep inline, stored a reduced copy"
+                            );
+                        }
                         let attachment = ChannelAttachment {
-                            media_type,
-                            data: final_data,
+                            media_type: image.media_type,
+                            data: image.data,
                         };
                         (
                             build_document_body(&caption, &doc_label, None),

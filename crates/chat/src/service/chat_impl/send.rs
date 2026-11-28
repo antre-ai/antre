@@ -733,6 +733,7 @@ impl LiveChatService {
         let user_documents =
             user_documents_from_params(&params, &session_key, self.session_store.as_ref())
                 .unwrap_or_default();
+        crate::message::prepare_message_images(&message_content).await;
         let user_content = to_user_content(&message_content, &user_documents);
 
         // Build the user message for later persistence (deferred until we

@@ -347,7 +347,7 @@ WhatsApp supports rich media messages. Antre handles each type:
 | Message Type | Handling |
 |--------------|----------|
 | **Text** | Dispatched directly to the LLM |
-| **Image** | Downloaded, saved in session media up to 20 MB for local tools, optimized for LLM consumption (resized if needed), sent as attachment |
+| **Image** | Downloaded, saved in session media up to 20 MB for local tools, kept as received in the conversation (up to 10 MB), resized only for the model ([Images](images.md)) |
 | **Voice** | Downloaded and transcribed via STT (if configured); falls back to text guidance |
 | **Audio** | Same as voice, but classified separately (non-PTT audio files) |
 | **Video** | Thumbnail extracted and sent as image attachment with caption |

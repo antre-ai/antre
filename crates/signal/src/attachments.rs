@@ -241,15 +241,16 @@ async fn ingest_one(
 }
 
 fn prepare_image(data: Vec<u8>, media_type: String, account_id: &str) -> ChannelAttachment {
-    match antre_media::image_ops::optimize_for_llm(&data, None) {
-        Ok(optimized) => ChannelAttachment {
-            media_type: optimized.media_type,
-            data: optimized.data,
-        },
-        Err(e) => {
-            tracing::warn!(account_id, error = %e, "failed to optimize Signal image, using original");
-            ChannelAttachment { media_type, data }
-        },
+    let image = antre_media::image_ops::inbound_image(data, &media_type);
+    if !image.original_kept {
+        tracing::info!(
+            account_id,
+            "Signal image too large to keep inline, stored a reduced copy"
+        );
+    }
+    ChannelAttachment {
+        media_type: image.media_type,
+        data: image.data,
     }
 }
 

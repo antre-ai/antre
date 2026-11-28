@@ -5,6 +5,7 @@ pub mod docs;
 pub mod json_repair;
 pub mod memory_writer;
 pub mod model;
+pub mod model_images;
 pub mod multimodal;
 pub mod prompt;
 pub mod runner;

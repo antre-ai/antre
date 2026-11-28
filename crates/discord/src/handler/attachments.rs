@@ -107,8 +107,8 @@ pub(super) fn audio_format_from_attachment(content_type: Option<&str>, filename:
     "ogg".to_string()
 }
 
-/// Normalize an image attachment to a MIME media type. Used as a fallback when
-/// `optimize_for_llm` fails and we must send the original bytes anyway.
+/// Normalize an image attachment to a MIME media type, used when the bytes
+/// do not reveal it.
 pub(super) fn image_media_type_fallback(content_type: Option<&str>, filename: &str) -> String {
     if let Some(ct) = content_type
         && ct.starts_with("image/")

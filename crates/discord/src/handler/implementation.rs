@@ -375,45 +375,18 @@ async fn resolve_discord_inbound_media(
                     size = image_data.len(),
                     "downloaded discord image attachment"
                 );
-                let (final_data, media_type) =
-                    match antre_media::image_ops::optimize_for_llm(&image_data, None) {
-                        Ok(optimized) => {
-                            if optimized.was_resized {
-                                info!(
-                                    account_id,
-                                    original_size = image_data.len(),
-                                    final_size = optimized.data.len(),
-                                    original_dims = %format!(
-                                        "{}x{}",
-                                        optimized.original_width, optimized.original_height
-                                    ),
-                                    final_dims = %format!(
-                                        "{}x{}",
-                                        optimized.final_width, optimized.final_height
-                                    ),
-                                    "resized discord image for LLM"
-                                );
-                            }
-                            (optimized.data, optimized.media_type)
-                        },
-                        Err(e) => {
-                            warn!(
-                                account_id,
-                                error = %e,
-                                "failed to optimize discord image, using original"
-                            );
-                            (
-                                image_data,
-                                image_media_type_fallback(
-                                    media.content_type.as_deref(),
-                                    &media.filename,
-                                ),
-                            )
-                        },
-                    };
+                let hint =
+                    image_media_type_fallback(media.content_type.as_deref(), &media.filename);
+                let image = antre_media::image_ops::inbound_image(image_data, &hint);
+                if !image.original_kept {
+                    info!(
+                        account_id,
+                        "discord image too large to keep inline, stored a reduced copy"
+                    );
+                }
                 let attachment = ChannelAttachment {
-                    media_type,
-                    data: final_data,
+                    media_type: image.media_type,
+                    data: image.data,
                 };
                 MediaResolveOutcome::Media(InboundMedia {
                     body: caption.to_string(),
