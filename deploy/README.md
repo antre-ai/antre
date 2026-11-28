@@ -10,6 +10,7 @@ This directory contains templates for deploying Antre on a VPS or bare-metal ser
 | `antre.service` | systemd unit file for bare-metal installs |
 | `antre-podman.conf` | systemd override for rootless Podman |
 | `antre-podman-api.service` | Optional host socket service for sandbox passthrough |
+| `proxmox/` | Proxmox VE LXC container scripts, see [`proxmox/README.md`](proxmox/README.md) |
 
 ## Docker Compose (recommended)
 

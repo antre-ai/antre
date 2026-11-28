@@ -111,7 +111,7 @@ RULES = [
     (r"moltis-org/moltis#\d+", keep),
     (r"moltis-org/(?:homebrew-tap|tap(?:/moltis)?)(?![\w-])", homebrew_tap),
     (r"moltis-org/moltis(?![\w-])(?P<rest>(?:/[\w.%#-]+)*)", upstream_repo),
-    # Other repositories of the upstream org (the sqlx fork, ProxmoxVED).
+    # Other repositories of the upstream org (the sqlx fork).
     (r"moltis-org(?:/[\w.%#-]+)*", keep),
     (r"(?P<sub>(?:[a-z0-9-]+\.)*)moltis\.org\b", host),
     # Bundle ids, App Group, launchd labels, desktop app id, container labels.

@@ -483,55 +483,18 @@ install_proxmox() {
         error "This does not appear to be a Proxmox VE host."
     fi
 
-    PROXMOX_REPO_URL="https://raw.githubusercontent.com/moltis-org/ProxmoxVED/feat/moltis"
-    PROXMOX_SCRIPT_URL="$PROXMOX_REPO_URL/ct/antre.sh"
+    # The helper also tells the community-scripts engine where its install
+    # script and future updates live, so they stay on this repository.
+    PROXMOX_SCRIPTS_URL="${ANTRE_PROXMOX_SCRIPTS_URL:-https://raw.githubusercontent.com/antre-ai/antre/main/deploy/proxmox}"
 
     tmpdir=$(mktemp -d)
     trap 'rm -rf "$tmpdir"' EXIT
     proxmox_script="$tmpdir/antre-proxmox.sh"
-    patched_script="$tmpdir/antre-proxmox-patched.sh"
 
-    download "$PROXMOX_SCRIPT_URL" "$proxmox_script" || error "Failed to download Proxmox helper"
-
-    # Patch the fetched helper at launch time for Antre-specific fixes that live
-    # in remote community-scripts files: keep /usr/bin/update on the Antre fork,
-    # make the Docker prompt safe when lxc-attach has no interactive stdin, and
-    # keep optional CA certificate display failures from removing the container.
-    awk -v repo_url="$PROXMOX_REPO_URL" '
-        {
-            if ($0 ~ /^source <\(curl -fsSL / && !curl_patched) {
-                print "curl() {"
-                print "  case \"${*: -1}\" in"
-                print "    */install/antre-install.sh)"
-                print "      command curl \"$@\" | sed '\''s|^[[:space:]]*read -r -p \".*Docker for sandbox support.*\" prompt$|if [[ -t 0 ]]; then &; else prompt=\"${ANTRE_INSTALL_DOCKER:-no}\"; fi|'\''"
-                print "      ;;"
-                print "    *) command curl \"$@\" ;;"
-                print "  esac"
-                print "}"
-                curl_patched = 1
-            }
-            if ($0 == "CA_CERT=$(pct exec \"$CTID\" -- cat /etc/antre/certs/ca.pem 2>/dev/null)" && !ca_cert_patched) {
-                sub(/\)$/, " || true)")
-                ca_cert_patched = 1
-            }
-            print
-            if ($0 == "description" && !patched) {
-                q = sprintf("%c", 39)
-                print "pct exec \"$CTID\" -- bash -c \"cat > /usr/bin/update <<" q "ANTRE_UPDATE_EOF" q
-                print "bash -c \\\"\\$(curl -fsSL " repo_url "/ct/antre.sh)\\\""
-                print "ANTRE_UPDATE_EOF"
-                print "chmod +x /usr/bin/update\" || true"
-                patched = 1
-            }
-        }
-    ' "$proxmox_script" >"$patched_script"
-
-    grep -q 'curl()' "$patched_script" || error "Failed to apply Docker prompt patch to Proxmox helper"
-    grep -q 'ANTRE_UPDATE_EOF' "$patched_script" || error "Failed to apply update URL patch to Proxmox helper"
-    grep -q 'cat /etc/antre/certs/ca.pem 2>/dev/null || true' "$patched_script" || warn "Could not apply optional CA certificate patch to Proxmox helper"
+    download "$PROXMOX_SCRIPTS_URL/ct/antre.sh" "$proxmox_script" || error "Failed to download Proxmox helper"
 
     info "Launching Proxmox VE helper script..."
-    bash "$patched_script"
+    _CS_DEFAULT_URL="$PROXMOX_SCRIPTS_URL" bash "$proxmox_script"
 }
 
 install_from_source() {

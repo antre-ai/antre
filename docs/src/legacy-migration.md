@@ -45,6 +45,9 @@ When both `antre.toml` and `moltis.toml` exist, `antre.toml` wins. When both
 - **Containers**: the image now runs as user `antre` with
   `HOME=/home/antre`. Mount your volumes at `/home/antre/.antre` and
   `/home/antre/.config/antre` instead of the `moltis` paths.
+- **Proxmox VE containers**: a container created by the Moltis script keeps
+  installing Moltis on `update`. Create a new one with the Antre script and
+  copy the data over, see `deploy/proxmox/README.md`.
 - **Metrics and log filters**: metric names and tracing targets now start
   with `antre`, so dashboards, alerts and `RUST_LOG` filters naming
   `moltis` need the new prefix.

@@ -58,6 +58,20 @@ sudo snap install antre
 curl -fsSL https://www.moltis.org/install.sh | sh -s -- --method=appimage
 ```
 
+## Proxmox VE
+
+On a Proxmox VE host, as root, this creates a Debian LXC container running
+Antre as a systemd service:
+
+```bash
+bash -c "$(curl -fsSL https://raw.githubusercontent.com/antre-ai/antre/main/deploy/proxmox/ct/antre.sh)"
+```
+
+The quick installer runs the same script when it detects a Proxmox VE host
+(or with `--method=proxmox`). Inside the container, config lives in
+`/etc/antre`, data in `/var/lib/antre`, and `update` installs the latest
+release. See [`deploy/proxmox/README.md`](https://github.com/antre-ai/antre/blob/main/deploy/proxmox/README.md).
+
 ## Docker
 
 Multi-architecture images (amd64/arm64) are published to GitHub Container Registry:

@@ -1,0 +1,49 @@
+{
+  "name": "Antre",
+  "slug": "antre",
+  "categories": [20],
+  "date_created": "2026-11-28",
+  "type": "ct",
+  "platforms": ["pve"],
+  "updateable": true,
+  "privileged": false,
+  "interface_port": 13131,
+  "documentation": "https://github.com/antre-ai/antre/tree/main/docs/src",
+  "website": "https://github.com/antre-ai/antre",
+  "repository": "https://github.com/antre-ai/antre",
+  "architectures": ["amd64", "arm64"],
+  "logo": null,
+  "description": "Antre is a personal AI gateway that runs locally with a web UI, supporting multiple LLM providers and integrating with messaging platforms like WhatsApp, Telegram, Discord, and Slack.",
+  "install_methods": [
+    {
+      "type": "default",
+      "script": "ct/antre.sh",
+      "config_path": "/etc/antre/antre.toml",
+      "resources": {
+        "cpu": 2,
+        "ram": 2048,
+        "hdd": 20,
+        "os": "Debian",
+        "version": "13"
+      }
+    }
+  ],
+  "default_credentials": {
+    "username": null,
+    "password": null
+  },
+  "notes": [
+    {
+      "text": "On first launch, a setup code is printed to the service logs. View it with: pct exec <CTID> -- journalctl -u antre --no-pager | grep setup",
+      "type": "info"
+    },
+    {
+      "text": "The web UI is served over HTTPS with a self-signed CA. Install it from http://<IP>:13132/certs/ca.pem to avoid browser warnings.",
+      "type": "info"
+    },
+    {
+      "text": "For agent sandbox support (shell command execution), install Docker when prompted during setup.",
+      "type": "info"
+    }
+  ]
+}
