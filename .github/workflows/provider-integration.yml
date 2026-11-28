@@ -108,7 +108,7 @@ jobs:
           - provider: zai
             test: zai_integration
     steps:
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -270,7 +270,7 @@ jobs:
         with:
           toolchain: stable
 
-      - uses: Swatinem/rust-cache@779680da715d629ac1d338a641029a2f4372abb5 # v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         if: env.SKIP != 'true'
         with:
           shared-key: provider-integration-v1
@@ -310,7 +310,7 @@ jobs:
       SERIALIZATION_TEST_ZAI_MODEL: glm-5
       SERIALIZATION_TEST_ALIBABA_MODEL: qwen3.5-plus
     steps:
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -318,7 +318,7 @@ jobs:
         with:
           toolchain: stable
 
-      - uses: Swatinem/rust-cache@779680da715d629ac1d338a641029a2f4372abb5 # v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           shared-key: provider-e2e-scenarios-v1
           cache-all-crates: true
@@ -347,7 +347,7 @@ jobs:
       VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
       DAYTONA_API_KEY: ${{ secrets.DAYTONA_API_KEY }}
     steps:
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -372,7 +372,7 @@ jobs:
             echo "SKIP=true" >> "$GITHUB_ENV"
           fi
 
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         if: env.SKIP != 'true'
         with:
           node-version: "22"
@@ -386,7 +386,7 @@ jobs:
 
       - name: Cache Playwright browsers
         if: env.SKIP != 'true'
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('crates/web/ui/package-lock.json') }}
@@ -408,7 +408,7 @@ jobs:
 
       - name: Upload cloud sandbox live E2E results
         if: ${{ !cancelled() && env.SKIP != 'true' }}
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: cloud-sandbox-live-e2e-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
@@ -427,7 +427,7 @@ jobs:
     env:
       OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
     steps:
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -443,14 +443,14 @@ jobs:
         with:
           toolchain: stable
 
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         if: env.SKIP != 'true'
         with:
           node-version: "22"
           cache: npm
           cache-dependency-path: crates/web/ui/package-lock.json
 
-      - uses: Swatinem/rust-cache@779680da715d629ac1d338a641029a2f4372abb5 # v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         if: env.SKIP != 'true'
         with:
           shared-key: openai-live-e2e-v1
@@ -478,7 +478,7 @@ jobs:
 
       - name: Cache Playwright browsers
         if: env.SKIP != 'true'
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('crates/web/ui/package-lock.json') }}
@@ -499,7 +499,7 @@ jobs:
 
       - name: Upload OpenAI live E2E results
         if: ${{ !cancelled() && env.SKIP != 'true' }}
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: openai-live-e2e-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
@@ -519,7 +519,7 @@ jobs:
       ANTRE_E2E_OLLAMA_QWEN_LIVE: "1"
       ANTRE_E2E_OLLAMA_QWEN_MODEL: qwen2.5:0.5b
     steps:
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -527,13 +527,13 @@ jobs:
         with:
           toolchain: stable
 
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: "22"
           cache: npm
           cache-dependency-path: crates/web/ui/package-lock.json
 
-      - uses: Swatinem/rust-cache@779680da715d629ac1d338a641029a2f4372abb5 # v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           shared-key: ollama-qwen-live-e2e-v1
           cache-all-crates: true
@@ -572,7 +572,7 @@ jobs:
         run: cargo build --bin antre
 
       - name: Cache Playwright browsers
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('crates/web/ui/package-lock.json') }}
@@ -591,7 +591,7 @@ jobs:
 
       - name: Upload Ollama Qwen live E2E results
         if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ollama-qwen-live-e2e-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
