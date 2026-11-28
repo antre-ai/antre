@@ -10,8 +10,9 @@ use {
 
 use crate::approval::{MAX_COMMAND_PREVIEW_LEN, truncate_command_preview};
 
-/// Approve/deny prompt for a tool call. The command is truncated because the
-/// chat may be shared and the full text can hold secrets.
+/// Approval prompt for a tool call, with the web UI's three answers. The
+/// command is truncated because the chat may be shared and the full text can
+/// hold secrets.
 pub(crate) fn approval_prompt(command: &str, expires_in: Duration) -> ChannelPrompt {
     let preview = truncate_command_preview(command, MAX_COMMAND_PREVIEW_LEN);
     ChannelPrompt::new(
@@ -20,9 +21,10 @@ pub(crate) fn approval_prompt(command: &str, expires_in: Duration) -> ChannelPro
         expires_in,
     )
     .with_options(vec![
-        PromptOption::new("Approve")
+        PromptOption::new("Allow once")
             .style(ButtonStyle::Primary)
-            .aliases(&["yes", "y", "ok", "allow"]),
+            .aliases(&["yes", "y", "ok", "allow", "approve", "once"]),
+        PromptOption::new("Always allow").aliases(&["always"]),
         PromptOption::new("Deny")
             .style(ButtonStyle::Danger)
             .aliases(&["no", "n", "reject"]),
@@ -107,7 +109,8 @@ mod tests {
         assert!(prompt.text.contains('…'));
         assert!(prompt.text.len() < 120);
         assert_eq!(prompt.parse_reply("yes"), Some(PromptReply::Choice(0)));
-        assert_eq!(prompt.parse_reply("deny"), Some(PromptReply::Choice(1)));
+        assert_eq!(prompt.parse_reply("always"), Some(PromptReply::Choice(1)));
+        assert_eq!(prompt.parse_reply("deny"), Some(PromptReply::Choice(2)));
         assert_eq!(prompt.kind, PromptKind::Approval);
     }
 

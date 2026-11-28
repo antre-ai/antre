@@ -296,7 +296,7 @@ For a server you do not control, use `remember`, `ask` or `untrusted`.
 
 Tools approved with **Always allow** are listed under the server in Settings →
 MCP, where **×** makes a tool ask again. They are stored in `always_allow` in
-`mcp-servers.json`. Servers defined in `antre.toml` are written to that file
+`~/.antre/mcp-servers.toml`. Servers defined in `antre.toml` are written to that file
 the next time it is saved (remembering a tool saves it), and from then on that
 copy wins over `antre.toml`.
 

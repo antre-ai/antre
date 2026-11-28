@@ -1421,7 +1421,7 @@ mod tests {
     #[tokio::test]
     async fn remember_tool_persists_only_for_remembering_tiers() {
         let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("mcp-servers.json");
+        let path = dir.path().join("mcp-servers.toml");
         let mut reg = McpRegistry::load(&path).unwrap();
         for (name, trust) in [
             ("notes", McpTrustTier::Remember),

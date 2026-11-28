@@ -371,8 +371,8 @@ async fn approvals_render_as_buttons_on_telegram_and_resolve_from_a_click() {
     let messages = harness.outbound.interactive().await;
     assert_eq!(messages.len(), 1);
     let buttons: Vec<_> = messages[0].button_rows.iter().flatten().collect();
-    assert_eq!(buttons.len(), 2);
-    assert_eq!(buttons[0].label, "Approve");
+    assert_eq!(buttons.len(), 3);
+    assert_eq!(buttons[0].label, "Allow once");
     assert!(
         messages[0]
             .text
@@ -390,7 +390,7 @@ async fn approvals_render_as_buttons_on_telegram_and_resolve_from_a_click() {
         )
         .await
         .expect("prompt callback");
-    assert_eq!(response, "Approved: `cargo publish`");
+    assert_eq!(response, "Allowed once: `cargo publish`");
     assert_eq!(
         harness.approvals.wait_for_decision(rx).await,
         ApprovalDecision::Approved
@@ -405,7 +405,11 @@ async fn approvals_fall_back_to_numbered_text_and_parse_typed_replies() {
 
     assert!(harness.outbound.interactive().await.is_empty());
     let texts = harness.outbound.texts().await;
-    assert!(texts[0].contains("1. Approve\n2. Deny"), "{}", texts[0]);
+    assert!(
+        texts[0].contains("1. Allow once\n2. Always allow\n3. Deny"),
+        "{}",
+        texts[0]
+    );
     assert!(texts[0].contains("Reply with a number"));
 
     assert_eq!(
@@ -428,8 +432,56 @@ async fn failed_native_send_falls_back_to_text() {
     harness.ask_approval("deploy").await;
     let texts = harness.outbound.texts().await;
     assert_eq!(texts.len(), 1);
-    assert!(texts[0].contains("1. Approve"));
+    assert!(texts[0].contains("1. Allow once"));
     assert_eq!(harness.pending_count().await, 1);
+}
+
+#[tokio::test]
+async fn chat_answers_match_the_web_ui_once_and_always() {
+    let harness = harness(ChannelType::Telegram, "42").await;
+    for (reply, always, message) in [
+        ("1", false, "Allowed once: `MCP tool srv/write`"),
+        ("always", true, "Always allowed: `MCP tool srv/write`"),
+    ] {
+        let (request_id, rx) = harness
+            .approvals
+            .create_external_request("MCP tool srv/write", Some("chat-session"), None)
+            .await;
+        harness
+            .state
+            .channel_prompts
+            .ask(
+                &harness.state,
+                Some("chat-session"),
+                build::approval_prompt("MCP tool srv/write", Duration::from_secs(60)),
+                PromptHandler::Approval {
+                    request_id: request_id.clone(),
+                    command: "MCP tool srv/write".into(),
+                },
+            )
+            .await
+            .unwrap();
+        assert_eq!(
+            harness.type_reply(OPERATOR, reply).await,
+            TextAnswer::Handled(message.into())
+        );
+        assert_eq!(
+            harness.approvals.wait_for_decision(rx).await,
+            ApprovalDecision::Approved
+        );
+        assert_eq!(harness.approvals.take_always(&request_id).await, always);
+    }
+    assert!(harness.approvals.approved_commands().await.is_empty());
+
+    let (_, rx) = harness.ask_approval("cargo test").await;
+    assert_eq!(
+        harness.type_reply(OPERATOR, "2").await,
+        TextAnswer::Handled("Always allowed: `cargo test`".into())
+    );
+    harness.approvals.wait_for_decision(rx).await;
+    assert_eq!(harness.approvals.approved_commands().await, vec![
+        "cargo test"
+    ]);
 }
 
 #[tokio::test]

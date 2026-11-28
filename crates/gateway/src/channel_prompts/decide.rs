@@ -13,7 +13,8 @@ use {
 
 /// The request a channel prompt stands for.
 pub(crate) enum PromptHandler {
-    /// A tool approval in the shared `ApprovalManager`. Option 0 approves.
+    /// A tool approval in the shared `ApprovalManager`. Options: allow once,
+    /// always allow, deny.
     Approval { request_id: String, command: String },
     /// An MCP elicitation. Options are the choices' labels, then "Decline".
     Elicitation {
@@ -49,7 +50,11 @@ impl PromptHandler {
 /// What a reply decided.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum Decision {
-    Approve,
+    /// `always` is the web UI's "Always allow": the command (or MCP tool)
+    /// stops asking.
+    Approve {
+        always: bool,
+    },
     Deny,
     ElicitAccept(Map<String, Value>),
     ElicitDecline,
@@ -66,7 +71,8 @@ pub(crate) fn decide(
 ) -> Result<Decision, String> {
     match handler {
         PromptHandler::Approval { .. } => Ok(match reply {
-            PromptReply::Choice(0) => Decision::Approve,
+            PromptReply::Choice(0) => Decision::Approve { always: false },
+            PromptReply::Choice(1) => Decision::Approve { always: true },
             _ => Decision::Deny,
         }),
         PromptHandler::Elicitation {
@@ -131,17 +137,21 @@ mod tests {
     }
 
     #[test]
-    fn approvals_only_approve_on_the_first_option() {
+    fn approvals_allow_once_always_or_deny() {
         let handler = PromptHandler::Approval {
             request_id: "r".into(),
             command: "ls".into(),
         };
-        let prompt = prompt(&["Approve", "Deny"]);
+        let prompt = prompt(&["Allow once", "Always allow", "Deny"]);
         assert_eq!(
             decide(&prompt, &handler, PromptReply::Choice(0)),
-            Ok(Decision::Approve)
+            Ok(Decision::Approve { always: false })
         );
-        for reply in [PromptReply::Choice(1), PromptReply::Cancel] {
+        assert_eq!(
+            decide(&prompt, &handler, PromptReply::Choice(1)),
+            Ok(Decision::Approve { always: true })
+        );
+        for reply in [PromptReply::Choice(2), PromptReply::Cancel] {
             assert_eq!(decide(&prompt, &handler, reply), Ok(Decision::Deny));
         }
         assert_eq!(handler.approval_id(), Some("r"));

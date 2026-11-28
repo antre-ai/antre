@@ -6,7 +6,7 @@ Nostr, phone calls), not only in the web UI. Three kinds of request do this:
 
 | Request | Asked when | Answer |
 |---------|-----------|--------|
-| **Tool approval** | a command needs approval (`tools.exec.approval_mode`), or a tool or sampling request from an MCP server with `trust = "ask"` / `"untrusted"` | Approve or Deny |
+| **Tool approval** | a command needs approval (`tools.exec.approval_mode`), or a tool or sampling request from an MCP server with a `trust` that asks (see [MCP](mcp.md#tool-approval-and-trust-tiers)) | Allow once, Always allow, or Deny |
 | **Agent question** | the agent calls the `ask_user` tool | one of its options, or typed text |
 | **MCP elicitation** | an MCP server asks for input while a tool runs | the form's choice, typed values, or Decline |
 
@@ -36,10 +36,11 @@ The text form looks like this:
 
 ```text
 Approval needed for `cargo publish`.
-1. Approve
-2. Deny
+1. Allow once
+2. Always allow
+3. Deny
 
-Reply with a number (1–2) or the option name, or "cancel". Expires in 2 minutes.
+Reply with a number (1–3) or the option name, or "cancel". Expires in 2 minutes.
 ```
 
 ## Answering
@@ -53,6 +54,11 @@ next to buttons:
   without options, or an elicitation form that is not a single choice);
 - `cancel` (also `stop`, `abort`, `never mind`) to dismiss the question.
   Cancelling an approval denies it.
+
+For approvals, **Allow once** (`yes`, `y`, `ok`) runs this call only and
+**Always allow** (`always`) works like the web UI button: the exact shell
+command, or the MCP tool on a server whose `trust` remembers approvals, stops
+asking. `/approve N` keeps its existing meaning, which is Always allow.
 
 A typed message that is not an answer is not lost: it goes to the agent as
 usual, and the chat gets a reminder with the pending question.

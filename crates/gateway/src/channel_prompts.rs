@@ -250,17 +250,22 @@ async fn apply(state: &GatewayState, handler: PromptHandler, decision: Decision)
             },
             decision,
         ) => {
-            let approved = decision == Decision::Approve;
+            let (approved, always) = match decision {
+                Decision::Approve { always } => (true, always),
+                _ => (false, false),
+            };
             let mut params = serde_json::json!({
                 "requestId": request_id,
                 "decision": if approved { "approved" } else { "denied" },
             });
-            if approved {
+            // Sending the command back is how the web UI says "Always allow".
+            if always {
                 params["command"] = serde_json::json!(command);
             }
             let preview = truncate_command_preview(&command, MAX_COMMAND_PREVIEW_LEN);
             match state.services.exec_approval.resolve(params).await {
-                Ok(_) if approved => format!("Approved: `{preview}`"),
+                Ok(_) if always => format!("Always allowed: `{preview}`"),
+                Ok(_) if approved => format!("Allowed once: `{preview}`"),
                 Ok(_) => format!("Denied: `{preview}`"),
                 Err(error) => format!("Could not record the answer for `{preview}`: {error}"),
             }
