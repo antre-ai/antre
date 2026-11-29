@@ -7,6 +7,7 @@
 
 pub mod api;
 pub mod assets;
+mod browser_view;
 mod container_management;
 pub mod error;
 pub mod gon;
@@ -135,6 +136,20 @@ fn build_api_routes() -> Router<AppState> {
         .route(
             "/api/terminal/ws",
             get(terminal::api_terminal_ws_upgrade_handler),
+        )
+        .route(
+            "/api/terminal/session/tabs",
+            get(terminal::api_session_tabs_handler)
+                .post(terminal::api_session_tabs_create_handler)
+                .delete(terminal::api_session_tabs_delete_handler),
+        )
+        .route(
+            "/api/terminal/session/ws",
+            get(terminal::api_session_ws_handler),
+        )
+        .route(
+            "/api/browser/view/ws",
+            get(browser_view::api_browser_view_ws_handler),
         )
         .route(
             "/api/env",
