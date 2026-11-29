@@ -53,28 +53,32 @@ fork can avoid:
    point is a typed contribution in a registry. Built-in features register
    through the same API as third-party mods (OpenCode rule; Hermes §13.3).
 2. **One package.** A mod is one folder with one manifest. It can carry a
-   server part (WASM component), a UI part (web code), skills, agents,
-   hooks, MCP servers, themes and keybindings.
-3. **Isolated by default.** UI code runs in opaque-origin sandboxed iframes
-   and talks to the host through a capability-checked RPC. Server code runs
-   as wasmtime components with fuel, epoch and memory limits. Native code
-   (shell hooks, stdio MCP servers) is an explicit high-risk capability.
+   server part (WASM component), UI contributions (data and view trees the
+   host renders), skills, agents, hooks, MCP servers, themes and
+   keybindings.
+3. **Isolated by default.** Mod UI is data: the WASM component returns view
+   trees that host components render, and user events go back to the
+   component. No mod code runs in the page. Custom drawing is an escape
+   hatch behind the `ui.frame` capability, in an opaque-origin sandboxed
+   `srcdoc` iframe. Server code runs as wasmtime components with fuel,
+   epoch and memory limits. Native code (shell hooks, stdio MCP servers) is
+   an explicit high-risk capability.
 4. **Consent that cannot be bypassed.** A capability manifest is granted
    once by a human; an update that widens it re-prompts; non-interactive
    installs grant nothing (Hermes §13.4).
 5. **Compatible.** Read `SKILL.md`, `AGENTS.md`, the Claude Code plugin
    layout and `.mcp.json` natively; accept Claude Code hook JSON; import
    OpenClaw and Hermes extensions where only data has to move.
-6. **Pleasant to author.** Local dev mode with hot reload, a typed TS SDK,
-   a Rust/WIT SDK, attributed diagnostics, a bundled `create-mod` skill so
+6. **Pleasant to author.** Local dev mode with hot reload, a typed view
+   schema shared by Rust and TS, a Rust/WIT SDK, attributed diagnostics, a bundled `create-mod` skill so
    the agent can write and repair mods (Hermes §10 "Agent writes its own
    mods", Letta in `compare-oss-landscape.md` §7).
 
 ### Non-goals (v1)
 
 - Native (unsandboxed) JS plugins in the main page. Even trusted local mods
-  go through the iframe host; the core's own built-ins are the only
-  in-process contributors.
+  go through host components or the frame escape hatch; the core's own
+  built-ins are the only in-process contributors.
 - UI mods in the gpui desktop client (`apps/desktop/`). gpui renders no
   HTML; the roadmap moves desktop to a Tauri shell (phase 5). Runtime mods
   (tools, hooks, providers, channels) work for every client because they
@@ -117,9 +121,8 @@ flowchart LR
   subgraph Browser["Web UI / Tauri webview"]
     CR[Contribution registry\nTS, typed points]
     CORE[Core built-ins\nregister as core/*]
-    IH[Isolated iframe host\nopaque origin, per-mod CSP]
-    MH[Mod host frame\nruns ui entry]
-    MV[Pane / renderer /\nsettings iframes]
+    VR[View renderer\nhost components]
+    FH[srcdoc frames\nui.frame only, opaque origin]
   end
 
   M --> INS --> GR
@@ -133,11 +136,10 @@ flowchart LR
   RR --> TR
   WH --> NF
   CORE --> CR
-  IH --> MH
-  IH --> MV
-  MH <-- "JSON-RPC over MessagePort" --> CR
-  MV <-- "MessagePort" --> CR
-  CR <-- "WS RPC mods.*" --> BR
+  CR --> VR
+  CR --> FH
+  FH <-- "JSON-RPC over MessagePort" --> CR
+  CR <-- "WS RPC mods.* (views, events)" --> BR
   TH --> CR
 ```
 
@@ -145,8 +147,10 @@ Two registries, one model:
 
 - **UI contribution registry** (TypeScript, in the page). Typed points for
   panes, status bar, composer, renderers, palette, keybindings, themes,
-  settings pages. Core built-ins call it directly; mods call it through the
-  RPC bridge, which validates and forwards to the same functions.
+  settings pages. Core built-ins call it directly; mod contributions come
+  from the daemon (manifest data and view trees from the component), are
+  validated against the view schema and rendered by the same host
+  components.
 - **Runtime registry** (Rust, in the daemon). Typed points for tools, hook
   handlers, middleware, providers, channels, server commands, skills,
   agents, MCP servers. Core built-ins register directly; mod components are
@@ -191,40 +195,39 @@ policy Y" class (`compare-openclaw.md` §15 row 4).
 
 ### 4.2 UI extension points
 
-"Kind" says how the contribution is rendered: **data** (the host renders
-it, no mod code runs in the hot path), **frame** (an isolated iframe the
-host mounts), or **handler** (a callback in the mod host frame, invoked
-over RPC with a timeout).
+"Kind" says how the contribution is rendered: **data** (static, from the
+manifest), **view** (a view tree returned by the mod's WASM component and
+rendered by host components, §6.1), **command** (a WASM export the broker
+calls with a deadline), or **frame** (a sandboxed `srcdoc` iframe, only
+with the `ui.frame` capability). No mod code runs in the page in the first
+three.
 
 | Point | Kind | Capability | Core features moved onto it |
 |---|---|---|---|
-| `pane` (sidebar tab, right panel, full route) | frame | `ui.pane` | Terminal (`pages/TerminalPage.tsx`), Files, Changes, Browser pane, canvas |
-| `statusBar.item` (text, icon, tooltip, command) | data, updated over RPC | `ui.status-bar` | Context gauge, cost, connection state |
+| `pane` (sidebar tab, right panel, full route) | view (frame with `ui.frame`) | `ui.pane` | Terminal (`pages/TerminalPage.tsx`), Files, Changes, Browser pane, canvas |
+| `statusBar.item` (text, icon, tooltip, command) | data, updated by `ui-events` | `ui.status-bar` | Context gauge, cost, connection state |
 | `titleBar.item` | data | `ui.status-bar` | Session title actions |
-| `composer.action` (button left/right of input) | data + handler | `ui.composer` | Voice input (`voice-input.ts`), attach, reasoning toggle (`reasoning-toggle.ts`) |
-| `composer.slot` (above/below input) | frame | `ui.composer` | Queue panel, `@` reference chips |
-| `composer.middleware` (transform text and attachments before send) | handler, 500 ms timeout, sequential by priority | `ui.composer.middleware` | Slash-command expansion, `@` reference resolution |
-| `toolRenderer` (by tool name or glob, live and history) | data view spec **or** frame | `ui.renderer` | Per-tool renderers from the chat redesign (exec, read, edit/diff, write, grep, web, browser, subagent, MCP) |
-| `transcript.directive` (custom fenced block, e.g. ` ```acme-chart `) | data view spec or frame | `ui.renderer` | Mermaid, KaTeX, `::preview` widgets |
-| `message.action` (per-message menu) | data + handler | `ui.message-action` | Copy, fork, regenerate, feedback (`message-actions.ts`, `message-feedback.ts`) |
+| `composer.action` (button left/right of input) | data + command | `ui.composer` | Voice input (`voice-input.ts`), attach, reasoning toggle (`reasoning-toggle.ts`) |
+| `composer.slot` (above/below input) | view | `ui.composer` | Queue panel, `@` reference chips |
+| `composer.middleware` (transform text and attachments before send) | command, 500 ms deadline, sequential by priority | `ui.composer.middleware` | Slash-command expansion, `@` reference resolution |
+| `toolRenderer` (by tool name or glob, live and history) | view (frame with `ui.frame`) | `ui.renderer` | Per-tool renderers from the chat redesign (exec, read, edit/diff, write, grep, web, browser, subagent, MCP) |
+| `transcript.directive` (custom fenced block, e.g. ` ```acme-chart `) | view (frame with `ui.frame`) | `ui.renderer` | Mermaid, KaTeX, `::preview` widgets |
+| `message.action` (per-message menu) | data + command | `ui.message-action` | Copy, fork, regenerate, feedback (`message-actions.ts`, `message-feedback.ts`) |
 | `sessionRow.decoration` (badge, icon) | data | `ui.session-decoration` | Unread, channel icon, running indicator |
-| `palette.command` | data + handler | `ui.palette` | Everything in `buildCommands()` |
-| `slashCommand` (UI side; may forward to a server command) | data + handler | `ui.slash` | The 12 entries in `slash-commands.ts:76-89`; skills as `/name` (`compare-claude.md` §6) |
+| `palette.command` | data + command | `ui.palette` | Everything in `buildCommands()` |
+| `slashCommand` (UI side; may forward to a server command) | data + command | `ui.slash` | The 12 entries in `slash-commands.ts:76-89`; skills as `/name` (`compare-claude.md` §6) |
 | `keybinding` (binds a key chord to a command id) | data | none (only to commands the mod may already invoke) | Cmd/Ctrl+K palette; the unused `shortcut` field in `command-store.ts:20` |
 | `theme` (design tokens, light/dark) | data (JSON tokens, no CSS) | none | Built-in themes in `theme.ts` |
-| `settingsPage` | frame, or data form (typed fields) | `ui.settings` | Every section in `SettingsPage.tsx:60`, migrated gradually |
+| `settingsPage` | view (typed form) | `ui.settings` | Every section in `SettingsPage.tsx:60`, migrated gradually |
 | `toast` / `notification` | data, rate-limited | `ui.notify` | — |
-| `onboarding.step` | frame | `ui.onboarding` | Channel/provider steps (`onboarding/`) |
+| `onboarding.step` | view | `ui.onboarding` | Channel/provider steps (`onboarding/`) |
 
-**View spec for renderers.** Most tool renderers need no code: a
-`toolRenderer` can return a declarative view tree built from host
-components (`markdown`, `code`, `diff`, `table`, `keyValue`, `image`,
-`progress`, `link`, `button → command`). The host renders it with native
-styling and no iframe. A frame is only mounted when the mod needs custom
-drawing. This keeps long transcripts cheap (one iframe per tool call does
-not scale) and gives the chat redesign's renderer registry a natural
-data-first contract. The view spec schema is shared with canvas A2UI work
-(`crates/canvas` is still a stub, `crates/canvas/src/lib.rs`).
+**Views, not code.** Every surface that shows mod content is a view tree
+built from host components (§6.1). That keeps long transcripts cheap (one
+iframe per tool call does not scale), gives every surface the app's own
+styling and accessibility, and gives the chat redesign's renderer registry
+a data-first contract. The view schema is shared with the canvas A2UI
+work.
 
 **Themes are tokens, not CSS.** A theme supplies values for the existing
 CSS custom properties; arbitrary CSS would let a mod restyle the consent
@@ -240,7 +243,8 @@ dialog (UI spoofing, §9).
 | `provider` | WASM `provider` world (streaming resource) | `provider` + `net:<api host>` + `secret:<KEY>` | `LlmProvider` |
 | `channel` | WASM `channel` world (host owns sockets, timers) | `channel` + `net:*` + `secret:*` | `ChannelPlugin` / `ChannelOutbound` (`crates/channels/src/plugin.rs:569,688`) |
 | `command` (server slash command) | WASM export `commands.run` | `command` | Existing `Command` hook event plus chat command dispatch |
-| `rpc` (methods the mod's own UI calls) | WASM export `rpc.call` | none beyond its imports | Routed only from the same mod's frames |
+| `rpc` (methods the mod's own frames call) | WASM export `rpc.call` | none beyond its imports | Routed only from the same mod's frames |
+| `ui` (views and their events) | WASM exports `ui.render`, `ui.on-event` | the surface's `ui.*` capability | Called by the broker for `mods.render` / `mods.uiEvent` (§6.1) |
 | `skill` | `skills/*/SKILL.md` | `agent.context` | `crates/skills` discovery with a new `SkillSource::Mod` |
 | `agent` (persona) | `agents/*.md` (Claude layout) | `agent.context` | Existing agents/personas |
 | `context` (`AGENTS.md`, `CLAUDE.md` fragment) | file | `agent.context` | Appended after workspace `AGENTS.md` (`crates/config/src/loader/workspace.rs:250-257`), below the prompt cache breakpoint |
@@ -281,9 +285,8 @@ like any mod.
 acme-github-prs/
   antre-mod.toml          # the manifest (required unless a compat layout is detected)
   server/github_prs.wasm  # component, wasm32-wasip2, world antre:mod/plugin
-  ui/main.js              # ESM entry run in the mod host frame
-  ui/pane.html            # extra frame documents
-  ui/assets/…
+  ui/frames/chart.html    # self-contained frame documents (only with ui.frame)
+  ui/assets/…             # icons and images referenced by views
   skills/<name>/SKILL.md
   agents/<name>.md
   AGENTS.md               # optional context fragment
@@ -293,9 +296,11 @@ acme-github-prs/
   .claude-plugin/plugin.json   # optional, read for compat
 ```
 
-UI code ships **pre-built** (plain ESM, no bundler at install time, no npm
-resolution, OpenClaw §15 row 5). The TS SDK provides types and a tiny
-runtime (`@antre/mod`, vendored into the bundle by the author's build).
+A mod's UI is produced by its server component; there is no UI entry
+script. Frame documents (escape hatch only) ship **pre-built and
+self-contained** (scripts and styles inlined, no bundler at install time,
+no npm resolution, OpenClaw §15 row 5), because a `srcdoc` frame has an
+opaque origin and cannot fetch relative files.
 
 ### 5.2 Manifest
 
@@ -313,8 +318,7 @@ activation = "lazy"         # or "startup"
 component = "server/github_prs.wasm"
 
 [ui]
-entry = "ui/main.js"
-frames = ["ui/pane.html"]
+frames = []                 # srcdoc documents; needs the ui.frame capability
 
 [signer.sigstore]           # how releases are signed (§10.2)
 repository = "github.com/acme/github-prs"
@@ -344,7 +348,7 @@ key = "mod+shift+g"
 [[contributes.panes]]
 id = "list"
 title = "Pull requests"
-frame = "ui/pane.html"
+view = "pr-list"            # surface id passed to the component's ui.render
 placement = "right"
 ```
 
@@ -394,61 +398,107 @@ are unsandboxed ESM (`compare-hermes.md` §10). Cheap paths only:
 
 ### 6.1 UI side
 
-**Where frames live.** Mod documents are served from a **separate origin**
-(the isolated iframe host the canvas session is building: separate
-origin, strict CSP, shared by artifacts, MCP Apps, canvas and mods; roadmap
-phase 3). Every frame gets `sandbox="allow-scripts"` and **never**
-`allow-same-origin`, so it runs with an opaque origin: no cookies, no
-storage, no access to the parent DOM, no reuse of the user's session.
-Without a second origin (single-port self-hosted deployments), the opaque
-origin still holds; the separate origin only adds defence in depth. See Q2.
+Decided (Q2): **mod UI is declarative data rendered by host components**;
+user events go back to the mod's WASM component. A sandboxed `srcdoc`
+iframe remains as an escape hatch behind a capability. A separate origin
+is optional and never required.
 
-**Per-mod CSP.** Each mod document response carries a CSP built from the
-grant: `default-src 'none'; script-src <mod path>; style-src <mod path>
-'unsafe-inline'; img-src <mod path> data: blob:; connect-src 'none';
-frame-ancestors <app origin>`. Network access from UI code is denied;
-the UI reaches the network only through its own server component (which
-goes through the egress checks) or through granted RPC. This avoids
-duplicating the SSRF and domain-allowlist logic in the browser.
+#### View trees
 
-**Two frame roles.**
+A view is a tree of typed nodes from a closed vocabulary that the host
+renders with its own Preact components:
 
-1. **Mod host frame** (hidden, one per active mod): runs `ui.entry`,
-   performs registrations, handles handler-kind contributions (palette
-   callbacks, composer middleware, renderer view specs). A Worker would be
-   lighter, but Workers created from an opaque frame inherit its origin
-   and the iframe gives a uniform model; v1 uses the frame, Workers are a
-   later optimisation.
-2. **Surface frames** (panes, frame renderers, settings pages): mounted by
-   the host where the contribution sits, sized by the host, with a visible
-   attribution strip (mod name and icon) the mod cannot draw over.
+| Group | Nodes |
+|---|---|
+| Layout | `stack`, `row`, `grid`, `section` (title, collapsible), `tabs`, `divider` |
+| Content | `text`, `markdown` (host sanitizer), `code` (language), `diff`, `table` (typed columns, sortable), `keyValue`, `list`, `tree`, `badge`, `progress`, `image` (mod assets and `data:` only), `chart` (the canvas chart spec), `empty` |
+| Input | `button`, `textField`, `textArea`, `select`, `toggle`, `slider`, `form` (groups inputs, one submit) |
+| Navigation | `link` (http(s), opened by the host after the usual external-link confirmation), `commandLink` (runs a command id) |
 
-**RPC.** JSON-RPC 2.0 over a `MessagePort` transferred to the frame at
-creation. The host never listens to `window.postMessage` with `*` origin;
-the port *is* the identity. Each port is bound to `(mod_id, version,
-grant_hash, frame_role)` at creation and that binding never changes; a
-reloaded frame gets a new port (no "reconnect widens scope",
-`compare-openclaw.md` §15 row 4). Methods:
+Every node has a stable `key`. Styling is limited to semantic props
+(`tone: neutral | info | success | warning | danger`, `size`, `emphasis`)
+mapped onto theme tokens; there is no CSS, class name or inline style, so
+a mod cannot restyle host chrome or imitate the consent dialog. Text is
+always text: HTML in a `text` node is shown literally, and `markdown`
+goes through the same sanitizer as chat messages.
 
-| Namespace | Examples | Gate |
-|---|---|---|
-| `registry.*` | `register(point, spec)`, `update(id, patch)`, `dispose(id)` | point's capability; id must carry the mod prefix |
-| `ui.*` | `toast`, `openPane`, `setStatus`, `theme.tokens()` | `ui.*` capability |
-| `state.*` | `get("session.current")`, `subscribe("session.messages")` | read-only selectors, each tied to a capability (`sessions.read`, …) |
-| `gateway.call` | forwards a gateway WS RPC method | method must be in the grant's `rpc` list; one allowlist table in the broker; write methods are flagged high-risk |
-| `server.call` | calls the mod's own WASM `rpc.call` export | none (same mod) |
-| `storage.*` | per-mod KV (quota from `storage`) | `storage` |
-| `commands.run` | runs a command id | own commands always; `core/*` commands only those marked `public` |
+The schema lives in one Rust crate (`antre-view`, serde types with
+`deny_unknown_fields`), with TS types generated from it for the web UI,
+so the daemon and the page validate the same shape. It is versioned with
+the SDK; a node type the host does not know renders as an attributed
+"unsupported by this Antre version" placeholder instead of disappearing.
+Size caps: 2,000 nodes and 512 KiB per view.
 
-All calls carry a deadline; handler-kind contributions get 500 ms
-(middleware) to 5 s (commands). A frame that misses three heartbeats is
-torn down and its contributions disabled with a diagnostic, so one mod
-cannot freeze the chat. Message size is capped (1 MiB) and calls are
-rate-limited per mod.
+#### Rendering and events
+
+- **Render**: when a surface mounts (pane opened, tool result shown,
+  settings page visited), the page asks the daemon (`mods.render`), the
+  broker checks the surface's capability and calls the component's
+  `ui.render(surface, context)` export. `context` carries only what the
+  surface's capabilities allow (for a `toolRenderer`, the tool call and its
+  result; for a pane, nothing beyond the mod's own state).
+- **Events**: interactive nodes name an `action`. On click, submit or
+  change (debounced), the page sends `mods.uiEvent {surface, action,
+  value, form}`; the broker calls `ui.on-event`, which returns a new tree,
+  a keyed patch, or nothing, plus optional effects (`toast`, `openPane`,
+  `runCommand`, `setStatus`), each checked against the grant like any
+  other call. Events from one surface are handled in order, with a 2 s
+  deadline; the control shows a pending state and a timeout shows an
+  attributed error in place of the view.
+- **Push**: the component can update a mounted surface between events
+  with `ui-events.emit("surface:<id>", tree-or-patch)`, rate-limited per
+  mod.
+- Commands (palette, slash, message and composer actions) and
+  `composer.middleware` are WASM exports called the same way; middleware
+  keeps its 500 ms deadline.
+
+Because the page only ever receives data, a mod's UI works in every
+client that implements the host components (the web UI and the Tauri
+shell today, a native client later) and needs no frame, port or heartbeat.
+Transcript renderers are cached by `(mod, version, tool call)` so
+scrolling history does not call the component again.
+
+#### Escape hatch: `ui.frame`
+
+Some mods need custom drawing (a map, a game, a canvas editor). With the
+`ui.frame` capability (high risk at consent: the mod runs its own script
+in your browser, without network access), a surface may name a document
+from `ui.frames` instead of a view:
+
+- The host mounts `<iframe sandbox="allow-scripts" srcdoc="…">`, **never**
+  with `allow-same-origin`, so the frame has an opaque origin: no cookies,
+  no storage, no access to the parent DOM or the user's session.
+- The host builds the `srcdoc` from the mod's file and prepends a meta CSP:
+  `default-src 'none'; script-src 'unsafe-inline'; style-src
+  'unsafe-inline'; img-src data: blob:; connect-src 'none'; form-action
+  'none'`. A `srcdoc` document also inherits the app's own CSP, so it can
+  only get stricter.
+- The frame talks to the host through JSON-RPC 2.0 over a `MessagePort`
+  transferred at creation; the host never listens to
+  `window.postMessage('*')`. Each port is bound to
+  `(mod_id, version, grant_hash, surface)` for its lifetime; a reloaded
+  frame gets a new port (no "reconnect widens scope",
+  `compare-openclaw.md` §15 row 4). Methods: `server.call` (the mod's own
+  `rpc.call`), `ui.toast`/`ui.setStatus`, `storage.*`, read-only `state.*`
+  selectors tied to capabilities, and `gateway.call` restricted to the
+  grant's `rpc` list.
+- Calls carry deadlines, messages are capped at 1 MiB, calls are
+  rate-limited, and a frame that misses three heartbeats is torn down with
+  a diagnostic, so one mod cannot freeze the chat.
+- Frames get a visible attribution strip (mod name and icon) the mod
+  cannot draw over.
+
+**Separate origin, optional.** When the deployment runs the canvas render
+origin (a second listener), frames may be served from it instead of
+`srcdoc`, with a per-mod CSP response header and real URLs for assets.
+That adds defence in depth (process isolation in browsers that split by
+site) but is never required: the opaque-origin `srcdoc` frame is the
+floor on single-port and self-hosted setups, and every guarantee above
+holds without it.
 
 **Consent UI is host chrome only.** Capability prompts, secret entry and
 approvals render in the main page, outside any mod surface, never inside a
-frame. Mods can request a prompt; they cannot draw one.
+view or frame. Mods can request a prompt; they cannot draw one.
 
 ### 6.2 Server side
 
@@ -531,6 +581,7 @@ and never for public suffixes).
 | `ui.pane`, `ui.status-bar`, `ui.palette`, `ui.slash`, `ui.renderer`, `ui.settings`, `ui.notify`, `ui.message-action`, `ui.session-decoration`, `ui.onboarding` | low | Contribute that surface |
 | `ui.composer` | medium | Add composer actions and slots |
 | `ui.composer.middleware` | high | Rewrite what the user sends |
+| `ui.frame` | high | Run the mod's own script in a sandboxed frame (no network, opaque origin) |
 | `ui.override` | high | Replace a core contribution |
 | `storage` (quota) | low | Per-mod KV |
 | `tool` | medium | Offer tools to the agent |
@@ -540,7 +591,7 @@ and never for public suffixes).
 | `hook:<event>` interceptor, `middleware.model` | high | Block or modify agent flow |
 | `net:<host>` | medium | Outbound HTTP to listed hosts |
 | `secret:<NAME>` | high | Use a named secret through injection |
-| `rpc:<method>` | per method | Call gateway RPC from UI code |
+| `rpc:<method>` | per method | Call a gateway RPC method, from the component (`gateway` import) or a frame |
 | `llm` (budget) | medium | Ask the host model for completions, metered and capped |
 | `provider`, `channel` | high | Act as an LLM provider or messaging channel |
 | `schedule` | medium | Run on a timer |
@@ -576,7 +627,8 @@ Rules:
    affected contributions are disabled and attributed ("Pane needs
    `ui.pane`").
 5. **Revocation** is immediate: the broker drops the grant, disposes the
-   affected contributions, tears down frames and running WASM stores.
+   affected contributions, unmounts views, tears down frames and running
+   WASM stores.
 
 ### 7.3 Single chokepoint
 
@@ -677,17 +729,20 @@ interface kv       { get: func(key: string) -> option<list<u8>>;
                      delete: func(key: string); list: func(prefix: string) -> list<string>; }
 interface llm      { complete: func(request-json: string) -> result<string, string>; }
 interface ui-events { emit: func(topic: string, payload-json: string); }
+interface gateway  { call: func(method: string, params-json: string) -> result<string, string>; }
 
 interface tools    { use moltis:tool/types.{tool-result};
                      execute: func(name: string, params-json: string, ctx-json: string) -> tool-result; }
 interface hooks    { handle: func(event: string, payload-json: string) -> string; }
 interface commands { run: func(name: string, args: string) -> result<string, string>; }
 interface rpc      { call: func(method: string, params-json: string) -> result<string, string>; }
+interface ui       { render: func(surface: string, context-json: string) -> result<string, string>;
+                     on-event: func(surface: string, event-json: string) -> result<string, string>; }
 
 world plugin {
   import moltis:tool/outgoing-handler;
-  import log; import kv; import llm; import ui-events;
-  export tools; export hooks; export commands; export rpc;
+  import log; import kv; import llm; import ui-events; import gateway;
+  export tools; export hooks; export commands; export rpc; export ui;
 }
 ```
 
@@ -695,7 +750,9 @@ world plugin {
 exports `stream: func(request-json) -> stream-handle` with a pull-based
 `next-chunk` resource (until WASI p3 async streams are stable in
 wasmtime); a channel exports `on-event` callbacks and imports host
-`timers` and `outgoing-handler`. Typed records replace the `*-json`
+`timers` and `outgoing-handler`. The `ui` strings carry `antre-view` trees
+and events as JSON in v1 and become WIT records once the view schema is
+stable. Typed records replace the `*-json`
 strings where shapes are stable (CLAUDE.md "concrete types over
 `serde_json::Value`"); JSON is acceptable at the boundary for hook
 payloads that already serialize `HookPayload`.
@@ -871,7 +928,8 @@ the next index refresh.
   get a **Dev** badge and are never auto-enabled after restart without the
   same grant.
 - A file watcher (the `notify`-based watcher in `crates/skills/src/watcher.rs`
-  is the model) reloads on change: UI frames are recreated with new ports,
+  is the model) reloads on change: mounted views are rendered again, frames
+  are recreated with new ports,
   WASM components are recompiled (the engine caches by hash, so unchanged
   files cost nothing), contributions are re-registered, and the reload
   drains like an update.
@@ -920,10 +978,10 @@ Against the OpenClaw advisory and issue classes in `compare-openclaw.md`
 | Event-loop stalls, unbounded growth | §15 rows 1–2 | WASM calls on `spawn_blocking` with fuel/epoch; caps on KV, RPC message size, frame count, diagnostics retention; lazy activation | Many frames in one WebView share a renderer process; heartbeat kill limits the damage |
 | Hot reload aborting turns | §15 row 6 | Draining reload | — |
 | Prompt injection through mod output | general | Tool and hook output is tagged with the mod id in the transcript; `agent.context` is a consented capability; context fragments go below the cache breakpoint | Inherent to LLM agents; consent makes it explicit |
-| Secret exfiltration | general | Placeholder injection after the allowlist check; leak scan of responses; UI frames have `connect-src 'none'` | A granted mod can still misuse a secret against the allowed host |
+| Secret exfiltration | general | Placeholder injection after the allowlist check; leak scan of responses; views are data with no network path; frames have `connect-src 'none'` | A granted mod can still misuse a secret against the allowed host |
 | SSRF from mods | CLAUDE.md security rule | `HttpHostImpl` + `ssrf_check_blocking` unchanged | — |
-| UI spoofing / clickjacking | general | Consent and secret entry only in host chrome; attribution strip on frames; themes are tokens, not CSS | A pane can still imitate content inside its own box |
-| Cross-frame message forgery | general | `MessagePort` per frame, no `window.postMessage('*')` listeners, opaque origins | — |
+| UI spoofing / clickjacking | general | Consent and secret entry only in host chrome; views use host components with semantic props only (no CSS, no HTML); attribution strip on frames; themes are tokens, not CSS | A pane can still imitate content inside its own box |
+| Cross-frame message forgery | general | Views have no frame at all; for `ui.frame`, a `MessagePort` per frame, no `window.postMessage('*')` listeners, opaque origins | — |
 | Supply-chain update that widens scope | Hermes re-pin delta | Consent hash re-prompt; key change re-prompt; old version keeps running | — |
 | Agent installs malware by itself | general | Non-interactive installs grant nothing | Social engineering of the user at consent time |
 
@@ -981,14 +1039,14 @@ Effort for one developer familiar with the codebase. Phases 0–4 are the
 | **0. Registry and core dogfooding (UI)** | `contrib/` registry in TS with typed points, disposers, namespaced ids, diagnostics; move slash commands, palette commands, settings sections, keybindings and themes onto it as `core/*`; adopt the chat redesign's renderer map as the `toolRenderer` point; E2E tests per point | 1.5 wk | chat redesign renderer registry |
 | **1. Hooks groundwork** | Event aliases and new events, missing dispatch sites, typed actions, `protocol = "claude"`, remove `block_on` fallback for sync path; tests per event | 1 wk | — |
 | **2. `crates/mods` + `crates/mod-host`** | Manifest parsing/validation, `Capability` enum, `ModBroker`, grants DB and consent hash, content-addressed store, lockfile, `antre:mod` WIT `plugin` world with tools/hooks/commands/rpc, single epoch ticker, static import check, secret injection; repackage the three WASM tools as bundled mods | 2 wk | 1 |
-| **3. UI isolation** | Mods origin on the isolated iframe host, per-mod CSP, mod host frame, surface frames, MessagePort JSON-RPC with deadlines and heartbeats, consent UI, Mods page, dev mode with hot reload, safe mode, compatibility layouts (Claude plugin, SKILL.md, AGENTS.md, `.mcp.json`) | 2 wk | 0, 2, canvas iframe host |
+| **3. Mod UI** | `antre-view` schema crate and generated TS types, host components for every node, `mods.render` / `mods.uiEvent` with deadlines, patches and push, renderer cache; `ui.frame` escape hatch (`srcdoc`, meta CSP, MessagePort JSON-RPC, heartbeats, attribution strip), optional render-origin serving; consent UI, Mods page, dev mode with hot reload, safe mode, compatibility layouts (Claude plugin, SKILL.md, AGENTS.md, `.mcp.json`) | 2 wk | 0, 2 |
 | **4. Distribution** | Git URL installs by resolved SHA, Sigstore bundle verification (identity, commit, Rekor) and minisign, embedded and TUF-refreshed trust root, signed index client with serial/expiry, trust tiers, update check with delta prompts (signer change included), rollback; publisher workflow template; `create-mod` skill; agent tools | 1.5 wk | 2 |
 | **5. Providers and channels** | `provider` and `channel` WIT worlds and adapters onto `LlmProvider` / `ChannelPlugin`; one reference provider and one reference channel as mods | 2 wk | 2 |
 | **6. Imports and polish** | OpenClaw/Hermes wrapping of bundled skills/MCP/themes, migration of skill repos and `HOOK.md` folders, docs (`docs/src/mods.md`, SDK reference), registry repo bootstrap | 1 wk | 3, 4 |
 
 Total ≈ 11 weeks; MVP (0–4) ≈ 8 weeks. The roadmap's 4–6 weeks fits
-only if phase 0 lands with the chat redesign and phase 3 reuses the canvas
-iframe host as is.
+only if phase 0 lands with the chat redesign and phase 3 shares its view
+components with the canvas A2UI work.
 
 Each phase ends with targeted Rust tests and Playwright specs for the
 points it adds, a docs page update and a config template update where
@@ -1004,8 +1062,9 @@ Chosen because it uses both halves, shows consent clearly, and is useful.
   the UI; a `schedule` every 10 min that emits `ui-events` with the open
   count.
 - **UI**: status bar item "⇄ 3 PRs" (data contribution, updated from
-  events); right pane listing PRs (frame); `toolRenderer` for
-  `github_prs` as a **view spec** table (no frame); palette command
+  events); right pane listing PRs (a view: `table` with a `button` per row
+  that the component handles in `ui.on-event`); `toolRenderer` for
+  `github_prs` as a view `table`; no frame anywhere; palette command
   "Refresh pull requests" with keybinding `mod+shift+g`.
 - **Capabilities**: `net:api.github.com`, `secret:GITHUB_TOKEN`, `tool`,
   `schedule`, `ui.pane`, `ui.status-bar`, `ui.palette`, `ui.renderer`,
@@ -1017,7 +1076,9 @@ Chosen because it uses both halves, shows consent clearly, and is useful.
   running and the delta prompt appears → approve → hot reload drains.
 - **Second demo**, for the "agent writes its own mod" story: ask the agent
   "make me a pane that shows today's cron runs"; it uses `create-mod`,
-  dev-loads the mod, the user approves `ui.pane` + `rpc:cron.runs`.
+  dev-loads the mod, the user approves `ui.pane` + `rpc:cron.runs`; the
+  component reads the runs through the `gateway` import and returns a
+  view.
 
 ## 15. Testing
 
@@ -1030,10 +1091,15 @@ Chosen because it uses both halves, shows consent clearly, and is useful.
   bundles (valid, wrong identity, wrong commit, missing Rekor entry, expired
   certificate outside the integrated time, minisign comment replayed onto
   another mod), index rollback and expiry, signer change on update.
+- Rust: view schema round-trips, size caps, unknown-node placeholder,
+  event routing only to the owning mod and surface, effect gating.
 - Playwright: one spec per UI point (register, render, dispose leaves no
-  DOM), consent flow, delta prompt, revoke tears down frames, frame
-  heartbeat kill, CSP blocks `fetch` from a frame, middleware timeout,
-  dev-mode reload. No `waitForTimeout`, no skipped flaky tests.
+  DOM), every view node type, events round-trip to a test component
+  (click, form submit, debounced input), pending and timeout states, HTML
+  in a `text` node stays literal, consent flow, delta prompt, revoke
+  unmounts views and tears down frames, frame heartbeat kill, CSP blocks
+  `fetch` from a frame, a frame without `ui.frame` is refused, middleware
+  timeout, dev-mode reload. No `waitForTimeout`, no skipped flaky tests.
 - Soak: 50 mods installed, startup time and RSS stay within budget with
   lazy activation.
 
@@ -1043,8 +1109,9 @@ Logged in `plans/questions.md` with defaults:
 
 - Q1 signature scheme: decided, Sigstore keyless by default plus minisign,
   index always signed (§10.2).
-- Q2 mods origin (default: share the canvas iframe host's separate
-  origin; opaque-origin sandbox is the floor when only one origin exists).
+- Q2 mod UI isolation: decided, declarative views rendered by host
+  components, `srcdoc` frame escape hatch behind `ui.frame`, separate
+  origin optional (§6.1).
 - Q3 gpui desktop (default: runtime mods only; UI mods need the Tauri
   shell).
 - Q4 registry hosting (default: git index repo under the future GitHub
