@@ -182,8 +182,11 @@ Use `YYYYMMDDHHMMSS` format for migration filenames:
 - `MM` - 2-digit minute
 - `SS` - 2-digit second
 
-This ensures global uniqueness across crates. When adding migrations, use the
-current timestamp to avoid collisions.
+All crates record their migrations in the one `_sqlx_migrations` table, keyed
+by version, so a version must be unique across the workspace: when two crates
+share one, whichever runs second fails with a checksum mismatch. Use the
+current timestamp rather than a round one like `...120000`. The gateway test
+`migration_versions_are_unique_across_crates` rejects duplicates.
 
 ## SQLite Limitations
 

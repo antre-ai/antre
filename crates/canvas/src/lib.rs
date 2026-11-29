@@ -16,6 +16,7 @@ pub mod events;
 pub mod export;
 pub mod frames;
 pub mod hook;
+mod migration;
 pub mod paths;
 pub mod publish;
 pub mod render;
@@ -34,6 +35,7 @@ pub use {
     error::{Error, Result},
     events::{CanvasEvent, CanvasEventSink, Visibility},
     frames::{FrameKind, FrameNetwork, StageFrame},
+    migration::{repair_shared_version, run_migrations},
     paths::DesignId,
     publish::{CreatedShare, PublishedSnapshot, ShareBackend},
     render::{BrowserRenderer, DesignRenderer},
@@ -42,12 +44,3 @@ pub use {
     },
     store::{Design, DesignFilter, DesignStore, DesignVersion},
 };
-
-/// Run the canvas migrations on the shared `antre.db` pool.
-pub async fn run_migrations(pool: &sqlx::SqlitePool) -> Result<()> {
-    sqlx::migrate!("./migrations")
-        .set_ignore_missing(true)
-        .run(pool)
-        .await?;
-    Ok(())
-}

@@ -477,6 +477,13 @@ pub async fn prepare_gateway_core_with_profile(
         pool
     };
 
+    #[cfg(feature = "canvas")]
+    match antre_canvas::repair_shared_version(&db_pool).await {
+        Ok(true) => info!("moved the canvas comments migration off a version sessions also uses"),
+        Ok(false) => {},
+        Err(error) => warn!(%error, "failed to check the canvas migration version"),
+    }
+
     // Run database migrations from each crate in dependency order.
     antre_projects::run_migrations(&db_pool)
         .await

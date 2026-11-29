@@ -14,7 +14,7 @@ use {
     },
     async_trait::async_trait,
     tokio::sync::OnceCell,
-    tracing::{info, warn},
+    tracing::{error, info, warn},
 };
 
 use crate::{
@@ -168,7 +168,11 @@ pub async fn init(
         return None;
     }
     if let Err(error) = antre_canvas::run_migrations(db_pool).await {
-        warn!(%error, "canvas migrations failed, canvas disabled");
+        error!(
+            %error,
+            "canvas migrations failed: designs, previews and published links are unavailable \
+             until this is fixed (set canvas.enabled = false to silence)"
+        );
         return None;
     }
     if config.canvas.seed_design_systems

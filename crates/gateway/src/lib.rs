@@ -52,6 +52,8 @@ pub mod mdns;
 pub(crate) mod memory_rerank;
 pub mod message_log_store;
 pub mod methods;
+#[cfg(test)]
+mod migration_versions_tests;
 #[cfg(feature = "mods")]
 pub mod mods;
 #[cfg(feature = "netbird")]
