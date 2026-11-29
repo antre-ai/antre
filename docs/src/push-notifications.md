@@ -240,8 +240,9 @@ Presence expires after two minutes without a report.
 
 ## Client contract (native apps)
 
-This is what a native app (the future Tauri mobile app, or any third-party
-client) must do. The daemon and relay sides are implemented and tested.
+This is what a native app must do. The daemon and relay sides are
+implemented and tested; the Antre iOS app implements the client side (see
+[Mobile App](mobile-app.md)).
 
 ### 1. Create the device keys once
 

@@ -72,7 +72,7 @@ pub fn parse(
                 );
             },
             "--remote" => {
-                let url = parse_remote_url(&value("--remote")?)?;
+                let url = crate::remote_url::parse(&value("--remote")?)?;
                 let api_key = env(API_KEY_ENV)
                     .filter(|key| !key.trim().is_empty())
                     .map(SecretString::from);
@@ -94,27 +94,6 @@ pub fn parse(
         Mode::Bench { page, .. } => Mode::Bench { page, out },
         other => other,
     })
-}
-
-/// Only `https`, or `http` to a loopback address: a remote daemon's session
-/// cookie and API key must not cross the network in clear text.
-fn parse_remote_url(input: &str) -> anyhow::Result<Url> {
-    let url = Url::parse(input.trim()).with_context(|| format!("invalid URL `{input}`"))?;
-    match url.scheme() {
-        "https" => Ok(url),
-        "http" if is_loopback(&url) => Ok(url),
-        "http" => anyhow::bail!("refusing plain http to a non-loopback host; use https"),
-        other => anyhow::bail!("unsupported URL scheme `{other}`"),
-    }
-}
-
-fn is_loopback(url: &Url) -> bool {
-    match url.host() {
-        Some(url::Host::Domain(domain)) => domain.eq_ignore_ascii_case("localhost"),
-        Some(url::Host::Ipv4(ip)) => ip.is_loopback(),
-        Some(url::Host::Ipv6(ip)) => ip.is_loopback(),
-        None => false,
-    }
 }
 
 #[allow(clippy::unwrap_used, clippy::expect_used)]

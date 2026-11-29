@@ -1,0 +1,22 @@
+# Native push registration for the Antre mobile app: device keys in the
+# platform keystore, the APNS token, and notification taps. iOS only for now;
+# see docs/src/mobile-app.md.
+[package]
+description = "Native push registration for the Antre mobile app"
+edition     = "2024"
+license     = "MIT"
+links       = "tauri-plugin-antre-push"
+name        = "tauri-plugin-antre-push"
+publish     = false
+version     = "0.1.0"
+
+[dependencies]
+serde     = { workspace = true }
+tauri     = { workspace = true }
+thiserror = { workspace = true }
+
+[build-dependencies]
+tauri-plugin = { workspace = true }
+
+[lints]
+workspace = true

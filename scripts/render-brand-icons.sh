@@ -49,6 +49,17 @@ render "${BRAND}/antre-icon-macos.svg" "${TOOLS}/desktop-1024.png" 1024
 (cd "${TOOLS}" && npx tauri icon desktop-1024.png -o tauri-out >/dev/null)
 find "${TOOLS}/tauri-out" -maxdepth 1 -type f -exec cp {} "${TAURI}/" \;
 
+# Mobile app icons: the opaque square icon (iOS refuses alpha).
+render "${BRAND}/antre-icon-square.svg" "${TOOLS}/mobile-1024.png" 1024
+opaque "${TOOLS}/mobile-1024.png"
+(cd "${TOOLS}" && npx tauri icon mobile-1024.png -o tauri-mobile >/dev/null)
+cp "${TOOLS}"/tauri-mobile/ios/*.png "${ROOT}/apps/tauri/gen/apple/Assets.xcassets/AppIcon.appiconset/"
+rm -rf "${TAURI}/android"
+cp -R "${TOOLS}/tauri-mobile/android" "${TAURI}/android"
+if [[ -d "${ROOT}/apps/tauri/gen/android" ]]; then
+	cp -R "${TAURI}/android/." "${ROOT}/apps/tauri/gen/android/app/src/main/res/"
+fi
+
 cp "${BRAND}/antre-icon.svg" "${ROOT}/docs/public/antre-icon.svg"
 cp "${BRAND}/antre-icon.svg" "${ROOT}/docs/theme/favicon.svg"
 render "${BRAND}/antre-icon.svg" "${ROOT}/docs/theme/favicon.png" 64

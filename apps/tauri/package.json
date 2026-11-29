@@ -1,0 +1,11 @@
+{
+  "name": "antre-shell",
+  "private": true,
+  "description": "Pins the Tauri CLI used to build the desktop and mobile apps (npm run tauri -- ios build).",
+  "scripts": {
+    "tauri": "tauri"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "2.13.0"
+  }
+}

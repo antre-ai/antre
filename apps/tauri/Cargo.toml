@@ -4,7 +4,7 @@
 # on Linux, webkit2gtk system libraries) stays out of the main workspace's
 # builds and CI. See `plans/research/tauri-spike.md`.
 [workspace]
-members  = ["."]
+members  = [".", "plugins/push"]
 resolver = "2"
 
 [workspace.lints.rust]
@@ -23,6 +23,12 @@ name        = "antre-shell"
 publish     = false
 version     = "0.1.0"
 
+# The library is what the mobile apps load (`staticlib` on iOS, `cdylib` on
+# Android); the desktop binary is a thin `main` around it.
+[lib]
+crate-type = ["cdylib", "rlib", "staticlib"]
+name       = "antre_shell_lib"
+
 [[bin]]
 name = "antre-shell"
 path = "src/main.rs"
@@ -33,39 +39,55 @@ path = "src/main.rs"
 antre-client                 = { default-features = false, features = ["local"], path = "../../crates/client" }
 antre-config                 = { path = "../../crates/config" }
 antre-httpd                  = { path = "../../crates/httpd" }
+antre-push-protocol          = { path = "../../crates/push-protocol" }
 antre-web                    = { path = "../../crates/web" }
 anyhow                       = "1"
+cookie                       = "0.18"
 reqwest                      = { default-features = false, features = ["rustls"], version = "0.13" }
 secrecy                      = "0.10"
 serde                        = { features = ["derive"], version = "1" }
 serde_json                   = "1"
+security-framework           = "3"
 tauri                        = { features = ["tray-icon"], version = "2.13" }
 tauri-build                  = { features = [], version = "2.8" }
+tauri-plugin                 = { features = ["build"], version = "2.8" }
+tauri-plugin-antre-push      = { path = "plugins/push" }
 tauri-plugin-notification    = "2.8"
 tauri-plugin-single-instance = "2.5"
 tempfile                     = "3"
+thiserror                    = "2"
 tokio                        = { features = ["macros", "net", "process", "rt-multi-thread", "signal", "sync", "time"], version = "1" }
 tracing                      = "0.1"
 tracing-subscriber           = { features = ["env-filter", "fmt"], version = "0.3" }
 url                          = "2"
 
 [dependencies]
+anyhow                  = { workspace = true }
+cookie                  = { workspace = true }
+antre-push-protocol     = { workspace = true }
+serde                   = { workspace = true }
+serde_json              = { workspace = true }
+tauri                   = { workspace = true }
+tauri-plugin-antre-push = { workspace = true }
+tokio                   = { workspace = true }
+tracing                 = { workspace = true }
+tracing-subscriber      = { workspace = true }
+url                     = { workspace = true }
+
+# The desktop shell: sidecar daemon, tray, single instance, remote probe.
+[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
 antre-client                 = { workspace = true }
 antre-config                 = { optional = true, workspace = true }
 antre-httpd                  = { optional = true, workspace = true }
 antre-web                    = { optional = true, workspace = true }
-anyhow                       = { workspace = true }
 reqwest                      = { workspace = true }
 secrecy                      = { workspace = true }
-serde                        = { workspace = true }
-serde_json                   = { workspace = true }
-tauri                        = { workspace = true }
 tauri-plugin-notification    = { workspace = true }
 tauri-plugin-single-instance = { workspace = true }
-tokio                        = { workspace = true }
-tracing                      = { workspace = true }
-tracing-subscriber           = { workspace = true }
-url                          = { workspace = true }
+
+# The session cookie is kept in the Keychain.
+[target.'cfg(target_os = "ios")'.dependencies]
+security-framework = { workspace = true }
 
 [dev-dependencies]
 tempfile = { workspace = true }

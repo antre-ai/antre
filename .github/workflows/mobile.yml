@@ -1,0 +1,79 @@
+name: Mobile
+
+# The iOS app (docs/src/mobile-app.md), built unsigned for the simulator:
+# no secrets. Signed device builds and Android need a signing team and the
+# Android NDK, and are not run here.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps/tauri/**"
+      - "crates/push-protocol/**"
+      - ".github/workflows/mobile.yml"
+  pull_request:
+    paths:
+      - "apps/tauri/**"
+      - "crates/push-protocol/**"
+      - ".github/workflows/mobile.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions: {}
+
+env:
+  CARGO_TERM_COLOR: always
+  # Must match rust-toolchain.toml (single source of truth for the nightly pin).
+  NIGHTLY_TOOLCHAIN: nightly-2026-06-20
+
+jobs:
+  ios:
+    name: iOS app (simulator, unsigned)
+    runs-on: macos-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: dtolnay/rust-toolchain@f7ccc83f9ed1e5b9c81d8a67d7ad1a747e22a561 # master
+        with:
+          toolchain: ${{ env.NIGHTLY_TOOLCHAIN }}
+          targets: aarch64-apple-ios,aarch64-apple-ios-sim
+          components: clippy, rustfmt
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: mobile-v1
+          workspaces: apps/tauri -> target
+
+      - name: Format
+        working-directory: apps/tauri
+        run: cargo fmt --all -- --check
+
+      - name: Tests (host)
+        working-directory: apps/tauri
+        run: cargo test --locked
+
+      - name: Clippy (iOS)
+        working-directory: apps/tauri
+        run: cargo clippy --locked --lib --target aarch64-apple-ios-sim -- -D warnings
+
+      - name: Push crypto tests (Swift)
+        run: apps/tauri/plugins/push/ios/Tests/run.sh
+
+      - name: Install XcodeGen and CocoaPods
+        run: brew install xcodegen cocoapods
+
+      - name: Simulator build
+        working-directory: apps/tauri
+        env:
+          CI: "true"
+        run: |
+          npm ci --no-fund --no-audit
+          npm run tauri -- ios build --ci --debug --target aarch64-sim --no-sign
+          test -d gen/apple/build/arm64-sim/Antre.app/PlugIns/AntreNotificationService.appex

@@ -6,7 +6,7 @@ use {anyhow::Context, url::Url};
 
 use crate::{
     cli::{Mode, SidecarOptions},
-    probe,
+    pairing, probe,
     sidecar::{self, IsolatedDirs, Sidecar, SidecarEvent},
 };
 
@@ -49,12 +49,12 @@ pub async fn connect(
             // from a device that is already signed in. An admin key, meant
             // for unattended setups, opens the UI already signed in.
             let target = match &api_key {
-                None => pairing_url(&url)?,
+                None => desktop_pairing_url(&url)?,
                 Some(api_key) => match probe::session_ticket(&url, api_key).await? {
                     probe::SessionTicket::Redeem(redeem) => redeem,
                     probe::SessionTicket::NotAdmin => {
                         tracing::warn!("the API key lacks operator.admin; pair the window instead");
-                        pairing_url(&url)?
+                        desktop_pairing_url(&url)?
                     },
                     probe::SessionTicket::Rejected => {
                         anyhow::bail!("{url} rejected the API key")
@@ -70,27 +70,6 @@ pub async fn connect(
         Mode::Embedded { port } => embedded(port, &app_data).await,
         Mode::Bench { .. } => anyhow::bail!("bench mode has no daemon"),
     }
-}
-
-/// The daemon's sign-in page with its pairing panel open, the session named
-/// after this shell. Already signed-in windows are sent on to the app.
-fn pairing_url(base: &Url) -> anyhow::Result<Url> {
-    let mut url = base.join("login")?;
-    url.query_pairs_mut()
-        .append_pair("pair", "")
-        .append_pair("device_name", &device_name(std::env::consts::OS))
-        .append_pair("device_kind", "desktop");
-    Ok(url)
-}
-
-fn device_name(os: &str) -> String {
-    let system = match os {
-        "macos" => "macOS",
-        "linux" => "Linux",
-        "windows" => "Windows",
-        other => other,
-    };
-    format!("Antre desktop on {system}")
 }
 
 /// The daemon configured in `~/.antre/antre.toml`, when it answers over
@@ -152,28 +131,10 @@ async fn embedded(_port: Option<u16>, _app_data: &std::path::Path) -> anyhow::Re
     anyhow::bail!("this build has no embedded gateway (rebuild with --features embedded)")
 }
 
-#[allow(clippy::unwrap_used, clippy::expect_used)]
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_pairing_url_opens_the_pairing_panel_as_a_desktop() {
-        let url = pairing_url(&Url::parse("https://box.example:8443/").unwrap()).unwrap();
-        assert_eq!(url.path(), "/login");
-        let query: Vec<(String, String)> = url.query_pairs().into_owned().collect();
-        assert!(query.contains(&("pair".into(), String::new())));
-        assert!(query.contains(&("device_kind".into(), "desktop".into())));
-        assert!(
-            query
-                .iter()
-                .any(|(key, value)| key == "device_name" && value.starts_with("Antre desktop on "))
-        );
-    }
-
-    #[test]
-    fn device_names_spell_the_system_properly() {
-        assert_eq!(device_name("macos"), "Antre desktop on macOS");
-        assert_eq!(device_name("freebsd"), "Antre desktop on freebsd");
-    }
+fn desktop_pairing_url(base: &Url) -> anyhow::Result<Url> {
+    pairing::pairing_url(
+        base,
+        &pairing::device_name(std::env::consts::OS),
+        pairing::DeviceKind::Desktop,
+    )
 }

@@ -477,6 +477,7 @@ dependencies = [
 name = "antre-config"
 version = "0.1.0"
 dependencies = [
+ "antre-common",
  "antre-model-catalog",
  "antre-protocol",
  "anyhow",
@@ -1150,6 +1151,7 @@ dependencies = [
  "time",
  "tokio",
  "toml 1.2.3+spec-1.1.0",
+ "toml_edit",
  "tracing",
 ]
 
@@ -1315,14 +1317,18 @@ dependencies = [
  "antre-client",
  "antre-config",
  "antre-httpd",
+ "antre-push-protocol",
  "antre-web",
  "anyhow",
+ "cookie",
  "reqwest 0.13.5",
  "secrecy 0.10.3",
+ "security-framework",
  "serde",
  "serde_json",
  "tauri",
  "tauri-build",
+ "tauri-plugin-antre-push",
  "tauri-plugin-notification",
  "tauri-plugin-single-instance",
  "tempfile",
@@ -13904,6 +13910,16 @@ dependencies = [
  "serde_json",
  "tauri-utils",
  "walkdir",
+]
+
+[[package]]
+name = "tauri-plugin-antre-push"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "tauri",
+ "tauri-plugin",
+ "thiserror 2.0.21",
 ]
 
 [[package]]

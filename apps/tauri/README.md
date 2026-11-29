@@ -13,6 +13,7 @@ cargo run -- --sidecar --isolated     # always a sidecar, own data dir
 cargo run -- --remote https://host:13131   # pair with a short code; ANTRE_API_KEY (operator.admin) skips pairing
 cargo run --features embedded -- --embedded   # needs `just build-web-assets` first
 cargo test
+npm ci && npm run tauri -- ios dev "iPhone 18 Pro"   # iOS app in the simulator (docs/src/mobile-app.md)
 ```
 
 The sidecar needs a `antre` binary: next to the shell, `ANTRE_BIN`, `PATH`,
@@ -59,10 +60,10 @@ These are still missing:
   or a sign-in in the window.
 - **Chat notifications**: only daemon crashes are notified; the gpui app
   notified approvals and could approve short commands from the notification.
-- **Mobile**: the iOS app was removed too. Phones use the PWA with Web Push
-  until mobile builds of the shell exist; its share extension and home-screen
-  widget have no replacement. `apps/courier` (the APNs relay) stays for the
-  next mobile push design.
+- **Mobile**: the same crate builds the iOS app (preview, not published):
+  a thin client of a remote daemon, paired with a short code, with encrypted
+  APNS pushes through `apps/courier`. Android is configured but needs the
+  NDK. See `docs/src/mobile-app.md`. No share extension or widget yet.
 
 ## Packaging with the sidecar
 

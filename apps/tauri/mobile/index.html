@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<title>Antre</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #f6f8f8; --fg: #0d1214; --muted: #5b6669; --line: #d5dcde; --accent: #b9802a; --error: #b3261e;
+    font: 16px/1.5 -apple-system, system-ui, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #0d1214; --fg: #f0f5f6; --muted: #98a4a7; --line: #2a3335; --accent: #e9b04f; --error: #f2b8b5; }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100dvh; background: var(--bg); color: var(--fg);
+    display: grid; place-items: center;
+    padding: calc(env(safe-area-inset-top) + 24px) calc(env(safe-area-inset-right) + 24px)
+      calc(env(safe-area-inset-bottom) + 24px) calc(env(safe-area-inset-left) + 24px);
+  }
+  main { width: min(100%, 26rem); display: grid; gap: 20px; }
+  .logo { width: 72px; height: 72px; border-radius: 18px; }
+  h1 { font-size: 1.6rem; margin: 0; }
+  p { margin: 0; color: var(--muted); }
+  form { display: grid; gap: 12px; }
+  label { font-weight: 600; font-size: .9rem; }
+  input {
+    font: inherit; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line);
+    background: transparent; color: inherit; width: 100%;
+  }
+  input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+  button {
+    font: inherit; font-weight: 600; padding: 12px 16px; border-radius: 12px; border: 0;
+    background: var(--accent); color: #0d1214; width: 100%;
+  }
+  button.secondary { background: transparent; color: var(--fg); border: 1px solid var(--line); }
+  button:disabled { opacity: .6; }
+  .error { color: var(--error); }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+  <main>
+    <img class="logo" src="antre-icon.svg" alt="">
+    <section id="checking" hidden>
+      <h1>Antre</h1>
+      <p id="checking-text">Connecting…</p>
+    </section>
+    <section id="unreachable" hidden>
+      <h1>Server unreachable</h1>
+      <p id="unreachable-text"></p>
+      <div style="display:grid;gap:12px;margin-top:20px">
+        <button id="retry" type="button">Try again</button>
+        <button id="change" class="secondary" type="button">Change server</button>
+      </div>
+    </section>
+    <section id="choose" hidden>
+      <h1>Connect to your Antre</h1>
+      <p>Enter the address of your Antre server. You then sign this phone in with a short code from a device that is already signed in, no password needed.</p>
+      <form id="form" style="margin-top:20px">
+        <label for="address">Server address</label>
+        <input id="address" name="address" type="url" inputmode="url" autocomplete="url"
+          autocapitalize="none" spellcheck="false" placeholder="https://antre.example.org" required>
+        <p id="form-error" class="error" role="alert" hidden></p>
+        <button id="connect" type="submit">Connect</button>
+        <button id="forget" class="secondary" type="button" hidden>Forget this server</button>
+      </form>
+    </section>
+  </main>
+  <script>
+    const invoke = (command, args) => window.__TAURI__.core.invoke(command, args);
+    const sections = ["checking", "unreachable", "choose"];
+    const show = (id) => sections.forEach((name) => { document.getElementById(name).hidden = name !== id; });
+    const text = (id, value) => { document.getElementById(id).textContent = value; };
+
+    function withScheme(address) {
+      const trimmed = address.trim();
+      return trimmed.includes("://") ? trimmed : `https://${trimmed}`;
+    }
+
+    /** Resolves when the server answers at all. Cross-origin, so the answer
+     * itself is opaque; a network or TLS failure rejects. */
+    async function reachable(address) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 8000);
+      try {
+        const base = new URL(withScheme(address));
+        if (!base.pathname.endsWith("/")) base.pathname += "/";
+        await fetch(new URL("health", base), { mode: "no-cors", cache: "no-store", signal: controller.signal });
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    let saved = null;
+
+    async function openSaved() {
+      show("checking");
+      text("checking-text", `Connecting to ${new URL(saved).host}…`);
+      try {
+        await reachable(saved);
+        await invoke("open_server");
+      } catch {
+        text("unreachable-text", `${new URL(saved).host} does not answer. Check your connection, or that the server is running.`);
+        show("unreachable");
+      }
+    }
+
+    function choose(prefill) {
+      document.getElementById("address").value = prefill || "";
+      document.getElementById("forget").hidden = !saved;
+      document.getElementById("form-error").hidden = true;
+      show("choose");
+    }
+
+    document.getElementById("form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const address = document.getElementById("address").value;
+      const button = document.getElementById("connect");
+      const error = document.getElementById("form-error");
+      button.disabled = true;
+      button.textContent = "Connecting…";
+      error.hidden = true;
+      try {
+        try {
+          await reachable(address);
+        } catch {
+          throw new Error("This address does not answer, or its certificate is not trusted by this phone.");
+        }
+        await invoke("connect_server", { address });
+      } catch (failure) {
+        error.textContent = failure instanceof Error ? failure.message : String(failure);
+        error.hidden = false;
+        button.disabled = false;
+        button.textContent = "Connect";
+      }
+    });
+    document.getElementById("retry").addEventListener("click", openSaved);
+    document.getElementById("change").addEventListener("click", () => choose(saved));
+    document.getElementById("forget").addEventListener("click", async () => {
+      await invoke("forget_server");
+      saved = null;
+      choose("");
+    });
+
+    (async () => {
+      saved = await invoke("saved_server");
+      if (!saved) return choose("");
+      if (new URLSearchParams(location.search).has("change")) return choose(saved);
+      return openSaved();
+    })();
+  </script>
+</body>
+</html>
