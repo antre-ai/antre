@@ -36,12 +36,14 @@ pub mod error;
 pub mod manager;
 pub mod pool;
 pub mod render;
+pub mod screencast;
 pub mod snapshot;
 pub mod types;
 
 mod browserless;
 
 pub use {
+    chromiumoxide::Page,
     error::Error,
     manager::BrowserManager,
     render::{RenderFormat, RenderRequest},

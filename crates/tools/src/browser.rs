@@ -32,14 +32,31 @@ use crate::error::Error;
 /// across unrelated chats.
 pub struct BrowserTool {
     config: antre_browser::BrowserConfig,
-    manager: OnceCell<Arc<BrowserManager>>,
+    manager: Arc<OnceCell<Arc<BrowserManager>>>,
     sandbox_router: Option<Arc<SandboxRouter>>,
     /// Track the most recent browser session ID per chat/session context.
     /// This prevents pool exhaustion when the LLM forgets to pass session_id,
     /// without reusing a stale browser across different chats.
     /// Bounded to [`MAX_TRACKED_SESSIONS`] to prevent unbounded growth when
     /// chats end without an explicit browser close action.
-    session_ids: RwLock<HashMap<String, String>>,
+    session_ids: Arc<RwLock<HashMap<String, String>>>,
+}
+
+/// The agent's browsers as other parts of the app see them (the web UI's
+/// live Browser pane): the same pool and the same chat-session mapping as
+/// the tool, so the pane shows exactly the page the agent works on.
+#[derive(Clone)]
+pub struct AgentBrowsers {
+    manager: Arc<OnceCell<Arc<BrowserManager>>>,
+    session_ids: Arc<RwLock<HashMap<String, String>>>,
+}
+
+impl AgentBrowsers {
+    /// The page the agent's browser shows for a chat session, if it has one.
+    pub async fn page(&self, session_key: &str) -> Option<antre_browser::Page> {
+        let browser_session = self.session_ids.read().await.get(session_key).cloned()?;
+        self.manager.get()?.existing_page(&browser_session).await
+    }
 }
 
 impl BrowserTool {
@@ -53,9 +70,9 @@ impl BrowserTool {
     pub fn new(config: antre_browser::BrowserConfig) -> Self {
         Self {
             config,
-            manager: OnceCell::new(),
+            manager: Arc::new(OnceCell::new()),
             sandbox_router: None,
-            session_ids: RwLock::new(HashMap::new()),
+            session_ids: Arc::new(RwLock::new(HashMap::new())),
         }
     }
 
@@ -88,6 +105,15 @@ impl BrowserTool {
             .as_ref()
             .map(std::path::PathBuf::from);
         Some(Self::new(browser_config))
+    }
+
+    /// A handle on this tool's browsers for the live view.
+    #[must_use]
+    pub fn agent_browsers(&self) -> AgentBrowsers {
+        AgentBrowsers {
+            manager: Arc::clone(&self.manager),
+            session_ids: Arc::clone(&self.session_ids),
+        }
     }
 
     fn cache_key(session_key: Option<&str>) -> Cow<'static, str> {

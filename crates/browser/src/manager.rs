@@ -77,6 +77,11 @@ impl BrowserManager {
         }
     }
 
+    /// The page a browser session already shows, for the live view.
+    pub async fn existing_page(&self, session_id: &str) -> Option<Page> {
+        self.pool.existing_page(session_id).await
+    }
+
     /// Check if browser support is enabled.
     pub fn is_enabled(&self) -> bool {
         self.config.enabled

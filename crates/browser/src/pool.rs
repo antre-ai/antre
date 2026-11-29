@@ -221,6 +221,14 @@ impl BrowserPool {
         Ok(sid)
     }
 
+    /// The page a session already shows, without opening one.
+    pub async fn existing_page(&self, session_id: &str) -> Option<Page> {
+        let instances = self.instances.read().await;
+        let mut instance = instances.get(session_id)?.lock().await;
+        instance.last_used = Instant::now();
+        instance.pages.get("main").cloned()
+    }
+
     /// Get the page for a session, creating one if needed.
     pub async fn get_page(&self, session_id: &str) -> Result<Page, Error> {
         let instances = self.instances.read().await;
