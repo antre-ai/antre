@@ -125,7 +125,9 @@ antre-client               = { workspace = true }
 antre-code-index.workspace = true
 antre-providers            = { workspace = true }
 antre-web                  = { workspace = true }
+hmac                       = { workspace = true }
 serial_test                = { workspace = true }
+sha2                       = { workspace = true }
 sqlx                       = { workspace = true }
 tower                      = { workspace = true }
 

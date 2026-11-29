@@ -598,9 +598,23 @@ mod tests {
                 response::IntoResponse,
                 routing::post,
             },
+            hmac::{Hmac, KeyInit, Mac},
             secrecy::SecretString,
+            sha2::Sha256,
             std::sync::RwLock,
         };
+
+        const SIGNING_SECRET: &str = "test_signing_secret_123";
+        const TIMESTAMP: &str = "1700000000";
+
+        fn slack_signature(body: &str) -> String {
+            let mut mac = Hmac::<Sha256>::new_from_slice(SIGNING_SECRET.as_bytes())
+                .unwrap_or_else(|error| panic!("invalid HMAC key: {error}"));
+            mac.update(format!("v0:{TIMESTAMP}:{body}").as_bytes());
+            let digest = mac.finalize().into_bytes();
+            let hex: String = digest.iter().map(|byte| format!("{byte:02x}")).collect();
+            format!("v0={hex}")
+        }
 
         type CallbackState = Arc<RwLock<ChannelWebhookDedupeStore>>;
 
@@ -610,9 +624,8 @@ mod tests {
             headers: HeaderMap,
             body: Bytes,
         ) -> axum::response::Response {
-            let verifier = SlackChannelWebhookVerifier::new(SecretString::from(
-                "test_signing_secret_123".to_string(),
-            ));
+            let verifier =
+                SlackChannelWebhookVerifier::new(SecretString::from(SIGNING_SECRET.to_string()));
             let verified = match verifier.verify(&headers, &body) {
                 Ok(verified) => verified,
                 Err(_) => return StatusCode::UNAUTHORIZED.into_response(),
@@ -664,11 +677,8 @@ mod tests {
 
         let signed = client
             .post(&callback_url)
-            .header("x-slack-request-timestamp", "1700000000")
-            .header(
-                "x-slack-signature",
-                "v0=f2ff105195f235457c3d150889fb4f7743c7ee1e21de2fb7e68ae000efc0ca73",
-            )
+            .header("x-slack-request-timestamp", TIMESTAMP)
+            .header("x-slack-signature", slack_signature(body))
             .body(body)
             .send()
             .await?;
@@ -681,23 +691,20 @@ mod tests {
         let unsigned = client.post(&callback_url).body(body).send().await?;
         assert_eq!(unsigned.status(), StatusCode::UNAUTHORIZED);
 
-        for (endpoint, body, signature, duplicate) in [
+        for (endpoint, body, duplicate) in [
             (
                 "commands",
                 "command=%2Fantre&trigger_id=route-trigger&text=hello\n",
-                "v0=ba1da8a2c1281bfc9e48a97c750a7f9906303fd4824237e9870094fdd0ff71c3",
                 false,
             ),
             (
                 "interactions",
                 "payload=%7B%22type%22%3A%22block_actions%22%2C%22trigger_id%22%3A%22route-trigger%22%7D\n",
-                "v0=007a942d6e04a0f1eecdd87b8f101a1a6505668b8e38cf35b3e1cfc344b8e424",
                 false,
             ),
             (
                 "commands",
                 "command=%2Fantre&trigger_id=route-trigger&text=hello\n",
-                "v0=ba1da8a2c1281bfc9e48a97c750a7f9906303fd4824237e9870094fdd0ff71c3",
                 true,
             ),
         ] {
@@ -705,8 +712,8 @@ mod tests {
                 .post(format!(
                     "http://{addr}/api/channels/slack/account/{endpoint}"
                 ))
-                .header("x-slack-request-timestamp", "1700000000")
-                .header("x-slack-signature", signature)
+                .header("x-slack-request-timestamp", TIMESTAMP)
+                .header("x-slack-signature", slack_signature(body))
                 .body(body)
                 .send()
                 .await?;
