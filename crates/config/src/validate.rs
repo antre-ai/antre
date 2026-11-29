@@ -9,6 +9,8 @@ use crate::schema::AntreConfig;
 
 #[path = "validate/agent_presets.rs"]
 mod agent_presets;
+#[path = "validate/delegation.rs"]
+mod delegation;
 #[path = "validate/delivery.rs"]
 mod delivery;
 #[path = "validate/learning.rs"]

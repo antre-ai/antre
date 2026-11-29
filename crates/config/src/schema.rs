@@ -17,6 +17,8 @@ mod catalog;
 mod chat;
 #[path = "schema/code_index.rs"]
 mod code_index;
+#[path = "schema/delegation.rs"]
+mod delegation;
 #[path = "schema/hooks.rs"]
 mod hooks;
 #[path = "schema/learning.rs"]
@@ -44,9 +46,9 @@ mod tools;
 mod voice;
 
 pub use {
-    agents::*, canvas::*, catalog::*, chat::*, code_index::*, hooks::*, instrumentation::*,
-    learning::*, memory::*, modes::*, mods::*, phone::*, providers::*, push::*, runtime::*,
-    system::*, tools::*, voice::*,
+    agents::*, canvas::*, catalog::*, chat::*, code_index::*, delegation::*, hooks::*,
+    instrumentation::*, learning::*, memory::*, modes::*, mods::*, phone::*, providers::*, push::*,
+    runtime::*, system::*, tools::*, voice::*,
 };
 
 // ── Reasoning effort ──────────────────────────────────────────────────────
@@ -369,6 +371,9 @@ pub struct AntreConfig {
     /// Push notifications to mobile devices (`[push]`).
     #[serde(default)]
     pub push: PushConfig,
+    /// Background sub-agents kept across restarts (`[delegation]`).
+    #[serde(default)]
+    pub delegation: DelegationConfig,
     /// Upstream HTTP/SOCKS proxy for all outbound requests.
     ///
     /// Supports `http://`, `https://`, `socks5://`, and `socks5h://` schemes.

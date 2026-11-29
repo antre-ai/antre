@@ -6,7 +6,7 @@ use std::sync::{Arc, OnceLock, Weak};
 use {
     antre_agents::{model::LlmProvider, tool_registry::ToolRegistry},
     antre_providers::ProviderRegistry,
-    antre_tools::spawn_agent_tasks::SpawnTaskStore,
+    antre_tools::spawn_agent_tasks::{SpawnTaskRetention, SpawnTaskStore},
 };
 
 use crate::{
@@ -66,6 +66,30 @@ impl BackgroundAnnouncer {
     }
 }
 
+/// The background task store, persisted per `[delegation]`. Created even
+/// without a tool-capable model, so tasks stay listed.
+pub(super) fn delegation_store(
+    state: &Arc<GatewayState>,
+    db_pool: &sqlx::SqlitePool,
+) -> Arc<SpawnTaskStore> {
+    let delegation = state.config().delegation.clone();
+    let mut store = SpawnTaskStore::new(SpawnTaskRetention::keep_finished_for(
+        delegation.keep_finished_days,
+    ));
+    if delegation.persist {
+        store = store.with_persistence(antre_sessions::delegation::DelegationStore::new(
+            db_pool.clone(),
+        ));
+    }
+    let store = Arc::new(store);
+    let state_for_changes = Arc::clone(state);
+    store.set_on_change(Arc::new(move |task| {
+        crate::delegation::broadcast_change(&state_for_changes, task);
+    }));
+    crate::delegation::install_store(Arc::clone(&store));
+    store
+}
+
 pub(super) fn register_spawn_tools(
     tool_registry: &mut ToolRegistry,
     registry: &Arc<tokio::sync::RwLock<ProviderRegistry>>,
@@ -73,8 +97,9 @@ pub(super) fn register_spawn_tools(
     state: &Arc<GatewayState>,
     agents_config: Arc<tokio::sync::RwLock<antre_config::AgentsConfig>>,
     announcer: &BackgroundAnnouncer,
+    spawn_task_store: &Arc<SpawnTaskStore>,
 ) {
-    let spawn_task_store = Arc::new(SpawnTaskStore::default());
+    let spawn_task_store = Arc::clone(spawn_task_store);
     tool_registry.register(Box::new(
         antre_tools::spawn_agent_tasks::SpawnStatusTool::new(Arc::clone(&spawn_task_store)),
     ));
@@ -133,5 +158,6 @@ pub(super) fn register_spawn_tools(
         Some(callback) => spawn_tool.with_on_background_complete(callback),
         None => spawn_tool,
     };
+    crate::delegation::install_tool(spawn_tool.clone());
     tool_registry.register(Box::new(spawn_tool));
 }

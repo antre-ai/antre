@@ -1167,6 +1167,7 @@ pub(super) async fn complete_startup(
         let background_announcer = super::spawn_tools::BackgroundAnnouncer::new(
             config.chat.delivery.announce_background_tasks,
         );
+        let spawn_task_store = super::spawn_tools::delegation_store(&state, &db_pool);
         if let Some(default_provider) = registry.read().await.first_with_tools() {
             super::spawn_tools::register_spawn_tools(
                 &mut tool_registry,
@@ -1175,6 +1176,7 @@ pub(super) async fn complete_startup(
                 &state,
                 agents_config,
                 &background_announcer,
+                &spawn_task_store,
             );
         }
 
@@ -1226,6 +1228,10 @@ pub(super) async fn complete_startup(
         ));
         state.set_chat(chat_with_external_agents);
         background::start(&state, &data_dir);
+        {
+            let state = Arc::clone(&state);
+            tokio::spawn(async move { crate::delegation::recover(&state).await });
+        }
 
         live_mcp
             .set_tool_registry(Arc::clone(&shared_tool_registry))

@@ -238,6 +238,8 @@ mod tests {
             tool_calls_made: 0,
             error: error.map(String::from),
             result_read: false,
+            spec: None,
+            attempts: 1,
         }
     }
 

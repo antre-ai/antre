@@ -137,6 +137,7 @@ const connectOpts: ConnectOptions = {
 				"canvas.design.exported",
 				"canvas.comments.changed",
 				"learning",
+				"delegation.updated",
 			]),
 		);
 		S.setSubscribed(true);

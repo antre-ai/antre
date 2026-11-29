@@ -45,6 +45,8 @@ const READ_METHODS: &[&str] = &[
     "status",
     "usage.status",
     "usage.cost",
+    "delegation.list",
+    "delegation.get",
     "tts.status",
     "tts.providers",
     "stt.status",
@@ -182,6 +184,8 @@ const READ_METHODS: &[&str] = &[
 ];
 
 const WRITE_METHODS: &[&str] = &[
+    "delegation.cancel",
+    "delegation.rerun",
     "send",
     "chat.prompt_memory.refresh",
     "agent",

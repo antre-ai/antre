@@ -1064,6 +1064,15 @@ pub(super) fn build_schema_map() -> KnownKeys {
             )])),
         ),
         (
+            "delegation",
+            Struct(HashMap::from([
+                ("persist", Leaf),
+                ("resume_on_restart", Leaf),
+                ("max_attempts", Leaf),
+                ("keep_finished_days", Leaf),
+            ])),
+        ),
+        (
             "learning",
             Struct(HashMap::from([
                 ("enabled", Leaf),

@@ -121,6 +121,8 @@ cut; the full text stays available through `spawn_result` until the task
 expires. A cancelled task posts nothing.
 
 Set `chat.delivery.announce_background_tasks = false` to turn this off.
+Background tasks and their results survive restarts; see
+[Durable Delegation](delegation.md).
 
 ## `chat.inject`
 

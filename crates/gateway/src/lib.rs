@@ -38,6 +38,7 @@ pub mod connectors;
 mod connectors_planner;
 pub mod cron;
 pub mod db_migrations;
+pub mod delegation;
 pub mod external_agents;
 pub mod files;
 pub(crate) mod learning;

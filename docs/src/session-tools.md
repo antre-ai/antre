@@ -91,6 +91,8 @@ context loss, and `cancel_spawn` to stop work that is no longer needed. If the
 parent turn ends before the sub-agent finishes, its result is posted to the
 parent session when it is ready, unless the parent already read it with
 `spawn_result` (see [Reliable delivery](delivery.md#background-sub-agents-report-back)).
+Background tasks are kept across restarts and resumed when Antre starts again
+(see [Durable Delegation](delegation.md)).
 
 Use `active_tools` and `tool_choice` to prevent model drift on small/cheap
 LLMs. These controls apply **per agent run** (not per iteration within a run)

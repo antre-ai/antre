@@ -5,17 +5,18 @@ use std::{
     sync::{Arc, OnceLock},
 };
 
-use {
-    async_trait::async_trait,
-    futures::{FutureExt, future::Abortable},
-    tracing::info,
-};
+use {async_trait::async_trait, tracing::info};
 
 use crate::{
     error::Error,
     params::{bool_param, str_param, string_array_param, u64_param},
-    spawn_agent_tasks::{SpawnTaskStore, SpawnTaskUpdate},
+    spawn_agent_tasks::SpawnTaskStore,
 };
+
+#[path = "spawn_agent_background.rs"]
+mod background;
+
+pub use background::ResumeOutcome;
 
 use {
     antre_agents::{
@@ -92,6 +93,7 @@ pub struct SessionDeps {
 ///
 /// Sub-agents get a filtered copy of the parent's tool registry and a
 /// focused system prompt.
+#[derive(Clone)]
 pub struct SpawnAgentTool {
     provider_registry: Arc<tokio::sync::RwLock<ProviderRegistry>>,
     default_provider: Arc<dyn LlmProvider>,
@@ -192,16 +194,13 @@ impl SpawnAgentTool {
     }
 
     fn child_spawn_tool(&self) -> Self {
-        Self {
-            provider_registry: Arc::clone(&self.provider_registry),
-            default_provider: Arc::clone(&self.default_provider),
-            tool_registry: Arc::clone(&self.tool_registry),
-            agents_config: self.agents_config.clone(),
-            on_event: self.on_event.clone(),
-            session_deps: self.session_deps.clone(),
-            task_store: Arc::clone(&self.task_store),
-            on_background_complete: self.on_background_complete.clone(),
-        }
+        self.clone()
+    }
+
+    /// The store shared with `spawn_status` and friends.
+    #[must_use]
+    pub fn task_store(&self) -> &Arc<SpawnTaskStore> {
+        &self.task_store
     }
 
     /// Apply reasoning_effort from the agent preset to the provider, if set.
@@ -526,337 +525,36 @@ impl AgentTool for SpawnAgentTool {
     }
 
     async fn execute(&self, params: serde_json::Value) -> anyhow::Result<serde_json::Value> {
-        let task = str_param(&params, "task")
-            .ok_or_else(|| Error::message("missing required parameter: task"))?;
-        let context = str_param(&params, "context").unwrap_or("");
-        let (preset_name, preset) = self.resolve_preset(&params).await?;
-        let config = antre_config::discover_and_load();
-        let runtime_limits =
-            AgentRuntimeLimits::resolve_for_spawned_agent(&config.tools, preset.as_ref());
-        let explicit_model = str_param(&params, "model").map(String::from);
-        let model_id = explicit_model
-            .clone()
-            .or_else(|| preset.as_ref().and_then(|p| p.model.clone()));
-
-        let explicit_allow_tools = string_array_param(&params, "allow_tools")?;
-        let allow_tools = if explicit_allow_tools.is_empty() {
-            preset
-                .as_ref()
-                .map(|p| p.tools.allow.clone())
-                .unwrap_or_default()
-        } else {
-            explicit_allow_tools
-        };
-
-        let explicit_deny_tools = string_array_param(&params, "deny_tools")?;
-        let deny_tools = if explicit_deny_tools.is_empty() {
-            preset
-                .as_ref()
-                .map(|p| p.tools.deny.clone())
-                .unwrap_or_default()
-        } else {
-            explicit_deny_tools
-        };
-
-        let delegate_only = bool_param(
-            &params,
-            "delegate_only",
-            preset.as_ref().map(|p| p.delegate_only).unwrap_or(false),
-        );
         let nonblocking = bool_param(&params, "nonblocking", false);
-        let mut tool_controls = preset
-            .as_ref()
-            .map(|p| p.tool_controls.clone())
-            .unwrap_or_default();
-        if params.get("active_tools").is_some() {
-            tool_controls.active_tools = Some(string_array_param(&params, "active_tools")?);
-        }
-        if let Some(value) = params.get("tool_choice") {
-            tool_controls.tool_choice = Some(
-                serde_json::from_value(value.clone())
-                    .map_err(|e| Error::message(format!("invalid tool_choice parameter: {e}")))?,
-            );
-        }
-
-        // Check nesting depth.
-        let depth = u64_param(&params, SPAWN_DEPTH_KEY, 0);
-        if depth >= MAX_SPAWN_DEPTH {
-            return Err(Error::message(format!(
-                "maximum sub-agent nesting depth ({MAX_SPAWN_DEPTH}) exceeded"
-            ))
-            .into());
-        }
-
-        // Resolve provider (and apply reasoning_effort from preset if set).
-        let provider = if let Some(id) = model_id {
-            let reg = self.provider_registry.read().await;
-            let base_provider = reg
-                .get(&id)
-                .ok_or_else(|| Error::message(format!("unknown model: {id}")))?;
-            Self::maybe_apply_reasoning_effort(base_provider, preset.as_ref())
-        } else {
-            let base = Arc::clone(&self.default_provider);
-            Self::maybe_apply_reasoning_effort(base, preset.as_ref())
-        };
-
-        // Capture model ID before provider is moved into the sub-agent loop.
-        let model_id = provider.id().to_string();
-
-        info!(
-            task = %task,
-            depth = depth,
-            model = %model_id,
-            preset = ?preset_name,
-            timeout_secs = runtime_limits.timeout_secs,
-            timeout_source = runtime_limits.timeout_source.as_str(),
-            max_iterations = runtime_limits.max_iterations,
-            max_iterations_source = runtime_limits.max_iterations_source.as_str(),
-            "spawning sub-agent"
-        );
-
-        self.emit(RunnerEvent::SubAgentStart {
-            task: task.to_string(),
-            model: model_id.clone(),
-            depth,
-        });
-
-        // Build filtered tool registry from policy knobs.
-        let mut sub_tools = self.build_sub_tools(&allow_tools, &deny_tools, delegate_only);
-
-        // Apply session access policy if the preset configures one.
-        if let Some(ref p) = preset
-            && let Some(ref session_config) = p.sessions
-            && let Some(ref deps) = self.session_deps
-        {
-            let policy = SessionAccessPolicy::from(session_config);
-            sub_tools.replace(Box::new(
-                SessionsListTool::new(Arc::clone(&deps.session_metadata))
-                    .with_policy(policy.clone()),
-            ));
-            sub_tools.replace(Box::new(
-                SessionsHistoryTool::new(
-                    Arc::clone(&deps.session_store),
-                    Arc::clone(&deps.session_metadata),
-                )
-                .with_policy(policy.clone()),
-            ));
-            sub_tools.replace(Box::new(
-                SessionsSearchTool::new(
-                    Arc::clone(&deps.session_store),
-                    Arc::clone(&deps.session_metadata),
-                )
-                .with_policy(policy.clone()),
-            ));
-            sub_tools.replace(Box::new(
-                SessionsSendTool::new(
-                    Arc::clone(&deps.session_metadata),
-                    Arc::clone(&deps.send_to_session),
-                )
-                .with_policy(policy),
-            ));
-        }
-
-        // Build system prompt with identity injection and memory.
-        let system_prompt =
-            build_sub_agent_prompt(task, context, preset.as_ref(), preset_name.as_deref());
-
-        // Build tool context with incremented depth and propagated session key.
-        let session_key = params
-            .get("_session_key")
-            .and_then(serde_json::Value::as_str)
-            .map(String::from);
-        let mut tool_context = serde_json::json!({
-            SPAWN_DEPTH_KEY: depth + 1,
-        });
-        if let Some(ref key) = session_key {
-            tool_context["_session_key"] = serde_json::Value::String(key.clone());
-        }
-        if let Some(active_tools) = tool_controls.active_tools {
-            tool_context["active_tools"] = serde_json::json!(active_tools);
-        }
-        if let Some(tool_choice) = tool_controls.tool_choice {
-            tool_context["tool_choice"] = serde_json::to_value(tool_choice)?;
-        }
+        let prepared = self.prepare(&params).await?;
 
         if nonblocking {
             #[cfg(feature = "metrics")]
             {
-                use antre_metrics::{counter, gauge, labels, spawn as spawn_metrics};
+                use antre_metrics::{counter, labels, spawn as spawn_metrics};
                 counter!(spawn_metrics::SPAWNED_TOTAL, labels::MODE => "nonblocking").increment(1);
-                gauge!(spawn_metrics::TASKS_IN_FLIGHT).increment(1.0);
             }
-
             let (abort_handle, abort_registration) = futures::future::AbortHandle::new_pair();
-            let parent_session = session_key.clone();
-            let on_background_complete = self.on_background_complete.clone();
             let task_entry = self
                 .task_store
-                .insert_running(
-                    task.to_string(),
-                    session_key,
-                    model_id.clone(),
-                    preset_name.clone(),
+                .insert_running_with_spec(
+                    prepared.task.clone(),
+                    prepared.session_key.clone(),
+                    prepared.model_id.clone(),
+                    prepared.preset_name.clone(),
+                    Some(params.clone()),
                     abort_handle,
                 )
                 .await;
-            let task_id = task_entry.id.clone();
-            let store = Arc::clone(&self.task_store);
-            let on_event = self.on_event.clone();
-            let task_for_run = task.to_string();
-            let model_for_run = model_id.clone();
-            let preset_for_log = preset_name.clone();
-            tokio::spawn(async move {
-                let result = Abortable::new(
-                    std::panic::AssertUnwindSafe(run_spawned_agent(
-                        provider,
-                        sub_tools,
-                        system_prompt,
-                        task_for_run.clone(),
-                        tool_context,
-                        runtime_limits,
-                    ))
-                    .catch_unwind(),
-                    abort_registration,
-                )
-                .await;
-
-                let result = match result {
-                    Ok(result) => result,
-                    Err(_aborted) => {
-                        store
-                            .complete(&task_id, SpawnTaskUpdate {
-                                text: None,
-                                iterations: 0,
-                                tool_calls_made: 0,
-                                error: Some("cancelled by caller".to_string()),
-                            })
-                            .await;
-
-                        #[cfg(feature = "metrics")]
-                        {
-                            use antre_metrics::{counter, gauge, labels, spawn as spawn_metrics};
-                            counter!(
-                                spawn_metrics::COMPLETED_TOTAL,
-                                labels::STATUS => "cancelled"
-                            )
-                            .increment(1);
-                            gauge!(spawn_metrics::TASKS_IN_FLIGHT).decrement(1.0);
-                        }
-
-                        if let Some(cb) = on_event {
-                            cb(RunnerEvent::SubAgentEnd {
-                                task: task_for_run,
-                                model: model_for_run,
-                                depth,
-                                iterations: 0,
-                                tool_calls_made: 0,
-                            });
-                        }
-                        return;
-                    },
-                };
-
-                let (update, iterations, tool_calls_made) = match result {
-                    Ok(Ok(result)) => {
-                        let iterations = result.iterations;
-                        let tool_calls_made = result.tool_calls_made;
-                        (
-                            SpawnTaskUpdate {
-                                text: Some(result.text),
-                                iterations,
-                                tool_calls_made,
-                                error: None,
-                            },
-                            iterations,
-                            tool_calls_made,
-                        )
-                    },
-                    Ok(Err(err)) => (
-                        SpawnTaskUpdate {
-                            text: None,
-                            iterations: 0,
-                            tool_calls_made: 0,
-                            error: Some(err.to_string()),
-                        },
-                        0,
-                        0,
-                    ),
-                    Err(_panic) => {
-                        tracing::error!(
-                            task_id = %task_id,
-                            task = %task_for_run,
-                            "nonblocking sub-agent panicked"
-                        );
-                        (
-                            SpawnTaskUpdate {
-                                text: None,
-                                iterations: 0,
-                                tool_calls_made: 0,
-                                error: Some("sub-agent panicked".to_string()),
-                            },
-                            0,
-                            0,
-                        )
-                    },
-                };
-
-                let status_label = if update.error.is_some() {
-                    "failed"
-                } else {
-                    "completed"
-                };
-
-                store.complete(&task_id, update).await;
-                if let (Some(callback), Some(session_key)) =
-                    (on_background_complete, parent_session)
-                {
-                    callback(BackgroundCompletion {
-                        task_id: task_id.clone(),
-                        session_key,
-                    });
-                }
-
-                info!(
-                    task_id = %task_id,
-                    task = %task_for_run,
-                    model = %model_for_run,
-                    depth = depth,
-                    iterations = iterations,
-                    tool_calls = tool_calls_made,
-                    preset = ?preset_for_log,
-                    status = status_label,
-                    "nonblocking sub-agent finished"
-                );
-
-                #[cfg(feature = "metrics")]
-                {
-                    use antre_metrics::{counter, gauge, labels, spawn as spawn_metrics};
-                    counter!(
-                        spawn_metrics::COMPLETED_TOTAL,
-                        labels::STATUS => status_label.to_string()
-                    )
-                    .increment(1);
-                    gauge!(spawn_metrics::TASKS_IN_FLIGHT).decrement(1.0);
-                }
-
-                if let Some(cb) = on_event {
-                    cb(RunnerEvent::SubAgentEnd {
-                        task: task_for_run,
-                        model: model_for_run,
-                        depth,
-                        iterations,
-                        tool_calls_made,
-                    });
-                }
-            });
-
-            return Ok(serde_json::json!({
+            let reply = serde_json::json!({
                 "task_id": task_entry.id,
                 "status": "running",
                 "started_at": task_entry.started_at,
-                "model": model_id,
-                "preset": preset_name,
-            }));
+                "model": prepared.model_id,
+                "preset": prepared.preset_name,
+            });
+            self.launch_background(prepared, task_entry, abort_registration, None);
+            return Ok(reply);
         }
 
         #[cfg(feature = "metrics")]
@@ -865,23 +563,35 @@ impl AgentTool for SpawnAgentTool {
             counter!(spawn_metrics::SPAWNED_TOTAL, labels::MODE => "blocking").increment(1);
         }
 
+        let PreparedSpawn {
+            task,
+            depth,
+            model_id,
+            preset_name,
+            provider,
+            sub_tools,
+            system_prompt,
+            tool_context,
+            runtime_limits,
+            ..
+        } = prepared;
         let result = run_spawned_agent(
             provider,
             sub_tools,
             system_prompt,
-            task.to_string(),
+            task.clone(),
             tool_context,
             runtime_limits,
+            None,
         )
         .await;
 
-        // Emit SubAgentEnd regardless of success/failure.
         let (iterations, tool_calls_made) = match &result {
             Ok(r) => (r.iterations, r.tool_calls_made),
             Err(_) => (0, 0),
         };
         self.emit(RunnerEvent::SubAgentEnd {
-            task: task.to_string(),
+            task: task.clone(),
             model: model_id.clone(),
             depth,
             iterations,
@@ -924,22 +634,200 @@ impl AgentTool for SpawnAgentTool {
     }
 }
 
-#[tracing::instrument(skip(provider, sub_tools, system_prompt, tool_context, runtime_limits), fields(task_len = task.len()))]
-async fn run_spawned_agent(
+/// Everything needed to run a sub-agent, resolved from `spawn_agent`
+/// parameters. Resuming a task after a restart resolves it again from the
+/// stored parameters, so presets and models follow the current config.
+pub(crate) struct PreparedSpawn {
+    pub(crate) task: String,
+    pub(crate) session_key: Option<String>,
+    pub(crate) depth: u64,
+    pub(crate) model_id: String,
+    pub(crate) preset_name: Option<String>,
+    pub(crate) provider: Arc<dyn LlmProvider>,
+    pub(crate) sub_tools: ToolRegistry,
+    pub(crate) system_prompt: String,
+    pub(crate) tool_context: serde_json::Value,
+    pub(crate) runtime_limits: AgentRuntimeLimits,
+}
+
+impl SpawnAgentTool {
+    pub(crate) async fn prepare(&self, params: &serde_json::Value) -> crate::Result<PreparedSpawn> {
+        let task = str_param(params, "task")
+            .ok_or_else(|| Error::message("missing required parameter: task"))?;
+        let context = str_param(params, "context").unwrap_or("");
+        let (preset_name, preset) = self.resolve_preset(params).await?;
+        let config = antre_config::discover_and_load();
+        let runtime_limits =
+            AgentRuntimeLimits::resolve_for_spawned_agent(&config.tools, preset.as_ref());
+        let model_id = str_param(params, "model")
+            .map(String::from)
+            .or_else(|| preset.as_ref().and_then(|p| p.model.clone()));
+
+        let explicit_allow_tools = string_array_param(params, "allow_tools")?;
+        let allow_tools = if explicit_allow_tools.is_empty() {
+            preset
+                .as_ref()
+                .map(|p| p.tools.allow.clone())
+                .unwrap_or_default()
+        } else {
+            explicit_allow_tools
+        };
+
+        let explicit_deny_tools = string_array_param(params, "deny_tools")?;
+        let deny_tools = if explicit_deny_tools.is_empty() {
+            preset
+                .as_ref()
+                .map(|p| p.tools.deny.clone())
+                .unwrap_or_default()
+        } else {
+            explicit_deny_tools
+        };
+
+        let delegate_only = bool_param(
+            params,
+            "delegate_only",
+            preset.as_ref().map(|p| p.delegate_only).unwrap_or(false),
+        );
+        let mut tool_controls = preset
+            .as_ref()
+            .map(|p| p.tool_controls.clone())
+            .unwrap_or_default();
+        if params.get("active_tools").is_some() {
+            tool_controls.active_tools = Some(string_array_param(params, "active_tools")?);
+        }
+        if let Some(value) = params.get("tool_choice") {
+            tool_controls.tool_choice = Some(
+                serde_json::from_value(value.clone())
+                    .map_err(|e| Error::message(format!("invalid tool_choice parameter: {e}")))?,
+            );
+        }
+
+        let depth = u64_param(params, SPAWN_DEPTH_KEY, 0);
+        if depth >= MAX_SPAWN_DEPTH {
+            return Err(Error::message(format!(
+                "maximum sub-agent nesting depth ({MAX_SPAWN_DEPTH}) exceeded"
+            )));
+        }
+
+        let provider = if let Some(id) = model_id {
+            let reg = self.provider_registry.read().await;
+            let base_provider = reg
+                .get(&id)
+                .ok_or_else(|| Error::message(format!("unknown model: {id}")))?;
+            Self::maybe_apply_reasoning_effort(base_provider, preset.as_ref())
+        } else {
+            let base = Arc::clone(&self.default_provider);
+            Self::maybe_apply_reasoning_effort(base, preset.as_ref())
+        };
+        let model_id = provider.id().to_string();
+
+        info!(
+            task = %task,
+            depth = depth,
+            model = %model_id,
+            preset = ?preset_name,
+            timeout_secs = runtime_limits.timeout_secs,
+            timeout_source = runtime_limits.timeout_source.as_str(),
+            max_iterations = runtime_limits.max_iterations,
+            max_iterations_source = runtime_limits.max_iterations_source.as_str(),
+            "spawning sub-agent"
+        );
+
+        self.emit(RunnerEvent::SubAgentStart {
+            task: task.to_string(),
+            model: model_id.clone(),
+            depth,
+        });
+
+        let mut sub_tools = self.build_sub_tools(&allow_tools, &deny_tools, delegate_only);
+
+        if let Some(ref p) = preset
+            && let Some(ref session_config) = p.sessions
+            && let Some(ref deps) = self.session_deps
+        {
+            let policy = SessionAccessPolicy::from(session_config);
+            sub_tools.replace(Box::new(
+                SessionsListTool::new(Arc::clone(&deps.session_metadata))
+                    .with_policy(policy.clone()),
+            ));
+            sub_tools.replace(Box::new(
+                SessionsHistoryTool::new(
+                    Arc::clone(&deps.session_store),
+                    Arc::clone(&deps.session_metadata),
+                )
+                .with_policy(policy.clone()),
+            ));
+            sub_tools.replace(Box::new(
+                SessionsSearchTool::new(
+                    Arc::clone(&deps.session_store),
+                    Arc::clone(&deps.session_metadata),
+                )
+                .with_policy(policy.clone()),
+            ));
+            sub_tools.replace(Box::new(
+                SessionsSendTool::new(
+                    Arc::clone(&deps.session_metadata),
+                    Arc::clone(&deps.send_to_session),
+                )
+                .with_policy(policy),
+            ));
+        }
+
+        let system_prompt =
+            build_sub_agent_prompt(task, context, preset.as_ref(), preset_name.as_deref());
+
+        // The parent's session key travels with every tool call, so the
+        // sub-agent runs under the parent's sandbox, approval and auto-mode
+        // settings, including after a restart.
+        let session_key = params
+            .get("_session_key")
+            .and_then(serde_json::Value::as_str)
+            .map(String::from);
+        let mut tool_context = serde_json::json!({
+            SPAWN_DEPTH_KEY: depth + 1,
+        });
+        if let Some(ref key) = session_key {
+            tool_context["_session_key"] = serde_json::Value::String(key.clone());
+        }
+        if let Some(active_tools) = tool_controls.active_tools {
+            tool_context["active_tools"] = serde_json::json!(active_tools);
+        }
+        if let Some(tool_choice) = tool_controls.tool_choice {
+            tool_context["tool_choice"] = serde_json::to_value(tool_choice)?;
+        }
+
+        Ok(PreparedSpawn {
+            task: task.to_string(),
+            session_key,
+            depth,
+            model_id,
+            preset_name,
+            provider,
+            sub_tools,
+            system_prompt,
+            tool_context,
+            runtime_limits,
+        })
+    }
+}
+
+#[tracing::instrument(skip(provider, sub_tools, system_prompt, tool_context, runtime_limits, on_event), fields(task_len = user_text.len()))]
+pub(crate) async fn run_spawned_agent(
     provider: Arc<dyn LlmProvider>,
     sub_tools: ToolRegistry,
     system_prompt: String,
-    task: String,
+    user_text: String,
     tool_context: serde_json::Value,
     runtime_limits: AgentRuntimeLimits,
+    on_event: Option<antre_agents::runner::OnEvent>,
 ) -> Result<antre_agents::runner::AgentRunResult, AgentRunError> {
-    let user_content = antre_agents::UserContent::text(&task);
+    let user_content = antre_agents::UserContent::text(&user_text);
     let agent_future = run_agent_loop_with_context_and_limits(
         provider,
         &sub_tools,
         &system_prompt,
         &user_content,
-        None,
+        on_event.as_ref(),
         None,
         Some(tool_context),
         None,

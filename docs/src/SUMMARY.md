@@ -66,6 +66,7 @@
 - [Slash Commands](commands.md)
 - [Modes](modes.md)
 - [Session Branching](session-branching.md)
+- [Durable Delegation](delegation.md)
 - [Checkpoints](checkpoints.md)
 - [Compaction](compaction.md)
 - [Filesystem Tools](tools-fs.md)

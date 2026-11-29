@@ -1,0 +1,67 @@
+const { expect, test } = require("../base-test");
+const { expectRpcOk, navigateAndWait, sendRpcFromPage, waitForWsConnected } = require("../helpers");
+
+function task(overrides) {
+	return {
+		task_id: "e2e-task-1",
+		session_key: "main",
+		status: "running",
+		task: "Summarize the build logs",
+		model: "mock::model",
+		preset: null,
+		started_at: "2026-11-29T10:00:00Z",
+		finished_at: null,
+		elapsed_secs: 3,
+		iterations: 1,
+		tool_calls_made: 0,
+		error: null,
+		attempts: 2,
+		resumable: true,
+		delivered: false,
+		...overrides,
+	};
+}
+
+async function emitTaskUpdate(page, payload) {
+	await page.evaluate(async (taskPayload) => {
+		const events = await import("/assets/js/events.js");
+		for (const handler of events.eventListeners["delegation.updated"] || []) handler({ task: taskPayload });
+	}, payload);
+}
+
+test.describe("Background tasks", () => {
+	test("delegation RPCs list persisted tasks and reject unknown ids", async ({ page }) => {
+		await navigateAndWait(page, "/chats/main");
+		await waitForWsConnected(page);
+		const listed = await expectRpcOk(page, "delegation.list", { sessionKey: "main" });
+		expect(listed.payload.persistent).toBe(true);
+		expect(Array.isArray(listed.payload.tasks)).toBe(true);
+		const missing = await sendRpcFromPage(page, "delegation.get", { id: "no-such-task" });
+		expect(missing.ok).toBe(false);
+		expect(missing.error.serverMessage).toContain("task not found");
+		await expect(page.getByTestId("delegation-tray")).toHaveCount(0);
+	});
+
+	test("the tray follows task updates for the open session", async ({ page }) => {
+		const pageErrors = await navigateAndWait(page, "/chats/main");
+		await waitForWsConnected(page);
+		await emitTaskUpdate(page, task({ session_key: "another-session" }));
+		await expect(page.getByTestId("delegation-tray")).toHaveCount(0);
+
+		await emitTaskUpdate(page, task({}));
+		const summary = page.getByRole("button", { name: "1 background task, 1 running", exact: true });
+		await expect(summary).toBeVisible();
+		await summary.click();
+		const row = page.locator('[data-task-id="e2e-task-1"]');
+		await expect(row.getByText("Summarize the build logs", { exact: true })).toBeVisible();
+		await expect(row.getByText("attempt 2", { exact: true })).toBeVisible();
+		await expect(row.getByRole("button", { name: "Cancel", exact: true })).toBeVisible();
+
+		await emitTaskUpdate(page, task({ status: "failed", error: "interrupted by a restart" }));
+		await expect(page.getByRole("button", { name: "1 background task", exact: true })).toBeVisible();
+		await expect(row.getByText("Failed", { exact: true })).toBeVisible();
+		await expect(row.getByRole("button", { name: "Cancel", exact: true })).toHaveCount(0);
+		await expect(row.getByRole("button", { name: "Run again", exact: true })).toBeVisible();
+		expect(pageErrors).toEqual([]);
+	});
+});

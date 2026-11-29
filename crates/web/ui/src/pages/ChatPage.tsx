@@ -59,6 +59,7 @@ import { FileMentionMenu, mentionHandleInput, mentionHandleKeydown, resetMention
 import { mountPermissionModePicker } from "./chat/PermissionModePicker";
 import { QueueTray } from "./chat/QueueTray";
 import { editPickerOpen, fetchRewindPoints } from "./chat/rewind";
+import { SessionWork } from "./chat/SessionWork";
 // ── Sub-module imports ──────────────────────────────────────
 import {
 	setSendChatFn,
@@ -641,6 +642,8 @@ function mountApprovalControls(): void {
 	if (rewindMount) render(<EditDialog />, rewindMount);
 	const queueMount = S.$("queuedMessages");
 	if (queueMount) render(<QueueTray host={queueMount} />, queueMount);
+	const workMount = S.$("sessionWorkMount");
+	if (workMount) render(<SessionWork />, workMount);
 	const inputLine = S.chatInput?.parentElement;
 	if (inputLine) {
 		inputLine.classList.add("relative");
@@ -662,6 +665,7 @@ function unmountApprovalControls(): void {
 		"approvalsBadgeMount",
 		"rewindDialogMount",
 		"queuedMessages",
+		"sessionWorkMount",
 		"fileMentionMount",
 	]) {
 		const mount = S.$(id);
@@ -947,7 +951,7 @@ const chatPageHTML =
 	'<div id="debugModal" class="provider-modal-backdrop hidden"><div class="provider-modal" style="width:min(980px,96vw);max-width:96vw;max-height:88vh;"><div class="provider-modal-header"><div class="provider-item-name">Debug context</div><button id="debugModalCloseBtn" type="button" class="provider-btn provider-btn-secondary provider-btn-sm">Close</button></div><div class="provider-modal-body" style="padding:0;overflow:hidden;"><div id="debugPanel" class="px-4 py-3 overflow-y-auto" style="max-height:72vh;"></div></div></div></div>' +
 	'<div id="fullContextModal" class="provider-modal-backdrop hidden"><div class="provider-modal" style="width:min(1080px,96vw);max-width:96vw;max-height:88vh;"><div class="provider-modal-header"><div class="provider-item-name">Full context</div><button id="fullContextModalCloseBtn" type="button" class="provider-btn provider-btn-secondary provider-btn-sm">Close</button></div><div class="provider-modal-body" style="padding:0;overflow:hidden;"><div id="fullContextPanel" class="px-4 py-3 overflow-y-auto" style="max-height:72vh;"></div></div></div></div>' +
 	'<div class="p-4 flex flex-col gap-2" id="messages" role="log" aria-label="Chat messages" style="grid-row:3;overflow-y:auto;min-height:0;min-width:0"></div>' +
-	'<div id="approvalDockMount" style="grid-row:4;"></div>' +
+	'<div style="grid-row:4;"><div id="sessionWorkMount" class="session-work"></div><div id="approvalDockMount"></div></div>' +
 	'<div id="rewindDialogMount"></div>' +
 	'<div id="queuedMessages" class="queued-tray hidden" style="grid-row:5;"></div>' +
 	'<div class="chat-input-row bg-ground" style="grid-row:6;"><div id="chatComposer" class="chat-composer"><div id="canvasChipsMount"></div><div class="chat-composer-input-line"><span id="chatCommandPrompt" class="chat-command-prompt chat-command-prompt-hidden" title="Command prompt symbol" aria-hidden="true">$</span><textarea id="chatInput" placeholder="Type a message..." rows="1" enterkeyhint="send" class="chat-composer-textarea"></textarea></div><div class="chat-composer-footer"><div class="chat-composer-tools"><div id="modelCombo" class="model-combo"><button id="modelComboBtn" class="model-combo-btn" type="button"><span id="modelComboLabel">loading\u2026</span><span class="icon icon-sm icon-chevron-down model-combo-chevron"></span></button><div id="modelDropdown" class="model-dropdown hidden"><input id="modelSearchInput" type="text" placeholder="Search models\u2026" class="model-search-input" autocomplete="off" /><div id="modelDropdownList" class="model-dropdown-list"></div></div></div><div id="reasoningCombo" class="model-combo hidden"><button id="reasoningComboBtn" class="model-combo-btn" type="button" title="Reasoning effort"><span class="icon icon-sm icon-brain" style="flex-shrink:0;"></span><span id="reasoningComboLabel">Off</span><span class="icon icon-sm icon-chevron-down model-combo-chevron"></span></button><div id="reasoningDropdown" class="model-dropdown hidden"><div id="reasoningDropdownList" class="model-dropdown-list"></div></div></div></div><div id="tokenBar" class="token-bar"></div><div class="chat-composer-actions"><input id="attachInput" class="hidden" type="file" accept="image/png,image/jpeg,image/gif,image/webp" multiple /><button id="attachBtn" type="button" title="Attach images" class="chat-composer-icon-btn"><span class="icon icon-lg icon-paperclip"></span></button><button id="micBtn" disabled title="Click to start recording" class="mic-btn chat-composer-icon-btn"><span class="icon icon-lg icon-microphone"></span></button><button id="vadBtn" disabled title="Conversation mode (VAD)" class="vad-btn chat-composer-icon-btn"><span class="icon icon-lg icon-waveform"></span></button><button id="sendBtn" disabled aria-label="Send" title="Send" class="chat-composer-send-btn"><span class="icon icon-lg icon-arrow-up"></span></button></div></div></div></div></div>' +

@@ -392,6 +392,19 @@ loopback_http = true                # Plain HTTP on loopback binds: http://local
 # consolidate = false                # Ask the learning model to propose merges
 
 # ══════════════════════════════════════════════════════════════════════════════
+# DELEGATION
+# ══════════════════════════════════════════════════════════════════════════════
+# Background sub-agents (spawn_agent with nonblocking) are kept in the database:
+# a restart resumes them, and their result reaches the parent session even if
+# it was idle. See docs: delegation.md.
+#
+# [delegation]
+# persist = true                     # Keep tasks and transcripts across restarts
+# resume_on_restart = true           # Run interrupted tasks again after a restart
+# max_attempts = 3                   # Runs per task, counting the first
+# keep_finished_days = 7             # Finished tasks stay listed this long
+
+# ══════════════════════════════════════════════════════════════════════════════
 # CHAT SETTINGS
 # ══════════════════════════════════════════════════════════════════════════════
 

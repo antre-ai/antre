@@ -89,6 +89,48 @@ async fn prepare_chat_send_params(ctx: &MethodContext) -> serde_json::Value {
 }
 
 pub(super) fn register(reg: &mut MethodRegistry) {
+    // Delegation
+    reg.register(
+        "delegation.list",
+        Box::new(|ctx| {
+            Box::pin(async move {
+                crate::delegation::list(&ctx.params)
+                    .await
+                    .map_err(|error| ErrorShape::new(error_codes::INVALID_REQUEST, error))
+            })
+        }),
+    );
+    reg.register(
+        "delegation.get",
+        Box::new(|ctx| {
+            Box::pin(async move {
+                crate::delegation::get(&ctx.params)
+                    .await
+                    .map_err(|error| ErrorShape::new(error_codes::INVALID_REQUEST, error))
+            })
+        }),
+    );
+    reg.register(
+        "delegation.cancel",
+        Box::new(|ctx| {
+            Box::pin(async move {
+                crate::delegation::cancel(&ctx.params)
+                    .await
+                    .map_err(|error| ErrorShape::new(error_codes::INVALID_REQUEST, error))
+            })
+        }),
+    );
+    reg.register(
+        "delegation.rerun",
+        Box::new(|ctx| {
+            Box::pin(async move {
+                crate::delegation::rerun(&ctx.params)
+                    .await
+                    .map_err(|error| ErrorShape::new(error_codes::INVALID_REQUEST, error))
+            })
+        }),
+    );
+
     // Config
     reg.register(
         "config.reload",

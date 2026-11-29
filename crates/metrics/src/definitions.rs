@@ -623,6 +623,8 @@ pub mod spawn {
     pub const TASKS_IN_FLIGHT: &str = "antre_spawn_agents_tasks_in_flight";
     /// Expired tasks cleaned up from the store
     pub const TASKS_EXPIRED_TOTAL: &str = "antre_spawn_agents_tasks_expired_total";
+    /// Background tasks run again after a restart or on request
+    pub const RESUMED_TOTAL: &str = "antre_spawn_agents_resumed_total";
 }
 
 /// Outbound channel delivery metrics

@@ -5,6 +5,7 @@
 //! each session key. Legacy files are copied lazily when their key is accessed.
 
 pub mod compaction;
+pub mod delegation;
 pub mod error;
 pub mod key;
 pub mod metadata;
