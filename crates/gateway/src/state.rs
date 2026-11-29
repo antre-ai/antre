@@ -509,6 +509,9 @@ pub struct GatewayState {
     /// Sender for queueing delivery IDs to the webhook worker.
     pub webhook_worker_tx: std::sync::OnceLock<mpsc::Sender<i64>>,
 
+    /// Terminal output and agent browsers shown by the panes next to the chat.
+    pub side_panes: crate::side_panes::SidePanes,
+
     // ── Skill usage telemetry ─────────────────────────────────────────────
     /// Late-bound skill usage store for per-skill read/write telemetry.
     pub skill_usage_store: std::sync::OnceLock<antre_skills::usage::SkillUsageStore>,
@@ -670,6 +673,7 @@ impl GatewayState {
             webhook_rate_limiter: antre_webhooks::rate_limit::WebhookRateLimiter::default(),
             webhook_worker_tx: std::sync::OnceLock::new(),
             skill_usage_store: std::sync::OnceLock::new(),
+            side_panes: crate::side_panes::SidePanes::default(),
             chat_override: std::sync::RwLock::new(None),
             tts_phrase_counter: AtomicUsize::new(0),
             node_count: Arc::new(AtomicUsize::new(0)),

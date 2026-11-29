@@ -986,6 +986,7 @@ dependencies = [
  "serial_test",
  "sha2 0.11.2",
  "shell-words",
+ "similar 3.2.1",
  "sqlx",
  "sysinfo",
  "tar",
@@ -2119,12 +2120,14 @@ name = "antre-web"
 version = "0.1.0"
 dependencies = [
  "antre-auth",
+ "antre-browser",
  "antre-channels",
  "antre-config",
  "antre-cron",
  "antre-gateway",
  "antre-httpd",
  "antre-media",
+ "antre-protocol",
  "antre-skills",
  "antre-tools",
  "askama",

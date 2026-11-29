@@ -545,6 +545,7 @@ mod modes;
 #[cfg(feature = "mods")]
 mod mods;
 mod sessions;
+mod side_panes;
 mod system;
 #[cfg(feature = "voice")]
 mod voice_personas;
@@ -559,6 +560,7 @@ pub(super) fn register(reg: &mut MethodRegistry) {
     #[cfg(feature = "mods")]
     mods::register(reg);
     sessions::register(reg);
+    side_panes::register(reg);
     channels::register(reg);
     #[cfg(feature = "connectors")]
     connectors::register(reg);

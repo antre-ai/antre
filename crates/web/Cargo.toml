@@ -6,12 +6,14 @@ version.workspace    = true
 
 [dependencies]
 antre-auth     = { workspace = true }
+antre-browser  = { workspace = true }
 antre-channels = { workspace = true }
 antre-config   = { workspace = true }
 antre-cron     = { workspace = true }
 antre-gateway  = { workspace = true }
 antre-httpd    = { workspace = true }
 antre-media    = { workspace = true }
+antre-protocol = { workspace = true }
 antre-skills   = { workspace = true }
 antre-tools    = { workspace = true }
 askama         = { workspace = true }

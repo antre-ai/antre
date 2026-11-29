@@ -36,6 +36,10 @@ const NODE_METHODS: &[&str] = &["node.invoke.result", "node.event", "skills.bins
 
 const READ_METHODS: &[&str] = &[
     "health",
+    "workspace.list",
+    "workspace.read",
+    "changes.list",
+    "changes.diff",
     "logs.tail",
     "logs.list",
     "logs.status",

@@ -77,6 +77,7 @@ pub mod session;
 mod session_revocation;
 pub mod session_types;
 pub mod share_store;
+pub mod side_panes;
 pub mod state;
 #[cfg(feature = "tailscale")]
 pub mod tailscale;

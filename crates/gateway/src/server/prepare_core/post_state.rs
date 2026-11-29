@@ -815,8 +815,14 @@ pub(super) async fn complete_startup(
             } else {
                 t
             };
+            let _ = state.side_panes.browsers.set(t.agent_browsers());
             tool_registry.register(Box::new(t));
         }
+        tool_registry.register(Box::new(
+            crate::side_panes::terminal_log::TerminalReadTool::new(Arc::clone(
+                &state.side_panes.terminal_logs,
+            )),
+        ));
 
         #[cfg(feature = "caldav")]
         {
