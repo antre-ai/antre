@@ -175,6 +175,9 @@ pub(in crate::channel_events) async fn dispatch_command(
         "fast" => quick_actions::handle_fast(state, session_metadata, &session_key, args).await,
         "insights" => quick_actions::handle_insights(state, args).await,
         "steer" => quick_actions::handle_steer(state, &session_key, args).await,
+        "goal" => crate::goals::run_command(state, &session_key, args)
+            .await
+            .map_err(ChannelError::invalid_input),
         "queue" => {
             quick_actions::handle_queue(state, &session_key, &reply_to, sender_id, args).await
         },
@@ -221,6 +224,7 @@ mod tests {
             "fast",
             "insights",
             "steer",
+            "goal",
             "queue",
         ];
 

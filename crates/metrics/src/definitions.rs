@@ -627,6 +627,18 @@ pub mod spawn {
     pub const RESUMED_TOTAL: &str = "antre_spawn_agents_resumed_total";
 }
 
+/// Session goal metrics (`/goal`)
+pub mod goals {
+    /// Goals set on a session
+    pub const STARTED_TOTAL: &str = "antre_goals_started_total";
+    /// Goals that ended (label: status=done|blocked|stopped|budget_exhausted)
+    pub const FINISHED_TOTAL: &str = "antre_goals_finished_total";
+    /// Turns run to pursue a goal
+    pub const TURNS_TOTAL: &str = "antre_goals_turns_total";
+    /// Progress checks after a goal turn (label: verdict=done|continue|blocked|error)
+    pub const CHECKS_TOTAL: &str = "antre_goals_checks_total";
+}
+
 /// Outbound channel delivery metrics
 pub mod delivery {
     /// Deliveries persisted to the outbox (label: kind)

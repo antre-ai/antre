@@ -392,7 +392,7 @@ loopback_http = true                # Plain HTTP on loopback binds: http://local
 # consolidate = false                # Ask the learning model to propose merges
 
 # ══════════════════════════════════════════════════════════════════════════════
-# DELEGATION
+# DELEGATION AND GOALS
 # ══════════════════════════════════════════════════════════════════════════════
 # Background sub-agents (spawn_agent with nonblocking) are kept in the database:
 # a restart resumes them, and their result reaches the parent session even if
@@ -403,6 +403,18 @@ loopback_http = true                # Plain HTTP on loopback binds: http://local
 # resume_on_restart = true           # Run interrupted tasks again after a restart
 # max_attempts = 3                   # Runs per task, counting the first
 # keep_finished_days = 7             # Finished tasks stay listed this long
+#
+# /goal sets a goal the agent keeps working toward, turn after turn, until a
+# check says it is met or blocked, you stop it, or the turn budget runs out.
+# See docs: goals.md.
+#
+# [goals]
+# enabled = true
+# default_max_turns = 20             # Budget when /goal does not give one
+# max_turns_limit = 200              # Highest budget a goal may ask for
+# check_model = "anthropic::claude-haiku-5-5"  # Default: catalog utility model, then the session model
+# notify_channel = true              # Tell the session's channel when a goal ends
+# notify_push = true                 # Send a push notification too
 
 # ══════════════════════════════════════════════════════════════════════════════
 # CHAT SETTINGS

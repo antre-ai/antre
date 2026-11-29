@@ -138,6 +138,7 @@ const connectOpts: ConnectOptions = {
 				"canvas.comments.changed",
 				"learning",
 				"delegation.updated",
+				"goal.updated",
 			]),
 		);
 		S.setSubscribed(true);

@@ -69,6 +69,7 @@ context. `/sh` and other privileged commands are also denied there. See
 | `/insights [days]` | Show usage analytics (tokens, providers) — **operator DMs only on channels** |
 | `/steer <text>` | Inject guidance into the current agent run — **operator DMs only on channels** |
 | `/queue <message>` | Queue a message for the next agent turn — **operator DMs only on channels** |
+| `/goal [objective\|status\|pause\|resume\|stop\|clear]` | Keep working toward a goal across turns — **operator DMs only on channels** |
 | `/rollback [N\|diff N]` | List or restore file checkpoints — **operator DMs only on channels** |
 
 ### /btw
@@ -135,6 +136,19 @@ When the active run finishes, the queued message is automatically submitted.
 ```
 
 If no run is active, the message is sent immediately.
+
+### /goal
+
+Set a goal the agent keeps working toward, turn after turn, until a check
+finds it met or blocked, you stop it, or the turn budget runs out.
+
+```
+/goal make the e2e suite green done when: every spec passes --turns 10
+/goal pause
+/goal resume
+```
+
+See [Goals](goals.md).
 
 ### /rollback
 

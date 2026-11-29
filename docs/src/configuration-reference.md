@@ -55,6 +55,8 @@
   - [`learning`](#learning)
   - [`learning.review`](#learningreview)
   - [`learning.curator`](#learningcurator)
+  - [`delegation`](#delegation)
+  - [`goals`](#goals)
 - **Tools — Execution**
   - [`tools.exec`](#toolsexec)
   - [`tools.exec.sandbox`](#toolsexecsandbox)
@@ -447,6 +449,30 @@ Background [learning loop](learning.md): a post-conversation review, a skill cur
 | `stale_after_days` | integer | `14` | Mark a personal skill stale after this many days without use. |
 | `archive_after_days` | integer | `30` | Archive it after this many days without use (restorable). |
 | `consolidate` | bool | `false` | Ask the learning model to propose merging overlapping skills. |
+
+### `delegation`
+
+Background sub-agents kept across restarts. Read at startup. See [Durable Delegation](delegation.md).
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| `persist` | bool | `true` | Keep background tasks and their transcripts in the database. |
+| `resume_on_restart` | bool | `true` | Run again, after a restart, the tasks it interrupted. |
+| `max_attempts` | integer | `3` | Runs per task, counting the first, before an interrupted task is given up on. |
+| `keep_finished_days` | integer | `7` | Days finished tasks stay listed before they are deleted. |
+
+### `goals`
+
+`/goal`: a session goal pursued across turns. Applies on save. See [Goals](goals.md).
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| `enabled` | bool | `true` | Allow `/goal`; off, active goals stop being pursued. |
+| `default_max_turns` | integer | `20` | Turn budget when `/goal` does not give one. |
+| `max_turns_limit` | integer | `200` | Highest turn budget a goal may ask for. |
+| `check_model` | optional string | — | Model for the progress check; default: catalog utility model, then the session's model. |
+| `notify_channel` | bool | `true` | Post to the session's channel when a goal is met, blocked or out of turns. |
+| `notify_push` | bool | `true` | Send a push notification for the same events. |
 
 ---
 

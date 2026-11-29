@@ -26,6 +26,16 @@ impl ProviderModel {
     pub(crate) fn context_window(&self) -> u32 {
         self.provider.context_window()
     }
+
+    /// One plain completion, without tools.
+    pub(crate) async fn complete_text(&self, system: &str, user: &str) -> Result<String, String> {
+        let messages = [ChatMessage::system(system), ChatMessage::user(user)];
+        self.provider
+            .complete(&messages, &[])
+            .await
+            .map(|response| response.text.unwrap_or_default())
+            .map_err(|error| error.to_string())
+    }
 }
 
 #[async_trait]
@@ -35,15 +45,7 @@ impl ReviewModel for ProviderModel {
     }
 
     async fn complete(&self, request: &ReviewRequest) -> Result<String, String> {
-        let messages = [
-            ChatMessage::system(request.system),
-            ChatMessage::user(&request.user),
-        ];
-        self.provider
-            .complete(&messages, &[])
-            .await
-            .map(|response| response.text.unwrap_or_default())
-            .map_err(|error| error.to_string())
+        self.complete_text(request.system, &request.user).await
     }
 }
 
@@ -66,14 +68,21 @@ pub(crate) async fn resolve_model(
     state: &Arc<GatewayState>,
     session_model: Option<&str>,
 ) -> Option<ProviderModel> {
+    let configured = state.config().learning.model.clone();
+    resolve_side_model(state, configured.as_deref(), session_model).await
+}
+
+/// Pick a model for a side task: `configured` when set and available, else
+/// the catalog's utility model for the session's provider, else the session's
+/// own model, else the first registered one.
+pub(crate) async fn resolve_side_model(
+    state: &Arc<GatewayState>,
+    configured: Option<&str>,
+    session_model: Option<&str>,
+) -> Option<ProviderModel> {
     let inner = state.inner.read().await;
     let registry = inner.llm_providers.as_ref()?.read().await;
-    let snapshot = state.config();
-    let configured = snapshot
-        .learning
-        .model
-        .as_deref()
-        .filter(|id| !id.trim().is_empty());
+    let configured = configured.filter(|id| !id.trim().is_empty());
     if let Some(id) = configured {
         if let Some(provider) = registry.get(id) {
             return Some(ProviderModel {
@@ -81,7 +90,10 @@ pub(crate) async fn resolve_model(
                 id: id.to_string(),
             });
         }
-        tracing::warn!(model = id, "learning.model is not available; falling back");
+        tracing::warn!(
+            model = id,
+            "configured side-task model is not available; falling back"
+        );
     }
     let candidates = session_model
         .and_then(|session| utility_model_id(registry.list_models(), session))

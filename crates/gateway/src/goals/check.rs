@@ -1,0 +1,203 @@
+//! The progress check run after each goal turn: a short model call that
+//! reads the goal and the latest exchange and says whether to go on.
+
+use antre_sessions::goals::SessionGoal;
+
+/// Longest slice of the latest exchange shown to the check.
+const MAX_EXCHANGE_CHARS: usize = 8_000;
+
+pub(crate) const SYSTEM_PROMPT: &str = "You check progress on a goal an AI agent is working \
+toward across several turns. Read the goal, its completion criteria, and the agent's latest \
+turn. Decide one verdict:\n\
+- \"done\": the criteria are met, or without criteria the objective is clearly achieved, as \
+shown by the turn itself (results, passing checks, delivered output). Claims without evidence \
+are not enough.\n\
+- \"blocked\": the agent cannot make progress without the user (missing access, a decision only \
+the user can make, repeated failures with no new approach).\n\
+- \"continue\": otherwise.\n\
+Answer with one JSON object and nothing else: {\"verdict\": \"done\"|\"continue\"|\"blocked\", \
+\"reason\": \"one sentence\", \"next\": \"the next concrete step, when continuing\"}.";
+
+/// What the check decided.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum VerdictKind {
+    Done,
+    Continue,
+    Blocked,
+}
+
+impl VerdictKind {
+    pub(crate) fn as_str(&self) -> &'static str {
+        match self {
+            Self::Done => "done",
+            Self::Continue => "continue",
+            Self::Blocked => "blocked",
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Verdict {
+    pub(crate) kind: VerdictKind,
+    pub(crate) reason: String,
+    pub(crate) next: Option<String>,
+}
+
+fn clip_tail(text: &str, max: usize) -> String {
+    let count = text.chars().count();
+    if count <= max {
+        return text.to_string();
+    }
+    let tail: String = text.chars().skip(count - max).collect();
+    format!("…{tail}")
+}
+
+/// The user message for the check.
+pub(crate) fn user_prompt(goal: &SessionGoal, exchange: &str) -> String {
+    let criteria = goal
+        .criteria
+        .as_deref()
+        .unwrap_or("(none given: judge whether the objective is achieved)");
+    format!(
+        "Goal: {}\nCompletion criteria: {criteria}\nTurn {} of {}.\n\nLatest turn:\n{}",
+        goal.objective,
+        goal.turns_used,
+        goal.max_turns,
+        clip_tail(exchange, MAX_EXCHANGE_CHARS)
+    )
+}
+
+/// Read the check's answer. Models wrap JSON in prose or code fences, so
+/// this takes the outermost object; anything unreadable is an error.
+pub(crate) fn parse_verdict(raw: &str) -> Result<Verdict, String> {
+    let start = raw
+        .find('{')
+        .ok_or("no JSON object in the check's answer")?;
+    let end = raw
+        .rfind('}')
+        .ok_or("no JSON object in the check's answer")?;
+    if end < start {
+        return Err("no JSON object in the check's answer".into());
+    }
+    let value: serde_json::Value =
+        serde_json::from_str(&raw[start..=end]).map_err(|error| error.to_string())?;
+    let kind = match value
+        .get("verdict")
+        .and_then(serde_json::Value::as_str)
+        .map(str::to_ascii_lowercase)
+        .as_deref()
+    {
+        Some("done") => VerdictKind::Done,
+        Some("blocked") => VerdictKind::Blocked,
+        Some("continue") => VerdictKind::Continue,
+        other => return Err(format!("unknown verdict: {other:?}")),
+    };
+    let text = |key: &str| {
+        value
+            .get(key)
+            .and_then(serde_json::Value::as_str)
+            .map(str::trim)
+            .filter(|text| !text.is_empty())
+            .map(String::from)
+    };
+    Ok(Verdict {
+        kind,
+        reason: text("reason").unwrap_or_default(),
+        next: text("next"),
+    })
+}
+
+/// The message that starts the next goal turn.
+pub(crate) fn continuation_message(goal: &SessionGoal, next: Option<&str>) -> String {
+    let mut message = format!(
+        "[Goal, turn {} of {}] Keep working toward the goal: {}",
+        goal.turns_used + 1,
+        goal.max_turns,
+        goal.objective
+    );
+    if let Some(criteria) = &goal.criteria {
+        message.push_str(&format!("\nDone when: {criteria}"));
+    }
+    if let Some(next) = next {
+        message.push_str(&format!("\nSuggested next step: {next}"));
+    }
+    message.push_str("\nIf you cannot go further without me, say what you need and stop.");
+    message
+}
+
+/// The message that starts a goal.
+pub(crate) fn kickoff_message(goal: &SessionGoal) -> String {
+    let mut message = format!(
+        "[Goal] {}\nWork toward this across turns; after each turn a check decides whether \
+         to continue (budget: {} turns).",
+        goal.objective, goal.max_turns
+    );
+    if let Some(criteria) = &goal.criteria {
+        message.push_str(&format!("\nDone when: {criteria}"));
+    }
+    message
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod tests {
+    use {super::*, antre_sessions::goals::GoalStatus};
+
+    fn goal() -> SessionGoal {
+        SessionGoal {
+            session_key: "main".into(),
+            objective: "make CI green".into(),
+            criteria: Some("all checks pass".into()),
+            status: GoalStatus::Active,
+            max_turns: 5,
+            turns_used: 2,
+            created_at_ms: 0,
+            updated_at_ms: 0,
+            last_reason: None,
+        }
+    }
+
+    #[test]
+    fn verdicts_are_read_from_wrapped_json() {
+        let verdict = parse_verdict(
+            "Sure:\n```json\n{\"verdict\": \"Continue\", \"reason\": \"two failures left\", \"next\": \"fix lint\"}\n```",
+        )
+        .unwrap();
+        assert_eq!(verdict, Verdict {
+            kind: VerdictKind::Continue,
+            reason: "two failures left".into(),
+            next: Some("fix lint".into()),
+        });
+        let done = parse_verdict(r#"{"verdict":"done","reason":"green","next":""}"#).unwrap();
+        assert_eq!(done.kind, VerdictKind::Done);
+        assert_eq!(done.next, None);
+    }
+
+    #[test]
+    fn unreadable_answers_are_errors() {
+        assert!(parse_verdict("I think it's done").is_err());
+        assert!(parse_verdict(r#"{"verdict":"maybe"}"#).is_err());
+        assert!(parse_verdict("} {").is_err());
+    }
+
+    #[test]
+    fn prompts_carry_the_goal_and_the_turn() {
+        let goal = goal();
+        let prompt = user_prompt(&goal, &"x".repeat(MAX_EXCHANGE_CHARS + 10));
+        assert!(prompt.starts_with(
+            "Goal: make CI green\nCompletion criteria: all checks pass\nTurn 2 of 5."
+        ));
+        assert!(prompt.contains('…'));
+
+        let next = continuation_message(&goal, Some("rerun the tests"));
+        assert!(
+            next.starts_with("[Goal, turn 3 of 5] Keep working toward the goal: make CI green")
+        );
+        assert!(next.contains("Done when: all checks pass"));
+        assert!(next.contains("Suggested next step: rerun the tests"));
+
+        let kickoff = kickoff_message(&goal);
+        assert!(kickoff.starts_with("[Goal] make CI green"));
+        assert!(kickoff.contains("budget: 5 turns"));
+    }
+}

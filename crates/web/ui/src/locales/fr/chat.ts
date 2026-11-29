@@ -459,4 +459,23 @@ export default {
 		stepOk: "{{name}} a réussi",
 		stepFailed: "{{name}} a échoué",
 	},
+	goal: {
+		label: "Objectif",
+		criteria: "Terminé quand : {{criteria}}",
+		turns: "Tour {{used}} sur {{max}}",
+		status: {
+			active: "En cours",
+			paused: "En pause",
+			done: "Atteint",
+			blocked: "Bloqué",
+			stopped: "Arrêté",
+			budget_exhausted: "Plus de tours",
+		},
+		lastCheck: "Dernière vérification : {{reason}}",
+		pause: "Pause",
+		resume: "Reprendre",
+		stop: "Arrêter",
+		dismiss: "Masquer",
+		actionFailed: "Impossible de modifier l'objectif",
+	},
 };

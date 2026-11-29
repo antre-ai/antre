@@ -7,6 +7,7 @@
 pub mod compaction;
 pub mod delegation;
 pub mod error;
+pub mod goals;
 pub mod key;
 pub mod metadata;
 pub mod session_events;

@@ -15,6 +15,7 @@ use crate::AntreConfig;
 pub const LIVE_PATHS: &[&str] = &[
     "agents",
     "chat",
+    "goals",
     "identity",
     "memory.agent_write_mode",
     "memory.citations",

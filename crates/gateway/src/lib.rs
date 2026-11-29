@@ -41,6 +41,7 @@ pub mod db_migrations;
 pub mod delegation;
 pub mod external_agents;
 pub mod files;
+pub mod goals;
 pub(crate) mod learning;
 #[cfg(feature = "local-llm")]
 pub mod local_llm_setup;

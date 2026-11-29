@@ -5,6 +5,7 @@ import { sendRpc } from "../../helpers";
 import { clearActiveSession, fetchSessions, switchSession } from "../../sessions";
 import * as S from "../../state";
 import { type ContextData, renderContextCard } from "./context-card";
+import { runGoalCommand } from "./goal";
 import { removeNode } from "./transcript/actions";
 
 // ── Types ────────────────────────────────────────────────────
@@ -17,6 +18,7 @@ type SlashCommandName =
 	| "context"
 	| "fast"
 	| "fork"
+	| "goal"
 	| "insights"
 	| "mode"
 	| "new"
@@ -83,6 +85,11 @@ export const slashCommands: SlashCommand[] = [
 	{ name: "context", description: "Show session context and project info" },
 	{ name: "fast", description: "Toggle fast/priority mode", args: "[on|off|status]" },
 	{ name: "fork", description: "Fork this session into a new branch" },
+	{
+		name: "goal",
+		description: "Keep working toward a goal across turns (/goal pause|resume|stop)",
+		args: "<objective> [done when: …] [--turns N]",
+	},
 	{ name: "insights", description: "Show usage analytics (tokens, providers)", args: "[days]" },
 	{ name: "mode", description: "Switch session mode (/mode none to clear)", args: "[N|id|none]" },
 	{ name: "new", description: "Start a new session" },
@@ -576,6 +583,12 @@ const slashHandlers: Record<SlashCommandName, SlashHandler> = {
 	},
 
 	rollback: (args) => handleRollbackCommand(args),
+
+	goal: (args) => {
+		void runGoalCommand(S.activeSessionKey, args.trim()).then((result) => {
+			chatAddMsg(result.ok ? "system" : "error", result.text || "/goal failed");
+		});
+	},
 };
 
 export function handleSlashCommand(cmdName: string, cmdArgs: string): void {

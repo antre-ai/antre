@@ -13,6 +13,8 @@ mod agent_presets;
 mod delegation;
 #[path = "validate/delivery.rs"]
 mod delivery;
+#[path = "validate/goals.rs"]
+mod goals;
 #[path = "validate/learning.rs"]
 mod learning;
 #[path = "validate/legacy_files.rs"]

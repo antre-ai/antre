@@ -431,6 +431,7 @@ pub(super) fn check_semantic_warnings(config: &AntreConfig, diagnostics: &mut Ve
     delivery::check_delivery(&config.chat.delivery, diagnostics);
     learning::check_learning(&config.learning, diagnostics);
     delegation::check_delegation(config, diagnostics);
+    goals::check_goals(&config.goals, diagnostics);
     legacy_files::check_config_version(config.config_version, diagnostics);
     let quota_wait = &config.chat.quota_wait;
     if quota_wait.enabled

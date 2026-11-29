@@ -458,4 +458,23 @@ export default {
 		stepOk: "{{name}} succeeded",
 		stepFailed: "{{name}} failed",
 	},
+	goal: {
+		label: "Goal",
+		criteria: "Done when: {{criteria}}",
+		turns: "Turn {{used}} of {{max}}",
+		status: {
+			active: "Working",
+			paused: "Paused",
+			done: "Done",
+			blocked: "Blocked",
+			stopped: "Stopped",
+			budget_exhausted: "Out of turns",
+		},
+		lastCheck: "Last check: {{reason}}",
+		pause: "Pause",
+		resume: "Resume",
+		stop: "Stop",
+		dismiss: "Dismiss",
+		actionFailed: "Could not update the goal",
+	},
 };

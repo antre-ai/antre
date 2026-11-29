@@ -64,7 +64,8 @@ impl CommandDef {
     ///   `sessions`/`context`/`insights`/`peek`/`btw` read session, prompt, or
     ///   cross-session state the room's participants are not entitled to.
     /// - `rollback` restores a checkpoint; `agent` swaps the system prompt and
-    ///   tool posture; `steer`/`queue` inject into a run someone else started.
+    ///   tool posture; `steer`/`queue` inject into a run someone else started;
+    ///   `goal` makes the agent run turn after turn on the owner's account.
     #[must_use]
     pub fn privilege(self) -> CommandPrivilege {
         match self.name {
@@ -287,6 +288,16 @@ pub fn all_commands() -> &'static [CommandDef] {
             }),
         },
         CommandDef {
+            name: "goal",
+            description: "Set a goal the agent keeps working toward, or pause/resume/stop it",
+            arg: Some(CommandArg {
+                name: "goal",
+                description: "Objective [done when: criteria] [--turns N], or status/pause/resume/stop/clear",
+                choices: &[],
+                required: false,
+            }),
+        },
+        CommandDef {
             name: "steer",
             description: "Inject guidance into the current agent run",
             arg: Some(CommandArg {
@@ -404,6 +415,7 @@ mod tests {
             "rollback",
             "agent",
             "steer",
+            "goal",
             "queue",
         ] {
             let command = all_commands()
@@ -490,6 +502,7 @@ mod tests {
             "fast",
             "insights",
             "steer",
+            "goal",
             "queue",
             "help",
         ] {

@@ -1,0 +1,684 @@
+//! `/goal`: a session goal the agent keeps working toward across turns.
+//!
+//! After each turn of a session with an active goal, a progress check reads
+//! the goal and the turn and decides: done, blocked, or continue. Continuing
+//! starts another turn, until the turn budget runs out. The user can pause,
+//! resume or stop at any time; stopping a reply pauses the goal.
+
+mod check;
+mod command;
+
+use std::{
+    collections::HashSet,
+    sync::{Arc, Mutex, OnceLock},
+    time::Duration,
+};
+
+use {
+    antre_sessions::goals::{GoalStatus, GoalStore, SessionGoal},
+    serde_json::{Value, json},
+    time::OffsetDateTime,
+    tracing::{debug, info, warn},
+};
+
+use crate::{
+    broadcast::{BroadcastOpts, broadcast},
+    state::GatewayState,
+};
+
+pub(crate) use command::{GoalCommand, parse as parse_command};
+
+/// Event the web UI listens to for goal changes.
+pub const UPDATED_EVENT: &str = "goal.updated";
+/// How long a continuation waits for the session to go idle.
+const IDLE_WAIT: Duration = Duration::from_secs(60);
+const IDLE_POLL: Duration = Duration::from_millis(500);
+/// Messages of the latest turn shown to the progress check.
+const CHECK_HISTORY_MESSAGES: usize = 12;
+
+static STORE: OnceLock<GoalStore> = OnceLock::new();
+/// Sessions whose finished turn is being checked, so a second end-of-run
+/// signal does not start a second check.
+static CHECKING: Mutex<Option<HashSet<String>>> = Mutex::new(None);
+
+pub(crate) fn install(store: GoalStore) {
+    let _ = STORE.set(store);
+}
+
+fn store() -> Result<&'static GoalStore, String> {
+    STORE
+        .get()
+        .ok_or_else(|| "goals are not available".to_string())
+}
+
+fn now_ms() -> i64 {
+    i64::try_from(OffsetDateTime::now_utc().unix_timestamp_nanos() / 1_000_000).unwrap_or_default()
+}
+
+fn begin_check(session_key: &str) -> bool {
+    CHECKING
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .get_or_insert_with(HashSet::new)
+        .insert(session_key.to_string())
+}
+
+fn end_check(session_key: &str) {
+    if let Some(set) = CHECKING.lock().unwrap_or_else(|e| e.into_inner()).as_mut() {
+        set.remove(session_key);
+    }
+}
+
+pub(crate) async fn get(session_key: &str) -> Result<Option<SessionGoal>, String> {
+    store()?
+        .get(session_key)
+        .await
+        .map_err(|error| error.to_string())
+}
+
+async fn save(state: &Arc<GatewayState>, goal: &SessionGoal) -> Result<(), String> {
+    store()?
+        .save(goal)
+        .await
+        .map_err(|error| error.to_string())?;
+    broadcast(
+        state,
+        UPDATED_EVENT,
+        json!({ "sessionKey": goal.session_key, "goal": goal }),
+        BroadcastOpts::default(),
+    )
+    .await;
+    Ok(())
+}
+
+#[cfg(feature = "metrics")]
+fn count_finished(status: GoalStatus) {
+    antre_metrics::counter!(
+        antre_metrics::goals::FINISHED_TOTAL,
+        "status" => status.as_str()
+    )
+    .increment(1);
+}
+
+#[cfg(not(feature = "metrics"))]
+fn count_finished(_status: GoalStatus) {}
+
+/// Set a session's goal, replacing any earlier one. With `start`, the first
+/// turn begins right away.
+#[tracing::instrument(skip(state, objective, criteria))]
+pub(crate) async fn set(
+    state: &Arc<GatewayState>,
+    session_key: &str,
+    objective: String,
+    criteria: Option<String>,
+    max_turns: Option<u32>,
+    start: bool,
+) -> Result<SessionGoal, String> {
+    let config = state.config();
+    if !config.goals.enabled {
+        return Err("goals are turned off ([goals] enabled = false)".into());
+    }
+    let objective = objective.trim().to_string();
+    if objective.is_empty() {
+        return Err("a goal needs an objective".into());
+    }
+    let now = now_ms();
+    let goal = SessionGoal {
+        session_key: session_key.to_string(),
+        objective,
+        criteria: criteria
+            .map(|criteria| criteria.trim().to_string())
+            .filter(|criteria| !criteria.is_empty()),
+        status: GoalStatus::Active,
+        max_turns: config.goals.turn_budget(max_turns),
+        turns_used: 0,
+        created_at_ms: now,
+        updated_at_ms: now,
+        last_reason: None,
+    };
+    save(state, &goal).await?;
+    #[cfg(feature = "metrics")]
+    antre_metrics::counter!(antre_metrics::goals::STARTED_TOTAL).increment(1);
+    info!(session = %session_key, max_turns = goal.max_turns, "goal set");
+    if start {
+        start_turn(state, session_key, check::kickoff_message(&goal));
+    }
+    Ok(goal)
+}
+
+async fn change_status(
+    state: &Arc<GatewayState>,
+    session_key: &str,
+    allowed: &[GoalStatus],
+    status: GoalStatus,
+    reason: Option<String>,
+) -> Result<SessionGoal, String> {
+    let mut goal = get(session_key)
+        .await?
+        .ok_or_else(|| "this session has no goal".to_string())?;
+    if !allowed.contains(&goal.status) {
+        return Err(format!("the goal is {}", goal.status.as_str()));
+    }
+    goal.status = status;
+    goal.updated_at_ms = now_ms();
+    if reason.is_some() {
+        goal.last_reason = reason;
+    }
+    save(state, &goal).await?;
+    Ok(goal)
+}
+
+pub(crate) async fn pause(
+    state: &Arc<GatewayState>,
+    session_key: &str,
+) -> Result<SessionGoal, String> {
+    change_status(
+        state,
+        session_key,
+        &[GoalStatus::Active],
+        GoalStatus::Paused,
+        None,
+    )
+    .await
+}
+
+/// Resume a paused goal, or one that ran out of turns or got blocked, which
+/// gets a fresh turn budget. The next turn starts right away.
+pub(crate) async fn resume(
+    state: &Arc<GatewayState>,
+    session_key: &str,
+) -> Result<SessionGoal, String> {
+    if !state.config().goals.enabled {
+        return Err("goals are turned off ([goals] enabled = false)".into());
+    }
+    let mut goal = get(session_key)
+        .await?
+        .ok_or_else(|| "this session has no goal".to_string())?;
+    match goal.status {
+        GoalStatus::Paused => {},
+        GoalStatus::Blocked | GoalStatus::BudgetExhausted => {
+            goal.max_turns = goal
+                .turns_used
+                .saturating_add(state.config().goals.turn_budget(None));
+        },
+        other => return Err(format!("the goal is {}", other.as_str())),
+    }
+    goal.status = GoalStatus::Active;
+    goal.updated_at_ms = now_ms();
+    save(state, &goal).await?;
+    start_turn(state, session_key, check::continuation_message(&goal, None));
+    Ok(goal)
+}
+
+pub(crate) async fn stop(
+    state: &Arc<GatewayState>,
+    session_key: &str,
+) -> Result<SessionGoal, String> {
+    let goal = change_status(
+        state,
+        session_key,
+        &[GoalStatus::Active, GoalStatus::Paused],
+        GoalStatus::Stopped,
+        Some("stopped by the user".into()),
+    )
+    .await?;
+    count_finished(GoalStatus::Stopped);
+    Ok(goal)
+}
+
+pub(crate) async fn clear(state: &Arc<GatewayState>, session_key: &str) -> Result<(), String> {
+    store()?
+        .delete(session_key)
+        .await
+        .map_err(|error| error.to_string())?;
+    broadcast(
+        state,
+        UPDATED_EVENT,
+        json!({ "sessionKey": session_key, "goal": Value::Null }),
+        BroadcastOpts::default(),
+    )
+    .await;
+    Ok(())
+}
+
+/// The user stopped a reply: an active goal pauses instead of starting the
+/// next turn.
+pub(crate) async fn pause_after_stop(state: &Arc<GatewayState>, session_key: &str) {
+    if let Ok(Some(goal)) = get(session_key).await
+        && goal.status == GoalStatus::Active
+        && pause(state, session_key).await.is_ok()
+    {
+        info!(session = %session_key, "goal paused because the reply was stopped");
+    }
+}
+
+/// Start a goal turn once the session is idle.
+fn start_turn(state: &Arc<GatewayState>, session_key: &str, text: String) {
+    let state = Arc::clone(state);
+    let key = session_key.to_string();
+    tokio::spawn(async move {
+        let deadline = tokio::time::Instant::now() + IDLE_WAIT;
+        while state.chat().active_session_keys().await.contains(&key) {
+            if tokio::time::Instant::now() >= deadline {
+                debug!(session = %key, "session still busy; the goal turn waits for the next run end");
+                return;
+            }
+            tokio::time::sleep(IDLE_POLL).await;
+        }
+        // The goal may have changed while waiting.
+        if !matches!(get(&key).await, Ok(Some(goal)) if goal.status == GoalStatus::Active) {
+            return;
+        }
+        if let Err(error) = state
+            .chat()
+            .send(json!({ "sessionKey": key, "text": text }))
+            .await
+        {
+            warn!(session = %key, %error, "could not start the goal turn");
+        }
+    });
+}
+
+/// A run ended in a session: check an active goal in the background.
+pub(crate) fn on_run_finished(state: &Arc<GatewayState>, session_key: &str) {
+    if STORE.get().is_none() || !state.config().goals.enabled {
+        return;
+    }
+    let state = Arc::clone(state);
+    let key = session_key.to_string();
+    tokio::spawn(async move {
+        if !begin_check(&key) {
+            return;
+        }
+        if let Err(error) = check_turn(&state, &key).await {
+            warn!(session = %key, %error, "goal check failed");
+        }
+        end_check(&key);
+    });
+}
+
+/// The latest exchange as plain text, for the progress check.
+async fn latest_exchange(
+    state: &GatewayState,
+    session_key: &str,
+) -> Result<(String, Option<String>), String> {
+    let store = state
+        .services
+        .session_store
+        .as_ref()
+        .ok_or("no session store")?;
+    let messages = store
+        .read_last_n(session_key, CHECK_HISTORY_MESSAGES)
+        .await
+        .map_err(|error| error.to_string())?;
+    let mut model = None;
+    let lines: Vec<String> = messages
+        .iter()
+        .filter_map(|message| {
+            let role = message.get("role")?.as_str()?;
+            if role == "assistant"
+                && let Some(id) = message.get("model").and_then(Value::as_str)
+            {
+                model = Some(id.to_string());
+            }
+            let content = match message.get("content")? {
+                Value::String(text) => text.clone(),
+                other => other.to_string(),
+            };
+            Some(format!("[{role}] {content}"))
+        })
+        .collect();
+    Ok((lines.join("\n\n"), model))
+}
+
+async fn run_check(
+    state: &Arc<GatewayState>,
+    goal: &SessionGoal,
+) -> Result<check::Verdict, String> {
+    let (exchange, session_model) = latest_exchange(state, &goal.session_key).await?;
+    let configured = state.config().goals.check_model.clone();
+    let model = crate::learning::model::resolve_side_model(
+        state,
+        configured.as_deref(),
+        session_model.as_deref(),
+    )
+    .await
+    .ok_or("no model available for the goal check")?;
+    let raw = model
+        .complete_text(check::SYSTEM_PROMPT, &check::user_prompt(goal, &exchange))
+        .await?;
+    check::parse_verdict(&raw)
+}
+
+async fn check_turn(state: &Arc<GatewayState>, session_key: &str) -> Result<(), String> {
+    let Some(mut goal) = get(session_key).await? else {
+        return Ok(());
+    };
+    if goal.status != GoalStatus::Active {
+        return Ok(());
+    }
+    goal.turns_used = goal.turns_used.saturating_add(1);
+    goal.updated_at_ms = now_ms();
+    #[cfg(feature = "metrics")]
+    antre_metrics::counter!(antre_metrics::goals::TURNS_TOTAL).increment(1);
+
+    let verdict = run_check(state, &goal).await;
+    #[cfg(feature = "metrics")]
+    antre_metrics::counter!(
+        antre_metrics::goals::CHECKS_TOTAL,
+        "verdict" => verdict.as_ref().map_or("error", |verdict| verdict.kind.as_str())
+    )
+    .increment(1);
+
+    // The user may have paused or stopped the goal during the check.
+    if !matches!(get(session_key).await?, Some(current) if current.status == GoalStatus::Active) {
+        return Ok(());
+    }
+    let (kind, reason, next) = match verdict {
+        Ok(verdict) => (verdict.kind, verdict.reason, verdict.next),
+        Err(error) => {
+            warn!(session = %session_key, %error, "goal check unreadable; continuing");
+            (
+                check::VerdictKind::Continue,
+                format!("check failed: {error}"),
+                None,
+            )
+        },
+    };
+    goal.last_reason = Some(reason).filter(|reason| !reason.is_empty());
+    goal.status = match kind {
+        check::VerdictKind::Done => GoalStatus::Done,
+        check::VerdictKind::Blocked => GoalStatus::Blocked,
+        check::VerdictKind::Continue if goal.turns_left() == 0 => GoalStatus::BudgetExhausted,
+        check::VerdictKind::Continue => GoalStatus::Active,
+    };
+    save(state, &goal).await?;
+    info!(
+        session = %session_key,
+        status = goal.status.as_str(),
+        turns = goal.turns_used,
+        max_turns = goal.max_turns,
+        "goal checked"
+    );
+
+    if goal.status == GoalStatus::Active {
+        start_turn(
+            state,
+            session_key,
+            check::continuation_message(&goal, next.as_deref()),
+        );
+        return Ok(());
+    }
+    count_finished(goal.status);
+    notify(state, &goal).await;
+    Ok(())
+}
+
+fn notice_text(goal: &SessionGoal) -> (String, String) {
+    let title = match goal.status {
+        GoalStatus::Done => "Goal reached",
+        GoalStatus::Blocked => "Goal blocked",
+        GoalStatus::BudgetExhausted => "Goal out of turns",
+        _ => "Goal update",
+    };
+    let mut body = format!("**{title}:** {}", goal.objective);
+    if let Some(reason) = &goal.last_reason {
+        body.push_str(&format!("\n\n{reason}"));
+    }
+    body.push_str(&format!(
+        "\n\n_{} of {} turns used._",
+        goal.turns_used, goal.max_turns
+    ));
+    if matches!(
+        goal.status,
+        GoalStatus::Blocked | GoalStatus::BudgetExhausted
+    ) {
+        body.push_str(" Send `/goal resume` to keep going.");
+    }
+    (title.to_string(), body)
+}
+
+/// Tell the user a goal ended: in the session (and its channel), and by
+/// push notification.
+async fn notify(state: &Arc<GatewayState>, goal: &SessionGoal) {
+    let config = state.config().goals.clone();
+    let (title, body) = notice_text(goal);
+    if config.notify_channel {
+        if let Err(error) = state
+            .chat()
+            .inject(json!({ "sessionKey": goal.session_key, "title": title, "text": body }))
+            .await
+        {
+            warn!(session = %goal.session_key, %error, "could not post the goal notice");
+        }
+    } else {
+        broadcast(
+            state,
+            "chat",
+            json!({
+                "sessionKey": goal.session_key,
+                "state": "notice",
+                "title": title,
+                "message": body,
+            }),
+            BroadcastOpts::default(),
+        )
+        .await;
+    }
+    if config.notify_push {
+        push(state, &title, goal).await;
+    }
+}
+
+#[cfg(feature = "push-notifications")]
+async fn push(state: &Arc<GatewayState>, title: &str, goal: &SessionGoal) {
+    let Some(service) = state.get_push_service().await else {
+        return;
+    };
+    let url = format!("/chats/{}", goal.session_key.replace(':', "/"));
+    let body = goal.last_reason.as_deref().unwrap_or(&goal.objective);
+    if let Err(error) = crate::push::send_push_notification(
+        &service,
+        title,
+        body,
+        Some(&url),
+        Some(&goal.session_key),
+    )
+    .await
+    {
+        warn!(session = %goal.session_key, %error, "goal push notification failed");
+    }
+}
+
+#[cfg(not(feature = "push-notifications"))]
+async fn push(_state: &Arc<GatewayState>, _title: &str, _goal: &SessionGoal) {}
+
+/// After a restart: goals that were active lost their running turn; start
+/// the next one.
+pub(crate) async fn resume_after_restart(state: &Arc<GatewayState>) {
+    let Ok(store) = store() else {
+        return;
+    };
+    if !state.config().goals.enabled {
+        return;
+    }
+    let active = match store.active().await {
+        Ok(active) => active,
+        Err(error) => {
+            warn!(%error, "could not load active goals");
+            return;
+        },
+    };
+    for goal in active {
+        info!(session = %goal.session_key, "resuming goal after restart");
+        start_turn(
+            state,
+            &goal.session_key,
+            check::continuation_message(&goal, None),
+        );
+    }
+}
+
+/// A human-readable summary of a goal, for channels and `/goal`.
+pub(crate) fn describe(goal: &SessionGoal) -> String {
+    let mut text = format!(
+        "Goal ({}): {}\nTurn {} of {}.",
+        goal.status.as_str().replace('_', " "),
+        goal.objective,
+        goal.turns_used,
+        goal.max_turns
+    );
+    if let Some(criteria) = &goal.criteria {
+        text.push_str(&format!("\nDone when: {criteria}"));
+    }
+    if let Some(reason) = &goal.last_reason {
+        text.push_str(&format!("\nLast check: {reason}"));
+    }
+    text
+}
+
+/// Run a `/goal` command for a session and say what happened.
+pub(crate) async fn run_command(
+    state: &Arc<GatewayState>,
+    session_key: &str,
+    args: &str,
+) -> Result<String, String> {
+    match parse_command(args)? {
+        GoalCommand::Show => Ok(match get(session_key).await? {
+            Some(goal) => describe(&goal),
+            None => "No goal. Set one with /goal <objective> [done when: <criteria>] [--turns N]."
+                .to_string(),
+        }),
+        GoalCommand::Pause => pause(state, session_key)
+            .await
+            .map(|goal| format!("Paused. {}", describe(&goal))),
+        GoalCommand::Resume => resume(state, session_key)
+            .await
+            .map(|goal| format!("Resumed. {}", describe(&goal))),
+        GoalCommand::Stop => stop(state, session_key)
+            .await
+            .map(|_| "Goal stopped.".to_string()),
+        GoalCommand::Clear => clear(state, session_key)
+            .await
+            .map(|()| "Goal cleared.".to_string()),
+        GoalCommand::Set {
+            objective,
+            criteria,
+            max_turns,
+        } => set(state, session_key, objective, criteria, max_turns, true)
+            .await
+            .map(|goal| format!("Goal set. {}", describe(&goal))),
+    }
+}
+
+fn session_key(params: &Value) -> Result<&str, String> {
+    params
+        .get("sessionKey")
+        .and_then(Value::as_str)
+        .filter(|key| !key.is_empty())
+        .ok_or_else(|| "missing 'sessionKey'".to_string())
+}
+
+/// `goal.get`.
+pub(crate) async fn rpc_get(params: &Value) -> Result<Value, String> {
+    let goal = get(session_key(params)?).await?;
+    Ok(json!({ "goal": goal }))
+}
+
+/// `goal.set`: `{ sessionKey, objective, criteria?, maxTurns?, start? }`, or
+/// `{ sessionKey, command }` with the text after `/goal`.
+pub(crate) async fn rpc_set(state: &Arc<GatewayState>, params: &Value) -> Result<Value, String> {
+    let key = session_key(params)?;
+    if let Some(command) = params.get("command").and_then(Value::as_str) {
+        let message = run_command(state, key, command).await?;
+        let goal = get(key).await?;
+        return Ok(json!({ "message": message, "goal": goal }));
+    }
+    let objective = params
+        .get("objective")
+        .and_then(Value::as_str)
+        .ok_or("missing 'objective'")?
+        .to_string();
+    let criteria = params
+        .get("criteria")
+        .and_then(Value::as_str)
+        .map(String::from);
+    let max_turns = params
+        .get("maxTurns")
+        .and_then(Value::as_u64)
+        .and_then(|turns| u32::try_from(turns).ok());
+    let start = params.get("start").and_then(Value::as_bool).unwrap_or(true);
+    let goal = set(state, key, objective, criteria, max_turns, start).await?;
+    Ok(json!({ "goal": goal }))
+}
+
+/// `goal.pause`, `goal.resume`, `goal.stop`.
+pub(crate) async fn rpc_change(
+    state: &Arc<GatewayState>,
+    params: &Value,
+    command: GoalCommand,
+) -> Result<Value, String> {
+    let key = session_key(params)?;
+    let goal = match command {
+        GoalCommand::Pause => pause(state, key).await?,
+        GoalCommand::Resume => resume(state, key).await?,
+        _ => stop(state, key).await?,
+    };
+    Ok(json!({ "goal": goal }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn goal(status: GoalStatus) -> SessionGoal {
+        SessionGoal {
+            session_key: "main".into(),
+            objective: "ship the release".into(),
+            criteria: Some("the tag is pushed".into()),
+            status,
+            max_turns: 4,
+            turns_used: 4,
+            created_at_ms: 0,
+            updated_at_ms: 0,
+            last_reason: Some("tests still fail".into()),
+        }
+    }
+
+    #[test]
+    fn notices_say_what_happened_and_how_to_go_on() {
+        let (title, body) = notice_text(&goal(GoalStatus::BudgetExhausted));
+        assert_eq!(title, "Goal out of turns");
+        assert!(body.starts_with("**Goal out of turns:** ship the release"));
+        assert!(body.contains("tests still fail"));
+        assert!(body.contains("4 of 4 turns used"));
+        assert!(body.contains("/goal resume"));
+
+        let (title, body) = notice_text(&goal(GoalStatus::Done));
+        assert_eq!(title, "Goal reached");
+        assert!(!body.contains("/goal resume"));
+    }
+
+    #[test]
+    fn descriptions_list_the_essentials() {
+        let text = describe(&goal(GoalStatus::BudgetExhausted));
+        assert!(text.starts_with("Goal (budget exhausted): ship the release\nTurn 4 of 4."));
+        assert!(text.contains("Done when: the tag is pushed"));
+        assert!(text.contains("Last check: tests still fail"));
+    }
+
+    #[test]
+    fn checks_are_not_started_twice_for_a_session() {
+        assert!(begin_check("goal-test-session"));
+        assert!(!begin_check("goal-test-session"));
+        end_check("goal-test-session");
+        assert!(begin_check("goal-test-session"));
+        end_check("goal-test-session");
+    }
+
+    #[test]
+    fn rpc_params_need_a_session() {
+        assert!(session_key(&json!({})).is_err());
+        assert_eq!(session_key(&json!({ "sessionKey": "main" })), Ok("main"));
+    }
+}

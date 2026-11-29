@@ -19,6 +19,8 @@ mod chat;
 mod code_index;
 #[path = "schema/delegation.rs"]
 mod delegation;
+#[path = "schema/goals.rs"]
+mod goals;
 #[path = "schema/hooks.rs"]
 mod hooks;
 #[path = "schema/learning.rs"]
@@ -46,7 +48,7 @@ mod tools;
 mod voice;
 
 pub use {
-    agents::*, canvas::*, catalog::*, chat::*, code_index::*, delegation::*, hooks::*,
+    agents::*, canvas::*, catalog::*, chat::*, code_index::*, delegation::*, goals::*, hooks::*,
     instrumentation::*, learning::*, memory::*, modes::*, mods::*, phone::*, providers::*, push::*,
     runtime::*, system::*, tools::*, voice::*,
 };
@@ -374,6 +376,9 @@ pub struct AntreConfig {
     /// Background sub-agents kept across restarts (`[delegation]`).
     #[serde(default)]
     pub delegation: DelegationConfig,
+    /// Session goals pursued across turns (`[goals]`).
+    #[serde(default)]
+    pub goals: GoalsConfig,
     /// Upstream HTTP/SOCKS proxy for all outbound requests.
     ///
     /// Supports `http://`, `https://`, `socks5://`, and `socks5h://` schemes.

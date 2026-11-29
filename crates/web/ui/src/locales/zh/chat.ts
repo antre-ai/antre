@@ -455,4 +455,23 @@ export default {
 		stepOk: "{{name}} 成功",
 		stepFailed: "{{name}} 失败",
 	},
+	goal: {
+		label: "目标",
+		criteria: "完成条件：{{criteria}}",
+		turns: "第 {{used}} / {{max}} 轮",
+		status: {
+			active: "进行中",
+			paused: "已暂停",
+			done: "已达成",
+			blocked: "受阻",
+			stopped: "已停止",
+			budget_exhausted: "轮数已用完",
+		},
+		lastCheck: "上次检查：{{reason}}",
+		pause: "暂停",
+		resume: "继续",
+		stop: "停止",
+		dismiss: "关闭",
+		actionFailed: "无法更新目标",
+	},
 };

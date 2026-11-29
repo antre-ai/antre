@@ -67,6 +67,7 @@
 - [Modes](modes.md)
 - [Session Branching](session-branching.md)
 - [Durable Delegation](delegation.md)
+- [Goals](goals.md)
 - [Checkpoints](checkpoints.md)
 - [Compaction](compaction.md)
 - [Filesystem Tools](tools-fs.md)

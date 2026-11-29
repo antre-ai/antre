@@ -1,0 +1,244 @@
+//! `/goal`: a session goal the agent keeps working toward across turns,
+//! stored in SQLite so it survives a restart.
+
+use {
+    serde::{Deserialize, Serialize},
+    sqlx::{Row, SqlitePool, sqlite::SqliteRow},
+};
+
+use crate::Result;
+
+/// Where a goal stands.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum GoalStatus {
+    /// Each finished turn is checked, and another one starts until done.
+    Active,
+    /// Kept, but no new turn starts until resumed.
+    Paused,
+    /// The check found the goal met.
+    Done,
+    /// The check found the agent cannot go further without help.
+    Blocked,
+    /// Stopped by the user.
+    Stopped,
+    /// The turn budget ran out before the goal was met.
+    BudgetExhausted,
+}
+
+impl GoalStatus {
+    #[must_use]
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Active => "active",
+            Self::Paused => "paused",
+            Self::Done => "done",
+            Self::Blocked => "blocked",
+            Self::Stopped => "stopped",
+            Self::BudgetExhausted => "budget_exhausted",
+        }
+    }
+
+    /// Unknown values come from a newer build; they are read as stopped so
+    /// nothing keeps running on them.
+    #[must_use]
+    pub fn parse(value: &str) -> Self {
+        match value {
+            "active" => Self::Active,
+            "paused" => Self::Paused,
+            "done" => Self::Done,
+            "blocked" => Self::Blocked,
+            "budget_exhausted" => Self::BudgetExhausted,
+            _ => Self::Stopped,
+        }
+    }
+
+    /// The goal ended and will not run again unless set anew.
+    #[must_use]
+    pub fn is_finished(self) -> bool {
+        !matches!(self, Self::Active | Self::Paused)
+    }
+}
+
+/// A session's goal.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SessionGoal {
+    pub session_key: String,
+    pub objective: String,
+    /// What "done" means, when the user said it.
+    pub criteria: Option<String>,
+    pub status: GoalStatus,
+    pub max_turns: u32,
+    pub turns_used: u32,
+    pub created_at_ms: i64,
+    pub updated_at_ms: i64,
+    /// Why the last check decided what it did.
+    pub last_reason: Option<String>,
+}
+
+impl SessionGoal {
+    #[must_use]
+    pub fn turns_left(&self) -> u32 {
+        self.max_turns.saturating_sub(self.turns_used)
+    }
+}
+
+/// SQLite storage for session goals.
+#[derive(Debug, Clone)]
+pub struct GoalStore {
+    pool: SqlitePool,
+}
+
+impl GoalStore {
+    #[must_use]
+    pub fn new(pool: SqlitePool) -> Self {
+        Self { pool }
+    }
+
+    #[tracing::instrument(skip(self, goal), fields(session = %goal.session_key))]
+    pub async fn save(&self, goal: &SessionGoal) -> Result<()> {
+        sqlx::query(
+            "INSERT INTO session_goals (session_key, objective, criteria, status, max_turns, \
+             turns_used, created_at, updated_at, last_reason) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) \
+             ON CONFLICT(session_key) DO UPDATE SET objective = excluded.objective, \
+             criteria = excluded.criteria, status = excluded.status, \
+             max_turns = excluded.max_turns, turns_used = excluded.turns_used, \
+             created_at = excluded.created_at, updated_at = excluded.updated_at, \
+             last_reason = excluded.last_reason",
+        )
+        .bind(&goal.session_key)
+        .bind(&goal.objective)
+        .bind(&goal.criteria)
+        .bind(goal.status.as_str())
+        .bind(i64::from(goal.max_turns))
+        .bind(i64::from(goal.turns_used))
+        .bind(goal.created_at_ms)
+        .bind(goal.updated_at_ms)
+        .bind(&goal.last_reason)
+        .execute(&self.pool)
+        .await?;
+        Ok(())
+    }
+
+    pub async fn get(&self, session_key: &str) -> Result<Option<SessionGoal>> {
+        let row = sqlx::query("SELECT * FROM session_goals WHERE session_key = ?")
+            .bind(session_key)
+            .fetch_optional(&self.pool)
+            .await?;
+        Ok(row.as_ref().map(goal_from_row))
+    }
+
+    pub async fn delete(&self, session_key: &str) -> Result<()> {
+        sqlx::query("DELETE FROM session_goals WHERE session_key = ?")
+            .bind(session_key)
+            .execute(&self.pool)
+            .await?;
+        Ok(())
+    }
+
+    /// Goals still being pursued, for resuming after a restart.
+    pub async fn active(&self) -> Result<Vec<SessionGoal>> {
+        let rows = sqlx::query("SELECT * FROM session_goals WHERE status = 'active'")
+            .fetch_all(&self.pool)
+            .await?;
+        Ok(rows.iter().map(goal_from_row).collect())
+    }
+}
+
+fn count(row: &SqliteRow, column: &str) -> u32 {
+    u32::try_from(row.get::<i64, _>(column)).unwrap_or_default()
+}
+
+fn goal_from_row(row: &SqliteRow) -> SessionGoal {
+    SessionGoal {
+        session_key: row.get("session_key"),
+        objective: row.get("objective"),
+        criteria: row.get("criteria"),
+        status: GoalStatus::parse(row.get::<&str, _>("status")),
+        max_turns: count(row, "max_turns"),
+        turns_used: count(row, "turns_used"),
+        created_at_ms: row.get("created_at"),
+        updated_at_ms: row.get("updated_at"),
+        last_reason: row.get("last_reason"),
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::expect_used)]
+mod tests {
+    use super::*;
+
+    async fn store() -> GoalStore {
+        let pool = sqlx::sqlite::SqlitePoolOptions::new()
+            .max_connections(1)
+            .connect("sqlite::memory:")
+            .await
+            .unwrap();
+        crate::run_migrations(&pool).await.unwrap();
+        GoalStore::new(pool)
+    }
+
+    fn goal(key: &str, status: GoalStatus) -> SessionGoal {
+        SessionGoal {
+            session_key: key.into(),
+            objective: "make the tests pass".into(),
+            criteria: Some("cargo test is green".into()),
+            status,
+            max_turns: 10,
+            turns_used: 0,
+            created_at_ms: 1,
+            updated_at_ms: 1,
+            last_reason: None,
+        }
+    }
+
+    #[tokio::test]
+    async fn goals_round_trip_and_replace_per_session() {
+        let store = store().await;
+        let mut first = goal("main", GoalStatus::Active);
+        store.save(&first).await.unwrap();
+        first.turns_used = 3;
+        first.status = GoalStatus::Done;
+        first.last_reason = Some("all green".into());
+        store.save(&first).await.unwrap();
+        assert_eq!(store.get("main").await.unwrap(), Some(first));
+        store.delete("main").await.unwrap();
+        assert_eq!(store.get("main").await.unwrap(), None);
+    }
+
+    #[tokio::test]
+    async fn only_active_goals_are_listed_for_resume() {
+        let store = store().await;
+        store.save(&goal("a", GoalStatus::Active)).await.unwrap();
+        store.save(&goal("b", GoalStatus::Paused)).await.unwrap();
+        store.save(&goal("c", GoalStatus::Done)).await.unwrap();
+        let active = store.active().await.unwrap();
+        assert_eq!(active.len(), 1);
+        assert_eq!(active[0].session_key, "a");
+    }
+
+    #[test]
+    fn statuses_round_trip_and_finished_ones_are_known() {
+        for status in [
+            GoalStatus::Active,
+            GoalStatus::Paused,
+            GoalStatus::Done,
+            GoalStatus::Blocked,
+            GoalStatus::Stopped,
+            GoalStatus::BudgetExhausted,
+        ] {
+            assert_eq!(GoalStatus::parse(status.as_str()), status);
+        }
+        assert_eq!(GoalStatus::parse("later"), GoalStatus::Stopped);
+        assert!(!GoalStatus::Paused.is_finished());
+        assert!(GoalStatus::BudgetExhausted.is_finished());
+    }
+
+    #[test]
+    fn turns_left_never_underflows() {
+        let mut over = goal("x", GoalStatus::Active);
+        over.turns_used = 12;
+        assert_eq!(over.turns_left(), 0);
+    }
+}

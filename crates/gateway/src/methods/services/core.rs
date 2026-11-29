@@ -131,6 +131,45 @@ pub(super) fn register(reg: &mut MethodRegistry) {
         }),
     );
 
+    // Goals
+    reg.register(
+        "goal.get",
+        Box::new(|ctx| {
+            Box::pin(async move {
+                crate::goals::rpc_get(&ctx.params)
+                    .await
+                    .map_err(|error| ErrorShape::new(error_codes::INVALID_REQUEST, error))
+            })
+        }),
+    );
+    reg.register(
+        "goal.set",
+        Box::new(|ctx| {
+            Box::pin(async move {
+                crate::goals::rpc_set(&ctx.state, &ctx.params)
+                    .await
+                    .map_err(|error| ErrorShape::new(error_codes::INVALID_REQUEST, error))
+            })
+        }),
+    );
+    for (method, command) in [
+        ("goal.pause", crate::goals::GoalCommand::Pause),
+        ("goal.resume", crate::goals::GoalCommand::Resume),
+        ("goal.stop", crate::goals::GoalCommand::Stop),
+    ] {
+        reg.register(
+            method,
+            Box::new(move |ctx| {
+                let command = command.clone();
+                Box::pin(async move {
+                    crate::goals::rpc_change(&ctx.state, &ctx.params, command)
+                        .await
+                        .map_err(|error| ErrorShape::new(error_codes::INVALID_REQUEST, error))
+                })
+            }),
+        );
+    }
+
     // Config
     reg.register(
         "config.reload",
@@ -242,6 +281,13 @@ pub(super) fn register(reg: &mut MethodRegistry) {
         "chat.abort",
         Box::new(|ctx| {
             Box::pin(async move {
+                if let Some(key) = ctx
+                    .params
+                    .get("sessionKey")
+                    .and_then(serde_json::Value::as_str)
+                {
+                    crate::goals::pause_after_stop(&ctx.state, key).await;
+                }
                 ctx.state
                     .chat()
                     .abort(ctx.params.clone())

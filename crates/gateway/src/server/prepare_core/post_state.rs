@@ -1168,6 +1168,7 @@ pub(super) async fn complete_startup(
             config.chat.delivery.announce_background_tasks,
         );
         let spawn_task_store = super::spawn_tools::delegation_store(&state, &db_pool);
+        crate::goals::install(antre_sessions::goals::GoalStore::new(db_pool.clone()));
         if let Some(default_provider) = registry.read().await.first_with_tools() {
             super::spawn_tools::register_spawn_tools(
                 &mut tool_registry,
@@ -1230,7 +1231,10 @@ pub(super) async fn complete_startup(
         background::start(&state, &data_dir);
         {
             let state = Arc::clone(&state);
-            tokio::spawn(async move { crate::delegation::recover(&state).await });
+            tokio::spawn(async move {
+                crate::delegation::recover(&state).await;
+                crate::goals::resume_after_restart(&state).await;
+            });
         }
 
         live_mcp

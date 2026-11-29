@@ -1073,6 +1073,17 @@ pub(super) fn build_schema_map() -> KnownKeys {
             ])),
         ),
         (
+            "goals",
+            Struct(HashMap::from([
+                ("enabled", Leaf),
+                ("default_max_turns", Leaf),
+                ("max_turns_limit", Leaf),
+                ("check_model", Leaf),
+                ("notify_channel", Leaf),
+                ("notify_push", Leaf),
+            ])),
+        ),
+        (
             "learning",
             Struct(HashMap::from([
                 ("enabled", Leaf),
