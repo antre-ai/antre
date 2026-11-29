@@ -7,7 +7,9 @@ more waits for a new approval while the old version keeps running.
 
 This page covers the server side (phase 1 of the mod SDK). UI contributions
 (panes, status bar, renderers) come later; the design is in
-`plans/2026-11-28-plan-mods-sdk.md`.
+`plans/2026-11-28-plan-mods-sdk.md`. The web UI's own
+[side panes](side-panes.md) already go through the `pane` registry mods
+will use.
 
 ## What a mod can do today
 

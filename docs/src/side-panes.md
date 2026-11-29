@@ -1,0 +1,120 @@
+# Side Panes
+
+Next to the chat, the web UI can show four panes for the session you are in:
+**Terminal**, **Files**, **Changes** and **Browser**. Open them from the
+panes button in the chat toolbar, the **+** button of the dock, or the
+keyboard. Each session remembers which panes it had open (per browser),
+and switching chats brings back that chat's own panes.
+
+| Key | Effect |
+|-----|--------|
+| Cmd/Ctrl+Alt+1 | Show or hide the Terminal |
+| Cmd/Ctrl+Alt+2 | Show or hide the Files |
+| Cmd/Ctrl+Alt+3 | Show or hide the Changes |
+| Cmd/Ctrl+Alt+4 | Show or hide the Browser |
+| Cmd/Ctrl+Alt+0 | Close the dock |
+
+Drag the left edge of the dock (or focus it and use the arrow keys) to resize
+it. Right-click a pane's tab to close it, close the others or move it. On a
+phone the dock covers the screen; close it to get back to the chat. The dock
+and the design preview share the same space: opening one closes the other.
+
+## Where the panes look
+
+Files, Changes and Terminal work in the session's workspace: its worktree
+when it has one, otherwise the directory of the project bound to the chat.
+A chat without a project uses `tools.fs.workspace_root` when it is set;
+otherwise Files asks you to pick a project and the terminal opens in your
+home directory. The data directory (`~/.antre`, which holds keys and
+databases) is never shown as a workspace.
+
+## Terminal
+
+Each tab is a shell in the session's workspace. Closing the pane or
+reloading the page keeps the shell running; reopening the pane shows its
+recent output again. Close a tab with its **×** to end its shell.
+
+When the session runs in a container sandbox (Docker, Podman, Apple
+Container), the terminal opens inside that container, in the sandbox's
+working directory, so you see what the agent sees. Sandboxes without an
+interactive shell (WASM, Firecracker, remote backends) get no terminal rather
+than a host shell.
+
+Right-click the terminal to **Send output to chat** (the selection, or the
+last lines) into the composer. The agent can also read the terminal itself
+with the read-only `terminal_read` tool: it sees the recent output of the
+session's own tabs, escape sequences removed, and cannot type.
+
+Who may use it:
+
+- password, passkey and local logins, and API keys with `operator.admin` (or
+  without scopes), open terminals and type;
+- API keys with only `operator.read` or `operator.write` watch the output;
+- channel sessions (Telegram, Slack…) have no terminal;
+- `server.terminal_enabled = false` (or `ANTRE_TERMINAL_DISABLED=1`) turns
+  session terminals off together with **Settings > Terminal**.
+
+## Files
+
+A tree of the workspace, one folder level at a time. `.git` and session
+worktrees are hidden, and the `[tools.fs]` `allow_paths` / `deny_paths`
+lists apply exactly as they do to the agent's file tools: a denied file is
+neither listed nor readable. Paths are resolved inside the workspace without
+following symbolic links, so a link pointing outside it cannot be opened.
+
+Click a file to read it with syntax highlighting (up to 512 KiB; binary files
+are not shown). Right-click a file to mention it in the chat (`@path`) or copy
+its path. Files the agent changed in this session carry a colored dot and an
+**Open diff** button.
+
+From the chat, right-click a `Read`, `Write` or `Edit` tool card and choose
+**Show in Files** to reveal its file, or **Open diff** to see its changes.
+
+## Changes
+
+What the agent changed in this session: for each file its auto-checkpoints
+recorded, the state before the first change of the session compared to the
+file on disk now. Files that ended up unchanged are left out. The list
+refreshes when a reply ends and when you reopen the pane.
+
+Click a line number in a diff to comment on that line. Comments collect at
+the bottom of the pane; **Send to agent** sends them as one message with the
+file, line and code of each, so the agent can address them in one turn.
+
+The pane only shows changes made through the agent's file tools (they are
+what checkpoints record). Edits you or a shell command make outside those
+tools are not listed.
+
+## Browser
+
+A live view of the browser the agent's `browser` tool uses in this chat,
+streamed from Chrome over the DevTools screencast. The view is passive:
+**Take control** forwards your clicks, scrolling and keys to the page and
+makes the address bar, back, forward and reload work. The agent keeps
+running while you drive, so it can act on the page at the same time; give
+control back when you are done. The address bar only opens `http`, `https`
+and `about:blank` addresses.
+
+Controlling follows the same rule as typing in a terminal (full access or
+`operator.admin`); other identities only watch. The pane shows a notice
+until the agent opens a browser in the chat, and another when browser
+support is turned off (`tools.browser.enabled = false`).
+
+## API
+
+| Pane | Endpoint | Scope |
+|------|----------|-------|
+| Files | RPC `workspace.list`, `workspace.read` (`sessionKey`, `path`) | `operator.read` |
+| Changes | RPC `changes.list`, `changes.diff` (`sessionKey`, `path`: absolute path from the list) | `operator.read` |
+| Terminal | `GET/POST/DELETE /api/terminal/session/tabs?session=<key>[&tab=<id>]`, WebSocket `/api/terminal/session/ws?session=<key>&tab=<id>` | watch: read; open, close, type: admin |
+| Browser | WebSocket `/api/browser/view/ws?session=<key>` | watch: read; control: admin |
+
+WebSockets accept same-origin upgrades only.
+
+## Panes from mods
+
+The panes register through the `pane` extension point of the mods SDK
+(`crates/web/ui/src/contrib/panes.ts`): ids `core/pane.terminal`,
+`core/pane.files`, `core/pane.changes` and `core/pane.browser`. Mods will
+add panes with their own `<mod-id>/<name>` ids through the same registry
+once mod UI views ship; see [Mods](mods.md).

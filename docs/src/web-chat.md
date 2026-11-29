@@ -24,6 +24,7 @@ messages while a reply runs.
 | Alt+Shift+C | Chat page | Copy the last reply as Markdown |
 | Cmd/Ctrl+K | Anywhere | Command palette |
 | Cmd/Ctrl+/ | Anywhere | List these shortcuts |
+| Cmd/Ctrl+Alt+1…4, 0 | Chat page | Show or hide the Terminal, Files, Changes, Browser pane; close them ([Side Panes](side-panes.md)) |
 
 ## Menus
 
@@ -37,7 +38,8 @@ from the bottom of the screen.
 - **The chat title**: the same session actions plus auto-title, Markdown
   export, MCP tools on/off, and the debug and full-context views.
 - **Messages**: copy, edit, fork from here; on replies, regenerate.
-- **Tool cards**: copy the command or target, the output, the arguments.
+- **Tool cards**: copy the command or target, the output, the arguments;
+  on file tools, show the file in the Files pane or open its diff.
 
 ## Layout
 
