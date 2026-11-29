@@ -1,0 +1,167 @@
+// ── Side panes: core registrations, mounting and shortcuts ──
+
+import { effect } from "@preact/signals";
+import { render } from "preact";
+import { registerPane } from "../../../contrib/panes";
+import { t } from "../../../i18n";
+import * as S from "../../../state";
+import { activeSessionKey } from "../../../stores/session-store";
+import { paneOpen as canvasOpen, closePane as closeCanvasPane } from "../canvas/store";
+import { isMac } from "../shortcut-keys";
+import { registerToolCardAction } from "../transcript/message-menu";
+import type { ToolItem } from "../transcript/model";
+import { BrowserPane } from "./browser/BrowserPane";
+import { diffRequest } from "./changes/api";
+import { ChangesPane } from "./changes/ChangesPane";
+import { revealRequest } from "./files/api";
+import { FilesPane } from "./files/FilesPane";
+import { PanesToggle, SideDock } from "./SideDock";
+import { closeDock, dockOpen, dockState, followSession, openPane, togglePane } from "./store";
+import { TerminalPane } from "./terminal/TerminalPane";
+
+export const TERMINAL_PANE = "core/pane.terminal";
+export const FILES_PANE = "core/pane.files";
+export const CHANGES_PANE = "core/pane.changes";
+export const BROWSER_PANE = "core/pane.browser";
+
+const MOUNTS = ["sideDockMount", "panesToggleMount"] as const;
+const FILE_TOOLS = new Set(["Read", "Edit", "Write", "MultiEdit"]);
+
+let disposers: (() => void)[] = [];
+
+function registerCorePanes(): void {
+	[
+		registerPane({
+			id: TERMINAL_PANE,
+			title: () => t("panes:terminal"),
+			icon: "an-i-terminal",
+			menuIcon: "icon-terminal",
+			order: 10,
+			shortcutDigit: "1",
+			render: (context) => <TerminalPane {...context} />,
+		}),
+		registerPane({
+			id: FILES_PANE,
+			title: () => t("panes:files"),
+			icon: "an-i-folder",
+			menuIcon: "icon-folder",
+			order: 20,
+			shortcutDigit: "2",
+			render: (context) => <FilesPane {...context} />,
+		}),
+		registerPane({
+			id: CHANGES_PANE,
+			title: () => t("panes:changes"),
+			icon: "an-i-diff",
+			menuIcon: "icon-code",
+			order: 30,
+			shortcutDigit: "3",
+			render: (context) => <ChangesPane {...context} />,
+		}),
+		registerPane({
+			id: BROWSER_PANE,
+			title: () => t("panes:browser"),
+			icon: "an-i-globe",
+			menuIcon: "icon-globe",
+			order: 40,
+			shortcutDigit: "4",
+			render: (context) => <BrowserPane {...context} />,
+		}),
+	];
+}
+
+function toolFilePath(item: ToolItem): string | null {
+	if (!FILE_TOOLS.has(item.name)) return null;
+	const path = item.args.file_path ?? item.args.path;
+	return typeof path === "string" && path ? path : null;
+}
+
+function fileToolActions(item: ToolItem) {
+	const path = toolFilePath(item);
+	const sessionKey = activeSessionKey.value;
+	if (!(path && sessionKey)) return [];
+	return [
+		{
+			id: "reveal-in-files",
+			label: t("panes:revealInFiles"),
+			icon: "icon-folder",
+			separatorBefore: true,
+			onSelect: () => {
+				revealRequest.value = { sessionKey, path, nonce: Date.now() };
+				openPane(FILES_PANE);
+			},
+		},
+		...(item.name === "Read"
+			? []
+			: [
+					{
+						id: "open-diff",
+						label: t("panes:openDiff"),
+						icon: "icon-code",
+						onSelect: () => {
+							diffRequest.value = { sessionKey, absolutePath: path, nonce: Date.now() };
+							openPane(CHANGES_PANE);
+						},
+					},
+				]),
+	];
+}
+
+const DIGIT_PANES: Record<string, string> = {
+	Digit1: TERMINAL_PANE,
+	Digit2: FILES_PANE,
+	Digit3: CHANGES_PANE,
+	Digit4: BROWSER_PANE,
+};
+
+function onKeyDown(event: KeyboardEvent): void {
+	if (event.defaultPrevented || event.isComposing || !event.altKey || event.shiftKey) return;
+	const mod = isMac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey;
+	if (!mod) return;
+	// Alt changes `key` on macOS layouts, so match the physical key.
+	if (event.code === "Digit0") closeDock();
+	else if (DIGIT_PANES[event.code]) togglePane(DIGIT_PANES[event.code] as string);
+	else return;
+	event.preventDefault();
+	event.stopPropagation();
+}
+
+let coreRegistered = false;
+
+export function mountPanes(): void {
+	// Core panes live for the whole page, like a bundled mod; the chat page
+	// mounts and unmounts as you navigate.
+	if (!coreRegistered) {
+		registerCorePanes();
+		registerToolCardAction(fileToolActions);
+		coreRegistered = true;
+	}
+	disposers = [];
+	const dock = S.$("sideDockMount");
+	const toggle = S.$("panesToggleMount");
+	if (dock) render(<SideDock />, dock);
+	if (toggle) render(<PanesToggle />, toggle);
+	disposers.push(effect(() => followSession(activeSessionKey.value)));
+	// The design preview and the dock share the space to the right of the chat.
+	disposers.push(
+		effect(() => {
+			if (dockOpen.value && canvasOpen.peek()) closeCanvasPane();
+		}),
+	);
+	disposers.push(
+		effect(() => {
+			if (canvasOpen.value && dockState.peek().open.length > 0) closeDock();
+		}),
+	);
+	window.addEventListener("keydown", onKeyDown, true);
+	disposers.push(() => window.removeEventListener("keydown", onKeyDown, true));
+}
+
+export function unmountPanes(): void {
+	for (const dispose of disposers.reverse()) dispose();
+	disposers = [];
+	for (const id of MOUNTS) {
+		const mount = S.$(id);
+		if (mount) render(null, mount);
+	}
+}

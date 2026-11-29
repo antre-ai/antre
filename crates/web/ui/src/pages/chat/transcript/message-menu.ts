@@ -1,6 +1,6 @@
 // ── Context menus for transcript items ──────────────────────
 
-import type { MenuSpec } from "../../../components/ContextMenu";
+import type { MenuItem, MenuSpec } from "../../../components/ContextMenu";
 import { sendRpc } from "../../../helpers";
 import { t } from "../../../i18n";
 import { fetchSessions, switchSession } from "../../../sessions";
@@ -107,6 +107,19 @@ function toolOutputText(item: ToolItem): string {
 	return JSON.stringify(result ?? item.error ?? null, null, 2);
 }
 
+type ToolCardAction = (item: ToolItem) => MenuItem[];
+
+const toolCardActions: ToolCardAction[] = [];
+
+/** Add entries to every tool card's menu (the side panes' "Show in Files"). */
+export function registerToolCardAction(action: ToolCardAction): () => void {
+	toolCardActions.push(action);
+	return () => {
+		const index = toolCardActions.indexOf(action);
+		if (index >= 0) toolCardActions.splice(index, 1);
+	};
+}
+
 export function toolCardMenu(item: ToolItem): MenuSpec {
 	const view = toolView(item);
 	return {
@@ -132,6 +145,7 @@ export function toolCardMenu(item: ToolItem): MenuSpec {
 				icon: "icon-code",
 				onSelect: () => copy(JSON.stringify(item.args, null, 2)),
 			},
+			...toolCardActions.flatMap((action) => action(item)),
 		],
 	};
 }
