@@ -27,6 +27,9 @@ jobs:
   codspeed:
     name: Run Benchmarks
     needs: zizmor
+    # CodSpeed rejects repositories not registered with it ("Unsupported system").
+    # Set the CODSPEED_ENABLED repository variable to "true" once this one is.
+    if: vars.CODSPEED_ENABLED == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
