@@ -375,9 +375,7 @@ test.describe("configured reasoning default", () => {
 			// Even an already queued option click must not save an override while loading.
 			await page.locator("#reasoningDropdownList").getByText("Off", { exact: true }).dispatchEvent("click");
 			await page.locator("#modelDropdownList").getByText("Plain Model", { exact: true }).dispatchEvent("click");
-			expect(await page.evaluate(() => window.__antre_stores.modelStore.selectedModelId.value)).toBe(
-				"reasoning-model",
-			);
+			expect(await page.evaluate(() => window.__antre_stores.modelStore.selectedModelId.value)).toBe("reasoning-model");
 			await expect(button).toHaveText("High");
 		} finally {
 			releaseHistory();

@@ -613,8 +613,7 @@ test.describe("Chat input and slash commands", () => {
 		await expect
 			.poll(() =>
 				page.evaluate(
-					(message) =>
-						window.__antre_stores.sessionStore.getByKey("main")?.sendErrors.value.includes(message) === true,
+					(message) => window.__antre_stores.sessionStore.getByKey("main")?.sendErrors.value.includes(message) === true,
 					failure,
 				),
 			)
