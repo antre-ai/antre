@@ -477,37 +477,9 @@ pub async fn prepare_gateway_core_with_profile(
         pool
     };
 
-    #[cfg(feature = "canvas")]
-    match antre_canvas::repair_shared_version(&db_pool).await {
-        Ok(true) => info!("moved the canvas comments migration off a version sessions also uses"),
-        Ok(false) => {},
-        Err(error) => warn!(%error, "failed to check the canvas migration version"),
-    }
-
-    // Run database migrations from each crate in dependency order.
-    antre_projects::run_migrations(&db_pool)
+    crate::db_migrations::run_main_db_migrations(&db_pool)
         .await
-        .expect("failed to run projects migrations");
-    antre_sessions::run_migrations(&db_pool)
-        .await
-        .expect("failed to run sessions migrations");
-    antre_cron::run_migrations(&db_pool)
-        .await
-        .expect("failed to run cron migrations");
-    antre_webhooks::run_migrations(&db_pool)
-        .await
-        .expect("failed to run webhooks migrations");
-    antre_delivery::run_migrations(&db_pool)
-        .await
-        .expect("failed to run delivery migrations");
-    crate::run_migrations(&db_pool)
-        .await
-        .expect("failed to run gateway migrations");
-
-    #[cfg(feature = "vault")]
-    antre_vault::run_migrations(&db_pool)
-        .await
-        .expect("failed to run vault migrations");
+        .expect("failed to run database migrations");
 
     antre_skills::migration::migrate_plugins_to_skills(&data_dir).await;
     startup_mem_probe.checkpoint("sqlite.migrations.complete");

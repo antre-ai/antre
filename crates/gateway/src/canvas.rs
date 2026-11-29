@@ -167,9 +167,9 @@ pub async fn init(
         info!("canvas disabled by canvas.enabled=false");
         return None;
     }
-    if let Err(error) = antre_canvas::run_migrations(db_pool).await {
+    if let Err(error) = crate::db_migrations::run_canvas_migrations(db_pool).await {
         error!(
-            %error,
+            error = format!("{error:#}"),
             "canvas migrations failed: designs, previews and published links are unavailable \
              until this is fixed (set canvas.enabled = false to silence)"
         );

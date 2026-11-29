@@ -187,26 +187,14 @@ async fn run_migrations() -> anyhow::Result<()> {
     let db_url = format!("sqlite:{}?mode=rwc", main_db.display());
     let pool = sqlx::SqlitePool::connect(&db_url).await?;
 
-    // Run migrations in dependency order (same as server.rs)
-    antre_projects::run_migrations(&pool)
-        .await
-        .map_err(|e| anyhow::anyhow!("projects migrations failed: {e}"))?;
-    println!("  - projects migrations complete");
+    antre_gateway::db_migrations::run_main_db_migrations(&pool).await?;
+    println!("  - core migrations complete");
 
-    antre_sessions::run_migrations(&pool)
-        .await
-        .map_err(|e| anyhow::anyhow!("sessions migrations failed: {e}"))?;
-    println!("  - sessions migrations complete");
-
-    antre_cron::run_migrations(&pool)
-        .await
-        .map_err(|e| anyhow::anyhow!("cron migrations failed: {e}"))?;
-    println!("  - cron migrations complete");
-
-    antre_gateway::run_migrations(&pool)
-        .await
-        .map_err(|e| anyhow::anyhow!("gateway migrations failed: {e}"))?;
-    println!("  - gateway migrations complete");
+    #[cfg(feature = "canvas")]
+    {
+        antre_gateway::db_migrations::run_canvas_migrations(&pool).await?;
+        println!("  - canvas migrations complete");
+    }
 
     pool.close().await;
 
