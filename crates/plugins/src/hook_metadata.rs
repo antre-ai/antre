@@ -5,10 +5,9 @@
 //! +++
 //! name = "my-hook"
 //! description = "What it does"
-//! events = ["BeforeToolCall"]
+//! events = ["PreToolUse"]
 //! command = "./handler.sh"
 //! timeout = 5
-//! protocol = "claude"   # optional, default "native"
 //!
 //! [requires]
 //! os = ["darwin", "linux"]
@@ -58,9 +57,6 @@ pub struct HookMetadata {
     pub env: HashMap<String, String>,
     #[serde(default)]
     pub requires: HookRequirements,
-    /// Wire format: `native` (default) or `claude`.
-    #[serde(default)]
-    pub protocol: crate::claude_protocol::HookProtocol,
 }
 
 fn default_timeout() -> u64 {
@@ -131,7 +127,7 @@ mod tests {
 name = "test-hook"
 description = "A test hook"
 emoji = "🔧"
-events = ["BeforeToolCall", "AfterToolCall"]
+events = ["PreToolUse", "PostToolUse"]
 command = "./handler.sh"
 timeout = 5
 priority = 10

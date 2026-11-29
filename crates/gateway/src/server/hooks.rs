@@ -5,16 +5,18 @@ use tracing::{info, warn};
 use antre_sessions::store::SessionStore;
 
 use super::seed_content::{
-    DCG_GUARD_HANDLER_SH, DCG_GUARD_HOOK_MD, EXAMPLE_HOOK_MD, EXAMPLE_SKILL_MD, TMUX_SKILL_MD,
+    DCG_GUARD_HANDLER_SH, DCG_GUARD_HOOK_MD, EXAMPLE_HOOK_MD, EXAMPLE_SKILL_MD,
+    LEGACY_EXAMPLE_HOOK_MD_SHA256, TMUX_SKILL_MD,
 };
 
 // ── Hook seeding helpers ─────────────────────────────────────────────────────
 
-/// Seed a skeleton example hook into `~/.antre/hooks/example/` on first run.
+/// Seed a skeleton example hook into `~/.antre/hooks/example/` on first run,
+/// and replace an untouched copy of the pre-Claude-protocol example.
 pub(crate) fn seed_example_hook() {
     let hook_dir = antre_config::data_dir().join("hooks/example");
     let hook_md = hook_dir.join("HOOK.md");
-    if hook_md.exists() {
+    if hook_md.exists() && !is_legacy_example(&hook_md) {
         return;
     }
     if let Err(e) = std::fs::create_dir_all(&hook_dir) {
@@ -26,6 +28,38 @@ pub(crate) fn seed_example_hook() {
     }
 }
 
+fn is_legacy_example(hook_md: &std::path::Path) -> bool {
+    use sha2::{Digest, Sha256};
+    std::fs::read(hook_md).is_ok_and(|content| {
+        let digest = Sha256::digest(&content);
+        digest
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect::<String>()
+            == LEGACY_EXAMPLE_HOOK_MD_SHA256
+    })
+}
+
+/// Files Antre writes for each hook it seeds.
+const SEEDED_HOOKS: [(&str, &[(&str, &str)]); 2] = [
+    ("example", &[("HOOK.md", EXAMPLE_HOOK_MD)]),
+    ("dcg-guard", &[
+        ("HOOK.md", DCG_GUARD_HOOK_MD),
+        ("handler.sh", DCG_GUARD_HANDLER_SH),
+    ]),
+];
+
+/// Whether `dir` is a seeded hook whose files are exactly what this version
+/// of Antre writes.
+pub(crate) fn is_current_seed(dir: &std::path::Path) -> bool {
+    let Some(name) = dir.file_name().and_then(|name| name.to_str()) else {
+        return false;
+    };
+    SEEDED_HOOKS
+        .iter()
+        .any(|(seeded, files)| *seeded == name && seeded_files_match(dir, files))
+}
+
 /// Approve the hooks Antre seeds itself (example, dcg-guard) for content
 /// pinning, but only while their files are exactly what Antre writes, so a
 /// seeder refresh after an upgrade does not hold them back and a user edit
@@ -33,14 +67,7 @@ pub(crate) fn seed_example_hook() {
 #[cfg(feature = "mods")]
 pub(crate) async fn approve_seeded_hooks() {
     let hooks_dir = antre_config::data_dir().join("hooks");
-    let seeded: [(&str, &[(&str, &str)]); 2] = [
-        ("example", &[("HOOK.md", EXAMPLE_HOOK_MD)]),
-        ("dcg-guard", &[
-            ("HOOK.md", DCG_GUARD_HOOK_MD),
-            ("handler.sh", DCG_GUARD_HANDLER_SH),
-        ]),
-    ];
-    for (name, files) in seeded {
+    for (name, files) in SEEDED_HOOKS {
         let dir = hooks_dir.join(name);
         if !seeded_files_match(&dir, files) {
             continue;
@@ -51,7 +78,6 @@ pub(crate) async fn approve_seeded_hooks() {
     }
 }
 
-#[cfg(feature = "mods")]
 fn seeded_files_match(dir: &std::path::Path, files: &[(&str, &str)]) -> bool {
     let Ok(entries) = std::fs::read_dir(dir) else {
         return false;
@@ -65,10 +91,10 @@ fn seeded_files_match(dir: &std::path::Path, files: &[(&str, &str)]) -> bool {
 }
 
 /// Marker string that must be present in an up-to-date seeded `handler.sh`.
-pub(crate) const DCG_GUARD_HANDLER_FINGERPRINT: &str = "export PATH=";
+pub(crate) const DCG_GUARD_HANDLER_FINGERPRINT: &str = "exit 2";
 
 /// Marker string that must be present in an up-to-date seeded `HOOK.md`.
-pub(crate) const DCG_GUARD_HOOK_MD_FINGERPRINT: &str = "uv tool install destructive-command-guard";
+pub(crate) const DCG_GUARD_HOOK_MD_FINGERPRINT: &str = "events = [\"PreToolUse\"]";
 
 /// Seed the `dcg-guard` hook into `~/.antre/hooks/dcg-guard/` on first run,
 /// and refresh on-disk files that predate the PATH-fix in #626.
@@ -361,8 +387,7 @@ pub(crate) async fn discover_and_build_hooks_with(
                 std::time::Duration::from_secs(meta.timeout),
                 meta.env.clone(),
                 Some(parsed.source_path.clone()),
-            )
-            .with_protocol(meta.protocol);
+            );
             registry.register(Arc::new(handler));
         }
     }

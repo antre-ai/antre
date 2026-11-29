@@ -44,6 +44,38 @@ unknwon = "value"
 }
 
 #[test]
+fn hook_event_names_are_checked_against_claude_names() {
+    let toml = r#"
+[[hooks.hooks]]
+name = "test"
+command = "echo test"
+events = ["PreToolUse", "BeforeToolCall", "startup"]
+"#;
+    let result = validate_toml_str(toml);
+    let messages = |index: usize| {
+        result
+            .diagnostics
+            .iter()
+            .filter(|d| d.path == format!("hooks.hooks[0].events[{index}]"))
+            .map(|d| d.message.clone())
+            .collect::<Vec<_>>()
+    };
+    assert!(messages(0).is_empty(), "{:?}", result.diagnostics);
+    assert!(
+        messages(1)
+            .iter()
+            .any(|m| m.contains("pre-Claude") && m.contains("PreToolUse")),
+        "{:?}",
+        result.diagnostics
+    );
+    assert!(
+        messages(2).iter().any(|m| m.contains("unknown hook event")),
+        "{:?}",
+        result.diagnostics
+    );
+}
+
+#[test]
 fn mcp_oauth_client_secret_is_known_field() {
     let toml = r#"
 [mcp.servers.hubspot]

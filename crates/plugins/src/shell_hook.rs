@@ -1,38 +1,24 @@
 //! Shell-based hook handler that executes external commands.
 //!
-//! The handler spawns a child process for each event, passing the
-//! [`HookPayload`] as JSON on stdin and interpreting the response:
+//! The handler spawns a child process for each event and speaks the Claude
+//! Code hook protocol ([`crate::claude_protocol`]):
 //!
 //! - Exit 0, no stdout → [`HookAction::Continue`]
-//! - Exit 0, stdout JSON `{"action": "modify", "data": {...}}` → [`HookAction::ModifyPayload`]
-//! - Exit 1 → [`HookAction::Block`] with stderr as reason
-//! - Timeout → error (non-fatal, logged by registry)
+//! - Exit 0, Claude decision JSON on stdout → block or modify
+//! - Exit 2 → [`HookAction::Block`] with stderr as reason
+//! - Any other exit code or a timeout → error (non-fatal, logged by registry)
 
 use std::{collections::HashMap, path::PathBuf, time::Duration};
 
-use {
-    async_trait::async_trait,
-    serde::{Deserialize, Serialize},
-    serde_json::Value,
-    tokio::io::AsyncWriteExt,
-    tracing::{debug, warn},
-};
+use {async_trait::async_trait, tokio::io::AsyncWriteExt, tracing::debug};
 
 use {
     crate::{
-        claude_protocol::{HookProtocol, claude_stdin, interpret_claude},
+        claude_protocol::{claude_stdin, interpret_claude},
         hooks::{HookAction, HookEvent, HookHandler, HookPayload, ShellHookConfig},
     },
     antre_common::{Error as HookError, Result as HookResult},
 };
-
-/// Response format expected from shell hooks on stdout.
-#[derive(Debug, Deserialize, Serialize)]
-struct ShellHookResponse {
-    action: String,
-    #[serde(default)]
-    data: Option<Value>,
-}
 
 /// A hook handler that executes an external shell command.
 pub struct ShellHookHandler {
@@ -42,7 +28,6 @@ pub struct ShellHookHandler {
     timeout: Duration,
     env: HashMap<String, String>,
     working_dir: Option<PathBuf>,
-    protocol: HookProtocol,
 }
 
 impl ShellHookHandler {
@@ -61,15 +46,7 @@ impl ShellHookHandler {
             timeout,
             env,
             working_dir,
-            protocol: HookProtocol::Native,
         }
-    }
-
-    /// Speak another wire format (see [`HookProtocol`]).
-    #[must_use]
-    pub fn with_protocol(mut self, protocol: HookProtocol) -> Self {
-        self.protocol = protocol;
-        self
     }
 
     /// Create from a [`ShellHookConfig`].
@@ -99,12 +76,7 @@ impl HookHandler for ShellHookHandler {
     }
 
     async fn handle(&self, event: HookEvent, payload: &HookPayload) -> HookResult<HookAction> {
-        let payload_json = match self.protocol {
-            HookProtocol::Native => serde_json::to_string(payload).map_err(|source| {
-                HookError::message(format!("failed to serialize hook payload: {source}"))
-            })?,
-            HookProtocol::Claude => claude_stdin(event, payload)?,
-        };
+        let payload_json = claude_stdin(event, payload)?;
 
         debug!(
             hook = %self.hook_name,
@@ -169,48 +141,7 @@ impl HookHandler for ShellHookHandler {
             "shell hook completed"
         );
 
-        if self.protocol == HookProtocol::Claude {
-            return interpret_claude(&self.hook_name, exit_code, &stdout, &stderr);
-        }
-
-        if exit_code == 1 {
-            let reason = match stderr.is_empty() {
-                true => format!("hook '{}' blocked the action", self.hook_name),
-                false => stderr.trim().to_string(),
-            };
-            return Ok(HookAction::Block(reason));
-        }
-
-        if exit_code != 0 {
-            return Err(HookError::message(format!(
-                "hook '{}' exited with code {}: {}",
-                self.hook_name,
-                exit_code,
-                stderr.trim()
-            )));
-        }
-
-        // Exit 0 — check for modify response on stdout.
-        let stdout_trimmed = stdout.trim();
-        if stdout_trimmed.is_empty() {
-            return Ok(HookAction::Continue);
-        }
-
-        match serde_json::from_str::<ShellHookResponse>(stdout_trimmed) {
-            Ok(resp) if resp.action == "modify" => {
-                if let Some(data) = resp.data {
-                    Ok(HookAction::ModifyPayload(data))
-                } else {
-                    warn!(hook = %self.hook_name, "modify action without data, continuing");
-                    Ok(HookAction::Continue)
-                }
-            },
-            Ok(_) => Ok(HookAction::Continue),
-            Err(e) => {
-                warn!(hook = %self.hook_name, error = %e, "failed to parse hook stdout as JSON, continuing");
-                Ok(HookAction::Continue)
-            },
-        }
+        interpret_claude(&self.hook_name, exit_code, &stdout, &stderr)
     }
 }
 
@@ -244,7 +175,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn claude_protocol_blocks_on_exit_two_and_reads_claude_fields() {
+    async fn shell_hook_blocks_on_exit_two_and_reads_claude_fields() {
         let handler = ShellHookHandler::new(
             "claude-guard",
             r#"input=$(cat); case "$input" in *'"hook_event_name":"SessionStart"'*) echo "seen $input" >&2; exit 2;; esac; exit 0"#,
@@ -252,8 +183,7 @@ mod tests {
             Duration::from_secs(5),
             HashMap::new(),
             None,
-        )
-        .with_protocol(HookProtocol::Claude);
+        );
         match handler
             .handle(HookEvent::SessionStart, &test_payload())
             .await
@@ -265,7 +195,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn claude_protocol_exit_one_is_not_a_block() {
+    async fn shell_hook_exit_one_is_an_error_not_a_block() {
         let handler = ShellHookHandler::new(
             "claude-error",
             "exit 1",
@@ -273,8 +203,7 @@ mod tests {
             Duration::from_secs(5),
             HashMap::new(),
             None,
-        )
-        .with_protocol(HookProtocol::Claude);
+        );
         assert!(
             handler
                 .handle(HookEvent::SessionStart, &test_payload())
@@ -284,30 +213,10 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn shell_hook_block_on_exit_one() {
-        let handler = ShellHookHandler::new(
-            "test-block",
-            "echo 'blocked by policy' >&2; exit 1",
-            vec![HookEvent::SessionStart],
-            Duration::from_secs(5),
-            HashMap::new(),
-            None,
-        );
-        let result = handler
-            .handle(HookEvent::SessionStart, &test_payload())
-            .await
-            .unwrap();
-        match result {
-            HookAction::Block(reason) => assert_eq!(reason, "blocked by policy"),
-            _ => panic!("expected Block"),
-        }
-    }
-
-    #[tokio::test]
     async fn shell_hook_modify_payload() {
         let handler = ShellHookHandler::new(
             "test-modify",
-            r#"echo '{"action":"modify","data":{"redacted":true}}'"#,
+            r#"echo '{"hookSpecificOutput":{"updatedPayload":{"redacted":true}}}'"#,
             vec![HookEvent::SessionStart],
             Duration::from_secs(5),
             HashMap::new(),
@@ -327,8 +236,7 @@ mod tests {
     async fn shell_hook_receives_payload_on_stdin() {
         let handler = ShellHookHandler::new(
             "test-stdin",
-            // Read stdin, parse, and emit modify with the session_key from payload.
-            r#"INPUT=$(cat); KEY=$(echo "$INPUT" | grep -o '"session_key":"[^"]*"' | head -1 | cut -d'"' -f4); echo "{\"action\":\"modify\",\"data\":{\"key\":\"$KEY\"}}"  "#,
+            r#"INPUT=$(cat); KEY=$(echo "$INPUT" | grep -o '"session_id":"[^"]*"' | head -1 | cut -d'"' -f4); echo "{\"hookSpecificOutput\":{\"updatedPayload\":{\"key\":\"$KEY\"}}}"  "#,
             vec![HookEvent::SessionStart],
             Duration::from_secs(5),
             HashMap::new(),
@@ -370,7 +278,7 @@ mod tests {
         env.insert("MY_HOOK_VAR".into(), "hello_hook".into());
         let handler = ShellHookHandler::new(
             "test-env",
-            r#"echo "{\"action\":\"modify\",\"data\":{\"var\":\"$MY_HOOK_VAR\"}}"  "#,
+            r#"echo "{\"hookSpecificOutput\":{\"updatedPayload\":{\"var\":\"$MY_HOOK_VAR\"}}}"  "#,
             vec![HookEvent::SessionStart],
             Duration::from_secs(5),
             env,
@@ -390,7 +298,7 @@ mod tests {
     async fn shell_hook_nonzero_exit_is_error() {
         let handler = ShellHookHandler::new(
             "test-error",
-            "exit 2",
+            "exit 3",
             vec![HookEvent::SessionStart],
             Duration::from_secs(5),
             HashMap::new(),
@@ -444,7 +352,7 @@ mod tests {
         // Use a command that echoes pwd as JSON modify data.
         let handler = ShellHookHandler::new(
             "test-wd-json",
-            r#"echo "{\"action\":\"modify\",\"data\":{\"cwd\":\"$(pwd)\"}}"  "#,
+            r#"echo "{\"hookSpecificOutput\":{\"updatedPayload\":{\"cwd\":\"$(pwd)\"}}}"  "#,
             vec![HookEvent::SessionStart],
             Duration::from_secs(5),
             HashMap::new(),

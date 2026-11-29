@@ -26,41 +26,46 @@ use {
 // ── HookEvent ───────────────────────────────────────────────────────────────
 
 /// Lifecycle events that hooks can subscribe to.
+///
+/// Serialized, displayed and parsed with Claude Code hook names
+/// (`PreToolUse`, `Stop`, …); events Claude Code has no equivalent for keep
+/// their own name. The pre-Claude names (`BeforeToolCall`, …) still parse so
+/// older `antre.toml` hooks and mod manifests keep loading.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum HookEvent {
-    #[serde(alias = "UserPromptSubmit")]
+    #[serde(rename = "UserPromptSubmit", alias = "BeforeAgentStart")]
     BeforeAgentStart,
-    #[serde(alias = "Stop")]
+    #[serde(rename = "Stop", alias = "AgentEnd")]
     AgentEnd,
-    #[serde(alias = "PreModelCall")]
+    #[serde(rename = "PreModelCall", alias = "BeforeLLMCall")]
     BeforeLLMCall,
-    #[serde(alias = "PostModelCall")]
+    #[serde(rename = "PostModelCall", alias = "AfterLLMCall")]
     AfterLLMCall,
-    #[serde(alias = "PreCompact")]
+    #[serde(rename = "PreCompact", alias = "BeforeCompaction")]
     BeforeCompaction,
-    #[serde(alias = "PostCompact")]
+    #[serde(rename = "PostCompact", alias = "AfterCompaction")]
     AfterCompaction,
     MessageReceived,
     MessageSending,
     MessageSent,
-    #[serde(alias = "PreToolUse")]
+    #[serde(rename = "PreToolUse", alias = "BeforeToolCall")]
     BeforeToolCall,
-    #[serde(alias = "PostToolUse")]
+    #[serde(rename = "PostToolUse", alias = "AfterToolCall")]
     AfterToolCall,
     ToolResultPersist,
     SessionStart,
     SessionEnd,
-    #[serde(alias = "ServerStart")]
+    #[serde(rename = "ServerStart", alias = "GatewayStart")]
     GatewayStart,
-    #[serde(alias = "ServerStop")]
+    #[serde(rename = "ServerStop", alias = "GatewayStop")]
     GatewayStop,
-    #[serde(alias = "SlashCommand")]
+    #[serde(rename = "SlashCommand", alias = "Command")]
     Command,
 }
 
 impl fmt::Display for HookEvent {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{self:?}")
+        f.write_str(self.as_str())
     }
 }
 
@@ -69,35 +74,34 @@ impl FromStr for HookEvent {
 
     fn from_str(value: &str) -> std::result::Result<Self, Self::Err> {
         match value {
-            "BeforeAgentStart" => Ok(Self::BeforeAgentStart),
-            "AgentEnd" => Ok(Self::AgentEnd),
-            "BeforeLLMCall" => Ok(Self::BeforeLLMCall),
-            "AfterLLMCall" => Ok(Self::AfterLLMCall),
-            "BeforeCompaction" => Ok(Self::BeforeCompaction),
-            "AfterCompaction" => Ok(Self::AfterCompaction),
-            "MessageReceived" => Ok(Self::MessageReceived),
-            "MessageSending" => Ok(Self::MessageSending),
-            "MessageSent" => Ok(Self::MessageSent),
-            "BeforeToolCall" => Ok(Self::BeforeToolCall),
-            "AfterToolCall" => Ok(Self::AfterToolCall),
-            "ToolResultPersist" => Ok(Self::ToolResultPersist),
-            "SessionStart" => Ok(Self::SessionStart),
-            "SessionEnd" => Ok(Self::SessionEnd),
-            "GatewayStart" => Ok(Self::GatewayStart),
-            "GatewayStop" => Ok(Self::GatewayStop),
-            "Command" => Ok(Self::Command),
-            // Claude Code names (docs/src/hooks.md lists the mapping).
             "UserPromptSubmit" => Ok(Self::BeforeAgentStart),
             "Stop" => Ok(Self::AgentEnd),
             "PreModelCall" => Ok(Self::BeforeLLMCall),
             "PostModelCall" => Ok(Self::AfterLLMCall),
             "PreCompact" => Ok(Self::BeforeCompaction),
             "PostCompact" => Ok(Self::AfterCompaction),
+            "MessageReceived" => Ok(Self::MessageReceived),
+            "MessageSending" => Ok(Self::MessageSending),
+            "MessageSent" => Ok(Self::MessageSent),
             "PreToolUse" => Ok(Self::BeforeToolCall),
             "PostToolUse" => Ok(Self::AfterToolCall),
+            "ToolResultPersist" => Ok(Self::ToolResultPersist),
+            "SessionStart" => Ok(Self::SessionStart),
+            "SessionEnd" => Ok(Self::SessionEnd),
             "ServerStart" => Ok(Self::GatewayStart),
             "ServerStop" => Ok(Self::GatewayStop),
             "SlashCommand" => Ok(Self::Command),
+            "BeforeAgentStart" => Ok(Self::BeforeAgentStart),
+            "AgentEnd" => Ok(Self::AgentEnd),
+            "BeforeLLMCall" => Ok(Self::BeforeLLMCall),
+            "AfterLLMCall" => Ok(Self::AfterLLMCall),
+            "BeforeCompaction" => Ok(Self::BeforeCompaction),
+            "AfterCompaction" => Ok(Self::AfterCompaction),
+            "BeforeToolCall" => Ok(Self::BeforeToolCall),
+            "AfterToolCall" => Ok(Self::AfterToolCall),
+            "GatewayStart" => Ok(Self::GatewayStart),
+            "GatewayStop" => Ok(Self::GatewayStop),
+            "Command" => Ok(Self::Command),
             other => Err(format!("unknown hook event '{other}'")),
         }
     }
@@ -125,10 +129,9 @@ impl HookEvent {
         Self::Command,
     ];
 
-    /// The Claude Code hook name for this event, used by the `claude` shell
-    /// hook protocol. Events without a Claude equivalent keep their own name.
+    /// The event's name on the wire and in hook files.
     #[must_use]
-    pub fn claude_name(&self) -> &'static str {
+    pub fn as_str(&self) -> &'static str {
         match self {
             Self::BeforeAgentStart => "UserPromptSubmit",
             Self::AgentEnd => "Stop",
@@ -148,6 +151,15 @@ impl HookEvent {
             Self::GatewayStop => "ServerStop",
             Self::Command => "SlashCommand",
         }
+    }
+
+    /// Whether `name` is a pre-Claude event name that only parses for
+    /// compatibility.
+    #[must_use]
+    pub fn is_legacy_name(name: &str) -> bool {
+        Self::ALL
+            .iter()
+            .any(|event| event.as_str() != name && format!("{event:?}") == name)
     }
 
     /// Returns true if this event is read-only and handlers can run in parallel.
@@ -1121,15 +1133,35 @@ mod tests {
     }
 
     #[test]
-    fn claude_names_parse_back_to_the_same_event() {
+    fn names_round_trip_through_parse_display_and_serde() {
         for event in HookEvent::ALL {
-            let parsed: HookEvent = event.claude_name().parse().unwrap();
+            let parsed: HookEvent = event.as_str().parse().unwrap();
             assert_eq!(parsed, *event);
-            let json = format!("\"{}\"", event.claude_name());
-            let from_serde: HookEvent = serde_json::from_str(&json).unwrap();
-            assert_eq!(from_serde, *event);
+            assert_eq!(event.to_string(), event.as_str());
+            let json = serde_json::to_string(event).unwrap();
+            assert_eq!(json, format!("\"{}\"", event.as_str()));
+            assert_eq!(serde_json::from_str::<HookEvent>(&json).unwrap(), *event);
         }
-        assert_eq!(HookEvent::BeforeToolCall.to_string(), "BeforeToolCall");
+        assert_eq!(HookEvent::BeforeToolCall.to_string(), "PreToolUse");
+    }
+
+    #[test]
+    fn legacy_names_still_parse() {
+        for (legacy, event) in [
+            ("BeforeToolCall", HookEvent::BeforeToolCall),
+            ("AgentEnd", HookEvent::AgentEnd),
+            ("GatewayStart", HookEvent::GatewayStart),
+            ("Command", HookEvent::Command),
+        ] {
+            assert_eq!(legacy.parse::<HookEvent>().unwrap(), event);
+            let json = format!("\"{legacy}\"");
+            assert_eq!(serde_json::from_str::<HookEvent>(&json).unwrap(), event);
+            assert!(HookEvent::is_legacy_name(legacy));
+        }
+        assert!(!HookEvent::is_legacy_name("PreToolUse"));
+        assert!(!HookEvent::is_legacy_name("SessionStart"));
+        assert!(!HookEvent::is_legacy_name("NoSuchEvent"));
+        assert!("NoSuchEvent".parse::<HookEvent>().is_err());
     }
 
     #[test]

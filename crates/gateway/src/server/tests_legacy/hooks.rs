@@ -3,8 +3,10 @@ use std::{collections::HashSet, sync::Arc};
 use {
     super::common::LocalModelConfigTestGuard,
     crate::server::{
-        hooks::{discover_and_build_hooks, seed_dcg_guard_hook},
-        seed_content::{DCG_GUARD_HANDLER_SH, DCG_GUARD_HOOK_MD},
+        hooks::{
+            discover_and_build_hooks, is_current_seed, seed_dcg_guard_hook, seed_example_hook,
+        },
+        seed_content::{DCG_GUARD_HANDLER_SH, DCG_GUARD_HOOK_MD, EXAMPLE_HOOK_MD},
     },
 };
 
@@ -145,7 +147,7 @@ async fn discover_hooks_registers_config_shell_hooks() {
         .expect("config hook should be discovered");
     assert_eq!(hook_info.source, "config");
     assert_eq!(hook_info.command.as_deref(), Some("printf ''"));
-    assert_eq!(hook_info.events, vec!["BeforeLLMCall"]);
+    assert_eq!(hook_info.events, vec!["PreModelCall"]);
     assert_eq!(hook_info.timeout, 7);
     assert!(hook_info.enabled);
     assert!(hook_info.eligible);
@@ -218,7 +220,7 @@ timeout = 7
         .iter()
         .find(|hook| hook.name == "config-test-hook")
         .expect("config hook should be discovered");
-    assert_eq!(hook_info.events, vec!["BeforeLLMCall"]);
+    assert_eq!(hook_info.events, vec!["PreModelCall"]);
     assert!(hook_info.enabled);
     assert!(hook_info.eligible);
 
@@ -380,7 +382,7 @@ async fn config_shell_hook_runs_when_event_dispatches() {
 
     assert!(matches!(action, antre_common::hooks::HookAction::Continue));
     let captured = std::fs::read_to_string(&output_path).unwrap();
-    assert!(captured.contains("BeforeLLMCall"));
+    assert!(captured.contains(r#""hook_event_name":"PreModelCall""#));
     assert!(captured.contains("config-hook-test"));
 
     antre_config::clear_config_dir();
@@ -560,4 +562,113 @@ async fn seed_dcg_guard_hook_logs_status_even_if_mkdir_fails() {
     assert!(std::fs::create_dir_all(blocker.join("hooks/dcg-guard")).is_err());
 
     seed_dcg_guard_hook().await;
+}
+
+#[tokio::test]
+async fn seed_dcg_guard_hook_refreshes_pre_claude_handler() {
+    let _guard = LocalModelConfigTestGuard::new();
+    let tmp = tempfile::tempdir().expect("tempdir");
+    antre_config::set_data_dir(tmp.path().to_path_buf());
+    let hook_dir = tmp.path().join("hooks/dcg-guard");
+    std::fs::create_dir_all(&hook_dir).expect("create hook dir");
+    std::fs::write(
+        hook_dir.join("handler.sh"),
+        "export PATH=\"$PATH\"\nDCG_RESULT=$(dcg) || { exit 1; }\n",
+    )
+    .expect("seed old handler");
+    std::fs::write(
+        hook_dir.join("HOOK.md"),
+        "+++\nname = \"dcg-guard\"\nevents = [\"BeforeToolCall\"]\ncommand = \"./handler.sh\"\n+++\nuv tool install destructive-command-guard\n",
+    )
+    .expect("seed old HOOK.md");
+
+    seed_dcg_guard_hook().await;
+
+    assert_eq!(
+        std::fs::read_to_string(hook_dir.join("handler.sh")).unwrap(),
+        DCG_GUARD_HANDLER_SH
+    );
+    assert_eq!(
+        std::fs::read_to_string(hook_dir.join("HOOK.md")).unwrap(),
+        DCG_GUARD_HOOK_MD
+    );
+    assert!(is_current_seed(&hook_dir));
+    antre_config::clear_data_dir();
+}
+
+const LEGACY_EXAMPLE_HOOK_MD: &str = include_str!("fixtures/legacy_example_hook.md");
+
+#[test]
+fn seeded_hooks_use_claude_event_names() {
+    for content in [DCG_GUARD_HOOK_MD, EXAMPLE_HOOK_MD] {
+        let parsed =
+            antre_plugins::hook_metadata::parse_hook_md(content, std::path::Path::new("/seed"))
+                .expect("seeded HOOK.md parses");
+        assert_eq!(parsed.metadata.events, vec![
+            antre_common::hooks::HookEvent::BeforeToolCall
+        ]);
+        assert!(content.contains("events = [\"PreToolUse\"]"));
+    }
+}
+
+#[test]
+fn legacy_example_hook_is_replaced_but_edited_copies_are_kept() {
+    let _guard = LocalModelConfigTestGuard::new();
+    let tmp = tempfile::tempdir().expect("tempdir");
+    antre_config::set_data_dir(tmp.path().to_path_buf());
+    let hook_md = tmp.path().join("hooks/example/HOOK.md");
+    std::fs::create_dir_all(hook_md.parent().unwrap()).unwrap();
+
+    std::fs::write(&hook_md, LEGACY_EXAMPLE_HOOK_MD).unwrap();
+    seed_example_hook();
+    assert_eq!(std::fs::read_to_string(&hook_md).unwrap(), EXAMPLE_HOOK_MD);
+
+    let edited = LEGACY_EXAMPLE_HOOK_MD.replace("Skeleton hook", "My hook");
+    std::fs::write(&hook_md, &edited).unwrap();
+    seed_example_hook();
+    assert_eq!(std::fs::read_to_string(&hook_md).unwrap(), edited);
+    antre_config::clear_data_dir();
+}
+
+#[tokio::test]
+async fn startup_conversion_disables_legacy_guards_once() {
+    let _guard = LocalModelConfigTestGuard::new();
+    let tmp = tempfile::tempdir().expect("tempdir");
+    antre_config::set_data_dir(tmp.path().to_path_buf());
+    let hooks = tmp.path().join("hooks");
+    for (name, events) in [("guard", "BeforeToolCall"), ("logger", "AgentEnd")] {
+        let dir = hooks.join(name);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("HOOK.md"),
+            format!("+++\nname = \"{name}\"\nevents = [\"{events}\"]\ncommand = \"./h.sh\"\n+++\n"),
+        )
+        .unwrap();
+    }
+    let config_hooks = [antre_config::schema::ShellHookConfigEntry {
+        name: "config-guard".into(),
+        command: "./guard.sh".into(),
+        events: vec!["MessageReceived".into()],
+        timeout: 10,
+        env: Default::default(),
+    }];
+
+    crate::server::hook_migration::convert_legacy_hooks(&config_hooks).await;
+
+    let disabled = crate::methods::load_disabled_hooks();
+    assert!(disabled.contains("guard"));
+    assert!(disabled.contains("config-guard"));
+    assert!(!disabled.contains("logger"));
+    assert!(hooks.join(".claude-hook-protocol").is_file());
+    let guard_md = std::fs::read_to_string(hooks.join("guard/HOOK.md")).unwrap();
+    assert!(guard_md.contains("\"PreToolUse\""));
+
+    crate::methods::save_disabled_hooks(&HashSet::new()).unwrap();
+    crate::server::hook_migration::convert_legacy_hooks(&config_hooks).await;
+    assert!(crate::methods::load_disabled_hooks().is_empty());
+    assert_eq!(
+        std::fs::read_to_string(hooks.join("guard/HOOK.md")).unwrap(),
+        guard_md
+    );
+    antre_config::clear_data_dir();
 }

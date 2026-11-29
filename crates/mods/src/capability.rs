@@ -516,12 +516,14 @@ mod tests {
             "storage:65536",
             "net:api.github.com",
             "net:*.example.org",
-            "hook:BeforeToolCall:intercept",
+            "hook:PreToolUse:intercept",
             "hook:SessionStart:observe",
         ] {
             let capability: Capability = raw.parse().unwrap();
             assert_eq!(capability.to_string(), raw);
         }
+        let legacy: Capability = "hook:BeforeToolCall:intercept".parse().unwrap();
+        assert_eq!(legacy.to_string(), "hook:PreToolUse:intercept");
         for bad in [
             "",
             "net",

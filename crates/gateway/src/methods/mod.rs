@@ -9,7 +9,7 @@ mod subscribe;
 #[cfg(feature = "voice")]
 mod voice;
 
-pub(crate) use dispatch::load_disabled_hooks;
 pub use dispatch::{HandlerFn, MethodContext, MethodRegistry, MethodResult, authorize_method};
+pub(crate) use dispatch::{load_disabled_hooks, save_disabled_hooks};
 #[cfg(feature = "mods")]
 pub(crate) use services::reload_hooks;

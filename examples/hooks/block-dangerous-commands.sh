@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Hook: block-dangerous-commands
-# Events: BeforeToolCall
+# Events: PreToolUse
 # Blocks tool calls that contain dangerous shell patterns.
 
 set -euo pipefail
@@ -13,7 +13,7 @@ if [ "$TOOL_NAME" != "exec" ]; then
     exit 0
 fi
 
-ARGS=$(echo "$INPUT" | grep -o '"arguments":{[^}]*}' | head -1)
+ARGS=$(echo "$INPUT" | grep -o '"tool_input":{[^}]*}' | head -1)
 
 # Block known dangerous patterns.
 DANGEROUS_PATTERNS=(
@@ -27,7 +27,7 @@ DANGEROUS_PATTERNS=(
 for pattern in "${DANGEROUS_PATTERNS[@]}"; do
     if echo "$ARGS" | grep -qF "$pattern"; then
         echo "Blocked dangerous command pattern: $pattern" >&2
-        exit 1
+        exit 2
     fi
 done
 

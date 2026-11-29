@@ -1204,7 +1204,7 @@ loopback_http = true                # Plain HTTP on loopback binds: http://local
 # [[hooks.hooks]]
 # name = "my-hook"
 # command = "/path/to/handler.sh"
-# events = ["BeforeToolCall", "AfterToolCall"]
+# events = ["PreToolUse", "PostToolUse"]   # Claude Code hook names
 # timeout = 10
 
 # ══════════════════════════════════════════════════════════════════════════════

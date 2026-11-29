@@ -998,40 +998,14 @@ pub(super) fn check_semantic_warnings(config: &AntreConfig, diagnostics: &mut Ve
 
     media::check_media_settings(config, diagnostics);
 
-    // Unknown hook event names
-    let valid_hook_events = [
-        "BeforeAgentStart",
-        "AgentEnd",
-        "BeforeLLMCall",
-        "AfterLLMCall",
-        "BeforeCompaction",
-        "AfterCompaction",
-        "MessageReceived",
-        "MessageSending",
-        "MessageSent",
-        "BeforeToolCall",
-        "AfterToolCall",
-        "ToolResultPersist",
-        "SessionStart",
-        "SessionEnd",
-        "GatewayStart",
-        "GatewayStop",
-        "Command",
-    ];
     if let Some(ref hooks_config) = config.hooks {
         for (hook_idx, hook) in hooks_config.hooks.iter().enumerate() {
             for (ev_idx, event) in hook.events.iter().enumerate() {
-                if !valid_hook_events.contains(&event.as_str()) {
-                    diagnostics.push(Diagnostic {
-                        severity: Severity::Warning,
-                        category: "unknown-field",
-                        path: format!("hooks.hooks[{hook_idx}].events[{ev_idx}]"),
-                        message: format!(
-                            "unknown hook event \"{event}\"; expected one of: {}",
-                            valid_hook_events.join(", ")
-                        ),
-                    });
-                }
+                check_hook_event_name(
+                    event,
+                    format!("hooks.hooks[{hook_idx}].events[{ev_idx}]"),
+                    diagnostics,
+                );
             }
         }
     }
@@ -1134,4 +1108,28 @@ pub(super) fn check_semantic_warnings(config: &AntreConfig, diagnostics: &mut Ve
             ),
         });
     }
+}
+
+fn check_hook_event_name(event: &str, path: String, diagnostics: &mut Vec<Diagnostic>) {
+    use antre_common::hooks::HookEvent;
+    let message = match event.parse::<HookEvent>() {
+        Ok(parsed) if HookEvent::is_legacy_name(event) => {
+            format!("hook event \"{event}\" is a pre-Claude name; use \"{parsed}\"")
+        },
+        Ok(_) => return,
+        Err(_) => format!(
+            "unknown hook event \"{event}\"; expected one of: {}",
+            HookEvent::ALL
+                .iter()
+                .map(HookEvent::as_str)
+                .collect::<Vec<_>>()
+                .join(", ")
+        ),
+    };
+    diagnostics.push(Diagnostic {
+        severity: Severity::Warning,
+        category: "unknown-field",
+        path,
+        message,
+    });
 }

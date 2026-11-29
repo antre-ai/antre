@@ -466,7 +466,7 @@ mode = "intercept"
             .map(ToString::to_string)
             .collect();
         assert_eq!(caps, vec![
-            "hook:BeforeToolCall:intercept",
+            "hook:PreToolUse:intercept",
             "hook:SessionStart:observe",
             "net:api.github.com",
             "storage:65536",
@@ -558,7 +558,7 @@ mode = "intercept"
             manifest
                 .capabilities()
                 .iter()
-                .any(|cap| cap.to_string() == "hook:AfterToolCall:observe")
+                .any(|cap| cap.to_string() == "hook:PostToolUse:observe")
         );
     }
 

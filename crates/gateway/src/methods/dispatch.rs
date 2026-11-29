@@ -542,6 +542,15 @@ pub(crate) fn load_disabled_hooks() -> std::collections::HashSet<String> {
         .unwrap_or_default()
 }
 
+/// Write the disabled hooks set to `data_dir/disabled_hooks.json`.
+pub(crate) fn save_disabled_hooks(
+    disabled: &std::collections::HashSet<String>,
+) -> std::io::Result<()> {
+    let path = antre_config::data_dir().join("disabled_hooks.json");
+    let json = serde_json::to_string_pretty(disabled).map_err(std::io::Error::other)?;
+    std::fs::write(path, json)
+}
+
 #[cfg(test)]
 #[allow(clippy::unwrap_used, clippy::expect_used)]
 mod tests {

@@ -633,16 +633,18 @@ diagnostic.
 calls into wasmtime and can implement `handle_sync` natively; shell
 handlers are refused for `ToolResultPersist`.
 
-### 8.3 Wire protocols for command hooks
+### 8.3 Wire protocol for command hooks
 
-- `protocol = "antre-v1"` (default for existing `HOOK.md`): today's
-  format, exit 1 blocks.
-- `protocol = "claude"` (default for `hooks/hooks.json` and imported
-  hooks): Claude Code JSON on stdin (`hook_event_name`, `session_id`,
-  `cwd`, `tool_name`, `tool_input`, …), exit 2 blocks with stderr as the
-  reason, JSON stdout with `decision`, `hookSpecificOutput`,
-  `continue`, `systemMessage`. Matchers on tool name are supported; the
-  `prompt`/`agent` handler types are not in v1. See Q5.
+Decided: every command hook speaks the Claude Code protocol. Claude event
+names are canonical (older Antre names still parse), the payload arrives on
+stdin with Claude field names (`hook_event_name`, `session_id`,
+`tool_input`, `tool_response`, …), exit 2 blocks with stderr as the reason,
+and stdout may carry `decision`, `continue`, `hookSpecificOutput`
+(`permissionDecision`, `updatedInput`, plus the Antre extension
+`updatedPayload` for events Claude Code does not have). Existing `HOOK.md`
+files are converted once at startup; hooks that can block are disabled until
+their handler is checked (`docs/src/hooks.md`, "Converting older hooks").
+Matchers on tool name and the `prompt`/`agent` handler types are not in v1.
 
 ### 8.4 Middleware
 
@@ -933,6 +935,5 @@ Logged in `plans/questions.md` with defaults:
   shell).
 - Q4 registry hosting (default: git index repo under the future GitHub
   org, human-merged PRs; blocked on the org name question already logged).
-- Q5 hook wire format (default: keep `antre-v1` exit-1 semantics for
-  existing `HOOK.md`, Claude protocol opt-in per hook and default for
-  imported `hooks.json`).
+- Q5 hook wire format: decided, Claude Code protocol for every command hook
+  (§8.3).

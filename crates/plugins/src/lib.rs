@@ -6,6 +6,7 @@ pub mod error;
 pub mod hook_discovery;
 pub mod hook_eligibility;
 pub mod hook_metadata;
+pub mod hook_migration;
 pub mod hooks;
 pub mod shell_hook;
 

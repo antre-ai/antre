@@ -255,7 +255,7 @@ the second big win (alongside model-quality improvements) that motivated
 
 - [Checkpoints](checkpoints.md) — pairs with `checkpoint_before_mutation`
   for opt-in pre-edit snapshots.
-- [Hooks](hooks.md) — `BeforeToolCall` and `ToolResultPersist` receive
+- [Hooks](hooks.md) — `PreToolUse` and `ToolResultPersist` receive
   structured payloads for each fs tool call, so policy hooks can inspect
   typed parameters instead of parsing shell strings.
 - [Sandbox](sandbox.md) — fs tools route through the sandbox when the

@@ -58,7 +58,7 @@ parameters  = { type = "object", properties = { text = { type = "string" } }, re
 
 [[contributes.hooks]]
 id       = "count-sessions"
-events   = ["SessionStart"]        # Antre or Claude Code event names
+events   = ["SessionStart"]        # Claude Code event names (older Antre names still parse)
 mode     = "observe"               # or "intercept" (block / modify)
 priority = 0
 ```

@@ -215,7 +215,7 @@ See [Tool Policy](tool-policy.md#layer-4--per-channel-chat-type).
 |---|---|---|---|
 | Audience ceiling | which tools exist for guests, groups, webhooks | none for them | configuration |
 | [Tool policy](tool-policy.md) (global, provider, agent preset, chat type, sender, sandbox) | allow/deny by tool name, deny always wins | everything allowed | configuration |
-| [Hooks](hooks.md) `BeforeToolCall` | can modify or block any tool call | none installed | your hook |
+| [Hooks](hooks.md) `PreToolUse` | can modify or block any tool call | none installed | your hook |
 | Exec approvals | whether a host command runs | `on-miss` + `allowlist` | you, per command |
 | File write approval | whether Write/Edit runs | off | you, per write |
 | MCP trust tier | whether an MCP tool call runs | `trusted` | you, per call (`ask`, `untrusted`) |
@@ -320,7 +320,7 @@ flowchart TD
 flowchart TD
     Start["Agent wants to call tool X"] --> InSet{"X in this turn's tools?<br/>(audience ceiling, then policy layers)"}
     InSet -- no --> Hidden["The model never sees X"]
-    InSet -- yes --> Hook{"BeforeToolCall hook blocks?"}
+    InSet -- yes --> Hook{"PreToolUse hook blocks?"}
     Hook -- yes --> Blocked["Blocked, the agent gets the hook's reason"]
     Hook -- no --> Kind{"Kind of tool"}
 

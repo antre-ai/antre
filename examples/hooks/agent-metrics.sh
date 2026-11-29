@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Hook: agent-metrics
-# Events: AgentEnd
+# Events: Stop
 # Logs agent run metrics (iterations, tool calls, response length) to a JSONL file.
 # Useful for tracking agent performance and cost over time.
 
@@ -9,7 +9,7 @@ set -euo pipefail
 LOG_FILE="${HOOK_METRICS_FILE:-/tmp/antre-agent-metrics.jsonl}"
 INPUT=$(cat)
 
-SESSION=$(echo "$INPUT" | grep -o '"session_key":"[^"]*"' | head -1 | cut -d'"' -f4)
+SESSION=$(echo "$INPUT" | grep -o '"session_id":"[^"]*"' | head -1 | cut -d'"' -f4)
 ITERATIONS=$(echo "$INPUT" | grep -o '"iterations":[0-9]*' | head -1 | cut -d: -f2)
 TOOL_CALLS=$(echo "$INPUT" | grep -o '"tool_calls":[0-9]*' | head -1 | cut -d: -f2)
 TEXT_LEN=$(echo "$INPUT" | grep -o '"text":"[^"]*"' | head -1 | wc -c)

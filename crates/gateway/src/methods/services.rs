@@ -602,9 +602,7 @@ pub(crate) async fn reload_hooks(state: &Arc<crate::state::GatewayState>) {
 /// Persist the disabled hooks set to `data_dir/disabled_hooks.json`.
 async fn persist_disabled_hooks(state: &Arc<crate::state::GatewayState>) {
     let disabled = state.inner.read().await.disabled_hooks.clone();
-    let path = antre_config::data_dir().join("disabled_hooks.json");
-    let json = serde_json::to_string_pretty(&disabled).unwrap_or_default();
-    if let Err(e) = std::fs::write(&path, json) {
+    if let Err(e) = super::save_disabled_hooks(&disabled) {
         warn!("failed to persist disabled hooks: {e}");
     }
 }

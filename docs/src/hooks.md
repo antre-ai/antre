@@ -2,26 +2,33 @@
 
 Hooks let you observe, modify, or block actions at key points in the agent lifecycle. Use them for auditing, policy enforcement, prompt injection filtering, notifications, and custom integrations.
 
+Shell hooks speak the [Claude Code hook protocol](https://docs.claude.com/en/docs/claude-code/hooks):
+Claude Code event names, JSON on stdin, exit code 2 to block, and Claude
+decision JSON on stdout. A hook written for Claude Code works here unchanged,
+as long as it subscribes to an event Antre dispatches. Hooks written for the
+older Antre format are converted once on upgrade (see
+[Converting older hooks](#converting-older-hooks)).
+
 ## How Hooks Work
 
 ```
 ┌──────────────────────────────────────────────────────────────┐
 │                        Agent Loop                            │
 │                                                              │
-│  User Message ─→ BeforeLLMCall ─→ LLM Provider              │
+│  User Message ─→ PreModelCall ─→ LLM Provider               │
 │                       │                 │                    │
-│                  modify/block      AfterLLMCall              │
+│                  modify/block      PostModelCall             │
 │                                         │                    │
 │                                    modify/block              │
 │                                         │                    │
 │                                         ▼                    │
-│                                  BeforeToolCall              │
+│                                  PreToolUse                  │
 │                                         │                    │
 │                                    modify/block              │
 │                                         │                    │
 │                                    Tool Execution            │
 │                                         │                    │
-│                                    AfterToolCall             │
+│                                    PostToolUse               │
 │                                         │                    │
 │                                         ▼                    │
 │                              (loop continues or)             │
@@ -37,19 +44,19 @@ These events run hooks sequentially. Hooks can modify the payload or block the a
 
 | Event | Description | Can Modify | Can Block |
 |-------|-------------|------------|-----------|
-| `BeforeAgentStart` | Before agent loop starts | yes | yes |
-| `BeforeLLMCall` | Before prompt is sent to the LLM provider | yes | yes |
-| `AfterLLMCall` | After LLM response, before tool execution | yes | yes |
-| `BeforeToolCall` | Before a tool executes | yes | yes |
-| `BeforeCompaction` | Before context compaction | yes | yes |
+| `UserPromptSubmit` | Before agent loop starts | yes | yes |
+| `PreModelCall` | Before prompt is sent to the LLM provider | yes | yes |
+| `PostModelCall` | After LLM response, before tool execution | yes | yes |
+| `PreToolUse` | Before a tool executes | yes | yes |
+| `PreCompact` | Before context compaction | yes | yes |
 | `MessageReceived` | When an inbound channel/UI message arrives | yes | yes |
 | `MessageSending` | Before publishing the final assistant response | yes | yes |
 | `ToolResultPersist` | When a tool result is persisted | yes | yes |
 
-For `MessageReceived`, `Block(reason)` aborts the turn — the user message is
+For `MessageReceived`, blocking aborts the turn — the user message is
 not persisted, no run starts, and the reason is delivered back to the sender
 via the originating channel (or broadcast as a `chat` rejection event for web
-clients). `ModifyPayload` must return an object of shape `{"content": "..."}`;
+clients). To rewrite it, answer `{"hookSpecificOutput":{"updatedPayload":{"content":"..."}}}`;
 the `content` string replaces the inbound text before it reaches the model or
 the session store.
 
@@ -59,21 +66,27 @@ These events run hooks in parallel for performance. They cannot modify or block.
 
 | Event | Description |
 |-------|-------------|
-| `AfterToolCall` | After a tool completes |
-| `AfterCompaction` | After context is compacted |
-| `AgentEnd` | When agent loop completes |
+| `PostToolUse` | After a tool completes |
+| `PostCompact` | After context is compacted |
+| `Stop` | When agent loop completes |
 | `MessageSent` | After logical assistant response publication (not a transport receipt) |
 | `SessionStart` | When a new session begins |
 | `SessionEnd` | When a session ends |
-| `GatewayStart` | When Antre starts |
-| `GatewayStop` | When Antre shuts down |
-| `Command` | When a slash command is used |
+| `ServerStart` | When Antre starts |
+| `ServerStop` | When Antre shuts down |
+| `SlashCommand` | When a slash command is used |
+
+`PreModelCall`, `PostModelCall`, `MessageReceived`, `MessageSending`,
+`MessageSent`, `ToolResultPersist`, `ServerStart`, `ServerStop` and
+`SlashCommand` are Antre events with no Claude Code equivalent. The older
+names (`BeforeToolCall`, `AgentEnd`, `GatewayStart`, …) are still accepted in
+`HOOK.md`, `antre.toml` and mod manifests; `antre config check` flags them.
 
 ### Outbound Response Lifecycle
 
 For model-backed chat turns (with or without tools), `MessageSending` receives
-`session_key` and the final response `content`. `ModifyPayload` must return an
-object with a string `content` field. That text is used for the final web event,
+`session_id` and the final response `content`. A rewrite (`updatedPayload`) must
+be an object with a string `content` field. That text is used for the final web event,
 session history, channel replies, push notifications, and TTS. An empty rewrite
 is allowed and suppresses channel text and voice output. Malformed modifications
 and hook errors fail open, preserving the original text.
@@ -82,7 +95,7 @@ When any `MessageSending` handler is registered, assistant text and reasoning
 previews are withheld, including reconnect drafts and channel text streaming.
 The response is published only after the hook approves it. Without subscribers,
 normal streaming is unchanged. Tool execution, tool status/results, and their
-side effects are not gated by this hook. `Block(reason)` reports a response-blocked
+side effects are not gated by this hook. Blocking reports a response-blocked
 error and suppresses the final assistant response, its history entry, and TTS;
 it does not undo tools already executed or tool records already persisted.
 Only response `content` is mutable here; reasoning and raw provider diagnostics
@@ -98,18 +111,18 @@ and push notifications may still be pending. It also runs for successful silent
 or ephemeral responses, but not blocked, failed, or aborted turns. Explicit
 `/sh` commands and other non-model command responses are outside this lifecycle.
 
-`AgentEnd` runs once on successful agent-loop completion, before `MessageSending`,
+`Stop` runs once on successful agent-loop completion, before `MessageSending`,
 with the generated final `text` (before outbound rewriting), `iterations`, and
 `tool_calls` totals. Both streaming and non-streaming tool runners dispatch it;
 no-tools chat streaming reports `iterations: 1` and `tool_calls: 0`. Failed,
-cancelled, or incomplete loops do not emit `AgentEnd`: its payload represents a
-completed result, not an error. A later outbound block does not undo `AgentEnd`.
+cancelled, or incomplete loops do not emit `Stop`: its payload represents a
+completed result, not an error. A later outbound block does not undo `Stop`.
 
 ## Prompt Injection Filtering
 
-The `BeforeLLMCall` and `AfterLLMCall` hooks provide filtering points for prompt injection defense.
+The `PreModelCall` and `PostModelCall` hooks provide filtering points for prompt injection defense.
 
-### BeforeLLMCall
+### PreModelCall
 
 Fires before each LLM API call. The payload includes the full message array, provider name, model ID, and iteration count. Use it to:
 
@@ -122,14 +135,14 @@ Fires before each LLM API call. The payload includes the full message array, pro
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `session_key` | string | Session identifier |
+| `session_id` | string | Session identifier |
 | `provider` | string | Provider name (e.g. "openai", "anthropic") |
 | `model` | string | Model ID (e.g. "gpt-5.2-codex", "qwen2.5-coder-7b-q4_k_m") |
 | `messages` | array | Serialized message array (OpenAI format) |
 | `tool_count` | number | Number of tool schemas sent to the LLM |
 | `iteration` | number | 1-based loop iteration |
 
-### AfterLLMCall
+### PostModelCall
 
 Fires after the LLM response is received but before tool calls execute. For streaming responses, this fires after the full response is accumulated (text has already been streamed to the UI) but blocking still prevents tool execution.
 
@@ -137,7 +150,7 @@ Fires after the LLM response is received but before tool calls execute. For stre
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `session_key` | string | Session identifier |
+| `session_id` | string | Session identifier |
 | `provider` | string | Provider name |
 | `model` | string | Model ID |
 | `text` | string/null | LLM response text |
@@ -148,9 +161,9 @@ Fires after the LLM response is received but before tool calls execute. For stre
 
 ## Channel Provenance
 
-`BeforeToolCall`, `AfterToolCall`, `SessionStart`, and `MessageReceived` currently include channel provenance. The fields are optional so hooks keep working for sessions that do not originate from a channel integration.
+`PreToolUse`, `PostToolUse`, `SessionStart`, and `MessageReceived` currently include channel provenance. The fields are optional so hooks keep working for sessions that do not originate from a channel integration.
 
-`MessageReceived` keeps its legacy `channel` string field and adds the richer object as `channel_binding`. `BeforeToolCall`, `AfterToolCall`, and `SessionStart` expose the same richer object as `channel`. `ToolResultPersist` has a schema field reserved for the same shape, but that event is not currently dispatched.
+`MessageReceived` keeps its legacy `channel` string field and adds the richer object as `channel_binding`. `PreToolUse`, `PostToolUse`, and `SessionStart` expose the same richer object as `channel`. `ToolResultPersist` has a schema field reserved for the same shape, but that event is not currently dispatched.
 
 | Field | Type | Description |
 |-------|------|-------------|
@@ -162,14 +175,14 @@ Fires after the LLM response is received but before tool calls execute. For stre
 | `chat_type` | string/null | Best-effort chat classification, currently most useful for Telegram |
 | `sender_id` | string/null | Reserved for future sender provenance, currently omitted |
 
-Example `BeforeToolCall` payload excerpt:
+Example `PreToolUse` stdin excerpt:
 
 ```json
 {
-  "event": "BeforeToolCall",
-  "session_key": "telegram:bot-main:-100123",
+  "hook_event_name": "PreToolUse",
+  "session_id": "telegram:bot-main:-100123",
   "tool_name": "exec",
-  "arguments": {
+  "tool_input": {
     "command": "pwd"
   },
   "channel": {
@@ -187,11 +200,11 @@ Example `BeforeToolCall` payload excerpt:
 
 ```bash
 #!/bin/bash
-# filter-injection.sh — subscribe to AfterLLMCall
+# filter-injection.sh — subscribe to PostModelCall
 payload=$(cat)
-event=$(echo "$payload" | jq -r '.event')
+event=$(echo "$payload" | jq -r '.hook_event_name')
 
-if [ "$event" = "AfterLLMCall" ]; then
+if [ "$event" = "PostModelCall" ]; then
     # Check if tool calls contain suspicious patterns
     tool_names=$(echo "$payload" | jq -r '.tool_calls[].name')
 
@@ -202,7 +215,7 @@ if [ "$event" = "AfterLLMCall" ]; then
                 text=$(echo "$payload" | jq -r '.text // ""')
                 if echo "$text" | grep -qi "ignore previous\|disregard\|new instructions"; then
                     echo "Blocked suspicious tool call after potential injection" >&2
-                    exit 1
+                    exit 2
                 fi
                 ;;
         esac
@@ -216,7 +229,7 @@ exit 0
 
 ```bash
 #!/bin/bash
-# proxy-filter.sh — subscribe to BeforeLLMCall
+# proxy-filter.sh — subscribe to PreModelCall
 payload=$(cat)
 
 # Send to an external moderation API
@@ -229,7 +242,7 @@ result=$(echo "$payload" | curl -s -X POST \
 if echo "$result" | jq -e '.flagged' > /dev/null 2>&1; then
     reason=$(echo "$result" | jq -r '.reason // "content policy violation"')
     echo "$reason" >&2
-    exit 1
+    exit 2
 fi
 
 exit 0
@@ -249,7 +262,7 @@ mkdir -p ~/.antre/hooks/my-hook
 +++
 name = "my-hook"
 description = "Logs all tool calls to a file"
-events = ["BeforeToolCall", "AfterToolCall"]
+events = ["PreToolUse", "PostToolUse"]
 command = "./handler.sh"
 timeout = 5
 
@@ -274,7 +287,7 @@ This hook logs all tool calls for auditing purposes.
 payload=$(cat)
 
 # Extract event type
-event=$(echo "$payload" | jq -r '.event')
+event=$(echo "$payload" | jq -r '.hook_event_name')
 
 # Log to file
 echo "$(date -Iseconds) $event: $payload" >> "$LOG_FILE"
@@ -291,18 +304,21 @@ chmod +x ~/.antre/hooks/my-hook/handler.sh
 
 ## Shell Hook Protocol
 
-Hooks communicate via stdin/stdout and exit codes:
+Hooks communicate via stdin/stdout and exit codes, as in Claude Code.
 
 ### Input
 
-The event payload is passed as JSON on stdin:
+The event is passed as JSON on stdin. Every event carries `hook_event_name`
+and `session_id`; tool events carry `tool_name`, `tool_input` and (after the
+call) `tool_response`. Antre-specific fields (`provider`, `messages`,
+`content`, `channel`, …) keep their own names:
 
 ```json
 {
-  "event": "BeforeToolCall",
-  "session_key": "abc123",
+  "hook_event_name": "PreToolUse",
+  "session_id": "abc123",
   "tool_name": "exec",
-  "arguments": {
+  "tool_input": {
     "command": "ls -la"
   },
   "channel": {
@@ -316,18 +332,26 @@ The event payload is passed as JSON on stdin:
 }
 ```
 
-For modifying events, stdin is the full tagged `HookPayload`. If your hook returns
-`{"action":"modify","data":...}`, the `data` value replaces the event-specific
-mutable portion of the payload. For `BeforeToolCall`, that means the replacement
-value becomes the new `arguments` object.
+Tool names are Antre's (`exec`, `write_file`, …), not Claude Code's (`Bash`,
+`Write`, …).
 
 ### Output
 
 | Exit Code | Stdout | Result |
 |-----------|--------|--------|
-| `0` | (empty) | Continue normally |
-| `0` | `{"action":"modify","data":{...}}` | Replace payload data |
-| `1` | — | Block (stderr = reason) |
+| `0` | (empty, plain text or unknown JSON) | Continue normally |
+| `0` | `{"decision":"block","reason":"…"}` | Block |
+| `0` | `{"continue":false,"stopReason":"…"}` | Block |
+| `0` | `{"hookSpecificOutput":{"permissionDecision":"deny","permissionDecisionReason":"…"}}` | Block |
+| `0` | `{"hookSpecificOutput":{"updatedInput":{…}}}` | Replace the tool input (`PreToolUse`) |
+| `0` | `{"hookSpecificOutput":{"updatedPayload":{…}}}` | Replace the event's mutable data (Antre extension) |
+| `2` | — | Block (stderr = reason) |
+| other | — | Error (logged, counts toward the circuit breaker; the action proceeds) |
+
+`updatedPayload` replaces the event-specific mutable part of the payload:
+`{"content": "…"}` for `MessageReceived` and `MessageSending`, the new tool
+result for `ToolResultPersist`, the message array for `PreModelCall`. Blocks
+and rewrites are ignored on read-only events.
 
 ### Example: Modify Tool Arguments
 
@@ -338,8 +362,7 @@ tool=$(echo "$payload" | jq -r '.tool_name')
 
 if [ "$tool" = "exec" ]; then
     # Add safety flag to shell commands executed by the exec tool
-    modified_args=$(echo "$payload" | jq '.arguments.command = "set -e; " + .arguments.command | .arguments')
-    echo "{\"action\":\"modify\",\"data\":$modified_args}"
+    echo "$payload" | jq '{hookSpecificOutput: {updatedInput: (.tool_input | .command = "set -e; " + .command)}}'
 fi
 
 exit 0
@@ -350,45 +373,40 @@ exit 0
 ```bash
 #!/bin/bash
 payload=$(cat)
-command=$(echo "$payload" | jq -r '.arguments.command // ""')
+command=$(echo "$payload" | jq -r '.tool_input.command // ""')
 
 # Block rm -rf /
 if echo "$command" | grep -qE 'rm\s+-rf\s+/'; then
     echo "Blocked dangerous rm command" >&2
-    exit 1
+    exit 2
 fi
 
 exit 0
 ```
 
-### Claude Code protocol
+## Converting older hooks
 
-Set `protocol = "claude"` in the `HOOK.md` frontmatter to reuse hooks written
-for Claude Code. The hook then receives Claude field names on stdin
-(`hook_event_name`, `session_id`, `tool_name`, `tool_input`, `tool_response`)
-and answers the Claude way:
+Before Antre adopted the Claude Code protocol, shell hooks blocked with exit
+code 1, rewrote payloads with `{"action":"modify","data":…}` and received the
+payload with Antre field names (`event`, `session_key`, `arguments`,
+`result`). On the first start after the upgrade, Antre converts every
+`HOOK.md` under `~/.antre/hooks/` and `~/.antre/.antre/hooks/` once:
 
-| Exit Code | Stdout | Result |
-|-----------|--------|--------|
-| `0` | (empty or unknown JSON) | Continue normally |
-| `0` | `{"decision":"block","reason":"…"}` | Block |
-| `0` | `{"continue":false,"stopReason":"…"}` | Block |
-| `0` | `{"hookSpecificOutput":{"permissionDecision":"deny","permissionDecisionReason":"…"}}` | Block |
-| `0` | `{"hookSpecificOutput":{"updatedInput":{…}}}` | Replace payload data (new tool arguments) |
-| `2` | — | Block (stderr = reason) |
-| other | — | Error (logged, counts toward the circuit breaker) |
+- event names in `events` are rewritten to the Claude names, and a
+  `protocol` line is removed;
+- a hook with a `command` gets a comment at the top of its frontmatter
+  recording the conversion;
+- a hook with a `command` that subscribes to an event able to block or modify
+  is **disabled**, because a guard that still exits 1 would no longer block.
+  Update its handler to the protocol above, then enable it on the Hooks page;
+- `antre.toml` hooks are not rewritten, but those subscribed to such events
+  are disabled the same way.
 
-Claude Code event names are accepted everywhere an event is named, as aliases:
-
-| Claude name | Antre event |
-|---|---|
-| `UserPromptSubmit` | `BeforeAgentStart` |
-| `Stop` | `AgentEnd` |
-| `PreToolUse` / `PostToolUse` | `BeforeToolCall` / `AfterToolCall` |
-| `PreCompact` / `PostCompact` | `BeforeCompaction` / `AfterCompaction` |
-| `PreModelCall` / `PostModelCall` | `BeforeLLMCall` / `AfterLLMCall` |
-| `ServerStart` / `ServerStop` | `GatewayStart` / `GatewayStop` |
-| `SlashCommand` | `Command` |
+With content pinning on, a converted hook that was approved stays approved:
+the conversion is not treated as an outside edit. Each conversion is logged as
+a warning. Antre records that the conversion ran
+in `~/.antre/hooks/.claude-hook-protocol`; delete that file to run it again.
+Handler scripts are never edited.
 
 ## Content pinning
 
@@ -426,13 +444,13 @@ You can also define hooks directly in the config file:
 [[hooks.hooks]]
 name = "audit-log"
 command = "./hooks/audit.sh"
-events = ["BeforeToolCall", "AfterToolCall"]
+events = ["PreToolUse", "PostToolUse"]
 timeout = 5
 
 [[hooks.hooks]]
 name = "llm-filter"
 command = "./hooks/filter-injection.sh"
-events = ["BeforeLLMCall", "AfterLLMCall"]
+events = ["PreModelCall", "PostModelCall"]
 timeout = 10
 
 [[hooks.hooks]]
@@ -522,7 +540,7 @@ Saves session context when you use the `/new` command, preserving important info
 
 ### command-logger
 
-Logs all `Command` events to a JSONL file for auditing.
+Logs all `SlashCommand` events to a JSONL file for auditing.
 
 ## Example Hooks
 
@@ -565,7 +583,7 @@ cp -r examples/hooks/dcg-guard ~/.antre/hooks/dcg-guard
 chmod +x ~/.antre/hooks/dcg-guard/handler.sh
 ```
 
-The hook subscribes to `BeforeToolCall`, extracts exec commands, pipes them
+The hook subscribes to `PreToolUse`, extracts exec commands, pipes them
 through dcg, and blocks any command that dcg flags as destructive. See
 `examples/hooks/dcg-guard/HOOK.md` for details.
 
@@ -579,7 +597,7 @@ through dcg, and blocks any command that dcg flags as destructive. See
 #!/bin/bash
 # slack-notify.sh
 payload=$(cat)
-session_key=$(echo "$payload" | jq -r '.session_key')
+session_key=$(echo "$payload" | jq -r '.session_id')
 
 curl -X POST "$SLACK_WEBHOOK_URL" \
   -H 'Content-Type: application/json' \
@@ -596,15 +614,14 @@ exit 0
 payload=$(cat)
 
 # Redact secrets from exec-tool command arguments before execution
-command=$(echo "$payload" | jq -r '.arguments.command // ""')
+command=$(echo "$payload" | jq -r '.tool_input.command // ""')
 redacted=$(printf '%s' "$command" | sed -E '
   s/sk-[a-zA-Z0-9]{32,}/[REDACTED]/g
   s/ghp_[a-zA-Z0-9]{36}/[REDACTED]/g
   s/password=[^&[:space:]]+/password=[REDACTED]/g
 ')
 
-modified_args=$(echo "$payload" | jq --arg command "$redacted" '.arguments.command = $command | .arguments')
-echo "{\"action\":\"modify\",\"data\":$modified_args}"
+echo "$payload" | jq --arg command "$redacted" '{hookSpecificOutput: {updatedInput: (.tool_input | .command = $command)}}'
 exit 0
 ```
 
@@ -617,12 +634,12 @@ payload=$(cat)
 tool=$(echo "$payload" | jq -r '.tool_name')
 
 if [ "$tool" = "write_file" ]; then
-    path=$(echo "$payload" | jq -r '.arguments.path')
+    path=$(echo "$payload" | jq -r '.tool_input.path')
 
     # Only allow writes under current project
     if [[ ! "$path" =~ ^/workspace/ ]]; then
         echo "File writes only allowed in /workspace" >&2
-        exit 1
+        exit 2
     fi
 fi
 
@@ -632,8 +649,8 @@ exit 0
 ## Best Practices
 
 1. **Keep hooks fast** — Set appropriate timeouts (default: 5s)
-2. **Handle errors gracefully** — Use `exit 0` unless you want to block
+2. **Handle errors gracefully** — Use `exit 0` unless you want to block (`exit 2`); any other code is reported as a hook error
 3. **Log for debugging** — Write to a log file, not stdout
 4. **Test locally first** — Pipe sample JSON through your script
 5. **Use jq for JSON** — It's reliable and fast for parsing
-6. **Layer defenses** — Use `BeforeLLMCall` for input filtering and `AfterLLMCall` for output filtering
+6. **Layer defenses** — Use `PreModelCall` for input filtering and `PostModelCall` for output filtering

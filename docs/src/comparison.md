@@ -88,7 +88,7 @@ safe Rust.
 | SSRF protection | Tool/plugin dependent | Tool/backend dependent | DNS-resolved, blocks loopback/private/link-local/CGNAT |
 | WebSocket origin | Gateway dependent | Gateway dependent | Cross-origin rejection |
 | Unsafe/native boundary | N/A for TS core, native apps exist | N/A for Python core, native deps possible | Isolated FFI/runtime unsafe islands |
-| Hook gating | Plugin and runtime hooks | Hooks/plugins | `BeforeToolCall` inspect/modify/block |
+| Hook gating | Plugin and runtime hooks | Hooks/plugins | `PreToolUse` inspect/modify/block |
 | Rate limiting | Gateway dependent | Gateway dependent | Per-IP throttle, strict login limits |
 
 ## Local Checkout Snapshot

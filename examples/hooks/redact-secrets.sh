@@ -7,8 +7,8 @@ set -euo pipefail
 
 INPUT=$(cat)
 
-# Extract the result field, redact tokens/keys, and emit a modify action.
-RESULT=$(echo "$INPUT" | grep -o '"result":{[^}]*}' | head -1 || echo "")
+# Extract the tool result, redact tokens/keys, and return the rewritten result.
+RESULT=$(echo "$INPUT" | grep -o '"tool_response":{[^}]*}' | head -1 || echo "")
 
 if [ -z "$RESULT" ]; then
     # No result to redact.
@@ -27,5 +27,4 @@ if [ "$REDACTED" = "$INPUT" ]; then
     exit 0
 fi
 
-# Parse the result from the redacted input and emit modify action.
-echo "{\"action\":\"modify\",\"data\":${REDACTED}}"
+echo "{\"hookSpecificOutput\":{\"updatedPayload\":${REDACTED}}}"

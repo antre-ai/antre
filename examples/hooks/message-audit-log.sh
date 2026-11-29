@@ -9,8 +9,8 @@ set -euo pipefail
 LOG_FILE="${HOOK_AUDIT_FILE:-/tmp/antre-message-audit.jsonl}"
 INPUT=$(cat)
 
-EVENT=$(echo "$INPUT" | grep -o '"event":"[^"]*"' | head -1 | cut -d'"' -f4)
-SESSION=$(echo "$INPUT" | grep -o '"session_key":"[^"]*"' | head -1 | cut -d'"' -f4)
+EVENT=$(echo "$INPUT" | grep -o '"hook_event_name":"[^"]*"' | head -1 | cut -d'"' -f4)
+SESSION=$(echo "$INPUT" | grep -o '"session_id":"[^"]*"' | head -1 | cut -d'"' -f4)
 # Truncate content to first 200 chars to keep log manageable.
 CONTENT=$(echo "$INPUT" | grep -o '"content":"[^"]*"' | head -1 | cut -d'"' -f4 | cut -c1-200)
 TIMESTAMP=$(date -u +"%Y-%m-%dT%H:%M:%SZ")

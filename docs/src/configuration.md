@@ -404,7 +404,7 @@ Configure lifecycle hooks:
 [[hooks.hooks]]
 name = "my-hook"
 command = "./hooks/my-hook.sh"
-events = ["BeforeToolCall", "AfterToolCall"]
+events = ["PreToolUse", "PostToolUse"]
 timeout = 5                     # Timeout in seconds
 
 [hooks.hooks.env]
@@ -665,6 +665,6 @@ disabled = false
 [[hooks.hooks]]
 name = "audit-log"
 command = "./hooks/audit.sh"
-events = ["BeforeToolCall"]
+events = ["PreToolUse"]
 timeout = 5
 ```

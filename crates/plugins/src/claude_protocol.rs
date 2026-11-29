@@ -1,11 +1,13 @@
-//! Claude Code wire format for shell hooks (`protocol: claude` in HOOK.md).
+//! Claude Code wire format spoken by every shell hook.
 //!
 //! stdin carries the payload with Claude field names (`hook_event_name`,
 //! `session_id`, `tool_input`, `tool_response`); exit code 2 blocks with
 //! stderr as the reason; on exit 0, stdout may carry a JSON decision.
+//! `hookSpecificOutput.updatedPayload` is an Antre extension for events
+//! Claude Code does not have (see `docs/src/hooks.md`).
 
 use {
-    serde::{Deserialize, Serialize},
+    serde::Deserialize,
     serde_json::{Map, Value},
 };
 
@@ -13,17 +15,6 @@ use {
     crate::hooks::{HookAction, HookEvent, HookPayload},
     antre_common::{Error as HookError, Result as HookResult},
 };
-
-/// Which wire format a shell hook speaks.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum HookProtocol {
-    /// Antre format: exit 1 blocks, `{"action":"modify","data":…}` modifies.
-    #[default]
-    Native,
-    /// Claude Code format: exit 2 blocks, Claude decision JSON on stdout.
-    Claude,
-}
 
 /// Build the Claude-style stdin document for `payload`.
 pub fn claude_stdin(event: HookEvent, payload: &HookPayload) -> HookResult<String> {
@@ -49,7 +40,7 @@ pub fn claude_stdin(event: HookEvent, payload: &HookPayload) -> HookResult<Strin
     }
     object.insert(
         "hook_event_name".into(),
-        Value::String(event.claude_name().into()),
+        Value::String(event.as_str().into()),
     );
     serde_json::to_string(&Value::Object(object))
         .map_err(|source| HookError::message(format!("failed to serialize payload: {source}")))
@@ -79,6 +70,8 @@ struct HookSpecificOutput {
     permission_decision_reason: Option<String>,
     #[serde(default)]
     updated_input: Option<Value>,
+    #[serde(default)]
+    updated_payload: Option<Value>,
 }
 
 /// Map a finished Claude-protocol hook process to an action.
@@ -128,7 +121,7 @@ pub fn interpret_claude(
                     .unwrap_or_else(default_reason),
             ));
         }
-        if let Some(updated) = specific.updated_input {
+        if let Some(updated) = specific.updated_input.or(specific.updated_payload) {
             return Ok(HookAction::ModifyPayload(updated));
         }
     }
@@ -211,11 +204,23 @@ mod tests {
     }
 
     #[test]
-    fn protocol_parses_from_frontmatter_values() {
-        let native: HookProtocol = serde_json::from_str("\"native\"").unwrap();
-        let claude: HookProtocol = serde_json::from_str("\"claude\"").unwrap();
-        assert_eq!(native, HookProtocol::Native);
-        assert_eq!(claude, HookProtocol::Claude);
-        assert_eq!(HookProtocol::default(), HookProtocol::Native);
+    fn updated_payload_modifies_non_tool_events() {
+        let stdout = r#"{"hookSpecificOutput":{"updatedPayload":{"content":"rewritten"}}}"#;
+        match interpret_claude("h", 0, stdout, "").unwrap() {
+            HookAction::ModifyPayload(value) => assert_eq!(value["content"], "rewritten"),
+            other => panic!("{other:?}"),
+        }
+    }
+
+    #[test]
+    fn session_payload_uses_claude_names() {
+        let payload = HookPayload::SessionStart {
+            session_key: "s1".into(),
+            channel: None,
+        };
+        let text = claude_stdin(HookEvent::SessionStart, &payload).unwrap();
+        let value: Value = serde_json::from_str(&text).unwrap();
+        assert_eq!(value["hook_event_name"], "SessionStart");
+        assert_eq!(value["session_id"], "s1");
     }
 }

@@ -376,7 +376,7 @@ async fn intercept_hook_blocks_tool_call() {
     assert!(
         info.capabilities
             .iter()
-            .any(|cap| cap.capability == "hook:BeforeToolCall:intercept" && cap.risk == Risk::High)
+            .any(|cap| cap.capability == "hook:PreToolUse:intercept" && cap.risk == Risk::High)
     );
     service
         .grant(&demo_id(), &hash, InstallMode::Interactive)

@@ -2,7 +2,7 @@ pub(crate) const EXAMPLE_HOOK_MD: &str = r#"+++
 name = "example"
 description = "Skeleton hook — edit this to build your own"
 emoji = "🪝"
-events = ["BeforeToolCall"]
+events = ["PreToolUse"]
 # command = "./handler.sh"
 # timeout = 10
 # priority = 0
@@ -16,7 +16,7 @@ events = ["BeforeToolCall"]
 # Example Hook
 
 This is a skeleton hook to help you get started. It subscribes to
-`BeforeToolCall` but has no `command`, so it won't execute anything.
+`PreToolUse` but has no `command`, so it won't execute anything.
 
 ## Quick start
 
@@ -26,14 +26,19 @@ This is a skeleton hook to help you get started. It subscribes to
 
 ## How hooks work
 
-Your script receives the event payload as **JSON on stdin** and communicates
-its decision via **exit code** and **stdout**:
+Hooks speak the [Claude Code hook protocol](https://docs.claude.com/en/docs/claude-code/hooks):
+your script receives the event as **JSON on stdin** (`hook_event_name`,
+`session_id`, `tool_name`, `tool_input`, …) and answers with its **exit code**
+and **stdout**:
 
 | Exit code | Stdout | Action |
 |-----------|--------|--------|
 | 0 | *(empty)* | **Continue** — let the action proceed |
-| 0 | `{"action":"modify","data":{...}}` | **Modify** — alter the payload |
-| 1 | *(stderr used as reason)* | **Block** — prevent the action |
+| 0 | `{"hookSpecificOutput":{"updatedInput":{...}}}` | **Modify** — replace the tool input |
+| 0 | `{"decision":"block","reason":"..."}` | **Block** — prevent the action |
+| 2 | *(stderr used as reason)* | **Block** — prevent the action |
+
+Any other exit code is an error: it is logged and the action proceeds.
 
 ## Example handler (bash)
 
@@ -49,24 +54,25 @@ echo "$(date -Iseconds) tool=$tool" >> /tmp/antre-hook.log
 ## Available events
 
 **Can modify or block (sequential dispatch):**
-- `BeforeAgentStart` — before a new agent run begins
-- `BeforeLLMCall` — before a prompt is sent to the LLM provider
-- `AfterLLMCall` — after an LLM response arrives, before any tool execution
-- `BeforeToolCall` — before executing a tool (inspect/modify arguments)
-- `BeforeCompaction` — before compacting chat history
-- `MessageReceived` — when an inbound channel/UI message arrives;
-  `Block(reason)` rejects it, `ModifyPayload({"content": "..."})` rewrites
-  the text before the turn begins
+- `UserPromptSubmit` — before a new agent run begins
+- `PreModelCall` — before a prompt is sent to the LLM provider
+- `PostModelCall` — after an LLM response arrives, before any tool execution
+- `PreToolUse` — before executing a tool (inspect/modify arguments)
+- `PreCompact` — before compacting chat history
+- `MessageReceived` — when an inbound channel/UI message arrives; block to
+  reject it, or answer `{"hookSpecificOutput":{"updatedPayload":{"content":"..."}}}`
+  to rewrite the text before the turn begins
 - `MessageSending` — before publishing the final assistant response; may rewrite `content` or block it (buffers assistant text streaming when subscribed)
 - `ToolResultPersist` — before persisting a tool result
 
-**Read-only (parallel dispatch, Block/Modify ignored):**
-- `AgentEnd` — after an agent run completes
-- `AfterToolCall` — after a tool finishes (observe result)
-- `AfterCompaction` — after compaction completes
+**Read-only (parallel dispatch, block/modify ignored):**
+- `Stop` — after an agent run completes
+- `PostToolUse` — after a tool finishes (observe result)
+- `PostCompact` — after compaction completes
 - `MessageSent` — once after logical assistant response publication, not a per-channel transport acknowledgment
 - `SessionStart` / `SessionEnd` — session lifecycle
-- `GatewayStart` / `GatewayStop` — server lifecycle
+- `ServerStart` / `ServerStop` — server lifecycle
+- `SlashCommand` — a slash command ran
 
 ## Frontmatter reference
 
@@ -74,7 +80,7 @@ echo "$(date -Iseconds) tool=$tool" >> /tmp/antre-hook.log
 name = "my-hook"           # unique identifier
 description = "What it does"
 emoji = "🔧"               # optional, shown in UI
-events = ["BeforeToolCall"] # which events to subscribe to
+events = ["PreToolUse"]     # which events to subscribe to
 command = "./handler.sh"    # script to run (relative to this dir)
 timeout = 10                # seconds before kill (default: 10)
 priority = 0                # higher runs first (default: 0)
@@ -86,11 +92,16 @@ env = ["MY_API_KEY"]        # required environment variables
 ```
 "#;
 
+/// SHA-256 of the example `HOOK.md` seeded before hooks moved to the Claude
+/// Code protocol; an untouched copy is replaced with the current one.
+pub(crate) const LEGACY_EXAMPLE_HOOK_MD_SHA256: &str =
+    "f21c64db8b5b5a3a547e2e776c6f76e588e83cdd20321624793b449f99a53003";
+
 pub(crate) const DCG_GUARD_HOOK_MD: &str = r#"+++
 name = "dcg-guard"
 description = "Blocks destructive commands using Destructive Command Guard (dcg)"
 emoji = "🛡️"
-events = ["BeforeToolCall"]
+events = ["PreToolUse"]
 command = "./handler.sh"
 timeout = 5
 +++
@@ -131,7 +142,8 @@ Once installed, restart Antre. The startup log will print either
 "#;
 
 pub(crate) const DCG_GUARD_HANDLER_SH: &str = r#"#!/usr/bin/env bash
-# Hook handler: translates Antre BeforeToolCall payload to dcg format.
+# Hook handler: passes Antre's PreToolUse event (Claude Code hook protocol) to
+# dcg and blocks with exit 2 when dcg rejects the command.
 # When dcg is not installed the hook is a fail-open no-op (all commands pass
 # through) but a loud warning is written to stderr so the gateway log makes
 # it obvious that the guard is inert.
@@ -159,17 +171,17 @@ if [ "$TOOL_NAME" != "exec" ]; then
     exit 0
 fi
 
-# Extract the command string from the arguments object.
+# Extract the command string from the tool input.
 COMMAND=$(printf '%s' "$INPUT" | grep -o '"command":"[^"]*"' | head -1 | cut -d'"' -f4)
 if [ -z "$COMMAND" ]; then
     exit 0
 fi
 
-# Build the payload dcg expects and pipe it in.
+# dcg expects Claude Code's Bash tool name.
 DCG_INPUT=$(printf '{"tool_name":"Bash","tool_input":{"command":"%s"}}' "$COMMAND")
 DCG_RESULT=$(printf '%s' "$DCG_INPUT" | dcg 2>&1) || {
     echo "$DCG_RESULT" >&2
-    exit 1
+    exit 2
 }
 
 exit 0

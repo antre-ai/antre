@@ -1310,6 +1310,14 @@ pub async fn prepare_gateway_core_with_profile(
     if crate::mods::init(&config.mods).await.is_some() {
         super::hooks::approve_seeded_hooks().await;
     }
+    super::hook_migration::convert_legacy_hooks(
+        config
+            .hooks
+            .as_ref()
+            .map(|hooks| hooks.hooks.as_slice())
+            .unwrap_or_default(),
+    )
+    .await;
     let persisted_disabled = crate::methods::load_disabled_hooks();
     let (hook_registry, discovered_hooks_info) = crate::server::discover_and_build_hooks_with(
         &persisted_disabled,

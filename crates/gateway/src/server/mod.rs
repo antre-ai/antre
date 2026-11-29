@@ -14,6 +14,7 @@
 // - init_memory:      memory system / embedding provider setup
 
 mod helpers;
+mod hook_migration;
 mod hooks;
 mod init_channels;
 mod init_code_index;

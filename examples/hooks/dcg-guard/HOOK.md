@@ -2,7 +2,7 @@
 name = "dcg-guard"
 description = "Blocks destructive commands using Destructive Command Guard (dcg)"
 emoji = "🛡️"
-events = ["BeforeToolCall"]
+events = ["PreToolUse"]
 command = "./handler.sh"
 timeout = 5
 +++
@@ -14,22 +14,29 @@ tool to scan shell commands before execution. dcg ships 49+ pattern categories
 covering filesystem, git, database, cloud, and infrastructure commands.
 
 This hook is **seeded by default** into `~/.antre/hooks/dcg-guard/` on first
-run. When `dcg` is not installed the hook is a no-op (all commands pass through).
+run. When `dcg` is not installed the hook fails open (all commands pass
+through) and writes a loud warning to stderr on every invocation — check the
+gateway log if the guard appears inert.
 
 ## Install dcg
 
-Pin to a released tag and verify the script's SHA-256 before executing it —
-never pipe an unpinned `curl | bash` from `main`. Check the project's
-[releases page](https://github.com/Dicklesworthstone/destructive_command_guard/releases)
-for the latest tag and expected checksum.
+See the upstream [installation section](https://github.com/Dicklesworthstone/destructive_command_guard#installation).
+The two supported commands from that README are:
 
 ```bash
-DCG_VERSION="v0.4.0"
-DCG_SHA256="2cd1287c30cc7bfca3ec6e45a3a474e9bb8f8586dfe83d78db0d6c3a25f3b55c"
-curl -fsSL "https://raw.githubusercontent.com/Dicklesworthstone/destructive_command_guard/${DCG_VERSION}/install.sh" -o /tmp/dcg-install.sh
-echo "${DCG_SHA256}  /tmp/dcg-install.sh" | shasum -a 256 -c - && bash /tmp/dcg-install.sh
-rm /tmp/dcg-install.sh
+uv tool install destructive-command-guard
+# or
+pipx install destructive-command-guard
 ```
 
-Once installed, the hook will automatically start guarding destructive commands
-on the next Antre restart.
+> **Important:** this hook runs inside the **Antre service environment**,
+> not your interactive shell. `dcg` must be resolvable on the service's
+> `PATH`. The handler already prepends `$HOME/.local/bin`, `/usr/local/bin`
+> and `/opt/homebrew/bin`, which covers the default install locations of
+> `uv tool`, `pipx` and Homebrew. If you install `dcg` elsewhere, make sure
+> that directory is on the gateway process `PATH` (e.g. via the systemd
+> unit's `Environment=PATH=...`).
+
+Once installed, restart Antre. The startup log will print either
+`dcg-guard: dcg <version> detected, guard active` or
+`dcg-guard: 'dcg' not found on PATH; destructive command guard is INACTIVE`.

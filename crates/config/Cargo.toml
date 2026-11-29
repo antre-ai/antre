@@ -4,6 +4,7 @@ name              = "antre-config"
 version.workspace = true
 
 [dependencies]
+antre-common        = { workspace = true }
 antre-metrics       = { optional = true, workspace = true }
 antre-model-catalog = { workspace = true }
 antre-protocol      = { workspace = true }
