@@ -164,8 +164,8 @@ policy Y" class (`compare-openclaw.md` §15 row 4).
 ### 4.1 Identity and lifecycle
 
 - **Mod id**: `<publisher>.<name>`, lowercase, `[a-z0-9-]`, e.g.
-  `acme.github-prs`. The publisher segment is bound to a signing key in the
-  registry (§7). `core` and `antre` are reserved.
+  `acme.github-prs`. The publisher segment is bound to a signing identity
+  in the registry (§10.2). `core` and `antre` are reserved.
 - **Contribution id**: `<mod-id>/<local-id>`, e.g.
   `acme.github-prs/refresh`. Core built-ins use `core/<local-id>`
   (`core/compact`, `core/settings.voice`, `core/renderer.exec`).
@@ -315,6 +315,10 @@ component = "server/github_prs.wasm"
 [ui]
 entry = "ui/main.js"
 frames = ["ui/pane.html"]
+
+[signer.sigstore]           # how releases are signed (§10.2)
+repository = "github.com/acme/github-prs"
+workflow = ".github/workflows/release.yml"
 
 [capabilities]
 net = ["api.github.com"]
@@ -704,10 +708,10 @@ component exporting one of them is wrapped as a single-tool mod.
 ### 10.1 Sources
 
 - **Registry**: a git index repository (one TOML file per mod, versions
-  with source URL, archive SHA-256, signature, `consent_hash`), merged by a
+  with source URL, archive SHA-256, signer, `consent_hash`), merged by a
   human after an automated admission scan (Hermes catalog model,
   `compare-hermes.md` §10). The daemon fetches the index over HTTPS, verifies
-  the index signature, caches it.
+  the index signature (always required, §10.2), caches it.
 - **Git URL** with ref (`github:acme/github-prs@v0.2.0`), resolved to a
   commit SHA **before** download, then the archive of that exact SHA is
   fetched (fixes the TOCTOU in `install.rs:142-150`).
@@ -716,19 +720,126 @@ component exporting one of them is wrapped as a single-tool mod.
 
 ### 10.2 Signatures and trust
 
-Default (Q1): publishers sign archives with an Ed25519 key in minisign
-format (`minisign-verify` crate, no network needed to verify). The registry
-binds `publisher → public key`; the index itself is signed by the Antre
-registry key embedded in the binary. Trust on first use for git-URL
-installs: the key seen at first install is pinned; a key change is
-treated like a capability widening (re-prompt with a warning). Unsigned
-archives install only from local paths or with an explicit "unsigned"
-consent line. Sigstore keyless signing (already used for Antre releases)
-is a later option for publishers who prefer OIDC identities.
+Decided (Q1): **Sigstore keyless signing is the default**, with GitHub
+Actions OIDC identities and the Rekor transparency log; **minisign
+(Ed25519)** is the alternative for publishers who cannot or do not want to
+sign from CI. The **registry index is always signed**. Antre releases are
+already signed the same way (`cosign sign-blob` in `release.yml`), so a mod
+publisher follows a path the project itself uses.
+
+#### Signature formats
+
+Each archive (`<id>-<version>.tar.zst`) ships with one or both of:
+
+- `<archive>.sigstore.json`: a Sigstore bundle (v0.3: Fulcio certificate,
+  signature, Rekor inclusion proof and signed entry timestamp). Produced in
+  the publisher's release workflow with `permissions: id-token: write` and
+  `cosign sign-blob --yes --bundle <archive>.sigstore.json <archive>`.
+- `<archive>.minisig`: a minisign signature (`minisign -Sm <archive>`), with
+  a trusted comment carrying the mod id and version so a signature cannot
+  be replayed onto another mod.
+
+The registry entry (and the lockfile) names the signer as a typed value,
+never a free string:
+
+```toml
+[signer.sigstore]
+issuer = "https://token.actions.githubusercontent.com"
+repository = "github.com/acme/github-prs"
+workflow = ".github/workflows/release.yml"
+refs = "refs/tags/v*"        # glob on the workflow ref; tags only by default
+
+[signer.minisign]
+key = "RWQf6LRCGA9i53mlYecO4IzT51TGPpvWucNSCh1CBM0QTaLn73Y7GFO3"
+```
+
+A mod may declare both; either valid signature is accepted, which also
+lets a publisher move from one scheme to the other without a consent
+prompt. Rust: `enum Signer { Sigstore(SigstoreIdentity), Minisign(MinisignKey) }`
+and `enum SignatureBundle { Sigstore(..), Minisign(..) }` in `crates/mods`.
+
+#### Verification
+
+Sigstore, all offline once the trust root is present:
+
+1. The certificate chains to the Fulcio root in the Sigstore trust root.
+2. The certificate identity matches the signer exactly: issuer, SAN equal
+   to `https://<repository>/<workflow>@<ref>` with `<ref>` matching
+   `refs`. Wildcards are only allowed in `refs`.
+3. The Fulcio extension for the source commit
+   (`1.3.6.1.4.1.57264.1.13`, source repository digest) equals the commit
+   SHA the install resolved (§10.1), so a signature from another commit of
+   the same repository is refused.
+4. The bundle's Rekor inclusion proof and signed entry timestamp verify
+   against the Rekor key in the trust root, and the integrated time falls
+   inside the certificate's validity window. A bundle without a Rekor
+   entry is refused: the transparency log is what makes a stolen CI token
+   visible.
+5. The signature covers the archive's SHA-256.
+
+The trust root (`trusted_root.json`) is embedded in the binary and
+refreshed through Sigstore's TUF repository when online, cached in
+`data_dir()/mods/trust/`. Offline installs use the cached or embedded
+root; a root older than 180 days is still used but shown as a warning on
+the Mods page. Crate: `sigstore` (sigstore-rs) with only the bundle
+verification and TUF features, behind a `mods-sigstore` cargo feature that
+is on by default (CLAUDE.md "opt-out"); builds without it fall back to
+minisign only and say so in the install dialog.
+
+Minisign: `minisign-verify` against the key named by the signer, plus a
+check that the trusted comment names the same mod id and version.
+
+#### Index signature
+
+The index is a single file (`index.toml`) with a monotonically increasing
+`serial` and an `expires` date. It is accepted only when:
+
+- it carries a Sigstore bundle whose identity is the registry repository's
+  publish workflow, pinned in the binary
+  (`https://github.com/<org>/antre-mods/.github/workflows/publish.yml@refs/heads/main`,
+  org pending Q4);
+- its `serial` is not lower than the last accepted one (rollback) and
+  `expires` is in the future (freeze; a stale index keeps working for
+  installed mods but blocks new installs and updates).
+
+A minisign **recovery key**, held offline by maintainers and embedded in
+the binary, can sign an index too. It exists for a Sigstore outage or a
+change of the publish workflow identity; an index signed by it can carry a
+new pinned identity, which then replaces the one in the binary for that
+installation. Mirrors serve the same signed file, so any HTTPS host works.
+
+#### Trust decisions
+
+- **Registry** installs: the signer comes from the signed index; a missing
+  or mismatching signature refuses the install.
+- **Git URL** installs: the signer comes from the mod's own
+  `signer` table at the resolved commit and is pinned at first install
+  (trust on first use). For Sigstore, the pinned identity must name the
+  same repository as the git URL.
+- A **signer change** on update (new repository, workflow or minisign key,
+  or a scheme removed) is handled like a capability widening: the update
+  waits for a new consent with a warning. Adding a second scheme alongside
+  the pinned one is not a change.
+- **Unsigned** archives install only from a local path, in dev mode
+  (§10.4), or from a git URL with an explicit "unsigned" consent line.
+- The lockfile records, per mod, the signer, the scheme used, the Rekor log
+  index (Sigstore) or key id (minisign), and the archive hash.
 
 Trust tiers shown at install: **Core** (bundled), **Verified** (publisher
-identity checked by maintainers), **Registry** (reviewed index entry),
-**Unlisted** (git URL), **Local**.
+identity checked by maintainers: the GitHub repository owner for Sigstore,
+an out-of-band key check for minisign), **Registry** (reviewed index
+entry), **Unlisted** (git URL), **Local**.
+
+#### Residual risk
+
+A compromised publisher repository can produce valid Sigstore signatures
+from its release workflow. The controls are the pinned workflow path and
+tag-only refs, the Rekor entry (public and monitorable; the registry CI
+can watch Rekor for unexpected entries on registered identities), review
+of index updates, and the consent hash, which still re-asks for any wider
+access. A stolen minisign key has no transparency log; the registry
+revokes it by removing the key from the entry, and clients refuse it on
+the next index refresh.
 
 ### 10.3 Store, pinning and updates
 
@@ -871,11 +982,11 @@ Effort for one developer familiar with the codebase. Phases 0–4 are the
 | **1. Hooks groundwork** | Event aliases and new events, missing dispatch sites, typed actions, `protocol = "claude"`, remove `block_on` fallback for sync path; tests per event | 1 wk | — |
 | **2. `crates/mods` + `crates/mod-host`** | Manifest parsing/validation, `Capability` enum, `ModBroker`, grants DB and consent hash, content-addressed store, lockfile, `antre:mod` WIT `plugin` world with tools/hooks/commands/rpc, single epoch ticker, static import check, secret injection; repackage the three WASM tools as bundled mods | 2 wk | 1 |
 | **3. UI isolation** | Mods origin on the isolated iframe host, per-mod CSP, mod host frame, surface frames, MessagePort JSON-RPC with deadlines and heartbeats, consent UI, Mods page, dev mode with hot reload, safe mode, compatibility layouts (Claude plugin, SKILL.md, AGENTS.md, `.mcp.json`) | 2 wk | 0, 2, canvas iframe host |
-| **4. Distribution** | Git URL installs by resolved SHA, minisign verification, signed index client, trust tiers, update check with delta prompts, rollback; `create-mod` skill; agent tools | 1 wk | 2 |
+| **4. Distribution** | Git URL installs by resolved SHA, Sigstore bundle verification (identity, commit, Rekor) and minisign, embedded and TUF-refreshed trust root, signed index client with serial/expiry, trust tiers, update check with delta prompts (signer change included), rollback; publisher workflow template; `create-mod` skill; agent tools | 1.5 wk | 2 |
 | **5. Providers and channels** | `provider` and `channel` WIT worlds and adapters onto `LlmProvider` / `ChannelPlugin`; one reference provider and one reference channel as mods | 2 wk | 2 |
 | **6. Imports and polish** | OpenClaw/Hermes wrapping of bundled skills/MCP/themes, migration of skill repos and `HOOK.md` folders, docs (`docs/src/mods.md`, SDK reference), registry repo bootstrap | 1 wk | 3, 4 |
 
-Total ≈ 10.5 weeks; MVP (0–4) ≈ 7.5 weeks. The roadmap's 4–6 weeks fits
+Total ≈ 11 weeks; MVP (0–4) ≈ 8 weeks. The roadmap's 4–6 weeks fits
 only if phase 0 lands with the chat redesign and phase 3 reuses the canvas
 iframe host as is.
 
@@ -914,8 +1025,11 @@ Chosen because it uses both halves, shows consent clearly, and is useful.
   normalization and consent hash stability, subset logic, broker
   property tests (no widening across reload/update/revoke/reconnect),
   archive sanitizer cases, static import check, fuel/epoch/memory traps,
-  secret injection and leak scan, hook protocol round-trips for both wire
-  formats, migration of `HOOK.md` folders and WASM tools.
+  secret injection and leak scan, hook protocol round-trips, migration of
+  `HOOK.md` folders and WASM tools; signature verification with fixture
+  bundles (valid, wrong identity, wrong commit, missing Rekor entry, expired
+  certificate outside the integrated time, minisign comment replayed onto
+  another mod), index rollback and expiry, signer change on update.
 - Playwright: one spec per UI point (register, render, dispose leaves no
   DOM), consent flow, delta prompt, revoke tears down frames, frame
   heartbeat kill, CSP blocks `fetch` from a frame, middleware timeout,
@@ -927,8 +1041,8 @@ Chosen because it uses both halves, shows consent clearly, and is useful.
 
 Logged in `plans/questions.md` with defaults:
 
-- Q1 signature scheme (default: minisign/Ed25519 publisher keys, signed
-  index, Sigstore later).
+- Q1 signature scheme: decided, Sigstore keyless by default plus minisign,
+  index always signed (§10.2).
 - Q2 mods origin (default: share the canvas iframe host's separate
   origin; opaque-origin sandbox is the floor when only one origin exists).
 - Q3 gpui desktop (default: runtime mods only; UI mods need the Tauri
