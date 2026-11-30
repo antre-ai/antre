@@ -1,8 +1,8 @@
 name: Mobile
 
-# The iOS app (docs/src/mobile-app.md), built unsigned for the simulator:
-# no secrets. Signed device builds and Android need a signing team and the
-# Android NDK, and are not run here.
+# The mobile apps (docs/src/mobile-app.md): iOS built unsigned for the
+# simulator, Android as a debug APK. No secrets: signed builds are not run
+# here.
 
 on:
   push:
@@ -77,3 +77,41 @@ jobs:
           npm ci --no-fund --no-audit
           npm run tauri -- ios build --ci --debug --target aarch64-sim --no-sign
           test -d gen/apple/build/arm64-sim/Antre.app/PlugIns/AntreNotificationService.appex
+
+  android:
+    name: Android app (debug APK)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: dtolnay/rust-toolchain@f7ccc83f9ed1e5b9c81d8a67d7ad1a747e22a561 # master
+        with:
+          toolchain: ${{ env.NIGHTLY_TOOLCHAIN }}
+          targets: aarch64-linux-android
+          components: clippy
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: mobile-android-v1
+          workspaces: apps/tauri -> target
+
+      - name: Clippy (Android)
+        working-directory: apps/tauri
+        run: |
+          export CC_aarch64_linux_android="$ANDROID_NDK_LATEST_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android26-clang"
+          cargo clippy --locked --lib --target aarch64-linux-android -- -D warnings
+
+      - name: Debug APK (aarch64)
+        working-directory: apps/tauri
+        env:
+          CI: "true"
+        # The runner image ships the Android SDK and NDK.
+        run: |
+          export NDK_HOME="$ANDROID_NDK_LATEST_HOME"
+          npm ci --no-fund --no-audit
+          npm run tauri -- android build --ci --debug --target aarch64 --apk
+          test -f gen/android/app/build/outputs/apk/universal/debug/app-universal-debug.apk

@@ -10,6 +10,7 @@ use {
 };
 
 /// The daemon's session lifetime (`Max-Age` in `auth_routes.rs`).
+#[cfg_attr(target_os = "android", allow(dead_code))]
 const MAX_AGE: Duration = Duration::days(30);
 
 /// Must match `SESSION_COOKIE` in `crates/httpd/src/auth_middleware.rs`.
@@ -26,6 +27,7 @@ pub fn find(cookies: &[Cookie<'_>]) -> Option<String> {
 
 /// The cookie to put back for `server`, shaped like the one the daemon sets.
 #[must_use]
+#[cfg_attr(target_os = "android", allow(dead_code))]
 pub fn restore(server: &Url, value: &str) -> Option<Cookie<'static>> {
     let host = server.host_str()?.to_owned();
     Some(
@@ -43,6 +45,7 @@ pub fn restore(server: &Url, value: &str) -> Option<Cookie<'static>> {
 /// Keychain account for a daemon: its origin, so two daemons never share
 /// a session.
 #[must_use]
+#[cfg_attr(target_os = "android", allow(dead_code))]
 pub fn account(server: &Url) -> String {
     server.origin().ascii_serialization()
 }

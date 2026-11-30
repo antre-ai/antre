@@ -60,10 +60,10 @@ These are still missing:
   or a sign-in in the window.
 - **Chat notifications**: only daemon crashes are notified; the gpui app
   notified approvals and could approve short commands from the notification.
-- **Mobile**: the same crate builds the iOS app (preview, not published):
-  a thin client of a remote daemon, paired with a short code, with encrypted
-  APNS pushes through `apps/courier`. Android is configured but needs the
-  NDK. See `docs/src/mobile-app.md`. No share extension or widget yet.
+- **Mobile**: the same crate builds the iOS and Android apps (preview, not
+  published): a thin client of a remote daemon, paired with a short code,
+  with encrypted APNS pushes through `apps/courier` on iOS. Android has no
+  push yet. See `docs/src/mobile-app.md`. No share extension or widget yet.
 
 ## Packaging with the sidecar
 

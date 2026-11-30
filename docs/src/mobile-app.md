@@ -5,9 +5,10 @@ Android. It is a thin client: no agent runs on the phone. It connects to
 your Antre daemon, signs in by [device pairing](device-pairing.md) and shows
 the daemon's web UI, with native push notifications.
 
-Status: the iOS app builds and runs in the simulator. It is not published,
-and Android is not built yet (see [Android](#android)). Until then the
-[PWA](mobile-pwa.md) is the supported way to use Antre on a phone.
+Status: the iOS and Android apps build and run in the simulator and the
+emulator, and pair with a daemon. They are not published, and Android has no
+push yet (see [Android](#android)). Until then the [PWA](mobile-pwa.md) is
+the supported way to use Antre on a phone.
 
 ## First launch
 
@@ -95,7 +96,10 @@ pairs, and reports "no APNS token" instead of registering.
 
 - The daemon's pages get no Tauri IPC; only the app's own server page does.
 - Pages are marked with the `antre-app` class on `<html>` and expose
-  `window.__ANTRE_APP__.platform`, so the web UI can adapt.
+  `window.__ANTRE_APP__` (`platform`, `deviceName`), so the web UI can adapt:
+  it hides the PWA install banner, names the session after the app when
+  pairing starts from the sign-in page, and says in **Settings →
+  Notifications** that the app handles notifications.
 - Safe areas and the keyboard are handled by the web UI's mobile styles
   (`viewport-fit=cover`), as in the PWA.
 - Android's back button goes back in the web view's history before leaving
@@ -110,7 +114,8 @@ npm run tauri -- ios dev "iPhone 18 Pro" # simulator, debug
 npm run tauri -- ios build               # device build, needs a signing team
 ```
 
-Requirements: Xcode (selected with `xcode-select`, or `DEVELOPER_DIR`), the
+Requirements: Xcode selected with `xcode-select` (Tauri does not pass
+`DEVELOPER_DIR` on to `xcodebuild`), the
 Rust targets `aarch64-apple-ios` and `aarch64-apple-ios-sim`, XcodeGen and
 CocoaPods (`brew install xcodegen cocoapods`). Signing: set
 `bundle.iOS.developmentTeam` or `APPLE_DEVELOPMENT_TEAM`.
@@ -128,22 +133,28 @@ apps/tauri/plugins/push/ios/Tests/run.sh
 
 ## Android
 
-Android is configured (`tauri.android.conf.json`, icons in
-`apps/tauri/icons/android`) but not generated or built: it needs the Android
-NDK. Install it from Android Studio (SDK Manager → SDK Tools → NDK, Side by
-side), then:
+The Android project lives in `apps/tauri/gen/android` (icons from
+`apps/tauri/icons/android`). It needs the Android SDK and NDK (Android Studio
+→ SDK Manager → SDK Tools → NDK, Side by side):
 
 ```bash
 export ANDROID_HOME="$HOME/Library/Android/sdk"
 export NDK_HOME="$ANDROID_HOME/ndk/$(ls "$ANDROID_HOME/ndk" | sort -V | tail -1)"
 rustup target add aarch64-linux-android armv7-linux-androideabi i686-linux-android x86_64-linux-android
 cd apps/tauri
-npm run tauri -- android init --ci
-cp -R icons/android/. gen/android/app/src/main/res/
-npm run tauri -- android dev
+npm run tauri -- android dev                                # emulator, debug
+npm run tauri -- android build --debug --target aarch64 --apk
 ```
 
-Pairing and the server page work the same on Android. Still missing:
+To reach a daemon running on the computer from the emulator, forward its
+port (`adb reverse tcp:18789 tcp:18789`) and use `http://127.0.0.1:18789`.
+Release builds refuse plain `http://`, loopback included.
+
+`MainActivity.kt` pads the web view by the keyboard height: edge-to-edge
+display turns off Android's own resizing. Running `tauri android init` again
+overwrites it; reapply that change.
+
+Pairing, the server page and the back button work as on iOS. Still missing:
 
 - push (FCM and UnifiedPush registration, decryption in a
   `FirebaseMessagingService` or UnifiedPush receiver);
