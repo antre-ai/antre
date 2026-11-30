@@ -306,7 +306,7 @@ if (includeProject("remote-sandbox-live")) {
 	});
 }
 
-function gatewayServer({ baseURL: serverBaseURL, name, port: serverPort }) {
+function gatewayServer({ baseURL: serverBaseURL, name, port: serverPort, runtimeDir }) {
 	return {
 		command: "./e2e/start-gateway.sh",
 		cwd: __dirname,
@@ -316,17 +316,28 @@ function gatewayServer({ baseURL: serverBaseURL, name, port: serverPort }) {
 		env: {
 			...process.env,
 			ANTRE_E2E_PORT: serverPort,
-			ANTRE_E2E_RUNTIME_DIR: path.join(repoRoot, "target", `e2e-runtime-${name}`),
+			ANTRE_E2E_RUNTIME_DIR: runtimeDir || path.join(repoRoot, "target", `e2e-runtime-${name}`),
 		},
 	};
 }
 
-const defaultWebServers = includeProject("default") && !skipDefaultProjects && isCi
+const isolateDefaultRuntime = includeProject("default") && !skipDefaultProjects && isCi;
+if (isolateDefaultRuntime) {
+	// Workers inherit this: specs that seed the gateway's data dir must use the same one.
+	process.env.ANTRE_E2E_RUNTIME_DIR = path.join(
+		repoRoot,
+		"target",
+		`e2e-runtime-${processDefaultShard ? `default-${processShardIndex}` : "default"}`,
+	);
+}
+
+const defaultWebServers = isolateDefaultRuntime
 	? defaultPorts.map((defaultPort) =>
 			gatewayServer({
 				baseURL,
-				name: processDefaultShard ? `default-${processShardIndex}` : "default",
+				name: "default",
 				port: defaultPort,
+				runtimeDir: process.env.ANTRE_E2E_RUNTIME_DIR,
 			}),
 		)
 	: includeProject("default") && !skipDefaultProjects
