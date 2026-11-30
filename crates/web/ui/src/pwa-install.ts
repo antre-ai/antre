@@ -1,7 +1,15 @@
 // PWA Install Banner - handles "Add to Homescreen" prompts
 
 import { t } from "./i18n";
-import { canPromptInstall, isAndroid, isIOS, isStandalone, promptInstall, setupInstallPrompt } from "./pwa";
+import {
+	canPromptInstall,
+	isAndroid,
+	isIOS,
+	isNativeApp,
+	isStandalone,
+	promptInstall,
+	setupInstallPrompt,
+} from "./pwa";
 
 const DISMISS_KEY = "pwa-install-dismissed";
 const DISMISS_DAYS = 7;
@@ -151,7 +159,7 @@ async function handleInstall(): Promise<void> {
 // Initialize the install banner
 export function initInstallBanner(): void {
 	// Don't show if already installed or dismissed
-	if (isStandalone() || isDismissed()) {
+	if (isStandalone() || isNativeApp() || isDismissed()) {
 		return;
 	}
 

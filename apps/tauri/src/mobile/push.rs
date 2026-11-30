@@ -90,12 +90,15 @@ pub fn register_script(server: &Url, registration: &DeviceRegistration) -> anyho
 /// is registered, reports which chat is on screen so the daemon does not
 /// push about it. It knows no server: the window outlives a server change.
 pub fn init_script(platform: &str) -> anyhow::Result<String> {
+    let device_name = serde_json::to_string(&crate::pairing::device_name(platform))?;
     let platform = serde_json::to_string(platform)?;
     let client = serde_json::to_string(PRESENCE_CLIENT)?;
     Ok(format!(
         r#"(() => {{
   if (location.protocol !== "https:" && location.protocol !== "http:") return;
-  document.documentElement.classList.add("antre-app");
+  const markPage = () => document.documentElement?.classList.add("antre-app");
+  markPage();
+  addEventListener("DOMContentLoaded", markPage);
   let devices = null;
   let chats = null;
   let deviceId = null;
@@ -125,6 +128,7 @@ pub fn init_script(platform: &str) -> anyhow::Result<String> {
   }};
   window.__ANTRE_APP__ = Object.freeze({{
     platform: {platform},
+    deviceName: {device_name},
     startPresence(id, devicesBase, chatsPrefix) {{
       deviceId = id;
       devices = devicesBase;
@@ -268,6 +272,7 @@ mod tests {
             r#"if (location.protocol !== "https:" && location.protocol !== "http:") return;"#
         ));
         assert!(script.contains(r#"platform: "ios""#));
+        assert!(script.contains(r#"deviceName: "Antre on iPhone""#));
         assert!(script.contains(r#"client_id: "app""#));
         assert!(script.contains(r#""tauri://localhost/index.html?change""#));
     }

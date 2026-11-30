@@ -5,7 +5,7 @@ import { useEffect, useState } from "preact/hooks";
 import { SectionHeading, StatusMessage, SubHeading } from "../../components/forms";
 import { onEvent } from "../../events";
 import * as push from "../../push";
-import { isStandalone } from "../../pwa";
+import { isNativeApp, isStandalone } from "../../pwa";
 import { rerender } from "./_shared";
 
 interface PushSubscription {
@@ -120,6 +120,20 @@ export function NotificationsSection(): VNode {
 			<div className="flex-1 flex flex-col min-w-0 p-4 gap-4 overflow-y-auto">
 				<SectionHeading title="Notifications" />
 				<div className="text-xs text-[var(--muted)]">Loading{"\u2026"}</div>
+			</div>
+		);
+	}
+
+	if (isNativeApp()) {
+		return (
+			<div className="flex-1 flex flex-col min-w-0 p-4 gap-4 overflow-y-auto">
+				<SectionHeading title="Notifications" />
+				<div className="max-w-[600px] rounded-md border border-[var(--border)] bg-[var(--surface)] px-4 py-3">
+					<p className="m-0 text-sm text-[var(--text)]">This device gets notifications through the Antre app.</p>
+					<p className="mt-2 mb-0 text-xs text-[var(--muted)]">
+						Turn them on or off in the phone's settings for Antre.
+					</p>
+				</div>
 			</div>
 		);
 	}

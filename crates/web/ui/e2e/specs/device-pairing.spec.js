@@ -168,4 +168,20 @@ test.describe("Device pairing", () => {
 		expect(device.errors).toEqual([]);
 		await Promise.all([owner.context.close(), device.context.close()]);
 	});
+	test("the mobile app's name is the default when it reaches pairing from the sign-in page", async ({
+		browser,
+		baseURL,
+	}) => {
+		const context = await browser.newContext({ baseURL });
+		await context.addInitScript(() => {
+			window.__ANTRE_APP__ = Object.freeze({ platform: "ios", deviceName: "Antre on iPhone", startPresence() {} });
+		});
+		const page = await context.newPage();
+		const errors = watchPageErrors(page);
+		await page.goto("/login?pair");
+
+		await expect(page.getByLabel("Name of this device")).toHaveValue("Antre on iPhone");
+		expect(errors).toEqual([]);
+		await context.close();
+	});
 });

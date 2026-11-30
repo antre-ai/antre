@@ -17,6 +17,11 @@ interface BeforeInstallPromptEvent extends Event {
 let deferredInstallPrompt: BeforeInstallPromptEvent | null = null;
 const INSTALLED_DISPLAY_MODES = ["standalone", "window-controls-overlay", "fullscreen", "minimal-ui"] as const;
 
+// The Antre mobile app sets `__ANTRE_APP__` before the page runs.
+export function isNativeApp(): boolean {
+	return window.__ANTRE_APP__ !== undefined;
+}
+
 // Check if running in standalone mode (installed PWA)
 export function isStandalone(): boolean {
 	return (
@@ -37,7 +42,7 @@ export function isAndroid(): boolean {
 }
 
 export function syncStandaloneClass(): void {
-	document.documentElement.classList.toggle("pwa-standalone", isStandalone());
+	document.documentElement.classList.toggle("pwa-standalone", isStandalone() || isNativeApp());
 }
 
 // Register service worker

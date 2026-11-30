@@ -146,6 +146,8 @@ function firstMatch(userAgent: string, table: ReadonlyArray<[RegExp, string]>): 
 
 /** A guess at what this device is, from its user agent. */
 export function guessDevice(userAgent: string = navigator.userAgent): DeviceView {
+	const appName = window.__ANTRE_APP__?.deviceName;
+	if (appName) return { name: appName, kind: "mobile" };
 	const browser = firstMatch(userAgent, BROWSERS) ?? "Browser";
 	const system = firstMatch(userAgent, SYSTEMS);
 	return {
