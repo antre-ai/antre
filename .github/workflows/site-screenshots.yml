@@ -105,3 +105,11 @@ jobs:
             -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
             commit -q -m "Site screenshots from ${SOURCE_SHA}"
           git push --force "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" site-screenshots
+
+  rebuild-site:
+    name: Rebuild the site
+    needs: publish
+    permissions: {}
+    uses: $/.github/workflows/site-rebuild.yml
+    secrets:
+      SITE_APP_PRIVATE_KEY: ${{ secrets.SITE_APP_PRIVATE_KEY }}

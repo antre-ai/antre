@@ -1,0 +1,61 @@
+# Rebuilds https://antre-ai.github.io when something it reads from this repo changes: the docs,
+# the changelog, the design tokens or install.sh on main, and (as a reusable workflow) a new
+# release or new app screenshots. It starts the Pages workflow of antre-ai/antre-ai.github.io
+# with a short-lived token of a GitHub App that only has Actions: write on that repo.
+# Setup: "Automatic rebuilds" in docs/README.md.
+name: Site rebuild
+
+on:
+  push:
+    branches: [main]
+    # What the site's sparse checkout of this repo reads.
+    paths:
+      - "docs/**"
+      - "CHANGELOG.md"
+      - "crates/web/ui/src/theme/**"
+      - "install.sh"
+  workflow_call:
+    inputs:
+      antre_ref:
+        description: "Commit, branch or tag of this repo the site builds from"
+        default: main
+        type: string
+    secrets:
+      SITE_APP_PRIVATE_KEY:
+        required: true
+  workflow_dispatch:
+    inputs:
+      antre_ref:
+        description: "Commit, branch or tag of this repo the site builds from"
+        default: main
+        type: string
+
+permissions: {}
+
+jobs:
+  dispatch:
+    name: Start the site build
+    # Forks have neither the App nor its key.
+    if: github.repository == 'antre-ai/antre'
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - id: token
+        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        with:
+          client-id: ${{ vars.SITE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.SITE_APP_PRIVATE_KEY }}
+          owner: antre-ai
+          repositories: antre-ai.github.io
+          permission-actions: write
+
+      - name: Dispatch the Pages workflow
+        env:
+          GH_TOKEN: ${{ steps.token.outputs.token }}
+          # A push builds exactly the pushed commit; releases and screenshots follow main.
+          ANTRE_REF: ${{ github.event_name == 'push' && github.sha || inputs.antre_ref || 'main' }}
+        run: |
+          gh api --method POST \
+            repos/antre-ai/antre-ai.github.io/actions/workflows/pages.yml/dispatches \
+            -f ref=main -f "inputs[antre_ref]=${ANTRE_REF}"
+          echo "Started the site build from antre ${ANTRE_REF}: https://github.com/antre-ai/antre-ai.github.io/actions/workflows/pages.yml" >> "$GITHUB_STEP_SUMMARY"

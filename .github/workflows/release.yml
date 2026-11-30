@@ -1586,6 +1586,15 @@ jobs:
           git commit -m "antre ${VERSION}"
           git push
 
+  # The site builds releases.json from the published releases.
+  rebuild-site:
+    name: Rebuild the site
+    needs: upload-release
+    permissions: {}
+    uses: $/.github/workflows/site-rebuild.yml
+    secrets:
+      SITE_APP_PRIVATE_KEY: ${{ secrets.SITE_APP_PRIVATE_KEY }}
+
   update-deploy-tags:
     needs:
       - upload-release
