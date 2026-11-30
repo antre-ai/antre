@@ -1818,6 +1818,7 @@ dependencies = [
  "cap-std 4.0.3",
  "flate2",
  "include_dir",
+ "mockito",
  "notify-debouncer-full",
  "reqwest 0.13.5",
  "rstest",

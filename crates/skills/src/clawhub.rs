@@ -200,6 +200,14 @@ impl ClawHubClient {
         }
     }
 
+    #[cfg(test)]
+    fn with_base_url(base_url: String) -> Self {
+        Self {
+            client: reqwest::Client::new(),
+            base_url,
+        }
+    }
+
     /// Send a GET request with retry on 429 (rate limit) using exponential backoff.
     ///
     /// Respects the `retry-after` header when present, otherwise uses exponential
@@ -1310,64 +1318,147 @@ mod tests {
         assert!(persisted.find_repo("clawhub:@ivangdavila/csv").is_some());
     }
 
-    /// Integration test: hit the real ClawHub search API.
-    #[tokio::test]
-    async fn live_search_returns_results() {
-        let client = ClawHubClient::new();
-        let resp = client.search("csv").await;
-        match resp {
-            Ok(r) => {
-                assert!(
-                    !r.results.is_empty(),
-                    "search for 'csv' should return results"
-                );
-                let first = &r.results[0];
-                assert!(!first.slug.is_empty());
-                assert!(first.display_name.is_some());
-            },
-            Err(e) => {
-                // Network errors are ok in CI (no internet), but print for debugging.
-                eprintln!("live search test skipped (network error): {e}");
-            },
-        }
+    async fn mock_get(
+        server: &mut mockito::Server,
+        path: &str,
+        query: mockito::Matcher,
+        body: &str,
+    ) -> mockito::Mock {
+        server
+            .mock("GET", path)
+            .match_query(query)
+            .match_header("user-agent", USER_AGENT)
+            .with_header("content-type", "application/json")
+            .with_body(body)
+            .create_async()
+            .await
     }
 
-    /// Integration test: hit the real ClawHub scan API.
-    #[tokio::test]
-    async fn live_scan_returns_security_data() {
-        let client = ClawHubClient::new();
-        let resp = client.scan("csv", Some("ivangdavila")).await;
-        match resp {
-            Ok(scan) => {
-                let sec = scan.security.expect("should have security data");
-                assert!(
-                    sec.status.is_some(),
-                    "scan should have a status (clean/suspicious)"
-                );
-                assert!(sec.scanners.is_some(), "scan should have scanner results");
-                let scanners = sec.scanners.unwrap();
-                assert!(scanners.vt.is_some(), "should have VirusTotal results");
-            },
-            Err(e) => {
-                eprintln!("live scan test skipped (network error): {e}");
-            },
-        }
+    fn owner_query() -> mockito::Matcher {
+        mockito::Matcher::UrlEncoded("ownerHandle".into(), "ivangdavila".into())
     }
 
-    /// Integration test: hit the real ClawHub skill info API.
     #[tokio::test]
-    async fn live_skill_info_returns_metadata() {
-        let client = ClawHubClient::new();
-        let resp = client.skill_info("csv", Some("ivangdavila")).await;
-        match resp {
-            Ok(info) => {
-                assert_eq!(info.skill.slug, "csv");
-                assert!(info.latest_version.is_some());
-                assert!(info.owner.is_some());
-            },
-            Err(e) => {
-                eprintln!("live skill_info test skipped (network error): {e}");
-            },
-        }
+    async fn search_queries_the_search_endpoint() {
+        let mut server = mockito::Server::new_async().await;
+        let mock = mock_get(
+            &mut server,
+            "/api/v1/search",
+            mockito::Matcher::UrlEncoded("q".into(), "csv".into()),
+            r#"{"results":[{"score":6120,"slug":"csv","displayName":"CSV","ownerHandle":"ivangdavila"}]}"#,
+        )
+        .await;
+
+        let resp = ClawHubClient::with_base_url(server.url())
+            .search("csv")
+            .await
+            .unwrap();
+
+        mock.assert_async().await;
+        assert_eq!(resp.results.len(), 1);
+        assert_eq!(resp.results[0].slug, "csv");
+        assert_eq!(resp.results[0].display_name.as_deref(), Some("CSV"));
+    }
+
+    /// Shape of the /api/v1/skills/<slug>/scan response, trimmed.
+    #[tokio::test]
+    async fn scan_returns_security_data() {
+        let mut server = mockito::Server::new_async().await;
+        let mock = mock_get(
+            &mut server,
+            "/api/v1/skills/csv/scan",
+            owner_query(),
+            r#"{
+                "skill": { "slug": "csv", "displayName": "CSV" },
+                "security": {
+                    "status": "clean",
+                    "hasWarnings": false,
+                    "virustotalUrl": "https://www.virustotal.com/gui/file/33a2d23b",
+                    "scanners": {
+                        "vt": { "status": "clean", "verdict": "benign" },
+                        "llm": { "status": "clean", "verdict": "benign", "summary": "Markdown only." },
+                        "skillspector": { "status": "clean", "score": 0 }
+                    }
+                }
+            }"#,
+        )
+        .await;
+
+        let scan = ClawHubClient::with_base_url(server.url())
+            .scan("csv", Some("ivangdavila"))
+            .await
+            .unwrap();
+
+        mock.assert_async().await;
+        let security = scan.security.unwrap();
+        assert_eq!(security.status.as_deref(), Some("clean"));
+        assert!(!security.has_warnings);
+        let scanners = security.scanners.unwrap();
+        assert_eq!(scanners.vt.unwrap().verdict.as_deref(), Some("benign"));
+        assert_eq!(scanners.llm.unwrap().status.as_deref(), Some("clean"));
+    }
+
+    #[tokio::test]
+    async fn scan_tolerates_missing_scanners() {
+        let mut server = mockito::Server::new_async().await;
+        let _mock = mock_get(
+            &mut server,
+            "/api/v1/skills/csv/scan",
+            owner_query(),
+            r#"{"security":{"status":"pending","scanners":{"llm":{"status":"clean"}}}}"#,
+        )
+        .await;
+
+        let scan = ClawHubClient::with_base_url(server.url())
+            .scan("csv", Some("ivangdavila"))
+            .await
+            .unwrap();
+
+        let scanners = scan.security.unwrap().scanners.unwrap();
+        assert!(scanners.vt.is_none());
+        assert!(scanners.llm.is_some());
+    }
+
+    #[tokio::test]
+    async fn scan_reports_http_errors() {
+        let mut server = mockito::Server::new_async().await;
+        let _mock = server
+            .mock("GET", "/api/v1/skills/missing/scan")
+            .with_status(404)
+            .create_async()
+            .await;
+
+        let err = ClawHubClient::with_base_url(server.url())
+            .scan("missing", None)
+            .await
+            .unwrap_err();
+
+        assert!(err.to_string().contains("HTTP 404"), "{err}");
+    }
+
+    #[tokio::test]
+    async fn skill_info_returns_metadata() {
+        let mut server = mockito::Server::new_async().await;
+        let mock = mock_get(
+            &mut server,
+            "/api/v1/skills/csv",
+            owner_query(),
+            r#"{
+                "skill": { "slug": "csv", "displayName": "CSV" },
+                "latestVersion": { "version": "1.0.0" },
+                "owner": { "handle": "ivangdavila" }
+            }"#,
+        )
+        .await;
+
+        let info = ClawHubClient::with_base_url(server.url())
+            .skill_info("csv", Some("ivangdavila"))
+            .await
+            .unwrap();
+
+        mock.assert_async().await;
+        assert_eq!(info.skill.slug, "csv");
+        assert_eq!(info.latest_version.unwrap().version, "1.0.0");
+        assert_eq!(info.owner.unwrap().handle.as_deref(), Some("ivangdavila"));
     }
 }
