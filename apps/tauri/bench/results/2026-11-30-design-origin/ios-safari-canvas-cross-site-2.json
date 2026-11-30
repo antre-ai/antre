@@ -1,0 +1,89 @@
+{
+  "bench": "canvas",
+  "variants": {
+    "light": {
+      "srcdocOpaque": 30,
+      "designOriginOpaque": 30,
+      "designOriginOwnOrigin": 30,
+      "appOriginControl": 60
+    },
+    "heavy": {
+      "srcdocOpaque": 30,
+      "designOriginOpaque": 30,
+      "designOriginOwnOrigin": 30,
+      "appOriginControl": 60
+    }
+  },
+  "env": {
+    "userAgent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1",
+    "engine": "browser",
+    "devicePixelRatio": 3,
+    "viewport": "980x1741",
+    "refreshMs": 17,
+    "refreshHz": 59
+  },
+  "srcdocBytes": 807035,
+  "elements": 5110,
+  "designScrollHeightPx": 33287,
+  "firstMount": {
+    "readyMs": 65,
+    "loadMs": 65
+  },
+  "idle3s": {
+    "iframe": {
+      "durationMs": 2967,
+      "frames": 90,
+      "fps": 30,
+      "droppedFrames": 89,
+      "droppedPct": 51,
+      "framesOver50ms": 0,
+      "worstFrameMs": 35,
+      "frameP95Ms": 34
+    },
+    "host": {
+      "durationMs": 2983,
+      "frames": 180,
+      "fps": 60,
+      "droppedFrames": 1,
+      "droppedPct": 0.6,
+      "framesOver50ms": 0,
+      "worstFrameMs": 27,
+      "frameP95Ms": 17
+    }
+  },
+  "scroll4s": {
+    "iframe": {
+      "durationMs": 3980,
+      "frames": 93,
+      "fps": 23.1,
+      "droppedFrames": 134,
+      "droppedPct": 57.2,
+      "framesOver50ms": 24,
+      "worstFrameMs": 61,
+      "frameP95Ms": 58
+    },
+    "host": {
+      "durationMs": 3996,
+      "frames": 177,
+      "fps": 44,
+      "droppedFrames": 58,
+      "droppedPct": 24.7,
+      "framesOver50ms": 0,
+      "worstFrameMs": 43,
+      "frameP95Ms": 30
+    }
+  },
+  "remountLoadMs": {
+    "count": 5,
+    "mean": 28.6,
+    "p50": 28,
+    "p95": 34,
+    "p99": 34,
+    "max": 34,
+    "total": 143
+  },
+  "jsHeapMb": {
+    "start": null,
+    "end": null
+  }
+}

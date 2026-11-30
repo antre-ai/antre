@@ -9,7 +9,11 @@
 import type { CSSProperties } from "preact";
 import { useLayoutEffect, useRef } from "preact/hooks";
 
-/** Never add allow-same-origin: with a script it could remove its own sandbox. */
+/**
+ * Never add allow-same-origin: with a script it could remove its own sandbox.
+ * WebKit caps this frame at 30 fps until the user touches it; a real origin of
+ * its own is capped the same (apps/tauri/README.md, Benchmarks).
+ */
 export const FRAME_SANDBOX = "allow-scripts";
 
 /** Set by the desktop shell when it serves the render origin under its own scheme. */

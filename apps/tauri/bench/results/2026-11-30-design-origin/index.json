@@ -1,0 +1,56 @@
+[
+  {
+    "engine": "tauri",
+    "page": "canvas",
+    "run": 1,
+    "file": "tauri-canvas-1.json"
+  },
+  {
+    "engine": "tauri",
+    "page": "canvas",
+    "run": 2,
+    "file": "tauri-canvas-2.json"
+  },
+  {
+    "engine": "tauri",
+    "page": "canvas",
+    "run": 3,
+    "file": "tauri-canvas-3.json"
+  },
+  {
+    "engine": "ios-safari",
+    "page": "canvas (cross-site)",
+    "run": 1,
+    "file": "ios-safari-canvas-cross-site-1.json"
+  },
+  {
+    "engine": "ios-safari",
+    "page": "canvas (cross-site)",
+    "run": 2,
+    "file": "ios-safari-canvas-cross-site-2.json"
+  },
+  {
+    "engine": "ios-safari",
+    "page": "canvas (cross-site)",
+    "run": 3,
+    "file": "ios-safari-canvas-cross-site-3.json"
+  },
+  {
+    "engine": "ios-safari",
+    "page": "canvas (same-site)",
+    "run": 1,
+    "file": "ios-safari-canvas-same-site-1.json"
+  },
+  {
+    "engine": "ios-safari",
+    "page": "canvas (same-site)",
+    "run": 2,
+    "file": "ios-safari-canvas-same-site-2.json"
+  },
+  {
+    "engine": "ios-safari",
+    "page": "canvas (same-site)",
+    "run": 3,
+    "file": "ios-safari-canvas-same-site-3.json"
+  }
+]

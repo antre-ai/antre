@@ -114,6 +114,10 @@ export async function report(result) {
 	if (window.__TAURI__) {
 		await window.__TAURI__.core.invoke("bench_report", { report: result });
 	}
+	// A browser with no harness attached (Safari in the iOS simulator) posts
+	// the result to bench/origin.mjs.
+	const target = new URLSearchParams(location.search).get("report");
+	if (target) await fetch(target, { method: "POST", body: JSON.stringify(result) });
 }
 
 export function setStatus(text) {

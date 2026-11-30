@@ -10,6 +10,7 @@ import { createServer } from "node:http";
 import { createRequire } from "node:module";
 import { dirname, extname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { startDesignOrigin } from "./origin.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const arg = (name, fallback) => {
@@ -117,6 +118,8 @@ async function runChromium(browser, base, page) {
 	return { wallMs: Date.now() - startedAt, peakRssMb: peaks, result };
 }
 
+// The canvas page loads designs from a real origin of its own as well.
+const designOrigin = pages.includes("canvas") ? await startDesignOrigin() : null;
 const summary = [];
 if (engines.includes("tauri")) {
 	for (const page of pages) {
@@ -147,5 +150,6 @@ if (engines.includes("chromium")) {
 	await browser.close();
 	server.close();
 }
+designOrigin?.close();
 writeFileSync(join(outDir, "index.json"), JSON.stringify(summary, null, 2));
 console.error(`wrote ${summary.length} results to ${outDir}`);

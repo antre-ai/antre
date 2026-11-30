@@ -99,3 +99,22 @@ bench window is focused and kept on top for the same reason.
 
 WebKitGTK (Linux): `bench/webkitgtk/README.md` runs the same pages in a
 container, or natively on a Linux machine.
+
+The canvas page also loads its designs from a separate design origin
+(`bench/origin.mjs`, port 48790), like the canvas render port. `run.mjs`
+starts it. For iOS, open the page in the simulator's Safari (same WebKit as
+WKWebView; the app has no bench mode):
+
+```bash
+node bench/origin.mjs --serve-dist 48791 --out ios.json &
+xcrun simctl openurl booted "http://127.0.0.1:48791/canvas.html?report=http://127.0.0.1:48790/report"
+```
+
+Before any user gesture, WebKit runs `requestAnimationFrame` at 30 fps in
+every cross-origin frame (2026-11-30, macOS 27 and the iOS 27.2 simulator,
+`bench/results/2026-11-30-design-origin`): `srcdoc` with an opaque origin,
+the render port with an opaque origin or with its own origin, same-site or
+cross-site, and the shell's `antre-render://` scheme alike. Only a
+same-origin frame runs at 60 fps, and an almost empty page is capped too, so
+this is throttling, not rendering cost. A separate origin does not avoid it;
+the user's first touch in the frame does.

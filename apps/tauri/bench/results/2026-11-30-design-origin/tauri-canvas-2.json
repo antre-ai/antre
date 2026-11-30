@@ -1,0 +1,100 @@
+{
+  "wallMs": 40681,
+  "peakRssMb": {
+    "shell": 116,
+    "webContent": 127,
+    "gpu": 47,
+    "networking": 16
+  },
+  "result": {
+    "bench": "canvas",
+    "designScrollHeightPx": 23670,
+    "elements": 5110,
+    "env": {
+      "devicePixelRatio": 1,
+      "engine": "tauri-system-webview",
+      "refreshHz": 59,
+      "refreshMs": 17,
+      "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)",
+      "viewport": "1280x868"
+    },
+    "firstMount": {
+      "loadMs": 28,
+      "readyMs": 28
+    },
+    "idle3s": {
+      "host": {
+        "droppedFrames": 0,
+        "droppedPct": 0,
+        "durationMs": 2983,
+        "fps": 60,
+        "frameP95Ms": 18,
+        "frames": 180,
+        "framesOver50ms": 0,
+        "worstFrameMs": 18
+      },
+      "iframe": {
+        "droppedFrames": 89,
+        "droppedPct": 51,
+        "durationMs": 2967,
+        "fps": 30,
+        "frameP95Ms": 34,
+        "frames": 90,
+        "framesOver50ms": 0,
+        "worstFrameMs": 34
+      }
+    },
+    "jsHeapMb": {
+      "end": null,
+      "start": null
+    },
+    "remountLoadMs": {
+      "count": 5,
+      "max": 22,
+      "mean": 19.4,
+      "p50": 19,
+      "p95": 22,
+      "p99": 22,
+      "total": 97
+    },
+    "scroll4s": {
+      "host": {
+        "droppedFrames": 0,
+        "droppedPct": 0,
+        "durationMs": 4017,
+        "fps": 60,
+        "frameP95Ms": 17,
+        "frames": 242,
+        "framesOver50ms": 0,
+        "worstFrameMs": 18
+      },
+      "iframe": {
+        "droppedFrames": 120,
+        "droppedPct": 51,
+        "durationMs": 4000,
+        "fps": 30,
+        "frameP95Ms": 34,
+        "frames": 121,
+        "framesOver50ms": 0,
+        "worstFrameMs": 34
+      }
+    },
+    "srcdocBytes": 807035,
+    "variants": {
+      "heavy": {
+        "appOriginControl": 60,
+        "designOriginOpaque": 30,
+        "designOriginOwnOrigin": 30,
+        "shellSchemeOwnOrigin": 30,
+        "srcdocOpaque": 30
+      },
+      "light": {
+        "appOriginControl": 60,
+        "designOriginOpaque": 30,
+        "designOriginOwnOrigin": 30,
+        "shellSchemeOwnOrigin": 30,
+        "srcdocOpaque": 30
+      }
+    }
+  }
+}

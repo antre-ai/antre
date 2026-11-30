@@ -25,6 +25,15 @@ pub fn run(mode: Mode) -> anyhow::Result<()> {
                 bench::bench_report,
                 bench::bench_log
             ])
+            // The canvas page measures designs served through it too.
+            .register_asynchronous_uri_scheme_protocol(
+                render_scheme::SCHEME,
+                |_context, request, responder| {
+                    tauri::async_runtime::spawn(async move {
+                        responder.respond(render_scheme::proxy(request).await);
+                    });
+                },
+            )
             .setup(move |app| {
                 WebviewWindowBuilder::new(app, WINDOW, WebviewUrl::App(page.path().into()))
                     .title(format!("Antre bench: {}", page.path()))
