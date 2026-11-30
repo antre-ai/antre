@@ -84,6 +84,7 @@ mod tests {
             attempt_timeout_secs: 5,
             retention_days: 1,
             announce_background_tasks: true,
+            queued_turn_max_age_secs: 3600,
         })
     }
 
@@ -126,6 +127,7 @@ mod tests {
             attempt_timeout_secs: 0,
             retention_days: 0,
             announce_background_tasks: false,
+            queued_turn_max_age_secs: 3600,
         });
         assert_eq!(clamped.max_attempts, 1);
         assert_eq!(clamped.initial_delay, Duration::from_secs(1));

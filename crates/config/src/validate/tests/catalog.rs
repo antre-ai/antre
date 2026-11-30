@@ -127,7 +127,7 @@ models = ["a", { id = "b", contextWindow = 4096 }]
 #[test]
 fn delivery_section_is_known_and_validated() {
     let ok = validate_toml_str(
-        "[chat.delivery]\nmax_attempts = 5\ninitial_retry_secs = 1\nmax_retry_secs = 60\nattempt_timeout_secs = 10\nretention_days = 3\nannounce_background_tasks = false\n",
+        "[chat.delivery]\nmax_attempts = 5\ninitial_retry_secs = 1\nmax_retry_secs = 60\nattempt_timeout_secs = 10\nretention_days = 3\nannounce_background_tasks = false\nqueued_turn_max_age_secs = 600\n",
     );
     assert!(
         !ok.diagnostics
@@ -156,4 +156,5 @@ fn delivery_section_is_known_and_validated() {
     let defaults = AntreConfig::default();
     assert_eq!(defaults.chat.delivery.max_attempts, 8);
     assert!(defaults.chat.delivery.announce_background_tasks);
+    assert_eq!(defaults.chat.delivery.queued_turn_max_age_secs, 3600);
 }

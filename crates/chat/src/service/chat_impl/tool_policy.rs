@@ -381,7 +381,7 @@ mod tests {
         if let Some(policy) = policy {
             params["_tool_policy"] = policy;
         }
-        QueuedMessage { params }
+        QueuedMessage::new(params)
     }
 
     fn public_queued(text: &str, policy: Option<Value>) -> QueuedMessage {

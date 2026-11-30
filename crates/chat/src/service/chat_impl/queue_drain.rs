@@ -1,10 +1,10 @@
 //! Replay of messages that queued behind an active run.
 
-use std::{collections::HashMap, sync::Arc};
+use std::sync::Arc;
 
 use {
     serde_json::Value,
-    tokio::sync::{OwnedSemaphorePermit, RwLock},
+    tokio::sync::OwnedSemaphorePermit,
     tracing::{info, warn},
 };
 
@@ -12,15 +12,11 @@ use antre_config::MessageQueueMode;
 
 use crate::{
     runtime::ChatRuntime,
-    service::{
-        LiveChatService,
-        queue::return_unapplied_steering,
-        types::{QueuedMessage, SessionMessageQueue},
-    },
+    service::{LiveChatService, queue::return_unapplied_steering, types::QueuedMessage},
     types::{BroadcastOpts, broadcast},
 };
 
-type MessageQueues = Arc<RwLock<HashMap<String, SessionMessageQueue>>>;
+use crate::service::queue_journal::MessageQueues;
 
 impl LiveChatService {
     pub(super) async fn finish_unstarted_turn(
@@ -298,10 +294,14 @@ fn merge_content_blocks(queued: &[QueuedMessage]) -> Vec<Value> {
 mod tests {
     use {
         super::*,
+        crate::service::types::SessionMessageQueue,
         antre_service_traits::{ChatService, ServiceResult},
         async_trait::async_trait,
-        std::{collections::HashSet, sync::Mutex},
-        tokio::sync::{OwnedSemaphorePermit, Semaphore},
+        std::{
+            collections::{HashMap, HashSet},
+            sync::Mutex,
+        },
+        tokio::sync::{OwnedSemaphorePermit, RwLock, Semaphore},
     };
 
     struct ReplayChat {
@@ -365,7 +365,7 @@ mod tests {
     }
 
     fn msg(value: Value) -> QueuedMessage {
-        QueuedMessage { params: value }
+        QueuedMessage::new(value)
     }
 
     #[test]
@@ -386,7 +386,7 @@ mod tests {
 
     #[tokio::test]
     async fn followup_take_preserves_fifo_after_terminal_replay() {
-        let queues = Arc::new(RwLock::new(HashMap::from([(
+        let queues = Arc::new(MessageQueues::from(HashMap::from([(
             "s".to_string(),
             SessionMessageQueue {
                 messages: [
@@ -413,7 +413,7 @@ mod tests {
 
     #[tokio::test]
     async fn collect_take_splits_authorization_groups_without_reordering() {
-        let queues = Arc::new(RwLock::new(HashMap::from([(
+        let queues = Arc::new(MessageQueues::from(HashMap::from([(
             "s".to_string(),
             SessionMessageQueue {
                 messages: [
@@ -482,7 +482,7 @@ mod tests {
         );
         assert!(claim.cleanup.is_none());
 
-        let queues = Arc::new(RwLock::new(HashMap::from([(
+        let queues = Arc::new(MessageQueues::from(HashMap::from([(
             "s".to_string(),
             SessionMessageQueue {
                 messages: [msg(serde_json::json!({"text": "queued"}))]
@@ -516,7 +516,7 @@ mod tests {
     #[tokio::test]
     async fn drain_first_replays_steered_messages_the_run_never_read() {
         let steered = |seq: u64| msg(serde_json::json!({"text": format!("m{seq}"), "_seq": seq}));
-        let queues = Arc::new(RwLock::new(HashMap::from([(
+        let queues = Arc::new(MessageQueues::from(HashMap::from([(
             "s".to_string(),
             SessionMessageQueue {
                 messages: [steered(3)].into_iter().collect(),

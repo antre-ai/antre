@@ -1245,7 +1245,10 @@ pub(super) async fn complete_startup(
         background::start(&state, &data_dir);
         {
             let state = Arc::clone(&state);
+            let live_chat = Arc::clone(&live_chat);
+            let queued_turns = antre_sessions::queued_turns::QueuedTurnStore::new(db_pool.clone());
             tokio::spawn(async move {
+                live_chat.restore_queued_turns(queued_turns).await;
                 crate::delegation::recover(&state).await;
                 crate::goals::resume_after_restart(&state).await;
             });

@@ -8,7 +8,11 @@ use {
     antre_chat::{ChatRuntime, DisabledModelsStore, LiveChatService},
     antre_providers::{ModelCapabilities, ModelInfo, ProviderRegistry},
     antre_service_traits::{ChatService, NoopMcpService, NoopProjectService, NoopTtsService},
-    antre_sessions::{metadata::SqliteSessionMetadata, store::SessionStore},
+    antre_sessions::{
+        metadata::SqliteSessionMetadata,
+        queued_turns::{QueuedTurn, QueuedTurnStore, QueuedTurns},
+        store::SessionStore,
+    },
     async_trait::async_trait,
     serde_json::{Value, json},
     std::{
@@ -282,6 +286,41 @@ struct Fixture {
     runtime: Arc<TestRuntime>,
     started: Arc<Semaphore>,
     metadata: Arc<SqliteSessionMetadata>,
+    session_path: std::path::PathBuf,
+}
+
+fn build_service(
+    session_path: &std::path::Path,
+    metadata: &Arc<SqliteSessionMetadata>,
+    started: &Arc<Semaphore>,
+) -> (Arc<LiveChatService>, Arc<TestRuntime>) {
+    let mut registry = ProviderRegistry::empty();
+    registry.register(
+        ModelInfo {
+            id: "reply-target".into(),
+            provider: "test".into(),
+            display_name: "Reply target test".into(),
+            created_at: None,
+            recommended: false,
+            capabilities: ModelCapabilities::infer("reply-target"),
+        },
+        Arc::new(TestProvider {
+            started: started.clone(),
+        }),
+    );
+    let runtime = Arc::new(TestRuntime::default());
+    let service = Arc::new(
+        LiveChatService::new(
+            Arc::new(RwLock::new(registry)),
+            Arc::new(RwLock::new(DisabledModelsStore::default())),
+            runtime.clone(),
+            Arc::new(SessionStore::new(session_path.to_path_buf())),
+            Arc::clone(metadata),
+        )
+        .with_config(antre_config::AntreConfig::default()),
+    );
+    assert!(runtime.chat.set(Arc::downgrade(&service)).is_ok());
+    (service, runtime)
 }
 
 impl Fixture {
@@ -304,40 +343,22 @@ impl Fixture {
             .unwrap();
         SqliteSessionMetadata::init(&pool).await.unwrap();
         let started = Arc::new(Semaphore::new(0));
-        let mut registry = ProviderRegistry::empty();
-        registry.register(
-            ModelInfo {
-                id: "reply-target".into(),
-                provider: "test".into(),
-                display_name: "Reply target test".into(),
-                created_at: None,
-                recommended: false,
-                capabilities: ModelCapabilities::infer("reply-target"),
-            },
-            Arc::new(TestProvider {
-                started: started.clone(),
-            }),
-        );
-        let runtime = Arc::new(TestRuntime::default());
         let metadata = Arc::new(SqliteSessionMetadata::new(pool));
-        let service = Arc::new(
-            LiveChatService::new(
-                Arc::new(RwLock::new(registry)),
-                Arc::new(RwLock::new(DisabledModelsStore::default())),
-                runtime.clone(),
-                Arc::new(SessionStore::new(session_path)),
-                Arc::clone(&metadata),
-            )
-            .with_config(antre_config::AntreConfig::default()),
-        );
-        assert!(runtime.chat.set(Arc::downgrade(&service)).is_ok());
+        let (service, runtime) = build_service(&session_path, &metadata, &started);
         Self {
             directory,
             service,
             runtime,
             started,
             metadata,
+            session_path,
         }
+    }
+
+    /// A second service over the same session files and metadata, as after
+    /// a restart.
+    fn restarted(&self) -> (Arc<LiveChatService>, Arc<TestRuntime>) {
+        build_service(&self.session_path, &self.metadata, &self.started)
     }
 
     fn params(marker: &str, anchor: &str) -> Value {
@@ -758,4 +779,117 @@ async fn background_task_outcome_is_posted_once_to_the_parent_and_its_channel() 
         expected.to_string(),
         None
     )]);
+}
+
+async fn queued_turn_store() -> QueuedTurnStore {
+    let pool = sqlx::sqlite::SqlitePoolOptions::new()
+        .max_connections(1)
+        .connect("sqlite::memory:")
+        .await
+        .unwrap();
+    sqlx::query("CREATE TABLE IF NOT EXISTS projects (id TEXT PRIMARY KEY)")
+        .execute(&pool)
+        .await
+        .unwrap();
+    antre_sessions::run_migrations(&pool).await.unwrap();
+    QueuedTurnStore::new(pool)
+}
+
+/// The store is written by a background task; wait for the state under test.
+async fn stored_until(store: &QueuedTurnStore, done: impl Fn(&QueuedTurns) -> bool) -> QueuedTurns {
+    tokio::time::timeout(Duration::from_secs(10), async {
+        loop {
+            let stored = store.load().await.unwrap();
+            if done(&stored) {
+                return stored;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await
+    .expect("queued turn store reached the expected state")
+}
+
+async fn first_reply(runtime: &TestRuntime) -> Vec<(String, Option<String>)> {
+    tokio::time::timeout(Duration::from_secs(10), async {
+        loop {
+            let replies = runtime.outbound.replies.read().await.clone();
+            if !replies.is_empty() {
+                return replies;
+            }
+            runtime.outbound.changed.notified().await;
+        }
+    })
+    .await
+    .expect("a reply was sent")
+}
+
+/// A message waiting behind a run when the process stops is answered by the
+/// next process, once, with the restrictions it was queued with.
+#[tokio::test]
+async fn a_message_queued_behind_a_run_is_answered_after_a_restart() {
+    let fixture = Fixture::new().await;
+    let store = queued_turn_store().await;
+    fixture.service.restore_queued_turns(store.clone()).await;
+    fixture
+        .service
+        .send(Fixture::params("HOLD", "held-anchor"))
+        .await
+        .unwrap();
+    fixture.started.acquire().await.unwrap().forget();
+
+    let mut queued = Fixture::params("VISIBLE", "queued-anchor");
+    queued["channel"] = json!({ "sender_id": "guest" });
+    fixture.service.send(queued).await.unwrap();
+    let stored = stored_until(&store, |stored| stored.contains_key(SESSION)).await;
+    let turn = &stored[SESSION][0];
+    assert_eq!(turn.params["message"], "VISIBLE");
+    assert!(!turn.steering);
+    // A channel turn answered later runs without owner-private context.
+    assert_eq!(turn.params["_tool_audience"], "public");
+    assert_eq!(turn.params["_private_context"], false);
+
+    // The first process stops with its run still going; a new one starts.
+    let (restarted, runtime) = fixture.restarted();
+    restarted.restore_queued_turns(store.clone()).await;
+    assert_eq!(first_reply(&runtime).await, vec![(
+        "VISIBLE-ANSWER".to_string(),
+        Some("queued-anchor".to_string())
+    )]);
+    stored_until(&store, QueuedTurns::is_empty).await;
+    assert!(fixture.runtime.outbound.replies.read().await.is_empty());
+
+    // A third start finds nothing left to answer.
+    let (again, again_runtime) = fixture.restarted();
+    again.restore_queued_turns(store.clone()).await;
+    let users = history_texts(&fixture)
+        .await
+        .iter()
+        .filter(|text| *text == "VISIBLE")
+        .count();
+    assert_eq!(users, 1, "the queued message was replayed twice");
+    assert!(again_runtime.outbound.replies.read().await.is_empty());
+}
+
+/// A message that waited too long is not answered after a restart; its
+/// sender is told to send it again.
+#[tokio::test]
+async fn a_message_too_old_to_answer_gets_a_notice_after_a_restart() {
+    let fixture = Fixture::new().await;
+    let store = queued_turn_store().await;
+    store
+        .replace(SESSION, &[QueuedTurn {
+            params: Fixture::params("VISIBLE", "old-anchor"),
+            steering: false,
+            queued_at_ms: 1,
+        }])
+        .await
+        .unwrap();
+
+    fixture.service.restore_queued_turns(store.clone()).await;
+    let last = history_texts(&fixture).await.pop().unwrap_or_default();
+    assert!(last.contains("too old to answer"), "{last}");
+    assert!(last.ends_with("> VISIBLE"), "{last}");
+    stored_until(&store, QueuedTurns::is_empty).await;
+    assert!(fixture.runtime.outbound.replies.read().await.is_empty());
 }

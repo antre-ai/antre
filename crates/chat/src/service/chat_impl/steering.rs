@@ -87,7 +87,7 @@ mod tests {
     use super::*;
 
     fn queued(params: Value) -> QueuedMessage {
-        QueuedMessage { params }
+        QueuedMessage::new(params)
     }
 
     #[test]

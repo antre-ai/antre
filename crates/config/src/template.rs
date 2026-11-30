@@ -431,6 +431,7 @@ loopback_http = true                # Plain HTTP on loopback binds: http://local
 # attempt_timeout_secs = 30          # A send slower than this counts as failed
 # retention_days = 7                 # How long delivered/failed records are kept
 # announce_background_tasks = true   # Post unread background sub-agent results to the parent session
+# queued_turn_max_age_secs = 3600    # After a restart, queued messages older than this are not answered
 
 # [chat]
 # reasoning_default = "high"         # Optional: minimal, low, medium, high, xhigh (alias: extra-high), max.

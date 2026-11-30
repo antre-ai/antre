@@ -85,6 +85,9 @@ pub struct DeliveryConfig {
     /// Post a background sub-agent's result to its parent session when the
     /// parent did not read it with `spawn_result`.
     pub announce_background_tasks: bool,
+    /// Messages that waited behind a run older than this when Antre
+    /// restarted are not answered; their sender is told to send them again.
+    pub queued_turn_max_age_secs: u64,
 }
 
 impl Default for DeliveryConfig {
@@ -96,6 +99,7 @@ impl Default for DeliveryConfig {
             attempt_timeout_secs: 30,
             retention_days: 7,
             announce_background_tasks: true,
+            queued_turn_max_age_secs: 3600,
         }
     }
 }

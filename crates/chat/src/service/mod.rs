@@ -3,6 +3,7 @@
 mod admission;
 mod chat_impl;
 mod queue;
+mod queue_journal;
 mod types;
 
 use types::QueuedMessage;

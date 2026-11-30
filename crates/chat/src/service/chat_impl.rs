@@ -5,6 +5,7 @@ mod inject;
 mod model_selection;
 mod public_context;
 mod queue_drain;
+mod queue_restore;
 mod send;
 mod send_params;
 mod steering;

@@ -73,7 +73,7 @@ pub(crate) fn announcement(task: &SpawnTask) -> (String, String) {
 impl LiveChatService {
     /// Append `text` as an assistant message once the session is free, tell
     /// the web UI, and send it to the session's channel.
-    async fn post_outside_run(
+    pub(super) async fn post_outside_run(
         &self,
         session_key: &str,
         title: &str,
@@ -142,7 +142,11 @@ impl LiveChatService {
     /// Run `post` holding the session's run permit, then let queued turns
     /// run: an arrival that queued while the permit was held has nobody else
     /// to start it.
-    async fn with_session_lane<F, T>(&self, session_key: &str, post: F) -> Result<T, String>
+    pub(super) async fn with_session_lane<F, T>(
+        &self,
+        session_key: &str,
+        post: F,
+    ) -> Result<T, String>
     where
         F: Future<Output = Result<T, String>>,
     {

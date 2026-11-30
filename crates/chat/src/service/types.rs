@@ -43,6 +43,16 @@ use crate::{error, models::DisabledModelsStore, runtime::ChatRuntime, types::*};
 #[derive(Debug, Clone)]
 pub(in crate::service) struct QueuedMessage {
     pub(in crate::service) params: Value,
+    pub(in crate::service) queued_at_ms: i64,
+}
+
+impl QueuedMessage {
+    pub(in crate::service) fn new(params: Value) -> Self {
+        Self {
+            params,
+            queued_at_ms: i64::try_from(now_ms()).unwrap_or(i64::MAX),
+        }
+    }
 }
 
 /// Per-session FIFO plus an in-progress replay reservation.
@@ -363,7 +373,7 @@ pub struct LiveChatService {
     /// Per-session semaphore ensuring only one agent run executes per session at a time.
     pub(in crate::service) session_locks: Arc<RwLock<HashMap<String, Arc<Semaphore>>>>,
     /// Per-session message queue for messages arriving during an active run.
-    pub(in crate::service) message_queue: Arc<RwLock<HashMap<String, SessionMessageQueue>>>,
+    pub(in crate::service) message_queue: Arc<super::queue_journal::MessageQueues>,
     pub(in crate::service) sync_waiters: Arc<super::chat_impl::sync_waiters::SyncWaiters>,
     /// Per-session last-seen client sequence number for ordering diagnostics.
     pub(in crate::service) last_client_seq: Arc<RwLock<HashMap<String, u64>>>,
@@ -442,7 +452,7 @@ impl LiveChatService {
             session_state_store: None,
             hook_registry: None,
             session_locks: Arc::new(RwLock::new(HashMap::new())),
-            message_queue: Arc::new(RwLock::new(HashMap::new())),
+            message_queue: Arc::default(),
             sync_waiters: super::chat_impl::sync_waiters::SyncWaiters::new(),
             last_client_seq: Arc::new(RwLock::new(HashMap::new())),
             active_thinking_text: Arc::new(RwLock::new(HashMap::new())),

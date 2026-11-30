@@ -471,6 +471,7 @@ pub(super) fn build_schema_map() -> KnownKeys {
                         ("attempt_timeout_secs", Leaf),
                         ("retention_days", Leaf),
                         ("announce_background_tasks", Leaf),
+                        ("queued_turn_max_age_secs", Leaf),
                     ])),
                 ),
             ])),

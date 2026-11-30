@@ -106,11 +106,9 @@ mod tests {
     #[test]
     fn cancellation_keeps_in_progress_replay_reserved() {
         let mut queues = HashMap::from([("s".to_string(), SessionMessageQueue {
-            messages: [QueuedMessage {
-                params: json!({"text": "cancel"}),
-            }]
-            .into_iter()
-            .collect(),
+            messages: [QueuedMessage::new(json!({"text": "cancel"}))]
+                .into_iter()
+                .collect(),
             draining: true,
             steering: Vec::new(),
         })]);
@@ -125,9 +123,7 @@ mod tests {
         let mut queues = HashMap::from([("s".to_string(), SessionMessageQueue {
             messages: [1, 2, 3]
                 .into_iter()
-                .map(|seq| QueuedMessage {
-                    params: json!({"text": format!("m{seq}"), "_seq": seq}),
-                })
+                .map(|seq| QueuedMessage::new(json!({"text": format!("m{seq}"), "_seq": seq})))
                 .collect(),
             draining: false,
             steering: Vec::new(),
@@ -151,9 +147,7 @@ mod tests {
         let mut queues = HashMap::from([("s".to_string(), SessionMessageQueue {
             messages: [1, 2, 3]
                 .into_iter()
-                .map(|seq| QueuedMessage {
-                    params: json!({"_seq": seq}),
-                })
+                .map(|seq| QueuedMessage::new(json!({"_seq": seq})))
                 .collect(),
             draining: false,
             steering: Vec::new(),
@@ -172,9 +166,7 @@ mod tests {
         HashMap::from([("s".to_string(), SessionMessageQueue {
             messages: seqs
                 .iter()
-                .map(|seq| QueuedMessage {
-                    params: json!({"text": format!("m{seq}"), "_seq": seq}),
-                })
+                .map(|seq| QueuedMessage::new(json!({"text": format!("m{seq}"), "_seq": seq})))
                 .collect(),
             draining: false,
             steering: Vec::new(),

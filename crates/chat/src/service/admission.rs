@@ -1,13 +1,10 @@
 //! Who gets a session's single run permit, and who waits in its FIFO.
 
-use std::{collections::HashMap, sync::Arc};
+use std::sync::Arc;
 
-use {
-    serde_json::Value,
-    tokio::sync::{RwLock, Semaphore},
-};
+use {serde_json::Value, tokio::sync::Semaphore};
 
-use super::types::{QueuedMessage, SessionMessageQueue, TurnAdmission};
+use super::types::{QueuedMessage, TurnAdmission};
 
 /// Whether the session's lane is held by a run that is parked until a
 /// provider quota resets.
@@ -41,7 +38,7 @@ impl LaneState {
 /// resuming parked run can consume their reservation. If either cannot
 /// acquire, it returns to the front.
 pub(in crate::service) async fn admit_queued_turn(
-    queues: &Arc<RwLock<HashMap<String, SessionMessageQueue>>>,
+    queues: &super::queue_journal::MessageQueues,
     session_sem: Arc<Semaphore>,
     session_key: &str,
     params: Value,
@@ -53,14 +50,14 @@ pub(in crate::service) async fn admit_queued_turn(
     let reserved = (queued_replay && queue.draining) || lane == LaneState::Resuming;
 
     if !reserved && (lane == LaneState::Parked || queue.draining || !queue.messages.is_empty()) {
-        queue.messages.push_back(QueuedMessage { params });
+        queue.messages.push_back(QueuedMessage::new(params));
         return TurnAdmission::Queued(queue.messages.len());
     }
 
     match session_sem.try_acquire_owned() {
         Ok(permit) => TurnAdmission::Acquired(permit),
         Err(_) => {
-            let message = QueuedMessage { params };
+            let message = QueuedMessage::new(params);
             if reserved {
                 queue.messages.push_front(message);
             } else {
@@ -74,24 +71,24 @@ pub(in crate::service) async fn admit_queued_turn(
 #[cfg(test)]
 #[allow(clippy::unwrap_used, clippy::expect_used)]
 mod tests {
-    use {super::*, serde_json::json};
+    use {
+        super::*, crate::service::types::SessionMessageQueue, serde_json::json,
+        std::collections::HashMap,
+    };
 
-    type Queues = Arc<RwLock<HashMap<String, SessionMessageQueue>>>;
+    type Queues = Arc<crate::service::queue_journal::MessageQueues>;
 
     fn queues_with(texts: &[&str], draining: bool) -> Queues {
-        Arc::new(RwLock::new(HashMap::from([(
-            "s".to_string(),
-            SessionMessageQueue {
+        Arc::new(crate::service::queue_journal::MessageQueues::from(
+            HashMap::from([("s".to_string(), SessionMessageQueue {
                 messages: texts
                     .iter()
-                    .map(|text| QueuedMessage {
-                        params: json!({ "text": text }),
-                    })
+                    .map(|text| QueuedMessage::new(json!({ "text": text })))
                     .collect(),
                 draining,
                 steering: Vec::new(),
-            },
-        )])))
+            })]),
+        ))
     }
 
     async fn texts(queues: &Queues) -> Vec<String> {

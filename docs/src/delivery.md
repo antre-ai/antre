@@ -59,6 +59,7 @@ max_retry_secs = 600               # Retry delay ceiling
 attempt_timeout_secs = 30          # A send slower than this counts as failed
 retention_days = 7                 # How long delivered/failed records are kept
 announce_background_tasks = true   # Post unread background sub-agent results to the parent session
+queued_turn_max_age_secs = 3600    # After a restart, queued messages older than this are not answered
 ```
 
 ### The `delivery` event
@@ -97,6 +98,15 @@ queued messages are merged into one turn.
 
 - **Messages sent while a run is active** are queued. The web UI and channels
   show them as queued.
+- **The queue survives a restart.** Queued messages are also saved in
+  `antre.db`. When Antre starts, it answers them in their original order, with
+  the same restrictions they were queued with: a channel message answered
+  later runs with the public context and no tools. A message handed to the
+  running reply as guidance is replayed only if that reply never used it.
+  Messages older than `chat.delivery.queued_turn_max_age_secs` (1 hour by
+  default) are not answered. Instead, the session and its channel get a notice
+  that quotes the message and asks the sender to send it again. Synchronous
+  callers are not saved, since their request ends with the process.
 - **Synchronous callers** (cron agent turns, webhooks, `sessions_send` with
   `wait_for_reply`, external agents) wait in the same queue and get their own
   answer when their turn has run. Their turn is never merged with other queued
