@@ -69,6 +69,13 @@ pub trait McpHost: Send + Sync {
     }
 
     async fn on_notification(&self, _server: &str, _notification: ServerNotification) {}
+
+    /// Roots a trusted server may see during a call from `session_key`: the
+    /// directory of that session's project, looked up on every call so a
+    /// project added or reassigned shows without a restart.
+    async fn session_roots(&self, _session_key: &str) -> Vec<Root> {
+        Vec::new()
+    }
 }
 
 /// Host used until the gateway installs its own.
@@ -97,21 +104,28 @@ impl HostCell {
     }
 }
 
-/// Shared roots list exposed to servers.
+/// The roots each server last saw. Roots follow the session of the active
+/// tool call, so a server learns they changed when that session's project
+/// differs from the previous call's.
 #[derive(Clone, Default)]
-pub struct RootsCell(Arc<RwLock<Vec<Root>>>);
+pub struct RootsCell(Arc<RwLock<std::collections::HashMap<String, Vec<Root>>>>);
 
 impl RootsCell {
-    pub fn set(&self, roots: Vec<Root>) -> bool {
-        let mut current = self.0.write().unwrap_or_else(|e| e.into_inner());
-        let changed = *current != roots;
-        *current = roots;
-        changed
+    /// Record `roots` as what `server` sees. Returns true when they changed.
+    pub fn update(&self, server: &str, roots: Vec<Root>) -> bool {
+        let mut seen = self.0.write().unwrap_or_else(|e| e.into_inner());
+        let previous = seen.insert(server.to_string(), roots.clone());
+        previous.unwrap_or_default() != roots
     }
 
     #[must_use]
-    pub fn get(&self) -> Vec<Root> {
-        self.0.read().unwrap_or_else(|e| e.into_inner()).clone()
+    pub fn get(&self, server: &str) -> Vec<Root> {
+        self.0
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(server)
+            .cloned()
+            .unwrap_or_default()
     }
 }
 
@@ -219,6 +233,16 @@ pub struct HostContext {
     pub approver: ApproverCell,
 }
 
+impl HostContext {
+    /// Roots for a call from `session_key`; none outside a session.
+    pub async fn roots_for(&self, session_key: Option<&str>) -> Vec<Root> {
+        match session_key {
+            Some(key) => self.host.get().session_roots(key).await,
+            None => Vec::new(),
+        }
+    }
+}
+
 /// Answers requests from one server according to its policy.
 pub struct ServerRequestDispatcher {
     server: String,
@@ -243,13 +267,13 @@ impl ServerRequestDispatcher {
             .and_then(|context| context.session_key)
     }
 
-    fn list_roots(&self) -> ListRootsResult {
+    async fn list_roots(&self) -> ListRootsResult {
         if self.policy.trust == TrustTier::Untrusted {
             return ListRootsResult::default();
         }
-        ListRootsResult {
-            roots: self.context.roots.get(),
-        }
+        let roots = self.context.roots_for(self.session_key().as_deref()).await;
+        self.context.roots.update(&self.server, roots.clone());
+        ListRootsResult { roots }
     }
 
     async fn create_message(
@@ -344,7 +368,7 @@ impl IncomingDispatcher for ServerRequestDispatcher {
         params: Option<Value>,
     ) -> std::result::Result<Value, JsonRpcError> {
         match method {
-            "roots/list" => serde_json::to_value(self.list_roots()).map_err(|error| {
+            "roots/list" => serde_json::to_value(self.list_roots().await).map_err(|error| {
                 JsonRpcError::new(JsonRpcError::INTERNAL_ERROR, error.to_string())
             }),
             "sampling/createMessage" => self.create_message(params).await,
@@ -438,24 +462,6 @@ mod tests {
             "messages": [{"role": "user", "content": {"type": "text", "text": "hi"}}],
             "maxTokens": 500
         })
-    }
-
-    #[tokio::test]
-    async fn roots_hidden_from_untrusted_servers() {
-        let (trusted, _, context) = dispatcher(TrustTier::Trusted, false);
-        let root = Root::from_path(std::path::Path::new("/work"), None).unwrap();
-        assert!(context.roots.set(vec![root.clone()]));
-        assert!(!context.roots.set(vec![root]));
-        let roots = trusted.on_request("roots/list", None).await.unwrap();
-        assert_eq!(roots["roots"][0]["uri"], "file:///work/");
-
-        let (untrusted, _, context) = dispatcher(TrustTier::Untrusted, false);
-        context.roots.set(vec![Root {
-            uri: "file:///work/".into(),
-            name: None,
-        }]);
-        let roots = untrusted.on_request("roots/list", None).await.unwrap();
-        assert_eq!(roots, json!({"roots": []}));
     }
 
     #[tokio::test]

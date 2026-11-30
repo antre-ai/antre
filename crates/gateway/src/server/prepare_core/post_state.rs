@@ -1263,14 +1263,13 @@ pub(super) async fn complete_startup(
                 Arc::clone(&approval_manager),
                 mcp_broadcaster,
                 Arc::clone(&live_mcp),
+                Arc::clone(&project_store),
             ));
             approval_manager.set_auto_reviewer(Arc::new(
                 crate::auto_approval::AutoApprovalJudge::new(Arc::clone(&state)),
             ));
             live_mcp.manager().set_host(mcp_host.clone());
             live_mcp.manager().set_tool_approver(mcp_host);
-            let roots = crate::mcp_host::workspace_roots(&data_dir, project_store.as_ref()).await;
-            live_mcp.manager().set_roots(roots).await;
         }
         if profile.is_headless() {
             let started = live_mcp.manager().start_enabled().await;

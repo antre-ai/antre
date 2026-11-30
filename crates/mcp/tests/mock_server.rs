@@ -223,6 +223,15 @@ impl McpHost for TestHost {
         Ok(ElicitResult::accept(content))
     }
 
+    async fn session_roots(&self, _session_key: &str) -> Vec<Root> {
+        Root::from_path(
+            std::path::Path::new("/work/project"),
+            Some("project".into()),
+        )
+        .into_iter()
+        .collect()
+    }
+
     async fn on_notification(&self, _server: &str, notification: ServerNotification) {
         self.notifications
             .lock()
@@ -247,13 +256,6 @@ async fn connect(
     let host = Arc::new(TestHost::default());
     let context = HostContext::default();
     context.host.set(host.clone());
-    context.roots.set(vec![
-        Root::from_path(
-            std::path::Path::new("/work/project"),
-            Some("project".into()),
-        )
-        .unwrap(),
-    ]);
     let setup = ClientSetup {
         policy: ServerPolicy {
             trust,

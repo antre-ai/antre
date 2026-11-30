@@ -6,7 +6,7 @@ use {
     futures::future::join_all,
     serde::Serialize,
     tokio::sync::{OwnedRwLockReadGuard, RwLock},
-    tracing::{debug, warn},
+    tracing::warn,
 };
 
 use crate::{
@@ -15,7 +15,7 @@ use crate::{
     manager::McpManager,
     protocol::{
         McpPrompt, McpResource, McpResourceTemplate, PromptCommand, PromptsGetResult,
-        ResourcesReadResult, Root, UiResource,
+        ResourcesReadResult, UiResource,
     },
     registry::McpTrustTier,
     traits::McpClientTrait,
@@ -236,27 +236,6 @@ impl McpManager {
         }
         let read = self.read_resource(server, uri).await?;
         UiResource::from_read(server, uri, read)
-    }
-
-    /// Replace the roots exposed to servers and notify running servers when
-    /// the list changed.
-    pub async fn set_roots(&self, roots: Vec<Root>) {
-        if !self.host.roots.set(roots) {
-            return;
-        }
-        for (name, slot) in self.running_slots().await {
-            let Some(client) = slot.read_client().await else {
-                continue;
-            };
-            if let Err(error) = client.notify_roots_changed().await {
-                debug!(server = %name, %error, "failed to send roots/list_changed");
-            }
-        }
-    }
-
-    #[must_use]
-    pub fn roots(&self) -> Vec<Root> {
-        self.host.roots.get()
     }
 
     /// Re-fetch a server's tools after `notifications/tools/list_changed`.
@@ -491,17 +470,6 @@ mod tests {
             .unwrap();
         assert_eq!(ok.description.as_deref(), Some("review"));
         assert!(manager.list_prompts("missing").await.is_err());
-    }
-
-    #[tokio::test]
-    async fn roots_notify_only_on_change() {
-        let notified = Arc::new(AtomicUsize::new(0));
-        let manager = manager_with(vec![FakeClient::new("a", Arc::clone(&notified))]).await;
-        let root = Root::from_path(std::path::Path::new("/w"), None).unwrap();
-        manager.set_roots(vec![root.clone()]).await;
-        manager.set_roots(vec![root.clone()]).await;
-        assert_eq!(notified.load(Ordering::SeqCst), 1);
-        assert_eq!(manager.roots(), vec![root]);
     }
 
     #[tokio::test]

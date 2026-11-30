@@ -216,9 +216,17 @@ Server prompts are offered as slash-command candidates named
 
 ### Roots
 
-Servers that ask for `roots/list` see the agent workspace (the data
-directory) and every project directory as `file://` roots. Untrusted servers
-see an empty list. Running servers are told when the list changes.
+A server that asks for `roots/list` sees one `file://` root: the directory
+of the project of the session whose tool call is running, named after the
+project. Nothing else is exposed: not the data directory, not other
+projects. Outside a tool call, or for a session without a project, the list
+is empty. Untrusted servers always get an empty list.
+
+The root is looked up on every tool call, so a project created or assigned
+to a session after startup shows without a restart. When a call's project
+differs from the roots the server last saw (another session, or the session
+moved to another project), Antre sends `notifications/roots/list_changed`
+before the call so the server can fetch the new list.
 
 ### Elicitation
 
@@ -280,7 +288,7 @@ approval, and what else the server may do. Set it in **Settings → MCP**
 | Tool results | as returned | as returned | wrapped as untrusted data |
 | Sampling | if enabled, approved per request | if enabled | never |
 | Elicitation | yes | yes | declined |
-| Roots | workspace + projects | workspace + projects | none |
+| Roots | the calling session's project | the calling session's project | none |
 
 ```toml
 [mcp.servers.notes]

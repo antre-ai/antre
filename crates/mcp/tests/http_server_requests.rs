@@ -7,9 +7,9 @@ use std::{sync::Arc, time::Duration};
 
 use {
     antre_mcp::{
-        ClientSetup, HostContext, McpClient, McpClientTrait, McpServerConfig, ServerPolicy,
-        protocol::Root, registry::TransportType, remote::ResolvedRemoteConfig,
-        sse_transport::SseTransport, types::ToolContent,
+        ClientSetup, HostContext, McpClient, McpClientTrait, McpHost, McpServerConfig,
+        ServerPolicy, protocol::Root, registry::TransportType, remote::ResolvedRemoteConfig,
+        sampling::CallContext, sse_transport::SseTransport, types::ToolContent,
     },
     secrecy::SecretString,
     serde_json::{Value, json},
@@ -19,6 +19,18 @@ use {
         sync::{Mutex, oneshot},
     },
 };
+
+/// Every session works in `/srv/data`.
+struct DataHost;
+
+#[async_trait::async_trait]
+impl McpHost for DataHost {
+    async fn session_roots(&self, _session_key: &str) -> Vec<Root> {
+        Root::from_path(std::path::Path::new("/srv/data"), None)
+            .into_iter()
+            .collect()
+    }
+}
 
 struct Request {
     method: String,
@@ -167,9 +179,8 @@ async fn server_request_inside_sse_response_is_answered() {
     let remote = ResolvedRemoteConfig::from_server_config(&config, &Default::default()).unwrap();
     let transport = SseTransport::new_with_remote(remote, Duration::from_secs(5)).unwrap();
     let context = HostContext::default();
-    context.roots.set(vec![
-        Root::from_path(std::path::Path::new("/srv/data"), None).unwrap(),
-    ]);
+    context.host.set(Arc::new(DataHost));
+    let context_for_call = context.clone();
     let setup = ClientSetup {
         policy: ServerPolicy::default(),
         apps_enabled: false,
@@ -180,6 +191,9 @@ async fn server_request_inside_sse_response_is_answered() {
         .unwrap();
     client.list_tools().await.unwrap();
 
+    let _call = context_for_call.contexts.enter("http-mock", CallContext {
+        session_key: Some("session".into()),
+    });
     let result = client.call_tool("where", json!({})).await.unwrap();
     let ToolContent::Text { text } = &result.content[0] else {
         panic!("expected text");

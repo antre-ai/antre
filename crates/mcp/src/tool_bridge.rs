@@ -15,6 +15,7 @@ use {
     },
     antre_config::schema::McpServerId,
     tokio::sync::RwLock,
+    tracing::debug,
 };
 
 /// Recursively strip null values from nested objects and arrays.
@@ -209,6 +210,7 @@ impl McpAgentTool for McpToolBridge {
         if self.needs_approval() {
             self.require_approval(&params, session_key.clone()).await?;
         }
+        self.announce_roots(session_key.as_deref()).await;
         let _call_context = self.host.as_ref().map(|host| {
             host.contexts
                 .enter(self.server_name.as_str(), CallContext { session_key })
@@ -227,6 +229,27 @@ impl McpAgentTool for McpToolBridge {
 }
 
 impl McpToolBridge {
+    /// Tell the server its roots changed when this call's session has a
+    /// different project than the last roots it saw.
+    async fn announce_roots(&self, session_key: Option<&str>) {
+        let Some(host) = &self.host else {
+            return;
+        };
+        if self.trust == TrustTier::Untrusted {
+            return;
+        }
+        let roots = host.roots_for(session_key).await;
+        if !host.roots.update(self.server_name.as_str(), roots) {
+            return;
+        }
+        let Some(client) = self.client_slot.read_client().await else {
+            return;
+        };
+        if let Err(error) = client.notify_roots_changed().await {
+            debug!(server = %self.server_name, %error, "failed to send roots/list_changed");
+        }
+    }
+
     async fn require_approval(
         &self,
         params: &serde_json::Value,
@@ -855,3 +878,7 @@ mod tests {
         assert_eq!(bridges[0].prefixed_name(), "mcp__srv__visible");
     }
 }
+
+#[cfg(test)]
+#[path = "tool_bridge_roots_tests.rs"]
+mod roots_tests;

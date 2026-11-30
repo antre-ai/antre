@@ -50,6 +50,7 @@ pub struct GatewayMcpHost {
     broadcaster: Arc<dyn ApprovalBroadcaster>,
     elicitations: Arc<PendingElicitations>,
     mcp: Arc<LiveMcpService>,
+    projects: Arc<dyn antre_projects::ProjectStore>,
 }
 
 impl GatewayMcpHost {
@@ -59,6 +60,7 @@ impl GatewayMcpHost {
         approvals: Arc<ApprovalManager>,
         broadcaster: Arc<dyn ApprovalBroadcaster>,
         mcp: Arc<LiveMcpService>,
+        projects: Arc<dyn antre_projects::ProjectStore>,
     ) -> Self {
         Self {
             state,
@@ -67,6 +69,7 @@ impl GatewayMcpHost {
             broadcaster,
             elicitations: mcp.elicitations(),
             mcp,
+            projects,
         }
     }
 
@@ -138,23 +141,21 @@ impl GatewayMcpHost {
     }
 }
 
-/// Roots exposed to MCP servers: the agent workspace and every project
-/// directory.
-pub async fn workspace_roots(
-    data_dir: &std::path::Path,
+/// The root of project `project_id`: its directory, named by its label.
+pub(crate) async fn session_project_roots(
     projects: &dyn antre_projects::ProjectStore,
+    project_id: &str,
 ) -> Vec<Root> {
-    let mut roots: Vec<Root> = Root::from_path(data_dir, Some("workspace".into()))
-        .into_iter()
-        .collect();
-    match projects.list().await {
-        Ok(projects) => roots.extend(projects.iter().filter_map(|project| {
-            Root::from_path(&project.directory, Some(project.label.clone()))
-        })),
-        Err(error) => warn!(%error, "could not list projects for MCP roots"),
+    match projects.get(project_id).await {
+        Ok(Some(project)) => Root::from_path(&project.directory, Some(project.label))
+            .into_iter()
+            .collect(),
+        Ok(None) => Vec::new(),
+        Err(error) => {
+            warn!(%error, project_id, "could not load the session project for MCP roots");
+            Vec::new()
+        },
     }
-    roots.dedup_by(|left, right| left.uri == right.uri);
-    roots
 }
 
 /// Token estimate of a request's input, used when the provider reports no usage.
@@ -269,6 +270,20 @@ fn sampling_preview(request: &SamplingRequest) -> String {
 
 #[async_trait]
 impl McpHost for GatewayMcpHost {
+    async fn session_roots(&self, session_key: &str) -> Vec<Root> {
+        let Some(metadata) = self.state.services.session_metadata.as_ref() else {
+            return Vec::new();
+        };
+        let Some(project_id) = metadata
+            .get(session_key)
+            .await
+            .and_then(|entry| entry.project_id)
+        else {
+            return Vec::new();
+        };
+        session_project_roots(self.projects.as_ref(), &project_id).await
+    }
+
     async fn create_message(
         &self,
         request: SamplingRequest,
@@ -605,5 +620,29 @@ mod tests {
         let preview = sampling_preview(&request);
         assert!(preview.starts_with("MCP server 'notes' wants to ask the model (max 7 tokens)"));
         assert!(preview.ends_with('…'));
+    }
+
+    #[tokio::test]
+    async fn session_roots_are_the_session_project_only() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = antre_projects::TomlProjectStore::new(dir.path().join("projects.toml"));
+        let project: antre_projects::Project = serde_json::from_value(serde_json::json!({
+            "id": "p1",
+            "label": "Shop",
+            "directory": "/work/shop",
+            "created_at": 0,
+            "updated_at": 0,
+        }))
+        .unwrap();
+        antre_projects::ProjectStore::upsert(&store, project)
+            .await
+            .unwrap();
+
+        let roots = session_project_roots(&store, "p1").await;
+        assert_eq!(roots, vec![Root {
+            uri: "file:///work/shop/".into(),
+            name: Some("Shop".into()),
+        }]);
+        assert!(session_project_roots(&store, "missing").await.is_empty());
     }
 }

@@ -414,7 +414,6 @@ impl McpService for LiveMcpService {
     async fn features(&self, _params: Value) -> ServiceResult {
         Ok(serde_json::json!({
             "servers": self.manager.server_summaries().await,
-            "roots": self.manager.roots(),
         }))
     }
 
