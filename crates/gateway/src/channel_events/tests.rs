@@ -662,6 +662,7 @@ fn format_pending_approvals_renders_numbered_commands() {
             reason: None,
             session_key: Some("session:a".into()),
             expires_at_ms: 0,
+            always_options: Vec::new(),
         },
         PendingApprovalView {
             id: "2".into(),
@@ -669,6 +670,7 @@ fn format_pending_approvals_renders_numbered_commands() {
             reason: None,
             session_key: Some("session:a".into()),
             expires_at_ms: 0,
+            always_options: Vec::new(),
         },
     ];
 

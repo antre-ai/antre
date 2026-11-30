@@ -258,12 +258,15 @@ async fn apply(state: &GatewayState, handler: PromptHandler, decision: Decision)
                 "requestId": request_id,
                 "decision": if approved { "approved" } else { "denied" },
             });
-            // Sending the command back is how the web UI says "Always allow".
+            // Chats always-allow the exact command; widening is a web choice.
             if always {
                 params["command"] = serde_json::json!(command);
             }
             let preview = truncate_command_preview(&command, MAX_COMMAND_PREVIEW_LEN);
             match state.services.exec_approval.resolve(params).await {
+                Ok(result) if always && result["remembered"] == serde_json::json!(false) => {
+                    format!("Allowed once: `{preview}` (it cannot be always-allowed)")
+                },
                 Ok(_) if always => format!("Always allowed: `{preview}`"),
                 Ok(_) if approved => format!("Allowed once: `{preview}`"),
                 Ok(_) => format!("Denied: `{preview}`"),

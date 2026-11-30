@@ -85,6 +85,14 @@ export default {
 
 	// ── Security section ─────────────────────────────────────
 	security: {
+		execAllowlist: "Commandes toujours autorisées",
+		execAllowlistDescription:
+			"Commandes exécutées sans demander : tools.exec.allowlist dans antre.toml. « Toujours autoriser » sur une demande d'approbation ajoute la commande exacte, ou un motif plus large que vous choisissez. Un motif terminé par * couvre toute commande qui commence par le texte qui le précède.",
+		execAllowlistEmpty: "Aucune commande toujours autorisée.",
+		execAllowlistPattern: "Motif : couvre toute commande commençant par ce texte",
+		execAllowlistRevokeEntry: "Révoquer {{entry}}",
+		execAllowlistLoadFailed: "Impossible de charger la liste d'autorisation",
+		execAllowlistRevokeFailed: "Impossible de révoquer l'entrée",
 		title: "Security",
 		authentication: "Authentification",
 		authDisabled: "Authentication is disabled",

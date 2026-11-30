@@ -83,6 +83,14 @@ export default {
 
 	// ── Security section ─────────────────────────────────────
 	security: {
+		execAllowlist: "一律允許的指令",
+		execAllowlistDescription:
+			"無需詢問即可執行的指令：antre.toml 中的 tools.exec.allowlist。在指令核准中選擇「一律允許」會加入該確切指令，或你選擇的更寬泛模式。以 * 結尾的模式涵蓋所有以其前面文字開頭的指令。",
+		execAllowlistEmpty: "沒有一律允許的指令。",
+		execAllowlistPattern: "模式：涵蓋所有以此文字開頭的指令",
+		execAllowlistRevokeEntry: "撤銷 {{entry}}",
+		execAllowlistLoadFailed: "無法載入執行允許清單",
+		execAllowlistRevokeFailed: "無法撤銷該項目",
 		title: "安全性",
 		authentication: "身分驗證",
 		authDisabled: "身分驗證已停用",

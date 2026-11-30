@@ -105,6 +105,7 @@ impl GatewayMcpHost {
             reason,
             session_key: session_key.map(str::to_string),
             expires_at_ms: 0,
+            always_options: vec![description.to_string()],
         };
         if let Err(error) = self.broadcaster.broadcast_pending(&view).await {
             warn!(%error, "failed to broadcast MCP approval request");

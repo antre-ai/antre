@@ -83,6 +83,14 @@ export default {
 
 	// ── Security section ─────────────────────────────────────
 	security: {
+		execAllowlist: "始终允许的命令",
+		execAllowlistDescription:
+			"无需询问即可运行的命令：antre.toml 中的 tools.exec.allowlist。在命令审批中选择“始终允许”会添加该确切命令，或你选择的更宽泛模式。以 * 结尾的模式涵盖所有以其前面文本开头的命令。",
+		execAllowlistEmpty: "没有始终允许的命令。",
+		execAllowlistPattern: "模式：涵盖所有以此文本开头的命令",
+		execAllowlistRevokeEntry: "撤销 {{entry}}",
+		execAllowlistLoadFailed: "无法加载执行允许列表",
+		execAllowlistRevokeFailed: "无法撤销该条目",
 		title: "安全",
 		authentication: "身份验证",
 		authDisabled: "身份验证已禁用",

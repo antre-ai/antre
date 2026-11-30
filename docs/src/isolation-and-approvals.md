@@ -281,21 +281,47 @@ flowchart TD
     Mode -- off --> OffRule{"allowlist empty, matches,<br/>or safe binary?"}
     OffRule -- yes --> Run
     OffRule -- no --> Refuse3["Refused"]
-    Mode -- on-miss --> Known{"safe binary, in allowlist,<br/>or 'always allowed' before?"}
+    Mode -- on-miss --> Known{"safe binary or<br/>in allowlist?"}
     Known -- yes --> Run
     Known -- no --> Ask
     Ask --> Answer{"Answer within 120 s"}
     Answer -- approve --> Run
-    Answer -- "always allow" --> Save["Saved in exec-approved-commands.json"] --> Run
+    Answer -- "always allow" --> Save["Added to tools.exec.allowlist<br/>in antre.toml"] --> Run
     Answer -- "deny / no answer" --> Refuse4["Refused, the agent is told"]
 ```
 
 - **Safe binaries** run without asking: `cat`, `ls`, `grep`, `jq`, `diff`,
   `stat` and similar read-only tools (`SAFE_BINS` in
   `crates/tools/src/approval.rs`).
-- **"Always allow"** remembers the exact command text, in
-  `data_dir/exec-approved-commands.json`. There is no screen to list or
-  revoke these yet.
+- **"Always allow"** adds an entry to `tools.exec.allowlist` in your
+  `antre.toml`, written in place so the file keeps its comments. The entry
+  is the exact command by default. In the web UI you can widen it to a
+  pattern made of the command's leading words, such as `npm run *` or
+  `npm *` for `npm run build`. Commands that chain, substitute or redirect
+  (`;`, `&&`, `|`, `$(…)`, `>`…) are only offered their exact form.
+- **Allowlist entries** match four ways: `*` matches everything, an entry
+  equal to the whole command matches that command, an entry equal to the
+  program name (`git`) matches every call of it, and an entry ending in `*`
+  matches any command that starts with the text before the `*`. A prefix
+  pattern therefore also matches that command followed by `&&` and more.
+- **Settings → Security → Always-allowed commands** lists the allowlist,
+  whether you wrote the entries or "Always allow" did, and revokes them.
+  Revoking removes the entry from `antre.toml` too.
+- **Dangerous commands cannot be always-allowed.** Their card offers allow
+  once and deny only; in a chat, "Always allow" approves them once and says
+  so. An allowlist entry lets a dangerous command through, so only add one
+  by hand when you mean it.
+- **Earlier versions** kept "always allow" in
+  `data_dir/exec-approved-commands.json`. At the first start of this
+  version its entries move to `tools.exec.allowlist` and the file is
+  renamed `exec-approved-commands.json.migrated`. Entries that are
+  dangerous or end in `*` are left out and will be asked again. With
+  `approval_mode = "off"` nothing moves: a non-empty allowlist would make
+  off mode refuse every other command.
+- **Off mode and the allowlist**: with `approval_mode = "off"`, a non-empty
+  allowlist is enforced (other commands are refused, safe binaries aside).
+  Entries added with "Always allow" count, so switching an instance that
+  has some to off mode restricts it to them.
 - **Dangerous patterns** cover `rm -r` on `/` or the home directory, `mkfs`,
   `dd` from `/dev/zero`, fork bombs, and more. A matching command asks for
   approval even with `security_level = "full"`, and is refused when
@@ -304,7 +330,9 @@ flowchart TD
 ### What you see
 
 - **Web UI**: an approval card in the chat with the command (or the MCP tool
-  and its arguments), and the choices approve, always allow (exec) and deny.
+  and its arguments), and the choices allow once, always allow and deny.
+  For a command with wider patterns on offer, the card also asks what
+  "Always allow" covers.
   MCP elicitations open a form.
 - **Channels**: a message listing pending approvals; an operator answers
   `/approve N` or `/deny N`.

@@ -45,7 +45,7 @@ scopes = ["openid", "offline_access"]
 | File | Why |
 |------|-----|
 | `provider_keys.json`, `oauth_tokens.json`, `mcp_oauth_registrations.json` | Secrets written by Antre, possibly vault-encrypted |
-| `local-llm.json`, `disabled-models.json`, `disabled_hooks.json`, `exec-approved-commands.json`, `cron/jobs.json`, `node.json`, `push.json` | State written from the UI, the CLI or the agent |
+| `local-llm.json`, `disabled-models.json`, `disabled_hooks.json`, `cron/jobs.json`, `node.json`, `push.json` | State written from the UI, the CLI or the agent |
 | `skills-manifest.json`, `plugins-manifest.json`, `skills-usage.json`, `mods/state.json`, `model-catalog/` | Caches and indexes |
 | `SKILL.md` frontmatter (YAML) | The Agent Skills format shared with Claude Code and other agents |
 | `IDENTITY.md`, `USER.md` frontmatter (YAML) | Profiles written from **Settings**, OpenClaw-compatible |

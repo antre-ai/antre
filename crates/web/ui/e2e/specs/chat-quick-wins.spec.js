@@ -30,6 +30,7 @@ test.describe("Chat quick wins", () => {
 			command: "rm -rf build",
 			sessionKey: "main",
 			expiresAtMs: Date.now() + 45_000,
+			alwaysOptions: ["rm -rf build"],
 		});
 
 		const card = page.locator('.approval-dock [data-request-id="req-enter"]');

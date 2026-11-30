@@ -17,6 +17,10 @@ export interface PendingApproval {
 	sessionKey: string | null;
 	/** Unix epoch ms when the server times the request out; 0 when unknown. */
 	expiresAtMs: number;
+	/** Allowlist entries "always allow" may store, exact command first; empty when it can only be allowed once. */
+	alwaysOptions: string[];
+	/** The entry "always allow" stores; one of `alwaysOptions`. */
+	alwaysEntry: string | null;
 	/** Set while a resolve RPC is in flight. */
 	resolving: boolean;
 	error: string | null;
@@ -28,6 +32,7 @@ export interface ApprovalRequestedPayload {
 	reason?: string | null;
 	sessionKey?: string | null;
 	expiresAtMs?: number | null;
+	alwaysOptions?: string[] | null;
 }
 
 export interface ApprovalResolvedPayload {
@@ -42,6 +47,7 @@ interface PendingRequestView {
 	reason?: string | null;
 	session_key?: string | null;
 	expires_at_ms?: number;
+	always_options?: string[];
 }
 
 export const pendingApprovals = signal<PendingApproval[]>([]);
@@ -69,6 +75,18 @@ export function removeApproval(requestId: string): void {
 	pendingApprovals.value = pendingApprovals.value.filter((a) => a.requestId !== requestId);
 }
 
+function alwaysFields(options: string[] | null | undefined): Pick<PendingApproval, "alwaysOptions" | "alwaysEntry"> {
+	const alwaysOptions = Array.isArray(options) ? options.filter((o) => typeof o === "string" && o.length > 0) : [];
+	return { alwaysOptions, alwaysEntry: alwaysOptions[0] ?? null };
+}
+
+/** Pick which offered entry "always allow" stores for a request. */
+export function chooseAlwaysEntry(requestId: string, entry: string): void {
+	const approval = pendingApprovals.value.find((a) => a.requestId === requestId);
+	if (!approval?.alwaysOptions.includes(entry)) return;
+	patch(requestId, { alwaysEntry: entry });
+}
+
 export function handleApprovalRequested(payload: ApprovalRequestedPayload): void {
 	if (!payload?.requestId) return;
 	upsert({
@@ -77,6 +95,7 @@ export function handleApprovalRequested(payload: ApprovalRequestedPayload): void
 		reason: payload.reason || null,
 		sessionKey: payload.sessionKey ?? null,
 		expiresAtMs: Number(payload.expiresAtMs) || 0,
+		...alwaysFields(payload.alwaysOptions),
 		resolving: false,
 		error: null,
 	});
@@ -98,6 +117,7 @@ export async function refreshPendingApprovals(): Promise<void> {
 		reason: r.reason || null,
 		sessionKey: r.session_key ?? null,
 		expiresAtMs: Number(r.expires_at_ms) || 0,
+		...alwaysFields(r.always_options),
 		resolving: false,
 		error: null,
 	}));
@@ -106,18 +126,19 @@ export async function refreshPendingApprovals(): Promise<void> {
 export type ApprovalChoice = "once" | "always" | "deny";
 
 /**
- * "always" sends the command back so the server remembers it (persisted
- * across restarts); "once" approves this request only.
+ * "always" sends the chosen entry, which the server adds to
+ * `tools.exec.allowlist` in antre.toml; "once" approves this request only.
  */
 export async function resolvePendingApproval(requestId: string, choice: ApprovalChoice): Promise<boolean> {
 	const approval = pendingApprovals.value.find((a) => a.requestId === requestId);
 	if (!approval || approval.resolving) return false;
+	if (choice === "always" && !approval.alwaysEntry) return false;
 	patch(requestId, { resolving: true, error: null });
 	const params: Record<string, string> = {
 		requestId,
 		decision: choice === "deny" ? "denied" : "approved",
 	};
-	if (choice === "always") params.command = approval.command;
+	if (choice === "always" && approval.alwaysEntry) params.command = approval.alwaysEntry;
 	const res = await sendRpc("exec.approval.resolve", params);
 	if (!res?.ok) {
 		patch(requestId, { resolving: false, error: res?.error?.message || "Failed to resolve approval" });

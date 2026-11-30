@@ -16,7 +16,7 @@ async fn external_always_answers_are_reported_not_stored_as_commands() {
     assert_eq!(rx.await.unwrap(), ApprovalDecision::Approved);
     assert!(manager.take_always(&id).await);
     assert!(!manager.take_always(&id).await);
-    assert!(manager.approved_commands().await.is_empty());
+    assert!(manager.allowlist().await.is_empty());
 
     let (once, rx) = manager
         .create_external_request("MCP tool srv/write {}", None, None)

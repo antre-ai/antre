@@ -471,7 +471,7 @@ async fn chat_answers_match_the_web_ui_once_and_always() {
         );
         assert_eq!(harness.approvals.take_always(&request_id).await, always);
     }
-    assert!(harness.approvals.approved_commands().await.is_empty());
+    assert!(harness.approvals.allowlist().await.is_empty());
 
     let (_, rx) = harness.ask_approval("cargo test").await;
     assert_eq!(
@@ -479,9 +479,18 @@ async fn chat_answers_match_the_web_ui_once_and_always() {
         TextAnswer::Handled("Always allowed: `cargo test`".into())
     );
     harness.approvals.wait_for_decision(rx).await;
-    assert_eq!(harness.approvals.approved_commands().await, vec![
-        "cargo test"
-    ]);
+    assert_eq!(harness.approvals.allowlist().await, vec!["cargo test"]);
+
+    let (_, rx) = harness.ask_approval("rm -rf /").await;
+    assert_eq!(
+        harness.type_reply(OPERATOR, "always").await,
+        TextAnswer::Handled("Allowed once: `rm -rf /` (it cannot be always-allowed)".into())
+    );
+    assert_eq!(
+        harness.approvals.wait_for_decision(rx).await,
+        ApprovalDecision::Approved
+    );
+    assert_eq!(harness.approvals.allowlist().await, vec!["cargo test"]);
 }
 
 #[tokio::test]

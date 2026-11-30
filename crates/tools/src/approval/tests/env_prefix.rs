@@ -368,9 +368,9 @@ async fn test_env_injection_in_subshell_needs_approval() {
 async fn test_env_injection_with_explicit_allowlist_wildcard() {
     // Wildcard allowlist still overrides dangerous env var patterns.
     let mgr = ApprovalManager {
-        allowlist: vec!["*".into()],
         ..Default::default()
-    };
+    }
+    .with_allowlist(vec!["*".into()]);
     let action = mgr
         .check_command("LD_PRELOAD=/evil.so cat /etc/passwd")
         .await

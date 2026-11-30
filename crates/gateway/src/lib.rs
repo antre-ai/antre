@@ -39,6 +39,7 @@ mod connectors_planner;
 pub mod cron;
 pub mod db_migrations;
 pub mod delegation;
+pub mod exec_allowlist;
 pub mod external_agents;
 pub mod files;
 pub mod goals;

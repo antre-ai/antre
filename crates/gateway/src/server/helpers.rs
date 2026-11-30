@@ -339,8 +339,7 @@ pub fn approval_manager_from_config(config: &antre_config::AntreConfig) -> Appro
             SecurityLevel::Allowlist
         });
 
-    manager.allowlist = config.tools.exec.allowlist.clone();
-    manager
+    manager.with_allowlist(config.tools.exec.allowlist.clone())
 }
 
 // ── FS tools warning ─────────────────────────────────────────────────────────

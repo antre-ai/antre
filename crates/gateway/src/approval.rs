@@ -12,7 +12,7 @@ use {
     antre_channels::ChannelReplyTarget,
     antre_sessions::metadata::SessionEntry,
     antre_tools::{
-        approval::{ApprovalDecision, ApprovalManager, PendingApprovalView},
+        approval::{ApprovalDecision, ApprovalManager, PendingApprovalView, always_options},
         exec::ApprovalBroadcaster,
     },
 };
@@ -90,12 +90,31 @@ impl ExecApprovalService for LiveExecApprovalService {
             _ => return Err(format!("invalid decision: {decision_str}").into()),
         };
 
-        let command = params.get("command").and_then(|v| v.as_str());
+        // "Always allow" sends the allowlist entry to store as `command`.
+        let always = params.get("command").and_then(|v| v.as_str());
 
         info!(id, ?decision, "resolving approval request");
-        self.manager.resolve(id, decision, command).await;
+        let remembered = self.manager.resolve(id, decision, always).await;
 
-        Ok(serde_json::json!({ "ok": true }))
+        Ok(serde_json::json!({ "ok": true, "remembered": remembered }))
+    }
+
+    async fn allowlist(&self) -> ServiceResult {
+        Ok(serde_json::json!({ "entries": self.manager.allowlist().await }))
+    }
+
+    async fn remove_allowlist_entry(&self, params: Value) -> ServiceResult {
+        let entry = params
+            .get("entry")
+            .and_then(|v| v.as_str())
+            .ok_or_else(|| "missing 'entry'".to_string())?;
+        let removed = self
+            .manager
+            .revoke(entry)
+            .await
+            .map_err(|error| error.to_string())?;
+        info!(entry, removed, "revoked exec allowlist entry");
+        Ok(serde_json::json!({ "removed": removed }))
     }
 }
 
@@ -171,6 +190,7 @@ impl ApprovalBroadcaster for GatewayApprovalBroadcaster {
             reason: None,
             session_key: session_key.map(str::to_string),
             expires_at_ms: 0,
+            always_options: always_options(command),
         })
         .await
     }
@@ -227,6 +247,7 @@ fn approval_requested_payload(request: &PendingApprovalView) -> Value {
         "reason": request.reason,
         "sessionKey": request.session_key,
         "expiresAtMs": expires_at_ms,
+        "alwaysOptions": request.always_options,
     })
 }
 
@@ -299,10 +320,12 @@ mod tests {
             reason: None,
             session_key: Some("s1".into()),
             expires_at_ms: 42,
+            always_options: always_options("make"),
         });
         assert_eq!(payload["requestId"], "r1");
         assert_eq!(payload["sessionKey"], "s1");
         assert_eq!(payload["expiresAtMs"], 42);
+        assert_eq!(payload["alwaysOptions"], serde_json::json!(["make"]));
 
         let without_expiry = approval_requested_payload(&PendingApprovalView {
             id: "r2".into(),
@@ -310,6 +333,7 @@ mod tests {
             reason: None,
             session_key: None,
             expires_at_ms: 0,
+            always_options: Vec::new(),
         });
         assert!(without_expiry["expiresAtMs"].is_null());
     }

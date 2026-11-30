@@ -1,8 +1,9 @@
 // ── Pending approvals for the active session ────────────────
 //
 // Pinned above the composer so a request stays visible however far the
-// transcript scrolls. Enter allows once, A always allows, Esc denies the
-// first request (when the composer holds no text).
+// transcript scrolls. Enter allows once, A always allows (adding the chosen
+// entry to tools.exec.allowlist), Esc denies the first request (when the
+// composer holds no text).
 
 import { useEffect, useState } from "preact/hooks";
 import { useTranslation } from "../../i18n";
@@ -10,6 +11,7 @@ import { switchSession } from "../../sessions";
 import {
 	type ApprovalChoice,
 	approvalsForSession,
+	chooseAlwaysEntry,
 	type PendingApproval,
 	pendingApprovals,
 	resolvePendingApproval,
@@ -67,15 +69,21 @@ function ApprovalCard({ approval, now, primary }: ApprovalCardProps) {
 				>
 					{t("approvals.allowOnce")}
 				</button>
-				<button
-					type="button"
-					className="approval-btn approval-always"
-					disabled={disabled}
-					onClick={() => choose("always")}
-					title={primary ? t("approvals.alwaysAllowKey") : t("approvals.alwaysAllowTitle")}
-				>
-					{t("approvals.alwaysAllow")}
-				</button>
+				{approval.alwaysEntry ? (
+					<button
+						type="button"
+						className="approval-btn approval-always"
+						disabled={disabled}
+						onClick={() => choose("always")}
+						title={
+							primary
+								? t("approvals.alwaysAllowKey", { entry: approval.alwaysEntry })
+								: t("approvals.alwaysAllowTitle", { entry: approval.alwaysEntry })
+						}
+					>
+						{t("approvals.alwaysAllow")}
+					</button>
+				) : null}
 				<button
 					type="button"
 					className="approval-btn approval-deny"
@@ -86,11 +94,41 @@ function ApprovalCard({ approval, now, primary }: ApprovalCardProps) {
 					{t("approvals.deny")}
 				</button>
 			</div>
+			<AlwaysScope approval={approval} disabled={disabled} />
 			<div className="approval-countdown">
 				{expired ? t("approvals.expired") : left === null ? "" : t("approvals.secondsLeft", { count: left })}
 			</div>
 			{approval.error ? <div className="approval-status text-state-error">{approval.error}</div> : null}
 		</section>
+	);
+}
+
+interface AlwaysScopeProps {
+	approval: PendingApproval;
+	disabled: boolean;
+}
+
+/** Which allowlist entry "Always allow" stores, when wider patterns are offered. */
+function AlwaysScope({ approval, disabled }: AlwaysScopeProps) {
+	const { t } = useTranslation("chat");
+	if (approval.alwaysOptions.length < 2) return null;
+	return (
+		<fieldset className="approval-scope flex flex-wrap items-center gap-x-3 gap-y-1 text-xs mt-1 border-0 p-0">
+			<legend className="text-[var(--muted)] float-left mr-2">{t("approvals.alwaysScope")}</legend>
+			{approval.alwaysOptions.map((option, index) => (
+				<label key={option} className="inline-flex items-center gap-1 cursor-pointer">
+					<input
+						type="radio"
+						name={`approval-scope-${approval.requestId}`}
+						value={option}
+						checked={approval.alwaysEntry === option}
+						disabled={disabled}
+						onChange={() => chooseAlwaysEntry(approval.requestId, option)}
+					/>
+					{index === 0 ? <span>{t("approvals.alwaysExact")}</span> : <code>{option}</code>}
+				</label>
+			))}
+		</fieldset>
 	);
 }
 
@@ -111,7 +149,7 @@ export function handleApprovalShortcut(e: KeyboardEvent): boolean {
 	let choice: ApprovalChoice | null = null;
 	if (e.key === "Enter" && !e.shiftKey) choice = "once";
 	else if (e.key === "Escape" && !e.shiftKey) choice = "deny";
-	else if ((e.key === "a" || e.key === "A") && !e.shiftKey) choice = "always";
+	else if ((e.key === "a" || e.key === "A") && !e.shiftKey && first.alwaysEntry) choice = "always";
 	if (!choice) return false;
 	e.preventDefault();
 	e.stopPropagation();

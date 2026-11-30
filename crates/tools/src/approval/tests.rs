@@ -68,9 +68,9 @@ async fn test_approval_off_with_allowlist_match() {
     // enforced even when approval_mode is off (headless deployments).
     let mgr = ApprovalManager {
         mode: ApprovalMode::Off,
-        allowlist: vec!["git *".into()],
         ..Default::default()
-    };
+    }
+    .with_allowlist(vec!["git *".into()]);
     let action = mgr.check_command("git status").await.unwrap();
     assert_eq!(action, ApprovalAction::Proceed);
 }
@@ -81,9 +81,9 @@ async fn test_approval_off_with_allowlist_miss_denies() {
     // configured allowlist must be denied in Off mode, not silently proceeded.
     let mgr = ApprovalManager {
         mode: ApprovalMode::Off,
-        allowlist: vec!["git *".into()],
         ..Default::default()
-    };
+    }
+    .with_allowlist(vec!["git *".into()]);
     let err = mgr
         .check_command("curl https://evil.example.com")
         .await
@@ -100,9 +100,9 @@ async fn test_approval_off_with_allowlist_safe_bin() {
     // enumerate them in every allowlist.
     let mgr = ApprovalManager {
         mode: ApprovalMode::Off,
-        allowlist: vec!["git *".into()],
         ..Default::default()
-    };
+    }
+    .with_allowlist(vec!["git *".into()]);
     let action = mgr.check_command("echo hi").await.unwrap();
     assert_eq!(action, ApprovalAction::Proceed);
 }
@@ -113,7 +113,6 @@ async fn test_approval_off_empty_allowlist_unrestricted() {
     // historical unrestricted semantics.
     let mgr = ApprovalManager {
         mode: ApprovalMode::Off,
-        allowlist: Vec::new(),
         ..Default::default()
     };
     let action = mgr
@@ -130,9 +129,9 @@ async fn test_approval_off_full_security_bypasses_allowlist() {
     let mgr = ApprovalManager {
         mode: ApprovalMode::Off,
         security_level: SecurityLevel::Full,
-        allowlist: vec!["git *".into()],
         ..Default::default()
-    };
+    }
+    .with_allowlist(vec!["git *".into()]);
     let action = mgr.check_command("curl https://example.com").await.unwrap();
     assert_eq!(action, ApprovalAction::Proceed);
 }
@@ -338,9 +337,9 @@ fn test_safe_commands_not_flagged() {
 async fn test_dangerous_overridden_by_allowlist() {
     let mgr = ApprovalManager {
         mode: ApprovalMode::Off,
-        allowlist: vec!["rm*".into()],
         ..Default::default()
-    };
+    }
+    .with_allowlist(vec!["rm*".into()]);
     let action = mgr.check_command("rm -rf /").await.unwrap();
     assert_eq!(action, ApprovalAction::Proceed);
 }
@@ -453,23 +452,146 @@ async fn remembered_approval_uses_pending_command_not_caller_value() {
     );
 }
 
-#[tokio::test]
-async fn always_allow_is_persisted_and_reloaded() {
-    let dir = tempfile::tempdir().unwrap();
-    let path = dir.path().join("approvals").join("approved.json");
-    let manager = ApprovalManager::default().with_persisted_approvals(path.clone());
-    let (id, _receiver) = manager.create_request("cargo build", None).await;
-    manager
-        .resolve(&id, ApprovalDecision::Approved, Some("cargo build"))
-        .await;
+#[derive(Default)]
+struct RecordingStore {
+    entries: std::sync::Mutex<Vec<String>>,
+    fail: bool,
+}
 
-    let reloaded = ApprovalManager::default().with_persisted_approvals(path);
-    assert_eq!(reloaded.approved_commands().await, vec![
+#[async_trait::async_trait]
+impl AllowlistStore for RecordingStore {
+    async fn add(&self, entry: &str) -> Result<()> {
+        if self.fail {
+            return Err(Error::message("disk full"));
+        }
+        self.entries.lock().unwrap().push(entry.to_string());
+        Ok(())
+    }
+
+    async fn remove(&self, entry: &str) -> Result<()> {
+        self.entries
+            .lock()
+            .unwrap()
+            .retain(|existing| existing != entry);
+        Ok(())
+    }
+}
+
+#[tokio::test]
+async fn always_allow_stores_the_exact_command_in_the_allowlist() {
+    let store = Arc::new(RecordingStore::default());
+    let manager = ApprovalManager::default()
+        .with_allowlist(vec!["git *".into()])
+        .with_allowlist_store(store.clone());
+    let (id, _receiver) = manager.create_request("cargo build", None).await;
+    assert!(
+        manager
+            .resolve(&id, ApprovalDecision::Approved, Some("cargo build"))
+            .await
+    );
+
+    assert_eq!(manager.allowlist().await, vec![
+        "git *".to_string(),
+        "cargo build".to_string()
+    ]);
+    assert_eq!(*store.entries.lock().unwrap(), vec![
         "cargo build".to_string()
     ]);
     assert_eq!(
-        reloaded.check_command("cargo build").await.unwrap(),
+        manager.check_command("cargo build").await.unwrap(),
         ApprovalAction::Proceed
+    );
+    assert_eq!(
+        manager
+            .check_command("cargo build --release")
+            .await
+            .unwrap(),
+        ApprovalAction::NeedsApproval
+    );
+}
+
+#[tokio::test]
+async fn always_allow_can_widen_to_an_offered_pattern() {
+    let manager = ApprovalManager::default();
+    let (id, _receiver) = manager.create_request("cargo build", None).await;
+    let view = manager.pending_requests().await.remove(0);
+    assert_eq!(view.always_options, vec![
+        "cargo build".to_string(),
+        "cargo *".to_string()
+    ]);
+    assert!(
+        manager
+            .resolve(&id, ApprovalDecision::Approved, Some("cargo *"))
+            .await
+    );
+    assert_eq!(
+        manager.check_command("cargo test -p foo").await.unwrap(),
+        ApprovalAction::Proceed
+    );
+}
+
+#[tokio::test]
+async fn unoffered_entry_falls_back_to_the_exact_command() {
+    let manager = ApprovalManager::default();
+    let (id, receiver) = manager.create_request("cargo build", None).await;
+    assert!(
+        manager
+            .resolve(&id, ApprovalDecision::Approved, Some("*"))
+            .await
+    );
+    assert_eq!(receiver.await.unwrap(), ApprovalDecision::Approved);
+    assert_eq!(manager.allowlist().await, vec!["cargo build".to_string()]);
+}
+
+#[tokio::test]
+async fn failed_store_approves_once() {
+    let failing = ApprovalManager::default().with_allowlist_store(Arc::new(RecordingStore {
+        fail: true,
+        ..Default::default()
+    }));
+    let (id, receiver) = failing.create_request("cargo build", None).await;
+    assert!(
+        !failing
+            .resolve(&id, ApprovalDecision::Approved, Some("cargo build"))
+            .await
+    );
+    assert_eq!(receiver.await.unwrap(), ApprovalDecision::Approved);
+    assert!(failing.allowlist().await.is_empty());
+}
+
+#[tokio::test]
+async fn dangerous_commands_cannot_be_always_allowed() {
+    let manager = ApprovalManager::default();
+    let (id, _receiver) = manager.create_request("rm -rf /", None).await;
+    assert!(
+        manager.pending_requests().await[0]
+            .always_options
+            .is_empty()
+    );
+    assert!(
+        !manager
+            .resolve(&id, ApprovalDecision::Approved, Some("rm -rf /"))
+            .await
+    );
+    assert_eq!(
+        manager.check_command("rm -rf /").await.unwrap(),
+        ApprovalAction::NeedsApproval
+    );
+}
+
+#[tokio::test]
+async fn revoke_removes_the_entry_and_persists() {
+    let store = Arc::new(RecordingStore::default());
+    let manager = ApprovalManager::default().with_allowlist_store(store.clone());
+    assert!(manager.allow_always("cargo build").await.unwrap());
+    assert!(!manager.allow_always("cargo build").await.unwrap());
+    assert!(manager.revoke("cargo build").await.unwrap());
+    assert!(!manager.revoke("cargo build").await.unwrap());
+    assert!(manager.allowlist().await.is_empty());
+    assert!(store.entries.lock().unwrap().is_empty());
+    assert_eq!(
+        manager.check_command("cargo build").await.unwrap(),
+        ApprovalAction::NeedsApproval
     );
 }
 
@@ -477,8 +599,8 @@ async fn always_allow_is_persisted_and_reloaded() {
 async fn allow_once_is_not_remembered() {
     let manager = ApprovalManager::default();
     let (id, _receiver) = manager.create_request("cargo build", None).await;
-    manager.resolve(&id, ApprovalDecision::Approved, None).await;
-    assert!(manager.approved_commands().await.is_empty());
+    assert!(!manager.resolve(&id, ApprovalDecision::Approved, None).await);
+    assert!(manager.allowlist().await.is_empty());
     assert_eq!(
         manager.check_command("cargo build").await.unwrap(),
         ApprovalAction::NeedsApproval

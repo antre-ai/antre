@@ -604,7 +604,7 @@ loopback_http = true                # Plain HTTP on loopback binds: http://local
 # max_output_bytes = 204800         # Max command output bytes (200KB)
 # approval_mode = "on-miss"         # "always" | "on-miss" | "never"
 # security_level = "allowlist"      # "permissive" | "allowlist" | "strict"
-# allowlist = []                    # Command patterns to allow. Example: ["git *", "npm *"]
+# allowlist = []                    # Commands run without asking; "Always allow" adds here. Example: ["git *", "npm run build"]
 # host = "local"                    # "local" | "node" | "ssh"
 # node = "mac-mini"                 # Default node when host = "node"
 # ssh_target = "deploy@box"         # SSH target when host = "ssh"

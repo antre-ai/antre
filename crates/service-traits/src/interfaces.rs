@@ -866,6 +866,16 @@ pub trait ExecApprovalService: Send + Sync {
     async fn node_set(&self, params: Value) -> ServiceResult;
     async fn request(&self, params: Value) -> ServiceResult;
     async fn resolve(&self, params: Value) -> ServiceResult;
+
+    /// Entries of `tools.exec.allowlist` in effect.
+    async fn allowlist(&self) -> ServiceResult {
+        Ok(serde_json::json!({ "entries": [] }))
+    }
+
+    /// Revoke one allowlist entry, in memory and in `antre.toml`.
+    async fn remove_allowlist_entry(&self, _params: Value) -> ServiceResult {
+        Err("exec allowlist is not available".into())
+    }
 }
 
 pub struct NoopExecApprovalService;

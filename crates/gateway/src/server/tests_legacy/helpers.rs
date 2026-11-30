@@ -48,8 +48,8 @@ fn summarize_model_ids_for_logs_truncates_to_head_and_tail() {
     assert_eq!(summary, expected);
 }
 
-#[test]
-fn approval_manager_uses_config_values() {
+#[tokio::test]
+async fn approval_manager_uses_config_values() {
     let mut cfg = antre_config::AntreConfig::default();
     cfg.tools.exec.approval_mode = "always".into();
     cfg.tools.exec.security_level = "strict".into();
@@ -58,7 +58,7 @@ fn approval_manager_uses_config_values() {
     let manager = crate::server::helpers::approval_manager_from_config(&cfg);
     assert_eq!(manager.mode, ApprovalMode::Always);
     assert_eq!(manager.security_level, SecurityLevel::Deny);
-    assert_eq!(manager.allowlist, vec!["git*".to_string()]);
+    assert_eq!(manager.allowlist().await, vec!["git*".to_string()]);
 }
 
 #[test]

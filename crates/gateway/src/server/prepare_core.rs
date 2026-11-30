@@ -312,13 +312,14 @@ pub async fn prepare_gateway_core_with_profile(
 
     // Create shared approval manager from config.
     let approval_manager = Arc::new(
-        approval_manager_from_config(&config).with_persisted_approvals(
-            data_dir
-                .clone()
-                .unwrap_or_else(antre_config::data_dir)
-                .join("exec-approved-commands.json"),
-        ),
+        approval_manager_from_config(&config)
+            .with_allowlist_store(Arc::new(crate::exec_allowlist::ConfigAllowlistStore)),
     );
+    crate::exec_allowlist::migrate_legacy_approvals(
+        &data_dir.clone().unwrap_or_else(antre_config::data_dir),
+        &approval_manager,
+    )
+    .await;
 
     let mut services = GatewayServices::noop();
 

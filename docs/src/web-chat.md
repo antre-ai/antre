@@ -69,9 +69,12 @@ timeout. Requests waiting in other sessions are counted in the toolbar badge
 and marked in the session list.
 
 - **Allow once** approves this request only.
-- **Always allow** also remembers the exact command. Remembered commands are
-  kept in `exec-approved-commands.json` in the data directory and survive
-  restarts.
+- **Always allow** also adds the command to `tools.exec.allowlist` in
+  `antre.toml`, so it runs without asking from then on. When the card shows
+  **Always allow covers**, pick the exact command or a wider pattern such as
+  `npm run *` first. Dangerous commands have no Always allow button.
+  Settings → Security → **Always-allowed commands** lists the entries and
+  revokes them.
 - **Deny** refuses it; the agent gets an error.
 
 A request answered elsewhere (another tab, a channel `/approve`) or timed out

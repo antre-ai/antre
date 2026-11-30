@@ -1,7 +1,6 @@
 use std::{
     borrow::Cow,
     collections::{HashSet, VecDeque},
-    path::PathBuf,
     sync::Arc,
     time::Duration,
 };
@@ -17,9 +16,13 @@ use {
 
 use crate::exec::ApprovalBroadcaster;
 
+pub mod allowlist;
 pub mod auto_review;
 
-pub use auto_review::{AutoReviewer, ReviewKind, ReviewRequest, ReviewVerdict};
+pub use {
+    allowlist::{AllowlistStore, always_options},
+    auto_review::{AutoReviewer, ReviewKind, ReviewRequest, ReviewVerdict},
+};
 
 use crate::Result;
 
@@ -463,8 +466,9 @@ pub fn is_safe_command(command: &str) -> bool {
 pub fn matches_allowlist(command: &str, allowlist: &[String]) -> bool {
     let bin = extract_first_bin(command);
     let bin_name = bin.unwrap_or("");
+    let exact = command.trim();
     for pattern in allowlist {
-        if pattern == "*" {
+        if pattern == "*" || pattern == exact {
             return true;
         }
         if pattern == bin_name {
@@ -493,8 +497,8 @@ struct PendingApproval {
     session_key: Option<String>,
     expires_at_ms: u64,
     tx: oneshot::Sender<ApprovalDecision>,
-    /// "Always allow" adds `command` to the approved commands. False for
-    /// requests whose caller remembers the answer itself (MCP tools).
+    /// "Always allow" adds an entry to the allowlist. False for requests
+    /// whose caller remembers the answer itself (MCP tools).
     remember_command: bool,
 }
 
@@ -511,6 +515,10 @@ pub struct PendingApprovalView {
     /// Unix epoch milliseconds after which the request times out.
     #[serde(default)]
     pub expires_at_ms: u64,
+    /// Entries "always allow" may store, exact command first. Empty when
+    /// the request can only be allowed once.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub always_options: Vec<String>,
 }
 
 fn now_epoch_ms() -> u64 {
@@ -521,12 +529,11 @@ fn now_epoch_ms() -> u64 {
 pub struct ApprovalManager {
     pub mode: ApprovalMode,
     pub security_level: SecurityLevel,
-    pub allowlist: Vec<String>,
     pub timeout: Duration,
+    /// `tools.exec.allowlist`, plus the entries chosen with "always allow".
+    allowlist: RwLock<Vec<String>>,
+    allowlist_store: Option<Arc<dyn AllowlistStore>>,
     pending: Arc<RwLock<std::collections::HashMap<String, PendingApproval>>>,
-    approved_commands: Arc<RwLock<HashSet<String>>>,
-    /// JSON file holding "always allow" commands across restarts.
-    approved_commands_path: Option<PathBuf>,
     auto_reviewer: std::sync::OnceLock<Arc<dyn AutoReviewer>>,
     /// Ids of external requests answered with "always allow", until their
     /// caller collects them with [`Self::take_always`].
@@ -548,11 +555,10 @@ impl Default for ApprovalManager {
         Self {
             mode: ApprovalMode::OnMiss,
             security_level: SecurityLevel::Allowlist,
-            allowlist: Vec::new(),
             timeout: Duration::from_secs(120),
+            allowlist: RwLock::new(Vec::new()),
+            allowlist_store: None,
             pending: Arc::new(RwLock::new(std::collections::HashMap::new())),
-            approved_commands: Arc::new(RwLock::new(HashSet::new())),
-            approved_commands_path: None,
             auto_reviewer: std::sync::OnceLock::new(),
             always_answers: Arc::new(RwLock::new(HashSet::new())),
         }
@@ -560,54 +566,55 @@ impl Default for ApprovalManager {
 }
 
 impl ApprovalManager {
-    /// Persist "always allow" decisions to `path` and load the ones saved
-    /// there before. A missing or unreadable file starts an empty set.
+    /// Start from the configured `tools.exec.allowlist`.
     #[must_use]
-    pub fn with_persisted_approvals(mut self, path: PathBuf) -> Self {
-        let loaded: HashSet<String> = std::fs::read_to_string(&path)
-            .ok()
-            .and_then(|raw| serde_json::from_str::<Vec<String>>(&raw).ok())
-            .map(|commands| commands.into_iter().collect())
-            .unwrap_or_default();
-        self.approved_commands = Arc::new(RwLock::new(loaded));
-        self.approved_commands_path = Some(path);
+    pub fn with_allowlist(mut self, allowlist: Vec<String>) -> Self {
+        self.allowlist = RwLock::new(allowlist);
         self
     }
 
-    /// Commands the operator chose to always allow, sorted.
-    pub async fn approved_commands(&self) -> Vec<String> {
-        let mut commands: Vec<String> = self
-            .approved_commands
-            .read()
-            .await
-            .iter()
-            .cloned()
-            .collect();
-        commands.sort();
-        commands
+    /// Persist "always allow" entries and revocations through `store`.
+    #[must_use]
+    pub fn with_allowlist_store(mut self, store: Arc<dyn AllowlistStore>) -> Self {
+        self.allowlist_store = Some(store);
+        self
     }
 
-    async fn persist_approved_commands(&self) {
-        let Some(path) = self.approved_commands_path.clone() else {
-            return;
-        };
-        let commands = self.approved_commands().await;
-        let json = match serde_json::to_string_pretty(&commands) {
-            Ok(json) => json,
-            Err(error) => {
-                warn!(%error, "failed to serialize approved commands");
-                return;
-            },
-        };
-        if let Some(parent) = path.parent()
-            && let Err(error) = tokio::fs::create_dir_all(parent).await
-        {
-            warn!(%error, path = %parent.display(), "failed to create approvals directory");
-            return;
+    /// The allowlist in effect, in the order entries were added.
+    pub async fn allowlist(&self) -> Vec<String> {
+        self.allowlist.read().await.clone()
+    }
+
+    /// Add `entry` to the allowlist and persist it. Returns false when it
+    /// was already there.
+    pub async fn allow_always(&self, entry: &str) -> Result<bool> {
+        let entry = entry.trim();
+        if entry.is_empty() {
+            return Err(Error::message("allowlist entry is empty"));
         }
-        if let Err(error) = tokio::fs::write(&path, json).await {
-            warn!(%error, path = %path.display(), "failed to persist approved commands");
+        let mut allowlist = self.allowlist.write().await;
+        if allowlist.iter().any(|existing| existing == entry) {
+            return Ok(false);
         }
+        if let Some(store) = &self.allowlist_store {
+            store.add(entry).await?;
+        }
+        allowlist.push(entry.to_string());
+        Ok(true)
+    }
+
+    /// Remove `entry` from the allowlist and persist the removal. Returns
+    /// false when it was not there.
+    pub async fn revoke(&self, entry: &str) -> Result<bool> {
+        let mut allowlist = self.allowlist.write().await;
+        let Some(index) = allowlist.iter().position(|existing| existing == entry) else {
+            return Ok(false);
+        };
+        if let Some(store) = &self.allowlist_store {
+            store.remove(entry).await?;
+        }
+        allowlist.remove(index);
+        Ok(true)
     }
 
     /// Install the reviewer the auto permission mode consults. Set once at
@@ -681,6 +688,7 @@ impl ApprovalManager {
             reason,
             session_key: session_key.map(str::to_string),
             expires_at_ms,
+            always_options: always_options(command),
         };
         if let Some(broadcaster) = broadcaster
             && let Err(error) = broadcaster.broadcast_pending(&view).await
@@ -705,13 +713,14 @@ impl ApprovalManager {
     /// Decide whether a command needs approval.
     /// Returns Ok(()) if the command can proceed, Err if denied.
     pub async fn check_command(&self, command: &str) -> Result<ApprovalAction> {
+        let allowlist = self.allowlist.read().await;
         // Safety floor: dangerous patterns are blocked unless explicitly
         // allowlisted. In OnMiss/Always mode we escalate to NeedsApproval so a
         // human can gate. In Off mode there is no human approver to wait on,
         // so the only safe outcome is to deny — otherwise the agent would hang
         // on `NeedsApproval` forever in headless deployments (moltis-org/moltis#654).
         if let Some(desc) = check_dangerous(command) {
-            if !matches_allowlist(command, &self.allowlist) {
+            if !matches_allowlist(command, &allowlist) {
                 if self.mode == ApprovalMode::Off {
                     warn!(
                         command,
@@ -734,7 +743,7 @@ impl ApprovalManager {
         // `FOO=bar LD_PRELOAD=/evil.so cat`). Same deny/escalate logic as
         // the regex layer above (moltis-org/moltis#814).
         if !command.trim().is_empty() && extract_first_bin(command).is_none() {
-            if !matches_allowlist(command, &self.allowlist) {
+            if !matches_allowlist(command, &allowlist) {
                 if self.mode == ApprovalMode::Off {
                     warn!(
                         command,
@@ -772,10 +781,10 @@ impl ApprovalManager {
                 // explicitly asked for enforcement, and there is no human to prompt
                 // in headless deployments — non-matches must be denied, not silently
                 // proceeded (moltis-org/moltis#654).
-                if self.allowlist.is_empty() {
+                if allowlist.is_empty() {
                     return Ok(ApprovalAction::Proceed);
                 }
-                if matches_allowlist(command, &self.allowlist) {
+                if matches_allowlist(command, &allowlist) {
                     return Ok(ApprovalAction::Proceed);
                 }
                 if is_safe_command(command) {
@@ -800,12 +809,7 @@ impl ApprovalManager {
                 if is_safe_command(command) {
                     return Ok(ApprovalAction::Proceed);
                 }
-                // Check custom allowlist.
-                if matches_allowlist(command, &self.allowlist) {
-                    return Ok(ApprovalAction::Proceed);
-                }
-                // Check previously approved.
-                if self.approved_commands.read().await.contains(command) {
+                if matches_allowlist(command, &allowlist) {
                     return Ok(ApprovalAction::Proceed);
                 }
                 Ok(ApprovalAction::NeedsApproval)
@@ -878,29 +882,50 @@ impl ApprovalManager {
         (id, rx)
     }
 
-    /// Resolve a pending approval request.
-    pub async fn resolve(&self, id: &str, decision: ApprovalDecision, command: Option<&str>) {
-        let removed = self.pending.write().await.remove(id);
-        if let Some(pending) = removed {
-            if decision == ApprovalDecision::Approved
-                && command.is_some()
-                && !pending.remember_command
-            {
-                self.always_answers.write().await.insert(id.to_string());
-            } else if decision == ApprovalDecision::Approved && command.is_some() {
-                let inserted = self
-                    .approved_commands
-                    .write()
-                    .await
-                    .insert(pending.command.clone());
-                if inserted {
-                    self.persist_approved_commands().await;
-                }
-            }
-            let _ = pending.tx.send(decision);
-            debug!(id, "approval resolved");
-        } else {
+    /// Resolve a pending approval request. With `always`, an approval also
+    /// stores that allowlist entry when it is one of the request's
+    /// [`always_options`], or else the exact command: older clients send any
+    /// value as a flag. Returns whether "always allow" was recorded.
+    pub async fn resolve(
+        &self,
+        id: &str,
+        decision: ApprovalDecision,
+        always: Option<&str>,
+    ) -> bool {
+        let Some(pending) = self.pending.write().await.remove(id) else {
             warn!(id, "approval resolve: no pending request");
+            return false;
+        };
+        let remembered = match always {
+            Some(_) if decision != ApprovalDecision::Approved => false,
+            None => false,
+            Some(_) if !pending.remember_command => {
+                self.always_answers.write().await.insert(id.to_string());
+                true
+            },
+            Some(entry) => self.remember_entry(&pending.command, entry).await,
+        };
+        let _ = pending.tx.send(decision);
+        debug!(id, remembered, "approval resolved");
+        remembered
+    }
+
+    async fn remember_entry(&self, command: &str, entry: &str) -> bool {
+        let options = always_options(command);
+        let Some(entry) = options
+            .iter()
+            .find(|option| option.as_str() == entry)
+            .or_else(|| options.first())
+        else {
+            warn!(command, "command cannot be always-allowed; allowed once");
+            return false;
+        };
+        match self.allow_always(entry).await {
+            Ok(_) => true,
+            Err(error) => {
+                warn!(%error, entry, "failed to store always-allow entry; allowed once");
+                false
+            },
         }
     }
 
@@ -924,6 +949,11 @@ impl ApprovalManager {
                 reason: pending.reason.clone(),
                 session_key: pending.session_key.clone(),
                 expires_at_ms: pending.expires_at_ms,
+                always_options: if pending.remember_command {
+                    always_options(&pending.command)
+                } else {
+                    vec![pending.command.clone()]
+                },
             })
             .collect();
         requests.sort_by(|left, right| left.id.cmp(&right.id));

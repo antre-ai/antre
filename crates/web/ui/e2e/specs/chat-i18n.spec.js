@@ -69,6 +69,7 @@ test.describe("Chat strings follow the locale", () => {
 			command: "ls",
 			sessionKey: "main",
 			expiresAtMs: Date.now() + 30_000,
+			alwaysOptions: ["ls"],
 		});
 		const card = page.locator('.approval-dock [data-request-id="req-fr"]');
 		await expect(card.getByRole("button", { name: "Autoriser une fois", exact: true })).toBeVisible();

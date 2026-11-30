@@ -85,6 +85,14 @@ export default {
 
 	// ── Security section ─────────────────────────────────────
 	security: {
+		execAllowlist: "Always-allowed commands",
+		execAllowlistDescription:
+			'Commands that run without asking: tools.exec.allowlist in antre.toml. "Always allow" on a command approval adds the exact command, or a wider pattern you pick. A pattern ending in * covers every command that starts with the text before it.',
+		execAllowlistEmpty: "No always-allowed commands.",
+		execAllowlistPattern: "Pattern: covers every command starting with this text",
+		execAllowlistRevokeEntry: "Revoke {{entry}}",
+		execAllowlistLoadFailed: "Could not load the exec allowlist",
+		execAllowlistRevokeFailed: "Could not revoke the entry",
 		title: "Security",
 		authentication: "Authentication",
 		authDisabled: "Authentication is disabled",

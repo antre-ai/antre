@@ -10,6 +10,7 @@ import { targetValue } from "../../typed-events";
 import { copyToClipboard } from "../../ui";
 import { prepareCreationOptions } from "../../webauthn-helpers";
 import { rerender } from "./_shared";
+import { ExecAllowlist } from "./security/ExecAllowlist";
 
 // ── b64/buf helpers (used by passkey registration) ──────────
 
@@ -901,6 +902,8 @@ export function SecuritySection(): VNode {
 					</>
 				)}
 			</div>
+
+			<ExecAllowlist />
 
 			{/* Danger zone (only when auth has been set up) */}
 			{setupComplete ? (

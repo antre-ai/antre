@@ -874,12 +874,11 @@ impl SkillsService for NoopSkillsService {
             return Err("dependency install blocked because sandbox mode is off. Enable sandbox or re-run with allow_host_install=true and confirm=true".into());
         }
 
-        let mut approval = ApprovalManager::default();
+        let mut approval = ApprovalManager::default().with_allowlist(config.tools.exec.allowlist);
         approval.mode =
             ApprovalMode::parse(&config.tools.exec.approval_mode).unwrap_or(ApprovalMode::OnMiss);
         approval.security_level = SecurityLevel::parse(&config.tools.exec.security_level)
             .unwrap_or(SecurityLevel::Allowlist);
-        approval.allowlist = config.tools.exec.allowlist;
 
         match approval
             .check_command(&command_preview)
