@@ -228,6 +228,8 @@ export function ConfirmDialog(): VNode | null {
 
 interface VanillaConfirmState {
 	message: string;
+	/** Label of the confirming button; "Delete" when omitted. */
+	confirmLabel?: string;
 	resolve: (value: boolean) => void;
 }
 
@@ -237,9 +239,9 @@ const vanillaConfirmState: Signal<VanillaConfirmState | null> = signal(null);
  * Signal-driven confirm dialog rendered via Preact Modal.
  * Returns a Promise<boolean> — true if confirmed, false if cancelled.
  */
-export function confirmDialog(message: string): Promise<boolean> {
+export function confirmDialog(message: string, confirmLabel?: string): Promise<boolean> {
 	return new Promise((resolve) => {
-		vanillaConfirmState.value = { message, resolve };
+		vanillaConfirmState.value = { message, confirmLabel, resolve };
 	});
 }
 
@@ -265,7 +267,7 @@ export function VanillaConfirmDialog(): VNode | null {
 							{t("common:actions.cancel")}
 						</button>
 						<button type="button" onClick={() => close(true)} class="provider-btn provider-btn-danger">
-							{t("common:actions.delete")}
+							{s.confirmLabel ?? t("common:actions.delete")}
 						</button>
 					</div>
 				</div>

@@ -33,9 +33,16 @@ export enum WsEventName {
 	DevicePairResolved = "device.pair.resolved",
 	NodeTelemetry = "node.telemetry",
 	Delivery = "delivery",
+	Git = "git",
 }
 
 // ── Payload interfaces ───────────────────────────────────────
+
+/** A session's repository changed (index, commit, push, rebase, …). */
+export interface GitEventPayload {
+	sessionKey: string;
+	kind: string;
+}
 
 export interface ToolResult {
 	stdout?: string;
@@ -288,6 +295,7 @@ export interface WsEventPayloadMap {
 	[WsEventName.DevicePairResolved]: Record<string, unknown>;
 	[WsEventName.NodeTelemetry]: Record<string, unknown>;
 	[WsEventName.Delivery]: DeliveryPayload;
+	[WsEventName.Git]: GitEventPayload;
 }
 
 /** Outcome of one channel delivery attempt (mirrors `delivery_event` in antre-chat). */

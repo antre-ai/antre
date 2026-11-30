@@ -57,7 +57,7 @@ async function bindProject(page, files) {
 		async unbind() {
 			await expectRpcOk(page, "sessions.patch", { key: "main", projectId: "" });
 			await expectRpcOk(page, "projects.delete", { id });
-			fs.rmSync(directory, { recursive: true, force: true });
+			fs.rmSync(directory, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
 		},
 	};
 }

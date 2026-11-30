@@ -10,6 +10,8 @@ import { useTranslation } from "../../../../i18n";
 import { WsEventName } from "../../../../types/ws-events";
 import { showToast } from "../../../../ui";
 import { dispatchChatMessage } from "../../chat-send";
+import { changesMode } from "../git/api";
+import { GitView } from "../git/GitView";
 import {
 	addComment,
 	type ChangedFile,
@@ -152,7 +154,7 @@ function DiffView({ sessionKey, file, diff }: { sessionKey: string; file: Change
 	);
 }
 
-export function ChangesPane({ sessionKey, visible }: PaneContext) {
+function SessionChanges({ sessionKey, visible }: PaneContext) {
 	const { t } = useTranslation("panes");
 	const [files, setFiles] = useState<ChangedFile[] | null>(null);
 	const [error, setError] = useState<string | null>(null);
@@ -219,7 +221,7 @@ export function ChangesPane({ sessionKey, visible }: PaneContext) {
 	const selectedFile = files?.find((file) => file.absolutePath === selected) ?? null;
 
 	return (
-		<div className="side-pane side-pane--changes">
+		<>
 			<div className="side-pane__bar">
 				<span className="side-pane__title">{files ? t("changedFiles", { count: files.length }) : t("loading")}</span>
 				<span className="an-grow" />
@@ -288,6 +290,42 @@ export function ChangesPane({ sessionKey, visible }: PaneContext) {
 					</button>
 				</div>
 			) : null}
+		</>
+	);
+}
+
+/** Agent edits from the session checkpoints, or the repository's git state. */
+export function ChangesPane({ sessionKey, visible }: PaneContext) {
+	const { t } = useTranslation("git");
+	const mode = changesMode.value[sessionKey] ?? "session";
+	const setMode = (next: string) => {
+		changesMode.value = { ...changesMode.value, [sessionKey]: next === "git" ? "git" : "session" };
+	};
+	const request = diffRequest.value;
+	useEffect(() => {
+		if (request && request.sessionKey === sessionKey) setMode("session");
+	}, [request, sessionKey]);
+
+	return (
+		<div className="side-pane side-pane--changes">
+			<fieldset className="side-pane__tabs" aria-label={t("view")}>
+				{(["session", "git"] as const).map((id) => (
+					<button
+						key={id}
+						type="button"
+						className={`side-pane__view ${mode === id ? "is-active" : ""}`}
+						aria-pressed={mode === id}
+						onClick={() => setMode(id)}
+					>
+						{t(id === "git" ? "viewGit" : "viewSession")}
+					</button>
+				))}
+			</fieldset>
+			{mode === "git" ? (
+				<GitView sessionKey={sessionKey} visible={visible} />
+			) : (
+				<SessionChanges sessionKey={sessionKey} visible={visible} />
+			)}
 		</div>
 	);
 }

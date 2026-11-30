@@ -1,0 +1,260 @@
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const { execFileSync } = require("node:child_process");
+const { expect, test } = require("../base-test");
+const { expectRpcOk, watchPageErrors } = require("../helpers");
+const { bindProject, dock, openChat, openPaneFromMenu } = require("../side-panes-helpers");
+
+function git(dir, ...args) {
+	return execFileSync("git", args, { cwd: dir, encoding: "utf8", env: { ...process.env, GIT_TERMINAL_PROMPT: "0" } });
+}
+
+function configure(dir) {
+	for (const [key, value] of [
+		["user.email", "e2e@example.com"],
+		["user.name", "E2E"],
+		["commit.gpgsign", "false"],
+		["core.hooksPath", "/nonexistent-hooks"],
+	])
+		git(dir, "config", key, value);
+}
+
+/** Make the bound project a repository on `branch`, with a bare `origin` that has `main`. */
+function initRepository(directory, branch) {
+	const origin = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "antre-origin-")));
+	git(origin, "init", "-q", "--bare", "-b", "main");
+	git(directory, "init", "-q", "-b", "main");
+	configure(directory);
+	git(directory, "add", "-A");
+	git(directory, "commit", "-q", "-m", "init");
+	git(directory, "remote", "add", "origin", origin);
+	git(directory, "push", "-q", "origin", "main");
+	if (branch !== "main") git(directory, "switch", "-q", "-c", branch);
+	return origin;
+}
+
+/** Answer one RPC method in the page instead of the server. */
+async function answerRpc(page, method, payload) {
+	await page.evaluate(
+		({ method: wanted, payload: answer }) => {
+			const state = window.__antre_modules.state;
+			const ws = state.ws;
+			const originalSend = ws.send.bind(ws);
+			ws.send = (raw) => {
+				const parsed = JSON.parse(raw);
+				if (parsed?.method === wanted) {
+					const resolve = state.pending?.[parsed.id];
+					if (typeof resolve === "function") {
+						delete state.pending[parsed.id];
+						resolve({ ok: true, payload: answer });
+					}
+					return;
+				}
+				originalSend(raw);
+			};
+		},
+		{ method, payload },
+	);
+}
+
+async function openGit(page) {
+	await openPaneFromMenu(page, "Changes");
+	await dock(page).getByRole("button", { name: "Git", exact: true }).click();
+	await expect(page.getByTestId("git-view")).toBeVisible();
+}
+
+const LONG = `${Array.from({ length: 30 }, (_, index) => `line ${index + 1}`).join("\n")}\n`;
+
+test.describe("Session git workflow", () => {
+	let project = null;
+	let origin = null;
+
+	test.beforeEach(async ({ page }) => {
+		await openChat(page);
+		project = await bindProject(page, { "long.txt": LONG, "notes.md": "notes\n" });
+	});
+
+	test.afterEach(async ({ page }) => {
+		await expectRpcOk(page, "sessions.patch", { key: "main", worktree_branch: null }).catch(() => undefined);
+		await project?.unbind();
+		if (origin) fs.rmSync(origin, { recursive: true, force: true });
+		project = null;
+		origin = null;
+	});
+
+	test("explains a session without a repository", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await openGit(page);
+		await expect(dock(page).getByText(/This session has no git repository/)).toBeVisible();
+		await expect(page.getByRole("button", { name: /^Git: / })).toHaveCount(0);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("stages files and hunks, then commits", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		origin = initRepository(project.directory, "antre/e2e");
+		const edited = LONG.replace("line 2\n", "line 2 edited\n").replace("line 28\n", "line 28 edited\n");
+		fs.writeFileSync(path.join(project.directory, "long.txt"), edited);
+		fs.writeFileSync(path.join(project.directory, "added.txt"), "new\n");
+		await page.reload();
+		await openChat(page);
+
+		await expect(page.getByRole("button", { name: /^Git: antre\/e2e/ })).toBeVisible();
+		await openGit(page);
+		const unstaged = dock(page).getByRole("region", { name: "Changes", exact: true });
+		const staged = dock(page).getByRole("region", { name: "Staged", exact: true });
+		await expect(unstaged.getByRole("button", { name: /^\w long\.txt$/ })).toBeVisible();
+
+		await unstaged.getByRole("button", { name: "Stage added.txt", exact: true }).click();
+		await expect(staged.getByRole("button", { name: /^\w added\.txt$/ })).toBeVisible();
+
+		await unstaged.getByRole("button", { name: /^\w long\.txt$/ }).click();
+		const diff = page.getByTestId("git-diff");
+		await expect(diff.getByRole("button", { name: /^Stage the hunk at line/ })).toHaveCount(2);
+		await diff.getByRole("button", { name: /^Stage the hunk at line 2\d/ }).click();
+		await expect(staged.getByRole("button", { name: /^\w long\.txt$/ })).toBeVisible();
+		expect(git(project.directory, "diff", "--cached", "--", "long.txt")).toContain("+line 28 edited");
+		expect(git(project.directory, "diff", "--cached", "--", "long.txt")).not.toContain("+line 2 edited");
+
+		await dock(page).getByRole("textbox", { name: "Commit message", exact: true }).fill("feat: stage one hunk");
+		await dock(page).getByRole("button", { name: "Commit", exact: true }).click();
+		await expect(page.getByText(/^Committed [0-9a-f]{7}$/)).toBeVisible();
+		expect(git(project.directory, "log", "-1", "--format=%s").trim()).toBe("feat: stage one hunk");
+		expect(git(project.directory, "show", "--stat", "--format=", "HEAD")).toContain("added.txt");
+		await expect(staged).toHaveCount(0);
+		await expect(unstaged.getByRole("button", { name: /^\w long\.txt$/ })).toBeVisible();
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("fills the commit message from the agent's draft", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		origin = initRepository(project.directory, "antre/e2e");
+		fs.writeFileSync(path.join(project.directory, "notes.md"), "notes, longer\n");
+		git(project.directory, "add", "notes.md");
+		await page.reload();
+		await openChat(page);
+		await openGit(page);
+		await answerRpc(page, "git.draft", { title: "docs: expand the notes", body: "They were too short." });
+		await dock(page).getByRole("button", { name: "Draft with the agent", exact: true }).click();
+		await expect(dock(page).getByRole("textbox", { name: "Commit message", exact: true })).toHaveValue(
+			"docs: expand the notes\n\nThey were too short.",
+		);
+		expect(git(project.directory, "log", "-1", "--format=%s").trim()).toBe("init");
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("pushes only a session branch, on click", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		origin = initRepository(project.directory, "main");
+		fs.writeFileSync(path.join(project.directory, "notes.md"), "changed\n");
+		git(project.directory, "commit", "-q", "-am", "local change on main");
+		await page.reload();
+		await openChat(page);
+		await openGit(page);
+		await expect(dock(page).getByText(/This is a shared branch/)).toBeVisible();
+		await expect(dock(page).getByRole("button", { name: "Push", exact: true })).toBeDisabled();
+
+		git(project.directory, "switch", "-q", "-c", "antre/e2e");
+		await dock(page).getByRole("button", { name: "Branch actions", exact: true }).click();
+		await page.getByRole("menuitem", { name: "Refresh", exact: true }).click();
+		await expect(dock(page).getByText("Not pushed", { exact: true })).toBeVisible();
+		expect(git(origin, "branch", "--list", "antre/e2e").trim()).toBe("");
+
+		await dock(page).getByRole("button", { name: "Push", exact: true }).click();
+		await expect(page.getByText("Pushed antre/e2e", { exact: true })).toBeVisible();
+		expect(git(origin, "rev-parse", "antre/e2e").trim()).toBe(git(project.directory, "rev-parse", "HEAD").trim());
+		await expect(dock(page).getByText("↑0 ↓0", { exact: true })).toBeVisible();
+		expect(git(origin, "rev-parse", "main").trim()).not.toBe(git(project.directory, "rev-parse", "HEAD").trim());
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("rebases on the base branch and reports it", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		origin = initRepository(project.directory, "antre/e2e");
+		fs.writeFileSync(path.join(project.directory, "mine.txt"), "mine\n");
+		git(project.directory, "add", "mine.txt");
+		git(project.directory, "commit", "-q", "-m", "mine");
+		const other = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "antre-other-")));
+		git(other, "clone", "-q", origin, ".");
+		configure(other);
+		fs.writeFileSync(path.join(other, "theirs.txt"), "theirs\n");
+		git(other, "add", "theirs.txt");
+		git(other, "commit", "-q", "-m", "theirs");
+		git(other, "push", "-q", "origin", "main");
+		fs.rmSync(other, { recursive: true, force: true });
+
+		await page.reload();
+		await openChat(page);
+		await openGit(page);
+		await dock(page).getByRole("button", { name: "Rebase on main", exact: true }).click();
+		await expect(page.getByText("Rebased on origin/main", { exact: true })).toBeVisible();
+		expect(fs.existsSync(path.join(project.directory, "theirs.txt"))).toBe(true);
+		expect(git(project.directory, "log", "--format=%s", "-2").trim().split("\n")).toEqual(["mine", "theirs"]);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("shows the pull request and its checks in the header", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		origin = initRepository(project.directory, "antre/e2e");
+		git(project.directory, "push", "-q", "-u", "origin", "antre/e2e");
+		await page.reload();
+		await openChat(page);
+		await openGit(page);
+		const panel = dock(page).getByRole("region", { name: "Pull request", exact: true });
+		await expect(panel.getByText(/no GitHub 'origin' remote/)).toBeVisible();
+
+		await answerRpc(page, "git.pr", {
+			pr: {
+				number: 42,
+				url: "https://github.com/o/r/pull/42",
+				title: "feat: e2e",
+				state: "open",
+				base: "main",
+				headSha: "abc",
+			},
+			checks: {
+				state: "failure",
+				items: [
+					{ name: "lint", state: "success", url: null },
+					{ name: "test", state: "failure", url: "https://github.com/o/r/runs/1" },
+				],
+			},
+			unavailable: null,
+		});
+		// Switching views remounts the panel, which reloads the pull request.
+		await dock(page).getByRole("button", { name: "Agent edits", exact: true }).click();
+		await dock(page).getByRole("button", { name: "Git", exact: true }).click();
+
+		await expect(panel.getByRole("link", { name: "#42 feat: e2e", exact: true })).toHaveAttribute(
+			"href",
+			"https://github.com/o/r/pull/42",
+		);
+		await expect(panel.getByRole("list", { name: "Checks", exact: true }).getByRole("listitem")).toHaveCount(2);
+		await expect(
+			page.getByRole("button", { name: "Git: antre/e2e · #42 Open · checks failed", exact: true }),
+		).toBeVisible();
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("discards the session worktree after confirmation", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		origin = initRepository(project.directory, "main");
+		const worktree = path.join(project.directory, ".antre-worktrees", "main");
+		git(project.directory, "worktree", "add", "-q", "-b", "antre/main", worktree);
+		await expectRpcOk(page, "sessions.patch", { key: "main", worktree_branch: "antre/main" });
+		await page.reload();
+		await openChat(page);
+		await openGit(page);
+		await expect(dock(page).getByText("Worktree", { exact: true })).toBeVisible();
+
+		await dock(page).getByRole("button", { name: "Branch actions", exact: true }).click();
+		await page.getByRole("menuitem", { name: "Discard the worktree and its branch", exact: true }).click();
+		await page.getByRole("button", { name: "Discard", exact: true }).click();
+		await expect(page.getByText("Worktree and branch discarded", { exact: true })).toBeVisible();
+		expect(fs.existsSync(worktree)).toBe(false);
+		expect(git(project.directory, "branch", "--list", "antre/main").trim()).toBe("");
+		await expect(dock(page).getByText(/This is a shared branch/)).toBeVisible();
+		expect(pageErrors).toEqual([]);
+	});
+});

@@ -130,6 +130,7 @@ const connectOpts: ConnectOptions = {
 				"skills.install.progress",
 				"mcp.status",
 				"delivery",
+				"git",
 				"canvas.design.created",
 				"canvas.version.created",
 				"canvas.design.published",

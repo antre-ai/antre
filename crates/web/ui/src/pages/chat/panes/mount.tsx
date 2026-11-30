@@ -15,6 +15,7 @@ import { diffRequest } from "./changes/api";
 import { ChangesPane } from "./changes/ChangesPane";
 import { revealRequest } from "./files/api";
 import { FilesPane } from "./files/FilesPane";
+import { GitHeader } from "./git/GitHeader";
 import { PanesToggle, SideDock } from "./SideDock";
 import { closeDock, dockOpen, dockState, followSession, openPane, togglePane } from "./store";
 import { TerminalPane } from "./terminal/TerminalPane";
@@ -24,7 +25,7 @@ export const FILES_PANE = "core/pane.files";
 export const CHANGES_PANE = "core/pane.changes";
 export const BROWSER_PANE = "core/pane.browser";
 
-const MOUNTS = ["sideDockMount", "panesToggleMount"] as const;
+const MOUNTS = ["sideDockMount", "panesToggleMount", "gitStatusMount"] as const;
 const FILE_TOOLS = new Set(["Read", "Edit", "Write", "MultiEdit"]);
 
 let disposers: (() => void)[] = [];
@@ -141,6 +142,8 @@ export function mountPanes(): void {
 	const toggle = S.$("panesToggleMount");
 	if (dock) render(<SideDock />, dock);
 	if (toggle) render(<PanesToggle />, toggle);
+	const git = S.$("gitStatusMount");
+	if (git) render(<GitHeader />, git);
 	disposers.push(effect(() => followSession(activeSessionKey.value)));
 	// The design preview and the dock share the space to the right of the chat.
 	disposers.push(
