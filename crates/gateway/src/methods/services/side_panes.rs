@@ -20,7 +20,7 @@ struct PathParams {
     path: String,
 }
 
-fn invalid(message: impl Into<String>) -> ErrorShape {
+pub(super) fn invalid(message: impl Into<String>) -> ErrorShape {
     ErrorShape::new(error_codes::INVALID_REQUEST, message.into())
 }
 
@@ -29,7 +29,10 @@ fn parse(ctx: &MethodContext) -> Result<PathParams, ErrorShape> {
         .map_err(|error| invalid(format!("invalid params: {error}")))
 }
 
-async fn session_key(ctx: &MethodContext, explicit: Option<String>) -> Result<String, ErrorShape> {
+pub(super) async fn session_key(
+    ctx: &MethodContext,
+    explicit: Option<String>,
+) -> Result<String, ErrorShape> {
     if let Some(key) = explicit.filter(|key| !key.trim().is_empty()) {
         return Ok(key);
     }

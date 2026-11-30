@@ -40,6 +40,9 @@ const READ_METHODS: &[&str] = &[
     "workspace.read",
     "changes.list",
     "changes.diff",
+    "git.status",
+    "git.diff",
+    "git.pr",
     "logs.tail",
     "logs.list",
     "logs.status",
@@ -189,6 +192,12 @@ const READ_METHODS: &[&str] = &[
 ];
 
 const WRITE_METHODS: &[&str] = &[
+    "git.stage",
+    "git.unstage",
+    "git.hunk",
+    "git.commit",
+    "git.draft",
+    "git.rebase",
     "delegation.cancel",
     "delegation.rerun",
     "goal.set",
@@ -626,6 +635,47 @@ mod tests {
             );
             assert!(
                 authorize_method(method, "operator", &scopes(&["operator.write"])).is_none(),
+                "{method}"
+            );
+        }
+    }
+
+    #[test]
+    fn git_outward_actions_need_admin() {
+        for method in ["git.status", "git.diff", "git.pr"] {
+            assert!(
+                authorize_method(method, "operator", &scopes(&["operator.read"])).is_none(),
+                "{method}"
+            );
+        }
+        for method in [
+            "git.stage",
+            "git.unstage",
+            "git.hunk",
+            "git.commit",
+            "git.draft",
+            "git.rebase",
+        ] {
+            assert_error_code(
+                authorize_method(method, "operator", &scopes(&["operator.read"])),
+                "UNAUTHORIZED",
+            );
+            assert!(
+                authorize_method(method, "operator", &scopes(&["operator.write"])).is_none(),
+                "{method}"
+            );
+        }
+        for method in ["git.push", "git.pr.create", "git.worktree.remove"] {
+            assert_error_code(
+                authorize_method(
+                    method,
+                    "operator",
+                    &scopes(&["operator.read", "operator.write"]),
+                ),
+                "UNAUTHORIZED",
+            );
+            assert!(
+                authorize_method(method, "operator", &scopes(&["operator.admin"])).is_none(),
                 "{method}"
             );
         }

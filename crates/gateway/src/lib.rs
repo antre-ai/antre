@@ -42,6 +42,7 @@ pub mod delegation;
 pub mod exec_allowlist;
 pub mod external_agents;
 pub mod files;
+pub mod git_workflow;
 pub mod goals;
 pub(crate) mod learning;
 #[cfg(feature = "local-llm")]

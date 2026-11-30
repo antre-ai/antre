@@ -537,6 +537,7 @@ mod checkpoints;
 mod connectors;
 mod core;
 mod feedback;
+mod git;
 mod heartbeat_patch;
 mod instrumentation;
 mod learning;
@@ -561,6 +562,7 @@ pub(super) fn register(reg: &mut MethodRegistry) {
     mods::register(reg);
     sessions::register(reg);
     side_panes::register(reg);
+    git::register(reg);
     channels::register(reg);
     #[cfg(feature = "connectors")]
     connectors::register(reg);
