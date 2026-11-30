@@ -1,8 +1,9 @@
 //! Live view of the agent's browser for the Browser pane:
 //! `/api/browser/view/ws?session=<key>`. Frames come from the CDP
 //! screencast of the page the agent's `browser` tool uses for that chat
-//! session; input and navigation are accepted only from identities that may
-//! drive the session (the same rule as typing in its terminal).
+//! session. An identity that may drive the session (the same rule as typing
+//! in its terminal) can take control: the agent's browser actions then wait,
+//! and input is accepted, until it hands control back or the socket closes.
 
 use std::{net::SocketAddr, time::Duration};
 
@@ -45,6 +46,36 @@ pub struct ViewQuery {
 enum ClientMessage {
     Input { input: ViewInput },
     Navigate { navigation: ViewNavigation },
+    TakeControl,
+    ReleaseControl,
+}
+
+/// This socket's hold on the session's browser.
+struct Control {
+    browsers: antre_tools::browser::AgentBrowsers,
+    session: String,
+    can_control: bool,
+    guard: Option<antre_tools::browser_takeover::TakeoverGuard>,
+}
+
+impl Control {
+    /// Apply a take or release request; `None` for any other message.
+    fn apply(&mut self, message: &ClientMessage) -> Option<serde_json::Value> {
+        match message {
+            ClientMessage::TakeControl => {
+                if self.can_control && self.guard.is_none() {
+                    self.guard = Some(self.browsers.take_control(&self.session));
+                }
+            },
+            ClientMessage::ReleaseControl => self.guard = None,
+            _ => return None,
+        }
+        Some(serde_json::json!({ "type": "control", "held": self.guard.is_some() }))
+    }
+
+    fn held(&self) -> bool {
+        self.guard.is_some()
+    }
 }
 
 type Sink = SplitSink<WebSocket, Message>;
@@ -61,7 +92,7 @@ async fn stream_page(
     page: antre_browser::Page,
     sink: &mut Sink,
     stream: &mut futures::stream::SplitStream<WebSocket>,
-    can_control: bool,
+    control: &mut Control,
     size: (i64, i64),
 ) -> bool {
     let mut frames = match screencast::start(&page, size.0, size.1).await {
@@ -106,13 +137,18 @@ async fn stream_page(
                     if matches!(message, Message::Close(_)) { break false; }
                     continue;
                 };
-                if !can_control {
+                let Ok(message) = serde_json::from_str::<ClientMessage>(&text) else { continue };
+                if let Some(reply) = control.apply(&message) {
+                    if !send(sink, reply).await { break false; }
                     continue;
                 }
-                let result = match serde_json::from_str::<ClientMessage>(&text) {
-                    Ok(ClientMessage::Input { input }) => screencast::dispatch(&page, input).await,
-                    Ok(ClientMessage::Navigate { navigation }) => screencast::navigate(&page, navigation).await,
-                    Err(_) => continue,
+                if !control.held() {
+                    continue;
+                }
+                let result = match message {
+                    ClientMessage::Input { input } => screencast::dispatch(&page, input).await,
+                    ClientMessage::Navigate { navigation } => screencast::navigate(&page, navigation).await,
+                    ClientMessage::TakeControl | ClientMessage::ReleaseControl => continue,
                 };
                 if let Err(error) = result
                     && !send(sink, serde_json::json!({ "type": "error", "message": error.to_string() })).await
@@ -185,12 +221,24 @@ pub async fn api_browser_view_ws_handler(
             let _ = send(&mut sink, serde_json::json!({ "type": "unavailable" })).await;
             return;
         };
-        if !send(&mut sink, serde_json::json!({ "type": "ready", "canControl": can_control })).await {
+        if !send(
+            &mut sink,
+            serde_json::json!({ "type": "ready", "canControl": can_control }),
+        )
+        .await
+        {
             return;
         }
+        // Dropping `control` when the socket closes hands the browser back.
+        let mut control = Control {
+            browsers: browsers.clone(),
+            session: session.clone(),
+            can_control,
+            guard: None,
+        };
         loop {
             if let Some(page) = browsers.page(&session).await {
-                if !stream_page(page, &mut sink, &mut stream, can_control, size).await {
+                if !stream_page(page, &mut sink, &mut stream, &mut control, size).await {
                     return;
                 }
                 continue;
@@ -201,8 +249,17 @@ pub async fn api_browser_view_ws_handler(
             tokio::select! {
                 _ = tokio::time::sleep(IDLE_POLL) => {},
                 message = stream.next() => {
-                    if !matches!(message, Some(Ok(Message::Text(_) | Message::Ping(_) | Message::Pong(_)))) {
-                        return;
+                    match message {
+                        Some(Ok(Message::Text(text))) => {
+                            let reply = serde_json::from_str::<ClientMessage>(&text)
+                                .ok()
+                                .and_then(|message| control.apply(&message));
+                            if let Some(reply) = reply && !send(&mut sink, reply).await {
+                                return;
+                            }
+                        },
+                        Some(Ok(Message::Ping(_) | Message::Pong(_))) => {},
+                        _ => return,
                     }
                 },
             }
@@ -237,6 +294,61 @@ mod tests {
         assert!(
             serde_json::from_value::<ClientMessage>(serde_json::json!({ "type": "evaluate" }))
                 .is_err()
+        );
+        assert!(matches!(
+            serde_json::from_value::<ClientMessage>(serde_json::json!({ "type": "take_control" })),
+            Ok(ClientMessage::TakeControl)
+        ));
+    }
+
+    fn control(can_control: bool) -> Control {
+        let config = antre_config::schema::BrowserConfig {
+            enabled: true,
+            ..Default::default()
+        };
+        let tool = antre_tools::browser::BrowserTool::from_config(&config).unwrap();
+        Control {
+            browsers: tool.agent_browsers(),
+            session: "s".into(),
+            can_control,
+            guard: None,
+        }
+    }
+
+    #[test]
+    fn taking_control_pauses_the_agent_until_released_or_closed() {
+        let mut control = control(true);
+        let browsers = control.browsers.clone();
+
+        let reply = control.apply(&ClientMessage::TakeControl).unwrap();
+        assert_eq!(reply["held"], true);
+        assert!(browsers.is_controlled("s"));
+        assert!(!browsers.is_controlled("other"));
+
+        let reply = control.apply(&ClientMessage::ReleaseControl).unwrap();
+        assert_eq!(reply["held"], false);
+        assert!(!browsers.is_controlled("s"));
+
+        control.apply(&ClientMessage::TakeControl);
+        assert!(browsers.is_controlled("s"));
+        drop(control);
+        assert!(
+            !browsers.is_controlled("s"),
+            "closing the socket hands control back"
+        );
+    }
+
+    #[test]
+    fn watchers_cannot_take_control() {
+        let mut control = control(false);
+        let reply = control.apply(&ClientMessage::TakeControl).unwrap();
+        assert_eq!(reply["held"], false);
+        assert!(
+            control
+                .apply(&ClientMessage::Navigate {
+                    navigation: ViewNavigation::Back
+                })
+                .is_none()
         );
     }
 }

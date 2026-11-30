@@ -72,7 +72,8 @@ export default {
 	addressPlaceholder: "Adresse de la page de l'agent",
 	takeControl: "Prendre la main",
 	releaseControl: "Rendre la main",
-	controlBanner: "Vous pilotez le navigateur de l'agent. L'agent peut encore agir dessus en même temps.",
+	controlBanner:
+		"Vous avez la main sur le navigateur de l'agent. Ses actions dans le navigateur attendent que vous rendiez la main.",
 	browserUnavailable: "Le navigateur est désactivé sur ce serveur.",
 	browserIdle: "L'agent n'a pas encore ouvert de navigateur dans ce chat.",
 	browserDisconnected: "Vue en direct déconnectée. Rouvrez le volet pour vous reconnecter.",

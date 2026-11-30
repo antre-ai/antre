@@ -11,6 +11,7 @@ pub mod ask_user;
 pub mod auto_checkpoint;
 pub mod branch_session;
 pub mod browser;
+pub mod browser_takeover;
 pub mod calc;
 pub mod checkpoints;
 mod client;

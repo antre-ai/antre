@@ -92,10 +92,17 @@ status, with staging, commits, push and pull requests: see
 A live view of the browser the agent's `browser` tool uses in this chat,
 streamed from Chrome over the DevTools screencast. The view is passive:
 **Take control** forwards your clicks, scrolling and keys to the page and
-makes the address bar, back, forward and reload work. The agent keeps
-running while you drive, so it can act on the page at the same time; give
-control back when you are done. The address bar only opens `http`, `https`
-and `about:blank` addresses.
+makes the address bar, back, forward and reload work. The address bar only
+opens `http`, `https` and `about:blank` addresses.
+
+While you have control, the agent's browser actions in this chat are paused:
+each one waits up to two minutes for you to hand control back, then goes on
+with a note that the page may have changed. If you keep control longer, the
+action returns a "paused" result asking the agent to wait for you instead of
+retrying or reaching the page another way. **Hand back** gives control back;
+closing the pane, the tab or losing the connection does too, so a forgotten
+takeover never blocks the agent for good. Other chats' browsers are not
+affected.
 
 Controlling follows the same rule as typing in a terminal (full access or
 `operator.admin`); other identities only watch. The pane shows a notice

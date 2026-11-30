@@ -8,11 +8,14 @@
 //! - JavaScript evaluation
 
 use {
-    crate::sandbox::SandboxRouter,
+    crate::{
+        browser_takeover::{BrowserTakeover, TakeoverGuard},
+        sandbox::SandboxRouter,
+    },
     antre_agents::tool_registry::AgentTool,
     antre_browser::{BrowserManager, BrowserRequest},
     async_trait::async_trait,
-    std::{borrow::Cow, collections::HashMap, sync::Arc},
+    std::{borrow::Cow, collections::HashMap, sync::Arc, time::Duration},
     tokio::sync::{OnceCell, RwLock},
     tracing::debug,
 };
@@ -40,7 +43,16 @@ pub struct BrowserTool {
     /// Bounded to [`MAX_TRACKED_SESSIONS`] to prevent unbounded growth when
     /// chats end without an explicit browser close action.
     session_ids: Arc<RwLock<HashMap<String, String>>>,
+    takeover: Arc<BrowserTakeover>,
+    /// How long an action waits for the user to hand the browser back.
+    takeover_wait: Duration,
 }
+
+/// What the agent reads when the user kept control past the wait.
+const PAUSED_MESSAGE: &str = "The user has taken control of this chat's browser in the Browser \
+     pane, so browser actions are paused. Do not retry right away or reach the page another \
+     way: tell the user what you were about to do and wait until they hand control back \
+     (\"Hand back\" in the pane), then retry this action.";
 
 /// The agent's browsers as other parts of the app see them (the web UI's
 /// live Browser pane): the same pool and the same chat-session mapping as
@@ -49,9 +61,22 @@ pub struct BrowserTool {
 pub struct AgentBrowsers {
     manager: Arc<OnceCell<Arc<BrowserManager>>>,
     session_ids: Arc<RwLock<HashMap<String, String>>>,
+    takeover: Arc<BrowserTakeover>,
 }
 
 impl AgentBrowsers {
+    /// Pause the agent's browser actions for `session_key` until the guard
+    /// is dropped.
+    #[must_use]
+    pub fn take_control(&self, session_key: &str) -> TakeoverGuard {
+        self.takeover.take(session_key)
+    }
+
+    #[must_use]
+    pub fn is_controlled(&self, session_key: &str) -> bool {
+        self.takeover.is_held(session_key)
+    }
+
     /// The page the agent's browser shows for a chat session, if it has one.
     pub async fn page(&self, session_key: &str) -> Option<antre_browser::Page> {
         let browser_session = self.session_ids.read().await.get(session_key).cloned()?;
@@ -65,6 +90,9 @@ impl BrowserTool {
     /// entry (by insertion order, approximated by picking an arbitrary key) is
     /// evicted to prevent unbounded memory growth from abandoned chats.
     const MAX_TRACKED_SESSIONS: usize = 128;
+    /// Long enough for a quick fix-up by the user (a login, a captcha)
+    /// without holding the agent's turn for minutes.
+    const TAKEOVER_WAIT: Duration = Duration::from_secs(120);
 
     /// Create a new browser tool from browser configuration.
     pub fn new(config: antre_browser::BrowserConfig) -> Self {
@@ -73,7 +101,15 @@ impl BrowserTool {
             manager: Arc::new(OnceCell::new()),
             sandbox_router: None,
             session_ids: Arc::new(RwLock::new(HashMap::new())),
+            takeover: Arc::new(BrowserTakeover::default()),
+            takeover_wait: Self::TAKEOVER_WAIT,
         }
+    }
+
+    #[must_use]
+    pub fn with_takeover_wait(mut self, wait: Duration) -> Self {
+        self.takeover_wait = wait;
+        self
     }
 
     /// Attach a sandbox router for per-session sandbox mode resolution.
@@ -113,6 +149,7 @@ impl BrowserTool {
         AgentBrowsers {
             manager: Arc::clone(&self.manager),
             session_ids: Arc::clone(&self.session_ids),
+            takeover: Arc::clone(&self.takeover),
         }
     }
 
@@ -288,6 +325,24 @@ impl AgentTool for BrowserTool {
             false
         };
 
+        let waited = if self.takeover.is_held(&session_key) {
+            let started = std::time::Instant::now();
+            if !self
+                .takeover
+                .wait_released(&session_key, self.takeover_wait)
+                .await
+            {
+                return Ok(serde_json::json!({
+                    "success": false,
+                    "paused": true,
+                    "error": PAUSED_MESSAGE,
+                }));
+            }
+            Some(started.elapsed())
+        } else {
+            None
+        };
+
         // Inject saved session_id if LLM didn't provide one (or provided empty string)
         if let Some(obj) = params.as_object_mut() {
             // `strip_null_params` already removed an explicit `session_id: null`,
@@ -353,7 +408,21 @@ impl AgentTool for BrowserTool {
             }
         }
 
-        Ok(serde_json::to_value(&response)?)
+        let mut value = serde_json::to_value(&response)?;
+        if let Some(waited) = waited
+            && let Some(object) = value.as_object_mut()
+        {
+            object.insert(
+                "note".into(),
+                format!(
+                    "The user had control of the browser; this action waited {}s for them to \
+                     hand it back. The page may have changed: check it before going on.",
+                    waited.as_secs()
+                )
+                .into(),
+            );
+        }
+        Ok(value)
     }
 
     async fn warmup(&self) -> anyhow::Result<()> {
@@ -428,6 +497,46 @@ mod tests {
         assert_eq!(params["action"], "click");
         assert_eq!(params["ref_"], 14);
         assert!(params.get("url").is_none(), "null key should be removed");
+    }
+
+    #[tokio::test]
+    async fn actions_pause_while_the_user_holds_the_browser() {
+        let config = antre_config::schema::BrowserConfig {
+            enabled: true,
+            ..Default::default()
+        };
+        let tool = BrowserTool::from_config(&config)
+            .unwrap()
+            .with_takeover_wait(Duration::from_millis(20));
+        let browsers = tool.agent_browsers();
+        let guard = browsers.take_control("chat-1");
+
+        let paused = tool
+            .execute(serde_json::json!({ "_session_key": "chat-1", "action": "snapshot" }))
+            .await
+            .unwrap();
+        assert_eq!(paused["paused"], true);
+        assert_eq!(paused["success"], false);
+        assert!(paused["error"].as_str().unwrap().contains("Hand back"));
+
+        // Another chat's browser is not paused: this request fails on its
+        // own missing action instead.
+        let other = tool
+            .execute(serde_json::json!({ "_session_key": "chat-2" }))
+            .await;
+        assert!(other.unwrap_err().to_string().contains("action"));
+
+        // Once handed back, a waiting action goes on.
+        let tool = tool.with_takeover_wait(Duration::from_secs(5));
+        let release = tokio::spawn(async move {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+            drop(guard);
+        });
+        let resumed = tool
+            .execute(serde_json::json!({ "_session_key": "chat-1" }))
+            .await;
+        release.await.unwrap();
+        assert!(resumed.unwrap_err().to_string().contains("action"));
     }
 
     #[test]

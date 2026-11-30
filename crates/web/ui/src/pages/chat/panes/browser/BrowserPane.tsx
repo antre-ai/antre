@@ -1,8 +1,9 @@
 // ── Browser pane: live view of the agent's browser ──────────
 //
 // Frames come from the CDP screencast of the page the agent's `browser`
-// tool uses for this chat. Watching is passive; "Take control" forwards
-// pointer and keyboard input and enables the address bar.
+// tool uses for this chat. Watching is passive; "Take control" pauses the
+// agent's browser actions on the server, forwards pointer and keyboard input
+// and enables the address bar until "Hand back" or the pane closes.
 
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { PaneContext } from "../../../../contrib/panes";
@@ -60,6 +61,7 @@ export function BrowserPane({ sessionKey, visible }: PaneContext) {
 		socket.onmessage = (event) => {
 			const message = JSON.parse(String(event.data)) as { type: string } & Partial<Frame & Location> & {
 					canControl?: boolean;
+					held?: boolean;
 					message?: string;
 				};
 			switch (message.type) {
@@ -84,12 +86,18 @@ export function BrowserPane({ sessionKey, visible }: PaneContext) {
 					setAddress(next.url);
 					break;
 				}
+				case "control":
+					setControlling(Boolean(message.held));
+					break;
 				case "error":
 					setError(message.message ?? null);
 					break;
 			}
 		};
-		socket.onclose = () => setState((current) => (current === "unavailable" ? current : "closed"));
+		socket.onclose = () => {
+			setControlling(false);
+			setState((current) => (current === "unavailable" ? current : "closed"));
+		};
 		return () => {
 			socket.close();
 			socketRef.current = null;
@@ -210,13 +218,12 @@ export function BrowserPane({ sessionKey, visible }: PaneContext) {
 					placeholder={t("addressPlaceholder")}
 					onInput={(event) => setAddress((event.target as HTMLInputElement).value)}
 				/>
-				{canControl && state === "live" ? (
+				{canControl && (state === "live" || controlling) ? (
 					<button
 						type="button"
 						className={`an-btn an-btn--sm ${controlling ? "an-btn--primary" : "an-btn--ghost"}`}
 						aria-pressed={controlling}
-						disabled={state !== "live"}
-						onClick={() => setControlling(!controlling)}
+						onClick={() => send({ type: controlling ? "release_control" : "take_control" })}
 					>
 						{controlling ? t("releaseControl") : t("takeControl")}
 					</button>

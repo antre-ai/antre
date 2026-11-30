@@ -72,7 +72,7 @@ export default {
 	addressPlaceholder: "代理頁面的網址",
 	takeControl: "接管控制",
 	releaseControl: "交還控制",
-	controlBanner: "你正在操作代理的瀏覽器。代理仍可同時操作它。",
+	controlBanner: "你正在控制代理的瀏覽器。在你交還控制之前，代理的瀏覽器操作會等待。",
 	browserUnavailable: "此伺服器已關閉瀏覽器功能。",
 	browserIdle: "代理尚未在此聊天中開啟瀏覽器。",
 	browserDisconnected: "即時檢視已中斷。重新開啟面板以重新連線。",
