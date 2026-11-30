@@ -472,6 +472,9 @@ pub struct GatewayState {
     /// to prevent unauthenticated connection spam. Enable from the web UI or
     /// via `node.pairing.enable` RPC when you need to pair a new node.
     pub node_pairing_enabled: AtomicBool,
+    /// Whether startup turned TLS off whatever `antre.toml` says (`--no-tls`,
+    /// `tls.loopback_http`), so reloads keep it off too.
+    pub tls_forced_off: AtomicBool,
     /// The port the gateway is bound to.
     pub port: u16,
     /// Monotonic process start timestamp used for uptime calculations.
@@ -652,6 +655,7 @@ impl GatewayState {
             deploy_platform,
             port,
             node_pairing_enabled: AtomicBool::new(false),
+            tls_forced_off: AtomicBool::new(false),
             started_at: Instant::now(),
             #[cfg(feature = "graphql")]
             graphql_enabled: AtomicBool::new(true),

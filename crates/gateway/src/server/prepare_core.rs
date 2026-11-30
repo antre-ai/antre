@@ -141,7 +141,8 @@ pub async fn prepare_gateway_core_with_profile(
 
     // CLI --no-tls / ANTRE_NO_TLS overrides config file TLS setting, and
     // `tls.loopback_http` serves plain HTTP on loopback binds.
-    if no_tls || !config.tls.active_for_bind(bind) {
+    let tls_forced_off = no_tls || !config.tls.active_for_bind(bind);
+    if tls_forced_off {
         config.tls.enabled = false;
     }
     let behind_proxy = env_flag_enabled("ANTRE_BEHIND_PROXY");
@@ -1382,6 +1383,7 @@ pub async fn prepare_gateway_core_with_profile(
         profile,
         bind: bind.to_string(),
         port,
+        tls_forced_off,
         config,
         log_buffer,
         data_dir,

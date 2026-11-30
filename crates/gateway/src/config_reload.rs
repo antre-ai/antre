@@ -6,7 +6,7 @@
 //! interrupted. Settings captured at startup are reported as needing a
 //! restart (see [`antre_config::reload::LIVE_PATHS`]).
 
-use std::sync::Arc;
+use std::sync::{Arc, atomic::Ordering};
 
 use {
     antre_config::{AntreConfig, reload::ReloadPlan},
@@ -30,7 +30,15 @@ pub async fn reload(state: &Arc<GatewayState>) -> ReloadPlan {
             return ReloadPlan::default();
         },
     };
-    apply(state, new).await
+    apply(state, with_startup_overrides(state, new)).await
+}
+
+/// Re-apply what startup forced over the file, so it does not read as a change.
+fn with_startup_overrides(state: &GatewayState, mut config: AntreConfig) -> AntreConfig {
+    if state.tls_forced_off.load(Ordering::Relaxed) {
+        config.tls.enabled = false;
+    }
+    config
 }
 
 /// Reload after a save and report what changed since `before`, whether this
@@ -129,16 +137,45 @@ pub fn spawn_watcher(state: Arc<GatewayState>) {
 mod tests {
     use super::*;
 
-    #[tokio::test]
-    async fn apply_swaps_the_snapshot_and_reports_the_plan() {
-        let state = GatewayState::new(
+    fn test_state() -> Arc<GatewayState> {
+        GatewayState::new(
             crate::auth::ResolvedAuth {
                 mode: crate::auth::AuthMode::Token,
                 token: None,
                 password: None,
             },
             crate::services::GatewayServices::noop(),
+        )
+    }
+
+    #[tokio::test]
+    async fn tls_forced_off_at_startup_is_not_a_change() {
+        let state = test_state();
+        let mut file = (*state.config()).clone();
+        file.tls.enabled = true;
+        let mut running = file.clone();
+        running.tls.enabled = false;
+        state.replace_config(running);
+
+        assert_eq!(
+            antre_config::reload::plan(
+                &state.config(),
+                &with_startup_overrides(&state, file.clone())
+            )
+            .restart_required,
+            vec!["tls.enabled"]
         );
+        state.tls_forced_off.store(true, Ordering::Relaxed);
+        assert!(
+            apply(&state, with_startup_overrides(&state, file))
+                .await
+                .is_empty()
+        );
+    }
+
+    #[tokio::test]
+    async fn apply_swaps_the_snapshot_and_reports_the_plan() {
+        let state = test_state();
         let mut new = (*state.config()).clone();
         new.tools.agent_max_iterations += 7;
         new.server.port = new.server.port.wrapping_add(1);

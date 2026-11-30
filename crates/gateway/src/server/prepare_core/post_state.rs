@@ -63,6 +63,7 @@ pub(super) struct PostStateInputs {
     pub profile: crate::server::CoreStartupProfile,
     pub bind: String,
     pub port: u16,
+    pub tls_forced_off: bool,
     pub config: antre_config::AntreConfig,
     pub log_buffer: Option<crate::logs::LogBuffer>,
     pub data_dir: PathBuf,
@@ -128,6 +129,7 @@ pub(super) async fn complete_startup(
         profile,
         bind,
         port,
+        tls_forced_off,
         config,
         log_buffer,
         data_dir,
@@ -313,6 +315,9 @@ pub(super) async fn complete_startup(
         #[cfg(feature = "vault")]
         vault.clone(),
     );
+    state
+        .tls_forced_off
+        .store(tls_forced_off, Ordering::Relaxed);
 
     #[cfg(feature = "connectors")]
     {
