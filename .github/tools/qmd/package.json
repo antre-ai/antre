@@ -1,0 +1,8 @@
+{
+  "name": "antre-ci-qmd",
+  "private": true,
+  "description": "QMD CLI for the memory tests in CI, pinned by package-lock.json",
+  "dependencies": {
+    "@tobilu/qmd": "2.9.0"
+  }
+}

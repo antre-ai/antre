@@ -73,7 +73,7 @@ jobs:
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
     permissions:
       contents: read
-    uses: ./.github/workflows/provider-integration.yml
+    uses: $/.github/workflows/provider-integration.yml
     with:
       fail_on_error: true
     secrets:
@@ -247,9 +247,9 @@ jobs:
       - name: Install QMD CLI
         if: ${{ env.RELEASE_DRY_RUN != 'true' }}
         run: |
-          npm install --prefix "$RUNNER_TEMP/qmd-cli" @tobilu/qmd
-          echo "$RUNNER_TEMP/qmd-cli/node_modules/.bin" >> "$GITHUB_PATH"
-          export PATH="$RUNNER_TEMP/qmd-cli/node_modules/.bin:$PATH"
+          npm ci --prefix "$GITHUB_WORKSPACE/.github/tools/qmd" --no-audit --no-fund
+          echo "$GITHUB_WORKSPACE/.github/tools/qmd/node_modules/.bin" >> "$GITHUB_PATH"
+          export PATH="$GITHUB_WORKSPACE/.github/tools/qmd/node_modules/.bin:$PATH"
           qmd --version
       - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
         if: ${{ env.RELEASE_DRY_RUN != 'true' }}
@@ -472,7 +472,7 @@ jobs:
 
       - name: Sign with Sigstore and generate checksums
         if: ${{ env.RELEASE_DRY_RUN != 'true' }}
-        uses: ./.github/actions/sign-artifacts
+        uses: $/.github/actions/sign-artifacts
         with:
           files: '*.deb'
           working-directory: target/${{ matrix.target }}/debian
@@ -570,7 +570,7 @@ jobs:
 
       - name: Sign with Sigstore and generate checksums
         if: ${{ env.RELEASE_DRY_RUN != 'true' }}
-        uses: ./.github/actions/sign-artifacts
+        uses: $/.github/actions/sign-artifacts
         with:
           files: '*.rpm'
           working-directory: target/${{ matrix.target }}/generate-rpm
@@ -695,7 +695,7 @@ jobs:
 
       - name: Sign with Sigstore and generate checksums
         if: ${{ env.RELEASE_DRY_RUN != 'true' }}
-        uses: ./.github/actions/sign-artifacts
+        uses: $/.github/actions/sign-artifacts
         with:
           files: antre-${{ steps.version.outputs.version }}-1-${{ matrix.arch }}.pkg.tar.zst
 
@@ -836,7 +836,7 @@ jobs:
 
       - name: Sign with Sigstore and generate checksums
         if: ${{ env.RELEASE_DRY_RUN != 'true' }}
-        uses: ./.github/actions/sign-artifacts
+        uses: $/.github/actions/sign-artifacts
         with:
           files: antre-${{ steps.version.outputs.version }}-${{ matrix.arch }}.AppImage
 
@@ -890,7 +890,7 @@ jobs:
 
       - name: Sign with Sigstore and generate checksums
         if: ${{ env.RELEASE_DRY_RUN != 'true' }}
-        uses: ./.github/actions/sign-artifacts
+        uses: $/.github/actions/sign-artifacts
         with:
           files: ${{ steps.build-snap.outputs.snap }}
 
@@ -1000,7 +1000,7 @@ jobs:
 
       - name: Sign with Sigstore and generate checksums
         if: ${{ env.RELEASE_DRY_RUN != 'true' }}
-        uses: ./.github/actions/sign-artifacts
+        uses: $/.github/actions/sign-artifacts
         with:
           files: antre-${{ steps.version.outputs.version }}-${{ matrix.target }}.tar.gz
 
@@ -1099,7 +1099,7 @@ jobs:
 
       - name: Sign with Sigstore and generate checksums
         if: ${{ env.RELEASE_DRY_RUN != 'true' }}
-        uses: ./.github/actions/sign-artifacts
+        uses: $/.github/actions/sign-artifacts
         with:
           files: antre-${{ steps.version.outputs.version }}-${{ env.BUILD_TARGET }}.exe
 
@@ -1394,11 +1394,18 @@ jobs:
           ls -lh release-files/
 
       - name: Upload to release
-        uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
-        with:
-          files: release-files/*
-          draft: false
-          prerelease: ${{ env.RELEASE_PRE_RELEASE == 'true' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release edit "$TAG" --draft=false --prerelease="$RELEASE_PRE_RELEASE"
+          else
+            gh release create "$TAG" --verify-tag --title "$TAG" --notes "" \
+              --prerelease="$RELEASE_PRE_RELEASE"
+          fi
+          gh release upload "$TAG" release-files/* --clobber
 
       - name: Attest build provenance for release artifacts
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
@@ -1444,22 +1451,25 @@ jobs:
           cargo sbom --output-format spdx_json_2_3 > antre-sbom.spdx.json
 
       - name: Sign SBOMs with Sigstore and generate checksums
-        uses: ./.github/actions/sign-artifacts
+        uses: $/.github/actions/sign-artifacts
         with:
           files: antre-sbom.cdx.json antre-sbom.spdx.json
           skip-sha512: 'true'
 
       - name: Upload SBOM to release
-        uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
-        with:
-          files: |
-            antre-sbom.cdx.json
-            antre-sbom.cdx.json.sha256
-            antre-sbom.cdx.json.sig
-            antre-sbom.cdx.json.crt
-            antre-sbom.spdx.json
-            antre-sbom.spdx.json.sha256
-            antre-sbom.spdx.json.sig
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh release upload "$TAG" --clobber \
+            antre-sbom.cdx.json \
+            antre-sbom.cdx.json.sha256 \
+            antre-sbom.cdx.json.sig \
+            antre-sbom.cdx.json.crt \
+            antre-sbom.spdx.json \
+            antre-sbom.spdx.json.sha256 \
+            antre-sbom.spdx.json.sig \
             antre-sbom.spdx.json.crt
 
       - name: Attest build provenance for SBOMs

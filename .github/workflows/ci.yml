@@ -165,9 +165,9 @@ jobs:
           node-version: "22"
       - name: Install QMD CLI
         run: |
-          npm install --prefix "$RUNNER_TEMP/qmd-cli" @tobilu/qmd
-          echo "$RUNNER_TEMP/qmd-cli/node_modules/.bin" >> "$GITHUB_PATH"
-          export PATH="$RUNNER_TEMP/qmd-cli/node_modules/.bin:$PATH"
+          npm ci --prefix "$GITHUB_WORKSPACE/.github/tools/qmd" --no-audit --no-fund
+          echo "$GITHUB_WORKSPACE/.github/tools/qmd/node_modules/.bin" >> "$GITHUB_PATH"
+          export PATH="$GITHUB_WORKSPACE/.github/tools/qmd/node_modules/.bin:$PATH"
           qmd --version
       - name: Initialize git repo in llama-cpp source to satisfy cmake
         run: |
@@ -231,9 +231,9 @@ jobs:
           node-version: "22"
       - name: Install QMD CLI
         run: |
-          npm install --prefix "$RUNNER_TEMP/qmd-cli" @tobilu/qmd
-          echo "$RUNNER_TEMP/qmd-cli/node_modules/.bin" >> "$GITHUB_PATH"
-          export PATH="$RUNNER_TEMP/qmd-cli/node_modules/.bin:$PATH"
+          npm ci --prefix "$GITHUB_WORKSPACE/.github/tools/qmd" --no-audit --no-fund
+          echo "$GITHUB_WORKSPACE/.github/tools/qmd/node_modules/.bin" >> "$GITHUB_PATH"
+          export PATH="$GITHUB_WORKSPACE/.github/tools/qmd/node_modules/.bin:$PATH"
           qmd --version
       - name: Initialize git repo in llama-cpp source to satisfy cmake
         run: |
@@ -336,9 +336,9 @@ jobs:
           package-manager-cache: false
       - name: Install QMD CLI
         run: |
-          npm install --prefix "$RUNNER_TEMP/qmd-cli" @tobilu/qmd
-          echo "$RUNNER_TEMP/qmd-cli/node_modules/.bin" >> "$GITHUB_PATH"
-          export PATH="$RUNNER_TEMP/qmd-cli/node_modules/.bin:$PATH"
+          npm ci --prefix "$GITHUB_WORKSPACE/.github/tools/qmd" --no-audit --no-fund
+          echo "$GITHUB_WORKSPACE/.github/tools/qmd/node_modules/.bin" >> "$GITHUB_PATH"
+          export PATH="$GITHUB_WORKSPACE/.github/tools/qmd/node_modules/.bin:$PATH"
           qmd --version
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
@@ -490,9 +490,9 @@ jobs:
           package-manager-cache: false
       - name: Install QMD CLI
         run: |
-          npm install --prefix "$RUNNER_TEMP/qmd-cli" @tobilu/qmd
-          echo "$RUNNER_TEMP/qmd-cli/node_modules/.bin" >> "$GITHUB_PATH"
-          export PATH="$RUNNER_TEMP/qmd-cli/node_modules/.bin:$PATH"
+          npm ci --prefix "$GITHUB_WORKSPACE/.github/tools/qmd" --no-audit --no-fund
+          echo "$GITHUB_WORKSPACE/.github/tools/qmd/node_modules/.bin" >> "$GITHUB_PATH"
+          export PATH="$GITHUB_WORKSPACE/.github/tools/qmd/node_modules/.bin:$PATH"
           qmd --version
       - name: Initialize git repo in llama-cpp source to satisfy cmake
         run: |

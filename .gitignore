@@ -39,3 +39,4 @@ crates/gateway/ui/test-results/
 .beads.gate.lock*
 *.db
 .codesight/
+.github/tools/qmd/node_modules/
