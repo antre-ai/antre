@@ -1115,6 +1115,105 @@ jobs:
             antre-${{ steps.version.outputs.version }}-${{ env.BUILD_TARGET }}.exe.sig
             antre-${{ steps.version.outputs.version }}-${{ env.BUILD_TARGET }}.exe.crt
 
+  build-windows-installers:
+    needs: build-windows-exe
+    # Bundles the .exe built and signed above, which dry runs do not upload.
+    if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.dry_run) }}
+    runs-on: windows-latest
+    name: Build desktop installers (Windows x86_64, unsigned)
+    permissions:
+      contents: read
+      id-token: write # Required for Sigstore keyless signing
+    env:
+      BUILD_TARGET: x86_64-pc-windows-msvc
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@f7ccc83f9ed1e5b9c81d8a67d7ad1a747e22a561 # master
+        with:
+          toolchain: ${{ env.NIGHTLY_TOOLCHAIN }}
+
+      - name: Install cosign
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+
+      - name: Install Tauri CLI
+        run: cargo install tauri-cli --version "^2" --locked
+
+      - name: Determine package version
+        id: version
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            VERSION="${GITHUB_REF_NAME}"
+          else
+            VERSION="0.0.0-dev"
+          fi
+          # MSI versions are major.minor.patch with major and minor up to 255:
+          # YYYYMMDD.NN becomes YY.MM.(DD*100+NN), which still sorts by date.
+          if [[ "$VERSION" =~ ^20([0-9]{2})([0-9]{2})([0-9]{2})\.([0-9]{1,2})$ ]]; then
+            BUNDLE_VERSION="$((10#${BASH_REMATCH[1]})).$((10#${BASH_REMATCH[2]})).$((10#${BASH_REMATCH[3]} * 100 + 10#${BASH_REMATCH[4]}))"
+          else
+            BUNDLE_VERSION="0.0.0"
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "bundle_version=$BUNDLE_VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Download the release .exe
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: antre-${{ env.BUILD_TARGET }}.exe
+          path: release-exe
+
+      - name: Stage the daemon as the sidecar
+        shell: bash
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          mkdir -p apps/tauri/binaries
+          cp "release-exe/antre-${VERSION}-${BUILD_TARGET}.exe" "apps/tauri/binaries/antre-${BUILD_TARGET}.exe"
+
+      - name: Bundle MSI and NSIS installers
+        working-directory: apps/tauri
+        shell: bash
+        env:
+          BUNDLE_VERSION: ${{ steps.version.outputs.bundle_version }}
+        run: |
+          cargo tauri build --config tauri.bundle.conf.json \
+            --config "{\"version\":\"${BUNDLE_VERSION}\"}" --bundles msi,nsis
+
+      - name: Name the installers
+        shell: bash
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          shopt -s nullglob
+          msi=(apps/tauri/target/release/bundle/msi/*.msi)
+          nsis=(apps/tauri/target/release/bundle/nsis/*-setup.exe)
+          if [[ ${#msi[@]} -ne 1 || ${#nsis[@]} -ne 1 ]]; then
+            echo "expected one MSI and one NSIS installer, got: ${msi[*]} ${nsis[*]}" >&2
+            exit 1
+          fi
+          cp "${msi[0]}" "antre-desktop-${VERSION}-${BUILD_TARGET}.msi"
+          cp "${nsis[0]}" "antre-desktop-${VERSION}-${BUILD_TARGET}-setup.exe"
+
+      - name: Sign with Sigstore and generate checksums
+        uses: $/.github/actions/sign-artifacts
+        with:
+          files: antre-desktop-${{ steps.version.outputs.version }}-${{ env.BUILD_TARGET }}.msi antre-desktop-${{ steps.version.outputs.version }}-${{ env.BUILD_TARGET }}-setup.exe
+
+      - name: Upload installers artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: antre-desktop-${{ env.BUILD_TARGET }}-installers
+          path: |
+            antre-desktop-${{ steps.version.outputs.version }}-${{ env.BUILD_TARGET }}.msi*
+            antre-desktop-${{ steps.version.outputs.version }}-${{ env.BUILD_TARGET }}-setup.exe*
+          if-no-files-found: error
+
   build-docker:
     if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.dry_run) }}
     needs: release-gates
@@ -1352,6 +1451,7 @@ jobs:
       - build-snap
       - build-homebrew-binaries
       - build-windows-exe
+      - build-windows-installers
     if: startsWith(github.ref, 'refs/tags/') && !(github.event_name == 'workflow_dispatch' && inputs.dry_run)
     runs-on: ubuntu-latest
     name: Upload release assets
@@ -1385,7 +1485,7 @@ jobs:
           find artifacts -type f \( \
             -name 'antre*.deb' -o -name 'antre*.rpm' -o -name 'antre*.pkg.tar.zst' \
             -o -name 'antre*.AppImage' -o -name 'antre*.snap' -o -name 'antre*.tar.gz' \
-            -o -name 'antre*.zip' -o -name 'antre*.exe' \
+            -o -name 'antre*.zip' -o -name 'antre*.exe' -o -name 'antre*.msi' \
             -o -name 'antre*.sha256' -o -name 'antre*.sha512' \
             -o -name 'antre*.sig' -o -name 'antre*.crt' \
           \) -exec cp {} release-files/ \;
@@ -1419,6 +1519,7 @@ jobs:
             release-files/*.snap
             release-files/*.zip
             release-files/*.exe
+            release-files/*.msi
 
   # Generate SBOM for the entire release
   generate-sbom:

@@ -98,6 +98,14 @@ running it to change that. You can also download the `.exe` from the
 [releases page](https://github.com/antre-ai/antre/releases) and run it
 directly.
 
+The releases page also has the desktop app, which runs the daemon for you
+in a window: `antre-desktop-<version>-x86_64-pc-windows-msvc.msi` or
+`antre-desktop-<version>-x86_64-pc-windows-msvc-setup.exe`. Both install for
+the current user and bundle the same `antre.exe`. They are not
+Authenticode-signed yet, so Windows SmartScreen warns on first run; check
+the download against its `.sha256` file or its Sigstore signature (see
+[Release Verification](release-verification.md)) before choosing **Run anyway**.
+
 What differs from macOS and Linux:
 
 - **Directories**: config in `%USERPROFILE%\.config\antre`, data in

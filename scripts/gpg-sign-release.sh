@@ -132,6 +132,7 @@ gh release download "$VERSION" \
   --pattern 'antre*.tar.gz' \
   --pattern 'antre*.zip' \
   --pattern 'antre*.exe' \
+  --pattern 'antre*.msi' \
   --pattern 'antre*.cdx.json' \
   --pattern 'antre*.spdx.json'
 
@@ -141,7 +142,7 @@ while IFS= read -r -d '' f; do
 done < <(find "$WORK_DIR" -maxdepth 1 -type f \
   \( -name 'antre*.deb' -o -name 'antre*.rpm' -o -name 'antre*.pkg.tar.zst' \
      -o -name 'antre*.AppImage' -o -name 'antre*.snap' -o -name 'antre*.tar.gz' \
-     -o -name 'antre*.zip' -o -name 'antre*.exe' \
+     -o -name 'antre*.zip' -o -name 'antre*.exe' -o -name 'antre*.msi' \
      -o -name 'antre*.cdx.json' -o -name 'antre*.spdx.json' \) \
   -print0 | sort -z)
 

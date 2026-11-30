@@ -175,7 +175,7 @@ prove *where* the artifact was built (CI), and GPG proves *who* authorized it
 
 ## Release Artifacts Per File
 
-Each release artifact (`.deb`, `.rpm`, `.tar.gz`, `.exe`, etc.) may have:
+Each release artifact (`.deb`, `.rpm`, `.tar.gz`, `.exe`, `.msi`, etc.) may have:
 
 | Extension | Source | Description |
 |-----------|--------|-------------|

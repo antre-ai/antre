@@ -77,8 +77,11 @@ cd apps/tauri && cargo tauri build --config tauri.bundle.conf.json
 
 On Windows, `--bundles msi,nsis` builds per-user MSI and NSIS installers
 (WebView2 is downloaded during install if missing). The `Windows` CI workflow
-builds both and uploads them as the `antre-shell-windows-x64` artifact. The
-daemon is started without a console window.
+builds both and uploads them as the `antre-shell-windows-x64` artifact. On a
+release tag, `release.yml` bundles them around the release `antre.exe` and
+publishes them as `antre-desktop-<version>-x86_64-pc-windows-msvc.msi` and
+`-setup.exe`, with checksums and Sigstore signatures, unsigned for
+Authenticode. The daemon is started without a console window.
 
 ## Benchmarks
 
