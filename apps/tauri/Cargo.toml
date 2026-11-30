@@ -1,4 +1,4 @@
-# Antre shell spike: a thin Tauri 2 window around the existing web UI.
+# Antre shell: a thin Tauri 2 window around the existing web UI.
 #
 # Its own workspace (and lockfile) so Tauri's dependency tree (wry, tao and,
 # on Linux, webkit2gtk system libraries) stays out of the main workspace's
@@ -16,7 +16,7 @@ expect_used = "deny"
 unwrap_used = "deny"
 
 [package]
-description = "Tauri 2 shell spike for the Antre/Antre web UI"
+description = "Tauri 2 shell for the Antre web UI: desktop app and mobile thin client"
 edition     = "2024"
 license     = "MIT"
 name        = "antre-shell"

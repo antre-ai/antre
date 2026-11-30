@@ -171,7 +171,7 @@ in
       topic = mkOption {
         type = types.nullOr types.str;
         default = null;
-        example = "ai.antre.app";
+        example = "ai.antre.mobile";
         description = "Bundle identifier of the iOS app.";
       };
       alertText = mkOption {

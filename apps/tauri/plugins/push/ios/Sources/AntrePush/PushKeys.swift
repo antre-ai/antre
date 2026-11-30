@@ -7,11 +7,11 @@ import Security
 
 /// The device's Web Push keys (RFC 8291) and its push device id.
 struct PushKeys: Codable {
-    static let service = "ai.antre.app.push"
+    static let service = "ai.antre.mobile.push"
     static let account = "device"
     /// Must match `keychain-access-groups` in both entitlements files; the
     /// team prefix is read from the app's own entitlements at run time.
-    static let groupSuffix = "ai.antre.app.shared"
+    static let groupSuffix = "ai.antre.mobile.shared"
 
     let id: String
     /// Raw P-256 private scalar (32 bytes).
@@ -91,7 +91,7 @@ struct PushKeys: Codable {
         return query
     }
 
-    /// `<TEAM>.ai.antre.app.shared`, with the team prefix from the
+    /// `<TEAM>.ai.antre.mobile.shared`, with the team prefix from the
     /// `AppIdentifierPrefix` Info.plist key; nil when the build has none.
     private static func accessGroup() -> String? {
         guard let prefix = Bundle.main.object(forInfoDictionaryKey: "AppIdentifierPrefix") as? String,

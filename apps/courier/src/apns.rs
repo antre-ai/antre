@@ -211,7 +211,7 @@ pub(crate) mod tests {
                 .to_vec(),
             key_id: "KEYID12345".into(),
             team_id: "TEAMID1234".into(),
-            topic: "ai.antre.app".into(),
+            topic: "ai.antre.mobile".into(),
             alert_text: "New message".into(),
             production_url: url.to_string(),
             sandbox_url: format!("{url}/sandbox"),
@@ -239,7 +239,7 @@ pub(crate) mod tests {
         let server = MockServer::start().await;
         Mock::given(method("POST"))
             .and(path(format!("/3/device/{TOKEN}")))
-            .and(header("apns-topic", "ai.antre.app"))
+            .and(header("apns-topic", "ai.antre.mobile"))
             .and(header("apns-push-type", "alert"))
             .and(header("apns-priority", "10"))
             .and(header("apns-collapse-id", "chat-1"))

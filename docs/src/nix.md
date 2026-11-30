@@ -170,7 +170,7 @@ itself, outside the sandbox: give them only the credentials they need.
       keyFile = "/run/secrets/AuthKey.p8";
       keyId = "ABC123DEFG";
       teamId = "TEAM123456";
-      topic = "ai.antre.app";
+      topic = "ai.antre.mobile";
     };
     fcm.serviceAccountFile = "/run/secrets/fcm.json";
   };

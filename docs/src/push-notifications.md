@@ -209,7 +209,7 @@ with Caddy for TLS). See `apps/courier/README.md` for every option.
 antre-courier \
   --token-secret-file /etc/antre-courier/token-secret \
   --apns-key-path /etc/antre-courier/AuthKey_ABC123.p8 \
-  --apns-key-id ABC123 --apns-team-id TEAM123 --apns-topic ai.antre.app \
+  --apns-key-id ABC123 --apns-team-id TEAM123 --apns-topic ai.antre.mobile \
   --fcm-service-account-path /etc/antre-courier/fcm.json \
   --trust-forwarded-for
 ```

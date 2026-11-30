@@ -1,4 +1,4 @@
-package ai.antre.app
+package ai.antre.mobile
 
 import android.os.Bundle
 import android.view.View

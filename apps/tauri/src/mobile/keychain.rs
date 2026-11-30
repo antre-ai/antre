@@ -2,7 +2,7 @@
 
 use security_framework::passwords;
 
-const SERVICE: &str = "ai.antre.app.session";
+const SERVICE: &str = "ai.antre.mobile.session";
 
 pub fn save(account: &str, session: &str) {
     if let Err(error) = passwords::set_generic_password(SERVICE, account, session.as_bytes()) {

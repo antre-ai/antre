@@ -1,6 +1,6 @@
 name: antre-shell
 options:
-  bundleIdPrefix: ai.antre.app
+  bundleIdPrefix: ai.antre.mobile
   deploymentTarget:
     iOS: 16.0
 fileGroups: [../../src]
@@ -11,7 +11,7 @@ settingGroups:
   app:
     base:
       PRODUCT_NAME: Antre
-      PRODUCT_BUNDLE_IDENTIFIER: ai.antre.app
+      PRODUCT_BUNDLE_IDENTIFIER: ai.antre.mobile
 targetTemplates:
   app:
     type: application
@@ -71,7 +71,7 @@ targets:
       properties:
         aps-environment: $(APS_ENVIRONMENT)
         keychain-access-groups:
-          - $(AppIdentifierPrefix)ai.antre.app.shared
+          - $(AppIdentifierPrefix)ai.antre.mobile.shared
     scheme:
       environmentVariables:
         RUST_BACKTRACE: full
@@ -132,10 +132,10 @@ targets:
       path: NotificationService/NotificationService.entitlements
       properties:
         keychain-access-groups:
-          - $(AppIdentifierPrefix)ai.antre.app.shared
+          - $(AppIdentifierPrefix)ai.antre.mobile.shared
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: ai.antre.app.notification-service
+        PRODUCT_BUNDLE_IDENTIFIER: ai.antre.mobile.notification-service
         PRODUCT_NAME: AntreNotificationService
         SWIFT_VERSION: "5.0"
         ARCHS: [arm64]

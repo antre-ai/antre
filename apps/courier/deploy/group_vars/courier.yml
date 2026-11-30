@@ -23,7 +23,7 @@ courier_pushes_per_minute_per_ip: 600
 courier_apns_key_path: ""          # .p8 file on the controller
 courier_apns_key_id: ""
 courier_apns_team_id: ""
-courier_apns_topic: ai.antre.app   # iOS bundle identifier
+courier_apns_topic: ai.antre.mobile   # iOS bundle identifier
 courier_apns_alert_text: New message
 
 # FCM (Android). Leave empty to disable. Service account JSON on the controller,

@@ -23,7 +23,7 @@ head -c 48 /dev/urandom | base64 > token-secret
 antre-courier \
   --token-secret-file token-secret \
   --apns-key-path AuthKey_ABC123DEFG.p8 \
-  --apns-key-id ABC123DEFG --apns-team-id TEAM123456 --apns-topic ai.antre.app \
+  --apns-key-id ABC123DEFG --apns-team-id TEAM123456 --apns-topic ai.antre.mobile \
   --fcm-service-account-path fcm-service-account.json
 ```
 
