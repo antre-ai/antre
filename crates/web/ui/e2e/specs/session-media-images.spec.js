@@ -66,17 +66,19 @@ test.describe("Session media images", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
-	test("the Markdown export inlines the original of a media_image block", async ({ page }) => {
+	test("the Markdown export inlines the original of a media_image block, or names a missing one", async ({ page }) => {
 		const pageErrors = await navigateAndWait(page, "/");
 		await waitForWsConnected(page);
 		const filename = `image-e2e-${Date.now()}.png`;
 		const base64 = await uploadSessionImage(page, "main", filename);
+		const message = mediaImageMessage(filename);
+		message.content.push({ type: "media_image", filename: "image-gone.png", media_type: "image/png" });
 		await page.route("**/api/sessions/main/history**", (route) =>
 			route.fulfill({
 				status: 200,
 				contentType: "application/json",
 				body: JSON.stringify({
-					history: [mediaImageMessage(filename)],
+					history: [message],
 					hasMore: false,
 					nextCursor: null,
 					totalMessages: 1,
@@ -92,6 +94,7 @@ test.describe("Session media images", () => {
 		const text = Buffer.concat(content).toString("utf-8");
 		expect(text).toContain("## User\n\nHere is the full photo");
 		expect(text).toContain(`![Image](data:image/png;base64,${base64})`);
+		expect(text).toContain("![Image](image-gone.png)");
 		expect(pageErrors).toEqual([]);
 	});
 });

@@ -183,9 +183,12 @@ function blobToDataUrl(blob: Blob): Promise<string> {
 	});
 }
 
-async function mediaImageDataUrl(sessionKey: string, filename: string): Promise<string> {
-	const response = await fetch(`/api/sessions/${encodeURIComponent(sessionKey)}/media/${encodeURIComponent(filename)}`);
-	if (!response.ok) throw new Error(`Failed to load session image ${filename}`);
+/** The original as a data URI, or its file name when the file is gone. */
+async function mediaImageUrl(sessionKey: string, filename: string): Promise<string> {
+	const response = await fetch(
+		`/api/sessions/${encodeURIComponent(sessionKey)}/media/${encodeURIComponent(filename)}`,
+	).catch(() => null);
+	if (!response?.ok) return filename;
 	return blobToDataUrl(await response.blob());
 }
 
@@ -201,7 +204,7 @@ async function inlineMediaImages(sessionKey: string, history: HistoryMessage[]):
 		for (const block of message.content as unknown[]) {
 			const typedBlock = block as ContentBlock;
 			if (typedBlock?.type === "media_image" && typeof typedBlock.filename === "string") {
-				const url = await mediaImageDataUrl(sessionKey, typedBlock.filename);
+				const url = await mediaImageUrl(sessionKey, typedBlock.filename);
 				content.push({ type: "image_url", image_url: { url } });
 			} else {
 				content.push(block);

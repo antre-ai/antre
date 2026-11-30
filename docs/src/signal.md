@@ -102,7 +102,8 @@ to the agent with the message text:
 
 - **Images** (JPEG, PNG, GIF, WebP, up to 20 MB) are kept as received and
   sent as image input, resized for the model only, so a vision-capable model
-  can see them. See [Images](images.md).
+  can see them. Images over 10 MB are kept in the session media folder rather
+  than inline in the history. See [Images](images.md).
 - **Documents** (any other type, up to 25 MB) are saved to the session media
   directory and the agent receives their name, type and local path. Text-like
   files (plain text, Markdown, CSV, JSON, XML, YAML, TOML, HTML) and PDFs also

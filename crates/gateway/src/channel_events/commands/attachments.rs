@@ -2,6 +2,9 @@ use std::sync::Arc;
 
 use tracing::{debug, error, warn};
 
+#[cfg(feature = "metrics")]
+use antre_metrics::{counter, labels, media as media_metrics};
+
 use {
     antre_channels::{
         ChannelAttachment, ChannelDocumentFile, ChannelMessageMeta, ChannelReplyTarget,
@@ -40,6 +43,8 @@ async fn image_content_part(
                     media_type: attachment.media_type.clone(),
                     size_bytes: u64::try_from(attachment.data.len()).ok(),
                 };
+                #[cfg(feature = "metrics")]
+                counter!(media_metrics::INBOUND_IMAGES_TOTAL, labels::MODE => "file").increment(1);
                 return serde_json::to_value(ContentBlock::MediaImage(image)).unwrap_or_default();
             },
             // Inline is heavy for the history, but keeps the original.
@@ -50,6 +55,8 @@ async fn image_content_part(
             ),
         }
     }
+    #[cfg(feature = "metrics")]
+    counter!(media_metrics::INBOUND_IMAGES_TOTAL, labels::MODE => "inline").increment(1);
     let data = base64::Engine::encode(&base64::engine::general_purpose::STANDARD, &attachment.data);
     serde_json::json!({
         "type": "image_url",

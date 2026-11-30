@@ -366,6 +366,8 @@ pub mod media {
     pub const IMAGE_RESIZE_DURATION_SECONDS: &str = "antre_media_image_resize_duration_seconds";
     /// Lookups in the model image derivative cache, by status (hit/miss)
     pub const IMAGE_CACHE_LOOKUPS_TOTAL: &str = "antre_media_image_cache_lookups_total";
+    /// Inbound channel images by where the session keeps them (label: mode=inline|file)
+    pub const INBOUND_IMAGES_TOTAL: &str = "antre_media_inbound_images_total";
     /// Audio transcription operations
     pub const TRANSCRIPTIONS_TOTAL: &str = "antre_media_transcriptions_total";
     /// Transcription duration in seconds
