@@ -144,6 +144,72 @@ impl WorktreeManager {
         Ok(())
     }
 
+    /// Remove a session's worktree on the user's request: the branch is kept
+    /// unless `delete_branch`, and a dirty worktree is refused unless `force`.
+    /// Returns the branch the worktree was on.
+    pub async fn remove(
+        project_dir: &Path,
+        session_id: &str,
+        delete_branch: bool,
+        force: bool,
+    ) -> Result<Option<String>> {
+        let wt_dir = project_dir.join(WORKTREE_DIR).join(session_id);
+        if !wt_dir.is_dir() {
+            return Err(Error::command_failed(
+                "git worktree remove",
+                "this session has no worktree",
+            ));
+        }
+        if !force && Self::has_uncommitted_changes(&wt_dir).await? {
+            return Err(Error::command_failed(
+                "git worktree remove",
+                "the worktree has uncommitted changes",
+            ));
+        }
+        let head = Command::new("git")
+            .args(["symbolic-ref", "--quiet", "--short", "HEAD"])
+            .current_dir(&wt_dir)
+            .output()
+            .await
+            .map_err(|source| Error::command_execution("git symbolic-ref", source))?;
+        let branch = head
+            .status
+            .success()
+            .then(|| String::from_utf8_lossy(&head.stdout).trim().to_string())
+            .filter(|branch| !branch.is_empty());
+
+        let mut remove = Command::new("git");
+        remove.args(["worktree", "remove"]);
+        if force {
+            remove.arg("--force");
+        }
+        let output = remove
+            .arg(&wt_dir)
+            .current_dir(project_dir)
+            .output()
+            .await
+            .map_err(|source| Error::command_execution("git worktree remove", source))?;
+        if !output.status.success() {
+            let stderr = String::from_utf8_lossy(&output.stderr);
+            return Err(Error::command_failed("git worktree remove", stderr));
+        }
+
+        if delete_branch && let Some(branch) = branch.as_deref() {
+            let output = Command::new("git")
+                .args(["branch", "-D", branch])
+                .current_dir(project_dir)
+                .output()
+                .await
+                .map_err(|source| Error::command_execution("git branch -D", source))?;
+            if !output.status.success() {
+                let stderr = String::from_utf8_lossy(&output.stderr);
+                return Err(Error::command_failed("git branch -D", stderr));
+            }
+        }
+        debug!(worktree = %wt_dir.display(), ?branch, delete_branch, "removed worktree");
+        Ok(branch)
+    }
+
     /// List active worktrees for a project.
     pub async fn list(project_dir: &Path) -> Result<Vec<WorktreeInfo>> {
         let output = Command::new("git")

@@ -9,6 +9,7 @@ pub mod context;
 pub mod detect;
 pub mod error;
 pub mod files;
+pub mod git;
 pub mod store;
 pub mod types;
 pub mod worktree;
