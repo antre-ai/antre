@@ -457,6 +457,11 @@ async fn trust_ca() -> anyhow::Result<()> {
     Ok(())
 }
 
+/// Windows gives the main thread 1 MiB, and a debug build needs more than that
+/// just to parse the command line (clap's derived builders plus `run`'s frame).
+/// Linux and macOS give 8 MiB: use that everywhere.
+const MAIN_THREAD_STACK_SIZE: usize = 8 * 1024 * 1024;
+
 fn main() -> anyhow::Result<()> {
     dotenvy::dotenv().ok();
     // Before clap reads `env = "ANTRE_*"` arguments, and before the runtime
@@ -469,10 +474,15 @@ fn main() -> anyhow::Result<()> {
             std::env::set_var(&promotion.current, &promotion.value);
         }
     }
-    tokio::runtime::Builder::new_multi_thread()
+    let runtime = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
-        .build()?
-        .block_on(run(legacy_env))
+        .build()?;
+    std::thread::Builder::new()
+        .name("main".into())
+        .stack_size(MAIN_THREAD_STACK_SIZE)
+        .spawn(move || runtime.block_on(run(legacy_env)))?
+        .join()
+        .unwrap_or_else(|panic| std::panic::resume_unwind(panic))
 }
 
 async fn run(legacy_env: Vec<antre_config::legacy_brand::EnvPromotion>) -> anyhow::Result<()> {
