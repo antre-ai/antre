@@ -75,6 +75,7 @@ const READ_METHODS: &[&str] = &[
     "usage.cost",
     "delegation.list",
     "delegation.get",
+    "plan.get",
     "goal.get",
     "tts.status",
     "tts.providers",

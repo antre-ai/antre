@@ -492,4 +492,13 @@ export default {
 		dismiss: "Dismiss",
 		actionFailed: "Could not update the goal",
 	},
+	plan: {
+		title: "Plan",
+		progress: "{{done}}/{{total}} done",
+		status: {
+			pending: "Pending",
+			in_progress: "In progress",
+			completed: "Done",
+		},
+	},
 };

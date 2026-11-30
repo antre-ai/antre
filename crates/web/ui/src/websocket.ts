@@ -140,6 +140,7 @@ const connectOpts: ConnectOptions = {
 				"learning",
 				"delegation.updated",
 				"goal.updated",
+				"plan.updated",
 			]),
 		);
 		S.setSubscribed(true);

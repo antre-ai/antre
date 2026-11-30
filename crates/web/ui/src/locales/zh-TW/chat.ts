@@ -489,4 +489,13 @@ export default {
 		dismiss: "關閉",
 		actionFailed: "無法更新目標",
 	},
+	plan: {
+		title: "計畫",
+		progress: "已完成 {{done}}/{{total}}",
+		status: {
+			pending: "待辦",
+			in_progress: "進行中",
+			completed: "已完成",
+		},
+	},
 };

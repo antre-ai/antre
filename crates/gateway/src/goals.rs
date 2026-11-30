@@ -335,7 +335,13 @@ async fn run_check(
     state: &Arc<GatewayState>,
     goal: &SessionGoal,
 ) -> Result<check::Verdict, String> {
-    let (exchange, session_model) = latest_exchange(state, &goal.session_key).await?;
+    let (mut exchange, session_model) = latest_exchange(state, &goal.session_key).await?;
+    if let Some(plan) = crate::plans::get(&goal.session_key).await {
+        exchange.push_str(&format!(
+            "\n\nThe agent's current plan:\n{}",
+            plan.as_text()
+        ));
+    }
     let configured = state.config().goals.check_model.clone();
     let model = crate::learning::model::resolve_side_model(
         state,
@@ -405,7 +411,7 @@ async fn check_turn(state: &Arc<GatewayState>, session_key: &str) -> Result<(), 
         start_turn(
             state,
             session_key,
-            check::continuation_message(&goal, next.as_deref()),
+            check::continuation_message(&goal, next.or(plan_step(session_key).await).as_deref()),
         );
         return Ok(());
     }
@@ -436,6 +442,12 @@ fn notice_text(goal: &SessionGoal) -> (String, String) {
         body.push_str(" Send `/goal resume` to keep going.");
     }
     (title.to_string(), body)
+}
+
+/// The plan's current step, as the suggested next step of a goal turn.
+async fn plan_step(session_key: &str) -> Option<String> {
+    let plan = crate::plans::get(session_key).await?;
+    plan.current_step().map(|step| step.content.clone())
 }
 
 /// Tell the user a goal ended: in the session (and its channel), and by

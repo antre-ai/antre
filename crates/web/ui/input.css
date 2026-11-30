@@ -176,6 +176,58 @@
     background: var(--surface);
     font-size: 0.75rem;
   }
+  .plan-card {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 6px 16px;
+    border-top: 1px dashed var(--border);
+    background: var(--surface);
+    font-size: 0.78rem;
+  }
+  .plan-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: none;
+    border: none;
+    padding: 0;
+    cursor: pointer;
+    color: var(--text);
+    font-weight: 600;
+    font-size: 0.78rem;
+    text-align: left;
+  }
+  .plan-progress,
+  .plan-explanation {
+    color: var(--muted);
+    font-weight: 400;
+  }
+  .plan-steps {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .plan-step {
+    display: flex;
+    gap: 8px;
+    align-items: baseline;
+  }
+  .plan-step-mark {
+    width: 1em;
+    color: var(--muted);
+  }
+  .plan-step-in_progress .plan-step-mark,
+  .plan-step-in_progress .plan-step-text {
+    color: var(--accent);
+  }
+  .plan-step-completed .plan-step-text {
+    color: var(--muted);
+    text-decoration: line-through;
+  }
   .delegation-summary {
     align-self: flex-start;
     background: none;

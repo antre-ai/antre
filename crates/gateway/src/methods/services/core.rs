@@ -131,6 +131,18 @@ pub(super) fn register(reg: &mut MethodRegistry) {
         }),
     );
 
+    // Plans
+    reg.register(
+        "plan.get",
+        Box::new(|ctx| {
+            Box::pin(async move {
+                crate::plans::rpc_get(&ctx.params)
+                    .await
+                    .map_err(|error| ErrorShape::new(error_codes::INVALID_REQUEST, error))
+            })
+        }),
+    );
+
     // Goals
     reg.register(
         "goal.get",
@@ -468,6 +480,7 @@ pub(super) fn register(reg: &mut MethodRegistry) {
             Box::pin(async move {
                 // Export the session before the clear destroys its history.
                 if let Some(session_key) = active_session_key_for_ctx(&ctx).await {
+                    crate::plans::clear(&ctx.state, &session_key).await;
                     let hooks = ctx.state.inner.read().await.hook_registry.clone();
                     if let Some(ref hooks) = hooks {
                         crate::session::dispatch_command_hook(hooks, &session_key, "reset", None)

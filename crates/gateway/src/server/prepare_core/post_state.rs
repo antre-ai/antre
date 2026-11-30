@@ -1194,6 +1194,11 @@ pub(super) async fn complete_startup(
                 &spawn_task_store,
             );
         }
+        // After the spawn tools: the plan belongs to the main agent.
+        crate::plans::install(Arc::clone(&session_state_store));
+        tool_registry.register(Box::new(crate::plans::UpdatePlanTool::new(Arc::clone(
+            &state,
+        ))));
 
         // Register after spawn_agent snapshots its tools so a narrowed parent
         // policy cannot regain private connector data through a sub-agent.

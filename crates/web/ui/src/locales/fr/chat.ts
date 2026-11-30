@@ -493,4 +493,13 @@ export default {
 		dismiss: "Masquer",
 		actionFailed: "Impossible de modifier l'objectif",
 	},
+	plan: {
+		title: "Plan",
+		progress: "{{done}}/{{total}} faites",
+		status: {
+			pending: "À faire",
+			in_progress: "En cours",
+			completed: "Fait",
+		},
+	},
 };
