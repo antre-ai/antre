@@ -10,7 +10,10 @@ use super::bwrap::{RealHostFs, build_args, linux_system_read_roots, scan_denied_
 #[cfg(target_os = "macos")]
 use super::seatbelt::{SANDBOX_EXEC_PATH, build_profile, macos_system_read_roots};
 use {
-    super::policy::{OsNetworkAccess, OsPolicyInputs, OsSandboxPolicy, canonicalize_lossy},
+    super::{
+        policy::{OsNetworkAccess, OsPolicyInputs, OsSandboxPolicy, canonicalize_lossy},
+        proxy_relay::RelayProgram,
+    },
     crate::{
         error::{Error, Result},
         exec::{ExecOpts, ExecResult},
@@ -29,8 +32,13 @@ use {
 pub enum OsSandboxKind {
     /// macOS `sandbox-exec` with a generated SBPL profile.
     Seatbelt,
-    /// Linux bubblewrap (user + mount + pid namespaces).
-    Bubblewrap { bwrap: PathBuf },
+    /// Linux bubblewrap (user + mount + pid namespaces). `relay` carries
+    /// `trusted` traffic to the egress proxy; without it that mode fails
+    /// closed to no network.
+    Bubblewrap {
+        bwrap: PathBuf,
+        relay: Option<RelayProgram>,
+    },
 }
 
 impl OsSandboxKind {
@@ -43,13 +51,15 @@ impl OsSandboxKind {
     }
 
     /// Network access this mechanism can actually enforce for `requested`.
-    /// A bubblewrap sandbox lives in its own network namespace and cannot
-    /// reach the egress proxy on the host loopback, so proxy mode fails
-    /// closed to no network.
+    /// A bubblewrap sandbox lives in its own network namespace: it reaches
+    /// the egress proxy only through the relay, and without one proxy mode
+    /// fails closed to no network.
     #[must_use]
     pub fn effective_network(&self, requested: OsNetworkAccess) -> OsNetworkAccess {
         match (self, requested) {
-            (Self::Bubblewrap { .. }, OsNetworkAccess::Proxy { .. }) => OsNetworkAccess::Blocked,
+            (Self::Bubblewrap { relay: None, .. }, OsNetworkAccess::Proxy { .. }) => {
+                OsNetworkAccess::Blocked
+            },
             (_, other) => other,
         }
     }
@@ -63,12 +73,17 @@ impl OsSandboxKind {
         };
         let network = match (requested, self.effective_network(requested)) {
             (_, OsNetworkAccess::Open) => "network unrestricted".to_string(),
-            (_, OsNetworkAccess::Proxy { port }) => {
-                format!("network only through the egress proxy on 127.0.0.1:{port}")
+            (_, OsNetworkAccess::Proxy { port }) => match self {
+                Self::Seatbelt => {
+                    format!("network only through the egress proxy on 127.0.0.1:{port}")
+                },
+                Self::Bubblewrap { .. } => format!(
+                    "network only through the egress proxy, relayed to 127.0.0.1:{port} \
+                     inside the sandbox's own network namespace"
+                ),
             },
             (OsNetworkAccess::Proxy { .. }, OsNetworkAccess::Blocked) => {
-                "network blocked (the egress proxy is not reachable from bubblewrap yet)"
-                    .to_string()
+                "network blocked (no proxy relay: this process cannot start one)".to_string()
             },
             (_, OsNetworkAccess::Blocked) => "network blocked".to_string(),
         };
@@ -130,7 +145,10 @@ impl OsSandboxKind {
                 debug!(bwrap = %bwrap.display(), "bubblewrap probe failed (user namespaces disabled?)");
                 return None;
             }
-            Some(Self::Bubblewrap { bwrap })
+            Some(Self::Bubblewrap {
+                bwrap,
+                relay: super::proxy_relay::relay_program().cloned(),
+            })
         }
         #[cfg(not(any(target_os = "macos", target_os = "linux")))]
         {
@@ -194,6 +212,15 @@ impl OsSandboxDirs {
             user_home: antre_config::home_dir(),
         }
     }
+}
+
+/// A launcher invocation: `program args…` with `env` added to the base
+/// environment.
+#[derive(Debug)]
+pub(crate) struct Launcher {
+    pub program: PathBuf,
+    pub args: Vec<String>,
+    pub env: Vec<(String, String)>,
 }
 
 /// OS-level sandbox backend.
@@ -323,33 +350,71 @@ impl OsSandbox {
             .unwrap_or_else(|| policy.home.clone())
     }
 
-    /// Build the launcher command (program + args) for `command`.
+    /// Build the launcher command for `command`. `proxy_socket` is the host
+    /// socket of the running [`HostProxyBridge`](super::proxy_relay::HostProxyBridge),
+    /// required for bubblewrap in proxy mode.
     #[cfg_attr(not(target_os = "linux"), allow(unused_variables))]
     pub(crate) fn launcher(
         &self,
         policy: &OsSandboxPolicy,
         cwd: &Path,
         command: &str,
-    ) -> Result<(PathBuf, Vec<String>)> {
+        proxy_socket: Option<&Path>,
+    ) -> Result<Launcher> {
         let wrapped = ulimit_wrapped_command(&self.config.resource_limits, command);
-        let shell = vec!["/bin/sh".to_string(), "-c".to_string(), wrapped];
+        let shell = vec!["/bin/sh".to_string(), "-c".to_string(), wrapped.clone()];
         match &self.kind {
             #[cfg(target_os = "macos")]
-            OsSandboxKind::Seatbelt => Ok((
-                PathBuf::from(SANDBOX_EXEC_PATH),
-                build_profile(policy).sandbox_exec_args(&shell),
-            )),
+            OsSandboxKind::Seatbelt => Ok(Launcher {
+                program: PathBuf::from(SANDBOX_EXEC_PATH),
+                args: build_profile(policy).sandbox_exec_args(&shell),
+                env: Vec::new(),
+            }),
             #[cfg(target_os = "linux")]
-            OsSandboxKind::Bubblewrap { bwrap } => {
+            OsSandboxKind::Bubblewrap { bwrap, relay } => {
+                use super::proxy_relay::RelayLaunch;
+
                 let databases = scan_denied_suffixes(policy, 4);
-                Ok((
-                    bwrap.clone(),
-                    build_args(policy, &RealHostFs, &databases, cwd, &shell),
-                ))
+                let launch = match (policy.network, relay, proxy_socket) {
+                    (OsNetworkAccess::Proxy { port }, Some(relay), Some(host_socket)) => {
+                        Some(RelayLaunch {
+                            relay,
+                            host_socket,
+                            port,
+                        })
+                    },
+                    (OsNetworkAccess::Proxy { .. }, ..) => {
+                        return Err(Error::message(
+                            "bubblewrap proxy mode needs the egress proxy relay",
+                        ));
+                    },
+                    _ => None,
+                };
+                let Some(launch) = launch else {
+                    return Ok(Launcher {
+                        program: bwrap.clone(),
+                        args: build_args(policy, &RealHostFs, &databases, None, cwd, &shell),
+                        env: Vec::new(),
+                    });
+                };
+                let mut relay_command = vec![launch.relay.program.display().to_string()];
+                relay_command.extend(launch.relay.args.iter().cloned());
+                Ok(Launcher {
+                    program: bwrap.clone(),
+                    args: build_args(
+                        policy,
+                        &RealHostFs,
+                        &databases,
+                        Some(&launch),
+                        cwd,
+                        &relay_command,
+                    ),
+                    env: launch.env(&wrapped),
+                })
             },
             #[allow(unreachable_patterns)]
             other => {
-                let _ = (policy, shell);
+                let _ = (policy, shell, wrapped);
                 Err(Error::message(format!(
                     "{} sandbox is not supported on this platform",
                     other.backend_name()
@@ -388,7 +453,20 @@ impl Sandbox for OsSandbox {
     async fn exec(&self, id: &SandboxId, command: &str, opts: &ExecOpts) -> Result<ExecResult> {
         let policy = self.prepare_policy(id)?;
         let cwd = Self::working_dir(&policy, opts.working_dir.as_deref());
-        let (program, args) = self.launcher(&policy, &cwd, command)?;
+        // Lives until the command exits: it carries the sandbox's proxy traffic.
+        #[cfg(target_os = "linux")]
+        let bridge = match (&self.kind, policy.network) {
+            (OsSandboxKind::Bubblewrap { relay: Some(_), .. }, OsNetworkAccess::Proxy { port }) => {
+                Some(super::proxy_relay::HostProxyBridge::start(port)?)
+            },
+            _ => None,
+        };
+        #[cfg(target_os = "linux")]
+        let proxy_socket = bridge.as_ref().map(|bridge| bridge.socket_path());
+        #[cfg(not(target_os = "linux"))]
+        let proxy_socket: Option<PathBuf> = None;
+        let Launcher { program, args, env } =
+            self.launcher(&policy, &cwd, command, proxy_socket.as_deref())?;
 
         let mut cmd = tokio::process::Command::new(&program);
         cmd.args(&args)
@@ -406,6 +484,9 @@ impl Sandbox for OsSandbox {
             cmd.env(key, value);
         }
         for (key, value) in opts.env.iter().filter(|(key, _)| !is_loader_env(key)) {
+            cmd.env(key, value);
+        }
+        for (key, value) in env {
             cmd.env(key, value);
         }
 
@@ -464,6 +545,17 @@ mod tests {
     fn bubblewrap() -> OsSandboxKind {
         OsSandboxKind::Bubblewrap {
             bwrap: PathBuf::from("/usr/bin/bwrap"),
+            relay: None,
+        }
+    }
+
+    fn bubblewrap_with_relay() -> OsSandboxKind {
+        OsSandboxKind::Bubblewrap {
+            bwrap: PathBuf::from("/usr/bin/bwrap"),
+            relay: Some(RelayProgram {
+                program: PathBuf::from("/usr/bin/antre"),
+                args: vec![super::super::proxy_relay::RELAY_SUBCOMMAND.into()],
+            }),
         }
     }
 
@@ -492,7 +584,18 @@ mod tests {
     }
 
     #[test]
-    fn bubblewrap_proxy_fails_closed() {
+    fn bubblewrap_proxy_goes_through_the_relay() {
+        let proxy = OsNetworkAccess::Proxy { port: 18791 };
+        assert_eq!(bubblewrap_with_relay().effective_network(proxy), proxy);
+        assert!(
+            bubblewrap_with_relay()
+                .protection_summary(proxy)
+                .contains("only through the egress proxy, relayed to 127.0.0.1:18791")
+        );
+    }
+
+    #[test]
+    fn bubblewrap_proxy_without_relay_fails_closed() {
         let proxy = OsNetworkAccess::Proxy { port: 18791 };
         assert_eq!(
             bubblewrap().effective_network(proxy),
@@ -516,7 +619,7 @@ mod tests {
         assert!(
             bubblewrap()
                 .protection_summary(proxy)
-                .contains("network blocked (the egress proxy is not reachable")
+                .contains("network blocked (no proxy relay")
         );
         assert!(
             OsSandboxKind::Seatbelt

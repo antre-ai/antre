@@ -6,6 +6,7 @@
 pub mod backend;
 pub mod bwrap;
 pub mod policy;
+pub mod proxy_relay;
 pub mod seatbelt;
 
 #[cfg(test)]

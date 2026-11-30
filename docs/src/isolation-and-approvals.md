@@ -110,7 +110,7 @@ filesystem isolation. Remote node commands always go through the check.
 | Value | Containers | Seatbelt | bubblewrap |
 |---|---|---|---|
 | `"blocked"` | no network | no network | no network |
-| `"trusted"` (default) | only through the egress proxy | only TCP to the proxy on loopback | **no network** (cannot reach the host's loopback, fails closed) |
+| `"trusted"` (default) | only through the egress proxy | only TCP to the proxy on loopback | only the proxy, through a relay into the sandbox's network namespace |
 | `"bypass"` | unrestricted, not logged | unrestricted IP | host network |
 
 With `"trusted"`, every connection goes through a local proxy that writes the
@@ -405,10 +405,6 @@ Choices still open (see `plans/questions.md`):
     commands do not ask, like containers.
   - **Option:** treating them like restricted-host would ask again. They run
     on host paths, but the kernel policy limits writes and hides secrets.
-- **Trusted network under bubblewrap.**
-  - **Current default:** fails closed, with no network.
-  - **Option:** a relay could bring the proxy into the sandbox's network
-    namespace.
 
 Known gaps worth knowing when choosing defaults:
 

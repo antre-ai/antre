@@ -54,7 +54,34 @@ fn fixture() -> Fixture {
     }
 }
 
+/// Lets this test binary act as the bubblewrap proxy relay: the sandbox runs
+/// it filtered down to [`proxy_relay_entrypoint`], which reads its parameters
+/// from the environment like the Antre binary does.
+fn register_test_relay() {
+    super::proxy_relay::register_relay_program(super::proxy_relay::RelayProgram {
+        program: std::env::current_exe().unwrap(),
+        args: [
+            "--exact",
+            "sandbox::os::escape_tests::proxy_relay_entrypoint",
+            "--nocapture",
+            "--test-threads=1",
+            "--quiet",
+        ]
+        .map(String::from)
+        .to_vec(),
+    });
+}
+
+/// Runs the relay when started by a sandbox; passes otherwise.
+#[test]
+fn proxy_relay_entrypoint() {
+    if let Some(code) = super::proxy_relay::run_from_env() {
+        std::process::exit(code);
+    }
+}
+
 fn detect() -> Option<OsSandboxKind> {
+    register_test_relay();
     let kind = OsSandboxKind::detect();
     #[cfg(target_os = "macos")]
     assert!(kind.is_some(), "Seatbelt must be available on macOS");
@@ -344,6 +371,15 @@ async fn host_environment_is_not_inherited() {
     assert!(result.stdout.contains("ANTRE_SANDBOX=os"));
 }
 
+/// Prints CONNECTED when a direct (proxy-less) request to `url` succeeds.
+fn connect_url_command(url: &str) -> String {
+    format!(
+        "if command -v curl >/dev/null; then \
+           curl --noproxy '*' -s -o /dev/null --max-time 5 {url} && echo CONNECTED; \
+         else python3 -c 'import urllib.request as u; u.urlopen(\"{url}\", timeout=5); print(\"CONNECTED\")'; fi"
+    )
+}
+
 /// Prints CONNECTED when a TCP connection to `port` succeeds.
 fn connect_command(port: u16) -> String {
     format!(
@@ -388,18 +424,22 @@ async fn trusted_network_reaches_only_the_proxy_port() {
         !direct.stdout.contains("CONNECTED"),
         "direct connection allowed"
     );
+    let public = run(&sb, &connect_url_command("http://1.1.1.1/")).await;
+    assert!(
+        !public.stdout.contains("CONNECTED"),
+        "direct egress allowed"
+    );
 
+    // Seatbelt reaches the host loopback port; bubblewrap reaches the relay
+    // on its own loopback, which forwards to the same host port.
     let via_proxy = run(&sb, &connect_command(proxy_port)).await;
-    match kind {
-        // bubblewrap fails closed: the host loopback proxy is unreachable.
-        OsSandboxKind::Bubblewrap { .. } => assert!(!via_proxy.stdout.contains("CONNECTED")),
-        OsSandboxKind::Seatbelt => assert!(
-            via_proxy.stdout.contains("CONNECTED"),
-            "proxy port blocked: {} {}",
-            via_proxy.stdout,
-            via_proxy.stderr
-        ),
-    }
+    assert!(
+        via_proxy.stdout.contains("CONNECTED"),
+        "{} cannot reach the proxy: {} {}",
+        kind.backend_name(),
+        via_proxy.stdout,
+        via_proxy.stderr
+    );
 }
 
 #[tokio::test]

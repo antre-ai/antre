@@ -359,8 +359,35 @@ workspace and managed Files keep their host location.
 | `network` | macOS (Seatbelt) | Linux (bubblewrap) |
 |-----------|------------------|--------------------|
 | `"blocked"` | no network | no network (own network namespace) |
-| `"trusted"` (default) | only TCP to the egress proxy on `127.0.0.1:<proxy port>` (ephemeral unless `proxy_port` is set); `HTTP(S)_PROXY` is set | **no network**: the sandbox's network namespace cannot reach the proxy on the host loopback, so it fails closed |
+| `"trusted"` (default) | only TCP to the egress proxy on `127.0.0.1:<proxy port>` (ephemeral unless `proxy_port` is set); `HTTP(S)_PROXY` is set | only the egress proxy, through a relay (below); `HTTP(S)_PROXY` is set |
 | `"bypass"` | unrestricted IP traffic, including services listening on the host's loopback; Unix sockets of the host (ssh-agent, Docker) stay unreachable | host network, including the host's loopback |
+
+A bubblewrap sandbox has its own network namespace, where the host's
+loopback, and so the egress proxy, does not exist. In `"trusted"` mode Antre
+bridges the two:
+
+```mermaid
+flowchart LR
+  subgraph sandbox["bubblewrap sandbox (own network namespace)"]
+    cmd["command"] -->|"127.0.0.1:&lt;proxy port&gt;"| relay["relay<br/>(the antre binary)"]
+  end
+  relay -->|"Unix socket<br/>/run/antre/egress-proxy.sock"| bridge["host bridge"]
+  bridge -->|"127.0.0.1:&lt;proxy port&gt;"| proxy["egress proxy<br/>domain filter, audit log"]
+```
+
+- The relay is the `antre` binary itself, bound read-only into the sandbox.
+  It listens on the sandbox's own `127.0.0.1:<proxy port>`, so the proxy
+  settings are the same as on macOS, and runs the command.
+- Each connection is forwarded through a Unix socket bound into the sandbox
+  to a bridge in the Antre process, which connects it to the egress proxy.
+  The bridge only ever connects to the proxy port.
+- There is still no other route out: no network interface but the sandbox's
+  loopback, so direct connections, including to other host loopback
+  services, fail.
+- When Antre cannot start the relay (it was not launched from the `antre`
+  binary, for example when embedded as a library), `"trusted"` fails closed
+  to no network. The startup log and the backend's protection summary say
+  which applies.
 
 Unix sockets are allowed only inside the sandbox home and temp, so tools such
 as tmux work while the host's ssh-agent and Docker sockets stay out of reach.

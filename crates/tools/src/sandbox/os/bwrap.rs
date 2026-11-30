@@ -7,7 +7,10 @@
 
 use std::path::{Path, PathBuf};
 
-use super::policy::{OsNetworkAccess, OsSandboxPolicy};
+use super::{
+    policy::{OsNetworkAccess, OsSandboxPolicy},
+    proxy_relay::{RelayLaunch, SANDBOX_SOCKET_PATH},
+};
 
 /// `PATH` given to sandboxed commands on Linux.
 pub const LINUX_SANDBOX_PATH: &str = "/usr/local/bin:/usr/bin:/bin:/usr/local/sbin:/usr/sbin:/sbin";
@@ -52,12 +55,14 @@ pub trait HostFs {
 ///
 /// `extra_denied` lists existing files found by scanning
 /// `policy.denied_suffix_roots` (databases); they are masked like
-/// `policy.denied`.
+/// `policy.denied`. With `relay`, `command` runs behind the egress proxy
+/// relay (see `proxy_relay`), whose program and host socket are bound in.
 #[must_use]
 pub fn build_args(
     policy: &OsSandboxPolicy,
     host: &dyn HostFs,
     extra_denied: &[PathBuf],
+    relay: Option<&RelayLaunch<'_>>,
     cwd: &Path,
     command: &[String],
 ) -> Vec<String> {
@@ -73,9 +78,8 @@ pub fn build_args(
     .into_iter()
     .map(String::from)
     .collect();
-    // The egress proxy listens on the host loopback, which a new network
-    // namespace cannot reach; `Proxy` is downgraded to `Blocked` by the
-    // backend before it gets here, so anything but `Open` unshares.
+    // Only `Open` shares the host network. In `Proxy` mode the sandbox
+    // reaches the host's egress proxy through the relay's Unix socket only.
     if policy.network != OsNetworkAccess::Open {
         args.push("--unshare-net".into());
     }
@@ -150,6 +154,14 @@ pub fn build_args(
             // their targets are only visible if bound, so nothing to mask.
             HostEntry::Symlink(_) | HostEntry::Missing => {},
         }
+    }
+
+    if let Some(relay) = relay.filter(|_| matches!(policy.network, OsNetworkAccess::Proxy { .. })) {
+        push("--ro-bind", &[&relay.relay.program, &relay.relay.program]);
+        push("--bind", &[
+            relay.host_socket,
+            Path::new(SANDBOX_SOCKET_PATH),
+        ]);
     }
 
     push("--chdir", &[cwd]);
@@ -254,7 +266,10 @@ mod tests {
     use {
         super::*,
         crate::sandbox::{
-            os::policy::OsPolicyInputs,
+            os::{
+                policy::OsPolicyInputs,
+                proxy_relay::{RELAY_SUBCOMMAND, RelayProgram},
+            },
             types::{ManagedFilesMount, WorkspaceMount},
         },
         std::collections::HashMap,
@@ -326,9 +341,59 @@ mod tests {
             policy,
             &fake_fs(),
             &[PathBuf::from("/home/u/.antre/antre.db")],
+            None,
             Path::new("/home/u/.antre/sandbox/home/shared"),
             &["/bin/sh".into(), "-c".into(), "true".into()],
         )
+    }
+
+    fn relay_args(network: OsNetworkAccess) -> Vec<String> {
+        let relay = RelayProgram {
+            program: PathBuf::from("/opt/antre/bin/antre"),
+            args: vec![RELAY_SUBCOMMAND.into()],
+        };
+        let launch = RelayLaunch {
+            relay: &relay,
+            host_socket: Path::new("/tmp/antre-relay-1/proxy.sock"),
+            port: 18791,
+        };
+        build_args(
+            &policy(network, WorkspaceMount::Ro),
+            &fake_fs(),
+            &[],
+            Some(&launch),
+            Path::new("/home/u/.antre/sandbox/home/shared"),
+            &["/opt/antre/bin/antre".into(), RELAY_SUBCOMMAND.into()],
+        )
+    }
+
+    #[test]
+    fn proxy_mode_binds_the_relay_and_its_socket_only() {
+        let args = relay_args(OsNetworkAccess::Proxy { port: 18791 });
+        assert!(args.iter().any(|arg| arg == "--unshare-net"));
+        assert!(has_seq(&args, &[
+            "--ro-bind",
+            "/opt/antre/bin/antre",
+            "/opt/antre/bin/antre"
+        ]));
+        assert!(has_seq(&args, &[
+            "--bind",
+            "/tmp/antre-relay-1/proxy.sock",
+            SANDBOX_SOCKET_PATH
+        ]));
+    }
+
+    #[test]
+    fn relay_is_not_bound_outside_proxy_mode() {
+        for network in [OsNetworkAccess::Blocked, OsNetworkAccess::Open] {
+            let args = relay_args(network);
+            assert!(!args.iter().any(|arg| arg == SANDBOX_SOCKET_PATH));
+            assert!(
+                !args
+                    .iter()
+                    .any(|arg| arg == "/tmp/antre-relay-1/proxy.sock")
+            );
+        }
     }
 
     fn has_seq(args: &[String], seq: &[&str]) -> bool {

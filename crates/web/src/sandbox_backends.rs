@@ -18,7 +18,7 @@ pub(crate) fn os_sandbox_backend_entry(detected: Option<&str>) -> Option<Value> 
             "label": "Linux bubblewrap (OS sandbox)",
             "kind": "local",
             "available": true,
-            "description": "No container needed. System read-only, writes limited to the workspace and sandbox home, home directory and secrets hidden, network blocked unless set to bypass.",
+            "description": "No container needed. System read-only, writes limited to the workspace and sandbox home, home directory and secrets hidden, network only through the egress proxy (relayed into the sandbox).",
         })),
         _ if cfg!(target_os = "linux") => Some(json!({
             "id": "bubblewrap",
