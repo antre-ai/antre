@@ -47,7 +47,9 @@ pub fn count_mcp_servers(detection: &CodexDetection) -> usize {
 /// `command`, `args`, `env`, `url`, `type`/`transport`.
 fn extract_mcp_from_config(path: &Path) -> Option<HashMap<String, ImportMcpServer>> {
     let content = std::fs::read_to_string(path).ok()?;
-    let root: toml::Value = content.parse().ok()?;
+    // A document parses as a table: since toml 0.9, `Value::from_str` only
+    // accepts a single value and rejects every config file.
+    let root: toml::Table = content.parse().ok()?;
 
     let mcp_table = root.get("mcp_servers").and_then(|v| v.as_table())?;
     let mut result = HashMap::new();
