@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="antre_push_channel">Messages</string>
+    <!-- Shown when a push cannot be decrypted, like the iOS placeholder. -->
+    <string name="antre_push_placeholder">New message</string>
+</resources>

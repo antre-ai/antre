@@ -62,6 +62,9 @@ device uses.
 
 ### FCM service account
 
+The Firebase project must contain the Android app `ai.antre.mobile`; the
+full setup is in `docs/src/mobile-app.md` ("Push on Android").
+
 1. Firebase console → **Project settings → Service accounts**.
 2. **Generate new private key**, keep the JSON file.
 3. The account needs the *Firebase Cloud Messaging API Admin* role.

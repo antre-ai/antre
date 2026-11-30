@@ -26,6 +26,10 @@ pub struct NativeRegistration {
     /// Debug builds get sandbox tokens.
     #[serde(default)]
     pub apns_sandbox: bool,
+    /// FCM registration token (Android), absent when permission is denied,
+    /// the build has no Firebase configuration or FCM did not answer.
+    #[serde(default)]
+    pub fcm_token: Option<String>,
     /// Why there is no token.
     #[serde(default)]
     pub error: Option<String>,

@@ -1,6 +1,6 @@
 # Native push registration for the Antre mobile app: device keys in the
-# platform keystore, the APNS token, and notification taps. iOS only for now;
-# see docs/src/mobile-app.md.
+# platform keystore, the APNS (iOS) or FCM (Android) token, and notification
+# taps. See docs/src/mobile-app.md.
 [package]
 description = "Native push registration for the Antre mobile app"
 edition     = "2024"

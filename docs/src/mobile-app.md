@@ -6,9 +6,14 @@ your Antre daemon, signs in by [device pairing](device-pairing.md) and shows
 the daemon's web UI, with native push notifications.
 
 Status: the iOS and Android apps build and run in the simulator and the
-emulator, and pair with a daemon. They are not published, and Android has no
-push yet (see [Android](#android)). Until then the [PWA](mobile-pwa.md) is
-the supported way to use Antre on a phone.
+emulator, and pair with a daemon. Push needs a signed build on iOS and a
+Firebase project on Android ([Push on Android](#push-on-android-fcm)), and
+has not been tested end to end on either yet. The apps are not published;
+until then the [PWA](mobile-pwa.md) is the supported way to use Antre on a
+phone.
+
+Both apps use the bundle id / application id `ai.antre.mobile` (the
+desktop shell is `ai.antre.desktop`).
 
 ## First launch
 
@@ -57,7 +62,7 @@ signed out from **Settings → Devices**.
 |------|-----|---------|
 | Server address | app config directory (`server.json`) | app config directory |
 | Device session | web view cookie store, copied to the Keychain and restored from it | web view cookie store |
-| Push keys and device id | Keychain, shared with the notification extension | not built yet |
+| Push keys and device id | Keychain, shared with the notification extension | app preferences, encrypted with an Android Keystore key |
 
 The session cookie is the device's credential. The app never sees a
 password and holds no API key. On iOS the Keychain copy is put back when the
@@ -70,20 +75,25 @@ The app implements the native client side of
 [Push Notifications](push-notifications.md#client-contract-native-apps):
 
 1. On first use the app creates a P-256 key pair, a 16-byte auth secret and
-   a random device id, and keeps them in the Keychain.
+   a random device id, and keeps them in the Keychain (iOS) or encrypted
+   with a Keystore key (Android).
 2. Once signed in, it asks for notification permission, gets the APNS token
-   and registers the device with the daemon (`PUT /api/push/devices/{id}`,
-   transport `apns`, `sandbox` for debug builds). The request is sent from
+   (iOS) or FCM token (Android) and registers the device with the daemon
+   (`PUT /api/push/devices/{id}`, transport `apns`, `sandbox` for debug
+   builds, or `fcm`). The request is sent from
    the daemon page with its session, so the app needs no credential of its
    own; registering again on each launch keeps the token current.
-3. The relay delivers an alert with a placeholder text and the encrypted
-   payload. The **notification service extension** decrypts it (RFC 8291,
-   CryptoKit) and replaces the title and body, and groups notifications by
-   chat. Apple and the relay only see ciphertext.
+3. On iOS the relay delivers an alert with a placeholder text and the
+   encrypted payload. The **notification service extension** decrypts it
+   (RFC 8291, CryptoKit) and replaces the title and body, and groups
+   notifications by chat. On Android the relay sends a data-only FCM message;
+   the app's `FirebaseMessagingService` decrypts it and posts the
+   notification. When decryption fails, both show "New message". Apple,
+   Google and the relay only see ciphertext.
 4. Tapping a notification opens its chat. While a chat is on screen the
    app reports presence, so the daemon does not push about it.
 
-The daemon needs `[push.relay] url` set for APNS (see
+The daemon needs `[push.relay] url` set for APNS and FCM (see
 [Pointing a daemon at a relay](push-notifications.md#pointing-a-daemon-at-a-relay)).
 Without it, the app works but gets no notifications.
 
@@ -156,9 +166,37 @@ overwrites it; reapply that change.
 
 Pairing, the server page and the back button work as on iOS. Still missing:
 
-- push (FCM and UnifiedPush registration, decryption in a
-  `FirebaseMessagingService` or UnifiedPush receiver);
+- UnifiedPush, for phones without Google Play services;
 - a Keystore copy of the session (the web view store is the only copy).
+
+### Push on Android (FCM)
+
+FCM needs a Firebase project, created once by whoever publishes the app:
+
+1. In the [Firebase console](https://console.firebase.google.com), create a
+   project. Google Analytics is not needed.
+2. **Add app → Android**, package name `ai.antre.mobile`. No SHA-1
+   certificate is needed for FCM.
+3. Download `google-services.json` and put it at
+   `apps/tauri/gen/android/app/google-services.json`. It is gitignored. The
+   build applies the Google services Gradle plugin only when the file is
+   there: without it the app builds and runs, and reports "this build has
+   no Firebase configuration" instead of registering for push.
+4. **Project settings → Cloud Messaging**: check that *Firebase Cloud
+   Messaging API (V1)* is enabled (it is on new projects).
+5. **Project settings → Service accounts → Generate new private key**. This
+   JSON is the relay's credential: give it to Courier
+   (`--fcm-service-account-path`, see
+   [Running the relay](push-notifications.md#running-your-own-relay)) and keep it
+   secret. The `firebase-adminsdk` account Firebase creates already has the
+   role FCM needs.
+6. Point the daemon at that Courier with `[push.relay] url`.
+
+`google-services.json` only identifies the app to Firebase (its API key is
+restricted to it); the service account key is the secret one.
+
+On Android 13 and later the app asks for the notification permission the
+first time it registers. Tapping a notification opens its chat.
 
 ## Accepted limits
 

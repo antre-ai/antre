@@ -33,16 +33,25 @@ pub fn device_registration(
     if native.permission == NotificationPermission::Denied {
         return Err("notifications are turned off for Antre".to_owned());
     }
-    let token = native.apns_token.clone().ok_or_else(|| {
+    let missing = |what: &str| {
         native
             .error
             .clone()
-            .unwrap_or_else(|| "no APNS token".to_owned())
-    })?;
-    let environment = if native.apns_sandbox {
-        ApnsEnvironment::Sandbox
+            .unwrap_or_else(|| format!("no {what} token"))
+    };
+    let transport = if platform == DevicePlatform::Android {
+        PushTransport::Fcm {
+            token: native.fcm_token.clone().ok_or_else(|| missing("FCM"))?,
+        }
     } else {
-        ApnsEnvironment::Production
+        PushTransport::Apns {
+            token: native.apns_token.clone().ok_or_else(|| missing("APNS"))?,
+            environment: if native.apns_sandbox {
+                ApnsEnvironment::Sandbox
+            } else {
+                ApnsEnvironment::Production
+            },
+        }
     };
     let registration = DeviceRegistration {
         id: native.id.clone(),
@@ -52,7 +61,7 @@ pub fn device_registration(
             p256dh: native.p256dh.clone(),
             auth: native.auth.clone(),
         },
-        transports: vec![PushTransport::Apns { token, environment }],
+        transports: vec![transport],
     };
     registration.validate().map_err(|error| error.to_string())?;
     Ok(registration)
@@ -187,6 +196,7 @@ mod tests {
             permission: NotificationPermission::Granted,
             apns_token: Some("a1".repeat(32)),
             apns_sandbox: true,
+            fcm_token: None,
             error: None,
         }
     }
@@ -214,6 +224,47 @@ mod tests {
             environment: ApnsEnvironment::Production,
             ..
         }));
+    }
+
+    #[test]
+    fn an_android_device_with_a_token_registers_for_fcm() {
+        let android = NativeRegistration {
+            id: "android-AbC_123-xyz".to_owned(),
+            apns_token: None,
+            apns_sandbox: false,
+            fcm_token: Some("fcm:Token_123-abc".to_owned()),
+            ..native()
+        };
+        let registration =
+            device_registration(&android, "Antre on Android", DevicePlatform::Android).unwrap();
+        assert_eq!(registration.platform, DevicePlatform::Android);
+        assert_eq!(registration.transports, vec![PushTransport::Fcm {
+            token: "fcm:Token_123-abc".to_owned(),
+        }]);
+        let script = register_script(&server(), &registration).unwrap();
+        assert!(script.contains(r#""kind":"fcm""#));
+    }
+
+    #[test]
+    fn an_android_device_without_firebase_does_not_register() {
+        let unconfigured = NativeRegistration {
+            fcm_token: None,
+            error: Some("this build has no Firebase configuration".to_owned()),
+            ..native()
+        };
+        assert_eq!(
+            device_registration(&unconfigured, "x", DevicePlatform::Android).unwrap_err(),
+            "this build has no Firebase configuration"
+        );
+        let silent = NativeRegistration {
+            fcm_token: None,
+            error: None,
+            ..native()
+        };
+        assert_eq!(
+            device_registration(&silent, "x", DevicePlatform::Android).unwrap_err(),
+            "no FCM token"
+        );
     }
 
     #[test]

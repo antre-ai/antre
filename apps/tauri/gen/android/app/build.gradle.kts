@@ -7,6 +7,13 @@ plugins {
     id("rust")
 }
 
+// FCM needs the Firebase project's google-services.json, which is not
+// committed (docs/src/mobile-app.md). Without it the app builds and runs, with
+// no push.
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
+}
+
 val tauriProperties = Properties().apply {
     val propFile = file("tauri.properties")
     if (propFile.exists()) {

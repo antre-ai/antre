@@ -62,8 +62,8 @@ These are still missing:
   notified approvals and could approve short commands from the notification.
 - **Mobile**: the same crate builds the iOS and Android apps (preview, not
   published): a thin client of a remote daemon, paired with a short code,
-  with encrypted APNS pushes through `apps/courier` on iOS. Android has no
-  push yet. See `docs/src/mobile-app.md`. No share extension or widget yet.
+  with encrypted pushes through `apps/courier` (APNS on iOS, FCM on
+  Android). See `docs/src/mobile-app.md`. No share extension or widget yet.
 
 ## Packaging with the sidecar
 

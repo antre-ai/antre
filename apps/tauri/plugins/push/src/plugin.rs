@@ -10,27 +10,27 @@ tauri::ios_plugin_binding!(init_plugin_antre_push);
 
 /// Access to the native push side, from Rust.
 pub struct AntrePush<R: Runtime> {
-    #[cfg(target_os = "ios")]
+    #[cfg(any(target_os = "ios", target_os = "android"))]
     handle: tauri::plugin::PluginHandle<R>,
-    #[cfg(not(target_os = "ios"))]
+    #[cfg(not(any(target_os = "ios", target_os = "android")))]
     _app: AppHandle<R>,
 }
 
 impl<R: Runtime> AntrePush<R> {
     /// Create the device keys on first use, ask for notification permission
-    /// and wait (bounded) for the APNS token.
+    /// and wait (bounded) for the APNS or FCM token.
     pub fn registration(&self) -> Result<NativeRegistration> {
-        #[cfg(target_os = "ios")]
+        #[cfg(any(target_os = "ios", target_os = "android"))]
         return Ok(self.handle.run_mobile_plugin("registration", ())?);
-        #[cfg(not(target_os = "ios"))]
+        #[cfg(not(any(target_os = "ios", target_os = "android")))]
         Err(crate::Error::Unsupported)
     }
 
-    /// Delete the device keys and stop APNS registration (sign-out).
+    /// Delete the device keys and the APNS or FCM registration (sign-out).
     pub fn forget(&self) -> Result<()> {
-        #[cfg(target_os = "ios")]
+        #[cfg(any(target_os = "ios", target_os = "android"))]
         return Ok(self.handle.run_mobile_plugin("forget", ())?);
-        #[cfg(not(target_os = "ios"))]
+        #[cfg(not(any(target_os = "ios", target_os = "android")))]
         Err(crate::Error::Unsupported)
     }
 
@@ -40,7 +40,7 @@ impl<R: Runtime> AntrePush<R> {
         &self,
         on_open: impl Fn(OpenedNotification) + Send + Sync + 'static,
     ) -> Result<()> {
-        #[cfg(target_os = "ios")]
+        #[cfg(any(target_os = "ios", target_os = "android"))]
         {
             let channel = tauri::ipc::Channel::<()>::new(move |body| {
                 if let Ok(opened) = body.deserialize::<OpenedNotification>() {
@@ -56,7 +56,7 @@ impl<R: Runtime> AntrePush<R> {
                 .run_mobile_plugin::<()>("listenOpened", Listen { channel })?;
             Ok(())
         }
-        #[cfg(not(target_os = "ios"))]
+        #[cfg(not(any(target_os = "ios", target_os = "android")))]
         {
             drop(on_open);
             Err(crate::Error::Unsupported)
@@ -82,7 +82,11 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
             let push = AntrePush {
                 handle: api.register_ios_plugin(init_plugin_antre_push)?,
             };
-            #[cfg(not(target_os = "ios"))]
+            #[cfg(target_os = "android")]
+            let push = AntrePush {
+                handle: api.register_android_plugin("ai.antre.push", "PushPlugin")?,
+            };
+            #[cfg(not(any(target_os = "ios", target_os = "android")))]
             let push = {
                 drop(api);
                 AntrePush::<R> { _app: app.clone() }

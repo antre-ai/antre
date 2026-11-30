@@ -115,3 +115,8 @@ jobs:
           npm ci --no-fund --no-audit
           npm run tauri -- android build --ci --debug --target aarch64 --apk
           test -f gen/android/app/build/outputs/apk/universal/debug/app-universal-debug.apk
+
+      - name: Push crypto tests (Kotlin)
+        working-directory: apps/tauri/gen/android
+        # Runs after the APK build, which generates tauri.settings.gradle.
+        run: ./gradlew --no-daemon :tauri-plugin-antre-push:testDebugUnitTest
