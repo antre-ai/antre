@@ -302,7 +302,7 @@ export default {
 		close: "Close",
 		buttonTitle: "Go back to this message and edit it",
 		explain:
-			"The conversation goes back to before this message. Its text returns to the message box, so you can change it and send it.",
+			"The conversation goes back to before this message. Its text returns to the message box, so you can change it and send it. The current version stays available with the arrows under the message.",
 		restoreFiles: "Also undo the file changes made after this message",
 		noFiles: "No file changes after this message",
 		attachmentsNote: "Its attachments are not put back.",
@@ -324,6 +324,14 @@ export default {
 		replyRunning: "A reply is still running",
 		nothingToRegenerate: "Nothing to regenerate yet",
 		regenerateAttachments: "This message has attachments; edit it to send it again instead",
+	},
+	versions: {
+		label: "Versions of this message",
+		previous: "Previous version",
+		next: "Next version",
+		count: "{{current}}/{{total}}",
+		stopFirst: "Stop the running reply before switching versions",
+		failed: "Could not switch to this version",
 	},
 	tools: {
 		running: "running…",

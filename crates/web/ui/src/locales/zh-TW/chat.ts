@@ -299,7 +299,7 @@ export default {
 		pickTitle: "編輯先前的訊息",
 		close: "關閉",
 		buttonTitle: "回到此訊息並編輯",
-		explain: "對話將回到此訊息之前。其文字會放回輸入框，你可以修改後再傳送。",
+		explain: "對話將回到此訊息之前。其文字會放回輸入框，你可以修改後再傳送。目前版本仍可透過訊息下方的箭頭查看。",
 		restoreFiles: "同時復原此訊息之後的檔案變更",
 		noFiles: "此訊息之後沒有檔案變更",
 		attachmentsNote: "其附件不會放回。",
@@ -321,6 +321,14 @@ export default {
 		replyRunning: "回覆仍在進行中",
 		nothingToRegenerate: "目前沒有可重新產生的內容",
 		regenerateAttachments: "此訊息附有檔案；請編輯後重新傳送",
+	},
+	versions: {
+		label: "此訊息的版本",
+		previous: "上一個版本",
+		next: "下一個版本",
+		count: "{{current}}/{{total}}",
+		stopFirst: "請先停止正在進行的回覆，再切換版本",
+		failed: "無法切換到此版本",
 	},
 	tools: {
 		running: "執行中…",

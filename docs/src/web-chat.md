@@ -102,7 +102,7 @@ conversation while a task is still open.
 
 Hover a message you sent and choose **Edit** (the pencil). The conversation
 goes back to before that message: the message and everything after it are
-removed, and its text returns to the composer so you can change it and send
+set aside as an earlier version (see below), and its text returns to the composer so you can change it and send
 it. Sending continues the same session from there. The dialog can also undo
 the file changes the dropped turns made (from [checkpoints](checkpoints.md));
 it is ticked when there are any. Attachments of the edited message are not
@@ -110,6 +110,31 @@ put back. Esc Esc with an empty composer lists your messages to pick one.
 
 On a reply, **Retry → Regenerate** drops the last reply and asks the same
 question again. Both are refused while a reply is running.
+
+### Versions of a message
+
+An edit or a regeneration does not lose what it replaces: the replaced
+message and everything after it are kept as an earlier version. Once the new
+message is sent, ◀ 2/2 ▶ under it switches between the versions. Switching
+swaps the whole conversation after that message, including the versions of
+later messages inside it, so a choice made deeper down is kept when you come
+back. Switching is refused while a reply is running. A regeneration keeps its
+versions on the question it asked again, since that is where the
+conversation diverges.
+
+Only the version on screen is part of the session's history: it is what the
+agent reads next turn, what channels see and what a fork copies. To keep
+working on another version in its own session, switch to it first, then fork.
+Switching does not undo or redo file changes; use the edit dialog's
+checkpoint option for that. Versions are stored in `antre.db`
+(`session_versions`); clearing or deleting the session removes them, and
+compacting a conversation drops the versions it rewrote.
+
+RPC: `sessions.versions` `{ key }` returns
+`{ groups: [{ anchor, positions, active, userRankFromEnd }] }`, where
+`anchor` is the history index where the versions diverge.
+`sessions.switch_version` `{ key, anchor, position }` makes a version the
+history. `sessions.truncate` keeps what it removes as a version.
 
 ## Sending while a reply runs
 

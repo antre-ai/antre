@@ -24,6 +24,7 @@ import { Markdown } from "./Markdown";
 import { assistantMessageMenu, userMessageMenu } from "./message-menu";
 import type { AssistantItem, AssistantUsage, DomItem, NoticeItem, ThinkingItem, UserItem } from "./model";
 import { UserActions } from "./UserActions";
+import { VersionSwitch } from "./VersionSwitch";
 
 /** Runs `mount` once on a slot element; the slot content is owned by `mount`. */
 function ImperativeSlot({ mount, deps }: { mount: (el: HTMLElement) => void; deps: unknown[] }) {
@@ -91,7 +92,10 @@ export function UserMessage({ item, sessionKey }: UserMessageProps) {
 				/>
 			) : null}
 			{item.footnote ? <div className="msg-model-footer">{item.footnote}</div> : null}
-			<UserActions item={item} sessionKey={sessionKey} />
+			<div className="msg-user-footer">
+				<VersionSwitch item={item} sessionKey={sessionKey} />
+				<UserActions item={item} sessionKey={sessionKey} />
+			</div>
 		</div>
 	);
 }

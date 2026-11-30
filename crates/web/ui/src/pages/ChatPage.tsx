@@ -71,6 +71,7 @@ import {
 } from "./chat/slash-commands";
 import { appendNode } from "./chat/transcript/actions";
 import { mountTranscript, unmountTranscript } from "./chat/transcript/Transcript";
+import { trackVersions } from "./chat/versions";
 
 // ── Module state ─────────────────────────────────────────────
 let promptMemoryToolbarRequestId = 0;
@@ -636,7 +637,11 @@ function handleChatCopy(e: ClipboardEvent): void {
 
 // ── Session header controls ──────────────────────────────────
 
+let stopTrackingVersions: (() => void) | null = null;
+
 function mountApprovalControls(): void {
+	stopTrackingVersions?.();
+	stopTrackingVersions = trackVersions();
 	const dockMount = S.$("approvalDockMount");
 	if (dockMount) render(<ApprovalDock />, dockMount);
 	const rewindMount = S.$("rewindDialogMount");
@@ -661,6 +666,8 @@ function mountApprovalControls(): void {
 
 function unmountApprovalControls(): void {
 	resetMentions();
+	stopTrackingVersions?.();
+	stopTrackingVersions = null;
 	for (const id of [
 		"approvalDockMount",
 		"approvalsBadgeMount",

@@ -303,7 +303,7 @@ export default {
 		close: "Fermer",
 		buttonTitle: "Revenir à ce message pour le modifier",
 		explain:
-			"La conversation revient à avant ce message. Son texte retourne dans la zone de saisie : vous pouvez le modifier puis l’envoyer.",
+			"La conversation revient à avant ce message. Son texte retourne dans la zone de saisie : vous pouvez le modifier puis l’envoyer. La version actuelle reste accessible avec les flèches sous le message.",
 		restoreFiles: "Annuler aussi les modifications de fichiers faites après ce message",
 		noFiles: "Aucune modification de fichier après ce message",
 		attachmentsNote: "Ses pièces jointes ne sont pas remises.",
@@ -325,6 +325,14 @@ export default {
 		replyRunning: "Une réponse est encore en cours",
 		nothingToRegenerate: "Rien à régénérer pour l’instant",
 		regenerateAttachments: "Ce message a des pièces jointes : modifiez-le pour le renvoyer",
+	},
+	versions: {
+		label: "Versions de ce message",
+		previous: "Version précédente",
+		next: "Version suivante",
+		count: "{{current}}/{{total}}",
+		stopFirst: "Arrêtez la réponse en cours avant de changer de version",
+		failed: "Impossible de passer à cette version",
 	},
 	tools: {
 		running: "en cours…",

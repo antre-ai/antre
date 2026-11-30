@@ -299,7 +299,7 @@ export default {
 		pickTitle: "编辑之前的消息",
 		close: "关闭",
 		buttonTitle: "回到此消息并编辑",
-		explain: "对话将回到此消息之前。其文本会放回输入框，你可以修改后再发送。",
+		explain: "对话将回到此消息之前。其文本会放回输入框，你可以修改后再发送。当前版本仍可通过消息下方的箭头查看。",
 		restoreFiles: "同时撤销此消息之后的文件更改",
 		noFiles: "此消息之后没有文件更改",
 		attachmentsNote: "其附件不会放回。",
@@ -321,6 +321,14 @@ export default {
 		replyRunning: "回复仍在进行中",
 		nothingToRegenerate: "暂无可重新生成的内容",
 		regenerateAttachments: "此消息带有附件；请编辑后重新发送",
+	},
+	versions: {
+		label: "此消息的版本",
+		previous: "上一个版本",
+		next: "下一个版本",
+		count: "{{current}}/{{total}}",
+		stopFirst: "请先停止正在进行的回复，再切换版本",
+		failed: "无法切换到此版本",
 	},
 	tools: {
 		running: "运行中…",
