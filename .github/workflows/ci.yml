@@ -189,6 +189,10 @@ jobs:
         run: |
           ./scripts/download-tailwindcss-cli.sh tailwindcss-linux-x64
           TAILWINDCSS=./tailwindcss-linux-x64 ./scripts/build-web-assets.sh
+      # apps/tauri is its own workspace over the same path crates, and the
+      # Mobile workflow only runs when apps/tauri changes.
+      - name: Check the Tauri app lockfile
+        run: cargo metadata --locked --format-version 1 --manifest-path apps/tauri/Cargo.toml > /dev/null
       - run: cargo clippy -Z unstable-options --workspace --all-features --all-targets --timings -- -D warnings
       - name: Upload cargo timing reports
         if: always()
