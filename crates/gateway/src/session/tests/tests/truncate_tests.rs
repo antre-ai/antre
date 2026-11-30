@@ -103,3 +103,75 @@ async fn rewind_points_rpc_lists_user_turns() {
     assert_eq!(points[1]["index"], 2);
     assert_eq!(points[1]["text"], "two");
 }
+
+#[tokio::test]
+async fn an_edit_keeps_the_old_branch_as_a_version() {
+    let (svc, store, _dir) = seeded_service().await;
+    svc.truncate(serde_json::json!({ "key": "main", "keep": 2 }))
+        .await
+        .unwrap();
+    for (role, content) in [("user", "two, edited"), ("assistant", "new reply")] {
+        store
+            .append(
+                "main",
+                &serde_json::json!({ "role": role, "content": content }),
+            )
+            .await
+            .unwrap();
+    }
+
+    let listed = svc
+        .versions(serde_json::json!({ "key": "main" }))
+        .await
+        .unwrap();
+    let group = &listed["groups"][0];
+    assert_eq!(group["anchor"], 2);
+    assert_eq!(group["positions"], serde_json::json!([1, 2]));
+    assert_eq!(group["active"], 2);
+    assert_eq!(group["userRankFromEnd"], 0);
+
+    let switched = svc
+        .switch_version(serde_json::json!({ "key": "main", "anchor": 2, "position": 1 }))
+        .await
+        .unwrap();
+    assert_eq!(switched["messageCount"], 4);
+    let messages = store.read("main").await.unwrap();
+    assert_eq!(messages[2]["content"], "two");
+    assert_eq!(messages[3]["content"], "second reply");
+
+    assert!(
+        svc.switch_version(serde_json::json!({ "key": "main", "anchor": 2, "position": 9 }))
+            .await
+            .is_err()
+    );
+}
+
+#[tokio::test]
+async fn reset_forgets_the_versions() {
+    let (svc, store, _dir) = seeded_service().await;
+    svc.truncate(serde_json::json!({ "key": "main", "keep": 0 }))
+        .await
+        .unwrap();
+    store
+        .append(
+            "main",
+            &serde_json::json!({ "role": "user", "content": "again" }),
+        )
+        .await
+        .unwrap();
+    svc.reset(serde_json::json!({ "key": "main" }))
+        .await
+        .unwrap();
+    store
+        .append(
+            "main",
+            &serde_json::json!({ "role": "user", "content": "fresh" }),
+        )
+        .await
+        .unwrap();
+    let listed = svc
+        .versions(serde_json::json!({ "key": "main" }))
+        .await
+        .unwrap();
+    assert_eq!(listed["groups"], serde_json::json!([]));
+}

@@ -371,6 +371,11 @@ impl ChatService for LiveChatService {
             .clear(&session_key)
             .await
             .map_err(ServiceError::message)?;
+        self.session_metadata
+            .versions()
+            .clear(&session_key)
+            .await
+            .map_err(ServiceError::message)?;
 
         // Reset client sequence tracking for this session. A cleared chat starts
         // a fresh sequence from the web UI.

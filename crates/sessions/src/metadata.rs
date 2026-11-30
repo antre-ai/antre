@@ -499,6 +499,12 @@ impl SqliteSessionMetadata {
         .execute(pool)
         .await?;
 
+        sqlx::query(include_str!(
+            "../migrations/20261130153404_session_versions.sql"
+        ))
+        .execute(pool)
+        .await?;
+
         Ok(())
     }
 
@@ -959,12 +965,21 @@ impl SqliteSessionMetadata {
             .execute(&self.pool)
             .await
             .ok();
+        if let Err(error) = self.versions().clear(key).await {
+            tracing::warn!(session = %key, %error, "failed to forget message versions");
+        }
         if entry.is_some() {
             self.emit(crate::session_events::SessionEvent::Deleted {
                 session_key: key.to_string(),
             });
         }
         entry
+    }
+
+    /// The message versions kept in the same database.
+    #[must_use]
+    pub fn versions(&self) -> crate::versions::SessionVersionStore {
+        crate::versions::SessionVersionStore::new(self.pool.clone())
     }
 
     pub async fn list(&self) -> Vec<SessionEntry> {

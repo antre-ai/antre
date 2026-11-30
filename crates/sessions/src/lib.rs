@@ -15,6 +15,7 @@ pub mod session_events;
 pub mod state_store;
 mod storage_layout;
 pub mod store;
+pub mod versions;
 
 /// Persisted message types live in `antre-protocol` so clients can share them
 /// without depending on session storage.

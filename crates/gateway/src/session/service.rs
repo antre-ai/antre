@@ -329,6 +329,14 @@ impl SessionService for LiveSessionService {
         self.rewind_points_impl(params).await
     }
 
+    async fn versions(&self, params: Value) -> ServiceResult {
+        self.versions_impl(params).await
+    }
+
+    async fn switch_version(&self, params: Value) -> ServiceResult {
+        self.switch_version_impl(params).await
+    }
+
     async fn branches(&self, params: Value) -> ServiceResult {
         self.branches_impl(params).await
     }
@@ -732,6 +740,11 @@ impl SessionService for LiveSessionService {
             .ok_or_else(|| "missing 'key' parameter".to_string())?;
 
         self.store.clear(key).await.map_err(ServiceError::message)?;
+        self.metadata
+            .versions()
+            .clear(key)
+            .await
+            .map_err(ServiceError::message)?;
         self.metadata.touch(key, 0).await;
         self.metadata.set_preview(key, None).await;
 

@@ -90,28 +90,6 @@ pub(crate) fn rewind_points(messages: &[Value]) -> Vec<RewindPoint> {
     points
 }
 
-/// Keep the first `keep` messages of `key`. Returns (kept, removed).
-pub(crate) async fn truncate_history(
-    store: &SessionStore,
-    key: &str,
-    keep: usize,
-) -> Result<(usize, usize), ServiceError> {
-    let messages = store.read(key).await.map_err(ServiceError::message)?;
-    let total = messages.len();
-    if keep > total {
-        return Err(format!("keep {keep} exceeds message count {total}").into());
-    }
-    if keep == total {
-        return Ok((total, 0));
-    }
-    let kept: Vec<Value> = messages.into_iter().take(keep).collect();
-    store
-        .replace_history(key, kept)
-        .await
-        .map_err(ServiceError::message)?;
-    Ok((keep, total - keep))
-}
-
 impl LiveSessionService {
     pub(super) async fn delete_impl(&self, params: Value) -> ServiceResult {
         let key = params
@@ -212,8 +190,9 @@ impl LiveSessionService {
         }))
     }
 
-    /// Keep the first `keep` messages of a session and drop the rest. The
-    /// caller must make sure no run is writing to the session.
+    /// Keep the first `keep` messages of a session; the rest is kept as an
+    /// earlier version. The caller must make sure no run is writing to the
+    /// session.
     pub(super) async fn truncate_impl(&self, params: Value) -> ServiceResult {
         let key = params
             .get("key")
@@ -223,13 +202,60 @@ impl LiveSessionService {
             .get("keep")
             .and_then(|v| v.as_u64())
             .ok_or_else(|| "missing 'keep' parameter".to_string())? as usize;
-        let (kept, removed) = truncate_history(&self.store, key, keep).await?;
+        let (kept, removed) = self
+            .metadata
+            .versions()
+            .truncate(&self.store, key, keep)
+            .await
+            .map_err(ServiceError::message)?;
         self.metadata.touch(key, kept as u32).await;
         Ok(serde_json::json!({
             "key": key,
             "messageCount": kept,
             "removed": removed,
         }))
+    }
+
+    pub(super) async fn versions_impl(&self, params: Value) -> ServiceResult {
+        let key = params
+            .get("key")
+            .and_then(|v| v.as_str())
+            .ok_or_else(|| "missing 'key' parameter".to_string())?;
+        let groups = self
+            .metadata
+            .versions()
+            .list(&self.store, key)
+            .await
+            .map_err(ServiceError::message)?;
+        Ok(serde_json::json!({ "key": key, "groups": groups }))
+    }
+
+    /// The caller must make sure no run is writing to the session.
+    pub(super) async fn switch_version_impl(&self, params: Value) -> ServiceResult {
+        let key = params
+            .get("key")
+            .and_then(|v| v.as_str())
+            .ok_or_else(|| "missing 'key' parameter".to_string())?;
+        let anchor = params
+            .get("anchor")
+            .and_then(Value::as_u64)
+            .and_then(|anchor| usize::try_from(anchor).ok())
+            .ok_or_else(|| "missing 'anchor' parameter".to_string())?;
+        let position = params
+            .get("position")
+            .and_then(Value::as_u64)
+            .and_then(|position| u32::try_from(position).ok())
+            .ok_or_else(|| "missing 'position' parameter".to_string())?;
+        let count = self
+            .metadata
+            .versions()
+            .switch(&self.store, key, anchor, position)
+            .await
+            .map_err(ServiceError::message)?;
+        self.metadata
+            .touch(key, u32::try_from(count).unwrap_or(u32::MAX))
+            .await;
+        Ok(serde_json::json!({ "key": key, "messageCount": count }))
     }
 
     pub(super) async fn fork_impl(&self, params: Value) -> ServiceResult {

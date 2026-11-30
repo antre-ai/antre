@@ -52,6 +52,15 @@ pub trait SessionService: Send + Sync {
     async fn truncate(&self, params: Value) -> ServiceResult;
     /// The user turns a session can be rewound to.
     async fn rewind_points(&self, params: Value) -> ServiceResult;
+    /// The earlier versions kept by edits and regenerations, per divergence
+    /// point of the history.
+    async fn versions(&self, _params: Value) -> ServiceResult {
+        Err("message versions not available".into())
+    }
+    /// Make one of those versions the session's history.
+    async fn switch_version(&self, _params: Value) -> ServiceResult {
+        Err("message versions not available".into())
+    }
     async fn branches(&self, params: Value) -> ServiceResult;
     async fn run_detail(&self, params: Value) -> ServiceResult;
     async fn clear_all(&self) -> ServiceResult;

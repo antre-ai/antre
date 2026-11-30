@@ -77,6 +77,10 @@ When forking, the new session inherits:
 | MCP disabled flag | |
 | Node assignment | |
 
+Edits and regenerations keep earlier versions inside the same session
+(see [Web Chat](web-chat.md#versions-of-a-message)). A fork copies only the
+version on screen and starts without versions.
+
 ## Parent-Child Relationships
 
 Fork relationships are stored directly on the `sessions` table:

@@ -436,6 +436,17 @@ impl SessionService for ExternalAgentSessionService {
         self.inner.rewind_points(params).await
     }
 
+    async fn versions(&self, params: Value) -> ServiceResult {
+        self.inner.versions(params).await
+    }
+
+    async fn switch_version(&self, params: Value) -> ServiceResult {
+        if let Some(session_key) = session_key_param(&params) {
+            self.external_agents.shutdown_binding(&session_key).await;
+        }
+        self.inner.switch_version(params).await
+    }
+
     async fn branches(&self, params: Value) -> ServiceResult {
         self.inner.branches(params).await
     }
