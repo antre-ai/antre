@@ -14,6 +14,8 @@ pub struct ToolsConfig {
     pub web: WebConfig,
     pub maps: MapsConfig,
     pub browser: BrowserConfig,
+    /// The `ask_user` tool.
+    pub ask_user: AskUserConfig,
     /// Native filesystem tools (Read/Write/Edit/MultiEdit/Glob/Grep).
     /// See moltis-org/moltis#657.
     #[serde(default)]
@@ -80,6 +82,7 @@ impl Default for ToolsConfig {
             web: WebConfig::default(),
             maps: MapsConfig::default(),
             browser: BrowserConfig::default(),
+            ask_user: AskUserConfig::default(),
             fs: FsToolsConfig::default(),
             agent_timeout_secs: default_agent_timeout_secs(),
             agent_max_iterations: default_agent_max_iterations(),
@@ -252,6 +255,21 @@ fn default_preemptive_overflow_ratio() -> u32 {
 
 fn default_compaction_min_iterations() -> usize {
     3
+}
+
+/// `ask_user` tool configuration.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(default)]
+pub struct AskUserConfig {
+    /// Seconds the agent waits for the user's answer before the question
+    /// times out. Default 900 (15 minutes).
+    pub timeout_secs: u64,
+}
+
+impl Default for AskUserConfig {
+    fn default() -> Self {
+        Self { timeout_secs: 900 }
+    }
 }
 
 /// Map tools configuration.

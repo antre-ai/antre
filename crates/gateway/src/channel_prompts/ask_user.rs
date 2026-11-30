@@ -12,23 +12,20 @@ use crate::state::GatewayState;
 
 use super::{PromptHandler, build::question_prompt};
 
-/// How long an `ask_user` question waits before the agent goes on without it.
-pub(crate) const QUESTION_TIMEOUT: Duration = Duration::from_secs(15 * 60);
-
 pub(crate) struct GatewayUserAsker {
     state: Arc<GatewayState>,
     timeout: Duration,
 }
 
 impl GatewayUserAsker {
+    #[cfg(test)]
     pub(crate) fn new(state: Arc<GatewayState>) -> Self {
-        Self {
-            state,
-            timeout: QUESTION_TIMEOUT,
-        }
+        let timeout = antre_config::schema::AskUserConfig::default().timeout_secs;
+        Self::with_timeout(state, Duration::from_secs(timeout))
     }
 
-    #[cfg(test)]
+    /// `timeout` is how long a question waits before the agent goes on
+    /// without it (`tools.ask_user.timeout_secs`).
     pub(crate) fn with_timeout(state: Arc<GatewayState>, timeout: Duration) -> Self {
         Self { state, timeout }
     }

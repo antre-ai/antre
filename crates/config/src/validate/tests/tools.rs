@@ -607,3 +607,24 @@ reranker = "jina"
         ok.diagnostics
     );
 }
+
+#[test]
+fn ask_user_timeout_is_a_known_field_with_a_default() {
+    let toml = r#"
+[tools.ask_user]
+timeout_secs = 120
+"#;
+    let result = validate_toml_str(toml);
+    assert!(
+        result
+            .diagnostics
+            .iter()
+            .all(|d| !d.path.starts_with("tools.ask_user")),
+        "{:?}",
+        result.diagnostics
+    );
+
+    let config: AntreConfig = toml::from_str(toml).unwrap();
+    assert_eq!(config.tools.ask_user.timeout_secs, 120);
+    assert_eq!(AntreConfig::default().tools.ask_user.timeout_secs, 900);
+}

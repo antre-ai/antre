@@ -93,7 +93,7 @@ who may answer. Only the chat the question was asked in can answer it.
 | Request | Timeout | What the chat is told |
 |---------|---------|-----------------------|
 | Tool approval | 120 s (approval manager default) | the request expired and did not run |
-| Agent question | 15 minutes | no answer in time, the agent goes on without it |
+| Agent question | `tools.ask_user.timeout_secs` (900 s) | no answer in time, the agent goes on without it |
 | MCP elicitation | `mcp.elicitation_timeout_secs` (300 s) | the server stopped waiting |
 
 When a question is answered somewhere else (the web UI, `/approve N`), the chat

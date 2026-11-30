@@ -578,6 +578,9 @@ loopback_http = true                # Plain HTTP on loopback binds: http://local
 # [tools.maps]
 # provider = "google_maps"          # "google_maps" | "apple_maps" | "openstreetmap"
 
+# [tools.ask_user]
+# timeout_secs = 900                # How long the agent waits for an ask_user answer
+
 # ── Native filesystem tools (Read/Write/Edit/MultiEdit/Glob/Grep) ─────────────
 # All fields are optional. Defaults are conservative — the fs tools work
 # out of the box with no configuration.

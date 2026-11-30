@@ -71,6 +71,7 @@
   - [`tools.web.firecrawl`](#toolswebfirecrawl)
   - [`tools.fs`](#toolsfs)
   - [`tools.maps`](#toolsmaps)
+  - [`tools.ask_user`](#toolsask_user)
 - **Tools — Policy & Agent Limits**
   - [`tools.policy`](#toolspolicy)
   - [`tools` (agent-level scalars)](#tools-agent-level-scalars)
@@ -681,6 +682,13 @@ Used when `provider` is `anthropic`, `openai` or `gemini`.
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
 | provider | string (enum) | `"google_maps"` | Preferred map provider used by `show_map`. One of: `google_maps`, `apple_maps`, `openstreetmap`. |
+
+
+### `tools.ask_user` — AskUserConfig
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| timeout_secs | integer | `900` | Seconds the agent waits for an answer to an `ask_user` question before it goes on without one. |
 
 
 ---
