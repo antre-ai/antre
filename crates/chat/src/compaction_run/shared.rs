@@ -140,6 +140,10 @@ pub(super) fn in_place_prune_or_err(
 
 // ── Token estimation + message shape helpers ─────────────────────────
 
+/// A `media_image` reaches the model as a copy of at most 1568 px, about
+/// 1,600 tokens.
+const MEDIA_IMAGE_ESTIMATE_BYTES: usize = 1_600 * 4;
+
 /// Rough token count for a persisted message.
 ///
 /// Uses the same bytes/4 heuristic as the chat crate's existing estimator
@@ -162,6 +166,8 @@ pub(super) fn message_tokens(message: &Value) -> u64 {
                 .and_then(Value::as_str)
             {
                 bytes += url.len();
+            } else if block.get("type").and_then(Value::as_str) == Some("media_image") {
+                bytes += MEDIA_IMAGE_ESTIMATE_BYTES;
             }
         }
     }

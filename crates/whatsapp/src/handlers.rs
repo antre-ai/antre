@@ -562,12 +562,6 @@ async fn handle_photo(
             }
 
             let image = antre_media::image_ops::inbound_image(image_data, &mime);
-            if !image.original_kept {
-                info!(
-                    account_id,
-                    "image too large to keep inline, stored a reduced copy"
-                );
-            }
             let attachment = ChannelAttachment {
                 media_type: image.media_type,
                 data: image.data,

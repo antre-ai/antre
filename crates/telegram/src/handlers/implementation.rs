@@ -283,12 +283,6 @@ pub async fn handle_message_direct(
 
                 let image =
                     antre_media::image_ops::inbound_image(image_data, &photo_file.media_type);
-                if !image.original_kept {
-                    info!(
-                        account_id,
-                        "photo too large to keep as received, stored a reduced copy"
-                    );
-                }
                 let attachment = ChannelAttachment {
                     media_type: image.media_type,
                     data: image.data,
@@ -364,12 +358,6 @@ pub async fn handle_message_direct(
                             document_data,
                             &document_file.media_type,
                         );
-                        if !image.original_kept {
-                            info!(
-                                account_id,
-                                "image document too large to keep inline, stored a reduced copy"
-                            );
-                        }
                         let attachment = ChannelAttachment {
                             media_type: image.media_type,
                             data: image.data,

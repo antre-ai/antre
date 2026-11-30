@@ -8,6 +8,7 @@ interface ContentBlock {
 	type?: unknown;
 	text?: unknown;
 	image_url?: { url?: unknown };
+	filename?: unknown;
 }
 
 interface ValidatedHistoryPage {
@@ -173,7 +174,45 @@ function downloadMarkdown(markdown: string, filename: string): void {
 	setTimeout(() => URL.revokeObjectURL(url), 0);
 }
 
+function blobToDataUrl(blob: Blob): Promise<string> {
+	return new Promise((resolve, reject) => {
+		const reader = new FileReader();
+		reader.onload = () => resolve(String(reader.result));
+		reader.onerror = () => reject(reader.error);
+		reader.readAsDataURL(blob);
+	});
+}
+
+async function mediaImageDataUrl(sessionKey: string, filename: string): Promise<string> {
+	const response = await fetch(`/api/sessions/${encodeURIComponent(sessionKey)}/media/${encodeURIComponent(filename)}`);
+	if (!response.ok) throw new Error(`Failed to load session image ${filename}`);
+	return blobToDataUrl(await response.blob());
+}
+
+/** Inline the originals that `media_image` blocks keep in the session's media folder. */
+async function inlineMediaImages(sessionKey: string, history: HistoryMessage[]): Promise<HistoryMessage[]> {
+	const resolved: HistoryMessage[] = [];
+	for (const message of history) {
+		if (!Array.isArray(message.content)) {
+			resolved.push(message);
+			continue;
+		}
+		const content: unknown[] = [];
+		for (const block of message.content as unknown[]) {
+			const typedBlock = block as ContentBlock;
+			if (typedBlock?.type === "media_image" && typeof typedBlock.filename === "string") {
+				const url = await mediaImageDataUrl(sessionKey, typedBlock.filename);
+				content.push({ type: "image_url", image_url: { url } });
+			} else {
+				content.push(block);
+			}
+		}
+		resolved.push({ ...message, content } as HistoryMessage);
+	}
+	return resolved;
+}
+
 export async function saveSessionAsMarkdown(sessionKey: string, title: string): Promise<void> {
-	const history = await fetchCompleteSessionHistory(sessionKey);
+	const history = await inlineMediaImages(sessionKey, await fetchCompleteSessionHistory(sessionKey));
 	downloadMarkdown(sessionHistoryToMarkdown(title, history), sessionMarkdownFilename(title));
 }

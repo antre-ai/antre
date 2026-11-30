@@ -1343,4 +1343,27 @@ mod tests {
         let meta = extract_tool_call_metadata(&tc).expect("should extract");
         assert_eq!(meta["thought_signature"], "sig_google");
     }
+
+    #[test]
+    fn values_to_chat_messages_names_an_unresolved_media_image() {
+        let values = vec![serde_json::json!({
+            "role": "user",
+            "content": [
+                {"type": "text", "text": "look"},
+                {"type": "media_image", "filename": "image-1.jpg", "media_type": "image/jpeg"},
+            ],
+        })];
+        let msgs = values_to_chat_messages(&values);
+        let ChatMessage::User {
+            content: UserContent::Multimodal(parts),
+            ..
+        } = &msgs[0]
+        else {
+            panic!("expected multimodal user message, got {:?}", msgs[0]);
+        };
+        assert!(matches!(
+            &parts[1],
+            ContentPart::Text(text) if text.contains("image-1.jpg")
+        ));
+    }
 }

@@ -187,6 +187,12 @@ fn values_to_chat_messages_inner(
                                         data: image.data,
                                     })
                                 },
+                                // The chat resolves these into inline copies;
+                                // one left here has no file to read.
+                                "media_image" => Some(ContentPart::Text(format!(
+                                    "[Image {} could not be sent to the model]",
+                                    block["filename"].as_str().unwrap_or("file")
+                                ))),
                                 _ => None,
                             }
                         })

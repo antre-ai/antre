@@ -378,12 +378,6 @@ async fn resolve_discord_inbound_media(
                 let hint =
                     image_media_type_fallback(media.content_type.as_deref(), &media.filename);
                 let image = antre_media::image_ops::inbound_image(image_data, &hint);
-                if !image.original_kept {
-                    info!(
-                        account_id,
-                        "discord image too large to keep inline, stored a reduced copy"
-                    );
-                }
                 let attachment = ChannelAttachment {
                     media_type: image.media_type,
                     data: image.data,

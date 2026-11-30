@@ -112,12 +112,28 @@ fn parse_message_content(params: &Value) -> Result<(String, MessageContent), Ser
                             url: block.get("image_url")?.get("url")?.as_str()?.to_string(),
                         },
                     }),
+                    "media_image" => parse_media_image(block).map(ContentBlock::MediaImage),
                     _ => None,
                 })
                 .collect()
         })
         .unwrap_or_default();
     Ok((text, MessageContent::Multimodal(blocks)))
+}
+
+/// A `media_image` block names a file of the session's own media folder: one
+/// path component, and an image type.
+fn parse_media_image(block: &Value) -> Option<antre_sessions::MediaImage> {
+    let image: antre_sessions::MediaImage = serde_json::from_value(block.clone()).ok()?;
+    let single_component = matches!(
+        std::path::Path::new(&image.filename)
+            .components()
+            .collect::<Vec<_>>()
+            .as_slice(),
+        [std::path::Component::Normal(_)]
+    );
+    (single_component && !image.filename.contains('\\') && image.media_type.starts_with("image/"))
+        .then_some(image)
 }
 
 pub(super) fn turn_result(output: &AssistantTurnOutput) -> Value {
@@ -133,4 +149,54 @@ pub(super) fn turn_result(output: &AssistantTurnOutput) -> Value {
         "requestCacheReadTokens": output.request_cache_read_tokens,
         "requestCacheWriteTokens": output.request_cache_write_tokens,
     })
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::expect_used)]
+mod tests {
+    use super::*;
+
+    fn media_block(filename: &str, media_type: &str) -> Value {
+        serde_json::json!({
+            "type": "media_image",
+            "filename": filename,
+            "media_type": media_type,
+            "size_bytes": 12_000_000,
+        })
+    }
+
+    #[test]
+    fn content_keeps_media_image_blocks() {
+        let params = serde_json::json!({
+            "content": [{"type": "text", "text": "look"}, media_block("image-1.jpg", "image/jpeg")],
+        });
+        let (text, content) = parse_message_content(&params).unwrap();
+        assert_eq!(text, "look");
+        let MessageContent::Multimodal(blocks) = content else {
+            panic!("expected multimodal content");
+        };
+        assert!(matches!(
+            &blocks[1],
+            ContentBlock::MediaImage(image)
+                if image.filename == "image-1.jpg" && image.size_bytes == Some(12_000_000)
+        ));
+    }
+
+    #[test]
+    fn media_image_blocks_outside_the_session_folder_are_dropped() {
+        for block in [
+            media_block("../other/secret.jpg", "image/jpeg"),
+            media_block("/etc/passwd", "image/jpeg"),
+            media_block("a\\b.jpg", "image/jpeg"),
+            media_block("", "image/jpeg"),
+            media_block("notes.pdf", "application/pdf"),
+        ] {
+            let (_, content) =
+                parse_message_content(&serde_json::json!({ "content": [block] })).unwrap();
+            let MessageContent::Multimodal(blocks) = content else {
+                panic!("expected multimodal content");
+            };
+            assert!(blocks.is_empty(), "{blocks:?}");
+        }
+    }
 }

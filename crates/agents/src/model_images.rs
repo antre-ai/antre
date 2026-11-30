@@ -201,6 +201,47 @@ impl DerivativeCache {
         derived
     }
 
+    /// The image to send for an original stored as a file, cached under `id`:
+    /// a name that never points to other bytes, such as a session media
+    /// reference. `read` loads the file only on a cache miss. `None` when the
+    /// file cannot be read or cannot be brought within `target`: a model
+    /// rejects an oversized image, so the caller sends a placeholder instead.
+    #[must_use]
+    pub fn image_for_file(
+        &self,
+        id: &str,
+        media_type: &str,
+        target: Target,
+        read: impl FnOnce() -> Option<Vec<u8>>,
+    ) -> Option<ModelImage> {
+        let key: Key = (
+            Sha256::digest(format!("file:{id}").as_bytes()).into(),
+            target,
+        );
+        let cached = self.lock().get(&key);
+        #[cfg(feature = "metrics")]
+        counter!(
+            media_metrics::IMAGE_CACHE_LOOKUPS_TOTAL,
+            labels::STATUS => if cached.is_some() { "hit" } else { "miss" }
+        )
+        .increment(1);
+        if let Some(Derived::Copy(image)) = cached {
+            return Some((*image).clone());
+        }
+        let bytes = read()?;
+        match derive_bytes(&bytes, target) {
+            Derived::Copy(image) => {
+                self.lock()
+                    .insert(key, Derived::Copy(Arc::clone(&image)), self.budget);
+                Some((*image).clone())
+            },
+            Derived::Original => (bytes.len() <= target.max_bytes).then(|| ModelImage {
+                media_type: media_type.to_string(),
+                data: STANDARD.encode(&bytes),
+            }),
+        }
+    }
+
     #[cfg(test)]
     fn len(&self) -> usize {
         self.lock().entries.len()
@@ -223,6 +264,17 @@ pub fn model_image(media_type: &str, data: &str) -> ModelImage {
     DerivativeCache::global().image_for(media_type, data, MODEL_TARGET)
 }
 
+/// [`DerivativeCache::image_for_file`] from the global cache, for model
+/// requests. Blocking: it may read and decode the file.
+#[must_use]
+pub fn model_image_for_file(
+    id: &str,
+    media_type: &str,
+    read: impl FnOnce() -> Option<Vec<u8>>,
+) -> Option<ModelImage> {
+    DerivativeCache::global().image_for_file(id, media_type, MODEL_TARGET, read)
+}
+
 /// Derive the model copies of `images` (base64 payloads) on the blocking pool,
 /// so the request builders that run later on the async runtime only hit the
 /// cache.
@@ -243,7 +295,11 @@ fn derive(b64: &str, target: Target) -> Derived {
     let Ok(bytes) = STANDARD.decode(b64) else {
         return Derived::Original;
     };
-    let Some((width, height)) = dimensions(&bytes) else {
+    derive_bytes(&bytes, target)
+}
+
+fn derive_bytes(bytes: &[u8], target: Target) -> Derived {
+    let Some((width, height)) = dimensions(bytes) else {
         return Derived::Original;
     };
     let too_large = width.max(height) > target.max_edge;
@@ -252,7 +308,7 @@ fn derive(b64: &str, target: Target) -> Derived {
     }
     #[cfg(feature = "metrics")]
     let started = std::time::Instant::now();
-    let Some(decoded) = decode_with_limits(&bytes, MAX_DECODE_EDGE) else {
+    let Some(decoded) = decode_with_limits(bytes, MAX_DECODE_EDGE) else {
         return Derived::Original;
     };
     let resized = if too_large {

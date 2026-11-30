@@ -10,14 +10,34 @@ full-size phone photo can fill the whole context window.
 | Source | Stored in the session |
 |---|---|
 | Web chat upload or paste | The original (images over 5 MB are attached as files) |
-| Telegram, WhatsApp, Discord, Signal photo | The original, up to 10 MB |
-| Telegram image sent as a file | The original, up to 10 MB |
+| Telegram, WhatsApp, Discord, Signal photo | The original, whatever its size |
+| Telegram image sent as a file | The original, whatever its size |
 | Browser and tool screenshots | The original, in the session media folder |
 
-An inbound channel image over 10 MB is replaced in the conversation by a
-reduced copy, because the history keeps images inline. WhatsApp and Telegram
-also save the received file in the session media folder, so the original stays
-available there.
+Channel images are only limited by what each platform lets a bot download (20
+MB on Telegram and Signal, 25 MB on Discord).
+
+### Large images are files, not inline data
+
+The session history (`history.jsonl`) stores an image up to 10 MB inline, as
+base64 in the message. A larger original is saved in the session media folder
+and the message only references it:
+
+```json
+{"type": "media_image", "filename": "image-3f2a….jpg", "media_type": "image/jpeg", "size_bytes": 14680064}
+```
+
+The chat shows that file, a Markdown export embeds it like an inline image, and
+a model gets a resized copy of it (see below). If the channel already saved the
+same file in the session media folder (WhatsApp saves every photo for local
+tools), the message points to that file instead of writing a second one.
+
+Forking a session copies these files into the new session's media folder, so
+the fork keeps its images when the original session is deleted.
+
+Existing sessions are not migrated: messages saved before this change keep
+their inline images, including the reduced copies stored for images over
+10 MB.
 
 ## What a model receives
 
@@ -33,13 +53,17 @@ example HEIC), the original is sent: an oversized image is better than a
 missing one.
 
 The same rule applies to images in the current message, in earlier messages of
-the session, and in tool results.
+the session, and in tool results. For an image kept as a file, the copy is made
+from the file; if the file is missing or cannot be reduced within both limits
+(for example a HEIC photo over 5 MB), the model gets a short text note naming
+the image instead.
 
 ## Resized copies are cached, not stored
 
 The resized copy is computed when it is first needed and kept in a memory
-cache. The cache is keyed by a SHA-256 hash of the original and the target
-size, holds up to 64 MB of copies, and drops the least recently used ones
+cache. The cache is keyed by a SHA-256 hash of the original (of the file's
+session media reference for an image kept as a file, so it is read only on a
+cache miss) and the target size, holds up to 64 MB of copies, and drops the least recently used ones
 first. After a restart, each image is resized again the first time it is sent.
 
 We chose this over storing one resized copy next to each original:

@@ -9,6 +9,7 @@ mod channel_reply_delivery;
 mod channels;
 mod compaction;
 mod compaction_run;
+mod media_images;
 mod memory_tools;
 mod message;
 mod message_lifecycle;

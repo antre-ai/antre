@@ -204,3 +204,59 @@ async fn prepare_fills_the_global_cache() {
     let key: Key = (Sha256::digest(original.as_bytes()).into(), MODEL_TARGET);
     assert!(DerivativeCache::global().lock().get(&key).is_some());
 }
+
+#[test]
+fn file_images_are_read_once_and_cached_by_id() {
+    let cache = cache();
+    let bytes = STANDARD.decode(noisy_png(2400, 1800, 7)).unwrap();
+    let reads = std::cell::Cell::new(0);
+    let read = || {
+        reads.set(reads.get() + 1);
+        Some(bytes.clone())
+    };
+
+    let first = cache
+        .image_for_file("media/s/photo.png", "image/png", MODEL_TARGET, read)
+        .unwrap();
+    let second = cache
+        .image_for_file("media/s/photo.png", "image/png", MODEL_TARGET, || {
+            reads.set(reads.get() + 1);
+            None
+        })
+        .unwrap();
+
+    assert_eq!(reads.get(), 1);
+    assert_eq!(first, second);
+    assert_eq!(first.media_type, "image/jpeg");
+    assert_eq!(dims(&first.data), (MAX_IMAGE_EDGE, 1176));
+}
+
+#[test]
+fn a_small_file_image_is_sent_as_it_is() {
+    let bytes = STANDARD.decode(noisy_png(300, 200, 8)).unwrap();
+    let image = cache()
+        .image_for_file("media/s/small.png", "image/png", MODEL_TARGET, || {
+            Some(bytes.clone())
+        })
+        .unwrap();
+    assert_eq!(image.media_type, "image/png");
+    assert_eq!(STANDARD.decode(image.data).unwrap(), bytes);
+}
+
+#[test]
+fn an_unreadable_or_unshrinkable_file_image_has_no_model_copy() {
+    let cache = cache();
+    assert!(
+        cache
+            .image_for_file("media/s/gone.png", "image/png", MODEL_TARGET, || None)
+            .is_none()
+    );
+    let undecodable = vec![0u8; MAX_IMAGE_BYTES + 1];
+    assert!(
+        cache
+            .image_for_file("media/s/photo.heic", "image/heic", MODEL_TARGET, || {
+                Some(undecodable)
+            })
+            .is_none()
+    );
+}

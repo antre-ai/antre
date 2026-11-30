@@ -21,7 +21,7 @@ pub use antre_protocol::message;
 pub use {
     error::{Error, Result},
     key::SessionKey,
-    message::{ContentBlock, MessageContent, PersistedMessage, UserDocument},
+    message::{ContentBlock, MediaImage, MessageContent, PersistedMessage, UserDocument},
     store::SearchResult,
 };
 

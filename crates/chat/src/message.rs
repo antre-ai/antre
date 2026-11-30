@@ -73,7 +73,7 @@ pub(crate) async fn prepare_message_images(content: &MessageContent) {
         .iter()
         .filter_map(|block| match block {
             ContentBlock::ImageUrl { image_url } => parse_data_uri(&image_url.url),
-            ContentBlock::Text { .. } => None,
+            ContentBlock::Text { .. } | ContentBlock::MediaImage(_) => None,
         })
         .map(|(_, data)| data.to_string())
         .collect();
@@ -105,6 +105,11 @@ pub(crate) fn to_user_content(mc: &MessageContent, documents: &[UserDocument]) -
                 .iter()
                 .filter_map(|block| match block {
                     ContentBlock::Text { text } => Some(ContentPart::Text(text.clone())),
+                    // Resolved by `media_images::resolve_content` before this.
+                    ContentBlock::MediaImage(image) => Some(ContentPart::Text(format!(
+                        "[Image {} could not be sent to the model]",
+                        image.filename
+                    ))),
                     ContentBlock::ImageUrl { image_url } => match parse_data_uri(&image_url.url) {
                         Some((media_type, data)) => {
                             debug!(

@@ -2,7 +2,13 @@ use std::sync::Arc;
 
 use tracing::{debug, error, warn};
 
-use antre_channels::{ChannelAttachment, ChannelMessageMeta, ChannelReplyTarget};
+use {
+    antre_channels::{
+        ChannelAttachment, ChannelDocumentFile, ChannelMessageMeta, ChannelReplyTarget,
+    },
+    antre_media::image_ops::MAX_INLINE_IMAGE_BYTES,
+    antre_sessions::{ContentBlock, MediaImage, store::SessionStore},
+};
 
 use crate::{
     broadcast::{BroadcastOpts, broadcast},
@@ -14,6 +20,75 @@ use super::super::{
     resolve_channel_agent_id, resolve_channel_session, resolve_sender_role,
     start_channel_typing_loop,
 };
+
+/// The message part for an inbound image. Up to [`MAX_INLINE_IMAGE_BYTES`]
+/// it is inlined in the history; a larger original is kept as a file in the
+/// session's media folder and referenced, so it is never reduced.
+async fn image_content_part(
+    store: Option<&SessionStore>,
+    session_key: &str,
+    attachment: &ChannelAttachment,
+    documents: &[ChannelDocumentFile],
+) -> serde_json::Value {
+    if attachment.data.len() > MAX_INLINE_IMAGE_BYTES
+        && let Some(store) = store
+    {
+        match media_file_for(store, session_key, attachment, documents).await {
+            Ok(filename) => {
+                let image = MediaImage {
+                    filename,
+                    media_type: attachment.media_type.clone(),
+                    size_bytes: u64::try_from(attachment.data.len()).ok(),
+                };
+                return serde_json::to_value(ContentBlock::MediaImage(image)).unwrap_or_default();
+            },
+            // Inline is heavy for the history, but keeps the original.
+            Err(error) => warn!(
+                session_key,
+                %error,
+                "could not save a large channel image to session media, storing it inline"
+            ),
+        }
+    }
+    let data = base64::Engine::encode(&base64::engine::general_purpose::STANDARD, &attachment.data);
+    serde_json::json!({
+        "type": "image_url",
+        "image_url": { "url": format!("data:{};base64,{data}", attachment.media_type) },
+    })
+}
+
+/// The session media file holding `attachment`: the inbound document the
+/// channel already saved with the same bytes (WhatsApp saves every photo), or
+/// a new file.
+async fn media_file_for(
+    store: &SessionStore,
+    session_key: &str,
+    attachment: &ChannelAttachment,
+    documents: &[ChannelDocumentFile],
+) -> antre_sessions::Result<String> {
+    let size = u64::try_from(attachment.data.len()).ok();
+    for document in documents
+        .iter()
+        .filter(|document| document.size_bytes == size)
+    {
+        if store
+            .read_media(session_key, &document.stored_filename)
+            .await
+            .is_ok_and(|saved| saved == attachment.data)
+        {
+            return Ok(document.stored_filename.clone());
+        }
+    }
+    let filename = format!(
+        "image-{}.{}",
+        uuid::Uuid::new_v4().simple(),
+        antre_media::mime::extension_for_mime(&attachment.media_type)
+    );
+    store
+        .save_media(session_key, &filename, &attachment.data)
+        .await?;
+    Ok(filename)
+}
 
 pub(in crate::channel_events) async fn dispatch_to_chat_with_attachments(
     state: &Arc<tokio::sync::OnceCell<Arc<GatewayState>>>,
@@ -54,17 +129,16 @@ pub(in crate::channel_events) async fn dispatch_to_chat_with_attachments(
         }));
     }
 
-    // Add image parts
     for attachment in &attachments {
-        let base64_data =
-            base64::Engine::encode(&base64::engine::general_purpose::STANDARD, &attachment.data);
-        let data_uri = format!("data:{};base64,{}", attachment.media_type, base64_data);
-        content_parts.push(serde_json::json!({
-            "type": "image_url",
-            "image_url": {
-                "url": data_uri,
-            },
-        }));
+        content_parts.push(
+            image_content_part(
+                state.services.session_store.as_deref(),
+                &session_key,
+                attachment,
+                meta.documents.as_deref().unwrap_or_default(),
+            )
+            .await,
+        );
     }
 
     debug!(
@@ -243,3 +317,7 @@ pub(in crate::channel_events) async fn dispatch_to_chat_with_attachments(
         }
     }
 }
+
+#[cfg(test)]
+#[path = "attachments_tests.rs"]
+mod tests;

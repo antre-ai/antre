@@ -21,9 +21,9 @@ pub const MAX_FILE_SIZE_BYTES: usize = 5 * 1024 * 1024;
 /// JPEG quality for resized images (0-100).
 pub const DEFAULT_JPEG_QUALITY: u8 = 85;
 
-/// Largest inbound image kept as received. Session history stores images
-/// inline, so bigger ones are replaced by an [`optimize_for_llm`] copy.
-pub const MAX_ORIGINAL_IMAGE_BYTES: usize = 10 * 1024 * 1024;
+/// Largest image stored inline in the session history. Bigger originals are
+/// kept as files in the session's media folder instead.
+pub const MAX_INLINE_IMAGE_BYTES: usize = 10 * 1024 * 1024;
 
 /// Decoding limits for untrusted images: a small file declaring huge
 /// dimensions must not make the decoder allocate gigabytes.
@@ -223,31 +223,15 @@ pub fn optimize_for_llm(data: &[u8], max_dimension: Option<u32>) -> Result<Optim
 pub struct InboundImage {
     pub data: Vec<u8>,
     pub media_type: String,
-    /// `false` when the original was over [`MAX_ORIGINAL_IMAGE_BYTES`] and was
-    /// replaced by a reduced copy.
-    pub original_kept: bool,
 }
 
 /// Prepare an inbound image for the session: the original as received, so
-/// the UI, exports and downloads show it. Model requests derive their own
-/// smaller copy from it.
+/// the UI, exports and downloads show it, with its media type sniffed from
+/// the data. Model requests derive their own smaller copy from it.
 #[must_use]
 pub fn inbound_image(data: Vec<u8>, media_type_hint: &str) -> InboundImage {
-    if data.len() > MAX_ORIGINAL_IMAGE_BYTES
-        && let Ok(optimized) = optimize_for_llm(&data, None)
-    {
-        return InboundImage {
-            data: optimized.data,
-            media_type: optimized.media_type,
-            original_kept: false,
-        };
-    }
     let media_type = crate::mime::detect_mime(&data, Some(media_type_hint));
-    InboundImage {
-        data,
-        media_type,
-        original_kept: true,
-    }
+    InboundImage { data, media_type }
 }
 
 /// Resize image to fit within max dimension, preserving aspect ratio.
@@ -400,34 +384,20 @@ mod tests {
     }
 
     #[test]
-    fn inbound_image_keeps_a_large_photo_as_received() {
-        let png = noisy_png(1600, 1200);
-        assert!(png.len() <= MAX_ORIGINAL_IMAGE_BYTES);
-        let image = inbound_image(png.clone(), "image/jpeg");
-        assert!(image.original_kept);
-        assert_eq!(image.data, png);
-        // The sniffed type wins over a wrong platform hint.
-        assert_eq!(image.media_type, "image/png");
-        let meta = get_image_metadata(&image.data).unwrap();
-        assert_eq!((meta.width, meta.height), (1600, 1200));
-    }
-
-    #[test]
-    fn inbound_image_reduces_only_images_over_the_inline_limit() {
-        let png = noisy_png(3000, 2400);
-        assert!(
-            png.len() > MAX_ORIGINAL_IMAGE_BYTES,
-            "fixture must exceed the limit"
-        );
-        let image = inbound_image(png, "image/png");
-        assert!(!image.original_kept);
-        assert!(image.data.len() <= MAX_ORIGINAL_IMAGE_BYTES);
+    fn inbound_image_keeps_the_original_whatever_its_size() {
+        for (width, height) in [(1600, 1200), (3000, 2400)] {
+            let png = noisy_png(width, height);
+            let image = inbound_image(png.clone(), "image/jpeg");
+            assert_eq!(image.data, png);
+            // The sniffed type wins over a wrong platform hint.
+            assert_eq!(image.media_type, "image/png");
+        }
+        assert!(noisy_png(3000, 2400).len() > MAX_INLINE_IMAGE_BYTES);
     }
 
     #[test]
     fn inbound_image_keeps_undecodable_data_with_its_hint() {
         let image = inbound_image(vec![1, 2, 3], "image/heic");
-        assert!(image.original_kept);
         assert_eq!(image.data, vec![1, 2, 3]);
         assert_eq!(image.media_type, "image/heic");
     }

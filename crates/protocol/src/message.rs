@@ -153,8 +153,25 @@ pub enum MessageContent {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum ContentBlock {
-    Text { text: String },
-    ImageUrl { image_url: ImageUrl },
+    Text {
+        text: String,
+    },
+    ImageUrl {
+        image_url: ImageUrl,
+    },
+    /// An image kept as a file in the session's media folder, for originals
+    /// too large to inline in the history (see `docs/src/images.md`).
+    MediaImage(MediaImage),
+}
+
+/// An image stored in the session's media folder.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MediaImage {
+    /// File name inside the session's media folder.
+    pub filename: String,
+    pub media_type: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub size_bytes: Option<u64>,
 }
 
 /// Image URL data (for multimodal content).
@@ -466,6 +483,34 @@ mod tests {
         assert_eq!(json["content"], "hello");
         assert_eq!(json["created_at"], 12345);
         assert!(json.get("channel").is_none());
+    }
+
+    #[test]
+    fn media_image_block_round_trips() {
+        let block = ContentBlock::MediaImage(MediaImage {
+            filename: "image-1.jpg".into(),
+            media_type: "image/jpeg".into(),
+            size_bytes: Some(12_000_000),
+        });
+        let json = serde_json::to_value(&block).unwrap();
+        assert_eq!(
+            json,
+            serde_json::json!({
+                "type": "media_image",
+                "filename": "image-1.jpg",
+                "media_type": "image/jpeg",
+                "size_bytes": 12_000_000,
+            })
+        );
+        let parsed: MessageContent =
+            serde_json::from_value(serde_json::json!([{"type": "text", "text": "hi"}, json]))
+                .unwrap();
+        let MessageContent::Multimodal(blocks) = parsed else {
+            panic!("expected multimodal content");
+        };
+        assert!(
+            matches!(&blocks[1], ContentBlock::MediaImage(image) if image.filename == "image-1.jpg")
+        );
     }
 
     #[test]

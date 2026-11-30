@@ -201,7 +201,7 @@ async fn ingest_one(
     let media_type = attachment.media_type();
     if is_llm_image(&media_type) {
         return match download(attachment, downloader, MAX_IMAGE_BYTES, account_id).await {
-            Ok(data) => Ingested::Image(prepare_image(data, media_type, account_id)),
+            Ok(data) => Ingested::Image(prepare_image(data, media_type)),
             Err(reason) => {
                 let name = attachment.display_name().unwrap_or(&media_type);
                 Ingested::Note(format!("[Image: {name} - {reason}]"))
@@ -240,14 +240,8 @@ async fn ingest_one(
     Ingested::Document { section, file }
 }
 
-fn prepare_image(data: Vec<u8>, media_type: String, account_id: &str) -> ChannelAttachment {
+fn prepare_image(data: Vec<u8>, media_type: String) -> ChannelAttachment {
     let image = antre_media::image_ops::inbound_image(data, &media_type);
-    if !image.original_kept {
-        tracing::info!(
-            account_id,
-            "Signal image too large to keep inline, stored a reduced copy"
-        );
-    }
     ChannelAttachment {
         media_type: image.media_type,
         data: image.data,

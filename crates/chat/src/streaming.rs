@@ -249,12 +249,14 @@ pub(crate) async fn run_streaming(
     )
     .unwrap_or_else(|| user_content.clone());
 
-    crate::message::prepare_history_images(history_raw).await;
+    let model_history =
+        crate::media_images::resolve_history(history_raw, session_store, session_key).await;
+    crate::message::prepare_history_images(&model_history).await;
     let mut messages: Vec<ChatMessage> = Vec::new();
     messages.push(ChatMessage::system(system_prompt));
     // Convert persisted JSON history to typed ChatMessages for the LLM provider.
     messages.extend(values_to_chat_messages_with_tool_result_limit(
-        history_raw,
+        &model_history,
         persona.config.tools.max_tool_result_bytes,
     ));
     messages.push(ChatMessage::User {

@@ -1433,6 +1433,9 @@ mod tests {
     #[path = "truncate_tests.rs"]
     mod truncate_tests;
 
+    #[path = "fork_media_tests.rs"]
+    mod fork_media_tests;
+
     #[cfg(feature = "fs-tools")]
     #[tokio::test]
     async fn delete_clears_fs_state_for_session() {

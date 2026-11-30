@@ -9,7 +9,8 @@ pub(super) fn message_content_text(content: &MessageContent) -> String {
             .iter()
             .filter_map(|block| match block {
                 antre_sessions::ContentBlock::Text { text } => Some(text.as_str()),
-                antre_sessions::ContentBlock::ImageUrl { .. } => None,
+                antre_sessions::ContentBlock::ImageUrl { .. }
+                | antre_sessions::ContentBlock::MediaImage(_) => None,
             })
             .collect::<Vec<_>>()
             .join("\n"),

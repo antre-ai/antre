@@ -1006,10 +1006,12 @@ pub(crate) async fn run_with_tools(
         .await
         .insert(run_id.to_string(), event_forwarder);
 
-    crate::message::prepare_history_images(history_raw).await;
+    let model_history =
+        crate::media_images::resolve_history(history_raw, session_store, session_key).await;
+    crate::message::prepare_history_images(&model_history).await;
     // Convert persisted JSON history to typed ChatMessages for the LLM provider.
     let chat_history = values_to_chat_messages_with_tool_result_limit(
-        history_raw,
+        &model_history,
         persona.config.tools.max_tool_result_bytes,
     );
 

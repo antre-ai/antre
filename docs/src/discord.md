@@ -325,7 +325,7 @@ mix several of them, and its text is kept alongside.
 | Type | Handling |
 |------|----------|
 | **Voice / audio** | Transcribed with the configured speech-to-text provider. Without one, the bot replies with a hint pointing to **Settings → Voice**; documents sent with the voice note are still saved and passed to the agent. |
-| **Image** | Resized for the model and sent as a multimodal attachment. |
+| **Image** | Kept as received in the conversation, resized only for the model ([Images](images.md)). |
 | **Document** (PDF, text, Office files, archives, video, anything else) | Downloaded, saved in the session media directory and passed to the agent with its filename, MIME type and local path, so tools can open it. |
 
 The type Discord reports wins over the file extension: a `.webm` reported as

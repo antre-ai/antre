@@ -32,6 +32,37 @@ fn user_message_text(message: &Value) -> (String, bool) {
     }
 }
 
+/// Files that the `media_image` blocks of `messages` point to.
+fn media_image_filenames(messages: &[Value]) -> Vec<&str> {
+    messages
+        .iter()
+        .filter(|message| message.get("role").and_then(Value::as_str) == Some("user"))
+        .filter_map(|message| message.get("content").and_then(Value::as_array))
+        .flatten()
+        .filter(|block| block.get("type").and_then(Value::as_str) == Some("media_image"))
+        .filter_map(|block| block.get("filename").and_then(Value::as_str))
+        .collect()
+}
+
+/// A fork references its images by file name in its own media folder, so it
+/// gets a copy of each original.
+pub(crate) async fn copy_media_images(
+    store: &SessionStore,
+    from: &str,
+    to: &str,
+    messages: &[Value],
+) {
+    for filename in media_image_filenames(messages) {
+        let copied = match store.read_media(from, filename).await {
+            Ok(bytes) => store.save_media(to, filename, &bytes).await.map(|_| ()),
+            Err(error) => Err(error),
+        };
+        if let Err(error) = copied {
+            tracing::warn!(from, to, filename, %error, "could not copy a session image to the fork");
+        }
+    }
+}
+
 /// Every user message with the run ids seen from it up to the next one.
 pub(crate) fn rewind_points(messages: &[Value]) -> Vec<RewindPoint> {
     let mut points: Vec<RewindPoint> = Vec::new();
@@ -231,6 +262,7 @@ impl LiveSessionService {
         let new_key = format!("session:{}", uuid::Uuid::new_v4());
         let forked_messages: Vec<Value> = messages[..fork_point].to_vec();
 
+        copy_media_images(&self.store, parent_key, &new_key, &forked_messages).await;
         self.store
             .replace_history(&new_key, forked_messages)
             .await

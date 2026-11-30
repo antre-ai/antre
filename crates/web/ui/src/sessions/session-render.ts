@@ -159,15 +159,25 @@ interface ChatContextPayload {
 
 // ── History → transcript items ───────────────────────────────
 
+interface HistoryContentBlock {
+	type?: string;
+	text?: string;
+	image_url?: { url?: string };
+	filename?: string;
+}
+
 /** Extract text and images from a multimodal content array. */
-function parseMultimodalContent(blocks: unknown[]): { text: string; images: ImageRef[] } {
+function parseMultimodalContent(blocks: unknown[], sessionKey: string): { text: string; images: ImageRef[] } {
 	let text = "";
 	const images: ImageRef[] = [];
-	for (const block of blocks as Array<{ type?: string; text?: string; image_url?: { url?: string } }>) {
+	for (const block of blocks as HistoryContentBlock[]) {
 		if (block.type === "text") {
 			text = block.text || "";
 		} else if (block.type === "image_url" && block.image_url?.url) {
 			images.push({ dataUrl: block.image_url.url, name: "image" });
+		} else if (block.type === "media_image" && block.filename) {
+			// Originals too large to inline live in the session's media folder.
+			images.push({ dataUrl: historyMediaSrc(sessionKey, block.filename), name: block.filename });
 		}
 	}
 	return { text, images };
@@ -188,7 +198,7 @@ function userItemFromHistory(msg: UserMsg, sessionKey: string, position: number)
 	let text = "";
 	let images: ImageRef[] = [];
 	if (Array.isArray(msg.content)) {
-		const parsed = parseMultimodalContent(msg.content);
+		const parsed = parseMultimodalContent(msg.content, sessionKey);
 		text = parsed.text;
 		images = parsed.images;
 	} else {
