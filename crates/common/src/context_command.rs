@@ -144,6 +144,16 @@ async fn run_capped(mut cmd: Command) -> Option<String> {
 mod tests {
     use super::*;
 
+    /// The host shell is PowerShell on Windows, where `cat` is `Get-Content`
+    /// (which ends its output with CRLF) and there is no `yes` or `head`.
+    fn host_command(posix: &'static str, powershell: &'static str) -> &'static str {
+        if cfg!(windows) {
+            powershell
+        } else {
+            posix
+        }
+    }
+
     #[tokio::test]
     async fn empty_context_command_is_none() {
         assert_eq!(run_context_command(Some("   "), None).await, None);
@@ -167,18 +177,30 @@ mod tests {
     async fn working_dir_is_respected() {
         let dir = tempfile::tempdir().expect("temp dir");
         std::fs::write(dir.path().join("ctx.txt"), "from-working-dir").expect("write file");
-        let output = run_context_command(Some("cat ctx.txt"), Some(dir.path()))
-            .await
-            .expect("context output");
+        let output = run_context_command(
+            Some(host_command(
+                "cat ctx.txt",
+                "[Console]::Out.Write((Get-Content -Raw ctx.txt))",
+            )),
+            Some(dir.path()),
+        )
+        .await
+        .expect("context output");
         assert_eq!(output, "from-working-dir");
     }
 
     #[tokio::test]
     async fn large_output_is_truncated() {
         // Emit far more than the cap; output must be truncated, not unbounded.
-        let output = run_context_command(Some("yes aaaaaaaaaa | head -c 200000"), None)
-            .await
-            .expect("context output");
+        let output = run_context_command(
+            Some(host_command(
+                "yes aaaaaaaaaa | head -c 200000",
+                "[Console]::Out.Write('a' * 200000)",
+            )),
+            None,
+        )
+        .await
+        .expect("context output");
         assert_eq!(output.len(), CONTEXT_COMMAND_MAX_BYTES);
     }
 }
