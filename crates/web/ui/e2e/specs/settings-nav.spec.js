@@ -670,6 +670,7 @@ test.describe("Settings navigation", () => {
 			"Webhooks",
 			"Heartbeat",
 			"Authentication",
+			"Devices",
 			...presentOptionalItems(["Encryption", "SSH"]),
 			"Remote Access",
 			"Network Audit",
