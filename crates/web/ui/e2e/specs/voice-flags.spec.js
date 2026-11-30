@@ -6,29 +6,25 @@ const { navigateAndWait, sendRpcFromPage, waitForWsConnected, watchPageErrors } 
 // ── Gon override helpers ─────────────────────────────────────────────────────
 
 /**
- * Patch gon data across the HTML payload, /api/gon, and /api/bootstrap
+ * Patch gon data across the page's inline gon, /api/gon, and /api/bootstrap
  * so that voice feature flags reflect the given values for the whole test.
  */
 async function mockVoiceFlags(page, { sttEnabled = true, ttsEnabled = true } = {}) {
-	await page.route("**/{chats,settings,onboarding}{,/**}", async (route) => {
-		var response = await route.fetch();
-		var contentType = response.headers()["content-type"] || "";
-		if (!contentType.includes("text/html")) return route.fulfill({ response });
-		var html = await response.text();
-		html = html.replace(/window\.__ANTRE__=({.*?});<\/script>/s, (_match, rawGon) => {
-			var gon = JSON.parse(rawGon);
-			gon.stt_enabled = sttEnabled;
-			gon.tts_enabled = ttsEnabled;
-			return `window.__ANTRE__=${JSON.stringify(gon)};</script>`;
-		});
-		var headers = response.headers();
-		delete headers["content-length"];
-		return route.fulfill({
-			response,
-			body: html,
-			headers: { ...headers, "content-type": contentType },
-		});
-	});
+	// Patch the inline gon assignment rather than fulfilling the document: Chromium's
+	// local network access checks block the page's loopback WebSocket otherwise.
+	await page.addInitScript(
+		(flags) => {
+			var gon;
+			Object.defineProperty(window, "__ANTRE__", {
+				configurable: true,
+				get: () => gon,
+				set: (value) => {
+					gon = value && { ...value, stt_enabled: flags.sttEnabled, tts_enabled: flags.ttsEnabled };
+				},
+			});
+		},
+		{ sttEnabled, ttsEnabled },
+	);
 
 	await page.route("**/api/gon*", async (route) => {
 		var response = await route.fetch();
