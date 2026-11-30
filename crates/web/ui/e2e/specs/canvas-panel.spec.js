@@ -214,6 +214,15 @@ test.describe("Design canvas pane", () => {
 		await page.keyboard.press("Escape");
 		await expect(page.getByRole("button", { name: "Full screen", exact: true })).toBeVisible();
 
+		const exportBox = await page.getByRole("button", { name: "Export", exact: true }).boundingBox();
+		const publishBox = await page.getByRole("button", { name: "Publish", exact: true }).boundingBox();
+		const overlaps =
+			exportBox.x < publishBox.x + publishBox.width &&
+			publishBox.x < exportBox.x + exportBox.width &&
+			exportBox.y < publishBox.y + publishBox.height &&
+			publishBox.y < exportBox.y + exportBox.height;
+		expect(overlaps).toBe(false);
+
 		await page.getByRole("button", { name: "Export", exact: true }).click();
 		const downloadPromise = page.waitForEvent("download");
 		await page.getByRole("menuitem", { name: "HTML (single file)", exact: true }).click();

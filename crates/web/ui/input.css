@@ -754,7 +754,8 @@
   .sidebar-account-btn:focus-visible {
     background: var(--raised-2);
   }
-  .menu-trigger-btn {
+  /* Labelled `.an-btn` triggers size themselves; this is the bare "…" icon. */
+  .menu-trigger-btn:not(.an-btn) {
     display: inline-flex;
     align-items: center;
     justify-content: center;
