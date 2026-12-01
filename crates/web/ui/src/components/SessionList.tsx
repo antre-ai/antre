@@ -20,6 +20,7 @@ import {
 import { currentPrefix, navigate, sessionPath } from "../router";
 import { switchSession } from "../sessions";
 import { pendingDeleteKeys, pinnedSessionKeys, renameSession, renamingSessionKey } from "../sessions/session-actions";
+import { sessionDisplayName } from "../sessions/session-label";
 import { sessionMenu } from "../sessions/session-menu";
 import { sessionHasPendingApproval } from "../stores/approval-store";
 import {
@@ -366,7 +367,7 @@ function SessionItem({
 					{renaming ? (
 						<SessionRenameInput session={session} />
 					) : (
-						<span data-label-text>{session.label || session.key}</span>
+						<span data-label-text>{sessionDisplayName(session)}</span>
 					)}
 					{showAgentBadge && (
 						<span
@@ -388,7 +389,7 @@ function SessionItem({
 					)}
 					<MenuButton
 						className="session-menu-btn"
-						label={chatT("a11y.actionsFor", { name: session.label || session.key })}
+						label={chatT("a11y.actionsFor", { name: sessionDisplayName(session) })}
 						getMenu={() => sessionMenu(session)}
 					/>
 				</div>

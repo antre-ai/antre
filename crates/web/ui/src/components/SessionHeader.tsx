@@ -22,6 +22,7 @@ import {
 	setSessionReplying,
 	switchSession,
 } from "../sessions";
+import { sessionDisplayName } from "../sessions/session-label";
 import { saveSessionAsMarkdown } from "../sessions/session-markdown";
 import { sessionStore } from "../stores/session-store";
 import { ComboSelect, confirmDialog, shareLinkDialog, shareVisibilityDialog, showToast } from "../ui";
@@ -177,7 +178,7 @@ export function SessionHeader({
 	const [switchingNode, setSwitchingNode] = useState(false);
 	const inputRef = useRef<HTMLInputElement>(null);
 
-	const fullName = session ? session.label || session.key : currentKey;
+	const fullName = session ? sessionDisplayName(session) : currentKey;
 	const displayName = nameOwnLine ? fullName : fullName.length > 20 ? `${fullName.slice(0, 20)}\u2026` : fullName;
 	const replying = session?.replying.value;
 	const activeRunId = session?.activeRunId.value || null;

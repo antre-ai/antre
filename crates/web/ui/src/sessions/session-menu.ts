@@ -15,6 +15,7 @@ import {
 	shareSession,
 	togglePinned,
 } from "./session-actions";
+import { sessionDisplayName } from "./session-label";
 
 function projectMenu(session: Session, anchor: { x: number; y: number }): void {
 	const items: MenuItem[] = projectStore.projects.value.map((project) => ({
@@ -37,7 +38,7 @@ export function sessionMenu(session: Session): MenuSpec {
 	const pinned = pinnedSessionKeys.value.has(session.key);
 	const isCron = session.key.startsWith("cron:");
 	return {
-		label: session.label || session.key,
+		label: sessionDisplayName(session),
 		items: [
 			{
 				id: "rename",
