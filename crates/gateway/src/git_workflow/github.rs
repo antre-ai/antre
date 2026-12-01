@@ -41,6 +41,18 @@ pub struct PullRequest {
     pub state: PrState,
     pub base: String,
     pub head_sha: String,
+    /// GitHub found merge conflicts with the base branch. Only a single
+    /// pull request read reports it; listings leave it false.
+    pub conflicted: bool,
+}
+
+/// GitHub's `mergeable_state`; only `dirty` (conflicts) matters here.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum MergeableState {
+    Dirty,
+    #[serde(other)]
+    Other,
 }
 
 #[derive(Debug, Deserialize)]
@@ -68,6 +80,8 @@ struct ApiPull {
     merged_at: Option<String>,
     base: ApiRef,
     head: ApiRef,
+    #[serde(default)]
+    mergeable_state: Option<MergeableState>,
 }
 
 impl From<ApiPull> for PullRequest {
@@ -85,6 +99,7 @@ impl From<ApiPull> for PullRequest {
             state,
             base: pull.base.name,
             head_sha: pull.head.sha,
+            conflicted: pull.mergeable_state == Some(MergeableState::Dirty),
         }
     }
 }
@@ -245,7 +260,7 @@ impl GithubClient {
         })
     }
 
-    fn request(&self, method: reqwest::Method, path: &str) -> reqwest::RequestBuilder {
+    pub(super) fn request(&self, method: reqwest::Method, path: &str) -> reqwest::RequestBuilder {
         self.http
             .request(method, format!("{}{path}", self.api))
             .bearer_auth(self.token.expose_secret())
@@ -253,7 +268,10 @@ impl GithubClient {
             .header("X-GitHub-Api-Version", API_VERSION)
     }
 
-    async fn send<T: DeserializeOwned>(&self, request: reqwest::RequestBuilder) -> Result<T> {
+    pub(super) async fn send<T: DeserializeOwned>(
+        &self,
+        request: reqwest::RequestBuilder,
+    ) -> Result<T> {
         let response = request.send().await.context("GitHub request failed")?;
         let status = response.status();
         if !status.is_success() {
@@ -289,6 +307,17 @@ impl GithubClient {
             )
             .await?;
         Ok(pulls.into_iter().next().map(PullRequest::from))
+    }
+
+    /// One pull request, with its merge state.
+    pub async fn pull(&self, owner: &str, repo: &str, number: u64) -> Result<PullRequest> {
+        let pull: ApiPull = self
+            .send(self.request(
+                reqwest::Method::GET,
+                &format!("/repos/{owner}/{repo}/pulls/{number}"),
+            ))
+            .await?;
+        Ok(pull.into())
     }
 
     pub async fn create_pull(
@@ -358,6 +387,7 @@ mod tests {
             "merged_at": merged.then_some("2026-11-30T10:00:00Z"),
             "base": { "ref": "main", "sha": "b" },
             "head": { "ref": "antre/s1", "sha": "h" },
+            "mergeable_state": if merged { "unknown" } else { "dirty" },
         }))
         .unwrap()
         .into()
@@ -371,6 +401,8 @@ mod tests {
         assert_eq!(pull("closed", false, false).state, PrState::Closed);
         let open = pull("open", false, false);
         assert_eq!((open.base.as_str(), open.head_sha.as_str()), ("main", "h"));
+        assert!(open.conflicted);
+        assert!(!pull("closed", false, true).conflicted);
     }
 
     #[test]

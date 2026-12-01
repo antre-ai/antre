@@ -6,7 +6,7 @@
 use {
     antre_projects::{
         WorktreeManager,
-        git::{self as repo_git, DiffSide, HunkAction, PushOptions, RemoteRepo, RepoPath},
+        git::{self as repo_git, DiffSide, HunkAction, RemoteRepo, RepoPath},
     },
     secrecy::SecretString,
     serde::Deserialize,
@@ -19,15 +19,17 @@ use {
     },
     crate::git_workflow::{
         github::{GithubClient, NewPullRequest},
-        repo::{SessionRepo, session_repo},
+        repo::{SessionRepo, origin, origin_url, push_session_branch, session_repo},
         suggest::{self, DraftInput, DraftKind},
-        token,
+        token, watcher,
     },
 };
 
 /// Commit subjects shown to the model for the repository's style.
 const STYLE_SUBJECTS: usize = 15;
 const BRANCH_COMMITS: usize = 50;
+/// Latest review comments sent to the Git view.
+const SHOWN_COMMENTS: usize = 30;
 
 #[derive(Debug, Default, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
@@ -48,6 +50,7 @@ struct Params {
     draft: bool,
     delete_branch: bool,
     force: bool,
+    enabled: bool,
 }
 
 struct Call {
@@ -80,22 +83,6 @@ fn repo_paths(raw: &[String]) -> Result<Vec<RepoPath>, ErrorShape> {
     raw.iter()
         .map(|path| RepoPath::parse(path).map_err(|error| git_error(error, None)))
         .collect()
-}
-
-async fn origin_url(repo: &SessionRepo) -> Option<String> {
-    repo_git::remote_url(&repo.dir, "origin")
-        .await
-        .ok()
-        .flatten()
-}
-
-/// `origin` when it is on a forge; a local or unusual remote can still be
-/// pushed to, without a token.
-async fn origin(repo: &SessionRepo) -> Option<RemoteRepo> {
-    origin_url(repo)
-        .await
-        .as_deref()
-        .and_then(repo_git::parse_remote)
 }
 
 async fn base_branch(repo: &SessionRepo) -> String {
@@ -258,24 +245,9 @@ async fn rebase(ctx: MethodContext) -> Result<serde_json::Value, ErrorShape> {
 async fn push(ctx: MethodContext) -> Result<serde_json::Value, ErrorShape> {
     let Call { key, params } = call(&ctx).await?;
     let repo = require_repo(&ctx, &key).await?;
-    if origin_url(&repo).await.is_none() {
-        return Err(invalid("the repository has no 'origin' remote"));
-    }
-    let remote = origin(&repo).await;
-    let token = match remote.as_ref() {
-        Some(remote) => token::resolve(&ctx.state, &remote.host).await,
-        None => None,
-    };
-    let env = remote
-        .as_ref()
-        .map(|remote| token::git_auth_env(remote, token.as_ref()))
-        .unwrap_or_default();
-    let options = PushOptions {
-        force_with_lease: params.force_with_lease,
-    };
-    let branch = repo_git::push(&repo.dir, options, env)
+    let branch = push_session_branch(&ctx.state, &repo, params.force_with_lease)
         .await
-        .map_err(|error| git_error(error, token.as_ref()))?;
+        .map_err(invalid)?;
     tracing::info!(session = %key, %branch, "pushed the session branch");
     changed(&ctx, &key, "push").await;
     Ok(serde_json::json!({ "branch": branch }))
@@ -339,16 +311,36 @@ async fn pull_request(ctx: MethodContext) -> Result<serde_json::Value, ErrorShap
         .find_pull(&remote.owner, &remote.repo, &branch)
         .await
         .map_err(internal)?;
-    let checks = match pull.as_ref() {
-        Some(pull) => Some(
-            client
-                .checks(&remote.owner, &remote.repo, &pull.head_sha)
-                .await
-                .map_err(internal)?,
-        ),
-        None => None,
+    let Some(pull) = pull else {
+        return Ok(serde_json::json!({
+            "pr": null, "checks": null, "comments": [], "watch": null, "unavailable": null,
+        }));
     };
-    Ok(serde_json::json!({ "pr": pull, "checks": checks, "unavailable": null }))
+    let (checks, comments, watch) = tokio::join!(
+        client.checks(&remote.owner, &remote.repo, &pull.head_sha),
+        client.comments(&remote.owner, &remote.repo, pull.number),
+        watcher::ensure_watch(&client, &key, &remote, &pull),
+    );
+    let mut comments = comments.map_err(internal)?;
+    let keep = comments.len().saturating_sub(SHOWN_COMMENTS);
+    comments.drain(..keep);
+    Ok(serde_json::json!({
+        "pr": pull,
+        "checks": checks.map_err(internal)?,
+        "comments": comments,
+        "watch": watch.map_err(internal)?,
+        "unavailable": null,
+    }))
+}
+
+async fn set_autofix(ctx: MethodContext) -> Result<serde_json::Value, ErrorShape> {
+    let Call { key, params } = call(&ctx).await?;
+    let watch = watcher::set_autofix(&key, params.enabled)
+        .await
+        .map_err(|error| invalid(error.to_string()))?;
+    tracing::info!(session = %key, number = watch.number, enabled = params.enabled, "auto-fix toggled");
+    changed(&ctx, &key, "pullRequest").await;
+    serde_json::to_value(watch).map_err(internal)
 }
 
 async fn create_pull_request(ctx: MethodContext) -> Result<serde_json::Value, ErrorShape> {
@@ -386,6 +378,9 @@ async fn create_pull_request(ctx: MethodContext) -> Result<serde_json::Value, Er
         .await
         .map_err(internal)?;
     tracing::info!(session = %key, number = pull.number, "opened a pull request");
+    if let Err(error) = watcher::ensure_watch(&client, &key, &remote, &pull).await {
+        tracing::warn!(session = %key, %error, "could not watch the new pull request");
+    }
     changed(&ctx, &key, "pullRequest").await;
     serde_json::to_value(pull).map_err(internal)
 }
@@ -431,6 +426,7 @@ pub(super) fn register(reg: &mut MethodRegistry) {
         "git.pr.create",
         Box::new(|ctx| Box::pin(create_pull_request(ctx))),
     );
+    reg.register("git.pr.autofix", Box::new(|ctx| Box::pin(set_autofix(ctx))));
     reg.register(
         "git.worktree.remove",
         Box::new(|ctx| Box::pin(remove_worktree(ctx))),

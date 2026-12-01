@@ -1198,11 +1198,28 @@ pub(super) async fn complete_startup(
             Arc::clone(&approval_manager),
             Arc::clone(&broadcaster),
         )));
+        tool_registry.register(Box::new(
+            crate::git_workflow::agent_tools::GitPushTool::new(
+                Arc::clone(&state),
+                Arc::clone(&approval_manager),
+                Arc::clone(&broadcaster),
+            ),
+        ));
+        tool_registry.register(Box::new(
+            crate::git_workflow::agent_tools::PrReplyTool::new(
+                Arc::clone(&state),
+                Arc::clone(&approval_manager),
+                Arc::clone(&broadcaster),
+            ),
+        ));
         let background_announcer = super::spawn_tools::BackgroundAnnouncer::new(
             config.chat.delivery.announce_background_tasks,
         );
         let spawn_task_store = super::spawn_tools::delegation_store(&state, &db_pool);
         crate::goals::install(antre_sessions::goals::GoalStore::new(db_pool.clone()));
+        crate::git_workflow::watcher::install(crate::git_workflow::watch_store::PrWatchStore::new(
+            db_pool.clone(),
+        ));
         if let Some(default_provider) = registry.read().await.first_with_tools() {
             super::spawn_tools::register_spawn_tools(
                 &mut tool_registry,
@@ -1269,6 +1286,7 @@ pub(super) async fn complete_startup(
         state.set_chat(chat_with_external_agents);
         background::start(&state, &data_dir);
         crate::loops::install(&state, &data_dir);
+        crate::git_workflow::watcher::spawn(Arc::clone(&state));
         {
             let state = Arc::clone(&state);
             let live_chat = Arc::clone(&live_chat);

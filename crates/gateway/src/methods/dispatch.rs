@@ -231,6 +231,7 @@ const WRITE_METHODS: &[&str] = &[
     "git.commit",
     "git.draft",
     "git.rebase",
+    "git.pr.autofix",
     "delegation.cancel",
     "delegation.rerun",
     "shell_tasks.stop",
@@ -700,6 +701,7 @@ mod tests {
             "git.commit",
             "git.draft",
             "git.rebase",
+            "git.pr.autofix",
         ] {
             assert_error_code(
                 authorize_method(method, "operator", &scopes(&["operator.read"])),
