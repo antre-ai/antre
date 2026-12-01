@@ -47,6 +47,7 @@ const READ_ONLY_TOOLS: &[&str] = &[
     "nodes_describe",
     "nodes_list",
     "read_skill",
+    "schedule_wakeup",
     "sessions_history",
     "sessions_list",
     "sessions_search",

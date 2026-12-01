@@ -529,6 +529,19 @@ export default {
 		flagged: "自动模式标记：{{reason}}",
 	},
 
+	loop: {
+		label: "循环",
+		every: "每 {{interval}}",
+		selfPaced: "由智能体安排",
+		runningNow: "运行中",
+		dueNow: "即将运行",
+		nextIn: "{{wait}} 后运行",
+		runs_one: "已运行 {{count}} 次",
+		runs_other: "已运行 {{count}} 次",
+		stop: "停止",
+		stopFailed: "无法停止循环",
+		reason: "等待：{{reason}}",
+	},
 	shellTasks: {
 		summary_one: "{{count}} 个后台命令",
 		summary_other: "{{count}} 个后台命令",

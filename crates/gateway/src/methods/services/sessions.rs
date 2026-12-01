@@ -212,6 +212,7 @@ pub(super) fn register(reg: &mut MethodRegistry) {
                     .await
                     .map_err(ErrorShape::from)?;
                 if !key.is_empty() {
+                    let _ = crate::loops::stop(&key);
                     broadcast(
                         &ctx.state,
                         "session",

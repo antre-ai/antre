@@ -7,6 +7,7 @@ import * as S from "../../state";
 import { type ContextData, renderContextCard } from "./context-card";
 import { customCommands, refreshCustomCommands } from "./custom-commands";
 import { runGoalCommand } from "./goal";
+import { runLoopCommand } from "./loop";
 import { runEffortCommand, runModelCommand, runUsageCommand } from "./slash-model";
 import { removeNode } from "./transcript/actions";
 
@@ -24,6 +25,7 @@ type SlashCommandName =
 	| "fork"
 	| "goal"
 	| "insights"
+	| "loop"
 	| "mode"
 	| "model"
 	| "new"
@@ -100,6 +102,11 @@ export const slashCommands: SlashCommand[] = [
 		args: '[--check "cmd"] <objective> [done when: …] [--turns N]',
 	},
 	{ name: "insights", description: "Show usage analytics (tokens, providers)", args: "[days]" },
+	{
+		name: "loop",
+		description: "Run a prompt again on an interval, or let the agent pace it (/loop stop)",
+		args: "[interval] <prompt>",
+	},
 	{ name: "mode", description: "Switch session mode (/mode none to clear)", args: "[N|id|none]" },
 	{ name: "model", description: "Show or switch the model (/model opus, /model gpt-5)", args: "[name]" },
 	{ name: "output-style", description: "Switch output style (same list as /mode)", args: "[N|id|none]" },
@@ -639,6 +646,12 @@ const slashHandlers: Record<SlashCommandName, SlashHandler> = {
 	goal: (args) => {
 		void runGoalCommand(S.activeSessionKey, args.trim()).then((result) => {
 			chatAddMsg(result.ok ? "system" : "error", result.text || "/goal failed");
+		});
+	},
+
+	loop: (args) => {
+		void runLoopCommand(S.activeSessionKey, args.trim()).then((result) => {
+			chatAddMsg(result.ok ? "system" : "error", result.text || "/loop failed");
 		});
 	},
 };

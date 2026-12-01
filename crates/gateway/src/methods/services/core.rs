@@ -163,6 +163,26 @@ pub(super) fn register(reg: &mut MethodRegistry) {
         }),
     );
 
+    // Loops
+    for (method, handler) in [
+        (
+            "loop.get",
+            crate::loops::rpc_get as fn(&serde_json::Value) -> Result<serde_json::Value, String>,
+        ),
+        ("loop.command", crate::loops::rpc_command),
+        ("loop.stop", crate::loops::rpc_stop),
+    ] {
+        reg.register(
+            method,
+            Box::new(move |ctx| {
+                Box::pin(async move {
+                    handler(&ctx.params)
+                        .map_err(|error| ErrorShape::new(error_codes::INVALID_REQUEST, error))
+                })
+            }),
+        );
+    }
+
     // Goals
     reg.register(
         "goal.get",

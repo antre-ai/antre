@@ -622,6 +622,7 @@ pub(super) async fn complete_startup(
         tool_registry.register(Box::new(exec_tool));
         tool_registry.register(Box::new(crate::shell_tasks::ShellOutputTool));
         tool_registry.register(Box::new(crate::shell_tasks::ShellStopTool));
+        tool_registry.register(Box::new(crate::loops::ScheduleWakeupTool));
         tool_registry.register_public(Box::new(antre_tools::calc::CalcTool::new()));
         #[cfg(feature = "fs-tools")]
         {
@@ -1262,6 +1263,7 @@ pub(super) async fn complete_startup(
         ));
         state.set_chat(chat_with_external_agents);
         background::start(&state, &data_dir);
+        crate::loops::install(&state, &data_dir);
         {
             let state = Arc::clone(&state);
             let live_chat = Arc::clone(&live_chat);

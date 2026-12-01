@@ -549,6 +549,19 @@ export default {
 		flagged: "Auto mode flagged: {{reason}}",
 	},
 
+	loop: {
+		label: "Loop",
+		every: "every {{interval}}",
+		selfPaced: "self-paced",
+		runningNow: "running now",
+		dueNow: "next run due",
+		nextIn: "next in {{wait}}",
+		runs_one: "{{count}} run",
+		runs_other: "{{count}} runs",
+		stop: "Stop",
+		stopFailed: "Could not stop the loop",
+		reason: "Waiting: {{reason}}",
+	},
 	shellTasks: {
 		summary_one: "{{count}} background command",
 		summary_other: "{{count}} background commands",

@@ -298,6 +298,16 @@ pub fn all_commands() -> &'static [CommandDef] {
             }),
         },
         CommandDef {
+            name: "loop",
+            description: "Run a prompt again on an interval, or at delays the agent picks",
+            arg: Some(CommandArg {
+                name: "loop",
+                description: "[interval] prompt (e.g. 10m check the build), or status/stop",
+                choices: &[],
+                required: false,
+            }),
+        },
+        CommandDef {
             name: "steer",
             description: "Inject guidance into the current agent run",
             arg: Some(CommandArg {
@@ -416,6 +426,7 @@ mod tests {
             "agent",
             "steer",
             "goal",
+            "loop",
             "queue",
         ] {
             let command = all_commands()
@@ -503,6 +514,7 @@ mod tests {
             "insights",
             "steer",
             "goal",
+            "loop",
             "queue",
             "help",
         ] {

@@ -73,6 +73,7 @@ context. `/sh` and other privileged commands are also denied there. See
 | `/steer <text>` | Inject guidance into the current agent run — **operator DMs only on channels** |
 | `/queue <message>` | Queue a message for the next agent turn — **operator DMs only on channels** |
 | `/goal [objective\|status\|pause\|resume\|stop\|clear]` | Keep working toward a goal across turns — **operator DMs only on channels** |
+| `/loop [interval] <prompt>\|stop` | Run a prompt again on an interval, or at delays the agent picks — **operator DMs only on channels** |
 | `/rollback [N\|diff N]` | List or restore file checkpoints — **operator DMs only on channels** |
 
 ### /btw
@@ -208,6 +209,19 @@ finds it met or blocked, you stop it, or the turn budget runs out.
 ```
 
 See [Goals](goals.md).
+
+### /loop
+
+Run a prompt again on an interval, or let the agent pick each delay with
+`schedule_wakeup` when no interval is given.
+
+```
+/loop 10m check the deploy
+/loop watch the CI run and fix what fails
+/loop stop
+```
+
+See [Loops](loops.md).
 
 ### /rollback
 

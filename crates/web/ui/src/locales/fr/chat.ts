@@ -552,6 +552,19 @@ export default {
 		flagged: "Signalé par le mode auto : {{reason}}",
 	},
 
+	loop: {
+		label: "Boucle",
+		every: "toutes les {{interval}}",
+		selfPaced: "rythme choisi par l’agent",
+		runningNow: "en cours",
+		dueNow: "prochain passage imminent",
+		nextIn: "prochain dans {{wait}}",
+		runs_one: "{{count}} passage",
+		runs_other: "{{count}} passages",
+		stop: "Arrêter",
+		stopFailed: "Impossible d’arrêter la boucle",
+		reason: "En attente : {{reason}}",
+	},
 	shellTasks: {
 		summary_one: "{{count}} commande en arrière-plan",
 		summary_other: "{{count}} commandes en arrière-plan",

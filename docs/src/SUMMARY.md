@@ -72,6 +72,7 @@
 - [Durable Delegation](delegation.md)
 - [Background Commands](background-commands.md)
 - [Goals](goals.md)
+- [Loops](loops.md)
 - [Plan Card](plan.md)
 - [Permission Modes](permission-modes.md)
 - [Checkpoints](checkpoints.md)
