@@ -498,6 +498,7 @@ export default {
 		promptSearchResults: "Messages correspondants",
 		promptSearchEmpty: "Aucun message correspondant",
 		reasoning: "Raisonnement",
+		thoughtFor: "Réflexion : {{seconds}} s",
 		loadingSession: "Chargement de la session…",
 		pinned: "Épinglée",
 		unread: "Non lue",

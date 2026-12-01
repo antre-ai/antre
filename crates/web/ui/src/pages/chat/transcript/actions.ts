@@ -38,7 +38,7 @@ export function showThinking(text = "", tone: ThinkingItem["tone"] = "reasoning"
 		updateItem(THINKING_ITEM_ID, "thinking", () => ({ text, tone }));
 		return;
 	}
-	appendItem({ kind: "thinking", id: THINKING_ITEM_ID, text, tone });
+	appendItem({ kind: "thinking", id: THINKING_ITEM_ID, text, tone, startedAt: Date.now() });
 }
 
 export function hideThinking(): void {
@@ -49,6 +49,20 @@ export function hideThinking(): void {
 export function currentThinkingText(): string {
 	const item = getItem(THINKING_ITEM_ID, "thinking");
 	return item && item.tone !== "retry" ? item.text.trim() : "";
+}
+
+export interface LiveReasoning {
+	text: string;
+	ms?: number;
+}
+
+/** Ends the live reasoning so the next step can keep it; hides the indicator. */
+export function takeThinking(): LiveReasoning {
+	const item = getItem(THINKING_ITEM_ID, "thinking");
+	hideThinking();
+	const text = item && item.tone !== "retry" ? item.text.trim() : "";
+	if (!(text && item?.startedAt)) return { text };
+	return { text, ms: Date.now() - item.startedAt };
 }
 
 // ── Streaming assistant text ────────────────────────────────
@@ -63,14 +77,15 @@ export function streamingAssistantId(): string | null {
 export function appendAssistantDelta(delta: string, runId?: string): void {
 	let id = streamingAssistantId();
 	if (!id) {
-		hideThinking();
+		const thought = takeThinking();
 		id = localItemId("assistant");
 		streamingId = id;
 		appendItem({
 			kind: "assistant",
 			id,
 			text: "",
-			reasoning: "",
+			reasoning: thought.text,
+			reasoningMs: thought.ms,
 			streaming: true,
 			final: false,
 			runId,
@@ -119,6 +134,7 @@ export function resetStream(): void {
 export interface FinalAssistantFields {
 	text: string;
 	reasoning?: string;
+	reasoningMs?: number;
 	usage?: AssistantUsage;
 	audioSrc?: string;
 	audioAutoplay?: boolean;
@@ -137,9 +153,12 @@ export function finalizeAssistant(fields: FinalAssistantFields): string {
 	flushPendingDeltas();
 	const id = streamingAssistantId();
 	streamingId = null;
+	const streamed = id ? getItem(id, "assistant") : undefined;
 	const patch: Partial<AssistantItem> = {
 		text: fields.text,
-		reasoning: fields.reasoning || "",
+		// Reasoning seen live stays on the reply; the final payload repeats it.
+		reasoning: fields.reasoning || streamed?.reasoning || "",
+		reasoningMs: fields.reasoningMs ?? streamed?.reasoningMs,
 		streaming: false,
 		final: true,
 		usage: fields.usage,
@@ -202,7 +221,7 @@ export function usageFromPayload(p: {
 
 // ── Tool calls ──────────────────────────────────────────────
 
-export function startTool(p: ChatPayload, reasoning?: string | null): string {
+export function startTool(p: ChatPayload, reasoning?: LiveReasoning): string {
 	const id = toolItemId(p.toolCallId || "", p.runId);
 	if (getItem(id, "tool")) return id;
 	appendItem({
@@ -213,7 +232,8 @@ export function startTool(p: ChatPayload, reasoning?: string | null): string {
 		name: p.toolName || "tool",
 		args: p.arguments || {},
 		status: "running",
-		reasoning: reasoning || undefined,
+		reasoning: reasoning?.text || undefined,
+		reasoningMs: reasoning?.ms,
 		executionMode: p.executionMode,
 		startedAt: Date.now(),
 	});

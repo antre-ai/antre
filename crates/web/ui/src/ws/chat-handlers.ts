@@ -26,7 +26,6 @@ import {
 	appendAssistantDelta,
 	attachTurnFooterToLastTool,
 	closeStream,
-	currentThinkingText,
 	discardStream,
 	endTool,
 	finalizeAssistant,
@@ -36,6 +35,7 @@ import {
 	startTool,
 	streamedText,
 	streamingAssistantId,
+	takeThinking,
 	usageFromPayload,
 } from "../pages/chat/transcript/actions";
 import { clearTranscript, removeItem } from "../pages/chat/transcript/store";
@@ -112,9 +112,8 @@ function handleChatToolCallStart(p: ChatPayload, isActive: boolean, isChatPage: 
 	if (session) session.streamText.value = "";
 	if (!(isActive && isChatPage)) return;
 	setComposerStopButton(true, eventSession);
-	// The reasoning that led to this call stays with its card.
-	const reasoning = currentThinkingText();
-	hideThinking();
+	// The reasoning that led to this call shows just before its card.
+	const reasoning = takeThinking();
 	closeStream();
 	clearChatEmptyState();
 	startTool(p, reasoning);
@@ -289,13 +288,14 @@ function applyFinalTokenUsage(p: ChatPayload): void {
 }
 
 /** Put the finished reply in the transcript. */
-function renderFinalReply(p: ChatPayload, eventSession: string): void {
+function renderFinalReply(p: ChatPayload, eventSession: string, reasoningMs?: number): void {
 	const finalText = String(p.text || "");
 	const sessionKey = p.sessionKey || eventSession;
 	const reasoning = p.reasoning && !isReasoningAlreadyShown(p.reasoning) ? p.reasoning : "";
 	const voiceReply = p.replyMedium === "voice" && hasNonWhitespaceContent(finalText);
 	const common = {
 		reasoning,
+		reasoningMs: reasoning ? reasoningMs : undefined,
 		usage: usageFromPayload(p),
 		audioWarning: p.audioWarning || undefined,
 		replyMedium: p.replyMedium,
@@ -359,9 +359,9 @@ function handleChatFinal(p: ChatPayload, isActive: boolean, isChatPage: boolean,
 		return;
 	}
 	setComposerStopButton(false);
-	hideThinking();
+	const thought = takeThinking();
 	settleRunningTools("finished");
-	renderFinalReply(p, eventSession);
+	renderFinalReply(p, eventSession, thought.ms);
 	applyFinalTokenUsage(p);
 	if (evtSession) evtSession.resetStreamState();
 	S.setStreamEl(null);

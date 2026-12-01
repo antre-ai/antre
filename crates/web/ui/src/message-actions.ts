@@ -250,6 +250,7 @@ function retrySend(sessionKey: string, text: string): void {
 function extractPlainText(messageEl: HTMLElement): string {
 	const clone = messageEl.cloneNode(true) as HTMLElement;
 	for (const sel of [
+		".msg-footer",
 		".msg-model-footer",
 		".msg-action-bar",
 		".msg-reasoning",

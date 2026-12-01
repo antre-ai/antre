@@ -832,11 +832,13 @@ test.describe("WebSocket connection lifecycle", () => {
 			},
 		});
 		await expect(page.locator("#thinkingIndicator")).toHaveCount(0);
-		// Reasoning disclosure is inside the tool card
+		// The reasoning shows just before the tool card, outside it
 		const toolCard = page.locator("#tool-run-think-tool-tc-web-search-1");
 		await expect(toolCard).toBeVisible();
-		await expect(toolCard.locator(".msg-reasoning")).toBeVisible();
-		await expect(toolCard.locator(".msg-reasoning-body")).toContainText("I need to search the web for recent news");
+		await expect(toolCard.locator(".msg-reasoning")).toHaveCount(0);
+		const reasoning = page.locator(".msg-reasoning:has(+ #tool-run-think-tool-tc-web-search-1)");
+		await expect(reasoning).toBeVisible();
+		await expect(reasoning.locator(".msg-reasoning-body")).toHaveText("I need to search the web for recent news");
 
 		// 5. final with same reasoning should NOT duplicate the disclosure
 		await expectRpcOk(page, "system-event", {

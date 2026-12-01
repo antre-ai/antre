@@ -543,43 +543,50 @@
     50% { opacity: 1; }
   }
   .msg-reasoning {
-    margin-top: 8px;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-sm);
-    background: var(--surface2);
+    align-self: flex-start;
+    max-width: 100%;
   }
   .msg-reasoning-summary {
-    display: flex;
-    align-items: center;
-    gap: 6px;
     cursor: pointer;
     list-style: none;
-    padding: 6px 9px;
-    font-size: 0.72rem;
-    color: var(--muted);
     user-select: none;
+    width: fit-content;
+  }
+  .msg-reasoning-summary:hover {
+    color: var(--ink);
   }
   .msg-reasoning-summary::-webkit-details-marker {
     display: none;
   }
-  .msg-reasoning-summary::before {
-    content: "▸";
-    font-size: 0.72rem;
-    line-height: 1;
+  .msg-reasoning-chevron {
     transition: transform 0.15s;
   }
-  .msg-reasoning[open] .msg-reasoning-summary::before {
+  .msg-reasoning[open] .msg-reasoning-chevron {
     transform: rotate(90deg);
   }
   .msg-reasoning-body {
-    margin: 0 9px 9px;
-    padding-top: 8px;
-    border-top: 1px solid var(--border);
+    margin-top: var(--space-2);
     white-space: pre-wrap;
     word-break: break-word;
-    font-size: 0.78rem;
-    line-height: 1.42;
-    color: var(--muted);
+  }
+  .msg-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px;
+    margin-top: 6px;
+    position: relative;
+  }
+  .msg-footer .msg-action-bar {
+    margin-top: 0;
+  }
+  .msg-footer > .menu-trigger-btn {
+    width: 28px;
+    height: 28px;
+  }
+  .msg-footer > .msg-model-footer {
+    margin: 0 0 0 var(--space-2);
+    text-align: left;
   }
   .msg.tool-event {
     font-family: var(--font-mono);
@@ -856,23 +863,8 @@
   .tool-card-menu-btn[aria-expanded="true"] {
     opacity: 1;
   }
-  .msg-menu-slot {
-    display: flex;
-    justify-content: flex-end;
-    height: 0;
-  }
-  .msg-menu-slot > .menu-trigger-btn {
-    transform: translateY(6px);
-    opacity: 0;
-  }
-  .msg.assistant:hover .msg-menu-slot > .menu-trigger-btn,
-  .msg-menu-slot > .menu-trigger-btn:focus-visible,
-  .msg-menu-slot > .menu-trigger-btn[aria-expanded="true"] {
-    opacity: 1;
-  }
   @media (hover: none) {
-    .tool-card-menu-btn,
-    .msg-menu-slot > .menu-trigger-btn {
+    .tool-card-menu-btn {
       opacity: 1;
     }
   }
@@ -961,7 +953,6 @@
   }
   .tool-card > .exec-cancelled-detail,
   .tool-card > .skill-hint,
-  .tool-card > .tool-card-reasoning,
   .tool-card > .msg-model-footer {
     padding: 0 10px 6px;
   }

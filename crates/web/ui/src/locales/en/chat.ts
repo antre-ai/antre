@@ -495,6 +495,7 @@ export default {
 		promptSearchResults: "Matching prompts",
 		promptSearchEmpty: "No matching prompt",
 		reasoning: "Reasoning",
+		thoughtFor: "Thought for {{seconds}}s",
 		loadingSession: "Loading session…",
 		pinned: "Pinned",
 		unread: "Unread",

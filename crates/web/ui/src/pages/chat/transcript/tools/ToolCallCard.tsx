@@ -6,7 +6,7 @@ import { t } from "../../../../i18n";
 import { navigate } from "../../../../router";
 import type { ToolResult } from "../../../../types/ws-events";
 import { appendToolResult, type ToolResultParts } from "../../../../ws/tool-helpers";
-import { ReasoningDisclosure, UsageFooter } from "../Messages";
+import { ReasoningBlock, UsageFooter } from "../Messages";
 import { toolCardMenu } from "../message-menu";
 import type { ToolItem } from "../model";
 import { toolNoun, toolView } from "./registry";
@@ -121,62 +121,64 @@ export function ToolCallCard({ item, sessionKey }: ToolCallCardProps) {
 	const elapsed = elapsedLabel(item, now);
 	const bodyId = `${item.id}-body`;
 	return (
-		<div
-			className={`msg exec-card tool-card ${state}${expanded ? " expanded" : ""}`}
-			id={item.id}
-			{...contextMenuTrigger(() => toolCardMenu(item))}
-			data-tool-name={item.name}
-			data-tool-state={item.status}
-			data-history-index={item.historyIndex}
-		>
-			<div className="tool-card-head-row">
-				<button
-					type="button"
-					className="tool-card-header"
-					aria-expanded={expanded}
-					aria-controls={bodyId}
-					onClick={() => setOpen(!expanded)}
-				>
-					<span className={`icon icon-sm ${view.icon} tool-card-icon`} aria-hidden="true" />
-					<span className="tool-card-verb">{view.verb}</span>
-					{view.target ? (
-						<span className="tool-card-target" title={view.target}>
-							{view.target}
-						</span>
-					) : null}
-					{view.badge ? <span className="tool-card-badge">{view.badge}</span> : null}
-					<span className="tool-card-meta">
-						{item.status === "running" ? <span className="exec-status">{t("chat:tools.running")}</span> : null}
-						{elapsed ? <span className="tool-card-elapsed">{elapsed}</span> : null}
-						{STATUS_ICON[state] ? (
-							<span className={`icon icon-xs ${STATUS_ICON[state]} tool-card-status`} aria-hidden="true" />
+		<>
+			<ReasoningBlock text={item.reasoning} durationMs={item.reasoningMs} />
+			<div
+				className={`msg exec-card tool-card ${state}${expanded ? " expanded" : ""}`}
+				id={item.id}
+				{...contextMenuTrigger(() => toolCardMenu(item))}
+				data-tool-name={item.name}
+				data-tool-state={item.status}
+				data-history-index={item.historyIndex}
+			>
+				<div className="tool-card-head-row">
+					<button
+						type="button"
+						className="tool-card-header"
+						aria-expanded={expanded}
+						aria-controls={bodyId}
+						onClick={() => setOpen(!expanded)}
+					>
+						<span className={`icon icon-sm ${view.icon} tool-card-icon`} aria-hidden="true" />
+						<span className="tool-card-verb">{view.verb}</span>
+						{view.target ? (
+							<span className="tool-card-target" title={view.target}>
+								{view.target}
+							</span>
 						) : null}
-						<span className="icon icon-xs icon-chevron-right tool-card-chevron" aria-hidden="true" />
-					</span>
-				</button>
-				<MenuButton className="tool-card-menu-btn" label={t("chat:tools.actions")} getMenu={() => toolCardMenu(item)} />
-			</div>
-			<div className="tool-card-body" id={bodyId} hidden={!expanded}>
-				{view.body}
-				<GenericResult item={item} sessionKey={sessionKey} parts="text" />
-				{item.status === "error" && item.error ? (
-					<div className={isValidationError(item) ? "exec-retry-detail" : "exec-error-detail"}>{item.error}</div>
-				) : null}
-			</div>
-			<div className="tool-card-media">
-				<GenericResult item={item} sessionKey={sessionKey} parts="media" />
-			</div>
-			{item.reasoning ? (
-				<div className="tool-card-reasoning">
-					<ReasoningDisclosure text={item.reasoning} />
+						{view.badge ? <span className="tool-card-badge">{view.badge}</span> : null}
+						<span className="tool-card-meta">
+							{item.status === "running" ? <span className="exec-status">{t("chat:tools.running")}</span> : null}
+							{elapsed ? <span className="tool-card-elapsed">{elapsed}</span> : null}
+							{STATUS_ICON[state] ? (
+								<span className={`icon icon-xs ${STATUS_ICON[state]} tool-card-status`} aria-hidden="true" />
+							) : null}
+							<span className="icon icon-xs icon-chevron-right tool-card-chevron" aria-hidden="true" />
+						</span>
+					</button>
+					<MenuButton
+						className="tool-card-menu-btn"
+						label={t("chat:tools.actions")}
+						getMenu={() => toolCardMenu(item)}
+					/>
 				</div>
-			) : null}
-			{item.status === "cancelled" ? <div className="exec-cancelled-detail">Cancelled</div> : null}
-			{item.status === "ok" && (item.name === "create_skill" || item.name === "update_skill") ? (
-				<SkillHint name={item.name} />
-			) : null}
-			{item.turnFooter ? <UsageFooter {...item.turnFooter} showTime={true} /> : null}
-		</div>
+				<div className="tool-card-body" id={bodyId} hidden={!expanded}>
+					{view.body}
+					<GenericResult item={item} sessionKey={sessionKey} parts="text" />
+					{item.status === "error" && item.error ? (
+						<div className={isValidationError(item) ? "exec-retry-detail" : "exec-error-detail"}>{item.error}</div>
+					) : null}
+				</div>
+				<div className="tool-card-media">
+					<GenericResult item={item} sessionKey={sessionKey} parts="media" />
+				</div>
+				{item.status === "cancelled" ? <div className="exec-cancelled-detail">Cancelled</div> : null}
+				{item.status === "ok" && (item.name === "create_skill" || item.name === "update_skill") ? (
+					<SkillHint name={item.name} />
+				) : null}
+				{item.turnFooter ? <UsageFooter {...item.turnFooter} showTime={true} /> : null}
+			</div>
+		</>
 	);
 }
 

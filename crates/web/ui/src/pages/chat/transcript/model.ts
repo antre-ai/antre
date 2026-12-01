@@ -41,6 +41,8 @@ export interface AssistantItem {
 	id: string;
 	text: string;
 	reasoning: string;
+	/** How long the model reasoned before this reply, when seen live. */
+	reasoningMs?: number;
 	/** True while deltas are still arriving. */
 	streaming: boolean;
 	/** Set once the turn ended: shows the footer and the action bar. */
@@ -68,6 +70,7 @@ export interface ToolItem {
 	result?: unknown;
 	error?: string;
 	reasoning?: string;
+	reasoningMs?: number;
 	executionMode?: string;
 	startedAt?: number;
 	endedAt?: number;
@@ -99,6 +102,7 @@ export interface ThinkingItem {
 	text: string;
 	/** "retry" shows a provider retry notice instead of reasoning. */
 	tone?: "reasoning" | "retry" | "loading";
+	startedAt?: number;
 }
 
 /**

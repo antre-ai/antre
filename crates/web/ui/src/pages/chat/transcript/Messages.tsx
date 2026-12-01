@@ -100,18 +100,27 @@ export function UserMessage({ item, sessionKey }: UserMessageProps) {
 	);
 }
 
-function ReasoningDisclosure({ text }: { text: string }) {
-	const normalized = text.trim();
+interface ReasoningBlockProps {
+	text: string | undefined;
+	durationMs?: number;
+}
+
+/** What the model thought before the next step, collapsed once that step starts. */
+export function ReasoningBlock({ text, durationMs }: ReasoningBlockProps) {
+	const normalized = (text || "").trim();
 	if (!normalized) return null;
+	const seconds = durationMs ? Math.max(1, Math.round(durationMs / 1000)) : 0;
 	return (
 		<details className="msg-reasoning">
-			<summary className="msg-reasoning-summary">{t("chat:a11y.reasoning")}</summary>
-			<div className="msg-reasoning-body">{normalized}</div>
+			<summary className="msg-reasoning-summary an-thinking">
+				<span className="an-i an-i-brain an-i--sm" aria-hidden="true" />
+				{seconds ? t("chat:a11y.thoughtFor", { seconds }) : t("chat:a11y.reasoning")}
+				<span className="an-i an-i-chevron-right an-i--sm msg-reasoning-chevron" aria-hidden="true" />
+			</summary>
+			<div className="msg-reasoning-body an-thinking__tail">{normalized}</div>
 		</details>
 	);
 }
-
-export { ReasoningDisclosure };
 
 interface UsageFooterProps {
 	usage?: AssistantUsage;
@@ -163,56 +172,66 @@ interface AssistantMessageProps {
 export function AssistantMessage({ item, sessionKey, isLast, children }: AssistantMessageProps) {
 	const hasText = item.text.trim().length > 0;
 	const ref = useRef<HTMLDivElement>(null);
+	const actionsRef = useRef<HTMLDivElement>(null);
 	useEffect(() => {
 		if (ref.current && item.ttsProvider) upsertTtsProviderFooter(ref.current, item.ttsProvider);
 	}, [item.ttsProvider]);
-	// The action bar is built imperatively and appended last, as a direct
-	// child, after every rendered part of the message.
+	// The action buttons are still built imperatively, into their slot.
 	useLayoutEffect(() => {
 		const host = ref.current;
-		if (!(host && item.final)) return;
-		for (const bar of host.querySelectorAll(":scope > .msg-action-bar")) bar.remove();
+		const slot = actionsRef.current;
+		if (!(host && slot && item.final)) return;
+		slot.textContent = "";
 		appendMessageActions({
-			messageEl: host,
+			messageEl: slot,
+			hostEl: host,
 			sessionKey,
 			messageIndex: item.historyIndex,
 			text: item.text,
 			runId: item.runId,
 			hasAudio: !!item.audioSrc,
-			audioWarning: item.audioWarning,
 		});
-	}, [item.final, item.historyIndex, item.runId, item.text, sessionKey, item.audioSrc, item.audioWarning]);
+	}, [item.final, item.historyIndex, item.runId, item.text, sessionKey, item.audioSrc]);
 	return (
-		<div
-			ref={ref}
-			className={`msg assistant${item.streaming ? " streaming" : ""}`}
-			data-item-id={item.id}
-			data-history-index={item.historyIndex}
-			data-run-id={item.runId}
-			{...(item.final ? contextMenuTrigger(() => assistantMessageMenu(item, sessionKey)) : {})}
-		>
-			{item.audioSrc ? (
-				<ImperativeSlot
-					mount={(el) => renderAudioPlayer(el, item.audioSrc as string, item.audioAutoplay === true)}
-					deps={[item.audioSrc]}
-				/>
-			) : null}
-			{hasText ? (
-				<div className={item.audioSrc ? "mt-2" : "contents"}>
-					<Markdown text={item.text} streaming={item.streaming} />
-				</div>
-			) : null}
-			{item.final ? <ReasoningDisclosure text={item.reasoning} /> : null}
-			{item.final ? (
-				<UsageFooter usage={item.usage} replyMedium={item.replyMedium} createdAt={item.createdAt} showTime={isLast} />
-			) : null}
-			{item.final ? (
-				<div className="msg-menu-slot">
-					<MenuButton label={t("chat:a11y.moreActions")} getMenu={() => assistantMessageMenu(item, sessionKey)} />
-				</div>
-			) : null}
-			{children}
-		</div>
+		<>
+			<ReasoningBlock text={item.reasoning} durationMs={item.reasoningMs} />
+			<div
+				ref={ref}
+				className={`msg assistant${item.streaming ? " streaming" : ""}`}
+				data-item-id={item.id}
+				data-history-index={item.historyIndex}
+				data-run-id={item.runId}
+				{...(item.final ? contextMenuTrigger(() => assistantMessageMenu(item, sessionKey)) : {})}
+			>
+				{item.audioSrc ? (
+					<ImperativeSlot
+						mount={(el) => renderAudioPlayer(el, item.audioSrc as string, item.audioAutoplay === true)}
+						deps={[item.audioSrc]}
+					/>
+				) : null}
+				{hasText ? (
+					<div className={item.audioSrc ? "mt-2" : "contents"}>
+						<Markdown text={item.text} streaming={item.streaming} />
+					</div>
+				) : null}
+				{item.final && item.audioWarning ? (
+					<div className="voice-error-result msg-voice-warning">{item.audioWarning}</div>
+				) : null}
+				{item.final ? (
+					<div className="msg-footer">
+						<div ref={actionsRef} className="contents" />
+						<MenuButton label={t("chat:a11y.moreActions")} getMenu={() => assistantMessageMenu(item, sessionKey)} />
+						<UsageFooter
+							usage={item.usage}
+							replyMedium={item.replyMedium}
+							createdAt={item.createdAt}
+							showTime={isLast}
+						/>
+					</div>
+				) : null}
+				{children}
+			</div>
+		</>
 	);
 }
 
