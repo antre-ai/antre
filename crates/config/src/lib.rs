@@ -19,6 +19,7 @@ pub mod human_file;
 pub mod legacy_brand;
 pub mod loader;
 pub mod migrate;
+pub mod output_styles;
 pub mod process_probe;
 pub mod provider_env;
 pub mod reload;

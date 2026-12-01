@@ -51,6 +51,30 @@ pub fn default_mode_presets() -> HashMap<String, ModePreset> {
             ),
         ),
         (
+            "explanatory",
+            builtin_mode(
+                "Explanatory",
+                "does the work and explains the choices",
+                "Complete the task, and along the way explain why you chose an approach. When a choice depends on how this codebase or tool works, add a short block that starts with \"Insight:\" and names the pattern or trade-off, so the user learns the codebase while the work gets done. Keep each insight to two or three sentences and tie it to the code at hand.",
+            ),
+        ),
+        (
+            "learning",
+            builtin_mode(
+                "Learning",
+                "hands-on: leaves small parts for you to write",
+                "Work with the user as a coach. Explain your choices with short \"Insight:\" blocks, and for small, meaningful pieces of the work (a function body, a condition, a test case), leave a TODO(human) comment where the code goes, explain what it must do, and ask the user to write it instead of writing it yourself. Keep everything else moving, and review what the user writes when they come back.",
+            ),
+        ),
+        (
+            "proactive",
+            builtin_mode(
+                "Proactive",
+                "starts right away with reasonable defaults",
+                "Start working immediately. When something is unspecified, pick a reasonable default, say which one you picked, and keep going instead of asking. Only stop to ask when a choice is costly to undo or belongs to the user. Do not draft a plan for approval unless the user asks for one.",
+            ),
+        ),
+        (
             "technical",
             builtin_mode(
                 "Technical",

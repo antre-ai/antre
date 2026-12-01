@@ -23,6 +23,7 @@ type SlashCommandName =
 	| "insights"
 	| "mode"
 	| "new"
+	| "output-style"
 	| "reset"
 	| "rollback"
 	| "sh";
@@ -93,6 +94,7 @@ export const slashCommands: SlashCommand[] = [
 	},
 	{ name: "insights", description: "Show usage analytics (tokens, providers)", args: "[days]" },
 	{ name: "mode", description: "Switch session mode (/mode none to clear)", args: "[N|id|none]" },
+	{ name: "output-style", description: "Switch output style (same list as /mode)", args: "[N|id|none]" },
 	{ name: "new", description: "Start a new session" },
 	{ name: "reset", description: "Clear conversation history" },
 	{ name: "rollback", description: "List or restore file checkpoints", args: "[N]" },
@@ -512,6 +514,7 @@ const slashHandlers: Record<SlashCommandName, SlashHandler> = {
 	},
 
 	mode: (args) => handleModeCommand(args),
+	"output-style": (args) => handleModeCommand(args),
 
 	new: () => switchSession(`session:${crypto.randomUUID()}`),
 

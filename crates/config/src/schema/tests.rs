@@ -233,6 +233,9 @@ fn modes_config_defaults_include_builtin_presets() {
     let config: AntreConfig = toml::from_str("").unwrap();
     for name in [
         "concise",
+        "explanatory",
+        "learning",
+        "proactive",
         "technical",
         "creative",
         "teacher",

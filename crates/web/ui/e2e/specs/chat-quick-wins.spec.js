@@ -146,6 +146,17 @@ test.describe("Chat quick wins", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	test("/output-style lists the built-in styles with the modes", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const input = page.locator("#chatInput");
+		await input.fill("/output-style");
+		await page.keyboard.press("Escape");
+		await page.keyboard.press("Enter");
+		await expect(page.getByText("Explanatory [explanatory]", { exact: false })).toBeVisible();
+		await expect(page.getByText("Learning [learning]", { exact: false })).toBeVisible();
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("code blocks get a copy button", async ({ page, context }) => {
 		const pageErrors = watchPageErrors(page);
 		await context.grantPermissions(["clipboard-read", "clipboard-write"]).catch(() => undefined);

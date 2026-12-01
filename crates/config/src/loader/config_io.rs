@@ -213,6 +213,10 @@ fn discover_and_load_readonly_with_options(
         if !agent_defs.is_empty() {
             crate::agent_defs::merge_agent_defs(&mut cfg.agents.presets, agent_defs);
         }
+        crate::output_styles::merge_output_styles(
+            &mut cfg.modes.presets,
+            crate::output_styles::discover_output_styles(),
+        );
     }
 
     cfg

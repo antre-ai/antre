@@ -38,6 +38,7 @@ Available in web UI, all channels, and via the `sessions.fork` RPC. See
 |---------|-------------|
 | `/agent [N]` | Switch session agent — **operator DMs only on channels** |
 | `/mode [N\|name\|none]` | Switch session mode |
+| `/output-style [N\|name\|none]` | Same as `/mode`, under Claude Code's name (web chat) |
 | `/model [N]` | Switch provider/model |
 | `/sandbox [on\|off\|image N]` | Toggle sandbox and choose image — **operator DMs only on channels** |
 | `/sh [on\|off]` | Enter command mode (passthrough to shell) — **operator DMs only on channels** |
