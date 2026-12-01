@@ -367,13 +367,6 @@ export function switchSession(key: string, searchContext?: SearchContext | null,
 						`Loaded the most recent messages for performance (${dropped} older message${dropped === 1 ? "" : "s"} omitted).`,
 					);
 				}
-				if (appliedServerHistory && historyPayload.hasMore === true) {
-					const total = Number(historyPayload.totalMessages) || resolvedHistory.length;
-					chatAddMsg(
-						"system",
-						`Loaded recent history (${resolvedHistory.length} of ${total} messages) for faster loading.`,
-					);
-				}
 				focusChatInputIfIdle();
 			}
 			finishSessionRefresh(key);
