@@ -17,7 +17,7 @@ const LINKS: Array<{ id: string; labelKey: string; href: string; icon: string }>
 	{
 		id: "changelog",
 		labelKey: "common:header.changelog",
-		href: "https://www.moltis.org/changelog/",
+		href: "https://github.com/antre-ai/antre/releases",
 		icon: "icon-document",
 	},
 	{

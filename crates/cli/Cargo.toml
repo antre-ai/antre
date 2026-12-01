@@ -1,7 +1,7 @@
 [package]
 description       = "Personal AI gateway inspired by OpenClaw"
 edition.workspace = true
-homepage          = "https://www.moltis.org/"
+homepage          = "https://antre-ai.github.io/"
 license           = "MIT"
 name              = "antre"
 repository        = "https://github.com/antre-ai/antre"
@@ -59,7 +59,7 @@ assets = [
 license = "MIT"
 name = "antre"
 summary = "Personal AI gateway inspired by OpenClaw"
-url = "https://www.moltis.org/"
+url = "https://antre-ai.github.io/"
 
 [[bin]]
 name = "antre"

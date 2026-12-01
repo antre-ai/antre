@@ -440,7 +440,7 @@ fn print_setup_links() {
     println!(
         "  - Azure app registrations: https://portal.azure.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade"
     );
-    println!("  - Antre Teams guide: https://docs.moltis.org/teams.html");
+    println!("  - Antre Teams guide: https://antre-ai.github.io/docs/teams");
 }
 
 fn open_setup_links() {

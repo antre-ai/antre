@@ -186,7 +186,7 @@ fn test_documentation_section_falls_back_to_public_docs() {
         None,
     );
 
-    assert!(prompt.contains("Antre docs: https://docs.moltis.org"));
+    assert!(prompt.contains("Antre docs: https://antre-ai.github.io/docs"));
 }
 
 #[test]

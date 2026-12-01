@@ -6,7 +6,7 @@ import { get as getGon } from "./gon";
 import { sendRpc } from "./helpers";
 import { ChannelType } from "./types";
 
-export const MATRIX_DOCS_URL = "https://docs.moltis.org/matrix.html";
+export const MATRIX_DOCS_URL = "https://antre-ai.github.io/docs/matrix";
 export const MATRIX_DEFAULT_HOMESERVER = "https://matrix.org";
 export const MATRIX_ENCRYPTION_GUIDANCE =
 	"Encrypted Matrix chats require OIDC or Password auth. Access token auth can connect for plain Matrix traffic, but it reuses an existing Matrix session without that device's private encryption keys, so Antre cannot reliably decrypt encrypted chats. Use OIDC (recommended) or Password so Antre creates and persists its own Matrix device keys, then finish Element verification in the same Matrix DM or room by sending `verify yes`, `verify no`, `verify show`, or `verify cancel` as normal chat messages.";

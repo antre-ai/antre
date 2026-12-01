@@ -153,7 +153,7 @@ async fn load_oidc_session(account_id: &str) -> ChannelResult<Option<PersistedOi
 
 /// Project URL used as `client_uri` during OIDC dynamic client registration.
 /// MAS validates this URL and rejects loopback addresses.
-const ANTRE_CLIENT_URI: &str = "https://moltis.org/";
+const ANTRE_CLIENT_URI: &str = "https://antre-ai.github.io/";
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 struct ClientRegistrationDiagnostics {

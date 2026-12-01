@@ -11,7 +11,7 @@ use {
     tracing::{debug, warn},
 };
 
-pub const ANTRE_DOCS_URL: &str = "https://docs.moltis.org";
+pub const ANTRE_DOCS_URL: &str = "https://antre-ai.github.io/docs";
 pub const BUNDLED_DOCS_RELATIVE_DIR: &str = "docs/antre";
 pub const CONFIG_TEMPLATE_DOC: &str = "config-template.md";
 
