@@ -33,7 +33,7 @@ use std::{
 };
 
 use {
-    agent_client_protocol as acp,
+    agent_client_protocol::v1::schema as acp,
     antre_acp::{
         AcpBackend, BackendCapabilities, SessionKey, SessionNotFound, SessionSetup, TurnUpdates,
         backend::{MAX_HISTORY_BYTES, MAX_HISTORY_UPDATES},

@@ -222,6 +222,8 @@ ACP agents can ask Antre for permission before running tools. Each request goes 
 
 Antre advertises ACP file-system and terminal capabilities to agents. File reads and writes are handled through the ACP client bridge. Terminal requests are supported by the ACP bridge but run inside the Antre gateway environment, so configure `working_dir` and environment variables deliberately.
 
+Antre speaks ACP protocol version 1. A permission prompt, file access or terminal command is answered in a task of its own, so an approval waiting on you does not hold up the agent's streamed updates. At most 256 such requests run at once; JSON-RPC frames over 16 MiB, or more than 16 MiB of messages the agent does not read, end the session.
+
 ## Troubleshooting ACP agents
 
 - If an ACP agent does not appear in the selector, confirm `[external_agents] enabled = true`, restart Antre, and verify the configured `binary` exists on `$PATH` or is an absolute path.

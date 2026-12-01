@@ -1,24 +1,22 @@
-//! `impl acp::Agent` — the agent side of the Agent Client Protocol.
+//! The agent side of the Agent Client Protocol.
 //!
-//! Everything here runs on the [`tokio::task::LocalSet`] that owns the
-//! connection, so the types are `Rc`-based and never cross a thread boundary.
-//! Real work is delegated to a [`AcpBackend`], which is `Send + Sync` and runs
-//! on the ordinary multi-threaded runtime.
+//! [`AntreAgent`] answers an ACP client's requests and delegates the real work
+//! to an [`AcpBackend`]. The connection's dispatch loop handles one message at
+//! a time, so every request that can take a while (session setup, history
+//! replay, a turn) is checked and registered inside the loop, then finished
+//! in a task of its own. Registering first keeps a `session/cancel` that
+//! follows a `session/prompt` from overtaking it.
 
-use std::{
-    cell::RefCell,
-    rc::{Rc, Weak},
-    sync::Arc,
-};
+use std::sync::Arc;
 
-use {
-    agent_client_protocol::{self as acp, Client as _},
-    async_trait::async_trait,
+use agent_client_protocol::{
+    self as sdk, Client, ConnectTo, Error as AcpError, Result as AcpResult,
+    v1::{ConnectionTo, schema as acp},
 };
 
 use crate::{
     backend::{AcpBackend, MAX_TURN_UPDATE_BYTES, TurnUpdates, validate_history},
-    session::{ACP_SESSION_NAMESPACE, SessionKey, SessionRegistry},
+    session::{ACP_SESSION_NAMESPACE, PromptGuard, SessionKey, SessionRegistry},
     setup::SessionSetup,
 };
 
@@ -29,9 +27,6 @@ const MAX_PROMPT_BYTES: usize = 1024 * 1024;
 pub struct AntreAgent {
     backend: Arc<dyn AcpBackend>,
     sessions: SessionRegistry,
-    /// Weak on purpose: the connection owns the handler, so a strong reference
-    /// here would form a cycle and leak both for the life of the process.
-    connection: RefCell<Weak<acp::AgentSideConnection>>,
 }
 
 impl AntreAgent {
@@ -40,18 +35,7 @@ impl AntreAgent {
         Self {
             backend,
             sessions: SessionRegistry::new(),
-            connection: RefCell::new(Weak::new()),
         }
-    }
-
-    /// Attaches the connection used to send `session/update` notifications.
-    ///
-    /// `AgentSideConnection::new` consumes the handler, so the handler cannot
-    /// hold the connection at construction time. Build the agent first, pass a
-    /// clone into the connection, then call this. The caller must keep the
-    /// `Rc` alive for as long as the connection is served.
-    pub fn set_connection(&self, connection: &Rc<acp::AgentSideConnection>) {
-        *self.connection.borrow_mut() = Rc::downgrade(connection);
     }
 
     #[must_use]
@@ -59,68 +43,93 @@ impl AntreAgent {
         &self.sessions
     }
 
-    /// Clones the connection out of its `RefCell` so no borrow is held across
-    /// an await point.
-    fn connection(&self) -> acp::Result<Rc<acp::AgentSideConnection>> {
-        self.connection
-            .borrow()
-            .upgrade()
-            .ok_or_else(|| acp::Error::internal_error().data("ACP connection not attached"))
-    }
-
-    async fn notify(
-        connection: &Rc<acp::AgentSideConnection>,
-        session_id: &acp::SessionId,
-        update: acp::SessionUpdate,
-    ) -> bool {
-        connection
-            .session_notification(acp::SessionNotification::new(session_id.clone(), update))
+    /// Serves one client until its input closes.
+    pub async fn serve(
+        self: Arc<Self>,
+        transport: impl ConnectTo<sdk::Agent> + 'static,
+    ) -> AcpResult<()> {
+        let on_initialize = Arc::clone(&self);
+        let on_new_session = Arc::clone(&self);
+        let on_load_session = Arc::clone(&self);
+        let on_prompt = Arc::clone(&self);
+        let on_cancel = self;
+        sdk::Agent
+            .v1()
+            .name("antre")
+            .on_receive_request(
+                async move |args: acp::InitializeRequest, responder, _cx| {
+                    responder.respond(on_initialize.initialize(&args))
+                },
+                sdk::on_receive_request!(),
+            )
+            .on_receive_request(
+                // The client is the local parent process that spawned us; there
+                // is no separate identity to establish.
+                async move |_args: acp::AuthenticateRequest, responder, _cx| {
+                    responder.respond(acp::AuthenticateResponse::new())
+                },
+                sdk::on_receive_request!(),
+            )
+            .on_receive_request(
+                async move |args: acp::NewSessionRequest, responder, cx: ConnectionTo<Client>| {
+                    let agent = Arc::clone(&on_new_session);
+                    let setup = match agent.begin_new_session() {
+                        Ok(setup) => setup,
+                        Err(error) => return responder.respond_with_error(error),
+                    };
+                    cx.spawn(async move {
+                        let _ = responder.respond_with_result(agent.new_session(setup, args).await);
+                        Ok(())
+                    })
+                },
+                sdk::on_receive_request!(),
+            )
+            .on_receive_request(
+                async move |args: acp::LoadSessionRequest, responder, cx: ConnectionTo<Client>| {
+                    let agent = Arc::clone(&on_load_session);
+                    let (key, guard) = match agent.begin_load_session(&args) {
+                        Ok(started) => started,
+                        Err(error) => return responder.respond_with_error(error),
+                    };
+                    let task_cx = cx.clone();
+                    cx.spawn(async move {
+                        let result = agent.load_session(&task_cx, key, guard, args).await;
+                        let _ = responder.respond_with_result(result);
+                        Ok(())
+                    })
+                },
+                sdk::on_receive_request!(),
+            )
+            .on_receive_request(
+                async move |args: acp::PromptRequest, responder, cx: ConnectionTo<Client>| {
+                    let agent = Arc::clone(&on_prompt);
+                    let (key, text, guard) = match agent.begin_prompt(&args) {
+                        Ok(started) => started,
+                        Err(error) => return responder.respond_with_error(error),
+                    };
+                    let task_cx = cx.clone();
+                    cx.spawn(async move {
+                        let result = agent
+                            .run_prompt(&task_cx, &args.session_id, key, text, guard)
+                            .await;
+                        let _ = responder.respond_with_result(result);
+                        Ok(())
+                    })
+                },
+                sdk::on_receive_request!(),
+            )
+            .on_receive_notification(
+                async move |args: acp::CancelNotification, _cx| on_cancel.cancel(args).await,
+                sdk::on_receive_notification!(),
+            )
+            .connect_to(transport)
             .await
-            .is_ok()
     }
-}
 
-/// Flattens the supported prompt blocks into the plain text Antre consumes.
-/// Blocks outside the advertised capabilities are rejected instead of being
-/// silently replaced or dropped.
-pub fn prompt_text(blocks: &[acp::ContentBlock]) -> acp::Result<String> {
-    if blocks.len() > MAX_PROMPT_BLOCKS {
-        return Err(acp::Error::invalid_params().data(format!(
-            "prompt has more than {MAX_PROMPT_BLOCKS} content blocks"
-        )));
-    }
-    let text = blocks
-        .iter()
-        .map(|block| match block {
-            acp::ContentBlock::Text(text) => Ok(text.text.clone()),
-            acp::ContentBlock::ResourceLink(link) => Ok(link.uri.to_string()),
-            _ => Err(acp::Error::invalid_params()
-                .data("prompt contains content the agent did not advertise")),
-        })
-        .collect::<acp::Result<Vec<_>>>()?
-        .join("\n");
-    if text.len() > MAX_PROMPT_BYTES {
-        return Err(
-            acp::Error::invalid_params().data(format!("prompt exceeds {MAX_PROMPT_BYTES} bytes"))
-        );
-    }
-    Ok(text)
-}
-
-#[async_trait(?Send)]
-impl acp::Agent for AntreAgent {
-    #[cfg_attr(feature = "tracing", tracing::instrument(skip(self, args)))]
-    async fn initialize(
-        &self,
-        args: acp::InitializeRequest,
-    ) -> acp::Result<acp::InitializeResponse> {
-        let version = if args.protocol_version == acp::ProtocolVersion::V1 {
-            acp::ProtocolVersion::V1
-        } else {
-            acp::ProtocolVersion::LATEST
-        };
+    #[cfg_attr(feature = "tracing", tracing::instrument(skip_all))]
+    pub fn initialize(&self, _args: &acp::InitializeRequest) -> acp::InitializeResponse {
         let capabilities = self.backend.capabilities();
-        Ok(acp::InitializeResponse::new(version)
+        acp::InitializeResponse::new(sdk::schema::ProtocolVersion::V1)
             .agent_capabilities(
                 acp::AgentCapabilities::new().load_session(capabilities.load_session),
             )
@@ -130,36 +139,31 @@ impl acp::Agent for AntreAgent {
                     option_env!("ANTRE_VERSION").unwrap_or(env!("CARGO_PKG_VERSION")),
                 )
                 .title("Antre"),
-            ))
+            )
     }
 
-    async fn authenticate(
-        &self,
-        _args: acp::AuthenticateRequest,
-    ) -> acp::Result<acp::AuthenticateResponse> {
-        // The client is the local parent process that spawned us; there is no
-        // separate identity to establish.
-        Ok(acp::AuthenticateResponse::new())
-    }
-
-    #[cfg_attr(feature = "tracing", tracing::instrument(skip(self, args)))]
-    async fn new_session(
-        &self,
-        args: acp::NewSessionRequest,
-    ) -> acp::Result<acp::NewSessionResponse> {
+    fn begin_new_session(&self) -> AcpResult<PromptGuard> {
         self.sessions.ensure_capacity()?;
         let setup_key = SessionKey::namespaced(format!("setup-{}", self.sessions.next_local_id()));
-        let _setup_guard = self.sessions.begin_setup(&setup_key)?;
+        self.sessions.begin_setup(&setup_key)
+    }
+
+    #[cfg_attr(feature = "tracing", tracing::instrument(skip_all))]
+    async fn new_session(
+        &self,
+        _setup_guard: PromptGuard,
+        args: acp::NewSessionRequest,
+    ) -> AcpResult<acp::NewSessionResponse> {
         let setup = SessionSetup::new(args.cwd, args.mcp_servers).await?;
         let key = self.backend.create_session(&setup).await.map_err(|error| {
-            acp::Error::internal_error().data(format!("failed to create session: {error}"))
+            AcpError::internal_error().data(format!("failed to create session: {error}"))
         })?;
         // A backend minting keys outside the namespace would quietly hand the
         // client an id that `load_session` must then refuse. That is our bug,
         // not the client's, so it is an internal error rather than bad input.
         if !key.is_namespaced() {
             let _ = self.backend.discard_session(&key).await;
-            return Err(acp::Error::internal_error().data(format!(
+            return Err(AcpError::internal_error().data(format!(
                 "backend created session {key} outside the `{ACP_SESSION_NAMESPACE}:` namespace"
             )));
         }
@@ -170,13 +174,12 @@ impl acp::Agent for AntreAgent {
         Ok(acp::NewSessionResponse::new(acp::SessionId::from(key)))
     }
 
-    #[cfg_attr(feature = "tracing", tracing::instrument(skip(self, args)))]
-    async fn load_session(
+    fn begin_load_session(
         &self,
-        args: acp::LoadSessionRequest,
-    ) -> acp::Result<acp::LoadSessionResponse> {
+        args: &acp::LoadSessionRequest,
+    ) -> AcpResult<(SessionKey, PromptGuard)> {
         if !self.backend.capabilities().load_session {
-            return Err(acp::Error::method_not_found());
+            return Err(AcpError::method_not_found());
         }
         // `session_id` is arbitrary client input, and unlike `prompt`/`cancel`
         // there is no registry entry to check it against — resuming a session
@@ -187,12 +190,23 @@ impl acp::Agent for AntreAgent {
         // the invariant to stay isolated.
         let key = SessionKey::from(&args.session_id);
         if !key.is_namespaced() {
-            return Err(acp::Error::invalid_params().data(format!(
+            return Err(AcpError::invalid_params().data(format!(
                 "session id {key} is outside the `{ACP_SESSION_NAMESPACE}:` namespace"
             )));
         }
         self.sessions.ensure_capacity_for(&key)?;
-        let _setup_guard = self.sessions.begin_setup(&key)?;
+        let guard = self.sessions.begin_setup(&key)?;
+        Ok((key, guard))
+    }
+
+    #[cfg_attr(feature = "tracing", tracing::instrument(skip_all))]
+    async fn load_session(
+        &self,
+        cx: &ConnectionTo<Client>,
+        key: SessionKey,
+        _setup_guard: PromptGuard,
+        args: acp::LoadSessionRequest,
+    ) -> AcpResult<acp::LoadSessionResponse> {
         let setup = SessionSetup::new(args.cwd, args.mcp_servers).await?;
         let history = self
             .backend
@@ -201,26 +215,26 @@ impl acp::Agent for AntreAgent {
             .map_err(|error| {
                 let detail = format!("failed to load session {key}: {error}");
                 if error.is::<crate::backend::SessionNotFound>() {
-                    acp::Error::invalid_params().data(detail)
+                    AcpError::invalid_params().data(detail)
                 } else {
-                    acp::Error::internal_error().data(detail)
+                    AcpError::internal_error().data(detail)
                 }
             })?;
 
         // The spec asks the agent to stream the whole conversation back before
         // resolving the request.
-        let connection = self.connection()?;
         if let Err(error) = validate_history(&history) {
             let _ = self.backend.discard_session(&key).await;
-            return Err(acp::Error::internal_error()
-                .data(format!("cannot replay session history: {error}")));
+            return Err(
+                AcpError::internal_error().data(format!("cannot replay session history: {error}"))
+            );
         }
         for update in history {
-            if !Self::notify(&connection, &args.session_id, update).await {
+            if !notify(cx, &args.session_id, update) {
                 // The closed connection immediately drives backend shutdown,
                 // which owns cleanup. Removing the runtime here would race that
                 // shutdown while its MCP process is still being stopped.
-                return Err(acp::Error::internal_error()
+                return Err(AcpError::internal_error()
                     .data("ACP client disconnected during session replay"));
             }
         }
@@ -231,14 +245,26 @@ impl acp::Agent for AntreAgent {
         Ok(acp::LoadSessionResponse::new())
     }
 
-    #[cfg_attr(feature = "tracing", tracing::instrument(skip(self, args)))]
-    async fn prompt(&self, args: acp::PromptRequest) -> acp::Result<acp::PromptResponse> {
+    fn begin_prompt(
+        &self,
+        args: &acp::PromptRequest,
+    ) -> AcpResult<(SessionKey, String, PromptGuard)> {
         let key = self.sessions.resolve(&args.session_id)?;
         let text = prompt_text(&args.prompt)?;
-        let _prompt = self.sessions.begin_prompt(&key)?;
-        let connection = self.connection()?;
+        let guard = self.sessions.begin_prompt(&key)?;
         self.sessions.clear_cancelled(&key);
+        Ok((key, text, guard))
+    }
 
+    #[cfg_attr(feature = "tracing", tracing::instrument(skip_all))]
+    async fn run_prompt(
+        &self,
+        cx: &ConnectionTo<Client>,
+        session_id: &acp::SessionId,
+        key: SessionKey,
+        text: String,
+        _prompt_guard: PromptGuard,
+    ) -> AcpResult<acp::PromptResponse> {
         // Memory is bounded by `TurnUpdates`' byte budget. An unbounded item
         // queue avoids rejecting a valid burst made up of many tiny deltas.
         let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
@@ -261,14 +287,12 @@ impl acp::Agent for AntreAgent {
                     if !forwarding {
                         continue;
                     }
-                    update_bytes = update_bytes.saturating_add(
-                        serde_json::to_vec(&update).map_or(MAX_TURN_UPDATE_BYTES + 1, |value| value.len())
-                    );
+                    update_bytes = update_bytes.saturating_add(serialized_len(&update));
                     if update_bytes > MAX_TURN_UPDATE_BYTES {
                         update_limit_exceeded = true;
                         forwarding = false;
                         let _ = self.backend.cancel(&key).await;
-                    } else if !Self::notify(&connection, &args.session_id, update).await {
+                    } else if !notify(cx, session_id, update) {
                         forwarding = false;
                         let _ = self.backend.cancel(&key).await;
                     }
@@ -279,20 +303,18 @@ impl acp::Agent for AntreAgent {
 
         // Flush anything already queued so no delta lands after the response.
         while forwarding && let Ok(update) = rx.try_recv() {
-            update_bytes = update_bytes.saturating_add(
-                serde_json::to_vec(&update).map_or(MAX_TURN_UPDATE_BYTES + 1, |value| value.len()),
-            );
+            update_bytes = update_bytes.saturating_add(serialized_len(&update));
             if update_bytes > MAX_TURN_UPDATE_BYTES {
                 update_limit_exceeded = true;
                 break;
             }
-            if !Self::notify(&connection, &args.session_id, update).await {
+            if !notify(cx, session_id, update) {
                 break;
             }
         }
 
         if update_limit_exceeded || update_status.limit_exceeded() {
-            return Err(acp::Error::internal_error()
+            return Err(AcpError::internal_error()
                 .data(format!("turn updates exceed {MAX_TURN_UPDATE_BYTES} bytes")));
         }
 
@@ -304,22 +326,63 @@ impl acp::Agent for AntreAgent {
             Ok(reason) => reason,
             Err(_) if cancelled => acp::StopReason::Cancelled,
             Err(error) => {
-                return Err(acp::Error::internal_error().data(format!("turn failed: {error}")));
+                return Err(AcpError::internal_error().data(format!("turn failed: {error}")));
             },
         };
         Ok(acp::PromptResponse::new(stop_reason))
     }
 
-    #[cfg_attr(feature = "tracing", tracing::instrument(skip(self, args)))]
-    async fn cancel(&self, args: acp::CancelNotification) -> acp::Result<()> {
+    #[cfg_attr(feature = "tracing", tracing::instrument(skip_all))]
+    pub async fn cancel(&self, args: acp::CancelNotification) -> AcpResult<()> {
         // Arrives out-of-band while `prompt` is still pending. Flag first so the
         // pending turn reports `Cancelled` even if the backend finishes first.
         let key = self.sessions.resolve(&args.session_id)?;
         self.sessions.mark_cancelled(&key);
         self.backend.cancel(&key).await.map_err(|error| {
-            acp::Error::internal_error().data(format!("failed to cancel turn: {error}"))
+            AcpError::internal_error().data(format!("failed to cancel turn: {error}"))
         })
     }
+}
+
+fn serialized_len(update: &acp::SessionUpdate) -> usize {
+    serde_json::to_vec(update).map_or(MAX_TURN_UPDATE_BYTES + 1, |value| value.len())
+}
+
+/// Queues a `session/update`; false once the connection is closed.
+fn notify(
+    cx: &ConnectionTo<Client>,
+    session_id: &acp::SessionId,
+    update: acp::SessionUpdate,
+) -> bool {
+    cx.send_notification(acp::SessionNotification::new(session_id.clone(), update))
+        .is_ok()
+}
+
+/// Flattens the supported prompt blocks into the plain text Antre consumes.
+/// Blocks outside the advertised capabilities are rejected instead of being
+/// silently replaced or dropped.
+pub fn prompt_text(blocks: &[acp::ContentBlock]) -> AcpResult<String> {
+    if blocks.len() > MAX_PROMPT_BLOCKS {
+        return Err(AcpError::invalid_params().data(format!(
+            "prompt has more than {MAX_PROMPT_BLOCKS} content blocks"
+        )));
+    }
+    let text = blocks
+        .iter()
+        .map(|block| match block {
+            acp::ContentBlock::Text(text) => Ok(text.text.clone()),
+            acp::ContentBlock::ResourceLink(link) => Ok(link.uri.to_string()),
+            _ => Err(AcpError::invalid_params()
+                .data("prompt contains content the agent did not advertise")),
+        })
+        .collect::<AcpResult<Vec<_>>>()?
+        .join("\n");
+    if text.len() > MAX_PROMPT_BYTES {
+        return Err(
+            AcpError::invalid_params().data(format!("prompt exceeds {MAX_PROMPT_BYTES} bytes"))
+        );
+    }
+    Ok(text)
 }
 
 #[cfg(test)]

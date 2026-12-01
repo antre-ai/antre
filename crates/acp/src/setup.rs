@@ -1,6 +1,6 @@
 use std::{collections::HashSet, fmt, path::PathBuf};
 
-use agent_client_protocol as acp;
+use agent_client_protocol::{Error as AcpError, Result as AcpResult, v1::schema as acp};
 
 const MAX_MCP_SERVERS: usize = 16;
 const MAX_MCP_ARGS: usize = 256;
@@ -15,19 +15,19 @@ pub struct SessionSetup {
 }
 
 impl SessionSetup {
-    pub async fn new(cwd: PathBuf, mcp_servers: Vec<acp::McpServer>) -> acp::Result<Self> {
+    pub async fn new(cwd: PathBuf, mcp_servers: Vec<acp::McpServer>) -> AcpResult<Self> {
         if !cwd.is_absolute() {
-            return Err(acp::Error::invalid_params().data("session cwd must be an absolute path"));
+            return Err(AcpError::invalid_params().data("session cwd must be an absolute path"));
         }
         let cwd = tokio::fs::canonicalize(&cwd).await.map_err(|error| {
-            acp::Error::invalid_params().data(format!("invalid session cwd: {error}"))
+            AcpError::invalid_params().data(format!("invalid session cwd: {error}"))
         })?;
         if !cwd.is_dir() {
-            return Err(acp::Error::invalid_params().data("session cwd must be a directory"));
+            return Err(AcpError::invalid_params().data("session cwd must be a directory"));
         }
 
         if mcp_servers.len() > MAX_MCP_SERVERS {
-            return Err(acp::Error::invalid_params()
+            return Err(AcpError::invalid_params()
                 .data(format!("at most {MAX_MCP_SERVERS} MCP servers are allowed")));
         }
 
@@ -35,31 +35,29 @@ impl SessionSetup {
         let mut setup_bytes = 0usize;
         for server in &mcp_servers {
             let acp::McpServer::Stdio(server) = server else {
-                return Err(
-                    acp::Error::invalid_params().data("only stdio MCP servers are supported")
-                );
+                return Err(AcpError::invalid_params().data("only stdio MCP servers are supported"));
             };
             let name = server.name.trim();
             if name.is_empty() {
-                return Err(acp::Error::invalid_params().data("MCP server name cannot be empty"));
+                return Err(AcpError::invalid_params().data("MCP server name cannot be empty"));
             }
             if !names.insert(name.to_string()) {
                 return Err(
-                    acp::Error::invalid_params().data(format!("duplicate MCP server name {name}"))
+                    AcpError::invalid_params().data(format!("duplicate MCP server name {name}"))
                 );
             }
             if !server.command.is_absolute() {
-                return Err(acp::Error::invalid_params().data(format!(
+                return Err(AcpError::invalid_params().data(format!(
                     "MCP server {name} command must be an absolute path"
                 )));
             }
             if server.args.len() > MAX_MCP_ARGS {
-                return Err(acp::Error::invalid_params().data(format!(
+                return Err(AcpError::invalid_params().data(format!(
                     "MCP server {name} has more than {MAX_MCP_ARGS} arguments"
                 )));
             }
             if server.env.len() > MAX_MCP_ENV_VARS {
-                return Err(acp::Error::invalid_params().data(format!(
+                return Err(AcpError::invalid_params().data(format!(
                     "MCP server {name} has more than {MAX_MCP_ENV_VARS} environment variables"
                 )));
             }
@@ -73,7 +71,7 @@ impl SessionSetup {
                     || variable.name.contains(['=', '\0'])
                     || !environment.insert(variable.name.as_str())
                 {
-                    return Err(acp::Error::invalid_params().data(format!(
+                    return Err(AcpError::invalid_params().data(format!(
                         "MCP server {name} has an invalid or duplicate environment variable"
                     )));
                 }
@@ -82,7 +80,7 @@ impl SessionSetup {
                     .saturating_add(variable.value.len());
             }
             if setup_bytes > MAX_MCP_SETUP_BYTES {
-                return Err(acp::Error::invalid_params()
+                return Err(AcpError::invalid_params()
                     .data(format!("MCP setup exceeds {MAX_MCP_SETUP_BYTES} bytes")));
             }
         }

@@ -1,7 +1,7 @@
 use std::{collections::HashMap, sync::Arc};
 
 use {
-    agent_client_protocol as acp,
+    agent_client_protocol::v1::schema as acp,
     antre_agents::tool_registry::ToolRegistry,
     antre_mcp::{McpManager, McpRegistry, McpServerConfig, StdioLaunchOptions, TransportType},
     secrecy::SecretString,

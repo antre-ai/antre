@@ -6,12 +6,11 @@
 //! client hand a `SessionId` straight back to `session/load`.
 
 use std::{
-    cell::RefCell,
     collections::{HashMap, HashSet},
-    rc::Rc,
+    sync::{Arc, Mutex, MutexGuard},
 };
 
-use agent_client_protocol as acp;
+use agent_client_protocol::{Error as AcpError, Result as AcpResult, v1::schema as acp};
 
 /// Prefix marking a Antre session as owned by the ACP surface.
 pub const ACP_SESSION_NAMESPACE: &str = "acp";
@@ -80,12 +79,11 @@ impl From<&acp::SessionId> for SessionKey {
 
 /// Tracks the sessions this connection has opened.
 ///
-/// Lives on the `LocalSet` thread alongside the protocol handler, so it uses
-/// `Rc`/`RefCell` rather than `Arc`/`Mutex` — there is no cross-thread sharing
-/// to guard against, and a poisoned-lock path would be dead code.
+/// Shared by the protocol handlers and the tasks they spawn for long-running
+/// requests. Locks are never held across an await point.
 #[derive(Clone, Debug, Default)]
 pub struct SessionRegistry {
-    inner: Rc<RefCell<RegistryState>>,
+    inner: Arc<Mutex<RegistryState>>,
 }
 
 #[derive(Debug, Default)]
@@ -103,68 +101,72 @@ impl SessionRegistry {
         Self::default()
     }
 
+    fn state(&self) -> MutexGuard<'_, RegistryState> {
+        self.inner.lock().unwrap_or_else(|error| error.into_inner())
+    }
+
     /// Allocates the next connection-local session identifier.
     ///
     /// Backends are free to ignore this and mint their own keys; it exists so a
     /// backend without its own id source stays collision-free within a run.
     pub fn next_local_id(&self) -> u64 {
-        let mut state = self.inner.borrow_mut();
+        let mut state = self.state();
         state.next_id = state.next_id.saturating_add(1);
         state.next_id
     }
 
-    pub fn insert(&self, key: SessionKey) -> acp::Result<()> {
+    pub fn insert(&self, key: SessionKey) -> AcpResult<()> {
         self.ensure_capacity_for(&key)?;
-        let mut state = self.inner.borrow_mut();
+        let mut state = self.state();
         state.known.insert(key);
         Ok(())
     }
 
-    pub fn ensure_capacity(&self) -> acp::Result<()> {
-        if self.inner.borrow().known.len() < MAX_SESSIONS {
+    pub fn ensure_capacity(&self) -> AcpResult<()> {
+        if self.state().known.len() < MAX_SESSIONS {
             return Ok(());
         }
-        Err(acp::Error::invalid_params().data(format!(
+        Err(AcpError::invalid_params().data(format!(
             "connection cannot retain more than {MAX_SESSIONS} sessions"
         )))
     }
 
     /// Rejects setup work that would exceed the connection's session budget.
-    pub fn ensure_capacity_for(&self, key: &SessionKey) -> acp::Result<()> {
-        let state = self.inner.borrow();
+    pub fn ensure_capacity_for(&self, key: &SessionKey) -> AcpResult<()> {
+        let state = self.state();
         if state.known.contains(key) || state.known.len() < MAX_SESSIONS {
             return Ok(());
         }
-        Err(acp::Error::invalid_params().data(format!(
+        Err(AcpError::invalid_params().data(format!(
             "connection cannot retain more than {MAX_SESSIONS} sessions"
         )))
     }
 
     #[must_use]
     pub fn contains(&self, key: &SessionKey) -> bool {
-        self.inner.borrow().known.contains(key)
+        self.state().known.contains(key)
     }
 
     /// Resolves an incoming `SessionId`, rejecting ids this connection never
     /// handed out with `invalid_params` rather than panicking.
-    pub fn resolve(&self, id: &acp::SessionId) -> acp::Result<SessionKey> {
+    pub fn resolve(&self, id: &acp::SessionId) -> AcpResult<SessionKey> {
         let key = SessionKey::from(id);
         if self.contains(&key) {
             return Ok(key);
         }
-        Err(acp::Error::invalid_params().data(format!("unknown session id {id}")))
+        Err(AcpError::invalid_params().data(format!("unknown session id {id}")))
     }
 
     /// Marks a prompt active, rejecting overlapping turns for one session.
-    pub fn begin_prompt(&self, key: &SessionKey) -> acp::Result<PromptGuard> {
-        let mut state = self.inner.borrow_mut();
+    pub fn begin_prompt(&self, key: &SessionKey) -> AcpResult<PromptGuard> {
+        let mut state = self.state();
         if state.in_flight.len() >= MAX_CONCURRENT_OPERATIONS {
-            return Err(acp::Error::invalid_params().data(format!(
+            return Err(AcpError::invalid_params().data(format!(
                 "connection cannot run more than {MAX_CONCURRENT_OPERATIONS} operations concurrently"
             )));
         }
         if !state.in_flight.insert(key.clone()) {
-            return Err(acp::Error::invalid_params()
+            return Err(AcpError::invalid_params()
                 .data(format!("session {key} already has an active prompt")));
         }
         Ok(PromptGuard {
@@ -174,15 +176,15 @@ impl SessionRegistry {
     }
 
     /// Blocks session setup changes while another setup or prompt is active.
-    pub fn begin_setup(&self, key: &SessionKey) -> acp::Result<PromptGuard> {
-        let mut state = self.inner.borrow_mut();
+    pub fn begin_setup(&self, key: &SessionKey) -> AcpResult<PromptGuard> {
+        let mut state = self.state();
         if state.in_flight.len() >= MAX_CONCURRENT_OPERATIONS {
-            return Err(acp::Error::invalid_params().data(format!(
+            return Err(AcpError::invalid_params().data(format!(
                 "connection cannot run more than {MAX_CONCURRENT_OPERATIONS} operations concurrently"
             )));
         }
         if !state.in_flight.insert(key.clone()) {
-            return Err(acp::Error::invalid_params()
+            return Err(AcpError::invalid_params()
                 .data(format!("session {key} already has an active operation")));
         }
         Ok(PromptGuard {
@@ -193,21 +195,17 @@ impl SessionRegistry {
 
     /// Marks the session's in-flight turn as cancelled.
     pub fn mark_cancelled(&self, key: &SessionKey) {
-        self.inner.borrow_mut().cancelled.insert(key.clone(), true);
+        self.state().cancelled.insert(key.clone(), true);
     }
 
     /// Clears any cancellation flag, called when a turn starts.
     pub fn clear_cancelled(&self, key: &SessionKey) {
-        self.inner.borrow_mut().cancelled.remove(key);
+        self.state().cancelled.remove(key);
     }
 
     /// Takes the cancellation flag, called when a turn finishes.
     pub fn take_cancelled(&self, key: &SessionKey) -> bool {
-        self.inner
-            .borrow_mut()
-            .cancelled
-            .remove(key)
-            .unwrap_or(false)
+        self.state().cancelled.remove(key).unwrap_or(false)
     }
 }
 
@@ -219,7 +217,7 @@ pub struct PromptGuard {
 
 impl Drop for PromptGuard {
     fn drop(&mut self) {
-        self.registry.inner.borrow_mut().in_flight.remove(&self.key);
+        self.registry.state().in_flight.remove(&self.key);
     }
 }
 
@@ -257,7 +255,7 @@ mod tests {
         let error = registry
             .resolve(&acp::SessionId::from("acp:nope".to_string()))
             .expect_err("unknown session must be rejected");
-        assert_eq!(error.code, acp::Error::invalid_params().code);
+        assert_eq!(error.code, AcpError::invalid_params().code);
     }
 
     #[test]

@@ -12,7 +12,7 @@ use std::{
     },
 };
 
-use {agent_client_protocol as acp, async_trait::async_trait};
+use {agent_client_protocol::v1::schema as acp, async_trait::async_trait};
 
 use crate::{
     backend::{AcpBackend, BackendCapabilities, TurnUpdates},

@@ -8,78 +8,57 @@
 //! must point logging at stderr before calling [`run_stdio`] — see
 //! `antre acp` in the CLI, and the `stdout_is_only_protocol_framing` test.
 
-use std::{io, rc::Rc, sync::Arc};
+use std::{sync::Arc, time::Duration};
 
-use {
-    agent_client_protocol as acp,
-    bytes::Bytes,
-    futures::TryStreamExt,
-    tokio::io::{AsyncRead, AsyncWrite},
-    tokio_util::{
-        codec::{FramedRead, LinesCodec},
-        compat::{TokioAsyncReadCompatExt, TokioAsyncWriteCompatExt},
-        io::StreamReader,
-    },
+use tokio::io::{AsyncRead, AsyncWrite};
+
+use crate::{
+    agent::AntreAgent,
+    backend::AcpBackend,
+    transport::{LineLimits, bounded_lines},
 };
-
-use crate::{agent::AntreAgent, backend::AcpBackend};
 
 /// Maximum size of one newline-delimited JSON-RPC message.
 pub const MAX_JSON_RPC_FRAME_BYTES: usize = 4 * 1024 * 1024;
 
-fn bounded_input<R>(input: R) -> impl AsyncRead + Unpin
-where
-    R: AsyncRead + Unpin,
-{
-    let frames = FramedRead::new(
-        input,
-        LinesCodec::new_with_max_length(MAX_JSON_RPC_FRAME_BYTES),
-    )
-    .map_ok(|line| Bytes::from(format!("{line}\n")))
-    .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error));
-    StreamReader::new(frames)
-}
+/// Output that may wait for a slow client before the connection is dropped.
+pub const MAX_BUFFERED_OUTPUT_BYTES: usize = 16 * 1024 * 1024;
 
-/// Serves one client over the given streams until the connection closes.
-///
-/// Must be called from inside a [`tokio::task::LocalSet`]: the protocol handler
-/// is `!Send` and its tasks are spawned with `spawn_local`. Use [`run_stdio`]
-/// if you do not already have one.
+/// How long queued output may take to reach the client once its input closed.
+const OUTPUT_DRAIN_TIMEOUT: Duration = Duration::from_secs(2);
+
+/// Serves one client over the given streams until its input closes.
 pub async fn serve<R, W>(backend: Arc<dyn AcpBackend>, input: R, output: W) -> anyhow::Result<()>
 where
-    R: AsyncRead + Unpin + 'static,
-    W: AsyncWrite + Unpin + 'static,
+    R: AsyncRead + Send + 'static,
+    W: AsyncWrite + Send + 'static,
 {
-    let agent = Rc::new(AntreAgent::new(Arc::clone(&backend)));
-    let (connection, io_task) = acp::AgentSideConnection::new_with_limits(
-        Rc::clone(&agent),
-        output.compat_write(),
-        bounded_input(input).compat(),
-        acp::ConnectionLimits::bounded(MAX_JSON_RPC_FRAME_BYTES, MAX_JSON_RPC_FRAME_BYTES, 256),
-        |future| {
-            tokio::task::spawn_local(future);
-        },
+    let (transport, drain) = bounded_lines(
+        input,
+        output,
+        LineLimits::new(MAX_JSON_RPC_FRAME_BYTES, MAX_BUFFERED_OUTPUT_BYTES),
     );
-    // Held here for the lifetime of the connection; the agent keeps only a weak
-    // reference so the two do not form a cycle.
-    let connection = Rc::new(connection);
-    agent.set_connection(&connection);
-
-    let result = io_task
+    let agent = Arc::new(AntreAgent::new(Arc::clone(&backend)));
+    let result = agent
+        .serve(transport)
         .await
         .map_err(|error| anyhow::anyhow!("ACP connection failed: {error}"));
+    // A client that closed its input may also have stopped reading; the
+    // backend still has to shut down.
+    #[cfg_attr(not(feature = "tracing"), allow(unused_variables))]
+    if let Err(error) = drain.finish(OUTPUT_DRAIN_TIMEOUT).await {
+        #[cfg(feature = "tracing")]
+        tracing::debug!(%error, "ACP output was not fully written");
+    }
     let shutdown = backend.shutdown().await;
     result.and(shutdown)
 }
 
-/// Serves one client over stdio, creating the [`tokio::task::LocalSet`].
+/// Serves one client over stdio.
 ///
 /// Logging must already be pointed away from stdout.
 pub async fn run_stdio(backend: Arc<dyn AcpBackend>) -> anyhow::Result<()> {
-    let local = tokio::task::LocalSet::new();
-    local
-        .run_until(serve(backend, tokio::io::stdin(), tokio::io::stdout()))
-        .await
+    serve(backend, tokio::io::stdin(), tokio::io::stdout()).await
 }
 
 #[cfg(test)]
@@ -91,12 +70,9 @@ mod tests {
         time::Duration,
     };
 
-    use tokio::{
-        io::{AsyncReadExt, AsyncWriteExt},
-        sync::oneshot,
-    };
+    use tokio::{io::AsyncWriteExt, sync::oneshot};
 
-    use {super::*, crate::echo::EchoBackend};
+    use {super::*, crate::echo::EchoBackend, std::io};
 
     struct BlockingOutput {
         started: Option<oneshot::Sender<()>>,
@@ -124,58 +100,55 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn oversized_json_rpc_frames_are_rejected() {
-        let (mut writer, reader) = tokio::io::duplex(MAX_JSON_RPC_FRAME_BYTES + 2);
+    async fn oversized_json_rpc_frames_end_the_connection() {
+        let (mut input, server_input) = tokio::io::duplex(64 * 1024);
+        let (server_output, _output) = tokio::io::duplex(64 * 1024);
+        let server = tokio::spawn(serve(
+            Arc::new(EchoBackend::new()),
+            server_input,
+            server_output,
+        ));
         let write = tokio::spawn(async move {
-            writer
+            let _ = input
                 .write_all(&vec![b'x'; MAX_JSON_RPC_FRAME_BYTES + 1])
-                .await
-                .expect("write oversized frame");
-            writer.write_all(b"\n").await.expect("write newline");
+                .await;
+            let _ = input.write_all(b"\n").await;
+            input
         });
-        let mut bounded = bounded_input(reader);
-        let mut output = Vec::new();
-        let error = bounded
-            .read_to_end(&mut output)
+        let result = tokio::time::timeout(Duration::from_secs(5), server)
             .await
-            .expect_err("oversized frame must fail");
-        assert_eq!(error.kind(), io::ErrorKind::InvalidData);
-        write.await.expect("writer task");
+            .expect("server stops on an oversized frame")
+            .expect("server task");
+        assert!(result.is_err());
+        drop(write.await);
     }
 
     #[tokio::test]
     async fn blocked_output_does_not_prevent_eof_shutdown() {
-        let local = tokio::task::LocalSet::new();
-        local
-            .run_until(async {
-                let (mut input, server_input) = tokio::io::duplex(1024);
-                let (started_tx, started_rx) = oneshot::channel();
-                let server = tokio::task::spawn_local(serve(
-                    Arc::new(EchoBackend::new()),
-                    server_input,
-                    BlockingOutput {
-                        started: Some(started_tx),
-                    },
-                ));
+        let (mut input, server_input) = tokio::io::duplex(1024);
+        let (started_tx, started_rx) = oneshot::channel();
+        let server = tokio::spawn(serve(
+            Arc::new(EchoBackend::new()),
+            server_input,
+            BlockingOutput {
+                started: Some(started_tx),
+            },
+        ));
 
-                input
-                    .write_all(
-                        b"{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"unknown\",\"params\":{}}\n",
-                    )
-                    .await
-                    .expect("write request");
-                tokio::time::timeout(Duration::from_secs(1), started_rx)
-                    .await
-                    .expect("output write started")
-                    .expect("output signal");
+        input
+            .write_all(b"{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"unknown\",\"params\":{}}\n")
+            .await
+            .expect("write request");
+        tokio::time::timeout(Duration::from_secs(1), started_rx)
+            .await
+            .expect("output write started")
+            .expect("output signal");
 
-                input.shutdown().await.expect("close input");
-                let result = tokio::time::timeout(Duration::from_secs(1), server)
-                    .await
-                    .expect("server stops after EOF")
-                    .expect("server task");
-                assert!(result.is_ok());
-            })
-            .await;
+        input.shutdown().await.expect("close input");
+        let result = tokio::time::timeout(OUTPUT_DRAIN_TIMEOUT * 2, server)
+            .await
+            .expect("server stops after EOF")
+            .expect("server task");
+        assert!(result.is_ok());
     }
 }

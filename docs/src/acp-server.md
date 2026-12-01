@@ -123,6 +123,10 @@ blocks, and MCP setup data over 1 MiB. One connection may retain up to 64
 sessions and run up to four session operations concurrently. History replay and
 turn updates each have an 8 MiB output budget; persisted history reads stop at
 that limit before parsing or allocating the remainder of the session file.
+Output waiting for a client that does not read is capped at 16 MiB: past that,
+Antre closes the connection rather than buffering. When the client closes
+stdin, Antre gives queued output two seconds to drain, then shuts the session
+down even if stdout is still blocked.
 These limits bound accidental or malicious memory use and prevent one
 controller from starting an unlimited number of simultaneous provider calls.
 
@@ -180,9 +184,17 @@ transcript is what the agent actually said.
 
 ## Architecture notes
 
-The protocol crate declares its traits with `#[async_trait(?Send)]`, so the
-handler is pinned to the thread running a `tokio::task::LocalSet`, while
-Antre's services are `Send + Sync`. The `AcpBackend` trait in `crates/acp` is
-where the two meet: implementations are `Send + Sync` and never learn a
-`LocalSet` exists, and streaming flows back through a plain channel that the
+`crates/acp` builds on the `agent-client-protocol` SDK (5.x, protocol v1). The
+SDK dispatches one incoming message at a time, so `AntreAgent` checks and
+registers each `session/new`, `session/load` and `session/prompt` inside that
+loop, then finishes it in a task of its own: a long turn never delays a
+`session/cancel` or a request for another session, and a cancel can never
+overtake the prompt it targets. The `AcpBackend` trait is the seam with
+Antre's services; streaming flows back through a plain channel that the
 protocol layer drains while the turn runs.
+
+The SDK's byte-stream adapter reads lines of any length and queues output
+without limit. `antre_acp::bounded_lines` replaces it for both directions of
+ACP in Antre (this server and the external-agent client): it enforces the
+frame size, caps queued output, and writes from a task of its own so reading
+and end of input never wait on a blocked stdout.

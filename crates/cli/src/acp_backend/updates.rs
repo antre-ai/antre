@@ -16,7 +16,7 @@
 //!   forwarded. Skipping that check would leak one client's tokens into another
 //!   client's turn.
 
-use {agent_client_protocol as acp, serde_json::Value};
+use {agent_client_protocol::v1::schema as acp, serde_json::Value};
 
 const MAX_TOOL_VALUE_BYTES: usize = 64 * 1024;
 

@@ -4,22 +4,25 @@ use std::{
     pin::Pin,
     process::Stdio,
     sync::{Arc, Mutex},
-    thread::JoinHandle,
     time::Duration,
 };
 
 use {
-    agent_client_protocol::{self as acp, Agent as _},
+    agent_client_protocol::{
+        self as sdk, Agent, Error as AcpError, Result as AcpResult,
+        v1::{ConnectionTo, Responder, schema as acp},
+    },
+    antre_acp::{LineLimits, bounded_lines},
     async_trait::async_trait,
     futures::Stream,
     serde_json::Value,
     tokio::{
         io::{AsyncBufReadExt, BufReader},
-        process::{Child, ChildStderr, Command},
-        sync::{mpsc, oneshot},
+        process::{Child, ChildStderr, ChildStdin, ChildStdout, Command},
+        sync::{Semaphore, mpsc, oneshot},
+        task::JoinHandle,
     },
     tokio_stream::wrappers::UnboundedReceiverStream,
-    tokio_util::compat::{TokioAsyncReadCompatExt, TokioAsyncWriteCompatExt},
 };
 
 mod mapping;
@@ -37,7 +40,11 @@ use crate::{
 };
 
 const MAX_ACP_FRAME_BYTES: usize = 16 * 1024 * 1024;
-const MAX_INFLIGHT_ACP_MESSAGES: usize = 256;
+const MAX_BUFFERED_ACP_OUTPUT_BYTES: usize = 16 * 1024 * 1024;
+/// Agent requests (permissions, terminals, files) answered at the same time.
+const MAX_INFLIGHT_ACP_REQUESTS: usize = 256;
+/// Time the agent gets to read what we already sent once we stop.
+const OUTPUT_DRAIN_TIMEOUT: Duration = Duration::from_secs(2);
 /// Bounds how many pages of a session list are read; agents with years of
 /// history would otherwise make the import dialog wait.
 const MAX_SESSION_LIST_PAGES: usize = 5;
@@ -114,7 +121,7 @@ impl ExternalAgentTransport for AcpTransport {
     ) -> anyhow::Result<Vec<ExternalSessionSummary>> {
         let binary = spec.binary.clone().unwrap_or_else(|| self.binary.clone());
         let spec = self.spec_with_default_args(spec);
-        run_on_local_thread(move || list_agent_sessions(binary, spec)).await
+        list_agent_sessions(binary, spec).await
     }
 
     #[cfg_attr(feature = "tracing", tracing::instrument(skip(self, spec)))]
@@ -132,7 +139,7 @@ impl ExternalAgentTransport for AcpTransport {
 
 struct AcpSession {
     command_tx: mpsc::UnboundedSender<SessionCommand>,
-    worker: Mutex<Option<JoinHandle<()>>>,
+    worker: Option<JoinHandle<()>>,
     session_id: String,
     status: Arc<Mutex<ExternalAgentStatus>>,
     replayed: Vec<ContextTurn>,
@@ -342,7 +349,7 @@ impl AcpClient {
         track.approval_description()
     }
 
-    fn validate_session_id(&self, session_id: &acp::SessionId) -> acp::Result<()> {
+    fn validate_session_id(&self, session_id: &acp::SessionId) -> AcpResult<()> {
         let expected = self
             .state
             .lock()
@@ -350,30 +357,31 @@ impl AcpClient {
             .and_then(|state| state.session_id.clone());
         match expected {
             Some(expected) if expected == session_id.to_string() => Ok(()),
-            Some(expected) => Err(acp::Error::invalid_params().data(format!(
+            Some(expected) => Err(AcpError::invalid_params().data(format!(
                 "unknown session_id {}, expected {expected}",
                 session_id
             ))),
-            None => Err(acp::Error::internal_error().data("ACP session not initialized")),
+            None => Err(AcpError::internal_error().data("ACP session not initialized")),
         }
     }
 
-    fn next_terminal_id(&self) -> acp::Result<String> {
+    fn next_terminal_id(&self) -> AcpResult<String> {
         let mut state = self
             .state
             .lock()
-            .map_err(|_| acp::Error::internal_error().data("ACP client state lock poisoned"))?;
+            .map_err(|_| AcpError::internal_error().data("ACP client state lock poisoned"))?;
         state.next_terminal_id = state.next_terminal_id.saturating_add(1);
         Ok(format!("terminal-{}", state.next_terminal_id))
     }
 }
 
-#[async_trait(?Send)]
-impl acp::Client for AcpClient {
+/// Requests and notifications the agent sends us. Each request method is
+/// answered by the handler registered in [`client_connection`].
+impl AcpClient {
     async fn request_permission(
         &self,
         args: acp::RequestPermissionRequest,
-    ) -> acp::Result<acp::RequestPermissionResponse> {
+    ) -> AcpResult<acp::RequestPermissionResponse> {
         if let Some(handler) = &self.permission_handler {
             let request = AcpPermissionRequest {
                 antre_session_key: self.antre_session_key.clone(),
@@ -390,7 +398,7 @@ impl acp::Client for AcpClient {
                     .collect(),
             };
             let selected = handler.select_option(request).await.map_err(|error| {
-                acp::Error::internal_error().data(format!("ACP permission bridge failed: {error}"))
+                AcpError::internal_error().data(format!("ACP permission bridge failed: {error}"))
             })?;
             return Ok(acp::RequestPermissionResponse::new(match selected {
                 Some(option_id) => acp::RequestPermissionOutcome::Selected(
@@ -420,7 +428,7 @@ impl acp::Client for AcpClient {
     async fn write_text_file(
         &self,
         args: acp::WriteTextFileRequest,
-    ) -> acp::Result<acp::WriteTextFileResponse> {
+    ) -> AcpResult<acp::WriteTextFileResponse> {
         tokio::fs::write(&args.path, args.content)
             .await
             .map_err(acp_error_from_io)?;
@@ -430,7 +438,7 @@ impl acp::Client for AcpClient {
     async fn read_text_file(
         &self,
         args: acp::ReadTextFileRequest,
-    ) -> acp::Result<acp::ReadTextFileResponse> {
+    ) -> AcpResult<acp::ReadTextFileResponse> {
         let content = tokio::fs::read_to_string(&args.path)
             .await
             .map_err(acp_error_from_io)?;
@@ -442,7 +450,7 @@ impl acp::Client for AcpClient {
     async fn create_terminal(
         &self,
         args: acp::CreateTerminalRequest,
-    ) -> acp::Result<acp::CreateTerminalResponse> {
+    ) -> AcpResult<acp::CreateTerminalResponse> {
         self.validate_session_id(&args.session_id)?;
         let terminal_id = self.next_terminal_id()?;
         let output_byte_limit = args.output_byte_limit.unwrap_or(128 * 1024) as usize;
@@ -494,7 +502,7 @@ impl acp::Client for AcpClient {
         };
         self.state
             .lock()
-            .map_err(|_| acp::Error::internal_error().data("ACP client state lock poisoned"))?
+            .map_err(|_| AcpError::internal_error().data("ACP client state lock poisoned"))?
             .terminals
             .insert(terminal_id.clone(), terminal_state);
         Ok(acp::CreateTerminalResponse::new(terminal_id))
@@ -503,16 +511,16 @@ impl acp::Client for AcpClient {
     async fn terminal_output(
         &self,
         args: acp::TerminalOutputRequest,
-    ) -> acp::Result<acp::TerminalOutputResponse> {
+    ) -> AcpResult<acp::TerminalOutputResponse> {
         self.validate_session_id(&args.session_id)?;
         let state = self
             .state
             .lock()
-            .map_err(|_| acp::Error::internal_error().data("ACP client state lock poisoned"))?;
+            .map_err(|_| AcpError::internal_error().data("ACP client state lock poisoned"))?;
         let terminal = state
             .terminals
             .get(&args.terminal_id.to_string())
-            .ok_or_else(|| acp::Error::invalid_params().data("unknown ACP terminal id"))?;
+            .ok_or_else(|| AcpError::invalid_params().data("unknown ACP terminal id"))?;
         Ok(
             acp::TerminalOutputResponse::new(terminal.output.clone(), terminal.truncated)
                 .exit_status(terminal.exit_status.clone()),
@@ -522,11 +530,11 @@ impl acp::Client for AcpClient {
     async fn release_terminal(
         &self,
         args: acp::ReleaseTerminalRequest,
-    ) -> acp::Result<acp::ReleaseTerminalResponse> {
+    ) -> AcpResult<acp::ReleaseTerminalResponse> {
         self.validate_session_id(&args.session_id)?;
         self.state
             .lock()
-            .map_err(|_| acp::Error::internal_error().data("ACP client state lock poisoned"))?
+            .map_err(|_| AcpError::internal_error().data("ACP client state lock poisoned"))?
             .terminals
             .remove(&args.terminal_id.to_string());
         Ok(acp::ReleaseTerminalResponse::new())
@@ -535,16 +543,16 @@ impl acp::Client for AcpClient {
     async fn wait_for_terminal_exit(
         &self,
         args: acp::WaitForTerminalExitRequest,
-    ) -> acp::Result<acp::WaitForTerminalExitResponse> {
+    ) -> AcpResult<acp::WaitForTerminalExitResponse> {
         self.validate_session_id(&args.session_id)?;
         let state = self
             .state
             .lock()
-            .map_err(|_| acp::Error::internal_error().data("ACP client state lock poisoned"))?;
+            .map_err(|_| AcpError::internal_error().data("ACP client state lock poisoned"))?;
         let terminal = state
             .terminals
             .get(&args.terminal_id.to_string())
-            .ok_or_else(|| acp::Error::invalid_params().data("unknown ACP terminal id"))?;
+            .ok_or_else(|| AcpError::invalid_params().data("unknown ACP terminal id"))?;
         Ok(acp::WaitForTerminalExitResponse::new(
             terminal.exit_status.clone().unwrap_or_default(),
         ))
@@ -553,12 +561,12 @@ impl acp::Client for AcpClient {
     async fn kill_terminal(
         &self,
         args: acp::KillTerminalRequest,
-    ) -> acp::Result<acp::KillTerminalResponse> {
+    ) -> AcpResult<acp::KillTerminalResponse> {
         self.validate_session_id(&args.session_id)?;
         if let Some(terminal) = self
             .state
             .lock()
-            .map_err(|_| acp::Error::internal_error().data("ACP client state lock poisoned"))?
+            .map_err(|_| AcpError::internal_error().data("ACP client state lock poisoned"))?
             .terminals
             .get_mut(&args.terminal_id.to_string())
         {
@@ -567,7 +575,7 @@ impl acp::Client for AcpClient {
         Ok(acp::KillTerminalResponse::new())
     }
 
-    async fn session_notification(&self, args: acp::SessionNotification) -> acp::Result<()> {
+    async fn session_notification(&self, args: acp::SessionNotification) -> AcpResult<()> {
         if self.record_replay(&args.update) {
             return Ok(());
         }
@@ -593,14 +601,6 @@ impl acp::Client for AcpClient {
         }
         Ok(())
     }
-
-    async fn ext_method(&self, _args: acp::ExtRequest) -> acp::Result<acp::ExtResponse> {
-        Err(acp::Error::method_not_found())
-    }
-
-    async fn ext_notification(&self, _args: acp::ExtNotification) -> acp::Result<()> {
-        Ok(())
-    }
 }
 
 impl AcpSession {
@@ -612,37 +612,21 @@ impl AcpSession {
         let (command_tx, command_rx) = mpsc::unbounded_channel();
         let (startup_tx, startup_rx) = oneshot::channel();
         let status = Arc::new(Mutex::new(ExternalAgentStatus::Starting));
-        let thread_status = Arc::clone(&status);
-        let worker = std::thread::Builder::new()
-            .name("antre-acp-session".to_string())
-            .spawn(move || {
-                let runtime = match tokio::runtime::Builder::new_current_thread()
-                    .enable_all()
-                    .build()
-                {
-                    Ok(runtime) => runtime,
-                    Err(error) => {
-                        let _ = startup_tx.send(Err(anyhow::anyhow!(error)));
-                        return;
-                    },
-                };
-                let local_set = tokio::task::LocalSet::new();
-                runtime.block_on(local_set.run_until(run_acp_controller(
-                    binary,
-                    spec,
-                    permission_handler,
-                    command_rx,
-                    startup_tx,
-                    thread_status,
-                )));
-            })?;
+        let worker = tokio::spawn(run_acp_controller(
+            binary,
+            spec,
+            permission_handler,
+            command_rx,
+            startup_tx,
+            Arc::clone(&status),
+        ));
 
         let started = startup_rx
             .await
             .map_err(|_| anyhow::anyhow!("ACP worker failed during startup"))??;
         Ok(Self {
             command_tx,
-            worker: Mutex::new(Some(worker)),
+            worker: Some(worker),
             session_id: started.session_id,
             status,
             replayed: started.replayed,
@@ -683,12 +667,10 @@ impl ExternalAgentSession for AcpSession {
         let stop_result = response_rx
             .await
             .unwrap_or_else(|_| Err(anyhow::anyhow!("ACP session controller stopped")));
-        let worker = self.worker.lock().ok().and_then(|mut worker| worker.take());
-        if let Some(worker) = worker {
-            tokio::task::spawn_blocking(move || worker.join())
+        if let Some(worker) = self.worker.take() {
+            worker
                 .await
-                .map_err(|error| anyhow::anyhow!(error.to_string()))?
-                .map_err(|_| anyhow::anyhow!("ACP worker thread panicked"))?;
+                .map_err(|_| anyhow::anyhow!("ACP worker task panicked"))?;
         }
         stop_result
     }
@@ -705,19 +687,11 @@ impl ExternalAgentSession for AcpSession {
     }
 }
 
-/// A spawned agent process with an initialized ACP connection.
-struct AcpConnection {
-    child: Child,
-    conn: acp::ClientSideConnection,
-    client: Arc<AcpClient>,
-    capabilities: acp::AgentCapabilities,
-}
-
-async fn connect(
+/// Spawns the agent with piped stdio; its stderr goes to the debug log.
+fn spawn_agent(
     binary: String,
     spec: &ExternalAgentSpec,
-    permission_handler: Option<Arc<dyn AcpPermissionHandler>>,
-) -> anyhow::Result<AcpConnection> {
+) -> anyhow::Result<(Child, ChildStdin, ChildStdout)> {
     let mut command = Command::new(binary);
     command.args(&spec.args);
     if let Some(working_dir) = &spec.working_dir {
@@ -739,34 +713,14 @@ async fn connect(
         .stdout
         .take()
         .ok_or_else(|| anyhow::anyhow!("ACP child missing stdout"))?;
-    let client_state = Arc::new(Mutex::new(AcpClientState::default()));
-    let client = Arc::new(AcpClient::new(
-        client_state,
-        spec.session_key.clone(),
-        permission_handler,
-    ));
     if let Some(stderr) = child.stderr.take() {
-        tokio::task::spawn_local(forward_stderr(stderr));
+        tokio::spawn(forward_stderr(stderr));
     }
+    Ok((child, stdin, stdout))
+}
 
-    let (conn, io_task) = acp::ClientSideConnection::new_with_limits(
-        Arc::clone(&client),
-        stdin.compat_write(),
-        stdout.compat(),
-        acp::ConnectionLimits::bounded(
-            MAX_ACP_FRAME_BYTES,
-            MAX_ACP_FRAME_BYTES,
-            MAX_INFLIGHT_ACP_MESSAGES,
-        ),
-        |future| {
-            tokio::task::spawn_local(future);
-        },
-    );
-    tokio::task::spawn_local(async move {
-        let _ = io_task.await;
-    });
-
-    let initialize = acp::InitializeRequest::new(acp::ProtocolVersion::V1)
+fn initialize_request() -> acp::InitializeRequest {
+    acp::InitializeRequest::new(sdk::schema::ProtocolVersion::V1)
         .client_capabilities(
             acp::ClientCapabilities::new()
                 .fs(acp::FileSystemCapabilities::new()
@@ -774,17 +728,154 @@ async fn connect(
                     .write_text_file(true))
                 .terminal(true),
         )
-        .client_info(acp::Implementation::new("antre", env!("CARGO_PKG_VERSION")).title("Antre"));
-    let initialized = conn
-        .initialize(initialize)
-        .await
-        .map_err(acp_error_to_anyhow)?;
-    Ok(AcpConnection {
-        child,
-        conn,
-        client,
-        capabilities: initialized.agent_capabilities,
+        .client_info(acp::Implementation::new("antre", env!("CARGO_PKG_VERSION")).title("Antre"))
+}
+
+/// Answers `responder` from a task of its own, so a request that waits on a
+/// person or a process does not hold the connection's dispatch loop.
+fn answer_later<T>(
+    cx: &ConnectionTo<Agent>,
+    limit: &Arc<Semaphore>,
+    responder: Responder<T>,
+    work: impl Future<Output = AcpResult<T>> + Send + 'static,
+) -> AcpResult<()>
+where
+    T: sdk::JsonRpcResponse + Send + 'static,
+{
+    let Ok(permit) = Arc::clone(limit).try_acquire_owned() else {
+        return responder.respond_with_error(
+            AcpError::internal_error().data("too many concurrent ACP requests from the agent"),
+        );
+    };
+    cx.spawn(async move {
+        let _permit = permit;
+        let _ = responder.respond_with_result(work.await);
+        Ok(())
     })
+}
+
+/// Registers a handler that answers the request in a task of its own.
+macro_rules! answered_later {
+    ($builder:expr, $client:ident, $limit:ident, $request:ty, $method:ident) => {
+        $builder.on_receive_request(
+            {
+                let client = Arc::clone(&$client);
+                let limit = Arc::clone(&$limit);
+                async move |args: $request, responder, cx: ConnectionTo<Agent>| {
+                    let client = Arc::clone(&client);
+                    answer_later(&cx, &limit, responder, async move {
+                        client.$method(args).await
+                    })
+                }
+            },
+            sdk::on_receive_request!(),
+        )
+    };
+}
+
+/// Registers a handler that answers the request inside the dispatch loop.
+macro_rules! answered_now {
+    ($builder:expr, $client:ident, $request:ty, $method:ident) => {
+        $builder.on_receive_request(
+            {
+                let client = Arc::clone(&$client);
+                async move |args: $request, responder, _cx| {
+                    responder.respond_with_result(client.$method(args).await)
+                }
+            },
+            sdk::on_receive_request!(),
+        )
+    };
+}
+
+/// Runs `work` against an initialized ACP connection to the agent, then
+/// stops the agent process.
+async fn with_agent<T>(
+    binary: String,
+    spec: &ExternalAgentSpec,
+    client: Arc<AcpClient>,
+    work: impl AsyncFnOnce(&ConnectionTo<Agent>, acp::AgentCapabilities) -> anyhow::Result<T>,
+) -> anyhow::Result<T> {
+    let (mut child, stdin, stdout) = spawn_agent(binary, spec)?;
+    let result = with_connection(stdout, stdin, client, work).await;
+    let _ = child.kill().await;
+    let _ = child.wait().await;
+    result
+}
+
+/// Runs `work` against an initialized ACP connection over `input`/`output`.
+async fn with_connection<T>(
+    input: impl tokio::io::AsyncRead + Send + 'static,
+    output: impl tokio::io::AsyncWrite + Send + 'static,
+    client: Arc<AcpClient>,
+    work: impl AsyncFnOnce(&ConnectionTo<Agent>, acp::AgentCapabilities) -> anyhow::Result<T>,
+) -> anyhow::Result<T> {
+    let (transport, drain) = bounded_lines(
+        input,
+        output,
+        LineLimits::new(MAX_ACP_FRAME_BYTES, MAX_BUFFERED_ACP_OUTPUT_BYTES),
+    );
+    let limit = Arc::new(Semaphore::new(MAX_INFLIGHT_ACP_REQUESTS));
+    let builder = sdk::Client.v1().name("antre");
+    let builder = answered_later!(
+        builder,
+        client,
+        limit,
+        acp::RequestPermissionRequest,
+        request_permission
+    );
+    let builder = answered_later!(
+        builder,
+        client,
+        limit,
+        acp::WriteTextFileRequest,
+        write_text_file
+    );
+    let builder = answered_later!(
+        builder,
+        client,
+        limit,
+        acp::ReadTextFileRequest,
+        read_text_file
+    );
+    let builder = answered_later!(
+        builder,
+        client,
+        limit,
+        acp::CreateTerminalRequest,
+        create_terminal
+    );
+    let builder = answered_now!(builder, client, acp::TerminalOutputRequest, terminal_output);
+    let builder = answered_now!(
+        builder,
+        client,
+        acp::ReleaseTerminalRequest,
+        release_terminal
+    );
+    let builder = answered_now!(
+        builder,
+        client,
+        acp::WaitForTerminalExitRequest,
+        wait_for_terminal_exit
+    );
+    let builder = answered_now!(builder, client, acp::KillTerminalRequest, kill_terminal);
+    // Updates stay in the dispatch loop: their order is the transcript's order,
+    // and they all land before the response that ends their turn.
+    let notifications = Arc::clone(&client);
+    let result = builder
+        .on_receive_notification(
+            async move |args: acp::SessionNotification, _cx| {
+                notifications.session_notification(args).await
+            },
+            sdk::on_receive_notification!(),
+        )
+        .connect_with(transport, async |cx: ConnectionTo<Agent>| {
+            let initialized = cx.send_request(initialize_request()).block_task().await?;
+            Ok(work(&cx, initialized.agent_capabilities).await)
+        })
+        .await;
+    let _ = drain.finish(OUTPUT_DRAIN_TIMEOUT).await;
+    result.map_err(acp_error_to_anyhow)?
 }
 
 fn spec_cwd(spec: &ExternalAgentSpec) -> PathBuf {
@@ -796,23 +887,25 @@ fn spec_cwd(spec: &ExternalAgentSpec) -> PathBuf {
 /// Resumes `spec.external_session_id` when the agent can load sessions,
 /// collecting the turns it replays; otherwise starts a new session.
 async fn open_session(
-    connection: &AcpConnection,
+    cx: &ConnectionTo<Agent>,
+    client: &AcpClient,
+    capabilities: &acp::AgentCapabilities,
     spec: &ExternalAgentSpec,
 ) -> anyhow::Result<StartedSession> {
     let cwd = spec_cwd(spec);
     if let Some(previous) = spec.external_session_id.as_deref()
-        && connection.capabilities.load_session
+        && capabilities.load_session
     {
-        connection.client.set_session_id(previous.to_string());
-        connection.client.begin_replay();
-        let loaded = connection
-            .conn
-            .load_session(acp::LoadSessionRequest::new(
+        client.set_session_id(previous.to_string());
+        client.begin_replay();
+        let loaded = cx
+            .send_request(acp::LoadSessionRequest::new(
                 previous.to_string(),
                 cwd.clone(),
             ))
+            .block_task()
             .await;
-        let replayed = connection.client.take_replay();
+        let replayed = client.take_replay();
         match loaded {
             Ok(_) => {
                 return Ok(StartedSession {
@@ -827,13 +920,13 @@ async fn open_session(
             },
         }
     }
-    let session = connection
-        .conn
-        .new_session(acp::NewSessionRequest::new(cwd))
+    let session = cx
+        .send_request(acp::NewSessionRequest::new(cwd))
+        .block_task()
         .await
         .map_err(acp_error_to_anyhow)?;
     let session_id = session.session_id.to_string();
-    connection.client.set_session_id(session_id.clone());
+    client.set_session_id(session_id.clone());
     Ok(StartedSession {
         session_id,
         replayed: Vec::new(),
@@ -844,17 +937,21 @@ async fn list_agent_sessions(
     binary: String,
     spec: ExternalAgentSpec,
 ) -> anyhow::Result<Vec<ExternalSessionSummary>> {
-    let mut connection = connect(binary, &spec, None).await?;
-    let result = async {
-        if connection.capabilities.session_capabilities.list.is_none() {
+    let client = Arc::new(AcpClient::new(
+        Arc::new(Mutex::new(AcpClientState::default())),
+        spec.session_key.clone(),
+        None,
+    ));
+    with_agent(binary, &spec, client, async |cx, capabilities| {
+        if capabilities.session_capabilities.list.is_none() {
             anyhow::bail!("this agent does not list its sessions");
         }
         let mut sessions = Vec::new();
         let mut cursor = None;
         for _ in 0..MAX_SESSION_LIST_PAGES {
-            let page = connection
-                .conn
-                .list_sessions(acp::ListSessionsRequest::new().cursor(cursor.take()))
+            let page = cx
+                .send_request(acp::ListSessionsRequest::new().cursor(cursor.take()))
+                .block_task()
                 .await
                 .map_err(acp_error_to_anyhow)?;
             sessions.extend(
@@ -873,40 +970,12 @@ async fn list_agent_sessions(
             }
         }
         Ok(sessions)
-    }
-    .await;
-    let _ = connection.child.kill().await;
-    let _ = connection.child.wait().await;
-    result
+    })
+    .await
 }
 
-/// ACP futures are `!Send`, so they run on a current-thread runtime of
-/// their own.
-async fn run_on_local_thread<T, F, Fut>(make: F) -> anyhow::Result<T>
-where
-    T: Send + 'static,
-    F: FnOnce() -> Fut + Send + 'static,
-    Fut: Future<Output = anyhow::Result<T>> + 'static,
-{
-    let (result_tx, result_rx) = oneshot::channel();
-    std::thread::Builder::new()
-        .name("antre-acp-call".to_string())
-        .spawn(move || {
-            let result = tokio::runtime::Builder::new_current_thread()
-                .enable_all()
-                .build()
-                .map_err(anyhow::Error::from)
-                .and_then(|runtime| {
-                    let local_set = tokio::task::LocalSet::new();
-                    runtime.block_on(local_set.run_until(make()))
-                });
-            let _ = result_tx.send(result);
-        })?;
-    result_rx
-        .await
-        .map_err(|_| anyhow::anyhow!("ACP worker stopped"))?
-}
-
+/// Owns one agent process for the life of an [`AcpSession`], running the
+/// commands it sends one at a time.
 async fn run_acp_controller(
     binary: String,
     spec: ExternalAgentSpec,
@@ -915,63 +984,69 @@ async fn run_acp_controller(
     startup_tx: oneshot::Sender<anyhow::Result<StartedSession>>,
     status: Arc<Mutex<ExternalAgentStatus>>,
 ) {
-    let startup_result = async {
-        let connection = connect(binary, &spec, permission_handler).await?;
-        let started = open_session(&connection, &spec).await?;
-        set_status(&status, ExternalAgentStatus::Idle);
-        Ok::<_, anyhow::Error>((connection, started))
-    }
+    let client = Arc::new(AcpClient::new(
+        Arc::new(Mutex::new(AcpClientState::default())),
+        spec.session_key.clone(),
+        permission_handler,
+    ));
+    let mut startup_tx = Some(startup_tx);
+    let outcome = with_agent(
+        binary,
+        &spec,
+        Arc::clone(&client),
+        async |cx, capabilities| {
+            let started = open_session(cx, &client, &capabilities, &spec).await?;
+            let session_id = started.session_id.clone();
+            set_status(&status, ExternalAgentStatus::Idle);
+            if let Some(startup_tx) = startup_tx.take() {
+                let _ = startup_tx.send(Ok(started));
+            }
+            while let Some(command) = command_rx.recv().await {
+                match command {
+                    SessionCommand::RunTurn { prompt, event_tx } => {
+                        client.begin_turn(event_tx);
+                        let response = cx
+                            .send_request(acp::PromptRequest::new(session_id.clone(), vec![
+                                acp::ContentBlock::from(prompt),
+                            ]))
+                            .block_task()
+                            .await;
+                        let last = match response {
+                            Ok(response) => stop_reason_event(response.stop_reason),
+                            Err(error) => {
+                                ExternalAgentEvent::Error(acp_error_to_anyhow(error).to_string())
+                            },
+                        };
+                        client.push_event(last);
+                        client.end_turn();
+                        set_status(&status, ExternalAgentStatus::Idle);
+                    },
+                    SessionCommand::Stop { response_tx } => {
+                        let cancelled = cx
+                            .send_notification(acp::CancelNotification::new(session_id.clone()))
+                            .map_err(acp_error_to_anyhow);
+                        return Ok(Some((response_tx, cancelled)));
+                    },
+                }
+            }
+            Ok(None)
+        },
+    )
     .await;
 
-    let (mut connection, session_id) = match startup_result {
-        Ok((connection, started)) => {
-            let session_id = started.session_id.clone();
-            let _ = startup_tx.send(Ok(started));
-            (connection, session_id)
-        },
-        Err(error) => {
-            set_status(&status, ExternalAgentStatus::Error);
-            let _ = startup_tx.send(Err(error));
-            return;
-        },
-    };
-
-    while let Some(command) = command_rx.recv().await {
-        match command {
-            SessionCommand::RunTurn { prompt, event_tx } => {
-                connection.client.begin_turn(event_tx);
-                let response = connection
-                    .conn
-                    .prompt(acp::PromptRequest::new(session_id.clone(), vec![
-                        acp::ContentBlock::from(prompt),
-                    ]))
-                    .await;
-                let last = match response {
-                    Ok(response) => stop_reason_event(response.stop_reason),
-                    Err(error) => ExternalAgentEvent::Error(acp_error_to_anyhow(error).to_string()),
-                };
-                connection.client.push_event(last);
-                connection.client.end_turn();
-                set_status(&status, ExternalAgentStatus::Idle);
-            },
-            SessionCommand::Stop { response_tx } => {
-                let cancel_result = connection
-                    .conn
-                    .cancel(acp::CancelNotification::new(session_id.clone()))
-                    .await
-                    .map_err(acp_error_to_anyhow);
-                let _ = connection.child.kill().await;
-                let _ = connection.child.wait().await;
-                set_status(&status, ExternalAgentStatus::Stopped);
-                let _ = response_tx.send(cancel_result);
-                return;
-            },
-        }
-    }
-
-    let _ = connection.child.kill().await;
-    let _ = connection.child.wait().await;
     set_status(&status, ExternalAgentStatus::Stopped);
+    match outcome {
+        Ok(Some((response_tx, cancelled))) => {
+            let _ = response_tx.send(cancelled);
+        },
+        Ok(None) => {},
+        Err(error) => {
+            if let Some(startup_tx) = startup_tx.take() {
+                set_status(&status, ExternalAgentStatus::Error);
+                let _ = startup_tx.send(Err(error));
+            }
+        },
+    }
 }
 
 /// Agents log to stderr; it goes to the debug log, not into the chat.
@@ -1045,12 +1120,12 @@ fn slice_lines(content: &str, line: Option<u32>, limit: Option<u32>) -> String {
         .join("\n")
 }
 
-fn acp_error_to_anyhow(error: acp::Error) -> anyhow::Error {
+fn acp_error_to_anyhow(error: AcpError) -> anyhow::Error {
     anyhow::anyhow!(error.to_string())
 }
 
-fn acp_error_from_io(error: std::io::Error) -> acp::Error {
-    acp::Error::internal_error().data(Value::String(error.to_string()))
+fn acp_error_from_io(error: std::io::Error) -> AcpError {
+    AcpError::internal_error().data(Value::String(error.to_string()))
 }
 
 fn set_status(status: &Mutex<ExternalAgentStatus>, next: ExternalAgentStatus) {
@@ -1060,322 +1135,4 @@ fn set_status(status: &Mutex<ExternalAgentStatus>, next: ExternalAgentStatus) {
 }
 
 #[cfg(test)]
-#[allow(clippy::unwrap_used, clippy::expect_used)]
-mod tests {
-    use {
-        super::*,
-        crate::types::{AcpPermissionHandler, AcpPermissionRequest},
-        agent_client_protocol::Client as _,
-    };
-
-    struct AllowFirstPermissionHandler;
-
-    #[async_trait]
-    impl AcpPermissionHandler for AllowFirstPermissionHandler {
-        async fn select_option(
-            &self,
-            request: AcpPermissionRequest,
-        ) -> anyhow::Result<Option<String>> {
-            Ok(request.options.first().map(|option| option.id.clone()))
-        }
-    }
-
-    fn test_client() -> (AcpClient, Arc<Mutex<AcpClientState>>) {
-        let state = Arc::new(Mutex::new(AcpClientState::default()));
-        let client = AcpClient::new(Arc::clone(&state), Some("main".to_string()), None);
-        client.set_session_id("session-1".to_string());
-        (client, state)
-    }
-
-    #[test]
-    fn transport_can_target_named_acp_kind() {
-        let transport = AcpTransport::for_kind(
-            AgentTransportKind::AcpCopilot,
-            "ACP: Copilot",
-            "copilot".to_string(),
-        );
-
-        assert_eq!(transport.name(), "ACP: Copilot");
-        assert_eq!(transport.supported_kinds(), &[
-            AgentTransportKind::AcpCopilot
-        ]);
-    }
-
-    #[test]
-    fn transport_can_store_default_args() {
-        let transport = AcpTransport::for_kind(
-            AgentTransportKind::AcpOpencode,
-            "ACP: opencode",
-            "opencode".to_string(),
-        )
-        .with_default_args(vec!["acp".to_string()]);
-
-        assert_eq!(transport.default_args, ["acp"]);
-    }
-
-    #[test]
-    fn transport_default_args_respect_explicit_empty_config() {
-        let transport = AcpTransport::for_kind(
-            AgentTransportKind::AcpOpencode,
-            "ACP: opencode",
-            "opencode".to_string(),
-        )
-        .with_default_args(vec!["acp".to_string()]);
-
-        let absent_args = ExternalAgentSpec::new(AgentTransportKind::AcpOpencode);
-        assert_eq!(transport.spec_with_default_args(&absent_args).args, ["acp"]);
-
-        let mut explicit_empty_args = ExternalAgentSpec::new(AgentTransportKind::AcpOpencode);
-        explicit_empty_args.args_configured = true;
-        assert!(
-            transport
-                .spec_with_default_args(&explicit_empty_args)
-                .args
-                .is_empty()
-        );
-    }
-
-    async fn notify(client: &AcpClient, update: acp::SessionUpdate) {
-        client
-            .session_notification(acp::SessionNotification::new("session-1", update))
-            .await
-            .expect("notification");
-    }
-
-    fn drain(rx: &mut mpsc::UnboundedReceiver<ExternalAgentEvent>) -> Vec<ExternalAgentEvent> {
-        std::iter::from_fn(|| rx.try_recv().ok()).collect()
-    }
-
-    #[tokio::test]
-    async fn session_notifications_stream_while_the_turn_runs() {
-        let (client, _state) = test_client();
-        let (tx, mut rx) = mpsc::unbounded_channel();
-        client.begin_turn(tx);
-        notify(
-            &client,
-            acp::SessionUpdate::AgentMessageChunk(acp::ContentChunk::new(acp::ContentBlock::from(
-                "hello",
-            ))),
-        )
-        .await;
-        assert!(matches!(
-            drain(&mut rx).as_slice(),
-            [ExternalAgentEvent::TextDelta(text)] if text == "hello"
-        ));
-        notify(
-            &client,
-            acp::SessionUpdate::AgentThoughtChunk(acp::ContentChunk::new(acp::ContentBlock::from(
-                "thinking",
-            ))),
-        )
-        .await;
-        assert!(matches!(
-            drain(&mut rx).as_slice(),
-            [ExternalAgentEvent::ThinkingDelta(text)] if text == "thinking"
-        ));
-        client.end_turn();
-        notify(
-            &client,
-            acp::SessionUpdate::AgentMessageChunk(acp::ContentChunk::new(acp::ContentBlock::from(
-                "late",
-            ))),
-        )
-        .await;
-        assert!(rx.recv().await.is_none(), "the stream ends with the turn");
-    }
-
-    #[tokio::test]
-    async fn tool_calls_end_with_their_final_diff() {
-        let (client, _state) = test_client();
-        let (tx, mut rx) = mpsc::unbounded_channel();
-        client.begin_turn(tx);
-        notify(
-            &client,
-            acp::SessionUpdate::ToolCall(
-                acp::ToolCall::new("tool-1", "Edit a.rs").kind(acp::ToolKind::Edit),
-            ),
-        )
-        .await;
-        notify(
-            &client,
-            acp::SessionUpdate::ToolCallUpdate(acp::ToolCallUpdate::new(
-                "tool-1",
-                acp::ToolCallUpdateFields::new()
-                    .status(acp::ToolCallStatus::Completed)
-                    .content(vec![acp::ToolCallContent::Diff(
-                        acp::Diff::new("a.rs", "new\n").old_text("old\n"),
-                    )]),
-            )),
-        )
-        .await;
-        let events = drain(&mut rx);
-        assert!(matches!(
-            &events[0],
-            ExternalAgentEvent::ToolCallStart { id, name, .. } if id == "tool-1" && name == "Edit"
-        ));
-        let ExternalAgentEvent::ToolCallEnd {
-            name,
-            success,
-            arguments,
-            ..
-        } = &events[1]
-        else {
-            panic!("expected a tool end, got {events:?}");
-        };
-        assert_eq!(name, "Edit");
-        assert!(success);
-        assert_eq!(
-            arguments.as_ref().expect("arguments")["new_string"],
-            "new\n"
-        );
-    }
-
-    #[tokio::test]
-    async fn plans_reach_the_turn() {
-        let (client, _state) = test_client();
-        let (tx, mut rx) = mpsc::unbounded_channel();
-        client.begin_turn(tx);
-        notify(
-            &client,
-            acp::SessionUpdate::Plan(acp::Plan::new(vec![acp::PlanEntry::new(
-                "Write tests",
-                acp::PlanEntryPriority::Medium,
-                acp::PlanEntryStatus::Pending,
-            )])),
-        )
-        .await;
-        assert!(matches!(
-            drain(&mut rx).as_slice(),
-            [ExternalAgentEvent::Plan(entries)] if entries[0].content == "Write tests"
-        ));
-    }
-
-    #[tokio::test]
-    async fn a_replayed_session_becomes_history_not_live_events() {
-        let (client, _state) = test_client();
-        let (tx, mut rx) = mpsc::unbounded_channel();
-        client.begin_turn(tx);
-        client.begin_replay();
-        notify(
-            &client,
-            acp::SessionUpdate::UserMessageChunk(acp::ContentChunk::new(acp::ContentBlock::from(
-                "fix the bug",
-            ))),
-        )
-        .await;
-        notify(
-            &client,
-            acp::SessionUpdate::AgentMessageChunk(acp::ContentChunk::new(acp::ContentBlock::from(
-                "done",
-            ))),
-        )
-        .await;
-        let turns = client.take_replay();
-        assert_eq!(turns.len(), 2);
-        assert_eq!(turns[0].role, "user");
-        assert_eq!(turns[1].content, "done");
-        assert!(drain(&mut rx).is_empty());
-    }
-
-    #[test]
-    fn stop_reasons_end_the_turn() {
-        assert!(matches!(
-            stop_reason_event(acp::StopReason::EndTurn),
-            ExternalAgentEvent::Done { usage: None }
-        ));
-        assert!(matches!(
-            stop_reason_event(acp::StopReason::Cancelled),
-            ExternalAgentEvent::Error(message) if message == "ACP turn cancelled"
-        ));
-    }
-
-    #[test]
-    fn slice_lines_honors_one_based_line_and_limit() {
-        assert_eq!(
-            slice_lines("one\ntwo\nthree\nfour", Some(2), Some(2)),
-            "two\nthree"
-        );
-        assert_eq!(slice_lines("one\ntwo", None, Some(1)), "one");
-        assert_eq!(slice_lines("one\ntwo", Some(10), Some(2)), "");
-    }
-
-    #[tokio::test]
-    async fn permission_handler_selects_acp_option() {
-        let state = Arc::new(Mutex::new(AcpClientState::default()));
-        let client = AcpClient::new(
-            Arc::clone(&state),
-            Some("main".to_string()),
-            Some(Arc::new(AllowFirstPermissionHandler)),
-        );
-        let response = client
-            .request_permission(acp::RequestPermissionRequest::new(
-                "session-1",
-                acp::ToolCallUpdate::new(
-                    "tool-1",
-                    acp::ToolCallUpdateFields::new().title("run tool".to_string()),
-                ),
-                vec![acp::PermissionOption::new(
-                    "allow-once",
-                    "Allow once",
-                    acp::PermissionOptionKind::AllowOnce,
-                )],
-            ))
-            .await
-            .expect("permission response");
-
-        assert!(matches!(
-            response.outcome,
-            acp::RequestPermissionOutcome::Selected(outcome) if outcome.option_id.to_string() == "allow-once"
-        ));
-    }
-
-    #[test]
-    fn permission_requests_describe_the_tracked_call() {
-        let (client, _state) = test_client();
-        let (tx, _rx) = mpsc::unbounded_channel();
-        client.begin_turn(tx);
-        client.track_tool_call(
-            &acp::ToolCall::new("tool-9", "Run build")
-                .kind(acp::ToolKind::Execute)
-                .raw_input(serde_json::json!({ "command": "make" })),
-        );
-        let description = client.permission_description(&acp::ToolCallUpdate::new(
-            "tool-9",
-            acp::ToolCallUpdateFields::new(),
-        ));
-        assert_eq!(description, "Run build: make");
-    }
-
-    #[tokio::test]
-    async fn terminal_methods_capture_command_output() {
-        let (client, _state) = test_client();
-        let response = client
-            .create_terminal(
-                acp::CreateTerminalRequest::new("session-1", "/bin/sh")
-                    .args(vec!["-c".to_string(), "printf hello".to_string()]),
-            )
-            .await
-            .expect("create terminal");
-        let output = client
-            .terminal_output(acp::TerminalOutputRequest::new(
-                "session-1",
-                response.terminal_id.clone(),
-            ))
-            .await
-            .expect("terminal output");
-
-        assert_eq!(output.output, "hello");
-        assert_eq!(
-            output.exit_status.and_then(|status| status.exit_code),
-            Some(0)
-        );
-
-        client
-            .release_terminal(acp::ReleaseTerminalRequest::new(
-                "session-1",
-                response.terminal_id,
-            ))
-            .await
-            .expect("release terminal");
-    }
-}
+mod tests;

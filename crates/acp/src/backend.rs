@@ -1,19 +1,13 @@
-//! The seam between the (`!Send`) ACP protocol handler and Antre's (`Send`)
-//! services.
+//! The seam between the ACP protocol handlers and Antre's services.
 //!
-//! `agent_client_protocol` declares its traits with `#[async_trait(?Send)]`, so
-//! every future the protocol handler produces is pinned to the thread running
-//! the [`tokio::task::LocalSet`]. Antre's `ChatService` is `Send + Sync` and
-//! expects to run on the multi-threaded runtime.
-//!
-//! [`AcpBackend`] is where the two meet. It is deliberately `Send + Sync`, so
-//! implementations live entirely in the threaded world and never learn that a
-//! `LocalSet` exists. Streaming flows the other way through [`TurnUpdates`],
-//! which is a plain channel sender: the backend pushes updates from whatever
-//! task it likes, and the protocol side forwards them as `session/update`
-//! notifications from the local thread.
+//! [`AcpBackend`] is what Antre implements: it knows nothing about JSON-RPC.
+//! The protocol layer in [`crate::agent`] answers requests and runs each turn
+//! in a task of its own, so a long turn never holds the connection's dispatch
+//! loop. Streaming flows back through [`TurnUpdates`], a plain channel sender:
+//! the backend pushes updates from whatever task it likes, and the protocol
+//! side forwards them as `session/update` notifications.
 
-use {agent_client_protocol as acp, async_trait::async_trait, tokio::sync::mpsc};
+use {agent_client_protocol::v1::schema as acp, async_trait::async_trait, tokio::sync::mpsc};
 
 use crate::{session::SessionKey, setup::SessionSetup};
 

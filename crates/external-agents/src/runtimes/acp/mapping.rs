@@ -4,7 +4,7 @@
 use std::path::PathBuf;
 
 use {
-    agent_client_protocol as acp,
+    agent_client_protocol::v1::schema as acp,
     serde_json::{Value, json},
 };
 

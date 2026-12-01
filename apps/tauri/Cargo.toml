@@ -112,6 +112,5 @@ lto           = "thin"
 # Same patches as the main workspace (needed only to resolve the `embedded`
 # feature's gateway dependencies; keep in sync with the root Cargo.toml).
 [patch.crates-io]
-agent-client-protocol = { path = "../../vendor/agent-client-protocol" }
 sqlx-core             = { git = "https://github.com/moltis-org/sqlx", rev = "33747ad2e2d0c7962c6450faf31591c4e0782c23" }
 sqlx-sqlite           = { git = "https://github.com/moltis-org/sqlx", rev = "33747ad2e2d0c7962c6450faf31591c4e0782c23" }

@@ -1,15 +1,13 @@
 //! End-to-end protocol coverage over an in-memory loopback.
 //!
-//! A real `ClientSideConnection` drives a real `AgentSideConnection` over a
-//! duplex pipe, so these exercise actual JSON-RPC framing, request/response
-//! correlation, and notification ordering — no subprocess, no network.
+//! The SDK's v1 client drives `antre_acp::serve` over a duplex pipe, so these
+//! exercise actual JSON-RPC framing, request/response correlation, and
+//! notification ordering — no subprocess, no network.
 
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use std::{
-    cell::RefCell,
     pin::Pin,
-    rc::Rc,
     sync::{
         Arc, Mutex,
         atomic::{AtomicBool, Ordering},
@@ -19,19 +17,21 @@ use std::{
 };
 
 use {
-    agent_client_protocol::{self as acp, Agent as _},
+    agent_client_protocol::{
+        self as sdk, Agent, Error as AcpError,
+        v1::{ConnectionTo, schema as acp},
+    },
     async_trait::async_trait,
     tokio::{
         io::{AsyncRead, AsyncWrite, DuplexStream, ReadBuf},
         sync::Notify,
-        task::LocalSet,
         time::timeout,
     },
-    tokio_util::compat::{TokioAsyncReadCompatExt, TokioAsyncWriteCompatExt},
 };
 
 use antre_acp::{
-    AcpBackend, AntreAgent, BackendCapabilities, EchoBackend, SessionKey, SessionSetup, TurnUpdates,
+    AcpBackend, BackendCapabilities, EchoBackend, LineLimits, SessionKey, SessionSetup,
+    TurnUpdates, bounded_lines,
 };
 
 /// Every await in these tests should settle in milliseconds; the budget exists
@@ -40,17 +40,22 @@ const TIMEOUT: Duration = Duration::from_secs(5);
 
 // ---------------------------------------------------------------- test client
 
-/// Client that records every `session/update` it receives, in order.
+/// Records every `session/update` the client receives, in order.
 #[derive(Clone, Default)]
 struct TestClient {
-    updates: Rc<RefCell<Vec<acp::SessionUpdate>>>,
+    updates: Arc<Mutex<Vec<acp::SessionUpdate>>>,
 }
 
 impl TestClient {
+    fn updates(&self) -> std::sync::MutexGuard<'_, Vec<acp::SessionUpdate>> {
+        self.updates
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
     /// Concatenates the streamed agent message chunks.
     fn agent_text(&self) -> String {
-        self.updates
-            .borrow()
+        self.updates()
             .iter()
             .filter_map(|update| match update {
                 acp::SessionUpdate::AgentMessageChunk(chunk) => match &chunk.content {
@@ -63,8 +68,7 @@ impl TestClient {
     }
 
     fn kinds(&self) -> Vec<&'static str> {
-        self.updates
-            .borrow()
+        self.updates()
             .iter()
             .map(|update| match update {
                 acp::SessionUpdate::UserMessageChunk(_) => "user",
@@ -75,23 +79,6 @@ impl TestClient {
                 _ => "other",
             })
             .collect()
-    }
-}
-
-#[async_trait(?Send)]
-impl acp::Client for TestClient {
-    async fn request_permission(
-        &self,
-        _args: acp::RequestPermissionRequest,
-    ) -> acp::Result<acp::RequestPermissionResponse> {
-        Ok(acp::RequestPermissionResponse::new(
-            acp::RequestPermissionOutcome::Cancelled,
-        ))
-    }
-
-    async fn session_notification(&self, args: acp::SessionNotification) -> acp::Result<()> {
-        self.updates.borrow_mut().push(args.update);
-        Ok(())
     }
 }
 
@@ -284,456 +271,445 @@ impl AsyncWrite for Tee {
     }
 }
 
-/// A live loopback connection. Holds the agent side alive for the duration of
-/// the test: the agent keeps only a weak reference to its own connection.
-struct Harness {
-    client: Rc<acp::ClientSideConnection>,
-    _agent: Rc<AntreAgent>,
-    _agent_conn: Rc<acp::AgentSideConnection>,
-    wire: Arc<Mutex<Vec<u8>>>,
-}
-
-fn connect(backend: Arc<dyn AcpBackend>, client: TestClient) -> Harness {
+/// Serves `backend` on one end of a pipe and runs `body` as an ACP client on
+/// the other. Returns what `body` returned and every byte the agent wrote.
+async fn with_client<T>(
+    backend: Arc<dyn AcpBackend>,
+    client: TestClient,
+    body: impl AsyncFnOnce(ConnectionTo<Agent>) -> T,
+) -> (T, Vec<u8>) {
     let (agent_io, client_io) = tokio::io::duplex(64 * 1024);
     let wire = Arc::new(Mutex::new(Vec::new()));
     let (agent_read, agent_write) = tokio::io::split(Tee {
         inner: agent_io,
         seen: Arc::clone(&wire),
     });
+    let agent = tokio::spawn(antre_acp::serve(backend, agent_read, agent_write));
+
     let (client_read, client_write) = tokio::io::split(client_io);
-
-    let agent = Rc::new(AntreAgent::new(backend));
-    let (agent_conn, agent_io_task) = acp::AgentSideConnection::new(
-        Rc::clone(&agent),
-        agent_write.compat_write(),
-        agent_read.compat(),
-        |future| {
-            tokio::task::spawn_local(future);
-        },
+    let (transport, _drain) = bounded_lines(
+        client_read,
+        client_write,
+        LineLimits::new(1024 * 1024, 1024 * 1024),
     );
-    let agent_conn = Rc::new(agent_conn);
-    agent.set_connection(&agent_conn);
-
-    let (client_conn, client_io_task) = acp::ClientSideConnection::new(
-        client,
-        client_write.compat_write(),
-        client_read.compat(),
-        |future| {
-            tokio::task::spawn_local(future);
-        },
-    );
-
-    tokio::task::spawn_local(async move {
-        let _ = agent_io_task.await;
-    });
-    tokio::task::spawn_local(async move {
-        let _ = client_io_task.await;
-    });
-
-    Harness {
-        client: Rc::new(client_conn),
-        _agent: agent,
-        _agent_conn: agent_conn,
-        wire,
-    }
+    let output = sdk::Client
+        .v1()
+        .on_receive_notification(
+            async move |notification: acp::SessionNotification, _cx| {
+                client.updates().push(notification.update);
+                Ok(())
+            },
+            sdk::on_receive_notification!(),
+        )
+        .on_receive_request(
+            async move |_request: acp::RequestPermissionRequest, responder, _cx| {
+                responder.respond(acp::RequestPermissionResponse::new(
+                    acp::RequestPermissionOutcome::Cancelled,
+                ))
+            },
+            sdk::on_receive_request!(),
+        )
+        .connect_with(
+            transport,
+            async |cx: ConnectionTo<Agent>| Ok(body(cx).await),
+        )
+        .await
+        .expect("client connection");
+    drop(timeout(TIMEOUT, agent).await);
+    let bytes = wire
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .clone();
+    (output, bytes)
 }
 
-async fn initialize(harness: &Harness) -> acp::InitializeResponse {
-    timeout(
-        TIMEOUT,
-        harness.client.initialize(
-            acp::InitializeRequest::new(acp::ProtocolVersion::LATEST)
-                .client_info(acp::Implementation::new("test-client", "0.0.0").title("Test Client")),
-        ),
+async fn request<Req: sdk::JsonRpcRequest>(
+    cx: &ConnectionTo<Agent>,
+    request: Req,
+) -> Result<Req::Response, AcpError> {
+    timeout(TIMEOUT, cx.send_request(request).block_task())
+        .await
+        .expect("request timed out")
+}
+
+async fn initialize(cx: &ConnectionTo<Agent>) -> acp::InitializeResponse {
+    request(
+        cx,
+        acp::InitializeRequest::new(sdk::schema::ProtocolVersion::V1)
+            .client_info(acp::Implementation::new("test-client", "0.0.0").title("Test Client")),
     )
     .await
-    .expect("initialize timed out")
     .expect("initialize failed")
 }
 
-async fn new_session(harness: &Harness) -> acp::SessionId {
-    timeout(
-        TIMEOUT,
-        harness
-            .client
-            .new_session(acp::NewSessionRequest::new(std::env::temp_dir())),
-    )
-    .await
-    .expect("session/new timed out")
-    .expect("session/new failed")
-    .session_id
-}
-
-/// Runs `body` on a `LocalSet`, since the protocol handler is `!Send`.
-fn run_local<F: Future<Output = ()>>(body: F) {
-    let runtime = tokio::runtime::Builder::new_current_thread()
-        .enable_all()
-        .build()
-        .expect("runtime");
-    LocalSet::new().block_on(&runtime, body);
+async fn new_session(cx: &ConnectionTo<Agent>) -> acp::SessionId {
+    request(cx, acp::NewSessionRequest::new(std::env::temp_dir()))
+        .await
+        .expect("session/new failed")
+        .session_id
 }
 
 // ---------------------------------------------------------------------- tests
 
-#[test]
-fn initialize_negotiates_version_and_reports_capabilities() {
-    run_local(async {
-        let harness = connect(Arc::new(EchoBackend::new()), TestClient::default());
-        let response = initialize(&harness).await;
-
-        assert_eq!(response.protocol_version, acp::ProtocolVersion::LATEST);
-        // The echo backend has nothing to resume, so it must not claim it can.
-        assert!(!response.agent_capabilities.load_session);
-        let info = response.agent_info.expect("agent_info advertised");
-        assert_eq!(info.name, "antre");
-    });
+#[tokio::test]
+async fn initialize_negotiates_version_and_reports_capabilities() {
+    let (response, _) = with_client(
+        Arc::new(EchoBackend::new()),
+        TestClient::default(),
+        async |cx| initialize(&cx).await,
+    )
+    .await;
+    assert_eq!(response.protocol_version, sdk::schema::ProtocolVersion::V1);
+    // The echo backend has nothing to resume, so it must not claim it can.
+    assert!(!response.agent_capabilities.load_session);
+    let info = response.agent_info.expect("agent_info advertised");
+    assert_eq!(info.name, "antre");
 }
 
-#[test]
-fn initialize_reports_load_session_when_the_backend_supports_it() {
-    run_local(async {
-        let harness = connect(Arc::new(ResumableBackend), TestClient::default());
-        let response = initialize(&harness).await;
-        assert!(response.agent_capabilities.load_session);
-    });
+#[tokio::test]
+async fn initialize_reports_load_session_when_the_backend_supports_it() {
+    let (response, _) = with_client(
+        Arc::new(ResumableBackend),
+        TestClient::default(),
+        async |cx| initialize(&cx).await,
+    )
+    .await;
+    assert!(response.agent_capabilities.load_session);
 }
 
-#[test]
-fn authenticate_succeeds_without_credentials() {
-    run_local(async {
-        let harness = connect(Arc::new(EchoBackend::new()), TestClient::default());
-        initialize(&harness).await;
-        let result =
-            timeout(
-                TIMEOUT,
-                harness.client.authenticate(acp::AuthenticateRequest::new(
-                    acp::AuthMethodId::from("none".to_string()),
-                )),
+#[tokio::test]
+async fn authenticate_succeeds_without_credentials() {
+    let (result, _) = with_client(
+        Arc::new(EchoBackend::new()),
+        TestClient::default(),
+        async |cx| {
+            initialize(&cx).await;
+            request(
+                &cx,
+                acp::AuthenticateRequest::new(acp::AuthMethodId::from("none".to_string())),
             )
             .await
-            .expect("authenticate timed out");
-        assert!(result.is_ok(), "local clients need no authentication");
-    });
+        },
+    )
+    .await;
+    assert!(result.is_ok(), "local clients need no authentication");
 }
 
-#[test]
-fn prompt_streams_updates_before_returning_a_stop_reason() {
-    run_local(async {
-        let client = TestClient::default();
-        let harness = connect(Arc::new(EchoBackend::new()), client.clone());
-        initialize(&harness).await;
-        let session_id = new_session(&harness).await;
-
-        let response = timeout(
-            TIMEOUT,
-            harness
-                .client
-                .prompt(acp::PromptRequest::new(session_id, vec![
-                    acp::ContentBlock::from("hello world".to_string()),
-                ])),
+#[tokio::test]
+async fn prompt_streams_updates_before_returning_a_stop_reason() {
+    let client = TestClient::default();
+    let observed = client.clone();
+    let (response, _) = with_client(Arc::new(EchoBackend::new()), client, async |cx| {
+        initialize(&cx).await;
+        let session_id = new_session(&cx).await;
+        let response = request(
+            &cx,
+            acp::PromptRequest::new(session_id, vec![acp::ContentBlock::from(
+                "hello world".to_string(),
+            )]),
         )
         .await
-        .expect("prompt timed out")
         .expect("prompt failed");
-
-        assert_eq!(response.stop_reason, acp::StopReason::EndTurn);
         // Every update must already have arrived by the time the call resolves,
         // otherwise the agent looks mute and then dumps everything at once.
-        assert_eq!(client.agent_text(), "hello world");
-        let kinds = client.kinds();
-        assert_eq!(
-            kinds.first(),
-            Some(&"thought"),
-            "thought precedes the reply: {kinds:?}"
-        );
-        assert!(kinds.iter().filter(|kind| **kind == "message").count() > 1);
-    });
+        (response, observed.agent_text(), observed.kinds())
+    })
+    .await;
+    let (response, text, kinds) = response;
+    assert_eq!(response.stop_reason, acp::StopReason::EndTurn);
+    assert_eq!(text, "hello world");
+    assert_eq!(
+        kinds.first(),
+        Some(&"thought"),
+        "thought precedes the reply: {kinds:?}"
+    );
+    assert!(kinds.iter().filter(|kind| **kind == "message").count() > 1);
 }
 
-#[test]
-fn cancel_resolves_the_pending_prompt_as_cancelled() {
-    run_local(async {
-        let backend = Arc::new(BlockingBackend::default());
-        let started = Arc::clone(&backend.started);
-        let harness = connect(backend, TestClient::default());
-        initialize(&harness).await;
-        let session_id = new_session(&harness).await;
-
-        let client = Rc::clone(&harness.client);
-        let prompt_session = session_id.clone();
-        let turn = tokio::task::spawn_local(async move {
-            client
-                .prompt(acp::PromptRequest::new(prompt_session, vec![
-                    acp::ContentBlock::from("start working".to_string()),
-                ]))
-                .await
-        });
+#[tokio::test]
+async fn cancel_resolves_the_pending_prompt_as_cancelled() {
+    let backend = Arc::new(BlockingBackend::default());
+    let started = Arc::clone(&backend.started);
+    let (response, _) = with_client(backend, TestClient::default(), async |cx| {
+        initialize(&cx).await;
+        let session_id = new_session(&cx).await;
+        let turn = cx.send_request(acp::PromptRequest::new(session_id.clone(), vec![
+            acp::ContentBlock::from("start working".to_string()),
+        ]));
 
         // Cancel only once the turn is genuinely in flight.
         timeout(TIMEOUT, started.notified())
             .await
             .expect("turn never started");
-        timeout(
-            TIMEOUT,
-            harness
-                .client
-                .cancel(acp::CancelNotification::new(session_id)),
-        )
-        .await
-        .expect("cancel timed out")
-        .expect("cancel failed");
+        cx.send_notification(acp::CancelNotification::new(session_id))
+            .expect("cancel sent");
 
-        let response = timeout(TIMEOUT, turn)
+        timeout(TIMEOUT, turn.block_task())
             .await
             .expect("prompt did not resolve promptly after cancel")
-            .expect("prompt task panicked")
+            .expect("prompt failed")
+    })
+    .await;
+    assert_eq!(response.stop_reason, acp::StopReason::Cancelled);
+}
+
+#[tokio::test]
+async fn a_long_turn_does_not_hold_other_sessions() {
+    let backend = Arc::new(BlockingBackend::default());
+    let started = Arc::clone(&backend.started);
+    let release = Arc::clone(&backend.release);
+    let (session, _) = with_client(backend, TestClient::default(), async |cx| {
+        initialize(&cx).await;
+        let first = new_session(&cx).await;
+        let turn = cx.send_request(acp::PromptRequest::new(first, vec![
+            acp::ContentBlock::from("busy".to_string()),
+        ]));
+        timeout(TIMEOUT, started.notified())
+            .await
+            .expect("turn never started");
+        // Served while the first turn is still running.
+        let second = new_session(&cx).await;
+        release.notify_one();
+        timeout(TIMEOUT, turn.block_task())
+            .await
+            .expect("turn resolves")
             .expect("prompt failed");
-        assert_eq!(response.stop_reason, acp::StopReason::Cancelled);
-    });
+        second
+    })
+    .await;
+    assert!(session.to_string().starts_with("acp:"));
 }
 
-#[test]
-fn unknown_session_id_is_rejected_with_invalid_params() {
-    run_local(async {
-        let harness = connect(Arc::new(EchoBackend::new()), TestClient::default());
-        initialize(&harness).await;
-
-        let error = timeout(
-            TIMEOUT,
-            harness.client.prompt(acp::PromptRequest::new(
-                acp::SessionId::from("acp:never-created".to_string()),
-                vec![acp::ContentBlock::from("hello".to_string())],
-            )),
-        )
-        .await
-        .expect("prompt timed out")
-        .expect_err("unknown session must be rejected");
-
-        assert_eq!(error.code, acp::Error::invalid_params().code);
-    });
+#[tokio::test]
+async fn unknown_session_id_is_rejected_with_invalid_params() {
+    let (error, _) = with_client(
+        Arc::new(EchoBackend::new()),
+        TestClient::default(),
+        async |cx| {
+            initialize(&cx).await;
+            request(
+                &cx,
+                acp::PromptRequest::new(
+                    acp::SessionId::from("acp:never-created".to_string()),
+                    vec![acp::ContentBlock::from("hello".to_string())],
+                ),
+            )
+            .await
+            .expect_err("unknown session must be rejected")
+        },
+    )
+    .await;
+    assert_eq!(error.code, AcpError::invalid_params().code);
 }
 
-#[test]
-fn cancel_for_unknown_session_does_not_panic() {
-    run_local(async {
-        let harness = connect(Arc::new(EchoBackend::new()), TestClient::default());
-        initialize(&harness).await;
-
-        // Notifications carry no reply, so the check here is that the
-        // connection survives and still serves the next request.
-        let _ = timeout(
-            TIMEOUT,
-            harness
-                .client
-                .cancel(acp::CancelNotification::new(acp::SessionId::from(
-                    "acp:never-created".to_string(),
-                ))),
-        )
-        .await
-        .expect("cancel timed out");
-
-        let session_id = new_session(&harness).await;
-        assert!(session_id.to_string().starts_with("acp:"));
-    });
+#[tokio::test]
+async fn cancel_for_unknown_session_does_not_panic() {
+    let (session_id, _) = with_client(
+        Arc::new(EchoBackend::new()),
+        TestClient::default(),
+        async |cx| {
+            initialize(&cx).await;
+            // Notifications carry no reply, so the check here is that the
+            // connection survives and still serves the next request.
+            cx.send_notification(acp::CancelNotification::new(acp::SessionId::from(
+                "acp:never-created".to_string(),
+            )))
+            .expect("cancel sent");
+            new_session(&cx).await
+        },
+    )
+    .await;
+    assert!(session_id.to_string().starts_with("acp:"));
 }
 
-#[test]
-fn backend_failures_surface_as_errors_not_panics() {
-    run_local(async {
-        let harness = connect(Arc::new(FailingBackend), TestClient::default());
-        initialize(&harness).await;
-
-        let error = timeout(
-            TIMEOUT,
-            harness
-                .client
-                .new_session(acp::NewSessionRequest::new(std::env::temp_dir())),
-        )
-        .await
-        .expect("session/new timed out")
-        .expect_err("failing backend must produce an error");
-        assert_eq!(error.code, acp::Error::internal_error().code);
-    });
+#[tokio::test]
+async fn backend_failures_surface_as_errors_not_panics() {
+    let (error, _) = with_client(
+        Arc::new(FailingBackend),
+        TestClient::default(),
+        async |cx| {
+            initialize(&cx).await;
+            request(&cx, acp::NewSessionRequest::new(std::env::temp_dir()))
+                .await
+                .expect_err("failing backend must produce an error")
+        },
+    )
+    .await;
+    assert_eq!(error.code, AcpError::internal_error().code);
 }
 
-#[test]
-fn load_session_replays_history_before_responding() {
-    run_local(async {
-        let client = TestClient::default();
-        let harness = connect(Arc::new(ResumableBackend), client.clone());
-        initialize(&harness).await;
-        let session_id = new_session(&harness).await;
-
-        timeout(
-            TIMEOUT,
-            harness.client.load_session(acp::LoadSessionRequest::new(
-                session_id,
-                std::env::temp_dir(),
-            )),
+#[tokio::test]
+async fn load_session_replays_history_before_responding() {
+    let client = TestClient::default();
+    let observed = client.clone();
+    let (kinds, _) = with_client(Arc::new(ResumableBackend), client, async |cx| {
+        initialize(&cx).await;
+        let session_id = new_session(&cx).await;
+        request(
+            &cx,
+            acp::LoadSessionRequest::new(session_id, std::env::temp_dir()),
         )
         .await
-        .expect("session/load timed out")
         .expect("session/load failed");
-
-        assert_eq!(client.kinds(), vec!["user", "message"]);
-    });
+        observed.kinds()
+    })
+    .await;
+    assert_eq!(kinds, vec!["user", "message"]);
 }
 
-#[test]
-fn load_session_is_method_not_found_when_unsupported() {
-    run_local(async {
-        let harness = connect(Arc::new(EchoBackend::new()), TestClient::default());
-        initialize(&harness).await;
-        let session_id = new_session(&harness).await;
-
-        let error = timeout(
-            TIMEOUT,
-            harness.client.load_session(acp::LoadSessionRequest::new(
-                session_id,
-                std::env::temp_dir(),
-            )),
-        )
-        .await
-        .expect("session/load timed out")
-        .expect_err("echo backend cannot resume");
-        assert_eq!(error.code, acp::Error::method_not_found().code);
-    });
+#[tokio::test]
+async fn load_session_is_method_not_found_when_unsupported() {
+    let (error, _) = with_client(
+        Arc::new(EchoBackend::new()),
+        TestClient::default(),
+        async |cx| {
+            initialize(&cx).await;
+            let session_id = new_session(&cx).await;
+            request(
+                &cx,
+                acp::LoadSessionRequest::new(session_id, std::env::temp_dir()),
+            )
+            .await
+            .expect_err("echo backend cannot resume")
+        },
+    )
+    .await;
+    assert_eq!(error.code, AcpError::method_not_found().code);
 }
 
-#[test]
-fn load_session_classifies_missing_and_operational_failures() {
-    run_local(async {
-        let harness = connect(Arc::new(ResumableBackend), TestClient::default());
-        initialize(&harness).await;
-
-        let missing = harness
-            .client
-            .load_session(acp::LoadSessionRequest::new(
-                acp::SessionId::from("acp:missing".to_string()),
-                std::env::temp_dir(),
-            ))
+#[tokio::test]
+async fn load_session_classifies_missing_and_operational_failures() {
+    let ((missing, broken), _) = with_client(
+        Arc::new(ResumableBackend),
+        TestClient::default(),
+        async |cx| {
+            initialize(&cx).await;
+            let missing = request(
+                &cx,
+                acp::LoadSessionRequest::new(
+                    acp::SessionId::from("acp:missing".to_string()),
+                    std::env::temp_dir(),
+                ),
+            )
             .await
             .expect_err("missing session should fail");
-        assert_eq!(missing.code, acp::Error::invalid_params().code);
-
-        let broken = harness
-            .client
-            .load_session(acp::LoadSessionRequest::new(
-                acp::SessionId::from("acp:broken".to_string()),
-                std::env::temp_dir(),
-            ))
+            let broken = request(
+                &cx,
+                acp::LoadSessionRequest::new(
+                    acp::SessionId::from("acp:broken".to_string()),
+                    std::env::temp_dir(),
+                ),
+            )
             .await
             .expect_err("history read failure should fail");
-        assert_eq!(broken.code, acp::Error::internal_error().code);
-    });
+            (missing, broken)
+        },
+    )
+    .await;
+    assert_eq!(missing.code, AcpError::invalid_params().code);
+    assert_eq!(broken.code, AcpError::internal_error().code);
 }
 
-#[test]
-fn load_session_refuses_ids_outside_the_acp_namespace() {
-    run_local(async {
-        let backend = Arc::new(EscapingBackend::default());
-        let loaded = Arc::clone(&backend.loaded);
-        let harness = connect(backend, TestClient::default());
-        initialize(&harness).await;
-
+#[tokio::test]
+async fn load_session_refuses_ids_outside_the_acp_namespace() {
+    let backend = Arc::new(EscapingBackend::default());
+    let loaded = Arc::clone(&backend.loaded);
+    let (error, _) = with_client(backend, TestClient::default(), async |cx| {
+        initialize(&cx).await;
         // A Web UI session key, named directly by the client. Nothing in the
         // registry rules it out — only the namespace does.
-        let error = timeout(
-            TIMEOUT,
-            harness.client.load_session(acp::LoadSessionRequest::new(
+        request(
+            &cx,
+            acp::LoadSessionRequest::new(
                 acp::SessionId::from("web:someone-elses-session".to_string()),
                 std::env::temp_dir(),
-            )),
+            ),
         )
         .await
-        .expect("session/load timed out")
-        .expect_err("foreign session ids must be refused");
-
-        assert_eq!(error.code, acp::Error::invalid_params().code);
-        assert!(
-            !loaded.load(Ordering::SeqCst),
-            "backend must never be asked to resolve an out-of-namespace key"
-        );
-    });
+        .expect_err("foreign session ids must be refused")
+    })
+    .await;
+    assert_eq!(error.code, AcpError::invalid_params().code);
+    assert!(
+        !loaded.load(Ordering::SeqCst),
+        "backend must never be asked to resolve an out-of-namespace key"
+    );
 }
 
-#[test]
-fn new_session_rejects_a_backend_key_outside_the_acp_namespace() {
-    run_local(async {
-        let harness = connect(Arc::new(EscapingBackend::default()), TestClient::default());
-        initialize(&harness).await;
-
-        let error = timeout(
-            TIMEOUT,
-            harness
-                .client
-                .new_session(acp::NewSessionRequest::new(std::env::temp_dir())),
-        )
-        .await
-        .expect("session/new timed out")
-        .expect_err("an out-of-namespace backend key must not reach the client");
-        assert_eq!(error.code, acp::Error::internal_error().code);
-    });
+#[tokio::test]
+async fn new_session_rejects_a_backend_key_outside_the_acp_namespace() {
+    let (error, _) = with_client(
+        Arc::new(EscapingBackend::default()),
+        TestClient::default(),
+        async |cx| {
+            initialize(&cx).await;
+            request(&cx, acp::NewSessionRequest::new(std::env::temp_dir()))
+                .await
+                .expect_err("an out-of-namespace backend key must not reach the client")
+        },
+    )
+    .await;
+    assert_eq!(error.code, AcpError::internal_error().code);
 }
 
-#[test]
-fn sessions_are_namespaced_so_they_cannot_collide_with_other_surfaces() {
-    run_local(async {
-        let harness = connect(Arc::new(EchoBackend::new()), TestClient::default());
-        initialize(&harness).await;
-        let session_id = new_session(&harness).await;
-        assert!(
-            session_id.to_string().starts_with("acp:"),
-            "ACP sessions must live in their own namespace: {session_id}"
-        );
-    });
+#[tokio::test]
+async fn sessions_are_namespaced_so_they_cannot_collide_with_other_surfaces() {
+    let (session_id, _) = with_client(
+        Arc::new(EchoBackend::new()),
+        TestClient::default(),
+        async |cx| {
+            initialize(&cx).await;
+            new_session(&cx).await
+        },
+    )
+    .await;
+    assert!(
+        session_id.to_string().starts_with("acp:"),
+        "ACP sessions must live in their own namespace: {session_id}"
+    );
 }
 
 /// stdout is the wire: with a subscriber installed and `#[instrument]` spans
 /// firing throughout the turn, every byte the agent emits must still be
 /// protocol framing.
-#[test]
-fn wire_carries_only_protocol_framing_while_tracing_is_active() {
+#[tokio::test]
+async fn wire_carries_only_protocol_framing_while_tracing_is_active() {
     let _ = tracing_subscriber::fmt()
         .with_writer(std::io::stderr)
         .with_max_level(tracing::Level::TRACE)
         .try_init();
 
-    run_local(async {
-        let harness = connect(Arc::new(EchoBackend::new()), TestClient::default());
-        initialize(&harness).await;
-        let session_id = new_session(&harness).await;
-        timeout(
-            TIMEOUT,
-            harness
-                .client
-                .prompt(acp::PromptRequest::new(session_id, vec![
-                    acp::ContentBlock::from("trace me".to_string()),
-                ])),
-        )
-        .await
-        .expect("prompt timed out")
-        .expect("prompt failed");
+    let ((), bytes) = with_client(
+        Arc::new(EchoBackend::new()),
+        TestClient::default(),
+        async |cx| {
+            initialize(&cx).await;
+            let session_id = new_session(&cx).await;
+            request(
+                &cx,
+                acp::PromptRequest::new(session_id, vec![acp::ContentBlock::from(
+                    "trace me".to_string(),
+                )]),
+            )
+            .await
+            .expect("prompt failed");
+        },
+    )
+    .await;
 
-        let bytes = harness
-            .wire
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .clone();
-        let text = String::from_utf8(bytes).expect("wire must be UTF-8");
-        assert!(!text.is_empty(), "expected protocol traffic");
+    let text = String::from_utf8(bytes).expect("wire must be UTF-8");
+    assert!(!text.is_empty(), "expected protocol traffic");
 
-        let mut frames = 0;
-        for line in text.split('\n').filter(|line| !line.is_empty()) {
-            let frame: serde_json::Value = serde_json::from_str(line)
-                .unwrap_or_else(|error| panic!("non-JSON byte on the wire: {error}: {line:?}"));
-            assert_eq!(
-                frame.get("jsonrpc").and_then(serde_json::Value::as_str),
-                Some("2.0"),
-                "every frame must be JSON-RPC: {line}"
-            );
-            frames += 1;
-        }
-        assert!(frames >= 3, "expected initialize + session/new + prompt");
-    });
+    let mut frames = 0;
+    for line in text.split('\n').filter(|line| !line.is_empty()) {
+        let frame: serde_json::Value = serde_json::from_str(line)
+            .unwrap_or_else(|error| panic!("non-JSON byte on the wire: {error}: {line:?}"));
+        assert_eq!(
+            frame.get("jsonrpc").and_then(serde_json::Value::as_str),
+            Some("2.0"),
+            "every frame must be JSON-RPC: {line}"
+        );
+        frames += 1;
+    }
+    assert!(frames >= 3, "expected initialize + session/new + prompt");
 }

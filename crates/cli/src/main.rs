@@ -763,7 +763,7 @@ mod tests {
     #[test]
     fn protocol_telemetry_filter_cannot_capture_payload_targets() {
         assert!(!telemetry_target_allowed(
-            "agent_client_protocol::rpc",
+            "agent_client_protocol::jsonrpc",
             false
         ));
         assert!(!telemetry_target_allowed("antre_providers::openai", true));

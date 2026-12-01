@@ -12,10 +12,11 @@
 //!
 //! # Layout
 //!
-//! - [`backend`] — the `Send` seam Antre implements ([`AcpBackend`])
-//! - [`agent`] — the `!Send` protocol handler ([`AntreAgent`])
+//! - [`backend`] — the seam Antre implements ([`AcpBackend`])
+//! - [`agent`] — the protocol handlers ([`AntreAgent`])
 //! - [`session`] — ACP session ids ↔ namespaced Antre session keys
 //! - [`server`] — transport wiring ([`server::run_stdio`])
+//! - [`transport`] — bounded newline-delimited JSON-RPC, shared with the ACP client
 //! - [`echo`] — a backend-free implementation for smoke tests
 
 pub mod agent;
@@ -24,6 +25,7 @@ pub mod echo;
 pub mod server;
 pub mod session;
 pub mod setup;
+pub mod transport;
 
 pub use crate::{
     agent::AntreAgent,
@@ -32,4 +34,5 @@ pub use crate::{
     server::{run_stdio, serve},
     session::{ACP_SESSION_NAMESPACE, SessionKey, SessionRegistry},
     setup::SessionSetup,
+    transport::{LineLimits, OutputDrain, bounded_lines},
 };
