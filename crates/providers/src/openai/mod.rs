@@ -76,6 +76,8 @@ pub(crate) struct OpenAiProviderCapabilities {
     pub(crate) probe_output_cap_policy: ProbeOutputCapPolicy,
     pub(crate) responses_websocket_policy: ResponsesWebSocketPolicy,
     pub(crate) responses_required_for_reasoning_tools: bool,
+    /// Accepts `service_tier: "priority"`, used for fast mode.
+    pub(crate) priority_service_tier: bool,
 }
 
 impl OpenAiProviderCapabilities {
@@ -98,6 +100,7 @@ impl OpenAiProviderCapabilities {
         probe_output_cap_policy: ProbeOutputCapPolicy::ReasoningModelsUseMaxCompletionTokens,
         responses_websocket_policy: ResponsesWebSocketPolicy::Unsupported,
         responses_required_for_reasoning_tools: false,
+        priority_service_tier: false,
     };
 }
 
@@ -120,6 +123,8 @@ pub struct OpenAiProvider {
     tool_mode_override: Option<antre_config::ToolMode>,
     /// Optional reasoning effort level for o-series models.
     reasoning_effort: Option<antre_agents::model::ReasoningEffort>,
+    /// Ask for priority processing (`service_tier: "priority"`).
+    fast_mode: bool,
     /// Prompt cache retention policy (used for OpenRouter Anthropic passthrough).
     cache_retention: antre_config::CacheRetention,
     /// Explicit override for strict tool schema mode. `None` = auto-detect.

@@ -14,7 +14,7 @@ Type `/` in the chat input to see the autocomplete popup.
 | `/clear` | Clear session history |
 | `/compact` | Summarize conversation to save tokens |
 | `/title` | Generate a title from session history |
-| `/context` | Show session context and project info — **operator DMs only on channels** |
+| `/context` | Show what fills the context window, plus session context and project info — **operator DMs only on channels** |
 | `/sessions` | List and switch sessions (channels only) — **operator DMs only** |
 | `/attach` | Attach an existing session to this channel (channels only) — **operator DMs only** |
 | `/fork [label]` | Fork the current session into a new branch |
@@ -40,6 +40,7 @@ Available in web UI, all channels, and via the `sessions.fork` RPC. See
 | `/mode [N\|name\|none]` | Switch session mode |
 | `/output-style [N\|name\|none]` | Same as `/mode`, under Claude Code's name (web chat) |
 | `/model [N\|name]` | Switch provider/model by number, id or name (`/model opus`); without an argument, list models (channels) or open the model picker (web UI) |
+| `/effort [level]` | Show or set the reasoning effort (web UI) |
 | `/sandbox [on\|off\|image N]` | Toggle sandbox and choose image — **operator DMs only on channels** |
 | `/sh [on\|off]` | Enter command mode (passthrough to shell) — **operator DMs only on channels** |
 | `/stop` | Abort the current running agent |
@@ -67,6 +68,7 @@ context. `/sh` and other privileged commands are also denied there. See
 |---------|-------------|
 | `/btw <question>` | Quick side question (no tools, not persisted) — **operator DMs only on channels** |
 | `/fast [on\|off\|status]` | Toggle fast/priority mode |
+| `/cost`, `/usage` | Show this session's tokens and cost, and provider plan limits (web UI) |
 | `/insights [days]` | Show usage analytics (tokens, providers) — **operator DMs only on channels** |
 | `/steer <text>` | Inject guidance into the current agent run — **operator DMs only on channels** |
 | `/queue <message>` | Queue a message for the next agent turn — **operator DMs only on channels** |
@@ -87,9 +89,15 @@ The response appears inline and is discarded after display.
 
 ### /fast
 
-Toggle fast/priority mode for the current session. When enabled, uses
-provider-specific priority processing where supported (Anthropic prompt caching
-priority, OpenAI priority processing).
+Toggle fast mode for the current session. When enabled, requests ask for the
+provider's priority processing where it has one: today the OpenAI platform
+(`api.openai.com`), with `service_tier: "priority"`, billed at its priority
+rates. Other providers run as usual. In a fallback chain, each model that has a
+priority tier uses it.
+
+The web UI shows a **Fast** button in the composer when the selected model has
+a priority tier; it reads and sets the same state as `/fast` (RPC
+`chat.fast_mode`).
 
 ```
 /fast          # toggle
@@ -99,6 +107,28 @@ priority, OpenAI priority processing).
 ```
 
 Session-scoped — does not persist across gateway restarts.
+
+### /context
+
+In the web UI, `/context` starts with a 10×10 grid where each cell is 1% of
+the model's context window, coloured by what the next request sends: system
+prompt, built-in tools, MCP tools, memory files (memory, workspace and project
+instruction files) and messages, with the rest as free space. The legend gives
+each category in tokens and as a share of the window.
+
+Categories are estimated from text size (about four characters per token).
+Once the provider has reported a request's input tokens, messages take the
+rest of that real count, so the total matches what the provider counted. With
+text-mode tool calling, tool descriptions are part of the system prompt.
+
+### /cost and /usage
+
+Both show the current session's tokens and cost, overall and by model, priced
+with the model catalog (models.dev prices). Replies from models without a
+catalog price are counted but not priced. Below that, the card lists the plan
+quotas and rate limits providers reported (for example a 5-hour subscription
+window) and when each resets. Limits are learnt from provider errors and kept
+in memory until they reset.
 
 ### /model
 
@@ -113,6 +143,12 @@ matches are listed. The web UI and channels resolve names the same way
 
 Without an argument, `/model` opens the model picker in the web UI and lists
 providers and models on channels, where `/model N` picks by number.
+
+### /effort (web UI)
+
+`/effort` shows the reasoning effort; `/effort high` sets it, `/effort off`
+clears it. The levels are `minimal`, `low`, `medium`, `high`, `xhigh` and
+`max`, when the model supports reasoning.
 
 ### /insights
 

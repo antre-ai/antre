@@ -166,6 +166,8 @@
   overflow: hidden;
 }
 
+.model-combo-btn.hidden { display: none; }
+
 .model-combo-btn:hover,
 .model-combo-btn:focus {
   border-color: var(--border-strong);

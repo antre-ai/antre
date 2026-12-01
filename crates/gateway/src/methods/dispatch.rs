@@ -272,6 +272,7 @@ const WRITE_METHODS: &[&str] = &[
     "nodes.set_session",
     "chat.send",
     "chat.send_sync",
+    "chat.fast_mode",
     "chat.abort",
     "chat.cancel_queued",
     "chat.cancel_quota_wait",

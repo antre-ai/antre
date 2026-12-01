@@ -451,6 +451,31 @@ impl LlmProvider for ProviderChain {
         self.primary().provider.supports_tools()
     }
 
+    fn supports_fast_mode(&self) -> bool {
+        self.primary().provider.supports_fast_mode()
+    }
+
+    /// Fast mode for each provider that has it; the others run as they are.
+    fn with_fast_mode(self: Arc<Self>) -> Option<Arc<dyn LlmProvider>> {
+        if !self
+            .chain
+            .iter()
+            .any(|entry| entry.provider.supports_fast_mode())
+        {
+            return None;
+        }
+        let providers = self
+            .chain
+            .iter()
+            .map(|entry| {
+                Arc::clone(&entry.provider)
+                    .with_fast_mode()
+                    .unwrap_or_else(|| Arc::clone(&entry.provider))
+            })
+            .collect();
+        Some(Arc::new(Self::new(providers)))
+    }
+
     fn context_window(&self) -> u32 {
         self.primary().provider.context_window()
     }
@@ -1395,5 +1420,78 @@ mod tests {
         while stream.next().await.is_some() {}
 
         assert_eq!(tracker.received_tools_count(), 0);
+    }
+
+    /// Answers "fast" once forked with fast mode, "ok" before.
+    struct FastCapableProvider {
+        fast: bool,
+    }
+
+    #[async_trait]
+    impl LlmProvider for FastCapableProvider {
+        fn name(&self) -> &str {
+            "fast-capable"
+        }
+
+        fn id(&self) -> &str {
+            "fast-capable"
+        }
+
+        fn supports_fast_mode(&self) -> bool {
+            true
+        }
+
+        fn with_fast_mode(self: Arc<Self>) -> Option<Arc<dyn LlmProvider>> {
+            Some(Arc::new(Self { fast: true }))
+        }
+
+        async fn complete(
+            &self,
+            _messages: &[ChatMessage],
+            _tools: &[serde_json::Value],
+        ) -> anyhow::Result<CompletionResponse> {
+            Ok(CompletionResponse {
+                reasoning: None,
+                text: Some(
+                    if self.fast {
+                        "fast"
+                    } else {
+                        "ok"
+                    }
+                    .into(),
+                ),
+                tool_calls: vec![],
+                usage: Usage::default(),
+            })
+        }
+
+        fn stream(
+            &self,
+            _messages: Vec<ChatMessage>,
+        ) -> Pin<Box<dyn Stream<Item = StreamEvent> + Send + '_>> {
+            Box::pin(tokio_stream::once(StreamEvent::Done(Usage::default())))
+        }
+    }
+
+    #[tokio::test]
+    async fn fast_mode_reaches_chain_members_that_offer_it() {
+        let plain: Arc<dyn LlmProvider> =
+            Arc::new(ProviderChain::new(vec![Arc::new(SuccessProvider {
+                id: "plain",
+            })]));
+        assert!(!plain.supports_fast_mode());
+        assert!(plain.with_fast_mode().is_none());
+
+        let chain: Arc<dyn LlmProvider> = Arc::new(ProviderChain::new(vec![
+            Arc::new(FastCapableProvider { fast: false }),
+            Arc::new(SuccessProvider { id: "fallback" }),
+        ]));
+        assert!(chain.supports_fast_mode());
+        let fast = chain.with_fast_mode().unwrap();
+        let reply = fast
+            .complete(&[ChatMessage::user("hi")], &[])
+            .await
+            .unwrap();
+        assert_eq!(reply.text.as_deref(), Some("fast"));
     }
 }

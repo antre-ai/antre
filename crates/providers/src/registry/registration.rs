@@ -63,6 +63,7 @@ pub(crate) fn openai_builtin_capabilities(base_url: &str) -> openai::OpenAiProvi
     openai::OpenAiProviderCapabilities {
         responses_websocket_policy: openai::ResponsesWebSocketPolicy::OpenAiPlatform,
         responses_required_for_reasoning_tools: true,
+        priority_service_tier: true,
         ..openai::OpenAiProviderCapabilities::DEFAULT
     }
 }

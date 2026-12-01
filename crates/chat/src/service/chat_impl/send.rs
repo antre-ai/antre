@@ -512,7 +512,7 @@ impl LiveChatService {
             self.build_send_provider(&reg, model_id, stream_only)
         };
         let provider = match provider_result {
-            Ok(provider) => provider,
+            Ok(provider) => self.apply_fast_mode(&session_key, provider).await,
             Err(error) => {
                 self.finish_unstarted_turn(&run_id, &session_key, permit, queued_replay)
                     .await;

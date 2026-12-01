@@ -41,6 +41,7 @@ pub mod db_migrations;
 pub mod delegation;
 pub mod exec_allowlist;
 pub mod external_agents;
+pub(crate) mod fast_mode;
 pub mod files;
 pub mod git_workflow;
 pub mod goals;

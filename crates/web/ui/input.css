@@ -2986,6 +2986,10 @@
     -webkit-mask-image: url("./icons/masks/mask-brain.svg");
     mask-image: url("./icons/masks/mask-brain.svg");
   }
+  .icon-bolt {
+    -webkit-mask-image: url("./icons/masks/mask-bolt.svg");
+    mask-image: url("./icons/masks/mask-bolt.svg");
+  }
   .icon-users {
     -webkit-mask-image: url("./icons/masks/mask-7ed2efa252c839cf.svg");
     mask-image: url("./icons/masks/mask-7ed2efa252c839cf.svg");

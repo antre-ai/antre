@@ -536,6 +536,44 @@ mod tests {
     }
 
     #[test]
+    fn fast_mode_asks_for_the_priority_tier_where_offered() {
+        use antre_agents::model::LlmProvider;
+
+        let standard = std::sync::Arc::new(provider(
+            "gpt-5.6-sol",
+            "openai",
+            "https://api.openai.com/v1",
+        ));
+        assert!(!standard.supports_fast_mode());
+        assert!(standard.with_fast_mode().is_none());
+
+        let platform = std::sync::Arc::new(
+            provider("gpt-5.6-sol", "openai", "https://api.openai.com/v1").with_capabilities(
+                OpenAiProviderCapabilities {
+                    priority_service_tier: true,
+                    ..OpenAiProviderCapabilities::DEFAULT
+                },
+            ),
+        );
+        assert!(platform.supports_fast_mode());
+        assert!(platform.with_fast_mode().is_some());
+
+        let mut fast = provider("gpt-5.6-sol", "openai", "https://api.openai.com/v1");
+        fast.fast_mode = true;
+        let mut chat = serde_json::json!({});
+        fast.apply_reasoning_effort_chat(&mut chat);
+        assert_eq!(chat["service_tier"], "priority");
+        let mut responses = serde_json::json!({});
+        fast.apply_reasoning_effort_responses(&mut responses);
+        assert_eq!(responses["service_tier"], "priority");
+
+        let mut normal = serde_json::json!({});
+        provider("gpt-5.6-sol", "openai", "https://api.openai.com/v1")
+            .apply_reasoning_effort_chat(&mut normal);
+        assert!(normal.get("service_tier").is_none());
+    }
+
+    #[test]
     fn responses_sse_body_combines_reasoning_and_function_tools() {
         let mut provider = provider("gpt-5.6-sol", "openai", "https://api.openai.com/v1");
         provider.reasoning_effort = Some(antre_agents::model::ReasoningEffort::High);

@@ -50,6 +50,7 @@ impl OpenAiProvider {
             metadata_cache: tokio::sync::OnceCell::new(),
             tool_mode_override: None,
             reasoning_effort: None,
+            fast_mode: false,
             cache_retention: antre_config::CacheRetention::Short,
             strict_tools_override: None,
             reasoning_content_override: None,
@@ -153,6 +154,7 @@ impl OpenAiProvider {
             metadata_cache: tokio::sync::OnceCell::new(),
             tool_mode_override: self.tool_mode_override,
             reasoning_effort: self.reasoning_effort,
+            fast_mode: self.fast_mode,
             cache_retention: self.cache_retention,
             strict_tools_override: self.strict_tools_override,
             reasoning_content_override: self.reasoning_content_override,
@@ -310,11 +312,21 @@ impl OpenAiProvider {
         }
     }
 
+    /// Fast mode: `service_tier: "priority"`, the same field on the Chat
+    /// Completions and Responses APIs. Every request body passes through the
+    /// two reasoning-effort helpers, which call this.
+    fn apply_fast_mode(&self, body: &mut serde_json::Value) {
+        if self.fast_mode {
+            body["service_tier"] = serde_json::json!("priority");
+        }
+    }
+
     /// Apply `reasoning_effort` for the **Chat Completions** API (used by
     /// `complete()` and `stream_with_tools_sse()`).
     ///
     /// Format: `"reasoning_effort": "high"` (top-level string field).
     pub(crate) fn apply_reasoning_effort_chat(&self, body: &mut serde_json::Value) {
+        self.apply_fast_mode(body);
         if let Some(effort) = self.reasoning_effort_str() {
             body["reasoning_effort"] = serde_json::json!(effort);
             if matches!(
@@ -331,6 +343,7 @@ impl OpenAiProvider {
     ///
     /// Format: `"reasoning": { "effort": "high" }` (nested object).
     pub(crate) fn apply_reasoning_effort_responses(&self, body: &mut serde_json::Value) {
+        self.apply_fast_mode(body);
         if let Some(effort) = self.reasoning_effort_str() {
             body["reasoning"] = serde_json::json!({ "effort": effort });
         }
@@ -405,6 +418,19 @@ impl LlmProvider for OpenAiProvider {
         }
         let mut forked = self.fork();
         forked.reasoning_effort = Some(effort);
+        Some(std::sync::Arc::new(forked))
+    }
+
+    fn supports_fast_mode(&self) -> bool {
+        self.capabilities.priority_service_tier
+    }
+
+    fn with_fast_mode(self: std::sync::Arc<Self>) -> Option<std::sync::Arc<dyn LlmProvider>> {
+        if !self.capabilities.priority_service_tier {
+            return None;
+        }
+        let mut forked = self.fork();
+        forked.fast_mode = true;
         Some(std::sync::Arc::new(forked))
     }
 

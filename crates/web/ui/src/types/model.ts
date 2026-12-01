@@ -30,6 +30,8 @@ export interface ModelInfo {
 	supportsTools: boolean;
 	supportsVision: boolean;
 	supportsReasoning: boolean;
+	/** The provider has a faster (priority) tier for this model; see `/fast`. */
+	supportsFastMode?: boolean;
 	preferred: boolean;
 	recommended: boolean;
 	createdAt?: number | null;

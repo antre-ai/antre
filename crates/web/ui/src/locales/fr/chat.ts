@@ -91,6 +91,20 @@ export default {
 
 	// ── Context card ─────────────────────────────────────────
 	context: {
+		windowTitle: "Fenêtre de contexte",
+		windowUsed: "{{used}} sur {{window}} tokens utilisés ({{percent}} %)",
+		windowUnknown: "{{used}} tokens utilisés ; taille de fenêtre du modèle inconnue",
+		legend: "Occupation de la fenêtre de contexte par catégorie",
+		estimated:
+			"La part des messages est estimée d'après la taille du texte tant que le fournisseur n'a pas rapporté de requête.",
+		category: {
+			systemPrompt: "Prompt système",
+			tools: "Outils",
+			mcpTools: "Outils MCP",
+			memoryFiles: "Fichiers mémoire",
+			messages: "Messages",
+			free: "Espace libre",
+		},
 		title: "Context",
 		session: "Session",
 		key: "Key",
@@ -267,10 +281,51 @@ export default {
 		unknownError: "erreur inconnue",
 	},
 	// ── Chat polish: approvals, queue, rewind, tools, shortcuts ──
+	usage: {
+		title: "Utilisation",
+		loading: "Chargement de l'utilisation…",
+		failed: "Impossible de charger l'utilisation",
+		sessionTitle: "Cette session",
+		cost: "Coût",
+		tokens: "Tokens",
+		turns: "Réponses",
+		unpriced_one: "{{count}} réponse n'a pas de prix au catalogue et n'est pas comptée.",
+		unpriced_other: "{{count}} réponses n'ont pas de prix au catalogue et ne sont pas comptées.",
+		byModel: "Par modèle",
+		noPrice: "pas de prix",
+		inputTokens: "{{count}} en entrée",
+		outputTokens: "{{count}} en sortie",
+		cacheReadTokens: "{{count}} en cache",
+		cacheWriteTokens: "{{count}} écrits en cache",
+		limitsTitle: "Limites de forfait et de débit",
+		noLimits: "Aucun fournisseur n'a signalé de limite.",
+		quota: "Quota {{window}} épuisé",
+		rateLimit: "Débit limité",
+		resetIn: "réinitialisé dans {{duration}}",
+		resetNow: "réinitialisé maintenant",
+		resetUnknown: "heure de réinitialisation non communiquée",
+		window: {
+			"5h": "sur 5 heures",
+			daily: "journalier",
+			weekly: "hebdomadaire",
+			monthly: "mensuel",
+		},
+	},
 	modelCommand: {
 		notFound: "Aucun modèle ne correspond à « {{query}} ».",
 		switched: "Modèle changé pour {{model}}.",
 		switchedAlso: "Modèle changé pour {{model}}. Correspondent aussi : {{others}}.",
+	},
+	effortCommand: {
+		unsupported: "Le modèle actuel n'a pas de réglage d'effort de raisonnement.",
+		current: "Effort de raisonnement : {{effort}}.",
+		invalid: "Utilisez : off, {{levels}}.",
+		set: "Effort de raisonnement réglé sur {{effort}}.",
+	},
+	fastMode: {
+		label: "Mode rapide",
+		on: "Mode rapide activé : traitement prioritaire (cliquer pour désactiver)",
+		off: "Mode rapide désactivé (cliquer pour le traitement prioritaire)",
 	},
 	approvals: {
 		region: "Approbation de commande",

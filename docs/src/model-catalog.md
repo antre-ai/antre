@@ -98,7 +98,7 @@ Each assistant message records the tokens the provider reported. The
 | Method | Parameters | Returns |
 |--------|------------|---------|
 | `usage.status` | — | Totals across every session, plus `sessions` and `requests` |
-| `usage.cost` | optional `sessionKey` | Totals for one session (all sessions without it), plus `cost` |
+| `usage.cost` | optional `sessionKey` | Totals for one session (all sessions without it), plus `cost` and `limits` (plan and rate limits providers reported, with `resetsAtMs`) |
 
 Both return `totalCost` and `currency` (`USD`), `tokens` (`input`, `output`,
 `cacheRead`, `cacheWrite`), `turns`, `unpricedTurns` and a `models` list with

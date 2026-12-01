@@ -12,7 +12,7 @@ import { setSessionModel } from "./models";
 import { modelStore } from "./stores/model-store";
 import { sessionStore } from "./stores/session-store";
 
-const EFFORT_VALUES: string[] = ["", "minimal", "low", "medium", "high", "xhigh", "max"];
+export const EFFORT_VALUES: string[] = ["", "minimal", "low", "medium", "high", "xhigh", "max"];
 
 let reasoningCombo: HTMLElement | null = null;
 let reasoningComboBtn: HTMLButtonElement | null = null;
@@ -21,7 +21,7 @@ let reasoningDropdown: HTMLElement | null = null;
 let reasoningDropdownList: HTMLElement | null = null;
 let disposeVisibility: (() => void) | null = null;
 
-function effortLabel(effort: string): string {
+export function effortLabel(effort: string): string {
 	const map: Record<string, string> = {
 		"": t("chat:reasoningOff"),
 		minimal: t("chat:reasoningMinimal"),
@@ -51,7 +51,7 @@ function renderOptions(): void {
 	}
 }
 
-function selectEffort(effort: string): void {
+export function selectEffort(effort: string): void {
 	if (reasoningComboBtn?.disabled) return;
 	modelStore.setReasoningEffort(effort);
 	const key = sessionStore.activeSessionKey.value;

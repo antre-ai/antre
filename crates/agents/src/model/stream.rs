@@ -238,6 +238,17 @@ pub trait LlmProvider: Send + Sync {
         None
     }
 
+    /// Whether [`Self::with_fast_mode`] is available for this model.
+    fn supports_fast_mode(&self) -> bool {
+        false
+    }
+
+    /// Return a new provider that asks for faster (priority) processing,
+    /// or `None` when the provider has no such option.
+    fn with_fast_mode(self: Arc<Self>) -> Option<Arc<dyn LlmProvider>> {
+        None
+    }
+
     /// Send the cheapest request available that proves the model can answer.
     ///
     /// The default implementation streams a tiny prompt and returns as soon as

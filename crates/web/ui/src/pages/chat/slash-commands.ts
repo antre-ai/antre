@@ -7,7 +7,7 @@ import * as S from "../../state";
 import { type ContextData, renderContextCard } from "./context-card";
 import { customCommands, refreshCustomCommands } from "./custom-commands";
 import { runGoalCommand } from "./goal";
-import { runModelCommand } from "./slash-model";
+import { runEffortCommand, runModelCommand, runUsageCommand } from "./slash-model";
 import { removeNode } from "./transcript/actions";
 
 // ── Types ────────────────────────────────────────────────────
@@ -18,6 +18,8 @@ type SlashCommandName =
 	| "clear"
 	| "compact"
 	| "context"
+	| "cost"
+	| "effort"
 	| "fast"
 	| "fork"
 	| "goal"
@@ -28,7 +30,8 @@ type SlashCommandName =
 	| "output-style"
 	| "reset"
 	| "rollback"
-	| "sh";
+	| "sh"
+	| "usage";
 
 export interface SlashCommand {
 	name: SlashCommandName;
@@ -86,7 +89,9 @@ export const slashCommands: SlashCommand[] = [
 	{ name: "btw", description: "Quick side question (no tools, not persisted)", args: "<question>" },
 	{ name: "clear", description: "Clear conversation history" },
 	{ name: "compact", description: "Summarize conversation to save tokens" },
-	{ name: "context", description: "Show session context and project info" },
+	{ name: "context", description: "Show what fills the context window, and session info" },
+	{ name: "cost", description: "Show this session's tokens and cost" },
+	{ name: "effort", description: "Show or set the reasoning effort", args: "[off|minimal|low|medium|high|xhigh|max]" },
 	{ name: "fast", description: "Toggle fast/priority mode", args: "[on|off|status]" },
 	{ name: "fork", description: "Fork this session into a new branch" },
 	{
@@ -102,6 +107,7 @@ export const slashCommands: SlashCommand[] = [
 	{ name: "reset", description: "Clear conversation history" },
 	{ name: "rollback", description: "List or restore file checkpoints", args: "[N]" },
 	{ name: "sh", description: "Enter command mode (/sh off or Esc to exit)", args: "[on|off|command]" },
+	{ name: "usage", description: "Show session cost and provider plan limits" },
 ];
 
 /** A slash menu row: a built-in command or a custom one from a command file. */
@@ -493,7 +499,13 @@ function handleRollbackCommand(cmdArgs: string): void {
 const slashHandlers: Record<SlashCommandName, SlashHandler> = {
 	clear: () => clearActiveSession(),
 
+	cost: () => runUsageCommand(),
+
+	effort: (args) => runEffortCommand(args),
+
 	model: (args) => runModelCommand(args),
+
+	usage: () => runUsageCommand(),
 
 	compact: () => {
 		chatAddMsg("system", "Compacting conversation\u2026");

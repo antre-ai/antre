@@ -1,6 +1,7 @@
 //! `ChatService` trait implementation for `LiveChatService`.
 
 mod channel_security;
+mod context_report;
 mod inject;
 mod model_selection;
 mod public_context;
@@ -726,28 +727,27 @@ impl ChatService for LiveChatService {
             .and_then(|e| e.mcp_disabled)
             .unwrap_or(false);
         let config = antre_config::discover_and_load();
-        let tools: Vec<Value> = if supports_tools {
+        let tool_schemas: Vec<Value> = if supports_tools {
             let registry_guard = self.tool_registry.read().await;
             let list_agent_id = resolve_prompt_agent_id(session_entry.as_ref());
             let list_ctx = PolicyContext {
                 agent_id: list_agent_id,
                 ..Default::default()
             };
-            let effective_registry =
-                apply_runtime_tool_filters(&registry_guard, &config, &[], mcp_disabled, &list_ctx);
-            effective_registry
+            apply_runtime_tool_filters(&registry_guard, &config, &[], mcp_disabled, &list_ctx)
                 .list_schemas()
-                .iter()
-                .map(|s| {
-                    serde_json::json!({
-                        "name": s.get("name").and_then(|v| v.as_str()).unwrap_or("unknown"),
-                        "description": s.get("description").and_then(|v| v.as_str()).unwrap_or(""),
-                    })
-                })
-                .collect()
         } else {
             vec![]
         };
+        let tools: Vec<Value> = tool_schemas
+            .iter()
+            .map(|s| {
+                serde_json::json!({
+                    "name": s.get("name").and_then(|v| v.as_str()).unwrap_or("unknown"),
+                    "description": s.get("description").and_then(|v| v.as_str()).unwrap_or(""),
+                })
+            })
+            .collect();
 
         // Token usage from API-reported counts stored in messages.
         let messages = self
@@ -779,6 +779,18 @@ impl ChatService for LiveChatService {
                 (p.context_window(), p.context_limits().window.is_some())
             })
         };
+
+        let breakdown = self
+            .context_breakdown(
+                &params,
+                &tool_schemas,
+                &messages,
+                &project_info,
+                &usage,
+                context_window,
+                context_window_known,
+            )
+            .await;
 
         // Sandbox info
         let sandbox_info = if let Some(router) = self.state.sandbox_router() {
@@ -898,6 +910,7 @@ impl ChatService for LiveChatService {
                 "contextWindow": context_window,
                 "contextWindowKnown": context_window_known,
             },
+            "breakdown": breakdown,
             "quotaWait": crate::quota_wait::pending(&session_key).map(|wait| serde_json::json!({
                 "provider": wait.provider,
                 "resetsAt": wait.resets_at.unix_timestamp() * 1000,

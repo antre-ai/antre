@@ -5,9 +5,23 @@ use {
     antre_providers::ProviderRegistry,
 };
 
-use crate::service::LiveChatService;
+use {crate::service::LiveChatService, tracing::debug};
 
 impl LiveChatService {
+    /// The session's fast mode applied to `provider` where the provider has
+    /// a priority tier.
+    pub(super) async fn apply_fast_mode(
+        &self,
+        session_key: &str,
+        provider: Arc<dyn LlmProvider>,
+    ) -> Arc<dyn LlmProvider> {
+        if !self.state.is_fast_mode(session_key).await {
+            return provider;
+        }
+        debug!(session = %session_key, provider = provider.name(), "fast mode on");
+        Arc::clone(&provider).with_fast_mode().unwrap_or(provider)
+    }
+
     /// Model for a chat turn: explicit → session → agent preset → `None`
     /// (registry default).
     pub(super) async fn resolve_send_model_id(

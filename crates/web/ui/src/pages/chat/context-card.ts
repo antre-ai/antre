@@ -4,6 +4,7 @@ import { smartScrollToBottom } from "../../chat-ui";
 import { formatBytes, formatTokens } from "../../helpers";
 import { t } from "../../i18n";
 import * as S from "../../state";
+import { type ContextBreakdownData, renderContextGrid } from "./context-grid";
 import { slashInjectStyles } from "./slash-commands";
 import { appendNode } from "./transcript/actions";
 
@@ -89,6 +90,7 @@ export interface ContextData {
 	tokenUsage?: TokenUsageData;
 	promptMemory?: PromptMemoryData | null;
 	supportsTools?: boolean;
+	breakdown?: ContextBreakdownData | null;
 }
 
 // ── DOM helpers ──────────────────────────────────────────────
@@ -349,6 +351,7 @@ export function renderContextCard(data: ContextData): void {
 		);
 		card.appendChild(warning);
 	}
+	if (data.breakdown) card.appendChild(renderContextGrid(data.breakdown));
 	renderContextSessionSection(card, data);
 	renderContextProjectSection(card, data);
 	renderContextSkillsSection(card, data);

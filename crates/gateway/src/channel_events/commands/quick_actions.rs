@@ -94,78 +94,25 @@ pub(in crate::channel_events) async fn handle_fast(
     session_key: &str,
     args: &str,
 ) -> ChannelResult<String> {
-    let current = state.is_fast_mode(session_key).await;
-
-    match args {
-        "" => {
-            // Toggle
-            let new_val = !current;
-            state.set_fast_mode(session_key, new_val).await;
-            broadcast(
-                state,
-                "session",
-                serde_json::json!({
-                    "kind": "patched",
-                    "sessionKey": session_key,
-                    "fastMode": new_val,
-                }),
-                BroadcastOpts {
-                    drop_if_slow: true,
-                    ..Default::default()
-                },
-            )
-            .await;
-            if new_val {
-                Ok("Fast mode enabled. Using priority processing where supported.".to_string())
-            } else {
-                Ok("Fast mode disabled. Using standard processing.".to_string())
-            }
-        },
-        "on" | "fast" => {
-            state.set_fast_mode(session_key, true).await;
-            broadcast(
-                state,
-                "session",
-                serde_json::json!({
-                    "kind": "patched",
-                    "sessionKey": session_key,
-                    "fastMode": true,
-                }),
-                BroadcastOpts {
-                    drop_if_slow: true,
-                    ..Default::default()
-                },
-            )
-            .await;
-            Ok("Fast mode enabled. Using priority processing where supported.".to_string())
-        },
-        "off" | "normal" => {
-            state.set_fast_mode(session_key, false).await;
-            broadcast(
-                state,
-                "session",
-                serde_json::json!({
-                    "kind": "patched",
-                    "sessionKey": session_key,
-                    "fastMode": false,
-                }),
-                BroadcastOpts {
-                    drop_if_slow: true,
-                    ..Default::default()
-                },
-            )
-            .await;
-            Ok("Fast mode disabled. Using standard processing.".to_string())
-        },
+    let enabled = match args {
+        "" => !state.is_fast_mode(session_key).await,
+        "on" | "fast" => true,
+        "off" | "normal" => false,
         "status" => {
-            let label = if current {
+            let label = if state.is_fast_mode(session_key).await {
                 "enabled"
             } else {
                 "disabled"
             };
-            Ok(format!("Fast mode is {label}."))
+            return Ok(format!("Fast mode is {label}."));
         },
-        _ => Err(ChannelError::invalid_input("usage: /fast [on|off|status]")),
+        _ => return Err(ChannelError::invalid_input("usage: /fast [on|off|status]")),
+    };
+    crate::fast_mode::set(state, session_key, enabled).await;
+    if enabled {
+        Ok("Fast mode enabled. Using priority processing where supported.".to_string())
+    } else {
+        Ok("Fast mode disabled. Using standard processing.".to_string())
     }
 }
 

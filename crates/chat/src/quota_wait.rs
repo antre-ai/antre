@@ -95,6 +95,7 @@ pub(crate) fn plan(
 /// Note a typed failure for a run; returns the reset instant when the run
 /// will wait.
 pub(crate) fn note_failure(run_id: &str, failure: &ProviderFailure) -> Option<OffsetDateTime> {
+    crate::plan_limits::record(failure);
     let now = OffsetDateTime::now_utc();
     with_registry(|registry| {
         let resets_at = plan(failure, &registry.config, now)?;

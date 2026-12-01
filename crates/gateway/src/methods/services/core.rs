@@ -527,6 +527,33 @@ pub(super) fn register(reg: &mut MethodRegistry) {
     );
 
     reg.register(
+        "chat.fast_mode",
+        Box::new(|ctx| {
+            Box::pin(async move {
+                let session_key = match ctx
+                    .params
+                    .get("sessionKey")
+                    .and_then(serde_json::Value::as_str)
+                {
+                    Some(key) => key.to_string(),
+                    None => active_session_key_for_ctx(&ctx).await.ok_or_else(|| {
+                        ErrorShape::new(error_codes::INVALID_REQUEST, "no active session")
+                    })?,
+                };
+                if let Some(enabled) = ctx
+                    .params
+                    .get("enabled")
+                    .and_then(serde_json::Value::as_bool)
+                {
+                    crate::fast_mode::set(&ctx.state, &session_key, enabled).await;
+                }
+                let fast_mode = ctx.state.is_fast_mode(&session_key).await;
+                Ok(serde_json::json!({ "sessionKey": session_key, "fastMode": fast_mode }))
+            })
+        }),
+    );
+
+    reg.register(
         "chat.context",
         Box::new(|ctx| {
             Box::pin(async move {

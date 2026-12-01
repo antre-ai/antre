@@ -204,7 +204,13 @@ impl UsageService for LiveUsageService {
             Some(key) => self.session(key).await?,
             None => self.all_sessions().await.0,
         };
-        with_fields(&summary, serde_json::json!({ "cost": summary.total_cost }))
+        with_fields(
+            &summary,
+            serde_json::json!({
+                "cost": summary.total_cost,
+                "limits": antre_chat::plan_limits::current(),
+            }),
+        )
     }
 }
 

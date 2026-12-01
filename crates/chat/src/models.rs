@@ -594,6 +594,9 @@ impl ModelService for LiveModelService {
             })
             .map(|m| {
                 let preferred = Self::priority_rank(&order, m) != usize::MAX;
+                let supports_fast_mode = reg
+                    .get(&m.id)
+                    .is_some_and(|provider| provider.supports_fast_mode());
                 serde_json::json!({
                     "id": m.id,
                     "provider": m.provider,
@@ -601,6 +604,7 @@ impl ModelService for LiveModelService {
                     "supportsTools": m.capabilities.tools,
                     "supportsVision": m.capabilities.vision,
                     "supportsReasoning": m.capabilities.reasoning,
+                    "supportsFastMode": supports_fast_mode,
                     "preferred": preferred,
                     "recommended": m.recommended,
                     "createdAt": m.created_at,
