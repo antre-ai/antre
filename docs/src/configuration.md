@@ -37,7 +37,12 @@ and which are inherited.
 | Platform | Default Path |
 |----------|--------------|
 | macOS/Linux | `~/.config/antre/antre.toml` |
+| Windows | `%APPDATA%\Antre\antre.toml` |
 | Custom | Set via `--config-dir` or `ANTRE_CONFIG_DIR` |
+
+The data directory (databases, sessions, memory, sandboxes) is `~/.antre` on
+macOS and Linux and `%LOCALAPPDATA%\Antre` on Windows; `--data-dir` or
+`ANTRE_DATA_DIR` moves it.
 
 The `defaults.toml` file lives in the same directory. Do not edit it — your
 changes will be overwritten on the next startup.

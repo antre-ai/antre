@@ -10,6 +10,7 @@ pub mod agent_defs;
 pub mod apple_container;
 pub mod bind;
 pub mod container_mounts;
+pub mod default_dirs;
 pub mod defaults;
 pub mod env_subst;
 pub mod error;

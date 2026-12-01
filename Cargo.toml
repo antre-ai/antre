@@ -245,6 +245,7 @@ uuid = { features = ["v4", "v5"], version = "1" }
 async-stream = "0.3"
 async-trait  = "0.1"
 directories  = "6"
+junction     = "2"
 dotenvy      = "0.15"
 futures      = "0.3"
 futures-util = "0.3"

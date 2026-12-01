@@ -51,21 +51,50 @@ fn promotions_are_sorted_by_legacy_name() {
 }
 
 #[test]
-fn resolve_default_dir_prefers_current() {
-    let home = tempfile::tempdir().unwrap();
-    let current = home.path().join(".antre");
-    let legacy = legacy_data_dir(home.path());
+fn planned_move_only_moves_a_previous_location_in_use() {
+    use crate::default_dirs::{DefaultDir, KnownFolders, Layout, data_dir};
 
+    let folders = KnownFolders {
+        home: Some(PathBuf::from("/h")),
+        roaming: Some(PathBuf::from("/h/AppData/Roaming")),
+        local: Some(PathBuf::from("/h/AppData/Local")),
+    };
+    let windows = data_dir(Layout::Windows, &folders);
     assert_eq!(
-        resolve_default_dir(current.clone(), legacy.clone()),
-        current
+        planned_move(Some(PathBuf::from("/h/.antre")), windows.clone()),
+        Some((
+            PathBuf::from("/h/.antre"),
+            PathBuf::from("/h/AppData/Local/Antre")
+        ))
     );
-
-    std::fs::create_dir(&legacy).unwrap();
-    assert_eq!(resolve_default_dir(current.clone(), legacy.clone()), legacy);
-
-    std::fs::create_dir(&current).unwrap();
-    assert_eq!(resolve_default_dir(current.clone(), legacy), current);
+    assert_eq!(
+        planned_move(Some(legacy_data_dir(Path::new("/h"))), windows.clone()),
+        Some((
+            legacy_data_dir(Path::new("/h")),
+            PathBuf::from("/h/AppData/Local/Antre")
+        ))
+    );
+    assert_eq!(
+        planned_move(
+            Some(PathBuf::from("/h/AppData/Local/Antre")),
+            windows.clone()
+        ),
+        None
+    );
+    assert_eq!(
+        planned_move(Some(PathBuf::from("/srv/antre")), windows),
+        None
+    );
+    assert_eq!(
+        planned_move(
+            None,
+            Some(DefaultDir {
+                current: PathBuf::from("/a"),
+                previous: vec![PathBuf::from("/b")],
+            })
+        ),
+        None
+    );
 }
 
 #[test]
@@ -96,19 +125,18 @@ fn move_dir_moves_content_and_leaves_marker_and_symlink() {
     );
     let marker = std::fs::read_to_string(current.join(MIGRATION_MARKER)).unwrap();
     assert!(marker.contains(&legacy.display().to_string()));
+    // A symlink, or a junction on Windows without symlink rights.
+    assert_eq!(
+        std::fs::read_to_string(legacy.join("sessions/a.jsonl")).unwrap(),
+        "data"
+    );
     #[cfg(unix)]
-    {
-        assert!(
-            std::fs::symlink_metadata(&legacy)
-                .unwrap()
-                .file_type()
-                .is_symlink()
-        );
-        assert_eq!(
-            std::fs::read_to_string(legacy.join("sessions/a.jsonl")).unwrap(),
-            "data"
-        );
-    }
+    assert!(
+        std::fs::symlink_metadata(&legacy)
+            .unwrap()
+            .file_type()
+            .is_symlink()
+    );
 }
 
 #[test]

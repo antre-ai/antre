@@ -62,17 +62,6 @@ pub fn legacy_config_dir(home: &Path) -> PathBuf {
     home.join(".config").join("moltis")
 }
 
-/// Picks the current default directory, or the legacy one while only the
-/// legacy one exists (before migration, or when migration failed).
-#[must_use]
-pub fn resolve_default_dir(current: PathBuf, legacy: PathBuf) -> PathBuf {
-    if !current.exists() && legacy.is_dir() {
-        legacy
-    } else {
-        current
-    }
-}
-
 #[must_use]
 pub fn is_legacy_config_file(path: &Path) -> bool {
     path.file_name()
@@ -166,7 +155,7 @@ impl fmt::Display for MigrationStep {
         match self {
             Self::MovedDir { from, to } => write!(
                 f,
-                "moved {} to {} (a symlink stays at the old path)",
+                "moved {} to {} (a link stays at the old path)",
                 from.display(),
                 to.display()
             ),
@@ -201,33 +190,35 @@ impl fmt::Display for MigrationStep {
     }
 }
 
-/// Moves the legacy default directories to the new ones and renames legacy
-/// data files. Run once at startup, after directory overrides are applied
-/// and before anything opens a file in them.
+/// Moves older default directories (the Moltis ones, and on Windows the
+/// `%USERPROFILE%\.antre` layout, see [`crate::default_dirs`]) to the
+/// current ones and renames legacy data files. Run once at startup, after
+/// directory overrides are applied and before anything opens a file in
+/// them.
 ///
 /// A directory is moved only when it is the one in use: no override points
 /// elsewhere and the new directory does not exist yet. Nothing is deleted
-/// or overwritten, and a symlink at the old path keeps tools and configs
-/// that still name it working.
+/// or overwritten, and a link at the old path keeps tools and configs that
+/// still name it working.
 pub fn migrate_legacy_install() -> Vec<MigrationStep> {
+    use crate::default_dirs::{KnownFolders, Layout};
+
     let mut steps = Vec::new();
-    if let Some(home) = crate::home_dir() {
-        let pairs = [
-            (
-                crate::config_dir(),
-                legacy_config_dir(&home),
-                home.join(".config").join("antre"),
-            ),
-            (
-                Some(crate::data_dir()),
-                legacy_data_dir(&home),
-                home.join(".antre"),
-            ),
-        ];
-        for (resolved, legacy, current) in pairs {
-            if resolved.as_deref() == Some(legacy.as_path()) {
-                steps.extend(move_dir(&legacy, &current));
-            }
+    let folders = KnownFolders::of_current_user();
+    let layout = Layout::current();
+    let pairs = [
+        (
+            crate::config_dir(),
+            crate::default_dirs::config_dir(layout, &folders),
+        ),
+        (
+            Some(crate::data_dir()),
+            crate::default_dirs::data_dir(layout, &folders),
+        ),
+    ];
+    for (resolved, default) in pairs {
+        if let Some((from, to)) = planned_move(resolved, default) {
+            steps.extend(move_dir(&from, &to));
         }
     }
     steps.extend(rename_legacy_files(&crate::data_dir()));
@@ -237,6 +228,20 @@ pub fn migrate_legacy_install() -> Vec<MigrationStep> {
         steps.push(MigrationStep::LegacyConfigFile(path));
     }
     steps
+}
+
+/// `(from, to)` when the directory in use (`resolved`) is one of the older
+/// locations of `default`. An override pointing elsewhere moves nothing.
+#[must_use]
+pub fn planned_move(
+    resolved: Option<PathBuf>,
+    default: Option<crate::default_dirs::DefaultDir>,
+) -> Option<(PathBuf, PathBuf)> {
+    let (resolved, default) = (resolved?, default?);
+    default
+        .previous
+        .contains(&resolved)
+        .then_some((resolved, default.current))
 }
 
 /// Moves `legacy` to `current` when only `legacy` exists.
@@ -380,9 +385,11 @@ fn symlink_dir(target: &Path, link: &Path) -> std::io::Result<()> {
     std::os::unix::fs::symlink(target, link)
 }
 
+/// A symlink needs Developer Mode or an elevated process on Windows; a
+/// junction does not.
 #[cfg(windows)]
 fn symlink_dir(target: &Path, link: &Path) -> std::io::Result<()> {
-    std::os::windows::fs::symlink_dir(target, link)
+    std::os::windows::fs::symlink_dir(target, link).or_else(|_| junction::create(target, link))
 }
 
 #[allow(clippy::unwrap_used, clippy::expect_used)]

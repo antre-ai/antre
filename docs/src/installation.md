@@ -108,9 +108,13 @@ the download against its `.sha256` file or its Sigstore signature (see
 
 What differs from macOS and Linux:
 
-- **Directories**: config in `%USERPROFILE%\.config\antre`, data in
-  `%USERPROFILE%\.antre`, as on other platforms. `--config-dir`,
-  `--data-dir`, `ANTRE_CONFIG_DIR` and `ANTRE_DATA_DIR` work the same.
+- **Directories**: config in `%APPDATA%\Antre`, data in
+  `%LOCALAPPDATA%\Antre`. Versions before this one used
+  `%USERPROFILE%\.config\antre` and `%USERPROFILE%\.antre`: the first start
+  moves them (and the older Moltis directories), leaving a link at the old
+  path, as described in [Migrating from Moltis](legacy-migration.md).
+  `--config-dir`, `--data-dir`, `ANTRE_CONFIG_DIR` and `ANTRE_DATA_DIR` work
+  as on other platforms.
 - **Shell**: commands the agent runs on the host, hooks, `context_command`
   and project setup commands run in PowerShell 7 (`pwsh`) when it is
   installed, else in Windows PowerShell 5.1 (`powershell.exe`). The agent is

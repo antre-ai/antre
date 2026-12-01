@@ -8,8 +8,8 @@ what it owns on first start.
 
 | Moltis | Antre | How |
 |---|---|---|
-| `~/.moltis/` | `~/.antre/` | moved, symlink left at `~/.moltis` |
-| `~/.config/moltis/` | `~/.config/antre/` | moved, symlink left at `~/.config/moltis` |
+| `~/.moltis/` | `~/.antre/` (`%LOCALAPPDATA%\Antre` on Windows) | moved, link left at `~/.moltis` |
+| `~/.config/moltis/` | `~/.config/antre/` (`%APPDATA%\Antre` on Windows) | moved, link left at `~/.config/moltis` |
 | `moltis.db` (+ `-wal`, `-shm`) | `antre.db` | renamed inside the data directory |
 | `docs/moltis/GUIDELINES.md` | `docs/antre/GUIDELINES.md` | renamed inside the data directory |
 | `moltis.toml` / `.yaml` / `.yml` / `.json` | `antre.*` | read as is, with a warning |
@@ -28,6 +28,11 @@ Every step is logged at startup. Nothing is deleted or overwritten:
 - a file is renamed only when the new name is free;
 - each move or rename appends a line to `.migrated-from-moltis` in the
   directory concerned.
+
+On Windows the link is a symlink when Windows allows it (Developer Mode or
+an elevated process), otherwise a directory junction. Earlier Antre versions
+on Windows used `%USERPROFILE%\.antre` and `%USERPROFILE%\.config\antre`;
+they move to `%LOCALAPPDATA%\Antre` and `%APPDATA%\Antre` the same way.
 
 When both `antre.toml` and `moltis.toml` exist, `antre.toml` wins. When both
 `ANTRE_X` and `MOLTIS_X` are set, `ANTRE_X` wins.

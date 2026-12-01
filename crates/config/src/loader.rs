@@ -156,15 +156,15 @@ pub fn share_dir() -> Option<PathBuf> {
 
 /// Returns the user's home directory (`$HOME` / `~`).
 ///
-/// This is the **single call-site** for `directories::BaseDirs` - all other
-/// crates must call this via `antre_config::home_dir()` instead of using the
-/// `directories` crate directly.
+/// Other crates must call this via `antre_config::home_dir()` instead of
+/// using the `directories` crate directly (see
+/// [`KnownFolders`](crate::default_dirs::KnownFolders)).
 pub fn home_dir() -> Option<PathBuf> {
-    directories::BaseDirs::new().map(|d| d.home_dir().to_path_buf())
+    crate::default_dirs::KnownFolders::of_current_user().home
 }
 
 /// Returns the config directory: programmatic override -> `ANTRE_CONFIG_DIR` env ->
-/// `~/.config/antre/`.
+/// `~/.config/antre/` (`%APPDATA%\Antre` on Windows).
 pub fn config_dir() -> Option<PathBuf> {
     if let Some(dir) = config_dir_override() {
         return Some(dir);
@@ -177,16 +177,13 @@ pub fn config_dir() -> Option<PathBuf> {
     user_global_config_dir()
 }
 
-/// Returns the user-global config directory (`~/.config/antre`, or the
-/// legacy one while only that exists) without considering overrides like
-/// `ANTRE_CONFIG_DIR`.
+/// Returns the user-global config directory (`~/.config/antre`,
+/// `%APPDATA%\Antre` on Windows, or an older location while only that
+/// exists) without considering overrides like `ANTRE_CONFIG_DIR`.
 pub fn user_global_config_dir() -> Option<PathBuf> {
-    home_dir().map(|h| {
-        crate::legacy_brand::resolve_default_dir(
-            h.join(".config").join("antre"),
-            crate::legacy_brand::legacy_config_dir(&h),
-        )
-    })
+    use crate::default_dirs::{KnownFolders, Layout};
+    crate::default_dirs::config_dir(Layout::current(), &KnownFolders::of_current_user())
+        .map(|dir| dir.resolve())
 }
 
 /// Returns the user-global config directory only when it differs from the
@@ -215,7 +212,8 @@ pub fn find_user_global_config_file() -> Option<PathBuf> {
 }
 
 /// Returns the data directory: programmatic override -> `ANTRE_DATA_DIR` env ->
-/// `~/.antre/` (or the legacy directory while only that exists).
+/// `~/.antre/` (`%LOCALAPPDATA%\Antre` on Windows, or an older location
+/// while only that exists).
 pub fn data_dir() -> PathBuf {
     if let Some(dir) = data_dir_override() {
         return dir;
@@ -225,13 +223,9 @@ pub fn data_dir() -> PathBuf {
     {
         return PathBuf::from(dir);
     }
-    home_dir()
-        .map(|h| {
-            crate::legacy_brand::resolve_default_dir(
-                h.join(".antre"),
-                crate::legacy_brand::legacy_data_dir(&h),
-            )
-        })
+    use crate::default_dirs::{KnownFolders, Layout};
+    crate::default_dirs::data_dir(Layout::current(), &KnownFolders::of_current_user())
+        .map(|dir| dir.resolve())
         .unwrap_or_else(|| PathBuf::from(".antre"))
 }
 
