@@ -386,12 +386,6 @@ jobs:
           echo "$GITHUB_WORKSPACE/.github/tools/qmd/node_modules/.bin" >> "$GITHUB_PATH"
           export PATH="$GITHUB_WORKSPACE/.github/tools/qmd/node_modules/.bin:$PATH"
           qmd --version
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with:
-          shared-key: coverage-v1
-          save-if: ${{ github.ref == 'refs/heads/main' }}
-          # Dependencies build even when the coverage run fails.
-          cache-on-failure: true
       - name: Initialize git repo in llama-cpp source to satisfy cmake
         run: |
           cargo fetch --locked
