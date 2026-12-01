@@ -65,6 +65,10 @@ export default {
 		selectAcpFailed: "选择 ACP 代理失败",
 		saveModelFailed: "保存会话模型失败",
 		switchModelFailed: "切换到所选模型失败",
+		starred: "已收藏",
+		otherProvider: "其他",
+		providerModels_other: "{{count}} 个模型",
+		providerUnavailable_other: "{{count}} 个不可用",
 		supportsReasoning: "支持推理",
 	},
 

@@ -226,7 +226,7 @@
 .model-search-input::placeholder { color: var(--muted); }
 
 .model-dropdown-list {
-  max-height: 240px;
+  max-height: 360px;
   padding: 4px 0;
   overflow-y: auto;
 }
@@ -291,6 +291,38 @@
   margin: 4px 10px;
   background: var(--border);
 }
+
+.model-dropdown-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px 2px;
+  color: var(--muted);
+  font-size: 0.66rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  user-select: none;
+}
+
+.model-dropdown-group.collapsible { cursor: pointer; }
+.model-dropdown-group.collapsible:hover { color: var(--text); }
+
+.model-dropdown-group-name {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.model-dropdown-group-status {
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  white-space: nowrap;
+}
+
+.model-dropdown-group-chevron { margin-left: auto; }
 
 .model-dropdown-empty {
   color: var(--muted);

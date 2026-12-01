@@ -2,6 +2,7 @@
 
 import { sendRpc } from "./helpers";
 import { t } from "./i18n";
+import { COLLAPSE_AT, groupModels, isGroupOpen, type ModelGroup } from "./model-groups";
 import { showModelNotice } from "./pages/ChatPage";
 import * as S from "./state";
 import {
@@ -328,7 +329,7 @@ export function closeModelDropdown(): void {
 	S.setModelIdx(-1);
 }
 
-function buildModelItem(m: ModelInfo, currentId: string): HTMLDivElement {
+function buildModelItem(m: ModelInfo, currentId: string, showProvider: boolean): HTMLDivElement {
 	const el = document.createElement("div");
 	el.className = "model-dropdown-item";
 	el.dataset.modelId = m.id;
@@ -355,10 +356,10 @@ function buildModelItem(m: ModelInfo, currentId: string): HTMLDivElement {
 	const meta = document.createElement("span");
 	meta.className = "model-item-meta";
 
-	if (m.provider) {
+	if (showProvider && m.provider) {
 		const prov = document.createElement("span");
 		prov.className = "model-item-provider";
-		prov.textContent = m.provider;
+		prov.textContent = providerName(m.provider);
 		meta.appendChild(prov);
 	}
 
@@ -431,30 +432,88 @@ function appendDivider(): void {
 	S.modelDropdownList?.appendChild(divider);
 }
 
+const providerNames = new Map<string, string>();
+const toggledGroups = new Map<string, boolean>();
+let providerNamesRequested = false;
+
+function providerName(provider: string): string {
+	return providerNames.get(provider) || provider;
+}
+
+interface AvailableProvider {
+	name: string;
+	displayName?: string;
+}
+
+/** Display names come from `providers.available`; until it answers, sections show the provider id. */
+function loadProviderNames(): void {
+	if (providerNamesRequested) return;
+	providerNamesRequested = true;
+	void sendRpc<AvailableProvider[]>("providers.available", {}).then((res) => {
+		if (!(res?.ok && Array.isArray(res.payload))) {
+			providerNamesRequested = false;
+			return;
+		}
+		for (const entry of res.payload) {
+			if (entry.name && entry.displayName) providerNames.set(entry.name, entry.displayName);
+		}
+		if (S.modelDropdown && !S.modelDropdown.classList.contains("hidden")) {
+			renderModelList(currentModelQuery());
+		}
+	});
+}
+
+function currentModelQuery(): string {
+	return S.modelSearchInput ? (S.modelSearchInput as HTMLInputElement).value.trim() : "";
+}
+
+function appendSectionHeader(label: string, status: string, open: boolean | null, onToggle?: () => void): void {
+	const header = document.createElement("div");
+	header.className = "model-dropdown-group";
+	const name = document.createElement("span");
+	name.className = "model-dropdown-group-name";
+	name.textContent = label;
+	header.appendChild(name);
+	if (status) {
+		const info = document.createElement("span");
+		info.className = "model-dropdown-group-status";
+		info.textContent = status;
+		header.appendChild(info);
+	}
+	if (open !== null && onToggle) {
+		header.classList.add("collapsible");
+		header.setAttribute("role", "button");
+		header.setAttribute("aria-expanded", String(open));
+		header.tabIndex = -1;
+		const chevron = document.createElement("span");
+		chevron.className = "model-dropdown-group-chevron";
+		chevron.textContent = open ? "\u25BE" : "\u25B8";
+		header.appendChild(chevron);
+		header.addEventListener("click", (e) => {
+			// The list is rebuilt, so the click target leaves the DOM before the outside-click check.
+			e.stopPropagation();
+			onToggle();
+		});
+	}
+	S.modelDropdownList?.appendChild(header);
+}
+
+function groupStatus(group: ModelGroup): string {
+	const count = t("chat:modelSelector.providerModels", { count: group.models.length });
+	if (group.unavailable === 0) return count;
+	return `${count} \u00B7 ${t("chat:modelSelector.providerUnavailable", { count: group.unavailable })}`;
+}
+
 export function renderModelList(query: string): void {
 	if (!S.modelDropdownList) return;
+	loadProviderNames();
 	S.modelDropdownList.textContent = "";
-	const q = query.toLowerCase();
-	const allModels = modelStore.models.value;
-	const acpAgents = selectableAcpAgents().filter((agent) => {
-		const name = agent.name.toLowerCase();
-		return (
-			!q ||
-			name.includes(q) ||
-			agent.kind.toLowerCase().includes(q) ||
-			// Keep the English alias searchable in every locale.
-			"acp agent".includes(q) ||
-			t("chat:modelSelector.acpAgent").toLowerCase().includes(q)
-		);
-	});
-	const filtered = allModels.filter((m) => {
-		// Hide @reasoning-* virtual variants — the reasoning toggle handles these.
-		if (m.id.indexOf(REASONING_SEP) !== -1) return false;
-		const label = (m.displayName || m.id).toLowerCase();
-		const provider = (m.provider || "").toLowerCase();
-		return !q || label.indexOf(q) !== -1 || provider.indexOf(q) !== -1 || m.id.toLowerCase().indexOf(q) !== -1;
-	});
-	if (filtered.length === 0 && acpAgents.length === 0) {
+	const acpAgents = matchingAcpAgents(query.toLowerCase());
+	// @reasoning-* variants are hidden: the reasoning toggle picks them.
+	const { starred, groups } = groupModels(modelStore.models.value, query, providerName, (m) =>
+		m.id.includes(REASONING_SEP),
+	);
+	if (starred.length === 0 && groups.length === 0 && acpAgents.length === 0) {
 		const empty = document.createElement("div");
 		empty.className = "model-dropdown-empty";
 		empty.textContent = t("common:labels.noMatchingModels");
@@ -467,22 +526,42 @@ export function renderModelList(query: string): void {
 	for (const agent of acpAgents) {
 		S.modelDropdownList.appendChild(buildAcpItem(agent, currentIdentity));
 	}
-	if (acpAgents.length > 0 && filtered.length > 0) appendDivider();
+	if (acpAgents.length > 0 && (starred.length > 0 || groups.length > 0)) appendDivider();
 	const currentId = currentKind ? "" : modelStore.selectedModelId.value;
-	let lastPreferredIdx = -1;
-	for (let i = filtered.length - 1; i >= 0; i--) {
-		if (filtered[i].preferred) {
-			lastPreferredIdx = i;
-			break;
-		}
+	if (starred.length > 0) {
+		appendSectionHeader(t("chat:modelSelector.starred"), "", null);
+		for (const m of starred) S.modelDropdownList.appendChild(buildModelItem(m, currentId, true));
 	}
-	filtered.forEach((m, idx) => {
-		S.modelDropdownList?.appendChild(buildModelItem(m, currentId));
+	for (const group of groups) appendModelGroup(group, query, currentId);
+}
 
-		if (idx === lastPreferredIdx && lastPreferredIdx < filtered.length - 1) {
-			appendDivider();
-		}
-	});
+function appendModelGroup(group: ModelGroup, query: string, currentId: string): void {
+	const open = isGroupOpen(group, query, currentId, toggledGroups.get(group.provider));
+	const collapsible = !query.trim() && group.models.length > COLLAPSE_AT;
+	appendSectionHeader(
+		providerName(group.provider) || t("chat:modelSelector.otherProvider"),
+		groupStatus(group),
+		collapsible ? open : null,
+		() => {
+			toggledGroups.set(group.provider, !open);
+			S.setModelIdx(-1);
+			renderModelList(currentModelQuery());
+		},
+	);
+	if (!open) return;
+	for (const m of group.models) S.modelDropdownList?.appendChild(buildModelItem(m, currentId, false));
+}
+
+function matchingAcpAgents(q: string): ExternalAgentInfo[] {
+	return selectableAcpAgents().filter(
+		(agent) =>
+			!q ||
+			agent.name.toLowerCase().includes(q) ||
+			agent.kind.toLowerCase().includes(q) ||
+			// Keep the English alias searchable in every locale.
+			"acp agent".includes(q) ||
+			t("chat:modelSelector.acpAgent").toLowerCase().includes(q),
+	);
 }
 
 function updateModelActive(): void {

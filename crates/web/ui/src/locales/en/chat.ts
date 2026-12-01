@@ -75,6 +75,12 @@ export default {
 		selectAcpFailed: "Failed to select ACP agent",
 		saveModelFailed: "Failed to save session model",
 		switchModelFailed: "Failed to switch to the selected model",
+		starred: "Starred",
+		otherProvider: "Other",
+		providerModels_one: "{{count}} model",
+		providerModels_other: "{{count}} models",
+		providerUnavailable_one: "{{count}} unavailable",
+		providerUnavailable_other: "{{count}} unavailable",
 		supportsReasoning: "Supports reasoning",
 	},
 

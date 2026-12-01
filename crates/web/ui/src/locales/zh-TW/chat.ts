@@ -65,6 +65,10 @@ export default {
 		selectAcpFailed: "選擇 ACP 助理失敗",
 		saveModelFailed: "儲存工作階段模型失敗",
 		switchModelFailed: "切換至所選模型失敗",
+		starred: "已收藏",
+		otherProvider: "其他",
+		providerModels_other: "{{count}} 個模型",
+		providerUnavailable_other: "{{count}} 個無法使用",
 		supportsReasoning: "支援推理",
 	},
 

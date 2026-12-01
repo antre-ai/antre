@@ -144,6 +144,13 @@ matches are listed. The web UI and channels resolve names the same way
 Without an argument, `/model` opens the model picker in the web UI and lists
 providers and models on channels, where `/model N` picks by number.
 
+The picker lists starred models first, across providers, then one section
+per provider with its model count and how many are unavailable. Sections
+with more than eight models start collapsed unless they hold the current
+model; click a section's header to open or close it. The search field
+matches every word against model names, ids and provider names, and opens
+every section it finds models in.
+
 ### /effort (web UI)
 
 `/effort` shows the reasoning effort; `/effort high` sets it, `/effort off`

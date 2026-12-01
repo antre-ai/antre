@@ -75,6 +75,12 @@ export default {
 		selectAcpFailed: "Échec de la sélection de l'agent ACP",
 		saveModelFailed: "Échec de l'enregistrement du modèle de la session",
 		switchModelFailed: "Échec du passage au modèle sélectionné",
+		starred: "Favoris",
+		otherProvider: "Autres",
+		providerModels_one: "{{count}} modèle",
+		providerModels_other: "{{count}} modèles",
+		providerUnavailable_one: "{{count}} indisponible",
+		providerUnavailable_other: "{{count}} indisponibles",
 		supportsReasoning: "Prend en charge le raisonnement",
 	},
 
