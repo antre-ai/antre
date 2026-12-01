@@ -3,8 +3,18 @@ name: CodSpeed Benchmarks
 on:
   push:
     branches: [main]
+    # Documentation-only pushes have their own workflow (docs.yml).
+    paths-ignore:
+      - "docs/**"
+      - "plans/**"
+      - "presentations/**"
+      - "*.md"
   pull_request:
   workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read

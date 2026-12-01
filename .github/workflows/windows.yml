@@ -3,6 +3,12 @@ name: Windows
 on:
   push:
     branches: [main]
+    # Documentation-only pushes have their own workflow (docs.yml).
+    paths-ignore:
+      - "docs/**"
+      - "plans/**"
+      - "presentations/**"
+      - "*.md"
   pull_request:
   workflow_dispatch:
 
