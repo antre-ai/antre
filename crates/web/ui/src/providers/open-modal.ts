@@ -12,6 +12,18 @@ import { showLocalModelFlow } from "./local-models";
 import { els } from "./shared";
 import type { ProviderInfo } from "./types";
 
+function showProviderForm(provider: ProviderInfo): void {
+	if (provider.authType === "oauth") showOAuthFlow(provider);
+	else if (provider.authType === "local") showLocalModelFlow(provider);
+	else showApiKeyForm(provider);
+}
+
+/** Open the setup form of one provider, to change its key or sign in again. */
+export function openProviderSetupImpl(provider: ProviderInfo): void {
+	els().modal.classList.remove("hidden");
+	showProviderForm(provider);
+}
+
 export function openProviderModalImpl(): void {
 	const m = els();
 	m.modal.classList.remove("hidden");
@@ -70,11 +82,7 @@ export function openProviderModalImpl(): void {
 			}
 			item.appendChild(badges);
 
-			item.addEventListener("click", () => {
-				if (p.authType === "api-key") showApiKeyForm(p);
-				else if (p.authType === "oauth") showOAuthFlow(p);
-				else if (p.authType === "local") showLocalModelFlow(p);
-			});
+			item.addEventListener("click", () => showProviderForm(p));
 			m.body.appendChild(item);
 		});
 

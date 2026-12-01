@@ -168,6 +168,7 @@ const READ_METHODS: &[&str] = &[
     "chat.raw_prompt",
     "chat.full_context",
     "providers.available",
+    "providers.status",
     "providers.oauth.status",
     "providers.local.system_info",
     "providers.local.models",

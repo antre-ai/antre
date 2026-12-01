@@ -62,9 +62,9 @@ test.describe("Provider setup page", () => {
 		await expect(page.locator("#providersAddLlmBtn")).toBeVisible();
 	});
 
-	test("detect models button exists", async ({ page }) => {
+	test("refresh all models button exists", async ({ page }) => {
 		await openProvidersPage(page);
-		await expect(page.locator("#providersDetectModelsBtn")).toBeVisible();
+		await expect(page.getByRole("button", { name: "Refresh all models", exact: true })).toBeVisible();
 	});
 
 	test("no providers shows guidance", async ({ page }) => {
@@ -187,14 +187,23 @@ test.describe("Provider setup page", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
-	test("preferred model selector replaces existing selections", async ({ page }) => {
+	test("providers show as rows with a status, icon actions and starred models", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await openProvidersPage(page);
+		await waitForWsConnected(page);
+		await expect(page.getByTestId("providers-empty-state")).toBeVisible();
 
 		await page.evaluate(async () => {
-			const [providers, state] = await Promise.all([import("/assets/js/providers.js"), import("/assets/js/state.js")]);
-			window.__providerSaveModelsCalls = [];
-
+			const state = await import("/assets/js/state.js");
+			window.__providerCalls = [];
+			const openaiModels = ["a", "b", "c", "d", "e", "f", "g"].map((suffix, index) => ({
+				id: `openai::gpt-${suffix}`,
+				provider: "openai",
+				displayName: `GPT ${suffix.toUpperCase()}`,
+				supportsTools: true,
+				createdAt: 1_700_000_000 - index,
+			}));
+			let starred = ["openai::gpt-b"];
 			state.setWs({
 				readyState: WebSocket.OPEN,
 				send(raw) {
@@ -203,72 +212,84 @@ test.describe("Provider setup page", () => {
 						queueMicrotask(() => {
 							const pending = state.pending[frame.id];
 							if (!pending) return;
-							pending(payload);
+							pending({ ok: true, payload });
 							delete state.pending[frame.id];
 						});
 					};
-
-					if (frame.method === "models.list") {
-						respond({
-							ok: true,
-							payload: [
-								{
-									id: "openai::gpt-preferred-a",
-									provider: "openai",
-									displayName: "GPT Preferred A",
-									supportsTools: true,
-									preferred: true,
-								},
-								{
-									id: "openai::gpt-preferred-b",
-									provider: "openai",
-									displayName: "GPT Preferred B",
-									supportsTools: true,
-									preferred: true,
-								},
-							],
-						});
+					window.__providerCalls.push({ method: frame.method, params: frame.params });
+					if (frame.method === "models.list_all" || frame.method === "models.list") {
+						respond([
+							...openaiModels,
+							{ id: "anthropic::claude-x", provider: "anthropic", displayName: "Claude X", supportsTools: true },
+						]);
 						return;
 					}
-
 					if (frame.method === "providers.available") {
-						respond({
-							ok: true,
-							payload: [
-								{
-									name: "openai",
-									displayName: "OpenAI",
-									authType: "api-key",
-									models: ["gpt-preferred-a", "gpt-preferred-b"],
-								},
-							],
-						});
+						respond([
+							{
+								name: "openai",
+								displayName: "OpenAI",
+								authType: "api-key",
+								configured: true,
+								uiOrder: 1,
+								models: starred,
+							},
+							{ name: "anthropic", displayName: "Anthropic", authType: "api-key", configured: true, uiOrder: 2 },
+						]);
 						return;
 					}
-
+					if (frame.method === "providers.status") {
+						respond([{ provider: "anthropic", quotaResetsAt: Date.now() + 3_600_000 }]);
+						return;
+					}
 					if (frame.method === "providers.save_models") {
-						window.__providerSaveModelsCalls.push(frame.params);
-						respond({ ok: true, payload: { ok: true } });
+						starred = frame.params.models;
+						respond({ ok: true });
 						return;
 					}
-
-					respond({ ok: true, payload: {} });
+					respond({});
 				},
 			});
-
-			providers.openModelSelectorForProvider("openai", "OpenAI");
+			state.default.refreshProvidersPage();
 		});
 
-		await expect(page.locator("#providerModal")).toBeVisible();
-		await expect(page.locator("#providerModalBody .model-card.selected")).toHaveCount(2);
+		const openai = page.locator('[data-testid="provider-row"][data-provider="openai"]');
+		const anthropic = page.locator('[data-testid="provider-row"][data-provider="anthropic"]');
+		await expect(openai.getByTestId("provider-status")).toHaveAttribute("data-status", "ready");
+		await expect(anthropic.getByTestId("provider-status")).toHaveAttribute("data-status", "quota");
+		await expect(anthropic.getByText("Out of quota", { exact: true })).toBeVisible();
+		await expect(page.getByRole("button", { name: "Remove OpenAI", exact: true })).toBeVisible();
+		await expect(page.getByRole("button", { name: "Change OpenAI settings", exact: true })).toBeVisible();
+		await expect(page.getByRole("combobox")).toHaveCount(0);
 
-		await page.locator("#providerModalBody .model-card", { hasText: "GPT Preferred B" }).click();
-		await expect(page.locator("#providerModalBody .model-card.selected")).toHaveCount(1);
-		await page.getByRole("button", { name: "Save", exact: true }).click();
-
+		await page.getByRole("button", { name: "Refresh OpenAI models", exact: true }).click();
 		await expect
-			.poll(() => page.evaluate(() => window.__providerSaveModelsCalls || []))
-			.toEqual([{ provider: "openai", models: ["openai::gpt-preferred-a"] }]);
+			.poll(() =>
+				page.evaluate(() => window.__providerCalls.filter((call) => call.method === "models.detect_supported")),
+			)
+			.toEqual([{ method: "models.detect_supported", params: { provider: "openai" } }]);
+
+		await page.getByRole("button", { name: "Show OpenAI models", exact: true }).click();
+		const models = openai.getByTestId("provider-model");
+		await expect(models).toHaveCount(7);
+		await expect(models.first()).toHaveAttribute("data-model-id", "openai::gpt-b");
+
+		await page.getByRole("button", { name: "Mark GPT A as preferred", exact: true }).click();
+		await page.getByRole("button", { name: "Remove GPT B from preferred", exact: true }).click();
+		await expect
+			.poll(() =>
+				page.evaluate(() =>
+					window.__providerCalls
+						.filter((call) => call.method === "providers.save_models")
+						.map((call) => call.params.models),
+				),
+			)
+			.toEqual([["openai::gpt-b", "openai::gpt-a"], ["openai::gpt-a"]]);
+		await expect(models.first()).toHaveAttribute("data-model-id", "openai::gpt-a");
+
+		await page.getByRole("searchbox", { name: "Search OpenAI models", exact: true }).fill("gpt-g");
+		await expect(models).toHaveCount(1);
+		await expect(models.first()).toHaveAttribute("data-model-id", "openai::gpt-g");
 
 		expect(pageErrors).toEqual([]);
 	});

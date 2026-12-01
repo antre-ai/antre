@@ -79,6 +79,10 @@ export function openProviderModal(): void {
 	import("./open-modal").then((mod) => mod.openProviderModalImpl());
 }
 
+export function openProviderSetup(provider: ProviderInfo): void {
+	import("./open-modal").then((mod) => mod.openProviderSetupImpl(provider));
+}
+
 export function closeProviderModal(): void {
 	clearOAuthStatusTimer();
 	els().modal.classList.add("hidden");

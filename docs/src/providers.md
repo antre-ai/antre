@@ -205,10 +205,32 @@ catalog is discovered from the endpoint.
 ### Via Web UI (Recommended)
 
 1. Open Antre in your browser.
-2. Go to **Settings** → **Providers**.
-3. Choose a provider card.
+2. Go to **Settings** → **LLMs** and click **Add LLM**.
+3. Choose a provider.
 4. Complete OAuth or enter your API key.
-5. Select your preferred model.
+
+Each configured provider then gets one row, with:
+
+- a status badge: **Ready**; **Error**, with the reason underneath (a failed
+  test, or no model the account can use); **Out of quota**, with the time the
+  quota comes back (shown while a run waits for that reset, see
+  [Rate limits and quotas](rate-limits.md)); or **No models**.
+- icon buttons, each with a tooltip: refresh this provider's models, test it
+  (sends one short message), change its key or sign in again, remove it, and
+  show its models.
+
+The refresh button at the top of the page refreshes every provider. A refresh
+asks the provider API for new models, then checks which models answer.
+
+In a provider's model list, the star marks a model as preferred. Preferred
+models come first in the model picker, marked with a star, in the order you
+starred them. You can star several per provider. The switch on each row turns
+a model off without removing the provider, and the copy button copies its ID.
+A provider with more than six models gets a search field.
+
+The page uses the `providers.status` RPC for quota state. It returns
+`[{ "provider": "...", "quotaResetsAt": <epoch ms> }]` for each provider with
+a run waiting for its quota.
 
 ### Via Configuration Files
 

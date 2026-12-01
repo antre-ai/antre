@@ -1892,6 +1892,10 @@
     flex-shrink: 0;
     margin-left: 6px;
   }
+  .model-item-preferred {
+    color: var(--lake);
+    margin-right: 6px;
+  }
   .model-item-deprecated {
     font-size: 0.62rem;
     color: var(--warn);

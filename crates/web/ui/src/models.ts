@@ -356,6 +356,15 @@ function buildModelItem(m: ModelInfo, currentId: string, showProvider: boolean):
 	const meta = document.createElement("span");
 	meta.className = "model-item-meta";
 
+	if (m.preferred) {
+		const star = document.createElement("span");
+		star.className = "an-i an-i-star-filled an-i--sm model-item-preferred";
+		star.setAttribute("role", "img");
+		star.setAttribute("aria-label", t("providers:page.preferredMark"));
+		star.title = t("providers:page.preferredMark");
+		meta.appendChild(star);
+	}
+
 	if (showProvider && m.provider) {
 		const prov = document.createElement("span");
 		prov.className = "model-item-provider";

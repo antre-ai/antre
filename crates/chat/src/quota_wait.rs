@@ -10,7 +10,7 @@
 //! restart reloads the file and reschedules every wait.
 
 use std::{
-    collections::HashMap,
+    collections::{BTreeMap, HashMap},
     path::PathBuf,
     sync::{Arc, Mutex, OnceLock},
 };
@@ -308,6 +308,21 @@ pub fn pending(session_key: &str) -> Option<QuotaWait> {
     })
 }
 
+/// Providers out of quota, with the earliest reset among their parked runs.
+#[must_use]
+pub fn provider_resets() -> BTreeMap<String, OffsetDateTime> {
+    with_registry(|registry| {
+        let mut resets = BTreeMap::new();
+        for (wait, _) in registry.waits.values() {
+            resets
+                .entry(wait.provider.clone())
+                .and_modify(|at: &mut OffsetDateTime| *at = (*at).min(wait.resets_at))
+                .or_insert(wait.resets_at);
+        }
+        resets
+    })
+}
+
 /// Reload persisted waits after a restart and schedule them again.
 pub fn restore(state: &Arc<dyn ChatRuntime>) {
     let Some(path) = with_registry(|registry| registry.store_path.clone()) else {
@@ -371,6 +386,30 @@ mod tests {
             "zai-code",
             "Usage limit reached",
         )
+    }
+
+    #[test]
+    fn each_provider_reports_its_earliest_reset() {
+        let wait = |session: &str, resets_at| QuotaWait {
+            session_key: session.into(),
+            provider: "resets-test-provider".into(),
+            resets_at,
+            params: Value::Null,
+        };
+        let later = datetime!(2026-11-27 18:00 UTC);
+        let sooner = datetime!(2026-11-27 15:00 UTC);
+        with_registry(|registry| {
+            for wait in [wait("resets-a", later), wait("resets-b", sooner)] {
+                registry
+                    .waits
+                    .insert(wait.session_key.clone(), (wait, None));
+            }
+        });
+        let resets = provider_resets();
+        assert!(cancel("resets-a"));
+        assert!(cancel("resets-b"));
+        assert_eq!(resets.get("resets-test-provider"), Some(&sooner));
+        assert!(!provider_resets().contains_key("resets-test-provider"));
     }
 
     #[test]

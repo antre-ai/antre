@@ -29,6 +29,9 @@
 .an-btn--ghost:hover { background: var(--raised-2); }
 .an-btn--danger { background: transparent; border-color: var(--state-error); color: var(--state-error); }
 .an-btn--danger:hover { background: var(--state-error-wash); }
+.an-btn--icon.an-icon-btn--danger { color: var(--ink-muted); }
+.an-btn--icon.an-icon-btn--danger:hover { background: var(--state-error-wash); color: var(--state-error); }
+.an-btn--icon.an-icon-btn--active { color: var(--lake); }
 .an-btn--sm { height: 28px; padding: 0 var(--space-2); font-size: 12px; border-radius: var(--corner-s); }
 .an-btn--lg { height: 44px; padding: 0 var(--space-5); font-size: 15px; }
 .an-btn--icon { width: 34px; padding: 0; }

@@ -979,6 +979,10 @@ pub(super) fn register(reg: &mut MethodRegistry) {
         }),
     );
     reg.register(
+        "providers.status",
+        Box::new(|_ctx| Box::pin(async move { Ok(provider_status()) })),
+    );
+    reg.register(
         "providers.save_key",
         Box::new(|ctx| {
             Box::pin(async move {
@@ -1244,4 +1248,18 @@ pub(super) fn register(reg: &mut MethodRegistry) {
             })
         }),
     );
+}
+
+/// Providers out of quota, each with the time its quota comes back (epoch ms).
+fn provider_status() -> serde_json::Value {
+    antre_chat::quota_wait::provider_resets()
+        .into_iter()
+        .map(|(provider, resets_at)| {
+            serde_json::json!({
+                "provider": provider,
+                "quotaResetsAt": i64::try_from(resets_at.unix_timestamp_nanos() / 1_000_000)
+                    .unwrap_or(i64::MAX),
+            })
+        })
+        .collect()
 }

@@ -1,0 +1,177 @@
+// ── LLMs page: one configured provider ───────────────────────
+
+import type { VNode } from "preact";
+import { useState } from "preact/hooks";
+import { IconButton } from "../../components/IconButton";
+import { t } from "../../i18n";
+import { openProviderSetup } from "../../providers";
+import { requestConfirm } from "../../ui";
+import { ModelList } from "./ModelList";
+import {
+	busyProviders,
+	detecting,
+	isStarred,
+	type ProviderGroup,
+	type ProviderHealth,
+	providerHealth,
+	refreshProvider,
+	removeProvider,
+	testProvider,
+	testResults,
+} from "./state";
+
+function authLabel(authType: string): string {
+	if (authType === "oauth") return t("providers:oauth");
+	if (authType === "local") return t("providers:local");
+	return t("providers:apiKey");
+}
+
+function resetTime(resetsAt: number): string {
+	const date = new Date(resetsAt);
+	const sameDay = date.toDateString() === new Date().toDateString();
+	return sameDay
+		? date.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })
+		: date.toLocaleString(undefined, { weekday: "short", hour: "2-digit", minute: "2-digit" });
+}
+
+function HealthBadge({ health }: { health: ProviderHealth }): VNode {
+	switch (health.kind) {
+		case "quota":
+			return (
+				<span className="an-badge an-badge--warn" data-testid="provider-status" data-status="quota">
+					<span className="an-i an-i-clock an-i--sm" aria-hidden="true" />
+					{t("providers:page.statusQuota")}
+				</span>
+			);
+		case "error":
+			return (
+				<span
+					className="an-badge an-badge--error"
+					data-testid="provider-status"
+					data-status="error"
+					title={health.message}
+				>
+					<span className="an-i an-i-x an-i--sm" aria-hidden="true" />
+					{t("providers:page.statusError")}
+				</span>
+			);
+		case "empty":
+			return (
+				<span className="an-badge" data-testid="provider-status" data-status="empty">
+					{t("providers:page.statusEmpty")}
+				</span>
+			);
+		default:
+			return (
+				<span className="an-badge an-badge--ok" data-testid="provider-status" data-status="ready">
+					<span className="an-i an-i-check an-i--sm" aria-hidden="true" />
+					{t("providers:page.statusReady")}
+				</span>
+			);
+	}
+}
+
+function metaLine(group: ProviderGroup, health: ProviderHealth): string {
+	const parts = [authLabel(group.authType), t("providers:page.modelCount", { count: group.models.length })];
+	const starred = group.models.filter((model) => isStarred(group, model.id)).length;
+	if (starred > 0) parts.push(t("providers:page.preferredCount", { count: starred }));
+	if (health.kind === "quota") parts.push(t("providers:page.quotaResets", { time: resetTime(health.resetsAt) }));
+	return parts.join(" · ");
+}
+
+interface ProviderRowProps {
+	group: ProviderGroup;
+}
+
+export function ProviderRow({ group }: ProviderRowProps): VNode {
+	const [open, setOpen] = useState(false);
+	const health = providerHealth(group);
+	const busy = busyProviders.value.get(group.provider);
+	const test = testResults.value.get(group.provider);
+	const name = group.displayName;
+
+	function onRemove(): void {
+		void requestConfirm(t("providers:removeProviderConfirm", { name })).then((yes) => {
+			if (yes) void removeProvider(group);
+		});
+	}
+
+	function onTest(): void {
+		void requestConfirm(t("providers:testProviderConfirm", { name })).then((yes) => {
+			if (yes) void testProvider(group);
+		});
+	}
+
+	return (
+		<section
+			id={`provider-${group.provider}`}
+			className="an-list providers-row"
+			data-testid="provider-row"
+			data-provider={group.provider}
+			aria-label={name}
+		>
+			<div className="an-item">
+				<span className="an-avatar" aria-hidden="true">
+					{name.charAt(0).toUpperCase()}
+				</span>
+				<div className="an-grow">
+					<div className="flex items-center gap-2 flex-wrap">
+						<h3 className="an-item__title m-0">{name}</h3>
+						<HealthBadge health={health} />
+					</div>
+					<div className="an-item__sub">{metaLine(group, health)}</div>
+					{health.kind === "error" ? (
+						<div className="an-item__sub text-state-error" data-testid="provider-error">
+							{health.message}
+						</div>
+					) : test?.ok ? (
+						<div className="an-item__sub text-state-ok">{t("providers:testSuccess")}</div>
+					) : null}
+				</div>
+				<div className="flex items-center gap-1">
+					<IconButton
+						icon="refresh"
+						label={t("providers:page.refreshProvider", { name })}
+						busy={busy === "refresh"}
+						disabled={detecting.value && busy !== "refresh"}
+						onClick={() => void refreshProvider(group)}
+						testId="provider-refresh"
+					/>
+					{group.models.length > 0 ? (
+						<IconButton
+							icon="play"
+							label={t("providers:page.test", { name })}
+							busy={busy === "test"}
+							onClick={onTest}
+							testId="provider-test"
+						/>
+					) : null}
+					{group.info ? (
+						<IconButton
+							icon="edit"
+							label={t("providers:page.edit", { name })}
+							onClick={() => group.info && openProviderSetup(group.info)}
+							testId="provider-edit"
+						/>
+					) : null}
+					<IconButton
+						icon="trash"
+						tone="danger"
+						label={t("providers:page.remove", { name })}
+						busy={busy === "delete"}
+						onClick={onRemove}
+						testId="provider-remove"
+					/>
+					<IconButton
+						icon={open ? "chevron-down" : "chevron-right"}
+						label={open ? t("providers:page.hideModels", { name }) : t("providers:page.showModels", { name })}
+						expanded={open}
+						onClick={() => setOpen(!open)}
+						testId="provider-toggle"
+					/>
+				</div>
+			</div>
+			{open ? <ModelList group={group} /> : null}
+		</section>
+	);
+}
