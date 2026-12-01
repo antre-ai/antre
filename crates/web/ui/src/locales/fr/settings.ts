@@ -3,7 +3,7 @@
 export default {
 	// ── Navigation ───────────────────────────────────────────
 	nav: {
-		backToChats: "Back to Chats",
+		backToChats: "Retour aux sessions",
 		find: "Trouver un réglage",
 		noMatch: "Aucun réglage ne correspond",
 		general: "General",

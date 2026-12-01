@@ -311,10 +311,9 @@ function SettingsSidebar(): VNode {
 					onClick={() => {
 						navigate(routes.chats as string);
 					}}
-					title="Back to chat sessions"
 				>
 					<span className="icon icon-chat" />
-					Back to Chats
+					{t("settings:nav.backToChats")}
 				</button>
 				<input
 					type="search"
@@ -437,7 +436,7 @@ function SettingsPage(): VNode {
 						<div className="settings-mobile-controls">
 							<button className="settings-mobile-chat-btn" type="button" onClick={() => navigate(routes.chats!)}>
 								<span className="icon icon-chat" />
-								<span>Back to Chats</span>
+								<span>{t("settings:nav.backToChats")}</span>
 							</button>
 							<button
 								className="settings-mobile-menu-btn"
