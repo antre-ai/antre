@@ -16,6 +16,7 @@ import { bindFastModeToggle, unbindFastModeToggle } from "../fast-mode-toggle";
 import { formatTokens, sendRpc } from "../helpers";
 import { t } from "../i18n";
 import { initMediaDrop, teardownMediaDrop } from "../media-drop";
+import { toggleSessions } from "../mobile";
 import { bindModelComboEvents, fetchModels, modelDisplayLabel, modelTitle } from "../models";
 import { bindNodeComboEvents, fetchNodes, unbindNodeEvents } from "../nodes-selector";
 import { bindProjectComboEvents } from "../project-combo";
@@ -998,6 +999,7 @@ const chatPageHTML =
 	'<div class="chat-toolbar h-12 px-4 border-b border-[var(--border)] bg-[var(--surface)] flex items-center gap-2" style="grid-row:1;">' +
 	// The session title and its menu lead; context pickers and status follow.
 	// overflow-hidden keeps a long session name inside its own box.
+	'<button id="chatMenuBtn" type="button" class="app-icon-btn chat-toolbar-menu" title="Menu" aria-label="Open sidebar" aria-controls="sessionsPanel"><span class="icon icon-md icon-burger-mobile"></span></button>' +
 	'<div id="sessionNameMount" class="flex items-center min-w-0 overflow-hidden"></div>' +
 	'<div id="permissionModeMount" class="model-combo shrink-0"></div>' +
 	'<div class="flex-1"></div>' +
@@ -1043,6 +1045,10 @@ registerPrefix(
 		S.$("attachBtn")?.setAttribute("title", "Attach files");
 		updateCommandInputUI();
 		initializeChatControls();
+		S.$("chatMenuBtn")?.addEventListener("click", (event) => {
+			event.stopPropagation();
+			toggleSessions();
+		});
 
 		// Wire sub-module callbacks
 		setSendChatFn(sendChat);

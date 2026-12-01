@@ -53,8 +53,8 @@ test("phone drawer drives settings and sessions", async ({ page }) => {
 	await expectPageContentMounted(page);
 
 	await expect(page.locator("#settingsBtn")).toBeHidden();
-	await expect(page.locator("#mobileMenuBtn")).toBeVisible();
-	await page.locator("#mobileMenuBtn").click();
+	await expect(page.locator("#chatMenuBtn")).toBeVisible();
+	await page.locator("#chatMenuBtn").click();
 	await expect(page.locator("#sessionsPanel")).toHaveClass(/open/);
 	await expect(page.locator("#sessionsOverlay")).toHaveClass(/visible/);
 	// Settings sits at the bottom of the drawer, never in its top row.
@@ -97,7 +97,7 @@ test("phone drawer drives settings and sessions", async ({ page }) => {
 	await page.goto("/chats/main");
 	await expectPageContentMounted(page);
 	await expect(page.locator("#sessionsToggle")).toBeHidden();
-	await page.locator("#mobileMenuBtn").click();
+	await page.locator("#chatMenuBtn").click();
 	await expect(page.locator("#sessionsPanel")).toHaveClass(/open/);
 	await expect(page.locator("#sessionsOverlay")).toHaveClass(/visible/);
 	await page.locator("#sidebarCloseBtn").click();

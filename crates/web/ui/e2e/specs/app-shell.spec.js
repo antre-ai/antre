@@ -13,6 +13,7 @@ test.describe("App shell", () => {
 		await expectPageContentMounted(page);
 
 		await expect(page.locator(".app-topbar")).toBeHidden();
+		await expect(page.locator("#chatMenuBtn")).toBeHidden();
 		await expect(page.locator(".app-sidebar-brand #titleLink")).toBeVisible();
 		await expect(page.locator("#statusDot")).toBeVisible();
 
@@ -34,13 +35,15 @@ test.describe("App shell", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
-	test("phone top bar opens the drawer and the overlay closes it", async ({ page }) => {
+	test("phone chat has one bar whose menu button opens the drawer", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await page.setViewportSize({ width: 390, height: 844 });
 		await navigateAndWait(page, "/");
 
-		await expect(page.locator(".app-topbar")).toBeVisible();
-		await expect(page.locator("#mobileNewSessionBtn")).toBeVisible();
+		await expect(page.locator(".app-topbar")).toBeHidden();
+		await expect(page.locator(".chat-toolbar #chatMenuBtn")).toBeVisible();
+		await expect(page.getByRole("button", { name: "Open sidebar" })).toHaveCount(1);
+		await expect(page.locator("#chatInput")).toHaveAttribute("placeholder", "Message, / commands, @ files");
 		await expect(page.locator("#sessionsPanel")).not.toHaveClass(/open/);
 
 		await page.getByRole("button", { name: "Open sidebar" }).click();

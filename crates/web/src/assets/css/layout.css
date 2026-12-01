@@ -129,6 +129,10 @@
   min-width: 0;
 }
 
+.chat-toolbar .chat-toolbar-menu {
+  display: none;
+}
+
 .chat-toolbar #sessionNameMount {
   flex: 0 1 auto;
 }

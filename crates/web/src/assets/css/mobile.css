@@ -178,6 +178,22 @@ body {
     border-radius: 0 !important;
   }
 
+  body.on-chat-page .app-topbar {
+    display: none;
+  }
+
+  body.on-chat-page .chat-toolbar {
+    height: auto !important;
+    min-height: 52px;
+    padding-top: var(--safe-top, 0px);
+  }
+
+  .chat-toolbar .chat-toolbar-menu {
+    display: inline-flex;
+    width: 44px;
+    height: 44px;
+  }
+
   .chat-toolbar .model-combo-btn {
     font-size: 0.7rem;
     padding: 2px 6px;

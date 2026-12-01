@@ -340,7 +340,8 @@ export function updateCommandInputUI(): void {
 		(S.chatInput as HTMLTextAreaElement).placeholder = t("chat:commandPlaceholder");
 		S.chatInput.setAttribute("aria-label", "Command input");
 	} else {
-		(S.chatInput as HTMLTextAreaElement).placeholder = t("chat:placeholder");
+		const narrow = window.matchMedia("(max-width: 767px)").matches;
+		(S.chatInput as HTMLTextAreaElement).placeholder = t(narrow ? "chat:placeholderShort" : "chat:placeholder");
 		S.chatInput.setAttribute("aria-label", "Chat input");
 	}
 	updateTokenBar();

@@ -3,6 +3,7 @@
 export default {
 	// ── Input area ───────────────────────────────────────────
 	placeholder: "Reply, or type / for commands and @ for files",
+	placeholderShort: "Message, / commands, @ files",
 	commandPlaceholder: "Run shell command…",
 	sendBtn: "Send",
 	micTooltip: "Click to start recording",

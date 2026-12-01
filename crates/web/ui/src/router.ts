@@ -125,11 +125,9 @@ export function mount(path: string): void {
 	updateNavActiveState(path);
 
 	// Show sessions panel on chat pages
-	if (route.matchedPrefix === routes.chats || path === routes.chats) {
-		sessionsPanel.classList.remove("hidden");
-	} else {
-		sessionsPanel.classList.add("hidden");
-	}
+	const onChatPage = route.matchedPrefix === routes.chats || path === routes.chats;
+	sessionsPanel.classList.toggle("hidden", !onChatPage);
+	document.body.classList.toggle("on-chat-page", onChatPage);
 
 	// Clear unseen logs alert when viewing the logs page
 	if (path === "/logs" || path === routes.logs) clearLogsAlert();
