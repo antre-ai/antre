@@ -150,6 +150,17 @@ test.describe("Chat layout — no horizontal overflow (#945)", () => {
 		await waitForSessionReady(page);
 	});
 
+	test("sandbox controls sit in the composer bar, not the session header", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await navigateAndWait(page, "/chats/main");
+		await waitForWsConnected(page);
+		await expect(page.locator("#chatComposer .chat-composer-tools #sandboxToggle")).toBeVisible();
+		await expect(page.locator("#chatComposer #sandboxImageBtn")).toBeAttached();
+		await expect(page.locator(".chat-toolbar #sandboxToggle")).toHaveCount(0);
+		await expect(page.locator(".chat-toolbar #sandboxImageBtn")).toHaveCount(0);
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("messages container does not scroll horizontally with long content", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 
