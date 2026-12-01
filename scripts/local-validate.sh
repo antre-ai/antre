@@ -134,6 +134,22 @@ if ! cargo fetch --locked 2>/dev/null; then
   fi
 fi
 
+# apps/tauri is its own workspace over the same path crates: a dependency added
+# to a root crate changes its lockfile too.
+TAURI_MANIFEST="apps/tauri/Cargo.toml"
+if [[ -f "$TAURI_MANIFEST" ]] && ! cargo fetch --locked --manifest-path "$TAURI_MANIFEST" 2>/dev/null; then
+  echo "apps/tauri/Cargo.lock is out of sync — running cargo fetch to update..."
+  if cargo fetch --manifest-path "$TAURI_MANIFEST" 2>/dev/null && ! git diff --quiet -- apps/tauri/Cargo.lock; then
+    git add apps/tauri/Cargo.lock
+    git commit -m "chore(tauri): sync apps/tauri/Cargo.lock"
+    SHA="$(git rev-parse HEAD)"
+    echo "Auto-committed apps/tauri/Cargo.lock sync (new HEAD: ${SHA:0:7})"
+  else
+    echo "Could not sync apps/tauri/Cargo.lock; run 'cargo fetch --manifest-path $TAURI_MANIFEST'." >&2
+    exit 1
+  fi
+fi
+
 # Reject dirty working trees in PR mode. Validating with uncommitted changes
 # publishes statuses for the wrong content. In local-only mode (no PR) we
 # allow a dirty tree so developers can lint/test without committing first.

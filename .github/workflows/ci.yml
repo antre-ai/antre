@@ -131,6 +131,24 @@ jobs:
           components: rustfmt
       - run: cargo fmt --all -- --check
 
+  # apps/tauri is its own workspace over the same path crates, so a dependency
+  # added to a root crate changes its lockfile too. Its own fast job, so a
+  # direct push to main reports it within a minute.
+  tauri-lockfile:
+    name: Tauri app lockfile
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@f7ccc83f9ed1e5b9c81d8a67d7ad1a747e22a561 # master
+        with:
+          toolchain: ${{ env.NIGHTLY_TOOLCHAIN }}
+      - name: apps/tauri/Cargo.lock matches the workspace
+        run: cargo metadata --locked --format-version 1 --manifest-path apps/tauri/Cargo.toml > /dev/null
+
   rust-clippy:
     name: Rust CI (Clippy)
     if: ${{ github.event_name != 'pull_request' }}
@@ -189,10 +207,6 @@ jobs:
         run: |
           ./scripts/download-tailwindcss-cli.sh tailwindcss-linux-x64
           TAILWINDCSS=./tailwindcss-linux-x64 ./scripts/build-web-assets.sh
-      # apps/tauri is its own workspace over the same path crates, and the
-      # Mobile workflow only runs when apps/tauri changes.
-      - name: Check the Tauri app lockfile
-        run: cargo metadata --locked --format-version 1 --manifest-path apps/tauri/Cargo.toml > /dev/null
       - run: cargo clippy -Z unstable-options --workspace --all-features --all-targets --timings -- -D warnings
       - name: Upload cargo timing reports
         if: always()
