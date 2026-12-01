@@ -93,6 +93,7 @@ portable-pty             = { optional = true, workspace = true }
 pulldown-cmark           = { features = ["html"], workspace = true }
 qrcode                   = { optional = true, workspace = true }
 rand                     = { workspace = true }
+regex                    = { workspace = true }
 reqwest                  = { workspace = true }
 rustix                   = { workspace = true }
 secrecy                  = { workspace = true }

@@ -164,6 +164,8 @@ pub enum Capability {
     Hook { event: HookEvent, mode: HookMode },
     /// Run native processes with the user's authority (shell hooks).
     Exec,
+    /// Add agents, skills, commands or output styles: text the agent follows.
+    Instructions,
 }
 
 impl Capability {
@@ -171,7 +173,7 @@ impl Capability {
     pub fn risk(&self) -> Risk {
         match self {
             Self::Storage { .. } => Risk::Low,
-            Self::Tool | Self::Net(_) => Risk::Medium,
+            Self::Tool | Self::Net(_) | Self::Instructions => Risk::Medium,
             Self::Hook {
                 mode: HookMode::Observe,
                 ..
@@ -200,7 +202,9 @@ impl Capability {
                     mode: want_mode,
                 },
             ) => have_event == want_event && want_mode <= have_mode,
-            (Self::Tool, Self::Tool) | (Self::Exec, Self::Exec) => true,
+            (Self::Tool, Self::Tool)
+            | (Self::Exec, Self::Exec)
+            | (Self::Instructions, Self::Instructions) => true,
             _ => false,
         }
     }
@@ -217,6 +221,9 @@ impl Capability {
                 HookMode::Intercept => format!("Block or modify {event} events"),
             },
             Self::Exec => "Run programs on this machine with your permissions".to_string(),
+            Self::Instructions => {
+                "Add agents, skills, commands or output styles the agent follows".to_string()
+            },
         }
     }
 }
@@ -229,6 +236,7 @@ impl fmt::Display for Capability {
             Self::Net(host) => write!(f, "net:{host}"),
             Self::Hook { event, mode } => write!(f, "hook:{event}:{}", mode.as_str()),
             Self::Exec => f.write_str("exec"),
+            Self::Instructions => f.write_str("instructions"),
         }
     }
 }
@@ -241,6 +249,7 @@ impl FromStr for Capability {
         match value {
             "tool" => return Ok(Self::Tool),
             "exec" => return Ok(Self::Exec),
+            "instructions" => return Ok(Self::Instructions),
             _ => {},
         }
         let (kind, rest) = value.split_once(':').ok_or_else(bad)?;

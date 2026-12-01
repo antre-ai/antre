@@ -472,6 +472,14 @@ pub(crate) async fn discover_and_build_hooks_with(
         }
     }
 
+    #[cfg(feature = "mods")]
+    for (handler, info) in super::plugin_hooks::plugin_hooks(disabled) {
+        if let Some(handler) = handler {
+            registry.register(handler);
+        }
+        info_list.push(info);
+    }
+
     // ── Built-in hooks (compiled Rust, always active) ──────────────────
     {
         let data = antre_config::data_dir();

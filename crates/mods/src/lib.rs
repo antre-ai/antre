@@ -10,6 +10,7 @@
 
 pub mod adapters;
 pub mod capability;
+pub mod claude_plugin;
 pub mod error;
 pub mod grant;
 pub mod hook_pins;

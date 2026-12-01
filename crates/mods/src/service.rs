@@ -21,7 +21,7 @@ use {
 
 use crate::{
     adapters::{ModHook, ModTool, SharedHook, SharedTool},
-    capability::{CapabilitySet, ConsentHash, Risk},
+    capability::{Capability, CapabilitySet, ConsentHash, Risk},
     error::{Error, Result},
     grant::{ConsentState, Grant, GrantOrigin, InstallMode},
     hook_pins::{self, HookAdmission},
@@ -104,6 +104,9 @@ pub struct ModInfo {
     pub contributions: Vec<String>,
     pub tools: Vec<String>,
     pub error: Option<String>,
+    /// What a mod built from a Claude Code plugin contributes.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub claude_plugin: Option<crate::claude_plugin::ClaudePlugin>,
 }
 
 /// What an install did.
@@ -178,8 +181,34 @@ impl ModService {
     }
 
     fn read_manifest(&self, content_hash: &str) -> Result<ModManifest> {
-        let text = fs::read_to_string(self.store_dir(content_hash).join(MANIFEST_FILE))?;
-        ModManifest::parse(&text)
+        let dir = self.store_dir(content_hash);
+        let manifest = dir.join(MANIFEST_FILE);
+        if !manifest.exists() && crate::claude_plugin::is_claude_plugin(&dir) {
+            return ModManifest::from_claude_plugin(crate::claude_plugin::ClaudePlugin::load(
+                &dir,
+            )?);
+        }
+        ModManifest::parse(&fs::read_to_string(manifest)?)
+    }
+
+    /// Enabled, granted mods built from Claude Code plugins, with the folder
+    /// their files live in.
+    pub fn enabled_claude_plugins(
+        &self,
+    ) -> Vec<(ModId, PathBuf, crate::claude_plugin::ClaudePlugin)> {
+        let state = lock(&self.state);
+        state
+            .mods
+            .iter()
+            .filter(|(_, installed)| installed.enabled)
+            .filter_map(|(id, installed)| {
+                let manifest = self.read_manifest(&installed.content_hash).ok()?;
+                let plugin = manifest.claude_plugin.clone()?;
+                ConsentState::evaluate(&manifest.capabilities(), installed.grant.as_ref())
+                    .is_granted()
+                    .then(|| (id.clone(), self.store_dir(&installed.content_hash), plugin))
+            })
+            .collect()
     }
 
     fn save(&self, state: &ModsState) -> Result<()> {
@@ -276,6 +305,7 @@ impl ModService {
                         .map(|tool| tool.name.clone())
                         .collect(),
                     error,
+                    claude_plugin: manifest.claude_plugin.clone(),
                 }
             },
             Err(manifest_error) => ModInfo {
@@ -294,6 +324,7 @@ impl ModService {
                 contributions,
                 tools: Vec::new(),
                 error: Some(manifest_error.to_string()),
+                claude_plugin: None,
             },
         }
     }
@@ -379,7 +410,10 @@ impl ModService {
             Some(installed) => {
                 let consent = ConsentState::evaluate(&requested, installed.grant.as_ref());
                 installed.source = source;
-                if consent.is_granted() {
+                // The capability list does not describe the programs an `exec`
+                // mod runs, so new code under `exec` waits for a new approval.
+                let runs_programs = requested.allows(&Capability::Exec);
+                if consent.is_granted() && !runs_programs {
                     installed.version = staged.manifest.version.clone();
                     installed.content_hash = staged.content_hash.clone();
                     installed.pending_update = None;

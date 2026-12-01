@@ -170,8 +170,16 @@ fn copy_and_validate(
     }
 
     let manifest_path = staged.join(MANIFEST_FILE);
-    let manifest_meta = fs::symlink_metadata(&manifest_path)
-        .map_err(|_| reject(format!("missing {MANIFEST_FILE}")))?;
+    if !manifest_path.exists() && crate::claude_plugin::is_claude_plugin(staged) {
+        let plugin = crate::claude_plugin::ClaudePlugin::load(staged)?;
+        return Ok((ModManifest::from_claude_plugin(plugin)?, None));
+    }
+    let manifest_meta = fs::symlink_metadata(&manifest_path).map_err(|_| {
+        reject(format!(
+            "missing {MANIFEST_FILE} or {}",
+            crate::claude_plugin::PLUGIN_MANIFEST
+        ))
+    })?;
     if !manifest_meta.is_file() || manifest_meta.len() > MAX_MANIFEST_BYTES {
         return Err(reject(format!(
             "{MANIFEST_FILE} must be a file under 64 KiB"

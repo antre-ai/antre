@@ -9,6 +9,7 @@ use {
 
 use crate::{
     capability::{Capability, CapabilitySet, HookMode, NetHost},
+    claude_plugin::{ClaudePlugin, PLUGIN_PUBLISHER},
     error::{Error, Result},
     id::{LocalId, ModId},
 };
@@ -163,6 +164,9 @@ pub struct ModManifest {
     pub hooks: Vec<HookDecl>,
     pub net: Vec<NetHost>,
     pub storage: Option<u64>,
+    /// Set when the package is a Claude Code plugin rather than a WASM mod.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub claude_plugin: Option<ClaudePlugin>,
 }
 
 fn invalid(message: impl Into<String>) -> Error {
@@ -377,6 +381,31 @@ impl ModManifest {
             hooks,
             net,
             storage,
+            claude_plugin: None,
+        })
+    }
+
+    /// The manifest of a mod built from a Claude Code plugin, with id
+    /// `claude-plugin.<name>`.
+    pub fn from_claude_plugin(plugin: ClaudePlugin) -> Result<Self> {
+        let id = ModId::parse(&format!("{PLUGIN_PUBLISHER}.{}", plugin.name))?;
+        let description = plugin.description.chars().take(MAX_TEXT).collect();
+        Ok(Self {
+            id,
+            version: plugin
+                .version
+                .clone()
+                .filter(|version| check_version(version).is_ok())
+                .unwrap_or_else(|| "0.0.0".to_string()),
+            name: plugin.name.clone(),
+            description,
+            license: plugin.license.clone(),
+            component: None,
+            tools: Vec::new(),
+            hooks: Vec::new(),
+            net: Vec::new(),
+            storage: None,
+            claude_plugin: Some(plugin),
         })
     }
 
@@ -406,6 +435,11 @@ impl ModManifest {
         }
         if let Some(bytes) = self.storage {
             set.insert(Capability::Storage { bytes });
+        }
+        if let Some(plugin) = &self.claude_plugin {
+            for capability in plugin.capabilities().iter() {
+                set.insert(capability.clone());
+            }
         }
         set
     }

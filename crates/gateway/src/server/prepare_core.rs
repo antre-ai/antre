@@ -1313,6 +1313,7 @@ pub async fn prepare_gateway_core_with_profile(
     #[cfg(feature = "mods")]
     if crate::mods::init(&config.mods).await.is_some() {
         super::hooks::approve_seeded_hooks().await;
+        super::plugin_hooks::sync_plugin_agents(&agents_config).await;
     }
     super::hook_migration::convert_legacy_hooks(
         config

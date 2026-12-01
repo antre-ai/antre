@@ -199,6 +199,9 @@ fn to_json<T: serde::Serialize>(value: T) -> ApiResult {
 /// Re-sync tools and rebuild the hook registry after a change.
 async fn after_change(state: &Arc<GatewayState>) {
     sync_tools().await;
+    if let Some(agents) = state.services.agents_config.as_ref() {
+        crate::server::plugin_hooks::sync_plugin_agents(agents).await;
+    }
     crate::methods::reload_hooks(state).await;
 }
 

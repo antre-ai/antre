@@ -992,6 +992,7 @@ dependencies = [
  "pulldown-cmark 0.13.6",
  "qrcode",
  "rand 0.10.4",
+ "regex",
  "reqwest 0.13.5",
  "rustix 1.1.6",
  "secrecy 0.10.3",

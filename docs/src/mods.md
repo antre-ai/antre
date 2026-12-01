@@ -66,7 +66,9 @@ priority = 0
 ```
 
 Unknown keys are errors. The publishers `core`, `local`, `antre` and
-`antre` are reserved. Packages cannot ask for `exec` (native processes).
+`antre` are reserved. WASM packages cannot ask for `exec` (native
+processes); only [Claude Code plugins](#claude-code-plugins) can, because
+their hooks and MCP servers are programs.
 
 ## Capabilities and consent
 
@@ -80,6 +82,8 @@ imply:
 | `hook:<Event>:intercept` | high | an intercept hook on an event that can be blocked |
 | `net:<host>` | medium | `capabilities.net` |
 | `storage:<bytes>` | low | `capabilities.storage` |
+| `instructions` | medium | a Claude Code plugin's agents, skills, commands or output styles |
+| `exec` | critical | a Claude Code plugin's hooks or stdio MCP servers |
 
 The **consent hash** is a SHA-256 over the sorted canonical capability list.
 Rules:
@@ -95,7 +99,10 @@ Rules:
    approves what it may do.
 4. An update whose capabilities fit within the grant applies at once. An
    update that adds any capability is staged as `pendingUpdate`; the current
-   version keeps running until its consent hash is approved.
+   version keeps running until its consent hash is approved. A mod holding
+   `exec` never updates silently: the capability list does not describe the
+   programs it runs, so any new content waits as `pendingUpdate`, even with
+   the same capabilities.
 5. Revoking disables and unloads the mod immediately.
 
 ## Sandbox
@@ -152,6 +159,60 @@ and the listed capabilities from the result, and call `mods.grant` with that
 hash and `enable: true` from a signed-in session (the web UI's RPC client,
 or the CLI on the same machine), not with an API key.
 
+## Claude Code plugins
+
+A folder laid out as a [Claude Code plugin](https://code.claude.com/docs/en/plugins-reference)
+installs as a mod with `mods.install`, like any package. It is recognized by
+`.claude-plugin/plugin.json`, whose `name` (kebab-case) is required and
+becomes the mod id `claude-plugin.<name>`. The rest of the manifest
+(`version`, `description`, `author`, `license` and the component paths) is
+optional.
+
+```text
+deploy-tools/
+  .claude-plugin/plugin.json
+  agents/reviewer.md
+  commands/ship.md
+  skills/release/SKILL.md
+  output-styles/terse.md
+  hooks/hooks.json
+  .mcp.json
+```
+
+Components are read from the default folders, or from the manifest's
+`commands`, `agents`, `skills`, `outputStyles`, `hooks` and `mcpServers`
+keys with Claude Code's rules: paths start with `./` and stay inside the
+plugin; `commands`, `agents` and `outputStyles` replace the default folder,
+`skills` adds to it, and hooks and MCP servers merge with the default files.
+A hooks file must wrap its event map in a top-level `"hooks"` key.
+
+| Component | Capability | Status |
+|---|---|---|
+| `agents/*.md` | `instructions` | active: sub-agent presets named `<plugin>:<agent>` |
+| `hooks/hooks.json` (`type: "command"`) | `exec`, `hook:<Event>:…` | active |
+| `.mcp.json` stdio servers | `exec` | listed, not started yet |
+| `.mcp.json` `https://` servers | `net:<host>` | listed, not started yet |
+| `skills/*/SKILL.md` | `instructions` | listed, not loaded yet |
+| `commands/*.md` | `instructions` | listed, not loaded yet |
+| `output-styles/*.md` | `instructions` | listed, not loaded yet |
+
+`mods.get` returns the parsed plugin under `claudePlugin`, including a
+`skipped` list of the parts Antre does not support: hook events it does not
+have (such as `Notification`), hooks of another type than `command`, MCP
+servers on `http://` or local hosts, and remote MCP bundles.
+
+Plugin hooks run like shell hooks, with the Claude Code protocol (exit 2
+blocks, JSON decisions on stdout). `matcher` is a regular expression over
+the whole tool name (`Write|Edit`); without one the hook runs for every tool.
+`CLAUDE_PLUGIN_ROOT` is the plugin's installed copy (read-only: it changes on
+each update) and `CLAUDE_PLUGIN_DATA` is `<data_dir>/mods/plugin-data/<mod
+id>/`, kept across updates. They appear on the Hooks page with the source
+`plugin` and can be disabled one by one.
+
+Plugin agents become sub-agent presets the same way as
+[Claude Code subagents](agent-presets.md#claude-code-subagents), under the
+key `<plugin>:<agent>`.
+
 ## Built-in hooks
 
 The built-in hooks (command logger, session memory, auto-checkpoint) are
@@ -179,5 +240,6 @@ pin_shell_hooks = true    # see Hooks → Content pinning
 | `<data_dir>/mods/state.json` | installed mods, grants, pending updates, shell hook pins |
 | `<data_dir>/mods/store/<sha256>/` | installed package copies |
 | `<data_dir>/mods/kv/<mod-id>.json` | per-mod key/value storage |
+| `<data_dir>/mods/plugin-data/<mod-id>/` | `CLAUDE_PLUGIN_DATA` of Claude Code plugin mods |
 
 The cargo feature is `mods`, on by default in the CLI build.
