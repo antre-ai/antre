@@ -1,16 +1,16 @@
 // ── Settings and account entry at the bottom of the sidebar ─
 //
-// Holds what used to crowd the top bar: settings, theme, the command
-// palette, project links and sign-out, behind one menu.
+// Settings, project links and sign-out, behind one menu opened from the
+// account row.
 
 import { render } from "preact";
 import * as gon from "../gon";
 import { t, useTranslation } from "../i18n";
+import { closeSessions, isMobile } from "../mobile";
 import { navigate } from "../router";
 import { routes, settingsPath } from "../routes";
-import { togglePalette } from "../stores/command-store";
+import { canSignOut, signOut } from "../stores/auth-ui-store";
 import { learningPendingCount } from "../stores/learning-store";
-import { setThemeMode } from "../theme";
 import { MenuButton, type MenuItem, type MenuSpec } from "./ContextMenu";
 
 const LINKS: Array<{ id: string; labelKey: string; href: string; icon: string }> = [
@@ -34,15 +34,25 @@ const LINKS: Array<{ id: string; labelKey: string; href: string; icon: string }>
 	},
 ];
 
+/** Opens a page; on phones the drawer holding this menu closes first. */
+function go(path: string): void {
+	if (isMobile()) closeSessions();
+	navigate(path);
+}
+
 function accountMenu(): MenuSpec {
-	const logoutBtn = document.getElementById("logoutBtn");
-	const canSignOut = !!logoutBtn && logoutBtn.style.display !== "none";
 	const items: MenuItem[] = [
 		{
 			id: "settings",
 			label: t("common:header.settings"),
 			icon: "icon-settings",
-			onSelect: () => navigate(routes.profile as string),
+			onSelect: () => go(routes.profile as string),
+		},
+		{
+			id: "appearance",
+			label: t("settings:appearance.title"),
+			icon: "icon-palette",
+			onSelect: () => go(settingsPath("appearance")),
 		},
 		...(learningPendingCount.value
 			? [
@@ -50,25 +60,10 @@ function accountMenu(): MenuSpec {
 						id: "learning",
 						label: t("learning:notify.menuItem", { count: learningPendingCount.value }),
 						icon: "icon-brain",
-						onSelect: () => navigate(settingsPath("learning")),
+						onSelect: () => go(settingsPath("learning")),
 					},
 				]
 			: []),
-		{ id: "palette", label: t("common:header.commandPalette"), icon: "icon-search", onSelect: () => togglePalette() },
-		{
-			id: "theme-light",
-			label: t("common:header.themeLight"),
-			icon: "icon-sun",
-			separatorBefore: true,
-			onSelect: () => setThemeMode("light"),
-		},
-		{ id: "theme-dark", label: t("common:header.themeDark"), icon: "icon-moon", onSelect: () => setThemeMode("dark") },
-		{
-			id: "theme-system",
-			label: t("common:header.themeSystem"),
-			icon: "icon-monitor",
-			onSelect: () => setThemeMode("system"),
-		},
 		...LINKS.map((link, index) => ({
 			id: link.id,
 			label: t(link.labelKey),
@@ -79,13 +74,13 @@ function accountMenu(): MenuSpec {
 			},
 		})),
 	];
-	if (canSignOut) {
+	if (canSignOut.value) {
 		items.push({
 			id: "sign-out",
 			label: t("common:header.signOut"),
 			icon: "icon-logout",
 			separatorBefore: true,
-			onSelect: () => logoutBtn?.click(),
+			onSelect: signOut,
 		});
 	}
 	return { label: t("chat:a11y.accountMenu"), items };
@@ -103,13 +98,15 @@ export function SidebarAccount() {
 	const name = identity?.user_name || commonT("header.settings");
 	const pending = learningPendingCount.value;
 	return (
-		<div className="sidebar-account flex items-center gap-2 px-1 py-1.5">
-			<button
-				type="button"
+		<div className="sidebar-account flex items-center px-1 py-1.5">
+			<MenuButton
 				className="sidebar-account-btn flex-1 min-w-0 flex items-center gap-2 bg-transparent border-0 cursor-pointer text-left p-1 rounded-corner-m"
-				onClick={() => navigate(routes.profile as string)}
-				title={commonT("header.settings")}
-				aria-label={pending ? `${name}, ${commonT("learning:notify.awaiting", { count: pending })}` : undefined}
+				label={
+					pending
+						? `${commonT("chat:a11y.accountMenu")}, ${commonT("learning:notify.awaiting", { count: pending })}`
+						: commonT("chat:a11y.accountMenu")
+				}
+				getMenu={accountMenu}
 			>
 				<span
 					className="sidebar-account-avatar relative shrink-0 w-7 h-7 grid place-items-center rounded-corner-m bg-raised-2 border border-line font-display text-[11px] font-semibold text-ink-strong"
@@ -119,8 +116,7 @@ export function SidebarAccount() {
 					{pending ? <span className="sidebar-account-dot" /> : null}
 				</span>
 				<span className="truncate font-display text-label text-ink-strong">{name}</span>
-			</button>
-			<MenuButton label={commonT("chat:a11y.accountMenu")} getMenu={accountMenu} />
+			</MenuButton>
 		</div>
 	);
 }

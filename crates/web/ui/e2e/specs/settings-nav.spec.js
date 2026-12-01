@@ -658,6 +658,7 @@ test.describe("Settings navigation", () => {
 		const presentOptionalItems = (items) => items.filter((item) => navItems.includes(item));
 		const expected = [
 			"User Profile",
+			"Appearance",
 			"Agents",
 			"Nodes",
 			"Projects",

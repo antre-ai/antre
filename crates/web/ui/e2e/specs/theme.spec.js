@@ -1,55 +1,32 @@
 const { expect, test } = require("../base-test");
-const { navigateAndWait } = require("../helpers");
+const { navigateAndWait, watchPageErrors } = require("../helpers");
 
-test.describe("Theme toggle", () => {
-	test("theme toggle buttons are visible", async ({ page }) => {
-		await navigateAndWait(page, "/");
-
-		const themeToggle = page.locator("#themeToggle");
-		await expect(themeToggle).toBeVisible();
-
-		// Should have theme buttons (light, dark, system)
-		const buttons = themeToggle.locator(".theme-btn");
-		const count = await buttons.count();
-		expect(count).toBeGreaterThanOrEqual(2);
+test.describe("Theme", () => {
+	test("pages carry no theme toggle outside Settings", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await navigateAndWait(page, "/chats/main");
+		await expect(page.locator("#themeToggle")).toHaveCount(0);
+		await expect(page.locator(".theme-btn")).toHaveCount(0);
+		expect(pageErrors).toEqual([]);
 	});
 
-	test("dark theme applies data-theme attribute", async ({ page }) => {
-		await navigateAndWait(page, "/");
+	test("Settings › Appearance switches the theme and remembers it", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await navigateAndWait(page, "/settings/appearance");
+		await expect(page.getByRole("heading", { name: "Appearance", exact: true })).toBeVisible();
+		const themes = page.getByRole("group", { name: "Theme" });
+		await expect(themes.getByRole("radio", { name: "System", exact: true })).toBeChecked();
 
-		// Find and click the dark theme button
-		const darkBtn = page.locator('#themeToggle .theme-btn[data-theme="dark"]');
-		if (await darkBtn.isVisible()) {
-			await darkBtn.click();
-		} else {
-			// Fallback: try finding by aria-label or title
-			const fallback = page.locator("#themeToggle .theme-btn").last();
-			await fallback.click();
-		}
-
+		await themes.getByText("Dark", { exact: true }).click();
 		await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-	});
+		await expect(themes.getByRole("radio", { name: "Dark", exact: true })).toBeChecked();
 
-	test("theme persists across page reload", async ({ page }) => {
-		await navigateAndWait(page, "/");
-
-		// Set dark theme
-		const darkBtn = page.locator('#themeToggle .theme-btn[data-theme="dark"]');
-		if (await darkBtn.isVisible()) {
-			await darkBtn.click();
-		} else {
-			const fallback = page.locator("#themeToggle .theme-btn").last();
-			await fallback.click();
-		}
-
-		await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-
-		// Reload the page
 		await page.reload();
-		await expect(page.locator("#pageContent")).not.toBeEmpty();
+		await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+		await expect(themes.getByRole("radio", { name: "Dark", exact: true })).toBeChecked();
 
-		// Theme should persist from localStorage
-		const theme = await page.evaluate(() => document.documentElement.getAttribute("data-theme"));
-		expect(theme).toBe("dark");
+		await themes.getByText("Light", { exact: true }).click();
+		await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+		expect(pageErrors).toEqual([]);
 	});
 });

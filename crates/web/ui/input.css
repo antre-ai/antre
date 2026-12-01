@@ -601,6 +601,11 @@
       display: none;
     }
   }
+  .sidebar-account-btn.menu-trigger-btn:not(.an-btn) {
+    width: auto;
+    height: auto;
+    justify-content: flex-start;
+  }
   .msg-footer > .menu-trigger-btn:not(.an-btn) {
     width: 28px;
     height: 28px;
@@ -724,6 +729,8 @@
     z-index: var(--layer-menu);
   }
   .context-menu-backdrop.is-sheet {
+    /* Sheets open from the phone drawers too, which sit on fixed layers up to 100. */
+    z-index: 110;
     background: color-mix(in srgb, var(--ground) 55%, transparent);
     display: flex;
     align-items: flex-end;
@@ -3010,6 +3017,10 @@
     -webkit-mask-image: url("./icons/masks/mask-99420ef32a8bfaac.svg");
     mask-image: url("./icons/masks/mask-99420ef32a8bfaac.svg");
   }
+  .icon-palette {
+    -webkit-mask-image: url("./icons/masks/palette.svg");
+    mask-image: url("./icons/masks/palette.svg");
+  }
   .icon-settings {
     -webkit-mask-image: url("./icons/masks/mask-25e78c57f352f103.svg");
     mask-image: url("./icons/masks/mask-25e78c57f352f103.svg");
@@ -3707,7 +3718,8 @@
 }
 
 #sessionsPanel.app-sidebar {
-  width: 264px;
+  position: relative;
+  width: var(--sidebar-width, 264px);
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
@@ -3803,6 +3815,13 @@
   font-size: 13px;
   font-weight: 500;
   cursor: pointer;
+}
+.app-new-chat .app-new-chat-kbd {
+  margin-left: auto;
+  color: inherit;
+  border-color: color-mix(in srgb, var(--on-lake) 35%, transparent);
+  background: transparent;
+  opacity: 0.8;
 }
 .app-new-chat:hover {
   background: var(--lake-hover);
@@ -4025,6 +4044,9 @@
     font-size: 15px;
     font-weight: 600;
     color: var(--ink-strong);
+  }
+  .app-sidebar-handle {
+    display: none;
   }
   #sessionsPanel.app-sidebar {
     position: fixed;
@@ -4272,6 +4294,29 @@ body.is-embedded #sideDockMount {
 }
 .side-questions-empty {
   padding: var(--space-4);
+}
+.app-sidebar-handle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: -4px;
+  width: 8px;
+  cursor: col-resize;
+  z-index: 2;
+  touch-action: none;
+}
+.app-sidebar-handle:hover,
+.app-sidebar-handle:focus-visible,
+body.is-resizing-sidebar .app-sidebar-handle {
+  background: color-mix(in srgb, var(--lake) 35%, transparent);
+  outline: none;
+}
+body.is-resizing-sidebar {
+  cursor: col-resize;
+  user-select: none;
+}
+body.sidebar-collapsed .app-sidebar-handle {
+  display: none;
 }
 .side-dock-handle {
   position: absolute;

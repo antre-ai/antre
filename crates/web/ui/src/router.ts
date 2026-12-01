@@ -99,13 +99,6 @@ function updateNavActiveState(path: string): void {
 		const active = href === path || (href !== "/" && href != null && path.indexOf(href) === 0);
 		a.classList.toggle("active", active);
 	});
-
-	const settingsBtn = document.getElementById("settingsBtn");
-	if (settingsBtn) {
-		const settingsActive =
-			path === routes.settings || (routes.settings != null && path.indexOf(`${routes.settings}/`) === 0);
-		settingsBtn.classList.toggle("active", settingsActive);
-	}
 }
 
 export function mount(path: string): void {

@@ -50,6 +50,9 @@ export default {
 	branch: {
 		runningOn: "Running on:",
 	},
+	sidebar: {
+		resize: "Resize the sidebar",
+	},
 	header: {
 		memoryTooltip: "Process memory · System free memory",
 		settings: "Settings",

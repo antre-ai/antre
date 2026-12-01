@@ -1,6 +1,7 @@
 // ── App shell: sidebar collapse, phone drawer and top bar ────
 
 import { closeSessions, isMobile, toggleSessions } from "./mobile";
+import { shortcutText } from "./pages/chat/shortcut-keys";
 
 const COLLAPSED_KEY = "antre-sidebar-collapsed";
 
@@ -54,16 +55,15 @@ export function initAppShell(): void {
 		toggleSessions();
 	});
 
-	document.getElementById("mobileNewSessionBtn")?.addEventListener("click", () => {
-		document.getElementById("newSessionBtn")?.click();
-	});
-
-	// Settings and sign-out live in the drawer on phones; leave it once used.
-	for (const id of ["settingsBtn", "newSessionBtn", "commandPaletteBtn"]) {
+	// These live in the drawer on phones; leave it once used.
+	for (const id of ["newSessionBtn", "commandPaletteBtn"]) {
 		document.getElementById(id)?.addEventListener("click", () => {
 			if (isMobile()) closeSessions();
 		});
 	}
+
+	const newChatKbd = document.getElementById("newChatKbd");
+	if (newChatKbd) newChatKbd.textContent = shortcutText("new-chat");
 
 	syncMobileTitle();
 	const name = document.getElementById("titleName");

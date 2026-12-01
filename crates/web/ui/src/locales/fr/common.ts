@@ -50,6 +50,9 @@ export default {
 	branch: {
 		runningOn: "Exécution sur :",
 	},
+	sidebar: {
+		resize: "Redimensionner la barre latérale",
+	},
 	header: {
 		memoryTooltip: "Mémoire du processus · Mémoire système disponible",
 		settings: "Paramètres",

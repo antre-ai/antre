@@ -140,13 +140,16 @@ test.describe("Context menus", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
-	test("the sidebar account menu switches the theme", async ({ page }) => {
+	test("the account row opens one menu with settings, appearance and links", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
+		await expect(page.locator(".app-sidebar-footer").getByRole("button")).toHaveCount(1);
 		await page.getByRole("button", { name: "Settings and account", exact: true }).click();
-		await page.getByRole("menuitem", { name: "Dark theme", exact: true }).click();
-		await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-		await page.getByRole("button", { name: "Settings and account", exact: true }).click();
-		await page.getByRole("menuitem", { name: "System theme", exact: true }).click();
+		const menu = page.getByRole("menu");
+		await expect(menu.getByRole("menuitem", { name: "Settings", exact: true })).toBeVisible();
+		await expect(menu.getByRole("menuitem", { name: "Dark theme", exact: true })).toHaveCount(0);
+		await expect(menu.getByRole("menuitem", { name: "Command palette", exact: true })).toHaveCount(0);
+		await menu.getByRole("menuitem", { name: "Appearance", exact: true }).click();
+		await expect(page).toHaveURL(/\/settings\/appearance$/);
 		expect(pageErrors).toEqual([]);
 	});
 });

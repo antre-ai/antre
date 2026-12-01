@@ -1181,6 +1181,10 @@
   -webkit-mask-image: url("../icons/masks/mask-1afa632eab17e6f8.svg");
   mask-image: url("../icons/masks/mask-1afa632eab17e6f8.svg");
 }
+.settings-nav-item[data-section="appearance"]::before {
+  -webkit-mask-image: url("../icons/masks/palette.svg");
+  mask-image: url("../icons/masks/palette.svg");
+}
 .settings-nav-item[data-section="agents"]::before {
   -webkit-mask-image: url("../icons/masks/mask-7ed2efa252c839cf.svg");
   mask-image: url("../icons/masks/mask-7ed2efa252c839cf.svg");

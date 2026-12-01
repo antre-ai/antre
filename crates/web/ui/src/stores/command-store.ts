@@ -10,7 +10,8 @@ import { t } from "../i18n";
 import { shortcutsHelpOpen, shortcutText } from "../pages/chat/shortcut-keys";
 import { navigate } from "../router";
 import { routes, settingsPath } from "../routes";
-import { applyTheme } from "../theme";
+import { setThemeMode } from "../theme";
+import { signOut } from "./auth-ui-store";
 
 // ── Types ────────────────────────────────────────────────────
 
@@ -368,9 +369,7 @@ export function buildCommands(): Command[] {
 			keywords: ["dark", "light", "theme", "mode"],
 			action: () => {
 				const current = document.documentElement.getAttribute("data-theme");
-				const next = current === "dark" ? "light" : "dark";
-				localStorage.setItem("antre-theme", next);
-				applyTheme(next);
+				setThemeMode(current === "dark" ? "light" : "dark");
 			},
 		},
 		{
@@ -379,10 +378,7 @@ export function buildCommands(): Command[] {
 			group: "actions",
 			icon: "icon-logout",
 			keywords: ["logout", "signout", "disconnect"],
-			action: () => {
-				const btn = document.getElementById("logoutBtn");
-				if (btn) btn.click();
-			},
+			action: signOut,
 		},
 	);
 

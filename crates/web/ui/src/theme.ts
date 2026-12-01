@@ -1,5 +1,4 @@
 // ── Theme ────────────────────────────────────────────────────
-import { $ } from "./state";
 
 function getSystemTheme(): "dark" | "light" {
 	return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
@@ -9,18 +8,18 @@ export function applyTheme(mode: string): void {
 	const resolved = mode === "system" ? getSystemTheme() : mode;
 	document.documentElement.setAttribute("data-theme", resolved);
 	document.documentElement.style.colorScheme = resolved;
-	updateThemeButtons(mode);
 }
 
-function updateThemeButtons(activeMode: string): void {
-	const buttons = document.querySelectorAll(".theme-btn");
-	buttons.forEach((btn) => {
-		btn.classList.toggle("active", btn.getAttribute("data-theme-val") === activeMode);
-	});
+export type ThemeMode = "light" | "dark" | "system";
+
+/** The theme mode the user picked, "system" when none. */
+export function themeMode(): ThemeMode {
+	const saved = localStorage.getItem("antre-theme");
+	return saved === "light" || saved === "dark" ? saved : "system";
 }
 
-/** Apply and remember a theme mode ("light", "dark" or "system"). */
-export function setThemeMode(mode: string): void {
+/** Apply and remember a theme mode. */
+export function setThemeMode(mode: ThemeMode): void {
 	localStorage.setItem("antre-theme", mode);
 	applyTheme(mode);
 }
@@ -41,16 +40,6 @@ export function initTheme(): void {
 		// Legacy Safari fallback.
 		(mediaQuery as MediaQueryList & { addListener: (fn: () => void) => void }).addListener(onSystemThemeChange);
 	}
-
-	const themeToggle = $("themeToggle");
-	if (!themeToggle) return;
-	themeToggle.addEventListener("click", (e: Event) => {
-		const btn = (e.target as HTMLElement).closest(".theme-btn");
-		if (!btn) return;
-		const mode = btn.getAttribute("data-theme-val");
-		if (!mode) return;
-		setThemeMode(mode);
-	});
 }
 
 // ── Markdown body styles (for skill detail panel) ───────────

@@ -175,7 +175,7 @@ test.describe("Session management", () => {
 		await expect(page.locator("#sessionSearch")).toBeVisible();
 		await expect(page.locator("#newSessionBtn")).toBeVisible();
 		await expect(sessionsPanel.locator("#commandPaletteBtn")).toBeVisible();
-		await expect(sessionsPanel.locator(".app-sidebar-footer #settingsBtn")).toBeVisible();
+		await expect(sessionsPanel.locator(".app-sidebar-footer .sidebar-account-btn")).toBeVisible();
 
 		const newChatBox = await page.locator("#newSessionBtn").boundingBox();
 		const filterBox = await page.locator("#sessionSearch").boundingBox();

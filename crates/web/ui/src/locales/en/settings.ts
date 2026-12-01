@@ -29,6 +29,15 @@ export default {
 		configuration: "Configuration",
 	},
 
+	appearance: {
+		title: "Appearance",
+		theme: "Theme",
+		themeHint: "Saved in this browser.",
+		light: "Light",
+		dark: "Dark",
+		system: "System",
+	},
+
 	// ── Identity section ─────────────────────────────────────
 	identity: {
 		title: "Identity",

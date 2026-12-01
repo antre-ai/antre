@@ -201,7 +201,9 @@ test.describe("Authentication", () => {
 		await page.goto("/settings/security");
 		await expectPageContentMounted(page);
 		await expect(page.getByRole("heading", { name: "Authentication" })).toBeVisible();
-		await expect(page.locator("#logoutBtn")).toBeHidden();
+		await page.getByRole("button", { name: "Settings and account", exact: true }).click();
+		await expect(page.getByRole("menuitem", { name: "Sign out", exact: true })).toHaveCount(0);
+		await page.keyboard.press("Escape");
 		await expect(page.getByText("Localhost bypass is active.", { exact: false })).toBeVisible();
 		await expect(page.getByText("Sign out has no effect.", { exact: false })).toBeVisible();
 		expect(pageErrors).toEqual([]);
@@ -495,15 +497,19 @@ test.describe("Authentication", () => {
 		await page.goto("/");
 		await expectPageContentMounted(page);
 
-		const logoutBtn = page.locator("#logoutBtn");
-		await expect(logoutBtn).toBeHidden();
+		const accountBtn = page.getByRole("button", { name: "Settings and account", exact: true });
+		const signOut = page.getByRole("menuitem", { name: "Sign out", exact: true });
+		await accountBtn.click();
+		await expect(signOut).toHaveCount(0);
+		await page.keyboard.press("Escape");
 
 		await page.evaluate(() => {
 			window.__e2eAuthStatus.hasPasskeyCredential = true;
 			window.dispatchEvent(new CustomEvent("antre:auth-status-changed"));
 		});
 
-		await expect(logoutBtn).toBeVisible();
+		await accountBtn.click();
+		await expect(signOut).toBeVisible();
 		expect(pageErrors).toEqual([]);
 	});
 

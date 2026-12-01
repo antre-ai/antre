@@ -16,6 +16,7 @@ test.describe("App shell", () => {
 		await expect(page.locator("#chatMenuBtn")).toBeHidden();
 		await expect(page.locator(".app-sidebar-brand #titleLink")).toBeVisible();
 		await expect(page.locator("#statusDot")).toBeVisible();
+		await expect(page.locator("#newSessionBtn .app-new-chat-kbd")).toHaveText(/O$/);
 
 		const collapse = page.getByRole("button", { name: "Collapse sidebar" });
 		await collapse.click();
@@ -49,7 +50,7 @@ test.describe("App shell", () => {
 		await page.getByRole("button", { name: "Open sidebar" }).click();
 		await expect(page.locator("#sessionsPanel")).toHaveClass(/open/);
 		await expect(page.locator("#newSessionBtn")).toBeVisible();
-		await expect(page.locator("#themeToggle")).toBeVisible();
+		await expect(page.locator(".sidebar-account-btn")).toBeVisible();
 
 		await page.locator("#sessionsOverlay").click({ position: { x: 370, y: 400 } });
 		await expect(page.locator("#sessionsPanel")).not.toHaveClass(/open/);

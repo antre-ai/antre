@@ -33,8 +33,7 @@ import * as _providers from "./providers";
 import { initModelLifecycleTracking } from "./providers";
 import { initPWA } from "./pwa";
 import { initInstallBanner } from "./pwa-install";
-import { mount, navigate, registerPage, sessionPath } from "./router";
-import { routes } from "./routes";
+import { mount, registerPage, sessionPath } from "./router";
 import { updateSandboxImageUI, updateSandboxUI } from "./sandbox";
 import * as _sessions from "./sessions";
 import {
@@ -44,7 +43,10 @@ import {
 	renderSessionList,
 	startNewSession,
 } from "./sessions";
+import { initSidebarResize } from "./sidebar-resize";
+
 import * as S from "./state";
+import { canSignOut } from "./stores/auth-ui-store";
 import { setAgentPromptHandler, togglePalette } from "./stores/command-store";
 import * as modelStore from "./stores/model-store";
 import * as _modelStore from "./stores/model-store";
@@ -293,24 +295,6 @@ if (commandPaletteBtn) {
 	commandPaletteBtn.addEventListener("click", () => togglePalette());
 }
 
-// Logout button — wire up click handler once.
-const logoutBtn = document.getElementById("logoutBtn");
-const settingsBtn = document.getElementById("settingsBtn");
-
-function performLogout(): void {
-	fetch("/api/auth/logout", { method: "POST" }).finally(() => {
-		location.href = "/";
-	});
-}
-
-if (logoutBtn) {
-	logoutBtn.addEventListener("click", performLogout);
-}
-if (settingsBtn) {
-	settingsBtn.addEventListener("click", () => {
-		navigate(routes.profile as string);
-	});
-}
 // A session shown inside another one's side dock: the chat alone.
 if (new URLSearchParams(location.search).has("embed")) document.body.classList.add("is-embedded");
 initAppShell();
@@ -320,6 +304,7 @@ mountContextMenuHost();
 void i18nReady.then(() => {
 	mountSidebarAccount();
 	mountShortcutsDialog();
+	initSidebarResize();
 });
 installChatShortcuts();
 installBackgroundNotify();
@@ -330,10 +315,7 @@ document.addEventListener("keydown", (e) => {
 	}
 });
 function updateAuthChrome(auth: AuthStatus | null): void {
-	const showLogout = !!(auth?.authenticated && !auth.auth_disabled && (auth.has_password || auth.has_passkeys));
-	if (logoutBtn) {
-		logoutBtn.style.display = showLogout ? "" : "none";
-	}
+	canSignOut.value = !!(auth?.authenticated && !auth.auth_disabled && (auth.has_password || auth.has_passkeys));
 
 	const banner = document.getElementById("authDisabledBanner");
 	if (banner) {

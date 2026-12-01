@@ -52,15 +52,15 @@ test("phone drawer drives settings and sessions", async ({ page }) => {
 	await expect(page).toHaveURL(/\/chats\/main$/);
 	await expectPageContentMounted(page);
 
-	await expect(page.locator("#settingsBtn")).toBeHidden();
+	await expect(page.locator(".sidebar-account-btn")).toBeHidden();
 	await expect(page.locator("#chatMenuBtn")).toBeVisible();
 	await page.locator("#chatMenuBtn").click();
 	await expect(page.locator("#sessionsPanel")).toHaveClass(/open/);
 	await expect(page.locator("#sessionsOverlay")).toHaveClass(/visible/);
 	// Settings sits at the bottom of the drawer, never in its top row.
 	await expect(page.locator(".app-sidebar-brand .icon-settings")).toHaveCount(0);
-	await expect(page.locator(".app-sidebar-footer #settingsBtn")).toBeVisible();
-	await page.locator("#settingsBtn").click();
+	await page.getByRole("button", { name: "Settings and account", exact: true }).click();
+	await page.getByRole("menuitem", { name: "Settings", exact: true }).click();
 	await expect(page.locator("#sessionsPanel")).not.toHaveClass(/open/);
 	await expect(page).toHaveURL(/\/settings\/profile$/);
 	await expect(page.locator(".settings-sidebar")).toHaveCount(0);
@@ -196,7 +196,6 @@ const routeCases = [
 	{
 		path: "/settings",
 		expectedUrl: /\/settings\/profile$/,
-		settingsActive: true,
 		heading: "User Profile",
 	},
 ];
@@ -209,9 +208,6 @@ for (const routeCase of routeCases) {
 
 		await expect(page).toHaveURL(routeCase.expectedUrl);
 		await expectPageContentMounted(page);
-		if (routeCase.settingsActive) {
-			await expect(page.locator("#settingsBtn")).toHaveClass(/active/);
-		}
 		await expect(
 			page.getByRole("heading", {
 				name: routeCase.heading,

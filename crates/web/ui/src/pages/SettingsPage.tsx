@@ -43,6 +43,7 @@ import {
 	setMounted,
 	setRerenderFn,
 } from "./sections/_shared";
+import { AppearanceSection } from "./sections/AppearanceSection";
 import { ConfigSection, GraphqlSection } from "./sections/ConfigSection";
 import { DevicesSection } from "./sections/DevicesSection";
 import { EnvironmentSection } from "./sections/EnvironmentSection";
@@ -70,6 +71,11 @@ const sections: SectionItem[] = [
 		id: "profile",
 		label: "User Profile",
 		icon: <span className="icon icon-person" />,
+	},
+	{
+		id: "appearance",
+		label: "Appearance",
+		icon: <span className="icon icon-palette" />,
 	},
 	{
 		id: "agents",
@@ -466,6 +472,7 @@ function SettingsPage(): VNode {
 						)
 					) : null}
 					{section === "profile" ? <IdentitySection /> : null}
+					{section === "appearance" ? <AppearanceSection /> : null}
 					{section === "files" ? <FilesSection /> : null}
 					{section === "memory" ? <MemorySection /> : null}
 					{section === "learning" ? <LearningSection subPath={subPath} /> : null}
