@@ -178,6 +178,63 @@ system.
 | `/approve [N]` | Approve a pending exec request — **operator DMs only on channels** |
 | `/deny [N]` | Deny a pending exec request — **operator DMs only on channels** |
 
+## Custom Commands
+
+A Markdown file in a commands directory becomes a slash command named after
+the file: `review.md` is `/review`, and `git/commit.md` in a subfolder is
+`/git:commit`. The files use the same format as Claude Code's
+`.claude/commands/`, so existing commands work as they are.
+
+Antre looks in these directories, and the first one that defines a name wins:
+
+| Directory | Shown as |
+|-----------|----------|
+| `.antre/commands/` in the session's project (or its worktree) | `project` |
+| `.claude/commands/` in the session's project | `project` |
+| `commands/` in Antre's config directory (`~/.config/antre/commands/`) | `antre` |
+| `~/.claude/commands/` | `claude` |
+
+Built-in commands keep their names: a `compact.md` does not replace
+`/compact`. The slash menu lists custom commands after the built-in ones and
+reads the directories again each time you type `/`, so new files show up
+without a restart.
+
+```markdown
+---
+description: Review a pull request
+argument-hint: [pr-number] [priority]
+model: claude-sonnet-5-5
+allowed-tools: Bash(gh pr view:*), Read, Grep
+---
+Review pull request #$1 with priority $2. Summarize the risks first.
+```
+
+- `$ARGUMENTS` is everything typed after the command, `$1` to `$9` the
+  separate words (quotes group words: `/review-pr 42 "very high"`). Without
+  either, the arguments are added after the prompt so they are not lost.
+- `description` is shown in the menu; without it, the first line of the
+  prompt is.
+- `argument-hint` is shown next to the command; a command with one is
+  inserted for you to complete instead of being sent on Enter.
+- `model` runs that turn with another model; the session's model does not
+  change.
+- `allowed-tools` limits the turn to those tools. Claude Code names are
+  mapped to Antre's (`Bash` is `exec`, `WebFetch` is `web_fetch`,
+  `WebSearch` is `web_search`, `Task` is `spawn_agent`); other names are
+  Antre tool names and may end with `*`. A pattern such as
+  `Bash(git add:*)` allows the whole tool: Antre cannot limit a command to
+  some shell commands, so approvals still apply to each command. In Claude
+  Code the field pre-approves tools; in Antre it restricts the turn to them.
+
+The transcript shows the command as you typed it; the session history keeps
+the expanded prompt, which is what the model received. An `@path` in a command
+file is resolved like a [mention](web-chat.md#mentions); Claude Code's `!`
+lines (run a shell command first) are sent as plain text.
+
+Files over 64 KB, names with characters other than letters, digits, `-`,
+`_` and `.`, and folders more than two levels deep are skipped. The web UI
+uses the `commands.list` and `commands.expand` RPC methods.
+
 ## Help
 
 | Command | Description |

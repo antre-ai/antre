@@ -28,8 +28,15 @@ import { showToast } from "../../ui";
 import { withElementContext } from "./canvas/prompts";
 import { elementContexts, takeElementContexts } from "./canvas/store";
 import { syncComposerHasText } from "./composer-modes";
+import { expandCustomCommand, findCustomCommand, refreshCustomCommands } from "./custom-commands";
 import { applyQueueMode, enqueueMessage, type QueuedEntry, type QueueMode } from "./queue";
-import { handleSlashCommand, parseSlashCommand, shouldHandleSlashLocally, slashHideMenu } from "./slash-commands";
+import {
+	handleSlashCommand,
+	isBuiltinSlashCommand,
+	parseSlashCommand,
+	shouldHandleSlashLocally,
+	slashHideMenu,
+} from "./slash-commands";
 import { addNotice, addUserMessage, type UserMessageFields } from "./transcript/actions";
 import { removeItem, removeItems } from "./transcript/store";
 
@@ -87,6 +94,46 @@ export function tryHandleLocalSlashCommand(text: string, hasAttachments: boolean
 	chatAutoResize();
 	slashHideMenu();
 	handleSlashCommand(slash.name, slash.args);
+	return true;
+}
+
+/**
+ * `/name args` for a command file: send its expanded prompt (shown as typed),
+ * with the command's model and tool limit for that turn only.
+ */
+async function trySendCustomCommand(
+	text: string,
+	hasAttachments: boolean,
+	sessionKey: string,
+	mode: QueueMode,
+): Promise<boolean> {
+	const slash = text.charAt(0) === "/" ? parseSlashCommand(text) : null;
+	if (!slash || isBuiltinSlashCommand(slash.name)) return false;
+	if (!findCustomCommand(slash.name)) await refreshCustomCommands(sessionKey);
+	if (!findCustomCommand(slash.name)) return false;
+	slashHideMenu();
+	let expanded: Awaited<ReturnType<typeof expandCustomCommand>>;
+	try {
+		expanded = await expandCustomCommand(sessionKey, slash.name, slash.args);
+	} catch (err) {
+		forActiveSession(sessionKey, () => chatAddMsg("error", err instanceof Error ? err.message : String(err)));
+		return true;
+	}
+	await dispatchChatMessage({
+		sessionKey,
+		text: expanded.prompt,
+		displayText: text,
+		withAttachments: hasAttachments,
+		queueMode: mode,
+		extraParams: {
+			...(expanded.model ? { model: expanded.model } : {}),
+			...(expanded.allowedTools.length > 0 ? { _tool_policy: { allow: expanded.allowedTools } } : {}),
+		},
+		onPrepared: () => {
+			rememberChatHistory(text);
+			forActiveSession(sessionKey, resetComposerAfterSend);
+		},
+	});
 	return true;
 }
 
@@ -251,7 +298,8 @@ export async function dispatchChatMessage(msg: OutgoingMessage): Promise<RpcResp
 				return id;
 			}) ?? null;
 	}
-	applySelectedModelToChatParams(params, sessionKey);
+	// A custom command's own model applies to its turn only.
+	if (!params.model) applySelectedModelToChatParams(params, sessionKey);
 	bumpSessionCount(sessionKey, 1);
 	cacheOutgoingUserMessage(sessionKey, params);
 	seedSessionPreviewFromUserText(sessionKey, shown || msg.text);
@@ -295,6 +343,7 @@ async function sendChatAsync(mode: QueueMode): Promise<void> {
 	warmAudioPlayback();
 	try {
 		if (tryHandleLocalSlashCommand(text, hasAttachments)) return;
+		if (await trySendCustomCommand(text, hasAttachments, sessionKey, mode)) return;
 		const contexts = elementContexts.value;
 		const outgoingText = withElementContext(normalizeOutgoingText(text, hasAttachments), contexts);
 		await dispatchChatMessage({

@@ -533,6 +533,7 @@ mod automation;
 mod canvas;
 mod channels;
 mod checkpoints;
+mod commands;
 #[cfg(feature = "connectors")]
 mod connectors;
 mod core;
@@ -558,6 +559,7 @@ pub(super) fn register(reg: &mut MethodRegistry) {
     canvas::register(reg);
     modes::register(reg);
     checkpoints::register(reg);
+    commands::register(reg);
     #[cfg(feature = "mods")]
     mods::register(reg);
     sessions::register(reg);

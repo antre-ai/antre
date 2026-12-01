@@ -98,6 +98,8 @@ const READ_METHODS: &[&str] = &[
     #[cfg(feature = "agent")]
     "agents.presets_list",
     "modes.list",
+    "commands.list",
+    "commands.expand",
     "checkpoints.turns",
     "agent.identity.get",
     "skills.list",

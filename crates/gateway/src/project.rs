@@ -20,7 +20,7 @@ const MAX_FILE_RESULTS: usize = 50;
 
 /// The directory a session works in: its worktree when it has one inside
 /// the project, the project directory otherwise.
-fn session_root(project_dir: &Path, session_key: Option<&str>) -> PathBuf {
+pub(crate) fn session_root(project_dir: &Path, session_key: Option<&str>) -> PathBuf {
     let Some(key) = session_key.filter(|key| !key.is_empty()) else {
         return project_dir.to_path_buf();
     };

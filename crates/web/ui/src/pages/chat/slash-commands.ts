@@ -5,6 +5,7 @@ import { sendRpc } from "../../helpers";
 import { clearActiveSession, fetchSessions, switchSession } from "../../sessions";
 import * as S from "../../state";
 import { type ContextData, renderContextCard } from "./context-card";
+import { customCommands, refreshCustomCommands } from "./custom-commands";
 import { runGoalCommand } from "./goal";
 import { removeNode } from "./transcript/actions";
 
@@ -98,9 +99,16 @@ export const slashCommands: SlashCommand[] = [
 	{ name: "sh", description: "Enter command mode (/sh off or Esc to exit)", args: "[on|off|command]" },
 ];
 
+/** A slash menu row: a built-in command or a custom one from a command file. */
+interface SlashMenuEntry {
+	name: string;
+	description: string;
+	args?: string;
+}
+
 let slashMenuEl: HTMLDivElement | null = null;
 let slashMenuIdx = 0;
-let slashMenuItems: SlashCommand[] = [];
+let slashMenuItems: SlashMenuEntry[] = [];
 let sendChatFn: (() => void) | null = null;
 
 /** Called by ChatPage to wire up the sendChat callback for slash menu selection. */
@@ -145,9 +153,25 @@ export function slashInjectStyles(): void {
 
 // ── Menu display ────────────────────────────────────────────
 
+export function isBuiltinSlashCommand(name: string): boolean {
+	return slashCommands.some((command) => command.name === name);
+}
+
+/** Built-in commands, then custom ones whose name no built-in takes. */
+function menuEntries(): SlashMenuEntry[] {
+	const custom = customCommands()
+		.filter((command) => !isBuiltinSlashCommand(command.name))
+		.map((command) => ({
+			name: command.name,
+			description: command.description ? `${command.description} (${command.source})` : `(${command.source})`,
+			args: command.argumentHint,
+		}));
+	return [...slashCommands, ...custom];
+}
+
 export function slashShowMenu(filter: string): void {
 	slashInjectStyles();
-	const matches = slashCommands.filter((c) => `/${c.name}`.indexOf(filter) === 0);
+	const matches = menuEntries().filter((c) => `/${c.name}`.indexOf(filter) === 0);
 	if (matches.length === 0) {
 		slashHideMenu();
 		return;
@@ -223,6 +247,14 @@ export function slashHandleInput(): void {
 	const val = (S.chatInput as HTMLTextAreaElement).value;
 	if (val.indexOf("/") === 0 && val.indexOf(" ") === -1) {
 		slashShowMenu(val);
+		// Command files change on disk: list them again when a command starts.
+		if (val === "/") {
+			const typed = val;
+			void refreshCustomCommands(S.activeSessionKey).then(() => {
+				const current = (S.chatInput as HTMLTextAreaElement | null)?.value || "";
+				if (current.startsWith(typed) && current.indexOf(" ") === -1) slashShowMenu(current);
+			});
+		}
 	} else {
 		slashHideMenu();
 	}
