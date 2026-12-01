@@ -425,17 +425,24 @@ pub(in crate::channel_events) async fn handle_model(
             Some(provider),
         ))
     } else {
-        // Switch mode -- arg is a 1-based global index.
-        let n: usize = args
-            .parse()
-            .map_err(|_| ChannelError::invalid_input("usage: /model [number]"))?;
-        if n == 0 || n > choices.len() {
-            return Err(ChannelError::invalid_input(format!(
-                "invalid model number. Use 1\u{2013}{}.",
-                choices.len()
-            )));
-        }
-        let chosen = &choices[n - 1];
+        // Switch mode -- a 1-based global index, or a model name or alias.
+        let chosen = match args.parse::<usize>() {
+            Ok(n) if n == 0 || n > choices.len() => {
+                return Err(ChannelError::invalid_input(format!(
+                    "invalid model number. Use 1\u{2013}{}.",
+                    choices.len()
+                )));
+            },
+            Ok(n) => choices[n - 1].clone(),
+            Err(_) => antre_chat::model_query::resolve(&choices, args)
+                .model
+                .ok_or_else(|| {
+                    ChannelError::invalid_input(format!(
+                        "no model matches \"{args}\". Send /model to list them."
+                    ))
+                })?,
+        };
+        let chosen = &chosen;
         let model_id = chosen
             .get("id")
             .and_then(|v| v.as_str())

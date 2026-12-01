@@ -39,7 +39,7 @@ Available in web UI, all channels, and via the `sessions.fork` RPC. See
 | `/agent [N]` | Switch session agent — **operator DMs only on channels** |
 | `/mode [N\|name\|none]` | Switch session mode |
 | `/output-style [N\|name\|none]` | Same as `/mode`, under Claude Code's name (web chat) |
-| `/model [N]` | Switch provider/model |
+| `/model [N\|name]` | Switch provider/model by number, id or name (`/model opus`); without an argument, list models (channels) or open the model picker (web UI) |
 | `/sandbox [on\|off\|image N]` | Toggle sandbox and choose image — **operator DMs only on channels** |
 | `/sh [on\|off]` | Enter command mode (passthrough to shell) — **operator DMs only on channels** |
 | `/stop` | Abort the current running agent |
@@ -99,6 +99,20 @@ priority, OpenAI priority processing).
 ```
 
 Session-scoped — does not persist across gateway restarts.
+
+### /model
+
+`/model <name>` switches the session's model. An exact id wins
+(`anthropic::claude-sonnet-4-5`, or the bare `claude-sonnet-4-5`), then a
+display name. Otherwise every model whose id, name or provider contains all
+the words of `<name>` matches, and the preferred, then recommended, then
+newest one is picked: `/model opus`, `/model sonnet`, `/model gpt 5`. `fast`
+stands for the small models (Haiku, Flash, mini, nano, lite). The other
+matches are listed. The web UI and channels resolve names the same way
+(RPC `models.resolve`).
+
+Without an argument, `/model` opens the model picker in the web UI and lists
+providers and models on channels, where `/model N` picks by number.
 
 ### /insights
 

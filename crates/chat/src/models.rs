@@ -1116,6 +1116,17 @@ impl ModelService for LiveModelService {
         Ok(serde_json::json!({ "ok": true, "cancelled": cancelled }))
     }
 
+    async fn resolve(&self, params: Value) -> ServiceResult {
+        let query = params
+            .get("query")
+            .and_then(Value::as_str)
+            .ok_or_else(|| ServiceError::message("missing 'query'"))?;
+        let models = self.list().await?;
+        let found =
+            crate::model_query::resolve(models.as_array().map_or(&[], Vec::as_slice), query);
+        Ok(serde_json::json!({ "model": found.model, "others": found.others }))
+    }
+
     async fn test(&self, params: Value) -> ServiceResult {
         let model_id = params
             .get("modelId")

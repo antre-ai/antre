@@ -254,6 +254,11 @@ export default {
 		unknownError: "未知错误",
 	},
 	// ── Chat polish: approvals, queue, rewind, tools, shortcuts ──
+	modelCommand: {
+		notFound: "没有与“{{query}}”匹配的模型。",
+		switched: "已切换到 {{model}}。",
+		switchedAlso: "已切换到 {{model}}。也匹配：{{others}}。",
+	},
 	approvals: {
 		region: "命令审批",
 		requires: "此命令需要审批：",

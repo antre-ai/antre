@@ -82,6 +82,7 @@ const READ_METHODS: &[&str] = &[
     "stt.status",
     "stt.providers",
     "models.list",
+    "models.resolve",
     "models.list_all",
     #[cfg(feature = "agent")]
     "agents.list",

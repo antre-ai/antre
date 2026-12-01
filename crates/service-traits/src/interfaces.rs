@@ -1014,6 +1014,11 @@ pub trait ModelService: Send + Sync {
     async fn detect_supported(&self, params: Value) -> ServiceResult;
     async fn cancel_detect(&self) -> ServiceResult;
     async fn test(&self, params: Value) -> ServiceResult;
+
+    /// `/model <name>`: the model a name or alias stands for (`query`).
+    async fn resolve(&self, _params: Value) -> ServiceResult {
+        Err(model_service_not_configured_error("resolve"))
+    }
 }
 
 pub struct NoopModelService;

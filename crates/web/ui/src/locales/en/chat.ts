@@ -266,6 +266,11 @@ export default {
 		unknownError: "unknown error",
 	},
 	// ── Chat polish: approvals, queue, rewind, tools, shortcuts ──
+	modelCommand: {
+		notFound: 'No model matches "{{query}}".',
+		switched: "Switched to {{model}}.",
+		switchedAlso: "Switched to {{model}}. Also matched: {{others}}.",
+	},
 	approvals: {
 		region: "Command approval",
 		requires: "Command requires approval:",

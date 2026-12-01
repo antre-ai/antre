@@ -7,6 +7,7 @@ import * as S from "../../state";
 import { type ContextData, renderContextCard } from "./context-card";
 import { customCommands, refreshCustomCommands } from "./custom-commands";
 import { runGoalCommand } from "./goal";
+import { runModelCommand } from "./slash-model";
 import { removeNode } from "./transcript/actions";
 
 // ── Types ────────────────────────────────────────────────────
@@ -22,6 +23,7 @@ type SlashCommandName =
 	| "goal"
 	| "insights"
 	| "mode"
+	| "model"
 	| "new"
 	| "output-style"
 	| "reset"
@@ -94,6 +96,7 @@ export const slashCommands: SlashCommand[] = [
 	},
 	{ name: "insights", description: "Show usage analytics (tokens, providers)", args: "[days]" },
 	{ name: "mode", description: "Switch session mode (/mode none to clear)", args: "[N|id|none]" },
+	{ name: "model", description: "Show or switch the model (/model opus, /model gpt-5)", args: "[name]" },
 	{ name: "output-style", description: "Switch output style (same list as /mode)", args: "[N|id|none]" },
 	{ name: "new", description: "Start a new session" },
 	{ name: "reset", description: "Clear conversation history" },
@@ -489,6 +492,8 @@ function handleRollbackCommand(cmdArgs: string): void {
  */
 const slashHandlers: Record<SlashCommandName, SlashHandler> = {
 	clear: () => clearActiveSession(),
+
+	model: (args) => runModelCommand(args),
 
 	compact: () => {
 		chatAddMsg("system", "Compacting conversation\u2026");

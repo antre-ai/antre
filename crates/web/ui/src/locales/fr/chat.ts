@@ -267,6 +267,11 @@ export default {
 		unknownError: "erreur inconnue",
 	},
 	// ── Chat polish: approvals, queue, rewind, tools, shortcuts ──
+	modelCommand: {
+		notFound: "Aucun modèle ne correspond à « {{query}} ».",
+		switched: "Modèle changé pour {{model}}.",
+		switchedAlso: "Modèle changé pour {{model}}. Correspondent aussi : {{others}}.",
+	},
 	approvals: {
 		region: "Approbation de commande",
 		requires: "Cette commande demande une approbation :",
