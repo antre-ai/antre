@@ -115,9 +115,9 @@ pub struct ProvidersConfig {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub offered: Vec<String>,
 
-    /// Show models older than one year in the chat model selector.
-    /// By default only recent models are shown; legacy models remain
-    /// accessible in the settings page regardless of this flag.
+    /// Show models the catalog marks deprecated or retired in the chat model
+    /// selector. Preferred models are always shown, and every model stays
+    /// listed in the settings page.
     #[serde(default, skip_serializing_if = "is_false")]
     pub show_legacy_models: bool,
 

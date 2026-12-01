@@ -57,7 +57,8 @@ web-ui             = []
 default = ["llm-compaction"]
 
 [dev-dependencies]
-antre-channels = { workspace = true }
+antre-channels      = { workspace = true }
+antre-model-catalog = { workspace = true }
 antre-protocol = { workspace = true }
 async-stream   = { workspace = true }
 image          = { workspace = true }

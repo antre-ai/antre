@@ -142,6 +142,10 @@ stands for the small models (Haiku, Flash, mini, nano, lite). The other
 matches are listed. The web UI and channels resolve names the same way
 (RPC `models.resolve`).
 
+`/model` chooses among the models the picker shows. It skips the models
+the catalog marks deprecated or retired, unless they are starred or
+`providers.show_legacy_models` is on.
+
 Without an argument, `/model` opens the model picker in the web UI and lists
 providers and models on channels, where `/model N` picks by number.
 

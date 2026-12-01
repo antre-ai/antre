@@ -548,6 +548,14 @@ impl LiveModelService {
     }
 }
 
+/// Whether the chat picker leaves a model out. Only the catalog's
+/// deprecated or retired status counts: a provider's `created` date is not a
+/// release date (Kimi stamps every model with the same day), so age says
+/// nothing. Preferred models always stay.
+fn hidden_as_legacy(preferred: bool, deprecated: bool, show_legacy_models: bool) -> bool {
+    deprecated && !preferred && !show_legacy_models
+}
+
 #[async_trait]
 impl ModelService for LiveModelService {
     async fn list(&self) -> ServiceResult {
@@ -555,20 +563,6 @@ impl ModelService for LiveModelService {
         let disabled = self.disabled.read().await;
         let order = self.priority_order().await;
         let all_models = reg.list_models_with_reasoning_variants();
-
-        // Hide models older than 1 year from the chat selector unless the
-        // user opted in via `providers.show_legacy_models`.  Preferred models
-        // and models without a timestamp are never hidden.
-        let legacy_cutoff: Option<i64> = if self.show_legacy_models {
-            None
-        } else {
-            let one_year_ago = std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .unwrap_or_default()
-                .as_secs() as i64
-                - 365 * 24 * 60 * 60;
-            Some(one_year_ago)
-        };
 
         let prioritized = Self::prioritize_models(
             &order,
@@ -582,22 +576,16 @@ impl ModelService for LiveModelService {
         let models: Vec<_> = prioritized
             .iter()
             .copied()
-            .filter(|m| {
+            .filter_map(|m| {
                 let preferred = Self::priority_rank(&order, m) != usize::MAX;
-                if preferred {
-                    return true;
+                let catalog = antre_providers::registry::model_catalog_details(m);
+                if hidden_as_legacy(preferred, catalog.deprecated, self.show_legacy_models) {
+                    return None;
                 }
-                match (legacy_cutoff, m.created_at) {
-                    (Some(cutoff), Some(ts)) => ts >= cutoff,
-                    _ => true, // no cutoff or no timestamp -> keep
-                }
-            })
-            .map(|m| {
-                let preferred = Self::priority_rank(&order, m) != usize::MAX;
                 let supports_fast_mode = reg
                     .get(&m.id)
                     .is_some_and(|provider| provider.supports_fast_mode());
-                serde_json::json!({
+                Some(serde_json::json!({
                     "id": m.id,
                     "provider": m.provider,
                     "displayName": m.display_name,
@@ -608,12 +596,12 @@ impl ModelService for LiveModelService {
                     "preferred": preferred,
                     "recommended": m.recommended,
                     "createdAt": m.created_at,
-                    "catalog": antre_providers::registry::model_catalog_details(m),
+                    "catalog": catalog,
                     "unsupported": false,
                     "unsupportedReason": Value::Null,
                     "unsupportedProvider": Value::Null,
                     "unsupportedUpdatedAt": Value::Null,
-                })
+                }))
             })
             .collect();
         Ok(serde_json::json!(models))
@@ -1235,5 +1223,140 @@ mod unsupported_tests {
         assert!(restored.mark_unsupported(high, "not available", Some("openai")));
         assert!(restored.clear_unsupported(base));
         Ok(())
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::expect_used)]
+mod legacy_tests {
+    use {
+        super::*,
+        antre_agents::model::{ChatMessage, CompletionResponse, LlmProvider, StreamEvent},
+        antre_model_catalog::{
+            catalog::Source,
+            types::{ModelSpec, ModelStatus},
+        },
+        antre_providers::{ModelCapabilities, ModelInfo},
+        std::pin::Pin,
+        time::macros::datetime,
+        tokio_stream::Stream,
+    };
+
+    /// Provider key used only by these tests, so their catalog rows touch
+    /// no other test.
+    const PROVIDER: &str = "legacy-test";
+
+    struct Silent;
+
+    #[async_trait]
+    impl LlmProvider for Silent {
+        fn name(&self) -> &str {
+            PROVIDER
+        }
+
+        fn id(&self) -> &str {
+            "silent"
+        }
+
+        async fn complete(
+            &self,
+            _messages: &[ChatMessage],
+            _tools: &[Value],
+        ) -> anyhow::Result<CompletionResponse> {
+            anyhow::bail!("not called")
+        }
+
+        fn stream(
+            &self,
+            _messages: Vec<ChatMessage>,
+        ) -> Pin<Box<dyn Stream<Item = StreamEvent> + Send + '_>> {
+            Box::pin(tokio_stream::empty())
+        }
+    }
+
+    fn service(show_legacy_models: bool, priority: Vec<String>) -> LiveModelService {
+        antre_model_catalog::global::write(|catalog| {
+            catalog.set_provider_rows(Source::Override, PROVIDER, vec![ModelSpec {
+                id: "old-chat".into(),
+                status: Some(ModelStatus::Deprecated),
+                ..ModelSpec::default()
+            }]);
+        });
+        // Kimi stamps every model with this day, its newest ones included.
+        let created = datetime!(2025-10-24 00:00 UTC).unix_timestamp();
+        let mut registry = ProviderRegistry::empty();
+        for raw in ["kimi-k3-1", "old-chat"] {
+            registry.register(
+                ModelInfo {
+                    id: format!("{PROVIDER}::{raw}"),
+                    provider: PROVIDER.into(),
+                    display_name: raw.into(),
+                    created_at: Some(created),
+                    recommended: false,
+                    capabilities: ModelCapabilities::infer(raw),
+                },
+                Arc::new(Silent),
+            );
+        }
+        LiveModelService::new(
+            Arc::new(RwLock::new(registry)),
+            Arc::new(RwLock::new(DisabledModelsStore::default())),
+            priority,
+        )
+        .with_show_legacy_models(show_legacy_models)
+    }
+
+    async fn listed(show_legacy_models: bool, priority: Vec<String>) -> Vec<String> {
+        let listed = service(show_legacy_models, priority).list().await.unwrap();
+        listed
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|model| model["id"].as_str().map(String::from))
+            .collect()
+    }
+
+    async fn resolved(show_legacy_models: bool, query: &str) -> Option<String> {
+        let found = service(show_legacy_models, Vec::new())
+            .resolve(serde_json::json!({ "query": query }))
+            .await
+            .unwrap();
+        found["model"]["id"].as_str().map(String::from)
+    }
+
+    /// `/model` picks from the same list as the picker.
+    #[tokio::test]
+    async fn the_model_command_follows_the_picker() {
+        assert_eq!(
+            resolved(false, "kimi").await,
+            Some(format!("{PROVIDER}::kimi-k3-1"))
+        );
+        assert_eq!(resolved(false, "old-chat").await, None);
+        assert_eq!(
+            resolved(true, "old-chat").await,
+            Some(format!("{PROVIDER}::old-chat"))
+        );
+    }
+
+    #[tokio::test]
+    async fn an_old_created_date_does_not_hide_a_current_model() {
+        let ids = listed(false, Vec::new()).await;
+        assert!(ids.contains(&format!("{PROVIDER}::kimi-k3-1")), "{ids:?}");
+    }
+
+    #[tokio::test]
+    async fn deprecated_models_show_only_with_the_flag_or_a_star() {
+        let old = format!("{PROVIDER}::old-chat");
+        assert!(!listed(false, Vec::new()).await.contains(&old));
+        assert!(listed(true, Vec::new()).await.contains(&old));
+        assert!(listed(false, vec![old.clone()]).await.contains(&old));
+    }
+
+    #[test]
+    fn only_deprecated_models_can_be_hidden() {
+        assert!(!hidden_as_legacy(true, true, false));
+        assert!(!hidden_as_legacy(false, false, false));
+        assert!(hidden_as_legacy(false, true, false));
+        assert!(!hidden_as_legacy(false, true, true));
     }
 }

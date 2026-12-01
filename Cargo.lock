@@ -514,6 +514,7 @@ dependencies = [
  "antre-delivery",
  "antre-memory",
  "antre-metrics",
+ "antre-model-catalog",
  "antre-observability",
  "antre-plugins",
  "antre-projects",

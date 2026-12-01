@@ -145,7 +145,7 @@ loopback_http = true                # Plain HTTP on loopback binds: http://local
 # [providers]
 # offered = ["local-llm", "lmstudio", "github-copilot", "openai-codex", "openai", "anthropic", "openrouter", "ollama", "moonshot", "minimax", "zai"]
                                     # Enabled providers and those shown in onboarding/picker UI ([] = enable/show all)
-# show_legacy_models = true         # Show models older than 1 year in the chat model selector (they always appear in Settings)
+# show_legacy_models = true         # Show deprecated and retired models in the chat model selector (they always appear in Settings)
 # allow_claude_subscription_tokens = false # Accept `claude setup-token` credentials (Anthropic ToS risk)
 # external_credentials = ["codex-cli"]  # Let Antre read other tools' credentials live (~/.codex/auth.json); default: never, even when detected
 # All available providers (canonical list in schema/providers.rs):
