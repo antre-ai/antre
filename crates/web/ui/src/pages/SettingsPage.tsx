@@ -1,5 +1,6 @@
 // ── Settings page (Preact + Signals) ───────────────────
 
+import { signal } from "@preact/signals";
 import type { VNode } from "preact";
 import { render } from "preact";
 import { useEffect, useRef } from "preact/hooks";
@@ -8,6 +9,7 @@ import { t } from "../i18n";
 import { navigate, registerPrefix } from "../router";
 import { routes, settingsPath } from "../routes";
 import { learningPendingCount } from "../stores/learning-store";
+import { targetValue } from "../typed-events";
 import { initAgents, teardownAgents } from "./AgentsPage";
 import { initChannels, teardownChannels } from "./ChannelsPage";
 import { initConnectors, teardownConnectors } from "./ConnectorsPage";
@@ -268,7 +270,39 @@ function rerender(): void {
 
 // ── Sidebar ──────────────────────────────────────────────────
 
+const settingsQuery = signal("");
+
+/** Visible sections whose label matches `query`, under their group headings. */
+export function filterSections(list: SectionItem[], query: string): SectionItem[] {
+	const needle = query.trim().toLowerCase();
+	if (!needle) return list;
+	const out: SectionItem[] = [];
+	let heading: SectionItem | null = null;
+	for (const item of list) {
+		if (item.group) {
+			heading = item;
+			continue;
+		}
+		if (!(item.label || "").toLowerCase().includes(needle)) continue;
+		if (heading) {
+			out.push(heading);
+			heading = null;
+		}
+		out.push(item);
+	}
+	return out;
+}
+
+function goToSection(id: string): void {
+	if (isMobileViewport()) {
+		mobileSidebarVisible.value = false;
+		rerender();
+	}
+	navigate(settingsPath(id));
+}
+
 function SettingsSidebar(): VNode {
+	const shown = filterSections(getVisibleSections(), settingsQuery.value);
 	return (
 		<div className="settings-sidebar">
 			<div className="settings-sidebar-header">
@@ -282,9 +316,25 @@ function SettingsSidebar(): VNode {
 					<span className="icon icon-chat" />
 					Back to Chats
 				</button>
+				<input
+					type="search"
+					className="settings-search"
+					placeholder={t("settings:nav.find")}
+					aria-label={t("settings:nav.find")}
+					value={settingsQuery.value}
+					onInput={(e) => {
+						settingsQuery.value = targetValue(e);
+					}}
+					onKeyDown={(e) => {
+						if (e.key !== "Enter") return;
+						const first = shown.find((item) => item.id);
+						if (first?.id) goToSection(first.id);
+					}}
+				/>
 			</div>
 			<div className="settings-sidebar-nav">
-				{getVisibleSections().map((s) =>
+				{shown.length === 0 ? <div className="settings-search-empty">{t("settings:nav.noMatch")}</div> : null}
+				{shown.map((s) =>
 					s.group ? (
 						<div key={s.group} className="settings-group-label">
 							{s.group}
@@ -294,13 +344,7 @@ function SettingsSidebar(): VNode {
 							key={s.id}
 							className={`settings-nav-item ${activeSection.value === s.id ? "active" : ""}`}
 							data-section={s.id}
-							onClick={() => {
-								if (isMobileViewport()) {
-									mobileSidebarVisible.value = false;
-									rerender();
-								}
-								navigate(settingsPath(s.id!));
-							}}
+							onClick={() => goToSection(s.id as string)}
 						>
 							{s.label}
 							{s.id === "learning" && learningPendingCount.value ? (

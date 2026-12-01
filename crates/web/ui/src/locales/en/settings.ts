@@ -4,6 +4,8 @@ export default {
 	// ── Navigation ───────────────────────────────────────────
 	nav: {
 		backToChats: "Back to Chats",
+		find: "Find a setting",
+		noMatch: "No setting matches",
 		general: "General",
 		identity: "Identity",
 		environment: "Environment",
