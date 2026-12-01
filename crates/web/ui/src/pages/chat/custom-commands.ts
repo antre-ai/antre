@@ -6,7 +6,7 @@
 
 import { sendRpc } from "../../helpers";
 
-export type CustomCommandSource = "project" | "antre" | "claude";
+export type CustomCommandSource = "project" | "antre" | "claude" | "plugin";
 
 export interface CustomCommandInfo {
 	name: string;

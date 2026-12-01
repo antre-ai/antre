@@ -194,6 +194,7 @@ Antre looks in these directories, and the first one that defines a name wins:
 | `.claude/commands/` in the session's project | `project` |
 | `commands/` in Antre's config directory (`~/.config/antre/commands/`) | `antre` |
 | `~/.claude/commands/` | `claude` |
+| `commands/` of an enabled [Claude Code plugin mod](mods.md#claude-code-plugins), as `/<plugin>:<command>` | `plugin` |
 
 Built-in commands keep their names: a `compact.md` does not replace
 `/compact`. The slash menu lists custom commands after the built-in ones and

@@ -46,6 +46,40 @@ async fn command_dirs(ctx: &MethodContext) -> Vec<(PathBuf, CommandSource)> {
     commands::command_dirs(root.as_deref())
 }
 
+/// Commands of enabled Claude Code plugin mods, named `<plugin>:<command>`.
+/// They come after every directory, so a project or user command of the same
+/// name wins.
+#[cfg(feature = "mods")]
+fn plugin_commands() -> Vec<commands::CustomCommand> {
+    let Some(service) = crate::mods::service() else {
+        return Vec::new();
+    };
+    service
+        .enabled_claude_plugins()
+        .into_iter()
+        .flat_map(|(_, root, plugin)| {
+            plugin
+                .commands
+                .iter()
+                .filter_map(|file| {
+                    let content = std::fs::read_to_string(root.join(&file.path)).ok()?;
+                    let name = format!("{}:{}", plugin.name, file.name.replace('/', ":"));
+                    Some(commands::parse_command(
+                        name.to_lowercase(),
+                        &content,
+                        CommandSource::Plugin,
+                    ))
+                })
+                .collect::<Vec<_>>()
+        })
+        .collect()
+}
+
+#[cfg(not(feature = "mods"))]
+fn plugin_commands() -> Vec<commands::CustomCommand> {
+    Vec::new()
+}
+
 fn internal(error: impl std::fmt::Display) -> ErrorShape {
     ErrorShape::new(error_codes::INTERNAL, error.to_string())
 }
@@ -56,9 +90,18 @@ pub(super) fn register(reg: &mut MethodRegistry) {
         Box::new(|ctx| {
             Box::pin(async move {
                 let dirs = command_dirs(&ctx).await;
-                let commands = tokio::task::spawn_blocking(move || commands::discover(&dirs))
-                    .await
-                    .map_err(internal)?;
+                let commands = tokio::task::spawn_blocking(move || {
+                    let mut found = commands::discover(&dirs);
+                    for command in plugin_commands() {
+                        if !found.iter().any(|existing| existing.name == command.name) {
+                            found.push(command);
+                        }
+                    }
+                    found.sort_by(|left, right| left.name.cmp(&right.name));
+                    found
+                })
+                .await
+                .map_err(internal)?;
                 Ok(serde_json::json!({ "commands": commands }))
             })
         }),
@@ -84,15 +127,21 @@ pub(super) fn register(reg: &mut MethodRegistry) {
                     .to_string();
                 let dirs = command_dirs(&ctx).await;
                 let lookup = name.clone();
-                let command = tokio::task::spawn_blocking(move || commands::find(&dirs, &lookup))
-                    .await
-                    .map_err(internal)?
-                    .ok_or_else(|| {
-                        ErrorShape::new(
-                            error_codes::INVALID_REQUEST,
-                            format!("unknown command '/{name}'"),
-                        )
-                    })?;
+                let command = tokio::task::spawn_blocking(move || {
+                    commands::find(&dirs, &lookup).or_else(|| {
+                        plugin_commands()
+                            .into_iter()
+                            .find(|command| command.name == lookup)
+                    })
+                })
+                .await
+                .map_err(internal)?
+                .ok_or_else(|| {
+                    ErrorShape::new(
+                        error_codes::INVALID_REQUEST,
+                        format!("unknown command '/{name}'"),
+                    )
+                })?;
                 Ok(serde_json::json!({
                     "name": command.name,
                     "prompt": commands::expand(&command.body, &arguments),

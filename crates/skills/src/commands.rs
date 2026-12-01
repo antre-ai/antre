@@ -26,6 +26,8 @@ pub enum CommandSource {
     Antre,
     /// `~/.claude/commands/`.
     Claude,
+    /// An enabled Claude Code plugin mod (`/<plugin>:<command>`).
+    Plugin,
 }
 
 /// A command as the slash menu lists it.

@@ -193,7 +193,7 @@ A hooks file must wrap its event map in a top-level `"hooks"` key.
 | `.mcp.json` stdio servers | `exec` | listed, not started yet |
 | `.mcp.json` `https://` servers | `net:<host>` | listed, not started yet |
 | `skills/*/SKILL.md` | `instructions` | listed, not loaded yet |
-| `commands/*.md` | `instructions` | listed, not loaded yet |
+| `commands/*.md` | `instructions` | active: slash commands `/<plugin>:<command>` |
 | `output-styles/*.md` | `instructions` | listed, not loaded yet |
 
 `mods.get` returns the parsed plugin under `claudePlugin`, including a
@@ -208,6 +208,11 @@ the whole tool name (`Write|Edit`); without one the hook runs for every tool.
 each update) and `CLAUDE_PLUGIN_DATA` is `<data_dir>/mods/plugin-data/<mod
 id>/`, kept across updates. They appear on the Hooks page with the source
 `plugin` and can be disabled one by one.
+
+Plugin commands join the [custom slash commands](commands.md) as
+`/<plugin>:<command>` (`commands/git/commit.md` is `/deploy-tools:git:commit`),
+with the same frontmatter and arguments. A project or user command with the
+same name wins.
 
 Plugin agents become sub-agent presets the same way as
 [Claude Code subagents](agent-presets.md#claude-code-subagents), under the
