@@ -34,14 +34,16 @@ Turns are session-scoped — you only see checkpoints from your current session.
 Restoring a turn undoes its checkpoints newest first, so a file edited several
 times in that turn returns to its state before the turn.
 
-In the web UI, the **Rewind** action on a message you sent restores the files
-changed by every turn from that message on, and can rewind the conversation
-at the same time. See [Web Chat](web-chat.md#rewind-regenerate-edit).
+In the web UI, the **Edit** action on a message you sent goes back to the
+conversation, the code (the files changed by every turn from that message on)
+or both, and switching between versions of a message brings back the files of
+the version switched to. See [Web Chat](web-chat.md#edit-an-earlier-message-regenerate).
 
 ## Cleanup
 
 When checkpoint count exceeds 500, the oldest 20% are automatically pruned.
-Cleanup runs lazily on each new checkpoint creation.
+Cleanup runs lazily on each new checkpoint creation. The file snapshots kept
+for message versions are checkpoints too and are pruned the same way.
 
 ## Tool Surface
 

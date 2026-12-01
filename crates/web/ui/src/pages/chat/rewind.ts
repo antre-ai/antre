@@ -2,8 +2,9 @@
 //
 // Built on three server calls: `sessions.rewind_points` (user turns with
 // their history index and the runs that followed), `sessions.truncate`
-// (drop the conversation after a point) and `checkpoints.restore` (undo the
-// file changes of given runs).
+// (drop the conversation after a point, and with `files: "restore"` undo the
+// file changes made since) and `checkpoints.restore` (undo the file changes
+// of given runs, for a code-only rewind).
 
 import { effect, signal } from "@preact/signals";
 import { sendRpc } from "../../helpers";
@@ -60,14 +61,26 @@ export function runIdsFrom(point: RewindPoint, points: RewindPoint[]): string[] 
 	return points.filter((entry) => entry.index >= point.index).flatMap((entry) => entry.runIds);
 }
 
-async function truncateTo(sessionKey: string, keep: number): Promise<void> {
-	const res = await sendRpc("sessions.truncate", { key: sessionKey, keep });
+export type RewindMode = "both" | "conversation" | "code";
+
+interface FilesOutcome {
+	restored: number;
+	errors: string[];
+}
+
+async function truncateTo(sessionKey: string, keep: number, restoreFiles = false): Promise<FilesOutcome | null> {
+	const res = await sendRpc<{ files?: FilesOutcome | null }>("sessions.truncate", {
+		key: sessionKey,
+		keep,
+		files: restoreFiles ? "restore" : "keep",
+	});
 	if (!res?.ok) throw new Error(res?.error?.message || t("chat:edit.failed"));
 	clearSessionHistoryCache(sessionKey);
 	clearHistoryPaginationState(sessionKey);
+	return res.payload?.files || null;
 }
 
-async function restoreFilesFor(sessionKey: string, runIds: string[]): Promise<{ restored: number; errors: string[] }> {
+async function restoreFilesFor(sessionKey: string, runIds: string[]): Promise<FilesOutcome> {
 	if (runIds.length === 0) return { restored: 0, errors: [] };
 	const res = await sendRpc<{ restored?: number; errors?: string[] }>("checkpoints.restore", { sessionKey, runIds });
 	if (!res?.ok) throw new Error(res?.error?.message || t("chat:edit.restoreFailed"));
@@ -102,26 +115,32 @@ function putInComposer(text: string): void {
 }
 
 /**
- * Edit an earlier message: drop it and everything after it, optionally undo
- * the file changes of those turns, and put its text back in the composer.
- * Sending it continues the conversation from there.
+ * Rewind to an earlier message. `both` and `conversation` drop it and
+ * everything after it and put its text back in the composer (`both` also
+ * undoes the file changes since); `code` only undoes the file changes and
+ * keeps the conversation.
  */
 export async function editFrom(
 	sessionKey: string,
 	point: RewindPoint,
 	points: RewindPoint[],
-	restoreFiles: boolean,
+	mode: RewindMode,
 ): Promise<void> {
 	if (sessionIsReplying(sessionKey)) throw new Error(t("chat:edit.stopFirst"));
-	const outcome = restoreFiles ? await restoreFilesFor(sessionKey, runIdsFrom(point, points)) : null;
-	await truncateTo(sessionKey, point.index);
+	if (mode === "code") {
+		const outcome = await restoreFilesFor(sessionKey, runIdsFrom(point, points));
+		if (outcome.errors.length) showToast(t("chat:edit.restoreErrors", { count: outcome.errors.length }), "error");
+		else showToast(t("chat:edit.codeDone", { count: outcome.restored }), "success");
+		return;
+	}
+	const outcome = await truncateTo(sessionKey, point.index, mode === "both");
 	fetchSessions();
 	switchSession(sessionKey);
 	await waitForSessionReady(sessionKey).catch(() => undefined);
 	putInComposer(point.text);
 	if (outcome?.errors.length) {
 		showToast(t("chat:edit.restoreErrors", { count: outcome.errors.length }), "error");
-	} else if (outcome) {
+	} else if (mode === "both" && outcome) {
 		showToast(t("chat:edit.doneWithFiles", { count: outcome.restored }), "success");
 	}
 	if (point.hasAttachments) showToast(t("chat:edit.attachmentsDropped"), "info");

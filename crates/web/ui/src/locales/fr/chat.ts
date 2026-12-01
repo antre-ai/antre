@@ -378,9 +378,6 @@ export default {
 		pickTitle: "Modifier un message précédent",
 		close: "Fermer",
 		buttonTitle: "Revenir à ce message pour le modifier",
-		explain:
-			"La conversation revient à avant ce message. Son texte retourne dans la zone de saisie : vous pouvez le modifier puis l’envoyer. La version actuelle reste accessible avec les flèches sous le message.",
-		restoreFiles: "Annuler aussi les modifications de fichiers faites après ce message",
 		noFiles: "Aucune modification de fichier après ce message",
 		attachmentsNote: "Ses pièces jointes ne sont pas remises.",
 		attachmentsDropped: "Les pièces jointes du message n’ont pas été remises",
@@ -401,6 +398,19 @@ export default {
 		replyRunning: "Une réponse est encore en cours",
 		nothingToRegenerate: "Rien à régénérer pour l’instant",
 		regenerateAttachments: "Ce message a des pièces jointes : modifiez-le pour le renvoyer",
+		modeLabel: "Revenir en arrière sur",
+		modeBoth: "La conversation et le code",
+		modeBothHint:
+			"La conversation revient à avant ce message et les modifications de fichiers faites depuis sont annulées. Le texte retourne dans la zone de saisie ; la version actuelle reste accessible avec les flèches sous le message.",
+		modeConversation: "La conversation seulement",
+		modeConversationHint:
+			"La conversation revient à avant ce message ; les fichiers restent tels quels. La version actuelle reste accessible avec les flèches sous le message.",
+		modeCode: "Le code seulement",
+		modeCodeHint:
+			"Les modifications de fichiers faites depuis ce message sont annulées ; la conversation reste telle quelle.",
+		confirmCode: "Annuler les modifications de fichiers",
+		codeDone_one: "{{count}} point de restauration de fichiers annulé",
+		codeDone_other: "{{count}} points de restauration de fichiers annulés",
 	},
 	versions: {
 		label: "Versions de ce message",
@@ -409,6 +419,11 @@ export default {
 		count: "{{current}}/{{total}}",
 		stopFirst: "Arrêtez la réponse en cours avant de changer de version",
 		failed: "Impossible de passer à cette version",
+		filesRestored_one: "Version changée, {{count}} fichier remis",
+		filesRestored_other: "Version changée, {{count}} fichiers remis",
+		noSavedFiles: "Cette version n’a pas de fichiers enregistrés : les fichiers restent tels quels",
+		filesErrors_one: "{{count}} fichier n’a pas pu être remis",
+		filesErrors_other: "{{count}} fichiers n’ont pas pu être remis",
 	},
 	tools: {
 		running: "en cours…",

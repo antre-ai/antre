@@ -175,3 +175,88 @@ async fn reset_forgets_the_versions() {
         .unwrap();
     assert_eq!(listed["groups"], serde_json::json!([]));
 }
+
+/// The agent writes `content` to `file` in run `run_id`, as the
+/// auto-checkpoint hook records it.
+async fn agent_writes(data: &std::path::Path, run_id: &str, file: &std::path::Path, content: &str) {
+    let manager = antre_tools::checkpoints::CheckpointManager::new(data.to_path_buf());
+    let record = manager.checkpoint_path(file, "before write").await.unwrap();
+    std::fs::write(file, content).unwrap();
+    manager
+        .append_turn(&antre_tools::checkpoints::TurnRecord {
+            run_id: run_id.into(),
+            session_key: "main".into(),
+            created_at: time::OffsetDateTime::now_utc().unix_timestamp(),
+            checkpoint_ids: vec![record.id],
+            source_paths: vec![file.display().to_string()],
+        })
+        .unwrap();
+}
+
+async fn append_turn(store: &SessionStore, run_id: &str, text: &str) {
+    for role in ["user", "assistant"] {
+        store
+            .append(
+                "main",
+                &serde_json::json!({ "role": role, "content": text, "run_id": run_id }),
+            )
+            .await
+            .unwrap();
+    }
+}
+
+#[tokio::test]
+async fn versions_carry_their_files() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = tempfile::tempdir().unwrap();
+    let store = Arc::new(SessionStore::new(dir.path().to_path_buf()));
+    let metadata = Arc::new(SqliteSessionMetadata::new(sqlite_pool().await));
+    metadata.upsert("main", None).await.unwrap();
+    let svc = LiveSessionService::new(Arc::clone(&store), metadata).with_code_states(data.path());
+    let file = data.path().join("work.txt");
+    std::fs::write(&file, "original").unwrap();
+
+    append_turn(&store, "r1", "make it v1").await;
+    agent_writes(data.path(), "r1", &file, "v1").await;
+
+    // Edit the message, undoing its file changes.
+    let edited = svc
+        .truncate(serde_json::json!({ "key": "main", "keep": 0, "files": "restore" }))
+        .await
+        .unwrap();
+    assert_eq!(edited["files"]["restored"], 1);
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), "original");
+
+    append_turn(&store, "r2", "make it v2").await;
+    agent_writes(data.path(), "r2", &file, "v2").await;
+
+    let back = svc
+        .switch_version(serde_json::json!({
+            "key": "main", "anchor": 0, "position": 1, "files": "restore"
+        }))
+        .await
+        .unwrap();
+    assert_eq!(back["files"]["missingSnapshot"], false);
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), "v1");
+
+    let forward = svc
+        .switch_version(serde_json::json!({
+            "key": "main", "anchor": 0, "position": 2, "files": "restore"
+        }))
+        .await
+        .unwrap();
+    assert_eq!(forward["files"]["missingSnapshot"], false);
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), "v2");
+
+    // Without `files`, a switch leaves them alone.
+    svc.switch_version(serde_json::json!({ "key": "main", "anchor": 0, "position": 1 }))
+        .await
+        .unwrap();
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), "v2");
+
+    assert!(
+        svc.truncate(serde_json::json!({ "key": "main", "keep": 0, "files": "both" }))
+            .await
+            .is_err()
+    );
+}

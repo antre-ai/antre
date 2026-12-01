@@ -1,4 +1,4 @@
-use super::*;
+use super::{code_states::FileMode, *};
 
 /// A user message a session can be rewound to, with the runs that followed
 /// it (their file checkpoints are what "restore files" undoes).
@@ -139,6 +139,9 @@ impl LiveSessionService {
         }
 
         self.store.clear(key).await.map_err(ServiceError::message)?;
+        if let Some(states) = &self.code_states {
+            states.forget(key).await;
+        }
 
         // Clean up sandbox resources for this session.
         if let Some(ref router) = self.sandbox_router
@@ -202,6 +205,18 @@ impl LiveSessionService {
             .get("keep")
             .and_then(|v| v.as_u64())
             .ok_or_else(|| "missing 'keep' parameter".to_string())? as usize;
+        let files = FileMode::from_params(&params)?;
+        let mut files_outcome = None;
+        if let Some(states) = &self.code_states {
+            let history = self.store.read(key).await.map_err(ServiceError::message)?;
+            let branch = history.get(keep..).unwrap_or_default();
+            // Saved even when the files stay, so switching back to the
+            // version cut off here brings its files back.
+            states.save(key, keep, branch).await;
+            if files == FileMode::Restore {
+                files_outcome = Some(states.undo(key, branch).await);
+            }
+        }
         let (kept, removed) = self
             .metadata
             .versions()
@@ -213,6 +228,7 @@ impl LiveSessionService {
             "key": key,
             "messageCount": kept,
             "removed": removed,
+            "files": files_outcome,
         }))
     }
 
@@ -246,6 +262,11 @@ impl LiveSessionService {
             .and_then(Value::as_u64)
             .and_then(|position| u32::try_from(position).ok())
             .ok_or_else(|| "missing 'position' parameter".to_string())?;
+        let files = FileMode::from_params(&params)?;
+        let before = match &self.code_states {
+            Some(_) => self.store.read(key).await.map_err(ServiceError::message)?,
+            None => Vec::new(),
+        };
         let count = self
             .metadata
             .versions()
@@ -255,7 +276,17 @@ impl LiveSessionService {
         self.metadata
             .touch(key, u32::try_from(count).unwrap_or(u32::MAX))
             .await;
-        Ok(serde_json::json!({ "key": key, "messageCount": count }))
+        let mut files_outcome = None;
+        if let Some(states) = &self.code_states {
+            let left = before.get(anchor..).unwrap_or_default();
+            states.save(key, anchor, left).await;
+            if files == FileMode::Restore {
+                let after = self.store.read(key).await.map_err(ServiceError::message)?;
+                let entered = after.get(anchor..).unwrap_or_default();
+                files_outcome = Some(states.switch_files(key, anchor, left, entered).await);
+            }
+        }
+        Ok(serde_json::json!({ "key": key, "messageCount": count, "files": files_outcome }))
     }
 
     pub(super) async fn fork_impl(&self, params: Value) -> ServiceResult {

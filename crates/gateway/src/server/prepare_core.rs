@@ -1350,7 +1350,8 @@ pub async fn prepare_gateway_core_with_profile(
                 .with_agent_persona_store(Arc::clone(&agent_persona_store))
                 .with_project_store(Arc::clone(&project_store))
                 .with_state_store(Arc::clone(&session_state_store))
-                .with_browser_service(Arc::clone(&services.browser));
+                .with_browser_service(Arc::clone(&services.browser))
+                .with_code_states(&antre_config::data_dir());
         #[cfg(feature = "voice")]
         {
             session_svc = session_svc

@@ -125,13 +125,21 @@ conversation while a task is still open.
 
 ## Edit an earlier message, regenerate
 
-Hover a message you sent and choose **Edit** (the pencil). The conversation
-goes back to before that message: the message and everything after it are
-set aside as an earlier version (see below), and its text returns to the composer so you can change it and send
-it. Sending continues the same session from there. The dialog can also undo
-the file changes the dropped turns made (from [checkpoints](checkpoints.md));
-it is ticked when there are any. Attachments of the edited message are not
-put back. Esc Esc with an empty composer lists your messages to pick one.
+Hover a message you sent and choose **Edit** (the pencil). The dialog asks
+what to go back to, like `/rewind` in Claude Code:
+
+- **Conversation and code** (the default when the agent changed files after
+  that message): the message and everything after it are set aside as an
+  earlier version (see below), the file changes made since are undone (from
+  [checkpoints](checkpoints.md)), and its text returns to the composer so you
+  can change it and send it.
+- **Conversation only**: the same, but the files stay as they are.
+- **Code only**: the file changes made since that message are undone and the
+  conversation stays as it is.
+
+Sending the edited text continues the same session from there. Attachments of
+the edited message are not put back. Esc Esc with an empty composer lists your
+messages to pick one.
 
 On a reply, **Retry → Regenerate** drops the last reply and asks the same
 question again. Both are refused while a reply is running.
@@ -150,16 +158,24 @@ conversation diverges.
 Only the version on screen is part of the session's history: it is what the
 agent reads next turn, what channels see and what a fork copies. To keep
 working on another version in its own session, switch to it first, then fork.
-Switching does not undo or redo file changes; use the edit dialog's
-checkpoint option for that. Versions are stored in `antre.db`
-(`session_versions`); clearing or deleting the session removes them, and
-compacting a conversation drops the versions it rewrote.
+Switching also puts back the files the agent had written in that version:
+before a version is set aside, every file the session's agent has changed is
+snapshotted under it, and switching back undoes the current version's changes
+and restores that snapshot. A version set aside before this existed, or whose
+snapshot was pruned with old checkpoints, has none: switching to it leaves the
+files alone and says so. Changes made outside the agent are not tracked.
+Versions are stored in `antre.db` (`session_versions`), their file snapshots
+under `data_dir()/checkpoints/code-states/`; clearing or deleting the session
+removes them, and compacting a conversation drops the versions it rewrote.
 
 RPC: `sessions.versions` `{ key }` returns
 `{ groups: [{ anchor, positions, active, userRankFromEnd }] }`, where
 `anchor` is the history index where the versions diverge.
-`sessions.switch_version` `{ key, anchor, position }` makes a version the
-history. `sessions.truncate` keeps what it removes as a version.
+`sessions.switch_version` `{ key, anchor, position, files? }` makes a version
+the history. `sessions.truncate` `{ key, keep, files? }` keeps what it removes
+as a version. With `files: "restore"` (default `"keep"`), truncate undoes the
+removed turns' file changes and switch_version swaps the files; both then
+return `files: { restored, paths, errors, missingSnapshot }`.
 
 ## Sending while a reply runs
 

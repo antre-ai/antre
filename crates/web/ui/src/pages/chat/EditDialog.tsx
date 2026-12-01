@@ -1,13 +1,13 @@
 // ── Edit dialog ─────────────────────────────────────────────
 //
 // Opened from a user message's Edit action (one turn) or with Esc Esc (pick
-// a turn first). Editing drops that message and what follows, can undo the
-// file changes of those turns, and puts the text back in the composer.
+// a turn first). It rewinds the conversation, the code the agent changed
+// since that message, or both.
 
 import { useEffect, useRef, useState } from "preact/hooks";
 import { t, useTranslation } from "../../i18n";
 import { showToast } from "../../ui";
-import { editFrom, editPickerOpen, editTarget, type RewindPoint, runIdsFrom } from "./rewind";
+import { editFrom, editPickerOpen, editTarget, type RewindMode, type RewindPoint, runIdsFrom } from "./rewind";
 
 function preview(text: string): string {
 	const line = text.trim().split("\n")[0] || t("chat:edit.attachment");
@@ -24,7 +24,7 @@ interface EditChoiceProps {
 function EditChoice({ sessionKey, point, points, onDone }: EditChoiceProps) {
 	const { t: chatT } = useTranslation("chat");
 	const hasFileChanges = runIdsFrom(point, points).length > 0;
-	const [restoreFiles, setRestoreFiles] = useState(hasFileChanges);
+	const [mode, setMode] = useState<RewindMode>(hasFileChanges ? "both" : "conversation");
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 	const confirmRef = useRef<HTMLButtonElement>(null);
@@ -33,30 +33,53 @@ function EditChoice({ sessionKey, point, points, onDone }: EditChoiceProps) {
 		setBusy(true);
 		setError(null);
 		try {
-			await editFrom(sessionKey, point, points, restoreFiles && hasFileChanges);
+			await editFrom(sessionKey, point, points, mode);
 			onDone();
 		} catch (err) {
 			setError(err instanceof Error ? err.message : chatT("edit.failed"));
 			setBusy(false);
 		}
 	};
+	const choices: { value: RewindMode; label: string; hint: string; needsFiles: boolean }[] = [
+		{ value: "both", label: chatT("edit.modeBoth"), hint: chatT("edit.modeBothHint"), needsFiles: true },
+		{
+			value: "conversation",
+			label: chatT("edit.modeConversation"),
+			hint: chatT("edit.modeConversationHint"),
+			needsFiles: false,
+		},
+		{ value: "code", label: chatT("edit.modeCode"), hint: chatT("edit.modeCodeHint"), needsFiles: true },
+	];
 	return (
 		<div className="flex flex-col gap-3">
 			<blockquote className="edit-quote m-0 text-sm border-l-2 border-line pl-2">{preview(point.text)}</blockquote>
-			<div className="text-xs text-ink-muted">{chatT("edit.explain")}</div>
-			<label className={`flex items-start gap-2 text-sm ${hasFileChanges ? "cursor-pointer" : "text-ink-muted"}`}>
-				<input
-					type="checkbox"
-					className="mt-0.5"
-					checked={restoreFiles && hasFileChanges}
-					disabled={busy || !hasFileChanges}
-					onChange={(e) => setRestoreFiles((e.target as HTMLInputElement).checked)}
-				/>
-				<span>
-					{chatT("edit.restoreFiles")}
-					{hasFileChanges ? null : <span className="block text-xs">{chatT("edit.noFiles")}</span>}
-				</span>
-			</label>
+			<fieldset className="flex flex-col gap-2 m-0 p-0 border-0">
+				<legend className="text-xs text-ink-muted mb-1">{chatT("edit.modeLabel")}</legend>
+				{choices.map((choice) => {
+					const disabled = busy || (choice.needsFiles && !hasFileChanges);
+					return (
+						<label
+							key={choice.value}
+							className={`flex items-start gap-2 text-sm ${disabled ? "text-ink-muted" : "cursor-pointer"}`}
+						>
+							<input
+								type="radio"
+								name="rewind-mode"
+								className="mt-0.5"
+								value={choice.value}
+								checked={mode === choice.value}
+								disabled={disabled}
+								onChange={() => setMode(choice.value)}
+							/>
+							<span>
+								{choice.label}
+								<span className="block text-xs text-ink-muted">{choice.hint}</span>
+							</span>
+						</label>
+					);
+				})}
+				{hasFileChanges ? null : <div className="text-xs text-ink-muted">{chatT("edit.noFiles")}</div>}
+			</fieldset>
 			{point.hasAttachments ? <div className="text-xs text-ink-muted">{chatT("edit.attachmentsNote")}</div> : null}
 			{error ? (
 				<div className="text-xs text-state-error" role="alert">
@@ -65,7 +88,7 @@ function EditChoice({ sessionKey, point, points, onDone }: EditChoiceProps) {
 			) : null}
 			<div className="flex justify-end">
 				<button ref={confirmRef} type="button" className="provider-btn" disabled={busy} onClick={() => void confirm()}>
-					{chatT("edit.confirm")}
+					{mode === "code" ? chatT("edit.confirmCode") : chatT("edit.confirm")}
 				</button>
 			</div>
 		</div>

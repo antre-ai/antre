@@ -3,13 +3,15 @@
 // An edit or a regeneration keeps the replaced branch of the conversation as
 // an earlier version (`sessions.truncate`). `sessions.versions` lists the
 // divergence points of the history; `sessions.switch_version` puts another
-// version, with everything after it, back in the history.
+// version, with everything after it, back in the history, and with
+// `files: "restore"` the files the agent had written in that version.
 
 import { effect, signal } from "@preact/signals";
 import { sendRpc } from "../../helpers";
 import { t } from "../../i18n";
 import { clearHistoryPaginationState, clearSessionHistoryCache, switchSession } from "../../sessions";
 import { sessionStore } from "../../stores/session-store";
+import { showToast } from "../../ui";
 import { waitForSessionReady } from "./rewind";
 import type { UserItem } from "./transcript/model";
 import { transcriptItems } from "./transcript/store";
@@ -47,8 +49,15 @@ export function groupForUserItem(item: UserItem, groups: VersionGroup[]): Versio
 
 export async function switchVersion(sessionKey: string, anchor: number, position: number): Promise<void> {
 	if (sessionStore.getByKey(sessionKey)?.replying.value === true) throw new Error(t("chat:versions.stopFirst"));
-	const res = await sendRpc("sessions.switch_version", { key: sessionKey, anchor, position });
+	const res = await sendRpc<{ files?: { restored: number; errors: string[]; missingSnapshot: boolean } | null }>(
+		"sessions.switch_version",
+		{ key: sessionKey, anchor, position, files: "restore" },
+	);
 	if (!res?.ok) throw new Error(res?.error?.message || t("chat:versions.failed"));
+	const files = res.payload?.files;
+	if (files?.errors.length) showToast(t("chat:versions.filesErrors", { count: files.errors.length }), "error");
+	else if (files?.missingSnapshot) showToast(t("chat:versions.noSavedFiles"), "info");
+	else if (files?.restored) showToast(t("chat:versions.filesRestored", { count: files.restored }), "success");
 	clearSessionHistoryCache(sessionKey);
 	clearHistoryPaginationState(sessionKey);
 	switchSession(sessionKey);

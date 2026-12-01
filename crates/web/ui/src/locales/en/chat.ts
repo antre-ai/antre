@@ -376,9 +376,6 @@ export default {
 		pickTitle: "Edit an earlier message",
 		close: "Close",
 		buttonTitle: "Go back to this message and edit it",
-		explain:
-			"The conversation goes back to before this message. Its text returns to the message box, so you can change it and send it. The current version stays available with the arrows under the message.",
-		restoreFiles: "Also undo the file changes made after this message",
 		noFiles: "No file changes after this message",
 		attachmentsNote: "Its attachments are not put back.",
 		attachmentsDropped: "The message's attachments were not put back",
@@ -399,6 +396,18 @@ export default {
 		replyRunning: "A reply is still running",
 		nothingToRegenerate: "Nothing to regenerate yet",
 		regenerateAttachments: "This message has attachments; edit it to send it again instead",
+		modeLabel: "What to go back to",
+		modeBoth: "Conversation and code",
+		modeBothHint:
+			"The conversation returns to before this message and the file changes made since are undone. The text goes back in the message box; the current version stays available with the arrows under the message.",
+		modeConversation: "Conversation only",
+		modeConversationHint:
+			"The conversation returns to before this message; the files stay as they are. The current version stays available with the arrows under the message.",
+		modeCode: "Code only",
+		modeCodeHint: "The file changes made since this message are undone; the conversation stays as it is.",
+		confirmCode: "Undo the file changes",
+		codeDone_one: "Undid {{count}} file checkpoint",
+		codeDone_other: "Undid {{count}} file checkpoints",
 	},
 	versions: {
 		label: "Versions of this message",
@@ -407,6 +416,11 @@ export default {
 		count: "{{current}}/{{total}}",
 		stopFirst: "Stop the running reply before switching versions",
 		failed: "Could not switch to this version",
+		filesRestored_one: "Switched version and put back {{count}} file",
+		filesRestored_other: "Switched version and put back {{count}} files",
+		noSavedFiles: "This version has no saved files, so the files were left as they are",
+		filesErrors_one: "{{count}} file could not be put back",
+		filesErrors_other: "{{count}} files could not be put back",
 	},
 	tools: {
 		running: "running…",

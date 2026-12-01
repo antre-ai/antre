@@ -75,6 +75,7 @@ pub struct LiveSessionService {
     pub(super) browser_service: Option<Arc<dyn crate::services::BrowserService>>,
     #[cfg(feature = "fs-tools")]
     pub(super) fs_state: Option<FsState>,
+    pub(super) code_states: Option<Arc<code_states::CodeStates>>,
 }
 
 impl LiveSessionService {
@@ -95,7 +96,14 @@ impl LiveSessionService {
             browser_service: None,
             #[cfg(feature = "fs-tools")]
             fs_state: None,
+            code_states: None,
         }
+    }
+
+    /// Save and restore the agent's file changes with message versions.
+    pub fn with_code_states(mut self, data_dir: &std::path::Path) -> Self {
+        self.code_states = Some(Arc::new(code_states::CodeStates::new(data_dir)));
+        self
     }
 
     pub fn with_sandbox_router(mut self, router: Arc<SandboxRouter>) -> Self {
@@ -759,6 +767,9 @@ impl SessionService for LiveSessionService {
             .clear(key)
             .await
             .map_err(ServiceError::message)?;
+        if let Some(states) = &self.code_states {
+            states.forget(key).await;
+        }
         self.metadata.touch(key, 0).await;
         self.metadata.set_preview(key, None).await;
 

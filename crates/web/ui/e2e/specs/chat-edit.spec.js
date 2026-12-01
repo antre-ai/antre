@@ -95,12 +95,11 @@ test.describe("Edit an earlier message, regenerate", () => {
 		});
 		const dialog = await openEdit(page, "second question");
 		await expect(dialog.locator(".edit-quote")).toHaveText("second question");
-		const restore = dialog.getByRole("checkbox", { name: "Also undo the file changes made after this message" });
-		await expect(restore).toBeChecked();
-		await restore.uncheck();
+		await expect(dialog.getByRole("radio", { name: /^Conversation and code/ })).toBeChecked();
+		await dialog.getByRole("radio", { name: /^Conversation only/ }).check();
 		await dialog.getByRole("button", { name: "Edit message", exact: true }).click();
 		await expect(dialog).toHaveCount(0);
-		expect(await rpcCalls(page, "sessions.truncate")).toEqual([{ key: "main", keep: 2 }]);
+		expect(await rpcCalls(page, "sessions.truncate")).toEqual([{ key: "main", keep: 2, files: "keep" }]);
 		expect(await rpcCalls(page, "checkpoints.restore")).toEqual([]);
 		expect(await rpcCalls(page, "sessions.fork")).toEqual([]);
 		await expect(page.locator("#chatInput")).toHaveValue("second question");
@@ -114,19 +113,41 @@ test.describe("Edit an earlier message, regenerate", () => {
 		await loadHistory(page);
 		await mockRpcs(page, {
 			"sessions.rewind_points": { points: POINTS },
-			"checkpoints.restore": { restored: 3, paths: ["/repo/a.rs"], errors: [] },
-			"sessions.truncate": { messageCount: 0, removed: 4 },
+			"sessions.truncate": {
+				messageCount: 0,
+				removed: 4,
+				files: { restored: 3, paths: ["/repo/a.rs"], errors: [], missingSnapshot: false },
+			},
 			"sessions.switch": switchPayload("main", []),
 		});
 		const dialog = await openEdit(page, "first question");
 		await dialog.getByRole("button", { name: "Edit message", exact: true }).click();
 		await expect(dialog).toHaveCount(0);
-		expect(await rpcCalls(page, "checkpoints.restore")).toEqual([{ sessionKey: "main", runIds: ["r1", "r2"] }]);
-		expect(await rpcCalls(page, "sessions.truncate")).toEqual([{ key: "main", keep: 0 }]);
+		expect(await rpcCalls(page, "checkpoints.restore")).toEqual([]);
+		expect(await rpcCalls(page, "sessions.truncate")).toEqual([{ key: "main", keep: 0, files: "restore" }]);
 		await expect(
 			page.getByText("Went back to the message and undid 3 file checkpoints", { exact: true }),
 		).toBeVisible();
 		await expect(page.locator("#chatInput")).toHaveValue("first question");
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("code only undoes the file changes and keeps the conversation", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await loadHistory(page);
+		await mockRpcs(page, {
+			"sessions.rewind_points": { points: POINTS },
+			"checkpoints.restore": { restored: 2, paths: ["/repo/a.rs"], errors: [] },
+		});
+		const dialog = await openEdit(page, "first question");
+		await dialog.getByRole("radio", { name: /^Code only/ }).check();
+		await dialog.getByRole("button", { name: "Undo the file changes", exact: true }).click();
+		await expect(dialog).toHaveCount(0);
+		expect(await rpcCalls(page, "checkpoints.restore")).toEqual([{ sessionKey: "main", runIds: ["r1", "r2"] }]);
+		expect(await rpcCalls(page, "sessions.truncate")).toEqual([]);
+		await expect(page.getByText("Undid 2 file checkpoints", { exact: true })).toBeVisible();
+		await expect(page.locator("#messages .msg.user")).toHaveCount(2);
+		await expect(page.locator("#chatInput")).toHaveValue("");
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -140,7 +161,7 @@ test.describe("Edit an earlier message, regenerate", () => {
 			"chat.send": { runId: "run-edit" },
 		});
 		const dialog = await openEdit(page, "second question");
-		await dialog.getByRole("checkbox").uncheck();
+		await dialog.getByRole("radio", { name: /^Conversation only/ }).check();
 		await dialog.getByRole("button", { name: "Edit message", exact: true }).click();
 		await expect(page.locator("#chatInput")).toHaveValue("second question");
 		await page.locator("#chatInput").fill("second question, rephrased");
@@ -166,8 +187,9 @@ test.describe("Edit an earlier message, regenerate", () => {
 			},
 		});
 		const dialog = await openEdit(page, "second question");
-		await expect(dialog.getByRole("checkbox")).toBeDisabled();
-		await expect(dialog.getByRole("checkbox")).not.toBeChecked();
+		await expect(dialog.getByRole("radio", { name: /^Conversation only/ })).toBeChecked();
+		await expect(dialog.getByRole("radio", { name: /^Conversation and code/ })).toBeDisabled();
+		await expect(dialog.getByRole("radio", { name: /^Code only/ })).toBeDisabled();
 		await expect(dialog.getByText("No file changes after this message", { exact: true })).toBeVisible();
 		await expect(dialog.getByText("Its attachments are not put back.", { exact: true })).toBeVisible();
 		await dialog.getByRole("button", { name: "Close", exact: true }).click();
@@ -204,7 +226,7 @@ test.describe("Edit an earlier message, regenerate", () => {
 		await last.locator('.msg-action-btn[title="Retry"]').click();
 		await page.getByRole("button", { name: "Regenerate", exact: true }).click();
 		await expect.poll(() => rpcCalls(page, "chat.send")).toHaveLength(1);
-		expect(await rpcCalls(page, "sessions.truncate")).toEqual([{ key: "main", keep: 2 }]);
+		expect(await rpcCalls(page, "sessions.truncate")).toEqual([{ key: "main", keep: 2, files: "keep" }]);
 		const [send] = await rpcCalls(page, "chat.send");
 		expect(send.text).toBe("second question");
 		await expect(page.locator("#messages .msg.user")).toHaveCount(2);
@@ -242,7 +264,7 @@ test.describe("Edit an earlier message, regenerate", () => {
 		await mockRpcs(page, { "sessions.rewind_points": { points: POINTS } });
 		const dialog = await openEdit(page, "second question");
 		await expect(dialog.getByRole("button", { name: "Edit message", exact: true })).toBeInViewport();
-		await expect(dialog.getByRole("checkbox")).toBeInViewport();
+		await expect(dialog.getByRole("radio", { name: /^Code only/ })).toBeInViewport();
 		expect(pageErrors).toEqual([]);
 	});
 });

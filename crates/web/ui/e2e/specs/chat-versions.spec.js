@@ -102,13 +102,20 @@ test.describe("Versions of an edited message", () => {
 		await expect(switcherOf(page, "first question")).toHaveCount(0);
 
 		await mockRpcs(page, {
-			"sessions.switch_version": { key: "main", messageCount: ORIGINAL.length },
+			"sessions.switch_version": {
+				key: "main",
+				messageCount: ORIGINAL.length,
+				files: { restored: 2, paths: ["/repo/a.rs"], errors: [], missingSnapshot: false },
+			},
 			"sessions.switch": switchPayload(ORIGINAL),
 			"sessions.versions": versions(1),
 		});
 		await switcher.getByRole("button", { name: "Previous version", exact: true }).click();
 
-		expect(await rpcCalls(page, "sessions.switch_version")).toEqual([{ key: "main", anchor: 2, position: 1 }]);
+		expect(await rpcCalls(page, "sessions.switch_version")).toEqual([
+			{ key: "main", anchor: 2, position: 1, files: "restore" },
+		]);
+		await expect(page.getByText("Switched version and put back 2 files", { exact: true })).toBeVisible();
 		await expect(page.getByText("original answer", { exact: true })).toBeVisible();
 		await expect(page.getByText("follow-up answer", { exact: true })).toBeVisible();
 		await expect(page.getByText("answer to the edit", { exact: true })).toHaveCount(0);
