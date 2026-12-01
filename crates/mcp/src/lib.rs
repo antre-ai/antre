@@ -23,6 +23,7 @@ pub mod incoming;
 pub mod legacy_sse_transport;
 pub mod manager;
 mod manager_features;
+mod manager_managed;
 pub mod protocol;
 pub mod registry;
 pub mod remote;

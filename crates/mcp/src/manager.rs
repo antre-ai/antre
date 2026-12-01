@@ -63,6 +63,9 @@ pub struct ServerStatus {
     /// Tools approved with "always allow".
     pub always_allow: Vec<String>,
     pub sampling_enabled: bool,
+    /// Started by the host (a plugin mod), not configured in the registry.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub managed: bool,
 }
 
 /// Mutable state behind the single `RwLock` on [`McpManager`].
@@ -70,6 +73,8 @@ pub(crate) struct McpManagerInner {
     pub(crate) clients: HashMap<String, Arc<ClientSlot>>,
     pub(crate) tools: HashMap<String, Vec<McpToolDef>>,
     pub(crate) registry: McpRegistry,
+    /// Servers the host runs without writing them to the registry file.
+    pub(crate) managed: HashMap<String, McpServerConfig>,
     /// OAuth auth providers for SSE servers, keyed by server name.
     auth_providers: HashMap<String, SharedAuthProvider>,
     env_overrides: HashMap<String, String>,
@@ -119,6 +124,7 @@ impl McpManager {
                 clients: HashMap::new(),
                 tools: HashMap::new(),
                 registry,
+                managed: HashMap::new(),
                 auth_providers: HashMap::new(),
                 env_overrides,
             }),
@@ -644,6 +650,7 @@ impl McpManager {
             inner
                 .registry
                 .get(name)
+                .or_else(|| inner.managed.get(name))
                 .cloned()
                 .with_context(|| format!("MCP server '{name}' not found in registry"))?
         };
@@ -732,7 +739,7 @@ impl McpManager {
         let inner = self.inner.read().await;
 
         let mut statuses = Vec::new();
-        for (name, config) in &inner.registry.servers {
+        for (name, config) in inner.registry.servers.iter().chain(&inner.managed) {
             let client = if let Some(slot) = inner.clients.get(name) {
                 slot.current().await
             } else {
@@ -780,6 +787,7 @@ impl McpManager {
                 trust: config.trust,
                 always_allow: config.always_allow.clone(),
                 sampling_enabled: config.policy().sampling_allowed(),
+                managed: inner.managed.contains_key(name),
             });
         }
         statuses
@@ -797,7 +805,7 @@ impl McpManager {
 
         for (name, slot) in &inner.clients {
             if let Some(tool_defs) = inner.tools.get(name) {
-                let config = inner.registry.get(name);
+                let config = inner.registry.get(name).or_else(|| inner.managed.get(name));
                 let trust = config.map(|config| config.trust).unwrap_or_default();
                 let always_allow =
                     self.refresh_always_allow(name, config.map_or(&[], |c| &c.always_allow));
