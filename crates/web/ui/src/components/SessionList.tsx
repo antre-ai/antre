@@ -251,6 +251,8 @@ interface SessionItemProps {
 	/** Number of sessions nested under this one, at any depth. */
 	descendantCount: number;
 	expanded: boolean;
+	/** Shown only because a session under it matches the filters. */
+	context?: boolean;
 }
 
 function SessionRenameInput({ session }: { session: Session }): VNode {
@@ -293,6 +295,7 @@ function SessionItem({
 	refreshing,
 	descendantCount,
 	expanded,
+	context = false,
 }: SessionItemProps): VNode {
 	const { t: chatT } = useTranslation("chat");
 	const { t: agentsT } = useTranslation("agents");
@@ -313,6 +316,7 @@ function SessionItem({
 	if (unread) className += " unread";
 	if (replying) className += " replying";
 	if (refreshing) className += " loading";
+	if (context) className += " filtered-context";
 
 	const style = isBranch ? { paddingLeft: `${12 + depth * 16}px` } : {};
 
@@ -520,6 +524,29 @@ function OrganizedRoots({ roots, pinned, nowMs, renderTree }: OrganizedRootsProp
 	);
 }
 
+/**
+ * A session whose parent is filtered out still shows under it: the parent
+ * comes back (appended to `shown`) as a dimmed context row, open on its
+ * children. Returns the keys added that way.
+ */
+function addFilteredOutParents(shown: Session[], all: Session[], hidden: Set<string>): Set<string> {
+	const contextKeys = new Set<string>();
+	const shownKeys = new Set(shown.map((s) => s.key));
+	const byKey = new Map(all.filter((s) => !hidden.has(s.key)).map((s) => [s.key, s]));
+	for (const session of [...shown]) {
+		let parentKey = session.parentSessionKey;
+		while (parentKey && !shownKeys.has(parentKey)) {
+			const parent = byKey.get(parentKey);
+			if (!parent) break;
+			shownKeys.add(parentKey);
+			contextKeys.add(parentKey);
+			shown.push(parent);
+			parentKey = parent.parentSessionKey;
+		}
+	}
+	return contextKeys;
+}
+
 // ── SessionList component ──────────────────���────────────────
 export function SessionList(): VNode {
 	const allSessions = sessionStore.sessions.value;
@@ -580,6 +607,8 @@ export function SessionList(): VNode {
 		filtered = filtered.filter((s) => (s.key || "").startsWith("cron:") && (showArchived || !s.archived));
 	}
 
+	const contextKeys = addFilteredOutParents(filtered, allSessions, pendingDelete);
+
 	// Build parent→children map for tree rendering
 	const childrenMap: Record<string, Session[]> = {};
 	const keyMap: KeyMap = {};
@@ -619,7 +648,7 @@ export function SessionList(): VNode {
 	function renderTree(session: Session, depth: number): VNode {
 		const children = childrenMap[session.key] || [];
 		const descendantCount = countDescendants(session.key, new Set([session.key]));
-		const expanded = expandedKeys.has(session.key) || activeAncestors.has(session.key);
+		const expanded = expandedKeys.has(session.key) || activeAncestors.has(session.key) || contextKeys.has(session.key);
 		return (
 			<>
 				<SessionItem
@@ -632,6 +661,7 @@ export function SessionList(): VNode {
 					refreshing={session.key === refreshingKey}
 					descendantCount={descendantCount}
 					expanded={expanded}
+					context={contextKeys.has(session.key)}
 				/>
 				{expanded && children.map((child) => renderTree(child, depth + 1))}
 			</>

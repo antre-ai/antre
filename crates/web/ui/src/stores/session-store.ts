@@ -135,8 +135,11 @@ export class Session {
 		this.sandbox_enabled = serverData.sandbox_enabled;
 		this.sandbox_image = serverData.sandbox_image || null;
 		this.channelBinding = serverData.channelBinding || null;
-		this.parentSessionKey = serverData.parentSessionKey || "";
-		this.forkPoint = serverData.forkPoint == null ? null : serverData.forkPoint;
+		// Partial entries (switch results, events) leave the parent out: keep it.
+		if ("parentSessionKey" in serverData) {
+			this.parentSessionKey = serverData.parentSessionKey || "";
+			this.forkPoint = serverData.forkPoint == null ? null : serverData.forkPoint;
+		}
 		this.agent_id = serverData.agent_id || "main";
 		this.mode_id = serverData.mode_id || "";
 		this.node_id = serverData.node_id || null;

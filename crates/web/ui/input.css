@@ -1846,6 +1846,9 @@
   .session-item:hover {
     background: var(--raised-2);
   }
+  .session-item.filtered-context {
+    opacity: 0.55;
+  }
   .session-item.active {
     background: var(--raised);
     box-shadow: inset 0 0 0 1px var(--line);

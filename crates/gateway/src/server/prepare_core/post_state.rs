@@ -976,6 +976,8 @@ pub(super) async fn complete_startup(
                             "updatedAt": entry.updated_at,
                             "messageCount": entry.message_count,
                             "projectId": entry.project_id,
+                            "parentSessionKey": entry.parent_session_key,
+                            "forkPoint": entry.fork_point,
                             "agent_id": entry.agent_id,
                             "agentId": entry.agent_id,
                             "version": entry.version,

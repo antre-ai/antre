@@ -130,6 +130,15 @@ impl AgentTool for SessionsCreateTool {
             inherit_agent_from,
         };
         let result = (self.create_fn)(req).await?;
+        // A session the agent creates hangs under the session that created
+        // it in the session list.
+        if created
+            && let Some(parent) = str_param(&params, "_session_key").filter(|parent| *parent != key)
+        {
+            self.metadata
+                .set_parent(&key, Some(parent.to_string()), None)
+                .await;
+        }
 
         Ok(serde_json::json!({
             "key": key,
@@ -240,6 +249,45 @@ mod tests {
         assert!(key.starts_with("session:"));
         assert_eq!(result["created"], true);
         assert!(called.load(Ordering::SeqCst));
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn a_created_session_hangs_under_the_session_that_created_it() -> TestResult<()> {
+        let metadata = Arc::new(SqliteSessionMetadata::new(test_pool().await?));
+        metadata.upsert("main", None).await?;
+        metadata.upsert("session:old", None).await?;
+        let metadata_for_create = Arc::clone(&metadata);
+        let create_fn: CreateSessionFn = Arc::new(move |req| {
+            let metadata = Arc::clone(&metadata_for_create);
+            Box::pin(async move {
+                metadata
+                    .upsert(&req.key, None)
+                    .await
+                    .map_err(|e| Error::message(e.to_string()))?;
+                Ok(serde_json::json!({ "entry": { "key": req.key } }))
+            })
+        });
+        let tool = SessionsCreateTool::new(Arc::clone(&metadata), create_fn);
+
+        tool.execute(serde_json::json!({ "key": "session:new", "_session_key": "main" }))
+            .await?;
+        let created = metadata
+            .get("session:new")
+            .await
+            .ok_or_else(|| std::io::Error::other("session:new missing"))?;
+        assert_eq!(created.parent_session_key.as_deref(), Some("main"));
+
+        tool.execute(serde_json::json!({ "key": "session:old", "_session_key": "main" }))
+            .await?;
+        let existing = metadata
+            .get("session:old")
+            .await
+            .ok_or_else(|| std::io::Error::other("session:old missing"))?;
+        assert_eq!(
+            existing.parent_session_key, None,
+            "an existing session keeps its place"
+        );
         Ok(())
     }
 
