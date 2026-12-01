@@ -133,6 +133,7 @@ export default {
 		pin: "Épingler",
 		unpin: "Désépingler",
 		moveToProject: "Déplacer vers un projet…",
+		openInPane: "Ouvrir à côté de cette discussion",
 		moveToProjectTitle: "Déplacer vers un projet",
 		noProject: "Aucun projet",
 		share: "Partager…",

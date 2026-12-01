@@ -2,8 +2,9 @@
 
 import { type MenuItem, type MenuSpec, openContextMenu } from "../components/ContextMenu";
 import { t } from "../i18n";
+import { openSessionInPane } from "../pages/chat/panes/session/session-panes";
 import { projectStore } from "../stores/project-store";
-import type { Session } from "../stores/session-store";
+import { activeSessionKey, type Session } from "../stores/session-store";
 import {
 	canRenameSession,
 	deleteSessionWithUndo,
@@ -67,6 +68,13 @@ export function sessionMenu(session: Session): MenuSpec {
 					const rect = row?.getBoundingClientRect();
 					projectMenu(session, { x: rect ? rect.right : 80, y: rect ? rect.top : 80 });
 				},
+			},
+			{
+				id: "open-in-pane",
+				label: t("sessions:menu.openInPane"),
+				icon: "icon-chat",
+				disabled: session.key === activeSessionKey.value || document.body.classList.contains("is-embedded"),
+				onSelect: () => openSessionInPane(session.key, sessionDisplayName(session)),
 			},
 			{
 				id: "fork",

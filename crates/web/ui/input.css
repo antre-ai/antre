@@ -4239,6 +4239,40 @@
   max-width: calc(100% - 320px);
   z-index: 1;
 }
+body.is-embedded #sessionsPanel,
+body.is-embedded .app-topbar,
+body.is-embedded .branch-banner,
+body.is-embedded #panesToggleMount,
+body.is-embedded #sideDockMount {
+  display: none !important;
+}
+.session-pane-frame {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  border: 0;
+  background: var(--ground);
+}
+.side-questions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  overflow-y: auto;
+}
+.side-question {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.side-question-pending,
+.side-questions-empty {
+  color: var(--ink-muted);
+  font-size: 13px;
+}
+.side-questions-empty {
+  padding: var(--space-4);
+}
 .side-dock-handle {
   position: absolute;
   top: 0;

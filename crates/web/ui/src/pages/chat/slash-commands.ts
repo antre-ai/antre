@@ -8,6 +8,8 @@ import { type ContextData, renderContextCard } from "./context-card";
 import { customCommands, refreshCustomCommands } from "./custom-commands";
 import { runGoalCommand } from "./goal";
 import { runLoopCommand } from "./loop";
+import { askSideQuestion, SIDE_QUESTIONS_PANE } from "./panes/session/side-questions";
+import { openPane } from "./panes/store";
 import { runEffortCommand, runModelCommand, runUsageCommand } from "./slash-model";
 import { removeNode } from "./transcript/actions";
 
@@ -605,14 +607,8 @@ const slashHandlers: Record<SlashCommandName, SlashHandler> = {
 			chatAddMsg("error", "Usage: /btw <question>");
 			return;
 		}
-		const placeholder = chatAddMsg("system", "Thinking\u2026");
-		sendRpc("chat.send_sync", { text: args, _ephemeral: true, _tool_policy: { deny: ["*"] } }).then((res) => {
-			removeNode(placeholder);
-			if (res.ok && res.payload) {
-				const text = typeof res.payload === "string" ? res.payload : (res.payload as UnknownRecord).text;
-				chatAddMsg("system", String(text || "(no response)"), true);
-			} else chatAddMsg("error", res.error?.message || "/btw failed");
-		});
+		openPane(SIDE_QUESTIONS_PANE);
+		void askSideQuestion(args.trim());
 	},
 
 	fast: (args) => {

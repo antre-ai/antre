@@ -17,6 +17,8 @@ import { revealRequest } from "./files/api";
 import { FilesPane } from "./files/FilesPane";
 import { GitHeader } from "./git/GitHeader";
 import { PanesToggle, SideDock } from "./SideDock";
+import { trackSessionPanes } from "./session/session-panes";
+import { SIDE_QUESTIONS_PANE, SideQuestionsPane } from "./session/side-questions";
 import { closeDock, dockOpen, dockState, followSession, openPane, togglePane } from "./store";
 import { TerminalPane } from "./terminal/TerminalPane";
 
@@ -58,6 +60,14 @@ function registerCorePanes(): void {
 			order: 30,
 			shortcutDigit: "3",
 			render: (context) => <ChangesPane {...context} />,
+		}),
+		registerPane({
+			id: SIDE_QUESTIONS_PANE,
+			title: () => t("panes:sideQuestions"),
+			icon: "an-i-chat",
+			menuIcon: "icon-chat-bubble",
+			order: 50,
+			render: () => <SideQuestionsPane />,
 		}),
 		registerPane({
 			id: BROWSER_PANE,
@@ -145,6 +155,7 @@ export function mountPanes(): void {
 	const git = S.$("gitStatusMount");
 	if (git) render(<GitHeader />, git);
 	disposers.push(effect(() => followSession(activeSessionKey.value)));
+	disposers.push(trackSessionPanes());
 	// The design preview and the dock share the space to the right of the chat.
 	disposers.push(
 		effect(() => {

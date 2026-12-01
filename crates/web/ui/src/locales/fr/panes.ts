@@ -6,6 +6,13 @@ export default {
 	files: "Fichiers",
 	changes: "Changements",
 	browser: "Navigateur",
+	sideQuestions: "Questions annexes",
+	btw: {
+		hint: "Posez une question rapide avec /btw : elle tourne sans outils et reste hors de la conversation.",
+		thinking: "Réflexion…",
+		empty: "(pas de réponse)",
+		failed: "Échec de /btw",
+	},
 	dockLabel: "Volets à côté du chat",
 	dockTabs: "Volets ouverts",
 	addPane: "Ouvrir un volet",

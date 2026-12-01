@@ -6,6 +6,13 @@ export default {
 	files: "Files",
 	changes: "Changes",
 	browser: "Browser",
+	sideQuestions: "Side questions",
+	btw: {
+		hint: "Ask a quick question with /btw: it runs without tools and stays out of the conversation.",
+		thinking: "Thinking…",
+		empty: "(no response)",
+		failed: "/btw failed",
+	},
 	dockLabel: "Panes next to the chat",
 	dockTabs: "Open panes",
 	addPane: "Open a pane",

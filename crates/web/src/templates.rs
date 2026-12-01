@@ -1033,6 +1033,8 @@ pub(crate) async fn render_spa_template(
 
     let frame_src = canvas_frame_src(gateway);
     let canvas_connect = canvas_connect_sources(gateway);
+    // `frame-ancestors 'self'`: the side dock shows another session by
+    // framing the app itself; other origins still cannot frame it.
     let csp = format!(
         "default-src 'self'; \
          script-src 'self' 'nonce-{nonce}' 'wasm-unsafe-eval'; \
@@ -1042,7 +1044,7 @@ pub(crate) async fn render_spa_template(
          font-src 'self'; \
          connect-src 'self' ws: wss:{canvas_connect}; \
          {frame_src}\
-         frame-ancestors 'none'; \
+         frame-ancestors 'self'; \
          form-action 'self'; \
          base-uri 'self'; \
          object-src 'none'",

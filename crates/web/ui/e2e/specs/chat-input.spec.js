@@ -744,7 +744,10 @@ test.describe("Chat input and slash commands", () => {
 		await chatInput.fill("/btw what changed?");
 		await chatInput.press("Enter");
 
-		await expect(page.locator("#messages")).toContainText("btw answer");
+		const sideQuestions = page.locator(".side-questions");
+		await expect(sideQuestions.locator(".side-question-ask")).toHaveText("what changed?");
+		await expect(sideQuestions).toContainText("btw answer");
+		await expect(page.locator("#messages")).not.toContainText("btw answer");
 		const payloads = await getBtwPayloads(page);
 		expect(payloads).toHaveLength(1);
 		expect(payloads[0]).toMatchObject({

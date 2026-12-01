@@ -311,6 +311,8 @@ if (settingsBtn) {
 		navigate(routes.profile as string);
 	});
 }
+// A session shown inside another one's side dock: the chat alone.
+if (new URLSearchParams(location.search).has("embed")) document.body.classList.add("is-embedded");
 initAppShell();
 installCodeCopyHandler();
 mountContextMenuHost();

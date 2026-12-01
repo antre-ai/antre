@@ -131,6 +131,7 @@ export default {
 		pin: "Pin",
 		unpin: "Unpin",
 		moveToProject: "Move to project…",
+		openInPane: "Open beside this chat",
 		moveToProjectTitle: "Move to project",
 		noProject: "No project",
 		share: "Share…",
