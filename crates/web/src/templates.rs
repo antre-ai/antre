@@ -218,8 +218,20 @@ async fn build_recent_sessions_snapshot(gw: &GatewayState, limit: usize) -> Vec<
         return Vec::new();
     };
 
+    // Whole trees only, so the first render nests children under their parent.
+    let trees = crate::session_tree::group_by_tree(
+        metadata.list().await,
+        |entry| entry.key.as_str(),
+        |entry| entry.parent_session_key.as_deref(),
+    );
+    let mut taken = 0;
+    let entries = trees.into_iter().take_while(|tree| {
+        let keep = taken < limit;
+        taken += tree.len();
+        keep
+    });
     let mut recent = Vec::new();
-    for entry in metadata.list().await.into_iter().take(limit) {
+    for entry in entries.flatten() {
         let active_channel = if let Some(ref binding_json) = entry.channel_binding {
             if let Ok(target) =
                 serde_json::from_str::<antre_channels::ChannelReplyTarget>(binding_json)

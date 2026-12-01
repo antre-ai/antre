@@ -176,25 +176,22 @@ pub async fn api_sessions_handler(
                 .as_array()
                 .cloned()
                 .unwrap_or_else(Vec::<serde_json::Value>::new);
-            let limit = clamp_session_list_limit(query.limit);
-            let start = query
-                .cursor
-                .and_then(|idx| usize::try_from(idx).ok())
-                .unwrap_or(0)
-                .min(sessions.len());
-            let end = start.saturating_add(limit).min(sessions.len());
-            let page = sessions[start..end].to_vec();
-            let next_cursor = if end < sessions.len() {
-                u64::try_from(end).ok()
-            } else {
-                None
-            };
+            let total = sessions.len();
+            let (page, next_cursor) = crate::session_tree::page_of_trees(
+                sessions,
+                query
+                    .cursor
+                    .and_then(|idx| usize::try_from(idx).ok())
+                    .unwrap_or(0),
+                clamp_session_list_limit(query.limit),
+            );
+            let next_cursor = next_cursor.and_then(|end| u64::try_from(end).ok());
 
             Json(serde_json::json!({
                 "sessions": page,
                 "nextCursor": next_cursor,
                 "hasMore": next_cursor.is_some(),
-                "total": sessions.len(),
+                "total": total,
             }))
             .into_response()
         },

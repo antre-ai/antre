@@ -16,6 +16,7 @@ mod image_input;
 mod mods_api;
 pub mod oauth;
 mod sandbox_backends;
+mod session_tree;
 pub mod share;
 pub mod share_render;
 pub mod spa;
