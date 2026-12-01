@@ -144,6 +144,7 @@ finds it met or blocked, you stop it, or the turn budget runs out.
 
 ```
 /goal make the e2e suite green done when: every spec passes --turns 10
+/goal --check "cargo test -p antre-sessions" fix the goal store tests
 /goal pause
 /goal resume
 ```

@@ -88,7 +88,7 @@ export const slashCommands: SlashCommand[] = [
 	{
 		name: "goal",
 		description: "Keep working toward a goal across turns (/goal pause|resume|stop)",
-		args: "<objective> [done when: …] [--turns N]",
+		args: '[--check "cmd"] <objective> [done when: …] [--turns N]',
 	},
 	{ name: "insights", description: "Show usage analytics (tokens, providers)", args: "[days]" },
 	{ name: "mode", description: "Switch session mode (/mode none to clear)", args: "[N|id|none]" },

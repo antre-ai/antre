@@ -15,11 +15,12 @@ happens next:
 ## Setting a goal
 
 ```
-/goal <objective> [done when: <criteria>] [--turns N]
+/goal [--check "<command>"] <objective> [done when: <criteria>] [--turns N]
 ```
 
 ```
 /goal make the e2e suite green done when: every spec passes --turns 10
+/goal --check "cargo test -p antre-sessions" fix the goal store tests
 ```
 
 - The text before `done when:` (or `until:`) is the objective; the text after
@@ -27,6 +28,9 @@ happens next:
   them it judges the objective itself.
 - `--turns N` (or `-n N`) sets the turn budget. Without it the budget is
   `goals.default_max_turns`, and it is never above `goals.max_turns_limit`.
+- `--check "<command>"` declares a validation command, run before each
+  check (see [Validation command](#validation-command)). Quote it when it
+  has spaces; single or double quotes both work.
 - The first turn starts right away. A new goal replaces the session's
   previous one.
 
@@ -69,6 +73,29 @@ counts as `continue`, so the turn budget always bounds a goal.
 The model is `goals.check_model` when set, else the catalog's utility model for
 the session's provider, else the session's own model.
 
+## Validation command
+
+A goal can carry a command that proves it, such as a test suite. When it is
+set, the command runs after each turn, before the check:
+
+- It runs like the agent's own `exec` tool calls: in the session's sandbox
+  when the session is sandboxed, and under the session's
+  [permission mode](permission-modes.md). In `default` mode, or when the
+  command matches a dangerous pattern, you are asked to approve it.
+- It stops after `goals.check_timeout_secs` seconds. Its output (stdout, then
+  stderr) is cut to the last `goals.check_output_chars` characters.
+- **Non-zero exit**: the goal is not reached. The check model is not called;
+  the next turn starts with the command's output so the agent can fix what
+  failed.
+- **Exit 0**: the check model decides as usual, with the command's output in
+  its input. A passing command alone does not end the goal, so criteria the
+  command cannot test still count.
+- **Cannot run** (refused by plan mode, approval denied, no `exec` tool): the
+  goal is blocked with the reason, since another turn would not change that.
+
+The command is saved with the goal, so it survives a restart, and the web chat
+shows it under the objective.
+
 ## Notifications
 
 When a goal is reached, blocked or out of turns, Antre posts a notice to the
@@ -85,6 +112,8 @@ max_turns_limit = 200          # Highest budget a goal may ask for
 # check_model = "anthropic::claude-haiku-5-5"
 notify_channel = true          # Tell the session's channel when a goal ends
 notify_push = true             # Send a push notification too
+check_timeout_secs = 300       # Longest run of a goal's validation command
+check_output_chars = 4000      # Output of the validation command kept
 ```
 
 These settings apply on save. With `enabled = false`, `/goal` refuses and
@@ -95,7 +124,7 @@ active goals stop being pursued.
 | Method | Scope | Parameters |
 | --- | --- | --- |
 | `goal.get` | read | `sessionKey` |
-| `goal.set` | write | `sessionKey`, `objective`, `criteria?`, `maxTurns?`, `start?` (default true); or `sessionKey`, `command` (the text after `/goal`) |
+| `goal.set` | write | `sessionKey`, `objective`, `criteria?`, `check?` (validation command), `maxTurns?`, `start?` (default true); or `sessionKey`, `command` (the text after `/goal`) |
 | `goal.pause`, `goal.resume`, `goal.stop` | write | `sessionKey` |
 
 Each returns `{ goal }` (`goal.set` with `command` also returns `message`).
@@ -110,3 +139,4 @@ Clients subscribed to `goal.updated` get `{ sessionKey, goal }` on every change;
 | `antre_goals_finished_total{status}` | Goals that ended: done, blocked, stopped, budget_exhausted |
 | `antre_goals_turns_total` | Turns run while a goal was active |
 | `antre_goals_checks_total{verdict}` | Checks after a goal turn: done, continue, blocked, error |
+| `antre_goals_validations_total{result}` | Validation command runs: passed, failed, error |

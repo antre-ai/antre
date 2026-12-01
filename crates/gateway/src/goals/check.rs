@@ -3,12 +3,15 @@
 
 use antre_sessions::goals::SessionGoal;
 
+use super::validation::Validation;
+
 /// Longest slice of the latest exchange shown to the check.
 const MAX_EXCHANGE_CHARS: usize = 8_000;
 
 pub(crate) const SYSTEM_PROMPT: &str = "You check progress on a goal an AI agent is working \
 toward across several turns. Read the goal, its completion criteria, and the agent's latest \
-turn. Decide one verdict:\n\
+turn. When a validation command ran, its result is given: it passed, but judge the criteria it \
+cannot test yourself. Decide one verdict:\n\
 - \"done\": the criteria are met, or without criteria the objective is clearly achieved, as \
 shown by the turn itself (results, passing checks, delivered output). Claims without evidence \
 are not enough.\n\
@@ -53,18 +56,26 @@ fn clip_tail(text: &str, max: usize) -> String {
 }
 
 /// The user message for the check.
-pub(crate) fn user_prompt(goal: &SessionGoal, exchange: &str) -> String {
+pub(crate) fn user_prompt(
+    goal: &SessionGoal,
+    exchange: &str,
+    validation: Option<&Validation>,
+) -> String {
     let criteria = goal
         .criteria
         .as_deref()
         .unwrap_or("(none given: judge whether the objective is achieved)");
-    format!(
+    let mut prompt = format!(
         "Goal: {}\nCompletion criteria: {criteria}\nTurn {} of {}.\n\nLatest turn:\n{}",
         goal.objective,
         goal.turns_used,
         goal.max_turns,
         clip_tail(exchange, MAX_EXCHANGE_CHARS)
-    )
+    );
+    if let Some(validation) = validation {
+        prompt.push_str(&format!("\n\n{}", validation.report()));
+    }
+    prompt
 }
 
 /// Read the check's answer. Models wrap JSON in prose or code fences, so
@@ -107,8 +118,13 @@ pub(crate) fn parse_verdict(raw: &str) -> Result<Verdict, String> {
     })
 }
 
-/// The message that starts the next goal turn.
-pub(crate) fn continuation_message(goal: &SessionGoal, next: Option<&str>) -> String {
+/// The message that starts the next goal turn. A failed validation command
+/// is reported with its output so the agent can fix what it found.
+pub(crate) fn continuation_message(
+    goal: &SessionGoal,
+    next: Option<&str>,
+    failed: Option<&Validation>,
+) -> String {
     let mut message = format!(
         "[Goal, turn {} of {}] Keep working toward the goal: {}",
         goal.turns_used + 1,
@@ -117,6 +133,9 @@ pub(crate) fn continuation_message(goal: &SessionGoal, next: Option<&str>) -> St
     );
     if let Some(criteria) = &goal.criteria {
         message.push_str(&format!("\nDone when: {criteria}"));
+    }
+    if let Some(failed) = failed {
+        message.push_str(&format!("\n{}", failed.report()));
     }
     if let Some(next) = next {
         message.push_str(&format!("\nSuggested next step: {next}"));
@@ -134,6 +153,11 @@ pub(crate) fn kickoff_message(goal: &SessionGoal) -> String {
     );
     if let Some(criteria) = &goal.criteria {
         message.push_str(&format!("\nDone when: {criteria}"));
+    }
+    if let Some(command) = &goal.check_command {
+        message.push_str(&format!(
+            "\nAfter each turn `{command}` runs first; the goal is not done until it passes."
+        ));
     }
     message
 }
@@ -154,6 +178,7 @@ mod tests {
             created_at_ms: 0,
             updated_at_ms: 0,
             last_reason: None,
+            check_command: None,
         }
     }
 
@@ -183,13 +208,13 @@ mod tests {
     #[test]
     fn prompts_carry_the_goal_and_the_turn() {
         let goal = goal();
-        let prompt = user_prompt(&goal, &"x".repeat(MAX_EXCHANGE_CHARS + 10));
+        let prompt = user_prompt(&goal, &"x".repeat(MAX_EXCHANGE_CHARS + 10), None);
         assert!(prompt.starts_with(
             "Goal: make CI green\nCompletion criteria: all checks pass\nTurn 2 of 5."
         ));
         assert!(prompt.contains('…'));
 
-        let next = continuation_message(&goal, Some("rerun the tests"));
+        let next = continuation_message(&goal, Some("rerun the tests"), None);
         assert!(
             next.starts_with("[Goal, turn 3 of 5] Keep working toward the goal: make CI green")
         );
@@ -199,5 +224,33 @@ mod tests {
         let kickoff = kickoff_message(&goal);
         assert!(kickoff.starts_with("[Goal] make CI green"));
         assert!(kickoff.contains("budget: 5 turns"));
+        assert!(!kickoff.contains("runs first"));
+    }
+
+    #[test]
+    fn validation_results_reach_the_check_and_the_agent() {
+        use super::super::validation::{Outcome, Validation};
+
+        let mut goal = goal();
+        goal.check_command = Some("cargo test".into());
+        assert!(kickoff_message(&goal).contains("`cargo test` runs first"));
+
+        let passed = Validation {
+            command: "cargo test".into(),
+            outcome: Outcome::Passed,
+            output: "test result: ok".into(),
+        };
+        let prompt = user_prompt(&goal, "did it", Some(&passed));
+        assert!(prompt.contains("`cargo test` passed"));
+        assert!(prompt.contains("test result: ok"));
+
+        let failed = Validation {
+            outcome: Outcome::Failed { exit_code: 101 },
+            output: "1 failed".into(),
+            ..passed
+        };
+        let next = continuation_message(&goal, None, Some(&failed));
+        assert!(next.contains("failed (exit 101)"));
+        assert!(next.contains("```\n1 failed\n```"));
     }
 }

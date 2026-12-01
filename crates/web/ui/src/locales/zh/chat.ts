@@ -480,6 +480,7 @@ export default {
 	goal: {
 		label: "目标",
 		criteria: "完成条件：{{criteria}}",
+		check: "验证命令：",
 		turns: "第 {{used}} / {{max}} 轮",
 		status: {
 			active: "进行中",

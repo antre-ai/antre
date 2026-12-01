@@ -15,6 +15,7 @@ export interface SessionGoal {
 	sessionKey: string;
 	objective: string;
 	criteria: string | null;
+	checkCommand: string | null;
 	status: GoalStatus;
 	maxTurns: number;
 	turnsUsed: number;

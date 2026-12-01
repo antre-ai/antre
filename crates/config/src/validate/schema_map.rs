@@ -1084,6 +1084,8 @@ pub(super) fn build_schema_map() -> KnownKeys {
                 ("check_model", Leaf),
                 ("notify_channel", Leaf),
                 ("notify_push", Leaf),
+                ("check_timeout_secs", Leaf),
+                ("check_output_chars", Leaf),
             ])),
         ),
         (

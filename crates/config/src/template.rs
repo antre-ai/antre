@@ -415,6 +415,8 @@ loopback_http = true                # Plain HTTP on loopback binds: http://local
 # check_model = "anthropic::claude-haiku-5-5"  # Default: catalog utility model, then the session model
 # notify_channel = true              # Tell the session's channel when a goal ends
 # notify_push = true                 # Send a push notification too
+# check_timeout_secs = 300           # Longest run of a goal's --check command
+# check_output_chars = 4000          # Output of the --check command kept
 
 # ══════════════════════════════════════════════════════════════════════════════
 # CHAT SETTINGS

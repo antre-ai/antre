@@ -75,6 +75,8 @@ pub struct SessionGoal {
     pub updated_at_ms: i64,
     /// Why the last check decided what it did.
     pub last_reason: Option<String>,
+    /// Command that must pass before the check may call the goal done.
+    pub check_command: Option<String>,
 }
 
 impl SessionGoal {
@@ -100,12 +102,13 @@ impl GoalStore {
     pub async fn save(&self, goal: &SessionGoal) -> Result<()> {
         sqlx::query(
             "INSERT INTO session_goals (session_key, objective, criteria, status, max_turns, \
-             turns_used, created_at, updated_at, last_reason) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) \
+             turns_used, created_at, updated_at, last_reason, check_command) \
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) \
              ON CONFLICT(session_key) DO UPDATE SET objective = excluded.objective, \
              criteria = excluded.criteria, status = excluded.status, \
              max_turns = excluded.max_turns, turns_used = excluded.turns_used, \
              created_at = excluded.created_at, updated_at = excluded.updated_at, \
-             last_reason = excluded.last_reason",
+             last_reason = excluded.last_reason, check_command = excluded.check_command",
         )
         .bind(&goal.session_key)
         .bind(&goal.objective)
@@ -116,6 +119,7 @@ impl GoalStore {
         .bind(goal.created_at_ms)
         .bind(goal.updated_at_ms)
         .bind(&goal.last_reason)
+        .bind(&goal.check_command)
         .execute(&self.pool)
         .await?;
         Ok(())
@@ -161,6 +165,7 @@ fn goal_from_row(row: &SqliteRow) -> SessionGoal {
         created_at_ms: row.get("created_at"),
         updated_at_ms: row.get("updated_at"),
         last_reason: row.get("last_reason"),
+        check_command: row.get("check_command"),
     }
 }
 
@@ -190,6 +195,7 @@ mod tests {
             created_at_ms: 1,
             updated_at_ms: 1,
             last_reason: None,
+            check_command: None,
         }
     }
 
@@ -201,6 +207,7 @@ mod tests {
         first.turns_used = 3;
         first.status = GoalStatus::Done;
         first.last_reason = Some("all green".into());
+        first.check_command = Some("cargo test -p antre-sessions".into());
         store.save(&first).await.unwrap();
         assert_eq!(store.get("main").await.unwrap(), Some(first));
         store.delete("main").await.unwrap();

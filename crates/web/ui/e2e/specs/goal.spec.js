@@ -36,6 +36,43 @@ test.describe("Session goals", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	test("a goal's validation command is saved and shown", async ({ page }) => {
+		const pageErrors = await navigateAndWait(page, "/chats/main");
+		await waitForWsConnected(page);
+		const set = await expectRpcOk(page, "goal.set", {
+			sessionKey: "main",
+			objective: "Fix the parser",
+			check: "cargo test -p antre-sessions",
+			start: false,
+		});
+		expect(set.payload.goal.checkCommand).toBe("cargo test -p antre-sessions");
+
+		const banner = page.getByTestId("goal-banner");
+		await expect(banner.getByText("cargo test -p antre-sessions", { exact: true })).toBeVisible();
+		await expect(banner.getByText("Validated by:")).toBeVisible();
+
+		const viaCommand = await expectRpcOk(page, "goal.set", {
+			sessionKey: "main",
+			command: "pause",
+		});
+		expect(viaCommand.payload.goal.checkCommand).toBe("cargo test -p antre-sessions");
+		const stored = await expectRpcOk(page, "goal.get", { sessionKey: "main" });
+		expect(stored.payload.goal.checkCommand).toBe("cargo test -p antre-sessions");
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("a malformed --check is explained", async ({ page }) => {
+		const pageErrors = await navigateAndWait(page, "/chats/main");
+		await waitForWsConnected(page);
+		const unclosed = await sendRpcFromPage(page, "goal.set", {
+			sessionKey: "main",
+			command: '--check "cargo test fix it',
+		});
+		expect(unclosed.ok).toBe(false);
+		expect(unclosed.error.serverMessage).toContain("unclosed");
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("/goal in the composer reports the session's goal", async ({ page }) => {
 		const pageErrors = await navigateAndWait(page, "/chats/main");
 		await waitForWsConnected(page);

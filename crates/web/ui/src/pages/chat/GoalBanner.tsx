@@ -55,6 +55,11 @@ export function GoalBanner() {
 				) : null}
 			</div>
 			{goal.criteria ? <div className="goal-meta">{t("goal.criteria", { criteria: goal.criteria })}</div> : null}
+			{goal.checkCommand ? (
+				<div className="goal-meta">
+					{t("goal.check")} <code>{goal.checkCommand}</code>
+				</div>
+			) : null}
 			{goal.lastReason ? <div className="goal-meta">{t("goal.lastCheck", { reason: goal.lastReason })}</div> : null}
 		</div>
 	);

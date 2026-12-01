@@ -7,6 +7,7 @@
 
 mod check;
 mod command;
+mod validation;
 
 use std::{
     collections::HashSet,
@@ -26,7 +27,10 @@ use crate::{
     state::GatewayState,
 };
 
-pub(crate) use command::{GoalCommand, parse as parse_command};
+pub(crate) use {
+    command::{GoalCommand, parse as parse_command},
+    validation::attach_tool_registry,
+};
 
 /// Event the web UI listens to for goal changes.
 pub const UPDATED_EVENT: &str = "goal.updated";
@@ -105,12 +109,13 @@ fn count_finished(_status: GoalStatus) {}
 
 /// Set a session's goal, replacing any earlier one. With `start`, the first
 /// turn begins right away.
-#[tracing::instrument(skip(state, objective, criteria))]
+#[tracing::instrument(skip(state, objective, criteria, check))]
 pub(crate) async fn set(
     state: &Arc<GatewayState>,
     session_key: &str,
     objective: String,
     criteria: Option<String>,
+    check: Option<String>,
     max_turns: Option<u32>,
     start: bool,
 ) -> Result<SessionGoal, String> {
@@ -135,6 +140,9 @@ pub(crate) async fn set(
         created_at_ms: now,
         updated_at_ms: now,
         last_reason: None,
+        check_command: check
+            .map(|command| command.trim().to_string())
+            .filter(|command| !command.is_empty()),
     };
     save(state, &goal).await?;
     #[cfg(feature = "metrics")]
@@ -206,7 +214,11 @@ pub(crate) async fn resume(
     goal.status = GoalStatus::Active;
     goal.updated_at_ms = now_ms();
     save(state, &goal).await?;
-    start_turn(state, session_key, check::continuation_message(&goal, None));
+    start_turn(
+        state,
+        session_key,
+        check::continuation_message(&goal, None, None),
+    );
     Ok(goal)
 }
 
@@ -334,6 +346,7 @@ async fn latest_exchange(
 async fn run_check(
     state: &Arc<GatewayState>,
     goal: &SessionGoal,
+    validation: Option<&validation::Validation>,
 ) -> Result<check::Verdict, String> {
     let (mut exchange, session_model) = latest_exchange(state, &goal.session_key).await?;
     if let Some(plan) = crate::plans::get(&goal.session_key).await {
@@ -351,7 +364,10 @@ async fn run_check(
     .await
     .ok_or("no model available for the goal check")?;
     let raw = model
-        .complete_text(check::SYSTEM_PROMPT, &check::user_prompt(goal, &exchange))
+        .complete_text(
+            check::SYSTEM_PROMPT,
+            &check::user_prompt(goal, &exchange, validation),
+        )
         .await?;
     check::parse_verdict(&raw)
 }
@@ -368,29 +384,47 @@ async fn check_turn(state: &Arc<GatewayState>, session_key: &str) -> Result<(), 
     #[cfg(feature = "metrics")]
     antre_metrics::counter!(antre_metrics::goals::TURNS_TOTAL).increment(1);
 
-    let verdict = run_check(state, &goal).await;
-    #[cfg(feature = "metrics")]
-    antre_metrics::counter!(
-        antre_metrics::goals::CHECKS_TOTAL,
-        "verdict" => verdict.as_ref().map_or("error", |verdict| verdict.kind.as_str())
-    )
-    .increment(1);
+    let validation = match &goal.check_command {
+        Some(command) => {
+            let config = state.config().goals.clone();
+            Some(
+                validation::run(
+                    session_key,
+                    command,
+                    config.check_timeout_secs,
+                    config.check_output_chars,
+                )
+                .await,
+            )
+        },
+        None => None,
+    };
+    // A failing command settles it without the model; one that cannot run
+    // would fail the same way next turn, so the goal waits for the user.
+    let (kind, reason, next) = match validation.as_ref().map(|run| &run.outcome) {
+        Some(validation::Outcome::Failed { .. }) => (
+            check::VerdictKind::Continue,
+            validation
+                .as_ref()
+                .map(validation::Validation::summary)
+                .unwrap_or_default(),
+            None,
+        ),
+        Some(validation::Outcome::Unavailable { .. }) => (
+            check::VerdictKind::Blocked,
+            validation
+                .as_ref()
+                .map(validation::Validation::summary)
+                .unwrap_or_default(),
+            None,
+        ),
+        _ => judge(state, &goal, validation.as_ref()).await,
+    };
 
     // The user may have paused or stopped the goal during the check.
     if !matches!(get(session_key).await?, Some(current) if current.status == GoalStatus::Active) {
         return Ok(());
     }
-    let (kind, reason, next) = match verdict {
-        Ok(verdict) => (verdict.kind, verdict.reason, verdict.next),
-        Err(error) => {
-            warn!(session = %session_key, %error, "goal check unreadable; continuing");
-            (
-                check::VerdictKind::Continue,
-                format!("check failed: {error}"),
-                None,
-            )
-        },
-    };
     goal.last_reason = Some(reason).filter(|reason| !reason.is_empty());
     goal.status = match kind {
         check::VerdictKind::Done => GoalStatus::Done,
@@ -411,13 +445,46 @@ async fn check_turn(state: &Arc<GatewayState>, session_key: &str) -> Result<(), 
         start_turn(
             state,
             session_key,
-            check::continuation_message(&goal, next.or(plan_step(session_key).await).as_deref()),
+            check::continuation_message(
+                &goal,
+                next.or(plan_step(session_key).await).as_deref(),
+                validation
+                    .as_ref()
+                    .filter(|run| matches!(run.outcome, validation::Outcome::Failed { .. })),
+            ),
         );
         return Ok(());
     }
     count_finished(goal.status);
     notify(state, &goal).await;
     Ok(())
+}
+
+/// The progress check's verdict as (kind, reason, next step). An unreadable
+/// answer counts as continue, so the turn budget still bounds the goal.
+async fn judge(
+    state: &Arc<GatewayState>,
+    goal: &SessionGoal,
+    validation: Option<&validation::Validation>,
+) -> (check::VerdictKind, String, Option<String>) {
+    let verdict = run_check(state, goal, validation).await;
+    #[cfg(feature = "metrics")]
+    antre_metrics::counter!(
+        antre_metrics::goals::CHECKS_TOTAL,
+        "verdict" => verdict.as_ref().map_or("error", |verdict| verdict.kind.as_str())
+    )
+    .increment(1);
+    match verdict {
+        Ok(verdict) => (verdict.kind, verdict.reason, verdict.next),
+        Err(error) => {
+            warn!(session = %goal.session_key, %error, "goal check unreadable; continuing");
+            (
+                check::VerdictKind::Continue,
+                format!("check failed: {error}"),
+                None,
+            )
+        },
+    }
 }
 
 fn notice_text(goal: &SessionGoal) -> (String, String) {
@@ -526,7 +593,7 @@ pub(crate) async fn resume_after_restart(state: &Arc<GatewayState>) {
         start_turn(
             state,
             &goal.session_key,
-            check::continuation_message(&goal, None),
+            check::continuation_message(&goal, None, None),
         );
     }
 }
@@ -543,6 +610,9 @@ pub(crate) fn describe(goal: &SessionGoal) -> String {
     if let Some(criteria) = &goal.criteria {
         text.push_str(&format!("\nDone when: {criteria}"));
     }
+    if let Some(command) = &goal.check_command {
+        text.push_str(&format!("\nValidated by: {command}"));
+    }
     if let Some(reason) = &goal.last_reason {
         text.push_str(&format!("\nLast check: {reason}"));
     }
@@ -558,7 +628,8 @@ pub(crate) async fn run_command(
     match parse_command(args)? {
         GoalCommand::Show => Ok(match get(session_key).await? {
             Some(goal) => describe(&goal),
-            None => "No goal. Set one with /goal <objective> [done when: <criteria>] [--turns N]."
+            None => "No goal. Set one with /goal [--check \"<command>\"] <objective> \
+                     [done when: <criteria>] [--turns N]."
                 .to_string(),
         }),
         GoalCommand::Pause => pause(state, session_key)
@@ -577,9 +648,18 @@ pub(crate) async fn run_command(
             objective,
             criteria,
             max_turns,
-        } => set(state, session_key, objective, criteria, max_turns, true)
-            .await
-            .map(|goal| format!("Goal set. {}", describe(&goal))),
+            check,
+        } => set(
+            state,
+            session_key,
+            objective,
+            criteria,
+            check,
+            max_turns,
+            true,
+        )
+        .await
+        .map(|goal| format!("Goal set. {}", describe(&goal))),
     }
 }
 
@@ -597,7 +677,7 @@ pub(crate) async fn rpc_get(params: &Value) -> Result<Value, String> {
     Ok(json!({ "goal": goal }))
 }
 
-/// `goal.set`: `{ sessionKey, objective, criteria?, maxTurns?, start? }`, or
+/// `goal.set`: `{ sessionKey, objective, criteria?, check?, maxTurns?, start? }`, or
 /// `{ sessionKey, command }` with the text after `/goal`.
 pub(crate) async fn rpc_set(state: &Arc<GatewayState>, params: &Value) -> Result<Value, String> {
     let key = session_key(params)?;
@@ -615,12 +695,16 @@ pub(crate) async fn rpc_set(state: &Arc<GatewayState>, params: &Value) -> Result
         .get("criteria")
         .and_then(Value::as_str)
         .map(String::from);
+    let check = params
+        .get("check")
+        .and_then(Value::as_str)
+        .map(String::from);
     let max_turns = params
         .get("maxTurns")
         .and_then(Value::as_u64)
         .and_then(|turns| u32::try_from(turns).ok());
     let start = params.get("start").and_then(Value::as_bool).unwrap_or(true);
-    let goal = set(state, key, objective, criteria, max_turns, start).await?;
+    let goal = set(state, key, objective, criteria, check, max_turns, start).await?;
     Ok(json!({ "goal": goal }))
 }
 
@@ -654,6 +738,7 @@ mod tests {
             created_at_ms: 0,
             updated_at_ms: 0,
             last_reason: Some("tests still fail".into()),
+            check_command: Some("cargo test".into()),
         }
     }
 
@@ -676,6 +761,7 @@ mod tests {
         let text = describe(&goal(GoalStatus::BudgetExhausted));
         assert!(text.starts_with("Goal (budget exhausted): ship the release\nTurn 4 of 4."));
         assert!(text.contains("Done when: the tag is pushed"));
+        assert!(text.contains("Validated by: cargo test"));
         assert!(text.contains("Last check: tests still fail"));
     }
 

@@ -483,6 +483,7 @@ export default {
 	goal: {
 		label: "Goal",
 		criteria: "Done when: {{criteria}}",
+		check: "Validated by:",
 		turns: "Turn {{used}} of {{max}}",
 		status: {
 			active: "Working",

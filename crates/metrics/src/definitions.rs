@@ -639,6 +639,8 @@ pub mod goals {
     pub const TURNS_TOTAL: &str = "antre_goals_turns_total";
     /// Progress checks after a goal turn (label: verdict=done|continue|blocked|error)
     pub const CHECKS_TOTAL: &str = "antre_goals_checks_total";
+    /// Validation command runs before a goal check (label: result=passed|failed|error)
+    pub const VALIDATIONS_TOTAL: &str = "antre_goals_validations_total";
 }
 
 /// Outbound channel delivery metrics

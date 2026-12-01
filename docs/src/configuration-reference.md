@@ -475,6 +475,8 @@ Background sub-agents kept across restarts. Read at startup. See [Durable Delega
 | `check_model` | optional string | — | Model for the progress check; default: catalog utility model, then the session's model. |
 | `notify_channel` | bool | `true` | Post to the session's channel when a goal is met, blocked or out of turns. |
 | `notify_push` | bool | `true` | Send a push notification for the same events. |
+| `check_timeout_secs` | integer | `300` | Longest run of a goal's validation command (`/goal --check`). |
+| `check_output_chars` | integer | `4000` | Characters of the validation command's output kept, from the end. |
 
 ---
 

@@ -292,7 +292,7 @@ pub fn all_commands() -> &'static [CommandDef] {
             description: "Set a goal the agent keeps working toward, or pause/resume/stop it",
             arg: Some(CommandArg {
                 name: "goal",
-                description: "Objective [done when: criteria] [--turns N], or status/pause/resume/stop/clear",
+                description: "[--check \"cmd\"] objective [done when: criteria] [--turns N], or status/pause/resume/stop/clear",
                 choices: &[],
                 required: false,
             }),

@@ -484,6 +484,7 @@ export default {
 	goal: {
 		label: "Objectif",
 		criteria: "Terminé quand : {{criteria}}",
+		check: "Validé par :",
 		turns: "Tour {{used}} sur {{max}}",
 		status: {
 			active: "En cours",

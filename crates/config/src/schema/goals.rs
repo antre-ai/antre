@@ -24,6 +24,10 @@ pub struct GoalsConfig {
     pub notify_channel: bool,
     /// Send a push notification for the same events.
     pub notify_push: bool,
+    /// Longest run of a goal's validation command (`/goal --check`).
+    pub check_timeout_secs: u64,
+    /// Characters of the validation command's output kept, from the end.
+    pub check_output_chars: usize,
 }
 
 impl Default for GoalsConfig {
@@ -35,6 +39,8 @@ impl Default for GoalsConfig {
             check_model: None,
             notify_channel: true,
             notify_push: true,
+            check_timeout_secs: 300,
+            check_output_chars: 4_000,
         }
     }
 }
@@ -70,5 +76,14 @@ mod tests {
         let parsed: GoalsConfig = toml::from_str("check_model = \"openai::gpt-5-mini\"\n").unwrap();
         assert_eq!(parsed.check_model.as_deref(), Some("openai::gpt-5-mini"));
         assert!(parsed.enabled);
+        assert_eq!(parsed.check_timeout_secs, 300);
+    }
+
+    #[test]
+    fn validation_limits_are_configurable() {
+        let parsed: GoalsConfig =
+            toml::from_str("check_timeout_secs = 60\ncheck_output_chars = 500\n").unwrap();
+        assert_eq!(parsed.check_timeout_secs, 60);
+        assert_eq!(parsed.check_output_chars, 500);
     }
 }
