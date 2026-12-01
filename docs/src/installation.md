@@ -126,11 +126,15 @@ What differs from macOS and Linux:
 - **Sandbox**: with Docker Desktop in Linux containers mode, commands run in
   a container as elsewhere. Without it, the OS sandbox runs commands with
   bubblewrap inside WSL 2 when a distribution has `bwrap`
-  ([setup](sandbox.md#windows-wsl-2)). Otherwise Antre falls back to
-  `restricted-host`: the environment is cleared but there is no filesystem
-  isolation and no resource limit, so every command asks for approval.
-  Docker in Windows containers mode is not used.
-- **Background service**: `antre service` is not available on Windows yet.
+  ([setup](sandbox.md#windows-wsl-2)), else in an AppContainer inside a Job
+  Object ([details](sandbox.md#windows-appcontainer)). Only when neither
+  works does Antre fall back to `restricted-host`: the environment is
+  cleared but there is no filesystem isolation and no resource limit, so
+  every command asks for approval. Docker in Windows containers mode is not
+  used.
+- **Background service**: `antre service install` registers a per-user
+  Scheduled Task started at logon, without administrator rights
+  ([details](service.md#windows)).
   Start `antre` from a terminal, or use the desktop shell.
 
 ### Desktop shell

@@ -16,6 +16,7 @@ This creates a service definition and starts it immediately:
 | macOS | `~/Library/LaunchAgents/ai.antre.gateway.plist` | launchd (user agent) |
 | Linux | `~/.config/systemd/user/antre.service` | systemd (user unit) |
 | Linux containers without systemd | `~/.antre/antre-service-supervisor.sh` | portable user supervisor |
+| Windows | Scheduled Task `Antre Gateway` | Task Scheduler (per-user, at logon) |
 
 The launchd and systemd configurations:
 
@@ -39,6 +40,33 @@ The portable supervisor is tied to the current container session. If the
 workspace container is recreated, configure your devbox/Coder startup hook to
 run `antre service restart` after installing Antre.
 
+### Windows
+
+On Windows, `antre service install` registers a Scheduled Task named
+`Antre Gateway` that starts when you log on. It runs as you, with your
+normal rights, and needs no administrator prompt: there is no system-wide
+Windows service.
+
+- The task runs `antre service run`, a small supervisor that starts the
+  gateway, appends its output to `antre.log` in the data directory (as on
+  the other platforms; `antre service logs` prints the path), and restarts
+  it 10 seconds after a failure. The gateway runs in a Job Object, so it
+  never outlives the supervisor. Task Scheduler restarts the supervisor
+  itself if it dies.
+- It starts under a headless console host (`conhost.exe --headless`), so no
+  console window opens at logon.
+- The task definition is kept in `antre-service-task.xml` in the data
+  directory for reference; Task Scheduler (`taskschd.msc`) shows it at the
+  root of the library.
+- The desktop app's Auto mode connects to the gateway the service runs, as
+  on macOS and Linux.
+
+To tail the log in PowerShell:
+
+```powershell
+Get-Content -Wait (antre service logs)
+```
+
 ### Options
 
 You can pass `--bind`, `--port`, and `--log-level` to bake them into the
@@ -55,6 +83,7 @@ its configuration from `~/.antre/antre.toml` as usual.
 
 ```bash
 antre service status     # Show running/stopped/not-installed and PID
+antre service start      # Start the service
 antre service stop       # Stop the service
 antre service restart    # Restart the service
 antre service logs       # Print the log file path
@@ -81,6 +110,7 @@ This stops the service, removes the service file, and cleans up.
 | `antre service install` | Install and start the service |
 | `antre service uninstall` | Stop and remove the service |
 | `antre service status` | Show service status and PID |
+| `antre service start` | Start the installed service |
 | `antre service stop` | Stop the service |
 | `antre service restart` | Restart the service |
 | `antre service logs` | Print log file path |

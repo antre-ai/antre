@@ -630,7 +630,7 @@ async fn run(legacy_env: Vec<antre_config::legacy_brand::EnvPromotion>) -> anyho
         Some(Commands::Db { action }) => db_commands::handle_db(action).await,
         Some(Commands::Memory { action }) => memory_commands::handle_memory(action).await,
         Some(Commands::Node { action }) => node_commands::handle_node(action).await,
-        Some(Commands::Service { action }) => service_commands::handle_service(action),
+        Some(Commands::Service { action }) => service_commands::handle_service(action).await,
         #[cfg(feature = "openclaw-import")]
         Some(Commands::Import { action }) => import_commands::handle_import(action).await,
         #[cfg(feature = "tailscale")]

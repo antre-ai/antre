@@ -3,6 +3,10 @@
 //! - **macOS**: launchd user agent (`~/Library/LaunchAgents/ai.antre.plist`)
 //! - **Linux**: systemd user unit (`~/.config/systemd/user/antre.service`)
 //! - **Linux without systemd**: portable user supervisor (`~/.antre/antre-service-supervisor.sh`)
+//! - **Windows**: per-user Scheduled Task started at logon (see `windows`)
+
+mod supervisor;
+mod windows;
 
 use std::{
     fs,
@@ -20,7 +24,8 @@ use {anyhow::Result, clap::Subcommand};
 /// `antre service` subcommands.
 #[derive(Subcommand)]
 pub enum ServiceAction {
-    /// Install antre as an OS service (launchd on macOS, systemd on Linux).
+    /// Install antre as an OS service (launchd on macOS, systemd on Linux,
+    /// a per-user Scheduled Task on Windows).
     Install {
         /// Address to bind to (passed as --bind).
         #[arg(long)]
@@ -39,6 +44,9 @@ pub enum ServiceAction {
     /// Show the current status of the antre service.
     Status,
 
+    /// Start the antre service.
+    Start,
+
     /// Stop the antre service.
     Stop,
 
@@ -47,9 +55,21 @@ pub enum ServiceAction {
 
     /// Print the path to the service log file.
     Logs,
+
+    /// Run the gateway under the service supervisor (started by the
+    /// Windows Scheduled Task).
+    #[command(hide = true)]
+    Run {
+        /// File the gateway output is appended to.
+        #[arg(long)]
+        log_file: PathBuf,
+        /// Gateway arguments.
+        #[arg(last = true)]
+        gateway_args: Vec<String>,
+    },
 }
 
-pub fn handle_service(action: ServiceAction) -> Result<()> {
+pub async fn handle_service(action: ServiceAction) -> Result<()> {
     match action {
         ServiceAction::Install {
             bind,
@@ -84,6 +104,8 @@ pub fn handle_service(action: ServiceAction) -> Result<()> {
                         "Auto-start after container reboot requires your devbox startup configuration."
                     );
                 }
+            } else if cfg!(windows) {
+                windows::install(&antre_bin, &opts, &log_path)?;
             } else {
                 anyhow::bail!("service install not supported on {}", std::env::consts::OS);
             }
@@ -98,6 +120,8 @@ pub fn handle_service(action: ServiceAction) -> Result<()> {
                 uninstall_launchd()?;
             } else if cfg!(target_os = "linux") {
                 uninstall_linux_service()?;
+            } else if cfg!(windows) {
+                windows::uninstall()?;
             } else {
                 anyhow::bail!(
                     "service uninstall not supported on {}",
@@ -113,6 +137,8 @@ pub fn handle_service(action: ServiceAction) -> Result<()> {
                 status_launchd()?
             } else if cfg!(target_os = "linux") {
                 status_linux_service()?
+            } else if cfg!(windows) {
+                windows::status()?
             } else {
                 anyhow::bail!("service status not supported on {}", std::env::consts::OS);
             };
@@ -125,6 +151,8 @@ pub fn handle_service(action: ServiceAction) -> Result<()> {
                 stop_launchd()?;
             } else if cfg!(target_os = "linux") {
                 stop_linux_service()?;
+            } else if cfg!(windows) {
+                windows::stop()?;
             } else {
                 anyhow::bail!("service stop not supported on {}", std::env::consts::OS);
             }
@@ -137,12 +165,33 @@ pub fn handle_service(action: ServiceAction) -> Result<()> {
                 restart_launchd()?;
             } else if cfg!(target_os = "linux") {
                 restart_linux_service()?;
+            } else if cfg!(windows) {
+                windows::restart()?;
             } else {
                 anyhow::bail!("service restart not supported on {}", std::env::consts::OS);
             }
             println!("Antre service restarted.");
             Ok(())
         },
+
+        ServiceAction::Start => {
+            if cfg!(target_os = "macos") {
+                start_launchd()?;
+            } else if cfg!(target_os = "linux") {
+                start_linux_service()?;
+            } else if cfg!(windows) {
+                windows::start()?;
+            } else {
+                anyhow::bail!("service start not supported on {}", std::env::consts::OS);
+            }
+            println!("Antre service started.");
+            Ok(())
+        },
+
+        ServiceAction::Run {
+            log_file,
+            gateway_args,
+        } => supervisor::run(&log_file, &gateway_args).await,
 
         ServiceAction::Logs => {
             let data_dir = antre_config::data_dir();
@@ -376,6 +425,24 @@ fn stop_launchd() -> Result<()> {
     Ok(())
 }
 
+fn start_launchd() -> Result<()> {
+    let plist_path = launchd_plist_path()?;
+    if !plist_path.exists() {
+        anyhow::bail!("service not installed");
+    }
+
+    let output = Command::new("launchctl")
+        .args(["kickstart", &format!("gui/{}/{LAUNCHD_LABEL}", uid())])
+        .output()?;
+
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        anyhow::bail!("launchctl kickstart failed: {stderr}");
+    }
+
+    Ok(())
+}
+
 fn restart_launchd() -> Result<()> {
     let plist_path = launchd_plist_path()?;
     if !plist_path.exists() {
@@ -481,6 +548,22 @@ fn stop_linux_service() -> Result<()> {
     }
 
     stop_systemd()
+}
+
+fn start_linux_service() -> Result<()> {
+    if process_service_supervisor_path()?.exists() {
+        return start_process_service();
+    }
+
+    if !systemd_user_available() {
+        anyhow::bail!(portable_service_not_installed_message());
+    }
+
+    let unit_path = systemd_unit_path()?;
+    if !unit_path.exists() {
+        anyhow::bail!("service not installed");
+    }
+    run_systemctl(&["start", SYSTEMD_UNIT])
 }
 
 fn restart_linux_service() -> Result<()> {
@@ -660,15 +743,15 @@ fn process_service_supervisor_path() -> Result<PathBuf> {
 }
 
 fn process_service_pid_path() -> Result<PathBuf> {
-    Ok(antre_config::data_dir().join("antre-service.pid"))
+    Ok(supervisor::SupervisorPaths::new(&antre_config::data_dir()).supervisor_pid)
 }
 
 fn process_service_child_pid_path() -> Result<PathBuf> {
-    Ok(antre_config::data_dir().join("antre.pid"))
+    Ok(supervisor::SupervisorPaths::new(&antre_config::data_dir()).child_pid)
 }
 
 fn process_service_stop_path() -> Result<PathBuf> {
-    Ok(antre_config::data_dir().join("antre-service.stop"))
+    Ok(supervisor::SupervisorPaths::new(&antre_config::data_dir()).stop)
 }
 
 fn install_process_service(
@@ -821,17 +904,7 @@ fn generate_process_supervisor_script(
     let child_pid_path = process_service_child_pid_path()?;
     let stop_path = process_service_stop_path()?;
 
-    let mut args = vec!["--log-level".to_string(), opts.log_level.clone()];
-    if let Some(bind) = &opts.bind {
-        args.push("--bind".to_string());
-        args.push(bind.clone());
-    }
-    if let Some(port) = opts.port {
-        args.push("--port".to_string());
-        args.push(port.to_string());
-    }
-
-    let command_args = args
+    let command_args = supervisor::gateway_args(opts)
         .iter()
         .map(|arg| shell_quote(arg))
         .collect::<Vec<_>>()

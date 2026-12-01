@@ -28,6 +28,12 @@ impl OwnedProcessTree {
         })
     }
 
+    /// OS process id of the root process, while it runs.
+    #[must_use]
+    pub fn id(&self) -> Option<u32> {
+        self.child.id()
+    }
+
     pub fn take_stdin(&mut self) -> Option<ChildStdin> {
         self.child.stdin().take()
     }

@@ -73,7 +73,7 @@ antre-browser          = { workspace = true }
 antre-chat             = { optional = true, workspace = true }
 antre-claude-import    = { optional = true, workspace = true }
 antre-codex-import     = { optional = true, workspace = true }
-antre-common           = { workspace = true }
+antre-common           = { features = ["process"], workspace = true }
 antre-config           = { workspace = true }
 antre-connectors       = { optional = true, workspace = true }
 antre-cron             = { workspace = true }
