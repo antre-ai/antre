@@ -765,8 +765,16 @@ pre.mermaid-source {
   padding: 16px 24px 18px;
 }
 
+:root {
+  --thread-width: 760px;
+}
+
+#messages {
+  padding-inline: max(16px, calc((100% - var(--thread-width)) / 2));
+}
+
 .chat-composer {
-  width: min(100%, 980px);
+  width: min(100%, var(--thread-width));
   min-width: 0;
   box-sizing: border-box;
   margin: 0 auto;
