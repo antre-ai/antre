@@ -23,6 +23,7 @@ pub mod ssh_routes;
 pub mod tools_routes;
 pub mod upload_routes;
 pub mod ws;
+pub mod ws_heartbeat;
 
 pub use error::Error;
 

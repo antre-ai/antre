@@ -6,6 +6,7 @@ import { sendRpc } from "./helpers";
 import { clearLogsAlert, updateLogsAlert } from "./logs-alert";
 import { fetchModels } from "./models";
 import { prefetchChannels } from "./pages/ChannelsPage";
+import { resumeChatSession } from "./pages/ChatPage";
 import { fetchProjects } from "./projects";
 import { currentPage, currentPrefix, mount } from "./router";
 import { fetchSessions } from "./sessions";
@@ -51,6 +52,8 @@ declare global {
 // ── Connection state ────────────────────────────────────────
 
 let hasConnectedOnce = false;
+/** Server version at the first connection; a different one means new assets. */
+let firstServerVersion: string | null = null;
 
 // ── Event handler map and dispatcher ────────────────────────
 
@@ -94,6 +97,13 @@ const connectOpts: ConnectOptions = {
 	onConnected: async (hello) => {
 		const isReconnect = hasConnectedOnce;
 		hasConnectedOnce = true;
+		// A reconnect never reloads the page (proxies drop idle sockets, laptops
+		// sleep), unless the server was upgraded and this page's code is stale.
+		firstServerVersion ??= hello.server.version;
+		if (hello.server.version !== firstServerVersion) {
+			window.location.reload();
+			return;
+		}
 		setStatus("connected", "");
 		const now = new Date();
 		const ts = now.toLocaleTimeString([], {
@@ -163,7 +173,7 @@ const connectOpts: ConnectOptions = {
 				else updateLogsAlert();
 			}
 		});
-		if (currentPage === "/chats" || currentPrefix === "/chats") mount(currentPage || "");
+		if ((currentPage === "/chats" || currentPrefix === "/chats") && !resumeChatSession()) mount(currentPage || "");
 	},
 	onHandshakeFailed: (frame) => {
 		setStatus("", "handshake failed");

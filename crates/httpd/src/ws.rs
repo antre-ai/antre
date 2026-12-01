@@ -2,7 +2,7 @@ use std::{collections::HashMap, net::SocketAddr, sync::Arc};
 
 use {
     axum::extract::ws::{Message, WebSocket},
-    futures::{SinkExt, stream::StreamExt},
+    futures::stream::StreamExt,
     tokio::sync::mpsc,
     tracing::{debug, info, warn},
 };
@@ -88,19 +88,17 @@ pub async fn handle_connection(
     let conn_remote_ip = remote_addr.ip().to_string();
     debug!(conn_id = %conn_id, remote_ip = %conn_remote_ip, "ws: new connection");
 
-    let (mut ws_tx, mut ws_rx) = socket.split();
+    let (ws_tx, mut ws_rx) = socket.split();
     // Bounded channel prevents unbounded memory growth from slow clients.
-    let (client_tx, mut client_rx) = mpsc::channel::<String>(512);
+    let (client_tx, client_rx) = mpsc::channel::<String>(512);
 
-    // Spawn write loop: forwards frames from the client_tx channel to the WebSocket.
+    // Spawn write loop: forwards frames from the client_tx channel to the
+    // WebSocket, with Pings that keep idle connections open behind proxies.
     let write_conn_id = conn_id.clone();
     let write_handle = tokio::spawn(async move {
-        while let Some(msg) = client_rx.recv().await {
-            if ws_tx.send(Message::Text(msg.into())).await.is_err() {
-                debug!(conn_id = %write_conn_id, "ws: write loop closed");
-                break;
-            }
-        }
+        crate::ws_heartbeat::write_loop(ws_tx, client_rx, crate::ws_heartbeat::HEARTBEAT_INTERVAL)
+            .await;
+        debug!(conn_id = %write_conn_id, "ws: write loop closed");
     });
 
     // ── Handshake phase ──────────────────────────────────────────────────

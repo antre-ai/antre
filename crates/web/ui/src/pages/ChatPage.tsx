@@ -957,10 +957,29 @@ function resolveInitialSessionKey(sessionKeyFromUrl: string | null): string {
 	return sk;
 }
 
+// The session the page was opened on, kept until the socket is up to start it.
+let pageSessionKey: string | null = null;
+let pageSessionStarted = false;
+
 function startInitialChatSession(sessionKey: string): void {
+	pageSessionKey = sessionKey;
 	if (!S.connected) return;
+	pageSessionStarted = true;
 	(S.chatSendBtn as HTMLButtonElement).disabled = false;
 	switchSession(sessionKey);
+}
+
+/**
+ * After the WebSocket (re)connects: start the session the page was opened on,
+ * or reload the active one in place, keeping the page, the composer's text and
+ * the scroll position. Returns false when the chat page is not mounted.
+ */
+export function resumeChatSession(): boolean {
+	if (!S.chatMsgBox?.isConnected) return false;
+	const key = pageSessionStarted ? S.activeSessionKey || pageSessionKey : pageSessionKey;
+	if (!key) return false;
+	startInitialChatSession(key);
+	return true;
 }
 
 function initializeChatMediaDrop(): void {
@@ -1053,6 +1072,8 @@ registerPrefix(
 		S.chatInput?.focus();
 	},
 	function teardownChat() {
+		pageSessionKey = null;
+		pageSessionStarted = false;
 		if (chatScrollHandler) {
 			S.chatMsgBox?.removeEventListener("scroll", chatScrollHandler);
 			chatScrollHandler = null;
