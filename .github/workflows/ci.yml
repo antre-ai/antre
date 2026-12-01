@@ -419,8 +419,10 @@ jobs:
           fail_ci_if_error: true
           use_pypi: true
 
-  e2e:
-    name: E2E Tests
+  # Built once, then run on three runners: the Playwright suite is CPU-bound
+  # (a gateway and a browser per shard), so more runners divide its time.
+  e2e-build:
+    name: E2E Tests (build)
     if: ${{ github.event_name != 'pull_request' }}
     runs-on: ubuntu-latest
     permissions:
@@ -432,13 +434,7 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@f7ccc83f9ed1e5b9c81d8a67d7ad1a747e22a561 # master
         with:
-          toolchain: stable
-
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: "22"
-          cache: npm
-          cache-dependency-path: crates/web/ui/package-lock.json
+          toolchain: ${{ env.NIGHTLY_TOOLCHAIN }}
 
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
@@ -446,6 +442,13 @@ jobs:
           shared-key: linux-debug-v1
           save-if: false
 
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: crates/web/ui/package-lock.json
+
+      # The default build embeds the web assets, so they must exist first.
       - name: Install npm dependencies
         working-directory: crates/web/ui
         run: npm ci
@@ -459,8 +462,55 @@ jobs:
         timeout-minutes: 20
         run: cargo build --bin antre
 
-      - name: Reclaim Rust build disk for E2E
+      - name: Keep only the binary and its runtime
         run: bash ./scripts/cleanup-e2e-build-artifacts.sh
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-bin-${{ github.run_id }}-${{ github.run_attempt }}
+          path: target/e2e-bin/
+          if-no-files-found: error
+          retention-days: 1
+
+  e2e:
+    name: E2E Tests (runner ${{ matrix.runner }}/3)
+    if: ${{ github.event_name != 'pull_request' }}
+    needs: e2e-build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: crates/web/ui/package-lock.json
+
+      - name: Install npm dependencies
+        working-directory: crates/web/ui
+        run: npm ci
+
+      # The binary serves the checkout's crates/web/src/assets when it exists.
+      - name: Build web assets
+        run: |
+          ./scripts/download-tailwindcss-cli.sh tailwindcss-linux-x64
+          TAILWINDCSS=./tailwindcss-linux-x64 ./scripts/build-web-assets.sh
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: e2e-bin-${{ github.run_id }}-${{ github.run_attempt }}
+          path: target/e2e-bin/
+
+      - name: Restore executable bits
+        run: chmod +x target/e2e-bin/antre target/e2e-bin/antre-bin
 
       - name: Install Playwright browsers
         timeout-minutes: 2
@@ -471,13 +521,15 @@ jobs:
         env:
           CI: "true"
           ANTRE_BINARY: ${{ github.workspace }}/target/e2e-bin/antre
+          ANTRE_E2E_RUNNER_INDEX: ${{ matrix.runner }}
+          ANTRE_E2E_RUNNER_TOTAL: "3"
         run: ./e2e/run-ci.sh
 
       - name: Upload test results
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: e2e-test-results-${{ github.run_id }}-${{ github.run_attempt }}
+          name: e2e-test-results-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.runner }}
           path: |
             crates/web/ui/playwright-report/
             crates/web/ui/test-results/
