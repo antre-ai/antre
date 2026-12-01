@@ -1,5 +1,5 @@
 use {
-    super::*,
+    super::{placeholders::restore_env_placeholders, *},
     crate::{env_subst::substitute_env, schema::AntreConfig},
     std::{
         path::{Path, PathBuf},
@@ -140,10 +140,32 @@ pub fn initialize_config() {
             port = cfg.server.port,
             "persisting generated port to config"
         );
-        if let Err(e) = save_user_config_to_path(&path, &cfg) {
+        if let Err(e) = persist_port(&path, &raw, cfg.server.port) {
             warn!(error = %e, "failed to save config with generated port");
         }
     }
+}
+
+/// Write `server.port` into the file and nothing else: the loaded config also
+/// carries environment overrides and resolved placeholders.
+fn persist_port(path: &Path, raw: &str, port: u16) -> crate::Result<()> {
+    if !is_toml(path) {
+        let mut on_disk = parse_config(raw, path)?;
+        on_disk.server.port = port;
+        save_config_to_path(path, &on_disk)?;
+        return Ok(());
+    }
+    let mut doc = raw
+        .parse::<toml_edit::DocumentMut>()
+        .map_err(|source| crate::Error::external("parse existing TOML", source))?;
+    let server = doc
+        .entry("server")
+        .or_insert_with(toml_edit::table)
+        .as_table_like_mut()
+        .ok_or_else(|| crate::Error::message("`server` in the config is not a table"))?;
+    server.insert("port", toml_edit::value(i64::from(port)));
+    atomic_write(path, doc.to_string())?;
+    Ok(())
 }
 
 /// Discover and load config from disk (read-only, no side-effects).
@@ -473,6 +495,7 @@ pub fn save_user_config_to_path(path: &Path, config: &AntreConfig) -> crate::Res
             defaults_doc.as_table(),
             current_doc.as_table(),
         );
+        restore_env_placeholders(override_doc.as_table_mut(), current_doc.as_table());
 
         let mut result_doc = current_doc;
         merge_toml_tables(result_doc.as_table_mut(), override_doc.as_table());
@@ -597,10 +620,11 @@ fn merge_toml_preserving_comments(path: &Path, updated_toml: &str) -> crate::Res
     let mut current_doc = current_toml
         .parse::<toml_edit::DocumentMut>()
         .map_err(|source| crate::Error::external("parse existing TOML", source))?;
-    let updated_doc = updated_toml
+    let mut updated_doc = updated_toml
         .parse::<toml_edit::DocumentMut>()
         .map_err(|source| crate::Error::external("parse updated TOML", source))?;
 
+    restore_env_placeholders(updated_doc.as_table_mut(), current_doc.as_table());
     merge_toml_tables(current_doc.as_table_mut(), updated_doc.as_table());
     atomic_write(path, current_doc.to_string())?;
     Ok(())

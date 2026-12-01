@@ -4,6 +4,8 @@ use std::{net::TcpListener, path::PathBuf, sync::Mutex};
 mod config_io;
 #[path = "loader/format_migration.rs"]
 mod format_migration;
+#[path = "loader/placeholders.rs"]
+mod placeholders;
 #[path = "loader/workspace.rs"]
 mod workspace;
 

@@ -572,6 +572,53 @@ endpoint = "http://localhost:5002"
 }
 
 #[test]
+fn initialize_config_port_persistence_keeps_env_placeholders() {
+    let _guard = CONFIG_DIR_TEST_LOCK.lock().unwrap();
+    let dir = tempfile::tempdir().expect("tempdir");
+    let config_path = dir.path().join("antre.toml");
+
+    std::fs::write(
+        &config_path,
+        "config_version = 1\n\n[env]\nPORT_TEST_SECRET = \"resolved-secret\"\n\n[identity]\nname = \"${PORT_TEST_SECRET}\"\n",
+    )
+    .expect("write config");
+
+    set_config_dir(dir.path().to_path_buf());
+    initialize_config();
+
+    let saved = std::fs::read_to_string(&config_path).expect("read saved");
+    let saved_config = parse_config(&saved, &config_path).expect("parse saved config");
+    assert_ne!(saved_config.server.port, 0, "a generated port is persisted");
+    assert!(
+        saved.contains("name = \"${PORT_TEST_SECRET}\""),
+        "the placeholder must stay on disk: {saved}"
+    );
+    assert_eq!(saved.matches("resolved-secret").count(), 1, "{saved}");
+
+    clear_config_dir();
+}
+
+#[test]
+fn save_user_config_keeps_env_placeholders() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let path = dir.path().join("antre.toml");
+    std::fs::write(
+        &path,
+        "[env]\nSAVE_TEST_KEY = \"sk-from-env\"\n\n[tools.web.search.perplexity]\napi_key = \"${SAVE_TEST_KEY}\"\n",
+    )
+    .expect("write config");
+
+    let mut config = load_config(&path).expect("load config");
+    config.auth.disabled = true;
+    save_user_config_to_path(&path, &config).expect("save config");
+
+    let saved = std::fs::read_to_string(&path).expect("read saved");
+    assert!(saved.contains("api_key = \"${SAVE_TEST_KEY}\""), "{saved}");
+    assert!(saved.contains("disabled = true"), "{saved}");
+    assert_eq!(saved.matches("sk-from-env").count(), 1, "{saved}");
+}
+
+#[test]
 fn strip_default_values_removes_matching_defaults() {
     let effective = r#"
 [server]
