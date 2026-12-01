@@ -341,8 +341,11 @@ jobs:
       - name: Exercise Docker and Podman OCI file transfers
         run: cargo test -p antre-tools runtime_oci_file_transfers -- --nocapture
 
+  # Instrumented build of the whole workspace (~25 min): nightly and on
+  # demand, not on every push.
   coverage:
     name: Code Coverage
+    if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
