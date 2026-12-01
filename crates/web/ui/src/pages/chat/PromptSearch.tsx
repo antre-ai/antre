@@ -5,7 +5,7 @@
 // again moves to the next older match, Escape closes.
 
 import { signal } from "@preact/signals";
-import { useEffect, useRef } from "preact/hooks";
+import { useLayoutEffect, useRef } from "preact/hooks";
 import { t } from "../../i18n";
 import * as S from "../../state";
 import { targetValue } from "../../typed-events";
@@ -91,8 +91,10 @@ function onSearchKeydown(e: KeyboardEvent, matches: string[]): void {
 export function PromptSearch() {
 	const state = promptSearchState.value;
 	const inputRef = useRef<HTMLInputElement>(null);
-	useEffect(() => {
-		if (state) inputRef.current?.focus();
+	// Layout effect: a passive one can run frames later, after Esc already
+	// closed the search, and would focus the removed input.
+	useLayoutEffect(() => {
+		if (promptSearchState.value) inputRef.current?.focus();
 	}, [state !== null]);
 	if (!state) return null;
 	const matches = matchingPrompts(S.chatHistory, state.query);
