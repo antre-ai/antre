@@ -59,6 +59,9 @@ pub enum McpTransport {
     },
     Http {
         url: String,
+        /// `type: "sse"`: the older SSE transport instead of streamable HTTP.
+        sse: bool,
+        headers: BTreeMap<String, String>,
     },
 }
 
@@ -454,17 +457,7 @@ impl ClaudePlugin {
                     McpTransport::Stdio {
                         command: command.to_string(),
                         args: string_list(server.get("args")),
-                        env: server
-                            .get("env")
-                            .and_then(serde_json::Value::as_object)
-                            .map(|env| {
-                                env.iter()
-                                    .filter_map(|(key, value)| {
-                                        value.as_str().map(|value| (key.clone(), value.to_string()))
-                                    })
-                                    .collect()
-                            })
-                            .unwrap_or_default(),
+                        env: string_map(server.get("env")),
                     }
                 } else if let Some(url) = server.get("url").and_then(serde_json::Value::as_str) {
                     if url_host(url)
@@ -478,6 +471,8 @@ impl ClaudePlugin {
                     }
                     McpTransport::Http {
                         url: url.to_string(),
+                        sse: server.get("type").and_then(serde_json::Value::as_str) == Some("sse"),
+                        headers: string_map(server.get("headers")),
                     }
                 } else {
                     return Err(invalid(format!(
@@ -518,7 +513,7 @@ impl ClaudePlugin {
         for server in &self.mcp_servers {
             match &server.transport {
                 McpTransport::Stdio { .. } => set.insert(Capability::Exec),
-                McpTransport::Http { url } => {
+                McpTransport::Http { url, .. } => {
                     if let Some(host) = url_host(url).and_then(|host| NetHost::parse(host).ok()) {
                         set.insert(Capability::Net(host));
                     }
@@ -535,6 +530,19 @@ fn json_entries(value: Option<serde_json::Value>) -> Vec<serde_json::Value> {
         Some(serde_json::Value::Array(items)) => items,
         Some(other) => vec![other],
     }
+}
+
+fn string_map(value: Option<&serde_json::Value>) -> BTreeMap<String, String> {
+    value
+        .and_then(serde_json::Value::as_object)
+        .map(|map| {
+            map.iter()
+                .filter_map(|(key, value)| {
+                    value.as_str().map(|value| (key.clone(), value.to_string()))
+                })
+                .collect()
+        })
+        .unwrap_or_default()
 }
 
 fn string_list(value: Option<&serde_json::Value>) -> Vec<String> {
@@ -595,7 +603,7 @@ mod tests {
             PLUGIN_MANIFEST,
             r#"{"name": "deploy-tools", "version": "1.2.0", "description": "Deploy helpers",
                 "author": {"name": "Example Team"}, "license": "MIT",
-                "mcpServers": {"docs": {"url": "https://mcp.example.com/sse"}}}"#,
+                "mcpServers": {"docs": {"type": "sse", "url": "https://mcp.example.com/sse", "headers": {"X-Key": "${DOCS_KEY}"}}}}"#,
         );
         write(root, "commands/ship.md", "Ship it");
         write(
@@ -655,6 +663,11 @@ mod tests {
             command: "${CLAUDE_PLUGIN_ROOT}/bin/db".into(),
             args: vec!["--ro".into()],
             env: BTreeMap::from([("MODE".to_string(), "ro".to_string())]),
+        });
+        assert_eq!(plugin.mcp_servers[1].transport, McpTransport::Http {
+            url: "https://mcp.example.com/sse".into(),
+            sse: true,
+            headers: BTreeMap::from([("X-Key".to_string(), "${DOCS_KEY}".to_string())]),
         });
         assert_eq!(plugin.skipped.len(), 3, "{:?}", plugin.skipped);
     }

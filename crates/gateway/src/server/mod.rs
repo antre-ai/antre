@@ -22,6 +22,8 @@ mod init_memory;
 mod location;
 mod model_catalog;
 #[cfg(feature = "mods")]
+pub(crate) mod plugin_components;
+#[cfg(feature = "mods")]
 pub(crate) mod plugin_hooks;
 mod prepare_core;
 mod prepared;

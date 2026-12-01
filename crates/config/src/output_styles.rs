@@ -7,11 +7,24 @@
 use std::{
     collections::HashMap,
     path::{Path, PathBuf},
+    sync::RwLock,
 };
 
 use tracing::{debug, warn};
 
 use crate::schema::{ModePreset, default_mode_presets};
+
+/// Output style files of enabled Claude Code plugin mods, as
+/// `(plugin name, file)`, set by the gateway as plugins are enabled and
+/// removed.
+static PLUGIN_STYLES: RwLock<Vec<(String, PathBuf)>> = RwLock::new(Vec::new());
+
+/// Replace the output styles contributed by plugin mods.
+pub fn set_plugin_styles(styles: Vec<(String, PathBuf)>) {
+    *PLUGIN_STYLES
+        .write()
+        .unwrap_or_else(|error| error.into_inner()) = styles;
+}
 
 #[derive(Debug, Default, serde::Deserialize)]
 #[serde(default)]
@@ -138,11 +151,35 @@ pub fn load_output_styles(dirs: &[PathBuf]) -> HashMap<String, ModePreset> {
     styles
 }
 
-/// Discover styles from the standard Claude Code locations.
+/// Discover styles from the standard Claude Code locations, then those of
+/// plugin mods under `<plugin>:<style>` ids (never replacing another style).
 pub fn discover_output_styles() -> HashMap<String, ModePreset> {
     let home = crate::loader::home_dir();
     let cwd = std::env::current_dir().unwrap_or_default();
-    load_output_styles(&output_style_dirs(home.as_deref(), &cwd))
+    let mut styles = load_output_styles(&output_style_dirs(home.as_deref(), &cwd));
+    let plugin_styles = PLUGIN_STYLES
+        .read()
+        .unwrap_or_else(|error| error.into_inner())
+        .clone();
+    for (id, preset) in load_plugin_styles(&plugin_styles) {
+        styles.entry(id).or_insert(preset);
+    }
+    styles
+}
+
+/// Styles of plugin mods, named `<plugin>:<style>` as Claude Code scopes them.
+fn load_plugin_styles(files: &[(String, PathBuf)]) -> Vec<(String, ModePreset)> {
+    files
+        .iter()
+        .filter_map(|(plugin, path)| {
+            let stem = path.file_stem()?.to_string_lossy().into_owned();
+            let content = std::fs::read_to_string(path).ok()?;
+            let (id, mut preset) = parse_output_style(&content, &stem)?;
+            let name = preset.name.clone().unwrap_or_else(|| stem.clone());
+            preset.name = Some(format!("{plugin}:{name}"));
+            Some((format!("{plugin}:{id}"), preset))
+        })
+        .collect()
 }
 
 /// Add discovered styles to the mode presets. A mode set in `antre.toml`
@@ -199,6 +236,21 @@ mod tests {
     fn empty_styles_are_skipped() {
         assert!(parse_output_style("---\nname: x\n---\n\n", "x").is_none());
         assert!(parse_output_style("text", "  ").is_none());
+    }
+
+    #[test]
+    fn plugin_styles_are_scoped_by_plugin() {
+        let tmp = tempfile::tempdir().unwrap();
+        let file = tmp.path().join("terse.md");
+        std::fs::write(&file, "---\nname: Terse\n---\nOne line.").unwrap();
+        let styles = load_plugin_styles(&[
+            ("deploy-tools".into(), file),
+            ("other".into(), tmp.path().join("missing.md")),
+        ]);
+        assert_eq!(styles.len(), 1);
+        assert_eq!(styles[0].0, "deploy-tools:terse");
+        assert_eq!(styles[0].1.name.as_deref(), Some("deploy-tools:Terse"));
+        assert_eq!(styles[0].1.prompt, "One line.");
     }
 
     #[test]

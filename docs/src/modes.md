@@ -73,6 +73,10 @@ overlay; `description` shows in the `/mode` list. Other fields, such as
 `keep-coding-instructions`, are ignored. A style whose frontmatter does not
 parse still loads, without its fields.
 
+Output styles of an enabled [Claude Code plugin mod](mods.md#claude-code-plugins)
+load as `<plugin>:<style>` (for example `/mode deploy-tools:terse`) and go
+away with the plugin.
+
 A style replaces a built-in mode with the same id, but a mode defined in
 `antre.toml` always wins. Styles are read when the configuration loads;
 restart Antre after adding one.

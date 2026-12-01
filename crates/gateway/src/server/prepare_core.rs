@@ -1314,6 +1314,7 @@ pub async fn prepare_gateway_core_with_profile(
     if crate::mods::init(&config.mods).await.is_some() {
         super::hooks::approve_seeded_hooks().await;
         super::plugin_hooks::sync_plugin_agents(&agents_config).await;
+        super::plugin_components::sync().await;
     }
     super::hook_migration::convert_legacy_hooks(
         config

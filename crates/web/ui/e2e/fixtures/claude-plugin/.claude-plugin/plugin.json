@@ -1,0 +1,5 @@
+{
+  "name": "e2e-plugin",
+  "version": "1.0.0",
+  "description": "Claude Code plugin used by the mods E2E spec"
+}

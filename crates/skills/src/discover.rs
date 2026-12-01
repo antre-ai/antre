@@ -1,4 +1,7 @@
-use std::path::{Path, PathBuf};
+use std::{
+    path::{Path, PathBuf},
+    sync::RwLock,
+};
 
 use async_trait::async_trait;
 
@@ -9,6 +12,26 @@ use crate::{
     parse,
     types::{SkillMetadata, SkillSource},
 };
+
+/// Skill folders of enabled Claude Code plugin mods, set by the gateway as
+/// plugins are enabled and removed. Every [`FsSkillDiscoverer`] reads them, so
+/// all the places that list skills see the same set.
+static PLUGIN_SKILL_DIRS: RwLock<Vec<PathBuf>> = RwLock::new(Vec::new());
+
+/// Replace the skill folders contributed by plugin mods. Each path is a
+/// folder holding a `SKILL.md`.
+pub fn set_plugin_skill_dirs(dirs: Vec<PathBuf>) {
+    *PLUGIN_SKILL_DIRS
+        .write()
+        .unwrap_or_else(|error| error.into_inner()) = dirs;
+}
+
+fn plugin_skill_dirs() -> Vec<PathBuf> {
+    PLUGIN_SKILL_DIRS
+        .read()
+        .unwrap_or_else(|error| error.into_inner())
+        .clone()
+}
 
 /// Discovers skills from filesystem paths.
 #[async_trait]
@@ -82,6 +105,10 @@ impl SkillDiscoverer for FsSkillDiscoverer {
             }
         }
 
+        // Plugin skills come last, so a project or personal skill of the same
+        // name is listed first.
+        skills.extend(plugin_dir_skills(&plugin_skill_dirs()));
+
         Ok(skills)
     }
 }
@@ -140,35 +167,49 @@ fn discover_flat(base_path: &Path, source: &SkillSource, skills: &mut Vec<SkillM
 
     for entry in entries.flatten() {
         let skill_dir = entry.path();
-        if !skill_dir.is_dir() {
-            continue;
+        if skill_dir.is_dir()
+            && let Some(meta) = load_skill_dir(&skill_dir, source)
+        {
+            skills.push(meta);
         }
-        let skill_md = skill_dir.join("SKILL.md");
-        if !skill_md.is_file() {
-            continue;
-        }
-        let content = match std::fs::read_to_string(&skill_md) {
-            Ok(c) => c,
-            Err(e) => {
-                tracing::warn!(?skill_md, %e, "failed to read SKILL.md");
-                continue;
-            },
-        };
-        match parse::parse_metadata(&content, &skill_dir) {
-            Ok(mut meta) => {
-                meta.source = Some(source.clone());
-                tracing::debug!(
-                    path = %skill_md.display(),
-                    source = ?source,
-                    name = %meta.name,
-                    "loaded SKILL.md"
-                );
-                skills.push(meta);
-            },
-            Err(e) => {
-                tracing::warn!(?skill_dir, %e, "failed to parse SKILL.md");
-            },
-        }
+    }
+}
+
+/// Skills of plugin mods, one per folder.
+fn plugin_dir_skills(dirs: &[PathBuf]) -> Vec<SkillMetadata> {
+    dirs.iter()
+        .filter_map(|dir| load_skill_dir(dir, &SkillSource::Plugin))
+        .collect()
+}
+
+/// The metadata of the skill in `skill_dir`, when it holds a valid `SKILL.md`.
+fn load_skill_dir(skill_dir: &Path, source: &SkillSource) -> Option<SkillMetadata> {
+    let skill_md = skill_dir.join("SKILL.md");
+    if !skill_md.is_file() {
+        return None;
+    }
+    let content = match std::fs::read_to_string(&skill_md) {
+        Ok(content) => content,
+        Err(e) => {
+            tracing::warn!(?skill_md, %e, "failed to read SKILL.md");
+            return None;
+        },
+    };
+    match parse::parse_metadata(&content, skill_dir) {
+        Ok(mut meta) => {
+            meta.source = Some(source.clone());
+            tracing::debug!(
+                path = %skill_md.display(),
+                source = ?source,
+                name = %meta.name,
+                "loaded SKILL.md"
+            );
+            Some(meta)
+        },
+        Err(e) => {
+            tracing::warn!(?skill_dir, %e, "failed to parse SKILL.md");
+            None
+        },
     }
 }
 
@@ -311,6 +352,26 @@ mod tests {
         let explicit = FsSkillDiscoverer::default_paths_for(&antre_config::data_dir());
         let implicit = FsSkillDiscoverer::default_paths();
         assert_eq!(explicit, implicit);
+    }
+
+    #[test]
+    fn plugin_dirs_are_single_skill_folders() {
+        let tmp = tempfile::tempdir().unwrap();
+        let skill = tmp.path().join("release");
+        std::fs::create_dir_all(&skill).unwrap();
+        std::fs::write(
+            skill.join("SKILL.md"),
+            "---\nname: release\ndescription: Cut a release\n---\nSteps\n",
+        )
+        .unwrap();
+        let empty = tmp.path().join("empty");
+        std::fs::create_dir_all(&empty).unwrap();
+
+        let skills = plugin_dir_skills(&[skill.clone(), empty, tmp.path().join("missing")]);
+        assert_eq!(skills.len(), 1);
+        assert_eq!(skills[0].name, "release");
+        assert_eq!(skills[0].source, Some(SkillSource::Plugin));
+        assert_eq!(skills[0].path, skill);
     }
 
     #[tokio::test]

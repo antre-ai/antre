@@ -190,11 +190,11 @@ A hooks file must wrap its event map in a top-level `"hooks"` key.
 |---|---|---|
 | `agents/*.md` | `instructions` | active: sub-agent presets named `<plugin>:<agent>` |
 | `hooks/hooks.json` (`type: "command"`) | `exec`, `hook:<Event>:…` | active |
-| `.mcp.json` stdio servers | `exec` | listed, not started yet |
-| `.mcp.json` `https://` servers | `net:<host>` | listed, not started yet |
-| `skills/*/SKILL.md` | `instructions` | listed, not loaded yet |
+| `.mcp.json` stdio servers | `exec` | active: MCP server `plugin_<plugin>_<server>` |
+| `.mcp.json` `https://` servers | `net:<host>` | active: MCP server `plugin_<plugin>_<server>` |
+| `skills/*/SKILL.md` | `instructions` | active: skills with the `plugin` source |
 | `commands/*.md` | `instructions` | active: slash commands `/<plugin>:<command>` |
-| `output-styles/*.md` | `instructions` | listed, not loaded yet |
+| `output-styles/*.md` | `instructions` | active: modes `<plugin>:<style>` |
 
 `mods.get` returns the parsed plugin under `claudePlugin`, including a
 `skipped` list of the parts Antre does not support: hook events it does not
@@ -208,6 +208,28 @@ the whole tool name (`Write|Edit`); without one the hook runs for every tool.
 each update) and `CLAUDE_PLUGIN_DATA` is `<data_dir>/mods/plugin-data/<mod
 id>/`, kept across updates. They appear on the Hooks page with the source
 `plugin` and can be disabled one by one.
+
+Every active part follows the plugin's grant: it appears when a granted
+plugin is enabled and goes away when the plugin is disabled, revoked or
+uninstalled, without a restart. An update that waits for approval keeps the
+previous version's parts until it is approved.
+
+Plugin MCP servers run like the servers in `mcp-servers.toml`, with the
+default trust tier (`read-only`), but are not written to that file:
+`mcp.list` shows them with `"managed": true`, and a server name already
+configured there is never replaced. Stdio
+servers get `CLAUDE_PLUGIN_ROOT` and `CLAUDE_PLUGIN_DATA` in their
+environment, and `${VAR}` in their command, arguments and environment
+expands from the process environment as in Claude Code. HTTPS servers
+(`type: "http"`, or `"sse"` for the older transport) only expand
+`${CLAUDE_PLUGIN_ROOT}` and `${CLAUDE_PLUGIN_DATA}` in their URL and
+headers: other `${VAR}` stay literal, so a plugin that may only reach its
+own host cannot send the gateway's secrets there. Their tools are named
+`mcp__plugin_<plugin>_<server>__<tool>`.
+
+Plugin skills join the skill list after project and personal skills, so a
+skill of yours with the same name comes first. Plugin output styles become
+[modes](modes.md) named `<plugin>:<style>`; they never replace another mode.
 
 Plugin commands join the [custom slash commands](commands.md) as
 `/<plugin>:<command>` (`commands/git/commit.md` is `/deploy-tools:git:commit`),

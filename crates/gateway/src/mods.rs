@@ -202,6 +202,7 @@ async fn after_change(state: &Arc<GatewayState>) {
     if let Some(agents) = state.services.agents_config.as_ref() {
         crate::server::plugin_hooks::sync_plugin_agents(agents).await;
     }
+    crate::server::plugin_components::sync().await;
     crate::methods::reload_hooks(state).await;
 }
 
