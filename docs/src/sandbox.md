@@ -540,7 +540,9 @@ environment is cleared, so the LLM tool can still pass required variables.
 ### On Windows
 
 Windows has no `sh` and no `ulimit`. There, restricted-host runs commands in
-Windows PowerShell (`powershell.exe -NoProfile -NonInteractive -Command`),
+PowerShell (`pwsh` when installed, else `powershell.exe`, see
+[`[tools.exec] shell`](installation.md); always `-NoProfile -NonInteractive
+-Command`),
 clears the environment except the variables programs need to start
 (`SystemRoot`, `PATH`, `PATHEXT`, `ComSpec`, `TEMP`/`TMP`, the profile and
 program directories), and applies no resource limits. The native OS sandbox

@@ -1,7 +1,7 @@
 use std::{
     collections::HashMap,
     path::{Path, PathBuf},
-    sync::Arc,
+    sync::{Arc, OnceLock},
     time::Duration,
 };
 
@@ -198,11 +198,20 @@ fn exec_start_error(error: std::io::Error, working_dir: Option<&Path>) -> Error 
 fn command_param_description(shell: HostShell) -> String {
     match shell {
         HostShell::Posix => "The shell command to execute".to_string(),
-        HostShell::PowerShell => format!(
+        HostShell::Pwsh | HostShell::WindowsPowerShell => format!(
             "The shell command to execute. Inside a container sandbox it runs with `sh -c`; \
-             on this Windows host otherwise. {}",
+             on this host otherwise. {}",
             shell.describe()
         ),
+    }
+}
+
+/// The exec tool description; names the shell when it is not `sh`, so the
+/// model writes PowerShell on Windows.
+fn tool_description(base: &str, shell: HostShell) -> String {
+    match shell {
+        HostShell::Posix => base.to_string(),
+        HostShell::Pwsh | HostShell::WindowsPowerShell => format!("{base} {}", shell.describe()),
     }
 }
 
@@ -446,10 +455,23 @@ impl AgentTool for ExecTool {
     }
 
     fn description(&self) -> &str {
+        static WITH_NODES: OnceLock<String> = OnceLock::new();
+        static LOCAL: OnceLock<String> = OnceLock::new();
         if self.has_connected_nodes() {
-            "Execute a shell command on the server or a structured process command on a remote node. Returns stdout, stderr, and exit code."
+            WITH_NODES.get_or_init(|| {
+                tool_description(
+                    "Execute a shell command on the server or a structured process command on a \
+                     remote node. Returns stdout, stderr, and exit code.",
+                    HostShell::current(),
+                )
+            })
         } else {
-            "Execute a shell command on the server. Returns stdout, stderr, and exit code."
+            LOCAL.get_or_init(|| {
+                tool_description(
+                    "Execute a shell command on the server. Returns stdout, stderr, and exit code.",
+                    HostShell::current(),
+                )
+            })
         }
     }
 

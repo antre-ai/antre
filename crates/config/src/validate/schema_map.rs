@@ -188,6 +188,7 @@ pub(super) fn build_schema_map() -> KnownKeys {
             ("host", Leaf),
             ("node", Leaf),
             ("ssh_target", Leaf),
+            ("shell", Leaf),
         ]))
     };
 

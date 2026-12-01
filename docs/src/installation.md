@@ -111,14 +111,21 @@ What differs from macOS and Linux:
 - **Directories**: config in `%USERPROFILE%\.config\antre`, data in
   `%USERPROFILE%\.antre`, as on other platforms. `--config-dir`,
   `--data-dir`, `ANTRE_CONFIG_DIR` and `ANTRE_DATA_DIR` work the same.
-- **Shell**: commands the agent runs on the host, hooks, and project setup
-  commands run in Windows PowerShell (`powershell.exe -Command`). Commands in
-  a container sandbox still run with `sh`.
+- **Shell**: commands the agent runs on the host, hooks, `context_command`
+  and project setup commands run in PowerShell 7 (`pwsh`) when it is
+  installed, else in Windows PowerShell 5.1 (`powershell.exe`). The agent is
+  told which one, since 5.1 lacks `&&` and `||`. Set
+  `[tools.exec] shell = "pwsh"`, `"powershell"` or `"sh"` (Git Bash, MSYS2)
+  to choose; a shell that is not in `PATH` falls back to the default with a
+  warning. The choice is fixed at startup. Commands in a container sandbox
+  still run with `sh`.
 - **Sandbox**: with Docker Desktop in Linux containers mode, commands run in
-  a container as elsewhere. Without it, Antre falls back to `restricted-host`:
-  the environment is cleared but there is no filesystem isolation and no
-  resource limit, so every command asks for approval. The native OS sandbox
-  has no Windows backend yet. Docker in Windows containers mode is not used.
+  a container as elsewhere. Without it, the OS sandbox runs commands with
+  bubblewrap inside WSL 2 when a distribution has `bwrap`
+  ([setup](sandbox.md#windows-wsl-2)). Otherwise Antre falls back to
+  `restricted-host`: the environment is cleared but there is no filesystem
+  isolation and no resource limit, so every command asks for approval.
+  Docker in Windows containers mode is not used.
 - **Background service**: `antre service` is not available on Windows yet.
   Start `antre` from a terminal, or use the desktop shell.
 

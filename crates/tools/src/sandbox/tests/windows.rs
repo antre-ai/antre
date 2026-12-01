@@ -40,7 +40,7 @@ fn fake_windows_env(name: &str) -> Option<OsString> {
 #[test]
 fn windows_restricted_host_runs_powershell_without_ulimit() {
     let cmd = restricted_host_command(
-        HostShell::PowerShell,
+        HostShell::WindowsPowerShell,
         &ResourceLimits::default(),
         "Get-ChildItem",
         fake_windows_env,
@@ -54,7 +54,7 @@ fn windows_restricted_host_runs_powershell_without_ulimit() {
 #[test]
 fn windows_restricted_host_copies_only_system_variables() {
     let cmd = restricted_host_command(
-        HostShell::PowerShell,
+        HostShell::WindowsPowerShell,
         &ResourceLimits::default(),
         "echo hi",
         |name| match name {

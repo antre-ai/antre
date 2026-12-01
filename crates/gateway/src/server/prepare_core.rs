@@ -128,6 +128,8 @@ pub async fn prepare_gateway_core_with_profile(
     // Note: initialize_config() is called once at CLI startup (main.rs)
     // before reaching here.
     let mut config = antre_config::discover_and_load();
+    let host_shell = antre_common::shell::configure_host_shell(config.tools.exec.shell);
+    info!(shell = host_shell.program(), "host shell");
     info!(
         offered_channels = ?config.channels.offered,
         "loaded offered channels from config"

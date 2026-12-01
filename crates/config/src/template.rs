@@ -621,6 +621,9 @@ loopback_http = true                # Plain HTTP on loopback binds: http://local
 # host = "local"                    # "local" | "node" | "ssh"
 # node = "mac-mini"                 # Default node when host = "node"
 # ssh_target = "deploy@box"         # SSH target when host = "ssh"
+# shell = "auto"                    # Shell for commands, hooks and context_command:
+                                    # "auto" (sh on Unix; pwsh if installed on Windows,
+                                    # else powershell.exe) | "sh" | "pwsh" | "powershell"
 
 # ── Sandbox Configuration ─────────────────────────────────────────────────────
 # Commands run inside isolated containers for security.

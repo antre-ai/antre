@@ -1473,11 +1473,22 @@ async fn test_exec_tool_os_sandbox_keeps_existing_host_dir() {
 
 #[test]
 fn windows_command_hint_names_powershell_and_sandbox_shell() {
-    let hint = command_param_description(HostShell::PowerShell);
-    assert!(hint.contains("PowerShell"));
+    let hint = command_param_description(HostShell::WindowsPowerShell);
+    assert!(hint.contains("PowerShell 5.1"));
     assert!(hint.contains("sh -c"));
+    assert!(command_param_description(HostShell::Pwsh).contains("PowerShell 7"));
     assert_eq!(
         command_param_description(HostShell::Posix),
         "The shell command to execute"
     );
+}
+
+#[test]
+fn tool_description_names_the_powershell_version() {
+    let base = "Execute a shell command on the server.";
+    assert_eq!(tool_description(base, HostShell::Posix), base);
+    let pwsh = tool_description(base, HostShell::Pwsh);
+    assert!(pwsh.starts_with(base));
+    assert!(pwsh.contains("PowerShell 7"));
+    assert!(tool_description(base, HostShell::WindowsPowerShell).contains("PowerShell 5.1"));
 }

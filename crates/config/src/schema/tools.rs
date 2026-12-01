@@ -655,6 +655,10 @@ pub struct ExecConfig {
     /// Default SSH target for remote execution (when `host = "ssh"`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ssh_target: Option<String>,
+    /// Shell for host commands, hooks and `context_command`: `"auto"`
+    /// (default: `sh` on Unix, `pwsh` when installed on Windows, else
+    /// `powershell.exe`), `"sh"`, `"pwsh"` or `"powershell"`.
+    pub shell: antre_common::shell::ShellPreference,
 }
 
 impl Default for ExecConfig {
@@ -669,6 +673,7 @@ impl Default for ExecConfig {
             host: "local".into(),
             node: None,
             ssh_target: None,
+            shell: antre_common::shell::ShellPreference::Auto,
         }
     }
 }

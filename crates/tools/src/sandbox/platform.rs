@@ -272,7 +272,7 @@ pub(crate) fn restricted_host_command(
             cmd.env("LANG", "C.UTF-8");
             cmd
         },
-        HostShell::PowerShell => {
+        HostShell::Pwsh | HostShell::WindowsPowerShell => {
             let mut cmd = shell.tokio_command(command);
             cmd.env_clear();
             for name in WINDOWS_RESTRICTED_ENV {
