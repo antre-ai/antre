@@ -340,19 +340,15 @@ mod tests {
         assert_eq!(contents, "new contents");
     }
 
+    /// Creating a symlink on Windows needs Developer Mode or elevation.
+    #[cfg(unix)]
     #[tokio::test]
     async fn write_rejects_symlink_target() {
         let dir = tempfile::tempdir().unwrap();
         let real = dir.path().join("real.txt");
         tokio::fs::write(&real, "real").await.unwrap();
         let link = dir.path().join("link.txt");
-        #[cfg(unix)]
         std::os::unix::fs::symlink(&real, &link).unwrap();
-        #[cfg(not(unix))]
-        {
-            // Symlink creation on windows requires privileges; skip.
-            return;
-        }
 
         let tool = WriteTool::new();
         let err = tool

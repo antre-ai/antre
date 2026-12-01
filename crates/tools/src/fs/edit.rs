@@ -733,16 +733,15 @@ mod tests {
         assert_eq!(contents, "LINE ONE\r\nLINE TWO\r\nline three\r\n");
     }
 
+    /// Creating a symlink on Windows needs Developer Mode or elevation.
+    #[cfg(unix)]
     #[tokio::test]
     async fn edit_tool_rejects_symlink() {
         let dir = tempfile::tempdir().unwrap();
         let real = dir.path().join("real.txt");
         tokio::fs::write(&real, "foo").await.unwrap();
         let link = dir.path().join("link.txt");
-        #[cfg(unix)]
         std::os::unix::fs::symlink(&real, &link).unwrap();
-        #[cfg(not(unix))]
-        return;
 
         let tool = EditTool::new();
         let err = tool

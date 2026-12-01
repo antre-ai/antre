@@ -73,6 +73,7 @@ fn register_test_relay() {
 }
 
 /// Runs the relay when started by a sandbox; passes otherwise.
+#[cfg(unix)]
 #[test]
 fn proxy_relay_entrypoint() {
     if let Some(code) = super::proxy_relay::run_from_env() {
