@@ -1,12 +1,37 @@
 # Écarts entre la maquette Antre et l'app
 
 Maquettes : canvas « Antre screens » et design system « Antre » (artifacts claude.ai).
-Référence de l'app : `main` local `dea443287` plus cette branche, web UI servie par le gateway en debug
-(captures en 1440×900 et 375×812, thèmes sombre et clair).
+Référence de l'app : audit sur `main` local `dea443287` ; corrections intégrées à `main`
+(`cff1673e7`). Web UI servie par le gateway en debug (captures en 1440×900 et 375×812,
+thèmes sombre et clair).
 
 Classement : du plus visible au moins visible. Chaque écart dit ce que montre
 la maquette, ce que montre l'app, et qui a raison. **État** : corrigé (avec le
 commit sur `claude/design-gaps`), confié à une autre session, ou reste à faire.
+
+## Bilan
+
+**Fait** (intégré à `main`) : raisonnement avant la réponse et pied de message
+unique ; sessions imbriquées dès le chargement ; mode de permission dans
+l'en-tête ; menu unique du compte (Paramètres, Apparence, liens, Se
+déconnecter), sans roue, bascule de thème ni icône de déconnexion à côté ;
+thème seulement dans Paramètres › Apparence ; sidebar redimensionnable ;
+session et `/btw` à côté de la discussion ; liens moltis.org remplacés ;
+réponse de l'agent sans carte, colonne de 760 px ; titre de session en bouton
+et « Nouvelle session » ; une seule barre sur téléphone ; recherche dans
+Paramètres ; puces sandbox dans le composer ; doublons retirés (voir le
+tableau).
+
+**Reste à faire** : anneau de contexte, libellé « loading… » du sélecteur de
+modèle et dictée dans le composer ; état « Working · … » sur téléphone ;
+casse des titres et icônes `an-i` dans Paramètres ; ordre des groupes de
+Paramètres ; libellés anglais codés en dur ; file d'attente `an-queue` ;
+verbe traduit des cartes d'outils ; doublon « Filter sessions… » / palette,
+à trancher. Le bouton flottant `#sessionsToggle` est toujours masqué par le
+CSS : du code mort à supprimer, sans effet visible.
+
+**Confié ailleurs** : réorganisation de la sidebar (groupes, onglet Cron,
+lignes de session), onglet des changements non commités, page LLMs.
 
 ## Priorité haute
 
@@ -199,7 +224,10 @@ sélecteur du modèle préféré. Confié à la session upstream-picks.
 
 ## Vérifications
 
-- Playwright : 217 tests verts (`--workers=1`, comme la config du projet) sur
+- Après rebase sur `main` `7142fc32a` : 245 tests Playwright verts (même
+  périmètre, plus les specs touchées par main : composer, `/model`, plugins,
+  reconnexion WebSocket).
+- Avant rebase : 217 tests verts (`--workers=1`, comme la config du projet) sur
   les specs ajoutées ou modifiées par la branche et leurs voisines (chat,
   sidebar, paramètres, thème, menus, sessions, websocket).
 - Non lancés : `auth.spec.js` (projet Playwright à part, avec son propre
