@@ -52,16 +52,20 @@
 
 .msg.user {
   background: var(--user-bg);
-  border: 1px solid var(--user-border);
-  color: var(--text);
+  border: 1px solid transparent;
+  border-radius: var(--corner-l) var(--corner-l) var(--corner-s) var(--corner-l);
+  color: var(--ink-strong);
   align-self: flex-end;
+  max-width: 82%;
 }
 
 .msg.assistant {
-  background: var(--assistant-bg);
-  border: 1px solid var(--assistant-border);
-  color: var(--text);
-  align-self: flex-start;
+  background: transparent;
+  border: 0;
+  color: var(--ink);
+  align-self: stretch;
+  max-width: 100%;
+  padding: 0;
   white-space: normal;
 }
 
