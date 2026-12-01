@@ -337,10 +337,10 @@ export function updateCommandInputUI(): void {
 		prompt.setAttribute("aria-hidden", S.commandModeEnabled ? "false" : "true");
 	}
 	if (S.commandModeEnabled) {
-		(S.chatInput as HTMLTextAreaElement).placeholder = "Run shell command\u2026";
+		(S.chatInput as HTMLTextAreaElement).placeholder = t("chat:commandPlaceholder");
 		S.chatInput.setAttribute("aria-label", "Command input");
 	} else {
-		(S.chatInput as HTMLTextAreaElement).placeholder = "Type a message...";
+		(S.chatInput as HTMLTextAreaElement).placeholder = t("chat:placeholder");
 		S.chatInput.setAttribute("aria-label", "Chat input");
 	}
 	updateTokenBar();

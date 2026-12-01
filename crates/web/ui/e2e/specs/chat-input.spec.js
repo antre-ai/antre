@@ -705,7 +705,7 @@ test.describe("Chat input and slash commands", () => {
 		await chatInput.fill("/sh off");
 		await chatInput.press("Enter");
 		await expect(prompt).toBeHidden();
-		await expect(chatInput).toHaveAttribute("placeholder", "Type a message...");
+		await expect(chatInput).toHaveAttribute("placeholder", "Reply, or type / for commands and @ for files");
 		await expect(tokenBar).not.toContainText("/sh mode");
 	});
 

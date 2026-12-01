@@ -2,7 +2,8 @@
 
 export default {
 	// ── Input area ───────────────────────────────────────────
-	placeholder: "Type a message...",
+	placeholder: "Répondez, ou tapez / pour les commandes et @ pour les fichiers",
+	commandPlaceholder: "Commande shell…",
 	sendBtn: "Send",
 	micTooltip: "Click to start recording",
 	micStarting: "Démarrage du microphone...",
