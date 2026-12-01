@@ -11,6 +11,7 @@ messages while a reply runs.
 | Enter | Composer | Send (Shift+Enter for a new line); while a reply runs, queue it until the reply ends |
 | Alt+Enter | While a reply runs | Steer the running reply with the message (empty composer: the next queued one) |
 | Cmd/Ctrl+Enter | While a reply runs | Stop the reply and send the message now (empty composer: the next queued one) |
+| Esc | Recording or transcribing a voice note | Discard the note and restore the message box ([Voice](voice.md#voice-notes-in-the-web-chat)) |
 | Esc | While a reply runs | Stop the reply |
 | Esc Esc | Idle, empty composer | Pick an earlier message to edit |
 | Enter / A / Esc | A command approval is pending | Allow once / always allow / deny |

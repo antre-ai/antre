@@ -499,10 +499,10 @@ language = "en"
 
 ### Live Transcription
 
-When the active STT provider supports streaming, the web UI shows the
-transcript while you speak instead of waiting for the whole clip. The final
-transcript is sent as a chat message, exactly like clip transcription, with
-the recorded audio attached.
+When the active STT provider supports streaming, the web UI writes the
+transcript into the message box while you speak instead of waiting for the
+whole clip. See [Voice notes in the web chat](#voice-notes-in-the-web-chat)
+for what happens next.
 
 | Provider | Live model setting | Default |
 |----------|--------------------|---------|
@@ -532,8 +532,8 @@ How it works:
 
 The browser keeps recording the clip in parallel. If the live stream cannot
 start, fails, or returns nothing, the clip goes through normal clip
-transcription, so nothing said is lost. Conversation mode (VAD) stays on clip
-transcription for now.
+transcription (`stt.transcribe`), so nothing said is lost. Conversation mode
+(VAD) stays on clip transcription for now.
 
 Limits: two concurrent streams per client IP, `max_stream_seconds` per stream
 (the stream is then finished and its transcript sent), 30 seconds without
@@ -877,11 +877,34 @@ For live transcription, also implement `StreamingSttProvider` in
 `crates/voice/src/stt/streaming/` and return it from
 `create_streaming_provider()` in `crates/gateway/src/voice/stt_stream.rs`.
 
+## Voice notes in the web chat
+
+A note recorded with the microphone button (click to start, click again to
+stop) or with the push-to-talk key is transcribed **into the message box**,
+after anything already typed there. Nothing is sent until you press Enter or
+the send button, so you can correct the transcript first.
+
+- With a streaming provider the text appears as you speak; otherwise it
+  appears once the clip is transcribed.
+- The message box is read-only while the note is recorded and transcribed.
+  **Cancel** in the bar above it, or Esc, discards the audio and puts the
+  message box back exactly as it was. Esc then does not stop a running reply.
+- Once transcribed, the bar offers **Attach the recording**. Only when it is
+  ticked is the audio uploaded to the session and sent with the message (as a
+  voice message, with its player in the transcript and the STT provider in a
+  footnote). **Drop the recording** keeps the text and forgets the audio.
+  Without either, the audio is discarded when the message is sent.
+- A recording too short to transcribe, a transcript with no speech or a failed
+  transcription leaves the message box as it was; the last two show a notice.
+
+Conversation mode (the waveform button, VAD) is different: it is hands-free,
+so each utterance is still transcribed and sent on its own, with its audio.
+
 ## Web UI Integration
 
 The voice feature integrates with the web UI:
 
-- **Microphone button**: Record voice input in the chat interface, with a live
+- **Microphone button**: Record a voice note into the message box, with a live
   transcript when the provider supports streaming
 - **Settings page**: Configure and enable/disable voice providers
 - **Auto-detection**: API keys are detected from environment variables and LLM provider configs

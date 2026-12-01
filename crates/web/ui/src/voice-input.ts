@@ -1,20 +1,33 @@
 // ── Voice input module ───────────────────────────────────────
 // Handles microphone recording and speech-to-text transcription.
 // Supports three input modes:
-//   1. Toggle (default): click mic to start, click again to stop & send
-//   2. Push-to-talk (PTT): hold a hotkey to record, release to send
+//   1. Toggle (default): click mic to start, click again to stop; the
+//      transcript goes into the composer to edit and send (see VoiceNote.tsx)
+//   2. Push-to-talk (PTT): hold a hotkey to record, release to transcribe
+//      into the composer the same way
 //   3. VAD (continuous): click waveform button to enter hands-free mode;
 //      auto-detects speech via energy-based VAD, auto-sends on silence,
 //      auto-re-listens after TTS playback finishes.
 
-import { smartScrollToBottom } from "./chat-ui";
 import * as gon from "./gon";
 import { sendRpc, warmAudioPlayback } from "./helpers";
 import { t } from "./i18n";
 import { dispatchChatMessage } from "./pages/chat/chat-send";
 import { appendNode, removeNode } from "./pages/chat/transcript/actions";
+import {
+	abandonVoiceNote,
+	beginVoiceNote,
+	cancelVoiceNote,
+	finishVoiceNote,
+	isCurrentVoiceNote,
+	markVoiceNoteTranscribing,
+	setVoiceNoteCancelHandler,
+	showVoiceNoteText,
+	voiceNoteBusy,
+} from "./pages/chat/VoiceNote";
 import * as S from "./state";
 import { sessionStore } from "./stores/session-store";
+import { showToast } from "./ui";
 import { LiveTranscription } from "./voice/live-transcription";
 
 // ── Shared state ─────────────────────────────────────────────
@@ -29,6 +42,8 @@ let recordingCancelled = false;
 let transcribingEl: HTMLElement | null = null;
 let streamingAvailable = false;
 let livePending: Promise<LiveTranscription | null> | null = null;
+/** The composer voice note the current mic or PTT recording belongs to. */
+let noteId = 0;
 
 // ── PTT state ────────────────────────────────────────────────
 let pttKey = localStorage.getItem("antre_ptt_key") || "F13";
@@ -196,7 +211,10 @@ async function startRecording(opts?: StartRecordingOpts): Promise<void> {
 	const fromVad = opts?.fromVad === true;
 	let stream = opts?.stream ?? null;
 
-	if (!fromVad) stopAllAudio();
+	if (!fromVad) {
+		stopAllAudio();
+		noteId = beginVoiceNote();
+	}
 
 	isStarting = true;
 	if (micBtn && !fromVad) {
@@ -215,6 +233,7 @@ async function startRecording(opts?: StartRecordingOpts): Promise<void> {
 		if (recordingCancelled) {
 			isStarting = false;
 			recordingCancelled = false;
+			if (!fromVad) abandonVoiceNote(noteId);
 			if (!fromVad) {
 				for (const track of stream.getTracks()) track.stop();
 			}
@@ -271,15 +290,22 @@ async function startRecording(opts?: StartRecordingOpts): Promise<void> {
 					track.stop();
 				}
 			}
-			if (fromVad) vadBtn?.classList.remove("vad-speech");
-			await transcribeAudio();
+			if (fromVad) {
+				vadBtn?.classList.remove("vad-speech");
+				await transcribeAudio();
+			} else {
+				await transcribeVoiceNote(noteId);
+			}
 		};
 
 		mediaRecorder.start(250);
 		// Conversation mode keeps its recorder running between utterances, so it
 		// stays on clip transcription rather than streaming silence.
 		if (!fromVad && streamingAvailable) {
-			livePending = LiveTranscription.start(stream, { onText: showLiveText });
+			const id = noteId;
+			livePending = LiveTranscription.start(stream, {
+				onText: (settled, pending) => showVoiceNoteText(id, [settled, pending].filter(Boolean).join(" ")),
+			});
 		}
 	} catch (err) {
 		isStarting = false;
@@ -290,6 +316,7 @@ async function startRecording(opts?: StartRecordingOpts): Promise<void> {
 			micBtn.setAttribute("aria-pressed", "false");
 			micBtn.title = t("chat:micTooltip");
 		}
+		if (!fromVad) abandonVoiceNote(noteId);
 		console.error("Failed to start recording:", err);
 		if ((err as DOMException).name === "NotAllowedError") {
 			alert(t("settings:voice.micDenied"));
@@ -316,6 +343,11 @@ function stopRecording(): void {
 }
 
 function cancelRecording(): void {
+	if (isStarting && !isRecording) {
+		// getUserMedia is still pending: startRecording bails out when it resolves.
+		recordingCancelled = true;
+		return;
+	}
 	if (!(isRecording && mediaRecorder)) return;
 
 	console.debug("[voice] recording cancelled via Escape");
@@ -334,26 +366,6 @@ function cancelRecording(): void {
 }
 
 // ── Transcription UI helpers ─────────────────────────────────
-
-function showLiveText(settled: string, pending: string): void {
-	if (!transcribingEl && S.chatMsgBox) {
-		transcribingEl = createTranscribingIndicator("", false);
-		transcribingEl.setAttribute("role", "status");
-		transcribingEl.setAttribute("aria-live", "polite");
-		appendNode(transcribingEl);
-	}
-	const text = transcribingEl?.querySelector(".voice-transcribing-text");
-	if (!text) return;
-	text.textContent = "";
-	if (settled) text.append(settled);
-	if (pending) {
-		const pendingEl = document.createElement("span");
-		pendingEl.className = "text-[var(--muted)]";
-		pendingEl.textContent = settled ? ` ${pending}` : pending;
-		text.append(pendingEl);
-	}
-	smartScrollToBottom();
-}
 
 function cancelLiveTranscription(live: Promise<LiveTranscription | null> | null): void {
 	live?.then((session) => session?.cancel()).catch(() => undefined);
@@ -585,6 +597,73 @@ async function transcribeAudio(): Promise<void> {
 	}
 }
 
+/** Read a blob as base64 without its `data:` prefix. */
+function blobToBase64(blob: Blob): Promise<string> {
+	return new Promise((resolve, reject) => {
+		const reader = new FileReader();
+		reader.onload = () => resolve(String(reader.result).split(",", 2)[1] || "");
+		reader.onerror = () => reject(reader.error);
+		reader.readAsDataURL(blob);
+	});
+}
+
+/**
+ * Transcribe a mic or PTT recording into the composer. The clip is only
+ * transcribed, not stored: it is uploaded at send time if the user attaches it.
+ */
+async function transcribeVoiceNote(id: number): Promise<void> {
+	const live = livePending;
+	livePending = null;
+	const chunks = audioChunks;
+	audioChunks = [];
+	if (recordingCancelled || chunks.length === 0 || !isCurrentVoiceNote(id)) {
+		recordingCancelled = false;
+		cancelLiveTranscription(live);
+		abandonVoiceNote(id);
+		cleanupTranscribingState();
+		return;
+	}
+	markVoiceNoteTranscribing(id);
+	const blob = new Blob(chunks, { type: "audio/webm" });
+	try {
+		const providerInfo = await resolveSttProviderInfo();
+		const liveText = live ? await finishLiveTranscription(live) : null;
+		if (!isCurrentVoiceNote(id)) {
+			cancelLiveTranscription(live);
+			return;
+		}
+		const usable = await isUsableClip(blob);
+		if (liveText) {
+			finishVoiceNote(id, liveText, usable ? blob : null, providerInfo);
+			return;
+		}
+		if (!usable) {
+			abandonVoiceNote(id);
+			return;
+		}
+		const res = await sendRpc<{ text?: unknown }>("stt.transcribe", {
+			audio: await blobToBase64(blob),
+			format: "webm",
+		});
+		if (!isCurrentVoiceNote(id)) return;
+		const text = res?.ok && typeof res.payload?.text === "string" ? res.payload.text.trim() : "";
+		if (text) {
+			finishVoiceNote(id, text, blob, providerInfo);
+			return;
+		}
+		abandonVoiceNote(id);
+		if (res?.ok) showToast(t("chat:voiceNoSpeech"), "info");
+		else
+			showToast(t("chat:voiceTranscriptionFailed", { error: res?.error?.message || t("chat:unknownError") }), "error");
+	} catch (err) {
+		console.error("Transcription error:", err);
+		abandonVoiceNote(id);
+		showToast(t("chat:voiceTranscriptionError"), "error");
+	} finally {
+		cleanupTranscribingState();
+	}
+}
+
 // ── Toggle mode (mic button click) ───────────────────────────
 
 function onMicClick(e: Event): void {
@@ -594,7 +673,7 @@ function onMicClick(e: Event): void {
 		releaseVoiceLock();
 		stopRecording();
 	} else {
-		if (voiceLockedByOtherTab) return;
+		if (voiceLockedByOtherTab || voiceNoteBusy()) return;
 		claimVoiceLock();
 		startRecording();
 	}
@@ -604,7 +683,7 @@ function onMicClick(e: Event): void {
 
 function onPttKeyDown(e: KeyboardEvent): void {
 	if (e.key !== pttKey) return;
-	if (vadActive || pttActive || isRecording) return;
+	if (vadActive || pttActive || isRecording || voiceNoteBusy()) return;
 	const isFunctionKey = /^F\d{1,2}$/.test(e.key);
 	if (!isFunctionKey) {
 		const tag = document.activeElement?.tagName;
@@ -992,6 +1071,11 @@ function onMicKeydown(e: KeyboardEvent): void {
 }
 
 function onEscapeKeydown(e: KeyboardEvent): void {
+	if (e.key === "Escape" && voiceNoteBusy()) {
+		e.preventDefault();
+		cancelVoiceNote();
+		return;
+	}
 	if (e.key === "Escape" && isRecording) {
 		e.preventDefault();
 		cancelRecording();
@@ -1010,9 +1094,14 @@ export function initVoiceInput(btn: HTMLButtonElement | null): void {
 	checkSttStatus();
 
 	micBtn.addEventListener("click", onMicClick);
+	setVoiceNoteCancelHandler(() => {
+		releaseVoiceLock();
+		cancelRecording();
+		cleanupTranscribingState();
+	});
 
 	micBtn.addEventListener("keydown", onMicKeydown);
-	document.addEventListener("keydown", onEscapeKeydown);
+	document.addEventListener("keydown", onEscapeKeydown, true);
 
 	// PTT: global key handlers
 	document.addEventListener("keydown", onPttKeyDown);
@@ -1037,11 +1126,12 @@ export function teardownVoiceInput(): void {
 	if (isRecording && mediaRecorder) {
 		mediaRecorder.stop();
 	}
-	document.removeEventListener("keydown", onEscapeKeydown);
+	document.removeEventListener("keydown", onEscapeKeydown, true);
 	document.removeEventListener("keydown", onPttKeyDown);
 	document.removeEventListener("keyup", onPttKeyUp);
 	micBtn?.removeEventListener("keydown", onMicKeydown);
 	window.removeEventListener("voice-config-changed", checkSttStatus);
+	setVoiceNoteCancelHandler(null);
 	releaseVoiceLock();
 	micBtn = null;
 	vadBtn = null;

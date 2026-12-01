@@ -1,5 +1,7 @@
-// E2E tests: live transcription over /api/stt/ws, with fallback to clip
-// transcription when the stream is unavailable.
+// E2E tests: a voice note from the mic button is transcribed into the
+// composer (live over /api/stt/ws, or the clip through stt.transcribe), sent
+// only when the user sends it, with the recording attached on request, and
+// can be cancelled while recording or transcribing.
 
 const { expect, test } = require("../base-test");
 const { navigateAndWait, waitForWsConnected, watchPageErrors } = require("../helpers");
@@ -40,6 +42,8 @@ async function mockVoiceRpc(page) {
 		if (!ws) throw new Error("websocket unavailable");
 		const realSend = ws.send.bind(ws);
 		window.__chatSends = [];
+		window.__sttRequests = [];
+		window.__sttText = "hello from clip";
 
 		function resolve(id, payload) {
 			const resolver = state.pending?.[id];
@@ -64,6 +68,12 @@ async function mockVoiceRpc(page) {
 					provider: "whisper",
 					streaming: { available: true, provider: "whisper", model: "mock-live" },
 				});
+				return;
+			}
+			if (req.method === "stt.transcribe") {
+				window.__sttRequests.push(req.params || {});
+				if (window.__holdStt) window.__heldStt = () => resolve(req.id, { text: window.__sttText });
+				else resolve(req.id, { text: window.__sttText });
 				return;
 			}
 			if (req.method === "chat.send") {
@@ -111,85 +121,167 @@ function chatSends(page) {
 	return page.evaluate(() => window.__chatSends);
 }
 
-test.describe("Voice live transcription", () => {
-	test("shows partial text while recording and sends the final transcript", async ({ page }) => {
-		const pageErrors = watchPageErrors(page);
-		const stream = { audioFrames: 0, stopped: false };
-		await page.routeWebSocket("**/api/stt/ws", (ws) => {
-			ws.onMessage((message) => {
-				if (typeof message !== "string") {
-					stream.audioFrames += 1;
-					return;
-				}
-				const parsed = JSON.parse(message);
-				if (parsed.type === "start") {
-					ws.send(JSON.stringify({ type: "ready", provider: "whisper", model: "mock-live", sampleRate: 16000 }));
-					ws.send(JSON.stringify({ type: "partial", segment: "s1", text: "hello from" }));
-				} else if (parsed.type === "stop") {
-					stream.stopped = true;
-					ws.send(JSON.stringify({ type: "final", segment: "s1", text: "hello from live" }));
-					ws.send(JSON.stringify({ type: "done", text: "hello from live" }));
-				}
-			});
+function composer(page) {
+	return page.getByRole("textbox", { name: "Chat input" });
+}
+
+function stopButton(page) {
+	return page.getByRole("button", { name: "Click to stop and transcribe", exact: true });
+}
+
+/** A stream that says "hello from" while recording and "hello from live" at the end. */
+async function liveStream(page) {
+	const stream = { audioFrames: 0, stopped: false };
+	await page.routeWebSocket("**/api/stt/ws", (ws) => {
+		ws.onMessage((message) => {
+			if (typeof message !== "string") {
+				stream.audioFrames += 1;
+				return;
+			}
+			const parsed = JSON.parse(message);
+			if (parsed.type === "start") {
+				ws.send(JSON.stringify({ type: "ready", provider: "whisper", model: "mock-live", sampleRate: 16000 }));
+				ws.send(JSON.stringify({ type: "partial", segment: "s1", text: "hello from" }));
+			} else if (parsed.type === "stop") {
+				stream.stopped = true;
+				ws.send(JSON.stringify({ type: "final", segment: "s1", text: "hello from live" }));
+				ws.send(JSON.stringify({ type: "done", text: "hello from live" }));
+			}
 		});
+	});
+	return stream;
+}
+
+async function noLiveStream(page) {
+	await page.routeWebSocket("**/api/stt/ws", (ws) => {
+		ws.onMessage((message) => {
+			if (typeof message === "string" && JSON.parse(message).type === "start") {
+				ws.send(
+					JSON.stringify({ type: "error", code: "provider_unavailable", message: "provider down", fallback: true }),
+				);
+				ws.close();
+			}
+		});
+	});
+}
+
+test.describe("Voice notes in the composer", () => {
+	test("live text streams into the composer and is only sent with the send button", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const stream = await liveStream(page);
 		await fakeMicrophone(page);
 		const uploads = await mockUpload(page, "unused clip transcript");
 
 		const mic = await openChatWithMic(page);
+		await composer(page).fill("Note:");
 		await mic.click();
-		await expect(page.getByRole("status")).toContainText("hello from");
+		await expect(composer(page)).toHaveValue("Note: hello from");
 		await expect.poll(() => stream.audioFrames).toBeGreaterThan(0);
 		await keepRecording(page, 1500);
 
 		// The recording button pulses, so Playwright never sees it as stable for a
 		// click; Enter goes through the same handler.
-		await page.getByRole("button", { name: "Click to stop and send", exact: true }).press("Enter");
+		await stopButton(page).press("Enter");
+
+		await expect(composer(page)).toHaveValue("Note: hello from live");
+		await expect(page.getByText("Transcribed: edit, then send", { exact: true })).toBeVisible();
+		expect(stream.stopped).toBe(true);
+		expect(await chatSends(page)).toHaveLength(0);
+
+		await composer(page).fill("Note: hello from the live test");
+		await composer(page).press("Enter");
+
+		await expect.poll(() => chatSends(page)).toHaveLength(1);
+		const [sent] = await chatSends(page);
+		expect(sent.text).toBe("Note: hello from the live test");
+		expect(sent._audio_filename).toBeUndefined();
+		expect(sent._input_medium).toBeUndefined();
+		expect(uploads).toEqual([]);
+		await expect(page.getByRole("group", { name: "Voice note", exact: true })).toHaveCount(0);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("a clip is transcribed into the composer and its recording attached on request", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await noLiveStream(page);
+		await fakeMicrophone(page);
+		const uploads = await mockUpload(page, "unused");
+
+		const mic = await openChatWithMic(page);
+		await mic.click();
+		await expect(stopButton(page)).toBeVisible();
+		await keepRecording(page, 1500);
+		await stopButton(page).press("Enter");
+
+		await expect(composer(page)).toHaveValue("hello from clip");
+		const requests = await page.evaluate(() => window.__sttRequests);
+		expect(requests).toHaveLength(1);
+		expect(requests[0].format).toBe("webm");
+		expect(uploads).toEqual([]);
+
+		await page.getByRole("checkbox", { name: "Attach the recording", exact: true }).check();
+		await page.getByRole("button", { name: "Send", exact: true }).click();
 
 		await expect.poll(() => chatSends(page)).toHaveLength(1);
 		const [sent] = await chatSends(page);
 		expect(sent).toMatchObject({
-			text: "hello from live",
+			text: "hello from clip",
 			_input_medium: "voice",
 			_audio_filename: UPLOAD_FILENAME,
+			_stt_provider: "whisper",
 		});
-		expect(stream.stopped).toBe(true);
 		expect(uploads).toEqual([{ transcribe: false }]);
-		const messages = page.getByRole("log", { name: "Chat messages" });
-		await expect(messages.getByText("hello from live", { exact: true })).toBeVisible();
 		expect(pageErrors).toEqual([]);
 	});
 
-	test("falls back to clip transcription when the stream is unavailable", async ({ page }) => {
+	test("Esc while recording discards the note and restores the composer", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
-		await page.routeWebSocket("**/api/stt/ws", (ws) => {
-			ws.onMessage((message) => {
-				if (typeof message === "string" && JSON.parse(message).type === "start") {
-					ws.send(
-						JSON.stringify({
-							type: "error",
-							code: "provider_unavailable",
-							message: "provider down",
-							fallback: true,
-						}),
-					);
-					ws.close();
-				}
-			});
-		});
+		await liveStream(page);
 		await fakeMicrophone(page);
-		const uploads = await mockUpload(page, "hello from clip");
+		const uploads = await mockUpload(page, "unused");
 
 		const mic = await openChatWithMic(page);
+		await composer(page).fill("my draft");
 		await mic.click();
-		const stop = page.getByRole("button", { name: "Click to stop and send", exact: true });
-		await expect(stop).toBeVisible();
-		await keepRecording(page, 1500);
-		await stop.press("Enter");
+		await expect(composer(page)).toHaveValue("my draft hello from");
+		await page.keyboard.press("Escape");
 
-		await expect.poll(() => chatSends(page)).toHaveLength(1);
-		const [sent] = await chatSends(page);
-		expect(sent).toMatchObject({ text: "hello from clip", _audio_filename: UPLOAD_FILENAME });
-		expect(uploads).toEqual([{ transcribe: true }]);
+		await expect(composer(page)).toHaveValue("my draft");
+		await expect(page.getByRole("group", { name: "Voice note", exact: true })).toHaveCount(0);
+		await expect(page.getByRole("button", { name: "Click to start recording", exact: true })).toBeVisible();
+		expect(await chatSends(page)).toHaveLength(0);
+		expect(await page.evaluate(() => window.__sttRequests)).toHaveLength(0);
+		expect(uploads).toEqual([]);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("Cancel while transcribing discards the note and ignores the late transcript", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await noLiveStream(page);
+		await fakeMicrophone(page);
+		await mockUpload(page, "unused");
+
+		const mic = await openChatWithMic(page);
+		await page.evaluate(() => {
+			window.__holdStt = true;
+		});
+		await composer(page).fill("keep me");
+		await mic.click();
+		await keepRecording(page, 1500);
+		await stopButton(page).press("Enter");
+
+		await expect(page.getByText(/^Transcribing into the message/)).toBeVisible();
+		await expect.poll(() => page.evaluate(() => typeof window.__heldStt)).toBe("function");
+		await page.getByRole("button", { name: "Cancel", exact: true }).click();
+		await expect(composer(page)).toHaveValue("keep me");
+		await expect(page.getByRole("button", { name: "Click to start recording", exact: true })).toBeVisible();
+
+		await page.evaluate(() => window.__heldStt());
+		// Let the late reply's continuation run before checking it changed nothing.
+		await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => done())));
+		await expect(composer(page)).toHaveValue("keep me");
+		await expect(page.getByRole("group", { name: "Voice note", exact: true })).toHaveCount(0);
+		expect(await chatSends(page)).toHaveLength(0);
 		expect(pageErrors).toEqual([]);
 	});
 });

@@ -6,7 +6,7 @@ export default {
 	sendBtn: "发送",
 	micTooltip: "点击开始录音",
 	micStarting: "启动麦克风...",
-	micStopAndSend: "点击停止并发送",
+	micStopAndSend: "点击停止并转写",
 	voiceTranscribing: "转录中...",
 	voiceTranscribingMessage: "正在转录语音...",
 	vadTooltip: "对话模式 (VAD)",

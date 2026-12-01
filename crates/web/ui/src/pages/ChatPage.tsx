@@ -72,6 +72,7 @@ import {
 } from "./chat/slash-commands";
 import { appendNode } from "./chat/transcript/actions";
 import { mountTranscript, unmountTranscript } from "./chat/transcript/Transcript";
+import { resetVoiceNote, VoiceNoteBar } from "./chat/VoiceNote";
 import { trackVersions } from "./chat/versions";
 
 // ── Module state ─────────────────────────────────────────────
@@ -663,6 +664,13 @@ function mountApprovalControls(): void {
 		inputLine.appendChild(promptSearchMount);
 		render(<PromptSearch />, promptSearchMount);
 	}
+	const inputRow = S.chatInput?.closest(".chat-input-row");
+	if (inputRow?.parentElement) {
+		const voiceNoteMount = document.createElement("div");
+		voiceNoteMount.id = "voiceNoteMount";
+		inputRow.parentElement.insertBefore(voiceNoteMount, inputRow);
+		render(<VoiceNoteBar />, voiceNoteMount);
+	}
 	mountComposerQueueBar();
 	mountPermissionModePicker();
 	const badgeMount = S.$("approvalsBadgeMount");
@@ -672,6 +680,7 @@ function mountApprovalControls(): void {
 function unmountApprovalControls(): void {
 	resetMentions();
 	closePromptSearch();
+	resetVoiceNote();
 	stopTrackingVersions?.();
 	stopTrackingVersions = null;
 	for (const id of [
@@ -684,6 +693,12 @@ function unmountApprovalControls(): void {
 	]) {
 		const mount = S.$(id);
 		if (mount) render(null, mount);
+	}
+	for (const id of ["promptSearchMount", "voiceNoteMount"]) {
+		const mount = S.$(id);
+		if (!mount) continue;
+		render(null, mount);
+		mount.remove();
 	}
 }
 

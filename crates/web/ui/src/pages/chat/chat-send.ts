@@ -39,6 +39,7 @@ import {
 } from "./slash-commands";
 import { addNotice, addUserMessage, type UserMessageFields } from "./transcript/actions";
 import { removeItem, removeItems } from "./transcript/store";
+import { takeVoiceNoteForSend, type VoiceNoteSend, voiceNoteBusy } from "./VoiceNote";
 
 // ── Types ────────────────────────────────────────────────────
 
@@ -106,6 +107,7 @@ async function trySendCustomCommand(
 	hasAttachments: boolean,
 	sessionKey: string,
 	mode: QueueMode,
+	voice: VoiceNoteSend | null,
 ): Promise<boolean> {
 	const slash = text.charAt(0) === "/" ? parseSlashCommand(text) : null;
 	if (!slash || isBuiltinSlashCommand(slash.name)) return false;
@@ -125,7 +127,9 @@ async function trySendCustomCommand(
 		displayText: text,
 		withAttachments: hasAttachments,
 		queueMode: mode,
+		display: voiceDisplay(voice),
 		extraParams: {
+			...(voice?.extraParams || {}),
 			...(expanded.model ? { model: expanded.model } : {}),
 			...(expanded.allowedTools.length > 0 ? { _tool_policy: { allow: expanded.allowedTools } } : {}),
 		},
@@ -135,6 +139,20 @@ async function trySendCustomCommand(
 		},
 	});
 	return true;
+}
+
+function voiceDisplay(voice: VoiceNoteSend | null): Partial<UserMessageFields> | undefined {
+	return voice ? { audioSrc: voice.audioSrc, footnote: voice.footnote } : undefined;
+}
+
+/** The recording the user chose to attach to this message, if any. */
+async function attachedVoiceNote(sessionKey: string): Promise<VoiceNoteSend | null> {
+	try {
+		return await takeVoiceNoteForSend(sessionKey);
+	} catch (err) {
+		showToast(err instanceof Error ? err.message : String(err), "error");
+		return null;
+	}
 }
 
 // ── History navigation ──────────────────────────────────────
@@ -334,7 +352,8 @@ export function sendChat(mode: QueueMode = "wait"): void {
 }
 
 async function sendChatAsync(mode: QueueMode): Promise<void> {
-	if (sendInProgress) return;
+	// The composer belongs to a voice note until it is transcribed or cancelled.
+	if (sendInProgress || voiceNoteBusy()) return;
 	const text = (S.chatInput as HTMLTextAreaElement).value.trim();
 	const hasAttachments = hasPendingAttachments();
 	if (!((text || hasAttachments) && S.connected)) return;
@@ -343,7 +362,8 @@ async function sendChatAsync(mode: QueueMode): Promise<void> {
 	warmAudioPlayback();
 	try {
 		if (tryHandleLocalSlashCommand(text, hasAttachments)) return;
-		if (await trySendCustomCommand(text, hasAttachments, sessionKey, mode)) return;
+		const voice = await attachedVoiceNote(sessionKey);
+		if (await trySendCustomCommand(text, hasAttachments, sessionKey, mode, voice)) return;
 		const contexts = elementContexts.value;
 		const outgoingText = withElementContext(normalizeOutgoingText(text, hasAttachments), contexts);
 		await dispatchChatMessage({
@@ -352,6 +372,8 @@ async function sendChatAsync(mode: QueueMode): Promise<void> {
 			displayText: withElementContext(text, contexts),
 			withAttachments: hasAttachments,
 			queueMode: mode,
+			extraParams: voice?.extraParams,
+			display: voiceDisplay(voice),
 			// After a successful upload only: a failed one keeps the typed text.
 			onPrepared: () => {
 				rememberChatHistory(text);
