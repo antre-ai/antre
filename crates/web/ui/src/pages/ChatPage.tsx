@@ -57,6 +57,7 @@ import {
 import { EditDialog, reportEditError } from "./chat/EditDialog";
 import { FileMentionMenu, mentionHandleInput, mentionHandleKeydown, resetMentions } from "./chat/FileMentions";
 import { mountPermissionModePicker } from "./chat/PermissionModePicker";
+import { closePromptSearch, PromptSearch, promptSearchHandleKeydown } from "./chat/PromptSearch";
 import { mountPanes, unmountPanes } from "./chat/panes/mount";
 import { QueueTray } from "./chat/QueueTray";
 import { editPickerOpen, fetchRewindPoints } from "./chat/rewind";
@@ -657,6 +658,10 @@ function mountApprovalControls(): void {
 		mentionMount.id = "fileMentionMount";
 		inputLine.appendChild(mentionMount);
 		render(<FileMentionMenu />, mentionMount);
+		const promptSearchMount = document.createElement("div");
+		promptSearchMount.id = "promptSearchMount";
+		inputLine.appendChild(promptSearchMount);
+		render(<PromptSearch />, promptSearchMount);
 	}
 	mountComposerQueueBar();
 	mountPermissionModePicker();
@@ -666,6 +671,7 @@ function mountApprovalControls(): void {
 
 function unmountApprovalControls(): void {
 	resetMentions();
+	closePromptSearch();
 	stopTrackingVersions?.();
 	stopTrackingVersions = null;
 	for (const id of [
@@ -723,6 +729,7 @@ function bindChatComposer(): void {
 		mentionHandleInput();
 	});
 	chatInput.addEventListener("keydown", (e: KeyboardEvent) => {
+		if (promptSearchHandleKeydown(e)) return;
 		if (mentionHandleKeydown(e)) return;
 		if (slashHandleKeydown(e)) return;
 		if (e.key === "Escape" && S.commandModeEnabled && !chatInput.value.trim()) {

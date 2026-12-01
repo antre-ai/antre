@@ -14,8 +14,10 @@ messages while a reply runs.
 | Esc | While a reply runs | Stop the reply |
 | Esc Esc | Idle, empty composer | Pick an earlier message to edit |
 | Enter / A / Esc | A command approval is pending | Allow once / always allow / deny |
-| `/` | Composer | Slash command menu: Enter runs a command without arguments, Tab inserts it |
-| `@` | Composer, session bound to a project | File picker; inserts `@relative/path` |
+| `/` | Composer | Slash command menu, with your [custom commands](commands.md#custom-commands): Enter runs a command without arguments, Tab inserts it |
+| `@` | Composer, session bound to a project | File and folder picker; inserts `@relative/path` (see [Mentions](#mentions)) |
+| ↑ / ↓ | Composer, caret at the start / end | Previous / next message you sent (per browser, last 200) |
+| Ctrl+R | Composer | Search the messages you sent: type to filter, ↑ ↓ or Ctrl+R to move, Enter to use, Esc to close |
 | Cmd/Ctrl+Shift+O | Anywhere | New chat |
 | Shift+Esc | Chat page | Focus the message box |
 | Cmd/Ctrl+Shift+S | Chat page | Collapse or expand the sidebar to its icon rail (remembered per browser) |
@@ -25,6 +27,28 @@ messages while a reply runs.
 | Cmd/Ctrl+K | Anywhere | Command palette |
 | Cmd/Ctrl+/ | Anywhere | List these shortcuts |
 | Cmd/Ctrl+Alt+1…4, 0 | Chat page | Show or hide the Terminal, Files, Changes, Browser pane; close them ([Side Panes](side-panes.md)) |
+
+## Mentions
+
+In a session bound to a project, `@` lists the project's files and folders
+(the session's worktree when it has one), matched fuzzily on the path:
+`@smr` finds `src/main.rs`. Ignored (`.gitignore`) and hidden entries are not
+listed; folders end with `/`.
+
+When you send the message, every `@path` that names an existing file or
+folder inside the project is resolved, and the model gets a note after your
+text with each path's absolute location, kind and size, so it can read them
+with its file tools. The note is not saved in the session. Paths that leave
+the project, through `..` or a symlink, are ignored.
+
+## Attachments
+
+Paste images or files from the clipboard into the composer, drop them on the
+composer or on the messages, or use the attach button. Each one shows above
+the composer, images with a thumbnail, and can be removed with its ✕ before
+sending. Images up to 5 MB go to the model inline; larger images and other
+files are uploaded to the session as documents. Files over 20 MB are
+skipped.
 
 ## Menus
 
