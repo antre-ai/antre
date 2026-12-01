@@ -100,6 +100,7 @@ const READ_METHODS: &[&str] = &[
     "modes.list",
     "commands.list",
     "commands.expand",
+    "status_line.render",
     "checkpoints.turns",
     "agent.identity.get",
     "skills.list",

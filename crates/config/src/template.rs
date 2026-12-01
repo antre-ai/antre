@@ -418,6 +418,14 @@ loopback_http = true                # Plain HTTP on loopback binds: http://local
 # check_timeout_secs = 300           # Longest run of a goal's --check command
 # check_output_chars = 4000          # Output of the --check command kept
 
+# Status line under the composer: a command fed Claude Code's statusLine JSON
+# on stdin; each stdout line is a row. ANSI colors are shown.
+# [status_line]
+# command = "~/.claude/statusline.sh"
+# padding = 0                        # Extra horizontal padding, in characters
+# refresh_interval_secs = 10         # Also re-run on a timer (unset: only after events)
+# timeout_ms = 5000                  # Longest run before it is stopped
+
 # ══════════════════════════════════════════════════════════════════════════════
 # CHAT SETTINGS
 # ══════════════════════════════════════════════════════════════════════════════

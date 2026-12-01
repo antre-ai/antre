@@ -40,6 +40,8 @@ mod providers;
 mod push;
 #[path = "schema/runtime.rs"]
 mod runtime;
+#[path = "schema/status_line.rs"]
+mod status_line;
 #[path = "schema/system.rs"]
 mod system;
 #[path = "schema/tools.rs"]
@@ -50,7 +52,7 @@ mod voice;
 pub use {
     agents::*, canvas::*, catalog::*, chat::*, code_index::*, delegation::*, goals::*, hooks::*,
     instrumentation::*, learning::*, memory::*, modes::*, mods::*, phone::*, providers::*, push::*,
-    runtime::*, system::*, tools::*, voice::*,
+    runtime::*, status_line::*, system::*, tools::*, voice::*,
 };
 
 // ── Reasoning effort ──────────────────────────────────────────────────────
@@ -379,6 +381,9 @@ pub struct AntreConfig {
     /// Session goals pursued across turns (`[goals]`).
     #[serde(default)]
     pub goals: GoalsConfig,
+    /// Command-driven status line under the composer (`[status_line]`).
+    #[serde(default)]
+    pub status_line: StatusLineConfig,
     /// Upstream HTTP/SOCKS proxy for all outbound requests.
     ///
     /// Supports `http://`, `https://`, `socks5://`, and `socks5h://` schemes.

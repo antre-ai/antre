@@ -67,6 +67,7 @@
   - [Images](images.md)
 - [Slash Commands](commands.md)
 - [Modes](modes.md)
+- [Status Line](status-line.md)
 - [Session Branching](session-branching.md)
 - [Durable Delegation](delegation.md)
 - [Goals](goals.md)

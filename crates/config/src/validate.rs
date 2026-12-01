@@ -23,6 +23,8 @@ mod legacy_files;
 mod schema_map;
 #[path = "validate/semantic.rs"]
 mod semantic;
+#[path = "validate/status_line.rs"]
+mod status_line;
 
 /// Severity level for a diagnostic.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]

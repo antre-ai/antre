@@ -83,6 +83,7 @@ pub mod session_types;
 pub mod share_store;
 pub mod side_panes;
 pub mod state;
+pub mod status_line;
 #[cfg(feature = "tailscale")]
 pub mod tailscale;
 #[cfg(feature = "msteams")]

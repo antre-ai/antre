@@ -1091,6 +1091,15 @@ pub(super) fn build_schema_map() -> KnownKeys {
             ])),
         ),
         (
+            "status_line",
+            Struct(HashMap::from([
+                ("command", Leaf),
+                ("padding", Leaf),
+                ("refresh_interval_secs", Leaf),
+                ("timeout_ms", Leaf),
+            ])),
+        ),
+        (
             "learning",
             Struct(HashMap::from([
                 ("enabled", Leaf),

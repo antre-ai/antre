@@ -62,6 +62,7 @@ import { mountPanes, unmountPanes } from "./chat/panes/mount";
 import { QueueTray } from "./chat/QueueTray";
 import { editPickerOpen, fetchRewindPoints } from "./chat/rewind";
 import { SessionWork } from "./chat/SessionWork";
+import { mountStatusLine } from "./chat/StatusLine";
 // ── Sub-module imports ──────────────────────────────────────
 import {
 	setSendChatFn,
@@ -673,6 +674,7 @@ function mountApprovalControls(): void {
 	}
 	mountComposerQueueBar();
 	mountPermissionModePicker();
+	mountStatusLine();
 	const badgeMount = S.$("approvalsBadgeMount");
 	if (badgeMount) render(<ApprovalsBadge />, badgeMount);
 }

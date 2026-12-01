@@ -548,6 +548,7 @@ mod modes;
 mod mods;
 mod sessions;
 mod side_panes;
+mod status_line;
 mod system;
 #[cfg(feature = "voice")]
 mod voice_personas;
@@ -564,6 +565,7 @@ pub(super) fn register(reg: &mut MethodRegistry) {
     mods::register(reg);
     sessions::register(reg);
     side_panes::register(reg);
+    status_line::register(reg);
     git::register(reg);
     channels::register(reg);
     #[cfg(feature = "connectors")]
