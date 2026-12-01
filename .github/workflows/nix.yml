@@ -1,5 +1,8 @@
 name: Nix
 
+# The flake check builds Antre from scratch and boots a NixOS VM (~37 min).
+# It runs when the Nix packaging changes; lockfile changes, which only
+# affect the vendored dependency hashes, are caught by the nightly run.
 on:
   push:
     branches: [main]
@@ -7,17 +10,15 @@ on:
       - "flake.nix"
       - "flake.lock"
       - "nix/**"
-      - "Cargo.lock"
-      - "crates/web/ui/package-lock.json"
       - ".github/workflows/nix.yml"
   pull_request:
     paths:
       - "flake.nix"
       - "flake.lock"
       - "nix/**"
-      - "Cargo.lock"
-      - "crates/web/ui/package-lock.json"
       - ".github/workflows/nix.yml"
+  schedule:
+    - cron: "30 3 * * *"
   workflow_dispatch:
 
 concurrency:
