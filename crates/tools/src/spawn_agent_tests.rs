@@ -1060,3 +1060,31 @@ async fn test_a_background_task_without_a_parent_session_is_not_reported() {
     }
     assert_eq!(calls.load(std::sync::atomic::Ordering::SeqCst), 0);
 }
+
+#[test]
+fn preset_parameter_lists_described_presets() {
+    let (provider, _) = MockProvider::with_capture("ok", "mock");
+    let described = AgentPreset {
+        description: Some("Reviews diffs for bugs".into()),
+        ..Default::default()
+    };
+    let spawn_tool = SpawnAgentTool::new(
+        make_empty_provider_registry(),
+        provider,
+        Arc::new(ToolRegistry::new()),
+    )
+    .with_agents_config(agents_config_with_presets(None, &[
+        ("code-reviewer", described),
+        ("plain", AgentPreset::default()),
+    ]));
+
+    let description = spawn_tool.parameters_schema()["properties"]["preset"]["description"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    assert!(
+        description.contains("Available presets:\n- code-reviewer: Reviews diffs for bugs"),
+        "{description}"
+    );
+    assert!(!description.contains("plain"), "{description}");
+}

@@ -239,6 +239,35 @@ impl SpawnAgentTool {
         new_provider.unwrap_or(provider)
     }
 
+    /// The `preset` parameter's description, listing the presets that have a
+    /// description so the model knows when to delegate to each.
+    fn preset_param_description(&self) -> String {
+        let mut text = String::from(
+            "Agent preset name (e.g. 'research', 'coder'). Presets define model, tool policies, and behavior.",
+        );
+        let Some(agents) = self
+            .agents_config
+            .as_ref()
+            .and_then(|config| config.try_read().ok())
+        else {
+            return text;
+        };
+        let mut described: Vec<(&String, &str)> = agents
+            .presets
+            .iter()
+            .filter_map(|(name, preset)| preset.description.as_deref().map(|desc| (name, desc)))
+            .collect();
+        if described.is_empty() {
+            return text;
+        }
+        described.sort_by(|left, right| left.0.cmp(right.0));
+        text.push_str(" Available presets:");
+        for (name, description) in described {
+            text.push_str(&format!("\n- {name}: {description}"));
+        }
+        text
+    }
+
     async fn resolve_preset(
         &self,
         params: &serde_json::Value,
@@ -481,7 +510,7 @@ impl AgentTool for SpawnAgentTool {
                 },
                 "preset": {
                     "type": "string",
-                    "description": "Agent preset name (e.g. 'researcher', 'coder'). Presets define model, tool policies, and behavior."
+                    "description": self.preset_param_description()
                 },
                 "model": {
                     "type": "string",

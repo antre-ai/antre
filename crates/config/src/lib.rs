@@ -9,6 +9,7 @@
 pub mod agent_defs;
 pub mod apple_container;
 pub mod bind;
+pub mod claude_agents;
 pub mod container_mounts;
 pub mod default_dirs;
 pub mod defaults;

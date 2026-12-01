@@ -66,6 +66,8 @@ Top-level:
 Per preset (`[agents.presets.<name>]`):
 
 - `identity.name`, `identity.emoji`, `identity.theme`
+- `description` — when to delegate to this preset; `spawn_agent` lists the
+  presets that have one, and the Sub-Agents tab shows it
 - `model`
 - `tools.allow`, `tools.deny`
 - `mcp` — MCP server access: `allow_servers` or `deny_servers`
@@ -220,7 +222,7 @@ timeout_secs = 60
 You are a code reviewer. Focus on correctness and security.
 ```
 
-Frontmatter fields: `name` (required), `tools`, `deny_tools`, `model`, `emoji`,
+Frontmatter fields: `name` (required), `description`, `tools`, `deny_tools`, `model`, `emoji`,
 `theme`, `delegate_only`, `max_iterations`, `timeout_secs`, `display_name`,
 `reasoning_effort`, `mcp_allow_servers`, `mcp_deny_servers`, `sandbox_mode`,
 `skills_allow`, and `skills_deny`.
@@ -229,3 +231,49 @@ The markdown body becomes `system_prompt_suffix`.
 YAML frontmatter between `---` lines still loads but is deprecated:
 user-global files are converted to TOML once, project-local files only log a
 warning. See [Config Files and Formats](config-files.md#moving-from-older-formats).
+
+## Claude Code Subagents
+
+Subagents written for Claude Code load as presets too, unchanged:
+
+- `~/.claude/agents/` (user-global)
+- `.claude/agents/` in the working directory and every directory above it
+
+Both are scanned recursively, and the file name does not matter: the
+`name` field is the preset name. Lowest priority first, the sources are
+`~/.claude/agents/`, `~/.antre/agents/`, the `.claude/agents/` directories
+from the filesystem root down to the working directory (the nearest wins),
+then `.antre/agents/`. TOML presets still win over all of them.
+
+```markdown
+---
+name: code-reviewer
+description: Reviews code for quality and best practices
+tools: Read, Glob, Grep
+model: sonnet
+---
+You are a senior code reviewer. Report findings by severity.
+```
+
+| Claude Code field | Preset field |
+|---|---|
+| `name` (required) | preset name and display name |
+| `description` (required) | `description` |
+| `tools` (comma-separated or YAML list) | `tools.allow`; omitted means every tool |
+| `disallowedTools` | `tools.deny` |
+| `model` | `model`: `inherit` keeps the parent's model; `opus`, `sonnet`, `haiku` and `fable` name the current Claude model of that family; anything else is a model ID |
+| `effort` | `reasoning_effort` |
+| `maxTurns` | `max_iterations` |
+| `skills` | `skills.allow` |
+| body | `system_prompt_suffix` |
+
+Tool names follow Claude Code: the file tools (`Read`, `Write`, `Edit`,
+`MultiEdit`, `Glob`, `Grep`) keep their names, `Bash` becomes `exec`,
+`WebFetch` and `WebSearch` become `web_fetch` and `web_search`, `Task` and
+`Agent` become `spawn_agent`, `TodoWrite` becomes `update_plan`, and
+permission patterns such as `Bash(git *)` keep only the tool. Other fields
+(`permissionMode`, `hooks`, `mcpServers`, `color`, …) are ignored.
+
+A file without `name` is documentation and is skipped. A file with an invalid
+name (more than 256 characters, a `:`, or a leading `-`), no `description`,
+or YAML that does not parse is skipped with a warning in the logs.

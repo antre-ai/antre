@@ -328,12 +328,14 @@ test.describe("Agents settings page", () => {
 		await page
 			.getByPlaceholder("Give this sub-agent a focused role and constraints...")
 			.fill("Answer with concise evidence.");
+		await page.getByPlaceholder("Reviews diffs for bugs and missing tests").fill("Checks evidence for claims");
 		await page.getByPlaceholder("Read, Glob, Grep, web_search").fill("Read, Grep");
 		await page.getByRole("button", { name: "Create", exact: true }).click();
 
 		const presetCard = page.locator(".backend-card").filter({ hasText: "E2E Sub Agent" });
 		await expect(presetCard).toBeVisible({ timeout: 10_000 });
 		await expect(presetCard.getByText("Custom", { exact: true })).toBeVisible();
+		await expect(presetCard.getByText("Checks evidence for claims", { exact: true })).toBeVisible();
 
 		await presetCard.getByRole("button", { name: "Edit", exact: true }).click();
 		await expect(page.getByText("Edit E2E Sub Agent", { exact: true })).toBeVisible();

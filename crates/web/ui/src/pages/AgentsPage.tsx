@@ -42,6 +42,7 @@ interface ConfigPreset {
 	name: string;
 	emoji?: string;
 	theme?: string;
+	description?: string;
 	model?: string;
 	system_prompt_suffix?: string;
 	toml?: string;
@@ -672,6 +673,7 @@ function PresetForm({ preset, onSave, onCancel }: PresetFormProps): VNode {
 	const [name, setName] = useState(preset?.name || "");
 	const [emoji, setEmoji] = useState(preset?.emoji || "");
 	const [theme, setTheme] = useState(preset?.theme || "");
+	const [description, setDescription] = useState(preset?.description || "");
 	const [model, setModel] = useState(preset?.model || "");
 	const [systemPrompt, setSystemPrompt] = useState(preset?.system_prompt_suffix || "");
 	const [toolsAllow, setToolsAllow] = useState(preset?.tools_allow?.join(", ") || "");
@@ -714,6 +716,7 @@ function PresetForm({ preset, onSave, onCancel }: PresetFormProps): VNode {
 						name,
 						emoji,
 						theme,
+						description,
 						model,
 						system_prompt_suffix: systemPrompt,
 						tools_allow: parseCsvList(toolsAllow),
@@ -775,6 +778,16 @@ function PresetForm({ preset, onSave, onCancel }: PresetFormProps): VNode {
 					value={theme}
 					onInput={(e) => setTheme(targetValue(e))}
 					placeholder="focused, skeptical, concise"
+				/>
+			</label>
+			<label className="flex flex-col gap-1">
+				<span className="text-xs text-[var(--muted)]">When to delegate</span>
+				<input
+					type="text"
+					className="provider-key-input"
+					value={description}
+					onInput={(e) => setDescription(targetValue(e))}
+					placeholder="Reviews diffs for bugs and missing tests"
 				/>
 			</label>
 			<label className="flex flex-col gap-1">
@@ -987,6 +1000,7 @@ function PresetCard({ preset, creating, onCreate, onEdit, onDelete, onRevert }: 
 					)}
 				</div>
 			</div>
+			{preset.description && <div className="text-xs text-[var(--text)] mt-1">{preset.description}</div>}
 			{preset.theme && <div className="text-xs text-[var(--muted)] mt-1">{preset.theme}</div>}
 			{expanded && preset.toml && (
 				<pre

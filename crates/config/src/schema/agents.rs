@@ -570,6 +570,10 @@ impl PresetSkillPolicy {
 pub struct AgentPreset {
     /// Agent identity overrides.
     pub identity: AgentIdentity,
+    /// When to delegate to this agent, shown to the model by `spawn_agent`
+    /// and in the web UI.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
     /// Optional model override for this preset.
     pub model: Option<String>,
     /// Tool policy for this preset (allow/deny specific tools).

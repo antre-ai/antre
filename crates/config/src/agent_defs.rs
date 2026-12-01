@@ -33,6 +33,7 @@ use crate::schema::{
 struct AgentFrontmatter {
     name: Option<String>,
     display_name: Option<String>,
+    description: Option<String>,
     tools: Option<String>,
     deny_tools: Option<String>,
     model: Option<String>,
@@ -54,6 +55,8 @@ struct AgentFrontmatterOut {
     name: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     display_name: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    description: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     tools: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -140,6 +143,7 @@ pub fn parse_agent_md_with_format(
             emoji: fm.emoji,
             theme: fm.theme,
         },
+        description: fm.description,
         model: fm.model,
         tools: PresetToolPolicy { allow, deny },
         system_prompt_suffix,
@@ -180,6 +184,7 @@ pub fn render_agent_md(name: &str, preset: &AgentPreset) -> anyhow::Result<Strin
     let fm = AgentFrontmatterOut {
         name: name.to_string(),
         display_name,
+        description: preset.description.clone(),
         tools: non_empty_join(&preset.tools.allow),
         deny_tools: non_empty_join(&preset.tools.deny),
         model: preset.model.clone(),
@@ -314,16 +319,22 @@ enum LegacyYaml {
 
 /// Discover agent definition files from standard directories.
 ///
-/// Scans `~/.antre/agents/` (user-global) then `.antre/agents/` (project-local).
-/// Project-local files override user-global ones with the same name.
+/// Lowest priority first: `~/.claude/agents/`, `~/.antre/agents/`, the
+/// `.claude/agents/` directories from the filesystem root down to the working
+/// directory, then `.antre/agents/`. A later definition replaces an earlier one
+/// with the same name.
 pub fn discover_agent_defs() -> HashMap<String, AgentPreset> {
     let mut defs = HashMap::new();
+    let home = crate::loader::home_dir();
+    let cwd = std::env::current_dir().unwrap_or_default();
+    let claude_dirs = crate::claude_agents::claude_agent_dirs(home.as_deref(), &cwd);
+    let (user_claude, project_claude) = claude_dirs.split_at(usize::from(home.is_some()));
 
-    // User-global: ~/.antre/agents/
+    defs.extend(crate::claude_agents::load_claude_agents(user_claude));
     let user_dir = crate::loader::data_dir().join("agents");
     load_defs_from_dir(&user_dir, &mut defs, LegacyYaml::Rewrite);
 
-    // Project-local: .antre/agents/
+    defs.extend(crate::claude_agents::load_claude_agents(project_claude));
     let project_dir = std::path::PathBuf::from(".antre").join("agents");
     load_defs_from_dir(&project_dir, &mut defs, LegacyYaml::Warn);
 

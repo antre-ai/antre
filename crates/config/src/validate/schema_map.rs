@@ -368,6 +368,7 @@ pub(super) fn build_schema_map() -> KnownKeys {
                 ])),
             ),
             ("system_prompt_suffix", Leaf),
+            ("description", Leaf),
             ("max_iterations", Leaf),
             ("timeout_secs", Leaf),
             (

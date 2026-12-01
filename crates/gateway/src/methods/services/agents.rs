@@ -855,6 +855,7 @@ pub(super) fn register(reg: &mut MethodRegistry) {
                                 "name": preset.identity.name.as_deref().unwrap_or(name),
                                 "emoji": preset.identity.emoji,
                                 "theme": preset.identity.theme,
+                                "description": preset.description,
                                 "model": preset.model,
                                 "system_prompt_suffix": preset.system_prompt_suffix,
                                 "tools_allow": preset.tools.allow,
@@ -918,6 +919,9 @@ fn preset_from_rpc_params(
     }
     if params.get("theme").is_some() {
         preset.identity.theme = optional_string(params, "theme");
+    }
+    if params.get("description").is_some() {
+        preset.description = optional_string(params, "description");
     }
     if params.get("model").is_some() {
         preset.model = optional_string(params, "model");

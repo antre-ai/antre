@@ -511,6 +511,7 @@ loopback_http = true                # Plain HTTP on loopback binds: http://local
 # identity.name = "Researcher"
 # identity.theme = "thorough, skeptical, and evidence-oriented"
 # system_prompt_suffix = "..."
+# description = "When spawn_agent should delegate to this preset"
 # max_iterations = 16
 # reasoning_effort = "high"        # minimal | low | medium | high | xhigh | max
 # # Optional drift-resistant per-turn controls for spawned/preset agents:
