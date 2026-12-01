@@ -330,8 +330,7 @@ jobs:
       - name: Install Playwright browsers
         if: ${{ env.RELEASE_DRY_RUN != 'true' }}
         timeout-minutes: 2
-        working-directory: crates/web/ui
-        run: npx playwright install chromium
+        uses: $/.github/actions/playwright-browsers
 
       - name: Run E2E tests
         if: ${{ env.RELEASE_DRY_RUN != 'true' }}

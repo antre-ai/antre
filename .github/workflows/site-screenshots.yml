@@ -59,8 +59,9 @@ jobs:
 
       - name: Install Playwright browsers
         timeout-minutes: 3
-        working-directory: crates/web/ui
-        run: npx playwright install --with-deps chromium
+        uses: $/.github/actions/playwright-browsers
+        with:
+          with-deps: 'true'
 
       - name: Capture screenshots
         working-directory: crates/web/ui

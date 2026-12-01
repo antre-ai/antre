@@ -1,0 +1,45 @@
+name: Playwright browsers
+description: >-
+  Install Playwright's Chromium, cached per Playwright version. The cache is
+  saved from main only; other refs restore it.
+
+inputs:
+  working-directory:
+    description: Directory of the package that depends on @playwright/test
+    required: false
+    default: crates/web/ui
+  with-deps:
+    description: Also install the system libraries Chromium needs (apt)
+    required: false
+    default: 'false'
+
+runs:
+  using: composite
+  steps:
+    - id: version
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      run: echo "version=$(npx --no-install playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+
+    - id: cache
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.cache/ms-playwright
+        key: playwright-${{ runner.os }}-${{ steps.version.outputs.version }}
+
+    - shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        WITH_DEPS: ${{ inputs.with-deps }}
+      run: |
+        if [ "$WITH_DEPS" = "true" ]; then
+          npx --no-install playwright install --with-deps chromium
+        else
+          npx --no-install playwright install chromium
+        fi
+
+    - if: ${{ steps.cache.outputs.cache-hit != 'true' && github.ref == 'refs/heads/main' }}
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.cache/ms-playwright
+        key: playwright-${{ runner.os }}-${{ steps.version.outputs.version }}

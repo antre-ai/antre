@@ -386,18 +386,10 @@ jobs:
         working-directory: crates/web/ui
         run: npm ci
 
-      - name: Cache Playwright browsers
-        if: env.SKIP != 'true'
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ hashFiles('crates/web/ui/package-lock.json') }}
-
       - name: Install Playwright browsers
         if: env.SKIP != 'true'
         timeout-minutes: 2
-        working-directory: crates/web/ui
-        run: npx playwright install chromium
+        uses: $/.github/actions/playwright-browsers
 
       - name: Run cloud sandbox live E2E
         if: env.SKIP != 'true'
@@ -479,18 +471,10 @@ jobs:
         if: env.SKIP != 'true'
         run: bash ./scripts/cleanup-e2e-build-artifacts.sh
 
-      - name: Cache Playwright browsers
-        if: env.SKIP != 'true'
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ hashFiles('crates/web/ui/package-lock.json') }}
-
       - name: Install Playwright browsers
         if: env.SKIP != 'true'
         timeout-minutes: 2
-        working-directory: crates/web/ui
-        run: npx playwright install chromium
+        uses: $/.github/actions/playwright-browsers
 
       - name: Run live OpenAI E2E
         if: env.SKIP != 'true'
@@ -575,16 +559,9 @@ jobs:
         timeout-minutes: 20
         run: cargo build --bin antre
 
-      - name: Cache Playwright browsers
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ hashFiles('crates/web/ui/package-lock.json') }}
-
       - name: Install Playwright browsers
         timeout-minutes: 2
-        working-directory: crates/web/ui
-        run: npx playwright install chromium
+        uses: $/.github/actions/playwright-browsers
 
       - name: Run Ollama Qwen live E2E
         working-directory: crates/web/ui

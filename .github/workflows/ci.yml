@@ -448,16 +448,9 @@ jobs:
       - name: Reclaim Rust build disk for E2E
         run: bash ./scripts/cleanup-e2e-build-artifacts.sh
 
-      - name: Cache Playwright browsers
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ hashFiles('crates/web/ui/package-lock.json') }}
-
       - name: Install Playwright browsers
         timeout-minutes: 2
-        working-directory: crates/web/ui
-        run: npx playwright install chromium
+        uses: $/.github/actions/playwright-browsers
 
       - name: Run E2E tests
         working-directory: crates/web/ui
