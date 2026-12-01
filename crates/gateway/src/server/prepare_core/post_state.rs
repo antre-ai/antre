@@ -1178,6 +1178,17 @@ pub(super) async fn complete_startup(
             map_provider,
         )));
 
+        // Before the spawn tools snapshot the registry: sub-agents keep the gate.
+        tool_registry.set_gate(Arc::new(crate::permission_modes::PermissionGate::new(
+            Arc::clone(&state),
+            Arc::clone(&approval_manager),
+            Arc::clone(&broadcaster),
+        )));
+        tool_registry.register(Box::new(crate::permission_modes::ExitPlanModeTool::new(
+            Arc::clone(&state),
+            Arc::clone(&approval_manager),
+            Arc::clone(&broadcaster),
+        )));
         let background_announcer = super::spawn_tools::BackgroundAnnouncer::new(
             config.chat.delivery.announce_background_tasks,
         );

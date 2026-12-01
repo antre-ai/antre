@@ -438,13 +438,20 @@ export default {
 	},
 	permissions: {
 		label: "权限",
-		ask: "询问",
-		askHint: "遵循审批规则：在需要时先询问再执行命令和更改",
+		default: "询问",
+		defaultHint: "每次修改文件前询问；命令遵循审批规则",
+		accept_edits: "接受修改",
+		accept_editsHint: "无需询问即可修改文件；命令遵循审批规则",
+		plan: "计划",
+		planHint: "只读，直到你批准智能体的计划",
 		auto: "自动",
 		autoHint: "由快速模型审查每次调用，只在有风险时询问你",
+		bypass: "跳过确认",
+		bypassHint: "除危险命令外，全部无需询问直接执行",
 		failed: "无法更改权限模式",
 		flagged: "自动模式标记：{{reason}}",
 	},
+
 	delegation: {
 		summary_one: "{{count}} 个后台任务",
 		summary_other: "{{count}} 个后台任务",

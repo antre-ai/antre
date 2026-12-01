@@ -38,44 +38,58 @@ async function chooseMode(page, name) {
 test.describe("Permission mode", () => {
 	test.beforeEach(async ({ page }) => {
 		await openChat(page);
-		await expectRpcOk(page, "sessions.patch", { key: "main", autoApprove: null });
+		await expectRpcOk(page, "sessions.patch", { key: "main", autoApprove: null, permissionMode: null });
 		await page.reload();
 		await waitForWsConnected(page);
 		await waitForChatSessionReady(page);
 	});
 
 	test.afterEach(async ({ page }) => {
-		await expectRpcOk(page, "sessions.patch", { key: "main", autoApprove: null });
+		await expectRpcOk(page, "sessions.patch", { key: "main", autoApprove: null, permissionMode: null });
 	});
 
-	test("a session starts in Ask mode and the menu offers both modes", async ({ page }) => {
+	test("a session starts in the configured mode and the menu offers all five", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
-		await expect(picker(page)).toHaveAccessibleName("Permissions: Ask");
+		await expect(picker(page)).toHaveAccessibleName("Permissions: Accept edits");
 		await picker(page).click();
 		const menu = page.getByRole("menu", { name: "Permissions", exact: true });
 		const items = menu.getByRole("menuitemradio");
-		await expect(items).toHaveCount(2);
-		await expect(items.first()).toHaveAttribute("aria-checked", "true");
-		await expect(items.last()).toHaveAttribute("aria-checked", "false");
-		await expect(items.last()).toContainText("asks you only for risky ones");
+		await expect(items).toHaveCount(5);
+		await expect(items.nth(1)).toHaveAttribute("aria-checked", "true");
+		await expect(items.nth(2)).toContainText("Read-only until you approve");
+		await expect(items.nth(4)).toContainText("except dangerous commands");
 		await page.keyboard.press("Escape");
 		expect(pageErrors).toEqual([]);
 	});
 
-	test("Auto is saved on the session and survives a reload", async ({ page }) => {
+	test("the chosen mode is saved on the session and survives a reload", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
-		await chooseMode(page, "Auto");
-		await expect(picker(page)).toHaveAccessibleName("Permissions: Auto");
+		for (const [name, stored] of [
+			["Plan", "plan"],
+			["Auto", "auto"],
+			["Ask", "default"],
+		]) {
+			await chooseMode(page, name);
+			await expect(picker(page)).toHaveAccessibleName(`Permissions: ${name}`);
+			await page.reload();
+			await waitForWsConnected(page);
+			await waitForChatSessionReady(page);
+			await expect(picker(page)).toHaveAccessibleName(`Permissions: ${name}`);
+			const listed = await expectRpcOk(page, "sessions.list", {});
+			const sessions = Array.isArray(listed.payload) ? listed.payload : listed.payload?.sessions || [];
+			const main = sessions.find((entry) => entry.key === "main");
+			expect(main.permissionMode).toBe(stored);
+		}
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("sessions that only turned auto on still show Auto", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await expectRpcOk(page, "sessions.patch", { key: "main", autoApprove: true });
 		await page.reload();
 		await waitForWsConnected(page);
 		await waitForChatSessionReady(page);
 		await expect(picker(page)).toHaveAccessibleName("Permissions: Auto");
-		await chooseMode(page, "Ask");
-		await expect(picker(page)).toHaveAccessibleName("Permissions: Ask");
-		await page.reload();
-		await waitForWsConnected(page);
-		await waitForChatSessionReady(page);
-		await expect(picker(page)).toHaveAccessibleName("Permissions: Ask");
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -107,7 +121,7 @@ test.describe("Permission mode", () => {
 		await page.setViewportSize({ width: 390, height: 844 });
 		await expect(picker(page)).toBeInViewport();
 		await setLocale(page, "fr");
-		await expect(picker(page)).toHaveAccessibleName("Permissions: Demander");
+		await expect(picker(page)).toHaveAccessibleName("Permissions: Accepter les modifications");
 		await setLocale(page, "en");
 		expect(pageErrors).toEqual([]);
 	});

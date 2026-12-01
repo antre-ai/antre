@@ -418,6 +418,7 @@ impl SessionService for LiveSessionService {
                 "forkPoint": e.fork_point,
                 "mcpDisabled": e.mcp_disabled,
                 "autoApprove": e.auto_approve,
+                "permissionMode": e.permission_mode,
                 "preview": preview,
                 "archived": e.archived,
                 "agent_id": agent_id,
@@ -502,6 +503,7 @@ impl SessionService for LiveSessionService {
                     "worktree_branch": entry.worktree_branch,
                     "mcpDisabled": entry.mcp_disabled,
                     "autoApprove": entry.auto_approve,
+                    "permissionMode": entry.permission_mode,
                     "agent_id": entry.agent_id,
                     "agentId": entry.agent_id,
                     "mode_id": entry.mode_id,
@@ -562,6 +564,7 @@ impl SessionService for LiveSessionService {
                 "worktree_branch": entry.worktree_branch,
                 "mcpDisabled": entry.mcp_disabled,
                 "autoApprove": entry.auto_approve,
+                "permissionMode": entry.permission_mode,
                 "agent_id": entry.agent_id,
                 "agentId": entry.agent_id,
                 "mode_id": entry.mode_id,
@@ -635,6 +638,16 @@ impl SessionService for LiveSessionService {
             self.metadata
                 .set_auto_approve(key, auto_approve.filter(|enabled| *enabled))
                 .await;
+        }
+        if let Some(permission_mode) = p.permission_mode {
+            self.metadata
+                .set_permission_mode(key, permission_mode)
+                .await;
+            // The mode replaces the older auto flag; keeping both would let
+            // the flag win back when the mode is cleared.
+            if permission_mode.is_some() {
+                self.metadata.set_auto_approve(key, None).await;
+            }
         }
         if let Some(channel_binding) = p.channel_binding {
             // Only clearing is supported. Creating a binding routes a chat's
@@ -723,6 +736,7 @@ impl SessionService for LiveSessionService {
             "worktree_branch": entry.worktree_branch,
             "mcpDisabled": entry.mcp_disabled,
             "autoApprove": entry.auto_approve,
+            "permissionMode": entry.permission_mode,
             "channelBinding": entry.channel_binding,
             "agent_id": entry.agent_id,
             "agentId": entry.agent_id,

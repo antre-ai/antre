@@ -438,13 +438,20 @@ export default {
 	},
 	permissions: {
 		label: "權限",
-		ask: "詢問",
-		askHint: "遵循核准規則：在需要時先詢問再執行命令和變更",
+		default: "詢問",
+		defaultHint: "每次修改檔案前詢問；命令遵循核准規則",
+		accept_edits: "接受修改",
+		accept_editsHint: "無需詢問即可修改檔案；命令遵循核准規則",
+		plan: "計畫",
+		planHint: "唯讀，直到你核准代理的計畫",
 		auto: "自動",
 		autoHint: "由快速模型審查每次呼叫，只在有風險時詢問你",
+		bypass: "略過確認",
+		bypassHint: "除危險命令外，全部無需詢問直接執行",
 		failed: "無法變更權限模式",
 		flagged: "自動模式標記：{{reason}}",
 	},
+
 	delegation: {
 		summary_one: "{{count}} 個背景任務",
 		summary_other: "{{count}} 個背景任務",

@@ -12,5 +12,8 @@ pub mod client_api;
 mod external_agent;
 pub mod message;
 mod node_exec;
+mod permission_mode;
 mod types;
-pub use {external_agent::ExternalAgentKind, node_exec::*, types::*};
+pub use {
+    external_agent::ExternalAgentKind, node_exec::*, permission_mode::PermissionMode, types::*,
+};

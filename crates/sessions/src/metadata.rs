@@ -49,6 +49,10 @@ pub struct SessionEntry {
     /// risky ones are put to the user. Unset means off.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub auto_approve: Option<bool>,
+    /// Permission mode chosen for this session; unset uses the configured
+    /// default (or auto, for sessions that only set `auto_approve`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub permission_mode: Option<antre_protocol::PermissionMode>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub preview: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -154,6 +158,7 @@ impl SessionMetadata {
                 fork_point: None,
                 mcp_disabled: None,
                 auto_approve: None,
+                permission_mode: None,
                 preview: None,
                 agent_id: None,
                 mode_id: None,
@@ -241,6 +246,15 @@ impl SessionMetadata {
     pub fn set_mcp_disabled(&mut self, key: &str, disabled: Option<bool>) {
         if let Some(entry) = self.entries.get_mut(key) {
             entry.mcp_disabled = disabled;
+            entry.updated_at = now_ms();
+            entry.version += 1;
+        }
+    }
+
+    /// Set or clear a session's permission mode.
+    pub fn set_permission_mode(&mut self, key: &str, mode: Option<antre_protocol::PermissionMode>) {
+        if let Some(entry) = self.entries.get_mut(key) {
+            entry.permission_mode = mode;
             entry.updated_at = now_ms();
             entry.version += 1;
         }
@@ -362,6 +376,8 @@ struct SessionRow {
     fork_point: Option<i32>,
     mcp_disabled: Option<i32>,
     auto_approve: Option<i32>,
+    #[sqlx(default)]
+    permission_mode: Option<String>,
     preview: Option<String>,
     agent_id: Option<String>,
     mode_id: Option<String>,
@@ -394,6 +410,10 @@ impl From<SessionRow> for SessionEntry {
             fork_point: r.fork_point.map(|v| v as u32),
             mcp_disabled: r.mcp_disabled.map(|v| v != 0),
             auto_approve: r.auto_approve.map(|v| v != 0),
+            permission_mode: r
+                .permission_mode
+                .as_deref()
+                .and_then(antre_protocol::PermissionMode::parse),
             preview: r.preview,
             agent_id: r.agent_id,
             mode_id: r.mode_id,
@@ -467,6 +487,7 @@ impl SqliteSessionMetadata {
                 fork_point          INTEGER,
                 mcp_disabled        INTEGER,
                 auto_approve        INTEGER,
+                permission_mode     TEXT,
                 preview             TEXT,
                 agent_id            TEXT,
                 mode_id             TEXT,
@@ -797,6 +818,26 @@ impl SqliteSessionMetadata {
             .execute(&self.pool)
             .await
             .ok();
+        self.emit(crate::session_events::SessionEvent::Patched {
+            session_key: key.to_string(),
+        });
+    }
+
+    pub async fn set_permission_mode(
+        &self,
+        key: &str,
+        mode: Option<antre_protocol::PermissionMode>,
+    ) {
+        let now = now_ms() as i64;
+        sqlx::query(
+            "UPDATE sessions SET permission_mode = ?, updated_at = ?, version = version + 1 WHERE key = ?",
+        )
+        .bind(mode.map(antre_protocol::PermissionMode::as_str))
+        .bind(now)
+        .bind(key)
+        .execute(&self.pool)
+        .await
+        .ok();
         self.emit(crate::session_events::SessionEvent::Patched {
             session_key: key.to_string(),
         });

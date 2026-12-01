@@ -6,6 +6,7 @@
 import type { Signal } from "@preact/signals";
 import { computed, signal } from "@preact/signals";
 import type { ChannelBinding, SessionMeta, SessionTokens } from "../types";
+import type { PermissionMode } from "../types/session";
 
 // ── Session class ────────────────────────────────────────────
 
@@ -35,6 +36,7 @@ export class Session {
 	externalSessionId: string | null;
 	mcpDisabled: boolean | undefined;
 	autoApprove: boolean | undefined;
+	permissionMode: PermissionMode | null;
 	archived: boolean | undefined;
 	activeChannel: string | undefined;
 	version: number;
@@ -80,6 +82,7 @@ export class Session {
 		this.externalSessionId = serverData.externalSessionId || null;
 		this.mcpDisabled = serverData.mcpDisabled;
 		this.autoApprove = serverData.autoApprove;
+		this.permissionMode = serverData.permissionMode ?? null;
 		this.archived = serverData.archived;
 		this.activeChannel = serverData.activeChannel;
 		this.version = serverData.version || 0;
@@ -142,6 +145,7 @@ export class Session {
 		this.externalSessionId = serverData.externalSessionId || null;
 		this.mcpDisabled = serverData.mcpDisabled;
 		this.autoApprove = serverData.autoApprove;
+		this.permissionMode = serverData.permissionMode ?? null;
 		this.archived = serverData.archived;
 		this.activeChannel = serverData.activeChannel;
 		this.updateBadge();
@@ -195,6 +199,7 @@ export class Session {
 			forkPoint: this.forkPoint,
 			mcpDisabled: this.mcpDisabled,
 			autoApprove: this.autoApprove,
+			permissionMode: this.permissionMode,
 			preview: this.preview,
 			archived: this.archived,
 			agent_id: this.agent_id,

@@ -74,6 +74,8 @@ pub(crate) struct GonData {
     terminal_enabled: bool,
     rpc_timeout_ms: u64,
     reasoning_default: Option<antre_config::schema::ReasoningEffort>,
+    /// Permission mode of sessions that did not pick one (`tools.permission_mode`).
+    permission_mode_default: antre_protocol::PermissionMode,
     git_branch: Option<String>,
     mem: MemSnapshot,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -569,6 +571,7 @@ pub(crate) async fn build_gon_data(gw: &GatewayState) -> GonData {
         terminal_enabled: gw.config().server.is_terminal_enabled(),
         rpc_timeout_ms: gw.config().server.rpc_timeout_ms,
         reasoning_default: gw.config().chat.reasoning_default,
+        permission_mode_default: gw.config().tools.permission_mode,
         git_branch: tokio::task::spawn_blocking(detect_git_branch)
             .await
             .ok()

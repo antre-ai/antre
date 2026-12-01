@@ -71,6 +71,7 @@
 - [Durable Delegation](delegation.md)
 - [Goals](goals.md)
 - [Plan Card](plan.md)
+- [Permission Modes](permission-modes.md)
 - [Checkpoints](checkpoints.md)
 - [Compaction](compaction.md)
 - [Filesystem Tools](tools-fs.md)

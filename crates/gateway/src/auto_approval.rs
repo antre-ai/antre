@@ -7,10 +7,10 @@ use std::{sync::Arc, time::Duration};
 
 use {
     antre_agents::model::{ChatMessage, LlmProvider},
-    antre_tools::approval::{AutoReviewer, ReviewRequest, ReviewVerdict},
+    antre_tools::approval::{AutoReviewer, ReviewKind, ReviewRequest, ReviewVerdict},
     async_trait::async_trait,
     serde::Deserialize,
-    tracing::{info, warn},
+    tracing::{debug, info, warn},
 };
 
 use crate::{learning::model::utility_model_id, state::GatewayState};
@@ -93,11 +93,21 @@ pub(crate) fn parse_verdict(text: &str) -> ReviewVerdict {
 impl AutoReviewer for AutoApprovalJudge {
     async fn review(&self, request: ReviewRequest<'_>) -> Option<ReviewVerdict> {
         let session_key = request.session_key?;
-        let metadata = self.state.services.session_metadata.as_ref()?;
-        let entry = metadata.get(session_key).await?;
-        if entry.auto_approve != Some(true) {
+        let mode = crate::permission_modes::mode_for(&self.state, session_key).await;
+        if crate::permission_modes::mode_allows_prompt(mode, request.kind) == Some(true) {
+            debug!(
+                session = session_key,
+                mode = mode.as_str(),
+                kind = request.kind.label(),
+                "permission mode allowed the call"
+            );
+            return Some(ReviewVerdict::Allow);
+        }
+        if mode != antre_protocol::PermissionMode::Auto || request.kind == ReviewKind::Plan {
             return None;
         }
+        let metadata = self.state.services.session_metadata.as_ref()?;
+        let entry = metadata.get(session_key).await?;
         let Some(model) = self.reviewer_model(entry.model.as_deref()).await else {
             return Some(ask("no model is available to review it"));
         };

@@ -86,6 +86,8 @@ pub(crate) type ActivatedTools = Arc<Mutex<HashMap<String, ToolEntry>>>;
 /// cloned (e.g. for sub-agents that need a filtered copy of the parent's tools).
 pub struct ToolRegistry {
     tools: HashMap<String, ToolEntry>,
+    /// Checked before every call of every tool, including clones.
+    pub(crate) gate: Option<Arc<dyn crate::tool_gate::ToolGate>>,
     /// Tools activated at runtime via lazy tool discovery (`tool_search`).
     /// Always present (empty when lazy mode is not in use).
     pub(crate) activated: ActivatedTools,
@@ -101,6 +103,7 @@ impl ToolRegistry {
     pub fn new() -> Self {
         Self {
             tools: HashMap::new(),
+            gate: None,
             activated: Arc::new(Mutex::new(HashMap::new())),
         }
     }
@@ -222,12 +225,26 @@ impl ToolRegistry {
         before - self.tools.len()
     }
 
+    /// Route every call through `gate`. Clones made afterwards keep it.
+    pub fn set_gate(&mut self, gate: Arc<dyn crate::tool_gate::ToolGate>) {
+        self.gate = Some(gate);
+    }
+
     pub fn get(&self, name: &str) -> Option<Arc<dyn AgentTool>> {
-        if let Some(e) = self.tools.get(name) {
-            return Some(Arc::clone(&e.tool));
-        }
-        let activated = self.activated.lock().unwrap_or_else(|e| e.into_inner());
-        activated.get(name).map(|e| Arc::clone(&e.tool))
+        let tool = match self.tools.get(name) {
+            Some(entry) => Arc::clone(&entry.tool),
+            None => {
+                let activated = self.activated.lock().unwrap_or_else(|e| e.into_inner());
+                Arc::clone(&activated.get(name)?.tool)
+            },
+        };
+        Some(match &self.gate {
+            Some(gate) => Arc::new(crate::tool_gate::GatedTool {
+                inner: tool,
+                gate: Arc::clone(gate),
+            }),
+            None => tool,
+        })
     }
 
     /// Return the [`ToolSource`] for a tool by name.
@@ -313,6 +330,7 @@ impl ToolRegistry {
             .collect();
         ToolRegistry {
             tools,
+            gate: self.gate.clone(),
             activated: Arc::new(Mutex::new(HashMap::new())),
         }
     }
@@ -327,6 +345,7 @@ impl ToolRegistry {
             .collect();
         ToolRegistry {
             tools,
+            gate: self.gate.clone(),
             activated: Arc::new(Mutex::new(HashMap::new())),
         }
     }
@@ -341,6 +360,7 @@ impl ToolRegistry {
             .collect();
         ToolRegistry {
             tools,
+            gate: self.gate.clone(),
             activated: Arc::new(Mutex::new(HashMap::new())),
         }
     }
@@ -376,6 +396,7 @@ impl ToolRegistry {
             .collect();
         ToolRegistry {
             tools,
+            gate: self.gate.clone(),
             activated: Arc::new(Mutex::new(HashMap::new())),
         }
     }
@@ -394,6 +415,7 @@ impl ToolRegistry {
             .collect();
         ToolRegistry {
             tools,
+            gate: self.gate.clone(),
             activated: Arc::new(Mutex::new(HashMap::new())),
         }
     }

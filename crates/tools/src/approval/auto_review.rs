@@ -11,6 +11,8 @@ pub enum ReviewKind {
     McpTool,
     /// A permission request from an external coding agent (ACP).
     AgentAction,
+    /// A plan the agent asks to carry out, leaving plan mode.
+    Plan,
 }
 
 impl ReviewKind {
@@ -21,6 +23,7 @@ impl ReviewKind {
             Self::FileChange => "file change",
             Self::McpTool => "MCP tool call",
             Self::AgentAction => "coding agent action",
+            Self::Plan => "plan",
         }
     }
 }

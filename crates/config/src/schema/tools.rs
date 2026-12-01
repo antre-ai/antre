@@ -20,6 +20,10 @@ pub struct ToolsConfig {
     /// See moltis-org/moltis#657.
     #[serde(default)]
     pub fs: FsToolsConfig,
+    /// Permission mode of sessions that did not choose one: `default` (ask
+    /// before edits), `accept_edits`, `plan` (read-only), `auto` or `bypass`.
+    #[serde(default)]
+    pub permission_mode: antre_protocol::PermissionMode,
     /// Maximum wall-clock seconds for an agent run (0 = no timeout). Default 600.
     #[serde(default = "default_agent_timeout_secs")]
     pub agent_timeout_secs: u64,
@@ -84,6 +88,7 @@ impl Default for ToolsConfig {
             browser: BrowserConfig::default(),
             ask_user: AskUserConfig::default(),
             fs: FsToolsConfig::default(),
+            permission_mode: antre_protocol::PermissionMode::default(),
             agent_timeout_secs: default_agent_timeout_secs(),
             agent_max_iterations: default_agent_max_iterations(),
             agent_max_auto_continues: default_agent_max_auto_continues(),

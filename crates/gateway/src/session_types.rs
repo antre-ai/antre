@@ -38,6 +38,8 @@ pub struct PatchParams {
     pub mcp_disabled: Option<Option<bool>>,
     #[serde(default, deserialize_with = "double_option", alias = "auto_approve")]
     pub auto_approve: Option<Option<bool>>,
+    #[serde(default, deserialize_with = "double_option", alias = "permission_mode")]
+    pub permission_mode: Option<Option<antre_protocol::PermissionMode>>,
     #[serde(default, deserialize_with = "double_option", alias = "sandbox_enabled")]
     pub sandbox_enabled: Option<Option<bool>>,
     #[serde(default, deserialize_with = "double_option", alias = "sandbox_backend")]

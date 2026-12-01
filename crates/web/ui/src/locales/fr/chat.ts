@@ -442,13 +442,20 @@ export default {
 	},
 	permissions: {
 		label: "Permissions",
-		ask: "Demander",
-		askHint: "Suivre les règles d’approbation : demander avant les commandes et modifications qui l’exigent",
+		default: "Demander",
+		defaultHint: "Demander avant chaque modification de fichier ; les commandes suivent les règles d’approbation",
+		accept_edits: "Accepter les modifications",
+		accept_editsHint: "Modifier les fichiers sans demander ; les commandes suivent les règles d’approbation",
+		plan: "Plan",
+		planHint: "Lecture seule jusqu’à ce que vous approuviez le plan de l’agent",
 		auto: "Auto",
 		autoHint: "Un modèle rapide examine chaque appel et ne vous demande que pour les actions risquées",
+		bypass: "Sans confirmation",
+		bypassHint: "Tout exécuter sans demander, sauf les commandes dangereuses",
 		failed: "Impossible de changer le mode de permission",
 		flagged: "Signalé par le mode auto : {{reason}}",
 	},
+
 	delegation: {
 		summary_one: "{{count}} tâche en arrière-plan",
 		summary_other: "{{count}} tâches en arrière-plan",

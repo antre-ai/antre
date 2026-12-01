@@ -1015,6 +1015,7 @@ mod tests {
             fork_point: None,
             mcp_disabled: None,
             auto_approve: None,
+            permission_mode: None,
             preview: None,
             agent_id: None,
             mode_id: None,

@@ -441,13 +441,20 @@ export default {
 	},
 	permissions: {
 		label: "Permissions",
-		ask: "Ask",
-		askHint: "Follow the approval rules: ask before commands and changes that need it",
+		default: "Ask",
+		defaultHint: "Ask before every file edit; commands follow the approval rules",
+		accept_edits: "Accept edits",
+		accept_editsHint: "Edit files without asking; commands follow the approval rules",
+		plan: "Plan",
+		planHint: "Read-only until you approve the agent's plan",
 		auto: "Auto",
 		autoHint: "A fast model reviews each call and asks you only for risky ones",
+		bypass: "Bypass",
+		bypassHint: "Run everything without asking, except dangerous commands",
 		failed: "Could not change the permission mode",
 		flagged: "Auto mode flagged: {{reason}}",
 	},
+
 	delegation: {
 		summary_one: "{{count}} background task",
 		summary_other: "{{count}} background tasks",

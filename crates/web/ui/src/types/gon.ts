@@ -236,6 +236,7 @@ export interface GonData {
 	terminal_enabled: boolean;
 	rpc_timeout_ms: number;
 	reasoning_default: "minimal" | "low" | "medium" | "high" | "xhigh" | "max" | null;
+	permission_mode_default: "default" | "accept_edits" | "plan" | "auto" | "bypass";
 	git_branch?: string;
 	mem: MemSnapshot;
 	deploy_platform?: string;

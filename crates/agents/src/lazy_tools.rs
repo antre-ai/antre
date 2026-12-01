@@ -218,8 +218,10 @@ pub fn wrap_registry_lazy(full: ToolRegistry) -> ToolRegistry {
     if full.is_empty() {
         return full;
     }
+    let gate = full.gate.clone();
     let full = Arc::new(full);
     let mut lazy_registry = ToolRegistry::new();
+    lazy_registry.gate = gate;
 
     // Share the lazy registry's activated set with ToolSearchTool.
     let activated = Arc::clone(&lazy_registry.activated);

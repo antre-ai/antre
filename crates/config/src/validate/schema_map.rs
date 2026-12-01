@@ -242,6 +242,7 @@ pub(super) fn build_schema_map() -> KnownKeys {
             ),
             ("maps", Struct(HashMap::from([("provider", Leaf)]))),
             ("ask_user", Struct(HashMap::from([("timeout_secs", Leaf)]))),
+            ("permission_mode", Leaf),
             (
                 "fs",
                 Struct(HashMap::from([

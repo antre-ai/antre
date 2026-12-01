@@ -574,6 +574,16 @@ loopback_http = true                # Plain HTTP on loopback binds: http://local
 # tool_result_compaction_ratio = 75 # % of context_window before oldest tool results are compacted
 # preemptive_overflow_ratio = 90    # % of context_window before hard ContextWindowExceeded error
 
+# ── Permission mode ──────────────────────────────────────────────────────────
+# What a session may do without asking, until the session picks another mode in
+# the composer: "default" (ask before edits), "accept_edits", "plan"
+# (read-only until you approve a plan), "auto" (a fast model reviews risky
+# calls) or "bypass" (no prompts except dangerous commands).
+# See docs: permission-modes.md.
+
+# [tools]
+# permission_mode = "accept_edits"
+
 # ── Maps ─────────────────────────────────────────────────────────────────────
 
 # [tools.maps]

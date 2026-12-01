@@ -35,6 +35,7 @@ export interface SessionMeta {
 	mcpDisabled?: boolean;
 	/** Auto permission mode: a fast model reviews calls, risky ones ask. */
 	autoApprove?: boolean;
+	permissionMode?: PermissionMode | null;
 	preview?: string | null;
 	archived?: boolean;
 	/** Snake_case form emitted by the server. */
@@ -59,3 +60,6 @@ export interface SessionMeta {
 	/** Legacy client-side flag. */
 	replying?: boolean;
 }
+
+/** Per-session permission mode; see docs/src/permission-modes.md. */
+export type PermissionMode = "default" | "accept_edits" | "plan" | "auto" | "bypass";
