@@ -740,7 +740,12 @@ impl LiveChatService {
         )
         .await;
         crate::message::prepare_message_images(&model_content).await;
-        let user_content = to_user_content(&model_content, &user_documents);
+        let mention_context =
+            crate::mentions::mentions_context(working_dir.clone(), &model_content).await;
+        let user_content = crate::mentions::append_context(
+            to_user_content(&model_content, &user_documents),
+            mention_context,
+        );
 
         // Build the user message for later persistence (deferred until we
         // know the message won't be queued — avoids double-persist when a

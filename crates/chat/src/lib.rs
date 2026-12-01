@@ -11,6 +11,7 @@ mod compaction;
 mod compaction_run;
 mod media_images;
 mod memory_tools;
+mod mentions;
 mod message;
 mod message_lifecycle;
 mod models;

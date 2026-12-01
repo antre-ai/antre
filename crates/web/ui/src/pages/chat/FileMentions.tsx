@@ -1,8 +1,9 @@
 // ── @file mentions in the composer ──────────────────────────
 //
-// Typing `@` followed by part of a path lists matching files of the
-// session's project; picking one inserts `@relative/path ` so the agent
-// knows which file is meant.
+// Typing `@` followed by part of a path lists matching files and folders
+// (ending in `/`) of the session's project or worktree; picking one inserts
+// `@relative/path `. The server resolves those mentions and tells the agent
+// where each path is.
 
 import { signal } from "@preact/signals";
 import { sendRpc } from "../../helpers";
@@ -117,7 +118,8 @@ export function FileMentionMenu() {
 	return (
 		<div className="slash-menu file-mention-menu" role="listbox" aria-label={t("chat:a11y.files")}>
 			{state.files.map((path, index) => {
-				const slash = path.lastIndexOf("/");
+				const isFolder = path.endsWith("/");
+				const slash = path.lastIndexOf("/", isFolder ? path.length - 2 : path.length);
 				return (
 					<div
 						key={path}

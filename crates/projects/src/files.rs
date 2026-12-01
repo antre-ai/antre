@@ -7,6 +7,10 @@ use ignore::WalkBuilder;
 /// Most files looked at per search, so a huge tree cannot stall a request.
 const MAX_WALKED: usize = 50_000;
 
+/// Added to a folder's score so a file wins a near tie: mentions are mostly
+/// of files.
+const FOLDER_PENALTY: usize = 10;
+
 /// Score `candidate` against `query` (both lowercased): `None` when the
 /// query is not a subsequence. Lower is better: consecutive matches,
 /// matches in the file name and short paths win.
@@ -38,8 +42,9 @@ fn score(candidate: &str, query: &str) -> Option<usize> {
     Some(penalty * 4 + name_bonus + candidate.len())
 }
 
-/// Files under `root` (gitignore rules respected, hidden files skipped)
-/// whose relative path fuzzily matches `query`, best first.
+/// Files and folders under `root` (gitignore rules respected, hidden entries
+/// skipped) whose relative path fuzzily matches `query`, best first. Folders
+/// end with `/`.
 #[must_use]
 pub fn search_files(root: &Path, query: &str, limit: usize) -> Vec<String> {
     let query = query.trim().to_lowercase();
@@ -49,9 +54,13 @@ pub fn search_files(root: &Path, query: &str, limit: usize) -> Vec<String> {
         .require_git(false)
         .build()
         .filter_map(Result::ok)
-        .filter(|entry| entry.file_type().is_some_and(|kind| kind.is_file()))
+        .filter(|entry| entry.depth() > 0)
         .take(MAX_WALKED)
         .filter_map(|entry| {
+            let kind = entry.file_type()?;
+            if !(kind.is_file() || kind.is_dir()) {
+                return None;
+            }
             let relative = entry
                 .path()
                 .strip_prefix(root)
@@ -59,7 +68,11 @@ pub fn search_files(root: &Path, query: &str, limit: usize) -> Vec<String> {
                 .to_string_lossy()
                 .replace('\\', "/");
             let rank = score(&relative.to_lowercase(), &query)?;
-            Some((rank, relative))
+            Some(if kind.is_dir() {
+                (rank + FOLDER_PENALTY, format!("{relative}/"))
+            } else {
+                (rank, relative)
+            })
         })
         .collect();
     scored.sort();
@@ -110,6 +123,15 @@ mod tests {
         assert!(!all.iter().any(|path| path.starts_with("target/")));
         assert!(!all.iter().any(|path| path.starts_with(".hidden/")));
         assert_eq!(search_files(dir.path(), "", 2).len(), 2);
+    }
+
+    #[test]
+    fn folders_are_listed_with_a_trailing_slash() {
+        let dir = tree();
+        let results = search_files(dir.path(), "src/chat", 10);
+        assert_eq!(results.first().map(String::as_str), Some("src/chat/"));
+        assert!(results.contains(&"src/chat/handler.rs".to_string()));
+        assert!(!search_files(dir.path(), "", 100).contains(&"target/".to_string()));
     }
 
     #[test]
