@@ -1139,20 +1139,19 @@ test.describe("Session management", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
-	test("session name is visible and clickable to rename", async ({ page }) => {
+	test("the session title opens its menu, whose Rename edits the name in place", async ({ page }) => {
 		const pageErrors = await navigateAndWait(page, "/");
 		await waitForWsConnected(page);
 
 		// Create a non-main session so it can be renamed.
 		await createSession(page);
 
-		// The session name should be visible in the toolbar (title="Click to rename").
 		const nameMount = page.locator("#sessionNameMount");
-		const nameEl = nameMount.getByTitle("Click to rename");
-		await expect(nameEl).toBeVisible({ timeout: 5_000 });
+		const titleButton = nameMount.getByRole("button", { name: "Session actions", exact: true });
+		await expect(titleButton).toContainText("New session", { timeout: 5_000 });
 
-		// Click the name to start renaming.
-		await nameEl.click();
+		await titleButton.click();
+		await page.getByRole("menuitem", { name: "Rename session", exact: true }).click();
 		const renameInput = nameMount.getByRole("textbox");
 		await expect(renameInput).toBeVisible({ timeout: 5_000 });
 
@@ -1190,11 +1189,10 @@ test.describe("Session management", () => {
 		await expect(channelItem).toBeVisible({ timeout: 10_000 });
 		await channelItem.click();
 
-		// Click the session name to start rename (name is clickable in the toolbar).
+		// Rename from the session title menu.
 		const nameMount = page.locator("#sessionNameMount");
-		const nameEl = nameMount.getByTitle("Click to rename");
-		await expect(nameEl).toBeVisible({ timeout: 5_000 });
-		await nameEl.click();
+		await nameMount.getByRole("button", { name: "Session actions", exact: true }).click();
+		await page.getByRole("menuitem", { name: "Rename session", exact: true }).click();
 		const renameInput = nameMount.getByRole("textbox");
 		await expect(renameInput).toBeVisible({ timeout: 5_000 });
 

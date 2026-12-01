@@ -808,15 +808,18 @@ export function SessionHeader({
 				{slots.name
 					? createPortal(
 							<div className="flex items-center gap-1 min-w-0">
-								{nameControl}
-								{slots.actionsAsMenu ? (
-									<MenuButton
-										className="session-title-menu-btn"
-										label={t("chat:a11y.sessionActions")}
-										getMenu={sessionMenu}
-									/>
+								{slots.actionsAsMenu && showName && !renaming ? (
+									<MenuButton className="session-title-btn" label={t("chat:a11y.sessionActions")} getMenu={sessionMenu}>
+										<span className="chat-session-name min-w-0 truncate" style={nameStyle}>
+											{displayName}
+										</span>
+										<span className="icon icon-sm icon-chevron-down shrink-0" aria-hidden="true" />
+									</MenuButton>
 								) : (
-									renameCta
+									<>
+										{nameControl}
+										{slots.actionsAsMenu ? null : renameCta}
+									</>
 								)}
 							</div>,
 							slots.name,
