@@ -801,7 +801,8 @@ pub struct SandboxConfig {
     pub proxy_port: Option<u16>,
     /// Backend: "auto" (default), "docker", "podman", "apple-container",
     /// "seatbelt" (macOS), "bubblewrap" (Linux), "wsl" (Windows, bubblewrap in
-    /// WSL 2), "os" (native OS sandbox),
+    /// WSL 2), "appcontainer" (Windows, AppContainer + Job Object), "os"
+    /// (native OS sandbox),
     /// "restricted-host", or "wasm".
     /// "auto" prefers Apple Container on macOS, then Podman, then Docker,
     /// then the OS sandbox, then restricted-host. "wasm" uses Wasmtime + WASI for real sandboxed

@@ -463,12 +463,15 @@ async fn trust_ca() -> anyhow::Result<()> {
 const MAIN_THREAD_STACK_SIZE: usize = 8 * 1024 * 1024;
 
 fn main() -> anyhow::Result<()> {
-    // The bubblewrap sandbox starts this binary as its egress proxy relay;
-    // that mode must not read `.env` or start the runtime.
+    // The OS sandbox starts this binary as its egress proxy relay
+    // (bubblewrap) or as its launcher (AppContainer); those modes must not
+    // read `.env` or start the runtime.
     #[cfg(feature = "os-sandbox")]
     {
-        use antre_tools::sandbox::os::proxy_relay;
-        if let Some(code) = proxy_relay::run_if_invoked(std::env::args_os()) {
+        use antre_tools::sandbox::os::{appcontainer, proxy_relay};
+        if let Some(code) = proxy_relay::run_if_invoked(std::env::args_os())
+            .or_else(|| appcontainer::run_if_invoked(std::env::args_os()))
+        {
             std::process::exit(code);
         }
         proxy_relay::register_current_exe();

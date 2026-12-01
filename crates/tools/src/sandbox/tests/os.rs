@@ -18,6 +18,14 @@ fn backend_ids_parse_os_backends() {
         SandboxBackendId::Bubblewrap
     );
     assert_eq!(SandboxBackendId::from_name("wsl"), SandboxBackendId::Wsl);
+    assert_eq!(
+        SandboxBackendId::from_name("appcontainer"),
+        SandboxBackendId::AppContainer
+    );
+    assert_eq!(
+        serde_json::to_value(SandboxBackendId::AppContainer).unwrap(),
+        serde_json::json!("appcontainer")
+    );
 }
 
 #[test]

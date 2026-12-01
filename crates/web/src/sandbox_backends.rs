@@ -3,7 +3,7 @@
 use serde_json::{Value, json};
 
 /// Entry for the OS sandbox detected on this host (`"seatbelt"`,
-/// `"bubblewrap"` or `"wsl"`), or an install hint on Linux and Windows when
+/// `"bubblewrap"`, `"wsl"` or `"appcontainer"`), or an install hint on Linux and Windows when
 /// none is usable.
 pub(crate) fn os_sandbox_backend_entry(detected: Option<&str>) -> Option<Value> {
     match detected {
@@ -27,6 +27,13 @@ pub(crate) fn os_sandbox_backend_entry(detected: Option<&str>) -> Option<Value> 
             "kind": "local",
             "available": true,
             "description": "No container needed. Commands run in your WSL 2 distribution under bubblewrap: system read-only, writes limited to the workspace and sandbox home, home directory and secrets hidden. The trusted network mode blocks all traffic (the egress proxy is not reachable from WSL).",
+        })),
+        Some("appcontainer") => Some(json!({
+            "id": "appcontainer",
+            "label": "Windows AppContainer (OS sandbox)",
+            "kind": "local",
+            "available": true,
+            "description": "No container or WSL needed. Commands run in an AppContainer inside a Job Object: files reachable only where the sandbox is granted access (workspace, sandbox home, system directories), home directory and secrets hidden, the whole process tree stopped on timeout. Grants are recorded in the ACLs of those folders. The trusted network mode blocks all traffic (an AppContainer cannot reach the egress proxy).",
         })),
         _ if cfg!(windows) => Some(json!({
             "id": "wsl",
@@ -54,7 +61,7 @@ mod tests {
 
     #[test]
     fn detected_backends_are_available() {
-        for name in ["seatbelt", "bubblewrap", "wsl"] {
+        for name in ["seatbelt", "bubblewrap", "wsl", "appcontainer"] {
             let entry = os_sandbox_backend_entry(Some(name));
             assert_eq!(entry.as_ref().map(|e| e["id"].clone()), Some(json!(name)));
             assert_eq!(entry.map(|e| e["available"].clone()), Some(json!(true)));

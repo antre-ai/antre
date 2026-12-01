@@ -401,6 +401,7 @@ wasmtime              = { features = ["component-model"], version = "43" }
 wasmtime-wasi         = "43"
 wat                   = "1"
 which                 = "8"
+windows-sys           = "0.61"
 wiremock              = "0.6"
 wit-bindgen           = "0.63"
 wit-bindgen-rt        = { features = ["bitflags"], version = "0.44" }

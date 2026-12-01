@@ -71,10 +71,10 @@ fn image_build_not_supported_notice(backend: &str) -> Option<(&'static str, &'st
             "Restricted-host sandbox does not use container images — nothing to build.",
             "This backend provides env clearing + rlimit isolation without containers.",
         )),
-        "os" | "seatbelt" | "bubblewrap" | "wsl" => Some((
+        "os" | "seatbelt" | "bubblewrap" | "wsl" | "appcontainer" => Some((
             "OS sandbox does not use container images — nothing to build.",
-            "Seatbelt (macOS), bubblewrap (Linux) and bubblewrap in WSL 2 (Windows) run binaries \
-             under a kernel policy.",
+            "Seatbelt (macOS), bubblewrap (Linux), and bubblewrap in WSL 2 or an AppContainer \
+             (Windows) run binaries under a kernel policy.",
         )),
         "wasm" | "wasmtime" => Some((
             "WASM sandbox does not use container images — nothing to build.",

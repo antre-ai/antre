@@ -85,6 +85,8 @@ pub enum SandboxBackendId {
     Seatbelt,
     Bubblewrap,
     Wsl,
+    #[serde(rename = "appcontainer")]
+    AppContainer,
     None,
 }
 
@@ -104,6 +106,7 @@ impl SandboxBackendId {
             "seatbelt" => Self::Seatbelt,
             "bubblewrap" => Self::Bubblewrap,
             "wsl" => Self::Wsl,
+            "appcontainer" => Self::AppContainer,
             _ => Self::None,
         }
     }
@@ -224,7 +227,8 @@ pub struct SandboxConfig {
     /// replaces it with the port it actually bound before building backends.
     pub proxy_port: u16,
     /// Backend: `"auto"` (default), `"docker"`, `"podman"`, `"apple-container"`,
-    /// `"seatbelt"`, `"bubblewrap"`, `"wsl"`, `"os"` (the native OS sandbox),
+    /// `"seatbelt"`, `"bubblewrap"`, `"wsl"`, `"appcontainer"`, `"os"` (the
+    /// native OS sandbox),
     /// `"restricted-host"`, or `"wasm"`.
     /// `"auto"` prefers Apple Container on macOS, then Podman, then Docker,
     /// then the OS sandbox, then restricted-host.

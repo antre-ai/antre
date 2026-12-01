@@ -1,6 +1,6 @@
 //! [`OsSandbox`]: runs commands on the host under a kernel-enforced policy
-//! (Seatbelt on macOS, bubblewrap on Linux, bubblewrap inside WSL 2 on
-//! Windows) instead of inside a container.
+//! (Seatbelt on macOS, bubblewrap on Linux, bubblewrap inside WSL 2 or an
+//! AppContainer on Windows) instead of inside a container.
 
 use std::path::{Path, PathBuf};
 
@@ -12,6 +12,7 @@ use super::bwrap::{RealHostFs, linux_system_read_roots};
 use super::seatbelt::{SANDBOX_EXEC_PATH, build_profile, macos_system_read_roots};
 use {
     super::{
+        appcontainer,
         bwrap::{build_args, scan_denied_suffixes},
         policy::{OsNetworkAccess, OsPolicyInputs, OsSandboxPolicy, canonicalize_lossy},
         proxy_relay::RelayProgram,
@@ -45,6 +46,9 @@ pub enum OsSandboxKind {
     /// Windows: bubblewrap inside a WSL 2 distribution, reached through
     /// `wsl.exe`.
     Wsl(WslTarget),
+    /// Windows: an AppContainer inside a Job Object, started by `launcher`
+    /// (the Antre binary, see [`appcontainer::LAUNCH_SUBCOMMAND`]).
+    AppContainer { launcher: PathBuf },
 }
 
 impl OsSandboxKind {
@@ -54,6 +58,7 @@ impl OsSandboxKind {
             Self::Seatbelt => "seatbelt",
             Self::Bubblewrap { .. } => "bubblewrap",
             Self::Wsl(_) => "wsl",
+            Self::AppContainer { .. } => "appcontainer",
         }
     }
 
@@ -68,6 +73,7 @@ impl OsSandboxKind {
                 OsNetworkAccess::Blocked
             },
             (Self::Wsl(_), requested) => wsl::effective_network(requested),
+            (Self::AppContainer { .. }, requested) => appcontainer::effective_network(requested),
             (_, other) => other,
         }
     }
@@ -79,6 +85,7 @@ impl OsSandboxKind {
             Self::Seatbelt => "macOS Seatbelt",
             Self::Bubblewrap { .. } => "Linux bubblewrap",
             Self::Wsl(_) => "bubblewrap in WSL 2",
+            Self::AppContainer { .. } => "Windows AppContainer and Job Object",
         };
         let network = match (requested, self.effective_network(requested)) {
             (_, OsNetworkAccess::Open) => "network unrestricted".to_string(),
@@ -86,7 +93,7 @@ impl OsSandboxKind {
                 Self::Seatbelt => {
                     format!("network only through the egress proxy on 127.0.0.1:{port}")
                 },
-                Self::Bubblewrap { .. } | Self::Wsl(_) => format!(
+                Self::Bubblewrap { .. } | Self::Wsl(_) | Self::AppContainer { .. } => format!(
                     "network only through the egress proxy, relayed to 127.0.0.1:{port} \
                      inside the sandbox's own network namespace"
                 ),
@@ -95,6 +102,9 @@ impl OsSandboxKind {
                 Self::Wsl(_) => {
                     "network blocked (the egress proxy is not reachable from WSL)".to_string()
                 },
+                Self::AppContainer { .. } => "network blocked (an AppContainer cannot reach the \
+                                              egress proxy on the host loopback)"
+                    .to_string(),
                 _ => "network blocked (no proxy relay: this process cannot start one)".to_string(),
             },
             (_, OsNetworkAccess::Blocked) => "network blocked".to_string(),
@@ -110,6 +120,14 @@ impl OsSandboxKind {
     /// already running inside a sandbox, user namespaces disabled).
     #[must_use]
     pub fn detect() -> Option<Self> {
+        Self::detect_named(None)
+    }
+
+    /// [`Self::detect`], restricted to the mechanism named `requested`
+    /// (a [`Self::backend_name`]) where a platform has more than one.
+    #[cfg_attr(not(windows), allow(unused_variables))]
+    #[must_use]
+    pub fn detect_named(requested: Option<&str>) -> Option<Self> {
         #[cfg(target_os = "macos")]
         {
             if !Path::new(SANDBOX_EXEC_PATH).is_file() {
@@ -164,7 +182,23 @@ impl OsSandboxKind {
         }
         #[cfg(windows)]
         {
-            wsl::probe().map(Self::Wsl)
+            let wsl = || wsl::probe().map(Self::Wsl);
+            let app_container = || {
+                let launcher = super::proxy_relay::relay_program()?.program.clone();
+                let profile = appcontainer::profile_name(&antre_config::data_dir());
+                if !super::appcontainer_win::probe(&profile) {
+                    debug!("appcontainer unavailable: probe failed");
+                    return None;
+                }
+                Some(Self::AppContainer { launcher })
+            };
+            // WSL 2 first: bubblewrap there enforces the policy without
+            // touching the ACLs of the user's files.
+            match requested {
+                Some("wsl") => wsl(),
+                Some("appcontainer") => app_container(),
+                _ => wsl().or_else(app_container),
+            }
         }
         #[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
         {
@@ -231,12 +265,13 @@ impl OsSandboxDirs {
 }
 
 /// A launcher invocation: `program args…` with `env` added to the base
-/// environment.
+/// environment, and `stdin` written to its standard input.
 #[derive(Debug)]
 pub(crate) struct Launcher {
     pub program: PathBuf,
     pub args: Vec<String>,
     pub env: Vec<(String, String)>,
+    pub stdin: Option<Vec<u8>>,
 }
 
 /// OS-level sandbox backend.
@@ -328,6 +363,8 @@ impl OsSandbox {
             OsSandboxKind::Bubblewrap { .. } => existing_roots(linux_system_read_roots(), false),
             // Added after translation, from the distribution's own probe.
             OsSandboxKind::Wsl(_) => Vec::new(),
+            // System directories already grant `ALL APPLICATION PACKAGES`.
+            OsSandboxKind::AppContainer { .. } => Vec::new(),
             #[allow(unreachable_patterns)]
             _ => Vec::new(),
         }
@@ -371,6 +408,8 @@ impl OsSandbox {
     /// Build the launcher command for `command`. `proxy_socket` is the host
     /// socket of the running [`HostProxyBridge`](super::proxy_relay::HostProxyBridge),
     /// required for bubblewrap in proxy mode.
+    /// `caller_env` only reaches the AppContainer launcher here; the other
+    /// mechanisms take it through [`Self::command_env`].
     #[cfg_attr(not(target_os = "linux"), allow(unused_variables))]
     pub(crate) fn launcher(
         &self,
@@ -378,6 +417,7 @@ impl OsSandbox {
         cwd: &Path,
         command: &str,
         proxy_socket: Option<&Path>,
+        caller_env: &[(String, String)],
     ) -> Result<Launcher> {
         let wrapped = ulimit_wrapped_command(&self.config.resource_limits, command);
         let shell = vec!["/bin/sh".to_string(), "-c".to_string(), wrapped.clone()];
@@ -387,6 +427,7 @@ impl OsSandbox {
                 program: PathBuf::from(SANDBOX_EXEC_PATH),
                 args: build_profile(policy).sandbox_exec_args(&shell),
                 env: Vec::new(),
+                stdin: None,
             }),
             #[cfg(target_os = "linux")]
             OsSandboxKind::Bubblewrap { bwrap, relay } => {
@@ -413,6 +454,7 @@ impl OsSandbox {
                         program: bwrap.clone(),
                         args: build_args(policy, &RealHostFs, &databases, None, cwd, &shell),
                         env: Vec::new(),
+                        stdin: None,
                     });
                 };
                 let mut relay_command = vec![launch.relay.program.display().to_string()];
@@ -428,6 +470,7 @@ impl OsSandbox {
                         &relay_command,
                     ),
                     env: launch.env(&wrapped),
+                    stdin: None,
                 })
             },
             OsSandboxKind::Wsl(target) => {
@@ -440,11 +483,24 @@ impl OsSandbox {
                     program: target.wsl.clone(),
                     args: target.wsl_args(&wsl::base_env(&linux), bwrap_args),
                     env: Vec::new(),
+                    stdin: None,
+                })
+            },
+            OsSandboxKind::AppContainer { launcher } => {
+                for dir in appcontainer::profile_dirs(policy) {
+                    std::fs::create_dir_all(dir)?;
+                }
+                let spec = self.app_container_spec(policy, cwd, command, caller_env)?;
+                Ok(Launcher {
+                    program: launcher.clone(),
+                    args: vec![appcontainer::LAUNCH_SUBCOMMAND.to_string()],
+                    env: Vec::new(),
+                    stdin: Some(serde_json::to_vec(&spec)?),
                 })
             },
             #[allow(unreachable_patterns)]
             other => {
-                let _ = (policy, shell, wrapped);
+                let _ = (policy, shell, wrapped, caller_env);
                 Err(Error::message(format!(
                     "{} sandbox is not supported on this platform",
                     other.backend_name()
@@ -455,6 +511,47 @@ impl OsSandbox {
 }
 
 impl OsSandbox {
+    /// What the AppContainer launcher needs to run `command`. The shell is
+    /// the host's ([`HostShell::current`](antre_common::shell::HostShell)),
+    /// resolved here because the sandboxed process cannot search `PATH`
+    /// outside its grants.
+    fn app_container_spec(
+        &self,
+        policy: &OsSandboxPolicy,
+        cwd: &Path,
+        command: &str,
+        caller_env: &[(String, String)],
+    ) -> Result<appcontainer::LaunchSpec> {
+        let shell = antre_common::shell::HostShell::current();
+        let program = which::which(shell.program())
+            .map_err(|error| Error::message(format!("{} not found: {error}", shell.program())))?;
+        let program = appcontainer::plain_path(&program);
+        let (grants, denies) = appcontainer::access_plan(policy, &scan_denied_suffixes(policy, 4));
+        let caller: Vec<(String, String)> = caller_env
+            .iter()
+            .filter(|(key, _)| !is_loader_env(key))
+            .cloned()
+            .collect();
+        let cpus = std::thread::available_parallelism().map_or(1, std::num::NonZero::get);
+        Ok(appcontainer::LaunchSpec {
+            profile: appcontainer::profile_name(&self.dirs.data_dir),
+            grants,
+            denies,
+            network: policy.network == OsNetworkAccess::Open,
+            command_line: appcontainer::command_line(
+                &program,
+                shell.leading_args().iter().copied().chain(Some(command)),
+            ),
+            program,
+            cwd: appcontainer::plain_path(cwd),
+            env: appcontainer::child_env(policy, |key| std::env::var(key).ok(), &caller),
+            limits: appcontainer::JobLimits::from_resource_limits(
+                &self.config.resource_limits,
+                cpus,
+            ),
+        })
+    }
+
     /// Environment of the launcher process, which starts empty. Under WSL
     /// the sandbox environment is passed on the `bwrap` command line (see
     /// [`WslTarget::wsl_args`]); `wsl.exe` gets the few Windows variables it
@@ -472,6 +569,12 @@ impl OsSandbox {
         let mut env = match self.kind {
             OsSandboxKind::Seatbelt => policy.base_env(super::seatbelt::MACOS_SANDBOX_PATH),
             OsSandboxKind::Bubblewrap { .. } => policy.base_env(super::bwrap::LINUX_SANDBOX_PATH),
+            // The command's environment travels in the launch spec.
+            OsSandboxKind::AppContainer { .. } => {
+                return std::env::var("SystemRoot")
+                    .map(|value| vec![("SystemRoot".to_string(), value)])
+                    .unwrap_or_default();
+            },
             OsSandboxKind::Wsl(_) => wsl::WSL_HOST_ENV
                 .iter()
                 .filter_map(|key| {
@@ -535,14 +638,22 @@ impl Sandbox for OsSandbox {
         let proxy_socket = bridge.as_ref().map(|bridge| bridge.socket_path());
         #[cfg(not(target_os = "linux"))]
         let proxy_socket: Option<PathBuf> = None;
-        let Launcher { program, args, env } =
-            self.launcher(&policy, &cwd, command, proxy_socket.as_deref())?;
+        let Launcher {
+            program,
+            args,
+            env,
+            stdin,
+        } = self.launcher(&policy, &cwd, command, proxy_socket.as_deref(), &opts.env)?;
 
         let mut cmd = tokio::process::Command::new(&program);
         cmd.args(&args)
             .env_clear()
             .current_dir(&cwd)
-            .stdin(std::process::Stdio::null())
+            .stdin(if stdin.is_some() {
+                std::process::Stdio::piped()
+            } else {
+                std::process::Stdio::null()
+            })
             .stdout(std::process::Stdio::piped())
             .stderr(std::process::Stdio::piped())
             .kill_on_drop(true);
@@ -556,13 +667,19 @@ impl Sandbox for OsSandbox {
             cwd = %cwd.display(),
             "os sandbox exec"
         );
-        let child = cmd.spawn().map_err(|error| {
+        let mut child = cmd.spawn().map_err(|error| {
             Error::message(format!(
                 "{} sandbox failed to start {}: {error}",
                 self.backend_name(),
                 program.display()
             ))
         })?;
+        if let (Some(input), Some(mut pipe)) = (stdin, child.stdin.take()) {
+            use tokio::io::AsyncWriteExt;
+            // The launcher reads all of it before starting the command;
+            // dropping the pipe closes it.
+            pipe.write_all(&input).await?;
+        }
         match tokio::time::timeout(opts.timeout, child.wait_with_output()).await {
             Ok(Ok(output)) => {
                 let mut stdout = String::from_utf8_lossy(&output.stdout).into_owned();

@@ -4,7 +4,7 @@ Antre runs LLM-generated commands inside a sandbox to protect your host
 system. The sandbox backend controls which isolation technology is used:
 containers or VMs when a runtime is installed, otherwise the operating
 system's own sandbox (Seatbelt on macOS, bubblewrap on Linux, bubblewrap
-inside WSL 2 on Windows).
+inside WSL 2 or an AppContainer on Windows).
 
 ## Backend Selection
 
@@ -16,10 +16,11 @@ backend = "auto"          # default — picks the best available
 # backend = "podman"      # force Podman (daemonless, rootless)
 # backend = "docker"      # force Docker
 # backend = "apple-container"  # force Apple Container (macOS only)
-# backend = "os"          # native OS sandbox (Seatbelt, bubblewrap or WSL 2)
+# backend = "os"          # native OS sandbox (Seatbelt, bubblewrap, WSL 2 or AppContainer)
 # backend = "seatbelt"    # force Seatbelt (macOS only)
 # backend = "bubblewrap"  # force bubblewrap (Linux only)
 # backend = "wsl"         # force bubblewrap inside WSL 2 (Windows only)
+# backend = "appcontainer"  # force AppContainer + Job Object (Windows only)
 # backend = "wasm"        # force WASM sandbox (Wasmtime + WASI)
 # backend = "restricted-host"  # env clearing + rlimits only
 ```
@@ -32,7 +33,7 @@ With `"auto"` (the default), Antre picks the strongest available backend:
 | 2        | Podman            | any      | Linux namespaces / cgroups (daemonless) |
 | 3        | Docker            | any      | Linux namespaces / cgroups    |
 | 4        | Vercel / Daytona  | remote   | only when credentials are configured |
-| 5        | OS sandbox        | macOS, Linux, Windows (WSL 2) | Seatbelt profile / bubblewrap namespaces (see below) |
+| 5        | OS sandbox        | macOS, Linux, Windows | Seatbelt profile / bubblewrap namespaces / AppContainer (see below) |
 | 6        | Restricted Host   | any      | env clearing, rlimits (no filesystem isolation) |
 | 7        | none (host)       | any      | no isolation                  |
 
@@ -304,7 +305,7 @@ cargo build --release --no-default-features --features lightweight
 When the feature is disabled and the config requests `backend = "wasm"`, Antre
 falls back to `restricted-host` with a warning.
 
-## OS Sandbox (Seatbelt / bubblewrap / WSL 2)
+## OS Sandbox (Seatbelt / bubblewrap / WSL 2 / AppContainer)
 
 When no container runtime is available, desktops still get kernel-enforced
 isolation without installing anything: Antre runs each command on the host
@@ -315,11 +316,13 @@ under a per-session policy enforced by the operating system.
 | macOS | Seatbelt (`/usr/bin/sandbox-exec` with a generated profile) | built in |
 | Linux | [bubblewrap](https://github.com/containers/bubblewrap) (user, mount, PID, IPC, UTS and network namespaces) | `bwrap` installed and unprivileged user namespaces enabled |
 | Windows | bubblewrap inside a WSL 2 distribution, through `wsl.exe` ([below](#windows-wsl-2)) | WSL 2 with a distribution where `bwrap` is installed |
+| Windows | AppContainer inside a Job Object ([below](#windows-appcontainer)), used when WSL 2 is not set up | built in (Windows 10 and later) |
 
 Antre probes the mechanism at startup by running a trivial command under it.
 If the probe fails (missing `bwrap`, user namespaces disabled by the
 distribution, WSL 1 or no WSL at all, or Antre itself already running inside
-a sandbox), the next backend in the chain is used.
+a sandbox), the next backend in the chain is used. On Windows, WSL 2 is tried
+first, then the AppContainer.
 
 ### Policy
 
@@ -359,11 +362,11 @@ workspace and managed Files keep their host location.
 
 ### Network
 
-| `network` | macOS (Seatbelt) | Linux (bubblewrap) | Windows (WSL 2) |
-|-----------|------------------|--------------------|-----------------|
-| `"blocked"` | no network | no network (own network namespace) | no network (own network namespace) |
-| `"trusted"` (default) | only TCP to the egress proxy on `127.0.0.1:<proxy port>` (ephemeral unless `proxy_port` is set); `HTTP(S)_PROXY` is set | only the egress proxy, through a relay (below); `HTTP(S)_PROXY` is set | **no network**: fails closed (below) |
-| `"bypass"` | unrestricted IP traffic, including services listening on the host's loopback; Unix sockets of the host (ssh-agent, Docker) stay unreachable | host network, including the host's loopback | the WSL virtual machine's network |
+| `network` | macOS (Seatbelt) | Linux (bubblewrap) | Windows (WSL 2) | Windows (AppContainer) |
+|-----------|------------------|--------------------|-----------------|------------------------|
+| `"blocked"` | no network | no network (own network namespace) | no network (own network namespace) | no network (no network capability) |
+| `"trusted"` (default) | only TCP to the egress proxy on `127.0.0.1:<proxy port>` (ephemeral unless `proxy_port` is set); `HTTP(S)_PROXY` is set | only the egress proxy, through a relay (below); `HTTP(S)_PROXY` is set | **no network**: fails closed (below) | **no network**: fails closed (below) |
+| `"bypass"` | unrestricted IP traffic, including services listening on the host's loopback; Unix sockets of the host (ssh-agent, Docker) stay unreachable | host network, including the host's loopback | the WSL virtual machine's network | internet and local network, but not the host's loopback |
 
 A bubblewrap sandbox has its own network namespace, where the host's
 loopback, and so the egress proxy, does not exist. In `"trusted"` mode Antre
@@ -427,6 +430,54 @@ On Windows the OS sandbox is the Linux one, run inside a WSL 2 distribution:
 - **Performance.** The workspace lives on the Windows drive and crosses the
   9P file-sharing boundary, so file-heavy commands are slower than on Linux.
 
+### Windows (AppContainer)
+
+Without WSL 2, Windows runs each command in an
+[AppContainer](https://learn.microsoft.com/windows/win32/secauthz/appcontainer-isolation)
+inside a Job Object. Nothing needs installing.
+
+- **Detection.** At startup Antre starts `cmd.exe /c exit 0` in the
+  AppContainer. If that fails (Antre was not started from the `antre`
+  binary, or the Windows version is too old), `auto` falls back to the
+  restricted host.
+- **Launcher.** The `antre` binary starts the command: it receives the
+  command, its environment and the policy on its standard input, so the
+  variables you configured never appear in a process command line.
+- **Files.** An AppContainer process can only open what its access list
+  grants it. Antre writes these grants into the ACLs of the policy's folders:
+  - each allowed folder (workspace entries, sandbox home and temp, managed
+    Files, `os_read_paths`, `os_write_paths`) gets an inheritable allow entry
+    for a capability named after the folder and its access, and each command
+    receives only the capabilities of its own policy. Another session's home
+    stays closed, and a folder removed from the config stops being reachable
+    even though its entry remains;
+  - denied paths inside an allowed folder (secret files, the config
+    directory, credential stores) get a deny entry for the Antre profile;
+  - system directories (`C:\Windows`, `C:\Program Files`) are readable
+    because Windows grants every AppContainer read access to them.
+
+  The first command after a folder is added updates the ACLs of everything
+  under it, which takes a while on a large workspace; later commands find
+  the entries in place and change nothing. Antre must own the folders it
+  grants (it fails with an explicit error otherwise). The entries stay after
+  Antre stops; they only ever give access to Antre's AppContainer.
+- **Environment.** `USERPROFILE`, `HOME`, `APPDATA`, `LOCALAPPDATA`, `TEMP`
+  and `TMP` point into the sandbox home and temp. `PATH` and the system
+  variables (`SystemRoot`, `ProgramFiles`…) are kept, then the variables you
+  configured are added.
+- **Process tree and limits.** The Job Object kills every process the command
+  started when it ends or times out. `memory_limit`, `pids_max` and
+  `cpu_quota` become job limits (the CPU quota is a hard cap on the share of
+  the machine).
+- **Network.** `"trusted"` blocks all traffic: an AppContainer cannot reach
+  the egress proxy on the host loopback without an administrator-granted
+  exemption. `"bypass"` grants the internet and local network capabilities.
+- **Shell.** Commands run in the same PowerShell as the restricted host.
+
+Not covered by the AppContainer policy: files that Windows itself makes
+readable to every AppContainer (system folders, some of `C:\ProgramData`),
+and named pipes or other objects created for all AppContainers.
+
 ### Granting extra paths
 
 ```toml
@@ -456,6 +507,9 @@ listed above stay denied even when a parent directory is granted.
 - Resource limits use `ulimit` like the restricted host, except that the
   process count limit is only applied when `pids_max` is set: the kernel
   counts every process of your user, not just the sandboxed ones.
+- On Windows the AppContainer backend has not yet been run on a real Windows
+  machine; only its pure logic (policy to ACL plan, quoting, environment,
+  limits) is tested, on every platform and on the Windows CI runner.
 - No image building — `antre sandbox build` returns immediately.
 
 ## Restricted Host Sandbox
@@ -490,9 +544,10 @@ Windows PowerShell (`powershell.exe -NoProfile -NonInteractive -Command`),
 clears the environment except the variables programs need to start
 (`SystemRoot`, `PATH`, `PATHEXT`, `ComSpec`, `TEMP`/`TMP`, the profile and
 program directories), and applies no resource limits. The native OS sandbox
-on Windows needs WSL 2 with bubblewrap ([above](#windows-wsl-2)), and Docker
-in Windows containers mode is skipped because sandbox images are Linux
-images, so restricted-host is what `auto` picks when neither is available.
+on Windows ([WSL 2](#windows-wsl-2) or [AppContainer](#windows-appcontainer))
+is normally available, and Docker in Windows containers mode is skipped
+because sandbox images are Linux images, so restricted-host is what `auto`
+picks only when the AppContainer probe fails.
 
 ### Limitations
 

@@ -1,12 +1,14 @@
 # Windows Sandboxing (design note)
 
-On Windows, the OS sandbox currently runs the Linux bubblewrap sandbox inside
-WSL 2 ([setup and behaviour](sandbox.md#windows-wsl-2)). Without WSL 2 and
-without Docker, commands fall back to the
+On Windows, the OS sandbox runs the Linux bubblewrap sandbox inside WSL 2
+when it is set up ([setup and behaviour](sandbox.md#windows-wsl-2)), and
+otherwise a native AppContainer inside a Job Object
+([behaviour](sandbox.md#windows-appcontainer)). Only when neither works do
+commands fall back to the
 [restricted host](sandbox.md#restricted-host-sandbox), which isolates nothing
 and asks for approval on every command. This page records the options
-studied for a native backend with the same policy as
-[Seatbelt and bubblewrap](sandbox.md#os-sandbox-seatbelt--bubblewrap--wsl-2).
+studied for the native backend, with the same policy as
+[Seatbelt and bubblewrap](sandbox.md#os-sandbox-seatbelt--bubblewrap--wsl-2--appcontainer).
 
 ## Target policy
 
@@ -105,22 +107,28 @@ the `internetClient` capability.
 
 ## Decision
 
-The WSL 2 backend ships first: it reuses the Linux sandbox unchanged. A
-native backend means a few hundred lines of
-unsafe Win32 code (attribute lists, ACLs, handle inheritance, job objects)
-that must be tested on real Windows machines, and the proxy-only network mode
-needs either admin-installed filtering rules or a loopback exemption that is
-broader than the policy.
+Both backends ship. WSL 2 reuses the Linux sandbox unchanged and is
+preferred when set up. The AppContainer backend (`appcontainer`) is the
+native one:
 
-Recommended path when Windows desktops become a target:
+- `windows-sys` bindings, a few hundred lines of unsafe Win32 code kept in
+  one module (`appcontainer_win.rs`); the policy-to-ACL plan, quoting,
+  environment and limits are pure code tested on every platform;
+- the `antre` binary is the launcher, so `CreateProcessW` with an attribute
+  list does not have to go through `std::process`;
+- one AppContainer profile per data directory, and one capability per
+  allowed folder and access level: ACL entries are written once and never
+  accumulate per session, while each command only carries its own
+  capabilities;
+- network `blocked` and `bypass` only; `trusted` fails closed.
 
-1. Job object for every command on Windows, including the restricted host:
-   kill-on-close and per-job limits are cheap and fix runaway process trees.
-2. AppContainer backend with network `blocked` and `bypass` first; ACEs for
-   the workspace, sandbox home and temp granted at session start and removed
-   at cleanup.
-3. Proxy-only network once a loopback exemption scoped to the proxy can be
+Still open:
+
+1. Job objects for the restricted host too: kill-on-close and per-job limits
+   are cheap and fix runaway process trees.
+2. Proxy-only network once a loopback exemption scoped to the proxy can be
    combined with a WFP filter, or through a per-session named-pipe bridge.
+3. A run on real Windows machines (only the pure logic is tested so far).
 
 Docker Desktop in Linux containers mode remains the stronger choice when it
 is installed: `auto` prefers it over the OS sandbox.

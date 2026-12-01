@@ -784,6 +784,7 @@ pub(super) fn check_semantic_warnings(config: &AntreConfig, diagnostics: &mut Ve
         "seatbelt",
         "bubblewrap",
         "wsl",
+        "appcontainer",
         "os",
         "restricted-host",
         "wasm",

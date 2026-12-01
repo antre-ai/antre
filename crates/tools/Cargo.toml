@@ -83,6 +83,19 @@ wasmtime             = { optional = true, workspace = true }
 wasmtime-wasi        = { optional = true, workspace = true }
 which                = { workspace = true }
 
+[target.'cfg(windows)'.dependencies]
+windows-sys = { features = [
+  "Win32_Foundation",
+  "Win32_Security",
+  "Win32_Security_Authorization",
+  "Win32_Security_Isolation",
+  "Win32_Storage_FileSystem",
+  "Win32_System_Console",
+  "Win32_System_JobObjects",
+  "Win32_System_SystemServices",
+  "Win32_System_Threading",
+], workspace = true }
+
 [dev-dependencies]
 mockito      = { workspace = true }
 rstest       = { workspace = true }

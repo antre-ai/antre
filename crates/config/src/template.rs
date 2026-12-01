@@ -631,10 +631,11 @@ loopback_http = true                # Plain HTTP on loopback binds: http://local
 # workspace_mount = "ro"            # "ro" | "rw" | "none"
 # managed_files_mount = "ro"        # Managed Files: "ro" | "rw" | "none"
 # home_persistence = "shared"       # "off" | "session" | "shared"
-# backend = "auto"                  # "auto" | "docker" | "podman" | "apple-container" | "os" | "seatbelt" | "bubblewrap" | "wsl" | "restricted-host" | "wasm"
+# backend = "auto"                  # "auto" | "docker" | "podman" | "apple-container" | "os" | "seatbelt" | "bubblewrap" | "wsl" | "appcontainer" | "restricted-host" | "wasm"
                                     # "auto": containers if available, else the OS sandbox
                                     # (Seatbelt on macOS, bubblewrap on Linux, bubblewrap in
-                                    # WSL 2 on Windows), else restricted-host
+                                    # WSL 2 or else an AppContainer on Windows), else
+                                    # restricted-host
 # os_read_paths = []                # Extra host paths readable in the OS sandbox
 # os_write_paths = []               # Extra host paths writable in the OS sandbox
 # no_network = true                 # Disable network access in sandbox
