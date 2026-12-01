@@ -58,7 +58,7 @@ initial_retry_secs = 2             # First retry delay; doubles on each attempt
 max_retry_secs = 600               # Retry delay ceiling
 attempt_timeout_secs = 30          # A send slower than this counts as failed
 retention_days = 7                 # How long delivered/failed records are kept
-announce_background_tasks = true   # Post unread background sub-agent results to the parent session
+announce_background_tasks = true   # Have the parent agent report unread background sub-agent results
 queued_turn_max_age_secs = 3600    # After a restart, queued messages older than this are not answered
 ```
 
@@ -122,13 +122,20 @@ queued messages are merged into one turn.
 ## Background sub-agents report back
 
 A `spawn_agent` call with `nonblocking: true` keeps running after the turn that
-started it ends. When it finishes, its result is posted to the parent session
-as an assistant message, unless the parent already read it with
-`spawn_result`. The message is shown as a notice in the web UI and sent to the
-session's channel through the outbox. A result is posted only once, and only
-after the parent's current turn ends. Results longer than 8,000 characters are
-cut; the full text stays available through `spawn_result` until the task
-expires. A cancelled task posts nothing.
+started it ends. When it finishes, the parent agent gets the result in a new
+turn of its own and tells the user what it found, unless it already read the
+result with `spawn_result`. The turn is queued like any message, so it starts
+only after the parent's current turn ends. Its reply reaches the session's
+channel like any other reply. Each result is handed over only once, and each
+costs one model call.
+
+That turn runs with every tool denied, so it cannot start another background
+task whose result would come back the same way. In the transcript, it appears
+as a message labelled "[Background task finished]" (or "failed") before the
+agent's reply. If the turn cannot start, the result is posted as is, as a
+notice. Results longer than 8,000 characters are cut; the full text stays
+available through `spawn_result` until the task expires. A cancelled task
+reports nothing.
 
 Set `chat.delivery.announce_background_tasks = false` to turn this off.
 Background tasks and their results survive restarts; see

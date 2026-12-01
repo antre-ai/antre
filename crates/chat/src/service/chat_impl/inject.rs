@@ -1,5 +1,5 @@
-//! Messages added to a session outside a run: `chat.inject` and the results
-//! of background sub-agents.
+//! Messages added to a session outside a run: `chat.inject`, and the turn
+//! that hands a background sub-agent's result to its parent session.
 //!
 //! They take the session's run permit like a turn does, so they never land
 //! in the middle of a run's history, and reach the session's channel
@@ -7,6 +7,7 @@
 
 use {
     antre_delivery::{DeliveryBody, DeliveryKind, NewDelivery},
+    antre_service_traits::ChatService,
     antre_sessions::PersistedMessage,
     antre_tools::spawn_agent_tasks::{SpawnTask, SpawnTaskStatus, SpawnTaskStore},
     serde_json::{Value, json},
@@ -68,6 +69,23 @@ pub(crate) fn announcement(task: &SpawnTask) -> (String, String) {
     }
     let text = format!("**{title}:** {}\n\n{body}", task.task);
     (title.to_string(), text)
+}
+
+/// The turn in which the parent agent tells the user what a background
+/// task found. It runs with every tool denied, so it cannot start another
+/// background task whose result would come back the same way.
+#[must_use]
+pub(crate) fn summary_turn(session_key: &str, task: &SpawnTask) -> Value {
+    let (title, text) = announcement(task);
+    let prompt = format!(
+        "[{title}]\n\n{text}\n\nThis comes from a background task you started earlier, not \
+         from the user. Tell the user what it found in a few sentences."
+    );
+    json!({
+        "sessionKey": session_key,
+        "text": prompt,
+        "_tool_policy": { "deny": ["*"] },
+    })
 }
 
 impl LiveChatService {
@@ -197,11 +215,14 @@ impl LiveChatService {
         Ok(json!({ "ok": true }))
     }
 
-    /// Post a background sub-agent's outcome to the session that spawned it,
-    /// unless that session already read it with `spawn_result`.
+    /// Hand a background sub-agent's outcome to the session that spawned it,
+    /// unless that session already read it with `spawn_result`. The parent
+    /// agent answers it in a turn of its own, which reaches the session's
+    /// channel like any reply. When that turn cannot start, the outcome is
+    /// posted as is.
     ///
     /// Waits for the session's current turn, so a parent that polls its task
-    /// in the same turn reads it there and nothing is posted twice.
+    /// in the same turn reads it there and nothing is announced twice.
     #[tracing::instrument(skip(self, store))]
     pub async fn announce_background_task(
         &self,
@@ -209,16 +230,29 @@ impl LiveChatService {
         task_id: &str,
         store: &SpawnTaskStore,
     ) -> Result<bool, String> {
-        self.with_session_lane(session_key, async {
-            let Some(task) = store.take_unread_outcome(task_id).await else {
-                return Ok(false);
-            };
-            let (title, text) = announcement(&task);
-            self.post_outside_run(session_key, &title, &text).await?;
-            info!(session = %session_key, task_id, "background task outcome posted to its session");
-            Ok(true)
-        })
-        .await
+        let task = self
+            .with_session_lane(session_key, async {
+                Ok(store.take_unread_outcome(task_id).await)
+            })
+            .await?;
+        let Some(task) = task else {
+            return Ok(false);
+        };
+        match ChatService::send(self, summary_turn(session_key, &task)).await {
+            Ok(_) => {
+                info!(session = %session_key, task_id, "background task outcome handed to its session");
+            },
+            Err(error) => {
+                warn!(session = %session_key, task_id, %error, "summary turn did not start; posting the outcome as is");
+                let (title, text) = announcement(&task);
+                self.with_session_lane(
+                    session_key,
+                    self.post_outside_run(session_key, &title, &text),
+                )
+                .await?;
+            },
+        }
+        Ok(true)
     }
 }
 
@@ -274,5 +308,22 @@ mod tests {
         assert_eq!(value["role"], "assistant");
         assert_eq!(value["content"], "hello");
         assert!(value.get("model").is_none());
+    }
+
+    #[test]
+    fn the_summary_turn_carries_the_outcome_and_denies_every_tool() {
+        let params = summary_turn(
+            "main",
+            &task(SpawnTaskStatus::Completed, Some("all good"), None),
+        );
+        assert_eq!(params["sessionKey"], "main");
+        assert_eq!(params["_tool_policy"], json!({ "deny": ["*"] }));
+        let text = params["text"].as_str().unwrap();
+        assert!(text.starts_with("[Background task finished]"), "{text}");
+        assert!(text.contains("summarize the logs\n\nall good"), "{text}");
+        assert!(text.contains("not from the user"), "{text}");
+        let policy: antre_tools::policy::ToolPolicy =
+            serde_json::from_value(params["_tool_policy"].clone()).unwrap();
+        assert!(!policy.is_allowed("spawn_agent"));
     }
 }

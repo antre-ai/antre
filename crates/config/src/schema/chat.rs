@@ -82,8 +82,8 @@ pub struct DeliveryConfig {
     pub attempt_timeout_secs: u64,
     /// Days delivered and failed records are kept.
     pub retention_days: u32,
-    /// Post a background sub-agent's result to its parent session when the
-    /// parent did not read it with `spawn_result`.
+    /// Start a turn in which the parent agent reports a background
+    /// sub-agent's result, when it did not read it with `spawn_result`.
     pub announce_background_tasks: bool,
     /// Messages that waited behind a run older than this when Antre
     /// restarted are not answered; their sender is told to send them again.

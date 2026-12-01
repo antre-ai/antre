@@ -25,18 +25,18 @@ stopped:
   parent session is told.
 
 Finished tasks whose result never reached the parent session, because Antre
-stopped first, are posted to it after the restart. A result is still posted
-only once: if the parent already read it with `spawn_result`, nothing is
-posted.
+stopped first, are handed to it after the restart. A result is still handed
+over only once: if the parent already read it with `spawn_result`, nothing
+happens.
 
 ## Results reach the parent, even when it is idle
 
-When a background task finishes, its result is posted to the session that
-started it as an assistant message, shown in the web UI and sent to the
-session's channel (see [Delivery](delivery.md#background-sub-agents-report-back)).
-This works whether or not the parent session is in the middle of a turn: the
-message waits for the current turn to end, and is posted right away when the
-session is idle.
+When a background task finishes, the agent of the session that started it
+gets the result in a new turn and tells the user what it found, in the web UI
+and on the session's channel (see
+[Delivery](delivery.md#background-sub-agents-report-back)). This works whether
+or not the parent session is in the middle of a turn: the turn waits for the
+current one to end, and starts right away when the session is idle.
 
 ## Same permissions as the parent
 

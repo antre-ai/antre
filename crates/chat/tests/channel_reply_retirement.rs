@@ -715,10 +715,11 @@ async fn inject_waits_for_the_active_turn() {
     );
 }
 
-/// A background sub-agent's result reaches the parent session and its
-/// channel once, even though the parent's turn already ended.
+/// A background sub-agent's result is answered once by the parent agent, in
+/// a turn whose reply reaches the session's channel, even though the
+/// parent's own turn already ended.
 #[tokio::test]
-async fn background_task_outcome_is_posted_once_to_the_parent_and_its_channel() {
+async fn background_task_outcome_is_answered_once_by_the_parent_agent() {
     let fixture = Fixture::new().await;
     fixture.metadata.upsert(SESSION, None).await.unwrap();
     let binding = ChannelReplyTarget {
@@ -733,6 +734,10 @@ async fn background_task_outcome_is_posted_once_to_the_parent_and_its_channel() 
     fixture
         .metadata
         .set_channel_binding(SESSION, Some(serde_json::to_string(&binding).unwrap()))
+        .await;
+    fixture
+        .metadata
+        .set_active_session("slack", "test", "room", None, SESSION)
         .await;
 
     let store = antre_tools::spawn_agent_tasks::SpawnTaskStore::default();
@@ -762,6 +767,10 @@ async fn background_task_outcome_is_posted_once_to_the_parent_and_its_channel() 
             .await
             .unwrap()
     );
+    assert_eq!(first_reply(&fixture.runtime).await, vec![(
+        "VISIBLE-ANSWER".to_string(),
+        None
+    )]);
     assert!(
         !fixture
             .service
@@ -770,15 +779,16 @@ async fn background_task_outcome_is_posted_once_to_the_parent_and_its_channel() 
             .unwrap(),
         "announced twice"
     );
-    let expected = "**Background task finished:** check the build\n\nbuild is green";
-    assert_eq!(
-        history_texts(&fixture).await.last().map(String::as_str),
-        Some(expected)
+    let history = history_texts(&fixture).await;
+    let prompt = history
+        .iter()
+        .find(|text| text.starts_with("[Background task finished]"))
+        .expect("the outcome reached the parent session");
+    assert!(
+        prompt.contains("check the build\n\nbuild is green"),
+        "{prompt}"
     );
-    assert_eq!(*fixture.runtime.outbound.replies.read().await, vec![(
-        expected.to_string(),
-        None
-    )]);
+    assert_eq!(history.last().map(String::as_str), Some("VISIBLE-ANSWER"));
 }
 
 async fn queued_turn_store() -> QueuedTurnStore {

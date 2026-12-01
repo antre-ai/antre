@@ -338,7 +338,7 @@ Channel replies are saved to an outbox, retried with exponential backoff, and re
 | `max_retry_secs` | integer | `600` | Upper bound of the retry delay. |
 | `attempt_timeout_secs` | integer | `30` | Longest a single send may take before it counts as failed. |
 | `retention_days` | integer | `7` | Days delivered and failed records are kept. |
-| `announce_background_tasks` | bool | `true` | Post a background sub-agent's result to its parent session when the parent did not read it with `spawn_result`. |
+| `announce_background_tasks` | bool | `true` | When the parent did not read a background sub-agent's result with `spawn_result`, start a turn in the parent session in which the agent reports it (one model call per task, no tools). |
 | `queued_turn_max_age_secs` | integer | `3600` | After a restart, messages that waited behind a run longer than this are not answered; the sender is asked to send them again. |
 
 
