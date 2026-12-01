@@ -13,8 +13,8 @@ The prompt is built in `crates/agents/src/prompt.rs` by
 2. **Agent identity** — name, emoji, creature, vibe from `IDENTITY.md`
 3. **Soul** — personality directives from `SOUL.md` (or built-in default)
 4. **User profile** — user's name from `USER.md`
-5. **Project context** — `CLAUDE.md` / `CLAUDE.local.md` / `AGENTS.md` / `.cursorrules` / `.claude/rules/*.md` / `.cursor/rules/*.{md,mdc}`
-   walked up the directory tree
+5. **Project context** — `CLAUDE.md` / `.claude/CLAUDE.md` / `CLAUDE.local.md` / `AGENTS.md` / `.cursorrules` / `.claude/rules/*.md` / `.cursor/rules/*.{md,mdc}`
+   walked up the directory tree, plus the files they import with `@path`
 6. **Runtime context** — host info, sandbox config, execution routing hints
 7. **Skills listing** — available skills as XML block
 8. **Workspace files** — `AGENTS.md` and `TOOLS.md` from the data directory
@@ -104,16 +104,43 @@ Loaded from `~/.antre/USER.md` using YAML frontmatter.
 Resolved by `antre_projects::context::load_context_files()`. The loader walks
 from the project directory upward to the filesystem root, collecting:
 
-- `CLAUDE.md`
+- `CLAUDE.md` and `.claude/CLAUDE.md`
 - `CLAUDE.local.md`
 - `AGENTS.md`
 - `.cursorrules`
-- `.claude/rules/*.md`
-- `.cursor/rules/*.md`
-- `.cursor/rules/*.mdc`
+- `.claude/rules/*.md` (project directory only)
+- `.cursor/rules/*.md` (project directory only)
+- `.cursor/rules/*.mdc` (project directory only)
 
 Files are merged outermost-first (root before project directory), so
-project-specific instructions override workspace-level ones.
+project-specific instructions override workspace-level ones. Unlike Claude
+Code, `AGENTS.md` is read even when a `CLAUDE.md` exists.
+
+#### `@path` imports
+
+Any of these files can pull in another file the way Claude Code's
+`CLAUDE.md` does:
+
+```markdown
+Follow @docs/conventions.md and the workflow in @.github/CONTRIBUTING.md.
+Shared with other agents: @AGENTS.md
+```
+
+- A relative path resolves from the directory of the file that contains it;
+  absolute paths work too. Escape spaces with a backslash
+  (`@Design\ Docs/api.md`); a quoted path is not an import.
+- The imported file is added right after the file that imports it, under an
+  `[import]` heading. Imports nest up to four hops; a file already loaded is
+  not loaded twice.
+- `@` text inside code spans and fenced code blocks is left alone, and so is
+  an `@word` that does not name an existing file (mentions, typos).
+- Imports must stay inside the project directory, symlinks included. Claude
+  Code asks before loading an import from elsewhere; Antre has no one to ask,
+  so it skips such imports, including every `~/` path, and records a
+  `import_skipped` warning on the importing file. This keeps a repository's
+  instructions from pulling files such as `~/.ssh/id_ed25519` into the
+  prompt.
+- Files over 256 KiB are not imported.
 
 ### Runtime Context
 
@@ -262,7 +289,7 @@ concern.
 └── TOOLS.md             # Tool preferences
 
 <project>/
-├── CLAUDE.md            # Project instructions
+├── CLAUDE.md            # Project instructions (or .claude/CLAUDE.md)
 ├── AGENTS.md            # Project-local agent instructions
 ├── .cursorrules         # Cursor compatibility file
 ├── .cursor/rules/*.mdc  # Cursor rule files

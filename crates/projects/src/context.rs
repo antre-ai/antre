@@ -1,4 +1,5 @@
 use std::{
+    collections::HashSet,
     fs,
     path::{Path, PathBuf},
 };
@@ -7,12 +8,14 @@ use tracing::info;
 
 use crate::{
     Result,
+    imports::{ImportTarget, MAX_IMPORT_DEPTH, SkippedImport, find_imports, resolve_import},
     types::{ContextFile, ContextFileKind, ContextWarning, ContextWarningSeverity},
 };
 
 /// Names of context files to collect when walking the directory hierarchy.
 const CONTEXT_FILE_NAMES: &[(&str, ContextFileKind)] = &[
     ("CLAUDE.md", ContextFileKind::Claude),
+    (".claude/CLAUDE.md", ContextFileKind::Claude),
     ("CLAUDE.local.md", ContextFileKind::ClaudeLocal),
     ("AGENTS.md", ContextFileKind::Agents),
     (".cursorrules", ContextFileKind::CursorRules),
@@ -21,12 +24,13 @@ const CONTEXT_FILE_NAMES: &[(&str, ContextFileKind)] = &[
 /// Load all context files for a project directory.
 ///
 /// Walks upward from `project_dir` to the filesystem root, collecting
-/// `CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md`, and `.cursorrules` at each
-/// level. Also loads `.claude/rules/*.md` and `.cursor/rules/*.{md,mdc}` from
-/// `project_dir`.
+/// `CLAUDE.md`, `.claude/CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md`, and
+/// `.cursorrules` at each level. Also loads `.claude/rules/*.md` and
+/// `.cursor/rules/*.{md,mdc}` from `project_dir`.
 ///
 /// Files are returned ordered outermost (root) first, innermost (project dir)
 /// last, so that project-level files take highest priority when appended.
+/// Each file's `@path` imports follow it (see [`crate::imports`]).
 pub fn load_context_files(project_dir: &Path) -> Result<Vec<ContextFile>> {
     let project_dir = project_dir.canonicalize()?;
     let mut layers: Vec<Vec<ContextFile>> = Vec::new();
@@ -64,7 +68,57 @@ pub fn load_context_files(project_dir: &Path) -> Result<Vec<ContextFile>> {
         "loaded cursor rule file",
     )?);
 
-    Ok(files)
+    let mut seen: HashSet<PathBuf> = files
+        .iter()
+        .filter_map(|file| file.path.canonicalize().ok())
+        .collect();
+    let mut expanded = Vec::with_capacity(files.len());
+    for mut file in files {
+        let imported = load_imports(&mut file, &project_dir, &mut seen, 1);
+        expanded.push(file);
+        expanded.extend(imported);
+    }
+    Ok(expanded)
+}
+
+/// Load the files `file` imports, depth first, recording skipped imports as
+/// warnings on `file`. A file already loaded is not loaded again.
+fn load_imports(
+    file: &mut ContextFile,
+    root: &Path,
+    seen: &mut HashSet<PathBuf>,
+    depth: usize,
+) -> Vec<ContextFile> {
+    let Some(base_dir) = file.path.parent().map(Path::to_path_buf) else {
+        return Vec::new();
+    };
+    let mut loaded = Vec::new();
+    for raw in find_imports(&file.content) {
+        let skipped = match resolve_import(&raw, &base_dir, root) {
+            ImportTarget::NotAFile => continue,
+            ImportTarget::Skipped(reason) => reason,
+            ImportTarget::File(_) if depth > MAX_IMPORT_DEPTH => SkippedImport::TooDeep(raw),
+            ImportTarget::File(path) => {
+                if !seen.insert(path.clone()) {
+                    continue;
+                }
+                if let Some(mut imported) =
+                    load_context_file(&path, ContextFileKind::Import, "loaded context import")
+                {
+                    let nested = load_imports(&mut imported, root, seen, depth + 1);
+                    loaded.push(imported);
+                    loaded.extend(nested);
+                }
+                continue;
+            },
+        };
+        merge_context_warnings(&mut file.warnings, vec![ContextWarning {
+            code: "import_skipped".into(),
+            severity: ContextWarningSeverity::Info,
+            message: skipped.message(),
+        }]);
+    }
+    loaded
 }
 
 fn load_rule_dir(
@@ -402,5 +456,123 @@ mod tests {
         let files = load_context_files(dir.path()).unwrap();
         assert_eq!(files.len(), 1);
         assert!(files[0].warnings.is_empty());
+    }
+
+    #[test]
+    fn imports_follow_the_importing_file_in_order() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path().join("repo");
+        fs::create_dir_all(root.join("docs/deep")).unwrap();
+        fs::write(
+            root.join("CLAUDE.md"),
+            "Rules. See @docs/style.md and @AGENTS.md.\n```\n@docs/ignored.md\n```\n",
+        )
+        .unwrap();
+        fs::write(root.join("AGENTS.md"), "agents").unwrap();
+        fs::write(root.join("docs/style.md"), "style, then @deep/one.md").unwrap();
+        fs::write(root.join("docs/ignored.md"), "never").unwrap();
+        fs::write(root.join("docs/deep/one.md"), "one @../style.md").unwrap();
+
+        let files = load_context_files(&root).unwrap();
+        let names: Vec<(String, ContextFileKind)> = files
+            .iter()
+            .map(|file| {
+                (
+                    file.path
+                        .strip_prefix(root.canonicalize().unwrap())
+                        .unwrap()
+                        .display()
+                        .to_string(),
+                    file.kind,
+                )
+            })
+            .collect();
+        assert_eq!(names, vec![
+            ("CLAUDE.md".to_string(), ContextFileKind::Claude),
+            ("docs/style.md".to_string(), ContextFileKind::Import),
+            ("docs/deep/one.md".to_string(), ContextFileKind::Import),
+            ("AGENTS.md".to_string(), ContextFileKind::Agents),
+        ]);
+        assert!(files.iter().all(|file| file.warnings.is_empty()));
+    }
+
+    #[test]
+    fn imports_outside_the_project_are_skipped_with_a_warning() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path().join("repo");
+        fs::create_dir_all(&root).unwrap();
+        fs::write(tmp.path().join("secret.txt"), "TOKEN=abc").unwrap();
+        fs::write(
+            root.join("CLAUDE.md"),
+            "@../secret.txt @~/.ssh/id_ed25519 @alice",
+        )
+        .unwrap();
+
+        let files = load_context_files(&root).unwrap();
+        assert_eq!(files.len(), 1);
+        assert!(!files.iter().any(|file| file.content.contains("TOKEN")));
+        let messages: Vec<&str> = files[0]
+            .warnings
+            .iter()
+            .filter(|warning| warning.code == "import_skipped")
+            .map(|warning| warning.message.as_str())
+            .collect();
+        assert_eq!(messages, vec![
+            "import @../secret.txt skipped: it is outside the project directory",
+            "import @~/.ssh/id_ed25519 skipped: it is outside the project directory",
+        ]);
+        assert!(
+            files[0]
+                .warnings
+                .iter()
+                .all(|warning| warning.severity == ContextWarningSeverity::Info)
+        );
+    }
+
+    #[test]
+    fn imports_stop_after_four_hops() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path();
+        fs::write(root.join("CLAUDE.md"), "@a1.md").unwrap();
+        for (name, next) in [("a1", "a2"), ("a2", "a3"), ("a3", "a4"), ("a4", "a5")] {
+            fs::write(
+                root.join(format!("{name}.md")),
+                format!("{name} @{next}.md"),
+            )
+            .unwrap();
+        }
+        fs::write(root.join("a5.md"), "a5").unwrap();
+
+        let files = load_context_files(root).unwrap();
+        let imported: Vec<String> = files
+            .iter()
+            .filter(|file| file.kind == ContextFileKind::Import)
+            .map(|file| file.content.clone())
+            .collect();
+        assert_eq!(imported, vec![
+            "a1 @a2.md",
+            "a2 @a3.md",
+            "a3 @a4.md",
+            "a4 @a5.md"
+        ]);
+        let a4 = files
+            .iter()
+            .find(|file| file.content.starts_with("a4"))
+            .unwrap();
+        assert_eq!(
+            a4.warnings[0].message,
+            "import @a5.md skipped: more than 4 nested imports"
+        );
+    }
+
+    #[test]
+    fn dot_claude_claude_md_is_loaded() {
+        let dir = tempfile::tempdir().unwrap();
+        fs::create_dir_all(dir.path().join(".claude")).unwrap();
+        fs::write(dir.path().join(".claude/CLAUDE.md"), "nested project rules").unwrap();
+        let files = load_context_files(dir.path()).unwrap();
+        assert_eq!(files.len(), 1);
+        assert_eq!(files[0].kind, ContextFileKind::Claude);
+        assert!(files[0].path.ends_with(".claude/CLAUDE.md"));
     }
 }

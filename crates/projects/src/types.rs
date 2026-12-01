@@ -37,6 +37,8 @@ pub enum ContextFileKind {
     Agents,
     CursorRules,
     ClaudeRules,
+    /// A file pulled in by an `@path` import.
+    Import,
 }
 
 impl ContextFileKind {
@@ -48,6 +50,7 @@ impl ContextFileKind {
             Self::Agents => "agents",
             Self::CursorRules => "cursor_rules",
             Self::ClaudeRules => "claude_rules",
+            Self::Import => "import",
         }
     }
 }

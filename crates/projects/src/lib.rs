@@ -10,6 +10,7 @@ pub mod detect;
 pub mod error;
 pub mod files;
 pub mod git;
+pub mod imports;
 pub mod mentions;
 pub mod store;
 pub mod types;
