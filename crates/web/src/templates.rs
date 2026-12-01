@@ -112,6 +112,8 @@ struct SandboxGonInfo {
     default_image: String,
     image_building: bool,
     available_backends: Vec<antre_tools::sandbox::SandboxBackendId>,
+    /// Whether sessions without their own setting are sandboxed.
+    mode: antre_tools::sandbox::SandboxMode,
 }
 
 /// Memory snapshot included in gon data and tick broadcasts.
@@ -507,6 +509,7 @@ pub(crate) async fn build_gon_data(gw: &GatewayState) -> GonData {
                 .into_iter()
                 .map(SandboxBackendId::from_name)
                 .collect(),
+            mode: router.config().mode.clone(),
         }
     } else {
         use antre_tools::sandbox::SandboxBackendId;
@@ -516,6 +519,7 @@ pub(crate) async fn build_gon_data(gw: &GatewayState) -> GonData {
             default_image: antre_tools::sandbox::DEFAULT_SANDBOX_IMAGE.to_owned(),
             image_building: false,
             available_backends: vec![SandboxBackendId::None],
+            mode: antre_tools::sandbox::SandboxMode::Off,
         }
     };
 

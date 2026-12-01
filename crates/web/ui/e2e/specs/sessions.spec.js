@@ -1130,6 +1130,12 @@ test.describe("Session management", () => {
 			await expect(sandboxLabel).toHaveText("direct", { timeout: 5_000 });
 		}
 
+		// The label must match what the server stores: later specs share this
+		// gateway and would otherwise run main in a sandbox.
+		const listed = await expectRpcOk(page, "sessions.list", {});
+		const sessions = Array.isArray(listed.payload) ? listed.payload : listed.payload?.sessions || [];
+		const main = sessions.find((entry) => entry.key === "main");
+		expect(main.sandbox_enabled ?? false).toBe(initialLabel === "sandboxed");
 		expect(pageErrors).toEqual([]);
 	});
 

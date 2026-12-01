@@ -65,7 +65,12 @@ export interface SandboxGonInfo {
 	default_image: string;
 	image_building: boolean;
 	available_backends: SandboxBackendId[];
+	/** Whether sessions without their own setting are sandboxed. */
+	mode?: SandboxMode;
 }
+
+/** `[tools.exec.sandbox] mode`, as serialized by the gateway. */
+export type SandboxMode = "off" | "nonmain" | "all";
 
 export type VaultStatus = "disabled" | "error" | "sealed" | "uninitialized" | "unsealed";
 

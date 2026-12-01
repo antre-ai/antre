@@ -10,7 +10,7 @@ import { clearTranscript } from "../pages/chat/transcript/store";
 import { updateSessionProjectSelect } from "../project-combo";
 import { restoreReasoningFromModelId } from "../reasoning-toggle";
 import { sessionPath } from "../router";
-import { updateSandboxImageUI, updateSandboxUI } from "../sandbox";
+import { defaultSessionSandbox, updateSandboxImageUI, updateSandboxUI } from "../sandbox";
 import * as S from "../state";
 import { modelStore } from "../stores/model-store";
 import { projectStore } from "../stores/project-store";
@@ -116,11 +116,12 @@ export function restoreSessionState(entry: SessionMeta, projectId?: string): voi
 			S.modelComboLabel.title = found ? modelTitle(found) : label;
 		}
 	}
-	updateSandboxUI(entry.sandbox_enabled !== false);
+	const sandboxEnabled = entry.sandbox_enabled ?? defaultSessionSandbox(entry.key);
+	updateSandboxUI(sandboxEnabled);
 	updateSandboxImageUI(entry.sandbox_image || null);
 	S.setSessionSandboxBackend(entry.sandbox_backend || null);
 	const sandboxRuntimeAvailable = ((S.sandboxInfo as SandboxInfoPayload | null)?.backend || "none") !== "none";
-	const effectiveSandboxRoute = entry.sandbox_enabled !== false && sandboxRuntimeAvailable;
+	const effectiveSandboxRoute = sandboxEnabled && sandboxRuntimeAvailable;
 	S.setSessionExecMode(effectiveSandboxRoute ? "sandbox" : "host");
 	S.setSessionExecPromptSymbol(effectiveSandboxRoute || S.hostExecIsRoot ? "#" : "$");
 	updateCommandInputUI();

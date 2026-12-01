@@ -531,12 +531,14 @@ async fn api_bootstrap_with_query(
             "backend": router.backend_name(),
             "os": std::env::consts::OS,
             "default_image": default_image,
+            "mode": router.config().mode,
         })
     } else {
         serde_json::json!({
             "backend": "none",
             "os": std::env::consts::OS,
             "default_image": antre_tools::sandbox::DEFAULT_SANDBOX_IMAGE,
+            "mode": antre_tools::sandbox::SandboxMode::Off,
         })
     };
     Json(serde_json::json!({

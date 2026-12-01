@@ -22,7 +22,13 @@ import { fetchProjects } from "../projects";
 import { bindReasoningToggle, unbindReasoningToggle } from "../reasoning-toggle";
 import { registerPrefix, sessionPath } from "../router";
 import { routes } from "../routes";
-import { bindSandboxImageEvents, bindSandboxToggleEvents, updateSandboxImageUI, updateSandboxUI } from "../sandbox";
+import {
+	bindSandboxImageEvents,
+	bindSandboxToggleEvents,
+	defaultSessionSandbox,
+	updateSandboxImageUI,
+	updateSandboxUI,
+} from "../sandbox";
 import { switchSession } from "../sessions";
 import * as S from "../state";
 import { copyToClipboard } from "../ui";
@@ -879,7 +885,7 @@ function initializeChatControls(): void {
 	S.setSandboxToggleBtn(S.$("sandboxToggle"));
 	S.setSandboxLabel(S.$("sandboxLabel"));
 	bindSandboxToggleEvents();
-	updateSandboxUI(true);
+	updateSandboxUI(defaultSessionSandbox(S.activeSessionKey));
 	S.setSandboxImageBtn(S.$("sandboxImageBtn"));
 	S.setSandboxImageLabel(S.$("sandboxImageLabel"));
 	S.setSandboxImageDropdown(S.$("sandboxImageDropdown"));

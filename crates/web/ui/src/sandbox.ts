@@ -4,9 +4,19 @@ import { updateCommandInputUI, updateTokenBar } from "./chat-ui";
 import { sendRpc } from "./helpers";
 import { t } from "./i18n";
 import * as S from "./state";
+import type { SandboxMode } from "./types/gon";
 
 interface SandboxInfoRecord {
 	backend?: string;
+	mode?: SandboxMode;
+}
+
+/** Whether a session with no sandbox setting of its own runs sandboxed. */
+export function defaultSessionSandbox(sessionKey: string): boolean {
+	const mode = (S.sandboxInfo as SandboxInfoRecord | null)?.mode;
+	if (mode === "off") return false;
+	if (mode === "nonmain") return sessionKey !== "main";
+	return true;
 }
 
 interface AvailableBackend {
