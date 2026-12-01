@@ -98,6 +98,12 @@ test.describe("Chat keyboard shortcuts", () => {
 	});
 });
 
+/** The unread count the tab title starts with, 0 when it has none. */
+async function titleCount(page) {
+	const match = /^\((\d+)\) /.exec(await page.title());
+	return match ? Number(match[1]) : 0;
+}
+
 test.describe("Background session notices", () => {
 	test("a finished reply elsewhere counts in the title and offers to open it", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
@@ -108,7 +114,8 @@ test.describe("Background session notices", () => {
 		const other = await activeSessionKey(page);
 		await page.locator('#sessionList .session-item[data-session-key="main"]').click();
 		await expect.poll(() => activeSessionKey(page)).toBe("main");
-		await expect(page).not.toHaveTitle(/^\(\d+\) /);
+		// Earlier specs on the same server can leave unread sessions behind.
+		const before = await titleCount(page);
 
 		await page.evaluate((key) => {
 			window.__antre_stores.sessionStore.getByKey(key).replying.value = true;
@@ -117,12 +124,12 @@ test.describe("Background session notices", () => {
 			event: "chat",
 			payload: { sessionKey: other, state: "final", runId: "run-bg", text: "Done in the background.", messageIndex: 1 },
 		});
-		await expect(page).toHaveTitle(/^\(1\) /);
+		await expect.poll(() => titleCount(page)).toBe(before + 1);
 		const open = page.getByRole("button", { name: "Open", exact: true });
 		await expect(open).toBeVisible();
 		await open.click();
 		await expect.poll(() => activeSessionKey(page)).toBe(other);
-		await expect(page).not.toHaveTitle(/^\(\d+\) /);
+		await expect.poll(() => titleCount(page)).toBe(before);
 		expect(pageErrors).toEqual([]);
 	});
 });
