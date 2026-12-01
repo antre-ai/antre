@@ -57,7 +57,7 @@ pub(super) fn register(reg: &mut MethodRegistry) {
                     .get("enable")
                     .and_then(|value| value.as_bool())
                     .unwrap_or(false);
-                runtime::grant(&ctx.state, &id, &consent_hash, enable)
+                runtime::grant(&ctx.state, ctx.caller, &id, &consent_hash, enable)
                     .await
                     .map_err(to_error)
             })

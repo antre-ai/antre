@@ -19,7 +19,7 @@ use {
 use antre_gateway::{
     auth,
     broadcast::{BroadcastOpts, broadcast},
-    methods::{MethodContext, MethodRegistry},
+    methods::{Caller, MethodContext, MethodRegistry},
     nodes::NodeSession,
     pairing::{
         PinPublicKeyResult, generate_challenge_nonce, public_key_fingerprint,
@@ -189,6 +189,9 @@ pub async fn handle_connection(
     // When authenticated via HTTP header (cookie/bearer), scopes come from
     // the AuthIdentity. API-key scopes are non-empty; password/loopback
     // scopes are empty (= full access).
+    let mut caller = header_identity
+        .as_ref()
+        .map_or(Caller::Interactive, |identity| identity.method.into());
     let mut api_key_scopes: Option<Vec<String>> = header_identity
         .filter(|id| id.method == AuthMethod::ApiKey)
         .map(|id| id.scopes);
@@ -733,6 +736,7 @@ pub async fn handle_connection(
                 && let Ok(Some(verification)) = cred_store.verify_api_key(api_key).await
             {
                 authenticated = true;
+                caller = Caller::ApiKey;
                 // Store the scopes from the API key (empty = no access)
                 api_key_scopes = Some(verification.scopes);
             }
@@ -1130,6 +1134,7 @@ pub async fn handle_connection(
                     client_conn_id: conn_id.clone(),
                     client_role: role.clone(),
                     client_scopes: scopes.clone(),
+                    caller,
                     state: Arc::clone(&state),
                     channel: req.channel,
                 };

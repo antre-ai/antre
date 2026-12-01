@@ -659,6 +659,7 @@ mod tests {
                 client_conn_id: String::from("conn-1"),
                 client_role: String::from("operator"),
                 client_scopes: vec![String::from("operator.pairing")],
+                caller: crate::methods::Caller::Interactive,
                 state,
                 channel: None,
             })

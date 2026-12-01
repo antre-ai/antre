@@ -87,9 +87,12 @@ Rules:
 1. Installing never grants anything. A new mod is installed **disabled**.
 2. Granting requires the exact consent hash of the capability set being
    approved, so a client cannot approve something it did not show.
-3. Non-interactive callers (the agent, channels, schedules) can never grant.
-   RPC and REST callers with `operator.admin` act for the operator and count as
-   interactive.
+3. Only a person in an interactive session can grant: a browser or app
+   session signed in with a password, a passkey or a paired device, or a
+   local (loopback) connection, holding `operator.admin`. API keys are
+   refused even with `operator.admin` (`FORBIDDEN`, HTTP 403), and so are the
+   agent, channels and schedules. A script can install a mod, but a person
+   approves what it may do.
 4. An update whose capabilities fit within the grant applies at once. An
    update that adds any capability is staged as `pendingUpdate`; the current
    version keeps running until its consent hash is approved.
@@ -128,7 +131,7 @@ RPC (`mods.list` and `mods.get` need `operator.read`; the rest need
 | `mods.list` | — |
 | `mods.get` | `id` |
 | `mods.install` | `path` (absolute) |
-| `mods.grant` | `id`, `consentHash`, `enable` (optional) |
+| `mods.grant` | `id`, `consentHash`, `enable` (optional); interactive sessions only |
 | `mods.enable` / `mods.disable` | `id` |
 | `mods.revoke` | `id` |
 | `mods.uninstall` | `id` |
@@ -146,7 +149,8 @@ just mod-demo
 
 Then call `mods.install` with the printed path, read `consent.consent_hash`
 and the listed capabilities from the result, and call `mods.grant` with that
-hash and `enable: true`.
+hash and `enable: true` from a signed-in session (the web UI's RPC client,
+or the CLI on the same machine), not with an API key.
 
 ## Built-in hooks
 

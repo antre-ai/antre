@@ -22,7 +22,7 @@ use {
     tracing::{info, warn},
 };
 
-use crate::state::GatewayState;
+use crate::{methods::Caller, state::GatewayState};
 
 static SERVICE: OnceLock<Arc<ModService>> = OnceLock::new();
 static TOOLS: OnceLock<Arc<RwLock<ToolRegistry>>> = OnceLock::new();
@@ -227,14 +227,17 @@ pub async fn install(state: &Arc<GatewayState>, path: &str) -> ApiResult {
     to_json(outcome)
 }
 
-/// Approve a capability set. RPC and REST callers are operators acting in
-/// the UI or CLI, so they count as interactive.
+/// Approve a capability set. Only a person in a session may do this: an API
+/// key is refused whatever its scopes, so a script holding an admin key
+/// cannot widen what installed code may do.
 pub async fn grant(
     state: &Arc<GatewayState>,
+    caller: Caller,
     id: &str,
     consent_hash: &str,
     enable: bool,
 ) -> ApiResult {
+    require_interactive(caller)?;
     let id = parse_id(id)?;
     let hash = consent_hash.to_string();
     let info = blocking(move |service| {
@@ -248,6 +251,18 @@ pub async fn grant(
     .await?;
     after_change(state).await;
     to_json(info)
+}
+
+/// Refuse callers that are not a person in a session.
+pub fn require_interactive(caller: Caller) -> Result<(), ModsApiError> {
+    match caller {
+        Caller::Interactive => Ok(()),
+        Caller::ApiKey => Err(ModsApiError::new(
+            ModsErrorKind::Forbidden,
+            "granting mod capabilities needs an interactive session; API keys cannot grant, \
+             even with operator.admin. Approve the mod from the Mods page instead.",
+        )),
+    }
 }
 
 pub async fn revoke(state: &Arc<GatewayState>, id: &str) -> ApiResult {
@@ -319,7 +334,7 @@ pub async fn shell_hook_approvals(
         .collect()
 }
 
-#[allow(clippy::unwrap_used)]
+#[allow(clippy::unwrap_used, clippy::expect_used)]
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -364,6 +379,70 @@ mod tests {
         for (error, code) in cases {
             assert_eq!(ModsApiError::from(error).code(), code);
         }
+    }
+
+    #[test]
+    fn only_interactive_callers_may_grant() {
+        assert!(require_interactive(Caller::Interactive).is_ok());
+        let error = require_interactive(Caller::ApiKey).unwrap_err();
+        assert_eq!(error.kind, ModsErrorKind::Forbidden);
+        assert!(error.message.contains("API keys cannot grant"));
+        assert_eq!(
+            Caller::from(crate::auth::AuthMethod::ApiKey),
+            Caller::ApiKey
+        );
+        for method in [
+            crate::auth::AuthMethod::Password,
+            crate::auth::AuthMethod::Passkey,
+            crate::auth::AuthMethod::Loopback,
+        ] {
+            assert_eq!(Caller::from(method), Caller::Interactive);
+        }
+    }
+
+    /// End to end through RPC dispatch: an admin-scoped API key reaches the
+    /// handler (scope checks pass) and is refused there, before the mod
+    /// service is even consulted.
+    #[tokio::test]
+    async fn rpc_grant_refuses_api_keys_even_with_admin_scope() {
+        use crate::{
+            auth::{AuthMode, ResolvedAuth},
+            methods::{MethodContext, MethodRegistry},
+            services::GatewayServices,
+        };
+        let state = GatewayState::new(
+            ResolvedAuth {
+                mode: AuthMode::Token,
+                token: None,
+                password: None,
+            },
+            GatewayServices::noop(),
+        );
+        let call = |caller| MethodContext {
+            request_id: "grant".into(),
+            method: "mods.grant".into(),
+            params: serde_json::json!({ "id": "acme.demo", "consentHash": "h" }),
+            client_conn_id: "conn-1".into(),
+            client_role: "operator".into(),
+            client_scopes: vec!["operator.admin".into()],
+            caller,
+            state: Arc::clone(&state),
+            channel: None,
+        };
+        let registry = MethodRegistry::new();
+
+        let refused = registry.dispatch(call(Caller::ApiKey)).await;
+        let error = refused.error.expect("API key grant must fail");
+        assert_eq!(error.code, "FORBIDDEN");
+        assert!(
+            error.message.contains("interactive session"),
+            "{}",
+            error.message
+        );
+
+        let interactive = registry.dispatch(call(Caller::Interactive)).await;
+        let error = interactive.error.expect("no mod service in this test");
+        assert_ne!(error.code, "FORBIDDEN", "{}", error.message);
     }
 
     #[test]

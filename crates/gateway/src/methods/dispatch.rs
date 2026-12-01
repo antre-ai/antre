@@ -10,6 +10,26 @@ use super::services::mcp_features::{MCP_FEATURE_READ_METHODS, MCP_FEATURE_WRITE_
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
+/// Who is behind a method call, for the few methods only a person may use.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Caller {
+    /// A browser or app session (password, passkey, loopback, paired device).
+    Interactive,
+    /// A script authenticated with an API key, whatever its scopes.
+    ApiKey,
+}
+
+impl From<crate::auth::AuthMethod> for Caller {
+    fn from(method: crate::auth::AuthMethod) -> Self {
+        match method {
+            crate::auth::AuthMethod::ApiKey => Self::ApiKey,
+            crate::auth::AuthMethod::Password
+            | crate::auth::AuthMethod::Passkey
+            | crate::auth::AuthMethod::Loopback => Self::Interactive,
+        }
+    }
+}
+
 /// Context passed to every method handler.
 pub struct MethodContext {
     pub request_id: String,
@@ -18,6 +38,7 @@ pub struct MethodContext {
     pub client_conn_id: String,
     pub client_role: String,
     pub client_scopes: Vec<String>,
+    pub caller: Caller,
     pub state: Arc<GatewayState>,
     /// Optional channel context from the request frame (v4).
     pub channel: Option<String>,
@@ -1041,6 +1062,7 @@ mod tests {
             client_conn_id: "conn-1".into(),
             client_role: "operator".into(),
             client_scopes: scopes(&["operator.admin"]),
+            caller: Caller::Interactive,
             state: GatewayState::new(
                 ResolvedAuth {
                     mode: AuthMode::Token,
@@ -1089,6 +1111,7 @@ mod tests {
             client_conn_id: "conn-1".into(),
             client_role: "operator".into(),
             client_scopes: scopes(&["operator.read"]),
+            caller: Caller::Interactive,
             state: GatewayState::new(
                 ResolvedAuth {
                     mode: AuthMode::Token,
@@ -1137,6 +1160,7 @@ mod tests {
             client_conn_id: "conn-1".into(),
             client_role: "operator".into(),
             client_scopes: scopes(&["operator.write"]),
+            caller: Caller::Interactive,
             state: GatewayState::new(
                 ResolvedAuth {
                     mode: AuthMode::Token,

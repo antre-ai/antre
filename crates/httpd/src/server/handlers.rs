@@ -50,6 +50,10 @@ pub(super) async fn rpc_handler(
             ]
         });
 
+    let caller = identity.as_ref().map_or(
+        antre_gateway::methods::Caller::Interactive,
+        |axum::Extension(auth)| auth.method.into(),
+    );
     let request_id = request.id.unwrap_or_else(|| "http-rpc".to_string());
     let response = state
         .methods
@@ -60,6 +64,7 @@ pub(super) async fn rpc_handler(
             client_conn_id: "http-rpc".to_string(),
             client_role: antre_protocol::roles::OPERATOR.to_string(),
             client_scopes: scopes,
+            caller,
             state: Arc::clone(&state.gateway),
             channel: None,
         })

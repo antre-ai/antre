@@ -1,8 +1,14 @@
 //! `/api/mods` REST routes. Reads need an authenticated session; anything
 //! that changes which code runs needs `operator.admin`, like the RPC side.
 
+use std::sync::Arc;
+
 use {
-    antre_gateway::mods::{self as runtime, ModsApiError, ModsErrorKind},
+    antre_gateway::{
+        auth::AuthIdentity,
+        mods::{self as runtime, ModsApiError, ModsErrorKind},
+        state::GatewayState,
+    },
     antre_httpd::{AppState, auth_middleware::RequireAdmin},
     axum::{
         Json, Router,
@@ -65,12 +71,31 @@ async fn install_handler(
 }
 
 async fn grant_handler(
-    _admin: RequireAdmin,
+    RequireAdmin(identity): RequireAdmin,
     State(state): State<AppState>,
     Path(id): Path<String>,
     Json(body): Json<GrantBody>,
 ) -> Response {
-    respond(runtime::grant(&state.gateway, &id, &body.consent_hash, body.enable).await)
+    grant_as(&state.gateway, &identity, &id, &body).await
+}
+
+/// Admin scope is not enough: `runtime::grant` also refuses API keys.
+async fn grant_as(
+    gateway: &Arc<GatewayState>,
+    identity: &AuthIdentity,
+    id: &str,
+    body: &GrantBody,
+) -> Response {
+    respond(
+        runtime::grant(
+            gateway,
+            identity.method.into(),
+            id,
+            &body.consent_hash,
+            body.enable,
+        )
+        .await,
+    )
 }
 
 async fn revoke_handler(
@@ -134,5 +159,45 @@ mod tests {
         }));
         assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
         assert_eq!(respond(Ok(serde_json::json!({}))).status(), StatusCode::OK);
+    }
+
+    #[tokio::test]
+    async fn grant_refuses_admin_api_keys_but_not_sessions() {
+        use antre_gateway::{
+            auth::{AuthMethod, resolve_auth},
+            services::GatewayServices,
+        };
+        let gateway = GatewayState::new(resolve_auth(None, None), GatewayServices::noop());
+        let body = GrantBody {
+            consent_hash: "h".into(),
+            enable: true,
+        };
+        let identity = |method| AuthIdentity {
+            method,
+            scopes: vec!["operator.admin".into()],
+        };
+
+        let refused = grant_as(&gateway, &identity(AuthMethod::ApiKey), "acme.demo", &body).await;
+        assert_eq!(refused.status(), StatusCode::FORBIDDEN);
+        let bytes = axum::body::to_bytes(refused.into_body(), 64 * 1024)
+            .await
+            .unwrap();
+        let json: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(json["code"], "FORBIDDEN");
+        assert!(
+            json["error"]
+                .as_str()
+                .unwrap()
+                .contains("API keys cannot grant")
+        );
+
+        for method in [
+            AuthMethod::Password,
+            AuthMethod::Passkey,
+            AuthMethod::Loopback,
+        ] {
+            let response = grant_as(&gateway, &identity(method), "acme.demo", &body).await;
+            assert_ne!(response.status(), StatusCode::FORBIDDEN, "{method:?}");
+        }
     }
 }

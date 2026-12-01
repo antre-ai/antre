@@ -1102,6 +1102,7 @@ mod tests {
             client_conn_id: "conn-1".into(),
             client_role: "operator".into(),
             client_scopes: vec!["operator.write".to_string()],
+            caller: crate::methods::Caller::Interactive,
             state: GatewayState::new(
                 ResolvedAuth {
                     mode: AuthMode::Token,
