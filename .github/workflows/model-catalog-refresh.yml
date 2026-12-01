@@ -21,6 +21,11 @@ jobs:
       pull-requests: write
     env:
       BRANCH: bot/model-catalog-refresh
+      # rust-cache hashes CARGO_* variables into its key. The jobs saving
+      # linux-debug-v1 get these two from dtolnay/rust-toolchain; set them
+      # here too so this job restores that cache.
+      CARGO_INCREMENTAL: "0"
+      CARGO_TERM_COLOR: always
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
