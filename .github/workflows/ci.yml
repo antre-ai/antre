@@ -16,6 +16,9 @@ permissions: {}
 
 env:
   CARGO_TERM_COLOR: always
+  # Every build starts from a clean target (or a rust-cache restore, which
+  # sets this too): incremental artifacts are written and never reused.
+  CARGO_INCREMENTAL: "0"
   # Must match rust-toolchain.toml (single source of truth for the nightly pin).
   NIGHTLY_TOOLCHAIN: nightly-2026-06-20
 
@@ -362,7 +365,6 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           shared-key: coverage-v1
-          cache-all-crates: true
           save-if: ${{ github.ref == 'refs/heads/main' }}
           # Dependencies build even when the coverage run fails.
           cache-on-failure: true
@@ -426,7 +428,6 @@ jobs:
           # The one job saving the Linux debug cache, which the other Linux
           # debug builds (sandbox runtime, provider and site jobs) restore.
           shared-key: linux-debug-v1
-          cache-all-crates: true
           save-if: ${{ github.ref == 'refs/heads/main' }}
           # Dependencies build even when the E2E run fails.
           cache-on-failure: true
