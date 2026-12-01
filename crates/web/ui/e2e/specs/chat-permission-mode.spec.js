@@ -116,6 +116,16 @@ test.describe("Permission mode", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	test("the picker sits in the session header with its full label", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await expect(page.locator(".chat-toolbar #permissionModeMount")).toHaveCount(1);
+		await expect(page.locator("#chatComposer #permissionModeMount")).toHaveCount(0);
+		await expect(picker(page)).toContainText("Accept edits");
+		const clipped = await picker(page).evaluate((button) => button.scrollWidth > button.clientWidth + 1);
+		expect(clipped).toBe(false);
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("the picker is reachable on a phone and translated", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await page.setViewportSize({ width: 390, height: 844 });

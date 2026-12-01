@@ -130,7 +130,7 @@
 }
 
 .chat-toolbar #sessionNameMount {
-  flex: 1 1 auto;
+  flex: 0 1 auto;
 }
 
 .chat-toolbar #sessionHeaderToolbarMount,

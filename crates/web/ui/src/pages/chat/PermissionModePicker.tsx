@@ -1,4 +1,4 @@
-// ── Permission mode in the composer ─────────────────────────
+// ── Permission mode in the session header ───────────────────
 //
 // Each session runs in one of five modes, enforced by the server on every
 // tool call (see docs/src/permission-modes.md). A session that never chose
@@ -74,11 +74,6 @@ export function PermissionModePicker() {
 }
 
 export function mountPermissionModePicker(): void {
-	const reasoning = S.$("reasoningCombo");
-	if (!reasoning || S.$("permissionModeMount")) return;
-	const mount = document.createElement("div");
-	mount.id = "permissionModeMount";
-	mount.className = "model-combo";
-	reasoning.after(mount);
-	render(<PermissionModePicker />, mount);
+	const mount = S.$("permissionModeMount");
+	if (mount) render(<PermissionModePicker />, mount);
 }

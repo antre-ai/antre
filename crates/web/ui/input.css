@@ -580,7 +580,17 @@
   .msg-footer .msg-action-bar {
     margin-top: 0;
   }
-  .msg-footer > .menu-trigger-btn {
+  .permission-mode-btn.menu-trigger-btn:not(.an-btn) {
+    width: auto;
+    height: auto;
+    max-width: none;
+  }
+  @media (max-width: 640px) {
+    .permission-mode-btn > span:not(.icon) {
+      display: none;
+    }
+  }
+  .msg-footer > .menu-trigger-btn:not(.an-btn) {
     width: 28px;
     height: 28px;
   }
