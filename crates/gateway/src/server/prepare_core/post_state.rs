@@ -591,7 +591,8 @@ pub(super) async fn complete_startup(
             .with_approval(Arc::clone(&approval_manager), Arc::clone(&broadcaster))
             .with_sandbox_router(Arc::clone(&sandbox_router))
             .with_env_provider(Arc::clone(&env_provider))
-            .with_completion_callback(exec_cb);
+            .with_completion_callback(exec_cb)
+            .with_background(crate::shell_tasks::background_exec());
 
         {
             let provider = Arc::new(crate::node_exec::GatewayNodeExecProvider::new(
@@ -619,6 +620,8 @@ pub(super) async fn complete_startup(
             .with_sandbox_router(Arc::clone(&sandbox_router));
 
         tool_registry.register(Box::new(exec_tool));
+        tool_registry.register(Box::new(crate::shell_tasks::ShellOutputTool));
+        tool_registry.register(Box::new(crate::shell_tasks::ShellStopTool));
         tool_registry.register_public(Box::new(antre_tools::calc::CalcTool::new()));
         #[cfg(feature = "fs-tools")]
         {
@@ -1304,6 +1307,7 @@ pub(super) async fn complete_startup(
             crate::server::plugin_components::sync().await;
         }
         crate::goals::attach_tool_registry(Arc::clone(&shared_tool_registry));
+        crate::shell_tasks::attach(Arc::clone(&shared_tool_registry), &state);
 
         let schemas = shared_tool_registry.read().await.list_schemas();
         let tool_names: Vec<&str> = schemas.iter().filter_map(|s| s["name"].as_str()).collect();

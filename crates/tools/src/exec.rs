@@ -28,6 +28,30 @@ use antre_metrics::{
 
 use antre_agents::tool_registry::AgentTool;
 
+/// Longest timeout of a command run in the background (24 hours).
+pub const MAX_BACKGROUND_TIMEOUT_SECS: u64 = 24 * 60 * 60;
+/// Longest timeout of a command the agent waits for.
+const MAX_FOREGROUND_TIMEOUT_SECS: u64 = 1800;
+
+/// Receives a running command's output as it is read, for commands run on
+/// this host. Commands in a container sandbox report theirs when they end.
+pub type OutputTap = Arc<dyn Fn(&[u8]) + Send + Sync>;
+
+tokio::task_local! {
+    /// Set by whoever runs `exec` for a background task, so its output can
+    /// be followed while it runs.
+    pub static OUTPUT_TAP: OutputTap;
+}
+
+/// Starts `exec` calls made with `background: true`.
+pub trait BackgroundExec: Send + Sync {
+    /// Start the command and return at once with the task's id.
+    fn start(&self, params: serde_json::Value) -> anyhow::Result<serde_json::Value>;
+}
+
+/// Internal parameter marking the run of a background task.
+pub const BACKGROUND_RUN_PARAM: &str = "_background_task";
+
 /// Event describing a completed exec invocation, passed to the completion callback.
 #[derive(Debug, Clone)]
 pub struct ExecCompletionEvent {
@@ -143,9 +167,58 @@ impl Default for ExecOpts {
     }
 }
 
+/// Longest partial line held back before it is handed on anyway.
+const MAX_PENDING_LINE_BYTES: usize = 64 * 1024;
+
+/// Hands an [`OutputTap`] whole lines with secrets masked, so a secret split
+/// across two reads is still caught.
+struct RedactingTap {
+    tap: OutputTap,
+    needles: Arc<Vec<String>>,
+    pending: Vec<u8>,
+}
+
+impl RedactingTap {
+    fn new(tap: OutputTap, needles: Arc<Vec<String>>) -> Self {
+        Self {
+            tap,
+            needles,
+            pending: Vec::new(),
+        }
+    }
+
+    fn feed(&mut self, bytes: &[u8]) {
+        self.pending.extend_from_slice(bytes);
+        if let Some(end) = self.pending.iter().rposition(|byte| *byte == b'\n') {
+            let rest = self.pending.split_off(end + 1);
+            let lines = std::mem::replace(&mut self.pending, rest);
+            self.emit(&lines);
+        } else if self.pending.len() > MAX_PENDING_LINE_BYTES {
+            let chunk = std::mem::take(&mut self.pending);
+            self.emit(&chunk);
+        }
+    }
+
+    fn flush(&mut self) {
+        if !self.pending.is_empty() {
+            let chunk = std::mem::take(&mut self.pending);
+            self.emit(&chunk);
+        }
+    }
+
+    fn emit(&self, bytes: &[u8]) {
+        let mut text = String::from_utf8_lossy(bytes).into_owned();
+        for needle in self.needles.iter() {
+            text = text.replace(needle.as_str(), "[REDACTED]");
+        }
+        (self.tap)(text.as_bytes());
+    }
+}
+
 async fn read_output_limited(
     mut reader: impl AsyncRead + Unpin,
     max_output_bytes: usize,
+    mut tap: Option<RedactingTap>,
 ) -> std::io::Result<String> {
     let mut retained = Vec::with_capacity(max_output_bytes.min(64 * 1024));
     let mut buffer = [0_u8; 8 * 1024];
@@ -156,11 +229,17 @@ async fn read_output_limited(
         if read == 0 {
             break;
         }
+        if let Some(tap) = tap.as_mut() {
+            tap.feed(&buffer[..read]);
+        }
         let keep = read.min(max_output_bytes.saturating_sub(retained.len()));
         retained.extend_from_slice(&buffer[..keep]);
         truncated |= keep < read;
     }
 
+    if let Some(tap) = tap.as_mut() {
+        tap.flush();
+    }
     let mut output = String::from_utf8_lossy(&retained).into_owned();
     if output.len() > max_output_bytes {
         output.truncate(output.floor_char_boundary(max_output_bytes));
@@ -246,11 +325,23 @@ pub async fn exec_command(command: &str, opts: &ExecOpts) -> Result<ExecResult> 
     let stderr = child
         .take_stderr()
         .ok_or_else(|| Error::message("failed to capture command stderr"))?;
+    let tap = OUTPUT_TAP.try_with(Arc::clone).ok();
+    let needles: Arc<Vec<String>> = Arc::new(
+        opts.env
+            .iter()
+            .filter(|(_, value)| !value.is_empty())
+            .flat_map(|(_, value)| redaction_needles(value))
+            .collect(),
+    );
+    let redacting = || {
+        tap.as_ref()
+            .map(|tap| RedactingTap::new(Arc::clone(tap), Arc::clone(&needles)))
+    };
     let execution = async {
         tokio::try_join!(
             child.wait(),
-            read_output_limited(stdout, opts.max_output_bytes),
-            read_output_limited(stderr, opts.max_output_bytes),
+            read_output_limited(stdout, opts.max_output_bytes, redacting()),
+            read_output_limited(stderr, opts.max_output_bytes, redacting()),
         )
     };
     let result = tokio::time::timeout(opts.timeout, execution).await;
@@ -317,6 +408,7 @@ pub struct ExecTool {
     node_provider: Option<Arc<dyn NodeExecProvider>>,
     /// Default node id or display name (from `tools.exec.node` config).
     default_node: Option<String>,
+    background: Option<Arc<dyn BackgroundExec>>,
 }
 
 impl Default for ExecTool {
@@ -334,6 +426,7 @@ impl Default for ExecTool {
             completion_callback: None,
             node_provider: None,
             default_node: None,
+            background: None,
         }
     }
 }
@@ -395,6 +488,12 @@ impl ExecTool {
     ) -> Self {
         self.node_provider = Some(provider);
         self.default_node = default_node;
+        self
+    }
+
+    /// Let the agent run commands in the background (`background: true`).
+    pub fn with_background(mut self, background: Arc<dyn BackgroundExec>) -> Self {
+        self.background = Some(background);
         self
     }
 
@@ -492,6 +591,21 @@ impl AgentTool for ExecTool {
             }
         });
 
+        if self.background.is_some()
+            && let Some(obj) = properties.as_object_mut()
+        {
+            obj.insert(
+                "background".to_string(),
+                serde_json::json!({
+                    "type": "boolean",
+                    "description": "Run it in the background for long commands (builds, test suites, \
+                        servers): returns a task id at once so you can keep working. You get a \
+                        message when it exits; read or wait on its output with shell_output, end \
+                        it with shell_stop. The timeout may then be up to 86400 seconds."
+                }),
+            );
+        }
+
         if self.has_connected_nodes()
             && let Some(obj) = properties.as_object_mut()
         {
@@ -522,11 +636,35 @@ impl AgentTool for ExecTool {
             .and_then(|v| v.as_str())
             .ok_or_else(|| Error::message("missing 'command' parameter"))?;
 
+        let background_run = params
+            .get(BACKGROUND_RUN_PARAM)
+            .and_then(serde_json::Value::as_bool)
+            .unwrap_or(false);
+        if !background_run
+            && params
+                .get("background")
+                .and_then(serde_json::Value::as_bool)
+                .unwrap_or(false)
+        {
+            #[cfg(feature = "metrics")]
+            gauge!(tools_metrics::EXECUTIONS_IN_FLIGHT, labels::TOOL => "exec").decrement(1.0);
+            let background = self
+                .background
+                .as_ref()
+                .ok_or_else(|| Error::message("background commands are not available here"))?;
+            return background.start(params);
+        }
+
+        let max_timeout = if background_run {
+            MAX_BACKGROUND_TIMEOUT_SECS
+        } else {
+            MAX_FOREGROUND_TIMEOUT_SECS
+        };
         let timeout_secs = params
             .get("timeout")
             .and_then(|v| v.as_u64())
             .unwrap_or(self.default_timeout.as_secs())
-            .min(1800); // cap at 30 minutes
+            .min(max_timeout);
 
         // Node execution: forward to a remote node if configured.
         // When a node is explicitly requested via param or a default is set, route
@@ -1116,5 +1254,7 @@ fn is_container_not_running_exec_error(stderr: &str) -> bool {
         || (lower.contains("not found") && lower.contains("container"))
 }
 
+#[cfg(test)]
+mod background_tests;
 #[cfg(test)]
 mod tests;

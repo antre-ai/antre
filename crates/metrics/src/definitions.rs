@@ -112,6 +112,8 @@ pub mod tools {
     pub const EXECUTION_ERRORS_TOTAL: &str = "antre_tool_execution_errors_total";
     /// Number of currently running tool executions
     pub const EXECUTIONS_IN_FLIGHT: &str = "antre_tool_executions_in_flight";
+    /// Commands started in the background with `exec` (`background: true`)
+    pub const SHELL_TASKS_STARTED_TOTAL: &str = "antre_tool_shell_tasks_started_total";
     /// Web searches run by an LLM provider's own search tool
     /// (labels: `provider`, `status`)
     pub const NATIVE_SEARCH_REQUESTS_TOTAL: &str = "antre_tool_native_search_requests_total";

@@ -549,6 +549,25 @@ export default {
 		flagged: "Auto mode flagged: {{reason}}",
 	},
 
+	shellTasks: {
+		summary_one: "{{count}} background command",
+		summary_other: "{{count}} background commands",
+		summaryRunning_one: "{{count}} background command, {{running}} running",
+		summaryRunning_other: "{{count}} background commands, {{running}} running",
+		output: "Output",
+		stop: "Stop",
+		close: "Close",
+		stopFailed: "Could not stop the command",
+		noOutput: "No output yet.",
+		loading: "Loading…",
+		skipped: "Earlier output is no longer kept.",
+		status: {
+			running: "Running",
+			exited: "Exited {{code}}",
+			failed: "Failed",
+			stopped: "Stopped",
+		},
+	},
 	delegation: {
 		summary_one: "{{count}} background task",
 		summary_other: "{{count}} background tasks",

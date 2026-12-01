@@ -552,6 +552,25 @@ export default {
 		flagged: "Signalé par le mode auto : {{reason}}",
 	},
 
+	shellTasks: {
+		summary_one: "{{count}} commande en arrière-plan",
+		summary_other: "{{count}} commandes en arrière-plan",
+		summaryRunning_one: "{{count}} commande en arrière-plan, {{running}} en cours",
+		summaryRunning_other: "{{count}} commandes en arrière-plan, {{running}} en cours",
+		output: "Sortie",
+		stop: "Arrêter",
+		close: "Fermer",
+		stopFailed: "Impossible d’arrêter la commande",
+		noOutput: "Pas encore de sortie.",
+		loading: "Chargement…",
+		skipped: "La sortie plus ancienne n’est plus conservée.",
+		status: {
+			running: "En cours",
+			exited: "Terminée ({{code}})",
+			failed: "Échec",
+			stopped: "Arrêtée",
+		},
+	},
 	delegation: {
 		summary_one: "{{count}} tâche en arrière-plan",
 		summary_other: "{{count}} tâches en arrière-plan",

@@ -71,6 +71,7 @@ pub mod onboarding;
 pub mod pairing;
 pub mod permission_modes;
 pub mod plans;
+pub(crate) mod shell_tasks;
 pub mod project;
 pub mod project_aware_tools;
 pub mod provider_setup;

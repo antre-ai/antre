@@ -1,0 +1,296 @@
+//! Running `exec` calls made with `background: true`, and telling the
+//! session when they end.
+
+use std::{
+    sync::{Arc, LazyLock, OnceLock},
+    time::Duration,
+};
+
+use {
+    antre_agents::tool_registry::ToolRegistry,
+    antre_tools::exec::{BACKGROUND_RUN_PARAM, BackgroundExec, OUTPUT_TAP, OutputTap},
+    serde_json::{Value, json},
+    tokio::sync::RwLock,
+    tracing::{debug, info, warn},
+};
+
+use {
+    super::store::{Ending, ShellTasks, TaskStatus, TaskView},
+    crate::{
+        broadcast::{BroadcastOpts, broadcast},
+        state::GatewayState,
+    },
+};
+
+/// Event the web UI listens to for task changes.
+pub(crate) const UPDATED_EVENT: &str = "shell_tasks.updated";
+/// Timeout of a background command that names none (one hour).
+const DEFAULT_TIMEOUT_SECS: u64 = 60 * 60;
+/// Output quoted in the message that tells the agent a command ended.
+const ENDING_TAIL_BYTES: usize = 3_000;
+/// How long the ending message waits for the session to be free.
+const IDLE_WAIT: Duration = Duration::from_secs(30 * 60);
+const IDLE_POLL: Duration = Duration::from_secs(1);
+
+static TASKS: LazyLock<Arc<ShellTasks>> = LazyLock::new(Arc::default);
+static TOOLS: OnceLock<Arc<RwLock<ToolRegistry>>> = OnceLock::new();
+static STATE: OnceLock<Arc<GatewayState>> = OnceLock::new();
+
+pub(crate) fn tasks() -> &'static Arc<ShellTasks> {
+    &TASKS
+}
+
+/// Wire the runner to the shared tool registry and the gateway.
+pub(crate) fn attach(registry: Arc<RwLock<ToolRegistry>>, state: &Arc<GatewayState>) {
+    let _ = TOOLS.set(registry);
+    if STATE.set(Arc::clone(state)).is_err() {
+        return;
+    }
+    let state = Arc::clone(state);
+    tasks().set_on_change(Arc::new(move |view: &TaskView| {
+        let state = Arc::clone(&state);
+        let payload = json!({ "task": view });
+        tokio::spawn(async move {
+            broadcast(&state, UPDATED_EVENT, payload, BroadcastOpts::default()).await;
+        });
+    }));
+}
+
+/// The [`BackgroundExec`] handed to the exec tool.
+pub(crate) fn background_exec() -> Arc<dyn BackgroundExec> {
+    Arc::new(Runner)
+}
+
+struct Runner;
+
+/// The parameters of the run itself: no longer a background request.
+fn run_params(params: &Value) -> Value {
+    let mut run = params.clone();
+    if let Some(object) = run.as_object_mut() {
+        object.remove("background");
+        object.insert(BACKGROUND_RUN_PARAM.into(), Value::Bool(true));
+        object
+            .entry("timeout")
+            .or_insert_with(|| Value::from(DEFAULT_TIMEOUT_SECS));
+    }
+    run
+}
+
+/// Read an exec result into how the task ended, and the output to keep when
+/// none was followed live (a command in a container sandbox).
+fn ending_of(result: anyhow::Result<Value>) -> (Ending, String) {
+    match result {
+        Ok(value) => {
+            let text = |key: &str| {
+                value
+                    .get(key)
+                    .and_then(Value::as_str)
+                    .unwrap_or_default()
+                    .to_string()
+            };
+            let (stdout, stderr) = (text("stdout"), text("stderr"));
+            let output = match (stdout.is_empty(), stderr.is_empty()) {
+                (false, false) => format!("{stdout}\n{stderr}"),
+                (false, true) => stdout,
+                _ => stderr,
+            };
+            let code = value
+                .get("exit_code")
+                .and_then(Value::as_i64)
+                .map(|code| i32::try_from(code).unwrap_or(i32::MIN));
+            match code {
+                Some(code) => (Ending::Exited(code), output),
+                None => (
+                    Ending::Failed("the command reported no exit code".into()),
+                    output,
+                ),
+            }
+        },
+        Err(error) => (Ending::Failed(error.to_string()), String::new()),
+    }
+}
+
+impl BackgroundExec for Runner {
+    fn start(&self, params: Value) -> anyhow::Result<Value> {
+        let command = params
+            .get("command")
+            .and_then(Value::as_str)
+            .ok_or_else(|| anyhow::anyhow!("missing 'command' parameter"))?
+            .to_string();
+        let session_key = params
+            .get("_session_key")
+            .and_then(Value::as_str)
+            .ok_or_else(|| anyhow::anyhow!("background commands need a session"))?
+            .to_string();
+        let Some(registry) = TOOLS.get().map(Arc::clone) else {
+            anyhow::bail!("background commands are not available yet");
+        };
+        let view = tasks()
+            .register(&session_key, &command)
+            .map_err(anyhow::Error::msg)?;
+        let id = view.id.clone();
+        let run = run_params(&params);
+
+        let task_id = id.clone();
+        let handle = tokio::spawn(async move {
+            let exec = registry.read().await.get("exec");
+            let Some(exec) = exec else {
+                finished(
+                    &task_id,
+                    Ending::Failed("the exec tool is turned off".into()),
+                );
+                return;
+            };
+            let sink = task_id.clone();
+            let tap: OutputTap = Arc::new(move |bytes: &[u8]| tasks().append(&sink, bytes));
+            let result = OUTPUT_TAP.scope(tap, exec.execute(run)).await;
+            let (ending, output) = ending_of(result);
+            let followed = tasks()
+                .get(&task_id)
+                .is_some_and(|task| task.output_bytes > 0);
+            if !followed && !output.is_empty() {
+                tasks().append(&task_id, output.as_bytes());
+            }
+            finished(&task_id, ending);
+        });
+        tasks().set_abort(&id, handle.abort_handle());
+        info!(task_id = %id, session = %session_key, "background command started");
+        #[cfg(feature = "metrics")]
+        antre_metrics::counter!(antre_metrics::tools::SHELL_TASKS_STARTED_TOTAL).increment(1);
+
+        Ok(json!({
+            "task_id": id,
+            "status": "running",
+            "message": format!(
+                "Started in the background as {id}. You will get a message when it exits. \
+                 Read or wait on its output with shell_output, end it with shell_stop."
+            ),
+        }))
+    }
+}
+
+fn finished(id: &str, ending: Ending) {
+    if let Some(view) = tasks().finish(id, ending) {
+        announce(&view);
+    }
+}
+
+/// Stop a task from the web UI, telling its session.
+pub(crate) fn stop_and_announce(id: &str) -> Option<TaskView> {
+    let view = tasks().finish(id, Ending::Stopped)?;
+    announce(&view);
+    Some(view)
+}
+
+/// The message that tells the agent a background command ended.
+pub(crate) fn ending_message(view: &TaskView, tail: &str) -> String {
+    let outcome = match view.status {
+        TaskStatus::Exited => format!("exited with code {}", view.exit_code.unwrap_or(-1)),
+        TaskStatus::Failed => format!(
+            "could not run: {}",
+            view.error.as_deref().unwrap_or("unknown error")
+        ),
+        TaskStatus::Stopped => "was stopped by the user".to_string(),
+        TaskStatus::Running => "is still running".to_string(),
+    };
+    let seconds = view
+        .finished_at
+        .map(|end| (end - view.started_at).max(0) / 1000)
+        .unwrap_or_default();
+    let output = if tail.trim().is_empty() {
+        "It printed nothing.".to_string()
+    } else {
+        format!("Last output:\n```\n{}\n```", tail.trim_end())
+    };
+    format!(
+        "[Background command {id} ended]\n\n`{command}` {outcome} after {seconds}s. {output}\n\n\
+         This comes from a command you started in the background, not from the user. Carry on \
+         with your work; use shell_output with task_id {id} for more output.",
+        id = view.id,
+        command = view.command,
+    )
+}
+
+fn announce(view: &TaskView) {
+    let Some(state) = STATE.get().map(Arc::clone) else {
+        return;
+    };
+    let text = ending_message(view, &tasks().tail(&view.id, ENDING_TAIL_BYTES));
+    let key = view.session_key.clone();
+    tokio::spawn(async move {
+        let deadline = tokio::time::Instant::now() + IDLE_WAIT;
+        while state.chat().active_session_keys().await.contains(&key) {
+            if tokio::time::Instant::now() >= deadline {
+                debug!(session = %key, "session still busy; background command ending not posted");
+                return;
+            }
+            tokio::time::sleep(IDLE_POLL).await;
+        }
+        if let Err(error) = state
+            .chat()
+            .send(json!({ "sessionKey": key, "text": text }))
+            .await
+        {
+            warn!(session = %key, %error, "could not tell the session a background command ended");
+        }
+    });
+}
+
+#[allow(clippy::unwrap_used, clippy::expect_used)]
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_run_is_no_longer_a_background_request() {
+        let run = run_params(&json!({"command": "make", "background": true, "_session_key": "s"}));
+        assert!(run.get("background").is_none());
+        assert_eq!(run[BACKGROUND_RUN_PARAM], true);
+        assert_eq!(run["timeout"], DEFAULT_TIMEOUT_SECS);
+        assert_eq!(run["_session_key"], "s");
+        let explicit = run_params(&json!({"command": "make", "timeout": 5}));
+        assert_eq!(explicit["timeout"], 5);
+    }
+
+    #[test]
+    fn exec_results_become_endings() {
+        let (ending, output) = ending_of(Ok(
+            json!({"exit_code": 2, "stdout": "out", "stderr": "err"}),
+        ));
+        assert_eq!(ending, Ending::Exited(2));
+        assert_eq!(output, "out\nerr");
+        let (ending, _) = ending_of(Ok(json!({"stdout": "?"})));
+        assert!(matches!(ending, Ending::Failed(_)));
+        let (ending, output) = ending_of(Err(anyhow::anyhow!("denied")));
+        assert_eq!(ending, Ending::Failed("denied".into()));
+        assert!(output.is_empty());
+    }
+
+    #[test]
+    fn ending_messages_say_how_it_ended_and_quote_the_tail() {
+        let mut view = TaskView {
+            id: "sh-1".into(),
+            session_key: "s".into(),
+            command: "cargo build".into(),
+            status: TaskStatus::Exited,
+            exit_code: Some(101),
+            error: None,
+            started_at: 1_000,
+            finished_at: Some(13_000),
+            output_bytes: 5,
+        };
+        let text = ending_message(&view, "error[E0425]\n");
+        assert!(text.contains("`cargo build` exited with code 101 after 12s"));
+        assert!(text.contains("```\nerror[E0425]\n```"));
+        assert!(text.contains("not from the user"));
+        view.status = TaskStatus::Stopped;
+        assert!(ending_message(&view, "").contains("was stopped by the user"));
+        assert!(ending_message(&view, "").contains("It printed nothing."));
+    }
+
+    #[tokio::test]
+    async fn starting_needs_a_command_and_a_session() {
+        assert!(Runner.start(json!({"background": true})).is_err());
+        assert!(Runner.start(json!({"command": "make"})).is_err());
+    }
+}

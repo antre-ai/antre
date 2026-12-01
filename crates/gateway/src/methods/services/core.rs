@@ -89,6 +89,26 @@ async fn prepare_chat_send_params(ctx: &MethodContext) -> serde_json::Value {
 }
 
 pub(super) fn register(reg: &mut MethodRegistry) {
+    // Background shell commands
+    for (method, handler) in [
+        (
+            "shell_tasks.list",
+            crate::shell_tasks::list as fn(&serde_json::Value) -> Result<serde_json::Value, String>,
+        ),
+        ("shell_tasks.output", crate::shell_tasks::output),
+        ("shell_tasks.stop", crate::shell_tasks::stop),
+    ] {
+        reg.register(
+            method,
+            Box::new(move |ctx| {
+                Box::pin(async move {
+                    handler(&ctx.params)
+                        .map_err(|error| ErrorShape::new(error_codes::INVALID_REQUEST, error))
+                })
+            }),
+        );
+    }
+
     // Delegation
     reg.register(
         "delegation.list",

@@ -3,6 +3,7 @@
 import { DelegationTray } from "./DelegationTray";
 import { GoalBanner } from "./GoalBanner";
 import { PlanCard } from "./PlanCard";
+import { ShellTaskTray } from "./ShellTaskTray";
 
 export function SessionWork() {
 	return (
@@ -10,6 +11,7 @@ export function SessionWork() {
 			<PlanCard />
 			<GoalBanner />
 			<DelegationTray />
+			<ShellTaskTray />
 		</>
 	);
 }

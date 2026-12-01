@@ -529,6 +529,25 @@ export default {
 		flagged: "自动模式标记：{{reason}}",
 	},
 
+	shellTasks: {
+		summary_one: "{{count}} 个后台命令",
+		summary_other: "{{count}} 个后台命令",
+		summaryRunning_one: "{{count}} 个后台命令，{{running}} 个运行中",
+		summaryRunning_other: "{{count}} 个后台命令，{{running}} 个运行中",
+		output: "输出",
+		stop: "停止",
+		close: "关闭",
+		stopFailed: "无法停止命令",
+		noOutput: "暂无输出。",
+		loading: "加载中…",
+		skipped: "较早的输出已不再保留。",
+		status: {
+			running: "运行中",
+			exited: "已退出 {{code}}",
+			failed: "失败",
+			stopped: "已停止",
+		},
+	},
 	delegation: {
 		summary_one: "{{count}} 个后台任务",
 		summary_other: "{{count}} 个后台任务",

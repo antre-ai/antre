@@ -529,6 +529,25 @@ export default {
 		flagged: "自動模式標記：{{reason}}",
 	},
 
+	shellTasks: {
+		summary_one: "{{count}} 個背景命令",
+		summary_other: "{{count}} 個背景命令",
+		summaryRunning_one: "{{count}} 個背景命令，{{running}} 個執行中",
+		summaryRunning_other: "{{count}} 個背景命令，{{running}} 個執行中",
+		output: "輸出",
+		stop: "停止",
+		close: "關閉",
+		stopFailed: "無法停止命令",
+		noOutput: "尚無輸出。",
+		loading: "載入中…",
+		skipped: "較早的輸出已不再保留。",
+		status: {
+			running: "執行中",
+			exited: "已結束 {{code}}",
+			failed: "失敗",
+			stopped: "已停止",
+		},
+	},
 	delegation: {
 		summary_one: "{{count}} 個背景任務",
 		summary_other: "{{count}} 個背景任務",

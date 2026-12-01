@@ -50,6 +50,7 @@ const READ_ONLY_TOOLS: &[&str] = &[
     "sessions_history",
     "sessions_list",
     "sessions_search",
+    "shell_output",
     "show_map",
     "spawn_agent",
     "spawn_list",

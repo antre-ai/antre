@@ -70,6 +70,7 @@
 - [Status Line](status-line.md)
 - [Session Branching](session-branching.md)
 - [Durable Delegation](delegation.md)
+- [Background Commands](background-commands.md)
 - [Goals](goals.md)
 - [Plan Card](plan.md)
 - [Permission Modes](permission-modes.md)

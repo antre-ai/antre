@@ -22,7 +22,9 @@ impl TestBroadcaster {
 #[tokio::test]
 async fn limited_output_handles_multibyte_boundary() {
     let input = format!("{}л{}", "a".repeat(1999), "z".repeat(10));
-    let output = read_output_limited(input.as_bytes(), 2000).await.unwrap();
+    let output = read_output_limited(input.as_bytes(), 2000, None)
+        .await
+        .unwrap();
     assert!(output.contains("[output truncated]"));
     assert!(!output.contains('л'));
 }
@@ -32,7 +34,9 @@ async fn limited_output_caps_lossy_utf8_expansion() {
     const LIMIT: usize = 10;
     const MARKER: &str = "\n... [output truncated]";
     let input = [0xff_u8; 100];
-    let output = read_output_limited(input.as_slice(), LIMIT).await.unwrap();
+    let output = read_output_limited(input.as_slice(), LIMIT, None)
+        .await
+        .unwrap();
     assert!(output.ends_with(MARKER));
     assert!(output.len() <= LIMIT + MARKER.len());
 }
