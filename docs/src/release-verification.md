@@ -48,11 +48,16 @@ submission is still needed to verify end-to-end notarization. Retire legacy
 
 ## Quick Verification
 
-The easiest way to verify a release is with the included script:
+The easiest way to verify a release is with the included script. It checks
+each artifact's Sigstore bundle with `cosign` and its GPG signature with
+`gpg`, so it needs both installed:
 
 ```bash
 # Verify all artifacts for a release (fetches GPG key automatically)
 ./scripts/verify-release.sh --version VERSION
+
+# Before the maintainer has GPG-signed a new release
+./scripts/verify-release.sh --no-gpg --version VERSION
 
 # Also check SHA256 checksums
 ./scripts/verify-release.sh --checksums --version VERSION
@@ -122,21 +127,42 @@ gpg --verify \
 
 You should see `Good signature from ...` with the maintainer's identity.
 
-#### 3. Verify Sigstore signature
+#### 3. Verify the Sigstore bundle
+
+Each artifact has a Sigstore bundle (`.sigstore.json`) holding the signature,
+the signing certificate and the Rekor transparency-log proof. Verifying it
+needs cosign v2.4 or later.
 
 ```bash
 # Install cosign: https://docs.sigstore.dev/cosign/system_config/installation/
 
-# Download signature and certificate
-curl -LO https://github.com/antre-ai/antre/releases/download/VERSION/antre-VERSION-x86_64-unknown-linux-gnu.tar.gz.sig
-curl -LO https://github.com/antre-ai/antre/releases/download/VERSION/antre-VERSION-x86_64-unknown-linux-gnu.tar.gz.crt
+curl -LO https://github.com/antre-ai/antre/releases/download/VERSION/antre-VERSION-x86_64-unknown-linux-gnu.tar.gz.sigstore.json
 
 cosign verify-blob \
-  --signature antre-VERSION-x86_64-unknown-linux-gnu.tar.gz.sig \
-  --certificate antre-VERSION-x86_64-unknown-linux-gnu.tar.gz.crt \
+  --bundle antre-VERSION-x86_64-unknown-linux-gnu.tar.gz.sigstore.json \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-  --certificate-identity-regexp 'https://github\.com/antre-ai/antre/' \
+  --certificate-identity-regexp '^https://github\.com/antre-ai/antre/\.github/workflows/release\.yml@refs/' \
   antre-VERSION-x86_64-unknown-linux-gnu.tar.gz
+```
+
+The identity pins the signer to this repository's release workflow, so a
+signature made by another workflow of the repository does not pass.
+
+##### Signature format change
+
+Releases now ship one `.sigstore.json` bundle per artifact instead of the
+detached `.sig` signature and `.crt` certificate, the format cosign v3 signs
+with. Scripts that download `*.sig` or `*.crt` from a release, or call
+`cosign verify-blob --signature … --certificate …`, must switch to
+`--bundle`. Releases signed before the change keep their `.sig` and `.crt`
+files; verify those with:
+
+```bash
+cosign verify-blob \
+  --signature FILE.sig --certificate FILE.crt \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+  --certificate-identity-regexp '^https://github\.com/antre-ai/antre/' \
+  FILE
 ```
 
 #### 4. Verify Docker images
@@ -181,8 +207,7 @@ Each release artifact (`.deb`, `.rpm`, `.tar.gz`, `.exe`, `.msi`, etc.) may have
 |-----------|--------|-------------|
 | `.sha256` | CI | SHA-256 checksum |
 | `.sha512` | CI | SHA-512 checksum |
-| `.sig` | CI | Sigstore detached signature |
-| `.crt` | CI | Sigstore signing certificate |
+| `.sigstore.json` | CI | Sigstore bundle: signature, certificate and transparency-log proof |
 | `.asc` | Maintainer | GPG detached armored signature |
 
 ## For Maintainers: Signing a Release

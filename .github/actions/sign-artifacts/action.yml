@@ -1,5 +1,5 @@
 name: Sign with Sigstore
-description: Generate checksums and sign files with Sigstore keyless signing
+description: Generate checksums and sign files with Sigstore keyless signing (one .sigstore.json bundle per file)
 
 inputs:
   files:
@@ -22,6 +22,7 @@ runs:
       env:
         FILES_PATTERN: ${{ inputs.files }}
         SKIP_SHA512: ${{ inputs.skip-sha512 }}
+        SIGNER_IDENTITY: ${{ github.server_url }}/${{ github.workflow_ref }}
       run: |
         # Function to generate checksum (handles macOS vs Linux)
         checksum256() {
@@ -45,9 +46,11 @@ runs:
             checksum512 "$file"
           fi
 
-          # Sign with Sigstore (keyless)
-          cosign sign-blob --yes \
-            --output-signature "${file}.sig" \
-            --output-certificate "${file}.crt" \
+          cosign sign-blob --yes --bundle "${file}.sigstore.json" "$file"
+          # Fail the release here rather than ship a bundle verify-release.sh rejects.
+          cosign verify-blob \
+            --bundle "${file}.sigstore.json" \
+            --certificate-identity "${SIGNER_IDENTITY}" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com \
             "$file"
         done

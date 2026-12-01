@@ -486,8 +486,7 @@ jobs:
             target/${{ matrix.target }}/debian/*.deb
             target/${{ matrix.target }}/debian/*.sha256
             target/${{ matrix.target }}/debian/*.sha512
-            target/${{ matrix.target }}/debian/*.sig
-            target/${{ matrix.target }}/debian/*.crt
+            target/${{ matrix.target }}/debian/*.sigstore.json
 
   build-rpm:
     needs: release-gates
@@ -584,8 +583,7 @@ jobs:
             target/${{ matrix.target }}/generate-rpm/*.rpm
             target/${{ matrix.target }}/generate-rpm/*.sha256
             target/${{ matrix.target }}/generate-rpm/*.sha512
-            target/${{ matrix.target }}/generate-rpm/*.sig
-            target/${{ matrix.target }}/generate-rpm/*.crt
+            target/${{ matrix.target }}/generate-rpm/*.sigstore.json
 
   build-arch:
     needs: release-gates
@@ -708,8 +706,7 @@ jobs:
             *.pkg.tar.zst
             *.pkg.tar.zst.sha256
             *.pkg.tar.zst.sha512
-            *.pkg.tar.zst.sig
-            *.pkg.tar.zst.crt
+            *.pkg.tar.zst.sigstore.json
 
   build-appimage:
     needs: release-gates
@@ -849,8 +846,7 @@ jobs:
             *.AppImage
             *.AppImage.sha256
             *.AppImage.sha512
-            *.AppImage.sig
-            *.AppImage.crt
+            *.AppImage.sigstore.json
 
   build-snap:
     needs: release-gates
@@ -903,8 +899,7 @@ jobs:
             ${{ steps.build-snap.outputs.snap }}
             ${{ steps.build-snap.outputs.snap }}.sha256
             ${{ steps.build-snap.outputs.snap }}.sha512
-            ${{ steps.build-snap.outputs.snap }}.sig
-            ${{ steps.build-snap.outputs.snap }}.crt
+            ${{ steps.build-snap.outputs.snap }}.sigstore.json
 
   build-homebrew-binaries:
     needs: release-gates
@@ -1013,8 +1008,7 @@ jobs:
             *.tar.gz
             *.tar.gz.sha256
             *.tar.gz.sha512
-            *.tar.gz.sig
-            *.tar.gz.crt
+            *.tar.gz.sigstore.json
 
   build-windows-exe:
     needs: release-gates
@@ -1112,8 +1106,7 @@ jobs:
             antre-${{ steps.version.outputs.version }}-${{ env.BUILD_TARGET }}.exe
             antre-${{ steps.version.outputs.version }}-${{ env.BUILD_TARGET }}.exe.sha256
             antre-${{ steps.version.outputs.version }}-${{ env.BUILD_TARGET }}.exe.sha512
-            antre-${{ steps.version.outputs.version }}-${{ env.BUILD_TARGET }}.exe.sig
-            antre-${{ steps.version.outputs.version }}-${{ env.BUILD_TARGET }}.exe.crt
+            antre-${{ steps.version.outputs.version }}-${{ env.BUILD_TARGET }}.exe.sigstore.json
 
   build-windows-installers:
     needs: build-windows-exe
@@ -1487,7 +1480,7 @@ jobs:
             -o -name 'antre*.AppImage' -o -name 'antre*.snap' -o -name 'antre*.tar.gz' \
             -o -name 'antre*.zip' -o -name 'antre*.exe' -o -name 'antre*.msi' \
             -o -name 'antre*.sha256' -o -name 'antre*.sha512' \
-            -o -name 'antre*.sig' -o -name 'antre*.crt' \
+            -o -name 'antre*.sigstore.json' \
           \) -exec cp {} release-files/ \;
           cp CHANGELOG.md release-files/
           echo "Files to upload:"
@@ -1566,12 +1559,10 @@ jobs:
           gh release upload "$TAG" --clobber \
             antre-sbom.cdx.json \
             antre-sbom.cdx.json.sha256 \
-            antre-sbom.cdx.json.sig \
-            antre-sbom.cdx.json.crt \
+            antre-sbom.cdx.json.sigstore.json \
             antre-sbom.spdx.json \
             antre-sbom.spdx.json.sha256 \
-            antre-sbom.spdx.json.sig \
-            antre-sbom.spdx.json.crt
+            antre-sbom.spdx.json.sigstore.json
 
       - name: Attest build provenance for SBOMs
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
