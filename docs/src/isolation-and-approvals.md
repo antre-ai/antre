@@ -74,7 +74,7 @@ flowchart TD
     Sbx -- no --> Host["Host, as your user"]
     Sbx -- yes --> Backend{"Backend"}
     Backend --> C["Container / VM<br/>Apple Container, Podman, Docker,<br/>Firecracker, Vercel, Daytona"]
-    Backend --> OS["OS sandbox<br/>Seatbelt (macOS), bubblewrap (Linux)"]
+    Backend --> OS["OS sandbox<br/>Seatbelt (macOS), bubblewrap (Linux),<br/>bubblewrap in WSL 2 (Windows)"]
     Backend --> W["WASM (Wasmtime + WASI)"]
     Backend --> RH["restricted-host / cgroup<br/>(host, cleaned env, rlimits)"]
 ```
@@ -97,7 +97,7 @@ bubblewrap) falls back to restricted-host.
 | Apple Container, Podman, Docker | separate filesystem, `--cap-drop ALL`, `no-new-privileges`, read-only root for prebuilt images | no (workspace mounted read-only by default) | no |
 | Firecracker, Vercel, Daytona | VM or remote machine | no | no |
 | WASM | Wasmtime with WASI, fuel and memory limits | no | no |
-| OS sandbox (Seatbelt, bubblewrap) | kernel policy: system read-only, writes only to the sandbox home, temp and writable workspace, user home and Antre secrets hidden | yes (host paths stay valid) | no |
+| OS sandbox (Seatbelt, bubblewrap, WSL 2) | kernel policy: system read-only, writes only to the sandbox home, temp and writable workspace, user home and Antre secrets hidden | yes (host paths stay valid) | no |
 | restricted-host, cgroup | cleaned environment and resource limits only | yes | **yes** |
 | no sandbox | none | yes | **yes** |
 
@@ -107,11 +107,11 @@ filesystem isolation. Remote node commands always go through the check.
 
 **Sandbox network** (`[tools.exec.sandbox] network`):
 
-| Value | Containers | Seatbelt | bubblewrap |
-|---|---|---|---|
-| `"blocked"` | no network | no network | no network |
-| `"trusted"` (default) | only through the egress proxy | only TCP to the proxy on loopback | only the proxy, through a relay into the sandbox's network namespace |
-| `"bypass"` | unrestricted, not logged | unrestricted IP | host network |
+| Value | Containers | Seatbelt | bubblewrap | WSL 2 |
+|---|---|---|---|---|
+| `"blocked"` | no network | no network | no network | no network |
+| `"trusted"` (default) | only through the egress proxy | only TCP to the proxy on loopback | only the proxy, through a relay into the sandbox's network namespace | no network (fails closed) |
+| `"bypass"` | unrestricted, not logged | unrestricted IP | host network | WSL VM network |
 
 With `"trusted"`, every connection goes through a local proxy that writes the
 [network audit log](trusted-network.md#network-audit). `web_fetch` also goes

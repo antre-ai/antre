@@ -17,6 +17,7 @@ fn backend_ids_parse_os_backends() {
         SandboxBackendId::from_name("bubblewrap"),
         SandboxBackendId::Bubblewrap
     );
+    assert_eq!(SandboxBackendId::from_name("wsl"), SandboxBackendId::Wsl);
 }
 
 #[test]

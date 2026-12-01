@@ -396,7 +396,7 @@ pub(crate) fn select_backend(config: SandboxConfig) -> Arc<dyn Sandbox> {
             tracing::info!("sandbox backend: restricted-host (env clearing, rlimits)");
             Arc::new(RestrictedHostSandbox::new(config))
         },
-        "os" | "seatbelt" | "bubblewrap" => {
+        "os" | "seatbelt" | "bubblewrap" | "wsl" => {
             let name = config.backend.clone();
             let requested = (name != "os").then_some(name.as_str());
             create_os_backend(config.clone(), requested).unwrap_or_else(|| {
@@ -418,7 +418,8 @@ pub(crate) fn select_backend(config: SandboxConfig) -> Arc<dyn Sandbox> {
     }
 }
 
-/// Create the native OS sandbox (Seatbelt on macOS, bubblewrap on Linux) when
+/// Create the native OS sandbox (Seatbelt on macOS, bubblewrap on Linux,
+/// bubblewrap inside WSL 2 on Windows) when
 /// it works on this host. `requested` pins a specific mechanism.
 #[cfg(feature = "os-sandbox")]
 pub(crate) fn create_os_backend(
@@ -440,8 +441,8 @@ pub(crate) fn create_os_backend(
     Some(Arc::new(sandbox))
 }
 
-/// Backend name of the OS sandbox usable on this host (`"seatbelt"` or
-/// `"bubblewrap"`), probed once per process.
+/// Backend name of the OS sandbox usable on this host (`"seatbelt"`,
+/// `"bubblewrap"` or `"wsl"`), probed once per process.
 pub fn os_sandbox_backend_name() -> Option<&'static str> {
     #[cfg(feature = "os-sandbox")]
     {
@@ -736,9 +737,10 @@ pub fn auto_detect_backend(config: SandboxConfig) -> Arc<dyn Sandbox> {
 /// Why `auto` ended on restricted-host, for the startup log.
 pub(crate) fn restricted_host_fallback_message() -> &'static str {
     if cfg!(windows) {
-        "sandbox backend: restricted-host (environment clearing only; the OS sandbox has no \
-         Windows backend yet and no Docker daemon in Linux containers mode was found, so \
-         commands run unisolated with your account and need approval)"
+        "sandbox backend: restricted-host (environment clearing only; no WSL 2 distribution \
+         with bubblewrap and no Docker daemon in Linux containers mode was found, so commands \
+         run unisolated with your account and need approval; `wsl --install`, then \
+         `sudo apt install bubblewrap` inside it, enables the OS sandbox)"
     } else {
         "sandbox backend: restricted-host (env clearing, rlimits only; no container runtime \
          or OS sandbox available, so commands are not isolated and need approval)"

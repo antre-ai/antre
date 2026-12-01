@@ -783,6 +783,7 @@ pub(super) fn check_semantic_warnings(config: &AntreConfig, diagnostics: &mut Ve
         "apple-container",
         "seatbelt",
         "bubblewrap",
+        "wsl",
         "os",
         "restricted-host",
         "wasm",

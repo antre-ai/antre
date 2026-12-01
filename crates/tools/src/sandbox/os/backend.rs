@@ -1,18 +1,21 @@
 //! [`OsSandbox`]: runs commands on the host under a kernel-enforced policy
-//! (Seatbelt on macOS, bubblewrap on Linux) instead of inside a container.
+//! (Seatbelt on macOS, bubblewrap on Linux, bubblewrap inside WSL 2 on
+//! Windows) instead of inside a container.
 
 use std::path::{Path, PathBuf};
 
 use {async_trait::async_trait, tracing::debug};
 
 #[cfg(target_os = "linux")]
-use super::bwrap::{RealHostFs, build_args, linux_system_read_roots, scan_denied_suffixes};
+use super::bwrap::{RealHostFs, linux_system_read_roots};
 #[cfg(target_os = "macos")]
 use super::seatbelt::{SANDBOX_EXEC_PATH, build_profile, macos_system_read_roots};
 use {
     super::{
+        bwrap::{build_args, scan_denied_suffixes},
         policy::{OsNetworkAccess, OsPolicyInputs, OsSandboxPolicy, canonicalize_lossy},
         proxy_relay::RelayProgram,
+        wsl::{self, WslFs, WslTarget},
     },
     crate::{
         error::{Error, Result},
@@ -39,6 +42,9 @@ pub enum OsSandboxKind {
         bwrap: PathBuf,
         relay: Option<RelayProgram>,
     },
+    /// Windows: bubblewrap inside a WSL 2 distribution, reached through
+    /// `wsl.exe`.
+    Wsl(WslTarget),
 }
 
 impl OsSandboxKind {
@@ -47,6 +53,7 @@ impl OsSandboxKind {
         match self {
             Self::Seatbelt => "seatbelt",
             Self::Bubblewrap { .. } => "bubblewrap",
+            Self::Wsl(_) => "wsl",
         }
     }
 
@@ -60,6 +67,7 @@ impl OsSandboxKind {
             (Self::Bubblewrap { relay: None, .. }, OsNetworkAccess::Proxy { .. }) => {
                 OsNetworkAccess::Blocked
             },
+            (Self::Wsl(_), requested) => wsl::effective_network(requested),
             (_, other) => other,
         }
     }
@@ -70,6 +78,7 @@ impl OsSandboxKind {
         let mechanism = match self {
             Self::Seatbelt => "macOS Seatbelt",
             Self::Bubblewrap { .. } => "Linux bubblewrap",
+            Self::Wsl(_) => "bubblewrap in WSL 2",
         };
         let network = match (requested, self.effective_network(requested)) {
             (_, OsNetworkAccess::Open) => "network unrestricted".to_string(),
@@ -77,13 +86,16 @@ impl OsSandboxKind {
                 Self::Seatbelt => {
                     format!("network only through the egress proxy on 127.0.0.1:{port}")
                 },
-                Self::Bubblewrap { .. } => format!(
+                Self::Bubblewrap { .. } | Self::Wsl(_) => format!(
                     "network only through the egress proxy, relayed to 127.0.0.1:{port} \
                      inside the sandbox's own network namespace"
                 ),
             },
-            (OsNetworkAccess::Proxy { .. }, OsNetworkAccess::Blocked) => {
-                "network blocked (no proxy relay: this process cannot start one)".to_string()
+            (OsNetworkAccess::Proxy { .. }, OsNetworkAccess::Blocked) => match self {
+                Self::Wsl(_) => {
+                    "network blocked (the egress proxy is not reachable from WSL)".to_string()
+                },
+                _ => "network blocked (no proxy relay: this process cannot start one)".to_string(),
             },
             (_, OsNetworkAccess::Blocked) => "network blocked".to_string(),
         };
@@ -150,7 +162,11 @@ impl OsSandboxKind {
                 relay: super::proxy_relay::relay_program().cloned(),
             })
         }
-        #[cfg(not(any(target_os = "macos", target_os = "linux")))]
+        #[cfg(windows)]
+        {
+            wsl::probe().map(Self::Wsl)
+        }
+        #[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
         {
             None
         }
@@ -310,6 +326,8 @@ impl OsSandbox {
             OsSandboxKind::Seatbelt => existing_roots(macos_system_read_roots(), true),
             #[cfg(target_os = "linux")]
             OsSandboxKind::Bubblewrap { .. } => existing_roots(linux_system_read_roots(), false),
+            // Added after translation, from the distribution's own probe.
+            OsSandboxKind::Wsl(_) => Vec::new(),
             #[allow(unreachable_patterns)]
             _ => Vec::new(),
         }
@@ -412,6 +430,18 @@ impl OsSandbox {
                     env: launch.env(&wrapped),
                 })
             },
+            OsSandboxKind::Wsl(target) => {
+                let found = target.translate_found(&scan_denied_suffixes(policy, 4));
+                let linux = target.translate_policy(policy)?;
+                let linux_cwd = target.translate(cwd)?;
+                let bwrap_args =
+                    build_args(&linux, &WslFs { target }, &found, None, &linux_cwd, &shell);
+                Ok(Launcher {
+                    program: target.wsl.clone(),
+                    args: target.wsl_args(&wsl::base_env(&linux), bwrap_args),
+                    env: Vec::new(),
+                })
+            },
             #[allow(unreachable_patterns)]
             other => {
                 let _ = (policy, shell, wrapped);
@@ -421,6 +451,46 @@ impl OsSandbox {
                 )))
             },
         }
+    }
+}
+
+impl OsSandbox {
+    /// Environment of the launcher process, which starts empty. Under WSL
+    /// the sandbox environment is passed on the `bwrap` command line (see
+    /// [`WslTarget::wsl_args`]); `wsl.exe` gets the few Windows variables it
+    /// needs, and caller variables cross into Linux through `WSLENV`.
+    fn command_env(
+        &self,
+        policy: &OsSandboxPolicy,
+        caller: &[(String, String)],
+        launcher: Vec<(String, String)>,
+    ) -> Vec<(String, String)> {
+        let caller = caller
+            .iter()
+            .filter(|(key, _)| !is_loader_env(key))
+            .cloned();
+        let mut env = match self.kind {
+            OsSandboxKind::Seatbelt => policy.base_env(super::seatbelt::MACOS_SANDBOX_PATH),
+            OsSandboxKind::Bubblewrap { .. } => policy.base_env(super::bwrap::LINUX_SANDBOX_PATH),
+            OsSandboxKind::Wsl(_) => wsl::WSL_HOST_ENV
+                .iter()
+                .filter_map(|key| {
+                    std::env::var(key)
+                        .ok()
+                        .map(|value| ((*key).to_string(), value))
+                })
+                .collect(),
+        };
+        let caller: Vec<(String, String)> = caller.collect();
+        if matches!(self.kind, OsSandboxKind::Wsl(_)) {
+            env.push((
+                "WSLENV".to_string(),
+                wsl::wslenv(caller.iter().map(|(key, _)| key)),
+            ));
+        }
+        env.extend(caller);
+        env.extend(launcher);
+        env
     }
 }
 
@@ -476,17 +546,7 @@ impl Sandbox for OsSandbox {
             .stdout(std::process::Stdio::piped())
             .stderr(std::process::Stdio::piped())
             .kill_on_drop(true);
-        let path_var = match self.kind {
-            OsSandboxKind::Seatbelt => super::seatbelt::MACOS_SANDBOX_PATH,
-            OsSandboxKind::Bubblewrap { .. } => super::bwrap::LINUX_SANDBOX_PATH,
-        };
-        for (key, value) in policy.base_env(path_var) {
-            cmd.env(key, value);
-        }
-        for (key, value) in opts.env.iter().filter(|(key, _)| !is_loader_env(key)) {
-            cmd.env(key, value);
-        }
-        for (key, value) in env {
+        for (key, value) in self.command_env(&policy, &opts.env, env) {
             cmd.env(key, value);
         }
 

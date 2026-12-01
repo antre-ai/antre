@@ -84,6 +84,7 @@ pub enum SandboxBackendId {
     Firecracker,
     Seatbelt,
     Bubblewrap,
+    Wsl,
     None,
 }
 
@@ -102,6 +103,7 @@ impl SandboxBackendId {
             "firecracker" => Self::Firecracker,
             "seatbelt" => Self::Seatbelt,
             "bubblewrap" => Self::Bubblewrap,
+            "wsl" => Self::Wsl,
             _ => Self::None,
         }
     }
@@ -222,7 +224,7 @@ pub struct SandboxConfig {
     /// replaces it with the port it actually bound before building backends.
     pub proxy_port: u16,
     /// Backend: `"auto"` (default), `"docker"`, `"podman"`, `"apple-container"`,
-    /// `"seatbelt"`, `"bubblewrap"`, `"os"` (the native OS sandbox),
+    /// `"seatbelt"`, `"bubblewrap"`, `"wsl"`, `"os"` (the native OS sandbox),
     /// `"restricted-host"`, or `"wasm"`.
     /// `"auto"` prefers Apple Container on macOS, then Podman, then Docker,
     /// then the OS sandbox, then restricted-host.

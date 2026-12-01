@@ -107,7 +107,7 @@ fn windows_fallback_message_names_the_missing_backend() {
     assert!(message.contains("restricted-host"));
     assert!(message.contains("need approval"));
     if cfg!(windows) {
-        assert!(message.contains("no Windows backend"));
+        assert!(message.contains("no WSL 2 distribution with bubblewrap"));
     }
 }
 

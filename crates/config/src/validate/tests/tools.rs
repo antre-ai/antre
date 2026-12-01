@@ -399,7 +399,7 @@ request_timeout_secs = 0
 
 #[test]
 fn os_sandbox_backends_and_paths_accepted() {
-    for backend in ["os", "seatbelt", "bubblewrap"] {
+    for backend in ["os", "seatbelt", "bubblewrap", "wsl"] {
         let toml = format!(
             r#"
 [tools.exec.sandbox]

@@ -1,11 +1,12 @@
 # Windows Sandboxing (design note)
 
-Antre has no OS-level sandbox backend on Windows yet. On a Windows desktop
-without Docker, commands fall back to the [restricted host](sandbox.md#restricted-host-sandbox),
-which isolates nothing and asks for approval on every command. This page
-records the options studied for a native backend with the same policy as
-[Seatbelt and bubblewrap](sandbox.md#os-sandbox-seatbelt--bubblewrap), and why
-none ships yet.
+On Windows, the OS sandbox currently runs the Linux bubblewrap sandbox inside
+WSL 2 ([setup and behaviour](sandbox.md#windows-wsl-2)). Without WSL 2 and
+without Docker, commands fall back to the
+[restricted host](sandbox.md#restricted-host-sandbox), which isolates nothing
+and asks for approval on every command. This page records the options
+studied for a native backend with the same policy as
+[Seatbelt and bubblewrap](sandbox.md#os-sandbox-seatbelt--bubblewrap--wsl-2).
 
 ## Target policy
 
@@ -82,9 +83,11 @@ the `internetClient` capability.
 
 - *Windows Sandbox* (Hyper-V disposable VM) is strong but heavy, only on
   Pro/Enterprise editions, and has no programmatic API beyond `.wsb` files.
-- *WSL 2* runs a Linux kernel: Antre could run commands with bubblewrap
-  inside the WSL distribution. Strong isolation, but it needs WSL installed and
-  the workspace crosses the 9P file-sharing boundary, which is slow.
+- *WSL 2* runs a Linux kernel: Antre runs commands with bubblewrap inside the
+  WSL distribution (shipped as the `wsl` backend). Strong isolation, but it
+  needs WSL installed, the workspace crosses the 9P file-sharing boundary,
+  which is slow, and the egress proxy on the Windows loopback is out of reach,
+  so `trusted` network fails closed.
 
 ## Rust ecosystem
 
@@ -102,7 +105,8 @@ the `internetClient` capability.
 
 ## Decision
 
-Not implemented for now. A correct backend means a few hundred lines of
+The WSL 2 backend ships first: it reuses the Linux sandbox unchanged. A
+native backend means a few hundred lines of
 unsafe Win32 code (attribute lists, ACLs, handle inheritance, job objects)
 that must be tested on real Windows machines, and the proxy-only network mode
 needs either admin-installed filtering rules or a loopback exemption that is
@@ -118,5 +122,5 @@ Recommended path when Windows desktops become a target:
 3. Proxy-only network once a loopback exemption scoped to the proxy can be
    combined with a WFP filter, or through a per-session named-pipe bridge.
 
-Until then, Docker Desktop (WSL 2 backend) is the recommended sandbox on
-Windows.
+Docker Desktop in Linux containers mode remains the stronger choice when it
+is installed: `auto` prefers it over the OS sandbox.

@@ -3,7 +3,8 @@
 Antre runs LLM-generated commands inside a sandbox to protect your host
 system. The sandbox backend controls which isolation technology is used:
 containers or VMs when a runtime is installed, otherwise the operating
-system's own sandbox (Seatbelt on macOS, bubblewrap on Linux).
+system's own sandbox (Seatbelt on macOS, bubblewrap on Linux, bubblewrap
+inside WSL 2 on Windows).
 
 ## Backend Selection
 
@@ -15,9 +16,10 @@ backend = "auto"          # default — picks the best available
 # backend = "podman"      # force Podman (daemonless, rootless)
 # backend = "docker"      # force Docker
 # backend = "apple-container"  # force Apple Container (macOS only)
-# backend = "os"          # native OS sandbox (Seatbelt on macOS, bubblewrap on Linux)
+# backend = "os"          # native OS sandbox (Seatbelt, bubblewrap or WSL 2)
 # backend = "seatbelt"    # force Seatbelt (macOS only)
 # backend = "bubblewrap"  # force bubblewrap (Linux only)
+# backend = "wsl"         # force bubblewrap inside WSL 2 (Windows only)
 # backend = "wasm"        # force WASM sandbox (Wasmtime + WASI)
 # backend = "restricted-host"  # env clearing + rlimits only
 ```
@@ -30,7 +32,7 @@ With `"auto"` (the default), Antre picks the strongest available backend:
 | 2        | Podman            | any      | Linux namespaces / cgroups (daemonless) |
 | 3        | Docker            | any      | Linux namespaces / cgroups    |
 | 4        | Vercel / Daytona  | remote   | only when credentials are configured |
-| 5        | OS sandbox        | macOS, Linux | Seatbelt profile / bubblewrap namespaces (see below) |
+| 5        | OS sandbox        | macOS, Linux, Windows (WSL 2) | Seatbelt profile / bubblewrap namespaces (see below) |
 | 6        | Restricted Host   | any      | env clearing, rlimits (no filesystem isolation) |
 | 7        | none (host)       | any      | no isolation                  |
 
@@ -302,7 +304,7 @@ cargo build --release --no-default-features --features lightweight
 When the feature is disabled and the config requests `backend = "wasm"`, Antre
 falls back to `restricted-host` with a warning.
 
-## OS Sandbox (Seatbelt / bubblewrap)
+## OS Sandbox (Seatbelt / bubblewrap / WSL 2)
 
 When no container runtime is available, desktops still get kernel-enforced
 isolation without installing anything: Antre runs each command on the host
@@ -312,12 +314,12 @@ under a per-session policy enforced by the operating system.
 |----------|-----------|-------------|
 | macOS | Seatbelt (`/usr/bin/sandbox-exec` with a generated profile) | built in |
 | Linux | [bubblewrap](https://github.com/containers/bubblewrap) (user, mount, PID, IPC, UTS and network namespaces) | `bwrap` installed and unprivileged user namespaces enabled |
-| Windows | not available yet, see [Windows sandboxing](sandbox-windows.md) | — |
+| Windows | bubblewrap inside a WSL 2 distribution, through `wsl.exe` ([below](#windows-wsl-2)) | WSL 2 with a distribution where `bwrap` is installed |
 
 Antre probes the mechanism at startup by running a trivial command under it.
 If the probe fails (missing `bwrap`, user namespaces disabled by the
-distribution, or Antre itself already running inside a sandbox), the next
-backend in the chain is used.
+distribution, WSL 1 or no WSL at all, or Antre itself already running inside
+a sandbox), the next backend in the chain is used.
 
 ### Policy
 
@@ -351,16 +353,17 @@ dropped so nothing runs in the launcher before the policy applies.
 Because the policy is kernel-enforced, commands in the OS sandbox do not need
 per-command approval, like container backends: the agent runs commands on its
 own, within the policy above. Only the restricted host (no isolation) asks for
-approval on every command. Host paths stay valid: the working directory, the
+approval on every command. Host paths stay valid (except under WSL 2, where
+they are translated, see below): the working directory, the
 workspace and managed Files keep their host location.
 
 ### Network
 
-| `network` | macOS (Seatbelt) | Linux (bubblewrap) |
-|-----------|------------------|--------------------|
-| `"blocked"` | no network | no network (own network namespace) |
-| `"trusted"` (default) | only TCP to the egress proxy on `127.0.0.1:<proxy port>` (ephemeral unless `proxy_port` is set); `HTTP(S)_PROXY` is set | only the egress proxy, through a relay (below); `HTTP(S)_PROXY` is set |
-| `"bypass"` | unrestricted IP traffic, including services listening on the host's loopback; Unix sockets of the host (ssh-agent, Docker) stay unreachable | host network, including the host's loopback |
+| `network` | macOS (Seatbelt) | Linux (bubblewrap) | Windows (WSL 2) |
+|-----------|------------------|--------------------|-----------------|
+| `"blocked"` | no network | no network (own network namespace) | no network (own network namespace) |
+| `"trusted"` (default) | only TCP to the egress proxy on `127.0.0.1:<proxy port>` (ephemeral unless `proxy_port` is set); `HTTP(S)_PROXY` is set | only the egress proxy, through a relay (below); `HTTP(S)_PROXY` is set | **no network**: fails closed (below) |
+| `"bypass"` | unrestricted IP traffic, including services listening on the host's loopback; Unix sockets of the host (ssh-agent, Docker) stay unreachable | host network, including the host's loopback | the WSL virtual machine's network |
 
 A bubblewrap sandbox has its own network namespace, where the host's
 loopback, and so the egress proxy, does not exist. In `"trusted"` mode Antre
@@ -391,6 +394,38 @@ flowchart LR
 
 Unix sockets are allowed only inside the sandbox home and temp, so tools such
 as tmux work while the host's ssh-agent and Docker sockets stay out of reach.
+
+### Windows (WSL 2)
+
+On Windows the OS sandbox is the Linux one, run inside a WSL 2 distribution:
+`wsl.exe` starts `bwrap` in the distribution, with the same policy.
+
+- **Detection.** At startup Antre runs a probe in the default distribution:
+  it looks for `bwrap` in `/usr/bin` or `/usr/local/bin`, checks that it can
+  create its namespaces, reads where drives are mounted (`wslpath`), and
+  lists the distribution's system directories. WSL 1 has no user namespaces,
+  so the probe fails there. When it fails, `auto` moves on and an explicit
+  `backend = "wsl"` or `"os"` falls back to restricted-host with a warning.
+- **Setup.** Run `wsl --install` (once, restarts Windows), then
+  `sudo apt install bubblewrap` inside the distribution, and restart Antre.
+- **Paths.** The policy is built from Windows paths, then translated to the
+  distribution's view of the drives: `C:\Users\me\.antre` becomes
+  `/mnt/c/Users/me/.antre` (or under the mount root set in `wsl.conf`). The
+  distribution's own `/usr`, `/bin`, `/etc`… are the read-only system roots;
+  nothing else of the distribution is visible. A path WSL does not mount (a
+  UNC share) makes the command fail instead of running with a partial policy.
+  Commands see these Linux paths, not the Windows ones.
+- **Environment.** The sandbox environment (`PATH`, `HOME`, `TMPDIR`…) is set
+  by `bwrap`. The variables you configured in Antre cross into Linux through
+  `WSLENV`, so their values never appear on a command line. Variables WSL adds
+  itself are removed, among them `WSL_INTEROP`, which would let a command
+  start Windows programs.
+- **Network.** `"trusted"` blocks all traffic: the egress proxy listens on
+  the Windows loopback, which the sandbox's network namespace cannot reach,
+  and the relay used on Linux is a Windows binary here. Use `"bypass"` if
+  commands need the network.
+- **Performance.** The workspace lives on the Windows drive and crosses the
+  9P file-sharing boundary, so file-heavy commands are slower than on Linux.
 
 ### Granting extra paths
 
@@ -455,9 +490,9 @@ Windows PowerShell (`powershell.exe -NoProfile -NonInteractive -Command`),
 clears the environment except the variables programs need to start
 (`SystemRoot`, `PATH`, `PATHEXT`, `ComSpec`, `TEMP`/`TMP`, the profile and
 program directories), and applies no resource limits. The native OS sandbox
-has no Windows backend yet, and Docker in Windows containers mode is skipped
-because sandbox images are Linux images, so restricted-host is what `auto`
-picks unless Docker Desktop runs Linux containers.
+on Windows needs WSL 2 with bubblewrap ([above](#windows-wsl-2)), and Docker
+in Windows containers mode is skipped because sandbox images are Linux
+images, so restricted-host is what `auto` picks when neither is available.
 
 ### Limitations
 
