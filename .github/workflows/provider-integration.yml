@@ -273,8 +273,9 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         if: env.SKIP != 'true'
         with:
-          shared-key: provider-integration-v1
-          cache-all-crates: true
+          # Restores the Linux debug cache saved by CI's E2E job on main.
+          shared-key: linux-debug-v1
+          save-if: false
 
       - name: Install build dependencies
         if: env.SKIP != 'true'
@@ -320,8 +321,9 @@ jobs:
 
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          shared-key: provider-e2e-scenarios-v1
-          cache-all-crates: true
+          # Restores the Linux debug cache saved by CI's E2E job on main.
+          shared-key: linux-debug-v1
+          save-if: false
 
       - name: Install build dependencies
         run: |
@@ -453,8 +455,9 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         if: env.SKIP != 'true'
         with:
-          shared-key: openai-live-e2e-v1
-          cache-all-crates: true
+          # Restores the Linux debug cache saved by CI's E2E job on main.
+          shared-key: linux-debug-v1
+          save-if: false
 
       - name: Install npm dependencies
         if: env.SKIP != 'true'
@@ -535,8 +538,9 @@ jobs:
 
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          shared-key: ollama-qwen-live-e2e-v1
-          cache-all-crates: true
+          # Restores the Linux debug cache saved by CI's E2E job on main.
+          shared-key: linux-debug-v1
+          save-if: false
 
       - name: Install build dependencies
         run: |
