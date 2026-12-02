@@ -20,6 +20,7 @@ import {
 	handleSteerPending,
 	handleSteerReturned,
 } from "../pages/chat/queue";
+import { isMessageOrigin } from "../pages/chat/shell-tasks";
 import {
 	addNotice,
 	addUserMessage,
@@ -203,12 +204,14 @@ function handleChatUserMessage(p: ChatPayload, isActive: boolean, isChatPage: bo
 	if (p.seq !== undefined && p.seq !== null && p.seq <= S.chatSeq) return;
 
 	bumpSessionCount(eventSession, 1);
+	const origin = isMessageOrigin(p.origin) ? p.origin : undefined;
 	cacheSessionHistoryMessage(
 		eventSession,
 		{
 			role: "user",
 			content: p.text || "",
 			created_at: Date.now(),
+			...(origin ? { origin } : {}),
 		},
 		p.messageIndex,
 	);
@@ -216,7 +219,7 @@ function handleChatUserMessage(p: ChatPayload, isActive: boolean, isChatPage: bo
 		setSessionUnread(eventSession, true);
 	}
 	if (!(isChatPage && isActive)) return;
-	addUserMessage({ text: p.text || "", historyIndex: p.messageIndex });
+	addUserMessage({ text: p.text || "", historyIndex: p.messageIndex, origin });
 }
 
 function handleChatDelta(p: ChatPayload, isActive: boolean, isChatPage: boolean, eventSession: string): void {

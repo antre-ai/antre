@@ -301,6 +301,15 @@ pub(crate) fn apply_voice_reply_suffix(
     format!("{system_prompt}{VOICE_REPLY_SUFFIX}")
 }
 
+/// The origin a server feature attached to its message; ignored when absent
+/// or malformed.
+pub(crate) fn message_origin_from_params(params: &Value) -> Option<antre_protocol::MessageOrigin> {
+    let raw = params.get(crate::params::MESSAGE_ORIGIN)?;
+    serde_json::from_value(raw.clone())
+        .map_err(|error| warn!(%error, "ignoring malformed message origin"))
+        .ok()
+}
+
 pub(crate) fn user_audio_path_from_params(params: &Value, session_key: &str) -> Option<String> {
     let filename = params
         .get("_audio_filename")
@@ -387,6 +396,32 @@ pub(crate) fn user_documents_for_persistence(
 #[allow(clippy::unwrap_used)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn message_origins_come_from_the_server_only_param() {
+        let params = serde_json::json!({
+            "text": "[Background command sh-1 ended]",
+            "_origin": {
+                "kind": "background_task",
+                "taskId": "sh-1",
+                "command": "make",
+                "status": "exited",
+                "exitCode": 0,
+                "durationMs": 1000,
+            },
+        });
+        let Some(antre_protocol::MessageOrigin::BackgroundTask(notice)) =
+            message_origin_from_params(&params)
+        else {
+            panic!("expected a background task origin");
+        };
+        assert_eq!(notice.task_id, "sh-1");
+        assert!(notice.tail.is_empty());
+        assert!(message_origin_from_params(&serde_json::json!({"text": "hi"})).is_none());
+        assert!(
+            message_origin_from_params(&serde_json::json!({"_origin": {"kind": "nope"}})).is_none()
+        );
+    }
 
     #[tokio::test]
     async fn inbound_document_metadata_resolves_to_the_persisted_local_file() {

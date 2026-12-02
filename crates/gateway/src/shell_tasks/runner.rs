@@ -8,6 +8,7 @@ use std::{
 
 use {
     antre_agents::tool_registry::ToolRegistry,
+    antre_protocol::{BackgroundTaskNotice, MessageOrigin},
     antre_tools::exec::{BACKGROUND_RUN_PARAM, BackgroundExec, OUTPUT_TAP, OutputTap},
     serde_json::{Value, json},
     tokio::sync::RwLock,
@@ -211,13 +212,67 @@ pub(crate) fn ending_message(view: &TaskView, tail: &str) -> String {
     )
 }
 
+/// Commands longer than this are cut in the channel line.
+const CHANNEL_COMMAND_CHARS: usize = 80;
+
+/// The one line a bound channel gets when a background command ends.
+pub(crate) fn ending_line(view: &TaskView) -> String {
+    let seconds = view
+        .finished_at
+        .map(|end| (end - view.started_at).max(0) / 1000)
+        .unwrap_or_default();
+    let command: String = if view.command.chars().count() > CHANNEL_COMMAND_CHARS {
+        let cut: String = view.command.chars().take(CHANNEL_COMMAND_CHARS).collect();
+        format!("{cut}…")
+    } else {
+        view.command.clone()
+    };
+    match view.status {
+        TaskStatus::Exited if view.exit_code == Some(0) => {
+            format!("✅ Background command `{command}` finished after {seconds}s.")
+        },
+        TaskStatus::Exited => format!(
+            "❌ Background command `{command}` exited with code {} after {seconds}s.",
+            view.exit_code.unwrap_or(-1)
+        ),
+        TaskStatus::Failed => format!("⚠️ Background command `{command}` could not run."),
+        TaskStatus::Stopped => {
+            format!("⏹ Background command `{command}` was stopped after {seconds}s.")
+        },
+        TaskStatus::Running => format!("▶️ Background command `{command}` is running."),
+    }
+}
+
+/// What the web UI shows in place of the ending message.
+pub(crate) fn ending_origin(view: &TaskView, tail: &str) -> MessageOrigin {
+    let duration_ms = view
+        .finished_at
+        .map(|end| (end - view.started_at).max(0))
+        .and_then(|ms| u64::try_from(ms).ok())
+        .unwrap_or_default();
+    MessageOrigin::BackgroundTask(BackgroundTaskNotice {
+        task_id: view.id.clone(),
+        command: view.command.clone(),
+        status: view.status,
+        exit_code: view.exit_code,
+        error: view.error.clone(),
+        duration_ms,
+        tail: tail.trim_end().to_string(),
+    })
+}
+
 fn announce(view: &TaskView) {
     let Some(state) = STATE.get().map(Arc::clone) else {
         return;
     };
-    let text = ending_message(view, &tasks().tail(&view.id, ENDING_TAIL_BYTES));
+    let tail = tasks().tail(&view.id, ENDING_TAIL_BYTES);
+    let text = ending_message(view, &tail);
     let key = view.session_key.clone();
+    let mut params = json!({ "sessionKey": key, "text": text });
+    params[antre_chat::params::MESSAGE_ORIGIN] = json!(ending_origin(view, &tail));
+    let line = ending_line(view);
     tokio::spawn(async move {
+        crate::session_channel::send_notice(&state, &key, &line).await;
         let deadline = tokio::time::Instant::now() + IDLE_WAIT;
         while state.chat().active_session_keys().await.contains(&key) {
             if tokio::time::Instant::now() >= deadline {
@@ -226,11 +281,7 @@ fn announce(view: &TaskView) {
             }
             tokio::time::sleep(IDLE_POLL).await;
         }
-        if let Err(error) = state
-            .chat()
-            .send(json!({ "sessionKey": key, "text": text }))
-            .await
-        {
+        if let Err(error) = state.chat().send(params).await {
             warn!(session = %key, %error, "could not tell the session a background command ended");
         }
     });
@@ -286,6 +337,57 @@ mod tests {
         view.status = TaskStatus::Stopped;
         assert!(ending_message(&view, "").contains("was stopped by the user"));
         assert!(ending_message(&view, "").contains("It printed nothing."));
+    }
+
+    #[test]
+    fn channels_get_one_readable_line() {
+        let mut view = TaskView {
+            id: "sh-3".into(),
+            session_key: "s".into(),
+            command: "cargo build".into(),
+            status: TaskStatus::Exited,
+            exit_code: Some(0),
+            error: None,
+            started_at: 0,
+            finished_at: Some(65_000),
+            output_bytes: 0,
+        };
+        assert_eq!(
+            ending_line(&view),
+            "✅ Background command `cargo build` finished after 65s."
+        );
+        view.exit_code = Some(2);
+        assert!(ending_line(&view).contains("exited with code 2 after 65s"));
+        view.status = TaskStatus::Stopped;
+        assert!(ending_line(&view).starts_with("⏹"));
+        view.status = TaskStatus::Failed;
+        assert!(ending_line(&view).contains("could not run"));
+        view.command = "x".repeat(200);
+        let line = ending_line(&view);
+        assert!(line.contains(&format!("{}…", "x".repeat(CHANNEL_COMMAND_CHARS))));
+        assert!(!line.contains(&"x".repeat(CHANNEL_COMMAND_CHARS + 1)));
+    }
+
+    #[test]
+    fn ending_origins_carry_what_the_card_shows() {
+        let view = TaskView {
+            id: "sh-2".into(),
+            session_key: "s".into(),
+            command: "npm test".into(),
+            status: TaskStatus::Exited,
+            exit_code: Some(1),
+            error: None,
+            started_at: 1_000,
+            finished_at: Some(4_500),
+            output_bytes: 9,
+        };
+        let MessageOrigin::BackgroundTask(notice) = ending_origin(&view, "1 failed\n\n");
+        assert_eq!(notice.task_id, "sh-2");
+        assert_eq!(notice.command, "npm test");
+        assert_eq!(notice.status, TaskStatus::Exited);
+        assert_eq!(notice.exit_code, Some(1));
+        assert_eq!(notice.duration_ms, 3_500);
+        assert_eq!(notice.tail, "1 failed");
     }
 
     #[tokio::test]

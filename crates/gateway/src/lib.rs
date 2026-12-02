@@ -83,6 +83,7 @@ pub mod push;
 pub mod server;
 pub mod services;
 pub mod session;
+pub(crate) mod session_channel;
 mod session_revocation;
 pub mod session_types;
 pub mod share_store;

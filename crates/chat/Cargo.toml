@@ -15,6 +15,7 @@ antre-metrics        = { optional = true, workspace = true }
 antre-observability  = { workspace = true }
 antre-plugins        = { workspace = true }
 antre-projects       = { workspace = true }
+antre-protocol       = { workspace = true }
 antre-providers      = { workspace = true }
 antre-service-traits = { workspace = true }
 antre-sessions       = { workspace = true }
@@ -59,7 +60,6 @@ default = ["llm-compaction"]
 [dev-dependencies]
 antre-channels      = { workspace = true }
 antre-model-catalog = { workspace = true }
-antre-protocol = { workspace = true }
 async-stream   = { workspace = true }
 image          = { workspace = true }
 sqlx           = { workspace = true }

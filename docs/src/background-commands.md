@@ -34,13 +34,27 @@ Under the conversation, a **background commands** tray lists the session's
 commands with their status. **Output** opens the output, refreshed while the
 command runs; **Stop** ends it, and the agent is told it was stopped.
 
+In the conversation itself:
+
+- The `exec` call that started a command shows its live status, with
+  **Stop** while it runs and **Show in tasks** to open its output in the tray.
+- The message that tells the agent a command ended shows as a card instead of
+  raw text: the command, its exit status (green for exit 0, red for a failure,
+  grey when stopped), how long it ran, and its last lines of output under
+  **Last output**. The agent still receives the full text.
+
+A session bound to a channel (Telegram, Slack…) gets one short line when a
+command ends, such as ``✅ Background command `cargo build` finished after
+65s.``, followed by the agent's reply.
+
 ## Limits
 
 - Commands live in memory: restarting Antre ends them, and finished commands
   are forgotten after the 50 most recent.
 - Stopping a command in a container sandbox ends the `exec` client; a process
   that detached itself inside the container may keep running.
-- Channels see the agent's message about the ending, not the tray.
+- Channels get the one-line ending notice and the agent's reply, not the tray
+  or the output.
 
 ## RPC
 

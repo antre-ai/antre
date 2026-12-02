@@ -7,6 +7,7 @@
 import type { ComponentChildren } from "preact";
 import { toolCallSummary } from "../../../../helpers";
 import { t } from "../../../../i18n";
+import { BackgroundTaskLive } from "../BackgroundTaskCard";
 import { Markdown } from "../Markdown";
 import type { ToolItem } from "../model";
 import { McpAppView, mcpAppUri, mcpToolParts, OpenDesignButton } from "./apps";
@@ -210,16 +211,26 @@ const renderGrep: Renderer = (item) => {
 const renderExec: Renderer = (item) => {
 	const res = resultRecord(item);
 	const exit = num(res?.exit_code);
+	// A background start returns at once with the task id; the command runs on.
+	const taskId = str(res?.task_id);
 	return {
 		icon: "icon-terminal",
 		verb: t("chat:tools.verb.run"),
 		target: toolCallSummary("exec", item.args as Parameters<typeof toolCallSummary>[1]),
-		badge: exit !== null && exit !== 0 ? t("chat:tools.exit", { code: exit }) : undefined,
+		badge: taskId
+			? t("chat:shellTasks.card.background")
+			: exit !== null && exit !== 0
+				? t("chat:tools.exit", { code: exit })
+				: undefined,
+		openByDefault: taskId ? true : undefined,
 		body: (
-			<div className="exec-prompt">
-				<span className="exec-prompt-char">$</span>
-				<span data-cmd>{` ${arg(item, "command")}`}</span>
-			</div>
+			<>
+				<div className="exec-prompt">
+					<span className="exec-prompt-char">$</span>
+					<span data-cmd>{` ${arg(item, "command")}`}</span>
+				</div>
+				{taskId ? <BackgroundTaskLive taskId={taskId} /> : null}
+			</>
 		),
 	};
 };

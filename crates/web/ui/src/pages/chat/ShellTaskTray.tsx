@@ -8,7 +8,9 @@ import {
 	fetchShellOutput,
 	refreshShellTasks,
 	type ShellTask,
+	shellStatusTone,
 	shellTasks,
+	shellTrayRequest,
 	stopShellTask,
 	watchShellTasks,
 } from "./shell-tasks";
@@ -18,13 +20,13 @@ const OUTPUT_REFRESH_MS = 1500;
 const MAX_SHOWN_CHARS = 200_000;
 
 function statusClass(task: ShellTask): string {
-	if (task.status === "running") return "running";
-	if (task.status === "stopped") return "cancelled";
-	const failed = task.status === "failed" || task.exitCode !== 0;
-	return failed ? "failed" : "completed";
+	return shellStatusTone(task.status, task.exitCode);
 }
 
-function statusLabel(task: ShellTask, t: (key: string, options?: Record<string, unknown>) => string): string {
+export function statusLabel(
+	task: Pick<ShellTask, "status"> & { exitCode?: number | null },
+	t: (key: string, options?: Record<string, unknown>) => string,
+): string {
 	if (task.status === "exited") return t("shellTasks.status.exited", { code: task.exitCode ?? -1 });
 	return t(`shellTasks.status.${task.status}`);
 }
@@ -130,6 +132,12 @@ export function ShellTaskTray() {
 	useEffect(() => {
 		void refreshShellTasks(sessionKey);
 	}, [sessionKey]);
+	const request = shellTrayRequest.value;
+	useEffect(() => {
+		if (!request) return;
+		setExpanded(true);
+		setOpenTask(request.taskId);
+	}, [request]);
 	if (tasks.length === 0) return null;
 	const running = tasks.filter((task) => task.status === "running").length;
 	return (

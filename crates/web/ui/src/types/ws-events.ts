@@ -164,6 +164,8 @@ export interface ChatPayload {
 	phase?: string;
 	mode?: string;
 	seq?: number;
+	/** `user_message`: set when the server sent it in the user's place. */
+	origin?: unknown;
 	/** `steer_returned`: queued messages handed back to the queue. */
 	seqs?: number[];
 	/** `steer_applied`: queued messages the running reply read. */

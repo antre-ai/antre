@@ -13,6 +13,7 @@ import {
 import * as gon from "../gon";
 import { parseAgentsListPayload, sendRpc } from "../helpers";
 import { t, translateStaticElements } from "../i18n";
+import { isMessageOrigin } from "../pages/chat/shell-tasks";
 import {
 	appendNode,
 	hideThinking,
@@ -106,6 +107,7 @@ interface UserMsg extends Omit<HistoryMessage, "content"> {
 		message_kind?: string;
 	};
 	audio?: string;
+	origin?: unknown;
 }
 
 interface AgentInfo {
@@ -227,6 +229,7 @@ function userItemFromHistory(msg: UserMsg, sessionKey: string, position: number)
 		historyIndex: historyIndexFromMessage(msg) ?? undefined,
 		createdAt: (msg as SeqHistoryMessage).created_at,
 		footnote: msg.steered ? t("chat:queue.steeredNote") : undefined,
+		origin: isMessageOrigin(msg.origin) ? msg.origin : undefined,
 	};
 }
 

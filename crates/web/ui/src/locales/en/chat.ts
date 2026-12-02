@@ -612,6 +612,13 @@ export default {
 		noOutput: "No output yet.",
 		loading: "Loading…",
 		skipped: "Earlier output is no longer kept.",
+		card: {
+			ended: "Background command ended",
+			lastOutput: "Last output",
+			noOutput: "It printed nothing.",
+			openPanel: "Show in tasks",
+			background: "In background",
+		},
 		status: {
 			running: "Running",
 			exited: "Exited {{code}}",

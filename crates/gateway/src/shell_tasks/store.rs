@@ -19,16 +19,7 @@ pub(crate) const MAX_RUNNING_PER_SESSION: usize = 8;
 /// Finished tasks kept for listing before the oldest are forgotten.
 const MAX_FINISHED: usize = 50;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "snake_case")]
-pub(crate) enum TaskStatus {
-    Running,
-    /// Ended on its own; see the exit code.
-    Exited,
-    /// Could not run (refused, timed out, sandbox error).
-    Failed,
-    Stopped,
-}
+pub(crate) type TaskStatus = antre_protocol::BackgroundTaskStatus;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]

@@ -6,6 +6,7 @@
 
 import type { ChannelFooterInfo, DocumentAttachment } from "../../../chat-ui";
 import type { ChatPayload, ToolResult } from "../../../types/ws-events";
+import type { MessageOrigin } from "../shell-tasks";
 import {
 	type AssistantItem,
 	type AssistantUsage,
@@ -300,6 +301,7 @@ export interface UserMessageFields {
 	footnote?: string;
 	historyIndex?: number;
 	createdAt?: number;
+	origin?: MessageOrigin;
 }
 
 export function addUserMessage(fields: UserMessageFields): string {
@@ -315,6 +317,7 @@ export function addUserMessage(fields: UserMessageFields): string {
 		footnote: fields.footnote,
 		historyIndex: fields.historyIndex,
 		createdAt: fields.createdAt,
+		origin: fields.origin,
 	});
 	return id;
 }

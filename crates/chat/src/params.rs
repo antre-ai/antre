@@ -27,12 +27,20 @@ pub const ACK_KEYS: &str = "_ack_keys";
 /// message to any chat the bot can reach.
 pub const CHANNEL_REPLY_TARGET: &str = "_channel_reply_target";
 
+/// Where a message came from when no person typed it (an
+/// [`antre_protocol::MessageOrigin`]).
+///
+/// Set by server features that speak in the user's place, such as a background
+/// command ending. A client-supplied value would let a user dress a message up
+/// as a system notice in a shared session.
+pub const MESSAGE_ORIGIN: &str = "_origin";
+
 /// Params that only the server may set, stripped from client-supplied params at
 /// the RPC boundary.
 ///
 /// Add a key here when it confers authority the caller does not inherently
 /// have — naming another message, another chat, or another session's resources.
-pub const SERVER_ONLY: &[&str] = &[ACK_KEYS, CHANNEL_REPLY_TARGET];
+pub const SERVER_ONLY: &[&str] = &[ACK_KEYS, CHANNEL_REPLY_TARGET, MESSAGE_ORIGIN];
 
 /// Remove every [`SERVER_ONLY`] key from client-supplied params.
 ///
@@ -58,6 +66,7 @@ mod tests {
             "_session_key": "session:42",
             ACK_KEYS: ["acct:C1:1.0"],
             CHANNEL_REPLY_TARGET: { "chat_id": "C999" },
+            MESSAGE_ORIGIN: { "kind": "background_task" },
         });
         strip_server_only(&mut params);
 

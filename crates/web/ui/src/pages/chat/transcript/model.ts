@@ -5,6 +5,7 @@
 // items, so a message looks the same whether it streamed in or was reloaded.
 
 import type { ChannelFooterInfo, DocumentAttachment } from "../../../chat-ui";
+import type { MessageOrigin } from "../shell-tasks";
 
 export type ToolStatus = "running" | "ok" | "error" | "retry" | "cancelled";
 
@@ -25,6 +26,8 @@ export interface UserItem {
 	footnote?: string;
 	historyIndex?: number;
 	createdAt?: number;
+	/** Set when the server sent this message in the user's place. */
+	origin?: MessageOrigin;
 }
 
 export interface AssistantUsage {

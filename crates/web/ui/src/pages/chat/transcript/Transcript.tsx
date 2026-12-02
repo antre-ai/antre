@@ -13,6 +13,7 @@ import * as S from "../../../state";
 import { sessionStore } from "../../../stores/session-store";
 import { DesignCard, type DesignCardRef, designCardAnchors } from "../canvas/ArtifactCard";
 import { sessionArtifacts } from "../canvas/artifacts";
+import { BackgroundTaskCard } from "./BackgroundTaskCard";
 import { AssistantMessage, DomSlot, NoticeMessage, ThinkingIndicator, UserMessage } from "./Messages";
 import type { ToolItem, TranscriptItem } from "./model";
 import { transcriptItems } from "./store";
@@ -31,6 +32,11 @@ function lastSettledIndex(items: TranscriptItem[]): number {
 function renderItem(item: TranscriptItem, sessionKey: string, isLast: boolean) {
 	switch (item.kind) {
 		case "user":
+			if (item.origin?.kind === "background_task") {
+				return (
+					<BackgroundTaskCard key={item.id} notice={item.origin} itemId={item.id} historyIndex={item.historyIndex} />
+				);
+			}
 			return <UserMessage key={item.id} item={item} sessionKey={sessionKey} />;
 		case "assistant":
 			return <AssistantMessage key={item.id} item={item} sessionKey={sessionKey} isLast={isLast} />;

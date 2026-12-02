@@ -614,6 +614,13 @@ export default {
 		noOutput: "Pas encore de sortie.",
 		loading: "Chargement…",
 		skipped: "La sortie plus ancienne n’est plus conservée.",
+		card: {
+			ended: "Commande en arrière-plan terminée",
+			lastOutput: "Dernière sortie",
+			noOutput: "Aucune sortie.",
+			openPanel: "Voir dans les tâches",
+			background: "En arrière-plan",
+		},
 		status: {
 			running: "En cours",
 			exited: "Terminée ({{code}})",

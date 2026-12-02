@@ -29,8 +29,47 @@ export interface ShellOutput {
 	skipped: number;
 }
 
+/** A background command as it stood when its ending was announced. */
+export interface BackgroundTaskNotice {
+	kind: "background_task";
+	taskId: string;
+	command: string;
+	status: ShellTaskStatus;
+	exitCode?: number;
+	error?: string;
+	durationMs: number;
+	tail: string;
+}
+
+/** Why a user-role message was sent by the server; mirrors `MessageOrigin`. */
+export type MessageOrigin = BackgroundTaskNotice;
+
+export function isMessageOrigin(value: unknown): value is MessageOrigin {
+	if (!value || typeof value !== "object") return false;
+	const origin = value as Partial<BackgroundTaskNotice>;
+	return origin.kind === "background_task" && typeof origin.taskId === "string";
+}
+
+/** The colour state of a command: the `delegation-status-*` suffix. */
+export function shellStatusTone(
+	status: ShellTaskStatus,
+	exitCode?: number | null,
+): "running" | "completed" | "failed" | "cancelled" {
+	if (status === "running") return "running";
+	if (status === "stopped") return "cancelled";
+	return status === "failed" || exitCode !== 0 ? "failed" : "completed";
+}
+
 /** Background commands of the session on screen, newest first. */
 export const shellTasks = signal<ShellTask[]>([]);
+
+/** A request to show one task in the tray; `seq` repeats a request for the same task. */
+export const shellTrayRequest = signal<{ taskId: string; seq: number } | null>(null);
+
+/** Open the tasks tray on a task's output. */
+export function showShellTask(taskId: string): void {
+	shellTrayRequest.value = { taskId, seq: (shellTrayRequest.value?.seq ?? 0) + 1 };
+}
 let trackedSession = "";
 
 function withTask(tasks: ShellTask[], task: ShellTask): ShellTask[] {

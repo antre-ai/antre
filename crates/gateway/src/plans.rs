@@ -11,7 +11,7 @@ use {
     serde::{Deserialize, Serialize},
     serde_json::{Value, json},
     time::OffsetDateTime,
-    tracing::{debug, warn},
+    tracing::warn,
 };
 
 use crate::{
@@ -216,41 +216,6 @@ pub(crate) async fn clear(state: &Arc<GatewayState>, session_key: &str) {
     .await;
 }
 
-/// Send text to the session's channel through the delivery outbox. A tool
-/// runs inside the session's turn, so this must not wait for the session.
-async fn send_to_channel(state: &Arc<GatewayState>, session_key: &str, text: &str) {
-    let Some(metadata) = state.services.session_metadata.as_ref() else {
-        return;
-    };
-    let Some(target) = metadata
-        .get(session_key)
-        .await
-        .and_then(|entry| entry.channel_binding)
-        .and_then(|binding| {
-            serde_json::from_str::<antre_channels::ChannelReplyTarget>(&binding).ok()
-        })
-    else {
-        return;
-    };
-    let Some(outbox) = state.delivery_outbox.get() else {
-        debug!(
-            session = session_key,
-            "no delivery outbox; plan kept in the web UI only"
-        );
-        return;
-    };
-    outbox
-        .submit(antre_delivery::NewDelivery {
-            session_key: session_key.to_string(),
-            run_id: None,
-            kind: antre_delivery::DeliveryKind::Notice,
-            target,
-            body: antre_delivery::DeliveryBody::text(text),
-            reply_to: None,
-        })
-        .await;
-}
-
 /// `plan.get`.
 pub(crate) async fn rpc_get(params: &Value) -> Result<Value, String> {
     let key = params
@@ -332,7 +297,7 @@ impl AgentTool for UpdatePlanTool {
             .await
             .map_err(anyhow::Error::msg)?;
         if worth_sending(previous.as_ref(), &plan) {
-            send_to_channel(&self.state, &session_key, &plan.as_text()).await;
+            crate::session_channel::send_notice(&self.state, &session_key, &plan.as_text()).await;
         }
         #[cfg(feature = "metrics")]
         antre_metrics::counter!("antre_plan_updates_total").increment(1);

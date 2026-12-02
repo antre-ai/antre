@@ -17,8 +17,8 @@ use crate::{
     agent_loop::run_explicit_shell_command,
     channels::deliver_channel_error,
     message::{
-        apply_message_received_rewrite, to_user_content, user_audio_path_from_params,
-        user_documents_for_persistence, user_documents_from_params,
+        apply_message_received_rewrite, message_origin_from_params, to_user_content,
+        user_audio_path_from_params, user_documents_for_persistence, user_documents_from_params,
     },
     prompt::{
         apply_request_runtime_context, build_prompt_runtime_context, discover_skills_if_enabled,
@@ -40,7 +40,7 @@ use {
 
 use super::{
     queue_drain,
-    send_params::{SendParams, parse, turn_result},
+    send_params::{SendParams, parse, turn_result, user_message_event},
 };
 
 use {
@@ -282,6 +282,7 @@ impl LiveChatService {
                 seq: client_seq,
                 run_id: Some(run_id.clone()),
                 steered: false,
+                origin: None,
             };
 
             let history = match self.load_turn_history(&session_key, history_limits).await {
@@ -761,6 +762,7 @@ impl LiveChatService {
             })
             .map(|s| s.to_string());
         let user_audio = user_audio_path_from_params(&params, &session_key);
+        let origin = message_origin_from_params(&params);
         let user_msg = PersistedMessage::User {
             content: message_content,
             created_at: Some(now_ms()),
@@ -770,6 +772,7 @@ impl LiveChatService {
             seq: client_seq,
             run_id: Some(run_id.clone()),
             steered: false,
+            origin: origin.clone(),
         };
 
         // Discover enabled skills/plugins for prompt injection (gated on
@@ -963,28 +966,12 @@ impl LiveChatService {
             warn!("failed to persist user message: {e}");
         }
 
-        // Broadcast a user_message event so that other connected clients
-        // (e.g. the web UI when the message was sent via the GraphQL API)
-        // can display the message in real-time without a page reload.
-        // We intentionally omit messageIndex (same rationale as
-        // channel_user in dispatch.rs) and include `seq` so that the
-        // originating web client can suppress the echo it already
-        // rendered optimistically. The run ID also links the echo to the
-        // persisted user message when a client's history load overlaps a send.
+        // Lets other clients (e.g. the web UI when the message came through
+        // the GraphQL API) show the message live; see `user_message_event`.
         if !quota_resume {
-            broadcast(
-                &self.state,
-                "chat",
-                serde_json::json!({
-                    "state": "user_message",
-                    "text": text,
-                    "runId": run_id,
-                    "sessionKey": session_key,
-                    "seq": client_seq,
-                }),
-                BroadcastOpts::default(),
-            )
-            .await;
+            let event =
+                user_message_event(&text, &run_id, &session_key, client_seq, origin.as_ref());
+            broadcast(&self.state, "chat", event, BroadcastOpts::default()).await;
         }
 
         // Set preview from the first user message if not already set.

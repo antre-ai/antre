@@ -144,6 +144,7 @@ mod tests {
             seq: None,
             run_id: None,
             steered: false,
+            origin: None,
         }
         .to_value()
     }

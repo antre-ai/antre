@@ -191,6 +191,7 @@ fn context_from_history_includes_project_context() {
             seq: None,
             run_id: None,
             steered: false,
+            origin: None,
         }
         .to_value(),
     ];

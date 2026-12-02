@@ -573,6 +573,13 @@ export default {
 		noOutput: "暂无输出。",
 		loading: "加载中…",
 		skipped: "较早的输出已不再保留。",
+		card: {
+			ended: "后台命令已结束",
+			lastOutput: "最后输出",
+			noOutput: "没有输出。",
+			openPanel: "在任务中查看",
+			background: "后台运行",
+		},
 		status: {
 			running: "运行中",
 			exited: "已退出 {{code}}",

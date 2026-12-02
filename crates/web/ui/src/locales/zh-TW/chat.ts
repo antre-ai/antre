@@ -573,6 +573,13 @@ export default {
 		noOutput: "尚無輸出。",
 		loading: "載入中…",
 		skipped: "較早的輸出已不再保留。",
+		card: {
+			ended: "背景命令已結束",
+			lastOutput: "最後輸出",
+			noOutput: "沒有輸出。",
+			openPanel: "在任務中查看",
+			background: "背景執行",
+		},
 		status: {
 			running: "執行中",
 			exited: "已結束 {{code}}",

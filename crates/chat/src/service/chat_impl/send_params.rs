@@ -151,6 +151,29 @@ pub(super) fn turn_result(output: &AssistantTurnOutput) -> Value {
     })
 }
 
+/// The `user_message` chat event that echoes a sent message to other clients.
+///
+/// It has no `messageIndex` (same rationale as `channel_user` in dispatch.rs)
+/// and carries `seq` so the web client that sent the message can drop the echo
+/// of what it already rendered. The run id links the echo to the persisted
+/// message when a client's history load overlaps a send.
+pub(super) fn user_message_event(
+    text: &str,
+    run_id: &str,
+    session_key: &str,
+    client_seq: Option<u64>,
+    origin: Option<&antre_protocol::MessageOrigin>,
+) -> Value {
+    serde_json::json!({
+        "state": "user_message",
+        "text": text,
+        "runId": run_id,
+        "sessionKey": session_key,
+        "seq": client_seq,
+        "origin": origin,
+    })
+}
+
 #[cfg(test)]
 #[allow(clippy::unwrap_used, clippy::expect_used)]
 mod tests {
@@ -198,5 +221,25 @@ mod tests {
             };
             assert!(blocks.is_empty(), "{blocks:?}");
         }
+    }
+
+    #[test]
+    fn user_message_events_carry_the_origin() {
+        let origin: antre_protocol::MessageOrigin = serde_json::from_value(serde_json::json!({
+            "kind": "background_task",
+            "taskId": "sh-1",
+            "command": "make",
+            "status": "exited",
+            "exitCode": 0,
+            "durationMs": 10,
+        }))
+        .unwrap();
+        let event = user_message_event("hi", "run-1", "main", Some(3), Some(&origin));
+        assert_eq!(event["state"], "user_message");
+        assert_eq!(event["seq"], 3);
+        assert_eq!(event["origin"]["taskId"], "sh-1");
+        assert!(event.get("messageIndex").is_none());
+        let plain = user_message_event("hi", "run-1", "main", None, None);
+        assert!(plain["origin"].is_null());
     }
 }

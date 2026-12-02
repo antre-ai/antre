@@ -882,6 +882,7 @@ impl ExternalAgentChatService {
             seq,
             run_id: Some(run_id.clone()),
             steered: false,
+            origin: None,
         };
         self.session_store
             .append(&session_key, &user_msg.to_value())

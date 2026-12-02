@@ -49,6 +49,7 @@ pub(super) fn steered_user_message(note: &SteerNote, run_id: &str) -> PersistedM
         seq: note.seq,
         run_id: Some(run_id.to_string()),
         steered: true,
+        origin: None,
     }
 }
 
