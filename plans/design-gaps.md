@@ -22,13 +22,31 @@ et « Nouvelle session » ; une seule barre sur téléphone ; recherche dans
 Paramètres ; puces sandbox dans le composer ; doublons retirés (voir le
 tableau).
 
-**Reste à faire** : anneau de contexte, libellé « loading… » du sélecteur de
-modèle et dictée dans le composer ; état « Working · … » sur téléphone ;
-casse des titres et icônes `an-i` dans Paramètres ; ordre des groupes de
-Paramètres ; libellés anglais codés en dur ; file d'attente `an-queue` ;
-verbe traduit des cartes d'outils ; doublon « Filter sessions… » / palette,
-à trancher. Le bouton flottant `#sessionsToggle` est toujours masqué par le
-CSS : du code mort à supprimer, sans effet visible.
+**Fait sur `claude/design-gaps-2`** (un commit par point, specs Playwright) :
+- composer : jauge de contexte en anneau `an-meter` avec le nombre de jetons,
+  pièce jointe et dictée en tête de barre ; le sélecteur de modèle affiche
+  « Chargement des modèles… » puis « Aucun modèle » au lieu de « loading… »
+  sans fin (la liste venue de `/api/bootstrap` ne rafraîchissait pas le
+  libellé) ; sans fournisseur de voix, la dictée ouvre Paramètres › Voix ;
+- chronomètre « En cours · 1m 12s » : dans la barre du composer sur bureau,
+  sous le titre sur téléphone. Il part quand le client voit la réponse
+  commencer (le serveur n'envoie pas l'heure de début) ;
+- Paramètres : casse de phrase, icônes `an-i`, ordre des groupes de la
+  maquette (Intégrations commence par LLMs, groupe Système), libellés de
+  navigation traduits ;
+- cartes d'outils : un libellé d'action stable (Exécuter, Lire, Modifier…)
+  au lieu d'un participe passé qui changeait avec l'état ;
+- file d'attente `an-queue` au-dessus du composer ;
+- recherche de sessions : seulement dans la palette (bouton Rechercher de la
+  sidebar ou ⌘K) ; un résultat ouvre la session sur le message trouvé ;
+- carte d'accueil, titres des fenêtres de contexte, recherche de modèle et
+  nœud « Local » traduits ;
+- bouton flottant `#sessionsToggle` supprimé.
+
+**Reste à faire** : anneau de contexte dans la barre du téléphone (la
+maquette le met dans l'en-tête, l'app le garde dans le composer) ; libellés
+anglais hors de l'écran de discussion (pages de Paramètres, onboarding) ;
+casse de phrase des étapes de l'onboarding.
 
 **Confié ailleurs** : réorganisation de la sidebar (groupes, onglet Cron,
 lignes de session), onglet des changements non commités, page LLMs.
