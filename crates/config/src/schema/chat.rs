@@ -249,6 +249,13 @@ pub struct CompactionConfig {
     #[serde(default = "default_compaction_threshold")]
     pub threshold_percent: f32,
 
+    /// Context size, in tokens, at which automatic compaction fires even
+    /// when the model's window is larger, so 1M-token models do not run to
+    /// 1M by default. The lower of this and `threshold_percent` of the
+    /// window wins. `0` removes the ceiling. Default: `400000`.
+    #[serde(default = "default_compaction_max_context_tokens")]
+    pub max_context_tokens: u64,
+
     /// Number of head messages preserved verbatim by recency-preserving and
     /// structured modes (system prompt + first exchange). Default: `3`.
     #[serde(default = "default_compaction_protect_head")]
@@ -313,6 +320,10 @@ fn default_compaction_threshold() -> f32 {
     0.95
 }
 
+fn default_compaction_max_context_tokens() -> u64 {
+    400_000
+}
+
 fn default_compaction_protect_head() -> u32 {
     3
 }
@@ -337,11 +348,24 @@ fn default_compaction_show_settings_hint() -> bool {
     true
 }
 
+impl CompactionConfig {
+    /// `context_window` capped at `max_context_tokens` (`0` = no cap): the
+    /// window compaction sizes its trigger and its kept tail against.
+    #[must_use]
+    pub fn capped_window(&self, context_window: u64) -> u64 {
+        match self.max_context_tokens {
+            0 => context_window,
+            ceiling => context_window.min(ceiling),
+        }
+    }
+}
+
 impl Default for CompactionConfig {
     fn default() -> Self {
         Self {
             mode: CompactionMode::default(),
             threshold_percent: default_compaction_threshold(),
+            max_context_tokens: default_compaction_max_context_tokens(),
             protect_head: default_compaction_protect_head(),
             protect_tail_min: default_compaction_protect_tail_min(),
             tail_budget_ratio: default_compaction_tail_ratio(),
@@ -410,4 +434,30 @@ pub struct AuxiliaryModelsConfig {
     pub title_generation: Option<String>,
     /// Model for vision/image analysis tasks.
     pub vision: Option<String>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn compaction_ceiling_defaults_to_400k_and_caps_the_window() {
+        let config = CompactionConfig::default();
+        assert_eq!(config.max_context_tokens, 400_000);
+        assert_eq!(config.capped_window(1_000_000), 400_000);
+        assert_eq!(config.capped_window(200_000), 200_000);
+        let uncapped = CompactionConfig {
+            max_context_tokens: 0,
+            ..CompactionConfig::default()
+        };
+        assert_eq!(uncapped.capped_window(1_000_000), 1_000_000);
+    }
+
+    #[test]
+    fn compaction_ceiling_parses_from_toml() {
+        let config: CompactionConfig =
+            toml::from_str("max_context_tokens = 250000").unwrap_or_default();
+        assert_eq!(config.max_context_tokens, 250_000);
+        assert_eq!(config.threshold_percent, 0.95);
+    }
 }

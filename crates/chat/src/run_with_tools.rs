@@ -1056,6 +1056,12 @@ pub(crate) async fn run_with_tools(
     let steer_task = steering::spawn_steer_forwarder(state, session_key, &steer_inbox);
 
     let provider_ref = provider.clone();
+    // Only runs with a session to compact stop at the ceiling; the retry below compacts it.
+    let context_ceiling = session_store
+        .is_some()
+        .then_some(persona.config.chat.compaction.max_context_tokens)
+        .filter(|ceiling| *ceiling > 0)
+        .map(|ceiling| u32::try_from(ceiling).unwrap_or(u32::MAX));
     let first_agent_future = run_agent_loop_streaming_with_limits(
         provider,
         &filtered_registry,
@@ -1069,6 +1075,7 @@ pub(crate) async fn run_with_tools(
         Some(steer_inbox.clone()),
         AgentLoopLimits {
             max_iterations: Some(runtime_limits.max_iterations),
+            context_ceiling,
         },
     );
     let first_result =
@@ -1077,9 +1084,7 @@ pub(crate) async fn run_with_tools(
 
     // On context-window overflow, compact the session and retry once.
     let result = match first_result {
-        Err(AgentRunError::ContextWindowExceeded(ref msg))
-            if private_context && session_store.is_some() =>
-        {
+        Err(AgentRunError::ContextWindowExceeded(ref msg)) if session_store.is_some() => {
             let store = session_store?;
             info!(
                 run_id,
@@ -1179,6 +1184,7 @@ pub(crate) async fn run_with_tools(
                         Some(steer_inbox.clone()),
                         AgentLoopLimits {
                             max_iterations: Some(runtime_limits.max_iterations),
+                            context_ceiling,
                         },
                     );
                     await_with_agent_timeout(

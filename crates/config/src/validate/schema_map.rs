@@ -452,6 +452,7 @@ pub(super) fn build_schema_map() -> KnownKeys {
                     Struct(HashMap::from([
                         ("mode", Leaf),
                         ("threshold_percent", Leaf),
+                        ("max_context_tokens", Leaf),
                         ("protect_head", Leaf),
                         ("protect_tail_min", Leaf),
                         ("tail_budget_ratio", Leaf),

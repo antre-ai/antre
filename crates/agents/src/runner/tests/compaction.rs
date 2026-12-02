@@ -185,3 +185,64 @@ fn enforce_budget_noop_when_context_window_zero() {
     let result = enforce_tool_result_context_budget(&mut messages, &[], 0, 75, 90);
     assert!(result.is_ok());
 }
+
+fn budget(
+    context_window: u32,
+    ceiling: Option<u32>,
+    reported_prompt_tokens: usize,
+) -> PromptBudget {
+    PromptBudget {
+        context_window,
+        ceiling,
+        compaction_ratio: 75,
+        overflow_ratio: 90,
+        reported_prompt_tokens,
+    }
+}
+
+#[test]
+fn ceiling_stops_the_loop_below_a_large_window() {
+    // ~1K tokens of user text that tool-result pruning cannot shrink: fine in a
+    // 1M window, over a 500-token ceiling.
+    let messages = || {
+        vec![
+            ChatMessage::user("a".repeat(4_000)),
+            ChatMessage::tool("id1", "ok"),
+        ]
+    };
+    assert!(enforce_prompt_budget(&mut messages(), &[], &budget(1_000_000, None, 0)).is_ok());
+    let result = enforce_prompt_budget(&mut messages(), &[], &budget(1_000_000, Some(500), 0));
+    assert!(matches!(
+        result,
+        Err(AgentRunError::ContextWindowExceeded(_))
+    ));
+}
+
+#[test]
+fn reported_prompt_size_overrides_a_low_character_estimate() {
+    // The text is tiny but the provider said the last request held 950K tokens
+    // (cache included), over 90 % of a 1M window.
+    let mut messages = vec![
+        ChatMessage::tool("id1", "small result"),
+        ChatMessage::user("next"),
+    ];
+    let result = enforce_prompt_budget(&mut messages, &[], &budget(1_000_000, None, 950_000));
+    assert!(matches!(
+        result,
+        Err(AgentRunError::ContextWindowExceeded(_))
+    ));
+
+    let mut messages = vec![ChatMessage::tool("id1", "small result")];
+    assert!(enforce_prompt_budget(&mut messages, &[], &budget(1_000_000, None, 100_000)).is_ok());
+}
+
+#[test]
+fn reported_prompt_tokens_count_cache_and_reply() {
+    let usage = crate::model::Usage {
+        input_tokens: 3_000,
+        output_tokens: 2_000,
+        cache_read_tokens: 1_090_000,
+        cache_write_tokens: 5_000,
+    };
+    assert_eq!(reported_prompt_tokens(&usage), 1_100_000);
+}

@@ -929,125 +929,26 @@ impl LiveChatService {
             .get("_accept_language")
             .and_then(|v| v.as_str())
             .map(String::from);
-        // Auto-compact when the next request is likely to exceed
-        // `chat.compaction.threshold_percent` of the model context window.
-        // The value is clamped to the 0.1–0.95 range in case config
-        // validation missed a typo; the default (0.95) is loaded via
-        // the session persona and matches the pre-PR-#653 hardcoded trigger.
-        let compaction_cfg = &persona.config.chat.compaction;
-        // The budget comes from the *current* model's catalog limits, and the
-        // estimate also counts the stored history, so switching to a model
-        // with a smaller window compacts before the request instead of
-        // failing with `context_window_exceeded`.
-        let context_limits = provider.context_limits();
-        let context_window = provider.context_window() as u64;
-        let input_budget = usable_input_budget(context_window, context_limits.max_output);
-        let token_usage = session_token_usage_from_messages(&history);
-        let estimated_next_input = token_usage
-            .current_request_input_tokens
-            .max(estimate_history_tokens(&history))
-            .saturating_add(estimate_text_tokens(&text));
-        let compact_threshold =
-            compute_auto_compact_threshold(input_budget, compaction_cfg.threshold_percent);
-
-        if private_context && !ephemeral && estimated_next_input >= compact_threshold {
-            let pre_compact_msg_count = history.len();
-            let pre_compact_total = token_usage
-                .current_request_input_tokens
-                .saturating_add(token_usage.current_request_output_tokens);
-
-            info!(
-                session = %session_key,
-                estimated_next_input,
-                context_window,
-                input_budget,
-                threshold_percent = compaction_cfg.threshold_percent,
-                compact_threshold,
-                "auto-compact triggered (estimated next request over chat.compaction.threshold_percent)"
-            );
-            broadcast(
-                &self.state,
-                "chat",
-                serde_json::json!({
-                    "sessionKey": session_key,
-                    "state": "auto_compact",
-                    "phase": "start",
-                    "messageCount": pre_compact_msg_count,
-                    "totalTokens": pre_compact_total,
-                    "inputTokens": token_usage.current_request_input_tokens,
-                    "outputTokens": token_usage.current_request_output_tokens,
-                    "estimatedNextInputTokens": estimated_next_input,
-                    "sessionInputTokens": token_usage.session_input_tokens,
-                    "sessionOutputTokens": token_usage.session_output_tokens,
-                    "contextWindow": context_window,
-                    "contextWindowKnown": context_limits.window.is_some(),
-                    "inputBudget": input_budget,
-                }),
-                BroadcastOpts::default(),
-            )
-            .await;
-
-            let compact_params = serde_json::json!({ "_session_key": &session_key });
-            match self.compact(compact_params).await {
-                Ok(_) => {
-                    // Reload history after compaction.
-                    history = match self.load_turn_history(&session_key, history_limits).await {
-                        Ok(history) => history,
-                        Err(error) => {
-                            self.finish_unstarted_turn(
-                                &run_id,
-                                &session_key,
-                                permit,
-                                queued_replay,
-                            )
-                            .await;
-                            return Err(error);
-                        },
-                    };
-                    // This `auto_compact done` event is a lifecycle
-                    // signal for subscribers that pre-emptive
-                    // auto-compact finished. The mode/token metadata
-                    // lives on the `chat.compact done` event that
-                    // `self.compact()` broadcasts from the inside —
-                    // the `compactBroadcastPath: "inner"` marker below
-                    // lets hook / webhook consumers detect that and
-                    // subscribe to that event instead. The parallel
-                    // `run_with_tools` context-overflow path emits a
-                    // self-contained `auto_compact done` (with
-                    // `compactBroadcastPath: "wrapper"`) that carries
-                    // the metadata directly.
-                    broadcast(
-                        &self.state,
-                        "chat",
-                        serde_json::json!({
-                            "sessionKey": session_key,
-                            "state": "auto_compact",
-                            "phase": "done",
-                            "messageCount": pre_compact_msg_count,
-                            "totalTokens": pre_compact_total,
-                            "contextWindow": context_window,
-                            "compactBroadcastPath": "inner",
-                        }),
-                        BroadcastOpts::default(),
-                    )
-                    .await;
+        if !ephemeral
+            && self
+                .auto_compact_before_send(
+                    &session_key,
+                    &*provider,
+                    &history,
+                    &text,
+                    &persona.config.chat.compaction,
+                    private_context,
+                )
+                .await
+        {
+            history = match self.load_turn_history(&session_key, history_limits).await {
+                Ok(history) => history,
+                Err(error) => {
+                    self.finish_unstarted_turn(&run_id, &session_key, permit, queued_replay)
+                        .await;
+                    return Err(error);
                 },
-                Err(e) => {
-                    warn!(session = %session_key, error = %e, "auto-compact failed, proceeding with full history");
-                    broadcast(
-                        &self.state,
-                        "chat",
-                        serde_json::json!({
-                            "sessionKey": session_key,
-                            "state": "auto_compact",
-                            "phase": "error",
-                            "error": e.to_string(),
-                        }),
-                        BroadcastOpts::default(),
-                    )
-                    .await;
-                },
-            }
+            };
         }
 
         // Persist the user message now that we know it won't be queued.

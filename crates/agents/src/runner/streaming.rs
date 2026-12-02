@@ -257,13 +257,13 @@ pub async fn run_agent_loop_streaming_with_limits(
         } else {
             0 // skip compaction but still check for overflow
         };
-        super::enforce_tool_result_context_budget(
-            &mut messages,
-            &schemas_for_api,
-            provider.context_window(),
-            effective_ratio,
+        super::enforce_prompt_budget(&mut messages, &schemas_for_api, &super::PromptBudget {
+            context_window: provider.context_window(),
+            ceiling: limits.context_ceiling,
+            compaction_ratio: effective_ratio,
             overflow_ratio,
-        )?;
+            reported_prompt_tokens: super::reported_prompt_tokens(&usage_accumulator.request()),
+        })?;
 
         if let Some(cb) = on_event {
             cb(RunnerEvent::Iteration(iterations));

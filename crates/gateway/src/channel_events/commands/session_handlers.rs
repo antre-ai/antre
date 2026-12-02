@@ -264,7 +264,8 @@ pub(in crate::channel_events) async fn handle_compact(
     session_key: &str,
 ) -> ChannelResult<String> {
     let chat = state.chat();
-    let params = serde_json::json!({ "_session_key": session_key });
+    // Channel rooms may be shared: their content never goes to owner memory.
+    let params = serde_json::json!({ "_session_key": session_key, "_private_context": false });
     chat.compact(params)
         .await
         .map_err(ChannelError::unavailable)?;

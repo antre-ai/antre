@@ -73,6 +73,9 @@ pub struct AgentRunResult {
 #[derive(Debug, Clone, Copy, Default)]
 pub struct AgentLoopLimits {
     pub max_iterations: Option<usize>,
+    /// Prompt size at which the loop returns `ContextWindowExceeded` so the
+    /// caller can compact the session, even below the model's window.
+    pub context_ceiling: Option<u32>,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -621,6 +624,7 @@ pub(crate) fn compact_tool_results_oldest_first_in_place(
     reduced
 }
 
+#[cfg(test)]
 pub(crate) fn enforce_tool_result_context_budget(
     messages: &mut [ChatMessage],
     tool_schemas: &[serde_json::Value],
@@ -628,15 +632,63 @@ pub(crate) fn enforce_tool_result_context_budget(
     compaction_ratio: usize,
     overflow_ratio: usize,
 ) -> Result<(), AgentRunError> {
-    let context_window = context_window as usize;
-    if context_window == 0 || !has_tool_result_messages(messages) {
+    enforce_prompt_budget(messages, tool_schemas, &PromptBudget {
+        context_window,
+        ceiling: None,
+        compaction_ratio,
+        overflow_ratio,
+        reported_prompt_tokens: 0,
+    })
+}
+
+/// Limits the next request of an agent loop must fit in.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct PromptBudget {
+    pub context_window: u32,
+    /// Absolute size at which the loop stops and lets the caller compact,
+    /// whatever the window (`chat.compaction.max_context_tokens`).
+    pub ceiling: Option<u32>,
+    /// Percent of the window at which old tool results are pruned; `0` disables pruning.
+    pub compaction_ratio: usize,
+    /// Percent of the window at which the loop fails with `ContextWindowExceeded`.
+    pub overflow_ratio: usize,
+    /// Prompt size the provider reported for the previous request (input,
+    /// cache and reply); a floor under the character-based estimate.
+    pub reported_prompt_tokens: usize,
+}
+
+impl PromptBudget {
+    /// `(compaction, overflow)` token budgets. A ceiling caps the overflow
+    /// budget and scales the pruning budget down with it.
+    fn budgets(&self) -> (usize, usize) {
+        let window = self.context_window as usize;
+        let mut compaction = window.saturating_mul(self.compaction_ratio) / 100;
+        let mut overflow = window.saturating_mul(self.overflow_ratio) / 100;
+        if let Some(ceiling) = self.ceiling.map(|ceiling| ceiling as usize)
+            && ceiling < overflow
+        {
+            compaction = compaction
+                .min(ceiling.saturating_mul(self.compaction_ratio) / self.overflow_ratio.max(1));
+            overflow = ceiling;
+        }
+        (compaction, overflow)
+    }
+}
+
+pub(crate) fn enforce_prompt_budget(
+    messages: &mut [ChatMessage],
+    tool_schemas: &[serde_json::Value],
+    budget: &PromptBudget,
+) -> Result<(), AgentRunError> {
+    if budget.context_window == 0 || !has_tool_result_messages(messages) {
         return Ok(());
     }
+    let (compaction_budget, overflow_budget) = budget.budgets();
+    let current_tokens =
+        estimate_prompt_tokens(messages, tool_schemas).max(budget.reported_prompt_tokens);
 
     // Allow disabling per-iteration compaction entirely via config (ratio = 0).
-    if compaction_ratio == 0 {
-        let overflow_budget = context_window.saturating_mul(overflow_ratio) / 100;
-        let current_tokens = estimate_prompt_tokens(messages, tool_schemas);
+    if budget.compaction_ratio == 0 {
         if current_tokens > overflow_budget {
             return Err(AgentRunError::ContextWindowExceeded(format!(
                 "preemptive context overflow: estimated prompt size {current_tokens} tokens \
@@ -645,13 +697,11 @@ pub(crate) fn enforce_tool_result_context_budget(
         }
         return Ok(());
     }
-    let compaction_budget = context_window.saturating_mul(compaction_ratio) / 100;
-    let overflow_budget = context_window.saturating_mul(overflow_ratio) / 100;
-    let current_tokens = estimate_prompt_tokens(messages, tool_schemas);
 
+    let mut reduced = 0;
     if current_tokens > compaction_budget {
         let needed = current_tokens.saturating_sub(compaction_budget);
-        let reduced = compact_tool_results_oldest_first_in_place(messages, needed);
+        reduced = compact_tool_results_oldest_first_in_place(messages, needed);
         tracing::debug!(
             current_tokens,
             compaction_budget,
@@ -662,7 +712,8 @@ pub(crate) fn enforce_tool_result_context_budget(
         );
     }
 
-    let post_compaction_tokens = estimate_prompt_tokens(messages, tool_schemas);
+    let post_compaction_tokens = estimate_prompt_tokens(messages, tool_schemas)
+        .max(budget.reported_prompt_tokens.saturating_sub(reduced));
     if post_compaction_tokens > overflow_budget {
         return Err(AgentRunError::ContextWindowExceeded(format!(
             "preemptive context overflow: estimated prompt size {post_compaction_tokens} tokens exceeds {overflow_budget} token budget after tool-result compaction"
@@ -670,6 +721,20 @@ pub(crate) fn enforce_tool_result_context_budget(
     }
 
     Ok(())
+}
+
+/// Prompt size a provider reported for a request: input, cache reads and
+/// writes, plus the reply that the next request carries.
+pub(crate) fn reported_prompt_tokens(usage: &Usage) -> usize {
+    [
+        usage.input_tokens,
+        usage.cache_read_tokens,
+        usage.cache_write_tokens,
+        usage.output_tokens,
+    ]
+    .iter()
+    .map(|tokens| *tokens as usize)
+    .sum()
 }
 
 pub(crate) fn channel_binding_from_tool_context(

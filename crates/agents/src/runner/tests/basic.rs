@@ -212,6 +212,7 @@ async fn test_non_streaming_runner_uses_max_iteration_override() {
         None,
         AgentLoopLimits {
             max_iterations: Some(1),
+            context_ceiling: None,
         },
     )
     .await;

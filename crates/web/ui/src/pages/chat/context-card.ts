@@ -59,6 +59,8 @@ export interface TokenUsageData {
 	estimatedNextInputTokens?: number;
 	contextWindow?: number;
 	contextWindowKnown?: boolean;
+	compactThreshold?: number;
+	compactCeiling?: number | null;
 }
 
 export interface WorkspaceFile {
@@ -278,6 +280,16 @@ export function renderContextSandboxSection(card: HTMLElement, data: ContextData
 	card.appendChild(sec);
 }
 
+function compactAtLabel(tu: TokenUsageData): string {
+	const threshold = tu.compactThreshold || 0;
+	if (tu.compactCeiling && threshold >= tu.compactCeiling) {
+		return t("chat:context.compactAtCeiling", { threshold: formatTokens(threshold) });
+	}
+	const window = tu.contextWindow || 0;
+	const percent = window > 0 ? Math.round((threshold / window) * 100) : 0;
+	return t("chat:context.compactAtWindow", { threshold: formatTokens(threshold), percent });
+}
+
 export function renderContextTokensSection(card: HTMLElement, data: ContextData): void {
 	const tu = data.tokenUsage ?? {};
 	const sessionInput = tu.inputTokens || 0;
@@ -310,6 +322,7 @@ export function renderContextTokensSection(card: HTMLElement, data: ContextData)
 		const pct = Math.max(0, 100 - Math.round((estimatedNextInput / contextWindow) * 100));
 		sec.appendChild(ctxRow("Context left", `${pct}% of ${formatTokens(contextWindow)}`, true));
 	}
+	if (tu.compactThreshold) sec.appendChild(ctxRow(t("chat:context.compactAt"), compactAtLabel(tu), true));
 	card.appendChild(sec);
 }
 

@@ -1,4 +1,5 @@
 mod agent_loop;
+mod auto_compact;
 pub(crate) mod channel_acks;
 mod channel_compaction;
 pub mod channel_delivery;

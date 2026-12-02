@@ -126,6 +126,7 @@ async fn assert_round_trip(
         None,
         AgentLoopLimits {
             max_iterations: Some(2),
+            context_ceiling: None,
         },
     )
     .await

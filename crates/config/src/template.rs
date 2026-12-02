@@ -476,6 +476,7 @@ loopback_http = true                # Plain HTTP on loopback binds: http://local
 # [chat.compaction]
 # mode = "deterministic"              # "deterministic" | "recency_preserving" | "structured" | "llm_replace"
 # threshold_percent = 0.95            # Auto-compaction threshold (fraction of context window)
+# max_context_tokens = 400000         # Also compact at this many tokens, whatever the window (0 = no ceiling)
 # protect_head = 3                    # Leading messages kept verbatim
 # protect_tail_min = 20               # Floor for tail messages kept verbatim
 # tail_budget_ratio = 0.20            # Tail size as fraction of threshold × context window

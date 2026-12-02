@@ -1,0 +1,208 @@
+//! When to compact a session automatically, from the model's real window,
+//! the provider-reported context size and `chat.compaction`.
+
+use {antre_config::CompactionConfig, serde_json::Value};
+
+use crate::types::{SessionTokenUsage, estimate_text_tokens};
+
+/// The numbers behind one auto-compaction decision; also shown by `/context`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct CompactionTrigger {
+    /// The model's context window (catalog, probe or unknown default).
+    pub context_window: u64,
+    /// Input the window leaves once the reply and a safety margin are reserved.
+    pub input_budget: u64,
+    /// `chat.compaction.max_context_tokens`, when set.
+    pub ceiling: Option<u64>,
+    /// Estimated size of the next request at or above which compaction fires.
+    pub threshold: u64,
+}
+
+impl CompactionTrigger {
+    #[must_use]
+    pub(crate) fn new(
+        context_window: u64,
+        max_output: Option<u32>,
+        config: &CompactionConfig,
+    ) -> Self {
+        let input_budget = usable_input_budget(context_window, max_output);
+        let by_window = compute_auto_compact_threshold(input_budget, config.threshold_percent);
+        let ceiling = (config.max_context_tokens > 0).then_some(config.max_context_tokens);
+        Self {
+            context_window,
+            input_budget,
+            ceiling,
+            threshold: ceiling.map_or(by_window, |ceiling| by_window.min(ceiling)),
+        }
+    }
+
+    #[must_use]
+    pub(crate) fn should_compact(&self, estimated_next_input: u64) -> bool {
+        estimated_next_input >= self.threshold
+    }
+}
+
+/// Tokens the last request held, as the provider reported them: fresh input,
+/// cache reads, cache writes, plus the reply, which joins the next request.
+///
+/// `Usage::input_tokens` excludes cached tokens, so fresh input alone is a
+/// few thousand tokens on a cached 1M-token conversation.
+#[must_use]
+pub(crate) fn last_request_context_tokens(usage: &SessionTokenUsage) -> u64 {
+    usage
+        .current_request_input_tokens
+        .saturating_add(usage.current_request_cache_read_tokens)
+        .saturating_add(usage.current_request_cache_write_tokens)
+        .saturating_add(usage.current_request_output_tokens)
+}
+
+/// Estimated size of the next request: the larger of what the provider last
+/// reported and an estimate of the stored history (which is what counts right
+/// after switching to a model with a smaller window), plus the new message.
+#[must_use]
+pub(crate) fn estimate_next_input(usage: &SessionTokenUsage, history: &[Value], text: &str) -> u64 {
+    last_request_context_tokens(usage)
+        .max(estimate_history_tokens(history))
+        .saturating_add(estimate_text_tokens(text))
+}
+
+/// Estimated tokens of a stored history: text content, multimodal and tool
+/// result content, tool-call arguments and reasoning.
+#[must_use]
+pub(crate) fn estimate_history_tokens(history: &[Value]) -> u64 {
+    history.iter().map(estimate_message_tokens).sum()
+}
+
+fn estimate_message_tokens(message: &Value) -> u64 {
+    let content = match message.get("content") {
+        Some(Value::String(text)) => estimate_text_tokens(text),
+        Some(Value::Null) | None => 0,
+        Some(other) => estimate_text_tokens(&other.to_string()),
+    };
+    let tool_calls = message
+        .get("tool_calls")
+        .filter(|calls| !calls.is_null())
+        .map_or(0, |calls| estimate_text_tokens(&calls.to_string()));
+    let reasoning = message
+        .get("reasoning")
+        .and_then(Value::as_str)
+        .map_or(0, estimate_text_tokens);
+    content + tool_calls + reasoning
+}
+
+/// Input tokens a request may use: the window minus room for the reply
+/// (the model's max output, capped at a quarter of the window) and a 2 %
+/// safety margin for tokenizer drift. Unknown max output reserves an eighth.
+#[must_use]
+pub(crate) fn usable_input_budget(context_window_tokens: u64, max_output: Option<u32>) -> u64 {
+    let reply = max_output
+        .map_or(context_window_tokens / 8, u64::from)
+        .min(context_window_tokens / 4);
+    let margin = context_window_tokens / 50;
+    context_window_tokens
+        .saturating_sub(reply)
+        .saturating_sub(margin)
+        .max(1)
+}
+
+/// `threshold_percent` of `input_budget`, clamped to `[0.1, 0.95]` so a
+/// typo'd config can neither disable auto-compaction nor fire it on every
+/// message, and floored at `1`.
+#[must_use]
+pub(crate) fn compute_auto_compact_threshold(input_budget: u64, threshold_percent: f32) -> u64 {
+    let fraction = f64::from(threshold_percent.clamp(0.1, 0.95));
+    ((input_budget as f64) * fraction).round().max(1.0) as u64
+}
+
+#[cfg(test)]
+mod tests {
+    use {super::*, serde_json::json};
+
+    fn config(max_context_tokens: u64) -> CompactionConfig {
+        CompactionConfig {
+            max_context_tokens,
+            ..CompactionConfig::default()
+        }
+    }
+
+    #[test]
+    fn usable_input_budget_reserves_reply_and_margin() {
+        // 200K window, 64K max output capped at a quarter (50K), 2 % margin.
+        assert_eq!(usable_input_budget(200_000, Some(64_000)), 146_000);
+        assert_eq!(usable_input_budget(1_000_000, Some(128_000)), 852_000);
+        // Unknown max output reserves an eighth.
+        assert_eq!(usable_input_budget(128_000, None), 109_440);
+        assert_eq!(usable_input_budget(0, None), 1);
+    }
+
+    #[test]
+    fn a_1m_window_compacts_at_the_ceiling_not_near_1m() {
+        let trigger = CompactionTrigger::new(1_000_000, Some(128_000), &config(400_000));
+        assert_eq!(trigger.ceiling, Some(400_000));
+        assert_eq!(trigger.threshold, 400_000);
+        assert!(!trigger.should_compact(399_999));
+        assert!(trigger.should_compact(400_000));
+
+        let uncapped = CompactionTrigger::new(1_000_000, Some(128_000), &config(0));
+        assert_eq!(uncapped.ceiling, None);
+        assert_eq!(uncapped.threshold, 809_400);
+    }
+
+    #[test]
+    fn small_windows_compact_at_their_percentage_below_the_ceiling() {
+        let trigger = CompactionTrigger::new(200_000, Some(64_000), &config(400_000));
+        assert_eq!(trigger.threshold, 138_700);
+    }
+
+    #[test]
+    fn cached_tokens_count_toward_the_context() {
+        // A cached 1.1M-token conversation reports a few thousand fresh tokens.
+        let usage = SessionTokenUsage {
+            current_request_input_tokens: 3_000,
+            current_request_cache_read_tokens: 1_090_000,
+            current_request_cache_write_tokens: 5_000,
+            current_request_output_tokens: 2_000,
+            ..SessionTokenUsage::default()
+        };
+        assert_eq!(last_request_context_tokens(&usage), 1_100_000);
+        let next = estimate_next_input(&usage, &[], "hello there");
+        assert_eq!(next, 1_100_003);
+        let trigger = CompactionTrigger::new(1_000_000, Some(128_000), &config(400_000));
+        assert!(trigger.should_compact(next));
+    }
+
+    #[test]
+    fn history_estimate_counts_tool_results_blocks_and_arguments() {
+        let big = "x".repeat(4_000);
+        let history = vec![
+            json!({"role": "user", "content": [{"type": "text", "text": big}]}),
+            json!({"role": "assistant", "content": "", "tool_calls": [
+                {"id": "c1", "type": "function", "function": {"name": "write", "arguments": big}}
+            ]}),
+            json!({"role": "tool", "tool_call_id": "c1", "content": big}),
+            json!({"role": "assistant", "content": null, "reasoning": big}),
+        ];
+        let tokens = estimate_history_tokens(&history);
+        assert!(tokens >= 4_000, "estimated {tokens}");
+    }
+
+    #[test]
+    fn smaller_model_lowers_the_trigger_below_the_stored_history() {
+        let history: Vec<Value> = (0..40)
+            .map(|_| json!({"role": "user", "content": "x".repeat(4_000)}))
+            .collect();
+        let history_tokens = estimate_history_tokens(&history);
+        assert_eq!(history_tokens, 40_000);
+        let usage = SessionTokenUsage::default();
+        let next = estimate_next_input(&usage, &history, "");
+        assert!(!CompactionTrigger::new(1_000_000, None, &config(400_000)).should_compact(next));
+        assert!(CompactionTrigger::new(32_768, None, &config(400_000)).should_compact(next));
+    }
+
+    #[test]
+    fn threshold_percent_is_clamped() {
+        assert_eq!(compute_auto_compact_threshold(100_000, 2.0), 95_000);
+        assert_eq!(compute_auto_compact_threshold(100_000, 0.0), 10_000);
+        assert_eq!(compute_auto_compact_threshold(0, 0.5), 1);
+    }
+}

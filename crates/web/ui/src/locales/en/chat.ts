@@ -129,6 +129,11 @@ export default {
 	context: {
 		windowTitle: "Context window",
 		windowUsed: "{{used}} of {{window}} tokens used ({{percent}}%)",
+		compacting: "Compacting conversation (context limit reached)…",
+		compactFailed: "Auto-compact failed: {{error}}",
+		compactAt: "Auto-compact at",
+		compactAtCeiling: "{{threshold}} (chat.compaction.max_context_tokens)",
+		compactAtWindow: "{{threshold}} ({{percent}}% of the usable window)",
 		windowUnknown: "{{used}} tokens used; the model's window size is unknown",
 		legend: "Context window usage by category",
 		estimated: "Message share is estimated from text size until the provider reports a request.",

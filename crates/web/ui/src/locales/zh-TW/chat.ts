@@ -93,6 +93,11 @@ export default {
 	context: {
 		windowTitle: "上下文視窗",
 		windowUsed: "已使用 {{used}} / {{window}} 個 token（{{percent}}%）",
+		compacting: "正在壓縮對話（已達到上下文上限）…",
+		compactFailed: "自動壓縮失敗：{{error}}",
+		compactAt: "自動壓縮門檻",
+		compactAtCeiling: "{{threshold}}（chat.compaction.max_context_tokens）",
+		compactAtWindow: "{{threshold}}（可用視窗的 {{percent}}%）",
 		windowUnknown: "已使用 {{used}} 個 token；模型視窗大小未知",
 		legend: "依類別的上下文視窗佔用",
 		estimated: "在供應商回報請求之前，訊息佔比依文字大小估算。",

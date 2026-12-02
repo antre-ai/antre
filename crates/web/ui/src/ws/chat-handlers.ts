@@ -425,7 +425,7 @@ function resetTokensAfterCompaction(): void {
 function handleChatAutoCompact(p: ChatPayload, isActive: boolean, isChatPage: boolean): void {
 	if (!(isActive && isChatPage)) return;
 	if (p.phase === "start") {
-		const statusId = addNotice("system", "Compacting conversation (context limit reached)\u2026");
+		const statusId = addNotice("system", t("chat:context.compacting"));
 		compactingStatusIds.set(p.sessionKey || "__active__", statusId);
 	} else if (p.phase === "done") {
 		// Always drop the status message -- even when the card was
@@ -437,7 +437,8 @@ function handleChatAutoCompact(p: ChatPayload, isActive: boolean, isChatPage: bo
 		resetTokensAfterCompaction();
 	} else if (p.phase === "error") {
 		removeCompactingStatus(p as CompactPayload);
-		chatAddMsg("error", `Auto-compact failed: ${p.error?.message || p.error?.detail || "unknown error"}`);
+		const error = typeof p.error === "string" ? p.error : p.error?.message || p.error?.detail || "unknown error";
+		chatAddMsg("error", t("chat:context.compactFailed", { error }));
 	}
 }
 

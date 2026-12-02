@@ -163,6 +163,7 @@ All compaction settings live under `[chat.compaction]` in `antre.toml`:
 [chat.compaction]
 mode = "deterministic"              # "deterministic" | "recency_preserving" | "structured" | "llm_replace"
 threshold_percent = 0.95            # Auto-compact trigger AND tail-budget multiplier. See below.
+max_context_tokens = 400000         # Also compact at this many tokens, whatever the window (0 = no ceiling).
 protect_head = 3                    # Head messages kept verbatim (recency/structured).
 protect_tail_min = 20               # Minimum tail messages kept verbatim (recency/structured).
 tail_budget_ratio = 0.20            # Tail size as fraction of threshold_percent × context_window.
@@ -220,6 +221,38 @@ tight context window.
   blowing through the window on a single large tool result. The config
   validator clamps the effective value to `0.95` as an upper bound so
   auto-compact can't be accidentally disabled.
+
+### Context ceiling
+
+`max_context_tokens` (default `400000`) is an absolute trigger on top of
+`threshold_percent`: the session compacts when the next request would
+reach the lower of the two. Without it, a 1 M-token model would run to
+about 800 K tokens before compacting, which is slow and expensive on every
+turn. On models with a window under about 450 K the percentage fires first
+and the ceiling changes nothing. Set it to `0` to compact only by window
+size. The ceiling also sizes the verbatim tail of `recency_preserving` and
+`structured` modes, so a compacted session fits under it.
+
+### What counts toward the trigger
+
+The size of the next request is the larger of:
+
+- what the provider reported for the last request: fresh input, cache
+  reads, cache writes and the reply. Cached tokens count: on a cached
+  conversation the fresh input alone is a few thousand tokens while the
+  context is hundreds of thousands;
+- an estimate of the stored history (about four characters per token,
+  including tool results, multimodal content and tool-call arguments).
+
+The new message is added to that. Inside a turn, the agent loop prunes old
+tool results and, past the window's overflow ratio or the ceiling, stops so
+the session is compacted and the turn retried. It uses the same
+provider-reported size as a floor under its estimate.
+
+Shared channel sessions compact like any other; their compaction skips the
+silent memory turn so room content never reaches owner memory. `/context`
+shows the trigger as "Auto-compact at", and the chat shows "Compacting
+conversation…" while it runs.
 
 ### Model sizes and model switches
 

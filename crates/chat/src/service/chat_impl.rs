@@ -1,5 +1,6 @@
 //! `ChatService` trait implementation for `LiveChatService`.
 
+mod auto_compact_turn;
 mod channel_security;
 mod context_report;
 mod inject;
@@ -435,7 +436,9 @@ impl ChatService for LiveChatService {
         // Run silent memory turn before summarization — saves important memories to disk.
         // The manager implements MemoryWriter directly (with path validation, size limits,
         // and automatic re-indexing), so no manual sync_path is needed after the turn.
-        if let Some(mm) = self.state.memory_manager()
+        // Skipped for public contexts: shared-room content never goes to owner memory.
+        if tool_policy::allows_private_context(&params)
+            && let Some(mm) = self.state.memory_manager()
             && let Ok(provider) = self.resolve_provider(&session_key, &history).await
         {
             let config = antre_config::discover_and_load();
@@ -768,17 +771,32 @@ impl ChatService for LiveChatService {
         // Context window of the session's current model, from the catalog.
         // `context_window_known = false` makes the meter say the size is
         // unknown instead of presenting a guess as fact.
-        let (context_window, context_window_known) = {
+        let (context_window, context_window_known, max_output) = {
             let reg = self.providers.read().await;
             let session_model = session_entry.as_ref().and_then(|e| e.model.as_deref());
             let provider = match session_model {
                 Some(id) => reg.get(id),
                 None => reg.first(),
             };
-            provider.map_or((antre_agents::model::UNKNOWN_CONTEXT_WINDOW, false), |p| {
-                (p.context_window(), p.context_limits().window.is_some())
-            })
+            provider.map_or(
+                (antre_agents::model::UNKNOWN_CONTEXT_WINDOW, false, None),
+                |p| {
+                    let limits = p.context_limits();
+                    (
+                        p.context_window(),
+                        limits.window.is_some(),
+                        limits.max_output,
+                    )
+                },
+            )
         };
+        let persona =
+            load_prompt_persona_for_agent(&resolve_prompt_agent_id(session_entry.as_ref()));
+        let trigger = crate::auto_compact::CompactionTrigger::new(
+            u64::from(context_window),
+            max_output,
+            &persona.config.chat.compaction,
+        );
 
         let breakdown = self
             .context_breakdown(
@@ -906,9 +924,11 @@ impl ChatService for LiveChatService {
                 "currentCacheReadTokens": usage.current_request_cache_read_tokens,
                 "currentCacheWriteTokens": usage.current_request_cache_write_tokens,
                 "currentTotal": current_total_tokens,
-                "estimatedNextInputTokens": usage.current_request_input_tokens,
+                "estimatedNextInputTokens": crate::auto_compact::estimate_next_input(&usage, &messages, ""),
                 "contextWindow": context_window,
                 "contextWindowKnown": context_window_known,
+                "compactThreshold": trigger.threshold,
+                "compactCeiling": trigger.ceiling,
             },
             "breakdown": breakdown,
             "quotaWait": crate::quota_wait::pending(&session_key).map(|wait| serde_json::json!({

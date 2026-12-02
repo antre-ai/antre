@@ -174,6 +174,12 @@ pub(crate) fn extract_summary_body(compacted: &[Value]) -> String {
         .unwrap_or_default()
 }
 
+/// The provider window capped at `chat.compaction.max_context_tokens`, so the
+/// kept tail fits under the ceiling that triggered compaction.
+fn capped_window(config: &CompactionConfig, context_window: u32) -> u32 {
+    u32::try_from(config.capped_window(u64::from(context_window))).unwrap_or(u32::MAX)
+}
+
 /// Run the compaction strategy selected by `config` against `history`.
 ///
 /// Returns a [`CompactionOutcome`] containing the replacement history
@@ -217,14 +223,14 @@ pub(crate) async fn run_compaction(
                 );
                 antre_agents::model::UNKNOWN_CONTEXT_WINDOW
             };
-            recency_preserving::run(history, config, context_window)
+            recency_preserving::run(history, config, capped_window(config, context_window))
         },
         CompactionMode::Structured => {
             #[cfg(feature = "llm-compaction")]
             {
                 let provider =
                     provider.ok_or(CompactionRunError::ProviderRequired { mode: "structured" })?;
-                let context_window = provider.context_window();
+                let context_window = capped_window(config, provider.context_window());
                 structured::run(
                     history,
                     config,

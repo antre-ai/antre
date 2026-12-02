@@ -129,6 +129,11 @@ export default {
 	context: {
 		windowTitle: "Fenêtre de contexte",
 		windowUsed: "{{used}} sur {{window}} tokens utilisés ({{percent}} %)",
+		compacting: "Compactage de la conversation (limite de contexte atteinte)…",
+		compactFailed: "Échec du compactage automatique : {{error}}",
+		compactAt: "Compactage auto à",
+		compactAtCeiling: "{{threshold}} (chat.compaction.max_context_tokens)",
+		compactAtWindow: "{{threshold}} ({{percent}} % de la fenêtre utilisable)",
 		windowUnknown: "{{used}} tokens utilisés ; taille de fenêtre du modèle inconnue",
 		legend: "Occupation de la fenêtre de contexte par catégorie",
 		estimated:
