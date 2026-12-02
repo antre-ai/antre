@@ -69,6 +69,7 @@ export default {
 		passkeyDisabledDomain: "Nécessite un nom de domaine",
 		passkeyDisabledBrowser: "Navigateur non pris en charge",
 		passkeyDisabledServer: "Indisponible sur ce serveur",
+		setupCodeFromTerminal: "Code affiché dans le terminal d’antre",
 	},
 
 	// ── Identity step ────────────────────────────────────────
@@ -84,6 +85,8 @@ export default {
 		creaturePlaceholder: "ex. chien",
 		vibe: "Style",
 		vibePlaceholder: "ex. détendu",
+		theme: "Thème",
+		themePlaceholder: "chouette sage, renard détendu, robot facétieux…",
 	},
 
 	// ── Provider step ────────────────────────────────────────
@@ -138,6 +141,22 @@ export default {
 		loadingSystemInfo: "Chargement des informations système…",
 		failedSystemInfo: "Impossible d’obtenir les informations système",
 		failedConfigureModel: "Impossible de configurer le modèle",
+		discoveringModels: "Recherche des modèles disponibles…",
+		modelsSelected_one: "{{count}} modèle choisi",
+		modelsSelected_other: "{{count}} modèles choisis",
+		savingAndValidating: "Enregistrement des identifiants et vérification des modèles choisis…",
+		oauthOpen: "Ouvrez",
+		oauthEnterCode: "et saisissez le code :",
+		oauthCallbackHint: "Si le retour vers localhost échoue, collez l’URL de redirection (ou code#state) ci-dessous.",
+		submitting: "Envoi…",
+		submitCallback: "Envoyer le retour",
+		recommended: "Recommandé",
+		pasteCallback: "Collez l’URL de retour (ou code#state) pour continuer.",
+		helpMeChoose: "M’aider à choisir",
+		detectedAcpAgents: "Agents ACP détectés",
+		acpAgentsHint:
+			"Ils sont disponibles dans la discussion : vous pouvez passer la configuration des LLM si vous comptez utiliser un agent ACP.",
+		allProviders: "Tous les fournisseurs ({{count}} de plus)",
 	},
 
 	// ── Voice step ───────────────────────────────────────────
@@ -173,6 +192,12 @@ export default {
 		noMicFound: "Aucun microphone trouvé",
 		checkingProviders: "Vérification des fournisseurs de voix…",
 		stop: "Arrêter",
+		getKeyAtPrefix: "obtenez votre clé sur",
+		baseUrl: "URL de base",
+		baseUrlHint:
+			"Pour un serveur local ou compatible OpenAI. Laissez la clé API vide si le point de terminaison n’en demande pas.",
+		getKeyAtLabel: "Obtenez votre clé sur",
+		keyOrBaseUrlRequired: "Une clé API ou une URL de base est obligatoire.",
 	},
 
 	// ── Channel step ─────────────────────────────────────────
@@ -199,6 +224,9 @@ export default {
 		usernameHint: "Un nom par ligne, sans le @. Ces personnes pourront écrire à votre bot.",
 		connecting: "Connexion…",
 		connectBot: "Connecter le bot",
+		title: "Connectez un canal",
+		description:
+			"Connectez un canal de messagerie pour discuter depuis votre téléphone ou l’espace de votre équipe. Vous pourrez le faire plus tard dans Canaux.",
 	},
 
 	// ── Skills step ──────────────────────────────────────────
@@ -208,6 +236,11 @@ export default {
 			"Antre inclut des compétences dans de nombreux domaines. Désactivez les catégories dont vous n'avez pas besoin pour garder l'agent concentré. Vous pouvez modifier cela plus tard dans les Paramètres.",
 		enableAll: "Tout activer",
 		disableAll: "Tout désactiver",
+		enabledSummary: "{{categories}} catégories sur {{totalCategories}} ({{skills}} compétences sur {{totalSkills}})",
+		installed: "{{source}} installé",
+		unknownError: "erreur inconnue",
+		tabCategories: "Catégories",
+		tabRepositories: "Dépôts",
 	},
 
 	// ── Summary step ─────────────────────────────────────────
@@ -246,5 +279,84 @@ export default {
 		ttsProviders: "Synthèse : {{providers}}",
 		reportingForDuty: "{{emoji}} {{name}}, au rapport",
 		yourAgent: "Votre agent",
+		acpOnly: "Aucun fournisseur de LLM configuré ; les agents ACP restent disponibles pour discuter.",
+		acpAgentsLabel: "Agents ACP",
+		acpAvailable: "Disponibles à côté des modèles dans chaque zone de saisie.",
+		noAcpAgents: "Aucun agent ACP trouvé dans le PATH",
+		skillsLabel: "Compétences",
+		skillsEnabled: "{{skills}} compétences activées dans {{categories}} catégories",
+		updateAvailableLabel: "Mise à jour disponible :",
+		configureInSettings: "Configurer dans Paramètres",
+		serverStarted: "Serveur démarré",
+	},
+	import: {
+		title: "Importez vos données",
+		description:
+			"Nous avons trouvé des installations existantes que vous pouvez importer. C’est une copie en lecture seule — vos fichiers d’origine ne sont pas modifiés. Vous pourrez réimporter à tout moment depuis Paramètres.",
+	},
+	remote: {
+		title: "Accès distant",
+		description:
+			"Une adresse publique est facultative pour la plupart des canaux, mais Microsoft Teams en a besoin. Activez Tailscale Funnel, ngrok ou Cloudflare Tunnel, ou configurez un accès privé NetBird avant de connecter des canaux d’équipe.",
+		activeUrl: "URL publique active",
+		teamsPrefill: "L’étape du webhook Teams reprendra cette URL.",
+		teamsNeedsUrl:
+			"Les webhooks Teams ont besoin d’une URL publique. Si vous passez cette étape, vous pourrez configurer l’accès distant plus tard dans Paramètres.",
+		tailscaleIntro:
+			"HTTPS public via Tailscale. Tailscale Serve est réservé au tailnet : les webhooks Teams ont besoin de Funnel.",
+		loadingTailscale: "Chargement de l’état de Tailscale…",
+		installTailscale: "Installer Tailscale",
+		warning: "Attention :",
+		funnelAuthWarning:
+			"Funnel peut être activé dès maintenant, mais les visiteurs distants verront la page de configuration tant que l’authentification n’est pas configurée.",
+		applying: "Application…",
+		ngrokIntro: "HTTPS public sans installer de binaire externe. Pratique pour les démos, les tests partagés et Teams.",
+		loadingNgrok: "Chargement de l’état de ngrok…",
+		authtoken: "Jeton d’authentification",
+		pasteNgrokToken: "Collez votre jeton d’authentification ngrok",
+		authtokenFrom: "Créez ou copiez un jeton depuis le",
+		ngrokDashboard: "tableau de bord ngrok",
+		reservedDomain: "Domaine réservé (facultatif)",
+		reservedDomainHint: "Utilisez un domaine réservé pour garder un nom d’hôte public stable.",
+		netbirdIntro:
+			"Accès privé en réseau maillé via NetBird. À utiliser quand les clients distants font partie de votre réseau NetBird.",
+		loadingNetbird: "Chargement de l’état de NetBird…",
+		installNetbird: "Installer NetBird",
+		netbirdConnectBefore: "Installez NetBird et connectez ce pair avec",
+		cloudflareIntro: "HTTPS public via Cloudflare Tunnel. Pratique quand votre DNS public est géré par Cloudflare.",
+		loadingCloudflare: "Chargement de l’état de Cloudflare Tunnel…",
+		tunnelToken: "Jeton du tunnel",
+		pasteCloudflareToken: "Collez votre jeton Cloudflare Tunnel",
+		publicHostname: "Nom d’hôte public (facultatif)",
+		publicHostnameHint: "Indiquez un nom d’hôte pour que l’interface affiche tout de suite l’URL stable du tunnel.",
+		visitorsSetupWarning:
+			"Les visiteurs distants verront la page de configuration tant que l’authentification n’est pas configurée.",
+		tailscaleNotBuilt: "La fonctionnalité Tailscale n’est pas activée dans cette version.",
+		ngrokNotBuilt: "La fonctionnalité ngrok n’est pas activée dans cette version.",
+		netbirdNotBuilt: "La fonctionnalité NetBird n’est pas activée dans cette version.",
+		cloudflareNotBuilt: "La fonctionnalité Cloudflare Tunnel n’est pas activée dans cette version.",
+		tailscaleFailed: "Impossible de configurer Tailscale.",
+		ngrokFailed: "Impossible d’appliquer les réglages ngrok.",
+		netbirdFailed: "Impossible de configurer NetBird.",
+		cloudflareFailed: "Impossible d’appliquer les réglages Cloudflare Tunnel.",
+		funnelEnabled: "Tailscale Funnel est activé.",
+		funnelDisabled: "Tailscale Funnel est désactivé.",
+		startTailscale: "Démarrez Tailscale avant d’activer Funnel.",
+		disableFunnel: "Désactiver Funnel",
+		enableFunnel: "Activer Funnel",
+		ngrokEnabled: "ngrok est activé.",
+		ngrokDisabled: "ngrok est désactivé.",
+		disableNgrok: "Désactiver ngrok",
+		enableNgrok: "Activer ngrok",
+		netbirdEnabled: "Le service NetBird est activé.",
+		netbirdDisabled: "Le service NetBird est désactivé.",
+		disableNetbird: "Désactiver le service NetBird",
+		enableNetbird: "Activer le service NetBird",
+		netbirdConnectAfter: "ou l’application NetBird avant d’activer le service.",
+		cloudflareEnabled: "Cloudflare Tunnel est activé.",
+		cloudflareDisabled: "Cloudflare Tunnel est désactivé.",
+		disableCloudflare: "Désactiver Cloudflare",
+		enableCloudflare: "Activer Cloudflare",
+		keepToken: "Laissez vide pour garder le jeton actuel",
 	},
 };

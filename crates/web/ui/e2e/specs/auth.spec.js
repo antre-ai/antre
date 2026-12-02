@@ -231,7 +231,7 @@ test.describe("Authentication", () => {
 		} else {
 			await expect(
 				page.getByRole("heading", {
-					name: /^(Secure your instance|Set up your identity|Import from OpenClaw|Import Your Data|Add LLMs|Add providers|Voice \(optional\)|Remote Access|Connect a Channel|Setup summary)$/,
+					name: /^(Secure your instance|Set up your identity|Import from OpenClaw|Import your data|Add LLMs|Add providers|Voice \(optional\)|Remote access|Connect a channel|Setup summary)$/,
 				}),
 			).toBeVisible();
 		}

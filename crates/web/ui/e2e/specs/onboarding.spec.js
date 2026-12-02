@@ -115,7 +115,7 @@ async function maybeCompleteIdentity(page) {
 }
 
 async function maybeSkipOpenClawImport(page) {
-	const importHeading = page.getByRole("heading", { name: /^Import (from OpenClaw|Your Data)$/ });
+	const importHeading = page.getByRole("heading", { name: /^Import (from OpenClaw|your data)$/ });
 	if (!(await isVisible(importHeading))) return false;
 	const headingBefore = await visibleOnboardingHeadingText(page);
 
@@ -221,7 +221,7 @@ async function moveToVoiceStep(page) {
 }
 
 async function moveToChannelStep(page) {
-	const channelHeading = page.getByRole("heading", { name: "Connect a Channel", exact: true });
+	const channelHeading = page.getByRole("heading", { name: "Connect a channel", exact: true });
 	for (let i = 0; i < 50; i++) {
 		await waitForOnboardingStepLoaded(page);
 		if (await isVisible(channelHeading)) return true;
@@ -289,7 +289,7 @@ async function moveToRemoteAccessStep(page) {
 	const reachedLlm = await moveToLlmStep(page);
 	if (!reachedLlm) return false;
 
-	const remoteHeading = page.getByRole("heading", { name: "Remote Access", exact: true });
+	const remoteHeading = page.getByRole("heading", { name: "Remote access", exact: true });
 	if (await isVisible(remoteHeading)) return true;
 
 	await expect
@@ -527,7 +527,7 @@ test.describe("Onboarding wizard", () => {
 		if (!isAuthStepVisible) {
 			// When auth is not needed, the wizard may show identity, OpenClaw import, or LLM step
 			const anyStepHeading = page.getByRole("heading", {
-				name: /^(Add LLMs|Add providers|Set up your identity|Import from OpenClaw|Import Your Data)$/,
+				name: /^(Add LLMs|Add providers|Set up your identity|Import from OpenClaw|Import your data)$/,
 			});
 			await expect(anyStepHeading).toBeVisible();
 			return;
@@ -571,7 +571,7 @@ test.describe("Onboarding wizard", () => {
 			const currentHeading = page.locator(".onboarding-card h2").first();
 			await expect(currentHeading).toBeVisible();
 			const headingText = (await currentHeading.textContent())?.trim() || "";
-			expect(["Add LLMs", "Voice (optional)", "Remote Access", "Connect a Channel"]).toContain(headingText);
+			expect(["Add LLMs", "Voice (optional)", "Remote access", "Connect a channel"]).toContain(headingText);
 			const canSkip = await clickFirstVisibleButton(page, { name: /skip/i });
 			const canContinue = await clickFirstVisibleButton(page, { name: /continue/i });
 			expect(canSkip || canContinue).toBeTruthy();
@@ -598,7 +598,7 @@ test.describe("Onboarding wizard", () => {
 		expect(await moveToSummaryStep(page)).toBeTruthy();
 
 		const acpRow = page.locator(".rounded-md.border", {
-			has: page.locator(".text-sm.font-medium").filter({ hasText: /^ACP Agents$/ }),
+			has: page.locator(".text-sm.font-medium").filter({ hasText: /^ACP agents$/ }),
 		});
 		await expect(acpRow).toBeVisible();
 		await expect(acpRow.getByText("ACP: Copilot", { exact: true })).toBeVisible();
@@ -685,7 +685,7 @@ test.describe("Onboarding wizard", () => {
 		await expect(page.getByRole("heading", { name: LLM_STEP_HEADING })).toBeVisible();
 		await page.getByRole("button", { name: "Skip for now", exact: true }).click();
 
-		const channelHeading = page.getByRole("heading", { name: "Connect a Channel", exact: true });
+		const channelHeading = page.getByRole("heading", { name: "Connect a channel", exact: true });
 		for (let i = 0; i < 6; i++) {
 			if (await channelHeading.isVisible().catch(() => false)) {
 				break;
@@ -756,7 +756,7 @@ test.describe("Onboarding wizard", () => {
 		await page.locator('input[name="slack_account_id"]').fill("onboarding-slack");
 		await page.locator('input[name="slack_bot_token"]').fill("xoxb-test");
 		await page.locator('input[name="slack_app_token"]').fill("xapp-test");
-		await page.getByText("Advanced Config JSON", { exact: true }).click();
+		await page.getByText("Advanced config JSON", { exact: true }).click();
 		await page
 			.locator('textarea[name="channel_advanced_config"]')
 			.fill('{"stream_mode":"native","thread_replies":false,"rich_blocks":true}');
@@ -782,7 +782,7 @@ test.describe("Onboarding wizard", () => {
 			return;
 		}
 
-		const channelHeading = page.getByRole("heading", { name: "Connect a Channel", exact: true });
+		const channelHeading = page.getByRole("heading", { name: "Connect a channel", exact: true });
 		await expect(channelHeading).toBeVisible();
 
 		const whatsappSelectBtn = page.getByRole("button", { name: "WhatsApp", exact: true });
@@ -828,7 +828,7 @@ test.describe("Onboarding wizard", () => {
 		});
 
 		await accountInput.fill(accountId);
-		await page.getByRole("button", { name: "Start Pairing", exact: true }).click();
+		await page.getByRole("button", { name: "Start pairing", exact: true }).click();
 
 		await page.evaluate(
 			async ({ accountIdArg }) => {
@@ -933,7 +933,7 @@ test.describe("Onboarding wizard", () => {
 		);
 
 		await accountInput.fill(accountId);
-		await page.getByRole("button", { name: "Start Pairing", exact: true }).click();
+		await page.getByRole("button", { name: "Start pairing", exact: true }).click();
 
 		// The polling fallback runs every 2s. Wait for QR data to appear.
 		// It should render as raw text since no SVG was provided via polling.
@@ -947,8 +947,8 @@ test.describe("Onboarding wizard", () => {
 		await page.goto("/onboarding");
 		await page.waitForLoadState("networkidle");
 
-		// Navigate to "Connect a Channel" by repeatedly clicking Skip/Continue.
-		const channelHeading = page.getByRole("heading", { name: "Connect a Channel", exact: true });
+		// Navigate to "Connect a channel" by repeatedly clicking Skip/Continue.
+		const channelHeading = page.getByRole("heading", { name: "Connect a channel", exact: true });
 		await expect
 			.poll(
 				async () => {
@@ -1038,7 +1038,7 @@ test.describe("Onboarding wizard", () => {
 		);
 
 		// Do NOT fill the account input — leave it empty to test the || "main" fallback.
-		await page.getByRole("button", { name: "Start Pairing", exact: true }).click();
+		await page.getByRole("button", { name: "Start pairing", exact: true }).click();
 
 		// The QR SVG should render as an <img> via the blob URL path.
 		const qrImage = page.locator('img[alt="WhatsApp pairing QR code"]');
@@ -1202,7 +1202,7 @@ test.describe("Onboarding wizard", () => {
 		await expect(page.getByLabel("Let Antre own this Matrix account", { exact: true })).toBeChecked();
 		await authSelect.selectOption("access_token");
 		await page.locator('input[name="matrix_credential"]').fill("syt_test_token");
-		await page.getByText("Advanced Config JSON", { exact: true }).click();
+		await page.getByText("Advanced config JSON", { exact: true }).click();
 		await page
 			.locator('textarea[name="channel_advanced_config"]')
 			.fill('{"reply_to_message":true,"stream_mode":"off"}');

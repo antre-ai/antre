@@ -12,6 +12,8 @@ import {
 	parseChannelConfigPatch,
 	validateChannelFields,
 } from "../../channel-utils";
+import { RichText } from "../../components/RichText";
+import { t } from "../../i18n";
 import { targetValue } from "../../typed-events";
 import { ErrorPanel } from "../shared";
 
@@ -28,7 +30,8 @@ export interface ChannelFormProps {
 export function ChannelStorageNotice(): VNode {
 	return (
 		<div className="rounded-md border border-[var(--border)] bg-[var(--surface2)] p-3 text-xs text-[var(--muted)]">
-			<span className="font-medium text-[var(--text-strong)]">Storage note.</span> {channelStorageNote()}
+			<span className="font-medium text-[var(--text-strong)]">{t("channels:form.storageNote")}</span>{" "}
+			{channelStorageNote()}
 		</div>
 	);
 }
@@ -41,14 +44,13 @@ interface AdvancedConfigPatchFieldProps {
 export function AdvancedConfigPatchField({ value, onInput }: AdvancedConfigPatchFieldProps): VNode {
 	return (
 		<details className="rounded-md border border-[var(--border)] bg-[var(--surface2)] p-3">
-			<summary className="cursor-pointer text-xs font-medium text-[var(--text-strong)]">Advanced Config JSON</summary>
+			<summary className="cursor-pointer text-xs font-medium text-[var(--text-strong)]">
+				{t("channels:form.advancedTitle")}
+			</summary>
 			<div className="mt-3 flex flex-col gap-2">
-				<div className="text-xs text-[var(--muted)]">
-					Optional JSON object merged on top of the form before save. Use this for channel-specific settings that do not
-					have dedicated fields yet.
-				</div>
+				<div className="text-xs text-[var(--muted)]">{t("channels:form.advancedHint")}</div>
 				<div>
-					<label className="text-xs text-[var(--muted)] mb-1 block">Advanced config JSON patch (optional)</label>
+					<label className="text-xs text-[var(--muted)] mb-1 block">{t("channels:form.advancedLabel")}</label>
 					<textarea
 						name="channel_advanced_config"
 						className="provider-key-input w-full min-h-[140px] font-mono text-xs"
@@ -128,35 +130,39 @@ export function ChannelSuccess({
 			<div className="rounded-md border border-[var(--ok)] bg-[var(--surface)] p-4 flex gap-3 items-center">
 				<span className="icon icon-lg icon-check-circle shrink-0" style="color:var(--ok)" />
 				<div>
-					<div className="text-sm font-medium text-[var(--text-strong)]">Channel connected</div>
+					<div className="text-sm font-medium text-[var(--text-strong)]">{t("channels:form.connected")}</div>
 					<div className="text-xs text-[var(--muted)] mt-0.5">
-						{channelName} ({label}) is now linked to your agent.
+						{t("channels:form.connectedDetail", { name: channelName, label })}
 					</div>
 				</div>
 			</div>
 			{type === "discord" && (
 				<div className="rounded-md border border-[var(--border)] bg-[var(--surface2)] p-3 text-xs text-[var(--muted)] flex flex-col gap-1.5">
-					<span className="font-medium text-[var(--text-strong)]">Next steps</span>
+					<span className="font-medium text-[var(--text-strong)]">{t("channels:form.nextSteps")}</span>
 					<span>
-						&bull; <strong>Invite to a server:</strong> the invite link was shown on the previous screen. You can also
-						generate one in the{" "}
-						<a
-							href="https://discord.com/developers/applications"
-							target="_blank"
-							rel="noopener"
-							className="text-[var(--accent)] underline"
-						>
-							Developer Portal
-						</a>{" "}
-						&rarr; OAuth2 &rarr; URL Generator (scope: bot, permissions: Send Messages, Attach Files, Read Message
-						History).
+						&bull;{" "}
+						<RichText
+							text={t("channels:form.discordInvite")}
+							tags={{
+								link: (children, key) => (
+									<a
+										key={key}
+										href="https://discord.com/developers/applications"
+										target="_blank"
+										rel="noopener"
+										className="text-[var(--accent)] underline"
+									>
+										{children}
+									</a>
+								),
+							}}
+						/>
 					</span>
 					<span>
-						&bull; <strong>DM the bot:</strong> search for the bot&rsquo;s username in Discord and click Message. Make
-						sure your username is in the DM allowlist.
+						&bull; <RichText text={t("channels:form.discordDm")} />
 					</span>
 					<span>
-						&bull; <strong>In a server:</strong> @mention the bot to get a response.
+						&bull; <RichText text={t("channels:form.discordServer")} />
 					</span>
 				</div>
 			)}
@@ -165,7 +171,7 @@ export function ChannelSuccess({
 				className="text-xs text-[var(--accent)] cursor-pointer bg-transparent border-none underline self-start"
 				onClick={onAnother}
 			>
-				Connect another channel
+				{t("channels:form.connectAnother")}
 			</button>
 		</div>
 	);
@@ -217,7 +223,7 @@ export function TelegramForm({ onConnected, error, setError }: ChannelFormProps)
 			if (res?.ok) {
 				onConnected(accountId.trim(), "telegram");
 			} else {
-				setError((res?.error && (res.error.message || res.error.detail)) || "Failed to connect bot.");
+				setError((res?.error && (res.error.message || res.error.detail)) || t("channels:add.failedToConnect"));
 			}
 		});
 	}
@@ -225,25 +231,36 @@ export function TelegramForm({ onConnected, error, setError }: ChannelFormProps)
 	return (
 		<form onSubmit={onSubmit} className="flex flex-col gap-3">
 			<div className="rounded-md border border-[var(--border)] bg-[var(--surface2)] p-3 text-xs text-[var(--muted)] flex flex-col gap-1">
-				<span className="font-medium text-[var(--text-strong)]">How to create a Telegram bot</span>
+				<span className="font-medium text-[var(--text-strong)]">{t("channels:add.helpHeading")}</span>
 				<span>
-					1. Open{" "}
-					<a href="https://t.me/BotFather" target="_blank" rel="noopener" className="text-[var(--accent)] underline">
-						@BotFather
-					</a>{" "}
-					in Telegram
+					<RichText
+						text={t("channels:telegram.step1")}
+						tags={{
+							link: (children, key) => (
+								<a
+									key={key}
+									href="https://t.me/BotFather"
+									target="_blank"
+									rel="noopener"
+									className="text-[var(--accent)] underline"
+								>
+									{children}
+								</a>
+							),
+						}}
+					/>
 				</span>
-				<span>2. Send /newbot and follow the prompts</span>
-				<span>3. Copy the bot token and paste it below</span>
+				<span>{t("onboarding:channel.step2")}</span>
+				<span>{t("onboarding:channel.step3")}</span>
 			</div>
 			<div>
-				<label className="text-xs text-[var(--muted)] mb-1 block">Bot username</label>
+				<label className="text-xs text-[var(--muted)] mb-1 block">{t("channels:add.botUsernameLabel")}</label>
 				<input
 					type="text"
 					className="provider-key-input w-full"
 					value={accountId}
 					onInput={(e) => setAccountId(targetValue(e))}
-					placeholder="e.g. my_assistant_bot"
+					placeholder={t("channels:add.botUsernamePlaceholder")}
 					autoComplete="off"
 					autoCapitalize="none"
 					autoCorrect="off"
@@ -253,7 +270,7 @@ export function TelegramForm({ onConnected, error, setError }: ChannelFormProps)
 				/>
 			</div>
 			<div>
-				<label className="text-xs text-[var(--muted)] mb-1 block">Bot token (from @BotFather)</label>
+				<label className="text-xs text-[var(--muted)] mb-1 block">{t("channels:add.botTokenLabel")}</label>
 				<input
 					type="password"
 					className="provider-key-input w-full"
@@ -268,19 +285,19 @@ export function TelegramForm({ onConnected, error, setError }: ChannelFormProps)
 				/>
 			</div>
 			<div>
-				<label className="text-xs text-[var(--muted)] mb-1 block">DM Policy</label>
+				<label className="text-xs text-[var(--muted)] mb-1 block">{t("channels:form.dmPolicyLabel")}</label>
 				<select
 					className="provider-key-input w-full cursor-pointer"
 					value={dmPolicy}
 					onChange={(e) => setDmPolicy(targetValue(e))}
 				>
-					<option value="allowlist">Allowlist only (recommended)</option>
-					<option value="open">Open (anyone)</option>
-					<option value="disabled">Disabled</option>
+					<option value="allowlist">{t("channels:form.dmAllowlistRecommended")}</option>
+					<option value="open">{t("channels:form.dmPolicyOpen")}</option>
+					<option value="disabled">{t("channels:form.dmPolicyDisabled")}</option>
 				</select>
 			</div>
 			<div>
-				<label className="text-xs text-[var(--muted)] mb-1 block">Your Telegram username(s)</label>
+				<label className="text-xs text-[var(--muted)] mb-1 block">{t("onboarding:channel.telegramUsernames")}</label>
 				<textarea
 					className="provider-key-input w-full"
 					rows={2}
@@ -289,14 +306,12 @@ export function TelegramForm({ onConnected, error, setError }: ChannelFormProps)
 					placeholder="your_username"
 					style="resize:vertical;font-family:var(--font-body);"
 				/>
-				<div className="text-xs text-[var(--muted)] mt-1">
-					One username per line, without the @ sign. These users can DM your bot.
-				</div>
+				<div className="text-xs text-[var(--muted)] mt-1">{t("onboarding:channel.usernameHint")}</div>
 			</div>
 			<AdvancedConfigPatchField value={advancedConfig} onInput={setAdvancedConfig} />
 			{error && <ErrorPanel message={error} />}
 			<button type="submit" className="provider-btn" disabled={saving}>
-				{saving ? "Connecting\u2026" : "Connect Bot"}
+				{saving ? t("common:status.connecting") : t("channels:add.connectBtn")}
 			</button>
 		</form>
 	);
@@ -368,7 +383,7 @@ export function DiscordForm({ onConnected, error, setError }: ChannelFormProps):
 			if (res?.ok) {
 				onConnected(accountId.trim(), "discord");
 			} else {
-				setError((res?.error && (res.error.message || res.error.detail)) || "Failed to connect bot.");
+				setError((res?.error && (res.error.message || res.error.detail)) || t("channels:add.failedToConnect"));
 			}
 		});
 	}
@@ -378,33 +393,40 @@ export function DiscordForm({ onConnected, error, setError }: ChannelFormProps):
 	return (
 		<form onSubmit={onSubmit} className="flex flex-col gap-3">
 			<div className="rounded-md border border-[var(--border)] bg-[var(--surface2)] p-3 text-xs text-[var(--muted)] flex flex-col gap-1">
-				<span className="font-medium text-[var(--text-strong)]">How to set up a Discord bot</span>
+				<span className="font-medium text-[var(--text-strong)]">{t("channels:discord.guideTitle")}</span>
 				<span>
-					1. Go to the{" "}
-					<a
-						href="https://discord.com/developers/applications"
-						target="_blank"
-						rel="noopener"
-						className="text-[var(--accent)] underline"
-					>
-						Discord Developer Portal
-					</a>
+					<RichText
+						text={t("channels:discord.step1")}
+						tags={{
+							link: (children, key) => (
+								<a
+									key={key}
+									href="https://discord.com/developers/applications"
+									target="_blank"
+									rel="noopener"
+									className="text-[var(--accent)] underline"
+								>
+									{children}
+								</a>
+							),
+						}}
+					/>
 				</span>
-				<span>2. Create a new Application &rarr; Bot tab &rarr; copy the bot token</span>
+				<span>{t("channels:discord.step2")}</span>
 				<span>
-					3. Enable <strong>Message Content Intent</strong> under Privileged Gateway Intents
+					<RichText text={t("channels:discord.step3")} />
 				</span>
-				<span>4. Paste the token below &mdash; an invite link will be generated automatically</span>
-				<span>5. You can also DM the bot directly without adding it to a server</span>
+				<span>{t("channels:discord.step4")}</span>
+				<span>{t("channels:discord.step5")}</span>
 			</div>
 			<div>
-				<label className="text-xs text-[var(--muted)] mb-1 block">Account ID</label>
+				<label className="text-xs text-[var(--muted)] mb-1 block">{t("channels:form.accountId")}</label>
 				<input
 					type="text"
 					className="provider-key-input w-full"
 					value={accountId}
 					onInput={(e) => setAccountId(targetValue(e))}
-					placeholder="e.g. my_discord_bot"
+					placeholder={t("channels:discord.accountIdPlaceholder")}
 					autoComplete="off"
 					autoCapitalize="none"
 					autoCorrect="off"
@@ -414,13 +436,13 @@ export function DiscordForm({ onConnected, error, setError }: ChannelFormProps):
 				/>
 			</div>
 			<div>
-				<label className="text-xs text-[var(--muted)] mb-1 block">Bot token</label>
+				<label className="text-xs text-[var(--muted)] mb-1 block">{t("channels:discord.botToken")}</label>
 				<input
 					type="password"
 					className="provider-key-input w-full"
 					value={token}
 					onInput={(e) => setToken(targetValue(e))}
-					placeholder="Bot token from Developer Portal"
+					placeholder={t("channels:discord.botTokenPlaceholder")}
 					autoComplete="new-password"
 					autoCapitalize="none"
 					autoCorrect="off"
@@ -430,29 +452,27 @@ export function DiscordForm({ onConnected, error, setError }: ChannelFormProps):
 			</div>
 			{inviteUrl && (
 				<div className="rounded-md border border-[var(--border)] bg-[var(--surface2)] p-2.5 text-xs flex flex-col gap-1">
-					<span className="font-medium text-[var(--text-strong)]">Invite bot to a server</span>
-					<span className="text-[var(--muted)]">
-						Open this link to add the bot (Send Messages, Attach Files, Read Message History):
-					</span>
+					<span className="font-medium text-[var(--text-strong)]">{t("channels:discord.inviteTitle")}</span>
+					<span className="text-[var(--muted)]">{t("channels:discord.inviteHint")}</span>
 					<a href={inviteUrl} target="_blank" rel="noopener" className="text-[var(--accent)] underline break-all">
 						{inviteUrl}
 					</a>
 				</div>
 			)}
 			<div>
-				<label className="text-xs text-[var(--muted)] mb-1 block">DM Policy</label>
+				<label className="text-xs text-[var(--muted)] mb-1 block">{t("channels:form.dmPolicyLabel")}</label>
 				<select
 					className="provider-key-input w-full cursor-pointer"
 					value={dmPolicy}
 					onChange={(e) => setDmPolicy(targetValue(e))}
 				>
-					<option value="allowlist">Allowlist only (recommended)</option>
-					<option value="open">Open (anyone)</option>
-					<option value="disabled">Disabled</option>
+					<option value="allowlist">{t("channels:form.dmAllowlistRecommended")}</option>
+					<option value="open">{t("channels:form.dmPolicyOpen")}</option>
+					<option value="disabled">{t("channels:form.dmPolicyDisabled")}</option>
 				</select>
 			</div>
 			<div>
-				<label className="text-xs text-[var(--muted)] mb-1 block">Allowed Discord username(s)</label>
+				<label className="text-xs text-[var(--muted)] mb-1 block">{t("channels:discord.allowedUsers")}</label>
 				<textarea
 					className="provider-key-input w-full"
 					rows={2}
@@ -461,10 +481,10 @@ export function DiscordForm({ onConnected, error, setError }: ChannelFormProps):
 					placeholder="your_username"
 					style="resize:vertical;font-family:var(--font-body);"
 				/>
-				<div className="text-xs text-[var(--muted)] mt-1">One username per line. These users can DM your bot.</div>
+				<div className="text-xs text-[var(--muted)] mt-1">{t("channels:discord.allowedUsersHint")}</div>
 			</div>
 			<div>
-				<label className="text-xs text-[var(--muted)] mb-1 block">Channel Name Patterns (optional)</label>
+				<label className="text-xs text-[var(--muted)] mb-1 block">{t("channels:discord.channelPatterns")}</label>
 				<textarea
 					className="provider-key-input w-full"
 					rows={2}
@@ -473,15 +493,12 @@ export function DiscordForm({ onConnected, error, setError }: ChannelFormProps):
 					placeholder="ticket-*"
 					style="resize:vertical;font-family:var(--font-body);"
 				/>
-				<div className="text-xs text-[var(--muted)] mt-1">
-					One glob pattern per line. When set, the bot only responds in matching guild channels (no @mention needed).
-					Supports * wildcards. E.g., ticket-*, support-*.
-				</div>
+				<div className="text-xs text-[var(--muted)] mt-1">{t("channels:discord.channelPatternsHint")}</div>
 			</div>
 			<AdvancedConfigPatchField value={advancedConfig} onInput={setAdvancedConfig} />
 			{error && <ErrorPanel message={error} />}
 			<button type="submit" className="provider-btn" disabled={saving}>
-				{saving ? "Connecting\u2026" : "Connect Bot"}
+				{saving ? t("common:status.connecting") : t("channels:add.connectBtn")}
 			</button>
 		</form>
 	);
@@ -501,11 +518,11 @@ export function NostrForm({ onConnected, error, setError }: ChannelFormProps): V
 	function onSubmit(e: Event): void {
 		e.preventDefault();
 		if (!accountId.trim()) {
-			setError("Account ID is required.");
+			setError(t("channels:form.accountIdRequired"));
 			return;
 		}
 		if (!secretKey.trim()) {
-			setError("Secret key is required.");
+			setError(t("channels:nostr.secretKeyRequired"));
 			return;
 		}
 		const advancedPatch = parseChannelConfigPatch(advancedConfig);
@@ -541,7 +558,7 @@ export function NostrForm({ onConnected, error, setError }: ChannelFormProps): V
 			if (res?.ok) {
 				onConnected(accountId.trim(), "nostr");
 			} else {
-				setError((res?.error && (res.error.message || res.error.detail)) || "Failed to connect channel.");
+				setError((res?.error && (res.error.message || res.error.detail)) || t("channels:form.connectFailed"));
 			}
 		});
 	}
@@ -549,20 +566,20 @@ export function NostrForm({ onConnected, error, setError }: ChannelFormProps): V
 	return (
 		<form onSubmit={onSubmit} className="flex flex-col gap-3">
 			<div className="rounded-md border border-[var(--border)] bg-[var(--surface2)] p-3 text-xs text-[var(--muted)] flex flex-col gap-1">
-				<span className="font-medium text-[var(--text-strong)]">How to set up Nostr DMs</span>
-				<span>1. Generate or use an existing Nostr secret key (nsec1... or hex)</span>
-				<span>2. Configure relay URLs (defaults are provided)</span>
-				<span>3. Add allowed public keys (npub1... or hex) to the allowlist</span>
-				<span>4. Send a DM to the bot's public key from any Nostr client</span>
+				<span className="font-medium text-[var(--text-strong)]">{t("channels:nostr.guideTitle")}</span>
+				<span>{t("channels:nostr.step1")}</span>
+				<span>{t("channels:nostr.step2")}</span>
+				<span>{t("channels:nostr.step3")}</span>
+				<span>{t("channels:nostr.step4")}</span>
 			</div>
 			<div>
-				<label className="text-xs text-[var(--muted)] mb-1 block">Account ID</label>
+				<label className="text-xs text-[var(--muted)] mb-1 block">{t("channels:form.accountId")}</label>
 				<input
 					type="text"
 					className="provider-key-input w-full"
 					value={accountId}
 					onInput={(e) => setAccountId(targetValue(e))}
-					placeholder="e.g. my-nostr-bot"
+					placeholder={t("channels:nostr.accountIdPlaceholder")}
 					autoComplete="off"
 					autoCapitalize="none"
 					autoCorrect="off"
@@ -572,13 +589,13 @@ export function NostrForm({ onConnected, error, setError }: ChannelFormProps): V
 				/>
 			</div>
 			<div>
-				<label className="text-xs text-[var(--muted)] mb-1 block">Secret Key</label>
+				<label className="text-xs text-[var(--muted)] mb-1 block">{t("channels:nostr.secretKey")}</label>
 				<input
 					type="password"
 					className="provider-key-input w-full"
 					value={secretKey}
 					onInput={(e) => setSecretKey(targetValue(e))}
-					placeholder="nsec1... or 64-char hex"
+					placeholder={t("channels:nostr.secretKeyPlaceholder")}
 					autoComplete="new-password"
 					autoCapitalize="none"
 					autoCorrect="off"
@@ -587,7 +604,7 @@ export function NostrForm({ onConnected, error, setError }: ChannelFormProps): V
 				/>
 			</div>
 			<div>
-				<label className="text-xs text-[var(--muted)] mb-1 block">Relays (comma-separated)</label>
+				<label className="text-xs text-[var(--muted)] mb-1 block">{t("channels:nostr.relays")}</label>
 				<input
 					type="text"
 					className="provider-key-input w-full"
@@ -598,17 +615,15 @@ export function NostrForm({ onConnected, error, setError }: ChannelFormProps): V
 				/>
 			</div>
 			<div>
-				<label className="text-xs text-[var(--muted)] mb-1 block">DM Policy</label>
+				<label className="text-xs text-[var(--muted)] mb-1 block">{t("channels:form.dmPolicyLabel")}</label>
 				<select className="channel-select w-full" value={dmPolicy} onChange={(e) => setDmPolicy(targetValue(e))}>
-					<option value="allowlist">Allowlist only</option>
-					<option value="open">Open (anyone)</option>
-					<option value="disabled">Disabled</option>
+					<option value="allowlist">{t("channels:form.dmPolicyAllowlist")}</option>
+					<option value="open">{t("channels:form.dmPolicyOpen")}</option>
+					<option value="disabled">{t("channels:form.dmPolicyDisabled")}</option>
 				</select>
 			</div>
 			<div>
-				<label className="text-xs text-[var(--muted)] mb-1 block">
-					Allowed Public Keys (one per line, npub1 or hex)
-				</label>
+				<label className="text-xs text-[var(--muted)] mb-1 block">{t("channels:nostr.allowedKeys")}</label>
 				<textarea
 					className="provider-key-input w-full"
 					rows={3}
@@ -621,7 +636,7 @@ export function NostrForm({ onConnected, error, setError }: ChannelFormProps): V
 			<AdvancedConfigPatchField value={advancedConfig} onInput={setAdvancedConfig} />
 			{error && <div className="text-xs text-[var(--error)]">{error}</div>}
 			<button type="submit" className="provider-btn self-start" disabled={saving}>
-				{saving ? "Connecting\u2026" : "Connect Nostr"}
+				{saving ? t("common:status.connecting") : t("channels:nostr.connect")}
 			</button>
 		</form>
 	);
@@ -650,11 +665,11 @@ export function SignalForm({ onConnected, error, setError }: ChannelFormProps): 
 	function onSubmit(e: Event): void {
 		e.preventDefault();
 		if (!account.trim()) {
-			setError("Signal account (phone number) is required.");
+			setError(t("channels:signal.accountRequired"));
 			return;
 		}
 		if (!httpUrl.trim()) {
-			setError("signal-cli daemon URL is required.");
+			setError(t("channels:signal.daemonRequired"));
 			return;
 		}
 		const advancedPatch = parseChannelConfigPatch(advancedConfig);
@@ -685,7 +700,7 @@ export function SignalForm({ onConnected, error, setError }: ChannelFormProps): 
 			if (res?.ok) {
 				onConnected(accountId, "signal");
 			} else {
-				setError((res?.error && (res.error.message || res.error.detail)) || "Failed to connect Signal.");
+				setError((res?.error && (res.error.message || res.error.detail)) || t("channels:signal.connectFailed"));
 			}
 		});
 	}
@@ -693,26 +708,32 @@ export function SignalForm({ onConnected, error, setError }: ChannelFormProps): 
 	return (
 		<form onSubmit={onSubmit} className="flex flex-col gap-3">
 			<div className="rounded-md border border-[var(--border)] bg-[var(--surface2)] p-3 text-xs text-[var(--muted)] flex flex-col gap-1">
-				<span className="font-medium text-[var(--text-strong)]">Requires signal-cli</span>
+				<span className="font-medium text-[var(--text-strong)]">{t("channels:signal.requires")}</span>
 				{/* biome-ignore lint: single-line keeps whitespace intact */}
 				<span>
-					Signal integration requires a running{" "}
-					<a
-						href="https://github.com/AsamK/signal-cli"
-						target="_blank"
-						rel="noopener noreferrer"
-						className="underline text-[var(--text-strong)]"
-					>
-						signal-cli
-					</a>{" "}
-					daemon with JSON-RPC HTTP enabled. Install it, register or link your Signal account, then start the daemon:
+					<RichText
+						text={t("channels:signal.intro")}
+						tags={{
+							link: (children, key) => (
+								<a
+									key={key}
+									href="https://github.com/AsamK/signal-cli"
+									target="_blank"
+									rel="noopener noreferrer"
+									className="underline text-[var(--text-strong)]"
+								>
+									{children}
+								</a>
+							),
+						}}
+					/>
 				</span>
 				<code className="text-[10px] bg-[var(--surface1)] px-1.5 py-0.5 rounded mt-0.5">
 					signal-cli daemon --http localhost:8080
 				</code>
 			</div>
 			<div>
-				<label className="text-xs text-[var(--muted)] mb-1 block">Signal Account (phone number)</label>
+				<label className="text-xs text-[var(--muted)] mb-1 block">{t("channels:signal.account")}</label>
 				<input
 					type="text"
 					className="provider-key-input w-full"
@@ -727,7 +748,7 @@ export function SignalForm({ onConnected, error, setError }: ChannelFormProps): 
 				/>
 			</div>
 			<div>
-				<label className="text-xs text-[var(--muted)] mb-1 block">signal-cli Daemon URL</label>
+				<label className="text-xs text-[var(--muted)] mb-1 block">{t("channels:signal.daemonUrl")}</label>
 				<input
 					type="url"
 					className="provider-key-input w-full"
@@ -738,23 +759,23 @@ export function SignalForm({ onConnected, error, setError }: ChannelFormProps): 
 				/>
 			</div>
 			<div>
-				<label className="text-xs text-[var(--muted)] mb-1 block">DM Policy</label>
+				<label className="text-xs text-[var(--muted)] mb-1 block">{t("channels:form.dmPolicyLabel")}</label>
 				<select className="channel-select w-full" value={dmPolicy} onChange={(e) => setDmPolicy(targetValue(e))}>
-					<option value="allowlist">Allowlist only</option>
-					<option value="open">Open (anyone)</option>
-					<option value="disabled">Disabled</option>
+					<option value="allowlist">{t("channels:form.dmPolicyAllowlist")}</option>
+					<option value="open">{t("channels:form.dmPolicyOpen")}</option>
+					<option value="disabled">{t("channels:form.dmPolicyDisabled")}</option>
 				</select>
 			</div>
 			<div>
-				<label className="text-xs text-[var(--muted)] mb-1 block">Group Policy</label>
+				<label className="text-xs text-[var(--muted)] mb-1 block">{t("channels:signal.groupPolicy")}</label>
 				<select className="channel-select w-full" value={groupPolicy} onChange={(e) => setGroupPolicy(targetValue(e))}>
-					<option value="disabled">Disabled</option>
-					<option value="allowlist">Allowlist only</option>
-					<option value="open">Open (any group)</option>
+					<option value="disabled">{t("channels:form.dmPolicyDisabled")}</option>
+					<option value="allowlist">{t("channels:form.dmPolicyAllowlist")}</option>
+					<option value="open">{t("channels:signal.groupOpen")}</option>
 				</select>
 			</div>
 			<div>
-				<label className="text-xs text-[var(--muted)] mb-1 block">DM Allowlist</label>
+				<label className="text-xs text-[var(--muted)] mb-1 block">{t("channels:signal.dmAllowlist")}</label>
 				<textarea
 					className="provider-key-input w-full"
 					rows={2}
@@ -765,20 +786,20 @@ export function SignalForm({ onConnected, error, setError }: ChannelFormProps): 
 				/>
 			</div>
 			<div>
-				<label className="text-xs text-[var(--muted)] mb-1 block">Group Allowlist</label>
+				<label className="text-xs text-[var(--muted)] mb-1 block">{t("channels:signal.groupAllowlist")}</label>
 				<textarea
 					className="provider-key-input w-full"
 					rows={2}
 					value={groupAllowlist}
 					onInput={(e) => setGroupAllowlist(targetValue(e))}
-					placeholder="base64-encoded Signal group ID"
+					placeholder={t("channels:signal.groupIdPlaceholder")}
 					name="signal_group_allowlist"
 				/>
 			</div>
 			<AdvancedConfigPatchField value={advancedConfig} onInput={setAdvancedConfig} />
 			{error && <div className="text-xs text-[var(--error)]">{error}</div>}
 			<button type="submit" className="provider-btn self-start" disabled={saving}>
-				{saving ? "Connecting\u2026" : "Connect Signal"}
+				{saving ? t("common:status.connecting") : t("channels:signal.connect")}
 			</button>
 		</form>
 	);

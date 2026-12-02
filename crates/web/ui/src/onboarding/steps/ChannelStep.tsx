@@ -14,10 +14,10 @@ import {
 	generateWebhookSecretHex,
 	MATRIX_DEFAULT_HOMESERVER,
 	MATRIX_DOCS_URL,
-	MATRIX_ENCRYPTION_GUIDANCE,
 	matrixAuthModeGuidance,
 	matrixCredentialLabel,
 	matrixCredentialPlaceholder,
+	matrixEncryptionGuidance,
 	matrixOwnershipModeGuidance,
 	normalizeMatrixAuthMode,
 	normalizeMatrixOtpCooldown,
@@ -25,6 +25,7 @@ import {
 	parseChannelConfigPatch,
 	validateChannelFields,
 } from "../../channel-utils";
+import { RichText } from "../../components/RichText";
 import { onEvent } from "../../events";
 import { get as getGon } from "../../gon";
 import { sendRpc } from "../../helpers";
@@ -92,7 +93,7 @@ function MatrixForm({ onConnected, error, setError }: ChannelFormProps): VNode {
 			return;
 		}
 		if (!homeserver.trim()) {
-			setError("Homeserver URL is required.");
+			setError(t("channels:matrix.homeserverRequired"));
 			return;
 		}
 		const advancedPatch = parseChannelConfigPatch(advancedConfig);
@@ -133,7 +134,7 @@ function MatrixForm({ onConnected, error, setError }: ChannelFormProps): VNode {
 			if (res?.ok) {
 				onConnected(accountId.trim(), "matrix");
 			} else {
-				setError((res?.error && (res.error.message || res.error.detail)) || "Failed to connect Matrix.");
+				setError((res?.error && (res.error.message || res.error.detail)) || t("channels:matrix.connectFailed"));
 			}
 		});
 	}
@@ -141,23 +142,20 @@ function MatrixForm({ onConnected, error, setError }: ChannelFormProps): VNode {
 	return (
 		<form onSubmit={onSubmit} className="flex flex-col gap-3">
 			<div className="rounded-md border border-[var(--border)] bg-[var(--surface2)] p-3 text-xs text-[var(--muted)] flex flex-col gap-1">
-				<span className="font-medium text-[var(--text-strong)]">Connect a Matrix bot user</span>
+				<span className="font-medium text-[var(--text-strong)]">{t("channels:matrix.connectTitle")}</span>
 				<span>
-					1. Leave the homeserver as <span className="font-mono">{MATRIX_DEFAULT_HOMESERVER}</span> for matrix.org
-					accounts
+					{t("channels:matrix.stepHomeserverBefore")} <span className="font-mono">{MATRIX_DEFAULT_HOMESERVER}</span>{" "}
+					{t("channels:matrix.stepHomeserverAfter")}
 				</span>
-				<span>
-					2. Password is the default because it supports encrypted Matrix chats. Access token auth is only for plain
-					Matrix traffic
-				</span>
-				<span>3. Antre generates the local account ID automatically from the Matrix user or homeserver</span>
+				<span>{t("channels:matrix.stepPassword")}</span>
+				<span>{t("channels:matrix.stepAccountId")}</span>
 			</div>
 			<div className="rounded-md border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs text-emerald-100 flex flex-col gap-1">
-				<span className="font-medium text-emerald-50">Encrypted chats require password auth</span>
-				<span>{MATRIX_ENCRYPTION_GUIDANCE}</span>
+				<span className="font-medium text-emerald-50">{t("channels:matrix.encryptedNeedsPassword")}</span>
+				<span>{matrixEncryptionGuidance()}</span>
 			</div>
 			<div>
-				<label className="text-xs text-[var(--muted)] mb-1 block">Homeserver URL</label>
+				<label className="text-xs text-[var(--muted)] mb-1 block">{t("channels:matrix.homeserverLabel")}</label>
 				<input
 					type="text"
 					className="provider-key-input w-full"
@@ -173,14 +171,14 @@ function MatrixForm({ onConnected, error, setError }: ChannelFormProps): VNode {
 				/>
 			</div>
 			<div>
-				<label className="text-xs text-[var(--muted)] mb-1 block">Authentication</label>
+				<label className="text-xs text-[var(--muted)] mb-1 block">{t("channels:matrix.authLabel")}</label>
 				<select
 					className="provider-key-input w-full cursor-pointer"
 					value={authMode}
 					onChange={(e) => setAuthMode(normalizeMatrixAuthMode(targetValue(e)))}
 				>
-					<option value="password">Password</option>
-					<option value="access_token">Access token</option>
+					<option value="password">{t("channels:matrix.authPassword")}</option>
+					<option value="access_token">{t("channels:matrix.authAccessToken")}</option>
 				</select>
 				<div className="text-xs text-[var(--muted)] mt-1">{matrixAuthModeGuidance(authMode)}</div>
 			</div>
@@ -188,12 +186,12 @@ function MatrixForm({ onConnected, error, setError }: ChannelFormProps): VNode {
 				<label className="flex items-start gap-2 rounded-md border border-[var(--border)] bg-[var(--surface2)] p-3">
 					<input
 						type="checkbox"
-						aria-label="Let Antre own this Matrix account"
+						aria-label={t("channels:matrix.ownAccount")}
 						checked={normalizeMatrixOwnershipMode(ownershipMode) === "antre_owned"}
 						onChange={(e) => setOwnershipMode(targetChecked(e) ? "antre_owned" : "user_managed")}
 					/>
 					<span className="flex flex-col gap-1">
-						<span className="text-xs font-medium text-[var(--text-strong)]">Let Antre own this Matrix account</span>
+						<span className="text-xs font-medium text-[var(--text-strong)]">{t("channels:matrix.ownAccount")}</span>
 						<span className="text-xs text-[var(--muted)]">{matrixOwnershipModeGuidance(authMode, ownershipMode)}</span>
 					</span>
 				</label>
@@ -202,7 +200,7 @@ function MatrixForm({ onConnected, error, setError }: ChannelFormProps): VNode {
 			)}
 			<div>
 				<label className="text-xs text-[var(--muted)] mb-1 block">
-					Matrix User ID{authMode === "password" ? " (required)" : " (optional)"}
+					{authMode === "password" ? t("channels:matrix.userIdRequired") : t("channels:matrix.userIdOptional")}
 				</label>
 				<input
 					type="text"
@@ -233,25 +231,21 @@ function MatrixForm({ onConnected, error, setError }: ChannelFormProps): VNode {
 				/>
 				<div className="text-xs text-[var(--muted)] mt-1">
 					{authMode === "password" ? (
-						<>
-							Use the password for the dedicated Matrix bot account. This is the required mode for encrypted Matrix
-							chats because Antre needs to create and persist its own Matrix device keys.
-						</>
+						<>{t("channels:matrix.passwordHelp")}</>
 					) : (
 						<>
-							Get the access token in Element:{" "}
+							{t("channels:matrix.tokenWhere")}{" "}
 							<span className="font-mono">Settings -&gt; Help &amp; About -&gt; Advanced -&gt; Access Token</span>.
-							Access token mode does <span className="font-medium">not</span> support encrypted Matrix chats because
-							Antre cannot import that existing device's private encryption keys.
+							{t("channels:matrix.tokenNoEncryption")}
 						</>
 					)}{" "}
 					<a href={MATRIX_DOCS_URL} target="_blank" rel="noreferrer" className="text-[var(--accent)] underline">
-						Matrix setup docs
+						{t("channels:matrix.setupDocs")}
 					</a>
 				</div>
 			</div>
 			<div>
-				<label className="text-xs text-[var(--muted)] mb-1 block">Device Display Name (optional)</label>
+				<label className="text-xs text-[var(--muted)] mb-1 block">{t("channels:matrix.deviceName")}</label>
 				<input
 					type="text"
 					className="provider-key-input w-full"
@@ -266,66 +260,66 @@ function MatrixForm({ onConnected, error, setError }: ChannelFormProps): VNode {
 				/>
 			</div>
 			<div>
-				<label className="text-xs text-[var(--muted)] mb-1 block">DM Policy</label>
+				<label className="text-xs text-[var(--muted)] mb-1 block">{t("channels:form.dmPolicyLabel")}</label>
 				<select
 					className="provider-key-input w-full cursor-pointer"
 					value={dmPolicy}
 					onChange={(e) => setDmPolicy(targetValue(e))}
 				>
-					<option value="allowlist">Allowlist only (recommended)</option>
-					<option value="open">Open (anyone)</option>
-					<option value="disabled">Disabled</option>
+					<option value="allowlist">{t("channels:form.dmAllowlistRecommended")}</option>
+					<option value="open">{t("channels:form.dmPolicyOpen")}</option>
+					<option value="disabled">{t("channels:form.dmPolicyDisabled")}</option>
 				</select>
 			</div>
 			<div>
-				<label className="text-xs text-[var(--muted)] mb-1 block">Room Policy</label>
+				<label className="text-xs text-[var(--muted)] mb-1 block">{t("channels:matrix.roomPolicy")}</label>
 				<select
 					className="provider-key-input w-full cursor-pointer"
 					value={roomPolicy}
 					onChange={(e) => setRoomPolicy(targetValue(e))}
 				>
-					<option value="allowlist">Room allowlist only (recommended)</option>
-					<option value="open">Open (any joined room)</option>
-					<option value="disabled">Disabled</option>
+					<option value="allowlist">{t("channels:matrix.roomAllowlistOnly")}</option>
+					<option value="open">{t("channels:matrix.roomOpen")}</option>
+					<option value="disabled">{t("channels:form.dmPolicyDisabled")}</option>
 				</select>
 			</div>
 			<div>
-				<label className="text-xs text-[var(--muted)] mb-1 block">Room Mention Mode</label>
+				<label className="text-xs text-[var(--muted)] mb-1 block">{t("channels:matrix.mentionMode")}</label>
 				<select
 					className="provider-key-input w-full cursor-pointer"
 					value={mentionMode}
 					onChange={(e) => setMentionMode(targetValue(e))}
 				>
-					<option value="mention">Must mention bot</option>
-					<option value="always">Always respond</option>
-					<option value="none">Never respond in rooms</option>
+					<option value="mention">{t("channels:matrix.mustMention")}</option>
+					<option value="always">{t("channels:form.mentionModeAlways")}</option>
+					<option value="none">{t("channels:matrix.neverInRooms")}</option>
 				</select>
 			</div>
 			<div>
-				<label className="text-xs text-[var(--muted)] mb-1 block">Invite Auto-Join</label>
+				<label className="text-xs text-[var(--muted)] mb-1 block">{t("channels:matrix.autoJoin")}</label>
 				<select
 					className="provider-key-input w-full cursor-pointer"
 					value={autoJoin}
 					onChange={(e) => setAutoJoin(targetValue(e))}
 				>
-					<option value="always">Always join invites</option>
-					<option value="allowlist">Only when inviter or room is allowlisted</option>
-					<option value="off">Do not auto-join</option>
+					<option value="always">{t("channels:matrix.autoJoinAlways")}</option>
+					<option value="allowlist">{t("channels:matrix.autoJoinAllowlist")}</option>
+					<option value="off">{t("channels:matrix.autoJoinOff")}</option>
 				</select>
 			</div>
 			<div>
-				<label className="text-xs text-[var(--muted)] mb-1 block">Unknown DM Approval</label>
+				<label className="text-xs text-[var(--muted)] mb-1 block">{t("channels:matrix.unknownDm")}</label>
 				<select
 					className="provider-key-input w-full cursor-pointer"
 					value={otpSelfApproval ? "on" : "off"}
 					onChange={(e) => setOtpSelfApproval(targetValue(e) !== "off")}
 				>
-					<option value="on">PIN challenge enabled (recommended)</option>
-					<option value="off">Reject unknown DMs without a PIN</option>
+					<option value="on">{t("channels:matrix.pinOn")}</option>
+					<option value="off">{t("channels:matrix.pinOff")}</option>
 				</select>
 			</div>
 			<div>
-				<label className="text-xs text-[var(--muted)] mb-1 block">PIN Cooldown Seconds</label>
+				<label className="text-xs text-[var(--muted)] mb-1 block">{t("channels:matrix.pinCooldown")}</label>
 				<input
 					type="number"
 					min="1"
@@ -335,12 +329,10 @@ function MatrixForm({ onConnected, error, setError }: ChannelFormProps): VNode {
 					onInput={(e) => setOtpCooldown(targetValue(e))}
 					name="matrix_otp_cooldown_secs"
 				/>
-				<div className="text-xs text-[var(--muted)] mt-1">
-					With DM policy on allowlist, unknown users get a 6-digit PIN challenge by default.
-				</div>
+				<div className="text-xs text-[var(--muted)] mt-1">{t("channels:matrix.pinHint")}</div>
 			</div>
 			<div>
-				<label className="text-xs text-[var(--muted)] mb-1 block">DM Allowlist (Matrix user IDs)</label>
+				<label className="text-xs text-[var(--muted)] mb-1 block">{t("channels:matrix.dmAllowlist")}</label>
 				<textarea
 					className="provider-key-input w-full"
 					rows={2}
@@ -351,7 +343,7 @@ function MatrixForm({ onConnected, error, setError }: ChannelFormProps): VNode {
 				/>
 			</div>
 			<div>
-				<label className="text-xs text-[var(--muted)] mb-1 block">Room Allowlist (room IDs or aliases)</label>
+				<label className="text-xs text-[var(--muted)] mb-1 block">{t("channels:matrix.roomAllowlist")}</label>
 				<textarea
 					className="provider-key-input w-full"
 					rows={2}
@@ -364,7 +356,7 @@ function MatrixForm({ onConnected, error, setError }: ChannelFormProps): VNode {
 			<AdvancedConfigPatchField value={advancedConfig} onInput={setAdvancedConfig} />
 			{error && <ErrorPanel message={error} />}
 			<button type="submit" className="provider-btn" disabled={saving}>
-				{saving ? "Connecting\u2026" : "Connect Matrix"}
+				{saving ? t("common:status.connecting") : t("channels:matrix.connect")}
 			</button>
 		</form>
 	);
@@ -470,7 +462,7 @@ function WhatsAppForm({ onConnected, error, setError }: ChannelFormProps): VNode
 				setQrSvg((p.qr_svg as string) || null);
 			}
 			if (p.kind === "pairing_complete") onConnected(id, "whatsapp");
-			if (p.kind === "pairing_failed") setPairingError((p.reason as string) || "Pairing failed");
+			if (p.kind === "pairing_failed") setPairingError((p.reason as string) || t("channels:whatsapp.pairingFailed"));
 		});
 		const allowlistEntries = allowlist
 			.trim()
@@ -490,7 +482,7 @@ function WhatsAppForm({ onConnected, error, setError }: ChannelFormProps): VNode
 					unsubRef.current();
 					unsubRef.current = null;
 				}
-				setError((res?.error && (res.error.message || res.error.detail)) || "Failed to start pairing.");
+				setError((res?.error && (res.error.message || res.error.detail)) || t("channels:whatsapp.startFailed"));
 			}
 		});
 	}
@@ -506,7 +498,7 @@ function WhatsAppForm({ onConnected, error, setError }: ChannelFormProps): VNode
 						style="width:200px;height:200px;display:flex;align-items:center;justify-content:center;"
 					>
 						{qrSvgUrl ? (
-							<img src={qrSvgUrl} alt="WhatsApp pairing QR code" style="width:100%;height:100%;display:block;" />
+							<img src={qrSvgUrl} alt={t("channels:whatsapp.qrAlt")} style="width:100%;height:100%;display:block;" />
 						) : (
 							<div className="text-center text-xs text-gray-600">
 								<div style="font-family:monospace;font-size:9px;word-break:break-all;max-height:180px;overflow:hidden;">
@@ -516,14 +508,10 @@ function WhatsAppForm({ onConnected, error, setError }: ChannelFormProps): VNode
 						)}
 					</div>
 				) : (
-					<div className="text-sm text-[var(--muted)]">Waiting for QR code...</div>
+					<div className="text-sm text-[var(--muted)]">{t("channels:whatsapp.waitingQr")}</div>
 				)}
-				<div className="text-xs text-[var(--muted)] text-center">
-					Scan the QR code from your terminal, or open WhatsApp &gt; Settings &gt; Linked Devices &gt; Link a Device.
-				</div>
-				<div className="text-xs text-[var(--muted)] text-center italic">
-					Only new messages will be processed. Past conversations are not synced.
-				</div>
+				<div className="text-xs text-[var(--muted)] text-center">{t("channels:whatsapp.scanHint")}</div>
+				<div className="text-xs text-[var(--muted)] text-center italic">{t("channels:whatsapp.onlyNew")}</div>
 			</div>
 		);
 	}
@@ -531,16 +519,14 @@ function WhatsAppForm({ onConnected, error, setError }: ChannelFormProps): VNode
 	return (
 		<form onSubmit={onStartPairing} className="flex flex-col gap-3">
 			<div className="rounded-md border border-[var(--border)] bg-[var(--surface2)] p-3 text-xs text-[var(--muted)] flex flex-col gap-1">
-				<span className="font-medium text-[var(--text-strong)]">Link your WhatsApp</span>
-				<span>1. Click "Start Pairing" to generate a QR code</span>
-				<span>2. Open WhatsApp &gt; Settings &gt; Linked Devices &gt; Link a Device</span>
-				<span>3. Scan the QR code to connect</span>
-				<span className="mt-1 italic">
-					Only new messages will be processed &mdash; past conversations are not synced.
-				</span>
+				<span className="font-medium text-[var(--text-strong)]">{t("channels:whatsapp.linkTitle")}</span>
+				<span>{t("channels:whatsapp.step1")}</span>
+				<span>{t("channels:whatsapp.step2")}</span>
+				<span>{t("channels:whatsapp.step3")}</span>
+				<span className="mt-1 italic">{t("channels:whatsapp.onlyNew")}</span>
 			</div>
 			<div>
-				<label className="text-xs text-[var(--muted)] mb-1 block">Account ID (optional)</label>
+				<label className="text-xs text-[var(--muted)] mb-1 block">{t("channels:whatsapp.accountIdOptional")}</label>
 				<input
 					type="text"
 					className="provider-key-input w-full"
@@ -555,35 +541,33 @@ function WhatsAppForm({ onConnected, error, setError }: ChannelFormProps): VNode
 				/>
 			</div>
 			<div>
-				<label className="text-xs text-[var(--muted)] mb-1 block">DM Policy</label>
+				<label className="text-xs text-[var(--muted)] mb-1 block">{t("channels:form.dmPolicyLabel")}</label>
 				<select
 					className="provider-key-input w-full cursor-pointer"
 					value={dmPolicy}
 					onChange={(e) => setDmPolicy(targetValue(e))}
 				>
-					<option value="open">Open (anyone)</option>
-					<option value="allowlist">Allowlist only</option>
-					<option value="disabled">Disabled</option>
+					<option value="open">{t("channels:form.dmPolicyOpen")}</option>
+					<option value="allowlist">{t("channels:form.dmPolicyAllowlist")}</option>
+					<option value="disabled">{t("channels:form.dmPolicyDisabled")}</option>
 				</select>
 			</div>
 			<div>
-				<label className="text-xs text-[var(--muted)] mb-1 block">Allowlist (optional)</label>
+				<label className="text-xs text-[var(--muted)] mb-1 block">{t("channels:whatsapp.allowlistOptional")}</label>
 				<textarea
 					className="provider-key-input w-full"
 					rows={2}
 					value={allowlist}
 					onInput={(e) => setAllowlist(targetValue(e))}
-					placeholder="phone number or identifier"
+					placeholder={t("channels:whatsapp.allowlistPlaceholder")}
 					style="resize:vertical;font-family:var(--font-body);"
 				/>
-				<div className="text-xs text-[var(--muted)] mt-1">
-					One per line. Only needed if DM policy is "Allowlist only".
-				</div>
+				<div className="text-xs text-[var(--muted)] mt-1">{t("channels:whatsapp.allowlistHint")}</div>
 			</div>
 			<AdvancedConfigPatchField value={advancedConfig} onInput={setAdvancedConfig} />
 			{error && <ErrorPanel message={error} />}
 			<button type="submit" className="provider-btn" disabled={saving}>
-				{saving ? "Starting\u2026" : "Start Pairing"}
+				{saving ? t("channels:whatsapp.starting") : t("channels:whatsapp.startPairing")}
 			</button>
 		</form>
 	);
@@ -607,19 +591,19 @@ function SlackForm({ onConnected, error, setError }: ChannelFormProps): VNode {
 	function onSubmit(e: Event): void {
 		e.preventDefault();
 		if (!accountId.trim()) {
-			setError("Account ID is required.");
+			setError(t("channels:form.accountIdRequired"));
 			return;
 		}
 		if (!botToken.trim()) {
-			setError("Bot Token is required.");
+			setError(t("channels:slack.botTokenRequired"));
 			return;
 		}
 		if (connectionMode === "socket_mode" && !appToken.trim()) {
-			setError("App Token is required for Socket Mode.");
+			setError(t("channels:slack.appTokenRequired"));
 			return;
 		}
 		if (connectionMode === "events_api" && !signingSecret.trim()) {
-			setError("Signing Secret is required for Events API mode.");
+			setError(t("channels:slack.signingSecretRequired"));
 			return;
 		}
 		const advancedPatch = parseChannelConfigPatch(advancedConfig);
@@ -660,7 +644,7 @@ function SlackForm({ onConnected, error, setError }: ChannelFormProps): VNode {
 			if (res?.ok) {
 				onConnected(accountId.trim(), "slack");
 			} else {
-				setError((res?.error && (res.error.message || res.error.detail)) || "Failed to connect Slack.");
+				setError((res?.error && (res.error.message || res.error.detail)) || t("channels:slack.connectFailed"));
 			}
 		});
 	}
@@ -671,66 +655,95 @@ function SlackForm({ onConnected, error, setError }: ChannelFormProps): VNode {
 				className="rounded-md border border-[var(--border)] bg-[var(--surface2)] p-3 text-xs text-[var(--muted)] flex flex-col gap-1"
 				data-testid="slack-setup-guide"
 			>
-				<span className="font-medium text-[var(--text-strong)]">How to set up a Slack bot</span>
+				<span className="font-medium text-[var(--text-strong)]">{t("channels:slack.guideTitle")}</span>
 				<span>
-					1. Go to{" "}
-					<a
-						href="https://api.slack.com/apps"
-						target="_blank"
-						rel="noopener"
-						className="text-[var(--accent)] underline"
-					>
-						api.slack.com/apps
-					</a>{" "}
-					and create a new app
+					<RichText
+						text={t("channels:slack.guide1")}
+						tags={{
+							link: (children, key) => (
+								<a
+									key={key}
+									href="https://api.slack.com/apps"
+									target="_blank"
+									rel="noopener"
+									className="text-[var(--accent)] underline"
+								>
+									{children}
+								</a>
+							),
+						}}
+					/>
 				</span>
 				<span>
-					2. Under OAuth &amp; Permissions, add bot scopes:{" "}
-					<code className="text-[var(--accent)]">app_mentions:read</code>,{" "}
-					<code className="text-[var(--accent)]">chat:write</code>,{" "}
-					<code className="text-[var(--accent)]">files:write</code>,{" "}
-					<code className="text-[var(--accent)]">im:history</code>, and{" "}
-					<code className="text-[var(--accent)]">reactions:write</code>
+					<RichText
+						text={t("channels:slack.guide2")}
+						tags={{
+							code: (children, key) => (
+								<code key={key} className="text-[var(--accent)]">
+									{children}
+								</code>
+							),
+						}}
+					/>
 				</span>
 				<span>
-					3. Subscribe to bot events: <code className="text-[var(--accent)]">app_mention</code> and{" "}
-					<code className="text-[var(--accent)]">message.im</code>. For reaction triggers, also add the{" "}
-					<code className="text-[var(--accent)]">reactions:read</code> scope and{" "}
-					<code className="text-[var(--accent)]">reaction_added</code> event
+					<RichText
+						text={t("channels:slack.guide3")}
+						tags={{
+							code: (children, key) => (
+								<code key={key} className="text-[var(--accent)]">
+									{children}
+								</code>
+							),
+						}}
+					/>
 				</span>
 				<span>
-					4. For <code className="text-[var(--accent)]">mention_mode = always</code> in public channels, add both{" "}
-					<code className="text-[var(--accent)]">channels:history</code> and{" "}
-					<code className="text-[var(--accent)]">message.channels</code>. For private channels, add{" "}
-					<code className="text-[var(--accent)]">groups:history</code> and{" "}
-					<code className="text-[var(--accent)]">message.groups</code>. For MPIMs, add{" "}
-					<code className="text-[var(--accent)]">mpim:history</code> and{" "}
-					<code className="text-[var(--accent)]">message.mpim</code>. Each scope permits access; its paired event
-					delivers messages
+					<RichText
+						text={t("channels:slack.guide4")}
+						tags={{
+							code: (children, key) => (
+								<code key={key} className="text-[var(--accent)]">
+									{children}
+								</code>
+							),
+						}}
+					/>
 				</span>
-				<span>5. Install the app to your workspace and copy the Bot User OAuth Token</span>
+				<span>{t("channels:slack.guide5")}</span>
 				<span>
-					6. For Socket Mode: enable it and generate an App-Level Token with{" "}
-					<code className="text-[var(--accent)]">connections:write</code> scope
+					<RichText
+						text={t("channels:slack.guide6")}
+						tags={{
+							code: (children, key) => (
+								<code key={key} className="text-[var(--accent)]">
+									{children}
+								</code>
+							),
+						}}
+					/>
 				</span>
 				<span>
-					7. For Events API, set these Request URLs (replace <code className="text-[var(--accent)]">&lt;id&gt;</code>{" "}
-					with the Account ID below): Event Subscriptions{" "}
-					<code className="text-[var(--accent)]">https://your-host/api/channels/slack/&lt;id&gt;/events</code>,
-					Interactivity{" "}
-					<code className="text-[var(--accent)]">https://your-host/api/channels/slack/&lt;id&gt;/interactions</code>,
-					Slash Commands{" "}
-					<code className="text-[var(--accent)]">https://your-host/api/channels/slack/&lt;id&gt;/commands</code>
+					<RichText
+						text={t("channels:slack.guide7")}
+						tags={{
+							code: (children, key) => (
+								<code key={key} className="text-[var(--accent)]">
+									{children}
+								</code>
+							),
+						}}
+					/>
 				</span>
 			</div>
 			<div>
-				<label className="text-xs text-[var(--muted)] mb-1 block">Account ID</label>
+				<label className="text-xs text-[var(--muted)] mb-1 block">{t("channels:form.accountId")}</label>
 				<input
 					type="text"
 					className="provider-key-input w-full"
 					value={accountId}
 					onInput={(e) => setAccountId(targetValue(e))}
-					placeholder="e.g. my-slack-bot"
+					placeholder={t("channels:slack.accountIdPlaceholder")}
 					autoComplete="off"
 					autoCapitalize="none"
 					autoCorrect="off"
@@ -740,7 +753,7 @@ function SlackForm({ onConnected, error, setError }: ChannelFormProps): VNode {
 				/>
 			</div>
 			<div>
-				<label className="text-xs text-[var(--muted)] mb-1 block">Bot Token (xoxb-...)</label>
+				<label className="text-xs text-[var(--muted)] mb-1 block">{t("channels:slack.botToken")}</label>
 				<input
 					type="password"
 					className="provider-key-input w-full"
@@ -755,19 +768,19 @@ function SlackForm({ onConnected, error, setError }: ChannelFormProps): VNode {
 				/>
 			</div>
 			<div>
-				<label className="text-xs text-[var(--muted)] mb-1 block">Connection Mode</label>
+				<label className="text-xs text-[var(--muted)] mb-1 block">{t("channels:slack.connectionMode")}</label>
 				<select
 					className="provider-key-input w-full cursor-pointer"
 					value={connectionMode}
 					onChange={(e) => setConnectionMode(targetValue(e))}
 				>
-					<option value="socket_mode">Socket Mode (recommended)</option>
-					<option value="events_api">Events API (HTTP webhook)</option>
+					<option value="socket_mode">{t("channels:slack.socketMode")}</option>
+					<option value="events_api">{t("channels:slack.eventsApi")}</option>
 				</select>
 			</div>
 			{connectionMode === "socket_mode" && (
 				<div>
-					<label className="text-xs text-[var(--muted)] mb-1 block">App Token (xapp-...)</label>
+					<label className="text-xs text-[var(--muted)] mb-1 block">{t("channels:slack.appToken")}</label>
 					<input
 						type="password"
 						className="provider-key-input w-full"
@@ -784,13 +797,13 @@ function SlackForm({ onConnected, error, setError }: ChannelFormProps): VNode {
 			)}
 			{connectionMode === "events_api" && (
 				<div>
-					<label className="text-xs text-[var(--muted)] mb-1 block">Signing Secret</label>
+					<label className="text-xs text-[var(--muted)] mb-1 block">{t("channels:slack.signingSecret")}</label>
 					<input
 						type="password"
 						className="provider-key-input w-full"
 						value={signingSecret}
 						onInput={(e) => setSigningSecret(targetValue(e))}
-						placeholder="Signing secret from Basic Information"
+						placeholder={t("channels:slack.signingSecretPlaceholder")}
 						autoComplete="new-password"
 						autoCapitalize="none"
 						autoCorrect="off"
@@ -800,7 +813,7 @@ function SlackForm({ onConnected, error, setError }: ChannelFormProps): VNode {
 				</div>
 			)}
 			<div>
-				<label className="text-xs text-[var(--muted)] mb-1 block">Slack API Base URL</label>
+				<label className="text-xs text-[var(--muted)] mb-1 block">{t("channels:slack.apiBaseUrl")}</label>
 				<input
 					type="url"
 					className="provider-key-input w-full"
@@ -813,43 +826,39 @@ function SlackForm({ onConnected, error, setError }: ChannelFormProps): VNode {
 					spellcheck={false}
 					name="slack_api_base_url"
 				/>
-				<div className="text-xs text-[var(--muted)] mt-1">
-					Leave blank for Slack. Set this only for Slack-compatible proxies or test gateways.
-				</div>
+				<div className="text-xs text-[var(--muted)] mt-1">{t("channels:slack.apiBaseUrlHint")}</div>
 			</div>
 			<div>
 				<label className="text-xs text-[var(--muted)] mb-1 block" htmlFor="onboarding-slack-stream-mode">
-					Response streaming
+					{t("channels:slack.streaming")}
 				</label>
 				<select
 					id="onboarding-slack-stream-mode"
 					className="provider-key-input w-full cursor-pointer"
 					value={streamMode}
 					onChange={(e) => setStreamMode(targetValue(e))}
-					aria-label="Response streaming"
+					aria-label={t("channels:slack.streaming")}
 				>
-					<option value="edit_in_place">Edit-in-place text (default)</option>
-					<option value="native">Slack live text and tool cards</option>
-					<option value="off">Off (send once complete)</option>
+					<option value="edit_in_place">{t("channels:slack.streamEdit")}</option>
+					<option value="native">{t("channels:slack.streamNative")}</option>
+					<option value="off">{t("channels:slack.streamOff")}</option>
 				</select>
-				<div className="text-xs text-[var(--muted)] mt-1">
-					Native streaming requires threaded replies and shows tool names without arguments or results.
-				</div>
+				<div className="text-xs text-[var(--muted)] mt-1">{t("channels:slack.streamHint")}</div>
 			</div>
 			<div>
-				<label className="text-xs text-[var(--muted)] mb-1 block">DM Policy</label>
+				<label className="text-xs text-[var(--muted)] mb-1 block">{t("channels:form.dmPolicyLabel")}</label>
 				<select
 					className="provider-key-input w-full cursor-pointer"
 					value={dmPolicy}
 					onChange={(e) => setDmPolicy(targetValue(e))}
 				>
-					<option value="allowlist">Allowlist only (recommended)</option>
-					<option value="open">Open (anyone)</option>
-					<option value="disabled">Disabled</option>
+					<option value="allowlist">{t("channels:form.dmAllowlistRecommended")}</option>
+					<option value="open">{t("channels:form.dmPolicyOpen")}</option>
+					<option value="disabled">{t("channels:form.dmPolicyDisabled")}</option>
 				</select>
 			</div>
 			<div>
-				<label className="text-xs text-[var(--muted)] mb-1 block">Allowed Slack user(s)</label>
+				<label className="text-xs text-[var(--muted)] mb-1 block">{t("channels:slack.allowedUsers")}</label>
 				<textarea
 					className="provider-key-input w-full"
 					rows={2}
@@ -858,12 +867,12 @@ function SlackForm({ onConnected, error, setError }: ChannelFormProps): VNode {
 					placeholder="slack_username"
 					style="resize:vertical;font-family:var(--font-body);"
 				/>
-				<div className="text-xs text-[var(--muted)] mt-1">One per line. These users can DM your bot.</div>
+				<div className="text-xs text-[var(--muted)] mt-1">{t("channels:slack.allowedUsersHint")}</div>
 			</div>
 			<AdvancedConfigPatchField value={advancedConfig} onInput={setAdvancedConfig} />
 			{error && <ErrorPanel message={error} />}
 			<button type="submit" className="provider-btn" disabled={saving}>
-				{saving ? "Connecting\u2026" : "Connect Slack"}
+				{saving ? t("common:status.connecting") : t("channels:slack.connect")}
 			</button>
 		</form>
 	);
@@ -903,7 +912,7 @@ function TeamsForm({ onConnected, error, setError }: ChannelFormProps): VNode {
 	function onBootstrap(): void {
 		const id = appId.trim();
 		if (!id) {
-			setError("Enter App ID first.");
+			setError(t("channels:teams.appIdFirst"));
 			return;
 		}
 		let secret = webhookSecret.trim();
@@ -913,7 +922,7 @@ function TeamsForm({ onConnected, error, setError }: ChannelFormProps): VNode {
 		}
 		const endpoint = buildTeamsEndpoint(baseUrl, id, secret);
 		if (!endpoint) {
-			setError("Enter a valid public base URL (e.g. https://bot.example.com).");
+			setError(t("channels:teams.invalidBaseUrl"));
 			return;
 		}
 		setBootstrapEndpoint(endpoint);
@@ -958,7 +967,7 @@ function TeamsForm({ onConnected, error, setError }: ChannelFormProps): VNode {
 			if (res?.ok) {
 				onConnected(appId.trim(), "msteams");
 			} else {
-				setError((res?.error && (res.error.message || res.error.detail)) || "Failed to connect channel.");
+				setError((res?.error && (res.error.message || res.error.detail)) || t("channels:form.connectFailed"));
 			}
 		});
 	}
@@ -972,71 +981,83 @@ function TeamsForm({ onConnected, error, setError }: ChannelFormProps): VNode {
 		<form onSubmit={onSubmit} className="flex flex-col gap-3">
 			{isLocalUrl && (
 				<div className="rounded-md border border-amber-500/30 bg-amber-500/5 p-3 text-xs flex flex-col gap-1">
-					<span className="font-medium text-[var(--text-strong)]">Public URL required</span>
+					<span className="font-medium text-[var(--text-strong)]">{t("channels:teams.publicUrlRequired")}</span>
 					<span className="text-[var(--muted)]">
-						Teams sends messages via webhook &mdash; your server must be reachable over HTTPS. Set up a tunnel in the
-						previous <strong>Remote Access</strong> step, or enter a public URL below.
+						<RichText text={t("channels:teams.publicUrlHint")} />
 					</span>
 				</div>
 			)}
 			<div className="rounded-md border border-[var(--border)] bg-[var(--surface2)] p-3 text-xs text-[var(--muted)] flex flex-col gap-2">
-				<span className="font-medium text-[var(--text-strong)]">How to create a Teams bot</span>
+				<span className="font-medium text-[var(--text-strong)]">{t("channels:teams.guideTitle")}</span>
 				<span className="font-medium text-[var(--text-strong)] text-[10px] opacity-70">
-					Option A: Teams Developer Portal (easiest)
+					{t("channels:teams.optionA")}
 				</span>
 				<span>
-					1. Open{" "}
-					<a
-						href="https://dev.teams.microsoft.com/bots"
-						target="_blank"
-						rel="noopener"
-						className="text-[var(--accent)] underline"
-					>
-						Teams Developer Portal &rarr; Bot Management
-					</a>
+					<RichText
+						text={t("channels:teams.a1")}
+						tags={{
+							link: (children, key) => (
+								<a
+									key={key}
+									href="https://dev.teams.microsoft.com/bots"
+									target="_blank"
+									rel="noopener"
+									className="text-[var(--accent)] underline"
+								>
+									{children}
+								</a>
+							),
+						}}
+					/>
 				</span>
 				<span>
-					2. Click <strong>+ New Bot</strong>, give it a name, and click <strong>Add</strong>
+					<RichText text={t("channels:teams.a2")} />
 				</span>
 				<span>
-					3. Go to <strong>Configure</strong> &mdash; copy the <strong>Bot ID</strong> (this is your App ID)
+					<RichText text={t("channels:teams.a3")} />
 				</span>
 				<span>
-					4. Under <strong>Client secrets</strong>, click <strong>Add a client secret</strong> and copy the value
+					<RichText text={t("channels:teams.a4")} />
 				</span>
 				<span className="font-medium text-[var(--text-strong)] text-[10px] opacity-70 mt-1">
-					Option B: Azure Portal
+					{t("channels:teams.optionB")}
 				</span>
 				<span>
-					1. Go to{" "}
-					<a
-						href="https://portal.azure.com/#create/Microsoft.AzureBot"
-						target="_blank"
-						rel="noopener"
-						className="text-[var(--accent)] underline"
-					>
-						Azure Portal &rarr; Create Azure Bot
-					</a>
+					<RichText
+						text={t("channels:teams.b1")}
+						tags={{
+							link: (children, key) => (
+								<a
+									key={key}
+									href="https://portal.azure.com/#create/Microsoft.AzureBot"
+									target="_blank"
+									rel="noopener"
+									className="text-[var(--accent)] underline"
+								>
+									{children}
+								</a>
+							),
+						}}
+					/>
 				</span>
 				<span>
-					2. Create the bot, then go to <strong>Configuration</strong> to find the App ID
+					<RichText text={t("channels:teams.b2")} />
 				</span>
 				<span>
-					3. Click <strong>Manage Password</strong> &rarr; <strong>New client secret</strong> to get the App Password
+					<RichText text={t("channels:teams.b3")} />
 				</span>
 				<span className="mt-1">
-					After creating the bot, generate the endpoint below and paste it as the <strong>Messaging endpoint</strong> in
-					your bot settings.
+					<RichText text={t("channels:teams.afterCreate")} />
 				</span>
 			</div>
 			<div>
-				<label className="text-xs text-[var(--muted)] mb-1 block">App ID (Bot ID from Azure)</label>
+				<label className="text-xs text-[var(--muted)] mb-1 block">{t("channels:teams.appId")}</label>
 				<input
 					type="text"
 					className="provider-key-input w-full"
 					value={appId}
 					onInput={(e) => setAppId(targetValue(e))}
-					placeholder="e.g. 12345678-abcd-efgh-ijkl-000000000000"
+					placeholder={t("channels:teams.appIdPlaceholder")}
 					autoComplete="off"
 					autoCapitalize="none"
 					autoCorrect="off"
@@ -1046,13 +1067,13 @@ function TeamsForm({ onConnected, error, setError }: ChannelFormProps): VNode {
 				/>
 			</div>
 			<div>
-				<label className="text-xs text-[var(--muted)] mb-1 block">App Password (client secret from Azure)</label>
+				<label className="text-xs text-[var(--muted)] mb-1 block">{t("channels:teams.appPassword")}</label>
 				<input
 					type="password"
 					className="provider-key-input w-full"
 					value={appPassword}
 					onInput={(e) => setAppPassword(targetValue(e))}
-					placeholder="Client secret value"
+					placeholder={t("channels:teams.clientSecretPlaceholder")}
 					autoComplete="new-password"
 					autoCapitalize="none"
 					autoCorrect="off"
@@ -1062,19 +1083,21 @@ function TeamsForm({ onConnected, error, setError }: ChannelFormProps): VNode {
 			</div>
 			<div>
 				<label className="text-xs text-[var(--muted)] mb-1 block">
-					Webhook Secret <span className="opacity-60">(optional &mdash; auto-generated if blank)</span>
+					{t("channels:teams.webhookSecret")}{" "}
+					<span className="opacity-60">{t("channels:teams.webhookSecretHint")}</span>
 				</label>
 				<input
 					type="text"
 					className="provider-key-input w-full"
 					value={webhookSecret}
 					onInput={(e) => setWebhookSecret(targetValue(e))}
-					placeholder="Leave blank to auto-generate"
+					placeholder={t("channels:teams.autoGenerate")}
 				/>
 			</div>
 			<div>
 				<label className="text-xs text-[var(--muted)] mb-1 block">
-					Public Base URL <span className="opacity-60">(your server&rsquo;s HTTPS address)</span>
+					{t("channels:teams.publicBaseUrl")}{" "}
+					<span className="opacity-60">{t("channels:teams.publicBaseUrlHint")}</span>
 				</label>
 				<input
 					type="text"
@@ -1083,15 +1106,11 @@ function TeamsForm({ onConnected, error, setError }: ChannelFormProps): VNode {
 					onInput={(e) => setBaseUrl(targetValue(e))}
 					placeholder="https://bot.example.com"
 				/>
-				{isLocalUrl && (
-					<div className="text-[10px] text-amber-600 mt-1">
-						This looks like a local address. Teams webhooks need a publicly reachable HTTPS URL.
-					</div>
-				)}
+				{isLocalUrl && <div className="text-[10px] text-amber-600 mt-1">{t("channels:teams.localAddress")}</div>}
 			</div>
 			<div className="flex gap-2">
 				<button type="button" className="provider-btn provider-btn-sm provider-btn-secondary" onClick={onBootstrap}>
-					Generate Endpoint
+					{t("channels:teams.generateEndpoint")}
 				</button>
 				{bootstrapEndpoint && (
 					<button
@@ -1099,22 +1118,20 @@ function TeamsForm({ onConnected, error, setError }: ChannelFormProps): VNode {
 						className="provider-btn provider-btn-sm provider-btn-secondary"
 						onClick={onCopyEndpoint}
 					>
-						Copy
+						{t("common:actions.copy")}
 					</button>
 				)}
 			</div>
 			{bootstrapEndpoint && (
 				<div className="rounded-md border border-[var(--border)] bg-[var(--surface2)] p-2">
-					<div className="text-xs text-[var(--muted)] mb-1">
-						Messaging endpoint &mdash; paste this into your bot&rsquo;s configuration:
-					</div>
+					<div className="text-xs text-[var(--muted)] mb-1">{t("channels:teams.endpointHint")}</div>
 					<code className="text-xs block break-all select-all">{bootstrapEndpoint}</code>
 				</div>
 			)}
 			<AdvancedConfigPatchField value={advancedConfig} onInput={setAdvancedConfig} />
 			{error && <ErrorPanel message={error} />}
 			<button type="submit" className="provider-btn" disabled={saving}>
-				{saving ? "Connecting\u2026" : "Connect Teams"}
+				{saving ? t("common:status.connecting") : t("channels:teams.connect")}
 			</button>
 		</form>
 	);
@@ -1165,11 +1182,8 @@ export function ChannelStep({ onNext, onBack }: { onNext: () => void; onBack: ()
 
 	return (
 		<div className="flex flex-col gap-4">
-			<h2 className="text-lg font-medium text-[var(--text-strong)]">Connect a Channel</h2>
-			<p className="text-xs text-[var(--muted)] leading-relaxed">
-				Connect a messaging channel so you can chat from your phone or team workspace. You can set this up later in
-				Channels.
-			</p>
+			<h2 className="text-lg font-medium text-[var(--text-strong)]">{t("onboarding:channel.title")}</h2>
+			<p className="text-xs text-[var(--muted)] leading-relaxed">{t("onboarding:channel.description")}</p>
 			<ChannelStorageNotice />
 			{phase === "select" && <ChannelTypeSelector onSelect={onSelectType} offered={offered} />}
 			{phase === "form" && selectedType === "telegram" && (

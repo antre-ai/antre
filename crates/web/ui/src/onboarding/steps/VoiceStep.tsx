@@ -109,18 +109,22 @@ function OnboardingVoiceRow({
 
 	const supportsBaseUrl = provider.capabilities?.baseUrl === true;
 	const keySourceLabel =
-		provider.keySource === "env" ? "(from env)" : provider.keySource === "llm_provider" ? "(from LLM provider)" : "";
+		provider.keySource === "env"
+			? t("onboarding:voice.fromEnv")
+			: provider.keySource === "llm_provider"
+				? t("onboarding:voice.fromLlmProvider")
+				: "";
 
 	// Test button state
 	const testState = voiceTesting?.id === provider.id && voiceTesting?.type === type ? voiceTesting : null;
 	const showTestBtn = provider.available;
-	let testBtnText = "Test";
+	let testBtnText = t("common:actions.test");
 	let testBtnDisabled = false;
 	if (testState) {
 		if (testState.phase === "recording") {
-			testBtnText = "Stop";
+			testBtnText = t("onboarding:voice.stop");
 		} else {
-			testBtnText = "Testing\u2026";
+			testBtnText = t("common:status.testing");
 			testBtnDisabled = true;
 		}
 	}
@@ -132,9 +136,9 @@ function OnboardingVoiceRow({
 					<div className="flex items-center gap-2 flex-wrap">
 						<span className="text-sm font-medium text-[var(--text-strong)]">{provider.name}</span>
 						{provider.available ? (
-							<span className="provider-item-badge configured">configured</span>
+							<span className="provider-item-badge configured">{t("common:status.configured")}</span>
 						) : (
-							<span className="provider-item-badge needs-key">needs key</span>
+							<span className="provider-item-badge needs-key">{t("onboarding:voice.needsKey")}</span>
 						)}
 						{keySourceLabel ? <span className="text-xs text-[var(--muted)]">{keySourceLabel}</span> : null}
 					</div>
@@ -143,7 +147,8 @@ function OnboardingVoiceRow({
 							{provider.description}
 							{!isConfiguring && provider.keyUrl ? (
 								<>
-									{" \u2014 "}get your key at{" "}
+									{" \u2014 "}
+									{t("onboarding:voice.getKeyAtPrefix")}{" "}
 									<a href={provider.keyUrl} target="_blank" rel="noopener" className="text-[var(--accent)] underline">
 										{provider.keyUrlLabel || provider.keyUrl}
 									</a>
@@ -159,7 +164,7 @@ function OnboardingVoiceRow({
 							className="provider-btn provider-btn-secondary provider-btn-sm"
 							onClick={() => onStartConfigure(provider.id)}
 						>
-							Configure
+							{t("common:actions.configure")}
 						</button>
 					)}
 					{showTestBtn ? (
@@ -168,7 +173,7 @@ function OnboardingVoiceRow({
 							className="provider-btn provider-btn-secondary provider-btn-sm"
 							onClick={onTest}
 							disabled={testBtnDisabled}
-							title={type === "tts" ? "Test voice output" : "Test voice input"}
+							title={type === "tts" ? t("onboarding:voice.testVoiceOutput") : t("onboarding:voice.testVoiceInput")}
 						>
 							{testBtnText}
 						</button>
@@ -178,25 +183,25 @@ function OnboardingVoiceRow({
 			{testState?.phase === "recording" ? (
 				<div className="voice-recording-hint mt-2">
 					<span className="voice-recording-dot" />
-					<span>Speak now, then click Stop when finished</span>
+					<span>{t("onboarding:voice.speakNow")}</span>
 				</div>
 			) : null}
 			{testState?.phase === "transcribing" ? (
-				<span className="text-xs text-[var(--muted)] mt-1 block">Transcribing&hellip;</span>
+				<span className="text-xs text-[var(--muted)] mt-1 block">{t("onboarding:voice.transcribing")}</span>
 			) : null}
 			{testState?.phase === "testing" && type === "tts" ? (
-				<span className="text-xs text-[var(--muted)] mt-1 block">Playing audio&hellip;</span>
+				<span className="text-xs text-[var(--muted)] mt-1 block">{t("onboarding:voice.playingAudio")}</span>
 			) : null}
 			{voiceTestResult?.text ? (
 				<div className="voice-transcription-result mt-2">
-					<span className="voice-transcription-label">Transcribed:</span>
+					<span className="voice-transcription-label">{t("onboarding:voice.transcribed")}</span>
 					<span className="voice-transcription-text">"{voiceTestResult.text}"</span>
 				</div>
 			) : null}
 			{voiceTestResult?.success === true ? (
 				<div className="voice-success-result mt-2">
 					<span className="icon icon-md icon-check-circle" />
-					<span>Audio played successfully</span>
+					<span>{t("onboarding:voice.audioPlayedSuccessfully")}</span>
 				</div>
 			) : null}
 			{voiceTestResult?.error ? (
@@ -208,19 +213,19 @@ function OnboardingVoiceRow({
 			{isConfiguring ? (
 				<form onSubmit={onSaveKey} className="flex flex-col gap-2 mt-3 border-t border-[var(--border)] pt-3">
 					<div>
-						<label className="text-xs text-[var(--muted)] mb-1 block">API Key</label>
+						<label className="text-xs text-[var(--muted)] mb-1 block">{t("onboarding:voice.apiKeyLabel")}</label>
 						<input
 							type="password"
 							className="provider-key-input w-full"
 							ref={keyInputRef}
 							value={apiKey}
 							onInput={(e) => setApiKey(targetValue(e))}
-							placeholder={provider.keyPlaceholder || "API key"}
+							placeholder={provider.keyPlaceholder || t("onboarding:voice.apiKeyPlaceholder")}
 						/>
 					</div>
 					{supportsBaseUrl ? (
 						<div>
-							<label className="text-xs text-[var(--muted)] mb-1 block">Base URL</label>
+							<label className="text-xs text-[var(--muted)] mb-1 block">{t("onboarding:voice.baseUrl")}</label>
 							<input
 								type="text"
 								className="provider-key-input w-full"
@@ -229,15 +234,12 @@ function OnboardingVoiceRow({
 								onInput={(e) => setBaseUrl(targetValue(e))}
 								placeholder="http://localhost:8000/v1"
 							/>
-							<div className="text-xs text-[var(--muted)] mt-1">
-								Use this for a local or OpenAI-compatible server. Leave the API key blank if the endpoint does not
-								require one.
-							</div>
+							<div className="text-xs text-[var(--muted)] mt-1">{t("onboarding:voice.baseUrlHint")}</div>
 						</div>
 					) : null}
 					{provider.keyUrl ? (
 						<div className="text-xs text-[var(--muted)]">
-							Get your key at{" "}
+							{t("onboarding:voice.getKeyAtLabel")}{" "}
 							<a href={provider.keyUrl} target="_blank" rel="noopener" className="text-[var(--accent)] underline">
 								{provider.keyUrlLabel || provider.keyUrl}
 							</a>
@@ -247,14 +249,14 @@ function OnboardingVoiceRow({
 					{error ? <ErrorPanel message={error} /> : null}
 					<div className="flex items-center gap-2 mt-1">
 						<button type="submit" className="provider-btn provider-btn-sm" disabled={saving}>
-							{saving ? "Saving\u2026" : "Save"}
+							{saving ? t("common:actions.saving") : t("common:actions.save")}
 						</button>
 						<button
 							type="button"
 							className="provider-btn provider-btn-secondary provider-btn-sm"
 							onClick={onCancelConfigure}
 						>
-							Cancel
+							{t("common:actions.cancel")}
 						</button>
 					</div>
 				</form>
@@ -383,7 +385,7 @@ export function VoiceStep({ onNext, onBack }: { onNext: () => void; onBack: () =
 		const hadBaseUrl = typeof provider?.settings?.baseUrl === "string" && provider.settings.baseUrl.trim().length > 0;
 		const shouldSaveBaseUrl = provider?.capabilities?.baseUrl === true && (trimmedBaseUrl.length > 0 || hadBaseUrl);
 		if (!(trimmedApiKey || shouldSaveBaseUrl)) {
-			setError("API key or base URL is required.");
+			setError(t("onboarding:voice.keyOrBaseUrlRequired"));
 			return;
 		}
 		setError(null);
@@ -604,11 +606,11 @@ export function VoiceStep({ onNext, onBack }: { onNext: () => void; onBack: () =
 			} catch (err) {
 				const domErr = err as DOMException;
 				if (domErr.name === "NotAllowedError") {
-					setError("Microphone permission denied");
+					setError(t("onboarding:voice.micDenied"));
 				} else if (domErr.name === "NotFoundError") {
-					setError("No microphone found");
+					setError(t("onboarding:voice.noMicFound"));
 				} else {
-					setError(domErr.message || "STT test failed");
+					setError(domErr.message || t("onboarding:voice.sttTestFailed"));
 				}
 				setVoiceTesting(null);
 			}
@@ -618,20 +620,17 @@ export function VoiceStep({ onNext, onBack }: { onNext: () => void; onBack: () =
 	// ── Render ────────────────────────────────────────────────
 
 	if (loading) {
-		return <div className="text-sm text-[var(--muted)]">Checking voice providers&hellip;</div>;
+		return <div className="text-sm text-[var(--muted)]">{t("onboarding:voice.checkingProviders")}</div>;
 	}
 
 	return (
 		<div className="flex flex-col gap-4">
-			<h2 className="text-lg font-medium text-[var(--text-strong)]">Voice (optional)</h2>
-			<p className="text-xs text-[var(--muted)] leading-relaxed">
-				Enable voice input (speech-to-text) and output (text-to-speech) for your agent. You can configure this later in
-				Settings.
-			</p>
+			<h2 className="text-lg font-medium text-[var(--text-strong)]">{t("onboarding:voice.title")}</h2>
+			<p className="text-xs text-[var(--muted)] leading-relaxed">{t("onboarding:voice.description")}</p>
 
 			{hasAutoDetected ? (
 				<div className="rounded-md border border-[var(--border)] bg-[var(--surface2)] p-3 flex flex-col gap-2">
-					<div className="text-xs text-[var(--muted)]">Auto-detected from your LLM provider</div>
+					<div className="text-xs text-[var(--muted)]">{t("onboarding:voice.autoDetected")}</div>
 					<div className="flex flex-wrap gap-2">
 						{autoDetected.map((p) => (
 							<span key={p.id} className="provider-item-badge configured">
@@ -645,14 +644,14 @@ export function VoiceStep({ onNext, onBack }: { onNext: () => void; onBack: () =
 						disabled={enableSaving}
 						onClick={enableAutoDetected}
 					>
-						{enableSaving ? "Enabling\u2026" : "Enable voice"}
+						{enableSaving ? t("onboarding:voice.enabling") : t("onboarding:voice.enableVoice")}
 					</button>
 				</div>
 			) : null}
 
 			{cloudStt.length > 0 ? (
 				<div>
-					<h3 className="text-sm font-medium text-[var(--text-strong)] mb-2">Speech-to-Text</h3>
+					<h3 className="text-sm font-medium text-[var(--text-strong)] mb-2">{t("onboarding:voice.speechToText")}</h3>
 					<div className="flex flex-col gap-2">
 						{cloudStt.map((prov) => (
 							<OnboardingVoiceRow
@@ -680,7 +679,7 @@ export function VoiceStep({ onNext, onBack }: { onNext: () => void; onBack: () =
 
 			{cloudTts.length > 0 ? (
 				<div>
-					<h3 className="text-sm font-medium text-[var(--text-strong)] mb-2">Text-to-Speech</h3>
+					<h3 className="text-sm font-medium text-[var(--text-strong)] mb-2">{t("onboarding:voice.textToSpeech")}</h3>
 					<div className="flex flex-col gap-2">
 						{cloudTts.map((prov) => (
 							<OnboardingVoiceRow

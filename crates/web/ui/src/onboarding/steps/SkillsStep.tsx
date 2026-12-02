@@ -103,7 +103,12 @@ function CategoriesTab(): VNode {
 		<>
 			<div className="flex items-center justify-between">
 				<span className="text-xs text-[var(--muted)]">
-					{enabledCount} of {categories.length} categories ({enabledSkillCount} of {totalSkills} skills)
+					{t("onboarding:skills.enabledSummary", {
+						categories: enabledCount,
+						totalCategories: categories.length,
+						skills: enabledSkillCount,
+						totalSkills,
+					})}
 				</span>
 				<div className="flex gap-2">
 					<button
@@ -195,10 +200,13 @@ function RepositoriesTab(): VNode {
 		const res = await sendRpc("skills.install", { source });
 		installingRepo.value = null;
 		if (res?.ok) {
-			showToast(`Installed ${source}`, "success");
+			showToast(t("onboarding:skills.installed", { source }), "success");
 			fetchRepos();
 		} else {
-			showToast(`Failed: ${res?.error?.message || "unknown"}`, "error");
+			showToast(
+				t("skills:failedGeneric", { error: res?.error?.message || t("onboarding:skills.unknownError") }),
+				"error",
+			);
 		}
 	}
 
@@ -221,19 +229,19 @@ function RepositoriesTab(): VNode {
 				<input
 					ref={inputRef}
 					type="text"
-					placeholder="owner/repo or full URL (e.g. anthropics/skills)"
+					placeholder={t("skills:installPlaceholder")}
 					className="skills-install-input"
 					onKeyDown={(e) => {
 						if ((e as KeyboardEvent).key === "Enter") installCustom();
 					}}
 				/>
 				<button type="button" className="provider-btn" onClick={installCustom} disabled={installingRepo.value !== null}>
-					{installingRepo.value === null ? "Install" : "Installing\u2026"}
+					{installingRepo.value === null ? t("skills:install") : t("skills:installing")}
 				</button>
 			</div>
 
 			<div>
-				<h3 className="text-sm font-medium text-[var(--text-strong)] mb-2">Featured Repositories</h3>
+				<h3 className="text-sm font-medium text-[var(--text-strong)] mb-2">{t("skills:featuredTitle")}</h3>
 				<div className="skills-featured-grid">
 					{FEATURED.map((f) => {
 						const installed = isInstalled(f.repo);
@@ -280,7 +288,7 @@ function RepositoriesTab(): VNode {
 										opacity: installed ? 0.8 : 1,
 									}}
 								>
-									{installed ? "Installed" : busy ? "Installing\u2026" : "Install"}
+									{installed ? t("skills:installedBadge") : busy ? t("skills:installing") : t("skills:install")}
 								</button>
 							</div>
 						);
@@ -293,11 +301,13 @@ function RepositoriesTab(): VNode {
 
 // ── Main SkillsStep ──────────────────────────────────────────
 
-const TABS = [
-	{ id: "categories", label: "Categories" },
-	{ id: "repositories", label: "Repositories" },
-	{ id: "clawhub", label: "ClawHub" },
-];
+function skillTabs(): { id: string; label: string }[] {
+	return [
+		{ id: "categories", label: t("onboarding:skills.tabCategories") },
+		{ id: "repositories", label: t("onboarding:skills.tabRepositories") },
+		{ id: "clawhub", label: "ClawHub" },
+	];
+}
 
 export function SkillsStep({ onNext, onBack }: { onNext: () => void; onBack?: (() => void) | null }): VNode {
 	const [activeTab, setActiveTab] = useState("categories");
@@ -307,7 +317,7 @@ export function SkillsStep({ onNext, onBack }: { onNext: () => void; onBack?: ((
 			<h2 className="text-lg font-medium text-[var(--text-strong)]">{t("onboarding:skills.title")}</h2>
 			<p className="text-xs text-[var(--muted)] leading-relaxed">{t("onboarding:skills.description")}</p>
 
-			<TabBar tabs={TABS} active={activeTab} onChange={setActiveTab} />
+			<TabBar tabs={skillTabs()} active={activeTab} onChange={setActiveTab} />
 
 			{activeTab === "categories" && <CategoriesTab />}
 			{activeTab === "repositories" && <RepositoriesTab />}

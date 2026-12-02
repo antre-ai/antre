@@ -76,6 +76,27 @@ function formatMemBytes(bytes: number | null | undefined): string {
 	return `${gb.toFixed(1)} GB`;
 }
 
+/** A translated sentence with its interpolated values rendered in bold. */
+function Emphasized({ k, values }: { k: string; values: Record<string, string | number> }): VNode {
+	const marks = Object.keys(values);
+	const sentinel = (i: number) => `\uE000${i}\uE000`;
+	const text = t(k, Object.fromEntries(marks.map((name, i) => [name, sentinel(i)])));
+	const parts = text.split(/\uE000(\d+)\uE000/);
+	return (
+		<>
+			{parts.map((part, i) =>
+				i % 2 === 1 ? (
+					<span key={i} className="font-medium text-[var(--text)]">
+						{values[marks[Number(part)]]}
+					</span>
+				) : (
+					part
+				),
+			)}
+		</>
+	);
+}
+
 function CheckIcon(): VNode {
 	return <span className="icon icon-check-circle shrink-0" style="color:var(--ok)" />;
 }
@@ -292,32 +313,31 @@ function SummaryStep({ onBack, onFinish }: { onBack: () => void; onFinish: () =>
 	return (
 		<div className="flex flex-col gap-4">
 			<h2 className="text-lg font-medium text-[var(--text-strong)]">{t("onboarding:summary.title")}</h2>
-			<p className="text-xs text-[var(--muted)] leading-relaxed">
-				Overview of your configuration. You can change any of these later in Settings.
-			</p>
+			<p className="text-xs text-[var(--muted)] leading-relaxed">{t("onboarding:summary.description")}</p>
 
 			<div className="flex flex-col gap-2">
 				{/* Identity */}
 				<SummaryRow
 					icon={data.identity?.user_name && data.identity?.name ? <CheckIcon /> : <WarnIcon />}
-					label="Identity"
+					label={t("onboarding:summary.identityLabel")}
 				>
 					{data.identity?.user_name && data.identity?.name ? (
 						<>
-							You: <span className="font-medium text-[var(--text)]">{data.identity.user_name}</span> Agent:{" "}
-							<span className="font-medium text-[var(--text)]">
-								{data.identity.emoji || ""} {data.identity.name}
-							</span>
+							<Emphasized k="onboarding:summary.youLabel" values={{ name: data.identity.user_name }} />{" "}
+							<Emphasized
+								k="onboarding:summary.agentLabel"
+								values={{ emoji: data.identity.emoji || "", name: data.identity.name }}
+							/>
 						</>
 					) : (
-						<span className="text-[var(--warn)]">Identity not fully configured</span>
+						<span className="text-[var(--warn)]">{t("onboarding:summary.identityNotConfigured")}</span>
 					)}
 				</SummaryRow>
 
 				{/* LLMs */}
 				<SummaryRow
 					icon={hasConfiguredLlm ? <CheckIcon /> : hasAcpOnlyAgent ? <InfoIcon /> : <ErrorIcon />}
-					label="LLMs"
+					label={t("onboarding:summary.llmsLabel")}
 				>
 					{hasConfiguredLlm ? (
 						<div className="flex flex-col gap-1">
@@ -330,19 +350,22 @@ function SummaryStep({ onBack, onFinish }: { onBack: () => void; onFinish: () =>
 							</div>
 							{activeModel ? (
 								<div>
-									Active model: <span className="font-mono font-medium text-[var(--text)]">{activeModel}</span>
+									<Emphasized k="onboarding:summary.activeModel" values={{ model: activeModel }} />
 								</div>
 							) : null}
 						</div>
 					) : hasAcpOnlyAgent ? (
-						<span>No LLM providers configured; ACP agents are available for chat.</span>
+						<span>{t("onboarding:summary.acpOnly")}</span>
 					) : (
-						<span className="text-[var(--error)]">No LLM providers configured</span>
+						<span className="text-[var(--error)]">{t("onboarding:summary.noLlmsConfigured")}</span>
 					)}
 				</SummaryRow>
 
 				{/* ACP Agents */}
-				<SummaryRow icon={installedAcpAgents.length > 0 ? <CheckIcon /> : <InfoIcon />} label="ACP Agents">
+				<SummaryRow
+					icon={installedAcpAgents.length > 0 ? <CheckIcon /> : <InfoIcon />}
+					label={t("onboarding:summary.acpAgentsLabel")}
+				>
 					{installedAcpAgents.length > 0 ? (
 						<div className="flex flex-col gap-1">
 							<div className="flex flex-wrap gap-1">
@@ -352,10 +375,10 @@ function SummaryStep({ onBack, onFinish }: { onBack: () => void; onFinish: () =>
 									</span>
 								))}
 							</div>
-							<div>Available alongside models in each chat composer.</div>
+							<div>{t("onboarding:summary.acpAvailable")}</div>
 						</div>
 					) : (
-						<>No ACP agents detected on PATH</>
+						<>{t("onboarding:summary.noAcpAgents")}</>
 					)}
 				</SummaryRow>
 
@@ -374,7 +397,7 @@ function SummaryStep({ onBack, onFinish }: { onBack: () => void; onFinish: () =>
 							<InfoIcon />
 						)
 					}
-					label="Channels"
+					label={t("onboarding:summary.channelsLabel")}
 				>
 					{data.channels.length > 0 ? (
 						<div className="flex flex-col gap-1">
@@ -391,60 +414,67 @@ function SummaryStep({ onBack, onFinish }: { onBack: () => void; onFinish: () =>
 							})}
 						</div>
 					) : (
-						<>No channels configured</>
+						<>{t("onboarding:summary.noChannelsConfigured")}</>
 					)}
 				</SummaryRow>
 
 				{/* Skills */}
 				{data.skills && (
-					<SummaryRow icon={data.skills.enabledCategories > 0 ? <CheckIcon /> : <InfoIcon />} label="Skills">
-						<span className="font-medium text-[var(--text)]">{data.skills.enabledSkills}</span> skills enabled across{" "}
-						<span className="font-medium text-[var(--text)]">
-							{data.skills.enabledCategories}/{data.skills.totalCategories}
-						</span>{" "}
-						categories
+					<SummaryRow
+						icon={data.skills.enabledCategories > 0 ? <CheckIcon /> : <InfoIcon />}
+						label={t("onboarding:summary.skillsLabel")}
+					>
+						<Emphasized
+							k="onboarding:summary.skillsEnabled"
+							values={{
+								skills: data.skills.enabledSkills,
+								categories: `${data.skills.enabledCategories}/${data.skills.totalCategories}`,
+							}}
+						/>
 					</SummaryRow>
 				)}
 
 				{/* System Memory */}
 				<SummaryRow
 					icon={data.mem?.total && data.mem.total < LOW_MEMORY_THRESHOLD ? <WarnIcon /> : <CheckIcon />}
-					label="System Memory"
+					label={t("onboarding:summary.systemMemory")}
 				>
 					{data.mem ? (
 						<>
-							Total: <span className="font-medium text-[var(--text)]">{formatMemBytes(data.mem.total)}</span> Available:{" "}
-							<span className="font-medium text-[var(--text)]">{formatMemBytes(data.mem.available)}</span>
+							<Emphasized k="onboarding:summary.totalMemory" values={{ size: formatMemBytes(data.mem.total) }} />{" "}
+							<Emphasized
+								k="onboarding:summary.availableMemory"
+								values={{ size: formatMemBytes(data.mem.available) }}
+							/>
 							{data.mem.total && data.mem.total < LOW_MEMORY_THRESHOLD ? (
-								<div className="text-[var(--warn)] mt-1">
-									Low memory detected. Consider upgrading to an instance with more RAM.
-								</div>
+								<div className="text-[var(--warn)] mt-1">{t("onboarding:summary.lowMemory")}</div>
 							) : null}
 						</>
 					) : (
-						<>Memory info unavailable</>
+						<>{t("onboarding:summary.memoryUnavailable")}</>
 					)}
 				</SummaryRow>
 
 				{/* Sandbox */}
 				<SummaryRow
 					icon={data.sandbox?.backend && data.sandbox.backend !== "none" ? <CheckIcon /> : <InfoIcon />}
-					label="Sandbox"
+					label={t("onboarding:summary.sandboxLabel")}
 				>
 					{data.sandbox?.backend && data.sandbox.backend !== "none" ? (
-						<>
-							Backend: <span className="font-medium text-[var(--text)]">{data.sandbox.backend}</span>
-						</>
+						<Emphasized k="onboarding:summary.sandboxBackend" values={{ backend: data.sandbox.backend }} />
 					) : (
-						<>No container runtime detected</>
+						<>{t("onboarding:summary.noContainerRuntime")}</>
 					)}
 				</SummaryRow>
 
 				{/* Version */}
-				<SummaryRow icon={data.update?.available ? <WarnIcon /> : <CheckIcon />} label="Version">
+				<SummaryRow
+					icon={data.update?.available ? <WarnIcon /> : <CheckIcon />}
+					label={t("onboarding:summary.versionLabel")}
+				>
 					{data.update?.available ? (
 						<>
-							Update available:{" "}
+							{t("onboarding:summary.updateAvailableLabel")}{" "}
 							<a
 								href={data.update.release_url || "#"}
 								target="_blank"
@@ -455,7 +485,7 @@ function SummaryStep({ onBack, onFinish }: { onBack: () => void; onFinish: () =>
 							</a>
 						</>
 					) : (
-						<>You are running the latest version.</>
+						<>{t("onboarding:summary.latestVersion")}</>
 					)}
 				</SummaryRow>
 
@@ -465,19 +495,19 @@ function SummaryStep({ onBack, onFinish }: { onBack: () => void; onFinish: () =>
 						icon={
 							data.tailscale?.tailscale_up ? <CheckIcon /> : data.tailscale?.installed ? <WarnIcon /> : <InfoIcon />
 						}
-						label="Tailscale"
+						label={t("onboarding:summary.tailscaleLabel")}
 					>
 						{data.tailscale?.tailscale_up ? (
-							<>Connected</>
+							<>{t("onboarding:summary.tailscaleConnected")}</>
 						) : data.tailscale?.installed ? (
 							<>
-								Installed but not connected &mdash;{" "}
+								{t("onboarding:summary.tailscaleInstalledNotConnected")} &mdash;{" "}
 								<a href="/settings/remote-access" className="text-[var(--accent)] underline">
-									Configure in Settings
+									{t("onboarding:summary.configureInSettings")}
 								</a>
 							</>
 						) : (
-							<>Not installed. Install Tailscale for secure remote access.</>
+							<>{t("onboarding:summary.tailscaleNotInstalled")}</>
 						)}
 					</SummaryRow>
 				)}
@@ -488,23 +518,24 @@ function SummaryStep({ onBack, onFinish }: { onBack: () => void; onFinish: () =>
 						icon={
 							data.voice && [...data.voice.tts, ...data.voice.stt].some((p) => p.enabled) ? <CheckIcon /> : <InfoIcon />
 						}
-						label="Voice"
+						label={t("onboarding:summary.voiceLabel")}
 					>
 						{(() => {
-							if (!data.voice) return <>Voice providers unavailable</>;
+							if (!data.voice) return <>{t("onboarding:summary.voiceUnavailable")}</>;
 							const enabledStt = data.voice.stt.filter((p) => p.enabled).map((p) => p.name);
 							const enabledTts = data.voice.tts.filter((p) => p.enabled).map((p) => p.name);
-							if (enabledStt.length === 0 && enabledTts.length === 0) return <>No voice providers enabled</>;
+							if (enabledStt.length === 0 && enabledTts.length === 0)
+								return <>{t("onboarding:summary.noVoiceEnabled")}</>;
 							return (
 								<div className="flex flex-col gap-0.5">
 									{enabledStt.length > 0 ? (
 										<div>
-											STT: <span className="font-medium text-[var(--text)]">{enabledStt.join(", ")}</span>
+											<Emphasized k="onboarding:summary.sttProviders" values={{ providers: enabledStt.join(", ") }} />
 										</div>
 									) : null}
 									{enabledTts.length > 0 ? (
 										<div>
-											TTS: <span className="font-medium text-[var(--text)]">{enabledTts.join(", ")}</span>
+											<Emphasized k="onboarding:summary.ttsProviders" values={{ providers: enabledTts.join(", ") }} />
 										</div>
 									) : null}
 								</div>
@@ -520,7 +551,10 @@ function SummaryStep({ onBack, onFinish }: { onBack: () => void; onFinish: () =>
 				</button>
 				<div className="flex-1" />
 				<button type="button" className="provider-btn" onClick={onFinish}>
-					{data.identity?.emoji || ""} {data.identity?.name || "Your agent"}, reporting for duty
+					{t("onboarding:summary.reportingForDuty", {
+						emoji: data.identity?.emoji || "",
+						name: data.identity?.name || t("onboarding:summary.yourAgent"),
+					}).trim()}
 				</button>
 			</div>
 		</div>
@@ -660,7 +694,7 @@ function OnboardingPage(): VNode {
 				<div className="text-xs text-[var(--muted)] text-center mt-4 pt-3 border-t border-[var(--border)]">
 					{startedAt ? (
 						<span>
-							Server started <time data-epoch-ms={startedAt} />
+							{t("onboarding:summary.serverStarted")} <time data-epoch-ms={startedAt} />
 						</span>
 					) : null}
 					{startedAt && version ? <span> {"\u00b7"} </span> : null}

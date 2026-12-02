@@ -10,10 +10,10 @@ import {
 	fetchChannelStatus,
 	MATRIX_DEFAULT_HOMESERVER,
 	MATRIX_DOCS_URL,
-	MATRIX_ENCRYPTION_GUIDANCE,
 	matrixAuthModeGuidance,
 	matrixCredentialLabel,
 	matrixCredentialPlaceholder,
+	matrixEncryptionGuidance,
 	matrixOwnershipModeGuidance,
 	normalizeMatrixAuthMode,
 	normalizeMatrixOtpCooldown,
@@ -236,7 +236,7 @@ export function AddMatrixModal(): VNode {
 				</div>
 				<div className="rounded-md border border-emerald-600/30 bg-emerald-50 px-3 py-2 text-xs text-emerald-900">
 					<div className="font-medium text-emerald-800">Encrypted chats require OIDC or Password auth</div>
-					<div>{MATRIX_ENCRYPTION_GUIDANCE}</div>
+					<div>{matrixEncryptionGuidance()}</div>
 				</div>
 				<ConnectionModeHint type={ChannelType.Matrix} />
 				<label className="text-xs text-[var(--muted)]">Homeserver URL</label>

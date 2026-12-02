@@ -125,4 +125,5 @@ export default {
 	featuredAnthropic: "Compétences officielles d’Anthropic",
 	featuredVercelAgent: "Collection de compétences d’agent de Vercel",
 	featuredVercelSkills: "Boîte à outils de compétences de Vercel",
+	installedBadge: "Installé",
 };

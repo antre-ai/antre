@@ -119,4 +119,5 @@ export default {
 	featuredAnthropic: "Anthropic 官方 AI 助理 Skills",
 	featuredVercelAgent: "Vercel AI 助理 Skills 集合",
 	featuredVercelSkills: "Vercel Skills 工具組",
+	installedBadge: "已安裝",
 };

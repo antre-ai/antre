@@ -118,4 +118,5 @@ export default {
 	featuredAnthropic: "Anthropic 官方代理技能",
 	featuredVercelAgent: "Vercel 代理技能合集",
 	featuredVercelSkills: "Vercel 技能工具包",
+	installedBadge: "已安装",
 };

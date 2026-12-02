@@ -26,13 +26,13 @@ async function detectOnboardingStep(page) {
 	const headingText = ((await currentHeading.textContent()) || "").trim();
 
 	if (headingText === "Secure your instance") return "auth";
-	if (/^(Import Your Data|Import from OpenClaw)$/.test(headingText)) return "import";
+	if (/^(Import your data|Import from OpenClaw)$/.test(headingText)) return "import";
 	if (headingText === "Set up your identity") return "identity";
 	if (/^(Add LLMs|Add providers)$/.test(headingText)) return "providers";
 	if (headingText === "Voice (optional)") return "voice";
-	if (headingText === "Bundled Skills") return "skills";
-	if (headingText === "Remote Access") return "remote-access";
-	if (headingText === "Connect a Channel") return "channel";
+	if (headingText === "Bundled skills") return "skills";
+	if (headingText === "Remote access") return "remote-access";
+	if (headingText === "Connect a channel") return "channel";
 	if (headingText === "Setup summary") return "summary";
 	return "pending";
 }
@@ -208,7 +208,7 @@ test.describe("Onboarding with forced auth (remote)", () => {
 			window.history.replaceState(window.history.state, "", "#setup=123456");
 		});
 		await page.reload();
-		const setupCodeInput = page.getByPlaceholder("Code from the antre terminal");
+		const setupCodeInput = page.getByPlaceholder("antre 终端中显示的代码");
 		await expect(setupCodeInput).toHaveValue("123456");
 		await expect(page.getByText("已从 antre 打开的链接中填入设置码。", { exact: true })).toBeVisible();
 		expect(new URL(page.url()).hash).toBe("");

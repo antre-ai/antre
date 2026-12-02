@@ -72,7 +72,7 @@ export function AuthStep({ onNext, skippable }: { onNext: () => void; skippable:
 		setError(null);
 		if (password.length > 0 || !localhostOnly) {
 			if (password.length < 12) {
-				setError("Password must be at least 12 characters.");
+				setError(authT("auth.passwordMinLength"));
 				return;
 			}
 			if (password !== confirm) {
@@ -213,7 +213,7 @@ export function AuthStep({ onNext, skippable }: { onNext: () => void; skippable:
 		e.preventDefault();
 		setError(null);
 		if (optPw.length < 12) {
-			setError("Password must be at least 12 characters.");
+			setError(authT("auth.passwordMinLength"));
 			return;
 		}
 		if (optPw !== optPwConfirm) {
@@ -368,7 +368,7 @@ export function AuthStep({ onNext, skippable }: { onNext: () => void; skippable:
 							className="provider-key-input w-full"
 							value={optPw}
 							onInput={(e) => setOptPw(targetValue(e))}
-							placeholder="At least 12 characters"
+							placeholder={authT("auth.passwordPlaceholder")}
 							autofocus
 						/>
 					</div>
@@ -426,7 +426,7 @@ export function AuthStep({ onNext, skippable }: { onNext: () => void; skippable:
 						autoComplete="off"
 						value={setupCode}
 						onInput={(e) => setSetupCode(targetValue(e))}
-						placeholder="Code from the antre terminal"
+						placeholder={authT("auth.setupCodeFromTerminal")}
 					/>
 					<div className="text-xs text-[var(--muted)] mt-1">
 						{launchSetupCode && setupCode === launchSetupCode
@@ -515,7 +515,7 @@ export function AuthStep({ onNext, skippable }: { onNext: () => void; skippable:
 							className="provider-key-input w-full"
 							value={password}
 							onInput={(e) => setPassword(targetValue(e))}
-							placeholder={localhostOnly ? authT("auth.optionalOnLocalhost") : "At least 12 characters"}
+							placeholder={localhostOnly ? authT("auth.optionalOnLocalhost") : authT("auth.passwordPlaceholder")}
 							autofocus
 						/>
 					</div>

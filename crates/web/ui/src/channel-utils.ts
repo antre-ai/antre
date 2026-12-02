@@ -4,28 +4,28 @@
 
 import { get as getGon } from "./gon";
 import { sendRpc } from "./helpers";
+import { t } from "./i18n";
 import { ChannelType } from "./types";
 
 export const MATRIX_DOCS_URL = "https://antre-ai.github.io/docs/matrix";
 export const MATRIX_DEFAULT_HOMESERVER = "https://matrix.org";
-export const MATRIX_ENCRYPTION_GUIDANCE =
-	"Encrypted Matrix chats require OIDC or Password auth. Access token auth can connect for plain Matrix traffic, but it reuses an existing Matrix session without that device's private encryption keys, so Antre cannot reliably decrypt encrypted chats. Use OIDC (recommended) or Password so Antre creates and persists its own Matrix device keys, then finish Element verification in the same Matrix DM or room by sending `verify yes`, `verify no`, `verify show`, or `verify cancel` as normal chat messages.";
+export function matrixEncryptionGuidance(): string {
+	return t("channels:matrix.encryptionGuidance");
+}
 
 export function matrixAuthModeGuidance(authMode: string | undefined): string {
 	const mode = normalizeMatrixAuthMode(authMode);
-	if (mode === "oidc")
-		return "Recommended for homeservers using Matrix Authentication Service (e.g. matrix.org since April 2025). Antre authenticates via your browser \u2014 no password or token needed.";
-	if (mode === "password")
-		return "Required for encrypted Matrix chats. Antre logs in as its own Matrix device and stores the device's encryption keys locally.";
-	return "Does not support encrypted Matrix chats. Access tokens authenticate an existing Matrix session, but they do not transfer that device's private encryption keys into Antre.";
+	if (mode === "oidc") return t("channels:matrix.oidcGuidance");
+	if (mode === "password") return t("channels:matrix.passwordGuidance");
+	return t("channels:matrix.tokenGuidance");
 }
 
 export function channelStorageNote(): string {
 	const dbPath = String(getGon("channel_storage_db_path") || "").trim();
 	if (dbPath) {
-		return `Channels added or edited in the web UI are stored in Antre's internal database (${dbPath}). They are not written back to antre.toml. The channel picker itself comes from [channels].offered in antre.toml, so reload this page after editing that list.`;
+		return t("channels:form.storageNoteText", { dbPath });
 	}
-	return "Channels added or edited in the web UI are stored in Antre's internal database (antre.db). They are not written back to antre.toml. The channel picker itself comes from [channels].offered in antre.toml, so reload this page after editing that list.";
+	return t("channels:form.storageNoteText", { dbPath: "antre.db" });
 }
 
 interface ValidationSuccess {
@@ -54,7 +54,7 @@ export function validateChannelFields(
 	options: ValidateChannelOptions = {},
 ): ValidationResult {
 	if (!accountId.trim()) {
-		return { valid: false, error: "Account ID is required." };
+		return { valid: false, error: t("channels:form.accountIdRequired") };
 	}
 	if (!credential.trim() && normalizeMatrixAuthMode(options.matrixAuthMode) !== "oidc") {
 		if (type === ChannelType.Matrix) {
@@ -62,7 +62,8 @@ export function validateChannelFields(
 		}
 		return {
 			valid: false,
-			error: type === ChannelType.MsTeams ? "App password is required." : "Bot token is required.",
+			error:
+				type === ChannelType.MsTeams ? t("channels:teams.appPasswordRequired") : t("channels:slack.botTokenRequired"),
 		};
 	}
 	if (
@@ -70,7 +71,7 @@ export function validateChannelFields(
 		normalizeMatrixAuthMode(options.matrixAuthMode) === "password" &&
 		!String(options.matrixUserId || "").trim()
 	) {
-		return { valid: false, error: "Matrix user ID is required for password login." };
+		return { valid: false, error: t("channels:matrix.userIdRequiredForPassword") };
 	}
 	return { valid: true };
 }
@@ -88,23 +89,27 @@ export function normalizeMatrixOwnershipMode(mode: string | undefined): string {
 export function matrixOwnershipModeGuidance(authMode: string | undefined, ownershipMode: string | undefined): string {
 	const mode = normalizeMatrixAuthMode(authMode);
 	if (mode !== "password" && mode !== "oidc") {
-		return "Access token auth always stays user-managed because it reuses an existing Matrix session instead of giving Antre full control of the account's encryption state.";
+		return t("channels:matrix.tokenOwnership");
 	}
 	return normalizeMatrixOwnershipMode(ownershipMode) === "antre_owned"
-		? "Recommended for dedicated bot accounts. Antre bootstraps cross-signing and recovery for this account so it can verify its own Matrix device automatically."
-		: "Use this if you want to open the same bot account in Element or another Matrix client yourself. Antre will not try to take over the account's cross-signing or recovery state.";
+		? t("channels:matrix.antreOwned")
+		: t("channels:matrix.userManaged");
 }
 
 export function matrixCredentialLabel(authMode: string | undefined): string {
-	return normalizeMatrixAuthMode(authMode) === "password" ? "Password" : "Access Token";
+	return normalizeMatrixAuthMode(authMode) === "password"
+		? t("channels:matrix.authPassword")
+		: t("channels:matrix.authAccessToken");
 }
 
 export function matrixCredentialPlaceholder(authMode: string | undefined): string {
-	return normalizeMatrixAuthMode(authMode) === "password" ? "Account password" : "syt_...";
+	return normalizeMatrixAuthMode(authMode) === "password" ? t("channels:matrix.accountPassword") : "syt_...";
 }
 
 export function matrixCredentialError(authMode: string | undefined): string {
-	return normalizeMatrixAuthMode(authMode) === "password" ? "Password is required." : "Access token is required.";
+	return normalizeMatrixAuthMode(authMode) === "password"
+		? t("channels:matrix.passwordRequired")
+		: t("channels:matrix.tokenRequired");
 }
 
 function randomSuffix(length: number): string {
@@ -202,12 +207,12 @@ export function parseChannelConfigPatch(text: string | null | undefined): ParseR
 	try {
 		const value: unknown = JSON.parse(raw);
 		if (!(value && typeof value === "object" && !Array.isArray(value))) {
-			return { ok: false, error: "Advanced config must be a JSON object." };
+			return { ok: false, error: t("channels:form.advancedNotObject") };
 		}
 		return { ok: true, value: value as Record<string, unknown> };
 	} catch (error) {
 		const message = error instanceof Error ? error.message : String(error || "unknown error");
-		return { ok: false, error: `Advanced config JSON is invalid: ${message}` };
+		return { ok: false, error: t("channels:form.advancedInvalid", { message }) };
 	}
 }
 

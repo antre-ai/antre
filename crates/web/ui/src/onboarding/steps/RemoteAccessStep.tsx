@@ -157,7 +157,7 @@ export function RemoteAccessStep({ onNext, onBack }: { onNext: () => void; onBac
 
 	function loadTailscaleStatus(): Promise<void> {
 		setTsLoading(true);
-		return fetchRemoteAccessStatus("/api/tailscale/status", "Tailscale feature is not enabled in this build.")
+		return fetchRemoteAccessStatus("/api/tailscale/status", t("onboarding:remote.tailscaleNotBuilt"))
 			.then((data) => {
 				setTsStatus(data?.feature_disabled ? null : (data as TailscaleStatus));
 				setTsError(data?.error || null);
@@ -172,7 +172,7 @@ export function RemoteAccessStep({ onNext, onBack }: { onNext: () => void; onBac
 
 	function loadNgrokStatus(): Promise<void> {
 		setNgLoading(true);
-		return fetchRemoteAccessStatus("/api/ngrok/status", "ngrok feature is not enabled in this build.")
+		return fetchRemoteAccessStatus("/api/ngrok/status", t("onboarding:remote.ngrokNotBuilt"))
 			.then((data) => {
 				setNgStatus(data?.feature_disabled ? null : (data as NgrokStatus));
 				setNgError(data?.error || null);
@@ -191,7 +191,7 @@ export function RemoteAccessStep({ onNext, onBack }: { onNext: () => void; onBac
 
 	function loadNetbirdStatus(): Promise<void> {
 		setNbLoading(true);
-		return fetchRemoteAccessStatus("/api/netbird/status", "NetBird feature is not enabled in this build.")
+		return fetchRemoteAccessStatus("/api/netbird/status", t("onboarding:remote.netbirdNotBuilt"))
 			.then((data) => {
 				setNbStatus(data?.feature_disabled ? null : (data as NetbirdStatus));
 				setNbError(data?.error || null);
@@ -205,10 +205,7 @@ export function RemoteAccessStep({ onNext, onBack }: { onNext: () => void; onBac
 
 	function loadCloudflareTunnelStatus(): Promise<void> {
 		setCfLoading(true);
-		return fetchRemoteAccessStatus(
-			"/api/cloudflare-tunnel/status",
-			"Cloudflare Tunnel feature is not enabled in this build.",
-		)
+		return fetchRemoteAccessStatus("/api/cloudflare-tunnel/status", t("onboarding:remote.cloudflareNotBuilt"))
 			.then((data) => {
 				setCfStatus(data?.feature_disabled ? null : (data as CloudflareTunnelStatus));
 				setCfError(data?.error || null);
@@ -249,7 +246,7 @@ export function RemoteAccessStep({ onNext, onBack }: { onNext: () => void; onBac
 			)
 			.then(({ ok, data }) => {
 				if (!ok || data.error) {
-					setTsError((data.error as string) || "Failed to configure Tailscale.");
+					setTsError((data.error as string) || t("onboarding:remote.tailscaleFailed"));
 				} else {
 					setTsWarning((data.passkey_warning as string) || null);
 					loadTailscaleStatus();
@@ -289,7 +286,7 @@ export function RemoteAccessStep({ onNext, onBack }: { onNext: () => void; onBac
 			.then(({ ok, data }) => {
 				setNgSaving(false);
 				if (!ok || data.error) {
-					setNgError((data.error as string) || "Failed to apply ngrok settings.");
+					setNgError((data.error as string) || t("onboarding:remote.ngrokFailed"));
 					return;
 				}
 
@@ -333,7 +330,7 @@ export function RemoteAccessStep({ onNext, onBack }: { onNext: () => void; onBac
 			.then(({ ok, data }) => {
 				setNbConfiguring(false);
 				if (!ok || data.error) {
-					setNbError((data.error as string) || "Failed to configure NetBird.");
+					setNbError((data.error as string) || t("onboarding:remote.netbirdFailed"));
 					return;
 				}
 
@@ -371,7 +368,7 @@ export function RemoteAccessStep({ onNext, onBack }: { onNext: () => void; onBac
 			.then(({ ok, data }) => {
 				setCfSaving(false);
 				if (!ok || data.error) {
-					setCfError((data.error as string) || "Failed to apply Cloudflare Tunnel settings.");
+					setCfError((data.error as string) || t("onboarding:remote.cloudflareFailed"));
 					return;
 				}
 
@@ -417,23 +414,19 @@ export function RemoteAccessStep({ onNext, onBack }: { onNext: () => void; onBac
 
 	return (
 		<div className="flex flex-col gap-4">
-			<h2 className="text-lg font-medium text-[var(--text-strong)]">Remote Access</h2>
-			<p className="text-xs text-[var(--muted)] leading-relaxed">
-				Public endpoints are optional for most channels, but Microsoft Teams needs one. Enable Tailscale Funnel, ngrok,
-				Cloudflare Tunnel, or configure private NetBird access before connecting team channels.
-			</p>
+			<h2 className="text-lg font-medium text-[var(--text-strong)]">{t("onboarding:remote.title")}</h2>
+			<p className="text-xs text-[var(--muted)] leading-relaxed">{t("onboarding:remote.description")}</p>
 			{activePublicUrl ? (
 				<div className="rounded-md border border-[var(--border)] bg-[var(--surface2)] p-3 text-xs text-[var(--muted)] flex flex-col gap-1">
-					<span className="font-medium text-[var(--text-strong)]">Active public URL</span>
+					<span className="font-medium text-[var(--text-strong)]">{t("onboarding:remote.activeUrl")}</span>
 					<a href={activePublicUrl} target="_blank" rel="noopener" className="text-[var(--accent)] underline break-all">
 						{activePublicUrl}
 					</a>
-					<span>The Teams webhook step will prefill this URL.</span>
+					<span>{t("onboarding:remote.teamsPrefill")}</span>
 				</div>
 			) : (
 				<div className="rounded-md border border-[var(--border)] bg-[var(--surface2)] p-3 text-xs text-[var(--muted)]">
-					Teams webhooks need a public URL. If you skip this step, you can still configure remote access later in
-					Settings.
+					{t("onboarding:remote.teamsNeedsUrl")}
 				</div>
 			)}
 
@@ -458,14 +451,12 @@ export function RemoteAccessStep({ onNext, onBack }: { onNext: () => void; onBac
 
 			{remoteTab === "tailscale" && (
 				<div className="flex flex-col gap-4">
-					<p className="text-xs text-[var(--muted)] leading-relaxed">
-						Public HTTPS through Tailscale. Tailscale Serve is tailnet-only, so Teams webhooks need Funnel instead.
-					</p>
+					<p className="text-xs text-[var(--muted)] leading-relaxed">{t("onboarding:remote.tailscaleIntro")}</p>
 					{tsLoading ? (
-						<div className="text-xs text-[var(--muted)]">Loading Tailscale status&hellip;</div>
+						<div className="text-xs text-[var(--muted)]">{t("onboarding:remote.loadingTailscale")}</div>
 					) : (
 						<div className="text-sm text-[var(--text-strong)]">
-							Tailscale Funnel is {tailscaleFunnelEnabled ? "enabled" : "disabled"}.
+							{tailscaleFunnelEnabled ? t("onboarding:remote.funnelEnabled") : t("onboarding:remote.funnelDisabled")}
 						</div>
 					)}
 					{tsStatus?.url && tailscaleFunnelEnabled ? (
@@ -487,18 +478,19 @@ export function RemoteAccessStep({ onNext, onBack }: { onNext: () => void; onBac
 							rel="noopener"
 							className="provider-btn self-start no-underline"
 						>
-							Install Tailscale
+							{t("onboarding:remote.installTailscale")}
 						</a>
 					) : null}
 					{tsStatus?.tailscale_up === false ? (
 						<div className="alert-warning-text max-w-form">
-							<span className="alert-label-warn">Warning:</span> Start Tailscale before enabling Funnel.
+							<span className="alert-label-warn">{t("onboarding:remote.warning")}</span>{" "}
+							{t("onboarding:remote.startTailscale")}
 						</div>
 					) : null}
 					{authReady ? null : (
 						<div className="alert-warning-text max-w-form">
-							<span className="alert-label-warn">Warning:</span> Funnel can be enabled now, but remote visitors will see
-							the setup-required page until authentication is configured.
+							<span className="alert-label-warn">{t("onboarding:remote.warning")}</span>{" "}
+							{t("onboarding:remote.funnelAuthWarning")}
 						</div>
 					)}
 					<button
@@ -507,20 +499,24 @@ export function RemoteAccessStep({ onNext, onBack }: { onNext: () => void; onBac
 						disabled={tsLoading || configuringTailscale || tailscaleBlocked}
 						onClick={toggleTailscaleFunnel}
 					>
-						{configuringTailscale ? "Applying\u2026" : tailscaleFunnelEnabled ? "Disable Funnel" : "Enable Funnel"}
+						{configuringTailscale
+							? t("onboarding:remote.applying")
+							: tailscaleFunnelEnabled
+								? t("onboarding:remote.disableFunnel")
+								: t("onboarding:remote.enableFunnel")}
 					</button>
 				</div>
 			)}
 
 			{remoteTab === "ngrok" && (
 				<div className="flex flex-col gap-4">
-					<p className="text-xs text-[var(--muted)] leading-relaxed">
-						Public HTTPS without installing an external binary. This is useful for demos, shared testing, and Teams.
-					</p>
+					<p className="text-xs text-[var(--muted)] leading-relaxed">{t("onboarding:remote.ngrokIntro")}</p>
 					{ngLoading ? (
-						<div className="text-xs text-[var(--muted)]">Loading ngrok status&hellip;</div>
+						<div className="text-xs text-[var(--muted)]">{t("onboarding:remote.loadingNgrok")}</div>
 					) : (
-						<div className="text-sm text-[var(--text-strong)]">ngrok is {ngForm.enabled ? "enabled" : "disabled"}.</div>
+						<div className="text-sm text-[var(--text-strong)]">
+							{ngForm.enabled ? t("onboarding:remote.ngrokEnabled") : t("onboarding:remote.ngrokDisabled")}
+						</div>
 					)}
 					{ngStatus?.public_url ? (
 						<a
@@ -538,34 +534,34 @@ export function RemoteAccessStep({ onNext, onBack }: { onNext: () => void; onBac
 					) : null}
 					<div className="flex flex-col gap-1">
 						<label className="text-xs text-[var(--muted)]" htmlFor="onboarding-ngrok-authtoken">
-							Authtoken
+							{t("onboarding:remote.authtoken")}
 						</label>
 						<input
 							id="onboarding-ngrok-authtoken"
 							type="password"
 							className="provider-key-input w-full"
 							placeholder={
-								ngStatus?.authtoken_source ? "Leave blank to keep the current token" : "Paste your ngrok authtoken"
+								ngStatus?.authtoken_source ? t("onboarding:remote.keepToken") : t("onboarding:remote.pasteNgrokToken")
 							}
 							value={ngForm.authtoken}
 							onInput={(e) => setNgForm({ ...ngForm, authtoken: targetValue(e) })}
 						/>
 						<div className="text-xs text-[var(--muted)]">
-							Create or copy an authtoken from{" "}
+							{t("onboarding:remote.authtokenFrom")}{" "}
 							<a
 								href="https://dashboard.ngrok.com/get-started/your-authtoken"
 								target="_blank"
 								rel="noopener"
 								className="text-[var(--accent)] underline"
 							>
-								ngrok dashboard
+								{t("onboarding:remote.ngrokDashboard")}
 							</a>
 							.
 						</div>
 					</div>
 					<div className="flex flex-col gap-1">
 						<label className="text-xs text-[var(--muted)]" htmlFor="onboarding-ngrok-domain">
-							Reserved domain (optional)
+							{t("onboarding:remote.reservedDomain")}
 						</label>
 						<input
 							id="onboarding-ngrok-domain"
@@ -575,9 +571,7 @@ export function RemoteAccessStep({ onNext, onBack }: { onNext: () => void; onBac
 							value={ngForm.domain}
 							onInput={(e) => setNgForm({ ...ngForm, domain: targetValue(e) })}
 						/>
-						<div className="text-xs text-[var(--muted)]">
-							Use a reserved domain if you want a stable public hostname.
-						</div>
+						<div className="text-xs text-[var(--muted)]">{t("onboarding:remote.reservedDomainHint")}</div>
 					</div>
 					{ngMsg ? <div className="text-xs text-[var(--ok)]">{ngMsg}</div> : null}
 					<button
@@ -586,21 +580,23 @@ export function RemoteAccessStep({ onNext, onBack }: { onNext: () => void; onBac
 						disabled={!ngrokAvailable || ngLoading || ngSaving}
 						onClick={toggleNgrokEnabled}
 					>
-						{ngSaving ? "Applying\u2026" : ngForm.enabled ? "Disable ngrok" : "Enable ngrok"}
+						{ngSaving
+							? t("onboarding:remote.applying")
+							: ngForm.enabled
+								? t("onboarding:remote.disableNgrok")
+								: t("onboarding:remote.enableNgrok")}
 					</button>
 				</div>
 			)}
 
 			{remoteTab === "netbird" && (
 				<div className="flex flex-col gap-4">
-					<p className="text-xs text-[var(--muted)] leading-relaxed">
-						Private mesh access through NetBird. Use this when remote clients are members of your NetBird network.
-					</p>
+					<p className="text-xs text-[var(--muted)] leading-relaxed">{t("onboarding:remote.netbirdIntro")}</p>
 					{nbLoading ? (
-						<div className="text-xs text-[var(--muted)]">Loading NetBird status&hellip;</div>
+						<div className="text-xs text-[var(--muted)]">{t("onboarding:remote.loadingNetbird")}</div>
 					) : (
 						<div className="text-sm text-[var(--text-strong)]">
-							NetBird serve is {netbirdServeEnabled ? "enabled" : "disabled"}.
+							{netbirdServeEnabled ? t("onboarding:remote.netbirdEnabled") : t("onboarding:remote.netbirdDisabled")}
 						</div>
 					)}
 					{nbStatus?.url ? (
@@ -621,13 +617,14 @@ export function RemoteAccessStep({ onNext, onBack }: { onNext: () => void; onBac
 							rel="noopener"
 							className="provider-btn self-start no-underline"
 						>
-							Install NetBird
+							{t("onboarding:remote.installNetbird")}
 						</a>
 					) : null}
 					{nbStatus?.netbird_up === false ? (
 						<div className="alert-warning-text max-w-form">
-							<span className="alert-label-warn">Warning:</span> Install NetBird and connect this peer with{" "}
-							<code className="font-mono">netbird up</code> or the NetBird app before enabling serve.
+							<span className="alert-label-warn">{t("onboarding:remote.warning")}</span>{" "}
+							{t("onboarding:remote.netbirdConnectBefore")} <code className="font-mono">netbird up</code>{" "}
+							{t("onboarding:remote.netbirdConnectAfter")}
 						</div>
 					) : null}
 					<button
@@ -636,21 +633,23 @@ export function RemoteAccessStep({ onNext, onBack }: { onNext: () => void; onBac
 						disabled={nbLoading || nbConfiguring || netbirdBlocked}
 						onClick={toggleNetbirdServe}
 					>
-						{nbConfiguring ? "Applying\u2026" : netbirdServeEnabled ? "Disable NetBird Serve" : "Enable NetBird Serve"}
+						{nbConfiguring
+							? t("onboarding:remote.applying")
+							: netbirdServeEnabled
+								? t("onboarding:remote.disableNetbird")
+								: t("onboarding:remote.enableNetbird")}
 					</button>
 				</div>
 			)}
 
 			{remoteTab === "cloudflare" && (
 				<div className="flex flex-col gap-4">
-					<p className="text-xs text-[var(--muted)] leading-relaxed">
-						Public HTTPS through Cloudflare Tunnel. This is useful when your public DNS is managed by Cloudflare.
-					</p>
+					<p className="text-xs text-[var(--muted)] leading-relaxed">{t("onboarding:remote.cloudflareIntro")}</p>
 					{cfLoading ? (
-						<div className="text-xs text-[var(--muted)]">Loading Cloudflare Tunnel status&hellip;</div>
+						<div className="text-xs text-[var(--muted)]">{t("onboarding:remote.loadingCloudflare")}</div>
 					) : (
 						<div className="text-sm text-[var(--text-strong)]">
-							Cloudflare Tunnel is {cfForm.enabled ? "enabled" : "disabled"}.
+							{cfForm.enabled ? t("onboarding:remote.cloudflareEnabled") : t("onboarding:remote.cloudflareDisabled")}
 						</div>
 					)}
 					{cfStatus?.public_url ? (
@@ -669,14 +668,14 @@ export function RemoteAccessStep({ onNext, onBack }: { onNext: () => void; onBac
 					) : null}
 					<div className="flex flex-col gap-1">
 						<label className="text-xs text-[var(--muted)]" htmlFor="onboarding-cloudflare-token">
-							Tunnel token
+							{t("onboarding:remote.tunnelToken")}
 						</label>
 						<input
 							id="onboarding-cloudflare-token"
 							type="password"
 							className="provider-key-input w-full"
 							placeholder={
-								cfStatus?.token_source ? "Leave blank to keep the current token" : "Paste your Cloudflare Tunnel token"
+								cfStatus?.token_source ? t("onboarding:remote.keepToken") : t("onboarding:remote.pasteCloudflareToken")
 							}
 							value={cfForm.token}
 							onInput={(e) => setCfForm({ ...cfForm, token: targetValue(e) })}
@@ -684,7 +683,7 @@ export function RemoteAccessStep({ onNext, onBack }: { onNext: () => void; onBac
 					</div>
 					<div className="flex flex-col gap-1">
 						<label className="text-xs text-[var(--muted)]" htmlFor="onboarding-cloudflare-hostname">
-							Public hostname (optional)
+							{t("onboarding:remote.publicHostname")}
 						</label>
 						<input
 							id="onboarding-cloudflare-hostname"
@@ -694,14 +693,12 @@ export function RemoteAccessStep({ onNext, onBack }: { onNext: () => void; onBac
 							value={cfForm.hostname}
 							onInput={(e) => setCfForm({ ...cfForm, hostname: targetValue(e) })}
 						/>
-						<div className="text-xs text-[var(--muted)]">
-							Use a hostname if you want the UI to display your stable tunnel URL immediately.
-						</div>
+						<div className="text-xs text-[var(--muted)]">{t("onboarding:remote.publicHostnameHint")}</div>
 					</div>
 					{authReady ? null : (
 						<div className="alert-warning-text max-w-form">
-							<span className="alert-label-warn">Warning:</span> Remote visitors will see the setup-required page until
-							authentication is configured.
+							<span className="alert-label-warn">{t("onboarding:remote.warning")}</span>{" "}
+							{t("onboarding:remote.visitorsSetupWarning")}
 						</div>
 					)}
 					{cfMsg ? <div className="text-xs text-[var(--ok)]">{cfMsg}</div> : null}
@@ -711,7 +708,11 @@ export function RemoteAccessStep({ onNext, onBack }: { onNext: () => void; onBac
 						disabled={!cloudflareAvailable || cfLoading || cfSaving}
 						onClick={toggleCloudflareTunnelEnabled}
 					>
-						{cfSaving ? "Applying\u2026" : cfForm.enabled ? "Disable Cloudflare" : "Enable Cloudflare"}
+						{cfSaving
+							? t("onboarding:remote.applying")
+							: cfForm.enabled
+								? t("onboarding:remote.disableCloudflare")
+								: t("onboarding:remote.enableCloudflare")}
 					</button>
 				</div>
 			)}
@@ -728,7 +729,7 @@ export function RemoteAccessStep({ onNext, onBack }: { onNext: () => void; onBac
 					className="text-xs text-[var(--muted)] cursor-pointer bg-transparent border-none underline"
 					onClick={onNext}
 				>
-					Skip for now
+					{t("common:actions.skip")}
 				</button>
 			</div>
 		</div>

@@ -6,10 +6,10 @@ import { useEffect } from "preact/hooks";
 
 import {
 	MATRIX_DOCS_URL,
-	MATRIX_ENCRYPTION_GUIDANCE,
 	matrixAuthModeGuidance,
 	matrixCredentialLabel,
 	matrixCredentialPlaceholder,
+	matrixEncryptionGuidance,
 	matrixOwnershipModeGuidance,
 	normalizeMatrixAuthMode,
 	normalizeMatrixOtpCooldown,
@@ -549,7 +549,7 @@ export function EditChannelModal(): VNode | null {
 				{isMatrix && (
 					<div className="rounded-md border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-100">
 						<div className="font-medium text-emerald-50">Encrypted chats require password auth</div>
-						<div>{MATRIX_ENCRYPTION_GUIDANCE}</div>
+						<div>{matrixEncryptionGuidance()}</div>
 					</div>
 				)}
 				{isMatrix && (

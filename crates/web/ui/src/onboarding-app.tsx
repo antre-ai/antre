@@ -1,4 +1,4 @@
-import { init as initI18n } from "./i18n";
+import { init as initI18n, t } from "./i18n";
 import { captureLaunchSetupCode } from "./onboarding/launch-setup-code";
 import * as S from "./state";
 import { initTheme, injectMarkdownStyles } from "./theme";
@@ -28,7 +28,7 @@ function showFallbackError(container: HTMLElement): void {
 	alert.className = "alert-error-text whitespace-pre-line";
 	const errorSpan = document.createElement("span");
 	errorSpan.className = "text-[var(--error)] font-medium";
-	errorSpan.textContent = "Error:";
+	errorSpan.textContent = t("onboarding:errorPrefix");
 	alert.appendChild(errorSpan);
 	alert.appendChild(
 		document.createTextNode(

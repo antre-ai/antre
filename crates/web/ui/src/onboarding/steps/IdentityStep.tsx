@@ -64,44 +64,44 @@ export function IdentityStep({ onNext, onBack }: { onNext: () => void; onBack?: 
 	return (
 		<div className="flex flex-col gap-4">
 			<h2 className="text-lg font-medium text-[var(--text-strong)]">{t("onboarding:identity.title")}</h2>
-			<p className="text-xs text-[var(--muted)] leading-relaxed">Tell us about yourself and customise your agent.</p>
+			<p className="text-xs text-[var(--muted)] leading-relaxed">{t("onboarding:identity.description")}</p>
 			<form onSubmit={onSubmit} className="flex flex-col gap-4">
 				<div>
-					<div className="text-xs text-[var(--muted)] mb-1">Your name *</div>
+					<div className="text-xs text-[var(--muted)] mb-1">{t("onboarding:identity.yourName")}</div>
 					<input
 						type="text"
 						className="provider-key-input w-full"
 						value={userName}
 						onInput={(e) => setUserName(targetValue(e))}
-						placeholder="e.g. Alice"
+						placeholder={t("onboarding:identity.yourNamePlaceholder")}
 						autofocus
 					/>
 				</div>
 				<div className="flex flex-col gap-3">
 					<div className="grid grid-cols-1 gap-3 md:grid-cols-[minmax(0,1fr)_auto] md:gap-x-4">
 						<div className="min-w-0">
-							<div className="text-xs text-[var(--muted)] mb-1">Agent name *</div>
+							<div className="text-xs text-[var(--muted)] mb-1">{t("onboarding:identity.agentName")}</div>
 							<input
 								type="text"
 								className="provider-key-input w-full"
 								value={name}
 								onInput={(e) => setName(targetValue(e))}
-								placeholder="e.g. Rex"
+								placeholder={t("onboarding:identity.agentNamePlaceholder")}
 							/>
 						</div>
 						<div>
-							<div className="text-xs text-[var(--muted)] mb-1">Emoji</div>
+							<div className="text-xs text-[var(--muted)] mb-1">{t("onboarding:identity.emoji")}</div>
 							<EmojiPicker value={emoji} onChange={setEmoji} />
 						</div>
 					</div>
 					<div>
-						<div className="text-xs text-[var(--muted)] mb-1">Theme</div>
+						<div className="text-xs text-[var(--muted)] mb-1">{t("onboarding:identity.theme")}</div>
 						<input
 							type="text"
 							className="provider-key-input w-full"
 							value={theme}
 							onInput={(e) => setTheme(targetValue(e))}
-							placeholder="wise owl, chill fox, witty robot..."
+							placeholder={t("onboarding:identity.themePlaceholder")}
 						/>
 					</div>
 				</div>
@@ -113,7 +113,7 @@ export function IdentityStep({ onNext, onBack }: { onNext: () => void; onBack?: 
 						</button>
 					) : null}
 					<button key={`id-${saving}`} type="submit" className="provider-btn" disabled={saving}>
-						{saving ? "Saving\u2026" : "Continue"}
+						{saving ? t("common:actions.saving") : t("common:actions.continue")}
 					</button>
 				</div>
 			</form>

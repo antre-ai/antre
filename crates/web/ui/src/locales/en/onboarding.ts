@@ -68,6 +68,7 @@ export default {
 		passkeyDisabledDomain: "Requires domain name",
 		passkeyDisabledBrowser: "Browser not supported",
 		passkeyDisabledServer: "Not available on this server",
+		setupCodeFromTerminal: "Code from the antre terminal",
 	},
 
 	// ── Identity step ────────────────────────────────────────
@@ -83,6 +84,8 @@ export default {
 		creaturePlaceholder: "e.g. dog",
 		vibe: "Vibe",
 		vibePlaceholder: "e.g. chill",
+		theme: "Theme",
+		themePlaceholder: "wise owl, chill fox, witty robot…",
 	},
 
 	// ── Provider step ────────────────────────────────────────
@@ -136,6 +139,21 @@ export default {
 		loadingSystemInfo: "Loading system info\u2026",
 		failedSystemInfo: "Failed to get system info",
 		failedConfigureModel: "Failed to configure model",
+		discoveringModels: "Discovering available models…",
+		modelsSelected_one: "{{count}} model selected",
+		modelsSelected_other: "{{count}} models selected",
+		savingAndValidating: "Saving credentials and validating selected models…",
+		oauthOpen: "Open",
+		oauthEnterCode: "and enter code:",
+		oauthCallbackHint: "If localhost callback fails, paste the redirect URL (or code#state) below.",
+		submitting: "Submitting…",
+		submitCallback: "Submit callback",
+		recommended: "Recommended",
+		pasteCallback: "Paste the callback URL (or code#state) to continue.",
+		helpMeChoose: "Help me choose",
+		detectedAcpAgents: "Detected ACP agents",
+		acpAgentsHint: "These are available in chat, so you can skip LLM setup if you want to use an ACP agent.",
+		allProviders: "All providers ({{count}} more)",
 	},
 
 	// ── Voice step ───────────────────────────────────────────
@@ -171,6 +189,12 @@ export default {
 		noMicFound: "No microphone found",
 		checkingProviders: "Checking voice providers\u2026",
 		stop: "Stop",
+		getKeyAtPrefix: "get your key at",
+		baseUrl: "Base URL",
+		baseUrlHint:
+			"Use this for a local or OpenAI-compatible server. Leave the API key blank if the endpoint does not require one.",
+		getKeyAtLabel: "Get your key at",
+		keyOrBaseUrlRequired: "API key or base URL is required.",
 	},
 
 	// ── Channel step ─────────────────────────────────────────
@@ -197,15 +221,23 @@ export default {
 		usernameHint: "One username per line, without the @ sign. These users can DM your bot.",
 		connecting: "Connecting\u2026",
 		connectBot: "Connect bot",
+		title: "Connect a channel",
+		description:
+			"Connect a messaging channel so you can chat from your phone or team workspace. You can set this up later in Channels.",
 	},
 
 	// ── Skills step ──────────────────────────────────────────
 	skills: {
-		title: "Bundled Skills",
+		title: "Bundled skills",
 		description:
 			"Antre ships with skills across many domains. Disable categories you don't need to keep the agent focused. You can change this later in Settings.",
 		enableAll: "Enable all",
 		disableAll: "Disable all",
+		enabledSummary: "{{categories}} of {{totalCategories}} categories ({{skills}} of {{totalSkills}} skills)",
+		installed: "Installed {{source}}",
+		unknownError: "unknown error",
+		tabCategories: "Categories",
+		tabRepositories: "Repositories",
 	},
 
 	// ── Summary step ─────────────────────────────────────────
@@ -244,5 +276,85 @@ export default {
 		ttsProviders: "TTS: {{providers}}",
 		reportingForDuty: "{{emoji}} {{name}}, reporting for duty",
 		yourAgent: "Your agent",
+		acpOnly: "No LLM providers configured; ACP agents are available for chat.",
+		acpAgentsLabel: "ACP agents",
+		acpAvailable: "Available alongside models in each chat composer.",
+		noAcpAgents: "No ACP agents detected on PATH",
+		skillsLabel: "Skills",
+		skillsEnabled: "{{skills}} skills enabled across {{categories}} categories",
+		updateAvailableLabel: "Update available:",
+		configureInSettings: "Configure in Settings",
+		serverStarted: "Server started",
+	},
+	import: {
+		title: "Import your data",
+		description:
+			"We detected existing installations you can import from. This is a read-only copy — your original files will not be modified. You can re-import at any time from Settings.",
+	},
+	remote: {
+		title: "Remote access",
+		description:
+			"Public endpoints are optional for most channels, but Microsoft Teams needs one. Enable Tailscale Funnel, ngrok, Cloudflare Tunnel, or configure private NetBird access before connecting team channels.",
+		activeUrl: "Active public URL",
+		teamsPrefill: "The Teams webhook step will prefill this URL.",
+		teamsNeedsUrl:
+			"Teams webhooks need a public URL. If you skip this step, you can still configure remote access later in Settings.",
+		tailscaleIntro:
+			"Public HTTPS through Tailscale. Tailscale Serve is tailnet-only, so Teams webhooks need Funnel instead.",
+		loadingTailscale: "Loading Tailscale status…",
+		installTailscale: "Install Tailscale",
+		warning: "Warning:",
+		funnelAuthWarning:
+			"Funnel can be enabled now, but remote visitors will see the setup-required page until authentication is configured.",
+		applying: "Applying…",
+		ngrokIntro:
+			"Public HTTPS without installing an external binary. This is useful for demos, shared testing, and Teams.",
+		loadingNgrok: "Loading ngrok status…",
+		authtoken: "Authtoken",
+		pasteNgrokToken: "Paste your ngrok authtoken",
+		authtokenFrom: "Create or copy an authtoken from",
+		ngrokDashboard: "ngrok dashboard",
+		reservedDomain: "Reserved domain (optional)",
+		reservedDomainHint: "Use a reserved domain if you want a stable public hostname.",
+		netbirdIntro:
+			"Private mesh access through NetBird. Use this when remote clients are members of your NetBird network.",
+		loadingNetbird: "Loading NetBird status…",
+		installNetbird: "Install NetBird",
+		netbirdConnectBefore: "Install NetBird and connect this peer with",
+		cloudflareIntro:
+			"Public HTTPS through Cloudflare Tunnel. This is useful when your public DNS is managed by Cloudflare.",
+		loadingCloudflare: "Loading Cloudflare Tunnel status…",
+		tunnelToken: "Tunnel token",
+		pasteCloudflareToken: "Paste your Cloudflare Tunnel token",
+		publicHostname: "Public hostname (optional)",
+		publicHostnameHint: "Use a hostname if you want the UI to display your stable tunnel URL immediately.",
+		visitorsSetupWarning: "Remote visitors will see the setup-required page until authentication is configured.",
+		tailscaleNotBuilt: "Tailscale feature is not enabled in this build.",
+		ngrokNotBuilt: "ngrok feature is not enabled in this build.",
+		netbirdNotBuilt: "NetBird feature is not enabled in this build.",
+		cloudflareNotBuilt: "Cloudflare Tunnel feature is not enabled in this build.",
+		tailscaleFailed: "Failed to configure Tailscale.",
+		ngrokFailed: "Failed to apply ngrok settings.",
+		netbirdFailed: "Failed to configure NetBird.",
+		cloudflareFailed: "Failed to apply Cloudflare Tunnel settings.",
+		funnelEnabled: "Tailscale Funnel is enabled.",
+		funnelDisabled: "Tailscale Funnel is disabled.",
+		startTailscale: "Start Tailscale before enabling Funnel.",
+		disableFunnel: "Disable Funnel",
+		enableFunnel: "Enable Funnel",
+		ngrokEnabled: "ngrok is enabled.",
+		ngrokDisabled: "ngrok is disabled.",
+		disableNgrok: "Disable ngrok",
+		enableNgrok: "Enable ngrok",
+		netbirdEnabled: "NetBird serve is enabled.",
+		netbirdDisabled: "NetBird serve is disabled.",
+		disableNetbird: "Disable NetBird serve",
+		enableNetbird: "Enable NetBird serve",
+		netbirdConnectAfter: "or the NetBird app before enabling serve.",
+		cloudflareEnabled: "Cloudflare Tunnel is enabled.",
+		cloudflareDisabled: "Cloudflare Tunnel is disabled.",
+		disableCloudflare: "Disable Cloudflare",
+		enableCloudflare: "Enable Cloudflare",
+		keepToken: "Leave blank to keep the current token",
 	},
 };

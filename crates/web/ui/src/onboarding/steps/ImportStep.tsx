@@ -8,6 +8,7 @@ import { useEffect, useState } from "preact/hooks";
 import { TabBar } from "../../components/forms";
 import { get as getGon } from "../../gon";
 import { sendRpc } from "../../helpers";
+import { t } from "../../i18n";
 import { ClaudeImportSection } from "../../pages/sections/ClaudeImportSection";
 import { CodexImportSection } from "../../pages/sections/CodexImportSection";
 import { HermesImportSection } from "../../pages/sections/HermesImportSection";
@@ -156,42 +157,39 @@ export function ImportStep({ onNext, onBack }: { onNext: () => void; onBack?: ((
 		return (
 			<div className="flex flex-col items-center justify-center gap-3 min-h-[200px]">
 				<div className="inline-block w-8 h-8 border-2 border-[var(--border)] border-t-[var(--accent)] rounded-full animate-spin" />
-				<div className="text-sm text-[var(--muted)]">Connecting&hellip;</div>
+				<div className="text-sm text-[var(--muted)]">{t("common:status.connecting")}</div>
 			</div>
 		);
 	}
 
-	const tabs = detectedTabs.map((t) => ({
-		id: t.id,
-		label: t.label,
-		icon: t.icon,
-		badge: badges[t.id] as number | undefined,
+	const tabs = detectedTabs.map((tab) => ({
+		id: tab.id,
+		label: tab.label,
+		icon: tab.icon,
+		badge: badges[tab.id] as number | undefined,
 	}));
 
 	return (
 		<div className="flex flex-col gap-4">
-			<h2 className="text-lg font-medium text-[var(--text-strong)]">Import Your Data</h2>
-			<p className="text-xs text-[var(--muted)] leading-relaxed">
-				We detected existing installations you can import from. This is a read-only copy &mdash; your original files
-				will not be modified. You can re-import at any time from Settings.
-			</p>
+			<h2 className="text-lg font-medium text-[var(--text-strong)]">{t("onboarding:import.title")}</h2>
+			<p className="text-xs text-[var(--muted)] leading-relaxed">{t("onboarding:import.description")}</p>
 			{tabs.length > 1 ? <TabBar tabs={tabs} active={activeTab} onChange={setActiveTab} /> : null}
 			<div>{renderTab(activeTab)}</div>
 			<div className="flex flex-wrap items-center gap-3 mt-1">
 				{onBack ? (
 					<button type="button" className="provider-btn provider-btn-secondary" onClick={onBack}>
-						Back
+						{t("common:actions.back")}
 					</button>
 				) : null}
 				<button type="button" className="provider-btn" onClick={onNext}>
-					Continue
+					{t("common:actions.continue")}
 				</button>
 				<button
 					type="button"
 					className="text-xs text-[var(--muted)] cursor-pointer bg-transparent border-none underline"
 					onClick={onNext}
 				>
-					Skip for now
+					{t("common:actions.skip")}
 				</button>
 			</div>
 		</div>
