@@ -172,14 +172,14 @@ test.describe("Session management", () => {
 
 		const sessionsPanel = page.locator("#sessionsPanel");
 		await expect(sessionsPanel).toBeVisible();
-		await expect(page.locator("#sessionSearch")).toBeVisible();
+		await expect(page.locator("#sessionSearch")).toHaveCount(0);
 		await expect(page.locator("#newSessionBtn")).toBeVisible();
 		await expect(sessionsPanel.locator("#commandPaletteBtn")).toBeVisible();
 		await expect(sessionsPanel.locator(".app-sidebar-footer .sidebar-account-btn")).toBeVisible();
 
 		const newChatBox = await page.locator("#newSessionBtn").boundingBox();
-		const filterBox = await page.locator("#sessionSearch").boundingBox();
-		expect(newChatBox && filterBox && newChatBox.y < filterBox.y).toBe(true);
+		const searchBox = await sessionsPanel.locator("#commandPaletteBtn").boundingBox();
+		expect(newChatBox && searchBox && newChatBox.y < searchBox.y).toBe(true);
 
 		expect(pageErrors).toEqual([]);
 	});
@@ -898,21 +898,45 @@ test.describe("Session management", () => {
 
 		expect(pageErrors).toEqual([]);
 	});
-	test("session search reports no results and closes when cleared", async ({ page }) => {
-		await navigateAndWait(page, "/");
+	test("session search lives in the command palette and opens the matching session", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await navigateAndWait(page, "/chats/main");
+		await waitForWsConnected(page);
+		// A session whose first stored message is a sandbox note, then back to main.
+		await createSession(page);
+		const targetKey = await page.evaluate(() => window.__antre_stores.sessionStore.activeSessionKey.value);
+		await expectRpcOk(page, "sessions.patch", { key: targetKey, sandboxEnabled: true });
+		await navigateAndWait(page, "/chats/main");
 		await waitForWsConnected(page);
 
-		const searchInput = page.locator("#sessionSearch");
-		// searchInput may be hidden until focused or may always be visible
-		if (await searchInput.isVisible()) {
-			// Type a string that won't match any session
-			await searchInput.fill("zzz_no_match_zzz");
-			await expect(page.locator("#searchResults .search-hit-empty")).toHaveText("No results");
+		await page.locator("#commandPaletteBtn").click();
+		const palette = page.getByRole("dialog", { name: "Command palette" });
+		const input = palette.locator(".cmd-palette-input");
+		await input.fill("zzz_no_match_zzz");
+		await expect(palette.getByRole("group", { name: "Sessions" })).toHaveCount(0);
 
-			// Clearing search closes the results without changing the sidebar.
-			await searchInput.fill("");
-			await expect(page.locator("#searchResults")).toHaveClass(/hidden/);
-		}
+		// Other sessions in this shared gateway carry the same note; answer the search with ours.
+		await page.evaluate((key) => {
+			const state = window.__antre_modules.state;
+			const ws = state.ws;
+			const originalSend = ws.send.bind(ws);
+			ws.send = (raw) => {
+				const parsed = JSON.parse(raw);
+				if (parsed?.method !== "sessions.search") return originalSend(raw);
+				const resolve = state.pending?.[parsed.id];
+				if (typeof resolve === "function") {
+					delete state.pending[parsed.id];
+					resolve({ ok: true, payload: [{ sessionKey: key, snippet: "Sandbox has been enabled", messageIndex: 0 }] });
+				}
+			};
+		}, targetKey);
+		await input.fill("Sandbox has been enabled");
+		const hit = palette.getByRole("group", { name: "Sessions" }).locator(".cmd-palette-item");
+		await expect(hit).toHaveCount(1);
+		await hit.click();
+		await expect(palette).toBeHidden();
+		await expect(page).toHaveURL(new RegExp(`/chats/${targetKey.replace(/:/g, "/")}$`));
+		expect(pageErrors).toEqual([]);
 	});
 
 	test("clear all sessions resets list", async ({ page }) => {

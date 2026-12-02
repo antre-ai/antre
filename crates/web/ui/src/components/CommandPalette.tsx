@@ -8,7 +8,8 @@ import type { VNode } from "preact";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { sendRpc } from "../helpers";
 import { t } from "../i18n";
-import { navigate, sessionPath } from "../router";
+import { currentPrefix, navigate, sessionPath } from "../router";
+import { switchSession } from "../sessions";
 import { buildCommands, type Command, closePalette, paletteOpen, startAgentPrompt } from "../stores/command-store";
 import { sessionStore } from "../stores/session-store";
 import { targetValue } from "../typed-events";
@@ -19,6 +20,7 @@ interface SessionHit {
 	label?: string;
 	sessionKey: string;
 	snippet: string;
+	messageIndex?: number;
 }
 
 type PaletteItem =
@@ -38,6 +40,14 @@ const GROUP_LABELS: Record<string, string> = {
 
 const GROUP_ORDER = ["navigation", "settings", "actions", "sessions", "agent"];
 
+/** Open a search hit; in the chat view, scroll to and highlight the matching message. */
+function openSessionHit(hit: SessionHit, query: string): void {
+	if (currentPrefix === "/chats" && typeof hit.messageIndex === "number") {
+		switchSession(hit.sessionKey, { query: query.trim(), messageIndex: hit.messageIndex });
+		return;
+	}
+	navigate(sessionPath(hit.sessionKey));
+}
 function paletteItemGroup(item: PaletteItem): string {
 	if (item.type === "command") return item.cmd.group;
 	return item.type === "session" ? "sessions" : "agent";
@@ -252,7 +262,7 @@ export function CommandPalette(): VNode | null {
 		if (item.type === "command") {
 			item.cmd.action();
 		} else if (item.type === "session") {
-			navigate(sessionPath(item.hit.sessionKey));
+			openSessionHit(item.hit, query);
 		} else {
 			startAgentPrompt(item.prompt);
 		}

@@ -97,7 +97,6 @@ import "./pages/SettingsPage"; // also imports channels, providers, mcp, hooks, 
 
 // Import side-effect modules
 import "./nav-counts";
-import "./session-search";
 import "./time-format";
 
 // ── Types ────────────────────────────────────────────────────

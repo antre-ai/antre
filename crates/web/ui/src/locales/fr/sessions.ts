@@ -20,7 +20,6 @@ export default {
 	// Session list
 	list: {
 		newSession: "Nouvelle session",
-		filter: "Filtrer les sessions…",
 		showArchived: "Afficher les sessions archivées",
 		clearAll: "Clear",
 		clearAllConfirm: "Delete {{count}} session? Main, Telegram and cron sessions will be kept.",

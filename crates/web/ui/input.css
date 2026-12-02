@@ -3899,28 +3899,6 @@
   display: flex;
   flex-direction: column;
 }
-.app-sidebar-filter {
-  padding: 0 var(--space-3) var(--space-2);
-}
-.app-sidebar-search {
-  width: 100%;
-  height: 30px;
-  padding: 0 var(--space-2);
-  border: 1px solid var(--line);
-  border-radius: var(--corner-s);
-  background: var(--raised);
-  color: var(--ink-strong);
-  font-family: var(--font-text);
-  font-size: 12px;
-}
-.app-sidebar-search::placeholder {
-  color: var(--ink-faint);
-}
-.app-sidebar-search:focus {
-  outline: none;
-  border-color: var(--lake);
-  box-shadow: 0 0 0 3px var(--lake-wash);
-}
 .app-session-tabs {
   display: flex;
   gap: 2px;
