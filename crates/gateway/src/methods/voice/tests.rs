@@ -7,7 +7,6 @@ fn test_voice_provider(id: VoiceProviderId) -> VoiceProviderInfo {
         name: String::new(),
         provider_type: String::new(),
         category: String::new(),
-        description: meta.description.to_string(),
         available: false,
         enabled: false,
         preferred: false,
@@ -15,9 +14,8 @@ fn test_voice_provider(id: VoiceProviderId) -> VoiceProviderInfo {
         key_placeholder: meta.key_placeholder.map(str::to_string),
         key_url: meta.key_url.map(str::to_string),
         key_url_label: meta.key_url_label.map(str::to_string),
-        hint: meta.hint.map(str::to_string),
         binary_path: None,
-        status_message: None,
+        status: None,
         capabilities: serde_json::json!({}),
         settings: serde_json::json!({}),
         settings_summary: None,
@@ -247,4 +245,70 @@ fn apply_voice_provider_settings_stores_gemini_models() {
         gemini.settings["model"],
         serde_json::json!("gemini-3.5-transcribe")
     );
+}
+
+#[test]
+fn voxtral_compatibility_reports_stable_codes() {
+    let python = serde_json::json!({ "available": true, "sufficient": false, "version": "3.8.10" });
+    let cuda = serde_json::json!({ "available": true, "sufficient": false, "memory_mb": 6144 });
+    let (compatible, reasons) = check_voxtral_compatibility("macos", "aarch64", &python, &cuda);
+    assert!(!compatible);
+    assert_eq!(reasons, vec![
+        VoxtralIssue::MacosLimited,
+        VoxtralIssue::ArmLimited,
+        VoxtralIssue::PythonTooOld,
+        VoxtralIssue::GpuLowVram,
+    ]);
+    assert_eq!(
+        serde_json::to_value(&reasons).unwrap_or_default(),
+        serde_json::json!([
+            "macos_limited",
+            "arm_limited",
+            "python_too_old",
+            "gpu_low_vram"
+        ])
+    );
+}
+
+#[test]
+fn voxtral_compatibility_reports_missing_python_and_gpu() {
+    let missing = serde_json::json!({ "available": false });
+    let (compatible, reasons) =
+        check_voxtral_compatibility("windows", "x86_64", &missing, &missing);
+    assert!(!compatible);
+    assert_eq!(reasons, vec![
+        VoxtralIssue::WindowsNeedsWsl,
+        VoxtralIssue::PythonMissing,
+        VoxtralIssue::NoNvidiaGpu,
+    ]);
+}
+
+#[test]
+fn voxtral_compatibility_passes_on_capable_linux() {
+    let python = serde_json::json!({ "available": true, "sufficient": true });
+    let cuda = serde_json::json!({ "available": true, "sufficient": true });
+    let (compatible, reasons) = check_voxtral_compatibility("linux", "x86_64", &python, &cuda);
+    assert!(compatible);
+    assert!(reasons.is_empty());
+}
+
+#[test]
+fn provider_info_sends_codes_instead_of_english_text() {
+    let mut provider = test_voice_provider(VoiceProviderId::VoxtralLocal);
+    provider.status = Some(VoiceProviderStatus::ServerNotRunning);
+    let json = serde_json::to_value(&provider).unwrap_or_default();
+    assert_eq!(json["id"], "voxtral-local");
+    assert_eq!(json["status"], "server_not_running");
+    assert!(json.get("description").is_none());
+    assert!(json.get("hint").is_none());
+    assert!(json.get("statusMessage").is_none());
+}
+
+#[test]
+fn generic_api_key_placeholders_are_left_to_the_ui() {
+    let deepgram =
+        serde_json::to_value(test_voice_provider(VoiceProviderId::Deepgram)).unwrap_or_default();
+    assert!(deepgram.get("keyPlaceholder").is_none());
+    let groq = serde_json::to_value(test_voice_provider(VoiceProviderId::Groq)).unwrap_or_default();
+    assert_eq!(groq["keyPlaceholder"], "gsk_...");
 }

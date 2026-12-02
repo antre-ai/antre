@@ -23,7 +23,6 @@ async function mockVoiceProviders(page) {
 					name: "OpenAI Whisper",
 					type: "stt",
 					category: "cloud",
-					description: "OpenAI transcription, live through the Realtime API when available.",
 					available: true,
 					enabled: true,
 					preferred: true,
@@ -31,7 +30,6 @@ async function mockVoiceProviders(page) {
 					keyPlaceholder: "sk-...",
 					keyUrl: "https://platform.openai.com/api-keys",
 					keyUrlLabel: "platform.openai.com/api-keys",
-					hint: "Live transcription uses the Realtime model (default gpt-live-transcribe). The model above transcribes clips and is the fallback when the live stream fails.",
 					capabilities: {
 						baseUrl: true,
 						customModel: true,

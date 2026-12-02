@@ -12,7 +12,7 @@ import { TabBar } from "../../components/forms/Tabs";
 import { sendRpc } from "../../helpers";
 import { t } from "../../i18n";
 import { ClawHubSection } from "../../pages/skills/ClawHubSection";
-import { type BundledCategory, CATEGORY_META, categoryLabel } from "../../types/skill-source";
+import { type BundledCategory, CATEGORY_ICONS, categoryDescription, categoryLabel } from "../../types/skill-source";
 import { showToast } from "../../ui";
 
 // ── Types ────────────────────────────────────────────────────
@@ -133,9 +133,8 @@ function CategoriesTab(): VNode {
 
 			<div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
 				{categories.map((cat) => {
-					const meta = CATEGORY_META[cat.name];
-					const icon = meta?.icon || "\uD83D\uDCE6";
-					const desc = meta?.desc || "";
+					const icon = CATEGORY_ICONS[cat.name] || "\uD83D\uDCE6";
+					const desc = categoryDescription(cat.name);
 					return (
 						<button
 							key={cat.name}

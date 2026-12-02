@@ -209,4 +209,82 @@ export default {
 		vercel: "Boîte à outils de compétences Vercel",
 		gbrain: "Graphe de connaissances avec recherche hybride pour la mémoire de l’agent",
 	},
+	categories: {
+		apple: {
+			label: "Apple",
+			description: "Écosystème Apple (Raccourcis, HomeKit)",
+		},
+		audio: {
+			label: "Audio",
+			description: "Traitement audio et musique",
+		},
+		autonomousAiAgents: {
+			label: "Agents IA autonomes",
+			description: "Orchestration multi-agents",
+		},
+		creative: {
+			label: "Création",
+			description: "Écriture, art et création de contenu",
+		},
+		dataScience: {
+			label: "Science des données",
+			description: "Analyse et visualisation de données",
+		},
+		devops: {
+			label: "DevOps",
+			description: "Infrastructure, CI/CD et déploiement",
+		},
+		dogfood: {
+			label: "Outillage interne",
+			description: "Outils internes et auto-référence",
+		},
+		email: {
+			label: "E-mail",
+			description: "Gestion et automatisation des e-mails",
+		},
+		gaming: {
+			label: "Jeux",
+			description: "Développement de jeux et outils de jeu",
+		},
+		github: {
+			label: "GitHub",
+			description: "Workflows et intégrations GitHub",
+		},
+		media: {
+			label: "Médias",
+			description: "Traitement d’images, de vidéos et de médias",
+		},
+		messaging: {
+			label: "Messagerie",
+			description: "Plateformes de discussion et messagerie",
+		},
+		mlops: {
+			label: "MLOps",
+			description: "Entraînement, ajustement et déploiement de modèles",
+		},
+		noteTaking: {
+			label: "Prise de notes",
+			description: "Notes et gestion des connaissances",
+		},
+		productivity: {
+			label: "Productivité",
+			description: "Gestion des tâches et workflows",
+		},
+		research: {
+			label: "Recherche",
+			description: "Articles scientifiques et recherche web",
+		},
+		smartHome: {
+			label: "Maison connectée",
+			description: "Domotique et objets connectés",
+		},
+		socialMedia: {
+			label: "Réseaux sociaux",
+			description: "Intégrations aux plateformes sociales",
+		},
+		softwareDevelopment: {
+			label: "Développement logiciel",
+			description: "Code, tests et outils de développement",
+		},
+	},
 };

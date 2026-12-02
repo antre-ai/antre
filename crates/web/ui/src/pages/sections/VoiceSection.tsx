@@ -13,6 +13,7 @@ import { fetchPhrase } from "../../tts-phrases";
 import { targetChecked, targetValue } from "../../typed-events";
 import { showToast } from "../../ui";
 import { getPttKey, getVadSensitivity, setPttKey, setVadSensitivity } from "../../voice-input";
+import { voiceProviderDescription, voiceProviderStatus } from "../../voice-provider-text";
 import {
 	decodeBase64Safe,
 	deleteVoicePersona,
@@ -733,7 +734,7 @@ function VoiceProviderRow({
 					) : null}
 					{keySourceLabel ? <span className="text-xs text-[var(--muted)]">{keySourceLabel}</span> : null}
 				</div>
-				<span className="text-xs text-[var(--muted)]">{meta.description}</span>
+				<span className="text-xs text-[var(--muted)]">{voiceProviderDescription(meta.id)}</span>
 				{provider.settingsSummary ? (
 					<span className="text-xs text-[var(--muted)]">
 						{type === "tts" ? t("settings:voice.title") : t("common:header.settings")}: {provider.settingsSummary}
@@ -744,8 +745,8 @@ function VoiceProviderRow({
 						{t("settings:voice.foundAt", { path: provider.binaryPath })}
 					</span>
 				) : null}
-				{!canEnable && provider.statusMessage ? (
-					<span className="text-xs text-[var(--muted)]">{provider.statusMessage}</span>
+				{!canEnable && provider.status ? (
+					<span className="text-xs text-[var(--muted)]">{voiceProviderStatus(provider.status, provider.id)}</span>
 				) : null}
 				{testState?.phase === "recording" ? (
 					<div className="voice-recording-hint">

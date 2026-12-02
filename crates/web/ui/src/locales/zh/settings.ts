@@ -1287,4 +1287,80 @@ export default {
 		notEnabled: "服务器未启用推送通知",
 		sendFailed: "发送失败",
 	},
+	voiceProviders: {
+		elevenlabs: {
+			description: "延迟最低（约 75 毫秒），声音自然。同一密钥可启用 Scribe 语音转文字。",
+			hint: "此 API 密钥同时启用 ElevenLabs Scribe 语音转文字。",
+		},
+		openaiTts: {
+			description: "音质良好，与 Whisper 语音转文字共用 API 密钥。",
+		},
+		googleTts: {
+			description: "220+ 种声音，40+ 种语言，WaveNet 与 Neural2 声音。",
+		},
+		piper: {
+			description: "快速的本地语音合成，常用于 Home Assistant。",
+			binaryMissing: "未找到 piper。请从 https://github.com/rhasspy/piper/releases 安装",
+			modelMissing: "未配置模型。请从 https://rhasspy.github.io/piper-samples/ 下载声音模型",
+		},
+		coqui: {
+			description: "开源深度学习语音合成，提供多种声音模型。",
+		},
+		whisper: {
+			description: "OpenAI 转录，可用时通过 Realtime API 实时转录。",
+			hint: "实时转录使用 Realtime 模型（默认 gpt-live-transcribe）。上面的模型用于转录片段，并在实时流失败时作为备用。",
+		},
+		groq: {
+			description: "在 Groq 硬件上运行的超快 Whisper 推理。",
+		},
+		deepgram: {
+			description: "使用 Nova-3 模型，快速且准确。",
+		},
+		google: {
+			description: "Google Speech-to-Text 支持 125+ 种语言。",
+		},
+		mistral: {
+			description: "快速的 Voxtral 转录，支持 13 种语言。",
+		},
+		gemini: {
+			description: "Gemini 专用转录模型，自动识别 85+ 种语言，可通过 Live API 实时转录。",
+			hint: "使用 Google AI Studio 密钥，与 Gemini LLM 提供商相同。",
+		},
+		elevenlabsStt: {
+			description: "90+ 种语言，逐词时间戳。与 ElevenLabs 语音合成使用同一 API 密钥。",
+			hint: "如果已配置 ElevenLabs 语音合成，请在此使用同一 API 密钥。",
+		},
+		whisperCli: {
+			description: "通过 whisper-cli 进行本地 Whisper 推理。",
+			binaryMissing:
+				"未找到 whisper-cpp。可使用 brew install whisper-cpp（macOS）安装，或从 https://github.com/ggerganov/whisper.cpp 构建",
+			modelMissing: "未配置模型。请从 https://huggingface.co/ggerganov/whisper.cpp 下载 GGML 模型",
+		},
+		sherpaOnnx: {
+			description: "基于 ONNX 运行时的本地离线语音识别。",
+			binaryMissing: "未找到 sherpa-onnx。请从 https://github.com/k2-fsa/sherpa-onnx/releases 下载",
+			modelMissing: "未配置模型。请从 https://github.com/k2-fsa/sherpa-onnx/releases 下载模型",
+		},
+		voxtralLocal: {
+			description: "通过 vLLM 服务器在本地运行 Mistral 的 Voxtral 模型。",
+		},
+		whisperLocal: {
+			description: "通过兼容 OpenAI 的服务器运行本地 Whisper（faster-whisper-server、whisper.cpp server、LocalAI）。",
+		},
+		status: {
+			serverNotRunning: "服务器未运行",
+			binaryMissing: "未找到程序",
+			modelMissing: "未配置模型",
+		},
+		voxtral: {
+			macosLimited: "vLLM 对 macOS 支持有限，推荐使用 Linux。",
+			windowsNeedsWsl: "在 Windows 上 vLLM 需要 WSL2。",
+			armLimited: "ARM64 对 CUDA/vLLM 支持有限。",
+			pythonMissing: "未安装 Python，请安装 Python 3.10+。",
+			pythonTooOld: "Python {{version}} 版本过旧，需要 Python 3.10+。",
+			noNvidiaGpu: "未检测到 NVIDIA GPU，需要显存 10GB+ 的 CUDA GPU。",
+			gpuLowVram: "GPU 显存为 {{memory}} MB，Voxtral 建议 10GB+。",
+		},
+		elevenlabsNoKey: "未配置 ElevenLabs API 密钥，仅显示已知的模型建议。",
+	},
 };

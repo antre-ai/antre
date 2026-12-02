@@ -1,9 +1,9 @@
 const { expect, test } = require("../base-test");
 const { navigateAndWait, waitForWsConnected, watchPageErrors } = require("../helpers");
 
-async function mockVoiceProviders(page) {
+async function mockVoiceProviders(page, heading = "Voice") {
 	await expect.poll(() => new URL(page.url()).pathname).toBe("/settings/voice");
-	await expect(page.getByRole("heading", { name: "Voice", exact: true })).toBeVisible();
+	await expect(page.getByRole("heading", { name: heading, exact: true })).toBeVisible();
 	await page.waitForFunction(() => !!document.querySelector('script[type="module"][src*="js/app.js"]'));
 	await page.evaluate(async () => {
 		const appScript = document.querySelector('script[type="module"][src*="js/app.js"]');
@@ -23,15 +23,12 @@ async function mockVoiceProviders(page) {
 					name: "Google Gemini",
 					type: "stt",
 					category: "cloud",
-					description: "Gemini's dedicated transcription model, 85+ languages auto-detected, live through the Live API",
 					available: true,
 					enabled: true,
 					preferred: true,
 					keySource: "env",
-					keyPlaceholder: "API key",
 					keyUrl: "https://aistudio.google.com/apikey",
 					keyUrlLabel: "aistudio.google.com",
-					hint: "Uses a Google AI Studio key, the same one as the Gemini LLM provider.",
 					capabilities: {
 						customModel: true,
 						modelChoices: ["gemini-3.5-transcribe"],
@@ -92,6 +89,7 @@ test.describe("Settings > Voice > Gemini", () => {
 
 		const modal = page.locator(".modal-box").filter({ has: page.getByText("Add Google Gemini", { exact: true }) });
 		await expect(modal).toBeVisible();
+		await expect(modal).toContainText("Uses a Google AI Studio key, the same one as the Gemini LLM provider.");
 		const realtimeModel = modal.getByLabel("Realtime model (live transcription)", { exact: true });
 		await expect(realtimeModel).toHaveAttribute("placeholder", "gemini-3.5-transcribe-live (default)");
 		await realtimeModel.fill("gemini-3.5-transcribe-live");
@@ -111,6 +109,18 @@ test.describe("Settings > Voice > Gemini", () => {
 			provider: "gemini",
 			realtimeModel: "gemini-3.5-transcribe-live",
 		});
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("shows provider text from the UI locale, not from the gateway", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await page.addInitScript(() => localStorage.setItem("antre-locale", "fr"));
+		await navigateAndWait(page, "/settings/voice");
+		await waitForWsConnected(page);
+		await mockVoiceProviders(page, "Voix");
+
+		const geminiRow = page.locator(".provider-card").filter({ has: page.getByText("Google Gemini", { exact: true }) });
+		await expect(geminiRow).toContainText("Modèle de transcription dédié de Gemini");
 		expect(pageErrors).toEqual([]);
 	});
 });

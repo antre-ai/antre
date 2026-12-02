@@ -1546,7 +1546,6 @@ test.describe("Onboarding wizard", () => {
 										name: "OpenAI Whisper",
 										type: "stt",
 										category: "cloud",
-										description: "Best accuracy, handles accents and background noise",
 										available: true,
 										enabled: true,
 										keySource: "config",

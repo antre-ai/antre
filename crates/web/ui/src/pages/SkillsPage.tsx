@@ -16,7 +16,8 @@ import { routes } from "../routes";
 import * as S from "../state";
 import {
 	type BundledCategory,
-	CATEGORY_META,
+	CATEGORY_ICONS,
+	categoryDescription,
 	categoryLabel,
 	isDiscoveredSource,
 	isRepoSource,
@@ -1027,8 +1028,8 @@ function BundledCategoriesSection(): VNode | null {
 			<p className="text-xs text-[var(--muted)] mb-3">{t("skills:bundledDescription")}</p>
 			<div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
 				{cats.map((cat) => {
-					const meta = CATEGORY_META[cat.name];
-					const icon = meta?.icon || "\uD83D\uDCE6";
+					const icon = CATEGORY_ICONS[cat.name] || "\uD83D\uDCE6";
+					const desc = categoryDescription(cat.name);
 					return (
 						<button
 							key={cat.name}
@@ -1045,7 +1046,7 @@ function BundledCategoriesSection(): VNode | null {
 							<div className="flex-1 min-w-0">
 								<span className="text-xs font-medium text-[var(--text-strong)]">{categoryLabel(cat.name)}</span>
 								<span className="text-xs text-[var(--muted)] ml-1">({cat.count})</span>
-								{meta?.desc && <div className="text-xs text-[var(--muted)] truncate">{meta.desc}</div>}
+								{desc && <div className="text-xs text-[var(--muted)] truncate">{desc}</div>}
 							</div>
 							{cat.enabled ? (
 								<span className="icon icon-check-circle text-[var(--accent)] shrink-0" />

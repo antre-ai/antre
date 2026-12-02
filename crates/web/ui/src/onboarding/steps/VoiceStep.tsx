@@ -7,6 +7,7 @@ import { t } from "../../i18n";
 import { activeSessionKey } from "../../state";
 import { fetchPhrase } from "../../tts-phrases";
 import { targetValue } from "../../typed-events";
+import { voiceProviderDescription, voiceProviderHint } from "../../voice-provider-text";
 import {
 	decodeBase64Safe,
 	fetchVoiceProviders,
@@ -30,7 +31,6 @@ const WS_RETRY_DELAY_MS = 200;
 interface VoiceProvider {
 	id: string;
 	name: string;
-	description?: string;
 	category: string;
 	available: boolean;
 	enabled: boolean;
@@ -38,7 +38,6 @@ interface VoiceProvider {
 	keyUrl?: string;
 	keyUrlLabel?: string;
 	keyPlaceholder?: string;
-	hint?: string;
 	capabilities?: { baseUrl?: boolean };
 	settings?: { baseUrl?: string };
 	[key: string]: unknown;
@@ -142,9 +141,9 @@ function OnboardingVoiceRow({
 						)}
 						{keySourceLabel ? <span className="text-xs text-[var(--muted)]">{keySourceLabel}</span> : null}
 					</div>
-					{provider.description ? (
+					{voiceProviderDescription(provider.id) ? (
 						<span className="text-xs text-[var(--muted)]">
-							{provider.description}
+							{voiceProviderDescription(provider.id)}
 							{!isConfiguring && provider.keyUrl ? (
 								<>
 									{" \u2014 "}
@@ -245,7 +244,9 @@ function OnboardingVoiceRow({
 							</a>
 						</div>
 					) : null}
-					{provider.hint ? <div className="text-xs text-[var(--accent)]">{provider.hint}</div> : null}
+					{voiceProviderHint(provider.id) ? (
+						<div className="text-xs text-[var(--accent)]">{voiceProviderHint(provider.id)}</div>
+					) : null}
 					{error ? <ErrorPanel message={error} /> : null}
 					<div className="flex items-center gap-2 mt-1">
 						<button type="submit" className="provider-btn provider-btn-sm" disabled={saving}>

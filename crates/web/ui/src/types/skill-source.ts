@@ -2,6 +2,8 @@
 // Mirrors antre_skills::types::SkillSource on the Rust side.
 // Uses a const object instead of an enum to produce cleaner JS output.
 
+import { hasTranslation, t } from "../i18n";
+
 export const SkillSource = {
 	Project: "project",
 	Personal: "personal",
@@ -30,31 +32,42 @@ export interface BundledCategory {
 	enabled: boolean;
 }
 
-export const CATEGORY_META: Record<string, { icon: string; desc: string }> = {
-	apple: { icon: "\uD83C\uDF4E", desc: "Apple ecosystem (Shortcuts, HomeKit)" },
-	audio: { icon: "\uD83C\uDFB5", desc: "Audio processing and music" },
-	"autonomous-ai-agents": { icon: "\uD83E\uDD16", desc: "Multi-agent orchestration" },
-	creative: { icon: "\uD83C\uDFA8", desc: "Writing, art, and content creation" },
-	"data-science": { icon: "\uD83D\uDCCA", desc: "Data analysis and visualization" },
-	devops: { icon: "\u2699\uFE0F", desc: "Infrastructure, CI/CD, and deployment" },
-	dogfood: { icon: "\uD83D\uDC36", desc: "Internal tooling and self-reference" },
-	email: { icon: "\u2709\uFE0F", desc: "Email management and automation" },
-	gaming: { icon: "\uD83C\uDFAE", desc: "Game development and gaming tools" },
-	github: { icon: "\uD83D\uDC19", desc: "GitHub workflows and integrations" },
-	media: { icon: "\uD83D\uDCF7", desc: "Image, video, and media processing" },
-	messaging: { icon: "\uD83D\uDCAC", desc: "Chat platforms and messaging" },
-	mlops: { icon: "\uD83E\uDDE0", desc: "ML training, fine-tuning, and deployment" },
-	"note-taking": { icon: "\uD83D\uDCDD", desc: "Notes and knowledge management" },
-	productivity: { icon: "\u26A1", desc: "Task management and workflows" },
-	research: { icon: "\uD83D\uDD2C", desc: "Academic papers and web research" },
-	"smart-home": { icon: "\uD83C\uDFE0", desc: "Home automation and IoT" },
-	"social-media": { icon: "\uD83D\uDCF1", desc: "Social platform integrations" },
-	"software-development": { icon: "\uD83D\uDCBB", desc: "Coding, testing, and dev tools" },
+export const CATEGORY_ICONS: Record<string, string> = {
+	apple: "\uD83C\uDF4E",
+	audio: "\uD83C\uDFB5",
+	"autonomous-ai-agents": "\uD83E\uDD16",
+	creative: "\uD83C\uDFA8",
+	"data-science": "\uD83D\uDCCA",
+	devops: "\u2699\uFE0F",
+	dogfood: "\uD83D\uDC36",
+	email: "\u2709\uFE0F",
+	gaming: "\uD83C\uDFAE",
+	github: "\uD83D\uDC19",
+	media: "\uD83D\uDCF7",
+	messaging: "\uD83D\uDCAC",
+	mlops: "\uD83E\uDDE0",
+	"note-taking": "\uD83D\uDCDD",
+	productivity: "\u26A1",
+	research: "\uD83D\uDD2C",
+	"smart-home": "\uD83C\uDFE0",
+	"social-media": "\uD83D\uDCF1",
+	"software-development": "\uD83D\uDCBB",
 };
 
+function categoryKey(name: string): string {
+	return name.replace(/-([a-z])/g, (_match, letter: string) => letter.toUpperCase());
+}
+
 export function categoryLabel(name: string): string {
+	const key = `skills:categories.${categoryKey(name)}.label`;
+	if (hasTranslation(key)) return t(key);
 	return name
 		.split("-")
 		.map((w) => w.charAt(0).toUpperCase() + w.slice(1))
 		.join(" ");
+}
+
+export function categoryDescription(name: string): string {
+	const key = `skills:categories.${categoryKey(name)}.description`;
+	return hasTranslation(key) ? t(key) : "";
 }

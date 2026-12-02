@@ -206,4 +206,82 @@ export default {
 		vercel: "Vercel skills toolkit",
 		gbrain: "Knowledge graph with hybrid search for agent memory",
 	},
+	categories: {
+		apple: {
+			label: "Apple",
+			description: "Apple ecosystem (Shortcuts, HomeKit)",
+		},
+		audio: {
+			label: "Audio",
+			description: "Audio processing and music",
+		},
+		autonomousAiAgents: {
+			label: "Autonomous AI agents",
+			description: "Multi-agent orchestration",
+		},
+		creative: {
+			label: "Creative",
+			description: "Writing, art and content creation",
+		},
+		dataScience: {
+			label: "Data science",
+			description: "Data analysis and visualization",
+		},
+		devops: {
+			label: "DevOps",
+			description: "Infrastructure, CI/CD and deployment",
+		},
+		dogfood: {
+			label: "Dogfood",
+			description: "Internal tooling and self-reference",
+		},
+		email: {
+			label: "Email",
+			description: "Email management and automation",
+		},
+		gaming: {
+			label: "Gaming",
+			description: "Game development and gaming tools",
+		},
+		github: {
+			label: "GitHub",
+			description: "GitHub workflows and integrations",
+		},
+		media: {
+			label: "Media",
+			description: "Image, video and media processing",
+		},
+		messaging: {
+			label: "Messaging",
+			description: "Chat platforms and messaging",
+		},
+		mlops: {
+			label: "MLOps",
+			description: "ML training, fine-tuning and deployment",
+		},
+		noteTaking: {
+			label: "Note taking",
+			description: "Notes and knowledge management",
+		},
+		productivity: {
+			label: "Productivity",
+			description: "Task management and workflows",
+		},
+		research: {
+			label: "Research",
+			description: "Academic papers and web research",
+		},
+		smartHome: {
+			label: "Smart home",
+			description: "Home automation and IoT",
+		},
+		socialMedia: {
+			label: "Social media",
+			description: "Social platform integrations",
+		},
+		softwareDevelopment: {
+			label: "Software development",
+			description: "Coding, testing and dev tools",
+		},
+	},
 };

@@ -86,53 +86,57 @@ pub(super) async fn check_cuda_availability() -> serde_json::Value {
     })
 }
 
+/// Why Voxtral Local may not run here. Serialized as a stable code the UI translates.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
+pub(super) enum VoxtralIssue {
+    MacosLimited,
+    WindowsNeedsWsl,
+    ArmLimited,
+    PythonMissing,
+    PythonTooOld,
+    NoNvidiaGpu,
+    GpuLowVram,
+}
+
 /// Check if the system meets Voxtral Local requirements.
 pub(super) fn check_voxtral_compatibility(
     os: &str,
     arch: &str,
     python: &serde_json::Value,
     cuda: &serde_json::Value,
-) -> (bool, Vec<String>) {
+) -> (bool, Vec<VoxtralIssue>) {
     let mut reasons = Vec::new();
 
     // vLLM primarily supports Linux
     let os_ok = os == "linux";
     if !os_ok {
         if os == "macos" {
-            reasons.push("vLLM has limited macOS support. Linux is recommended.".into());
+            reasons.push(VoxtralIssue::MacosLimited);
         } else if os == "windows" {
-            reasons.push("vLLM requires WSL2 on Windows.".into());
+            reasons.push(VoxtralIssue::WindowsNeedsWsl);
         }
     }
 
-    // Architecture check
     let arch_ok = arch == "x86_64";
     if !arch_ok && arch == "aarch64" {
-        reasons.push("ARM64 has limited CUDA/vLLM support.".into());
+        reasons.push(VoxtralIssue::ArmLimited);
     }
 
-    // Python check
     let python_ok = python["sufficient"].as_bool().unwrap_or(false);
     if !python["available"].as_bool().unwrap_or(false) {
-        reasons.push("Python is not installed. Install Python 3.10+.".into());
+        reasons.push(VoxtralIssue::PythonMissing);
     } else if !python_ok {
-        let ver = python["version"].as_str().unwrap_or("unknown");
-        reasons.push(format!("Python {} is too old. Python 3.10+ required.", ver));
+        reasons.push(VoxtralIssue::PythonTooOld);
     }
 
-    // CUDA check
     let cuda_ok = cuda["sufficient"].as_bool().unwrap_or(false);
     if !cuda["available"].as_bool().unwrap_or(false) {
-        reasons.push("No NVIDIA GPU detected. CUDA GPU with 10GB+ VRAM required.".into());
+        reasons.push(VoxtralIssue::NoNvidiaGpu);
     } else if !cuda_ok {
-        let mem = cuda["memory_mb"].as_u64().unwrap_or(0);
-        reasons.push(format!(
-            "GPU has {}MB VRAM. 10GB+ recommended for Voxtral.",
-            mem
-        ));
+        reasons.push(VoxtralIssue::GpuLowVram);
     }
 
-    // Overall compatibility
     let compatible = os_ok && arch_ok && python_ok && cuda_ok;
 
     (compatible, reasons)
@@ -159,13 +163,11 @@ pub(super) enum VoiceProviderId {
     SherpaOnnx,
 }
 
-/// Static UI metadata for a voice provider (description, key hints, URLs).
+/// Static UI metadata for a voice provider. Descriptions live in the web UI, keyed by provider id.
 struct VoiceProviderMeta {
-    description: &'static str,
     key_placeholder: Option<&'static str>,
     key_url: Option<&'static str>,
     key_url_label: Option<&'static str>,
-    hint: Option<&'static str>,
 }
 
 impl VoiceProviderId {
@@ -173,122 +175,86 @@ impl VoiceProviderId {
         match self {
             // TTS Cloud
             Self::Elevenlabs => VoiceProviderMeta {
-                description: "Lowest latency (~75ms), natural voices. Same key enables Scribe STT",
-                key_placeholder: Some("API key"),
+                key_placeholder: None,
                 key_url: Some("https://elevenlabs.io/app/settings/api-keys"),
                 key_url_label: Some("elevenlabs.io"),
-                hint: Some("This API key also enables ElevenLabs Scribe for speech-to-text."),
             },
             Self::OpenaiTts => VoiceProviderMeta {
-                description: "Good quality, shares API key with Whisper STT",
                 key_placeholder: Some("sk-..."),
                 key_url: Some("https://platform.openai.com/api-keys"),
                 key_url_label: Some("platform.openai.com/api-keys"),
-                hint: None,
             },
             Self::GoogleTts => VoiceProviderMeta {
-                description: "220+ voices, 40+ languages, WaveNet and Neural2 voices",
-                key_placeholder: Some("API key"),
+                key_placeholder: None,
                 key_url: Some("https://console.cloud.google.com/apis/credentials"),
                 key_url_label: Some("console.cloud.google.com"),
-                hint: None,
             },
             Self::Piper => VoiceProviderMeta {
-                description: "Fast local TTS, commonly used in Home Assistant",
                 key_placeholder: None,
                 key_url: None,
                 key_url_label: None,
-                hint: None,
             },
             Self::Coqui => VoiceProviderMeta {
-                description: "Open-source deep learning TTS with many voice models",
                 key_placeholder: None,
                 key_url: None,
                 key_url_label: None,
-                hint: None,
             },
             // STT Cloud
             Self::Whisper => VoiceProviderMeta {
-                description: "OpenAI transcription, live through the Realtime API when available.",
                 key_placeholder: Some("sk-..."),
                 key_url: Some("https://platform.openai.com/api-keys"),
                 key_url_label: Some("platform.openai.com/api-keys"),
-                hint: Some(
-                    "Live transcription uses the Realtime model (default gpt-live-transcribe). The model above transcribes clips and is the fallback when the live stream fails.",
-                ),
             },
             Self::Groq => VoiceProviderMeta {
-                description: "Ultra-fast Whisper inference on Groq hardware",
                 key_placeholder: Some("gsk_..."),
                 key_url: Some("https://console.groq.com/keys"),
                 key_url_label: Some("console.groq.com/keys"),
-                hint: None,
             },
             Self::Deepgram => VoiceProviderMeta {
-                description: "Fast and accurate with Nova-3 model",
-                key_placeholder: Some("API key"),
+                key_placeholder: None,
                 key_url: Some("https://console.deepgram.com/api-keys"),
                 key_url_label: Some("console.deepgram.com"),
-                hint: None,
             },
             Self::Google => VoiceProviderMeta {
-                description: "Supports 125+ languages with Google Speech-to-Text",
-                key_placeholder: Some("API key"),
+                key_placeholder: None,
                 key_url: Some("https://console.cloud.google.com/apis/credentials"),
                 key_url_label: Some("console.cloud.google.com"),
-                hint: None,
             },
             Self::Mistral => VoiceProviderMeta {
-                description: "Fast Voxtral transcription with 13 language support",
-                key_placeholder: Some("API key"),
+                key_placeholder: None,
                 key_url: Some("https://console.mistral.ai/api-keys"),
                 key_url_label: Some("console.mistral.ai"),
-                hint: None,
             },
             Self::Gemini => VoiceProviderMeta {
-                description: "Gemini's dedicated transcription model, 85+ languages auto-detected, live through the Live API",
-                key_placeholder: Some("API key"),
+                key_placeholder: None,
                 key_url: Some("https://aistudio.google.com/apikey"),
                 key_url_label: Some("aistudio.google.com"),
-                hint: Some("Uses a Google AI Studio key, the same one as the Gemini LLM provider."),
             },
             Self::ElevenlabsStt => VoiceProviderMeta {
-                description: "90+ languages, word timestamps. Same API key as ElevenLabs TTS",
-                key_placeholder: Some("API key"),
+                key_placeholder: None,
                 key_url: Some("https://elevenlabs.io/app/settings/api-keys"),
                 key_url_label: Some("elevenlabs.io"),
-                hint: Some(
-                    "If you already have ElevenLabs TTS configured, use the same API key here.",
-                ),
             },
             // STT Local
             Self::WhisperCli => VoiceProviderMeta {
-                description: "Local Whisper inference via whisper-cli",
                 key_placeholder: None,
                 key_url: None,
                 key_url_label: None,
-                hint: None,
             },
             Self::SherpaOnnx => VoiceProviderMeta {
-                description: "Local offline speech recognition via ONNX runtime",
                 key_placeholder: None,
                 key_url: None,
                 key_url_label: None,
-                hint: None,
             },
             Self::VoxtralLocal => VoiceProviderMeta {
-                description: "Run Mistral's Voxtral model locally via vLLM server",
                 key_placeholder: None,
                 key_url: None,
                 key_url_label: None,
-                hint: None,
             },
             Self::WhisperLocal => VoiceProviderMeta {
-                description: "Local Whisper via OpenAI-compatible server (faster-whisper-server, whisper.cpp server, LocalAI)",
                 key_placeholder: None,
                 key_url: None,
                 key_url_label: None,
-                hint: None,
             },
         }
     }
@@ -322,6 +288,15 @@ impl VoiceProviderId {
     }
 }
 
+/// Why a provider is unavailable. Serialized as a stable code the UI translates.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
+pub(super) enum VoiceProviderStatus {
+    ServerNotRunning,
+    BinaryMissing,
+    ModelMissing,
+}
+
 #[derive(Debug, Clone, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(super) struct VoiceProviderInfo {
@@ -330,7 +305,6 @@ pub(super) struct VoiceProviderInfo {
     #[serde(rename = "type")]
     provider_type: String,
     category: String,
-    description: String,
     available: bool,
     enabled: bool,
     preferred: bool,
@@ -343,11 +317,9 @@ pub(super) struct VoiceProviderInfo {
     #[serde(skip_serializing_if = "Option::is_none")]
     key_url_label: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    hint: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
     binary_path: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    status_message: Option<String>,
+    status: Option<VoiceProviderStatus>,
     capabilities: serde_json::Value,
     settings: serde_json::Value,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -514,13 +486,9 @@ pub(super) async fn detect_voice_providers(
             None,
             piper_available.clone(),
             if piper_available.is_none() {
-                Some(
-                    "piper binary not found. Install from https://github.com/rhasspy/piper/releases",
-                )
+                Some(VoiceProviderStatus::BinaryMissing)
             } else if config.voice.tts.piper.model_path.is_none() {
-                Some(
-                    "model not configured - download voice models from https://rhasspy.github.io/piper-samples/",
-                )
+                Some(VoiceProviderStatus::ModelMissing)
             } else {
                 None
             },
@@ -536,7 +504,7 @@ pub(super) async fn detect_voice_providers(
             None,
             tts_server_binary,
             if !coqui_server_running {
-                Some("server not running")
+                Some(VoiceProviderStatus::ServerNotRunning)
             } else {
                 None
             },
@@ -683,7 +651,7 @@ pub(super) async fn detect_voice_providers(
             None,
             None,
             if !voxtral_server_running {
-                Some("server not running")
+                Some(VoiceProviderStatus::ServerNotRunning)
             } else {
                 None
             },
@@ -699,7 +667,7 @@ pub(super) async fn detect_voice_providers(
             None,
             None,
             if !whisper_local_server_running {
-                Some("server not running")
+                Some(VoiceProviderStatus::ServerNotRunning)
             } else {
                 None
             },
@@ -715,13 +683,9 @@ pub(super) async fn detect_voice_providers(
             None,
             whisper_cli_available.clone(),
             if whisper_cli_available.is_none() {
-                Some(
-                    "whisper-cpp binary not found. Install with: brew install whisper-cpp (macOS) or build from https://github.com/ggerganov/whisper.cpp",
-                )
+                Some(VoiceProviderStatus::BinaryMissing)
             } else if config.voice.stt.whisper_cli.model_path.is_none() {
-                Some(
-                    "model not configured - download a GGML model from https://huggingface.co/ggerganov/whisper.cpp",
-                )
+                Some(VoiceProviderStatus::ModelMissing)
             } else {
                 None
             },
@@ -737,13 +701,9 @@ pub(super) async fn detect_voice_providers(
             None,
             sherpa_onnx_available.clone(),
             if sherpa_onnx_available.is_none() {
-                Some(
-                    "sherpa-onnx binary not found. Download from https://github.com/k2-fsa/sherpa-onnx/releases",
-                )
+                Some(VoiceProviderStatus::BinaryMissing)
             } else if config.voice.stt.sherpa_onnx.model_dir.is_none() {
-                Some(
-                    "model not configured - download models from https://github.com/k2-fsa/sherpa-onnx/releases",
-                )
+                Some(VoiceProviderStatus::ModelMissing)
             } else {
                 None
             },
@@ -977,7 +937,7 @@ pub(super) async fn fetch_elevenlabs_catalog(
         return serde_json::json!({
             "voices": [],
             "models": fallback_models,
-            "warning": "No ElevenLabs API key configured. Showing known model suggestions only.",
+            "warning": "no_api_key",
         });
     };
 
@@ -1048,7 +1008,7 @@ fn build_provider_info(
     preferred: bool,
     key_source: Option<&str>,
     binary_path: Option<String>,
-    status_message: Option<&str>,
+    status: Option<VoiceProviderStatus>,
 ) -> VoiceProviderInfo {
     let meta = id.meta();
     VoiceProviderInfo {
@@ -1056,7 +1016,6 @@ fn build_provider_info(
         name: name.to_string(),
         provider_type: provider_type.to_string(),
         category: category.to_string(),
-        description: meta.description.to_string(),
         available,
         enabled,
         preferred,
@@ -1064,9 +1023,8 @@ fn build_provider_info(
         key_placeholder: meta.key_placeholder.map(str::to_string),
         key_url: meta.key_url.map(str::to_string),
         key_url_label: meta.key_url_label.map(str::to_string),
-        hint: meta.hint.map(str::to_string),
         binary_path,
-        status_message: status_message.map(str::to_string),
+        status,
         capabilities: serde_json::json!({}),
         settings: serde_json::json!({}),
         settings_summary: None,

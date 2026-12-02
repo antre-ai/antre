@@ -10,6 +10,7 @@ import { t } from "../../i18n";
 import { fetchPhrase } from "../../tts-phrases";
 import { targetValue } from "../../typed-events";
 import { Modal } from "../../ui";
+import { voiceProviderDescription, voiceProviderHint, voxtralIssueText } from "../../voice-provider-text";
 import {
 	createVoicePersona,
 	decodeBase64Safe,
@@ -36,7 +37,6 @@ export const voiceSelectedProviderData = signal<VoiceProviderData | null>(null);
 export interface VoiceProviderData {
 	id: string;
 	name: string;
-	description?: string;
 	type?: string;
 	category?: string;
 	available?: boolean;
@@ -45,11 +45,10 @@ export interface VoiceProviderData {
 	keySource?: string;
 	settingsSummary?: string;
 	binaryPath?: string;
-	statusMessage?: string;
+	status?: string;
 	keyPlaceholder?: string;
 	keyUrl?: string;
 	keyUrlLabel?: string;
-	hint?: string;
 	capabilities?: {
 		baseUrl?: boolean;
 		customModel?: boolean;
@@ -435,7 +434,7 @@ function LocalProviderInstructions({ providerId, voxtralReqs }: LocalProviderIns
 						for (const r of voxtralReqs.reasons) {
 							const li = document.createElement("li");
 							li.style.margin = "2px 0";
-							li.textContent = r;
+							li.textContent = voxtralIssueText(r, voxtralReqs);
 							ul.appendChild(li);
 						}
 					}
@@ -604,7 +603,7 @@ export function AddVoiceProviderModal({
 					setElevenlabsCatalog({
 						voices: payload?.voices || [],
 						models: payload?.models || [],
-						warning: payload?.warning || null,
+						warning: payload?.warning === "no_api_key" ? t("settings:voiceProviders.elevenlabsNoKey") : null,
 					});
 				}
 			})
@@ -631,7 +630,7 @@ export function AddVoiceProviderModal({
 				>
 					<div className="channel-form">
 						<div className="text-sm text-[var(--text-strong)]">{providerMeta.name}</div>
-						<div className="mb-3 text-xs text-[var(--muted)]">{providerMeta.description}</div>
+						<div className="mb-3 text-xs text-[var(--muted)]">{voiceProviderDescription(providerMeta.id)}</div>
 
 						<label className="text-xs text-[var(--muted)]">{t("settings:voice.apiKeyLabel")}</label>
 						<input
@@ -639,7 +638,10 @@ export function AddVoiceProviderModal({
 							className="provider-key-input w-full"
 							value={apiKey}
 							onInput={(e: Event) => setApiKey(targetValue(e))}
-							placeholder={providerMeta.keyPlaceholder || t("settings:voice.keepExistingPlaceholder")}
+							placeholder={
+								providerMeta.keyPlaceholder ||
+								(providerMeta.keySource ? t("settings:voice.keepExistingPlaceholder") : t("settings:voice.apiKeyLabel"))
+							}
 						/>
 						{providerMeta.keyUrl ? (
 							<div className="text-xs text-[var(--muted)]">
@@ -796,7 +798,7 @@ export function AddVoiceProviderModal({
 							</div>
 						) : null}
 
-						{providerMeta.hint ? (
+						{voiceProviderHint(providerMeta.id) ? (
 							<div
 								className="text-xs text-[var(--muted)]"
 								style={{
@@ -807,7 +809,7 @@ export function AddVoiceProviderModal({
 									fontStyle: "italic",
 								}}
 							>
-								{providerMeta.hint}
+								{voiceProviderHint(providerMeta.id)}
 							</div>
 						) : null}
 
@@ -847,7 +849,7 @@ export function AddVoiceProviderModal({
 					<div className="channel-form">
 						<div className="text-sm text-[var(--text-strong)]">{providerMeta.name}</div>
 						<div className="text-xs text-[var(--muted)]" style={{ marginBottom: "12px" }}>
-							{providerMeta.description}
+							{voiceProviderDescription(providerMeta.id)}
 						</div>
 						<LocalProviderInstructions providerId={selectedProvider} voxtralReqs={voxtralReqs} />
 						<div style={{ display: "flex", gap: "8px", marginTop: "12px" }}>
@@ -883,7 +885,7 @@ export function AddVoiceProviderModal({
 			<div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
 				<div style={{ flex: 1 }}>
 					<div className="text-sm text-[var(--text-strong)]">{p.name}</div>
-					<div className="text-xs text-[var(--muted)]">{p.description}</div>
+					<div className="text-xs text-[var(--muted)]">{voiceProviderDescription(p.id)}</div>
 				</div>
 				<span className="icon icon-chevron-right" style={{ color: "var(--muted)" }} />
 			</div>

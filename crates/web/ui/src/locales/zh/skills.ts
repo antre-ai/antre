@@ -202,4 +202,82 @@ export default {
 		vercel: "Vercel 技能工具包",
 		gbrain: "用于代理记忆的混合搜索知识图谱",
 	},
+	categories: {
+		apple: {
+			label: "Apple",
+			description: "Apple 生态（快捷指令、HomeKit）",
+		},
+		audio: {
+			label: "音频",
+			description: "音频处理与音乐",
+		},
+		autonomousAiAgents: {
+			label: "自主 AI 代理",
+			description: "多代理编排",
+		},
+		creative: {
+			label: "创意",
+			description: "写作、艺术与内容创作",
+		},
+		dataScience: {
+			label: "数据科学",
+			description: "数据分析与可视化",
+		},
+		devops: {
+			label: "DevOps",
+			description: "基础设施、CI/CD 与部署",
+		},
+		dogfood: {
+			label: "内部工具",
+			description: "内部工具与自我参照",
+		},
+		email: {
+			label: "电子邮件",
+			description: "邮件管理与自动化",
+		},
+		gaming: {
+			label: "游戏",
+			description: "游戏开发与游戏工具",
+		},
+		github: {
+			label: "GitHub",
+			description: "GitHub 工作流与集成",
+		},
+		media: {
+			label: "媒体",
+			description: "图像、视频与媒体处理",
+		},
+		messaging: {
+			label: "消息",
+			description: "聊天平台与消息",
+		},
+		mlops: {
+			label: "MLOps",
+			description: "机器学习训练、微调与部署",
+		},
+		noteTaking: {
+			label: "笔记",
+			description: "笔记与知识管理",
+		},
+		productivity: {
+			label: "效率",
+			description: "任务管理与工作流",
+		},
+		research: {
+			label: "研究",
+			description: "学术论文与网络研究",
+		},
+		smartHome: {
+			label: "智能家居",
+			description: "家庭自动化与物联网",
+		},
+		socialMedia: {
+			label: "社交媒体",
+			description: "社交平台集成",
+		},
+		softwareDevelopment: {
+			label: "软件开发",
+			description: "编码、测试与开发工具",
+		},
+	},
 };

@@ -203,4 +203,82 @@ export default {
 		vercel: "Vercel 技能工具包",
 		gbrain: "用於代理記憶的混合搜尋知識圖譜",
 	},
+	categories: {
+		apple: {
+			label: "Apple",
+			description: "Apple 生態系（捷徑、HomeKit）",
+		},
+		audio: {
+			label: "音訊",
+			description: "音訊處理與音樂",
+		},
+		autonomousAiAgents: {
+			label: "自主 AI 代理",
+			description: "多代理編排",
+		},
+		creative: {
+			label: "創意",
+			description: "寫作、藝術與內容創作",
+		},
+		dataScience: {
+			label: "資料科學",
+			description: "資料分析與視覺化",
+		},
+		devops: {
+			label: "DevOps",
+			description: "基礎設施、CI/CD 與部署",
+		},
+		dogfood: {
+			label: "內部工具",
+			description: "內部工具與自我參照",
+		},
+		email: {
+			label: "電子郵件",
+			description: "郵件管理與自動化",
+		},
+		gaming: {
+			label: "遊戲",
+			description: "遊戲開發與遊戲工具",
+		},
+		github: {
+			label: "GitHub",
+			description: "GitHub 工作流程與整合",
+		},
+		media: {
+			label: "媒體",
+			description: "影像、影片與媒體處理",
+		},
+		messaging: {
+			label: "訊息",
+			description: "聊天平台與訊息",
+		},
+		mlops: {
+			label: "MLOps",
+			description: "機器學習訓練、微調與部署",
+		},
+		noteTaking: {
+			label: "筆記",
+			description: "筆記與知識管理",
+		},
+		productivity: {
+			label: "生產力",
+			description: "任務管理與工作流程",
+		},
+		research: {
+			label: "研究",
+			description: "學術論文與網路研究",
+		},
+		smartHome: {
+			label: "智慧家庭",
+			description: "家庭自動化與物聯網",
+		},
+		socialMedia: {
+			label: "社群媒體",
+			description: "社群平台整合",
+		},
+		softwareDevelopment: {
+			label: "軟體開發",
+			description: "程式設計、測試與開發工具",
+		},
+	},
 };

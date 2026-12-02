@@ -1330,4 +1330,82 @@ export default {
 		notEnabled: "Push notifications are not enabled on the server",
 		sendFailed: "Failed to send",
 	},
+	voiceProviders: {
+		elevenlabs: {
+			description: "Lowest latency (~75 ms), natural voices. The same key enables Scribe speech to text.",
+			hint: "This API key also enables ElevenLabs Scribe for speech to text.",
+		},
+		openaiTts: {
+			description: "Good quality, shares the API key with Whisper speech to text.",
+		},
+		googleTts: {
+			description: "220+ voices, 40+ languages, WaveNet and Neural2 voices.",
+		},
+		piper: {
+			description: "Fast local speech synthesis, often used with Home Assistant.",
+			binaryMissing: "piper not found. Install it from https://github.com/rhasspy/piper/releases",
+			modelMissing: "Model not configured. Download voice models from https://rhasspy.github.io/piper-samples/",
+		},
+		coqui: {
+			description: "Open-source deep learning speech synthesis with many voice models.",
+		},
+		whisper: {
+			description: "OpenAI transcription, live through the Realtime API when available.",
+			hint: "Live transcription uses the Realtime model (default gpt-live-transcribe). The model above transcribes clips and is the fallback when the live stream fails.",
+		},
+		groq: {
+			description: "Ultra-fast Whisper inference on Groq hardware.",
+		},
+		deepgram: {
+			description: "Fast and accurate with the Nova-3 model.",
+		},
+		google: {
+			description: "125+ languages with Google Speech-to-Text.",
+		},
+		mistral: {
+			description: "Fast Voxtral transcription in 13 languages.",
+		},
+		gemini: {
+			description:
+				"Gemini's dedicated transcription model, 85+ languages detected automatically, live through the Live API.",
+			hint: "Uses a Google AI Studio key, the same one as the Gemini LLM provider.",
+		},
+		elevenlabsStt: {
+			description: "90+ languages, word timestamps. Same API key as ElevenLabs speech synthesis.",
+			hint: "If ElevenLabs speech synthesis is already configured, use the same API key here.",
+		},
+		whisperCli: {
+			description: "Local Whisper inference with whisper-cli.",
+			binaryMissing:
+				"whisper-cpp not found. Install it with brew install whisper-cpp (macOS) or build it from https://github.com/ggerganov/whisper.cpp",
+			modelMissing: "Model not configured. Download a GGML model from https://huggingface.co/ggerganov/whisper.cpp",
+		},
+		sherpaOnnx: {
+			description: "Local offline speech recognition with the ONNX runtime.",
+			binaryMissing: "sherpa-onnx not found. Download it from https://github.com/k2-fsa/sherpa-onnx/releases",
+			modelMissing: "Model not configured. Download models from https://github.com/k2-fsa/sherpa-onnx/releases",
+		},
+		voxtralLocal: {
+			description: "Run Mistral's Voxtral model locally with a vLLM server.",
+		},
+		whisperLocal: {
+			description:
+				"Local Whisper through an OpenAI-compatible server (faster-whisper-server, whisper.cpp server, LocalAI).",
+		},
+		status: {
+			serverNotRunning: "server not running",
+			binaryMissing: "Program not found",
+			modelMissing: "Model not configured",
+		},
+		voxtral: {
+			macosLimited: "vLLM has limited macOS support. Linux is recommended.",
+			windowsNeedsWsl: "vLLM requires WSL2 on Windows.",
+			armLimited: "ARM64 has limited CUDA/vLLM support.",
+			pythonMissing: "Python is not installed. Install Python 3.10+.",
+			pythonTooOld: "Python {{version}} is too old. Python 3.10+ is required.",
+			noNvidiaGpu: "No NVIDIA GPU detected. A CUDA GPU with 10 GB+ of VRAM is required.",
+			gpuLowVram: "The GPU has {{memory}} MB of VRAM. 10 GB+ is recommended for Voxtral.",
+		},
+		elevenlabsNoKey: "No ElevenLabs API key configured. Showing known model suggestions only.",
+	},
 };
