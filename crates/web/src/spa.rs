@@ -21,7 +21,7 @@ pub async fn spa_fallback(
 ) -> impl IntoResponse {
     let spa_start = std::time::Instant::now();
     let path = uri.path();
-    tracing::warn!(path, "spa_fallback: entered");
+    tracing::trace!(path, "spa_fallback: entered");
     if let Some(canonical) = canonical_standalone_path(path) {
         return Redirect::to(canonical).into_response();
     }
