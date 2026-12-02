@@ -1280,4 +1280,11 @@ export default {
 		defaultChoice: "{{value}}（默认）",
 		getKeyAt: "在 <link>{{label}}</link> 获取 API 密钥",
 	},
+	push: {
+		unsupported: "不支持推送通知",
+		denied: "权限被拒绝",
+		notConfigured: "服务器未配置推送通知",
+		notEnabled: "服务器未启用推送通知",
+		sendFailed: "发送失败",
+	},
 };

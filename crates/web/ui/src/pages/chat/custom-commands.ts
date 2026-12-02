@@ -5,6 +5,7 @@
 // `commands.list` and expanded server-side by `commands.expand`.
 
 import { sendRpc } from "../../helpers";
+import { t } from "../../i18n";
 
 export type CustomCommandSource = "project" | "antre" | "claude" | "plugin";
 
@@ -65,7 +66,7 @@ export async function expandCustomCommand(sessionKey: string, name: string, args
 		arguments: args,
 	});
 	if (!(res?.ok && typeof res.payload?.prompt === "string")) {
-		throw new Error(res?.error?.message || `Command /${name} failed`);
+		throw new Error(res?.error?.message || t("chat:slash.customFailed", { name }));
 	}
 	const tools = Array.isArray(res.payload.allowedTools) ? res.payload.allowedTools : [];
 	return {

@@ -25,7 +25,7 @@ async function forkAt(sessionKey: string, forkPoint: number): Promise<void> {
 	const res = await sendRpc<{ sessionKey?: string }>("sessions.fork", { key: sessionKey, forkPoint });
 	const forkKey = res?.payload?.sessionKey;
 	if (!(res?.ok && forkKey)) {
-		showToast(res?.error?.message || "Fork failed", "error");
+		showToast(res?.error?.message || t("chat:slash.forkFailed"), "error");
 		return;
 	}
 	fetchSessions();
@@ -52,7 +52,9 @@ export function userMessageMenu(item: UserItem, sessionKey: string): MenuSpec {
 				onSelect: () => {
 					resolvePoint(item, sessionKey)
 						.then(({ point }) => forkAt(sessionKey, point.index + 1))
-						.catch((err: unknown) => showToast(err instanceof Error ? err.message : "Fork failed", "error"));
+						.catch((err: unknown) =>
+							showToast(err instanceof Error ? err.message : t("chat:slash.forkFailed"), "error"),
+						);
 				},
 			},
 		],
@@ -77,7 +79,7 @@ export function assistantMessageMenu(item: AssistantItem, sessionKey: string): M
 				disabled: busy || !item.final || !isLastReply(item),
 				onSelect: () => {
 					regenerateLastTurn(sessionKey).catch((err: unknown) =>
-						showToast(err instanceof Error ? err.message : "Regenerate failed", "error"),
+						showToast(err instanceof Error ? err.message : t("chat:msgActions.regenerateFailed"), "error"),
 					);
 				},
 			},

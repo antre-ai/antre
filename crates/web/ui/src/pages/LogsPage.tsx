@@ -274,7 +274,7 @@ function LogsPage(): VNode {
 	return (
 		<>
 			<div className="logs-page-head">
-				<h2>Logs</h2>
+				<h2>{t("settings:nav.items.logs")}</h2>
 			</div>
 			<Toolbar />
 			<div ref={logAreaRef} id="logsArea" className="logs-area" />

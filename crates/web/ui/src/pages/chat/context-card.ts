@@ -120,14 +120,14 @@ export function ctxSection(title: string): HTMLElement {
 // ── Prompt memory helpers ────────────────────────────────────
 
 export function formatPromptMemoryMode(mode: string | undefined): string {
-	if (mode === "frozen-at-session-start") return "Frozen at session start";
-	if (mode === "live-reload") return "Live reload";
+	if (mode === "frozen-at-session-start") return t("chat:ctx.frozen");
+	if (mode === "live-reload") return t("chat:ctx.liveReload");
 	return mode || "unknown";
 }
 
 export function formatPromptMemorySource(source: string | undefined): string {
-	if (source === "agent_workspace") return "Agent workspace";
-	if (source === "root_workspace") return "Root workspace";
+	if (source === "agent_workspace") return t("chat:ctx.agentWorkspace");
+	if (source === "root_workspace") return t("chat:ctx.rootWorkspace");
 	return source || "unknown";
 }
 
@@ -151,26 +151,32 @@ export function promptMemoryDetailParts(promptMemory: PromptMemoryData | null): 
 
 export function renderContextSessionSection(card: HTMLElement, data: ContextData): void {
 	const sess = data.session ?? {};
-	const sec = ctxSection("Session");
-	sec.appendChild(ctxRow("Key", sess.key || "unknown", true));
-	sec.appendChild(ctxRow("Messages", String(sess.messageCount || 0)));
-	sec.appendChild(ctxRow("Model", sess.model || "default", true));
-	if (sess.provider) sec.appendChild(ctxRow("Provider", sess.provider, true));
-	if (sess.label) sec.appendChild(ctxRow("Label", sess.label));
-	sec.appendChild(ctxRow("Tool Support", data.supportsTools === false ? "Disabled" : "Enabled"));
+	const sec = ctxSection(t("chat:ctx.sec.session"));
+	sec.appendChild(ctxRow(t("chat:ctx.row.key"), sess.key || t("common:errors.unknown"), true));
+	sec.appendChild(ctxRow(t("chat:ctx.row.messages"), String(sess.messageCount || 0)));
+	sec.appendChild(ctxRow(t("chat:ctx.row.model"), sess.model || t("chat:ctx.default"), true));
+	if (sess.provider) sec.appendChild(ctxRow(t("chat:ctx.row.provider"), sess.provider, true));
+	if (sess.label) sec.appendChild(ctxRow(t("chat:ctx.row.label"), sess.label));
+	sec.appendChild(
+		ctxRow(
+			t("chat:ctx.toolSupport"),
+			data.supportsTools === false ? t("common:status.disabled") : t("chat:ctx.enabled"),
+		),
+	);
 	card.appendChild(sec);
 }
 
 export function renderContextProjectSection(card: HTMLElement, data: ContextData): void {
 	const proj = data.project;
-	const sec = ctxSection("Project");
+	const sec = ctxSection(t("chat:ctx.sec.project"));
 	if (proj) {
-		sec.appendChild(ctxRow("Name", proj.label || "(unnamed)"));
-		if (proj.directory) sec.appendChild(ctxRow("Directory", proj.directory, true));
-		if (proj.systemPrompt) sec.appendChild(ctxRow("System Prompt", `${proj.systemPrompt.length} chars`));
+		sec.appendChild(ctxRow(t("chat:ctx.row.name"), proj.label || t("chat:ctx.unnamed")));
+		if (proj.directory) sec.appendChild(ctxRow(t("chat:ctx.row.directory"), proj.directory, true));
+		if (proj.systemPrompt)
+			sec.appendChild(ctxRow(t("chat:ctx.systemPrompt"), t("chat:ctx.chars", { count: proj.systemPrompt.length })));
 		const ctxFiles: ContextFile[] = proj.contextFiles || [];
 		if (ctxFiles.length > 0) {
-			const fl = ctxEl("div", "ctx-section-title", `Context Files (${ctxFiles.length})`);
+			const fl = ctxEl("div", "ctx-section-title", t("chat:ctx.contextFiles", { count: ctxFiles.length }));
 			fl.classList.add("spaced");
 			sec.appendChild(fl);
 			ctxFiles.forEach((f) => {
@@ -181,16 +187,16 @@ export function renderContextProjectSection(card: HTMLElement, data: ContextData
 			});
 		}
 	} else {
-		sec.appendChild(ctxEl("div", "ctx-empty", "No project bound to this session"));
+		sec.appendChild(ctxEl("div", "ctx-empty", t("chat:ctx.noProject")));
 	}
 	card.appendChild(sec);
 }
 
 export function renderContextToolsSection(card: HTMLElement, data: ContextData): void {
 	const tools = data.tools || [];
-	const sec = ctxSection("Tools");
+	const sec = ctxSection(t("chat:ctx.sec.tools"));
 	if (data.supportsTools === false) {
-		sec.appendChild(ctxEl("div", "ctx-disabled", "Tools disabled \u2014 model doesn't support tool calling"));
+		sec.appendChild(ctxEl("div", "ctx-disabled", t("chat:ctx.toolsDisabled")));
 	} else if (tools.length > 0) {
 		const wrap = ctxEl("div", "ctx-tool-wrap");
 		tools.forEach((t) => {
@@ -202,16 +208,16 @@ export function renderContextToolsSection(card: HTMLElement, data: ContextData):
 		});
 		sec.appendChild(wrap);
 	} else {
-		sec.appendChild(ctxEl("div", "ctx-empty", "No tools registered"));
+		sec.appendChild(ctxEl("div", "ctx-empty", t("chat:ctx.noTools")));
 	}
 	card.appendChild(sec);
 }
 
 export function renderContextSkillsSection(card: HTMLElement, data: ContextData): void {
 	const skills = data.skills || [];
-	const sec = ctxSection("Skills & Plugins");
+	const sec = ctxSection(t("chat:ctx.skillsPlugins"));
 	if (data.supportsTools === false) {
-		sec.appendChild(ctxEl("div", "ctx-disabled", "Skills disabled \u2014 model doesn't support tool calling"));
+		sec.appendChild(ctxEl("div", "ctx-disabled", t("chat:ctx.skillsDisabled")));
 	} else if (skills.length > 0) {
 		const wrap = ctxEl("div", "ctx-tool-wrap");
 		skills.forEach((s) => {
@@ -226,18 +232,18 @@ export function renderContextSkillsSection(card: HTMLElement, data: ContextData)
 		});
 		sec.appendChild(wrap);
 	} else {
-		sec.appendChild(ctxEl("div", "ctx-empty", "No skills or plugins enabled"));
+		sec.appendChild(ctxEl("div", "ctx-empty", t("chat:ctx.noSkills")));
 	}
 	card.appendChild(sec);
 }
 
 export function renderContextMcpSection(card: HTMLElement, data: ContextData): void {
 	const servers = data.mcpServers || [];
-	const sec = ctxSection("MCP Tools");
+	const sec = ctxSection(t("chat:ctx.sec.mcpTools"));
 	if (data.supportsTools === false) {
-		sec.appendChild(ctxEl("div", "ctx-disabled", "MCP tools disabled \u2014 model doesn't support tool calling"));
+		sec.appendChild(ctxEl("div", "ctx-disabled", t("chat:ctx.mcpDisabledModel")));
 	} else if (data.mcpDisabled) {
-		sec.appendChild(ctxEl("div", "ctx-disabled", "MCP tools disabled for this session"));
+		sec.appendChild(ctxEl("div", "ctx-disabled", t("chat:ctx.mcpDisabledSession")));
 	} else {
 		const running = servers.filter((s) => s.state === "running");
 		if (running.length > 0) {
@@ -248,12 +254,12 @@ export function renderContextMcpSection(card: HTMLElement, data: ContextData): v
 				dot.style.background = "var(--ok)";
 				tag.appendChild(dot);
 				tag.appendChild(document.createTextNode(s.name));
-				tag.title = `${s.tool_count} tool${s.tool_count === 1 ? "" : "s"} \u2014 ${s.state}`;
+				tag.title = `${t("chat:ctx.toolCount", { count: s.tool_count })} \u2014 ${s.state}`;
 				wrap.appendChild(tag);
 			});
 			sec.appendChild(wrap);
 		} else {
-			sec.appendChild(ctxEl("div", "ctx-empty", "No MCP tools running"));
+			sec.appendChild(ctxEl("div", "ctx-empty", t("chat:ctx.noMcp")));
 		}
 	}
 	card.appendChild(sec);
@@ -262,16 +268,18 @@ export function renderContextMcpSection(card: HTMLElement, data: ContextData): v
 export function renderContextSandboxSection(card: HTMLElement, data: ContextData): void {
 	const sb = data.sandbox ?? {};
 	const exec = data.execution ?? {};
-	const sec = ctxSection("Sandbox");
-	sec.appendChild(ctxRow("Enabled", sb.enabled ? "yes" : "no", true));
+	const sec = ctxSection(t("chat:ctx.sec.sandbox"));
+	sec.appendChild(
+		ctxRow(t("chat:ctx.row.enabledRow"), sb.enabled ? t("common:status.yes") : t("common:status.no"), true),
+	);
 	let execLabel = exec.mode ? (exec.mode === "sandbox" ? "sandboxed" : "host") : "";
 	if (execLabel && exec.promptSymbol) execLabel += ` (${exec.promptSymbol})`;
-	if (execLabel) sec.appendChild(ctxRow("Command route", execLabel, true));
+	if (execLabel) sec.appendChild(ctxRow(t("chat:ctx.commandRoute"), execLabel, true));
 	for (const [label, value, mono] of [
 		["Backend", sb.backend, false],
 		["Mode", sb.mode, false],
 		["Scope", sb.scope, false],
-		["Workspace Mount", sb.workspaceMount, false],
+		[t("chat:ctx.workspaceMount"), sb.workspaceMount, false],
 		["Image", sb.image, true],
 		["Container", sb.containerName, false],
 	] as [string, string, boolean][]) {
@@ -303,24 +311,28 @@ export function renderContextTokensSection(card: HTMLElement, data: ContextData)
 	const currentCacheWrite = tu.currentCacheWriteTokens || 0;
 	const currentTotal = tu.currentTotal || currentInput + currentOutput;
 	const estimatedNextInput = tu.estimatedNextInputTokens || currentInput;
-	const sec = ctxSection("Token Usage");
-	sec.appendChild(ctxRow("Session input", formatTokens(sessionInput), true));
-	sec.appendChild(ctxRow("Session output", formatTokens(sessionOutput), true));
-	if (sessionCacheRead > 0) sec.appendChild(ctxRow("Session cached input", formatTokens(sessionCacheRead), true));
-	if (sessionCacheWrite > 0) sec.appendChild(ctxRow("Session cache writes", formatTokens(sessionCacheWrite), true));
-	sec.appendChild(ctxRow("Session total", formatTokens(sessionTotal), true));
-	sec.appendChild(ctxRow("Current input", formatTokens(currentInput), true));
-	sec.appendChild(ctxRow("Current output", formatTokens(currentOutput), true));
-	if (currentCacheRead > 0) sec.appendChild(ctxRow("Current cached input", formatTokens(currentCacheRead), true));
-	if (currentCacheWrite > 0) sec.appendChild(ctxRow("Current cache writes", formatTokens(currentCacheWrite), true));
-	sec.appendChild(ctxRow("Current total", formatTokens(currentTotal), true));
-	sec.appendChild(ctxRow("Estimated next input", formatTokens(estimatedNextInput), true));
+	const sec = ctxSection(t("chat:ctx.tokenUsage"));
+	sec.appendChild(ctxRow(t("chat:ctx.sessionInput"), formatTokens(sessionInput), true));
+	sec.appendChild(ctxRow(t("chat:ctx.sessionOutput"), formatTokens(sessionOutput), true));
+	if (sessionCacheRead > 0) sec.appendChild(ctxRow(t("chat:ctx.sessionCached"), formatTokens(sessionCacheRead), true));
+	if (sessionCacheWrite > 0)
+		sec.appendChild(ctxRow(t("chat:ctx.sessionCacheWrites"), formatTokens(sessionCacheWrite), true));
+	sec.appendChild(ctxRow(t("chat:ctx.sessionTotal"), formatTokens(sessionTotal), true));
+	sec.appendChild(ctxRow(t("chat:ctx.currentInput"), formatTokens(currentInput), true));
+	sec.appendChild(ctxRow(t("chat:ctx.currentOutput"), formatTokens(currentOutput), true));
+	if (currentCacheRead > 0) sec.appendChild(ctxRow(t("chat:ctx.currentCached"), formatTokens(currentCacheRead), true));
+	if (currentCacheWrite > 0)
+		sec.appendChild(ctxRow(t("chat:ctx.currentCacheWrites"), formatTokens(currentCacheWrite), true));
+	sec.appendChild(ctxRow(t("chat:ctx.currentTotal"), formatTokens(currentTotal), true));
+	sec.appendChild(ctxRow(t("chat:ctx.nextInput"), formatTokens(estimatedNextInput), true));
 	const contextWindow = tu.contextWindow ?? 0;
 	if (tu.contextWindowKnown === false) {
-		sec.appendChild(ctxRow("Context left", t("common:labels.contextUnknown"), true));
+		sec.appendChild(ctxRow(t("chat:ctx.contextLeft"), t("common:labels.contextUnknown"), true));
 	} else if (contextWindow > 0) {
 		const pct = Math.max(0, 100 - Math.round((estimatedNextInput / contextWindow) * 100));
-		sec.appendChild(ctxRow("Context left", `${pct}% of ${formatTokens(contextWindow)}`, true));
+		sec.appendChild(
+			ctxRow(t("chat:ctx.contextLeft"), t("chat:ctx.pctOf", { pct, total: formatTokens(contextWindow) }), true),
+		);
 	}
 	if (tu.compactThreshold) sec.appendChild(ctxRow(t("chat:context.compactAt"), compactAtLabel(tu), true));
 	card.appendChild(sec);
@@ -328,14 +340,14 @@ export function renderContextTokensSection(card: HTMLElement, data: ContextData)
 
 export function renderContextPromptMemorySection(card: HTMLElement, data: ContextData): void {
 	const pm = data.promptMemory || null;
-	const sec = ctxSection("Prompt Memory");
-	sec.appendChild(ctxRow("Status", buildPromptMemorySummary(pm)));
+	const sec = ctxSection(t("chat:ctx.promptMemory"));
+	sec.appendChild(ctxRow(t("chat:ctx.row.status"), buildPromptMemorySummary(pm)));
 	if (pm) {
-		sec.appendChild(ctxRow("Mode", formatPromptMemoryMode(pm.mode)));
-		sec.appendChild(ctxRow("Present", pm.present ? "yes" : "no"));
-		sec.appendChild(ctxRow("Chars", Number(pm.chars || 0).toLocaleString(), true));
-		if (pm.fileSource) sec.appendChild(ctxRow("Source", formatPromptMemorySource(pm.fileSource)));
-		if (pm.path) sec.appendChild(ctxRow("Path", pm.path, true));
+		sec.appendChild(ctxRow(t("chat:ctx.row.mode"), formatPromptMemoryMode(pm.mode)));
+		sec.appendChild(ctxRow(t("chat:ctx.row.present"), pm.present ? t("common:status.yes") : t("common:status.no")));
+		sec.appendChild(ctxRow(t("chat:ctx.row.charsRow"), Number(pm.chars || 0).toLocaleString(), true));
+		if (pm.fileSource) sec.appendChild(ctxRow(t("chat:ctx.row.source"), formatPromptMemorySource(pm.fileSource)));
+		if (pm.path) sec.appendChild(ctxRow(t("chat:ctx.row.path"), pm.path, true));
 	}
 	card.appendChild(sec);
 }
@@ -350,18 +362,14 @@ export function renderContextCard(data: ContextData): void {
 	const icon = document.createElement("span");
 	icon.className = "icon icon-settings-gear";
 	header.appendChild(icon);
-	header.appendChild(ctxEl("span", "ctx-header-title", "Context"));
+	header.appendChild(ctxEl("span", "ctx-header-title", t("chat:ctx.title")));
 	card.appendChild(header);
 	if (data.supportsTools === false) {
 		const warning = ctxEl("div", "ctx-warning");
 		const warnIcon = document.createElement("span");
 		warnIcon.className = "icon icon-warn-triangle-light";
 		warning.appendChild(warnIcon);
-		warning.appendChild(
-			document.createTextNode(
-				"Tools disabled \u2014 the current model doesn't support tool calling. Running in chat-only mode.",
-			),
-		);
+		warning.appendChild(document.createTextNode(t("chat:ctx.chatOnly")));
 		card.appendChild(warning);
 	}
 	if (data.breakdown) card.appendChild(renderContextGrid(data.breakdown));

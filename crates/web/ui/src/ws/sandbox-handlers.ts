@@ -1,6 +1,7 @@
 // ── Sandbox event handlers ───────────────────────────────────
 
 import { chatAddMsg } from "../chat-ui";
+import { t } from "../i18n";
 import { appendNode, removeNode } from "../pages/chat/transcript/actions";
 import { currentPrefix } from "../router";
 import * as S from "../state";
@@ -31,10 +32,7 @@ export function handleSandboxPrepare(payload: SandboxPhasePayload): void {
 			removeNode(sandboxPrepareIndicatorEl);
 			sandboxPrepareIndicatorEl = null;
 		}
-		sandboxPrepareIndicatorEl = chatAddMsg(
-			"system",
-			"Preparing sandbox environment (first run may take a minute)\u2026",
-		);
+		sandboxPrepareIndicatorEl = chatAddMsg("system", t("chat:sandbox.preparing"));
 		return;
 	}
 
@@ -44,7 +42,7 @@ export function handleSandboxPrepare(payload: SandboxPhasePayload): void {
 	}
 
 	if (payload.phase === "error") {
-		chatAddMsg("error", `Sandbox setup failed: ${payload.error || "unknown"}`);
+		chatAddMsg("error", t("chat:sandbox.setupFailed", { error: payload.error || t("common:errors.unknown") }));
 	}
 }
 
@@ -88,8 +86,8 @@ export function handleSandboxImageBuild(payload: SandboxPhasePayload): void {
 		const status = document.createElement("div");
 		status.className = "download-status";
 		const pkgCount = payload.package_count || 0;
-		const pkgLabel = pkgCount > 0 ? ` (${pkgCount} packages)` : "";
-		status.textContent = `Building sandbox image${pkgLabel}\u2026`;
+		status.textContent =
+			pkgCount > 0 ? t("chat:sandbox.buildingWithPackages", { count: pkgCount }) : t("chat:sandbox.building");
 		buildIndicatorEl.appendChild(status);
 
 		const progressContainer = document.createElement("div");
@@ -101,7 +99,7 @@ export function handleSandboxImageBuild(payload: SandboxPhasePayload): void {
 
 		const progressText = document.createElement("div");
 		progressText.className = "download-progress-text";
-		progressText.textContent = "First run — usually takes 3\u20135 minutes";
+		progressText.textContent = t("chat:sandbox.firstRun");
 		buildIndicatorEl.appendChild(progressText);
 
 		if (S.chatMsgBox) {
@@ -113,7 +111,7 @@ export function handleSandboxImageBuild(payload: SandboxPhasePayload): void {
 		buildTimerInterval = setInterval(() => {
 			const textEl = buildIndicatorEl?.querySelector(".download-progress-text");
 			if (textEl) {
-				textEl.textContent = `Elapsed: ${formatElapsed(Date.now() - buildStartTime)}`;
+				textEl.textContent = t("chat:sandbox.elapsed", { time: formatElapsed(Date.now() - buildStartTime) });
 			}
 		}, 1000);
 	} else if (phase === "done") {
@@ -122,10 +120,10 @@ export function handleSandboxImageBuild(payload: SandboxPhasePayload): void {
 			// Image was already cached — no need to tell the user about it.
 			return;
 		}
-		chatAddMsg("system", "Sandbox image ready");
+		chatAddMsg("system", t("chat:sandbox.imageReady"));
 	} else if (phase === "error") {
 		clearBuildIndicator();
-		chatAddMsg("error", `Sandbox image build failed: ${payload.error || "unknown"}`);
+		chatAddMsg("error", t("chat:sandbox.buildFailed", { error: payload.error || t("common:errors.unknown") }));
 	}
 }
 
@@ -133,13 +131,13 @@ export function handleSandboxImageProvision(payload: SandboxPhasePayload): void 
 	const isChatPage = currentPrefix === "/chats";
 	if (!isChatPage) return;
 	if (payload.phase === "start") {
-		statusNotices.set("provision", chatAddMsg("system", "Provisioning sandbox packages\u2026"));
+		statusNotices.set("provision", chatAddMsg("system", t("chat:sandbox.provisioning")));
 	} else if (payload.phase === "done") {
 		removeNode(statusNotices.get("provision"));
-		chatAddMsg("system", "Sandbox packages provisioned");
+		chatAddMsg("system", t("chat:sandbox.provisioned"));
 	} else if (payload.phase === "error") {
 		removeNode(statusNotices.get("provision"));
-		chatAddMsg("error", `Sandbox provisioning failed: ${payload.error || "unknown"}`);
+		chatAddMsg("error", t("chat:sandbox.provisionFailed", { error: payload.error || t("common:errors.unknown") }));
 	}
 }
 
@@ -148,17 +146,17 @@ export function handleSandboxHostProvision(payload: SandboxPhasePayload): void {
 	const isChatPage = currentPrefix === "/chats";
 	if (!isChatPage) return;
 	if (payload.phase === "start") {
-		const msg = `Installing ${payload.count || ""} package${payload.count === 1 ? "" : "s"} on host\u2026`;
+		const msg = t("chat:sandbox.installingHost", { count: payload.count || 0 });
 		statusNotices.set("host", chatAddMsg("system", msg));
 	} else if (payload.phase === "done") {
 		removeNode(statusNotices.get("host"));
 		const parts: string[] = [];
-		if ((payload.installed || 0) > 0) parts.push(`${payload.installed} installed`);
-		if ((payload.skipped || 0) > 0) parts.push(`${payload.skipped} already present`);
-		chatAddMsg("system", `Host packages ready (${parts.join(", ") || "done"})`);
+		if ((payload.installed || 0) > 0) parts.push(t("chat:sandbox.installed", { count: payload.installed }));
+		if ((payload.skipped || 0) > 0) parts.push(t("chat:sandbox.present", { count: payload.skipped }));
+		chatAddMsg("system", t("chat:sandbox.hostReady", { details: parts.join(", ") || t("chat:slash.done") }));
 	} else if (payload.phase === "error") {
 		removeNode(statusNotices.get("host"));
-		chatAddMsg("error", `Host package install failed: ${payload.error || "unknown"}`);
+		chatAddMsg("error", t("chat:sandbox.hostFailed", { error: payload.error || t("common:errors.unknown") }));
 	}
 }
 
@@ -167,19 +165,13 @@ export function handleBrowserImagePull(payload: SandboxPhasePayload): void {
 	if (!isChatPage) return;
 	const image = payload.image || "browser container";
 	if (payload.phase === "start") {
-		statusNotices.set(
-			"browser",
-			chatAddMsg(
-				"system",
-				`Pulling browser container image (${image})\u2026 This may take a few minutes on first run.`,
-			),
-		);
+		statusNotices.set("browser", chatAddMsg("system", t("chat:sandbox.pullingBrowser", { image })));
 	} else if (payload.phase === "done") {
 		removeNode(statusNotices.get("browser"));
-		chatAddMsg("system", `Browser container image ready: ${image}`);
+		chatAddMsg("system", t("chat:sandbox.browserReady", { image }));
 	} else if (payload.phase === "error") {
 		removeNode(statusNotices.get("browser"));
-		chatAddMsg("error", `Browser container image pull failed: ${payload.error || "unknown"}`);
+		chatAddMsg("error", t("chat:sandbox.browserFailed", { error: payload.error || t("common:errors.unknown") }));
 	}
 }
 
@@ -199,7 +191,7 @@ export function handleLocalLlmDownload(payload: LocalLlmDownloadPayload): void {
 			removeNode(downloadIndicatorEl);
 			downloadIndicatorEl = null;
 		}
-		chatAddMsg("error", `Failed to download ${modelName}: ${payload.error}`);
+		chatAddMsg("error", t("chat:sandbox.downloadFailed", { model: modelName, error: payload.error }));
 		return;
 	}
 
@@ -209,7 +201,7 @@ export function handleLocalLlmDownload(payload: LocalLlmDownloadPayload): void {
 			removeNode(downloadIndicatorEl);
 			downloadIndicatorEl = null;
 		}
-		chatAddMsg("system", `${modelName} ready`);
+		chatAddMsg("system", t("chat:sandbox.modelReady", { model: modelName }));
 		return;
 	}
 
@@ -220,7 +212,7 @@ export function handleLocalLlmDownload(payload: LocalLlmDownloadPayload): void {
 
 		const status = document.createElement("div");
 		status.className = "download-status";
-		status.textContent = `Downloading ${modelName}\u2026`;
+		status.textContent = t("chat:sandbox.downloading", { model: modelName });
 		downloadIndicatorEl.appendChild(status);
 
 		const progressContainer = document.createElement("div");
@@ -283,17 +275,19 @@ export function handleLocalLlmLifecycle(raw: Record<string, unknown>): void {
 		if (lifecycleIndicatorEl) {
 			removeNode(lifecycleIndicatorEl);
 		}
-		lifecycleIndicatorEl = chatAddMsg("system", `Loading model ${modelName} into memory\u2026`);
+		lifecycleIndicatorEl = chatAddMsg("system", t("chat:sandbox.loadingModel", { model: modelName }));
 	} else if (payload.state === "loaded") {
 		if (lifecycleIndicatorEl) {
 			removeNode(lifecycleIndicatorEl);
 			lifecycleIndicatorEl = null;
 		}
 		const sizeStr = payload.modelSizeBytes ? ` (${(payload.modelSizeBytes / (1024 * 1024 * 1024)).toFixed(1)} GB)` : "";
-		chatAddMsg("system", `Model ${modelName} loaded${sizeStr}`);
+		chatAddMsg("system", t("chat:sandbox.modelLoaded", { model: modelName, size: sizeStr }));
 	} else if (payload.state === "unloaded") {
 		const msg =
-			payload.reason === "idle" ? `Model ${modelName} unloaded after inactivity` : `Model ${modelName} unloaded`;
+			payload.reason === "idle"
+				? t("chat:sandbox.unloadedIdle", { model: modelName })
+				: t("chat:sandbox.unloaded", { model: modelName });
 		chatAddMsg("system", msg);
 	}
 	// "unloading" state is transient — no need to show in chat

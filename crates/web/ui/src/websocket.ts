@@ -40,6 +40,7 @@ import {
 
 // ── Types ────────────────────────────────────────────────────
 
+import { t } from "./i18n";
 import { startLearningNotifications } from "./stores/learning-store";
 import type { StreamMeta, WsFrame } from "./types/ws-events";
 
@@ -112,7 +113,7 @@ const connectOpts: ConnectOptions = {
 			minute: "2-digit",
 			second: "2-digit",
 		});
-		chatAddMsg("system", `Connected to antre gateway v${hello.server.version} at ${ts}`);
+		chatAddMsg("system", t("chat:ws.connected", { version: hello.server.version, time: ts }));
 		if ((S.sandboxInfo as Record<string, unknown> | null)?.image_building) {
 			handleSandboxImageBuild({ phase: "start" });
 		}
@@ -184,13 +185,13 @@ const connectOpts: ConnectOptions = {
 		}
 	},
 	onHandshakeFailed: (frame) => {
-		setStatus("", "handshake failed");
-		const reason = frame.error?.message || "unknown error";
-		chatAddMsg("error", `Handshake failed: ${reason}`);
+		setStatus("", t("chat:ws.handshakeFailedStatus"));
+		const reason = frame.error?.message || t("common:errors.unknown");
+		chatAddMsg("error", t("chat:ws.handshakeFailed", { reason }));
 	},
 	onDisconnected: (wasConnected: boolean) => {
 		if (wasConnected) {
-			setStatus("", "disconnected \u2014 reconnecting\u2026");
+			setStatus("", t("chat:ws.reconnecting"));
 		}
 		// Reset active session's stream state
 		const activeS = sessionStore.activeSession.value;

@@ -1,4 +1,5 @@
 import { renderAudioPlayer, sendRpc } from "./helpers";
+import { t } from "./i18n";
 
 let cachedTtsEnabled: boolean | null = null;
 let pendingStatus: Promise<boolean> | null = null;
@@ -69,7 +70,7 @@ export function upsertTtsProviderFooter(messageEl: HTMLElement | null, provider:
 		const footerRow = messageEl.querySelector(".msg-footer");
 		(footerRow || messageEl).appendChild(footer);
 	}
-	footer.textContent = `TTS: ${formatTtsProviderLabel(normalized)} (${normalized})`;
+	footer.textContent = t("chat:msgVoice.footer", { provider: formatTtsProviderLabel(normalized), id: normalized });
 }
 
 function ensureVoicePlayerSlot(messageEl: HTMLElement | null): HTMLElement | null {
@@ -140,13 +141,13 @@ export async function attachMessageVoiceControl(options: AttachMessageVoiceContr
 		actionBtn = document.createElement("button");
 		actionBtn.type = "button";
 		actionBtn.className = "msg-voice-action";
-		actionBtn.textContent = "Voice it";
+		actionBtn.textContent = t("chat:msgActions.voiceIt");
 		footerEl.appendChild(actionBtn);
 	}
 
 	actionBtn.onclick = async (): Promise<void> => {
 		if (!sessionKey) {
-			upsertVoiceWarning(messageEl, "Cannot generate voice: missing session key.");
+			upsertVoiceWarning(messageEl, t("chat:msgVoice.noSessionKey"));
 			return;
 		}
 
@@ -156,18 +157,18 @@ export async function attachMessageVoiceControl(options: AttachMessageVoiceContr
 			params.messageIndex = messageIndex;
 		}
 		if (!(params.runId || Number.isInteger(params.messageIndex))) {
-			upsertVoiceWarning(messageEl, "Cannot generate voice for this message.");
+			upsertVoiceWarning(messageEl, t("chat:msgVoice.noVoice"));
 			return;
 		}
 
 		actionBtn!.disabled = true;
-		actionBtn!.textContent = "Voicing...";
+		actionBtn!.textContent = t("chat:msgVoice.voicing");
 		const result = (await sendRpc("sessions.voice.generate", params)) as unknown as Record<string, unknown>;
 		if (!(result?.ok && (result.payload as Record<string, unknown> | undefined)?.audio)) {
 			actionBtn!.disabled = false;
-			actionBtn!.textContent = "Retry voice";
+			actionBtn!.textContent = t("chat:msgVoice.retry");
 			const errorText =
-				((result?.error as Record<string, unknown> | undefined)?.message as string) || "Voice generation failed.";
+				((result?.error as Record<string, unknown> | undefined)?.message as string) || t("chat:msgVoice.failed");
 			upsertVoiceWarning(messageEl, errorText);
 			return;
 		}
@@ -182,8 +183,8 @@ export async function attachMessageVoiceControl(options: AttachMessageVoiceContr
 			)
 		) {
 			actionBtn!.disabled = false;
-			actionBtn!.textContent = "Retry voice";
-			upsertVoiceWarning(messageEl, "Voice audio generated but could not be rendered.");
+			actionBtn!.textContent = t("chat:msgVoice.retry");
+			upsertVoiceWarning(messageEl, t("chat:msgVoice.renderFailed"));
 			return;
 		}
 

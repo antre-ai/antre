@@ -61,7 +61,7 @@ const STATUS_MARK: Record<TaskStatus, string> = {
 
 export function TaskChecklist({ tasks }: { tasks: TaskEntry[] }) {
 	return (
-		<ul className="task-checklist" aria-label="Tasks">
+		<ul className="task-checklist" aria-label={t("chat:tools.tasks")}>
 			{tasks.map((task) => (
 				<li key={task.id} className={`task-checklist-item task-${task.status}`} data-task-status={task.status}>
 					<span className="task-checklist-mark" aria-hidden="true">

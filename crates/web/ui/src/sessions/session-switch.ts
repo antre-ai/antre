@@ -2,6 +2,7 @@
 
 import { chatAddMsg, removeThinking, setComposerStopButton, updateCommandInputUI, updateTokenBar } from "../chat-ui";
 import { sendRpc } from "../helpers";
+import { t } from "../i18n";
 import { modelDisplayLabel, modelTitle, updateModelComboAvailability } from "../models";
 import { restoreNodeSelection } from "../nodes-selector";
 import { mcpToolsEnabled } from "../pages/chat/chat-toggles";
@@ -22,7 +23,6 @@ import {
 } from "../stores/session-history-cache";
 import { getSessionRunStateRevision, insertSessionInOrder, Session, sessionStore } from "../stores/session-store";
 import type { HistoryMessage, RpcResponse, SessionMeta } from "../types";
-
 import {
 	clearHistoryPaginationState,
 	fetchSessionHistoryViaHttp,
@@ -33,7 +33,6 @@ import {
 	setHistoryPaginationState,
 	shouldApplyServerHistory,
 } from "./session-history";
-
 import {
 	hideSessionLoadIndicator,
 	postHistoryLoadActions,
@@ -240,7 +239,7 @@ export function clearActiveSession(): Promise<RpcResponse> {
 		}
 		S.setLastHistoryIndex(prevHistoryIdx);
 		S.setChatSeq(prevSeq);
-		chatAddMsg("error", res?.error?.message || "Clear failed");
+		chatAddMsg("error", res?.error?.message || t("chat:session.clearFailed"));
 		return res;
 	});
 }
@@ -285,7 +284,7 @@ export function switchSession(key: string, searchContext?: SearchContext | null,
 			if (!(res?.ok && res.payload)) {
 				if (stillActive && !hasCache) {
 					hideSessionLoadIndicator();
-					chatAddMsg("error", res?.error?.message || "Failed to load session");
+					chatAddMsg("error", res?.error?.message || t("chat:session.loadFailed"));
 				}
 				finishSessionRefresh(key);
 				if (stillActive) focusChatInputIfIdle();
@@ -315,7 +314,7 @@ export function switchSession(key: string, searchContext?: SearchContext | null,
 					stillActive = sessionStore.activeSessionKey.value === key;
 					if (stillActive && !hasCache) {
 						hideSessionLoadIndicator();
-						chatAddMsg("error", (error as Error)?.message || "Failed to load session history");
+						chatAddMsg("error", (error as Error)?.message || t("chat:session.historyFailed"));
 					}
 					finishSessionRefresh(key);
 					if (stillActive) focusChatInputIfIdle();
@@ -363,10 +362,7 @@ export function switchSession(key: string, searchContext?: SearchContext | null,
 				}
 				if (appliedServerHistory && historyPayload.historyTruncated === true) {
 					const dropped = Number(historyPayload.historyDroppedCount) || 0;
-					chatAddMsg(
-						"system",
-						`Loaded the most recent messages for performance (${dropped} older message${dropped === 1 ? "" : "s"} omitted).`,
-					);
+					chatAddMsg("system", t("chat:session.truncated", { count: dropped }));
 				}
 				focusChatInputIfIdle();
 			}
@@ -377,7 +373,7 @@ export function switchSession(key: string, searchContext?: SearchContext | null,
 			const stillActive = sessionStore.activeSessionKey.value === key;
 			if (stillActive && !hasCache) {
 				hideSessionLoadIndicator();
-				chatAddMsg("error", "Failed to load session");
+				chatAddMsg("error", t("chat:session.loadFailed"));
 			}
 			finishSessionRefresh(key);
 			if (stillActive) focusChatInputIfIdle();

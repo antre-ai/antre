@@ -252,7 +252,8 @@ const mdRenderer = new Renderer();
 mdRenderer.code = ({ text, lang }) => {
 	const langAttr = lang ? ` data-lang="${esc(lang)}"` : "";
 	const badge = lang ? `<span class="code-lang-badge">${esc(lang)}</span>` : "";
-	const copy = '<button type="button" class="code-copy-btn" aria-label="Copy code" title="Copy code">Copy</button>';
+	const copyLabel = t("chat:media.copyCode");
+	const copy = `<button type="button" class="code-copy-btn" aria-label="${copyLabel}" title="${copyLabel}">${t("common:actions.copy")}</button>`;
 	return `<pre class="code-block"><div class="code-block-tools">${badge}${copy}</div><code${langAttr}>${esc(text)}</code></pre>\n`;
 };
 mdRenderer.table = function (token) {
@@ -668,8 +669,8 @@ export function renderScreenshot(container: HTMLElement, imgSrc: string, scale?:
 	const img = document.createElement("img");
 	img.src = imgSrc;
 	img.className = "screenshot-thumbnail";
-	img.alt = "Browser screenshot";
-	img.title = "Click to view full size";
+	img.alt = t("chat:media.screenshot");
+	img.title = t("chat:media.fullSize");
 
 	const effectiveScale = scale;
 	img.onload = (): void => {
@@ -702,12 +703,12 @@ export function renderScreenshot(container: HTMLElement, imgSrc: string, scale?:
 		const closeBtn = document.createElement("button");
 		closeBtn.className = "screenshot-lightbox-close";
 		closeBtn.textContent = "\u2715";
-		closeBtn.title = "Close (Esc)";
+		closeBtn.title = t("chat:media.closeEsc");
 		closeBtn.onclick = (): void => overlay.remove();
 
 		const downloadBtn = document.createElement("button");
 		downloadBtn.className = "screenshot-download-btn";
-		downloadBtn.textContent = "\u2B07 Download";
+		downloadBtn.textContent = `\u2B07 ${t("settings:files.download")}`;
 		downloadBtn.onclick = downloadScreenshot;
 
 		header.appendChild(closeBtn);
@@ -750,7 +751,7 @@ export function renderScreenshot(container: HTMLElement, imgSrc: string, scale?:
 	const thumbDownloadBtn = document.createElement("button");
 	thumbDownloadBtn.className = "screenshot-download-btn-small";
 	thumbDownloadBtn.textContent = "\u2B07";
-	thumbDownloadBtn.title = "Download screenshot";
+	thumbDownloadBtn.title = t("chat:media.downloadScreenshot");
 	thumbDownloadBtn.onclick = downloadScreenshot;
 
 	imgContainer.appendChild(img);
@@ -836,10 +837,10 @@ export function renderDocument(
 	if (isPdf || isText) {
 		dlBtn.target = "_blank";
 		dlBtn.rel = "noopener noreferrer";
-		dlBtn.textContent = "\u2197 Open";
+		dlBtn.textContent = `\u2197 ${t("chat:media.open")}`;
 		dlBtn.removeAttribute("download");
 	} else {
-		dlBtn.textContent = "\u2B07 Download";
+		dlBtn.textContent = `\u2B07 ${t("settings:files.download")}`;
 	}
 
 	wrap.appendChild(icon);
@@ -1166,7 +1167,7 @@ function mapPointHeading(point: MapPoint, index: number): string {
 	const latOk = typeof point?.latitude === "number" && Number.isFinite(point.latitude);
 	const lonOk = typeof point?.longitude === "number" && Number.isFinite(point.longitude);
 	if (latOk && lonOk) return `${point.latitude?.toFixed(5)}, ${point.longitude?.toFixed(5)}`;
-	return `Location ${index + 1}`;
+	return t("chat:media.location", { index: index + 1 });
 }
 
 function splitMapLinkText(text: string | undefined): { primary: string; secondary: string } {
@@ -1191,7 +1192,7 @@ export function renderMapLinks(
 
 	const block = document.createElement("div");
 	block.className = "mt-2";
-	const text = heading || (typeof label === "string" && label.trim() ? label.trim() : "Open map");
+	const text = heading || (typeof label === "string" && label.trim() ? label.trim() : t("chat:media.openMap"));
 	const textParts = splitMapLinkText(text);
 	const link = document.createElement("a");
 	link.href = mapUrl;
@@ -1208,7 +1209,7 @@ export function renderMapLinks(
 		secondary.textContent = textParts.secondary;
 		link.appendChild(secondary);
 	}
-	link.title = `Open "${text}" in maps`;
+	link.title = t("chat:media.openInMaps", { place: text });
 	block.appendChild(link);
 	container.appendChild(block);
 	return true;

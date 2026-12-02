@@ -56,10 +56,8 @@ function updateNodeComboLabel(node: Partial<NodeInfo> | null): void {
 	}
 	if (S.nodeComboBtn) {
 		S.nodeComboBtn.title = node
-			? isSshTargetNode(node)
-				? `Execution target: ${nodeDisplayLabel(node)}`
-				: `Execution target: ${nodeDisplayLabel(node)}`
-			: "Execution target: Local";
+			? t("chat:node.target", { name: nodeDisplayLabel(node) })
+			: t("chat:node.target", { name: t("settings:nodes.local") });
 	}
 }
 

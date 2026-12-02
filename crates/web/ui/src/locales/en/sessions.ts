@@ -42,6 +42,8 @@ export default {
 		subSessions_other: "{{count}} sub-sessions",
 		channelActive: "Active {{channel}} session",
 		channelInactive: "{{channel}} session (inactive)",
+		bulkDeleteConfirm_one: "Delete {{count}} session? Main, channel-bound and cron sessions are kept.",
+		bulkDeleteConfirm_other: "Delete {{count}} sessions? Main, channel-bound and cron sessions are kept.",
 	},
 
 	// Session header

@@ -4,6 +4,7 @@
  * foreground presence so the server can skip devices already watching a chat.
  */
 
+import { t } from "./i18n";
 import { sessionPath } from "./router";
 import { activeSessionKey } from "./stores/session-store";
 
@@ -308,19 +309,19 @@ async function registerAutomatically(
  */
 async function subscribeToPushInner(): Promise<PushResult> {
 	if (!isPushSupported()) {
-		return { success: false, error: "Push notifications not supported" };
+		return { success: false, error: t("settings:push.unsupported") };
 	}
 
 	// Request permission
 	const permission = await Notification.requestPermission();
 	if (permission !== "granted") {
-		return { success: false, error: "Permission denied" };
+		return { success: false, error: t("settings:push.denied") };
 	}
 
 	// Get VAPID key
 	const key = await fetchVapidKey();
 	if (!key) {
-		return { success: false, error: "Push notifications not configured on server" };
+		return { success: false, error: t("settings:push.notConfigured") };
 	}
 
 	try {
@@ -536,7 +537,7 @@ async function removeSubscriptionInner(endpoint: string): Promise<PushResult> {
 		});
 
 		if (!response.ok) {
-			return { success: false, error: "Failed to remove subscription" };
+			return { success: false, error: t("common:errors.removeSubscriptionFailed") };
 		}
 
 		// If this was our own subscription, clear local state
@@ -581,7 +582,7 @@ export async function sendTestNotification(): Promise<TestNotificationResult> {
 		if (!response.ok) {
 			return {
 				success: false,
-				error: response.status === 501 ? "Push notifications are not enabled on the server" : "Failed to send",
+				error: response.status === 501 ? t("settings:push.notEnabled") : t("settings:push.sendFailed"),
 			};
 		}
 		const data = (await response.json()) as {

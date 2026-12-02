@@ -1281,4 +1281,11 @@ export default {
 		defaultChoice: "{{value}}（預設）",
 		getKeyAt: "在 <link>{{label}}</link> 取得 API 金鑰",
 	},
+	push: {
+		unsupported: "不支援推播通知",
+		denied: "權限遭拒",
+		notConfigured: "伺服器未設定推播通知",
+		notEnabled: "伺服器未啟用推播通知",
+		sendFailed: "傳送失敗",
+	},
 };

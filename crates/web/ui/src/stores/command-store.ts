@@ -70,7 +70,7 @@ export function buildCommands(): Command[] {
 	cmds.push(
 		{
 			id: "nav-chats",
-			label: "Chats",
+			label: t("common:palette.chats"),
 			group: "navigation",
 			icon: "icon-chat",
 			keywords: ["sessions", "conversation"],
@@ -78,15 +78,15 @@ export function buildCommands(): Command[] {
 		},
 		{
 			id: "nav-providers",
-			label: "Providers",
+			label: t("settings:nav.items.providers"),
 			group: "navigation",
 			icon: "icon-layers",
-			keywords: ["llm", "model", "api"],
+			keywords: ["llm", "model", "api", "providers"],
 			action: nav(routes.providers),
 		},
 		{
 			id: "nav-projects",
-			label: "Projects",
+			label: t("settings:nav.items.projects"),
 			group: "navigation",
 			icon: "icon-folder",
 			keywords: ["workspace"],
@@ -94,7 +94,7 @@ export function buildCommands(): Command[] {
 		},
 		{
 			id: "nav-skills",
-			label: "Skills",
+			label: t("settings:nav.items.skills"),
 			group: "navigation",
 			icon: "icon-sparkles",
 			keywords: ["ability", "tool"],
@@ -102,7 +102,7 @@ export function buildCommands(): Command[] {
 		},
 		{
 			id: "nav-crons",
-			label: "Crons",
+			label: t("settings:nav.items.crons"),
 			group: "navigation",
 			icon: "icon-cron",
 			keywords: ["schedule", "job", "timer"],
@@ -110,7 +110,7 @@ export function buildCommands(): Command[] {
 		},
 		{
 			id: "nav-logs",
-			label: "Logs",
+			label: t("settings:nav.items.logs"),
 			group: "navigation",
 			icon: "icon-document",
 			keywords: ["log", "output"],
@@ -118,7 +118,7 @@ export function buildCommands(): Command[] {
 		},
 		{
 			id: "nav-metrics",
-			label: "Metrics",
+			label: t("settings:nav.items.monitoring"),
 			group: "navigation",
 			icon: "icon-activity",
 			keywords: ["monitoring", "dashboard", "stats"],
@@ -130,7 +130,7 @@ export function buildCommands(): Command[] {
 	cmds.push(
 		{
 			id: "set-profile",
-			label: "User Profile",
+			label: t("settings:nav.items.profile"),
 			group: "settings",
 			icon: "icon-person",
 			keywords: ["identity", "name", "avatar"],
@@ -138,7 +138,7 @@ export function buildCommands(): Command[] {
 		},
 		{
 			id: "set-agents",
-			label: "Agents",
+			label: t("settings:nav.items.agents"),
 			group: "settings",
 			icon: "icon-users",
 			keywords: ["agent", "preset"],
@@ -146,7 +146,7 @@ export function buildCommands(): Command[] {
 		},
 		{
 			id: "set-nodes",
-			label: "Nodes",
+			label: t("settings:nav.items.nodes"),
 			group: "settings",
 			icon: "icon-nodes",
 			keywords: ["node", "cluster"],
@@ -154,7 +154,7 @@ export function buildCommands(): Command[] {
 		},
 		{
 			id: "set-environment",
-			label: "Environment",
+			label: t("settings:nav.items.environment"),
 			group: "settings",
 			icon: "icon-terminal",
 			keywords: ["env", "variable"],
@@ -162,7 +162,7 @@ export function buildCommands(): Command[] {
 		},
 		{
 			id: "set-memory",
-			label: "Memory",
+			label: t("settings:nav.items.memory"),
 			group: "settings",
 			icon: "icon-database",
 			keywords: ["knowledge", "context"],
@@ -170,7 +170,7 @@ export function buildCommands(): Command[] {
 		},
 		{
 			id: "set-notifications",
-			label: "Notifications",
+			label: t("settings:nav.items.notifications"),
 			group: "settings",
 			icon: "icon-bell",
 			keywords: ["alert", "notify"],
@@ -178,7 +178,7 @@ export function buildCommands(): Command[] {
 		},
 		{
 			id: "set-webhooks",
-			label: "Webhooks",
+			label: t("settings:nav.items.webhooks"),
 			group: "settings",
 			icon: "icon-webhooks",
 			keywords: ["webhook", "hook", "callback"],
@@ -186,7 +186,7 @@ export function buildCommands(): Command[] {
 		},
 		{
 			id: "set-heartbeat",
-			label: "Heartbeat",
+			label: t("settings:nav.items.heartbeat"),
 			group: "settings",
 			icon: "icon-heart",
 			keywords: ["pulse", "health"],
@@ -194,7 +194,7 @@ export function buildCommands(): Command[] {
 		},
 		{
 			id: "set-security",
-			label: "Authentication",
+			label: t("settings:nav.items.security"),
 			group: "settings",
 			icon: "icon-key",
 			keywords: ["password", "passkey", "auth", "security"],
@@ -202,7 +202,7 @@ export function buildCommands(): Command[] {
 		},
 		{
 			id: "set-vault",
-			label: "Encryption",
+			label: t("settings:nav.items.vault"),
 			group: "settings",
 			icon: "icon-lock",
 			keywords: ["vault", "encrypt", "secret"],
@@ -218,7 +218,7 @@ export function buildCommands(): Command[] {
 		},
 		{
 			id: "set-remote",
-			label: "Remote Access",
+			label: t("onboarding:remote.title"),
 			group: "settings",
 			icon: "icon-share",
 			keywords: ["tailscale", "tunnel"],
@@ -226,7 +226,7 @@ export function buildCommands(): Command[] {
 		},
 		{
 			id: "set-sandboxes",
-			label: "Sandboxes",
+			label: t("settings:nav.items.sandboxes"),
 			group: "settings",
 			icon: "icon-cube",
 			keywords: ["container", "docker"],
@@ -234,7 +234,7 @@ export function buildCommands(): Command[] {
 		},
 		{
 			id: "set-channels",
-			label: "Channels",
+			label: t("settings:nav.items.channels"),
 			group: "settings",
 			icon: "icon-channels",
 			keywords: ["telegram", "whatsapp", "slack", "discord"],
@@ -242,7 +242,7 @@ export function buildCommands(): Command[] {
 		},
 		{
 			id: "set-hooks",
-			label: "Hooks",
+			label: t("settings:nav.items.hooks"),
 			group: "settings",
 			icon: "icon-wrench",
 			keywords: ["hook", "automation"],
@@ -250,7 +250,7 @@ export function buildCommands(): Command[] {
 		},
 		{
 			id: "set-mcp",
-			label: "MCP Servers",
+			label: t("agents:page.mcpServers"),
 			group: "settings",
 			icon: "icon-link",
 			keywords: ["mcp", "server", "protocol"],
@@ -258,7 +258,7 @@ export function buildCommands(): Command[] {
 		},
 		{
 			id: "set-tools",
-			label: "Tools",
+			label: t("settings:nav.items.tools"),
 			group: "settings",
 			icon: "icon-settings-gear",
 			keywords: ["tool", "function"],
@@ -266,7 +266,7 @@ export function buildCommands(): Command[] {
 		},
 		{
 			id: "set-voice",
-			label: "Voice",
+			label: t("settings:nav.items.voice"),
 			group: "settings",
 			icon: "icon-microphone",
 			keywords: ["speech", "audio", "transcribe"],
@@ -274,7 +274,7 @@ export function buildCommands(): Command[] {
 		},
 		{
 			id: "set-config",
-			label: "Configuration",
+			label: t("settings:nav.items.config"),
 			group: "settings",
 			icon: "icon-document",
 			keywords: ["toml", "config", "file"],
@@ -286,7 +286,7 @@ export function buildCommands(): Command[] {
 	if (gon.get("terminal_enabled")) {
 		cmds.push({
 			id: "set-terminal",
-			label: "Terminal",
+			label: t("settings:nav.items.terminal"),
 			group: "settings",
 			icon: "icon-terminal",
 			keywords: ["shell", "bash", "console"],
@@ -296,7 +296,7 @@ export function buildCommands(): Command[] {
 	if (gon.get("graphql_enabled")) {
 		cmds.push({
 			id: "set-graphql",
-			label: "GraphQL",
+			label: t("settings:nav.items.graphql"),
 			group: "settings",
 			icon: "icon-graphql",
 			keywords: ["query", "playground"],
@@ -306,7 +306,7 @@ export function buildCommands(): Command[] {
 	if (gon.get("connectors_enabled")) {
 		cmds.push({
 			id: "set-connectors",
-			label: "Connectors",
+			label: t("settings:nav.items.connectors"),
 			group: "settings",
 			icon: "icon-connectors",
 			keywords: ["connector", "caldav", "calendar", "dataset", "sync"],
@@ -318,7 +318,7 @@ export function buildCommands(): Command[] {
 	cmds.push(
 		{
 			id: "act-new-session",
-			label: "New Session",
+			label: t("sessions:list.newSession"),
 			group: "actions",
 			icon: "icon-chat",
 			shortcut: shortcutText("new-chat"),
@@ -363,7 +363,7 @@ export function buildCommands(): Command[] {
 		},
 		{
 			id: "act-theme",
-			label: "Toggle Theme",
+			label: t("common:palette.toggleTheme"),
 			group: "actions",
 			icon: "icon-sun",
 			keywords: ["dark", "light", "theme", "mode"],
@@ -374,7 +374,7 @@ export function buildCommands(): Command[] {
 		},
 		{
 			id: "act-logout",
-			label: "Sign Out",
+			label: t("common:header.signOut"),
 			group: "actions",
 			icon: "icon-logout",
 			keywords: ["logout", "signout", "disconnect"],

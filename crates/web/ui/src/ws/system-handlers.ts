@@ -2,6 +2,7 @@
 
 import { chatAddErrorMsg } from "../chat-ui";
 import { sendRpc } from "../helpers";
+import { t } from "../i18n";
 import { updateLogsAlert } from "../logs-alert";
 import { fetchModels } from "../models";
 import { currentPage, currentPrefix } from "../router";
@@ -31,7 +32,7 @@ export function handleLogEntry(payload: LogEntryPayload): void {
 export function handleWsError(payload: WsErrorPayload): void {
 	const isChatPage = currentPrefix === "/chats";
 	if (!isChatPage) return;
-	chatAddErrorMsg(payload.message || "Unknown error");
+	chatAddErrorMsg(payload.message || t("common:errors.unknown"));
 }
 
 export function handleLocationRequest(payload: LocationRequestPayload): void {

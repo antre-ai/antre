@@ -42,6 +42,8 @@ export default {
 		subSessions_other: "{{count}} 個子工作階段",
 		channelActive: "使用中的 {{channel}} 工作階段",
 		channelInactive: "{{channel}} 工作階段（未使用）",
+		bulkDeleteConfirm_one: "刪除 {{count}} 個工作階段？主要、頻道綁定和排程工作階段將保留。",
+		bulkDeleteConfirm_other: "刪除 {{count}} 個工作階段？主要、頻道綁定和排程工作階段將保留。",
 	},
 
 	// Session header

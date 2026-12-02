@@ -343,8 +343,8 @@ export function postHistoryLoadActions(
 			if (p.quotaWait && key === sessionStore.activeSessionKey.value) {
 				chatAddErrorCard({
 					icon: "\u23F3",
-					title: t("errors:chat.quotaWait.title", "Waiting for quota"),
-					detail: t("errors:chat.quotaWait.detail", "Resuming automatically when the quota resets."),
+					title: t("errors:chat.quotaWait.title"),
+					detail: t("errors:chat.quotaWait.detail"),
 					provider: p.quotaWait.provider,
 					resetsAt: p.quotaWait.resetsAt,
 				});
@@ -545,7 +545,7 @@ export function refreshWelcomeCardIfNeeded(): void {
 
 export function showSessionLoadIndicator(): void {
 	if (!S.chatMsgBox) return;
-	showThinking("Loading session\u2026", "loading");
+	showThinking(t("chat:session.loading"), "loading");
 }
 
 export function hideSessionLoadIndicator(): void {

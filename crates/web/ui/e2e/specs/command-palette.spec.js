@@ -102,7 +102,7 @@ test.describe("Command palette", () => {
 		await page.locator(".cmd-palette-input").fill("prov");
 
 		// Should show Provider-related items
-		await expect(page.locator(".cmd-palette-item", { hasText: "Providers" })).toBeVisible();
+		await expect(page.locator(".cmd-palette-item", { hasText: "LLMs" })).toBeVisible();
 
 		// Navigation items that don't match should be gone
 		await expect(page.locator(".cmd-palette-item", { hasText: "Crons" })).toHaveCount(0);

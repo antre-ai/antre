@@ -22,10 +22,10 @@ export function handleCodeCopyClick(e: MouseEvent): void {
 	if (text === null) return;
 	void copyToClipboard(text, "", t("common:errors.copyFailed")).then((ok) => {
 		if (!ok) return;
-		button.textContent = "Copied";
+		button.textContent = t("settings:ssh.copied");
 		button.classList.add("copied");
 		setTimeout(() => {
-			button.textContent = "Copy";
+			button.textContent = t("common:actions.copy");
 			button.classList.remove("copied");
 		}, COPIED_RESET_MS);
 	});

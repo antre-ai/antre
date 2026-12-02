@@ -8,6 +8,7 @@
 import { isChatAtBottom, scrollChatToBottom } from "./chat-ui";
 import * as gon from "./gon";
 import { sendRpc } from "./helpers";
+import { t } from "./i18n";
 import { buildFeedbackButtons, feedbackStatus } from "./message-feedback";
 import { renderPersistedAudio } from "./message-voice";
 import { regenerateLastTurn } from "./pages/chat/rewind";
@@ -74,14 +75,14 @@ export function appendMessageActions(ctx: MessageActionContext): void {
 	bar.className = "msg-action-bar";
 
 	// ── Copy button ──────────────────────────────────────────
-	const copyTitle = "Copy as Markdown";
+	const copyTitle = t("chat:msgActions.copyMd");
 	const copyBtn = actionButton("icon-copy", copyTitle);
 	copyBtn.addEventListener("click", () => {
 		const text = ctx.text?.trim() ? ctx.text : extractPlainText(hostEl);
-		copyToClipboard(text, "", "Failed to copy to clipboard").then((ok) => {
+		copyToClipboard(text, "", t("chat:msgActions.copyFailed")).then((ok) => {
 			if (!ok) return;
 			copyBtn.replaceChildren(iconSpan("icon-checkmark"));
-			copyBtn.title = "Copied as Markdown";
+			copyBtn.title = t("chat:msgActions.copiedMd");
 			setTimeout(() => {
 				copyBtn.replaceChildren(iconSpan("icon-copy"));
 				copyBtn.title = copyTitle;
@@ -110,7 +111,7 @@ export function appendMessageActions(ctx: MessageActionContext): void {
 
 	// ── Voice button ─────────────────────────────────────────
 	if (ctx.text && !ctx.hasAudio && gon.get("tts_enabled") !== false) {
-		const voiceBtn = actionButton("icon-microphone", "Voice it");
+		const voiceBtn = actionButton("icon-microphone", t("chat:msgActions.voiceIt"));
 		voiceBtn.addEventListener("click", async () => {
 			const params: Record<string, unknown> = { key: sessionKey };
 			if (ctx.runId) params.runId = ctx.runId;
@@ -118,11 +119,11 @@ export function appendMessageActions(ctx: MessageActionContext): void {
 				params.messageIndex = ctx.messageIndex;
 			}
 			if (!(params.runId || Number.isInteger(params.messageIndex))) {
-				showToast("Cannot generate voice for this message", "error");
+				showToast(t("chat:msgActions.noVoice"), "error");
 				return;
 			}
 			voiceBtn.classList.add("msg-action-btn-active");
-			voiceBtn.title = "Generating voice...";
+			voiceBtn.title = t("chat:msgActions.generatingVoice");
 			const result = await sendRpc("sessions.voice.generate", params);
 			voiceBtn.classList.remove("msg-action-btn-active");
 			const payload = result?.payload as Record<string, unknown> | undefined;
@@ -135,11 +136,11 @@ export function appendMessageActions(ctx: MessageActionContext): void {
 					payload.ttsProvider as string | undefined,
 				);
 				voiceBtn.replaceChildren(iconSpan("icon-checkmark"));
-				voiceBtn.title = "Voice generated";
+				voiceBtn.title = t("chat:msgActions.voiceGenerated");
 			} else {
-				voiceBtn.title = "Voice it";
+				voiceBtn.title = t("chat:msgActions.voiceIt");
 				const errorMsg = (result?.error as Record<string, unknown> | undefined)?.message as string | undefined;
-				showToast(errorMsg || "Voice generation failed", "error");
+				showToast(errorMsg || t("chat:msgActions.voiceFailed"), "error");
 			}
 		});
 		bar.appendChild(voiceBtn);
@@ -157,7 +158,7 @@ export function appendMessageActions(ctx: MessageActionContext): void {
 	});
 
 	// ── Fork button ──────────────────────────────────────────
-	const forkBtn = actionButton("icon-git-fork", "Fork into new session");
+	const forkBtn = actionButton("icon-git-fork", t("chat:msgActions.fork"));
 	forkBtn.addEventListener("click", () => {
 		const forkPoint = Number.isInteger(ctx.messageIndex) ? (ctx.messageIndex as number) + 1 : undefined;
 		sendRpc("sessions.fork", {
@@ -165,9 +166,9 @@ export function appendMessageActions(ctx: MessageActionContext): void {
 			...(forkPoint === undefined ? {} : { forkPoint }),
 		}).then((res) => {
 			if (res.ok) {
-				showToast("Forked into new session", "success");
+				showToast(t("chat:msgActions.forked"), "success");
 			} else {
-				showToast(res.error?.message || "Fork failed", "error");
+				showToast(res.error?.message || t("chat:slash.forkFailed"), "error");
 			}
 		});
 	});
@@ -197,22 +198,22 @@ function buildRetryPopover(sessionKey: string): HTMLElement {
 	const items: Array<{ iconClass: string; label: string; action: () => void }> = [
 		{
 			iconClass: "icon-retry",
-			label: "Regenerate",
+			label: t("chat:msgActions.regenerate"),
 			action: () => {
 				regenerateLastTurn(sessionKey).catch((err: unknown) => {
-					showToast(err instanceof Error ? err.message : "Regenerate failed", "error");
+					showToast(err instanceof Error ? err.message : t("chat:msgActions.regenerateFailed"), "error");
 				});
 			},
 		},
 		{
 			iconClass: "icon-list-plus",
-			label: "Add details",
-			action: () => retrySend(sessionKey, "Please provide more details and expand on your answer."),
+			label: t("chat:msgActions.addDetails"),
+			action: () => retrySend(sessionKey, t("chat:msgActions.addDetailsPrompt")),
 		},
 		{
 			iconClass: "icon-list-minus",
-			label: "More concise",
-			action: () => retrySend(sessionKey, "Please be more concise and brief in your response."),
+			label: t("chat:msgActions.concise"),
+			action: () => retrySend(sessionKey, t("chat:msgActions.concisePrompt")),
 		},
 	];
 
@@ -240,7 +241,7 @@ function buildRetryPopover(sessionKey: string): HTMLElement {
 function retrySend(sessionKey: string, text: string): void {
 	sendRpc("chat.send", { text, _session_key: sessionKey }).then((res) => {
 		if (!res.ok) {
-			showToast(res.error?.message || "Retry failed", "error");
+			showToast(res.error?.message || t("chat:msgActions.retryFailed"), "error");
 		}
 	});
 }

@@ -5,6 +5,7 @@
 // collecting scores — a thumb that goes nowhere is worse than no thumb.
 
 import { sendRpc } from "./helpers";
+import { t } from "./i18n";
 import { showToast } from "./ui";
 
 export type FeedbackSignal = "positive" | "negative";
@@ -52,8 +53,8 @@ export function buildFeedbackButtons(
 	if (!ctx.runId) return null;
 
 	let active: FeedbackSignal | null = null;
-	const up = makeButton("icon-thumbs-up", "Good response");
-	const down = makeButton("icon-thumbs-down", "Bad response");
+	const up = makeButton("icon-thumbs-up", t("chat:feedback.good"));
+	const down = makeButton("icon-thumbs-down", t("chat:feedback.bad"));
 
 	const submit = async (signal: FeedbackSignal, button: HTMLButtonElement): Promise<void> => {
 		// Clicking the active thumb withdraws the opinion rather than
@@ -72,10 +73,10 @@ export function buildFeedbackButtons(
 			// fault and not something a retry fixes.
 			const reason =
 				payload?.outcome === "unknown_message"
-					? "This message is too old to rate"
+					? t("chat:feedback.tooOld")
 					: payload?.outcome === "disabled"
-						? "Feedback collection is turned off"
-						: "Could not record feedback";
+						? t("chat:feedback.off")
+						: t("chat:feedback.failed");
 			showToast(reason, "error");
 			return;
 		}

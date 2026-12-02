@@ -2,6 +2,7 @@
 
 import { chatAddMsg, updateCommandInputUI } from "../../chat-ui";
 import { sendRpc } from "../../helpers";
+import { t } from "../../i18n";
 import { clearActiveSession, fetchSessions, switchSession } from "../../sessions";
 import * as S from "../../state";
 import { type ContextData, renderContextCard } from "./context-card";
@@ -90,33 +91,131 @@ interface ModesListPayload {
 // ── Slash commands list ─────────────────────────────────────
 
 export const slashCommands: SlashCommand[] = [
-	{ name: "btw", description: "Quick side question (no tools, not persisted)", args: "<question>" },
-	{ name: "clear", description: "Clear conversation history" },
-	{ name: "compact", description: "Summarize conversation to save tokens" },
-	{ name: "context", description: "Show what fills the context window, and session info" },
-	{ name: "cost", description: "Show this session's tokens and cost" },
-	{ name: "effort", description: "Show or set the reasoning effort", args: "[off|minimal|low|medium|high|xhigh|max]" },
-	{ name: "fast", description: "Toggle fast/priority mode", args: "[on|off|status]" },
-	{ name: "fork", description: "Fork this session into a new branch" },
+	{
+		name: "btw",
+		get description() {
+			return t("chat:slash.desc.btw");
+		},
+		args: "<question>",
+	},
+	{
+		name: "clear",
+		get description() {
+			return t("chat:slash.desc.clear");
+		},
+	},
+	{
+		name: "compact",
+		get description() {
+			return t("chat:slash.desc.compact");
+		},
+	},
+	{
+		name: "context",
+		get description() {
+			return t("chat:slash.desc.context");
+		},
+	},
+	{
+		name: "cost",
+		get description() {
+			return t("chat:slash.desc.cost");
+		},
+	},
+	{
+		name: "effort",
+		get description() {
+			return t("chat:slash.desc.effort");
+		},
+		args: "[off|minimal|low|medium|high|xhigh|max]",
+	},
+	{
+		name: "fast",
+		get description() {
+			return t("chat:slash.desc.fast");
+		},
+		args: "[on|off|status]",
+	},
+	{
+		name: "fork",
+		get description() {
+			return t("chat:slash.desc.fork");
+		},
+	},
 	{
 		name: "goal",
-		description: "Keep working toward a goal across turns (/goal pause|resume|stop)",
+		get description() {
+			return t("chat:slash.desc.goal");
+		},
 		args: '[--check "cmd"] <objective> [done when: …] [--turns N]',
 	},
-	{ name: "insights", description: "Show usage analytics (tokens, providers)", args: "[days]" },
+	{
+		name: "insights",
+		get description() {
+			return t("chat:slash.desc.insights");
+		},
+		args: "[days]",
+	},
 	{
 		name: "loop",
-		description: "Run a prompt again on an interval, or let the agent pace it (/loop stop)",
+		get description() {
+			return t("chat:slash.desc.loop");
+		},
 		args: "[interval] <prompt>",
 	},
-	{ name: "mode", description: "Switch session mode (/mode none to clear)", args: "[N|id|none]" },
-	{ name: "model", description: "Show or switch the model (/model opus, /model gpt-5)", args: "[name]" },
-	{ name: "output-style", description: "Switch output style (same list as /mode)", args: "[N|id|none]" },
-	{ name: "new", description: "Start a new session" },
-	{ name: "reset", description: "Clear conversation history" },
-	{ name: "rollback", description: "List or restore file checkpoints", args: "[N]" },
-	{ name: "sh", description: "Enter command mode (/sh off or Esc to exit)", args: "[on|off|command]" },
-	{ name: "usage", description: "Show session cost and provider plan limits" },
+	{
+		name: "mode",
+		get description() {
+			return t("chat:slash.desc.mode");
+		},
+		args: "[N|id|none]",
+	},
+	{
+		name: "model",
+		get description() {
+			return t("chat:slash.desc.model");
+		},
+		args: "[name]",
+	},
+	{
+		name: "output-style",
+		get description() {
+			return t("chat:slash.desc.output_style");
+		},
+		args: "[N|id|none]",
+	},
+	{
+		name: "new",
+		get description() {
+			return t("chat:slash.desc.new");
+		},
+	},
+	{
+		name: "reset",
+		get description() {
+			return t("chat:slash.desc.reset");
+		},
+	},
+	{
+		name: "rollback",
+		get description() {
+			return t("chat:slash.desc.rollback");
+		},
+		args: "[N]",
+	},
+	{
+		name: "sh",
+		get description() {
+			return t("chat:slash.desc.sh");
+		},
+		args: "[on|off|command]",
+	},
+	{
+		name: "usage",
+		get description() {
+			return t("chat:slash.desc.usage");
+		},
+	},
 ];
 
 /** A slash menu row: a built-in command or a custom one from a command file. */
@@ -339,9 +438,9 @@ export function shouldHandleSlashLocally(cmdName: string, args: string): boolean
 }
 
 function commandModeSummary(): string {
-	const execModeLabel = S.sessionExecMode === "sandbox" ? "sandboxed" : "host";
+	const execModeLabel = S.sessionExecMode === "sandbox" ? t("chat:slash.sandboxed") : t("chat:slash.host");
 	const promptSymbol = S.sessionExecPromptSymbol || "$";
-	return `${execModeLabel}, prompt ${promptSymbol}`;
+	return t("chat:slash.modeSummary", { mode: execModeLabel, prompt: promptSymbol });
 }
 
 function setCommandMode(enabled: boolean): void {
@@ -371,12 +470,12 @@ function parseModesListPayload(value: unknown): ModesListPayload {
 }
 
 function formatModeList(modes: ModePayload[]): string {
-	if (modes.length === 0) return "No modes are configured.";
+	if (modes.length === 0) return t("agents:page.noModes");
 	const lines = modes.map((mode, index) => {
 		const description = mode.description ? ` - ${mode.description}` : "";
 		return `${index + 1}. ${mode.name} [${mode.id}]${description}`;
 	});
-	lines.push("", "Use `/mode N`, `/mode <id>`, or `/mode none`.");
+	lines.push("", t("chat:slash.modeHelp"));
 	return lines.join("\n");
 }
 
@@ -391,11 +490,11 @@ function findMode(modes: ModePayload[], args: string): ModePayload | null {
 
 function handleModeCommand(cmdArgs: string): void {
 	const args = cmdArgs.trim();
-	const placeholder = chatAddMsg("system", "Loading modes...");
+	const placeholder = chatAddMsg("system", t("chat:slash.loadingModes"));
 	sendRpc("modes.list", {}).then((listRes) => {
 		removeNode(placeholder);
 		if (!listRes?.ok) {
-			chatAddMsg("error", listRes?.error?.message || "Failed to load modes");
+			chatAddMsg("error", listRes?.error?.message || t("chat:slash.modesFailed"));
 			return;
 		}
 		const modes = parseModesListPayload(listRes.payload).modes;
@@ -407,26 +506,26 @@ function handleModeCommand(cmdArgs: string): void {
 		if (["none", "off", "clear", "default", "reset"].includes(normalized)) {
 			sendRpc("modes.set_session", { session_key: S.activeSessionKey, mode_id: null }).then((setRes) => {
 				if (!setRes?.ok) {
-					chatAddMsg("error", setRes?.error?.message || "Failed to clear mode");
+					chatAddMsg("error", setRes?.error?.message || t("chat:slash.clearModeFailed"));
 					return;
 				}
 				fetchSessions();
-				chatAddMsg("system", "**Mode:** cleared", true);
+				chatAddMsg("system", t("chat:slash.modeCleared"), true);
 			});
 			return;
 		}
 		const selected = findMode(modes, args);
 		if (!selected) {
-			chatAddMsg("error", `Unknown mode: ${args}`);
+			chatAddMsg("error", t("chat:slash.unknownMode", { mode: args }));
 			return;
 		}
 		sendRpc("modes.set_session", { session_key: S.activeSessionKey, mode_id: selected.id }).then((setRes) => {
 			if (!setRes?.ok) {
-				chatAddMsg("error", setRes?.error?.message || "Failed to set mode");
+				chatAddMsg("error", setRes?.error?.message || t("chat:slash.setModeFailed"));
 				return;
 			}
 			fetchSessions();
-			chatAddMsg("system", `**Mode:** ${selected.name}`, true);
+			chatAddMsg("system", t("chat:slash.modeSet", { name: selected.name }), true);
 		});
 	});
 }
@@ -440,10 +539,10 @@ interface RollbackTurn {
 
 function formatAge(epochSecs: number): string {
 	const secs = Math.max(0, Math.round(Date.now() / 1000 - epochSecs));
-	if (secs < 60) return `${secs}s ago`;
-	if (secs < 3600) return `${Math.floor(secs / 60)}m ago`;
-	if (secs < 86400) return `${Math.floor(secs / 3600)}h ago`;
-	return `${Math.floor(secs / 86400)}d ago`;
+	if (secs < 60) return t("chat:slash.agoS", { count: secs });
+	if (secs < 3600) return t("chat:slash.agoM", { count: Math.floor(secs / 60) });
+	if (secs < 86400) return t("chat:slash.agoH", { count: Math.floor(secs / 3600) });
+	return t("chat:slash.agoD", { count: Math.floor(secs / 86400) });
 }
 
 function basename(path: string): string {
@@ -451,27 +550,31 @@ function basename(path: string): string {
 }
 
 export function formatRollbackTurns(turns: RollbackTurn[]): string {
-	if (turns.length === 0) return "No file checkpoints yet. Checkpoints are created automatically before file writes.";
-	const lines = ["**Recent turns with file changes:**", ""];
+	if (turns.length === 0) return t("chat:slash.noCheckpoints");
+	const lines = [t("chat:slash.recentTurns"), ""];
 	turns.forEach((turn, index) => {
 		const names = turn.paths.map(basename);
-		const preview = names.length <= 3 ? names.join(", ") : `${names.slice(0, 2).join(", ")} +${names.length - 2} more`;
-		const label = turn.paths.length === 1 ? "file" : "files";
-		lines.push(`${index + 1}. ${formatAge(turn.createdAt)} \u2014 ${turn.paths.length} ${label} (${preview})`);
+		const preview =
+			names.length <= 3
+				? names.join(", ")
+				: t("chat:slash.moreFiles", { names: names.slice(0, 2).join(", "), count: names.length - 2 });
+		lines.push(
+			`${index + 1}. ${formatAge(turn.createdAt)} \u2014 ${t("chat:slash.fileCount", { count: turn.paths.length })} (${preview})`,
+		);
 	});
-	lines.push("", "Use `/rollback N` to restore the files of turn N.");
+	lines.push("", t("chat:slash.rollbackHelp"));
 	return lines.join("\n");
 }
 
 function handleRollbackCommand(cmdArgs: string): void {
 	const arg = cmdArgs.trim();
 	if (!arg) {
-		const placeholder = chatAddMsg("system", "Loading checkpoints\u2026");
+		const placeholder = chatAddMsg("system", t("chat:slash.loadingCheckpoints"));
 		sendRpc<{ turns?: RollbackTurn[] }>("checkpoints.turns", { sessionKey: S.activeSessionKey, limit: 10 }).then(
 			(res) => {
 				removeNode(placeholder);
 				if (!res?.ok) {
-					chatAddMsg("error", res?.error?.message || "Failed to list checkpoints");
+					chatAddMsg("error", res?.error?.message || t("chat:slash.checkpointsFailed"));
 					return;
 				}
 				chatAddMsg("system", formatRollbackTurns(res.payload?.turns || []), true);
@@ -481,23 +584,23 @@ function handleRollbackCommand(cmdArgs: string): void {
 	}
 	const turn = Number(arg);
 	if (!(Number.isInteger(turn) && turn > 0)) {
-		chatAddMsg("error", "Usage: /rollback [N]");
+		chatAddMsg("error", t("chat:slash.rollbackUsage"));
 		return;
 	}
-	const placeholder = chatAddMsg("system", `Restoring files from turn ${turn}\u2026`);
+	const placeholder = chatAddMsg("system", t("chat:slash.restoring", { turn }));
 	sendRpc<{ restored?: number; errors?: string[] }>("checkpoints.restore", {
 		sessionKey: S.activeSessionKey,
 		turn,
 	}).then((res) => {
 		removeNode(placeholder);
 		if (!res?.ok) {
-			chatAddMsg("error", res?.error?.message || "Rollback failed");
+			chatAddMsg("error", res?.error?.message || t("chat:slash.rollbackFailed"));
 			return;
 		}
 		const errors = res.payload?.errors || [];
 		const restored = res.payload?.restored || 0;
-		const suffix = errors.length ? ` ${errors.length} error(s): ${errors.join("; ")}` : "";
-		chatAddMsg(errors.length ? "error" : "system", `Restored ${restored} checkpoint(s) from turn ${turn}.${suffix}`);
+		const suffix = errors.length ? ` ${t("chat:slash.errors", { count: errors.length, list: errors.join("; ") })}` : "";
+		chatAddMsg(errors.length ? "error" : "system", `${t("chat:slash.restored", { count: restored, turn })}${suffix}`);
 	});
 }
 
@@ -517,25 +620,25 @@ const slashHandlers: Record<SlashCommandName, SlashHandler> = {
 	usage: () => runUsageCommand(),
 
 	compact: () => {
-		chatAddMsg("system", "Compacting conversation\u2026");
+		chatAddMsg("system", t("chat:slash.compacting"));
 		sendRpc("chat.compact", {}).then((res) => {
 			if (res.ok) switchSession(S.activeSessionKey);
-			else chatAddMsg("error", res.error?.message || "Compact failed");
+			else chatAddMsg("error", res.error?.message || t("chat:slash.compactFailed"));
 		});
 	},
 
 	context: () => {
-		const placeholder = chatAddMsg("system", "Loading context\u2026");
+		const placeholder = chatAddMsg("system", t("chat:slash.loadingContext"));
 		sendRpc("chat.context", {}).then((res) => {
 			removeNode(placeholder);
 			if (res.ok && res.payload) {
 				try {
 					renderContextCard(res.payload as ContextData);
 				} catch (err: unknown) {
-					const message = err instanceof Error ? err.message : "Unknown render error";
-					chatAddMsg("error", `Render error: ${message}`);
+					const message = err instanceof Error ? err.message : t("chat:slash.renderUnknown");
+					chatAddMsg("error", t("chat:slash.renderError", { error: message }));
 				}
-			} else chatAddMsg("error", res.error?.message || "Context failed");
+			} else chatAddMsg("error", res.error?.message || t("chat:slash.contextFailed"));
 		});
 	},
 
@@ -545,10 +648,10 @@ const slashHandlers: Record<SlashCommandName, SlashHandler> = {
 	new: () => switchSession(`session:${crypto.randomUUID()}`),
 
 	reset: () => {
-		chatAddMsg("system", "Resetting session\u2026");
+		chatAddMsg("system", t("chat:slash.resetting"));
 		sendRpc("sessions.reset", { key: S.activeSessionKey }).then((res) => {
 			if (res.ok) switchSession(S.activeSessionKey);
-			else chatAddMsg("error", res.error?.message || "Reset failed");
+			else chatAddMsg("error", res.error?.message || t("chat:slash.resetFailed"));
 		});
 	},
 
@@ -556,36 +659,36 @@ const slashHandlers: Record<SlashCommandName, SlashHandler> = {
 		const normalized = (args || "").toLowerCase();
 		if (normalized === "off" || normalized === "exit") {
 			setCommandMode(false);
-			chatAddMsg("system", "**Command:** mode disabled", true);
+			chatAddMsg("system", t("chat:slash.commandModeOff"), true);
 			return;
 		}
 		setCommandMode(true);
-		chatAddMsg("system", `**Command:** mode enabled (${commandModeSummary()}) \u00b7 exit with /sh off or Esc`, true);
+		chatAddMsg("system", t("chat:slash.commandMode", { summary: commandModeSummary() }), true);
 	},
 
 	insights: (args) => {
 		const days = args.trim() || "30";
-		const placeholder = chatAddMsg("system", `Loading insights for last ${days} days\u2026`);
+		const placeholder = chatAddMsg("system", t("chat:slash.loadingInsights", { count: days }));
 		fetch(`/api/metrics/insights?days=${days}`)
 			.then((resp) => (resp.ok ? resp.json() : Promise.reject(new Error(`HTTP ${resp.status}`))))
 			.then((data: InsightsApiResponse) => {
 				removeNode(placeholder);
 				const lines: string[] = [];
-				lines.push(`**Insights** \u2014 last ${data.days} days\n`);
-				lines.push("| Metric | Value |");
+				lines.push(`${t("chat:slash.insightsTitle", { count: data.days })}\n`);
+				lines.push(`| ${t("chat:slash.metric")} | ${t("chat:slash.value")} |`);
 				lines.push("|--------|-------|");
-				lines.push(`| LLM completions | ${fmtNum(data.completions)} |`);
-				lines.push(`| Total tokens | ${fmtNum(data.total_tokens)} |`);
-				lines.push(`| Input tokens | ${fmtNum(data.input_tokens)} |`);
-				lines.push(`| Output tokens | ${fmtNum(data.output_tokens)} |`);
-				lines.push(`| LLM errors | ${fmtNum(data.errors)} |`);
-				lines.push(`| Tool executions | ${fmtNum(data.tool_executions)} |`);
+				lines.push(`| ${t("chat:slash.completions")} | ${fmtNum(data.completions)} |`);
+				lines.push(`| ${t("chat:slash.totalTokens")} | ${fmtNum(data.total_tokens)} |`);
+				lines.push(`| ${t("chat:slash.inputTokens")} | ${fmtNum(data.input_tokens)} |`);
+				lines.push(`| ${t("chat:slash.outputTokens")} | ${fmtNum(data.output_tokens)} |`);
+				lines.push(`| ${t("chat:slash.llmErrors")} | ${fmtNum(data.errors)} |`);
+				lines.push(`| ${t("chat:slash.toolExecutions")} | ${fmtNum(data.tool_executions)} |`);
 				if (data.span_hours > 0) {
-					lines.push(`| Completions/hour | ${(data.completions / data.span_hours).toFixed(1)} |`);
+					lines.push(`| ${t("chat:slash.perHour")} | ${(data.completions / data.span_hours).toFixed(1)} |`);
 				}
 				if (data.by_provider && Object.keys(data.by_provider).length > 0) {
-					lines.push("\n**By provider:**\n");
-					lines.push("| Provider | Completions | Tokens |");
+					lines.push(`\n${t("chat:slash.byProvider")}\n`);
+					lines.push(`| ${t("chat:slash.provider")} | ${t("chat:slash.completionsCol")} | ${t("chat:slash.tokens")} |`);
 					lines.push("|----------|-------------|--------|");
 					const sorted = Object.entries(data.by_provider).sort(
 						(a, b) => b[1].input_tokens + b[1].output_tokens - (a[1].input_tokens + a[1].output_tokens),
@@ -596,15 +699,17 @@ const slashHandlers: Record<SlashCommandName, SlashHandler> = {
 						);
 					}
 				}
-				lines.push(`\n*${fmtNum(data.data_points)} data points over ${data.span_hours.toFixed(1)} hours*`);
+				lines.push(
+					`\n*${t("chat:slash.dataPoints", { points: fmtNum(data.data_points), hours: data.span_hours.toFixed(1) })}*`,
+				);
 				chatAddMsg("system", lines.join("\n"), true);
 			})
-			.catch((err: Error) => chatAddMsg("error", `Insights failed: ${err.message}`));
+			.catch((err: Error) => chatAddMsg("error", t("chat:slash.insightsFailed", { error: err.message })));
 	},
 
 	btw: (args) => {
 		if (!args.trim()) {
-			chatAddMsg("error", "Usage: /btw <question>");
+			chatAddMsg("error", t("chat:slash.btwUsage"));
 			return;
 		}
 		openPane(SIDE_QUESTIONS_PANE);
@@ -613,18 +718,18 @@ const slashHandlers: Record<SlashCommandName, SlashHandler> = {
 
 	fast: (args) => {
 		const arg = args.trim().toLowerCase();
-		const placeholder = chatAddMsg("system", `Fast mode: ${arg || "toggle"}\u2026`);
+		const placeholder = chatAddMsg("system", t("chat:slash.fastMode", { arg: arg || t("chat:slash.toggle") }));
 		sendRpc("chat.send_sync", { text: `/fast ${arg}`.trim() }).then((res) => {
 			removeNode(placeholder);
 			if (res.ok && res.payload) {
 				const text = typeof res.payload === "string" ? res.payload : (res.payload as UnknownRecord).text;
-				chatAddMsg("system", String(text || "Done"));
+				chatAddMsg("system", String(text || t("chat:slash.done")));
 			} else chatAddMsg("error", res.error?.message || "/fast failed");
 		});
 	},
 
 	fork: (args) => {
-		const placeholder = chatAddMsg("system", "Forking session\u2026");
+		const placeholder = chatAddMsg("system", t("chat:slash.forking"));
 		sendRpc("sessions.fork", { key: S.activeSessionKey, label: args.trim() || undefined }).then((res) => {
 			removeNode(placeholder);
 			if (res.ok && res.payload) {
@@ -632,8 +737,8 @@ const slashHandlers: Record<SlashCommandName, SlashHandler> = {
 				const key = String(payload.key || payload.sessionKey || "");
 				fetchSessions();
 				if (key) switchSession(key);
-				else chatAddMsg("system", "Forked the session.");
-			} else chatAddMsg("error", res.error?.message || "Fork failed");
+				else chatAddMsg("system", t("chat:slash.forked"));
+			} else chatAddMsg("error", res.error?.message || t("chat:slash.forkFailed"));
 		});
 	},
 
@@ -641,13 +746,13 @@ const slashHandlers: Record<SlashCommandName, SlashHandler> = {
 
 	goal: (args) => {
 		void runGoalCommand(S.activeSessionKey, args.trim()).then((result) => {
-			chatAddMsg(result.ok ? "system" : "error", result.text || "/goal failed");
+			chatAddMsg(result.ok ? "system" : "error", result.text || t("chat:slash.goalFailed"));
 		});
 	},
 
 	loop: (args) => {
 		void runLoopCommand(S.activeSessionKey, args.trim()).then((result) => {
-			chatAddMsg(result.ok ? "system" : "error", result.text || "/loop failed");
+			chatAddMsg(result.ok ? "system" : "error", result.text || t("chat:slash.loopFailed"));
 		});
 	},
 };

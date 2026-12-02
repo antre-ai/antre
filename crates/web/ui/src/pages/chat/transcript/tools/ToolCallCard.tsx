@@ -172,7 +172,7 @@ export function ToolCallCard({ item, sessionKey }: ToolCallCardProps) {
 				<div className="tool-card-media">
 					<GenericResult item={item} sessionKey={sessionKey} parts="media" />
 				</div>
-				{item.status === "cancelled" ? <div className="exec-cancelled-detail">Cancelled</div> : null}
+				{item.status === "cancelled" ? <div className="exec-cancelled-detail">{t("chat:tools.cancelled")}</div> : null}
 				{item.status === "ok" && (item.name === "create_skill" || item.name === "update_skill") ? (
 					<SkillHint name={item.name} />
 				) : null}

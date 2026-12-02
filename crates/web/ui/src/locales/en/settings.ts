@@ -1323,4 +1323,11 @@ export default {
 		defaultChoice: "{{value}} (default)",
 		getKeyAt: "Get your API key at <link>{{label}}</link>",
 	},
+	push: {
+		unsupported: "Push notifications are not supported",
+		denied: "Permission denied",
+		notConfigured: "Push notifications are not configured on the server",
+		notEnabled: "Push notifications are not enabled on the server",
+		sendFailed: "Failed to send",
+	},
 };

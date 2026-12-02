@@ -335,7 +335,7 @@ export async function uploadDocumentAttachment(
 	});
 	const payload: unknown = await resp.json().catch(() => null);
 	if (!isSuccessfulUploadPayload(resp, payload)) {
-		throw new Error("File upload failed");
+		throw new Error(t("chat:media.uploadFailed"));
 	}
 	return {
 		display_name: attachment.name,

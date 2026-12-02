@@ -799,7 +799,7 @@ export function SessionHeader({
 		}
 		const extra = slots?.extraMenuItems?.() || [];
 		if (extra.length) items.push({ ...extra[0], separatorBefore: true }, ...extra.slice(1));
-		return { label: fullName || "Session", items };
+		return { label: fullName || t("chat:ctx.sec.session"), items };
 	};
 
 	if (slots) {

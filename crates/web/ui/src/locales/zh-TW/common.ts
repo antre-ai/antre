@@ -217,6 +217,8 @@ export default {
 	},
 	palette: {
 		askAgent: "詢問代理",
+		chats: "聊天",
+		toggleTheme: "切換主題",
 	},
 	update: {
 		updating: "正在更新…",

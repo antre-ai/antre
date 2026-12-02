@@ -234,7 +234,7 @@ export function handleChatSendRpcResponse(
 		return;
 	}
 	if (!res.ok && res.error) {
-		handleChatSendFailure(sessionKey, res.error.message || "Request failed");
+		handleChatSendFailure(sessionKey, res.error.message || t("common:errors.requestFailed"));
 	}
 }
 
@@ -327,7 +327,7 @@ export async function dispatchChatMessage(msg: OutgoingMessage): Promise<RpcResp
 	try {
 		res = await sendRpc<ChatSendPayload>("chat.send", params);
 	} catch {
-		res = { ok: false, error: { code: "UNAVAILABLE", message: "Request failed" } };
+		res = { ok: false, error: { code: "UNAVAILABLE", message: t("common:errors.requestFailed") } };
 	}
 	handleChatSendRpcResponse(res, userItemId, sessionKey, { seq: params._seq, text: shown || msg.text }, msg.queueMode);
 	forActiveSession(sessionKey, () => maybeRefreshFullContextFn?.());
@@ -383,7 +383,7 @@ async function sendChatAsync(mode: QueueMode): Promise<void> {
 		});
 	} catch (err) {
 		forActiveSession(sessionKey, () => {
-			chatAddMsg("error", err instanceof Error ? err.message : "File upload failed");
+			chatAddMsg("error", err instanceof Error ? err.message : t("chat:media.uploadFailed"));
 		});
 	} finally {
 		sendInProgress = false;

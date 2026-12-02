@@ -219,6 +219,8 @@ export default {
 	},
 	palette: {
 		askAgent: "Demander à l’agent",
+		chats: "Discussions",
+		toggleTheme: "Changer de thème",
 	},
 	update: {
 		updating: "Mise à jour…",

@@ -87,7 +87,7 @@ export function showNewContentIndicator(): void {
 		indicator = document.createElement("button") as HTMLButtonElement;
 		indicator.className = "new-content-indicator";
 		indicator.type = "button";
-		indicator.textContent = "↓ New messages";
+		indicator.textContent = `\u2193 ${t("chat:ui.newMessages")}`;
 		indicator.addEventListener("click", () => {
 			scrollChatToBottom(true);
 		});
@@ -150,7 +150,7 @@ export function appendChannelFooter(el: HTMLElement, channel: ChannelFooterInfo)
 	}
 
 	const text = document.createElement("span");
-	text.textContent = `via ${label}`;
+	text.textContent = t("chat:viaChannel", { label });
 	ft.appendChild(text);
 	el.appendChild(ft);
 }
@@ -172,7 +172,7 @@ export function appendReasoningDisclosure(
 	details.className = "msg-reasoning";
 	const summary = document.createElement("summary");
 	summary.className = "msg-reasoning-summary";
-	summary.textContent = "Reasoning";
+	summary.textContent = t("chat:ui.reasoning");
 	details.appendChild(summary);
 	const body = document.createElement("div");
 	body.className = "msg-reasoning-body";
@@ -215,7 +215,7 @@ export function chatAddErrorCard(err: ErrorCardData): HTMLElement | null {
 	if (err.provider) {
 		const prov = document.createElement("div");
 		prov.className = "error-detail";
-		prov.textContent = `Provider: ${err.provider}`;
+		prov.textContent = t("chat:ui.provider", { provider: err.provider });
 		prov.style.marginTop = "4px";
 		prov.style.opacity = "0.6";
 		body.appendChild(prov);
@@ -338,11 +338,11 @@ export function updateCommandInputUI(): void {
 	}
 	if (S.commandModeEnabled) {
 		(S.chatInput as HTMLTextAreaElement).placeholder = t("chat:commandPlaceholder");
-		S.chatInput.setAttribute("aria-label", "Command input");
+		S.chatInput.setAttribute("aria-label", t("chat:ui.commandInput"));
 	} else {
 		const narrow = window.matchMedia("(max-width: 767px)").matches;
 		(S.chatInput as HTMLTextAreaElement).placeholder = t(narrow ? "chat:placeholderShort" : "chat:placeholder");
-		S.chatInput.setAttribute("aria-label", "Chat input");
+		S.chatInput.setAttribute("aria-label", t("chat:ui.chatInput"));
 	}
 	updateTokenBar();
 }
@@ -355,8 +355,9 @@ export function setComposerStopButton(active: boolean, sessionKey: string = S.ac
 	btn.classList.remove("is-stopping");
 	btn.dataset.mode = active ? "stop" : "send";
 	btn.dataset.stopSessionKey = active ? sessionKey : "";
-	btn.title = active ? "Stop generation" : "Send";
-	btn.setAttribute("aria-label", active ? "Stop generation" : "Send");
+	const label = active ? t("chat:ui.stop") : t("common:actions.send");
+	btn.title = label;
+	btn.setAttribute("aria-label", label);
 	btn.disabled = active ? false : !S.connected;
 	if (icon) {
 		icon.classList.toggle("icon-arrow-up", !active);

@@ -437,7 +437,7 @@ function handleChatAutoCompact(p: ChatPayload, isActive: boolean, isChatPage: bo
 		resetTokensAfterCompaction();
 	} else if (p.phase === "error") {
 		removeCompactingStatus(p as CompactPayload);
-		const error = typeof p.error === "string" ? p.error : p.error?.message || p.error?.detail || "unknown error";
+		const error = typeof p.error === "string" ? p.error : p.error?.message || p.error?.detail || t("common:errors.unknown");
 		chatAddMsg("error", t("chat:context.compactFailed", { error }));
 	}
 }
@@ -474,8 +474,8 @@ function retryStatusText(p: ChatPayload): string {
 	const retrySecs = Math.max(1, Math.ceil(retryMs / 1000));
 	const rateLimited = p.error?.type === "rate_limit_exceeded";
 	return rateLimited
-		? `Rate limited by provider, retrying in ${retrySecs}s\u2026`
-		: `Temporary provider issue, retrying in ${retrySecs}s\u2026`;
+		? t("chat:handlers.rateLimitedRetry", { seconds: retrySecs })
+		: t("chat:handlers.tempIssueRetry", { seconds: retrySecs });
 }
 
 function handleChatRetrying(p: ChatPayload, isActive: boolean, isChatPage: boolean, eventSession: string): void {

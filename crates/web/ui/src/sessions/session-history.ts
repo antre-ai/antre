@@ -1,6 +1,7 @@
 // ── Session history: loading, caching, pagination ─────────────────
 
 import { chatAddMsg } from "../chat-ui";
+import { t } from "../i18n";
 import * as S from "../state";
 import {
 	clearSessionHistory,
@@ -184,7 +185,8 @@ export async function fetchSessionHistoryViaHttp(
 		payload = null;
 	}
 	if (!response.ok) {
-		const errMsg = (payload as HttpErrorPayload | null)?.error || `Failed to load session history (${response.status})`;
+		const errMsg =
+			(payload as HttpErrorPayload | null)?.error || t("chat:session.historyFailedStatus", { status: response.status });
 		throw new Error(errMsg);
 	}
 	return payload || {};
@@ -304,7 +306,7 @@ async function loadOlderHistoryPage(key: string): Promise<void> {
 		const fallbackTotal = Number.isInteger(nextState.totalMessages) ? nextState.totalMessages! : fallback.length;
 		sessionHistoryPaging.set(key, { ...nextState, loadingOlder: false });
 		renderHistory(key, fallback, null, null, fallbackTotal, true);
-		chatAddMsg("error", "Failed to load older messages");
+		chatAddMsg("error", t("chat:session.olderFailed"));
 	} finally {
 		const latest = getHistoryPaginationState(key);
 		if (latest) sessionHistoryPaging.set(key, { ...latest, loadingOlder: false });

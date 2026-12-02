@@ -7,6 +7,7 @@ import type { VNode } from "preact";
 import { useCallback, useState } from "preact/hooks";
 import { TabBar } from "../components/forms";
 import { sendRpc } from "../helpers";
+import { t } from "../i18n";
 
 // ── Types ────────────────────────────────────────────────────
 
@@ -45,11 +46,13 @@ export interface RunDetailProps {
 
 // ── Sub-components ───────────────────────────────────────────
 
-const RUN_DETAIL_TABS = [
-	{ id: "overview", label: "Overview" },
-	{ id: "actions", label: "Actions" },
-	{ id: "messages", label: "Messages" },
-];
+function runDetailTabs(): { id: string; label: string }[] {
+	return [
+		{ id: "overview", label: t("chat:run.overview") },
+		{ id: "actions", label: t("chat:run.actions") },
+		{ id: "messages", label: t("chat:run.messages") },
+	];
+}
 
 function OverviewTab({ data }: TabProps): VNode | null {
 	if (!data) return null;
@@ -70,20 +73,20 @@ function OverviewTab({ data }: TabProps): VNode | null {
 	return (
 		<div className="flex flex-col gap-1 text-xs">
 			<div className="flex gap-4">
-				<span className="text-[var(--muted)]">User messages:</span>
+				<span className="text-[var(--muted)]">{t("chat:run.userMessages")}</span>
 				<span className="font-medium">{summary.userMessages || 0}</span>
 			</div>
 			<div className="flex gap-4">
-				<span className="text-[var(--muted)]">Tool calls:</span>
+				<span className="text-[var(--muted)]">{t("chat:run.toolCalls")}</span>
 				<span className="font-medium">{summary.toolCalls || 0}</span>
 			</div>
 			<div className="flex gap-4">
-				<span className="text-[var(--muted)]">Assistant messages:</span>
+				<span className="text-[var(--muted)]">{t("chat:run.assistantMessages")}</span>
 				<span className="font-medium">{summary.assistantMessages || 0}</span>
 			</div>
 			{model ? (
 				<div className="flex gap-4">
-					<span className="text-[var(--muted)]">Model:</span>
+					<span className="text-[var(--muted)]">{t("chat:run.model")}</span>
 					<span className="font-medium">
 						{provider ? `${provider} / ` : ""}
 						{model}
@@ -92,10 +95,8 @@ function OverviewTab({ data }: TabProps): VNode | null {
 			) : null}
 			{totalInput + totalOutput > 0 ? (
 				<div className="flex gap-4">
-					<span className="text-[var(--muted)]">Tokens:</span>
-					<span className="font-medium">
-						{totalInput} in / {totalOutput} out
-					</span>
+					<span className="text-[var(--muted)]">{t("chat:run.tokens")}</span>
+					<span className="font-medium">{t("chat:run.inOut", { input: totalInput, output: totalOutput })}</span>
 				</div>
 			) : null}
 		</div>
@@ -105,14 +106,16 @@ function OverviewTab({ data }: TabProps): VNode | null {
 function ActionsTab({ data }: TabProps): VNode | null {
 	if (!data) return null;
 	const toolResults = (data.messages || []).filter((m) => m.role === "tool_result");
-	if (toolResults.length === 0) return <div className="text-xs text-[var(--muted)]">No tool calls in this run.</div>;
+	if (toolResults.length === 0) return <div className="text-xs text-[var(--muted)]">{t("chat:run.noToolCalls")}</div>;
 	return (
 		<div className="flex flex-col gap-2">
 			{toolResults.map((tr, i) => (
 				<div key={i} className="border border-[var(--border)] rounded-md p-2 bg-[var(--surface)] text-xs">
 					<div className="flex items-center gap-2">
-						<span className="font-semibold">{tr.tool_name || "unknown"}</span>
-						<span className={tr.success ? "text-green-500" : "text-red-500"}>{tr.success ? "ok" : "error"}</span>
+						<span className="font-semibold">{tr.tool_name || t("common:errors.unknown")}</span>
+						<span className={tr.success ? "text-green-500" : "text-red-500"}>
+							{tr.success ? t("chat:run.ok") : t("chat:run.error")}
+						</span>
 					</div>
 					{tr.arguments ? (
 						<pre className="mt-1 font-mono whitespace-pre-wrap break-words text-[var(--muted)]">
@@ -129,7 +132,7 @@ function ActionsTab({ data }: TabProps): VNode | null {
 function MessagesTab({ data }: TabProps): VNode | null {
 	if (!data) return null;
 	const messages = data.messages || [];
-	if (messages.length === 0) return <div className="text-xs text-[var(--muted)]">No messages.</div>;
+	if (messages.length === 0) return <div className="text-xs text-[var(--muted)]">{t("chat:run.noMessages")}</div>;
 	return (
 		<div className="flex flex-col gap-1">
 			{messages.map((m, i) => (
@@ -177,15 +180,15 @@ export function RunDetail({ sessionKey, runId }: RunDetailProps): VNode {
 				className="text-xs text-[var(--muted)] cursor-pointer bg-transparent border-none underline"
 				onClick={toggle}
 			>
-				{expanded ? "\u25bc" : "\u25b6"} Run details
+				{expanded ? "\u25bc" : "\u25b6"} {t("chat:run.details")}
 			</button>
 			{expanded ? (
 				<div className="mt-2 border border-[var(--border)] rounded-md p-3 bg-[var(--bg)]">
 					{loading ? (
-						<div className="text-xs text-[var(--muted)]">Loading\u2026</div>
+						<div className="text-xs text-[var(--muted)]">{t("common:status.loading")}</div>
 					) : (
 						<div>
-							<TabBar tabs={RUN_DETAIL_TABS} active={activeTab} onChange={setActiveTab} />
+							<TabBar tabs={runDetailTabs()} active={activeTab} onChange={setActiveTab} />
 							{activeTab === "overview" && <OverviewTab data={data} />}
 							{activeTab === "actions" && <ActionsTab data={data} />}
 							{activeTab === "messages" && <MessagesTab data={data} />}

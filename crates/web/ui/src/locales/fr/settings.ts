@@ -1345,4 +1345,11 @@ export default {
 		defaultChoice: "{{value}} (par défaut)",
 		getKeyAt: "Obtenez votre clé d’API sur <link>{{label}}</link>",
 	},
+	push: {
+		unsupported: "Les notifications push ne sont pas prises en charge",
+		denied: "Autorisation refusée",
+		notConfigured: "Les notifications push ne sont pas configurées sur le serveur",
+		notEnabled: "Les notifications push ne sont pas activées sur le serveur",
+		sendFailed: "Échec de l’envoi",
+	},
 };

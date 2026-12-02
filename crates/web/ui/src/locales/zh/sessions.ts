@@ -42,6 +42,8 @@ export default {
 		subSessions_other: "{{count}} 个子会话",
 		channelActive: "活跃的 {{channel}} 会话",
 		channelInactive: "{{channel}} 会话（未活跃）",
+		bulkDeleteConfirm_one: "删除 {{count}} 个会话？主会话、渠道绑定会话和定时任务会话将保留。",
+		bulkDeleteConfirm_other: "删除 {{count}} 个会话？主会话、渠道绑定会话和定时任务会话将保留。",
 	},
 
 	// Session header

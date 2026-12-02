@@ -319,7 +319,7 @@ function appendBackendOptions(dropdown: HTMLElement, backends: AvailableBackend[
 
 	const header = document.createElement("div");
 	header.className = "px-3 py-1 text-[10px] font-medium text-[var(--muted)] uppercase tracking-wider";
-	header.textContent = "Backend";
+	header.textContent = t("settings:memory.backendHeading");
 	dropdown.appendChild(header);
 
 	for (const backend of available) {
@@ -348,7 +348,7 @@ function appendImageOptions(dropdown: HTMLElement, images: CachedImage[]): void 
 
 	const imgHeader = document.createElement("div");
 	imgHeader.className = "px-3 py-1 text-[10px] font-medium text-[var(--muted)] uppercase tracking-wider";
-	imgHeader.textContent = "Image";
+	imgHeader.textContent = t("chat:sandbox.image");
 	dropdown.appendChild(imgHeader);
 
 	addImageOption(dropdown, DEFAULT_IMAGE, !S.sessionSandboxImage);

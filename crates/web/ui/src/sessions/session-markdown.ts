@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import type { HistoryMessage } from "../types";
 import type { HistoryPayload } from "./session-history";
 import { fetchSessionHistoryViaHttp, mergeHistoryPages } from "./session-history";
@@ -92,7 +93,7 @@ export function sessionMarkdownFilename(title: string): string {
 }
 
 function invalidHistoryResponse(): never {
-	throw new Error("Failed to load complete session history");
+	throw new Error(t("chat:session.exportHistoryFailed"));
 }
 
 function validateHistoryPage(payload: HistoryPayload, expectedTotalMessages: number | null): ValidatedHistoryPage {
