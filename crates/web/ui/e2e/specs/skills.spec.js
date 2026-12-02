@@ -79,6 +79,34 @@ test.describe("Skills page", () => {
 		await expect(page.getByRole("link", { name: "anthropics/skills", exact: true })).toBeVisible();
 	});
 
+	test("skills whose SKILL.md fails to parse are listed with the error", async ({ page }) => {
+		await page.route("**/api/skills", async (route) => {
+			await route.fulfill({
+				contentType: "application/json",
+				body: JSON.stringify({
+					skills: [],
+					repos: [],
+					invalid: [
+						{
+							path: "/data/skills/deploy-flow",
+							source: "personal",
+							error: "invalid SKILL.md frontmatter: mapping values are not allowed in this context",
+						},
+					],
+				}),
+			});
+		});
+		const pageErrors = watchPageErrors(page);
+		await navigateAndWait(page, "/skills");
+
+		const section = page.getByRole("region", { name: "1 skill could not be loaded", exact: true });
+		await expect(section).toBeVisible();
+		await expect(section.getByText("deploy-flow", { exact: true })).toBeVisible();
+		await expect(section.getByText("/data/skills/deploy-flow/SKILL.md", { exact: true })).toBeVisible();
+		await expect(section.getByText(/mapping values are not allowed/)).toBeVisible();
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("page has no JS errors", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await navigateAndWait(page, "/skills");

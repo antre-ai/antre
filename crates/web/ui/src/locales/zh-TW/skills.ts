@@ -29,6 +29,11 @@ export default {
 
 	// ── Loading ─────────────────────────────────────────────
 	loadingSkills: "載入 Skills 中\u2026",
+	invalid: {
+		title_one: "{{count}} 個 Skill 無法載入",
+		title_other: "{{count}} 個 Skills 無法載入",
+		hint: "請修正下方 SKILL.md 的 frontmatter，下次重新整理時會重新載入。",
+	},
 
 	// ── Featured section ────────────────────────────────────
 	featuredTitle: "精選儲存庫",

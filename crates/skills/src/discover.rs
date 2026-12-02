@@ -8,6 +8,7 @@ use async_trait::async_trait;
 use crate::{
     error::Result,
     formats::PluginFormat,
+    invalid,
     manifest::ManifestStore,
     parse,
     types::{SkillMetadata, SkillSource},
@@ -191,12 +192,13 @@ fn load_skill_dir(skill_dir: &Path, source: &SkillSource) -> Option<SkillMetadat
     let content = match std::fs::read_to_string(&skill_md) {
         Ok(content) => content,
         Err(e) => {
-            tracing::warn!(?skill_md, %e, "failed to read SKILL.md");
+            report_invalid(skill_dir, source, format!("cannot read SKILL.md: {e}"));
             return None;
         },
     };
     match parse::parse_metadata(&content, skill_dir) {
         Ok(mut meta) => {
+            invalid::clear(skill_dir);
             meta.source = Some(source.clone());
             tracing::debug!(
                 path = %skill_md.display(),
@@ -207,9 +209,19 @@ fn load_skill_dir(skill_dir: &Path, source: &SkillSource) -> Option<SkillMetadat
             Some(meta)
         },
         Err(e) => {
-            tracing::warn!(?skill_dir, %e, "failed to parse SKILL.md");
+            report_invalid(skill_dir, source, e.to_string());
             None
         },
+    }
+}
+
+/// Discovery runs on every prompt build, so a broken file is logged at warn
+/// only once per version; the web UI lists it with [`invalid::invalid_skills`].
+fn report_invalid(skill_dir: &Path, source: &SkillSource, error: String) {
+    if invalid::record(skill_dir, source, error.clone()) {
+        tracing::warn!(?skill_dir, %error, "failed to parse SKILL.md");
+    } else {
+        tracing::debug!(?skill_dir, %error, "failed to parse SKILL.md (already reported)");
     }
 }
 

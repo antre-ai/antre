@@ -29,6 +29,11 @@ export default {
 
 	// ── Loading ─────────────────────────────────────────────
 	loadingSkills: "Chargement des compétences…",
+	invalid: {
+		title_one: "{{count}} compétence n’a pas pu être chargée",
+		title_other: "{{count}} compétences n’ont pas pu être chargées",
+		hint: "Corrigez l’en-tête du SKILL.md ci-dessous ; la compétence se recharge à la prochaine actualisation.",
+	},
 
 	// ── Featured section ────────────────────────────────────
 	featuredTitle: "Dépôts à la une",

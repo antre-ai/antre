@@ -72,8 +72,7 @@ fn resolve_name_or_slug(meta: &mut SkillMetadata, skill_dir: &Path) -> Result<()
 /// Parse a SKILL.md file into metadata only (frontmatter).
 pub fn parse_metadata(content: &str, skill_dir: &Path) -> Result<SkillMetadata> {
     let (frontmatter, _body) = split_frontmatter(content)?;
-    let mut meta: SkillMetadata = serde_yaml::from_str(&frontmatter)
-        .map_err(|e| Error::Parse(format!("invalid SKILL.md frontmatter: {e}")))?;
+    let (mut meta, frontmatter) = parse_frontmatter(frontmatter)?;
 
     resolve_name_or_slug(&mut meta, skill_dir)?;
 
@@ -85,8 +84,7 @@ pub fn parse_metadata(content: &str, skill_dir: &Path) -> Result<SkillMetadata> 
 /// Parse a SKILL.md file into full content (metadata + body).
 pub fn parse_skill(content: &str, skill_dir: &Path) -> Result<SkillContent> {
     let (frontmatter, body) = split_frontmatter(content)?;
-    let mut meta: SkillMetadata = serde_yaml::from_str(&frontmatter)
-        .map_err(|e| Error::Parse(format!("invalid SKILL.md frontmatter: {e}")))?;
+    let (mut meta, frontmatter) = parse_frontmatter(frontmatter)?;
 
     resolve_name_or_slug(&mut meta, skill_dir)?;
 
@@ -96,6 +94,99 @@ pub fn parse_skill(content: &str, skill_dir: &Path) -> Result<SkillContent> {
         metadata: meta,
         body: body.to_string(),
     })
+}
+
+/// Quote a string as a double-quoted YAML scalar.
+#[must_use]
+pub fn yaml_quote(value: &str) -> String {
+    let escaped = value.replace('\\', "\\\\").replace('"', "\\\"");
+    format!("\"{escaped}\"")
+}
+
+/// Build SKILL.md content with every frontmatter value quoted, so a colon,
+/// `#` or leading symbol in a description cannot break the YAML.
+#[must_use]
+pub fn build_skill_md(
+    name: &str,
+    description: &str,
+    body: &str,
+    allowed_tools: &[String],
+) -> String {
+    let mut content = format!(
+        "---\nname: {}\ndescription: {}\n",
+        yaml_quote(name),
+        yaml_quote(description)
+    );
+    if !allowed_tools.is_empty() {
+        content.push_str("allowed_tools:\n");
+        for tool in allowed_tools {
+            content.push_str(&format!("  - {}\n", yaml_quote(tool)));
+        }
+    }
+    content.push_str("---\n\n");
+    content.push_str(body);
+    if !body.ends_with('\n') {
+        content.push('\n');
+    }
+    content
+}
+
+/// Parse frontmatter YAML. Skills written for line-based frontmatter readers
+/// (OpenClaw, Claude Code) often leave a colon in a plain value, as in
+/// `description: Use when: deploying`, which YAML rejects; those values are
+/// quoted and parsed again. Returns the frontmatter text that parsed.
+fn parse_frontmatter(frontmatter: String) -> Result<(SkillMetadata, String)> {
+    let error = match serde_yaml::from_str(&frontmatter) {
+        Ok(meta) => return Ok((meta, frontmatter)),
+        Err(error) => error,
+    };
+    if let Some(quoted) = quote_plain_values(&frontmatter)
+        && let Ok(meta) = serde_yaml::from_str(&quoted)
+    {
+        return Ok((meta, quoted));
+    }
+    Err(Error::Parse(format!(
+        "invalid SKILL.md frontmatter: {error}"
+    )))
+}
+
+/// Double-quote top-level plain values that hold `: ` or ` #`, which YAML
+/// reads as a nested mapping or a comment. `None` when nothing changed.
+fn quote_plain_values(frontmatter: &str) -> Option<String> {
+    let mut changed = false;
+    let lines: Vec<String> = frontmatter
+        .lines()
+        .map(|line| match quote_plain_line(line) {
+            Some(quoted) => {
+                changed = true;
+                quoted
+            },
+            None => line.to_string(),
+        })
+        .collect();
+    changed.then(|| lines.join("\n"))
+}
+
+fn quote_plain_line(line: &str) -> Option<String> {
+    if line.starts_with([' ', '\t', '-', '#']) {
+        return None;
+    }
+    let (key, value) = line.split_once(':')?;
+    if key.is_empty()
+        || !key
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+    {
+        return None;
+    }
+    let value = value.trim();
+    if value.is_empty()
+        || value.starts_with(['"', '\'', '[', '{', '|', '>', '&', '*', '!', '%', '@', '`'])
+        || !(value.contains(": ") || value.contains(" #") || value.ends_with(':'))
+    {
+        return None;
+    }
+    Some(format!("{key}: {}", yaml_quote(value)))
 }
 
 // ── OpenClaw metadata extraction ────────────────────────────────────────────
@@ -675,5 +766,34 @@ Body.
         assert!(meta.requires.bins.is_empty());
         assert!(meta.requires.any_bins.is_empty());
         assert!(meta.requires.install.is_empty());
+    }
+
+    #[test]
+    fn a_colon_in_a_plain_description_is_quoted_and_read() {
+        let content = "---\nname: deploy\ndescription: Use when: deploying #prod\n---\nBody";
+        let meta = parse_metadata(content, Path::new("/tmp/deploy")).unwrap();
+        assert_eq!(meta.name, "deploy");
+        assert_eq!(meta.description, "Use when: deploying #prod");
+        let skill = parse_skill(content, Path::new("/tmp/deploy")).unwrap();
+        assert_eq!(skill.body, "Body");
+    }
+
+    #[test]
+    fn quoting_leaves_valid_and_nested_frontmatter_alone() {
+        assert_eq!(quote_plain_values("name: a\ndescription: \"x: y\""), None);
+        assert_eq!(
+            quote_plain_values("metadata:\n  note: a: b\n- item: c: d"),
+            None
+        );
+        assert_eq!(
+            quote_plain_values("description: say \"hi\": now").as_deref(),
+            Some("description: \"say \\\"hi\\\": now\"")
+        );
+    }
+
+    #[test]
+    fn frontmatter_that_cannot_be_repaired_still_fails() {
+        let error = parse_metadata("---\nname: [\n---\n", Path::new("/tmp/x")).unwrap_err();
+        assert!(error.to_string().contains("invalid SKILL.md frontmatter"));
     }
 }

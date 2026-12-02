@@ -954,19 +954,9 @@ impl SkillsService for NoopSkillsService {
         let skills_dir = antre_config::data_dir().join("skills");
         let skill_dir = skills_dir.join(name);
 
-        // Build SKILL.md content.
-        let mut content = format!("---\nname: {name}\ndescription: {description}\n");
-        if !allowed_tools.is_empty() {
-            content.push_str("allowed_tools:\n");
-            for tool in &allowed_tools {
-                content.push_str(&format!("  - {tool}\n"));
-            }
-        }
-        content.push_str("---\n\n");
-        content.push_str(body);
-        if !body.ends_with('\n') {
-            content.push('\n');
-        }
+        let content = antre_skills::parse::build_skill_md(name, description, body, &allowed_tools);
+        antre_skills::parse::parse_metadata(&content, &skill_dir)
+            .map_err(|e| format!("the skill would not load: {e}"))?;
 
         std::fs::create_dir_all(&skill_dir)
             .map_err(|e| format!("failed to create skill directory: {e}"))?;

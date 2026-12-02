@@ -9,6 +9,7 @@ pub mod discover;
 pub mod error;
 pub mod formats;
 pub mod install;
+pub mod invalid;
 pub mod manifest;
 pub mod migration;
 pub mod parse;

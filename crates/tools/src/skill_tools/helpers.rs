@@ -43,7 +43,7 @@ pub(crate) fn update_frontmatter_description(frontmatter: &str, new_desc: &str) 
     let mut found = false;
     for line in frontmatter.lines() {
         if line.starts_with("description:") && !found {
-            let quoted = yaml_quote(new_desc);
+            let quoted = antre_skills::parse::yaml_quote(new_desc);
             result.push_str(&format!("description: {quoted}"));
             found = true;
         } else {
@@ -55,12 +55,6 @@ pub(crate) fn update_frontmatter_description(frontmatter: &str, new_desc: &str) 
         result.push('\n');
     }
     result
-}
-
-/// Quote a string for safe YAML scalar emission.
-fn yaml_quote(s: &str) -> String {
-    let escaped = s.replace('\\', "\\\\").replace('"', "\\\"");
-    format!("\"{escaped}\"")
 }
 
 /// Reject characters that cannot be written as a single-line YAML scalar.
@@ -87,23 +81,7 @@ pub(crate) fn build_skill_md(
     body: &str,
     allowed_tools: &[String],
 ) -> String {
-    let mut frontmatter = format!(
-        "---\nname: {}\ndescription: {}\n",
-        yaml_quote(name),
-        yaml_quote(description)
-    );
-    if !allowed_tools.is_empty() {
-        frontmatter.push_str("allowed_tools:\n");
-        for tool in allowed_tools {
-            frontmatter.push_str(&format!("  - {}\n", yaml_quote(tool)));
-        }
-    }
-    frontmatter.push_str("---\n\n");
-    frontmatter.push_str(body);
-    if !body.ends_with('\n') {
-        frontmatter.push('\n');
-    }
-    frontmatter
+    antre_skills::parse::build_skill_md(name, description, body, allowed_tools)
 }
 
 /// Build SKILL.md content and confirm skill discovery will load it with the

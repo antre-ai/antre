@@ -252,6 +252,13 @@ fn check_new_skill(name: &str, content: &str, ctx: &GuardContext) -> Option<Stri
     if let Some(problem) = new_skill_name_problem(name) {
         return Some(problem);
     }
+    skill_entry_problem(name, content)
+}
+
+/// Why `content` would not load as the `SKILL.md` of skill `name`. Skill
+/// discovery skips such a file, so every write to it is checked, not only
+/// the first one.
+fn skill_entry_problem(name: &str, content: &str) -> Option<String> {
     let meta = match antre_skills::parse::parse_metadata(content, Path::new(name)) {
         Ok(meta) => meta,
         Err(error) => return Some(format!("SKILL.md frontmatter is invalid: {error}")),
@@ -311,6 +318,17 @@ pub fn check(proposal: &Proposal, current: Option<&str>, ctx: &GuardContext) -> 
             if target.is_skill_entry()
                 && let Change::Create { content } = change
                 && let Some(problem) = check_new_skill(name, content, ctx)
+            {
+                return refuse(problem);
+            }
+            if target.is_skill_entry()
+                && matches!(
+                    change,
+                    Change::Replace { .. } | Change::Append { .. } | Change::Rewrite { .. }
+                )
+                && current.is_none_or(|text| skill_entry_problem(name, text).is_none())
+                && let Ok(next) = change.apply(current)
+                && let Some(problem) = skill_entry_problem(name, &next)
             {
                 return refuse(problem);
             }
@@ -488,6 +506,35 @@ mod tests {
             check(&create("skill-creator"), None, &ctx()),
             Verdict::Refuse(_)
         ));
+    }
+
+    #[test]
+    fn edits_that_break_an_existing_skill_md_are_refused() {
+        let current = skill_md("release-process", "How to cut a release");
+        let breaking = review(Target::skill("release-process"), Change::Replace {
+            old: "name: release-process".into(),
+            new: "name: [release".into(),
+        });
+        assert!(matches!(
+            check(&breaking, Some(&current), &ctx()),
+            Verdict::Refuse(_)
+        ));
+        let renaming = Proposal::new(
+            Origin::Consolidation,
+            Target::skill("release-process"),
+            Change::Rewrite {
+                content: skill_md("other-name", "Releases"),
+            },
+            "why",
+        );
+        assert!(matches!(
+            check(&renaming, Some(&current), &ctx()),
+            Verdict::Refuse(_)
+        ));
+        let steps = review(Target::skill("release-process"), Change::Append {
+            text: "2. Tag it.".into(),
+        });
+        assert_eq!(check(&steps, Some(&current), &ctx()), Verdict::Accept);
     }
 
     #[test]

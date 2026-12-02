@@ -664,7 +664,8 @@ pub async fn api_skills_handler(State(state): State<AppState>) -> impl IntoRespo
         }
     }
 
-    Json(serde_json::json!({ "skills": skills, "repos": repos }))
+    let invalid = antre_skills::invalid::invalid_skills();
+    Json(serde_json::json!({ "skills": skills, "repos": repos, "invalid": invalid }))
 }
 
 async fn api_search_handler(

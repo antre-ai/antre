@@ -29,6 +29,11 @@ export default {
 
 	// ── Loading ─────────────────────────────────────────────
 	loadingSkills: "Loading skills\u2026",
+	invalid: {
+		title_one: "{{count}} skill could not be loaded",
+		title_other: "{{count}} skills could not be loaded",
+		hint: "Fix the SKILL.md frontmatter below; the skill loads again on the next refresh.",
+	},
 
 	// ── Featured section ────────────────────────────────────
 	featuredTitle: "Featured repositories",

@@ -43,6 +43,19 @@ The watcher uses debouncing to avoid firing multiple events for rapid
 successive edits (e.g. an editor writing a temp file then renaming).
 ```
 
+## Skills That Fail to Load
+
+A `SKILL.md` whose frontmatter is not valid YAML is skipped. Settings → Skills
+lists these skills with the file path and the parse error, and the log warns
+once per file until it changes.
+
+Skills written for line-based frontmatter readers, such as OpenClaw or Claude
+Code, often leave a colon in a plain value (`description: Use when: deploying`).
+YAML rejects that, so Antre quotes such top-level values and reads the file
+again before giving up. Antre's own writers (the skill tools, the Skills page
+editor and the learning loop) quote every value, and the learning loop refuses
+any edit that would make a readable `SKILL.md` unreadable.
+
 ## Creating a Skill
 
 The agent can create a skill by calling the `create_skill` tool:

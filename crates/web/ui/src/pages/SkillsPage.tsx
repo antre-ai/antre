@@ -24,6 +24,7 @@ import {
 } from "../types/skill-source";
 import { ConfirmDialog, requestConfirm } from "../ui";
 import { ClawHubSection } from "./skills/ClawHubSection";
+import { type InvalidSkill, InvalidSkills } from "./skills/InvalidSkills";
 
 // ── Types ────────────────────────────────────────────────────
 
@@ -86,6 +87,7 @@ interface InstallProgress {
 
 const repos = signal<RepoSummary[]>([]);
 const enabledSkills = signal<SkillSummary[]>([]);
+const invalidSkills = signal<InvalidSkill[]>([]);
 const loading = signal(false);
 const toasts = signal<ToastItem[]>([]);
 let toastId = 0;
@@ -100,6 +102,7 @@ function ensurePrefetch(): Promise<unknown> {
 			.then((data) => {
 				if (data.skills) enabledSkills.value = data.skills;
 				if (data.repos) repos.value = data.repos;
+				invalidSkills.value = Array.isArray(data.invalid) ? data.invalid : [];
 				return data;
 			})
 			.catch(() => null);
@@ -167,6 +170,7 @@ function fetchAllAsync(): Promise<void> {
 		.then((data) => {
 			if (data.skills) enabledSkills.value = data.skills;
 			if (data.repos) repos.value = data.repos;
+			invalidSkills.value = Array.isArray(data.invalid) ? data.invalid : [];
 			loading.value = false;
 			updateNavCount("skills", (data.skills || []).length);
 		})
@@ -1382,6 +1386,7 @@ function SkillsPageComponent(): VNode {
 							{t("skills:loadingSkills")}
 						</div>
 					)}
+					<InvalidSkills skills={invalidSkills.value} />
 					<EnabledSkillsTable />
 				</>
 			)}

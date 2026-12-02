@@ -28,6 +28,11 @@ export default {
 
 	// ── Loading ─────────────────────────────────────────────
 	loadingSkills: "加载技能中\u2026",
+	invalid: {
+		title_one: "{{count}} 个技能无法加载",
+		title_other: "{{count}} 个技能无法加载",
+		hint: "请修正下方 SKILL.md 的 frontmatter，下次刷新时技能会重新加载。",
+	},
 
 	// ── Featured section ────────────────────────────────────
 	featuredTitle: "精选仓库",
