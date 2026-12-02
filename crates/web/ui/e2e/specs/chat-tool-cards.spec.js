@@ -59,6 +59,26 @@ test.describe("Tool call cards", () => {
 		await expectRpcOk(page, "chat.clear", {});
 	});
 
+	test("a command card names its action the same way while running and once done", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const args = { command: "npx playwright test chat-abort" };
+		await toolCall(page, { runId: "run-verb", id: "exec-1", name: "exec", args });
+		const card = page.locator("#tool-run-verb-exec-1");
+		await expect(card.locator(".tool-card-verb")).toHaveText("Run");
+		await chatEvent(page, {
+			state: "tool_call_end",
+			runId: "run-verb",
+			toolCallId: "exec-1",
+			toolName: "exec",
+			arguments: args,
+			success: true,
+			result: { exit_code: 0, stdout: "ok" },
+		});
+		await expect(card.locator(".tool-card-verb")).toHaveText("Run");
+		await expect(card.locator(".tool-card-target")).toContainText("npx playwright test chat-abort");
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("an edit card shows the file, a +/- badge and an inline diff when expanded", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await toolCall(page, {
@@ -73,7 +93,7 @@ test.describe("Tool call cards", () => {
 			result: { file_path: "/repo/src/lib.rs", replacements: 1 },
 		});
 		const card = page.locator("#tool-run-edit-edit-1");
-		await expect(card.locator(".tool-card-verb")).toHaveText("Edited");
+		await expect(card.locator(".tool-card-verb")).toHaveText("Edit");
 		await expect(card.locator(".tool-card-target")).toContainText("src/lib.rs");
 		await expect(card.locator(".tool-diff-badge")).toHaveText("+2 −1");
 		const body = card.locator(".tool-card-body");
@@ -219,7 +239,7 @@ test.describe("Tool call cards", () => {
 			},
 		});
 		const card = page.locator("#tool-run-search-s1");
-		await expect(card.locator(".tool-card-verb")).toHaveText("Searched");
+		await expect(card.locator(".tool-card-verb")).toHaveText("Web search");
 		await expect(card.locator(".tool-card-badge")).toHaveText("2 sources");
 		await card.locator(".tool-card-header").click();
 		const body = card.locator(".tool-card-body");
@@ -292,7 +312,7 @@ test.describe("Tool call cards", () => {
 		});
 		await page.evaluate(() => window.__antre_modules.sessions.switchSession("main"));
 		const card = page.locator('#messages .tool-card[data-tool-name="Edit"]');
-		await expect(card.locator(".tool-card-verb")).toHaveText("Edited");
+		await expect(card.locator(".tool-card-verb")).toHaveText("Edit");
 		await expect(card.locator(".tool-diff-badge")).toHaveText("+1 \u22121");
 		await expect(page.locator("#messages .msg.assistant").filter({ hasText: "Renamed." })).toHaveCount(1);
 		expect(pageErrors).toEqual([]);

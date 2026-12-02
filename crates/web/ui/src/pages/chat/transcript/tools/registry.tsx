@@ -100,14 +100,7 @@ const renderEdit: Renderer = (item) => {
 		},
 		{ added: 0, removed: 0 },
 	);
-	const verb =
-		item.name === "Write"
-			? item.status === "running"
-				? t("chat:tools.writing")
-				: t("chat:tools.wrote")
-			: item.status === "running"
-				? t("chat:tools.editing")
-				: t("chat:tools.edited");
+	const verb = item.name === "Write" ? t("chat:tools.verb.write") : t("chat:tools.verb.edit");
 	const replaceAll = item.args.replace_all === true;
 	return {
 		icon: "icon-code",
@@ -146,7 +139,7 @@ const renderRead: Renderer = (item) => {
 	const content = str(res?.content);
 	return {
 		icon: "icon-file",
-		verb: item.status === "running" ? t("chat:tools.reading") : t("chat:tools.read"),
+		verb: t("chat:tools.verb.read"),
 		target: shortPath(path) + range,
 		badge: total === null ? undefined : countLabel(total, "line"),
 		body: (
@@ -219,7 +212,7 @@ const renderExec: Renderer = (item) => {
 	const exit = num(res?.exit_code);
 	return {
 		icon: "icon-terminal",
-		verb: item.status === "running" ? t("chat:tools.runningCmd") : t("chat:tools.ran"),
+		verb: t("chat:tools.verb.run"),
 		target: toolCallSummary("exec", item.args as Parameters<typeof toolCallSummary>[1]),
 		badge: exit !== null && exit !== 0 ? t("chat:tools.exit", { code: exit }) : undefined,
 		body: (
@@ -238,7 +231,7 @@ const renderWebFetch: Renderer = (item) => {
 	const content = str(res?.content);
 	return {
 		icon: "icon-globe",
-		verb: item.status === "running" ? t("chat:tools.fetching") : t("chat:tools.fetched"),
+		verb: t("chat:tools.verb.fetch"),
 		target: arg(item, "url") || str(res?.url),
 		badge: res?.truncated ? t("chat:tools.truncated") : undefined,
 		body: <OutputBlock text={content} maxChars={6_000} />,
@@ -299,7 +292,7 @@ const renderWebSearch: Renderer = (item) => {
 	if (!answer) {
 		return {
 			icon: "icon-search",
-			verb: t("chat:tools.searched"),
+			verb: t("chat:tools.verb.search"),
 			target: `“${arg(item, "query")}”`,
 			badge: res ? countLabel(sources.length, "result") : undefined,
 			body: sources.length > 0 ? <SourceList sources={sources} /> : null,
@@ -307,7 +300,7 @@ const renderWebSearch: Renderer = (item) => {
 	}
 	return {
 		icon: "icon-search",
-		verb: t("chat:tools.searched"),
+		verb: t("chat:tools.verb.search"),
 		target: `“${arg(item, "query")}”`,
 		badge: countLabel(sources.length, "source"),
 		body: (
@@ -341,7 +334,7 @@ const renderSpawnAgent: Renderer = (item) => {
 	const output = str(res?.result) || str(res?.output) || str(res?.text);
 	return {
 		icon: "icon-users",
-		verb: item.status === "running" ? t("chat:tools.delegating") : t("chat:tools.subAgent"),
+		verb: t("chat:tools.verb.subAgent"),
 		target: truncateText(task.split("\n")[0] || "", 90).text,
 		badge: status || (str(res?.model) ? str(res?.model) : undefined),
 		body: (

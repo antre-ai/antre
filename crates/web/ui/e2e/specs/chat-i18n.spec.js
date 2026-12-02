@@ -97,7 +97,7 @@ test.describe("Chat strings follow the locale", () => {
 		}
 		await expect(page.locator(".tool-group-summary")).toHaveText("2 commandes");
 		await page.locator(".tool-group-header").click();
-		await expect(page.locator("#tool-run-fr-fr1 .tool-card-verb")).toHaveText("Exécuté");
+		await expect(page.locator("#tool-run-fr-fr1 .tool-card-verb")).toHaveText("Exécuter");
 		await expect(
 			page.locator("#tool-run-fr-fr1").getByRole("button", { name: "Actions de l’appel d’outil", exact: true }),
 		).toBeVisible();
@@ -159,7 +159,7 @@ test.describe("Chat strings follow the locale", () => {
 			result: { content: "a\nb", total_lines: 2 },
 		});
 		const card = page.locator("#tool-run-tw-tw1");
-		await expect(card.locator(".tool-card-verb")).toHaveText("已讀取");
+		await expect(card.locator(".tool-card-verb")).toHaveText("讀取");
 		await expect(card.locator(".tool-card-badge")).toHaveText("2 行");
 		expect(pageErrors).toEqual([]);
 	});
