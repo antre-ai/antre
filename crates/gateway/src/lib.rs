@@ -29,6 +29,7 @@ pub mod channel_webhook_middleware;
 pub mod channel_webhook_rate_limit;
 pub mod chat;
 pub mod chat_error;
+pub(crate) mod compact_args;
 pub mod config_reload;
 #[cfg(feature = "connectors")]
 pub mod connector_agent_tools;

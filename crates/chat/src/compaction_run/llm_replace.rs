@@ -42,10 +42,11 @@ pub(super) async fn run(
         history,
         max_tool_result_bytes,
     ));
-    summary_messages.push(ChatMessage::user(
+    summary_messages.push(ChatMessage::user(format!(
         "Summarize the conversation above into a concise form. Output only \
-         the summary, no preamble.",
-    ));
+         the summary, no preamble.{}",
+        crate::compaction_request::instructions_directive(config.instructions.as_deref())
+    )));
 
     let mut stream = provider.stream(summary_messages);
     let mut summary = String::new();

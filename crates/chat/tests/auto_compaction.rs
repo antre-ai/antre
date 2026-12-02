@@ -167,9 +167,12 @@ impl ChatRuntime for TestRuntime {
 }
 
 struct TestProvider {
+    id: &'static str,
     context_window: u32,
     /// Every stream fails like a provider out of credit.
     failing: bool,
+    /// Last user message of every request this provider streamed.
+    requests: Arc<std::sync::Mutex<Vec<String>>>,
 }
 
 #[async_trait]
@@ -179,7 +182,7 @@ impl LlmProvider for TestProvider {
     }
 
     fn id(&self) -> &str {
-        "compaction"
+        self.id
     }
 
     fn context_window(&self) -> u32 {
@@ -196,8 +199,19 @@ impl LlmProvider for TestProvider {
 
     fn stream(
         &self,
-        _messages: Vec<ChatMessage>,
+        messages: Vec<ChatMessage>,
     ) -> Pin<Box<dyn Stream<Item = StreamEvent> + Send + '_>> {
+        let last_user = messages.iter().rev().find_map(|message| match message {
+            ChatMessage::User {
+                content: antre_agents::model::UserContent::Text(text),
+                ..
+            } => Some(text.clone()),
+            _ => None,
+        });
+        self.requests
+            .lock()
+            .unwrap()
+            .push(last_user.unwrap_or_default());
         if self.failing {
             return Box::pin(tokio_stream::iter(vec![StreamEvent::Error(
                 "HTTP 429 Too Many Requests: insufficient balance".into(),
@@ -215,8 +229,18 @@ impl LlmProvider for TestProvider {
     }
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Failing {
+    None,
+    /// The session's provider is out of credit; the other one works.
+    Session,
+    All,
+}
+
 struct Fixture {
     directory: MutexGuard<'static, Option<tempfile::TempDir>>,
+    session_requests: Arc<std::sync::Mutex<Vec<String>>>,
+    summary_requests: Arc<std::sync::Mutex<Vec<String>>>,
     service: Arc<LiveChatService>,
     runtime: Arc<TestRuntime>,
     store: Arc<SessionStore>,
@@ -225,10 +249,10 @@ struct Fixture {
 impl Fixture {
     /// `compaction_toml` is written under `[chat.compaction]` in antre.toml.
     async fn new(context_window: u32, compaction_toml: &str) -> Self {
-        Self::with_provider(context_window, compaction_toml, false).await
+        Self::with_provider(context_window, compaction_toml, Failing::None).await
     }
 
-    async fn with_provider(context_window: u32, compaction_toml: &str, failing: bool) -> Self {
+    async fn with_provider(context_window: u32, compaction_toml: &str, failing: Failing) -> Self {
         let mut directory = TEST_DIRECTORY.lock().await;
         let temporary = tempfile::tempdir().unwrap();
         let config_dir = temporary.path().join("config");
@@ -257,20 +281,29 @@ impl Fixture {
         let metadata = Arc::new(SqliteSessionMetadata::new(pool));
 
         let mut registry = ProviderRegistry::empty();
-        registry.register(
-            ModelInfo {
-                id: "compaction".into(),
-                provider: "test".into(),
-                display_name: "Compaction test".into(),
-                created_at: None,
-                recommended: false,
-                capabilities: ModelCapabilities::infer("compaction"),
-            },
-            Arc::new(TestProvider {
-                context_window,
-                failing,
-            }),
-        );
+        let session_requests = Arc::default();
+        let summary_requests = Arc::default();
+        for (id, failing, requests) in [
+            ("compaction", failing != Failing::None, &session_requests),
+            ("summary", failing == Failing::All, &summary_requests),
+        ] {
+            registry.register(
+                ModelInfo {
+                    id: id.into(),
+                    provider: "test".into(),
+                    display_name: id.into(),
+                    created_at: None,
+                    recommended: false,
+                    capabilities: ModelCapabilities::infer(id),
+                },
+                Arc::new(TestProvider {
+                    id,
+                    context_window,
+                    failing,
+                    requests: Arc::clone(requests),
+                }),
+            );
+        }
         let runtime = Arc::new(TestRuntime::default());
         let service = Arc::new(
             LiveChatService::new(
@@ -285,6 +318,8 @@ impl Fixture {
         assert!(runtime.chat.set(Arc::downgrade(&service)).is_ok());
         Self {
             directory,
+            session_requests,
+            summary_requests,
             service,
             runtime,
             store,
@@ -443,7 +478,7 @@ async fn chat_context_reports_the_trigger() {
 
 #[tokio::test]
 async fn a_failing_summary_model_still_compacts_and_says_why() {
-    let fixture = Fixture::with_provider(128_000, "mode = \"llm_replace\"", true).await;
+    let fixture = Fixture::with_provider(128_000, "mode = \"llm_replace\"", Failing::All).await;
     fixture.seed_history(3_000, 20_000).await;
     fixture
         .service
@@ -460,4 +495,71 @@ async fn a_failing_summary_model_still_compacts_and_says_why() {
     assert_eq!(done["mode"], "deterministic");
     let reason = done["fallbackReason"].as_str().unwrap();
     assert!(reason.contains("insufficient balance"), "{reason}");
+}
+
+#[tokio::test]
+async fn compact_uses_the_chosen_model_and_instructions() {
+    let fixture = Fixture::new(128_000, "mode = \"llm_replace\"").await;
+    fixture.seed_history(3_000, 20_000).await;
+    fixture
+        .service
+        .compact(json!({
+            "_session_key": SESSION,
+            "model": "test::summary",
+            "instructions": "keep the failing test names",
+        }))
+        .await
+        .unwrap();
+
+    // The chosen model summarizes, not the session's, and gets the instructions.
+    let session = fixture.session_requests.lock().unwrap().clone();
+    let requests = fixture.summary_requests.lock().unwrap();
+    assert!(
+        session.is_empty(),
+        "session: {session:?} summary: {requests:?}"
+    );
+    assert!(
+        requests
+            .iter()
+            .any(|text| text.contains("keep the failing test names")),
+        "{requests:?}"
+    );
+}
+
+#[tokio::test]
+async fn auxiliary_compaction_model_is_the_default() {
+    let fixture = Fixture::new(
+        128_000,
+        "mode = \"llm_replace\"\n[auxiliary]\ncompaction = \"test::summary\"",
+    )
+    .await;
+    fixture.seed_history(3_000, 20_000).await;
+    fixture
+        .service
+        .compact(json!({"_session_key": SESSION}))
+        .await
+        .unwrap();
+    assert!(fixture.session_requests.lock().unwrap().is_empty());
+    assert_eq!(fixture.summary_requests.lock().unwrap().len(), 1);
+}
+
+#[tokio::test]
+async fn a_failing_session_provider_hands_compaction_to_the_next_one() {
+    let fixture = Fixture::with_provider(128_000, "mode = \"llm_replace\"", Failing::Session).await;
+    fixture.seed_history(3_000, 20_000).await;
+    fixture
+        .service
+        .compact(json!({"_session_key": SESSION}))
+        .await
+        .unwrap();
+
+    assert_eq!(fixture.session_requests.lock().unwrap().len(), 1);
+    assert_eq!(fixture.summary_requests.lock().unwrap().len(), 1);
+    let events = fixture.runtime.events.read().await;
+    let done = events
+        .iter()
+        .find(|event| event["state"] == "compact" && event["phase"] == "done")
+        .expect("compaction finished");
+    assert_eq!(done["mode"], "llm_replace");
+    assert!(done.get("fallbackReason").is_none());
 }

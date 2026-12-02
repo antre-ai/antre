@@ -31,6 +31,8 @@ struct ClaudeAgentFrontmatter {
     effort: Option<String>,
     max_turns: Option<u64>,
     skills: Option<NameList>,
+    compaction_model: Option<String>,
+    compaction_instructions: Option<String>,
 }
 
 /// Claude Code accepts `Read, Grep` as well as a YAML list.
@@ -157,6 +159,8 @@ pub fn parse_claude_agent_md(
         system_prompt_suffix: (!body.is_empty()).then(|| body.to_string()),
         max_iterations: fm.max_turns,
         reasoning_effort,
+        compaction_model: fm.compaction_model.as_deref().and_then(resolve_model_alias),
+        compaction_instructions: fm.compaction_instructions,
         skills: crate::schema::PresetSkillPolicy {
             allow: fm.skills.map(NameList::into_vec),
             deny: None,
@@ -292,6 +296,18 @@ mod tests {
 
     fn parse(content: &str) -> (String, AgentPreset) {
         parse_claude_agent_md(content).unwrap().unwrap()
+    }
+
+    #[test]
+    fn compaction_model_and_instructions_parse() {
+        let (_, preset) = parse(
+            "---\nname: a\ndescription: d\ncompactionModel: haiku\ncompactionInstructions: Keep the API decisions\n---\n",
+        );
+        assert_eq!(preset.compaction_model.as_deref(), Some("claude-haiku-5-5"));
+        assert_eq!(
+            preset.compaction_instructions.as_deref(),
+            Some("Keep the API decisions")
+        );
     }
 
     #[test]

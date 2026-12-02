@@ -1,0 +1,109 @@
+// ── Compaction settings card (Memory tab) ─────────────────────
+
+import type { VNode } from "preact";
+import { useEffect, useState } from "preact/hooks";
+import {
+	SaveButton,
+	SelectField,
+	StatusMessage,
+	SubHeading,
+	TextAreaField,
+	TextField,
+	useSaveState,
+} from "../../components/forms";
+import { sendRpc } from "../../helpers";
+import { t } from "../../i18n";
+import { modelStore } from "../../stores/model-store";
+
+interface CompactionSettingsPayload {
+	model: string | null;
+	instructions: string | null;
+	maxContextTokens: number;
+}
+
+export function CompactionSettings(): VNode {
+	const [model, setModel] = useState("");
+	const [instructions, setInstructions] = useState("");
+	const [ceiling, setCeiling] = useState("");
+	const [loaded, setLoaded] = useState(false);
+	const save = useSaveState();
+
+	useEffect(() => {
+		sendRpc<CompactionSettingsPayload>("memory.compaction.get", {}).then((res) => {
+			if (!(res?.ok && res.payload)) return;
+			setModel(res.payload.model || "");
+			setInstructions(res.payload.instructions || "");
+			setCeiling(String(res.payload.maxContextTokens));
+			setLoaded(true);
+		});
+	}, []);
+
+	const options = [
+		{ value: "", label: t("settings:compaction.sessionModel") },
+		...modelStore.models.value
+			.filter((m) => !m.id.includes("@reasoning-"))
+			.map((m) => ({ value: m.id, label: `${m.displayName || m.id} (${m.provider})` })),
+	];
+	if (model && !options.some((option) => option.value === model)) options.push({ value: model, label: model });
+
+	const onSubmit = (e: Event): void => {
+		e.preventDefault();
+		const tokens = Number(ceiling);
+		if (!Number.isInteger(tokens) || tokens < 0) {
+			save.setError(t("settings:compaction.invalidCeiling"));
+			return;
+		}
+		save.setError(null);
+		save.setSaving(true);
+		sendRpc("memory.compaction.update", { model, instructions, maxContextTokens: tokens }).then((res) => {
+			save.setSaving(false);
+			if (res?.ok) save.flashSaved();
+			else save.setError(res?.error?.message || t("settings:compaction.saveFailed"));
+		});
+	};
+
+	return (
+		<form className="flex flex-col gap-3 max-w-[600px]" onSubmit={onSubmit} data-testid="compaction-settings">
+			<SubHeading title={t("settings:compaction.title")} />
+			<p className="text-xs text-[var(--muted)] m-0">{t("settings:compaction.description")}</p>
+			<SelectField
+				id="compactionModel"
+				label={t("settings:compaction.model")}
+				value={model}
+				onChange={setModel}
+				options={options}
+				help={t("settings:compaction.modelHelp")}
+				disabled={!loaded}
+			/>
+			<TextAreaField
+				id="compactionInstructions"
+				label={t("settings:compaction.instructions")}
+				value={instructions}
+				onInput={setInstructions}
+				rows={3}
+				placeholder={t("settings:compaction.instructionsPlaceholder")}
+				help={t("settings:compaction.instructionsHelp")}
+				disabled={!loaded}
+			/>
+			<TextField
+				id="compactionCeiling"
+				label={t("settings:compaction.ceiling")}
+				type="number"
+				value={ceiling}
+				onInput={setCeiling}
+				help={t("settings:compaction.ceilingHelp")}
+				disabled={!loaded}
+			/>
+			<div className="flex items-center gap-2">
+				<SaveButton
+					saving={save.saving}
+					saved={save.saved}
+					type="submit"
+					disabled={!loaded}
+					label={t("settings:compaction.save")}
+				/>
+				<StatusMessage error={save.error} success={save.saved ? t("common:actions.saved") : null} />
+			</div>
+		</form>
+	);
+}

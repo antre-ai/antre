@@ -437,7 +437,17 @@ impl ChatService for LiveChatService {
         // The manager implements MemoryWriter directly (with path validation, size limits,
         // and automatic re-indexing), so no manual sync_path is needed after the turn.
         // Skipped for public contexts: shared-room content never goes to owner memory.
-        let provider_arc = self.compaction_provider(&session_key, &history, None).await;
+        let persona = load_prompt_persona_for_agent(&session_agent_id);
+        let request = crate::compaction_request::CompactionRequest::resolve(
+            &params,
+            &persona.config,
+            &session_agent_id,
+        );
+        let compaction_config = request.apply(&persona.config.chat.compaction);
+        let compaction_config = &compaction_config;
+        let provider_arc = self
+            .compaction_provider(&session_key, &history, request.model.as_deref())
+            .await;
         if tool_policy::allows_private_context(&params)
             && let Some(mm) = self.state.memory_manager()
             && let Some(provider) = provider_arc.clone()
@@ -483,8 +493,6 @@ impl ChatService for LiveChatService {
         // and provide a provider to LLM-backed compaction modes. Agent-scoped
         // config falls back through `load_prompt_persona_for_agent`'s default
         // path, so this is safe even when the session has no custom preset.
-        let persona = load_prompt_persona_for_agent(&session_agent_id);
-        let compaction_config = &persona.config.chat.compaction;
 
         // LLM-backed modes need a resolved provider. Deterministic mode
         // ignores it, so resolution failures are only fatal for the other

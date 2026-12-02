@@ -538,6 +538,7 @@ mod canvas;
 mod channels;
 mod checkpoints;
 mod commands;
+mod compaction_settings;
 #[cfg(feature = "connectors")]
 mod connectors;
 mod core;
@@ -580,6 +581,7 @@ pub(super) fn register(reg: &mut MethodRegistry) {
     system::register(reg);
     admin::register(reg);
     feedback::register(reg);
+    compaction_settings::register(reg);
     instrumentation::register(reg);
     learning::register(reg);
     mcp_features::register(reg);

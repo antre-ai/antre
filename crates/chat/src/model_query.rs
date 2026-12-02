@@ -94,6 +94,52 @@ pub fn resolve(models: &[Value], query: &str) -> ModelMatch {
     }
 }
 
+/// `/compact [model] [instructions…]` split into its parts.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct CompactArgs {
+    /// Id of the model the first word names.
+    pub model: Option<String>,
+    pub instructions: Option<String>,
+}
+
+/// Whether `word` names a model on its own: an exact id or name, an alias,
+/// or a whole segment of an id (`opus`, `glm`), so an ordinary first word of
+/// the instructions is never taken for a model.
+fn names_a_model(models: &[Value], word: &str) -> bool {
+    let word = word.to_lowercase();
+    let is_alias = ALIASES.iter().any(|(alias, _)| *alias == word);
+    is_alias
+        || models.iter().any(|model| {
+            is_exact(model, &word)
+                || text(model, "id")
+                    .split([':', '-', '/', '.', '_', '@'])
+                    .any(|segment| segment == word)
+        })
+}
+
+/// Splits `/compact` arguments: the first word is a model when it names one,
+/// and the rest (or everything) is free-text instructions for the summary.
+#[must_use]
+pub fn split_compact_args(models: &[Value], args: &str) -> CompactArgs {
+    let args = args.trim();
+    let (first, rest) = args
+        .split_once(char::is_whitespace)
+        .map_or((args, ""), |(first, rest)| (first, rest.trim()));
+    let model = (!first.is_empty() && names_a_model(models, first))
+        .then(|| resolve(models, first).model)
+        .flatten()
+        .and_then(|model| model.get("id").and_then(Value::as_str).map(str::to_string));
+    let instructions = if model.is_some() {
+        rest
+    } else {
+        args
+    };
+    CompactArgs {
+        model,
+        instructions: (!instructions.is_empty()).then(|| instructions.to_string()),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use {super::*, serde_json::json};
@@ -164,5 +210,43 @@ mod tests {
     fn unknown_or_empty_queries_match_nothing() {
         assert_eq!(resolve(&models(), "llama"), ModelMatch::default());
         assert_eq!(resolve(&models(), "   "), ModelMatch::default());
+    }
+
+    #[test]
+    fn compact_args_take_a_model_only_when_the_first_word_names_one() {
+        let models = vec![
+            json!({"id": "anthropic::claude-haiku-5-5", "displayName": "Claude Haiku 5.5", "provider": "anthropic"}),
+            json!({"id": "zai::glm-5-flash", "displayName": "GLM 5 Flash", "provider": "zai"}),
+            json!({"id": "openai::gpt-5", "displayName": "GPT-5", "provider": "openai"}),
+        ];
+        let split = |args: &str| split_compact_args(&models, args);
+
+        assert_eq!(split(""), CompactArgs::default());
+        assert_eq!(split("haiku"), CompactArgs {
+            model: Some("anthropic::claude-haiku-5-5".into()),
+            instructions: None,
+        });
+        assert_eq!(split("glm keep the API decisions"), CompactArgs {
+            model: Some("zai::glm-5-flash".into()),
+            instructions: Some("keep the API decisions".into()),
+        });
+        assert_eq!(
+            split("openai::gpt-5 keep tests").model.as_deref(),
+            Some("openai::gpt-5")
+        );
+        assert_eq!(
+            split("fast  keep it short").model.as_deref(),
+            Some("anthropic::claude-haiku-5-5")
+        );
+        // Ordinary words, even ones a model id contains, stay instructions.
+        assert_eq!(
+            split("keep the API decisions and the failing test names"),
+            CompactArgs {
+                model: None,
+                instructions: Some("keep the API decisions and the failing test names".into()),
+            }
+        );
+        assert_eq!(split("a short summary").model, None);
+        assert_eq!(split("flashy summary").model, None);
     }
 }

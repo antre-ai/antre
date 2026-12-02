@@ -191,6 +191,7 @@ const READ_METHODS: &[&str] = &[
     "graphql.config.get",
     "memory.status",
     "memory.config.get",
+    "memory.compaction.get",
     "memory.search",
     "memory.qmd.status",
     "hooks.list",
@@ -401,6 +402,7 @@ const WRITE_METHODS: &[&str] = &[
     #[cfg(feature = "graphql")]
     "graphql.config.set",
     "memory.config.update",
+    "memory.compaction.update",
     "hooks.enable",
     "hooks.disable",
     "hooks.save",

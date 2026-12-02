@@ -48,4 +48,46 @@ test.describe("Auto-compaction", () => {
 		await expect(page.getByText("Auto-compact failed: provider down", { exact: true })).toBeVisible();
 		expect(pageErrors).toEqual([]);
 	});
+
+	test("/compact sends its model and instructions to the server", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await page.evaluate(() => {
+			const ws = window.__antre_modules.state.ws;
+			const originalSend = ws.send.bind(ws);
+			window.__compactRequests = [];
+			ws.send = (raw) => {
+				const parsed = JSON.parse(raw);
+				if (parsed?.method === "chat.compact") window.__compactRequests.push(parsed.params);
+				originalSend(raw);
+			};
+		});
+		await runSlash(page, "/compact keep the failing test names");
+		await expect
+			.poll(() => page.evaluate(() => window.__compactRequests))
+			.toEqual([{ args: "keep the failing test names" }]);
+		expect(pageErrors).toEqual([]);
+	});
+});
+
+test.describe("Settings > Memory > Compaction", () => {
+	test("saves the compaction model, instructions and ceiling", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await navigateAndWait(page, "/settings/memory");
+		const card = page.getByTestId("compaction-settings");
+		await expect(card.getByRole("heading", { name: "Compaction", exact: true })).toBeVisible();
+		const instructions = card.getByLabel("Default instructions");
+		await expect(instructions).toBeEnabled();
+
+		await instructions.fill("Keep decisions and file paths");
+		await card.getByLabel("Compact at most at (tokens)").fill("300000");
+		await card.getByRole("button", { name: "Save compaction settings" }).click();
+		await expect(card.getByText("Saved", { exact: true })).toBeVisible();
+
+		const saved = await expectRpcOk(page, "memory.compaction.get", {});
+		expect(saved.payload.instructions).toBe("Keep decisions and file paths");
+		expect(saved.payload.maxContextTokens).toBe(300_000);
+
+		await expectRpcOk(page, "memory.compaction.update", { instructions: "", maxContextTokens: 400_000 });
+		expect(pageErrors).toEqual([]);
+	});
 });

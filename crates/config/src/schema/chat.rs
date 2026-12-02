@@ -256,6 +256,14 @@ pub struct CompactionConfig {
     #[serde(default = "default_compaction_max_context_tokens")]
     pub max_context_tokens: u64,
 
+    /// What summaries must keep ("the API decisions and failing test
+    /// names"), given to the summary model. A run's `/compact` text and an
+    /// agent's `compaction_instructions` take precedence. With
+    /// instructions, `deterministic` and `recency_preserving` sessions are
+    /// summarized by a model (`structured`) for that run.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub instructions: Option<String>,
+
     /// Number of head messages preserved verbatim by recency-preserving and
     /// structured modes (system prompt + first exchange). Default: `3`.
     #[serde(default = "default_compaction_protect_head")]
@@ -280,15 +288,9 @@ pub struct CompactionConfig {
     #[serde(default = "default_compaction_tool_prune_chars")]
     pub tool_prune_char_threshold: u32,
 
-    /// Provider-qualified model identifier reserved for the auxiliary-
-    /// model subsystem (e.g. `"openrouter/google/gemini-3.8-flash"`).
-    ///
-    /// **Not wired yet** — tracked by beads issue `antre-8me`. Until
-    /// that lands, `structured` and `llm_replace` always use the
-    /// session's primary provider regardless of this value. If you set
-    /// it today the strategy emits a one-shot WARN naming the field
-    /// and the tracking issue so you're not billed for the wrong
-    /// model without warning.
+    /// Model that summarizes sessions in the LLM modes, used when
+    /// `[auxiliary] compaction` is unset. An agent's `compaction_model` and a
+    /// `/compact <model>` run take precedence; the failover chain follows.
     #[serde(default)]
     pub summary_model: Option<String>,
 
@@ -366,6 +368,7 @@ impl Default for CompactionConfig {
             mode: CompactionMode::default(),
             threshold_percent: default_compaction_threshold(),
             max_context_tokens: default_compaction_max_context_tokens(),
+            instructions: None,
             protect_head: default_compaction_protect_head(),
             protect_tail_min: default_compaction_protect_tail_min(),
             tail_budget_ratio: default_compaction_tail_ratio(),

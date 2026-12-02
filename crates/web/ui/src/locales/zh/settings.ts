@@ -372,6 +372,21 @@ export default {
 	},
 
 	// ── Memory section ───────────────────────────────────────
+	compaction: {
+		title: "压缩",
+		description: "长对话达到上限时如何总结，或使用 /compact [模型] [说明]。",
+		model: "压缩模型",
+		modelHelp: "便宜快速的模型即可。智能体可设置自己的（compaction_model）；之后使用故障转移提供方。",
+		sessionModel: "会话模型",
+		instructions: "默认说明",
+		instructionsPlaceholder: "保留决策、文件路径和失败的测试名称",
+		instructionsHelp: "每次总结必须保留的内容。智能体和 /compact 可以提供自己的说明。",
+		ceiling: "最迟在此 token 数压缩",
+		ceilingHelp: "在窗口更大的模型上，也会在此大小时压缩。0 = 仅按窗口。",
+		invalidCeiling: "请输入大于等于 0 的整数 token 数。",
+		save: "保存压缩设置",
+		saveFailed: "无法保存压缩设置",
+	},
 	memory: {
 		title: "记忆",
 		description: "配置代理如何存储和检索长期记忆。记忆使代理能够跨会话回忆过往对话、笔记和上下文。",

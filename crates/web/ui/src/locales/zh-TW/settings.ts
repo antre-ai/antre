@@ -374,6 +374,21 @@ export default {
 	},
 
 	// ── Memory section ───────────────────────────────────────
+	compaction: {
+		title: "壓縮",
+		description: "長對話達到上限時如何摘要，或使用 /compact [模型] [說明]。",
+		model: "壓縮模型",
+		modelHelp: "便宜快速的模型即可。代理可設定自己的（compaction_model）；之後使用備援供應商。",
+		sessionModel: "工作階段模型",
+		instructions: "預設說明",
+		instructionsPlaceholder: "保留決策、檔案路徑和失敗的測試名稱",
+		instructionsHelp: "每次摘要必須保留的內容。代理和 /compact 可以提供自己的說明。",
+		ceiling: "最遲在此 token 數壓縮",
+		ceilingHelp: "在視窗更大的模型上，也會在此大小時壓縮。0 = 僅依視窗。",
+		invalidCeiling: "請輸入大於等於 0 的整數 token 數。",
+		save: "儲存壓縮設定",
+		saveFailed: "無法儲存壓縮設定",
+	},
 	memory: {
 		title: "記憶",
 		description: "設定 AI 助理儲存與檢索長期記憶的方式。記憶功能讓 AI 助理能跨工作階段回想過去的對話、筆記與脈絡。",

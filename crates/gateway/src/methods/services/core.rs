@@ -544,6 +544,9 @@ pub(super) fn register(reg: &mut MethodRegistry) {
             Box::pin(async move {
                 let mut params = ctx.params.clone();
                 params["_conn_id"] = serde_json::json!(ctx.client_conn_id);
+                if let Some(args) = ctx.params.get("args").and_then(|v| v.as_str()) {
+                    crate::compact_args::apply(&ctx.state, &mut params, args).await;
+                }
                 ctx.state
                     .chat()
                     .compact(params)

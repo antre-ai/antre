@@ -395,6 +395,23 @@ export default {
 	},
 
 	// ── Memory section ───────────────────────────────────────
+	compaction: {
+		title: "Compactage",
+		description:
+			"Comment les longues conversations sont résumées à leur limite, ou avec /compact [modèle] [instructions].",
+		model: "Modèle de compactage",
+		modelHelp:
+			"Un modèle rapide et peu cher suffit. Les agents peuvent définir le leur (compaction_model) ; les fournisseurs de secours suivent.",
+		sessionModel: "Modèle de la session",
+		instructions: "Instructions par défaut",
+		instructionsPlaceholder: "Garder les décisions, les chemins de fichiers et les tests en échec",
+		instructionsHelp: "Ce que chaque résumé doit garder. Les agents et /compact peuvent donner les leurs.",
+		ceiling: "Compacter au plus tard à (tokens)",
+		ceilingHelp: "Le compactage se déclenche aussi à cette taille sur les modèles à grande fenêtre. 0 = fenêtre seule.",
+		invalidCeiling: "Entrez un nombre entier de tokens, 0 ou plus.",
+		save: "Enregistrer le compactage",
+		saveFailed: "Impossible d'enregistrer les réglages de compactage",
+	},
 	memory: {
 		title: "Mémoire",
 		description:

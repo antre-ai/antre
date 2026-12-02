@@ -9,6 +9,7 @@ mod channel_push;
 mod channel_reply_delivery;
 mod channels;
 mod compaction;
+mod compaction_request;
 mod compaction_run;
 mod context_breakdown;
 mod media_images;

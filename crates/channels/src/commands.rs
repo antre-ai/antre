@@ -133,7 +133,12 @@ pub fn all_commands() -> &'static [CommandDef] {
         CommandDef {
             name: "compact",
             description: "Compact session (summarize)",
-            arg: None,
+            arg: Some(CommandArg {
+                name: "instructions",
+                description: "Optional model, then what the summary must keep",
+                choices: &[],
+                required: false,
+            }),
         },
         CommandDef {
             name: "title",

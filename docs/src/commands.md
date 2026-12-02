@@ -12,7 +12,7 @@ Type `/` in the chat input to see the autocomplete popup.
 |---------|-------------|
 | `/new` | Start a new session |
 | `/clear` | Clear session history |
-| `/compact` | Summarize conversation to save tokens |
+| `/compact [model] [instructions]` | Summarize the conversation, optionally with a given model and what to keep (`/compact haiku keep the API decisions`). See [Compaction](compaction.md#choosing-the-compaction-model-and-instructions) |
 | `/title` | Generate a title from session history |
 | `/context` | Show what fills the context window, plus session context and project info — **operator DMs only on channels** |
 | `/sessions` | List and switch sessions (channels only) — **operator DMs only** |

@@ -168,8 +168,9 @@ protect_head = 3                    # Head messages kept verbatim (recency/struc
 protect_tail_min = 20               # Minimum tail messages kept verbatim (recency/structured).
 tail_budget_ratio = 0.20            # Tail size as fraction of threshold_percent × context_window.
 tool_prune_char_threshold = 200     # Middle tool results longer than this get placeholder-replaced.
-summary_model = "openrouter/google/gemini-3.8-flash"   # RESERVED — see note below.
+summary_model = "zai::glm-5-flash"  # Summary model when [auxiliary] compaction is unset.
 max_summary_tokens = 4096           # RESERVED — see note below.
+instructions = "Keep decisions, file paths and failing test names"   # What summaries must keep.
 show_settings_hint = true           # Show "Change chat.compaction.mode in antre.toml…" footer.
 ```
 
@@ -254,6 +255,33 @@ silent memory turn so room content never reaches owner memory. `/context`
 shows the trigger as "Auto-compact at", and the chat shows "Compacting
 conversation…" while it runs.
 
+### Choosing the compaction model and instructions
+
+`structured` and `llm_replace` summarize with, in order of precedence:
+
+1. the model named in `/compact <model> …` for that run;
+2. the agent's `compaction_model` (agent preset or the `compaction_model`
+   / `compactionModel` frontmatter field of an agent file);
+3. `[auxiliary] compaction`, set in **Settings → Memory → Compaction**, or
+   `chat.compaction.summary_model`;
+4. the session's model.
+
+A cheap, fast model is enough (Haiku, GLM Flash, GPT mini). The failover
+chain follows the chosen model.
+
+Instructions tell the summary what to keep: `/compact keep the API
+decisions and the failing test names`. They come from the `/compact` text,
+then the agent's `compaction_instructions`, then
+`chat.compaction.instructions` (also in Settings). With instructions, a
+`deterministic` or `recency_preserving` session is summarized by a model
+(`structured`) for that run, since only a model can follow them.
+
+`/compact [model] [instructions…]` takes the first word as a model only
+when it names one on its own: an exact id or name, the `fast` alias, or a
+whole part of a model id (`haiku`, `glm`, `openai::gpt-5`). Anything else,
+including ordinary words, is instructions. The web UI and channels parse it
+the same way.
+
 ### When the summary model fails
 
 `structured` and `llm_replace` call a model. That call, and the silent
@@ -285,24 +313,9 @@ tail-budget math inside recency-preserving and structured modes.
 
 ### Picking a summary model
 
-> ⚠️ **`summary_model` / `max_summary_tokens` are reserved for a
-> follow-up** — beads issue **antre-8me**. They're present in the
-> config schema so you can start setting them today, but the
-> `structured` and `llm_replace` strategies currently **ignore** them
-> and always use the session's primary provider. Setting either field
-> to a non-default value triggers a one-shot runtime WARN that names
-> the fields and the tracking issue so you're not billed for the wrong
-> model without warning.
-
-When the auxiliary-model subsystem lands, `summary_model` will take
-a provider-qualified model identifier understood by the provider
-registry (e.g. `"openrouter/google/gemini-3.8-flash"`,
-`"anthropic/claude-3-5-haiku-20241022"`). Leave it unset to reuse the
-session's primary model.
-
-Small fast models are usually the right choice for compaction: they're
-cheap, respond in seconds, and are good at instruction-following on a
-structured template. Reserve the frontier model for the actual coding work.
+See [Choosing the compaction model and instructions](#choosing-the-compaction-model-and-instructions).
+`max_summary_tokens` is still reserved (beads **antre-8me**): setting it
+logs a one-shot warning and the provider's default output limit applies.
 
 ## Migration notes
 
@@ -324,7 +337,7 @@ just like the pre-PR behaviour did.
 - **antre-g37** — config scaffolding, docs, `llm_replace` mode ✓
 - **antre-h0c** — `recency_preserving` mode ✓
 - **antre-aff** — `structured` mode ✓
-- **antre-8me** — auxiliary-model subsystem for cheap summary models *(follow-up, lets users route compaction to a cheap auxiliary model instead of the session's primary model)*
+- **antre-8me** — `max_summary_tokens` for summary calls *(follow-up; the summary model itself is configurable)*
 
 ## Further reading
 

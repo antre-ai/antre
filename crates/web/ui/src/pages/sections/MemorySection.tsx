@@ -9,6 +9,7 @@ import { t } from "../../i18n";
 import { targetChecked, targetValue } from "../../typed-events";
 import type { RpcResponse } from "./_shared";
 import { rerender } from "./_shared";
+import { CompactionSettings } from "./CompactionSettings";
 
 interface MemoryStatus {
 	total_files?: number;
@@ -788,6 +789,7 @@ export function MemorySection(): VNode {
 					<StatusMessage error={save.error} success={save.saved ? t("common:actions.saved") : null} />
 				</div>
 			</form>
+			<CompactionSettings />
 		</div>
 	);
 }

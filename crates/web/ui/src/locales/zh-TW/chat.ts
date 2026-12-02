@@ -705,7 +705,7 @@ export default {
 		desc: {
 			btw: "快速插問（不使用工具，不儲存）",
 			clear: "清除對話記錄",
-			compact: "摘要對話以節省 token",
+			compact: "摘要對話（/compact haiku 保留 API 決策）",
 			context: "顯示上下文視窗的佔用情況及工作階段資訊",
 			cost: "顯示本工作階段的 token 和費用",
 			effort: "顯示或設定推理強度",

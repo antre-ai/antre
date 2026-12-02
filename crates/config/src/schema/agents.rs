@@ -591,6 +591,14 @@ pub struct AgentPreset {
     ///
     /// Applied for spawned sub-agents and for direct chat / channel turns.
     pub system_prompt_suffix: Option<String>,
+    /// Model that summarizes this agent's sessions when they compact, before
+    /// `[auxiliary] compaction` and the session model.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub compaction_model: Option<String>,
+    /// What this agent's compaction summaries must keep, before
+    /// `chat.compaction.instructions`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub compaction_instructions: Option<String>,
     /// Maximum iterations for agent loop.
     pub max_iterations: Option<u64>,
     /// Timeout in seconds for the sub-agent.

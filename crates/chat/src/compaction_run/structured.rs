@@ -115,7 +115,7 @@ fn iterative_instructions(previous_summary: &str) -> String {
 /// so we can detect when the user has explicitly set something different.
 const DEFAULT_MAX_SUMMARY_TOKENS: u32 = 4_096;
 
-/// State shared across runs so the "summary_model is not wired yet"
+/// State shared across runs so the "max_summary_tokens is not wired yet"
 /// warning is emitted at most once per configuration, not on every
 /// compaction. Without this guard a long session that compacts ten
 /// times would spam the log ten times with the same notice.
@@ -124,26 +124,10 @@ static WARNED_UNUSED_AUXILIARY_CONFIG: std::sync::OnceLock<
     std::sync::Mutex<Option<(Option<String>, u32)>>,
 > = std::sync::OnceLock::new();
 
-/// Emit a one-shot runtime WARN when the user has set `summary_model`
-/// or a non-default `max_summary_tokens` but the `structured` strategy
-/// doesn't wire them yet.
-///
-/// The auxiliary-model subsystem is tracked by beads issue `antre-8me`.
-/// Until that ships, `structured` always uses the session's primary
-/// provider regardless of these fields. Users who configured a cheap
-/// auxiliary model (e.g. "openrouter/google/gemini-3.8-flash") would
-/// otherwise silently fall through to the frontier model they use for
-/// coding, with a nasty billing surprise. The warning names the exact
-/// fields and the tracking issue so operators can either disable the
-/// config or wait for the feature to land.
-///
-/// The one-shot guard is keyed on the (model, max_tokens) tuple so
-/// mid-session config reloads that change the values re-emit the
-/// warning.
+/// Emit a one-shot runtime WARN when `max_summary_tokens` is set: the
+/// summary stream does not pass it to the provider yet (beads `antre-8me`).
 fn warn_if_unused_auxiliary_model_config(config: &CompactionConfig) {
-    let model_set = config.summary_model.is_some();
-    let tokens_overridden = config.max_summary_tokens != DEFAULT_MAX_SUMMARY_TOKENS;
-    if !(model_set || tokens_overridden) {
+    if config.max_summary_tokens == DEFAULT_MAX_SUMMARY_TOKENS {
         return;
     }
 
@@ -160,11 +144,9 @@ fn warn_if_unused_auxiliary_model_config(config: &CompactionConfig) {
     drop(guard);
 
     tracing::warn!(
-        summary_model = ?config.summary_model,
         max_summary_tokens = config.max_summary_tokens,
-        "chat.compact: chat.compaction.summary_model / max_summary_tokens are not wired \
-         into the structured strategy yet — the session's primary provider will be used. \
-         Use `[auxiliary] compaction = \"model-id\"` for auxiliary model routing once wired"
+        "chat.compact: chat.compaction.max_summary_tokens is not wired into the structured \
+         strategy yet; the provider's default output limit applies"
     );
 }
 
@@ -211,11 +193,6 @@ pub(super) async fn run(
     provider: &dyn LlmProvider,
     max_tool_result_bytes: usize,
 ) -> Result<CompactionOutcome, CompactionRunError> {
-    // Warn once if the user configured `summary_model` or a non-default
-    // `max_summary_tokens`: those fields are reserved for the auxiliary
-    // model subsystem tracked by beads issue antre-8me and will not
-    // affect this run. The warning points at the tracking issue so users
-    // aren't misled by the field appearing in the config template.
     warn_if_unused_auxiliary_model_config(config);
 
     let bounds = compute_boundaries(history, config, context_window);
@@ -260,10 +237,14 @@ pub(super) async fn run(
         middle,
         max_tool_result_bytes,
     ));
-    summary_messages.push(match previous_summary {
-        Some(prev) => ChatMessage::user(iterative_instructions(prev)),
-        None => ChatMessage::user(first_compaction_instructions()),
-    });
+    let directive = match previous_summary {
+        Some(prev) => iterative_instructions(prev),
+        None => first_compaction_instructions(),
+    };
+    summary_messages.push(ChatMessage::user(format!(
+        "{directive}{}",
+        crate::compaction_request::instructions_directive(config.instructions.as_deref())
+    )));
 
     // Stream the summary, capturing both the text body and the final
     // Usage report from the provider so we can surface token counts in
@@ -297,14 +278,6 @@ pub(super) async fn run(
             | StreamEvent::ReasoningDelta(_) => {},
         }
     }
-
-    // `config.max_summary_tokens` / `config.summary_model` aren't wired
-    // into the provider stream yet — tracked by beads issue antre-8me.
-    // The warn-on-configured check runs at the top of this function so
-    // users don't silently get default behaviour when they expected a
-    // cheaper auxiliary model.
-    let _ = config.max_summary_tokens;
-    let _ = config.summary_model.as_deref();
 
     if let Some(err) = stream_error {
         tracing::warn!(

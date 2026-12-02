@@ -48,6 +48,8 @@ struct AgentFrontmatter {
     sandbox_mode: Option<String>,
     skills_allow: Option<String>,
     skills_deny: Option<String>,
+    compaction_model: Option<String>,
+    compaction_instructions: Option<String>,
 }
 
 #[derive(Debug, Default, serde::Serialize)]
@@ -85,6 +87,10 @@ struct AgentFrontmatterOut {
     skills_allow: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     skills_deny: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    compaction_model: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    compaction_instructions: Option<String>,
 }
 
 /// Parse a markdown agent definition file into a preset name and config.
@@ -167,6 +173,8 @@ pub fn parse_agent_md_with_format(
             allow: fm.skills_allow.map(csv_list),
             deny: fm.skills_deny.map(csv_list),
         },
+        compaction_model: fm.compaction_model,
+        compaction_instructions: fm.compaction_instructions,
         ..Default::default()
     };
 
@@ -209,6 +217,8 @@ pub fn render_agent_md(name: &str, preset: &AgentPreset) -> anyhow::Result<Strin
             .deny
             .as_ref()
             .and_then(|values| non_empty_join(values)),
+        compaction_model: preset.compaction_model.clone(),
+        compaction_instructions: preset.compaction_instructions.clone(),
     };
     let frontmatter = toml::to_string(&fm)?;
     let body = preset.system_prompt_suffix.as_deref().unwrap_or_default();
@@ -477,6 +487,23 @@ Search thoroughly.
         assert!(!preset.delegate_only);
         assert_eq!(preset.max_iterations, Some(20));
         assert_eq!(preset.timeout_secs, Some(60));
+    }
+
+    #[test]
+    fn compaction_fields_parse_and_render() {
+        let content = "---\nname: scout\ncompaction_model: haiku\ncompaction_instructions: Keep file paths\n---\nBody";
+        let (name, preset) = parse_agent_md(content).unwrap();
+        assert_eq!(preset.compaction_model.as_deref(), Some("haiku"));
+        assert_eq!(
+            preset.compaction_instructions.as_deref(),
+            Some("Keep file paths")
+        );
+        let rendered = render_agent_md(&name, &preset).unwrap();
+        assert!(
+            rendered.contains("compaction_model = \"haiku\""),
+            "{rendered}"
+        );
+        assert!(rendered.contains("compaction_instructions = \"Keep file paths\""));
     }
 
     #[test]

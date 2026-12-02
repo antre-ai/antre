@@ -44,7 +44,7 @@ test.describe("Settings > Memory page", () => {
 	test("save button is visible", async ({ page }) => {
 		await navigateAndWait(page, "/settings/memory");
 
-		await expect(page.getByRole("button", { name: "Save", exact: false })).toBeVisible();
+		await expect(page.getByRole("button", { name: "Save", exact: true })).toBeVisible();
 	});
 
 	test("unchanged built-in backend can be saved", async ({ page }) => {

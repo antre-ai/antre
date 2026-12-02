@@ -711,7 +711,7 @@ export default {
 		desc: {
 			btw: "Question annexe rapide (sans outils, non enregistrée)",
 			clear: "Effacer l’historique de la conversation",
-			compact: "Résumer la conversation pour économiser des tokens",
+			compact: "Résumer la conversation (/compact haiku garder les décisions d'API)",
 			context: "Afficher ce qui remplit la fenêtre de contexte et les infos de session",
 			cost: "Afficher les tokens et le coût de cette session",
 			effort: "Afficher ou régler l’effort de raisonnement",

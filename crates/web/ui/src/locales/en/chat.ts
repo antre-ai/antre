@@ -708,7 +708,7 @@ export default {
 		desc: {
 			btw: "Quick side question (no tools, not persisted)",
 			clear: "Clear conversation history",
-			compact: "Summarize conversation to save tokens",
+			compact: "Summarize the conversation (/compact haiku keep the API decisions)",
 			context: "Show what fills the context window, and session info",
 			cost: "Show this session's tokens and cost",
 			effort: "Show or set the reasoning effort",

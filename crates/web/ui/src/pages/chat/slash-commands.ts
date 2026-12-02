@@ -109,6 +109,7 @@ export const slashCommands: SlashCommand[] = [
 		get description() {
 			return t("chat:slash.desc.compact");
 		},
+		args: "[model] [instructions]",
 	},
 	{
 		name: "context",
@@ -619,9 +620,9 @@ const slashHandlers: Record<SlashCommandName, SlashHandler> = {
 
 	usage: () => runUsageCommand(),
 
-	compact: () => {
+	compact: (args) => {
 		chatAddMsg("system", t("chat:slash.compacting"));
-		sendRpc("chat.compact", {}).then((res) => {
+		sendRpc("chat.compact", { args }).then((res) => {
 			if (res.ok) switchSession(S.activeSessionKey);
 			else chatAddMsg("error", res.error?.message || t("chat:slash.compactFailed"));
 		});

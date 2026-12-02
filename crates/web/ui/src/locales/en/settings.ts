@@ -393,6 +393,22 @@ export default {
 	},
 
 	// ── Memory section ───────────────────────────────────────
+	compaction: {
+		title: "Compaction",
+		description:
+			"How long conversations are summarized when they reach their limit, or with /compact [model] [instructions].",
+		model: "Compaction model",
+		modelHelp: "A cheap, fast model is enough. Agents can set their own (compaction_model); failover providers follow.",
+		sessionModel: "Session model",
+		instructions: "Default instructions",
+		instructionsPlaceholder: "Keep decisions, file paths and failing test names",
+		instructionsHelp: "What every summary must keep. Agents and /compact can give their own.",
+		ceiling: "Compact at most at (tokens)",
+		ceilingHelp: "Compaction also fires at this size on models with a larger window. 0 = window only.",
+		invalidCeiling: "Enter a whole number of tokens, 0 or more.",
+		save: "Save compaction settings",
+		saveFailed: "Could not save the compaction settings",
+	},
 	memory: {
 		title: "Memory",
 		description:
