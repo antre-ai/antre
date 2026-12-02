@@ -280,10 +280,10 @@ test.describe("Settings channels", () => {
 		await modal.locator('input[data-field="credential"]').fill("correct horse battery staple");
 		await modal.locator('select[data-field="autoJoin"]').selectOption("allowlist");
 		const matrixDmAllowlistInput = modal
-			.getByText("DM Allowlist (Matrix user IDs)", { exact: true })
+			.getByText("DM allowlist (Matrix user IDs)", { exact: true })
 			.locator("xpath=following-sibling::div[1]//input");
 		const matrixRoomAllowlistInput = modal
-			.getByText("Room Allowlist (room IDs or aliases)", { exact: true })
+			.getByText("Room allowlist (room IDs or aliases)", { exact: true })
 			.locator("xpath=following-sibling::div[1]//input");
 		await matrixDmAllowlistInput.fill("@alice:example.com");
 		await matrixDmAllowlistInput.press("Enter");

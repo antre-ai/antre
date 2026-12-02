@@ -221,11 +221,11 @@ test.describe("Agents settings page", () => {
 
 		await expect(page).toHaveURL(/\/settings\/agents$/);
 		await expect(page.getByRole("heading", { name: "Agents", exact: true })).toBeVisible();
-		await expect(page.getByRole("tab", { name: /Chat Agents/ })).toBeVisible();
-		await expect(page.getByRole("tab", { name: /Sub-Agents/ })).toBeVisible();
+		await expect(page.getByRole("tab", { name: /Chat agents/ })).toBeVisible();
+		await expect(page.getByRole("tab", { name: /Sub-agents/ })).toBeVisible();
 		await expect(page.getByRole("tab", { name: /Modes/ })).toBeVisible();
 
-		const chatPanel = page.getByLabel("Chat Agents panel");
+		const chatPanel = page.getByLabel("Chat agents panel");
 		await expect(chatPanel.getByText("Persistent identities with their own memory", { exact: false })).toBeVisible();
 
 		await page.getByRole("tab", { name: /Modes/ }).click();
@@ -258,14 +258,14 @@ test.describe("Agents settings page", () => {
 		const pageErrors = watchPageErrors(page);
 		await navigateAndWait(page, "/settings/agents");
 
-		const newBtn = page.getByRole("button", { name: "New Agent", exact: true });
+		const newBtn = page.getByRole("button", { name: "New agent", exact: true });
 		await expect(newBtn).toBeVisible();
 		await newBtn.click();
 
 		// Form should be visible with ID, Name, and Create/Cancel buttons
-		await expect(page.getByText("Create Agent", { exact: true })).toBeVisible();
+		await expect(page.getByText("Create agent", { exact: true })).toBeVisible();
 		await expect(page.getByPlaceholder("e.g. writer, coder, researcher")).toBeVisible();
-		await expect(page.getByPlaceholder("Creative Writer")).toBeVisible();
+		await expect(page.getByPlaceholder("Creative writer")).toBeVisible();
 		await expect(page.getByRole("button", { name: "Create", exact: true })).toBeVisible();
 		await expect(page.getByRole("button", { name: "Cancel", exact: true })).toBeVisible();
 
@@ -280,20 +280,20 @@ test.describe("Agents settings page", () => {
 		await navigateAndWait(page, "/settings/agents");
 		await waitForWsConnected(page);
 
-		await page.getByRole("tab", { name: /Sub-Agents/ }).click();
-		await expect(page.getByRole("heading", { name: "Sub-Agent Presets", exact: true })).toBeVisible({
+		await page.getByRole("tab", { name: /Sub-agents/ }).click();
+		await expect(page.getByRole("heading", { name: "Sub-agent presets", exact: true })).toBeVisible({
 			timeout: 10_000,
 		});
-		await expect(page.getByText("usable by spawn_agent", { exact: false })).toBeVisible();
+		await expect(page.getByText("spawn_agent can use these roles", { exact: false })).toBeVisible();
 		const presetCard = page
 			.locator(".backend-card")
 			.filter({ hasText: "Coder" })
 			.filter({ hasText: "Built-in" })
 			.first();
 		await expect(presetCard).toBeVisible({ timeout: 10_000 });
-		await presetCard.getByRole("button", { name: "Add to Chat", exact: true }).click();
+		await presetCard.getByRole("button", { name: "Add to chat", exact: true }).click();
 		await expect(presetCard).toHaveCount(0, { timeout: 10_000 });
-		await page.getByRole("tab", { name: /Chat Agents/ }).click();
+		await page.getByRole("tab", { name: /Chat agents/ }).click();
 
 		const agentCard = page
 			.locator(".backend-card")
@@ -320,13 +320,13 @@ test.describe("Agents settings page", () => {
 		await waitForWsConnected(page);
 		await sendRpcFromPage(page, "agents.preset.delete", { id: "e2e-sub-agent" });
 
-		await page.getByRole("tab", { name: /Sub-Agents/ }).click();
-		await page.getByRole("button", { name: "New Sub-Agent", exact: true }).click();
-		await expect(page.getByText("Create Sub-Agent", { exact: true })).toBeVisible();
+		await page.getByRole("tab", { name: /Sub-agents/ }).click();
+		await page.getByRole("button", { name: "New sub-agent", exact: true }).click();
+		await expect(page.getByText("Create sub-agent", { exact: true })).toBeVisible();
 		await page.getByPlaceholder("e.g. researcher, reviewer, qa-helper").fill("e2e-sub-agent");
-		await page.getByPlaceholder("Research Specialist").fill("E2E Sub Agent");
+		await page.getByPlaceholder("Research specialist").fill("E2E Sub Agent");
 		await page
-			.getByPlaceholder("Give this sub-agent a focused role and constraints...")
+			.getByPlaceholder("Give this sub-agent a focused role and constraints…")
 			.fill("Answer with concise evidence.");
 		await page.getByPlaceholder("Reviews diffs for bugs and missing tests").fill("Checks evidence for claims");
 		await page.getByPlaceholder("Read, Glob, Grep, web_search").fill("Read, Grep");
@@ -339,7 +339,7 @@ test.describe("Agents settings page", () => {
 
 		await presetCard.getByRole("button", { name: "Edit", exact: true }).click();
 		await expect(page.getByText("Edit E2E Sub Agent", { exact: true })).toBeVisible();
-		await page.getByPlaceholder("Research Specialist").fill("E2E Edited Sub Agent");
+		await page.getByPlaceholder("Research specialist").fill("E2E Edited Sub Agent");
 		await page.getByRole("button", { name: "Save", exact: true }).click();
 		const editedCard = page.locator(".backend-card").filter({ hasText: "E2E Edited Sub Agent" });
 		await expect(editedCard).toBeVisible({ timeout: 10_000 });
@@ -355,14 +355,14 @@ test.describe("Agents settings page", () => {
 		const pageErrors = watchPageErrors(page);
 		await navigateAndWait(page, "/settings/agents");
 
-		await page.getByRole("button", { name: "New Agent", exact: true }).click();
-		await expect(page.getByText("Create Agent", { exact: true })).toBeVisible();
+		await page.getByRole("button", { name: "New agent", exact: true }).click();
+		await expect(page.getByText("Create agent", { exact: true })).toBeVisible();
 
 		await page.getByRole("button", { name: "Cancel", exact: true }).click();
 
 		// Should be back to the agent list with heading and New Agent button
 		await expect(page.getByRole("heading", { name: "Agents", exact: true })).toBeVisible();
-		await expect(page.getByRole("button", { name: "New Agent", exact: true })).toBeVisible();
+		await expect(page.getByRole("button", { name: "New agent", exact: true })).toBeVisible();
 
 		expect(pageErrors).toEqual([]);
 	});
@@ -372,11 +372,11 @@ test.describe("Agents settings page", () => {
 		await navigateAndWait(page, "/settings/agents");
 
 		// Create a new agent
-		await page.getByRole("button", { name: "New Agent", exact: true }).click();
-		await expect(page.getByText("Create Agent", { exact: true })).toBeVisible();
+		await page.getByRole("button", { name: "New agent", exact: true }).click();
+		await expect(page.getByText("Create agent", { exact: true })).toBeVisible();
 
 		const idInput = page.getByPlaceholder("e.g. writer, coder, researcher");
-		const nameInput = page.getByPlaceholder("Creative Writer");
+		const nameInput = page.getByPlaceholder("Creative writer");
 		await idInput.fill("e2e-test-agent");
 		await nameInput.fill("E2E Test Agent");
 		await page.getByRole("button", { name: "Create", exact: true }).click();
@@ -392,7 +392,7 @@ test.describe("Agents settings page", () => {
 		await agentCard.getByRole("button", { name: "Edit", exact: true }).click();
 		await expect(page.getByText("Edit E2E Test Agent", { exact: true })).toBeVisible();
 
-		const editNameInput = page.getByPlaceholder("Creative Writer");
+		const editNameInput = page.getByPlaceholder("Creative writer");
 		await editNameInput.fill("E2E Renamed Agent");
 		await page.getByRole("button", { name: "Save", exact: true }).click();
 
@@ -419,10 +419,10 @@ test.describe("Agents settings page", () => {
 			await navigateAndWait(page, "/settings/agents");
 			await waitForWsConnected(page);
 
-			await page.getByRole("button", { name: "New Agent", exact: true }).click();
-			await expect(page.getByText("Create Agent", { exact: true })).toBeVisible();
+			await page.getByRole("button", { name: "New agent", exact: true }).click();
+			await expect(page.getByText("Create agent", { exact: true })).toBeVisible();
 			await page.getByPlaceholder("e.g. writer, coder, researcher").fill("selector-test");
-			await page.getByPlaceholder("Creative Writer").fill("Selector Test Agent");
+			await page.getByPlaceholder("Creative writer").fill("Selector Test Agent");
 			await page.getByRole("button", { name: "Create", exact: true }).click();
 			await expect(page.locator('.backend-card[data-agent-id="selector-test"]')).toBeVisible({ timeout: 10_000 });
 			agentCreated = true;
@@ -793,15 +793,15 @@ test.describe("Agents settings page", () => {
 		const pageErrors = watchPageErrors(page);
 		await navigateAndWait(page, "/settings/agents");
 
-		await page.getByRole("button", { name: "New Agent", exact: true }).click();
-		await expect(page.getByText("Create Agent", { exact: true })).toBeVisible();
+		await page.getByRole("button", { name: "New agent", exact: true }).click();
+		await expect(page.getByText("Create agent", { exact: true })).toBeVisible();
 
 		// Submit with empty fields
 		await page.getByRole("button", { name: "Create", exact: true }).click();
 		await expect(page.getByText("Name is required.", { exact: true })).toBeVisible();
 
 		// Fill name but not ID
-		await page.getByPlaceholder("Creative Writer").fill("Test");
+		await page.getByPlaceholder("Creative writer").fill("Test");
 		await page.getByRole("button", { name: "Create", exact: true }).click();
 		await expect(page.getByText("ID is required.", { exact: true })).toBeVisible();
 
@@ -904,7 +904,7 @@ test.describe("Welcome card agent picker", () => {
 
 		// Should navigate to /settings/agents/new and auto-open the create form
 		await expect(page).toHaveURL(/\/settings\/agents\/new/);
-		await expect(page.getByText("Create Agent", { exact: true })).toBeVisible({ timeout: 10_000 });
+		await expect(page.getByText("Create agent", { exact: true })).toBeVisible({ timeout: 10_000 });
 
 		expect(pageErrors).toEqual([]);
 	});
@@ -917,11 +917,11 @@ test.describe("Welcome card agent picker", () => {
 		await navigateAndWait(page, "/settings/agents");
 		await waitForWsConnected(page);
 
-		await page.getByRole("button", { name: "New Agent", exact: true }).click();
-		await expect(page.getByText("Create Agent", { exact: true })).toBeVisible();
+		await page.getByRole("button", { name: "New agent", exact: true }).click();
+		await expect(page.getByText("Create agent", { exact: true })).toBeVisible();
 
 		await page.getByPlaceholder("e.g. writer, coder, researcher").fill("welcome-test");
-		await page.getByPlaceholder("Creative Writer").fill(testAgentName);
+		await page.getByPlaceholder("Creative writer").fill(testAgentName);
 		await page.getByRole("button", { name: "Create", exact: true }).click();
 
 		// Wait for the agent to appear in the list

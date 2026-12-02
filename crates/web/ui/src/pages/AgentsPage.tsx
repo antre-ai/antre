@@ -7,6 +7,7 @@ import type { VNode } from "preact";
 import { render } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { Loading, TabBar } from "../components/forms";
+import { RichText } from "../components/RichText";
 import { EmojiPicker } from "../emoji-picker";
 import { refresh as refreshGon } from "../gon";
 import { parseAgentsListPayload, sendRpc } from "../helpers";
@@ -419,11 +420,11 @@ function AgentForm({ agent, onSave, onCancel }: AgentFormProps): VNode {
 	function onSubmit(e: Event): void {
 		e.preventDefault();
 		if (!name.trim()) {
-			setError("Name is required.");
+			setError(t("agents:page.nameRequired"));
 			return;
 		}
 		if (!(isEdit || id.trim())) {
-			setError("ID is required.");
+			setError(t("agents:page.idRequired"));
 			return;
 		}
 		setError(null);
@@ -433,7 +434,7 @@ function AgentForm({ agent, onSave, onCancel }: AgentFormProps): VNode {
 		sendRpc(method, buildParams()).then((res) => {
 			if (!res?.ok) {
 				setSaving(false);
-				setError(res?.error?.message || "Failed to save");
+				setError(res?.error?.message || t("agents:page.saveFailed"));
 				return;
 			}
 			finishSave(isEdit ? agent?.id : id.trim());
@@ -443,12 +444,12 @@ function AgentForm({ agent, onSave, onCancel }: AgentFormProps): VNode {
 	return (
 		<form onSubmit={onSubmit} className="flex flex-col gap-3" style={{ maxWidth: "500px" }}>
 			<h3 className="text-sm font-medium text-[var(--text-strong)]">
-				{isEdit ? `Edit ${agent?.name}` : "Create Agent"}
+				{isEdit ? t("agents:page.editTitle", { name: agent?.name }) : t("agents:page.createAgent")}
 			</h3>
 
 			{!isEdit && (
 				<label className="flex flex-col gap-1">
-					<span className="text-xs text-[var(--muted)]">ID (slug, cannot change later)</span>
+					<span className="text-xs text-[var(--muted)]">{t("agents:page.idLabel")}</span>
 					<input
 						type="text"
 						className="provider-key-input"
@@ -460,7 +461,7 @@ function AgentForm({ agent, onSave, onCancel }: AgentFormProps): VNode {
 									.replace(/[^a-z0-9-]/g, ""),
 							)
 						}
-						placeholder="e.g. writer, coder, researcher"
+						placeholder={t("agents:page.idPlaceholder")}
 						maxLength={50}
 					/>
 				</label>
@@ -473,33 +474,33 @@ function AgentForm({ agent, onSave, onCancel }: AgentFormProps): VNode {
 					className="provider-key-input"
 					value={name}
 					onInput={(e) => setName(targetValue(e))}
-					placeholder="Creative Writer"
+					placeholder={t("agents:page.namePlaceholder")}
 				/>
 			</label>
 
 			<div className="flex flex-col gap-1">
-				<span className="text-xs text-[var(--muted)]">Emoji</span>
+				<span className="text-xs text-[var(--muted)]">{t("agents:page.emoji")}</span>
 				<EmojiPicker value={emoji} onChange={setEmoji} />
 			</div>
 
 			<label className="flex flex-col gap-1">
-				<span className="text-xs text-[var(--muted)]">Theme</span>
+				<span className="text-xs text-[var(--muted)]">{t("agents:page.theme")}</span>
 				<input
 					type="text"
 					className="provider-key-input"
 					value={theme}
 					onInput={(e) => setTheme(targetValue(e))}
-					placeholder={"wise owl, chill fox, witty robot\u2026"}
+					placeholder={t("agents:page.themePlaceholder")}
 				/>
 			</label>
 
 			<label className="flex flex-col gap-1">
-				<span className="text-xs text-[var(--muted)]">Soul (system prompt personality)</span>
+				<span className="text-xs text-[var(--muted)]">{t("agents:page.soul")}</span>
 				<textarea
 					className="provider-key-input"
 					value={soul}
 					onInput={(e) => setSoul(targetValue(e))}
-					placeholder={"You are a creative writing assistant\u2026"}
+					placeholder={t("agents:page.soulPlaceholder")}
 					rows={4}
 					style={{ resize: "vertical", fontFamily: "var(--font-mono)", fontSize: "0.75rem" }}
 				/>
@@ -512,17 +513,19 @@ function AgentForm({ agent, onSave, onCancel }: AgentFormProps): VNode {
 					onClick={() => setCapabilitiesOpen(!capabilitiesOpen)}
 				>
 					<span style={{ fontSize: "0.6rem" }}>{capabilitiesOpen ? "\u25BC" : "\u25B6"}</span>
-					Capabilities
+					{t("agents:page.capabilities")}
 				</button>
 				{capabilitiesOpen && (
 					<div className="flex flex-col gap-3 mt-1">
 						<p className="text-xs text-[var(--muted)] leading-relaxed" style={{ margin: 0 }}>
-							Control what this agent can access. Assign agents to channels via the Agent field in channel settings.
+							{t("agents:page.capabilitiesHint")}
 						</p>
 
 						{/* MCP Server Access */}
 						<fieldset className="flex flex-col gap-1 border border-[var(--border)] rounded p-2">
-							<legend className="text-xs font-medium text-[var(--text-strong)] px-1">MCP Servers</legend>
+							<legend className="text-xs font-medium text-[var(--text-strong)] px-1">
+								{t("agents:page.mcpServers")}
+							</legend>
 							<div className="flex gap-3 text-xs">
 								<label className="flex items-center gap-1">
 									<input type="radio" name="mcp-mode" checked={mcpMode === "all"} onChange={() => setMcpMode("all")} />
@@ -535,7 +538,7 @@ function AgentForm({ agent, onSave, onCancel }: AgentFormProps): VNode {
 										checked={mcpMode === "allow"}
 										onChange={() => setMcpMode("allow")}
 									/>
-									Only selected
+									{t("agents:page.onlySelected")}
 								</label>
 								<label className="flex items-center gap-1">
 									<input
@@ -544,7 +547,7 @@ function AgentForm({ agent, onSave, onCancel }: AgentFormProps): VNode {
 										checked={mcpMode === "deny"}
 										onChange={() => setMcpMode("deny")}
 									/>
-									All except
+									{t("agents:page.allExcept")}
 								</label>
 							</div>
 							{mcpMode !== "all" && availableMcpServers.length > 0 && (
@@ -560,31 +563,31 @@ function AgentForm({ agent, onSave, onCancel }: AgentFormProps): VNode {
 												}}
 											/>
 											{s.display_name || s.name}
-											{!s.enabled && <span className="text-[var(--muted)]">(disabled)</span>}
+											{!s.enabled && <span className="text-[var(--muted)]">{t("agents:page.disabled")}</span>}
 										</label>
 									))}
 								</div>
 							)}
 							{mcpMode !== "all" && availableMcpServers.length === 0 && (
-								<span className="text-xs text-[var(--muted)]">No MCP servers configured</span>
+								<span className="text-xs text-[var(--muted)]">{t("agents:page.noMcp")}</span>
 							)}
 						</fieldset>
 
 						{/* Sandbox Mode */}
 						<fieldset className="flex flex-col gap-2 border border-[var(--border)] rounded p-2">
-							<legend className="text-xs font-medium text-[var(--text-strong)] px-1">Sandbox</legend>
+							<legend className="text-xs font-medium text-[var(--text-strong)] px-1">{t("agents:page.sandbox")}</legend>
 							<label className="flex flex-col gap-1 text-xs">
-								<span className="text-[var(--muted)]">Mode</span>
+								<span className="text-[var(--muted)]">{t("agents:page.mode")}</span>
 								<select
 									className="provider-key-input"
 									value={sandboxMode}
 									onChange={(e) => setSandboxMode(targetValue(e))}
 									style={{ fontSize: "0.75rem", padding: "3px 6px" }}
 								>
-									<option value="">Inherit global</option>
-									<option value="all">Always sandbox</option>
-									<option value="off">No sandbox</option>
-									<option value="non-main">Non-main only</option>
+									<option value="">{t("agents:page.inheritGlobal")}</option>
+									<option value="all">{t("agents:page.alwaysSandbox")}</option>
+									<option value="off">{t("agents:page.noSandbox")}</option>
+									<option value="non-main">{t("agents:page.nonMainOnly")}</option>
 								</select>
 							</label>
 						</fieldset>
@@ -593,7 +596,7 @@ function AgentForm({ agent, onSave, onCancel }: AgentFormProps): VNode {
 						<fieldset className="flex flex-col gap-2 border border-[var(--border)] rounded p-2">
 							<legend className="text-xs font-medium text-[var(--text-strong)] px-1">{t("common:nav.skills")}</legend>
 							<label className="flex flex-col gap-1">
-								<span className="text-xs text-[var(--muted)]">Allowed (comma-separated, empty = all)</span>
+								<span className="text-xs text-[var(--muted)]">{t("agents:page.skillsAllowed")}</span>
 								<input
 									type="text"
 									className="provider-key-input"
@@ -608,7 +611,7 @@ function AgentForm({ agent, onSave, onCancel }: AgentFormProps): VNode {
 								/>
 							</label>
 							<label className="flex flex-col gap-1">
-								<span className="text-xs text-[var(--muted)]">Denied (comma-separated)</span>
+								<span className="text-xs text-[var(--muted)]">{t("agents:page.skillsDenied")}</span>
 								<input
 									type="text"
 									className="provider-key-input"
@@ -627,7 +630,7 @@ function AgentForm({ agent, onSave, onCancel }: AgentFormProps): VNode {
 							onClick={() => setAdvancedTomlOpen(!advancedTomlOpen)}
 						>
 							<span style={{ fontSize: "0.6rem" }}>{advancedTomlOpen ? "\u25BC" : "\u25B6"}</span>
-							Advanced TOML
+							{t("agents:page.advancedToml")}
 						</button>
 						{advancedTomlOpen && (
 							<textarea
@@ -657,7 +660,7 @@ function AgentForm({ agent, onSave, onCancel }: AgentFormProps): VNode {
 
 			<div className="flex gap-2">
 				<button type="submit" className="provider-btn" disabled={saving}>
-					{saving ? "Saving\u2026" : isEdit ? t("agents:coding.save") : "Create"}
+					{saving ? t("common:actions.saving") : isEdit ? t("agents:coding.save") : t("agents:page.create")}
 				</button>
 				<button type="button" className="provider-btn provider-btn-secondary" onClick={onCancel}>
 					{t("agents:coding.cancel")}
@@ -698,11 +701,11 @@ function PresetForm({ preset, onSave, onCancel }: PresetFormProps): VNode {
 		e.preventDefault();
 		const trimmedId = id.trim();
 		if (!trimmedId) {
-			setError("ID is required.");
+			setError(t("agents:page.idRequired"));
 			return;
 		}
 		if (!name.trim()) {
-			setError("Name is required.");
+			setError(t("agents:page.nameRequired"));
 			return;
 		}
 		setSaving(true);
@@ -726,7 +729,7 @@ function PresetForm({ preset, onSave, onCancel }: PresetFormProps): VNode {
 		sendRpc(method, params).then((res) => {
 			setSaving(false);
 			if (!res?.ok) {
-				setError(res?.error?.message || "Failed to save sub-agent");
+				setError(res?.error?.message || t("agents:page.saveSubAgentFailed"));
 				return;
 			}
 			onSave();
@@ -736,10 +739,10 @@ function PresetForm({ preset, onSave, onCancel }: PresetFormProps): VNode {
 	return (
 		<form onSubmit={onSubmit} className="flex flex-col gap-3 max-w-lg">
 			<h3 className="text-sm font-medium text-[var(--text-strong)]">
-				{isEdit ? `Edit ${preset?.name || preset?.id}` : "Create Sub-Agent"}
+				{isEdit ? t("agents:page.editTitle", { name: preset?.name || preset?.id }) : t("agents:page.createSubAgent")}
 			</h3>
 			<label className="flex flex-col gap-1">
-				<span className="text-xs text-[var(--muted)]">ID (slug, cannot change later)</span>
+				<span className="text-xs text-[var(--muted)]">{t("agents:page.idLabel")}</span>
 				<input
 					type="text"
 					className="provider-key-input"
@@ -752,7 +755,7 @@ function PresetForm({ preset, onSave, onCancel }: PresetFormProps): VNode {
 								.replace(/[^a-z0-9-]/g, ""),
 						)
 					}
-					placeholder="e.g. researcher, reviewer, qa-helper"
+					placeholder={t("agents:page.presetIdPlaceholder")}
 					maxLength={80}
 				/>
 			</label>
@@ -763,55 +766,55 @@ function PresetForm({ preset, onSave, onCancel }: PresetFormProps): VNode {
 					className="provider-key-input"
 					value={name}
 					onInput={(e) => setName(targetValue(e))}
-					placeholder="Research Specialist"
+					placeholder={t("agents:page.presetNamePlaceholder")}
 				/>
 			</label>
 			<div className="flex flex-col gap-1">
-				<span className="text-xs text-[var(--muted)]">Emoji</span>
+				<span className="text-xs text-[var(--muted)]">{t("agents:page.emoji")}</span>
 				<EmojiPicker value={emoji} onChange={setEmoji} />
 			</div>
 			<label className="flex flex-col gap-1">
-				<span className="text-xs text-[var(--muted)]">Theme</span>
+				<span className="text-xs text-[var(--muted)]">{t("agents:page.theme")}</span>
 				<input
 					type="text"
 					className="provider-key-input"
 					value={theme}
 					onInput={(e) => setTheme(targetValue(e))}
-					placeholder="focused, skeptical, concise"
+					placeholder={t("agents:page.presetThemePlaceholder")}
 				/>
 			</label>
 			<label className="flex flex-col gap-1">
-				<span className="text-xs text-[var(--muted)]">When to delegate</span>
+				<span className="text-xs text-[var(--muted)]">{t("agents:page.whenToDelegate")}</span>
 				<input
 					type="text"
 					className="provider-key-input"
 					value={description}
 					onInput={(e) => setDescription(targetValue(e))}
-					placeholder="Reviews diffs for bugs and missing tests"
+					placeholder={t("agents:page.whenToDelegatePlaceholder")}
 				/>
 			</label>
 			<label className="flex flex-col gap-1">
-				<span className="text-xs text-[var(--muted)]">Model override</span>
+				<span className="text-xs text-[var(--muted)]">{t("agents:page.modelOverride")}</span>
 				<input
 					type="text"
 					className="provider-key-input"
 					value={model}
 					onInput={(e) => setModel(targetValue(e))}
-					placeholder="optional, e.g. haiku"
+					placeholder={t("agents:page.modelOverridePlaceholder")}
 				/>
 			</label>
 			<label className="flex flex-col gap-1">
-				<span className="text-xs text-[var(--muted)]">System prompt</span>
+				<span className="text-xs text-[var(--muted)]">{t("agents:page.systemPrompt")}</span>
 				<textarea
 					className="provider-key-input font-mono text-xs resize-y"
 					value={systemPrompt}
 					onInput={(e) => setSystemPrompt(targetValue(e))}
-					placeholder="Give this sub-agent a focused role and constraints..."
+					placeholder={t("agents:page.systemPromptPlaceholder")}
 					rows={5}
 				/>
 			</label>
 			<label className="flex flex-col gap-1">
-				<span className="text-xs text-[var(--muted)]">Allowed tools (comma-separated, empty = all)</span>
+				<span className="text-xs text-[var(--muted)]">{t("agents:page.toolsAllowed")}</span>
 				<input
 					type="text"
 					className="provider-key-input"
@@ -821,7 +824,7 @@ function PresetForm({ preset, onSave, onCancel }: PresetFormProps): VNode {
 				/>
 			</label>
 			<label className="flex flex-col gap-1">
-				<span className="text-xs text-[var(--muted)]">Denied tools (comma-separated)</span>
+				<span className="text-xs text-[var(--muted)]">{t("agents:page.toolsDenied")}</span>
 				<input
 					type="text"
 					className="provider-key-input"
@@ -832,7 +835,7 @@ function PresetForm({ preset, onSave, onCancel }: PresetFormProps): VNode {
 			</label>
 			<label className="flex items-center gap-2 text-xs text-[var(--text)]">
 				<input type="checkbox" checked={delegateOnly} onChange={(e) => setDelegateOnly(targetChecked(e))} />
-				Delegate-only coordinator tools
+				{t("agents:page.delegateOnly")}
 			</label>
 			<button
 				type="button"
@@ -840,7 +843,7 @@ function PresetForm({ preset, onSave, onCancel }: PresetFormProps): VNode {
 				onClick={() => setAdvancedOpen(!advancedOpen)}
 			>
 				<span className="text-[0.6rem]">{advancedOpen ? "\u25BC" : "\u25B6"}</span>
-				Advanced TOML
+				{t("agents:page.advancedToml")}
 			</button>
 			{advancedOpen && (
 				<textarea
@@ -857,7 +860,7 @@ function PresetForm({ preset, onSave, onCancel }: PresetFormProps): VNode {
 			{error && <span className="text-xs text-[var(--error)]">{error}</span>}
 			<div className="flex gap-2">
 				<button type="submit" className="provider-btn" disabled={saving}>
-					{saving ? t("common:actions.saving") : isEdit ? t("agents:coding.save") : "Create"}
+					{saving ? t("common:actions.saving") : isEdit ? t("agents:coding.save") : t("agents:page.create")}
 				</button>
 				<button type="button" className="provider-btn provider-btn-secondary" onClick={onCancel}>
 					{t("agents:coding.cancel")}
@@ -880,7 +883,7 @@ function AgentCard({ agent, defaultId, onEdit, onDelete, onSetDefault }: AgentCa
 				<div className="flex items-center gap-2">
 					{agent.emoji && <span className="text-lg">{agent.emoji}</span>}
 					<span className="text-sm font-medium text-[var(--text-strong)]">{agent.name}</span>
-					{isDefault && <span className="recommended-badge">Default</span>}
+					{isDefault && <span className="recommended-badge">{t("agents:page.default")}</span>}
 				</div>
 				<div className="flex gap-2">
 					<button
@@ -889,7 +892,7 @@ function AgentCard({ agent, defaultId, onEdit, onDelete, onSetDefault }: AgentCa
 						style={{ fontSize: "0.7rem", padding: "3px 8px" }}
 						onClick={() => onEdit(agent)}
 					>
-						Edit
+						{t("agents:page.edit")}
 					</button>
 					{!isMain && (
 						<button
@@ -908,7 +911,7 @@ function AgentCard({ agent, defaultId, onEdit, onDelete, onSetDefault }: AgentCa
 							style={{ fontSize: "0.7rem", padding: "3px 8px" }}
 							onClick={() => onSetDefault(agent)}
 						>
-							Set Default
+							{t("agents:page.setDefault")}
 						</button>
 					)}
 				</div>
@@ -917,12 +920,17 @@ function AgentCard({ agent, defaultId, onEdit, onDelete, onSetDefault }: AgentCa
 			{truncatedWorkspacePromptFiles.length > 0 && (
 				<div className="text-xs mt-2 rounded-md border border-[var(--border)] bg-[var(--surface)] p-2 text-[var(--text)]">
 					{truncatedWorkspacePromptFiles.map((file, index) => {
-						const name = typeof file.name === "string" ? file.name : "workspace file";
+						const name = typeof file.name === "string" ? file.name : t("agents:page.workspaceFile");
 						const charCount = Number(file.original_chars || 0).toLocaleString();
 						const limitChars = Number(file.limit_chars || 0).toLocaleString();
 						const truncatedChars = Number(file.truncated_chars || 0).toLocaleString();
 						const source = typeof file.source === "string" ? ` (${file.source})` : "";
-						const line = `${name}${source}: ${charCount} chars, limit ${limitChars}, truncated by ${truncatedChars}`;
+						const line = t("agents:page.truncatedLine", {
+							name: `${name}${source}`,
+							count: charCount,
+							limit: limitChars,
+							truncated: truncatedChars,
+						});
 						return <div key={`${name}-${index}`}>{line}</div>;
 					})}
 				</div>
@@ -934,9 +942,9 @@ function AgentCard({ agent, defaultId, onEdit, onDelete, onSetDefault }: AgentCa
 // ── Config-only preset card ─────────────────────────────────
 
 function provenanceBadge(provenance?: string): VNode | null {
-	if (provenance === "built_in") return <span className="recommended-badge">Built-in</span>;
-	if (provenance === "user_override") return <span className="tier-badge">Overridden</span>;
-	if (provenance === "custom") return <span className="tier-badge">Custom</span>;
+	if (provenance === "built_in") return <span className="recommended-badge">{t("agents:page.builtIn")}</span>;
+	if (provenance === "user_override") return <span className="tier-badge">{t("agents:page.overridden")}</span>;
+	if (provenance === "custom") return <span className="tier-badge">{t("agents:page.custom")}</span>;
 	return null;
 }
 
@@ -960,9 +968,9 @@ function PresetCard({ preset, creating, onCreate, onEdit, onDelete, onRevert }: 
 							type="button"
 							className="provider-btn provider-btn-secondary provider-btn-sm"
 							onClick={() => onEdit(preset)}
-							title={preset.provenance === "built_in" ? "Creates a user override in ~/.antre/agents/" : undefined}
+							title={preset.provenance === "built_in" ? t("agents:page.overrideHint") : undefined}
 						>
-							{preset.provenance === "built_in" ? "Override" : "Edit"}
+							{preset.provenance === "built_in" ? t("agents:page.override") : t("agents:page.edit")}
 						</button>
 					)}
 					<button
@@ -971,14 +979,14 @@ function PresetCard({ preset, creating, onCreate, onEdit, onDelete, onRevert }: 
 						disabled={creating}
 						onClick={() => onCreate(preset)}
 					>
-						{creating ? "Adding..." : "Add to Chat"}
+						{creating ? t("agents:page.adding") : t("agents:page.addToChat")}
 					</button>
 					<button
 						type="button"
 						className="provider-btn provider-btn-secondary provider-btn-sm"
 						onClick={() => setExpanded(!expanded)}
 					>
-						{expanded ? "Hide" : "View"}
+						{expanded ? t("agents:page.hide") : t("agents:page.view")}
 					</button>
 					{canDelete && (
 						<button
@@ -995,7 +1003,7 @@ function PresetCard({ preset, creating, onCreate, onEdit, onDelete, onRevert }: 
 							className="provider-btn provider-btn-secondary provider-btn-sm"
 							onClick={() => onRevert(preset.id)}
 						>
-							Revert to built-in
+							{t("agents:page.revert")}
 						</button>
 					)}
 				</div>
@@ -1042,7 +1050,7 @@ function ModeCard({ mode }: ModeCardProps): VNode {
 					style={{ fontSize: "0.7rem", padding: "3px 8px" }}
 					onClick={() => setExpanded(!expanded)}
 				>
-					{expanded ? "Hide" : "View"}
+					{expanded ? t("agents:page.hide") : t("agents:page.view")}
 				</button>
 			</div>
 			{expanded && (
@@ -1137,9 +1145,7 @@ function AgentsPageComponent({ subPath }: { subPath?: string }): VNode {
 	}, []);
 
 	function onDelete(agent: AgentPersona): void {
-		confirmDialog(
-			`Delete agent "${agent.name}"? Sessions using this agent will be reassigned to the default agent.`,
-		).then((yes) => {
+		confirmDialog(t("agents:page.deleteConfirm", { name: agent.name })).then((yes) => {
 			if (!yes) return;
 			sendRpc("agents.delete", { id: agent.id }).then((res) => {
 				if (res?.ok) {
@@ -1148,34 +1154,34 @@ function AgentsPageComponent({ subPath }: { subPath?: string }): VNode {
 					fetchAgents();
 					fetchConfigPresets();
 				} else {
-					setError(res?.error?.message || "Failed to delete");
+					setError(res?.error?.message || t("agents:page.deleteFailed"));
 				}
 			});
 		});
 	}
 
 	function onRevertPreset(id: string): void {
-		confirmDialog(`Revert preset "${id}" to the built-in default? Your local override will be removed.`).then((yes) => {
+		confirmDialog(t("agents:page.revertConfirm", { id })).then((yes) => {
 			if (!yes) return;
 			// Remove the user override by saving an empty TOML (removes from antre.toml)
 			sendRpc("agents.preset.save", { id, toml: "" }).then((res) => {
 				if (res?.ok) {
 					fetchConfigPresets();
 				} else {
-					setError(res?.error?.message || "Failed to revert");
+					setError(res?.error?.message || t("agents:page.revertFailed"));
 				}
 			});
 		});
 	}
 
 	function onDeletePreset(preset: ConfigPreset): void {
-		confirmDialog(`Delete sub-agent preset "${preset.name || preset.id}"?`).then((yes) => {
+		confirmDialog(t("agents:page.deletePresetConfirm", { name: preset.name || preset.id })).then((yes) => {
 			if (!yes) return;
 			sendRpc("agents.preset.delete", { id: preset.id }).then((res) => {
 				if (res?.ok) {
 					fetchConfigPresets();
 				} else {
-					setError(res?.error?.message || "Failed to delete sub-agent preset");
+					setError(res?.error?.message || t("agents:page.deletePresetFailed"));
 				}
 			});
 		});
@@ -1266,23 +1272,23 @@ function AgentsPageComponent({ subPath }: { subPath?: string }): VNode {
 	return (
 		<div className="flex-1 flex flex-col min-w-0 p-4 gap-4 overflow-y-auto">
 			<div className="flex items-center gap-3 flex-wrap">
-				<h2 className="text-lg font-medium text-[var(--text-strong)]">Agents</h2>
+				<h2 className="text-lg font-medium text-[var(--text-strong)]">{t("settings:nav.items.agents")}</h2>
 				{activeTab === "chat" && (
 					<button type="button" className="provider-btn provider-btn-sm" onClick={() => setEditing("new")}>
-						New Agent
+						{t("agents:page.newAgent")}
 					</button>
 				)}
 				{activeTab === "subagents" && (
 					<button type="button" className="provider-btn provider-btn-sm" onClick={() => setEditingPreset("new")}>
-						New Sub-Agent
+						{t("agents:page.newSubAgent")}
 					</button>
 				)}
 			</div>
 			<TabBar
 				tabs={[
-					{ id: "chat", label: "Chat Agents", badge: agents.length || undefined },
-					{ id: "subagents", label: "Sub-Agents", badge: configPresets.length || undefined },
-					{ id: "modes", label: "Modes", badge: modes.length || undefined },
+					{ id: "chat", label: t("agents:page.chatAgents"), badge: agents.length || undefined },
+					{ id: "subagents", label: t("agents:page.subAgents"), badge: configPresets.length || undefined },
+					{ id: "modes", label: t("agents:page.modes"), badge: modes.length || undefined },
 					{ id: "coding", label: codingT("coding.tab") },
 				]}
 				active={activeTab}
@@ -1296,12 +1302,11 @@ function AgentsPageComponent({ subPath }: { subPath?: string }): VNode {
 			)}
 
 			{activeTab === "chat" && (
-				<section className="flex flex-col gap-3 max-w-[600px]" aria-label="Chat Agents panel">
+				<section className="flex flex-col gap-3 max-w-[600px]" aria-label={t("agents:page.chatAgentsPanel")}>
 					<div className="flex flex-col gap-1">
-						<h3 className="text-xs font-medium text-[var(--muted)]">Chat Agents</h3>
+						<h3 className="text-xs font-medium text-[var(--muted)]">{t("agents:page.chatAgents")}</h3>
 						<p className="text-xs text-[var(--muted)] leading-relaxed" style={{ margin: 0 }}>
-							Persistent identities with their own memory, system prompt, sessions, and capability boundaries (model,
-							MCP servers, sandbox policy, skills). Assign agents to channels for different users or contexts.
+							{t("agents:page.chatAgentsIntro")}
 						</p>
 					</div>
 					<div className="flex flex-col gap-2">
@@ -1320,12 +1325,11 @@ function AgentsPageComponent({ subPath }: { subPath?: string }): VNode {
 			)}
 
 			{activeTab === "subagents" && (
-				<section className="flex flex-col gap-2 max-w-[600px]" aria-label="Sub-Agents panel">
+				<section className="flex flex-col gap-2 max-w-[600px]" aria-label={t("agents:page.subAgentsPanel")}>
 					<div className="flex flex-col gap-1">
-						<h3 className="text-xs font-medium text-[var(--muted)]">Sub-Agent Presets</h3>
+						<h3 className="text-xs font-medium text-[var(--muted)]">{t("agents:page.presetsTitle")}</h3>
 						<p className="text-xs text-[var(--muted)] leading-relaxed" style={{ margin: 0 }}>
-							Web UI edits are stored as markdown files in <code>~/.antre/agents</code>. These roles are usable by
-							spawn_agent for delegated work. Add one to chat to make it a persistent agent with memory and sessions.
+							<RichText text={t("agents:page.presetsIntro")} />
 						</p>
 					</div>
 					{configPresets.length > 0 ? (
@@ -1341,9 +1345,7 @@ function AgentsPageComponent({ subPath }: { subPath?: string }): VNode {
 							/>
 						))
 					) : (
-						<div className="backend-card text-xs text-[var(--muted)]">
-							All configured sub-agent presets are already available as chat agents.
-						</div>
+						<div className="backend-card text-xs text-[var(--muted)]">{t("agents:page.presetsAllUsed")}</div>
 					)}
 				</section>
 			)}
@@ -1351,19 +1353,17 @@ function AgentsPageComponent({ subPath }: { subPath?: string }): VNode {
 			{activeTab === "coding" && <CodingAgentsTab />}
 
 			{activeTab === "modes" && (
-				<section className="flex flex-col gap-2 max-w-[600px]" aria-label="Modes panel">
+				<section className="flex flex-col gap-2 max-w-[600px]" aria-label={t("agents:page.modesPanel")}>
 					<div className="flex flex-col gap-1">
-						<h3 className="text-xs font-medium text-[var(--muted)]">Modes</h3>
+						<h3 className="text-xs font-medium text-[var(--muted)]">{t("agents:page.modes")}</h3>
 						<p className="text-xs text-[var(--muted)] leading-relaxed" style={{ margin: 0 }}>
-							Defined in <code>[modes]</code> in <code>antre.toml</code>. Temporary per-session prompt overlays. Use
-							/mode in chat or any connected channel to switch how the current agent works without changing its
-							identity, memory, or presets.
+							<RichText text={t("agents:page.modesIntro")} />
 						</p>
 					</div>
 					{modes.length > 0 ? (
 						modes.map((mode) => <ModeCard key={mode.id} mode={mode} />)
 					) : (
-						<div className="backend-card text-xs text-[var(--muted)]">No modes are configured.</div>
+						<div className="backend-card text-xs text-[var(--muted)]">{t("agents:page.noModes")}</div>
 					)}
 				</section>
 			)}
