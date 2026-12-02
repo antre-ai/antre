@@ -25,6 +25,12 @@ export default {
 		clearAllConfirmPlural: "删除 {{count}} 个会话？主会话、Telegram 和定时任务会话将保留。",
 		clearing: "清除中\u2026",
 		showArchived: "显示已归档的会话",
+		waitingApproval: "等待批准",
+		sessionName: "会话名称",
+		collapse: "收起子会话",
+		expand: "展开子会话",
+		subSessions_one: "{{count}} 个子会话",
+		subSessions_other: "{{count}} 个子会话",
 	},
 
 	// Session header

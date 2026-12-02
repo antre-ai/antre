@@ -143,4 +143,19 @@ export default {
 		unknown: "erreur inconnue",
 		failed: "Échec : {{error}}",
 	},
+	memory: {
+		llama: "llama.cpp {{size}}",
+		free: "{{available}} libres / {{total}}",
+	},
+	palette: {
+		askAgent: "Demander à l’agent",
+	},
+	update: {
+		updating: "Mise à jour…",
+		restarting: "Redémarrage…",
+		manual: "Mise à jour manuelle",
+		runCommand: "Lancez cette commande pour mettre à jour :\n\n{{command}}",
+		upToDate: "À jour",
+		failed: "Échec de la mise à jour : {{error}}",
+	},
 };

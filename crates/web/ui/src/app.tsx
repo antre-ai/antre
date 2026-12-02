@@ -22,7 +22,7 @@ import "./github-stats";
 import { initAppShell } from "./app-shell";
 import * as _helpers from "./helpers";
 import * as _i18n from "./i18n";
-import { init as initI18n, translateStaticElements } from "./i18n";
+import { init as initI18n, t, translateStaticElements } from "./i18n";
 import { initMobile } from "./mobile";
 import { fetchModels, updateModelComboAvailability } from "./models";
 import { updateNavCounts } from "./nav-counts";
@@ -282,8 +282,8 @@ function applyMemory(mem: MemInfo | null): void {
 		// Backward compatibility with older payload casing.
 		localLlamaCpp = mem.local_llama_cpp;
 	}
-	const localLlamaPart = localLlamaCpp > 0 ? ` (llama.cpp ${fmt(localLlamaCpp)})` : "";
-	el.textContent = `${fmt(mem.process)}${localLlamaPart} \u00b7 ${fmt(mem.available)} free / ${fmt(mem.total)}`;
+	const localLlamaPart = localLlamaCpp > 0 ? ` (${t("common:memory.llama", { size: fmt(localLlamaCpp) })})` : "";
+	el.textContent = `${fmt(mem.process)}${localLlamaPart} \u00b7 ${t("common:memory.free", { available: fmt(mem.available), total: fmt(mem.total) })}`;
 }
 
 applyMemory(gon.get("mem") as MemInfo | null);
@@ -457,7 +457,7 @@ function initUpdateNowButton(): void {
 	if (!btn || btn.dataset.bound === "1") return;
 	btn.dataset.bound = "1";
 	btn.addEventListener("click", async () => {
-		btn.textContent = "Updating\u2026";
+		btn.textContent = t("common:update.updating");
 		btn.disabled = true;
 		try {
 			const resp = await fetch("/api/system/update", {
@@ -467,23 +467,23 @@ function initUpdateNowButton(): void {
 			});
 			const data = await resp.json();
 			if (data.restarting) {
-				btn.textContent = "Restarting\u2026";
+				btn.textContent = t("common:update.restarting");
 			} else if (data.status === "manual_required" && data.command) {
-				btn.textContent = "Manual update";
+				btn.textContent = t("common:update.manual");
 				btn.disabled = false;
-				window.alert(`Run this command to update:\n\n${data.command}`);
+				window.alert(t("common:update.runCommand", { command: data.command }));
 			} else if (data.status === "already_up_to_date") {
-				btn.textContent = "Up to date";
+				btn.textContent = t("common:update.upToDate");
 			} else if (data.error) {
-				btn.textContent = "Update now";
+				btn.textContent = t("common:banners.updateNow");
 				btn.disabled = false;
-				window.alert(`Update failed: ${data.error}`);
+				window.alert(t("common:update.failed", { error: data.error }));
 			} else {
-				btn.textContent = "Update now";
+				btn.textContent = t("common:banners.updateNow");
 				btn.disabled = false;
 			}
 		} catch {
-			btn.textContent = "Update now";
+			btn.textContent = t("common:banners.updateNow");
 			btn.disabled = false;
 		}
 	});

@@ -5,7 +5,7 @@
 
 import type { VNode } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { useTranslation } from "../i18n";
+import { t, useTranslation } from "../i18n";
 import {
 	makeBranchIcon,
 	makeChatIcon,
@@ -180,7 +180,7 @@ function SessionIcon({ session, isBranch, unread }: SessionIconProps): VNode {
 				<span
 					className="session-approval-dot absolute -top-0.5 -left-0.5 w-2 h-2 rounded-full bg-[var(--warn)]"
 					data-session-approval={session.key}
-					title="Waiting for approval"
+					title={t("sessions:list.waitingApproval")}
 				/>
 			)}
 			{unread && (
@@ -270,7 +270,7 @@ function SessionRenameInput({ session }: { session: Session }): VNode {
 		<input
 			ref={ref}
 			className="session-rename-input min-w-0 flex-1 text-xs bg-raised-2 border border-line rounded px-1 text-ink"
-			aria-label="Session name"
+			aria-label={t("sessions:list.sessionName")}
 			defaultValue={session.label || ""}
 			onClick={(e) => {
 				e.preventDefault();
@@ -374,8 +374,8 @@ function SessionItem({
 							type="button"
 							className="session-toggle"
 							aria-expanded={expanded}
-							aria-label={expanded ? "Collapse sub-sessions" : "Expand sub-sessions"}
-							title={`${descendantCount} sub-session${descendantCount === 1 ? "" : "s"}`}
+							aria-label={expanded ? t("sessions:list.collapse") : t("sessions:list.expand")}
+							title={t("sessions:list.subSessions", { count: descendantCount })}
 							onClick={onToggle}
 						>
 							<span className="session-toggle-chevron" aria-hidden="true">

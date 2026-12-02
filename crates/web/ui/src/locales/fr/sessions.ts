@@ -25,6 +25,12 @@ export default {
 		clearAllConfirm: "Supprimer {{count}} session ? Les sessions principale, Telegram et cron sont conservées.",
 		clearAllConfirmPlural: "Supprimer {{count}} sessions ? Les sessions principale, Telegram et cron sont conservées.",
 		clearing: "Effacement…",
+		waitingApproval: "En attente d’approbation",
+		sessionName: "Nom de la session",
+		collapse: "Replier les sous-sessions",
+		expand: "Déplier les sous-sessions",
+		subSessions_one: "{{count}} sous-session",
+		subSessions_other: "{{count}} sous-sessions",
 	},
 
 	// Session header

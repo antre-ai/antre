@@ -141,4 +141,19 @@ export default {
 		unknown: "未知错误",
 		failed: "失败：{{error}}",
 	},
+	memory: {
+		llama: "llama.cpp {{size}}",
+		free: "可用 {{available}} / {{total}}",
+	},
+	palette: {
+		askAgent: "询问代理",
+	},
+	update: {
+		updating: "正在更新…",
+		restarting: "正在重启…",
+		manual: "手动更新",
+		runCommand: "运行以下命令进行更新：\n\n{{command}}",
+		upToDate: "已是最新",
+		failed: "更新失败：{{error}}",
+	},
 };

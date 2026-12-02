@@ -25,6 +25,12 @@ export default {
 		clearAllConfirm: "Delete {{count}} session? Main, Telegram and cron sessions will be kept.",
 		clearAllConfirmPlural: "Delete {{count}} sessions? Main, Telegram and cron sessions will be kept.",
 		clearing: "Clearing\u2026",
+		waitingApproval: "Waiting for approval",
+		sessionName: "Session name",
+		collapse: "Collapse sub-sessions",
+		expand: "Expand sub-sessions",
+		subSessions_one: "{{count}} sub-session",
+		subSessions_other: "{{count}} sub-sessions",
 	},
 
 	// Session header

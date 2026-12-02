@@ -1183,7 +1183,7 @@ function ConfigSection(): VNode {
 					onClick={saveConfig}
 					disabled={configSaving.value || configLoading.value || !configDirty.value}
 				>
-					{configSaving.value ? "Saving\u2026" : t("common:actions.save")}
+					{configSaving.value ? t("common:actions.saving") : t("common:actions.save")}
 				</button>
 			</div>
 		</div>

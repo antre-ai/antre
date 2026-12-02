@@ -108,7 +108,7 @@ function PaletteItemRow({ item, active, onSelect, onHover }: PaletteItemRowProps
 				onMouseEnter={onHover}
 			>
 				<span class="icon icon-sm icon-sparkles" />
-				<span class="cmd-palette-item-label">Ask agent</span>
+				<span class="cmd-palette-item-label">{t("common:palette.askAgent")}</span>
 				<span class="cmd-palette-item-hint">{truncate(item.prompt, 60)}</span>
 			</div>
 		);
@@ -313,7 +313,7 @@ export function CommandPalette(): VNode | null {
 				if (e.target === e.currentTarget) closePalette();
 			}}
 		>
-			<div role="dialog" aria-modal="true" aria-label="Command palette" class="cmd-palette">
+			<div role="dialog" aria-modal="true" aria-label={t("common:header.commandPalette")} class="cmd-palette">
 				<div class="cmd-palette-input-row">
 					<span class="icon icon-md icon-search cmd-palette-search-icon" />
 					<input
@@ -321,7 +321,7 @@ export function CommandPalette(): VNode | null {
 						class="cmd-palette-input"
 						type="text"
 						autocomplete="off"
-						placeholder={t("common:actions.search") || "Search\u2026"}
+						placeholder={t("common:actions.search")}
 						value={query}
 						onInput={(e: Event) => setQuery(targetValue(e))}
 					/>

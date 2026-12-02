@@ -1124,7 +1124,7 @@ function CronModal(): VNode {
 						{t("common:actions.cancel")}
 					</button>
 					<button className="provider-btn" onClick={onSave} disabled={saving.value}>
-						{saving.value ? "Saving\u2026" : isEdit ? t("common:actions.update") : t("crons:modal.create")}
+						{saving.value ? t("common:actions.saving") : isEdit ? t("common:actions.update") : t("crons:modal.create")}
 					</button>
 				</div>
 			</div>

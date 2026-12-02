@@ -141,4 +141,19 @@ export default {
 		unknown: "unknown error",
 		failed: "Failed: {{error}}",
 	},
+	memory: {
+		llama: "llama.cpp {{size}}",
+		free: "{{available}} free / {{total}}",
+	},
+	palette: {
+		askAgent: "Ask agent",
+	},
+	update: {
+		updating: "Updating…",
+		restarting: "Restarting…",
+		manual: "Manual update",
+		runCommand: "Run this command to update:\n\n{{command}}",
+		upToDate: "Up to date",
+		failed: "Update failed: {{error}}",
+	},
 };

@@ -25,6 +25,12 @@ export default {
 		clearAllConfirmPlural: "確定要刪除 {{count}} 個工作階段嗎？主要、Telegram 和排程工作階段將會保留。",
 		clearing: "清除中\u2026",
 		showArchived: "顯示已封存的工作階段",
+		waitingApproval: "等待核准",
+		sessionName: "工作階段名稱",
+		collapse: "收合子工作階段",
+		expand: "展開子工作階段",
+		subSessions_one: "{{count}} 個子工作階段",
+		subSessions_other: "{{count}} 個子工作階段",
 	},
 
 	// Session header
