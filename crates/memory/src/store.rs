@@ -49,6 +49,15 @@ pub trait MemoryStore: Send + Sync {
     async fn delete_chunks_for_file(&self, path: &str) -> Result<()>;
     async fn get_chunk_by_id(&self, id: &str) -> Result<Option<ChunkRow>>;
 
+    /// Number of indexed chunks across all files.
+    async fn count_chunks(&self) -> Result<usize> {
+        let mut total = 0;
+        for file in self.list_files().await? {
+            total += self.get_chunks_for_file(&file.path).await?.len();
+        }
+        Ok(total)
+    }
+
     // ---- embedding cache ----
     async fn get_cached_embedding(
         &self,

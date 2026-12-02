@@ -372,6 +372,13 @@ impl MemoryStore for SqliteMemoryStore {
         Ok(())
     }
 
+    async fn count_chunks(&self) -> crate::error::Result<usize> {
+        let (count,): (i64,) = sqlx::query_as("SELECT COUNT(*) FROM chunks")
+            .fetch_one(&self.pool)
+            .await?;
+        Ok(usize::try_from(count).unwrap_or_default())
+    }
+
     async fn get_chunk_by_id(&self, id: &str) -> crate::error::Result<Option<ChunkRow>> {
         let row: Option<(String, String, String, i64, i64, String, String, String, Option<Vec<u8>>, String)> =
             sqlx::query_as(
@@ -612,14 +619,32 @@ mod tests {
 
         let got = store.get_chunk_by_id("c1").await.unwrap().unwrap();
         assert_eq!(got.start_line, 1);
+        assert_eq!(store.count_chunks().await.unwrap(), 1);
 
         store.delete_chunks_for_file("test.md").await.unwrap();
+        assert_eq!(store.count_chunks().await.unwrap(), 0);
         assert!(
             store
                 .get_chunks_for_file("test.md")
                 .await
                 .unwrap()
                 .is_empty()
+        );
+    }
+
+    #[tokio::test]
+    async fn chunk_lookups_by_path_use_an_index() {
+        let store = setup().await;
+        let plan: Vec<(i64, i64, i64, String)> =
+            sqlx::query_as("EXPLAIN QUERY PLAN DELETE FROM chunks WHERE path = ?")
+                .bind("test.md")
+                .fetch_all(store.pool())
+                .await
+                .unwrap();
+        assert!(
+            plan.iter()
+                .any(|(_, _, _, detail)| detail.contains("idx_chunks_path")),
+            "{plan:?}"
         );
     }
 

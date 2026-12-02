@@ -498,11 +498,7 @@ impl MemoryManager {
     /// Get status information about the memory system.
     pub async fn status(&self) -> Result<MemoryStatus> {
         let files = self.store.list_files().await?;
-        let mut total_chunks = 0usize;
-        for file in &files {
-            let chunks = self.store.get_chunks_for_file(&file.path).await?;
-            total_chunks += chunks.len();
-        }
+        let total_chunks = self.store.count_chunks().await?;
         let db_size_bytes = {
             let store_size = self.store.disk_size_bytes();
             if store_size > 0 {
