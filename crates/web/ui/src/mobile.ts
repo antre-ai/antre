@@ -4,7 +4,6 @@ let navPanel: HTMLElement | null = null;
 let navOverlay: HTMLElement | null = null;
 let sessionsPanel: HTMLElement | null = null;
 let sessionsOverlay: HTMLElement | null = null;
-let sessionsToggle: HTMLElement | null = null;
 let burgerBtn: HTMLElement | null = null;
 
 // Check if we're in mobile view
@@ -45,7 +44,6 @@ function openSessions(): void {
 	sessionsPanel.classList.add("open");
 	sessionsPanel.classList.remove("hidden");
 	sessionsOverlay.classList.add("visible");
-	if (sessionsToggle) sessionsToggle.classList.add("hidden");
 	document.body.style.overflow = "hidden";
 }
 
@@ -54,7 +52,6 @@ function closeSessions(): void {
 	if (!(sessionsPanel && sessionsOverlay)) return;
 	sessionsPanel.classList.remove("open");
 	sessionsOverlay.classList.remove("visible");
-	if (sessionsToggle) sessionsToggle.classList.remove("hidden");
 	if (!navPanel?.classList.contains("open")) {
 		document.body.style.overflow = "";
 	}
@@ -93,23 +90,13 @@ function handleSessionClick(e: Event): void {
 
 // Handle resize - reset states when switching between mobile/desktop
 function handleResize(): void {
-	if (isMobile()) {
-		// Mobile view - show toggle button if sessions panel is not open
-		if (!sessionsPanel?.classList.contains("open")) {
-			sessionsToggle?.classList.remove("hidden");
-		}
-	} else {
-		// Desktop view - reset mobile-specific states
-		navPanel?.classList.remove("open");
-		navOverlay?.classList.remove("visible");
-		sessionsOverlay?.classList.remove("visible");
-		sessionsToggle?.classList.add("hidden");
-		document.body.style.overflow = "";
-
-		// On desktop, sessions panel visibility is controlled differently
-		// Remove open class but don't add hidden (let desktop CSS handle it)
-		sessionsPanel?.classList.remove("open");
-	}
+	if (isMobile()) return;
+	navPanel?.classList.remove("open");
+	navOverlay?.classList.remove("visible");
+	sessionsOverlay?.classList.remove("visible");
+	document.body.style.overflow = "";
+	// Desktop CSS owns the panel's visibility, so only drop the drawer state.
+	sessionsPanel?.classList.remove("open");
 }
 
 // Initialize mobile interactions
@@ -118,7 +105,6 @@ export function initMobile(): void {
 	navOverlay = document.getElementById("navOverlay");
 	sessionsPanel = document.getElementById("sessionsPanel");
 	sessionsOverlay = document.getElementById("sessionsOverlay");
-	sessionsToggle = document.getElementById("sessionsToggle");
 	burgerBtn = document.getElementById("burgerBtn");
 
 	// Burger button toggles nav
@@ -133,15 +119,6 @@ export function initMobile(): void {
 
 	if (sessionsOverlay) {
 		sessionsOverlay.addEventListener("click", closeSessions);
-	}
-
-	// Sessions toggle FAB
-	if (sessionsToggle) {
-		sessionsToggle.addEventListener("click", toggleSessions);
-		// Initially hide on desktop
-		if (!isMobile()) {
-			sessionsToggle.classList.add("hidden");
-		}
 	}
 
 	// Close nav when clicking nav links on mobile

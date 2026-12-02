@@ -493,18 +493,6 @@ body {
   }
 }
 
-/* ── Mobile Sessions Toggle Button ── */
-
-.sessions-toggle-btn {
-  display: none !important;
-}
-
-@media (max-width: 767px) {
-  .sessions-toggle-btn {
-    display: none !important;
-  }
-}
-
 /* ── Hide secondary chat badges on mobile ── */
 
 @media (max-width: 767px) {

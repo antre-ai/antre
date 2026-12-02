@@ -4217,9 +4217,6 @@
     width: 40px;
     height: 40px;
   }
-  .sessions-toggle-btn {
-    display: none !important;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {

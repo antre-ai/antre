@@ -96,7 +96,7 @@ test("phone drawer drives settings and sessions", async ({ page }) => {
 
 	await page.goto("/chats/main");
 	await expectPageContentMounted(page);
-	await expect(page.locator("#sessionsToggle")).toBeHidden();
+	await expect(page.locator("#sessionsToggle")).toHaveCount(0);
 	await page.locator("#chatMenuBtn").click();
 	await expect(page.locator("#sessionsPanel")).toHaveClass(/open/);
 	await expect(page.locator("#sessionsOverlay")).toHaveClass(/visible/);

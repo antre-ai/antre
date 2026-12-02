@@ -544,7 +544,6 @@ function OnboardingPage(): VNode {
 		const nav = document.getElementById("navPanel");
 		const sessions = document.getElementById("sessionsPanel");
 		const burger = document.getElementById("burgerBtn");
-		const toggle = document.getElementById("sessionsToggle");
 		const authBanner = document.getElementById("authDisabledBanner");
 		headerRef.current = header;
 		navRef.current = nav;
@@ -554,7 +553,6 @@ function OnboardingPage(): VNode {
 		if (nav) nav.style.display = "none";
 		if (sessions) sessions.style.display = "none";
 		if (burger) burger.style.display = "none";
-		if (toggle) toggle.style.display = "none";
 		if (authBanner) authBanner.style.display = "none";
 
 		return () => {
@@ -562,7 +560,6 @@ function OnboardingPage(): VNode {
 			if (nav) nav.style.display = "";
 			if (sessions) sessions.style.display = "";
 			if (burger) burger.style.display = "";
-			if (toggle) toggle.style.display = "";
 		};
 	}, []);
 
