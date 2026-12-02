@@ -46,6 +46,27 @@ test.describe("Context menus", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	test("a row shows its … button only on hover, in place of the time", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const row = sessionRow(page, "main");
+		const button = row.getByRole("button", { name: /^Actions for / });
+		const time = row.locator(".session-time");
+		const style = (locator, property) =>
+			locator.evaluate((el, name) => getComputedStyle(el).getPropertyValue(name), property);
+
+		await page.mouse.move(0, 0);
+		await expect.poll(() => style(button, "opacity")).toBe("0");
+		await expect.poll(() => style(time, "visibility")).toBe("visible");
+
+		await row.hover();
+		await expect.poll(() => style(button, "opacity")).toBe("1");
+		await expect.poll(() => style(time, "visibility")).toBe("hidden");
+		const rowBox = await row.boundingBox();
+		const buttonBox = await button.boundingBox();
+		expect(buttonBox.x + buttonBox.width).toBeLessThanOrEqual(rowBox.x + rowBox.width);
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("the row's … button works from the keyboard", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		const button = sessionRow(page, "main").getByRole("button", { name: /^Actions for / });

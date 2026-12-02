@@ -98,6 +98,12 @@ and date headings, which then go under a **Sessions** section. A group's **…**
 deletes it, which puts its sessions back with the ungrouped ones. Sub-sessions
 (forks, proposed sessions) follow their parent.
 
+A session row shows its name on the left and, on the right, the number of
+sub-sessions (if any) and the time of the last activity. Hovering the row, or
+reaching it with the keyboard, replaces those with its **…** menu, the same
+menu as a right-click or a long press on touch screens. The chevron before a
+parent's name folds or unfolds its sub-sessions.
+
 Groups and pins are stored on the server (`session_groups` and
 `session_placements` in `antre.db`), so every browser shows the same list;
 pins made before were kept per browser and move to the server the first time

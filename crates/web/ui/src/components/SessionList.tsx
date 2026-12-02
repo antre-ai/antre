@@ -378,10 +378,7 @@ function SessionItem({
 							title={t("sessions:list.subSessions", { count: descendantCount })}
 							onClick={onToggle}
 						>
-							<span className="session-toggle-chevron" aria-hidden="true">
-								{"\u203A"}
-							</span>
-							<span className="session-toggle-count">{descendantCount}</span>
+							<span className="icon icon-sm icon-chevron-right session-toggle-chevron" aria-hidden="true" />
 						</button>
 					)}
 					<SessionIcon session={session} isBranch={isBranch} unread={unread} />
@@ -408,6 +405,12 @@ function SessionItem({
 					{codingAgent && (
 						<span className="session-agent-badge" title={agentsT("filter.badgeTitle", { name: codingAgent })}>
 							{codingAgent}
+						</span>
+					)}
+					{descendantCount > 0 && (
+						<span className="session-subcount" title={t("sessions:list.subSessions", { count: descendantCount })}>
+							<span className="icon icon-xs icon-git-fork" aria-hidden="true" />
+							{descendantCount}
 						</span>
 					)}
 					{ts > 0 && (

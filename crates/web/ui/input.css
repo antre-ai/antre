@@ -757,22 +757,35 @@
     font-weight: 600;
     cursor: pointer;
   }
-  .session-menu-btn {
-    flex-shrink: 0;
-    width: 20px;
-    height: 20px;
-    margin-left: 2px;
+  /* The "…" covers the time and sub-session count while the row is hovered
+     or keyboard-focused, so a row at rest shows no controls on its right. It stays
+     focusable (opacity, not display) for keyboard users. */
+  .session-item {
+    position: relative;
+  }
+  .session-label .session-menu-btn {
+    position: absolute;
+    top: 4px;
+    right: 6px;
     opacity: 0;
   }
   .session-item:hover .session-menu-btn,
-  .session-item.active .session-menu-btn,
-  .session-menu-btn:focus-visible,
+  .session-item:focus-visible .session-menu-btn,
+  .session-item:has(:focus-visible) .session-menu-btn,
   .session-menu-btn[aria-expanded="true"] {
     opacity: 1;
   }
+  .session-item:hover :is(.session-time, .session-subcount),
+  .session-item:focus-visible :is(.session-time, .session-subcount),
+  .session-item:has(:focus-visible) :is(.session-time, .session-subcount),
+  .session-item:has(.session-menu-btn[aria-expanded="true"]) :is(.session-time, .session-subcount) {
+    visibility: hidden;
+  }
+  /* Touch has no hover: the menu opens on long press, and a tap on the row's
+     right edge must open the session, not the invisible button. */
   @media (hover: none) {
-    .session-menu-btn {
-      opacity: 1;
+    .session-label .session-menu-btn {
+      pointer-events: none;
     }
   }
   .sidebar-account-btn:hover,
@@ -1887,26 +1900,37 @@
   .session-toggle {
     display: inline-flex;
     align-items: center;
-    gap: 2px;
+    justify-content: center;
     flex-shrink: 0;
-    margin: 0 -4px 0 -6px;
-    padding: 0 4px;
+    width: 24px;
+    height: 24px;
+    margin: -4px -6px -4px -6px;
+    padding: 0;
     border: 0;
-    border-radius: 4px;
-    background: none;
-    color: var(--muted);
-    font-size: 0.7rem;
-    line-height: 1.4;
+    border-radius: var(--corner-s);
+    background: transparent;
+    color: var(--ink-muted);
     cursor: pointer;
   }
-  .session-toggle:hover {
-    color: var(--text);
-    background: var(--bg-hover);
+  .session-toggle:hover,
+  .session-toggle:focus-visible {
+    background: var(--line);
+    color: var(--ink-strong);
   }
   .session-toggle-chevron {
-    display: inline-block;
-    font-size: 0.9rem;
-    transition: transform 0.15s;
+    transition: transform var(--dur-instant, 0.15s) var(--ease-out, ease);
+  }
+  .session-subcount {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    flex-shrink: 0;
+    margin-left: auto;
+    font-size: 0.7rem;
+    color: var(--muted);
+  }
+  .session-subcount + .session-time {
+    margin-left: 0;
   }
   .session-toggle[aria-expanded="true"] .session-toggle-chevron {
     transform: rotate(90deg);

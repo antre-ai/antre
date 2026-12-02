@@ -998,7 +998,11 @@ test.describe("Session management", () => {
 		// The active fork keeps its parent open even though nothing was expanded.
 		await expect(childRow).toBeVisible();
 		await expect(toggle).toHaveAttribute("aria-expanded", "true");
-		await expect(toggle).toContainText("1");
+		await expect(parentRow.locator(".session-subcount")).toHaveText("1");
+		await expect(parentRow.locator(".session-subcount")).toHaveAttribute("title", "1 sub-session");
+		const box = await toggle.boundingBox();
+		expect(box?.width).toBeGreaterThanOrEqual(24);
+		expect(box?.height).toBeGreaterThanOrEqual(24);
 
 		// Away from the fork, the parent folds back to its default collapsed state.
 		await page.locator('#sessionList .session-item[data-session-key="main"]').click();
