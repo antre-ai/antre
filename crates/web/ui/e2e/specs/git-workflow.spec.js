@@ -237,6 +237,123 @@ test.describe("Session git workflow", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	test("follows the pull request: auto-fix switch, review comments and wrap-up", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		origin = initRepository(project.directory, "antre/e2e");
+		git(project.directory, "push", "-q", "-u", "origin", "antre/e2e");
+		await page.reload();
+		await openChat(page);
+		await openGit(page);
+		// Stand in for GitHub: `git.pr` reflects the switch and the pull request state.
+		await page.evaluate(() => {
+			const state = window.__antre_modules.state;
+			const originalSend = state.ws.send.bind(state.ws);
+			window.__pr = { autofix: false, state: "open", toggles: [], archived: [] };
+			const answer = (id, payload) => {
+				const resolve = state.pending?.[id];
+				if (typeof resolve === "function") {
+					delete state.pending[id];
+					resolve({ ok: true, payload });
+				}
+			};
+			const pull = () => ({
+				number: 42,
+				url: "https://github.com/o/r/pull/42",
+				title: "feat: e2e",
+				state: window.__pr.state,
+				base: "main",
+				headSha: "abc",
+				conflicted: window.__pr.state === "open",
+			});
+			const watch = () => ({
+				number: 42,
+				url: "https://github.com/o/r/pull/42",
+				autofix: window.__pr.autofix,
+				status: window.__pr.state,
+				wakes: 0,
+			});
+			state.ws.send = (raw) => {
+				const parsed = JSON.parse(raw);
+				if (parsed?.method === "git.pr") {
+					answer(parsed.id, {
+						pr: pull(),
+						checks: { state: "success", items: [{ name: "test", state: "success", url: null }] },
+						comments: [
+							{
+								id: 3,
+								kind: "inline",
+								author: "reviewer",
+								body: "Rename this function.",
+								path: "src/lib.rs",
+								line: 12,
+								url: "https://github.com/o/r/pull/42#discussion_r3",
+								createdAt: "2026-12-01T10:00:00Z",
+								changesRequested: false,
+							},
+							{
+								id: 9,
+								kind: "conversation",
+								author: "me",
+								body: "Renamed in abc1234.\n\n<!-- antre:agent -->",
+								path: null,
+								line: null,
+								url: "https://github.com/o/r/pull/42#issuecomment-9",
+								createdAt: "2026-12-01T10:05:00Z",
+								changesRequested: false,
+							},
+						],
+						watch: watch(),
+						unavailable: null,
+					});
+					return;
+				}
+				if (parsed?.method === "git.pr.autofix") {
+					window.__pr.autofix = parsed.params.enabled;
+					window.__pr.toggles.push(parsed.params.enabled);
+					answer(parsed.id, watch());
+					return;
+				}
+				if (parsed?.method === "sessions.patch" && parsed.params.archived) {
+					window.__pr.archived.push(parsed.params.key);
+					answer(parsed.id, { ok: true });
+					return;
+				}
+				originalSend(raw);
+			};
+		});
+		await dock(page).getByRole("button", { name: "Agent edits", exact: true }).click();
+		await dock(page).getByRole("button", { name: "Git", exact: true }).click();
+		const panel = dock(page).getByRole("region", { name: "Pull request", exact: true });
+
+		await expect(panel.getByRole("alert")).toHaveText("This pull request has conflicts with main.");
+		const comments = panel.getByRole("list", { name: "Review comments", exact: true });
+		await expect(comments.getByRole("listitem")).toHaveCount(2);
+		await expect(comments.getByText("src/lib.rs:12", { exact: true })).toBeVisible();
+		await expect(comments.getByText("Agent", { exact: true })).toBeVisible();
+		await expect(comments.getByText("Renamed in abc1234.", { exact: true })).toBeVisible();
+
+		const autofix = panel.getByRole("switch", { name: "Auto-fix", exact: true });
+		await expect(autofix).not.toBeChecked();
+		await autofix.click();
+		await expect(autofix).toBeChecked();
+		await expect(panel.getByText(/^On: the agent fixes CI failures/)).toBeVisible();
+		expect(await page.evaluate(() => window.__pr.toggles)).toEqual([true]);
+
+		await page.evaluate(() => {
+			window.__pr.state = "merged";
+		});
+		await dock(page).getByRole("button", { name: "Agent edits", exact: true }).click();
+		await dock(page).getByRole("button", { name: "Git", exact: true }).click();
+		await expect(
+			panel.getByText("Pull request #42 was merged. The session's work is done.", { exact: true }),
+		).toBeVisible();
+		await expect(panel.getByRole("switch", { name: "Auto-fix", exact: true })).toHaveCount(0);
+		await panel.getByRole("button", { name: "Archive the session", exact: true }).click();
+		await expect(page.getByText("Session archived", { exact: true })).toBeVisible();
+		expect(await page.evaluate(() => window.__pr.archived)).toEqual(["main"]);
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("discards the session worktree after confirmation", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		origin = initRepository(project.directory, "main");

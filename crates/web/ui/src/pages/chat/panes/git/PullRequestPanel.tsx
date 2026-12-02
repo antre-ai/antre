@@ -5,6 +5,7 @@ import { useTranslation } from "../../../../i18n";
 import { targetChecked, targetValue } from "../../../../typed-events";
 import { showToast } from "../../../../ui";
 import { type CheckState, createPull, draftText, type GitRepo, gitPulls, refreshPull } from "./api";
+import { AutofixToggle, CommentList, WrapUp } from "./PullRequestWatch";
 
 interface PullRequestPanelProps {
 	sessionKey: string;
@@ -86,6 +87,15 @@ export function PullRequestPanel({ sessionKey, repo }: PullRequestPanelProps) {
 						#{pull.number} {pull.title}
 					</a>
 				</div>
+				{pull.state === "merged" || pull.state === "closed" ? <WrapUp sessionKey={sessionKey} pull={pull} /> : null}
+				{info.watch && info.watch.status === "open" ? (
+					<AutofixToggle sessionKey={sessionKey} watch={info.watch} />
+				) : null}
+				{pull.conflicted ? (
+					<p className="side-pane__notice" role="alert">
+						{t("prConflicted", { base: pull.base })}
+					</p>
+				) : null}
 				{checks?.state ? (
 					<ul className="git-checks" aria-label={t("checks")}>
 						{checks.items.map((check) => (
@@ -106,6 +116,8 @@ export function PullRequestPanel({ sessionKey, repo }: PullRequestPanelProps) {
 				) : (
 					<p className="side-pane__notice">{t("noChecks")}</p>
 				)}
+				<h4 className="git-section__title">{t("comments")}</h4>
+				<CommentList comments={info.comments ?? []} />
 			</section>
 		);
 	}

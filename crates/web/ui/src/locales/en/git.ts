@@ -87,4 +87,18 @@ export default {
 	checks_neutral: "checks skipped",
 	openGit: "Git: {{label}}",
 	uncommitted: "Uncommitted changes",
+	autofix: "Auto-fix",
+	autofixOff: "Off: CI failures, conflicts and new review comments are posted in the chat.",
+	autofixOn:
+		"On: the agent fixes CI failures, conflicts and review comments, then pushes. Pushes and replies follow the session's permission mode. Runs so far: {{count}}.",
+	comments: "Review comments",
+	noComments: "No review comments yet.",
+	agentReply: "Agent",
+	changesRequested: "Changes requested",
+	openComment: "Open",
+	prConflicted: "This pull request has conflicts with {{base}}.",
+	wrapUpMerged: "Pull request #{{number}} was merged. The session's work is done.",
+	wrapUpClosed: "Pull request #{{number}} was closed without merging.",
+	archiveSession: "Archive the session",
+	sessionArchived: "Session archived",
 };

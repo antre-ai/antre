@@ -89,4 +89,18 @@ export default {
 	checks_neutral: "vérifications ignorées",
 	openGit: "Git : {{label}}",
 	uncommitted: "Modifications non commitées",
+	autofix: "Correction auto",
+	autofixOff: "Désactivée : les échecs de CI, conflits et nouveaux commentaires de revue sont signalés dans le chat.",
+	autofixOn:
+		"Activée : l'agent corrige les échecs de CI, les conflits et les commentaires de revue, puis pousse. Pushs et réponses suivent le mode de permissions de la session. Interventions : {{count}}.",
+	comments: "Commentaires de revue",
+	noComments: "Pas encore de commentaire de revue.",
+	agentReply: "Agent",
+	changesRequested: "Modifications demandées",
+	openComment: "Ouvrir",
+	prConflicted: "Cette pull request est en conflit avec {{base}}.",
+	wrapUpMerged: "La pull request #{{number}} a été fusionnée. Le travail de la session est terminé.",
+	wrapUpClosed: "La pull request #{{number}} a été fermée sans fusion.",
+	archiveSession: "Archiver la session",
+	sessionArchived: "Session archivée",
 };

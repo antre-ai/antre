@@ -85,4 +85,18 @@ export default {
 	checks_neutral: "检查已跳过",
 	openGit: "Git：{{label}}",
 	uncommitted: "未提交的修改",
+	autofix: "自动修复",
+	autofixOff: "关闭：CI 失败、冲突和新的评审意见会发布到聊天中。",
+	autofixOn:
+		"开启：智能体会修复 CI 失败、冲突和评审意见，然后推送。推送和回复遵循会话的权限模式。已运行次数：{{count}}。",
+	comments: "评审意见",
+	noComments: "还没有评审意见。",
+	agentReply: "智能体",
+	changesRequested: "要求修改",
+	openComment: "打开",
+	prConflicted: "此拉取请求与 {{base}} 存在冲突。",
+	wrapUpMerged: "拉取请求 #{{number}} 已合并。会话的工作已完成。",
+	wrapUpClosed: "拉取请求 #{{number}} 已关闭且未合并。",
+	archiveSession: "归档会话",
+	sessionArchived: "会话已归档",
 };

@@ -57,6 +57,7 @@ export interface PullRequest {
 	state: PrState;
 	base: string;
 	headSha: string;
+	conflicted: boolean;
 }
 
 export interface Check {
@@ -72,9 +73,37 @@ export interface Checks {
 
 export type PrUnavailable = "detached" | "noRemote" | "noToken" | "noClient";
 
+export type CommentKind = "inline" | "conversation" | "review";
+
+export interface PrComment {
+	id: number;
+	kind: CommentKind;
+	author: string;
+	body: string;
+	path: string | null;
+	line: number | null;
+	url: string;
+	createdAt: string;
+	changesRequested: boolean;
+}
+
+export type WatchStatus = "open" | "merged" | "closed";
+
+/** The server's watch on the session's pull request. */
+export interface PrWatch {
+	number: number;
+	url: string;
+	autofix: boolean;
+	status: WatchStatus;
+	/** Times auto-fix woke the agent. */
+	wakes: number;
+}
+
 export interface PrInfo {
 	pr: PullRequest | null;
 	checks: Checks | null;
+	comments?: PrComment[];
+	watch?: PrWatch | null;
 	unavailable: PrUnavailable | null;
 }
 
@@ -164,6 +193,14 @@ export function createPull(
 	pull: { title: string; body: string; base: string; draft: boolean },
 ): Promise<PullRequest> {
 	return changing(sessionKey, rpc("git.pr.create", { sessionKey, ...pull }), true);
+}
+
+export function setAutofix(sessionKey: string, enabled: boolean): Promise<PrWatch> {
+	return changing(sessionKey, rpc<PrWatch>("git.pr.autofix", { sessionKey, enabled }), true);
+}
+
+export function archiveSession(sessionKey: string): Promise<unknown> {
+	return rpc("sessions.patch", { key: sessionKey, archived: true });
 }
 
 export function removeWorktree(

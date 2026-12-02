@@ -5006,6 +5006,57 @@ body.sidebar-collapsed .app-sidebar-handle {
   border-radius: 50%;
   background: var(--state-warn);
 }
+.git-watch {
+  padding: 2px var(--space-2);
+}
+.git-watch__hint {
+  margin: 2px 0 0;
+  font-size: 11px;
+  color: var(--ink-muted);
+}
+.git-comments {
+  margin: 0;
+  padding: 0 var(--space-2);
+  list-style: none;
+  font-size: 12px;
+}
+.git-comments__item {
+  padding: var(--space-1) 0;
+  border-bottom: 1px solid var(--line);
+}
+.git-comments__head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.git-comments__author {
+  font-weight: 600;
+  color: var(--ink-strong);
+}
+.git-comments__place {
+  font-family: var(--font-code);
+  color: var(--ink-muted);
+}
+.git-comments__body {
+  margin: 2px 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.git-wrapup {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: var(--space-1) var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  font-size: 12px;
+  border-radius: 6px;
+  background: var(--raised);
+}
+.git-wrapup p {
+  flex: 1;
+  margin: 0;
+}
 @media (max-width: 640px) {
   .git-chip__branch {
     display: none;

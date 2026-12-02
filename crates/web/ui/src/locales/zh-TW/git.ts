@@ -85,4 +85,18 @@ export default {
 	checks_neutral: "檢查已略過",
 	openGit: "Git：{{label}}",
 	uncommitted: "未提交的修改",
+	autofix: "自動修復",
+	autofixOff: "關閉：CI 失敗、衝突和新的審查意見會發布到聊天中。",
+	autofixOn:
+		"開啟：代理會修復 CI 失敗、衝突和審查意見，然後推送。推送和回覆遵循工作階段的權限模式。已執行次數：{{count}}。",
+	comments: "審查意見",
+	noComments: "還沒有審查意見。",
+	agentReply: "代理",
+	changesRequested: "要求修改",
+	openComment: "開啟",
+	prConflicted: "此拉取請求與 {{base}} 有衝突。",
+	wrapUpMerged: "拉取請求 #{{number}} 已合併。工作階段的工作已完成。",
+	wrapUpClosed: "拉取請求 #{{number}} 已關閉且未合併。",
+	archiveSession: "封存工作階段",
+	sessionArchived: "工作階段已封存",
 };
