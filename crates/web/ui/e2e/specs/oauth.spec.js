@@ -244,8 +244,10 @@ test.describe("OAuth provider connection", () => {
 		var configuredList = page.locator("#pageContent");
 		var codexHeading = configuredList.getByRole("heading", { name: "OpenAI Codex" });
 		await expect(codexHeading).toBeVisible();
-		var codexSection = codexHeading.locator("xpath=ancestor::div[contains(@class, 'max-w-form')]").first();
-		await codexSection.getByRole("button", { name: "Delete" }).click();
+		await configuredList
+			.getByRole("region", { name: "OpenAI Codex" })
+			.getByRole("button", { name: "Remove OpenAI Codex", exact: true })
+			.click();
 		await page.getByRole("button", { name: "Confirm" }).click();
 		await expect(configuredList.getByRole("heading", { name: "OpenAI Codex" })).toHaveCount(0);
 
