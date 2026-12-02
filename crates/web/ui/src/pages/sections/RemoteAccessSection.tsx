@@ -3,6 +3,7 @@
 import type { VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { TabBar } from "../../components/forms/Tabs";
+import { RichText } from "../../components/RichText";
 import { t } from "../../i18n";
 import { navigate } from "../../router";
 import { settingsPath } from "../../routes";
@@ -359,7 +360,7 @@ export function RemoteAccessSection(): VNode {
 			return;
 		}
 
-		if (!window.confirm("Delete the current ngrok token from config when you save?")) {
+		if (!window.confirm(t("settings:remote.deleteNgrokConfirm"))) {
 			return;
 		}
 
@@ -502,37 +503,34 @@ export function RemoteAccessSection(): VNode {
 			<section className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-4 flex flex-col gap-4">
 				<div className="flex flex-col gap-1">
 					<h3 className="text-base font-medium text-[var(--text-strong)]">{t("settings:tailscale.title")}</h3>
-					<p className="text-xs text-[var(--muted)] leading-relaxed">
-						Expose the gateway via Tailscale Serve (tailnet-only HTTPS) or Funnel (public HTTPS). The gateway stays
-						bound to localhost while Tailscale proxies traffic to it.
-					</p>
+					<p className="text-xs text-[var(--muted)] leading-relaxed">{t("settings:tailscale.description")}</p>
 				</div>
 
 				{tsLoading ? (
-					<div className="text-xs text-[var(--muted)]">Loading{"\u2026"} this can take a few seconds.</div>
+					<div className="text-xs text-[var(--muted)]">{t("settings:tailscale.loadingSlowHint")}</div>
 				) : null}
 				{tsStatus?.installed ? (
 					<div className="info-bar">
 						<span className="info-field">
 							<span className="status-dot connected" />
-							<span className="info-label">Installed</span>
+							<span className="info-label">{t("settings:remote.installed")}</span>
 							{tsStatus.version ? <span className="info-version">v{tsStatus.version.split("-")[0]}</span> : null}
 						</span>
 						{tsStatus.tailnet ? (
 							<span className="info-field">
-								<span className="info-label">Tailnet:</span>
+								<span className="info-label">{t("settings:remote.tailnet")}</span>
 								<span className="info-value-strong">{tsStatus.tailnet}</span>
 							</span>
 						) : null}
 						{tsStatus.login_name ? (
 							<span className="info-field">
-								<span className="info-label">Account:</span>
+								<span className="info-label">{t("settings:remote.account")}</span>
 								<span className="info-value">{tsStatus.login_name}</span>
 							</span>
 						) : null}
 						{tsStatus.tailscale_ip ? (
 							<span className="info-field">
-								<span className="info-label">IP:</span>
+								<span className="info-label">{t("settings:remote.ip")}</span>
 								<span className="info-value-mono">{tsStatus.tailscale_ip}</span>
 							</span>
 						) : null}
@@ -546,7 +544,7 @@ export function RemoteAccessSection(): VNode {
 				) : null}
 				{tsVaultBlocked ? (
 					<button type="button" className="provider-btn self-start" onClick={() => navigate(settingsPath("vault"))}>
-						Unlock in Encryption settings
+						{t("settings:remote.unlockVault")}
 					</button>
 				) : null}
 				{tsWarning ? <div className="alert-warning-text max-w-form">{tsWarning}</div> : null}
@@ -557,8 +555,7 @@ export function RemoteAccessSection(): VNode {
 						style={{ justifyContent: "center", flexDirection: "column", gap: "12px", textAlign: "center" }}
 					>
 						<p className="text-sm text-[var(--text)]">
-							The <code className="font-mono text-sm">{t("settings:tailscale.title")}</code> CLI was not found on this
-							machine.
+							<RichText text={t("settings:remote.cliMissing", { cli: "tailscale" })} />
 						</p>
 						<div className="flex items-center justify-center gap-2 flex-wrap">
 							<a
@@ -568,10 +565,10 @@ export function RemoteAccessSection(): VNode {
 								className="provider-btn"
 								style={{ display: "inline-block", textDecoration: "none" }}
 							>
-								Install Tailscale
+								{t("onboarding:remote.installTailscale")}
 							</a>
 							<button type="button" className="provider-btn provider-btn-secondary" onClick={fetchTsStatus}>
-								Re-check
+								{t("settings:remote.recheck")}
 							</button>
 						</div>
 					</div>
@@ -581,33 +578,32 @@ export function RemoteAccessSection(): VNode {
 					<div className="flex flex-col gap-4">
 						{tsStatus?.tailscale_up === false ? (
 							<div className="alert-warning-text max-w-form">
-								<span className="alert-label-warn">Warning:</span> Tailscale is not running. Start it with{" "}
-								<code className="font-mono">tailscale up</code> or open the Tailscale app.
+								<span className="alert-label-warn">{t("onboarding:remote.warning")}</span>{" "}
+								<RichText text={t("settings:remote.tailscaleDown")} />
 							</div>
 						) : null}
 
 						<div className="max-w-form flex flex-col gap-2">
-							<h4 className="text-sm font-medium text-[var(--text-strong)]">Mode</h4>
+							<h4 className="text-sm font-medium text-[var(--text-strong)]">{t("settings:remote.mode")}</h4>
 							<div className="flex gap-2 flex-wrap">
 								{(["off", "serve", "funnel"] as const).map((mode) => renderTailscaleModeButton(mode, currentMode))}
 							</div>
 							{configuring ? (
 								<div className="text-xs text-[var(--muted)]">
-									Configuring tailscale {configuringMode}
-									{"\u2026"} This can take up to 10 seconds.
+									{t("settings:tailscale.configuringMode", { mode: configuringMode })}
 								</div>
 							) : null}
 						</div>
 
 						<div className="alert-warning-text max-w-form">
-							<span className="alert-label-warn">Warning:</span> Enabling Funnel exposes antre to the public internet.
-							This code has not been security-audited. Use at your own risk.
+							<span className="alert-label-warn">{t("onboarding:remote.warning")}</span>{" "}
+							{t("settings:remote.funnelRisk")}
 						</div>
 						{authReady ? null : (
 							<div className="flex flex-col gap-2 max-w-form">
 								<div className="alert-warning-text">
-									<span className="alert-label-warn">Warning:</span> Funnel can be enabled now, but remote visitors will
-									see the setup-required page until authentication is configured.
+									<span className="alert-label-warn">{t("onboarding:remote.warning")}</span>{" "}
+									{t("onboarding:remote.funnelAuthWarning")}
 								</div>
 								<button
 									type="button"
@@ -621,7 +617,7 @@ export function RemoteAccessSection(): VNode {
 
 						{tsStatus?.hostname ? (
 							<div className="max-w-form">
-								<h4 className="text-sm font-medium text-[var(--text-strong)] mb-1">Hostname</h4>
+								<h4 className="text-sm font-medium text-[var(--text-strong)] mb-1">{t("settings:remote.hostname")}</h4>
 								{tsStatus.url && currentMode !== "off" ? (
 									<a
 										href={tsStatus.url}
@@ -638,7 +634,7 @@ export function RemoteAccessSection(): VNode {
 						) : null}
 						{tsStatus?.url && currentMode !== "off" ? (
 							<div className="max-w-form">
-								<h4 className="text-sm font-medium text-[var(--text-strong)] mb-1">URL</h4>
+								<h4 className="text-sm font-medium text-[var(--text-strong)] mb-1">{t("settings:remote.url")}</h4>
 								<a
 									href={tsStatus.url}
 									target="_blank"
@@ -651,8 +647,8 @@ export function RemoteAccessSection(): VNode {
 						) : null}
 						{currentMode === "funnel" ? (
 							<div className="alert-warning-text max-w-form">
-								<span className="alert-label-warn">Warning:</span> Funnel exposes your gateway to the public internet.
-								Make sure password authentication is configured.
+								<span className="alert-label-warn">{t("onboarding:remote.warning")}</span>{" "}
+								{t("settings:remote.funnelExposed")}
 							</div>
 						) : null}
 					</div>
@@ -664,23 +660,21 @@ export function RemoteAccessSection(): VNode {
 	function renderNgrokCard(): VNode {
 		const authSourceLabel =
 			ngStatus?.authtoken_source === "config"
-				? "Stored in config"
+				? t("settings:remote.storedInConfig")
 				: ngStatus?.authtoken_source === "env"
-					? "Using NGROK_AUTHTOKEN from the environment"
-					: "No authtoken configured yet";
+					? t("settings:remote.ngrokFromEnv")
+					: t("settings:remote.noAuthtoken");
 		const ngVaultBlocked = ngError === "vault is sealed";
 
 		return (
 			<section className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-4 flex flex-col gap-4">
 				<div className="flex flex-col gap-1">
 					<h3 className="text-base font-medium text-[var(--text-strong)]">ngrok</h3>
-					<p className="text-xs text-[var(--muted)] leading-relaxed">
-						Create a public HTTPS endpoint without installing an external binary. Changes apply immediately.
-					</p>
+					<p className="text-xs text-[var(--muted)] leading-relaxed">{t("settings:remote.ngrokIntro")}</p>
 				</div>
 
 				{ngLoading ? (
-					<div className="text-xs text-[var(--muted)]">Loading{"\u2026"} this can take a few seconds.</div>
+					<div className="text-xs text-[var(--muted)]">{t("settings:tailscale.loadingSlowHint")}</div>
 				) : null}
 				{ngError ? (
 					<div className="settings-alert-error whitespace-pre-line max-w-form">
@@ -690,7 +684,7 @@ export function RemoteAccessSection(): VNode {
 				) : null}
 				{ngVaultBlocked ? (
 					<button type="button" className="provider-btn self-start" onClick={() => navigate(settingsPath("vault"))}>
-						Unlock in Encryption settings
+						{t("settings:remote.unlockVault")}
 					</button>
 				) : null}
 
@@ -699,41 +693,43 @@ export function RemoteAccessSection(): VNode {
 						<div className="rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--bg)] px-3 py-2.5 flex items-center justify-between gap-3">
 							<div>
 								<div className="text-sm font-medium text-[var(--text-strong)]">
-									ngrok is {ngForm.enabled ? "enabled" : "disabled"}
+									{ngForm.enabled ? t("onboarding:remote.ngrokEnabled") : t("onboarding:remote.ngrokDisabled")}
 								</div>
-								<div className="text-xs text-[var(--muted)]">
-									Public HTTPS endpoint for demos, shared testing, and team access.
-								</div>
+								<div className="text-xs text-[var(--muted)]">{t("settings:remote.ngrokUse")}</div>
 							</div>
 							<button type="button" className="provider-btn" disabled={ngSaving} onClick={toggleNgrokEnabled}>
-								{ngSaving ? "Saving\u2026" : ngForm.enabled ? "Disable ngrok" : "Enable ngrok"}
+								{ngSaving
+									? t("common:actions.saving")
+									: ngForm.enabled
+										? t("onboarding:remote.disableNgrok")
+										: t("onboarding:remote.enableNgrok")}
 							</button>
 						</div>
 
 						<div className="flex flex-col gap-1">
 							<label className="text-sm font-medium text-[var(--text-strong)]" htmlFor="ngrok-authtoken">
-								Authtoken
+								{t("onboarding:remote.authtoken")}
 							</label>
 							<input
 								id="ngrok-authtoken"
 								type="password"
 								className="w-full rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm text-[var(--text)]"
 								placeholder={
-									ngStatus?.authtoken_source ? "Leave blank to keep the current token" : "Paste your ngrok authtoken"
+									ngStatus?.authtoken_source ? t("onboarding:remote.keepToken") : t("onboarding:remote.pasteNgrokToken")
 								}
 								value={ngForm.authtoken}
 								onInput={(e: Event) => setNgForm({ ...ngForm, authtoken: targetValue(e) })}
 							/>
 							<div className="text-xs text-[var(--muted)]">{authSourceLabel}</div>
 							<div className="text-xs text-[var(--muted)]">
-								Create or copy an authtoken from{" "}
+								{t("onboarding:remote.authtokenFrom")}{" "}
 								<a
 									href="https://dashboard.ngrok.com/get-started/your-authtoken"
 									target="_blank"
 									rel="noopener"
 									className="text-[var(--accent)] no-underline hover:underline"
 								>
-									ngrok dashboard
+									{t("onboarding:remote.ngrokDashboard")}
 								</a>
 								.
 							</div>
@@ -744,12 +740,12 @@ export function RemoteAccessSection(): VNode {
 										className="text-xs text-[var(--accent)] self-start bg-transparent border-0 p-0 cursor-pointer hover:underline"
 										onClick={toggleNgrokTokenDeletion}
 									>
-										{ngForm.clearAuthtoken ? "Keep current token" : "Delete current token"}
+										{ngForm.clearAuthtoken
+											? t("settings:remote.keepCurrentToken")
+											: t("settings:remote.deleteCurrentToken")}
 									</button>
 									{ngForm.clearAuthtoken ? (
-										<div className="text-xs text-[var(--muted)]">
-											The saved config token will be deleted when you save.
-										</div>
+										<div className="text-xs text-[var(--muted)]">{t("settings:remote.tokenWillBeDeleted")}</div>
 									) : null}
 								</div>
 							) : null}
@@ -757,7 +753,7 @@ export function RemoteAccessSection(): VNode {
 
 						<div className="flex flex-col gap-1">
 							<label className="text-sm font-medium text-[var(--text-strong)]" htmlFor="ngrok-domain">
-								Reserved domain
+								{t("settings:remote.reservedDomain")}
 							</label>
 							<input
 								id="ngrok-domain"
@@ -767,14 +763,12 @@ export function RemoteAccessSection(): VNode {
 								value={ngForm.domain}
 								onInput={(e: Event) => setNgForm({ ...ngForm, domain: targetValue(e) })}
 							/>
-							<div className="text-xs text-[var(--muted)]">
-								Optional. Use a reserved domain if you want a stable passkey origin across restarts.
-							</div>
+							<div className="text-xs text-[var(--muted)]">{t("settings:remote.reservedDomainHint")}</div>
 						</div>
 
 						{ngStatus?.public_url ? (
 							<div className="flex flex-col gap-1">
-								<h4 className="text-sm font-medium text-[var(--text-strong)]">Active public URL</h4>
+								<h4 className="text-sm font-medium text-[var(--text-strong)]">{t("onboarding:remote.activeUrl")}</h4>
 								<a
 									href={ngStatus.public_url}
 									target="_blank"
@@ -790,15 +784,15 @@ export function RemoteAccessSection(): VNode {
 						) : null}
 						{ngForm.enabled && !authReady ? (
 							<div className="alert-warning-text max-w-form">
-								<span className="alert-label-warn">Warning:</span> ngrok can be enabled now, but remote visitors will
-								see the setup-required page until authentication is configured.
+								<span className="alert-label-warn">{t("onboarding:remote.warning")}</span>{" "}
+								{t("settings:remote.ngrokAuthWarning")}
 							</div>
 						) : null}
 						{ngMsg ? <div className="text-xs text-[var(--ok)]">{ngMsg}</div> : null}
 
 						<div className="flex flex-wrap gap-2">
 							<button type="submit" className="provider-btn" disabled={ngSaving}>
-								{ngSaving ? "Saving\u2026" : "Save ngrok settings"}
+								{ngSaving ? t("common:actions.saving") : t("settings:remote.saveNgrok")}
 							</button>
 						</div>
 					</form>
@@ -813,12 +807,9 @@ export function RemoteAccessSection(): VNode {
 			<section className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-4 flex flex-col gap-4">
 				<div className="flex flex-col gap-1">
 					<h3 className="text-base font-medium text-[var(--text-strong)]">NetBird</h3>
-					<p className="text-xs text-[var(--muted)] leading-relaxed">
-						Expose the gateway on your private NetBird mesh. NetBird does not provide a public Funnel mode, so this is
-						intended for private peer-to-peer access only.
-					</p>
+					<p className="text-xs text-[var(--muted)] leading-relaxed">{t("settings:remote.netbirdIntro")}</p>
 				</div>
-				{nbLoading ? <div className="text-xs text-[var(--muted)]">Loading{"\u2026"}</div> : null}
+				{nbLoading ? <div className="text-xs text-[var(--muted)]">{t("common:status.loading")}</div> : null}
 				{nbError ? (
 					<div className="settings-alert-error whitespace-pre-line max-w-form">
 						<span className="icon icon-lg icon-warn-triangle shrink-0 mt-0.5" />
@@ -828,7 +819,7 @@ export function RemoteAccessSection(): VNode {
 				{nbStatus?.installed === false ? (
 					<div className="info-bar flex-col gap-3 text-center">
 						<p className="text-sm text-[var(--text)]">
-							The <code className="font-mono text-sm">netbird</code> CLI was not found on this machine.
+							<RichText text={t("settings:remote.cliMissing", { cli: "netbird" })} />
 						</p>
 						<div className="flex items-center justify-center gap-2 flex-wrap">
 							<a
@@ -837,10 +828,10 @@ export function RemoteAccessSection(): VNode {
 								rel="noopener"
 								className="provider-btn no-underline"
 							>
-								Install NetBird
+								{t("onboarding:remote.installNetbird")}
 							</a>
 							<button type="button" className="provider-btn provider-btn-secondary" onClick={fetchNetbirdStatus}>
-								Re-check
+								{t("settings:remote.recheck")}
 							</button>
 						</div>
 					</div>
@@ -849,12 +840,12 @@ export function RemoteAccessSection(): VNode {
 					<div className="flex flex-col gap-4">
 						{nbStatus?.netbird_up === false ? (
 							<div className="alert-warning-text max-w-form">
-								<span className="alert-label-warn">Warning:</span> NetBird is not connected. Start it with{" "}
-								<code className="font-mono">netbird up</code> or open the NetBird app.
+								<span className="alert-label-warn">{t("onboarding:remote.warning")}</span>{" "}
+								<RichText text={t("settings:remote.netbirdDown")} />
 							</div>
 						) : null}
 						<div className="max-w-form flex flex-col gap-2">
-							<h4 className="text-sm font-medium text-[var(--text-strong)]">Mode</h4>
+							<h4 className="text-sm font-medium text-[var(--text-strong)]">{t("settings:remote.mode")}</h4>
 							<div className="flex gap-2 flex-wrap">
 								{(["off", "serve"] as const).map((mode) => (
 									<button
@@ -872,8 +863,12 @@ export function RemoteAccessSection(): VNode {
 								))}
 							</div>
 						</div>
-						{nbStatus?.peer_ip ? <div className="font-mono text-sm">Peer IP: {nbStatus.peer_ip}</div> : null}
-						{nbStatus?.dns_name ? <div className="font-mono text-sm">DNS: {nbStatus.dns_name}</div> : null}
+						{nbStatus?.peer_ip ? (
+							<div className="font-mono text-sm">{t("settings:remote.peerIp", { ip: nbStatus.peer_ip })}</div>
+						) : null}
+						{nbStatus?.dns_name ? (
+							<div className="font-mono text-sm">{t("settings:remote.dns", { name: nbStatus.dns_name })}</div>
+						) : null}
 						{nbStatus?.url ? (
 							<a
 								href={nbStatus.url}
@@ -886,8 +881,8 @@ export function RemoteAccessSection(): VNode {
 						) : null}
 						{currentMode === "serve" && !authReady ? (
 							<div className="alert-warning-text max-w-form">
-								<span className="alert-label-warn">Warning:</span> NetBird serve can be enabled now, but remote mesh
-								peers will see the setup-required page until authentication is configured.
+								<span className="alert-label-warn">{t("onboarding:remote.warning")}</span>{" "}
+								{t("settings:remote.netbirdAuthWarning")}
 							</div>
 						) : null}
 					</div>
@@ -899,20 +894,19 @@ export function RemoteAccessSection(): VNode {
 	function renderCloudflareTunnelCard(): VNode {
 		const tokenSourceLabel =
 			cfStatus?.token_source === "config"
-				? "Stored in config"
+				? t("settings:remote.storedInConfig")
 				: cfStatus?.token_source === "env"
-					? "Using CLOUDFLARE_TUNNEL_TOKEN from the environment"
-					: "No token configured yet";
+					? t("settings:remote.cloudflareFromEnv")
+					: t("settings:remote.noToken");
 		return (
 			<section className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-4 flex flex-col gap-4">
 				<div className="flex flex-col gap-1">
 					<h3 className="text-base font-medium text-[var(--text-strong)]">Cloudflare Tunnel</h3>
 					<p className="text-xs text-[var(--muted)] leading-relaxed">
-						Create a public HTTPS endpoint with <code className="font-mono">cloudflared</code>. Changes apply
-						immediately.
+						<RichText text={t("settings:remote.cloudflareIntro")} />
 					</p>
 				</div>
-				{cfLoading ? <div className="text-xs text-[var(--muted)]">Loading{"\u2026"}</div> : null}
+				{cfLoading ? <div className="text-xs text-[var(--muted)]">{t("common:status.loading")}</div> : null}
 				{cfError ? (
 					<div className="settings-alert-error whitespace-pre-line max-w-form">
 						<span className="icon icon-lg icon-warn-triangle shrink-0 mt-0.5" />
@@ -924,9 +918,11 @@ export function RemoteAccessSection(): VNode {
 						<div className="rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--bg)] px-3 py-2.5 flex items-center justify-between gap-3">
 							<div>
 								<div className="text-sm font-medium text-[var(--text-strong)]">
-									Cloudflare Tunnel is {cfForm.enabled ? "enabled" : "disabled"}
+									{cfForm.enabled
+										? t("onboarding:remote.cloudflareEnabled")
+										: t("onboarding:remote.cloudflareDisabled")}
 								</div>
-								<div className="text-xs text-[var(--muted)]">Public HTTPS endpoint for callbacks and team access.</div>
+								<div className="text-xs text-[var(--muted)]">{t("settings:remote.cloudflareUse")}</div>
 							</div>
 							<button
 								type="button"
@@ -934,12 +930,16 @@ export function RemoteAccessSection(): VNode {
 								disabled={cfSaving}
 								onClick={toggleCloudflareTunnelEnabled}
 							>
-								{cfSaving ? "Saving\u2026" : cfForm.enabled ? "Disable Cloudflare" : "Enable Cloudflare"}
+								{cfSaving
+									? t("common:actions.saving")
+									: cfForm.enabled
+										? t("onboarding:remote.disableCloudflare")
+										: t("onboarding:remote.enableCloudflare")}
 							</button>
 						</div>
 						<div className="flex flex-col gap-1">
 							<label className="text-sm font-medium text-[var(--text-strong)]" htmlFor="cloudflare-token">
-								Tunnel token
+								{t("onboarding:remote.tunnelToken")}
 							</label>
 							<input
 								id="cloudflare-token"
@@ -947,8 +947,8 @@ export function RemoteAccessSection(): VNode {
 								className="w-full rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm text-[var(--text)]"
 								placeholder={
 									cfStatus?.token_source
-										? "Leave blank to keep the current token"
-										: "Paste your Cloudflare Tunnel token"
+										? t("onboarding:remote.keepToken")
+										: t("onboarding:remote.pasteCloudflareToken")
 								}
 								value={cfForm.token}
 								onInput={(e: Event) => setCfForm({ ...cfForm, token: targetValue(e) })}
@@ -957,7 +957,7 @@ export function RemoteAccessSection(): VNode {
 						</div>
 						<div className="flex flex-col gap-1">
 							<label className="text-sm font-medium text-[var(--text-strong)]" htmlFor="cloudflare-hostname">
-								Hostname
+								{t("settings:remote.hostname")}
 							</label>
 							<input
 								id="cloudflare-hostname"
@@ -967,7 +967,7 @@ export function RemoteAccessSection(): VNode {
 								value={cfForm.hostname}
 								onInput={(e: Event) => setCfForm({ ...cfForm, hostname: targetValue(e) })}
 							/>
-							<div className="text-xs text-[var(--muted)]">Optional, but recommended for stable passkey origins.</div>
+							<div className="text-xs text-[var(--muted)]">{t("settings:remote.hostnameHint")}</div>
 						</div>
 						{cfStatus?.public_url ? (
 							<a
@@ -984,13 +984,13 @@ export function RemoteAccessSection(): VNode {
 						) : null}
 						{cfForm.enabled && !authReady ? (
 							<div className="alert-warning-text max-w-form">
-								<span className="alert-label-warn">Warning:</span> Cloudflare Tunnel can be enabled now, but remote
-								visitors will see the setup-required page until authentication is configured.
+								<span className="alert-label-warn">{t("onboarding:remote.warning")}</span>{" "}
+								{t("settings:remote.cloudflareAuthWarning")}
 							</div>
 						) : null}
 						{cfMsg ? <div className="text-xs text-[var(--ok)]">{cfMsg}</div> : null}
 						<button type="submit" className="provider-btn self-start" disabled={cfSaving}>
-							{cfSaving ? "Saving\u2026" : "Save Cloudflare settings"}
+							{cfSaving ? t("common:actions.saving") : t("settings:remote.saveCloudflare")}
 						</button>
 					</form>
 				)}
@@ -1014,11 +1014,9 @@ export function RemoteAccessSection(): VNode {
 
 	return (
 		<div className="flex-1 flex flex-col min-w-0 p-4 gap-4 overflow-y-auto">
-			<h2 className="text-lg font-medium text-[var(--text-strong)]">Remote access</h2>
+			<h2 className="text-lg font-medium text-[var(--text-strong)]">{t("onboarding:remote.title")}</h2>
 			<p className="text-xs text-[var(--muted)] leading-relaxed max-w-[60rem]" style={{ margin: 0 }}>
-				Choose how antre is exposed beyond localhost. Tailscale is the safer default for tailnet access and optional
-				public Funnel. NetBird provides private mesh access, while ngrok and Cloudflare Tunnel provide managed public
-				HTTPS URLs.
+				{t("settings:remote.intro")}
 			</p>
 			<TabBar tabs={tabs} active={activeTab} onChange={setActiveTab} />
 			{activeTab === "tailscale" && renderTailscaleCard()}

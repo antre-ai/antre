@@ -5,7 +5,7 @@
 //   2. Clipboard API undefined   → execCommand("copy") fallback runs, button shows "Copied"
 //   3. Both APIs fail            → error toast is shown via showToast()
 //
-// We exercise these via the SSH "Copy Public Key" button because it:
+// We exercise these via the SSH "Copy public key" button because it:
 //   - Is reachable without extra setup on the default (pre-configured) server
 //   - Uses copyToClipboard() with local-state feedback (setCopiedKeyId → "Copied"
 //     label) AND a non-empty failMessage, making all three cases observable.
@@ -26,7 +26,7 @@ async function generateSshKey(page) {
 
 /** Locate the copy button scoped to a specific key's container.
  *  This prevents the locator from jumping to a different key's button
- *  when the clicked button's text changes from "Copy Public Key" to "Copied". */
+ *  when the clicked button's text changes from "Copy public key" to "Copied". */
 function copyBtnForKey(page, keyName) {
 	const keyItem = page.locator(".provider-item", {
 		has: page.locator(".provider-item-name", { hasText: keyName }),
@@ -103,11 +103,11 @@ test.describe("copyToClipboard utility", () => {
 		await expect(copyBtn).toBeVisible();
 		await copyBtn.click();
 
-		await expect(page.locator(".skills-toast-container")).toContainText("Could not copy public key", {
+		await expect(page.locator(".skills-toast-container")).toContainText("Could not copy the public key", {
 			timeout: 3_000,
 		});
 
 		// Button label must NOT have changed to "Copied" — the copy failed
-		await expect(copyBtn).toHaveText("Copy Public Key");
+		await expect(copyBtn).toHaveText("Copy public key");
 	});
 });

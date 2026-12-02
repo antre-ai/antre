@@ -4,6 +4,7 @@ import { signal, useSignal } from "@preact/signals";
 import type { VNode } from "preact";
 import { render } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
+import { RichText } from "../components/RichText";
 import * as gon from "../gon";
 import { parseAgentsListPayload, sendRpc } from "../helpers";
 import { t } from "../i18n";
@@ -137,12 +138,12 @@ function WebhooksListPanel(): VNode {
 						showCreateModal.value = true;
 					}}
 				>
-					+ Create webhook
+					{t("settings:webhooks.create")}
 				</button>
 			</div>
 
 			{webhooks.value.length === 0 ? (
-				<div className="text-sm text-[var(--muted)] py-8 text-center">No webhooks configured.</div>
+				<div className="text-sm text-[var(--muted)] py-8 text-center">{t("settings:webhooks.none")}</div>
 			) : (
 				<div className="flex flex-col gap-2">
 					{webhooks.value.map((wh) => (
@@ -152,16 +153,22 @@ function WebhooksListPanel(): VNode {
 			)}
 
 			<div className="text-xs text-[var(--muted)]">
-				Use the "Copy test command" button on each webhook, or the{" "}
-				<a
-					href="https://hoppscotch.io/download"
-					target="_blank"
-					rel="noopener"
-					className="text-[var(--accent)] underline"
-				>
-					Hoppscotch desktop app
-				</a>{" "}
-				to test.
+				<RichText
+					text={t("settings:webhooks.testHint")}
+					tags={{
+						link: (children, key) => (
+							<a
+								key={key}
+								href="https://hoppscotch.io/download"
+								target="_blank"
+								rel="noopener"
+								className="text-[var(--accent)] underline"
+							>
+								{children}
+							</a>
+						),
+					}}
+				/>
 			</div>
 		</div>
 	);
@@ -178,7 +185,7 @@ function CopyTestCommandButton({ webhook }: { webhook: Webhook }): VNode {
 		<button
 			className="provider-btn provider-btn-sm provider-btn-secondary"
 			style={{ whiteSpace: "nowrap" }}
-			title={copied ? t("common:actions.copied") : "Copy a curl command to test this webhook"}
+			title={copied ? t("common:actions.copied") : t("settings:webhooks.copyCurlTitle")}
 			onClick={() => {
 				copyToClipboard(cmd, "", "").then((ok) => {
 					if (!ok) return;
@@ -187,7 +194,7 @@ function CopyTestCommandButton({ webhook }: { webhook: Webhook }): VNode {
 				});
 			}}
 		>
-			{copied ? t("common:actions.copied") : "Copy test command"}
+			{copied ? t("common:actions.copied") : t("settings:webhooks.copyTest")}
 		</button>
 	);
 }
@@ -195,7 +202,7 @@ function CopyTestCommandButton({ webhook }: { webhook: Webhook }): VNode {
 function WebhookCard({ webhook }: { webhook: Webhook }): VNode {
 	const wh = webhook;
 	const profileInfo = profiles.value.find((p) => p.id === wh.sourceProfile);
-	const profileName = profileInfo?.displayName || wh.sourceProfile || "Generic";
+	const profileName = profileInfo?.displayName || wh.sourceProfile || t("settings:webhooks.generic");
 
 	return (
 		<div className="channel-card">
@@ -205,14 +212,16 @@ function WebhookCard({ webhook }: { webhook: Webhook }): VNode {
 						<div className="text-sm font-medium text-[var(--text-strong)]">{wh.name}</div>
 						<div className="text-xs text-[var(--muted)] mt-0.5">
 							{profileName}
-							{wh.agentId ? ` \u00B7 Agent: ${wh.agentId}` : ""}
+							{wh.agentId ? ` \u00B7 ${t("settings:webhooks.agentLabel", { id: wh.agentId })}` : ""}
 						</div>
 					</div>
 				</div>
 
 				<div className="flex items-center gap-2">
 					{wh.deliveryCount != null && wh.deliveryCount > 0 ? (
-						<span className="text-xs text-[var(--muted)]">{wh.deliveryCount} deliveries</span>
+						<span className="text-xs text-[var(--muted)]">
+							{t("settings:webhooks.deliveryCount", { count: wh.deliveryCount })}
+						</span>
 					) : (
 						""
 					)}
@@ -221,10 +230,13 @@ function WebhookCard({ webhook }: { webhook: Webhook }): VNode {
 						className={`provider-item-badge ${wh.enabled ? "configured" : ""}`}
 						style={wh.enabled ? undefined : { background: "var(--surface2)", color: "var(--muted)" }}
 					>
-						{wh.enabled ? "active" : "paused"}
+						{wh.enabled ? t("settings:webhooks.active") : t("settings:webhooks.paused")}
 					</span>
 
-					<label className="cron-toggle" title={wh.enabled ? "Pause webhook" : "Enable webhook"}>
+					<label
+						className="cron-toggle"
+						title={wh.enabled ? t("settings:webhooks.pause") : t("settings:webhooks.enable")}
+					>
 						<input
 							type="checkbox"
 							checked={wh.enabled}
@@ -245,7 +257,7 @@ function WebhookCard({ webhook }: { webhook: Webhook }): VNode {
 							loadDeliveries(wh.id);
 						}}
 					>
-						Deliveries
+						{t("settings:webhooks.deliveries")}
 					</button>
 
 					<button
@@ -255,15 +267,13 @@ function WebhookCard({ webhook }: { webhook: Webhook }): VNode {
 							showCreateModal.value = true;
 						}}
 					>
-						Edit
+						{t("settings:webhooks.edit")}
 					</button>
 
 					<button
 						className="provider-btn provider-btn-sm provider-btn-danger"
 						onClick={async () => {
-							const ok = await requestConfirm(
-								`Delete webhook "${wh.name}"? This removes all delivery records. Chat sessions created by deliveries are preserved.`,
-							);
+							const ok = await requestConfirm(t("settings:webhooks.deleteConfirm", { name: wh.name }));
 							if (ok) {
 								sendRpc("webhooks.delete", { id: wh.id }).then(() => loadWebhooks());
 							}
@@ -288,7 +298,7 @@ function WebhookCard({ webhook }: { webhook: Webhook }): VNode {
 
 function DeliveriesPanel(): VNode {
 	const wh = webhooks.value.find((w) => w.id === viewingDeliveries.value);
-	const name = wh?.name || "Webhook";
+	const name = wh?.name || t("settings:webhooks.webhook");
 
 	return (
 		<div className="p-4 flex flex-col gap-4">
@@ -302,12 +312,12 @@ function DeliveriesPanel(): VNode {
 					{t("common:actions.back")}
 				</button>
 				<h2 className="text-lg font-medium text-[var(--text-strong)]">
-					{name} {"\u2014"} Deliveries
+					{t("settings:webhooks.deliveriesTitle", { name })}
 				</h2>
 			</div>
 
 			{deliveries.value.length === 0 ? (
-				<div className="text-sm text-[var(--muted)] py-8 text-center">No deliveries yet.</div>
+				<div className="text-sm text-[var(--muted)] py-8 text-center">{t("settings:webhooks.noDeliveries")}</div>
 			) : (
 				<div className="flex flex-col gap-1">
 					{deliveries.value.map((d) => (
@@ -335,7 +345,7 @@ function DeliveryRow({ delivery }: { delivery: Delivery }): VNode {
 		<div className="provider-card text-xs">
 			<div className="flex items-center gap-3 flex-1 min-w-0">
 				<span className="font-medium" style={statusColor ? { color: statusColor } : undefined}>
-					{d.status}
+					{t(`settings:webhooks.status.${d.status}`, { defaultValue: d.status })}
 				</span>
 				<span className="text-[var(--muted)]">{d.eventType || "\u2014"}</span>
 				<span className="text-[var(--muted)]">{d.receivedAt ? new Date(d.receivedAt).toLocaleString() : ""}</span>
@@ -395,7 +405,7 @@ function WebhookModal(): VNode | null {
 
 		const name = nameRef.current?.value?.trim();
 		if (!name) {
-			error.value = "Name is required";
+			error.value = t("settings:webhooks.nameRequired");
 			saving.value = false;
 			return;
 		}
@@ -439,7 +449,7 @@ function WebhookModal(): VNode | null {
 				editingWebhook.value = null;
 				loadWebhooks();
 			} else {
-				error.value = res?.error?.message || "Failed to save";
+				error.value = res?.error?.message || t("settings:webhooks.saveFailed");
 			}
 		});
 	}
@@ -450,21 +460,21 @@ function WebhookModal(): VNode | null {
 	}));
 
 	const authOptions: ComboOption[] = [
-		{ value: "none", label: "None (testing only)" },
-		{ value: "static_header", label: "Static Header" },
-		{ value: "bearer", label: "Bearer Token" },
+		{ value: "none", label: t("settings:webhooks.auth.none") },
+		{ value: "static_header", label: t("settings:webhooks.auth.staticHeader") },
+		{ value: "bearer", label: t("settings:webhooks.auth.bearer") },
 		{ value: "github_hmac_sha256", label: "GitHub HMAC-SHA256" },
-		{ value: "gitlab_token", label: "GitLab Token" },
-		{ value: "stripe_webhook_signature", label: "Stripe Signature" },
-		{ value: "linear_webhook_signature", label: "Linear Signature" },
-		{ value: "pagerduty_v2_signature", label: "PagerDuty v2 Signature" },
-		{ value: "sentry_webhook_signature", label: "Sentry Signature" },
+		{ value: "gitlab_token", label: t("settings:webhooks.auth.gitlab") },
+		{ value: "stripe_webhook_signature", label: t("settings:webhooks.auth.stripe") },
+		{ value: "linear_webhook_signature", label: t("settings:webhooks.auth.linear") },
+		{ value: "pagerduty_v2_signature", label: t("settings:webhooks.auth.pagerduty") },
+		{ value: "sentry_webhook_signature", label: t("settings:webhooks.auth.sentry") },
 	];
 
 	const sessionOptions: ComboOption[] = [
-		{ value: "per_delivery", label: "New session per delivery" },
-		{ value: "per_entity", label: "Group by entity (PR, issue, etc.)" },
-		{ value: "named_session", label: "Named session (accumulative)" },
+		{ value: "per_delivery", label: t("settings:webhooks.session.perDelivery") },
+		{ value: "per_entity", label: t("settings:webhooks.session.perEntity") },
+		{ value: "named_session", label: t("settings:webhooks.session.named") },
 	];
 
 	const wh = editingWebhook.value;
@@ -476,29 +486,29 @@ function WebhookModal(): VNode | null {
 				showCreateModal.value = false;
 				editingWebhook.value = null;
 			}}
-			title={isEdit ? "Edit Webhook" : "Create Webhook"}
+			title={isEdit ? t("settings:webhooks.editTitle") : t("settings:webhooks.createTitle")}
 		>
 			<form onSubmit={onSave} className="provider-key-form" style={{ maxWidth: "460px" }}>
 				{error.value && <div className="text-xs text-[var(--error)] mb-2">{error.value}</div>}
 
-				<label className="text-xs text-[var(--muted)]">Name</label>
+				<label className="text-xs text-[var(--muted)]">{t("settings:webhooks.name")}</label>
 				<input
 					ref={nameRef}
 					className="provider-key-input"
-					placeholder="e.g. GitHub PR Review"
+					placeholder={t("settings:webhooks.namePlaceholder")}
 					value={wh?.name || ""}
 				/>
 
-				<label className="text-xs text-[var(--muted)]">Description</label>
+				<label className="text-xs text-[var(--muted)]">{t("settings:webhooks.description")}</label>
 				<input
 					ref={descRef}
 					className="provider-key-input"
-					placeholder="Optional description"
+					placeholder={t("settings:webhooks.descriptionPlaceholder")}
 					value={wh?.description || ""}
 				/>
 
 				<label className="text-xs text-[var(--muted)]">
-					Source Profile{isEdit ? " (read-only after creation)" : ""}
+					{isEdit ? t("settings:webhooks.sourceProfileReadOnly") : t("settings:webhooks.sourceProfile")}
 				</label>
 				<select
 					className="provider-key-input"
@@ -517,7 +527,7 @@ function WebhookModal(): VNode | null {
 					))}
 				</select>
 
-				<label className="text-xs text-[var(--muted)]">Auth Mode</label>
+				<label className="text-xs text-[var(--muted)]">{t("settings:webhooks.authMode")}</label>
 				<select
 					className="provider-key-input"
 					value={authMode.value}
@@ -534,12 +544,12 @@ function WebhookModal(): VNode | null {
 
 				{authMode.value !== "none" && (
 					<div>
-						<label className="text-xs text-[var(--muted)]">Secret / Token</label>
+						<label className="text-xs text-[var(--muted)]">{t("settings:webhooks.secret")}</label>
 						<input
 							ref={authSecretRef}
 							type="password"
 							className="provider-key-input"
-							placeholder="Webhook secret or token"
+							placeholder={t("settings:webhooks.secretPlaceholder")}
 						/>
 					</div>
 				)}
@@ -551,8 +561,8 @@ function WebhookModal(): VNode | null {
 					onChange={(v: string) => {
 						selectedAgent.value = v;
 					}}
-					placeholder="Default agent"
-					searchPlaceholder={"Search agents\u2026"}
+					placeholder={t("settings:webhooks.defaultAgent")}
+					searchPlaceholder={t("settings:webhooks.searchAgents")}
 				/>
 
 				<label className="text-xs text-[var(--muted)]">{t("settings:voice.modelFieldLabel")}</label>
@@ -564,12 +574,12 @@ function WebhookModal(): VNode | null {
 					}}
 					placeholder={
 						modelsSig.value.length > 0
-							? `(default: ${modelsSig.value[0].displayName || modelsSig.value[0].id})`
-							: "(server default)"
+							? t("settings:webhooks.defaultModel", { model: modelsSig.value[0].displayName || modelsSig.value[0].id })
+							: t("settings:webhooks.serverDefault")
 					}
 				/>
 
-				<label className="text-xs text-[var(--muted)]">Session Mode</label>
+				<label className="text-xs text-[var(--muted)]">{t("settings:webhooks.sessionMode")}</label>
 				<select
 					className="provider-key-input"
 					value={sessionMode.value}
@@ -584,7 +594,7 @@ function WebhookModal(): VNode | null {
 					))}
 				</select>
 
-				<label className="text-xs text-[var(--muted)]">System Prompt Suffix (optional)</label>
+				<label className="text-xs text-[var(--muted)]">{t("settings:webhooks.promptSuffix")}</label>
 				<textarea
 					ref={promptSuffixRef}
 					className="provider-key-input"
@@ -594,7 +604,7 @@ function WebhookModal(): VNode | null {
 						fontFamily: "var(--font-mono)",
 						fontSize: "0.75rem",
 					}}
-					placeholder="Additional instructions for the agent when processing this webhook..."
+					placeholder={t("settings:webhooks.promptSuffixPlaceholder")}
 				>
 					{wh?.systemPromptSuffix || ""}
 				</textarea>
@@ -611,7 +621,11 @@ function WebhookModal(): VNode | null {
 						{t("settings:devices.cancel")}
 					</button>
 					<button type="submit" className="provider-btn" disabled={saving.value}>
-						{saving.value ? t("settings:config.savingBtn") : isEdit ? t("settings:config.saveBtn") : "Create"}
+						{saving.value
+							? t("settings:config.savingBtn")
+							: isEdit
+								? t("settings:config.saveBtn")
+								: t("settings:webhooks.createBtn")}
 					</button>
 				</div>
 			</form>

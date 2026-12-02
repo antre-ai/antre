@@ -18,7 +18,7 @@ test.describe("SSH settings", () => {
 		await expect(page.locator(".provider-item-name", { hasText: keyName }).first()).toBeVisible({
 			timeout: 15_000,
 		});
-		await expect(page.getByRole("button", { name: "Copy Public Key", exact: true }).first()).toBeVisible();
+		await expect(page.getByRole("button", { name: "Copy public key", exact: true }).first()).toBeVisible();
 		const publicKey = await page.locator("pre").first().textContent();
 		expect(publicKey).toContain("ssh-ed25519 ");
 
@@ -28,17 +28,17 @@ test.describe("SSH settings", () => {
 		await page.getByPlaceholder("deploy@example.com").fill("deploy@example.com");
 		await page.locator("select").nth(0).selectOption("managed");
 		await page
-			.getByPlaceholder("Optional known_hosts line from ssh-keyscan -H host")
+			.getByPlaceholder("known_hosts line from ssh-keyscan -H host (optional)")
 			.fill(`prod.example.com ${publicKey.trim()}`);
 		await page.locator("select").nth(1).selectOption({ label: keyName });
-		await page.getByRole("button", { name: "Add Target", exact: true }).click();
+		await page.getByRole("button", { name: "Add target", exact: true }).click();
 
 		const targetCard = page.locator(".provider-item", { hasText: targetLabel }).first();
 		await expect(targetCard).toBeVisible({ timeout: 15_000 });
 		await expect(targetCard.getByText("Managed key", { exact: true })).toBeVisible();
 		await expect(targetCard.getByText("Host pinned", { exact: true })).toBeVisible();
 
-		await targetCard.getByRole("button", { name: "Clear Pin", exact: true }).click();
+		await targetCard.getByRole("button", { name: "Clear pin", exact: true }).click();
 		await expect(targetCard.getByText("Uses global known_hosts", { exact: true })).toBeVisible({
 			timeout: 15_000,
 		});

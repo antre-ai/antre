@@ -4,6 +4,7 @@ import { signal } from "@preact/signals";
 import type { VNode } from "preact";
 import { render } from "preact";
 import { useEffect } from "preact/hooks";
+import { RichText } from "../components/RichText";
 import { onEvent } from "../events";
 import { sendRpc } from "../helpers";
 import { t } from "../i18n";
@@ -123,7 +124,7 @@ function sshTargetValue(node: NodeInfo): string {
 }
 
 function nodeDisplayLabel(node: NodeInfo | null): string {
-	if (!node) return "Local";
+	if (!node) return t("settings:nodes.local");
 	if (isSshTargetNode(node)) {
 		const target = sshTargetValue(node);
 		return target ? `SSH: ${target}` : node.displayName || node.nodeId;
@@ -192,10 +193,10 @@ async function refreshDoctor(): Promise<void> {
 	doctorError.value = "";
 	try {
 		const response = await fetch("/api/ssh/doctor");
-		if (!response.ok) throw new Error("Failed to load remote exec status");
+		if (!response.ok) throw new Error(t("settings:nodes.loadStatusFailed"));
 		doctor.value = await response.json();
 	} catch (err) {
-		doctorError.value = (err as Error).message || "Failed to load remote exec status";
+		doctorError.value = (err as Error).message || t("settings:nodes.loadStatusFailed");
 	} finally {
 		doctorLoading.value = false;
 	}
@@ -207,14 +208,14 @@ async function testActiveSshRoute(): Promise<void> {
 	try {
 		const response = await fetch("/api/ssh/doctor/test-active", { method: "POST" });
 		const data = await response.json();
-		if (!response.ok) throw new Error(data?.error || "Failed to test SSH route");
+		if (!response.ok) throw new Error(data?.error || t("settings:nodes.testRouteFailed"));
 		doctorTest.value = data;
 		showToast(
-			data.reachable ? "Active SSH route is reachable" : data.failure_hint || "Active SSH route check failed",
+			data.reachable ? t("settings:nodes.routeReachable") : data.failure_hint || t("settings:nodes.routeCheckFailed"),
 			data.reachable ? "success" : "error",
 		);
 	} catch (err) {
-		doctorError.value = (err as Error).message || "Failed to test SSH route";
+		doctorError.value = (err as Error).message || t("settings:nodes.testRouteFailed");
 		showToast(doctorError.value, "error");
 	} finally {
 		doctorTestLoading.value = false;
@@ -225,7 +226,7 @@ async function repairActiveRouteHostPin(): Promise<void> {
 	const snapshot = doctor.value;
 	const activeRoute = snapshot?.active_route || null;
 	if (!activeRoute?.target_id) {
-		showToast("The active SSH route cannot be managed from the doctor panel", "error");
+		showToast(t("settings:nodes.routeUnmanageable"), "error");
 		return;
 	}
 	doctorPinLoading.value = true;
@@ -237,18 +238,18 @@ async function repairActiveRouteHostPin(): Promise<void> {
 			body: JSON.stringify({ target: activeRoute.target, port: activeRoute.port ?? null }),
 		});
 		const scanData = await scanResponse.json();
-		if (!scanResponse.ok) throw new Error(scanData?.error || "Failed to scan SSH host key");
+		if (!scanResponse.ok) throw new Error(scanData?.error || t("settings:nodes.scanFailed"));
 		const pinResponse = await fetch(`/api/ssh/targets/${activeRoute.target_id}/pin`, {
 			method: "POST",
 			headers: { "Content-Type": "application/json" },
 			body: JSON.stringify({ known_host: scanData.known_host }),
 		});
 		const pinData = await pinResponse.json();
-		if (!pinResponse.ok) throw new Error(pinData?.error || "Failed to pin SSH host key");
+		if (!pinResponse.ok) throw new Error(pinData?.error || t("settings:nodes.pinFailed"));
 		await refreshDoctor();
-		showToast(activeRoute.host_pinned ? "Active SSH host pin refreshed" : "Active SSH host pinned", "success");
+		showToast(activeRoute.host_pinned ? t("settings:nodes.pinRefreshed") : t("settings:nodes.pinned"), "success");
 	} catch (err) {
-		doctorError.value = (err as Error).message || "Failed to repair SSH host pin";
+		doctorError.value = (err as Error).message || t("settings:nodes.repairFailed");
 		showToast(doctorError.value, "error");
 	} finally {
 		doctorPinLoading.value = false;
@@ -259,7 +260,7 @@ async function clearActiveRouteHostPin(): Promise<void> {
 	const snapshot = doctor.value;
 	const activeRoute = snapshot?.active_route || null;
 	if (!activeRoute?.target_id) {
-		showToast("The active SSH route cannot be managed from the doctor panel", "error");
+		showToast(t("settings:nodes.routeUnmanageable"), "error");
 		return;
 	}
 	doctorPinLoading.value = true;
@@ -267,11 +268,11 @@ async function clearActiveRouteHostPin(): Promise<void> {
 	try {
 		const response = await fetch(`/api/ssh/targets/${activeRoute.target_id}/pin`, { method: "DELETE" });
 		const data = await response.json();
-		if (!response.ok) throw new Error(data?.error || "Failed to clear SSH host pin");
+		if (!response.ok) throw new Error(data?.error || t("settings:nodes.clearFailed"));
 		await refreshDoctor();
-		showToast("Active SSH host pin cleared", "success");
+		showToast(t("settings:nodes.pinCleared"), "success");
 	} catch (err) {
-		doctorError.value = (err as Error).message || "Failed to clear SSH host pin";
+		doctorError.value = (err as Error).message || t("settings:nodes.clearFailed");
 		showToast(doctorError.value, "error");
 	} finally {
 		doctorPinLoading.value = false;
@@ -295,12 +296,12 @@ async function setPairingEnabled(enabled: boolean): Promise<void> {
 		const res = await sendRpc<PairingStatus>(method, {});
 		if (res?.ok) {
 			pairingEnabled.value = Boolean(res.payload?.enabled);
-			showToast(pairingEnabled.value ? "Node pairing enabled" : "Node pairing disabled", "success");
+			showToast(pairingEnabled.value ? t("settings:nodes.pairingOn") : t("settings:nodes.pairingOff"), "success");
 		} else {
-			showToast(res?.error?.message || "Failed to update node pairing", "error");
+			showToast(res?.error?.message || t("settings:nodes.pairingFailed"), "error");
 		}
 	} catch (err) {
-		showToast(err instanceof Error ? err.message : "Failed to update node pairing", "error");
+		showToast(err instanceof Error ? err.message : t("settings:nodes.pairingFailed"), "error");
 	} finally {
 		pairingStatusLoading.value = false;
 	}
@@ -309,29 +310,27 @@ async function setPairingEnabled(enabled: boolean): Promise<void> {
 async function approvePair(id: string): Promise<void> {
 	const res = await sendRpc("node.pair.approve", { id });
 	if (res?.ok) {
-		showToast("Pairing approved -- device token issued", "success");
+		showToast(t("settings:nodes.approved"), "success");
 		await refreshAll();
-	} else showToast(res?.error?.message || "Failed to approve", "error");
+	} else showToast(res?.error?.message || t("settings:nodes.approveFailed"), "error");
 }
 
 async function rejectPair(id: string): Promise<void> {
 	const res = await sendRpc("node.pair.reject", { id });
 	if (res?.ok) {
-		showToast("Pairing rejected", "success");
+		showToast(t("settings:nodes.rejected"), "success");
 		await refreshAll();
-	} else showToast(res?.error?.message || "Failed to reject", "error");
+	} else showToast(res?.error?.message || t("settings:nodes.rejectFailed"), "error");
 }
 
 async function revokeDevice(deviceId: string): Promise<void> {
-	const ok = await requestConfirm(
-		`Revoke device "${deviceId}"? This will disconnect the device and invalidate its token.`,
-	);
+	const ok = await requestConfirm(t("settings:nodes.revokeConfirm", { id: deviceId }));
 	if (!ok) return;
 	const res = await sendRpc("device.token.revoke", { deviceId });
 	if (res?.ok) {
-		showToast("Device token revoked", "success");
+		showToast(t("settings:nodes.revoked"), "success");
 		await refreshAll();
-	} else showToast(res?.error?.message || "Failed to revoke", "error");
+	} else showToast(res?.error?.message || t("settings:nodes.revokeFailed"), "error");
 }
 
 // ── Components ──────────────────────────────────────────────
@@ -339,8 +338,8 @@ async function revokeDevice(deviceId: string): Promise<void> {
 function TabBar(): VNode {
 	const tabs = [
 		{ id: "connected" as const, label: t("common:status.connected"), count: nodes.value.length },
-		{ id: "paired" as const, label: "Paired Devices", count: pairedDevices.value.length },
-		{ id: "pending" as const, label: "Pending", count: pendingPairs.value.length },
+		{ id: "paired" as const, label: t("settings:nodes.pairedDevices"), count: pairedDevices.value.length },
+		{ id: "pending" as const, label: t("settings:nodes.pending"), count: pendingPairs.value.length },
 	];
 	return (
 		<div className="flex gap-1 mb-4">
@@ -394,14 +393,15 @@ function TelemetryBar({
 function NodeTelemetry({ telemetry }: { telemetry?: TelemetryData }): VNode | null {
 	if (!telemetry) return null;
 	const parts: VNode[] = [];
-	if (telemetry.cpuCount != null) parts.push(<span>{telemetry.cpuCount} cores</span>);
-	if (telemetry.memTotal != null) parts.push(<span>{formatBytes(telemetry.memTotal)} RAM</span>);
+	if (telemetry.cpuCount != null) parts.push(<span>{t("settings:nodes.cores", { count: telemetry.cpuCount })}</span>);
+	if (telemetry.memTotal != null)
+		parts.push(<span>{t("settings:nodes.ram", { size: formatBytes(telemetry.memTotal) })}</span>);
 	if (telemetry.uptimeSecs != null) {
 		const h = Math.floor(telemetry.uptimeSecs / 3600);
 		const d = Math.floor(h / 24);
-		parts.push(<span>up {d > 0 ? `${d}d ${h % 24}h` : `${h}h`}</span>);
+		parts.push(<span>{t("settings:nodes.uptime", { value: d > 0 ? `${d}d ${h % 24}h` : `${h}h` })}</span>);
 	}
-	if (telemetry.stale) parts.push(<span className="text-yellow-500">(stale)</span>);
+	if (telemetry.stale) parts.push(<span className="text-yellow-500">{t("settings:nodes.stale")}</span>);
 	return (
 		<div className="mt-1.5 flex flex-col gap-1">
 			{telemetry.cpuUsage == null ? null : <TelemetryBar label="CPU" value={telemetry.cpuUsage} max={100} />}
@@ -432,13 +432,11 @@ function ConnectNodeForm(): VNode {
 		<div className="rounded-lg border border-[var(--border)] bg-[var(--surface-alt)] p-4">
 			<div className="flex items-start justify-between gap-3 mb-3">
 				<div>
-					<h3 className="text-sm font-medium text-[var(--text-strong)] mb-1">Connect a Remote Node</h3>
+					<h3 className="text-sm font-medium text-[var(--text-strong)] mb-1">{t("settings:nodes.connectTitle")}</h3>
 					<div className="text-xs text-[var(--text-muted)]">
-						Pairing is{" "}
 						<span className={isPairingEnabled ? "text-green-500" : "text-yellow-500"}>
-							{isPairingEnabled ? "enabled" : "disabled"}
+							{isPairingEnabled ? t("settings:nodes.pairingIsOn") : t("settings:nodes.pairingIsOff")}
 						</span>
-						.
 					</div>
 				</div>
 				<button
@@ -449,13 +447,15 @@ function ConnectNodeForm(): VNode {
 					onClick={() => setPairingEnabled(!isPairingEnabled)}
 					disabled={pairingStatusLoading.value}
 				>
-					{pairingStatusLoading.value ? "Updating..." : isPairingEnabled ? "Disable Pairing" : "Enable Pairing"}
+					{pairingStatusLoading.value
+						? t("settings:nodes.updating")
+						: isPairingEnabled
+							? t("settings:nodes.disablePairing")
+							: t("settings:nodes.enablePairing")}
 				</button>
 			</div>
 			<p className="text-xs text-[var(--text-muted)] mb-3">
-				{isPairingEnabled
-					? "Run this command on the remote machine. The node generates an Ed25519 keypair and waits for you to approve its fingerprint in the Pending tab."
-					: "Enable pairing before running the node command, then disable it again after approval."}
+				{isPairingEnabled ? t("settings:nodes.runCommand") : t("settings:nodes.enableFirst")}
 			</p>
 			{isPairingEnabled ? null : (
 				<div className="flex items-center gap-2 mb-3">
@@ -467,10 +467,7 @@ function ConnectNodeForm(): VNode {
 						className="provider-btn provider-btn-secondary provider-btn-sm shrink-0"
 						onClick={() =>
 							copyToClipboard(enableCmd, "", "").then((ok) =>
-								showToast(
-									ok ? "Copied to clipboard" : "Could not copy — please copy manually.",
-									ok ? "success" : "error",
-								),
+								showToast(ok ? t("settings:nodes.copied") : t("settings:nodes.copyFailed"), ok ? "success" : "error"),
 							)
 						}
 					>
@@ -487,10 +484,7 @@ function ConnectNodeForm(): VNode {
 					className="provider-btn provider-btn-secondary provider-btn-sm shrink-0"
 					onClick={() =>
 						copyToClipboard(addCmd, "", "").then((ok) =>
-							showToast(
-								ok ? "Copied to clipboard" : "Could not copy — please copy manually.",
-								ok ? "success" : "error",
-							),
+							showToast(ok ? t("settings:nodes.copied") : t("settings:nodes.copyFailed"), ok ? "success" : "error"),
 						)
 					}
 				>
@@ -498,8 +492,7 @@ function ConnectNodeForm(): VNode {
 				</button>
 			</div>
 			<p className="text-xs text-[var(--text-muted)]">
-				Replace the host with your public IP or domain if the remote machine cannot reach this address directly. Check
-				the{" "}
+				{t("settings:nodes.replaceHost")}{" "}
 				<button
 					type="button"
 					className="underline hover:text-[var(--text-strong)]"
@@ -507,9 +500,9 @@ function ConnectNodeForm(): VNode {
 						activeTab.value = "pending";
 					}}
 				>
-					Pending
-				</button>{" "}
-				tab to approve incoming pairing requests.
+					{t("settings:nodes.pending")}
+				</button>
+				{t("settings:nodes.replaceHostEnd")}
 			</p>
 		</div>
 	);
@@ -526,25 +519,30 @@ function RemoteExecStatusCard(): VNode {
 		<div className="rounded-lg border border-[var(--border)] bg-[var(--surface-alt)] p-4 flex flex-col gap-3">
 			<div className="flex items-start justify-between gap-3 flex-wrap">
 				<div>
-					<h3 className="text-sm font-medium text-[var(--text-strong)] mb-1">Remote Exec Status</h3>
+					<h3 className="text-sm font-medium text-[var(--text-strong)] mb-1">{t("settings:nodes.statusTitle")}</h3>
 					<p className="text-xs text-[var(--text-muted)] m-0">
-						Antre is currently configured to run commands through{" "}
-						<strong className="text-[var(--text-strong)]"> {execHost}</strong>
-						{activeRoute ? (
-							<>
-								{" "}
-								using <code>{activeRoute.label}</code>
-							</>
-						) : null}
-						.
+						<RichText
+							text={
+								activeRoute
+									? t("settings:nodes.execViaRoute", { host: execHost, route: activeRoute.label })
+									: t("settings:nodes.execVia", { host: execHost })
+							}
+							tags={{
+								strong: (children, key) => (
+									<strong key={key} className="text-[var(--text-strong)]">
+										{children}
+									</strong>
+								),
+							}}
+						/>
 					</p>
 					{activeRoute ? (
 						<div className="text-xs text-[var(--text-muted)] mt-1">
 							{activeRoute.host_pinned
-								? "Active route is pinned to a stored host key."
+								? t("settings:nodes.routePinned")
 								: canManageActivePin
-									? "Active route is currently inheriting global known_hosts policy."
-									: "Active route is not directly manageable here because it comes from legacy config."}
+									? t("settings:nodes.routeInherits")
+									: t("settings:nodes.routeLegacy")}
 						</div>
 					) : null}
 				</div>
@@ -555,7 +553,7 @@ function RemoteExecStatusCard(): VNode {
 						onClick={refreshDoctor}
 						disabled={doctorLoading.value}
 					>
-						{doctorLoading.value ? "Refreshing..." : "Refresh Doctor"}
+						{doctorLoading.value ? t("settings:nodes.refreshing") : t("settings:nodes.refreshDoctor")}
 					</button>
 					{execHost === "ssh" && activeRoute ? (
 						<button
@@ -564,7 +562,7 @@ function RemoteExecStatusCard(): VNode {
 							onClick={testActiveSshRoute}
 							disabled={doctorTestLoading.value}
 						>
-							{doctorTestLoading.value ? t("settings:config.testingBtn") : "Test Active SSH Route"}
+							{doctorTestLoading.value ? t("settings:config.testingBtn") : t("settings:nodes.testRoute")}
 						</button>
 					) : null}
 					{execHost === "ssh" && activeRoute && canManageActivePin ? (
@@ -575,10 +573,10 @@ function RemoteExecStatusCard(): VNode {
 							disabled={doctorPinLoading.value}
 						>
 							{doctorPinLoading.value
-								? "Scanning..."
+								? t("settings:nodes.scanning")
 								: activeRoute.host_pinned
-									? "Refresh Active Pin"
-									: "Pin Active Route"}
+									? t("settings:nodes.refreshPin")
+									: t("settings:nodes.pinRoute")}
 						</button>
 					) : null}
 					{execHost === "ssh" && activeRoute?.host_pinned && canManageActivePin ? (
@@ -588,7 +586,7 @@ function RemoteExecStatusCard(): VNode {
 							onClick={clearActiveRouteHostPin}
 							disabled={doctorPinLoading.value}
 						>
-							{doctorPinLoading.value ? "Clearing..." : "Clear Active Pin"}
+							{doctorPinLoading.value ? t("settings:nodes.clearing") : t("settings:nodes.clearPin")}
 						</button>
 					) : null}
 					<button
@@ -596,7 +594,7 @@ function RemoteExecStatusCard(): VNode {
 						className="provider-btn provider-btn-secondary provider-btn-sm"
 						onClick={() => navigate(settingsPath("ssh"))}
 					>
-						SSH Settings
+						{t("settings:nodes.sshSettings")}
 					</button>
 				</div>
 			</div>
@@ -608,24 +606,36 @@ function RemoteExecStatusCard(): VNode {
 					<div className="text-sm text-[var(--text-strong)] mt-1">{execHost}</div>
 				</div>
 				<div className="rounded border border-[var(--border)] bg-[var(--bg)] px-3 py-2">
-					<div className="text-[10px] uppercase tracking-wide text-[var(--text-muted)]">Paired Nodes</div>
+					<div className="text-[10px] uppercase tracking-wide text-[var(--text-muted)]">
+						{t("settings:nodes.pairedNodes")}
+					</div>
 					<div className="text-sm text-[var(--text-strong)] mt-1">{snapshot?.paired_node_count ?? 0}</div>
 				</div>
 				<div className="rounded border border-[var(--border)] bg-[var(--bg)] px-3 py-2">
-					<div className="text-[10px] uppercase tracking-wide text-[var(--text-muted)]">Managed Targets</div>
+					<div className="text-[10px] uppercase tracking-wide text-[var(--text-muted)]">
+						{t("settings:nodes.managedTargets")}
+					</div>
 					<div className="text-sm text-[var(--text-strong)] mt-1">
 						{snapshot?.managed_target_count ?? 0}
 						{snapshot?.pinned_target_count ? (
-							<span className="text-xs text-[var(--text-muted)]"> ({snapshot.pinned_target_count} pinned)</span>
+							<span className="text-xs text-[var(--text-muted)]">
+								{" "}
+								{t("settings:nodes.pinnedCount", { count: snapshot.pinned_target_count })}
+							</span>
 						) : null}
 					</div>
 				</div>
 				<div className="rounded border border-[var(--border)] bg-[var(--bg)] px-3 py-2">
-					<div className="text-[10px] uppercase tracking-wide text-[var(--text-muted)]">Managed Keys</div>
+					<div className="text-[10px] uppercase tracking-wide text-[var(--text-muted)]">
+						{t("settings:nodes.managedKeys")}
+					</div>
 					<div className="text-sm text-[var(--text-strong)] mt-1">
 						{snapshot?.managed_key_count ?? 0}
 						{snapshot?.encrypted_key_count ? (
-							<span className="text-xs text-[var(--text-muted)]"> ({snapshot.encrypted_key_count} encrypted)</span>
+							<span className="text-xs text-[var(--text-muted)]">
+								{" "}
+								{t("settings:nodes.encryptedCount", { count: snapshot.encrypted_key_count })}
+							</span>
 						) : null}
 					</div>
 				</div>
@@ -634,14 +644,18 @@ function RemoteExecStatusCard(): VNode {
 			{doctorTest.value ? (
 				<div className="rounded border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-xs">
 					<div className="font-medium text-[var(--text-strong)]">
-						{doctorTest.value.route_label || "Active SSH route"}
+						{doctorTest.value.route_label || t("settings:nodes.activeRoute")}
 					</div>
 					<div className={`${doctorTest.value.reachable ? "text-green-500" : "text-red-500"} mt-1`}>
-						{doctorTest.value.reachable ? "Reachable" : "Unreachable"}
-						{doctorTest.value.exit_code == null ? "" : ` (exit ${doctorTest.value.exit_code})`}
+						{doctorTest.value.reachable ? t("settings:ssh.reachable") : t("settings:ssh.unreachable")}
+						{doctorTest.value.exit_code == null
+							? ""
+							: t("settings:nodes.exitCode", { code: doctorTest.value.exit_code })}
 					</div>
 					{doctorTest.value.failure_hint ? (
-						<div className="mt-1 text-[11px] text-[var(--text-muted)]">Hint: {doctorTest.value.failure_hint}</div>
+						<div className="mt-1 text-[11px] text-[var(--text-muted)]">
+							{t("settings:ssh.hint", { hint: doctorTest.value.failure_hint })}
+						</div>
 					) : null}
 					{doctorTest.value.stderr ? (
 						<pre className="mt-2 whitespace-pre-wrap break-all text-[11px] text-[var(--text-muted)]">
@@ -658,7 +672,11 @@ function RemoteExecStatusCard(): VNode {
 							<DoctorBadge level={check.level} />
 						</div>
 						<div className="text-xs text-[var(--text-muted)] mt-1">{check.message}</div>
-						{check.hint ? <div className="text-xs text-[var(--text-muted)] mt-1">Hint: {check.hint}</div> : null}
+						{check.hint ? (
+							<div className="text-xs text-[var(--text-muted)] mt-1">
+								{t("settings:ssh.hint", { hint: check.hint })}
+							</div>
+						) : null}
 					</div>
 				))}
 			</div>
@@ -670,7 +688,7 @@ function SshTargetCard({ node }: { node: NodeInfo }): VNode {
 	const target = sshTargetValue(node) || "configured target";
 	return (
 		<div className="flex items-start gap-3 p-3 rounded-lg bg-[var(--surface-alt)] border border-[var(--border)]">
-			<div className="w-2 h-2 rounded-full bg-sky-500 shrink-0 mt-1" title="Configured SSH target" />
+			<div className="w-2 h-2 rounded-full bg-sky-500 shrink-0 mt-1" title={t("settings:nodes.configuredTarget")} />
 			<div className="flex-1 min-w-0">
 				<div className="flex items-center gap-2 flex-wrap">
 					<div className="text-sm font-medium text-[var(--text-strong)] truncate">{nodeDisplayLabel(node)}</div>
@@ -684,10 +702,7 @@ function SshTargetCard({ node }: { node: NodeInfo }): VNode {
 				<div className="text-xs text-[var(--text-muted)] mt-1">
 					<code>{target}</code>
 				</div>
-				<p className="text-xs text-[var(--text-muted)] mt-2 mb-0">
-					Uses your local OpenSSH configuration for remote exec. This is an execution route, not a paired WebSocket
-					node, so telemetry and presence are not available here.
-				</p>
+				<p className="text-xs text-[var(--text-muted)] mt-2 mb-0">{t("settings:nodes.sshTargetHint")}</p>
 			</div>
 		</div>
 	);
@@ -700,7 +715,7 @@ function ConnectedNodesList(): VNode {
 		return (
 			<div className="flex flex-col gap-4">
 				<div className="text-sm text-[var(--text-muted)] py-4 text-center">
-					<p>No nodes connected.</p>
+					<p>{t("settings:nodes.noNodes")}</p>
 				</div>
 			</div>
 		);
@@ -709,7 +724,9 @@ function ConnectedNodesList(): VNode {
 		<div className="flex flex-col gap-2">
 			{sshTargets.length > 0 && (
 				<div className="flex flex-col gap-2">
-					<div className="text-xs uppercase tracking-wide text-[var(--text-muted)]">Configured SSH Targets</div>
+					<div className="text-xs uppercase tracking-wide text-[var(--text-muted)]">
+						{t("settings:nodes.sshTargets")}
+					</div>
 					{sshTargets.map((node) => (
 						<SshTargetCard key={node.nodeId} node={node} />
 					))}
@@ -717,7 +734,9 @@ function ConnectedNodesList(): VNode {
 			)}
 			{connectedNodes.length > 0 && (
 				<div className="flex flex-col gap-2">
-					<div className="text-xs uppercase tracking-wide text-[var(--text-muted)]">Connected Paired Nodes</div>
+					<div className="text-xs uppercase tracking-wide text-[var(--text-muted)]">
+						{t("settings:nodes.connectedNodes")}
+					</div>
 					{connectedNodes.map((n) => (
 						<div
 							key={n.nodeId}
@@ -727,11 +746,13 @@ function ConnectedNodesList(): VNode {
 							<div className="flex-1 min-w-0">
 								<div className="text-sm font-medium text-[var(--text-strong)] truncate">{nodeDisplayLabel(n)}</div>
 								<div className="text-xs text-[var(--text-muted)]">
-									{n.platform || "unknown"} &middot; v{n.version || "?"}
+									{n.platform || t("settings:nodes.unknown")} &middot; v{n.version || "?"}
 									{n.remoteIp ? <> &middot; {n.remoteIp}</> : null}
 								</div>
 								{n.capabilities?.length ? (
-									<div className="text-xs text-[var(--text-muted)] mt-1">caps: {n.capabilities.join(", ")}</div>
+									<div className="text-xs text-[var(--text-muted)] mt-1">
+										{t("settings:nodes.caps", { list: n.capabilities.join(", ") })}
+									</div>
 								) : null}
 								<NodeTelemetry telemetry={n.telemetry} />
 							</div>
@@ -745,7 +766,7 @@ function ConnectedNodesList(): VNode {
 
 function PairedDevicesList(): VNode {
 	if (pairedDevices.value.length === 0)
-		return <div className="text-sm text-[var(--text-muted)] py-8 text-center">No paired devices.</div>;
+		return <div className="text-sm text-[var(--text-muted)] py-8 text-center">{t("settings:nodes.noPaired")}</div>;
 	return (
 		<div className="flex flex-col gap-2">
 			{pairedDevices.value.map((d) => (
@@ -760,17 +781,17 @@ function PairedDevicesList(): VNode {
 							</div>
 							{d.publicKey ? (
 								<span className="text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-green-500/15 text-green-500">
-									key-verified
+									{t("settings:nodes.keyVerified")}
 								</span>
 							) : (
 								<span className="text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-yellow-500/15 text-yellow-500">
-									token
+									{t("settings:nodes.token")}
 								</span>
 							)}
 						</div>
 						<div className="text-xs text-[var(--text-muted)]">
-							{d.platform || "unknown"}
-							{d.createdAt ? <> &middot; paired {d.createdAt}</> : null}
+							{d.platform || t("settings:nodes.unknown")}
+							{d.createdAt ? <> &middot; {t("settings:nodes.pairedAt", { date: d.createdAt })}</> : null}
 						</div>
 						{d.fingerprint ? (
 							<div className="text-xs font-mono text-[var(--text-muted)] mt-1 break-all">{d.fingerprint}</div>
@@ -791,7 +812,7 @@ function PairedDevicesList(): VNode {
 
 function PendingPairsList(): VNode {
 	if (pendingPairs.value.length === 0)
-		return <div className="text-sm text-[var(--text-muted)] py-8 text-center">No pending pairing requests.</div>;
+		return <div className="text-sm text-[var(--text-muted)] py-8 text-center">{t("settings:nodes.noPending")}</div>;
 	return (
 		<div className="flex flex-col gap-2">
 			{pendingPairs.value.map((r) => (
@@ -801,7 +822,7 @@ function PendingPairsList(): VNode {
 				>
 					<div className="flex-1 min-w-0">
 						<div className="text-sm font-medium text-[var(--text-strong)] truncate">{r.displayName || r.deviceId}</div>
-						<div className="text-xs text-[var(--text-muted)]">{r.platform || "unknown"}</div>
+						<div className="text-xs text-[var(--text-muted)]">{r.platform || t("settings:nodes.unknown")}</div>
 						{r.fingerprint ? (
 							<div className="text-xs font-mono text-[var(--text-muted)] mt-1 break-all">{r.fingerprint}</div>
 						) : null}
@@ -811,7 +832,7 @@ function PendingPairsList(): VNode {
 							{t("settings:devices.approve")}
 						</button>
 						<button type="button" className="provider-btn-secondary text-xs px-2 py-1" onClick={() => rejectPair(r.id)}>
-							Reject
+							{t("settings:nodes.reject")}
 						</button>
 					</div>
 				</div>
@@ -894,13 +915,11 @@ function NodesPage(): VNode {
 							onClick={refreshAll}
 							disabled={loading.value}
 						>
-							{loading.value ? "Refreshing..." : "Refresh"}
+							{loading.value ? t("settings:nodes.refreshing") : t("settings:nodes.refresh")}
 						</button>
 					</div>
 					<p className="text-xs text-[var(--muted)] leading-relaxed" style={{ margin: 0 }}>
-						Nodes are remote execution targets. Paired nodes stream telemetry and capabilities back to the gateway,
-						while configured SSH targets route commands through your local OpenSSH setup. The agent can choose where to
-						run commands based on what is available.
+						{t("settings:nodes.intro")}
 					</p>
 				</div>
 				<RemoteExecStatusCard />

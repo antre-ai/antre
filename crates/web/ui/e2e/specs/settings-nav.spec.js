@@ -317,8 +317,8 @@ test.describe("Settings navigation", () => {
 		const pageErrors = watchPageErrors(page);
 		await navigateAndWait(page, "/settings/nodes");
 
-		await expect(page.getByRole("heading", { name: "Remote Exec Status", exact: true })).toBeVisible();
-		await expect(page.getByRole("button", { name: "SSH Settings", exact: true })).toBeVisible();
+		await expect(page.getByRole("heading", { name: "Remote exec status", exact: true })).toBeVisible();
+		await expect(page.getByRole("button", { name: "SSH settings", exact: true })).toBeVisible();
 		await expect(page.getByText("Backend", { exact: true })).toBeVisible();
 
 		expect(pageErrors).toEqual([]);
@@ -441,15 +441,15 @@ test.describe("Settings navigation", () => {
 
 		await navigateAndWait(page, "/settings/nodes");
 
-		await expect(page.getByRole("button", { name: "Pin Active Route", exact: true })).toBeVisible();
-		await page.getByRole("button", { name: "Pin Active Route", exact: true }).click();
-		await expect(page.getByRole("button", { name: "Refresh Active Pin", exact: true })).toBeVisible();
-		await expect(page.getByRole("button", { name: "Clear Active Pin", exact: true })).toBeVisible();
+		await expect(page.getByRole("button", { name: "Pin active route", exact: true })).toBeVisible();
+		await page.getByRole("button", { name: "Pin active route", exact: true }).click();
+		await expect(page.getByRole("button", { name: "Refresh active pin", exact: true })).toBeVisible();
+		await expect(page.getByRole("button", { name: "Clear active pin", exact: true })).toBeVisible();
 		await expect(page.getByText("stored host key", { exact: false })).toBeVisible();
 
-		await page.getByRole("button", { name: "Clear Active Pin", exact: true }).click();
-		await expect(page.getByRole("button", { name: "Pin Active Route", exact: true })).toBeVisible();
-		await expect(page.getByText("inheriting global known_hosts policy", { exact: false })).toBeVisible();
+		await page.getByRole("button", { name: "Clear active pin", exact: true }).click();
+		await expect(page.getByRole("button", { name: "Pin active route", exact: true })).toBeVisible();
+		await expect(page.getByText("inherits the global known_hosts policy", { exact: false })).toBeVisible();
 
 		expect(pageErrors).toEqual([]);
 	});
@@ -504,7 +504,7 @@ test.describe("Settings navigation", () => {
 		});
 
 		await navigateAndWait(page, "/settings/nodes");
-		await page.getByRole("button", { name: "Test Active SSH Route", exact: true }).click();
+		await page.getByRole("button", { name: "Test active SSH route", exact: true }).click();
 		await expect(page.getByText("Host key verification failed.", { exact: true })).toBeVisible();
 		await expect(
 			page.getByText(

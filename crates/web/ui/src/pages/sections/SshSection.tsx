@@ -4,6 +4,7 @@ import type { VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { Badge, EmptyState, Loading } from "../../components/forms";
 import { TabBar } from "../../components/forms/Tabs";
+import { RichText } from "../../components/RichText";
 import * as gon from "../../gon";
 import { localizedApiErrorMessage } from "../../helpers";
 import { t } from "../../i18n";
@@ -79,7 +80,7 @@ export function SshSection(): VNode {
 		return fetch("/api/ssh")
 			.then(async (response) => {
 				if (!response.ok) {
-					throw new Error(localizedApiErrorMessage(await response.json(), "Failed to load SSH settings"));
+					throw new Error(localizedApiErrorMessage(await response.json(), t("settings:ssh.loadFailed")));
 				}
 				return response.json();
 			})
@@ -120,7 +121,7 @@ export function SshSection(): VNode {
 		})
 			.then(async (response) => {
 				if (!response.ok) {
-					throw new Error(localizedApiErrorMessage(await response.json(), "SSH action failed"));
+					throw new Error(localizedApiErrorMessage(await response.json(), t("settings:ssh.actionFailed")));
 				}
 				return response.json().catch(() => ({}));
 			})
@@ -142,10 +143,10 @@ export function SshSection(): VNode {
 		e.preventDefault();
 		const name = generateName.trim();
 		if (!name) {
-			setError("Key name is required.");
+			setError(t("settings:ssh.keyNameRequired"));
 			return;
 		}
-		runSshAction("generate-key", "/api/ssh/keys/generate", { name }, "Deploy key generated.", () => {
+		runSshAction("generate-key", "/api/ssh/keys/generate", { name }, t("settings:ssh.keyGenerated"), () => {
 			setGenerateName("");
 		});
 	}
@@ -154,11 +155,11 @@ export function SshSection(): VNode {
 		e.preventDefault();
 		const name = importName.trim();
 		if (!name) {
-			setError("Key name is required.");
+			setError(t("settings:ssh.keyNameRequired"));
 			return;
 		}
 		if (!importPrivateKey.trim()) {
-			setError("Private key is required.");
+			setError(t("settings:ssh.privateKeyRequired"));
 			return;
 		}
 		runSshAction(
@@ -169,7 +170,7 @@ export function SshSection(): VNode {
 				private_key: importPrivateKey,
 				passphrase: importPassphrase.trim() ? importPassphrase : null,
 			},
-			"Private key imported.",
+			t("settings:ssh.keyImported"),
 			() => {
 				setImportName("");
 				setImportPrivateKey("");
@@ -185,9 +186,9 @@ export function SshSection(): VNode {
 		fetch(`/api/ssh/keys/${id}`, { method: "DELETE" })
 			.then(async (response) => {
 				if (!response.ok) {
-					throw new Error(localizedApiErrorMessage(await response.json(), "Failed to delete key"));
+					throw new Error(localizedApiErrorMessage(await response.json(), t("settings:ssh.deleteKeyFailed")));
 				}
-				setMessage("SSH key deleted.");
+				setMessage(t("settings:ssh.keyDeleted"));
 				await fetchSshStatus();
 			})
 			.catch((error: Error) => setError(error.message))
@@ -204,19 +205,19 @@ export function SshSection(): VNode {
 		const port = targetPort.trim() ? Number.parseInt(targetPort.trim(), 10) : null;
 		const keyId = targetAuthMode === "managed" && targetKeyId ? Number.parseInt(targetKeyId, 10) : null;
 		if (!label) {
-			setError("Target label is required.");
+			setError(t("settings:ssh.labelRequired"));
 			return;
 		}
 		if (!target) {
-			setError("SSH target is required.");
+			setError(t("settings:ssh.targetRequired"));
 			return;
 		}
 		if (targetAuthMode === "managed" && !keyId) {
-			setError("Choose a managed SSH key for this target.");
+			setError(t("settings:ssh.chooseKey"));
 			return;
 		}
 		if (Number.isNaN(port)) {
-			setError("Port must be a valid number.");
+			setError(t("settings:ssh.portInvalid"));
 			return;
 		}
 		runSshAction(
@@ -231,7 +232,7 @@ export function SshSection(): VNode {
 				known_host: targetKnownHost.trim() ? targetKnownHost : null,
 				is_default: targetIsDefault,
 			},
-			"SSH target saved.",
+			t("settings:ssh.targetSaved"),
 			() => {
 				setTargetLabel("");
 				setTargetHost("");
@@ -246,11 +247,11 @@ export function SshSection(): VNode {
 		const target = targetHost.trim();
 		const port = targetPort.trim() ? Number.parseInt(targetPort.trim(), 10) : null;
 		if (!target) {
-			setError("SSH target is required before scanning.");
+			setError(t("settings:ssh.targetRequiredScan"));
 			return;
 		}
 		if (Number.isNaN(port)) {
-			setError("Port must be a valid number.");
+			setError(t("settings:ssh.portInvalid"));
 			return;
 		}
 		clearFlash();
@@ -263,14 +264,14 @@ export function SshSection(): VNode {
 		})
 			.then(async (response) => {
 				if (!response.ok) {
-					throw new Error(localizedApiErrorMessage(await response.json(), "Failed to scan host key"));
+					throw new Error(localizedApiErrorMessage(await response.json(), t("settings:ssh.scanFailed")));
 				}
 				return response.json();
 			})
 			.then((data: { known_host?: string; host?: string; port?: number }) => {
 				setTargetKnownHost(data.known_host || "");
-				setMessage(`Scanned host key for ${data.host}${data.port ? `:${data.port}` : ""}.`);
-				showToast("Host key scanned", "success");
+				setMessage(t("settings:ssh.scanned", { host: `${data.host}${data.port ? `:${data.port}` : ""}` }));
+				showToast(t("settings:ssh.scannedToast"), "success");
 				rerender();
 			})
 			.catch((error: Error) => {
@@ -290,9 +291,9 @@ export function SshSection(): VNode {
 		fetch(`/api/ssh/targets/${id}`, { method: "DELETE" })
 			.then(async (response) => {
 				if (!response.ok) {
-					throw new Error(localizedApiErrorMessage(await response.json(), "Failed to delete target"));
+					throw new Error(localizedApiErrorMessage(await response.json(), t("settings:ssh.deleteTargetFailed")));
 				}
-				setMessage("SSH target deleted.");
+				setMessage(t("settings:ssh.targetDeleted"));
 				await fetchSshStatus();
 			})
 			.catch((error: Error) => setError(error.message))
@@ -303,7 +304,7 @@ export function SshSection(): VNode {
 	}
 
 	function onSetDefaultTarget(id: number): void {
-		runSshAction(`default-target:${id}`, `/api/ssh/targets/${id}/default`, null, "Default SSH target updated.");
+		runSshAction(`default-target:${id}`, `/api/ssh/targets/${id}/default`, null, t("settings:ssh.defaultUpdated"));
 	}
 
 	function onTestTarget(id: number): void {
@@ -313,7 +314,7 @@ export function SshSection(): VNode {
 		fetch(`/api/ssh/targets/${id}/test`, { method: "POST" })
 			.then(async (response) => {
 				if (!response.ok) {
-					throw new Error(localizedApiErrorMessage(await response.json(), "SSH connectivity test failed"));
+					throw new Error(localizedApiErrorMessage(await response.json(), t("settings:ssh.testFailed")));
 				}
 				return response.json();
 			})
@@ -323,7 +324,7 @@ export function SshSection(): VNode {
 					[id]: data,
 				});
 				setMessage(
-					data.reachable ? "SSH connectivity test passed." : data.failure_hint || "SSH connectivity test failed.",
+					data.reachable ? t("settings:ssh.testPassed") : data.failure_hint || t("settings:ssh.testFailedDot"),
 				);
 				rerender();
 			})
@@ -345,7 +346,7 @@ export function SshSection(): VNode {
 		})
 			.then(async (response) => {
 				if (!response.ok) {
-					throw new Error(localizedApiErrorMessage(await response.json(), "Failed to scan host key"));
+					throw new Error(localizedApiErrorMessage(await response.json(), t("settings:ssh.scanFailed")));
 				}
 				return response.json();
 			})
@@ -356,12 +357,14 @@ export function SshSection(): VNode {
 					body: JSON.stringify({ known_host: scanData.known_host }),
 				});
 				if (!pinResponse.ok) {
-					throw new Error(localizedApiErrorMessage(await pinResponse.json(), "Failed to pin host key"));
+					throw new Error(localizedApiErrorMessage(await pinResponse.json(), t("settings:ssh.pinFailed")));
 				}
 				setMessage(
-					`${entry.known_host ? "Refreshed" : "Pinned"} host key for ${scanData.host}${scanData.port ? `:${scanData.port}` : ""}.`,
+					t(entry.known_host ? "settings:ssh.refreshedPin" : "settings:ssh.pinned", {
+						host: `${scanData.host}${scanData.port ? `:${scanData.port}` : ""}`,
+					}),
 				);
-				showToast(entry.known_host ? "Host pin refreshed" : "Host pinned", "success");
+				showToast(entry.known_host ? t("settings:ssh.pinRefreshedToast") : t("settings:ssh.pinnedToast"), "success");
 				await fetchSshStatus();
 			})
 			.catch((error: Error) => {
@@ -381,10 +384,10 @@ export function SshSection(): VNode {
 		fetch(`/api/ssh/targets/${entry.id}/pin`, { method: "DELETE" })
 			.then(async (response) => {
 				if (!response.ok) {
-					throw new Error(localizedApiErrorMessage(await response.json(), "Failed to clear host pin"));
+					throw new Error(localizedApiErrorMessage(await response.json(), t("settings:ssh.clearPinFailed")));
 				}
-				setMessage(`Cleared host pin for ${entry.label}.`);
-				showToast("Host pin cleared", "success");
+				setMessage(t("settings:ssh.pinCleared", { label: entry.label }));
+				showToast(t("settings:ssh.pinClearedToast"), "success");
 				await fetchSshStatus();
 			})
 			.catch((error: Error) => {
@@ -398,7 +401,7 @@ export function SshSection(): VNode {
 	}
 
 	function onCopyPublicKey(entry: SshKeyEntry): void {
-		copyToClipboard(entry.public_key || "", "", "Could not copy public key — please copy it manually.").then((ok) => {
+		copyToClipboard(entry.public_key || "", "", t("settings:ssh.copyFailed")).then((ok) => {
 			if (!ok) return;
 			setCopiedKeyId(entry.id);
 			rerender();
@@ -412,21 +415,21 @@ export function SshSection(): VNode {
 	const [sshTab, setSshTab] = useState("keys");
 
 	const sshTabs = [
-		{ id: "keys", label: "Deploy Keys", badge: keys.length || undefined },
-		{ id: "targets", label: "Targets", badge: targets.length || undefined },
+		{ id: "keys", label: t("settings:ssh.deployKeys"), badge: keys.length || undefined },
+		{ id: "targets", label: t("settings:ssh.targets"), badge: targets.length || undefined },
 	];
 
 	return (
 		<div className="flex-1 flex flex-col min-w-0 p-4 gap-4 overflow-y-auto">
 			<h2 className="text-lg font-medium text-[var(--text-strong)]">{t("settings:nav.items.ssh")}</h2>
 			<p className="text-xs text-[var(--muted)] leading-relaxed max-w-[760px]" style={{ margin: 0 }}>
-				Manage outbound SSH keys and named remote exec targets. Current auth path:
+				{t("settings:ssh.intro")}{" "}
 				<strong className="text-[var(--text)]">
 					{vaultStatus === "unsealed"
-						? " vault-backed managed keys are available"
+						? t("settings:ssh.pathVault")
 						: vaultStatus === "sealed"
-							? " vault is locked, managed keys cannot be used until unlocked"
-							: " system OpenSSH remains available, managed keys stay plaintext until the vault is enabled"}
+							? t("settings:ssh.pathLocked")
+							: t("settings:ssh.pathSystem")}
 				</strong>
 			</p>
 
@@ -437,17 +440,12 @@ export function SshSection(): VNode {
 
 			{sshTab === "keys" && (
 				<div className="flex flex-col gap-4 max-w-[760px]">
-					<p className="text-xs text-[var(--muted)] m-0">
-						Generate a new keypair for a host, or import an existing private key. Passphrase-protected imports are
-						decrypted once and then stored under Antre control.
-					</p>
+					<p className="text-xs text-[var(--muted)] m-0">{t("settings:ssh.keysIntro")}</p>
 					<div className="mb-3 rounded border border-[var(--border)] bg-[var(--surface2)] p-2 text-xs text-[var(--muted)] leading-relaxed">
-						Recommended flow: generate one deploy key per remote host, copy the public key below, add it to that
-						host&apos;s <code className="text-[var(--text)]">~/.ssh/authorized_keys</code>, then pin the host key with
-						<code className="text-[var(--text)]">ssh-keyscan -H host</code> when creating the target.
+						<RichText text={t("settings:ssh.flow")} />
 					</div>
 					<form onSubmit={onGenerateKey} className="flex flex-col gap-2 mb-4">
-						<label className="text-xs text-[var(--muted)]">Generate deploy key</label>
+						<label className="text-xs text-[var(--muted)]">{t("settings:ssh.generateKey")}</label>
 						<div className="flex gap-2 flex-wrap">
 							<input
 								className="provider-key-input flex-1 min-w-[180px]"
@@ -457,13 +455,13 @@ export function SshSection(): VNode {
 								placeholder="production-box"
 							/>
 							<button type="submit" className="provider-btn" disabled={busyAction === "generate-key"}>
-								{busyAction === "generate-key" ? "Generating\u2026" : "Generate"}
+								{busyAction === "generate-key" ? t("settings:ssh.generating") : t("settings:ssh.generate")}
 							</button>
 						</div>
 					</form>
 
 					<form onSubmit={onImportKey} className="flex flex-col gap-2">
-						<label className="text-xs text-[var(--muted)]">Import private key</label>
+						<label className="text-xs text-[var(--muted)]">{t("settings:ssh.importKey")}</label>
 						<input
 							className="provider-key-input"
 							type="text"
@@ -482,31 +480,29 @@ export function SshSection(): VNode {
 							type="password"
 							value={importPassphrase}
 							onInput={(e: Event) => setImportPassphrase(targetValue(e))}
-							placeholder="Optional import passphrase"
+							placeholder={t("settings:ssh.passphrase")}
 						/>
 						<button type="submit" className="provider-btn self-start" disabled={busyAction === "import-key"}>
-							{busyAction === "import-key" ? "Importing\u2026" : "Import Key"}
+							{busyAction === "import-key" ? t("settings:ssh.importing") : t("settings:ssh.importBtn")}
 						</button>
 					</form>
 
 					<div className="mt-4 flex flex-col gap-2">
 						{loadingSsh ? (
-							<Loading message="Loading keys..." />
+							<Loading message={t("settings:ssh.loadingKeys")} />
 						) : keys.length === 0 ? (
-							<EmptyState message="No managed SSH keys yet." />
+							<EmptyState message={t("settings:ssh.noKeys")} />
 						) : (
 							keys.map((entry) => (
 								<div className="provider-item items-start gap-4" key={entry.id}>
 									<div className="flex-1 min-w-0">
 										<div className="provider-item-name">{entry.name}</div>
 										<div className="text-xs text-[var(--muted)] break-all mt-1">
-											<span className="text-[var(--text)]">Fingerprint (SHA256):</span> {entry.fingerprint}
+											<span className="text-[var(--text)]">{t("settings:ssh.fingerprint")}</span> {entry.fingerprint}
 										</div>
 										<div className="text-xs text-[var(--muted)] mt-1">
-											{entry.encrypted ? "Encrypted in vault" : "Stored plaintext until the vault is available"}
-											{(entry.target_count ?? 0) > 0
-												? `, used by ${entry.target_count} target${entry.target_count === 1 ? "" : "s"}`
-												: ""}
+											{entry.encrypted ? t("settings:ssh.encrypted") : t("settings:ssh.plaintext")}
+											{(entry.target_count ?? 0) > 0 ? t("settings:ssh.usedBy", { count: entry.target_count }) : ""}
 										</div>
 										<pre className="mt-3 whitespace-pre-wrap break-all rounded border border-[var(--border)] bg-[var(--surface2)] p-2 text-[11px] leading-relaxed text-[var(--muted)]">
 											{entry.public_key}
@@ -518,7 +514,7 @@ export function SshSection(): VNode {
 											className="provider-btn provider-btn-secondary"
 											onClick={() => onCopyPublicKey(entry)}
 										>
-											{copiedKeyId === entry.id ? "Copied" : "Copy Public Key"}
+											{copiedKeyId === entry.id ? t("settings:ssh.copied") : t("settings:ssh.copyPublicKey")}
 										</button>
 										<button
 											type="button"
@@ -526,7 +522,9 @@ export function SshSection(): VNode {
 											onClick={() => onDeleteKey(entry.id)}
 											disabled={busyAction === `delete-key:${entry.id}` || (entry.target_count ?? 0) > 0}
 										>
-											{busyAction === `delete-key:${entry.id}` ? "Deleting\u2026" : t("common:actions.delete")}
+											{busyAction === `delete-key:${entry.id}`
+												? t("settings:ssh.deleting")
+												: t("common:actions.delete")}
 										</button>
 									</div>
 								</div>
@@ -538,9 +536,7 @@ export function SshSection(): VNode {
 
 			{sshTab === "targets" && (
 				<div className="flex flex-col gap-4 max-w-[760px]">
-					<p className="text-xs text-[var(--muted)] m-0">
-						Add named hosts for remote execution. Targets can use your system OpenSSH setup or one of the managed keys.
-					</p>
+					<p className="text-xs text-[var(--muted)] m-0">{t("settings:ssh.targetsIntro")}</p>
 					<form onSubmit={onCreateTarget} className="flex flex-col gap-2 mb-4">
 						<input
 							className="provider-key-input"
@@ -571,19 +567,18 @@ export function SshSection(): VNode {
 								value={targetAuthMode}
 								onInput={(e: Event) => setTargetAuthMode(targetValue(e))}
 							>
-								<option value="managed">Managed key</option>
-								<option value="system">System OpenSSH</option>
+								<option value="managed">{t("settings:ssh.managedKey")}</option>
+								<option value="system">{t("settings:ssh.systemOpenssh")}</option>
 							</select>
 						</div>
 						<textarea
 							className="provider-key-input min-h-[96px] font-mono text-xs"
 							value={targetKnownHost}
 							onInput={(e: Event) => setTargetKnownHost(targetValue(e))}
-							placeholder="Optional known_hosts line from ssh-keyscan -H host"
+							placeholder={t("settings:ssh.knownHostPlaceholder")}
 						/>
 						<div className="text-xs text-[var(--muted)]">
-							If you paste a <code className="text-[var(--text)]">known_hosts</code> line here, Antre will use strict
-							host-key checking for this target instead of trusting your global SSH config.
+							<RichText text={t("settings:ssh.knownHostHint")} />
 						</div>
 						<button
 							type="button"
@@ -591,7 +586,7 @@ export function SshSection(): VNode {
 							onClick={onScanCreateTargetHost}
 							disabled={busyAction === "scan-create-target"}
 						>
-							{busyAction === "scan-create-target" ? "Scanning\u2026" : "Scan Host Key"}
+							{busyAction === "scan-create-target" ? t("settings:ssh.scanning") : t("settings:ssh.scanHostKey")}
 						</button>
 						{targetAuthMode === "managed" ? (
 							<select
@@ -599,7 +594,7 @@ export function SshSection(): VNode {
 								value={targetKeyId}
 								onInput={(e: Event) => setTargetKeyId(targetValue(e))}
 							>
-								<option value="">Choose a managed key</option>
+								<option value="">{t("settings:ssh.chooseManagedKey")}</option>
 								{keys.map((entry) => (
 									<option key={entry.id} value={entry.id}>
 										{entry.name}
@@ -608,10 +603,7 @@ export function SshSection(): VNode {
 							</select>
 						) : null}
 						{targetAuthMode === "managed" && keys.length === 0 ? (
-							<div className="text-xs text-[var(--muted)]">
-								Generate or import a deploy key first. Antre cannot connect with a managed target until a private key
-								exists.
-							</div>
+							<div className="text-xs text-[var(--muted)]">{t("settings:ssh.needKey")}</div>
 						) : null}
 						<label className="text-xs text-[var(--muted)] flex items-center gap-2">
 							<input
@@ -619,34 +611,38 @@ export function SshSection(): VNode {
 								checked={targetIsDefault}
 								onInput={(e: Event) => setTargetIsDefault(targetChecked(e))}
 							/>
-							Set as default remote SSH target
+							{t("settings:ssh.setDefaultTarget")}
 						</label>
 						<button
 							type="submit"
 							className="provider-btn self-start"
 							disabled={busyAction === "create-target" || (targetAuthMode === "managed" && keys.length === 0)}
 						>
-							{busyAction === "create-target" ? "Saving\u2026" : "Add Target"}
+							{busyAction === "create-target" ? t("common:actions.saving") : t("settings:ssh.addTarget")}
 						</button>
 					</form>
 
 					<div className="flex flex-col gap-2">
 						{loadingSsh ? (
-							<Loading message="Loading targets..." />
+							<Loading message={t("settings:ssh.loadingTargets")} />
 						) : targets.length === 0 ? (
-							<EmptyState message="No SSH targets configured." />
+							<EmptyState message={t("settings:ssh.noTargets")} />
 						) : (
 							targets.map((entry) => (
 								<div className="provider-item" key={entry.id}>
 									<div className="flex-1 min-w-0">
 										<div className="provider-item-name flex items-center gap-2 flex-wrap">
 											<span>{entry.label}</span>
-											{entry.is_default ? <Badge label="Default" variant="configured" /> : null}
-											<Badge label={entry.auth_mode === "managed" ? "Managed key" : "System SSH"} />
+											{entry.is_default ? <Badge label={t("settings:ssh.default")} variant="configured" /> : null}
+											<Badge
+												label={
+													entry.auth_mode === "managed" ? t("settings:ssh.managedKey") : t("settings:ssh.systemSsh")
+												}
+											/>
 											{entry.known_host ? (
-												<Badge label="Host pinned" variant="configured" />
+												<Badge label={t("settings:ssh.hostPinned")} variant="configured" />
 											) : (
-												<Badge label="Uses global known_hosts" variant="warning" />
+												<Badge label={t("settings:ssh.globalKnownHosts")} variant="warning" />
 											)}
 										</div>
 										<div className="text-xs text-[var(--muted)] break-all">
@@ -654,18 +650,22 @@ export function SshSection(): VNode {
 											{entry.port ? `:${entry.port}` : ""}
 										</div>
 										<div className="text-xs text-[var(--muted)]">
-											{entry.key_name ? `Key: ${entry.key_name}` : "Uses your local ssh config / agent"}
+											{entry.key_name
+												? t("settings:ssh.keyName", { name: entry.key_name })
+												: t("settings:ssh.localConfig")}
 										</div>
 										{testResults[entry.id] ? (
 											<div className="mt-1">
 												<div
 													className={`text-xs ${testResults[entry.id].reachable ? "text-[var(--accent)]" : "text-[var(--error)]"}`}
 												>
-													{testResults[entry.id].reachable ? "Reachable" : "Unreachable"}
+													{testResults[entry.id].reachable
+														? t("settings:ssh.reachable")
+														: t("settings:ssh.unreachable")}
 												</div>
 												{testResults[entry.id].failure_hint ? (
 													<div className="text-xs text-[var(--text-muted)] mt-1">
-														Hint: {testResults[entry.id].failure_hint}
+														{t("settings:ssh.hint", { hint: testResults[entry.id].failure_hint })}
 													</div>
 												) : null}
 											</div>
@@ -678,7 +678,9 @@ export function SshSection(): VNode {
 											onClick={() => onTestTarget(entry.id)}
 											disabled={busyAction === `test-target:${entry.id}`}
 										>
-											{busyAction === `test-target:${entry.id}` ? "Testing\u2026" : t("settings:config.testBtn")}
+											{busyAction === `test-target:${entry.id}`
+												? t("settings:ssh.testing")
+												: t("settings:config.testBtn")}
 										</button>
 										<button
 											type="button"
@@ -687,10 +689,10 @@ export function SshSection(): VNode {
 											disabled={busyAction === `pin-target:${entry.id}`}
 										>
 											{busyAction === `pin-target:${entry.id}`
-												? "Scanning\u2026"
+												? t("settings:ssh.scanning")
 												: entry.known_host
-													? "Refresh Pin"
-													: "Scan & Pin"}
+													? t("settings:ssh.refreshPin")
+													: t("settings:ssh.scanPin")}
 										</button>
 										{entry.known_host ? (
 											<button
@@ -699,7 +701,9 @@ export function SshSection(): VNode {
 												onClick={() => onClearTargetPin(entry)}
 												disabled={busyAction === `clear-pin:${entry.id}`}
 											>
-												{busyAction === `clear-pin:${entry.id}` ? "Clearing\u2026" : "Clear Pin"}
+												{busyAction === `clear-pin:${entry.id}`
+													? t("settings:ssh.clearing")
+													: t("settings:ssh.clearPin")}
 											</button>
 										) : null}
 										{entry.is_default ? null : (
@@ -709,7 +713,7 @@ export function SshSection(): VNode {
 												onClick={() => onSetDefaultTarget(entry.id)}
 												disabled={busyAction === `default-target:${entry.id}`}
 											>
-												Make Default
+												{t("settings:ssh.makeDefault")}
 											</button>
 										)}
 										<button
@@ -718,7 +722,9 @@ export function SshSection(): VNode {
 											onClick={() => onDeleteTarget(entry.id)}
 											disabled={busyAction === `delete-target:${entry.id}`}
 										>
-											{busyAction === `delete-target:${entry.id}` ? "Deleting\u2026" : t("common:actions.delete")}
+											{busyAction === `delete-target:${entry.id}`
+												? t("settings:ssh.deleting")
+												: t("common:actions.delete")}
 										</button>
 									</div>
 								</div>
