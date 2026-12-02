@@ -21,7 +21,7 @@ test.describe("Settings navigation", () => {
 	test("/settings redirects to /settings/profile", async ({ page }) => {
 		await navigateAndWait(page, "/settings");
 		await expect(page).toHaveURL(/\/settings\/profile$/);
-		await expect(page.getByRole("heading", { name: "User Profile", exact: true })).toBeVisible();
+		await expect(page.getByRole("heading", { name: "User profile", exact: true })).toBeVisible();
 	});
 
 	test("settings nav keeps distinct icons for systems and integrations", async ({ page }) => {
@@ -92,17 +92,17 @@ test.describe("Settings navigation", () => {
 	});
 
 	const settingsSections = [
-		{ id: "profile", heading: "User Profile" },
+		{ id: "profile", heading: "User profile" },
 		{ id: "memory", heading: "Memory" },
 		{ id: "learning", heading: "Learning" },
 		{ id: "environment", heading: "Environment" },
-		{ id: "crons", heading: "Cron Jobs" },
+		{ id: "crons", heading: "Cron jobs" },
 		{ id: "voice", heading: "Voice" },
 		{ id: "phone", heading: "Phone" },
 		{ id: "security", heading: "Security" },
 		{ id: "ssh", heading: "SSH" },
-		{ id: "remote-access", heading: "Remote Access" },
-		{ id: "network-audit", heading: "Network Audit" },
+		{ id: "remote-access", heading: "Remote access" },
+		{ id: "network-audit", heading: "Network audit" },
 		{ id: "notifications", heading: "Notifications" },
 		{ id: "providers", heading: "LLMs" },
 		{ id: "tools", heading: "Tools" },
@@ -288,7 +288,7 @@ test.describe("Settings navigation", () => {
 
 		await navigateAndWait(page, "/settings/remote-access");
 
-		await expect(page.getByRole("heading", { name: "Remote Access", exact: true })).toBeVisible();
+		await expect(page.getByRole("heading", { name: "Remote access", exact: true })).toBeVisible();
 		// Tailscale tab is active by default
 		await expect(page.getByRole("tab", { name: /Tailscale/ })).toBeVisible();
 		await expect(page.getByRole("tab", { name: /ngrok/ })).toBeVisible();
@@ -652,12 +652,12 @@ test.describe("Settings navigation", () => {
 		await expect(page.locator(".settings-group-label").nth(0)).toHaveText("General");
 		await expect(page.locator(".settings-group-label").nth(1)).toHaveText("Security");
 		await expect(page.locator(".settings-group-label").nth(2)).toHaveText("Integrations");
-		await expect(page.locator(".settings-group-label").nth(3)).toHaveText("Systems");
+		await expect(page.locator(".settings-group-label").nth(3)).toHaveText("System");
 
 		const navItems = (await page.locator(".settings-nav-item").allTextContents()).map((text) => text.trim());
 		const presentOptionalItems = (items) => items.filter((item) => navItems.includes(item));
 		const expected = [
-			"User Profile",
+			"User profile",
 			"Appearance",
 			"Agents",
 			"Nodes",
@@ -673,19 +673,19 @@ test.describe("Settings navigation", () => {
 			"Authentication",
 			"Devices",
 			...presentOptionalItems(["Encryption", "SSH"]),
-			"Remote Access",
-			"Network Audit",
+			"Remote access",
+			"Network audit",
 			"Sandboxes",
+			"LLMs",
 			"Channels",
 			"Connectors",
-			"Hooks",
-			"LLMs",
-			"Tools",
 			"MCP",
 			"Skills",
+			"Hooks",
+			"Tools",
 			"Mods",
 			...presentOptionalItems(["Imports"]),
-			...presentOptionalItems(["OpenClaw Import", "Voice", "Phone"]),
+			...presentOptionalItems(["OpenClaw import", "Voice", "Phone"]),
 			"Terminal",
 			"Monitoring",
 			"Logs",
@@ -703,5 +703,32 @@ test.describe("Settings navigation", () => {
 		if (navItems.includes("GraphQL")) {
 			await expect(page.locator('.settings-nav-item[data-section="graphql"]')).toHaveText("GraphQL");
 		}
+	});
+
+	test("nav uses the Antre icon set and follows the interface language", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await navigateAndWait(page, "/settings/profile");
+		const profile = page.locator('.settings-nav-item[data-section="profile"]');
+		const mask = await profile.evaluate((el) => getComputedStyle(el, "::before").webkitMaskImage);
+		expect(mask).toContain("an-user.svg");
+
+		const setLocale = (locale) =>
+			page.evaluate(async (next) => {
+				const appScript = document.querySelector('script[type="module"][src*="js/app.js"]');
+				const appUrl = new URL(appScript.src, window.location.origin);
+				const prefix = appUrl.href.slice(0, appUrl.href.length - "js/app.js".length);
+				const i18n = await import(`${prefix}js/i18n.js`);
+				await i18n.setLocale(next);
+			}, locale);
+		try {
+			await setLocale("fr");
+			await expect(profile).toHaveText("Profil");
+			await expect(page.locator(".settings-group-label").nth(3)).toHaveText("Système");
+			await page.getByRole("searchbox", { name: "Trouver un réglage" }).fill("audit");
+			await expect(page.locator('.settings-nav-item[data-section="network-audit"]')).toHaveText("Audit réseau");
+		} finally {
+			await setLocale("en");
+		}
+		expect(pageErrors).toEqual([]);
 	});
 });

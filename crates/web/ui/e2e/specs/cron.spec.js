@@ -6,7 +6,7 @@ test.describe("Cron jobs page", () => {
 		const pageErrors = watchPageErrors(page);
 		await navigateAndWait(page, "/settings/crons");
 
-		await expect(page.getByRole("heading", { name: "Cron Jobs", exact: true })).toBeVisible();
+		await expect(page.getByRole("heading", { name: "Cron jobs", exact: true })).toBeVisible();
 		expect(pageErrors).toEqual([]);
 	});
 

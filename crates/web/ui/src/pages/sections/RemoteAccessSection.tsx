@@ -1012,7 +1012,7 @@ export function RemoteAccessSection(): VNode {
 
 	return (
 		<div className="flex-1 flex flex-col min-w-0 p-4 gap-4 overflow-y-auto">
-			<h2 className="text-lg font-medium text-[var(--text-strong)]">Remote Access</h2>
+			<h2 className="text-lg font-medium text-[var(--text-strong)]">Remote access</h2>
 			<p className="text-xs text-[var(--muted)] leading-relaxed max-w-[60rem]" style={{ margin: 0 }}>
 				Choose how antre is exposed beyond localhost. Tailscale is the safer default for tailnet access and optional
 				public Funnel. NetBird provides private mesh access, while ngrok and Cloudflare Tunnel provide managed public

@@ -8,6 +8,7 @@ import { fetchChannelStatus } from "../channel-utils";
 import * as gon from "../gon";
 import { refresh as refreshGon } from "../gon";
 import { sendRpc } from "../helpers";
+import { t } from "../i18n";
 import { updateNavCount } from "../nav-counts";
 import { models as modelsSig } from "../stores/model-store";
 import { ComboSelect, ConfirmDialog, Modal, ModelSelect, requestConfirm } from "../ui";
@@ -1155,7 +1156,7 @@ function CronJobsPanel(): VNode {
 	return (
 		<div className="p-4 flex flex-col gap-4">
 			<div className="flex items-center gap-3">
-				<h2 className="text-lg font-medium text-[var(--text-strong)]">Cron Jobs</h2>
+				<h2 className="text-lg font-medium text-[var(--text-strong)]">{t("crons:jobs.title")}</h2>
 				<button
 					className="provider-btn"
 					onClick={() => {

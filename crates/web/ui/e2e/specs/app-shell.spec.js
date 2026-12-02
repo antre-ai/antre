@@ -91,7 +91,7 @@ test.describe("App shell", () => {
 		await navigateAndWait(page, "/settings/logs");
 		await expect(page.getByRole("heading", { name: "Logs", exact: true })).toBeVisible();
 		await navigateAndWait(page, "/settings/network-audit");
-		await expect(page.getByRole("heading", { name: "Network Audit", exact: true })).toBeVisible();
+		await expect(page.getByRole("heading", { name: "Network audit", exact: true })).toBeVisible();
 
 		expect(pageErrors).toEqual([]);
 	});

@@ -110,7 +110,7 @@ export function OpenClawImportSection(): VNode {
 	if (importLoading) {
 		return (
 			<div className="flex-1 flex flex-col min-w-0 p-4 gap-4 overflow-y-auto">
-				<SectionHeading title="OpenClaw Import" />
+				<SectionHeading title="OpenClaw import" />
 				<div className="text-xs text-[var(--muted)]">Scanning{"\u2026"}</div>
 			</div>
 		);
@@ -119,7 +119,7 @@ export function OpenClawImportSection(): VNode {
 	if (!scan?.detected) {
 		return (
 			<div className="flex-1 flex flex-col min-w-0 p-4 gap-4 overflow-y-auto">
-				<SectionHeading title="OpenClaw Import" />
+				<SectionHeading title="OpenClaw import" />
 				<div className="text-xs text-[var(--muted)]">No OpenClaw installation detected.</div>
 			</div>
 		);

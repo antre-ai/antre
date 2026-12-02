@@ -114,7 +114,7 @@ export function IdentitySection(): VNode {
 
 	return (
 		<div className="flex-1 flex flex-col min-w-0 p-4 gap-4 overflow-y-auto">
-			<SectionHeading title="User Profile" />
+			<SectionHeading title="User profile" />
 			<div style={{ maxWidth: "600px", display: "flex", flexDirection: "column", gap: "16px" }}>
 				{/* User name */}
 				<div>

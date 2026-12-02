@@ -144,7 +144,7 @@ test.describe("i18n", () => {
 		const pageErrors = await navigateAndWait(page, "/settings/profile");
 
 		// The User Profile heading should render as English text.
-		await expect(page.getByRole("heading", { name: "User Profile", exact: true })).toBeVisible();
+		await expect(page.getByRole("heading", { name: "User profile", exact: true })).toBeVisible();
 
 		expect(pageErrors).toEqual([]);
 	});

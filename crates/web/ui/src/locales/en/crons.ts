@@ -62,7 +62,7 @@ export default {
 
 	// ── Cron Jobs section ───────────────────────────────────
 	jobs: {
-		title: "Cron Jobs",
+		title: "Cron jobs",
 		addJob: "+ Add Job",
 		noCronJobs: "No cron jobs configured.",
 		// Status bar

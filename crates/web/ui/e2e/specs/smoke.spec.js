@@ -176,7 +176,7 @@ const routeCases = [
 	{
 		path: "/settings/crons",
 		expectedUrl: /\/settings\/crons$/,
-		heading: "Cron Jobs",
+		heading: "Cron jobs",
 	},
 	{
 		path: "/monitoring",
@@ -196,7 +196,7 @@ const routeCases = [
 	{
 		path: "/settings",
 		expectedUrl: /\/settings\/profile$/,
-		heading: "User Profile",
+		heading: "User profile",
 	},
 ];
 

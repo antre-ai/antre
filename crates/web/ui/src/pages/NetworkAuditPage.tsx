@@ -259,7 +259,7 @@ function NetworkAuditPage(): VNode {
 	return (
 		<>
 			<div className="logs-page-head">
-				<h2>Network Audit</h2>
+				<h2>Network audit</h2>
 			</div>
 			<Toolbar />
 			<div ref={areaRef} id="networkAuditArea" className="logs-area" />

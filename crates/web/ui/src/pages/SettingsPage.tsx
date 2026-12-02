@@ -5,7 +5,7 @@ import type { VNode } from "preact";
 import { render } from "preact";
 import { useEffect, useRef } from "preact/hooks";
 import * as gon from "../gon";
-import { t } from "../i18n";
+import { t, useTranslation } from "../i18n";
 import { navigate, registerPrefix } from "../router";
 import { routes, settingsPath } from "../routes";
 import { learningPendingCount } from "../stores/learning-store";
@@ -69,7 +69,7 @@ const sections: SectionItem[] = [
 	{ group: "General" },
 	{
 		id: "profile",
-		label: "User Profile",
+		label: "User profile",
 		icon: <span className="icon icon-person" />,
 	},
 	{
@@ -161,12 +161,12 @@ const sections: SectionItem[] = [
 	},
 	{
 		id: "remote-access",
-		label: "Remote Access",
+		label: "Remote access",
 		icon: <span className="icon icon-share" />,
 	},
 	{
 		id: "network-audit",
-		label: "Network Audit",
+		label: "Network audit",
 		icon: <span className="icon icon-shield-check" />,
 		page: true,
 	},
@@ -177,6 +177,12 @@ const sections: SectionItem[] = [
 		page: true,
 	},
 	{ group: "Integrations" },
+	{
+		id: "providers",
+		label: "LLMs",
+		icon: <span className="icon icon-layers" />,
+		page: true,
+	},
 	{
 		id: "channels",
 		label: "Channels",
@@ -190,23 +196,6 @@ const sections: SectionItem[] = [
 		page: true,
 	},
 	{
-		id: "hooks",
-		label: "Hooks",
-		icon: <span className="icon icon-wrench" />,
-		page: true,
-	},
-	{
-		id: "providers",
-		label: "LLMs",
-		icon: <span className="icon icon-layers" />,
-		page: true,
-	},
-	{
-		id: "tools",
-		label: "Tools",
-		icon: <span className="icon icon-settings-gear" />,
-	},
-	{
 		id: "mcp",
 		label: "MCP",
 		icon: <span className="icon icon-link" />,
@@ -217,6 +206,17 @@ const sections: SectionItem[] = [
 		label: "Skills",
 		icon: <span className="icon icon-sparkles" />,
 		page: true,
+	},
+	{
+		id: "hooks",
+		label: "Hooks",
+		icon: <span className="icon icon-wrench" />,
+		page: true,
+	},
+	{
+		id: "tools",
+		label: "Tools",
+		icon: <span className="icon icon-settings-gear" />,
 	},
 	{
 		id: "mods",
@@ -238,7 +238,7 @@ const sections: SectionItem[] = [
 		label: "Phone",
 		icon: <span className="icon icon-phone" />,
 	},
-	{ group: "Systems" },
+	{ group: "System" },
 	{ id: "terminal", label: "Terminal", page: true },
 	{ id: "monitoring", label: "Monitoring", page: true },
 	{ id: "logs", label: "Logs", page: true },
@@ -278,6 +278,15 @@ function rerender(): void {
 
 const settingsQuery = signal("");
 
+/** Translated label of a nav item or group heading; English stays the fallback. */
+export function sectionLabel(
+	item: SectionItem,
+	translate: (key: string, opts?: Record<string, unknown>) => string = t,
+): string {
+	if (item.group) return translate(`settings:nav.groups.${item.group.toLowerCase()}`, { defaultValue: item.group });
+	return translate(`settings:nav.items.${item.id}`, { defaultValue: item.label || "" });
+}
+
 /** Visible sections whose label matches `query`, under their group headings. */
 export function filterSections(list: SectionItem[], query: string): SectionItem[] {
 	const needle = query.trim().toLowerCase();
@@ -289,7 +298,8 @@ export function filterSections(list: SectionItem[], query: string): SectionItem[
 			heading = item;
 			continue;
 		}
-		if (!(item.label || "").toLowerCase().includes(needle)) continue;
+		const labels = [item.label || "", sectionLabel(item)];
+		if (!labels.some((label) => label.toLowerCase().includes(needle))) continue;
 		if (heading) {
 			out.push(heading);
 			heading = null;
@@ -308,6 +318,7 @@ function goToSection(id: string): void {
 }
 
 function SettingsSidebar(): VNode {
+	const { t: navT } = useTranslation("settings");
 	const shown = filterSections(getVisibleSections(), settingsQuery.value);
 	return (
 		<div className="settings-sidebar">
@@ -342,7 +353,7 @@ function SettingsSidebar(): VNode {
 				{shown.map((s) =>
 					s.group ? (
 						<div key={s.group} className="settings-group-label">
-							{s.group}
+							{sectionLabel(s, navT)}
 						</div>
 					) : (
 						<button
@@ -351,7 +362,7 @@ function SettingsSidebar(): VNode {
 							data-section={s.id}
 							onClick={() => goToSection(s.id as string)}
 						>
-							{s.label}
+							{sectionLabel(s, navT)}
 							{s.id === "learning" && learningPendingCount.value ? (
 								<span className="settings-nav-dot" role="img" aria-label={t("learning:notify.navDot")} />
 							) : null}
