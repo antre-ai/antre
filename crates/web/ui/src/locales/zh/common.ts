@@ -137,4 +137,8 @@ export default {
 	sidebar: {
 		resize: "调整侧边栏宽度",
 	},
+	errors: {
+		unknown: "未知错误",
+		failed: "失败：{{error}}",
+	},
 };

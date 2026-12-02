@@ -6,6 +6,7 @@ import { render } from "preact";
 import { useEffect } from "preact/hooks";
 import { onEvent } from "../events";
 import { sendRpc } from "../helpers";
+import { t } from "../i18n";
 import { updateNavCount } from "../nav-counts";
 import { ConfirmDialog, requestConfirm } from "../ui";
 import { ApprovalPolicy, policyLabel } from "./mcp/ApprovalPolicy";
@@ -245,7 +246,7 @@ const featuredServers: FeaturedServer[] = [
 		command: "npx",
 		args: ["-y", "@modelcontextprotocol/server-filesystem", "/tmp"],
 		requiresConfig: true,
-		hint: "Last arg is the allowed directory path",
+		hint: t("mcp:featured.filesystemHint"),
 	},
 	{
 		name: "memory",
@@ -262,7 +263,7 @@ const featuredServers: FeaturedServer[] = [
 		args: ["-y", "@modelcontextprotocol/server-github"],
 		requiresConfig: true,
 		envKeys: ["GITHUB_PERSONAL_ACCESS_TOKEN"],
-		hint: "Requires a GitHub personal access token",
+		hint: t("mcp:featured.githubHint"),
 	},
 	{
 		name: "linear",
@@ -377,7 +378,13 @@ function FeaturedCard({ server: f }: { server: FeaturedServer }): VNode {
 					disabled={installing.value}
 					className="shrink-0 whitespace-nowrap provider-btn provider-btn-sm"
 				>
-					{installing.value ? "Adding\u2026" : configuring.value ? "Confirm" : needsConfig ? "Configure" : "Add"}
+					{installing.value
+						? "Adding\u2026"
+						: configuring.value
+							? t("mcp:confirm")
+							: needsConfig
+								? t("common:actions.configure")
+								: t("common:actions.add")}
 				</button>
 			</div>
 			{configuring.value && (
@@ -385,7 +392,7 @@ function FeaturedCard({ server: f }: { server: FeaturedServer }): VNode {
 					{isSse ? (
 						<>
 							<div className="project-edit-group">
-								<div className="text-xs text-[var(--muted)] mb-1">Server URL</div>
+								<div className="text-xs text-[var(--muted)] mb-1">{t("mcp:serverUrlLabel")}</div>
 								<input
 									type="text"
 									value={urlVal.value}
@@ -410,7 +417,7 @@ function FeaturedCard({ server: f }: { server: FeaturedServer }): VNode {
 					) : (
 						<>
 							<div className="project-edit-group">
-								<div className="text-xs text-[var(--muted)] mb-1">Arguments</div>
+								<div className="text-xs text-[var(--muted)] mb-1">{t("mcp:argumentsLabel")}</div>
 								<input
 									type="text"
 									value={argsVal.value}
@@ -441,7 +448,7 @@ function FeaturedCard({ server: f }: { server: FeaturedServer }): VNode {
 						}}
 						className="self-start provider-btn provider-btn-secondary provider-btn-sm"
 					>
-						Cancel
+						{t("common:actions.cancel")}
 					</button>
 				</div>
 			)}
@@ -453,7 +460,7 @@ function FeaturedSection(): VNode {
 	return (
 		<div>
 			<div className="flex items-center justify-between mb-2">
-				<h3 className="text-sm font-medium text-[var(--text-strong)]">Popular MCP Servers</h3>
+				<h3 className="text-sm font-medium text-[var(--text-strong)]">{t("mcp:popularTitle")}</h3>
 				<a
 					href="https://github.com/modelcontextprotocol/servers"
 					target="_blank"
@@ -537,7 +544,7 @@ function InstallBox(): VNode {
 
 	return (
 		<div className="max-w-[600px] border-t border-[var(--border)] pt-4">
-			<h3 className="text-sm font-medium text-[var(--text-strong)] mb-3">Add Custom MCP Server</h3>
+			<h3 className="text-sm font-medium text-[var(--text-strong)] mb-3">{t("mcp:addCustomTitle")}</h3>
 			<div className="flex gap-2 mb-3">
 				<button
 					onClick={() => {
@@ -545,7 +552,7 @@ function InstallBox(): VNode {
 					}}
 					className={`provider-btn provider-btn-sm ${transportType.value === "stdio" ? "" : "provider-btn-secondary"}`}
 				>
-					Stdio (local)
+					{t("mcp:stdioLocal")}
 				</button>
 				<button
 					onClick={() => {
@@ -553,7 +560,7 @@ function InstallBox(): VNode {
 					}}
 					className={`provider-btn provider-btn-sm ${transportType.value === "sse" ? "" : "provider-btn-secondary"}`}
 				>
-					SSE (remote)
+					{t("mcp:sseRemote")}
 				</button>
 				<button
 					onClick={() => {
@@ -566,7 +573,7 @@ function InstallBox(): VNode {
 			</div>
 			{!isSse && (
 				<div className="project-edit-group mb-2">
-					<div className="text-xs text-[var(--muted)] mb-1">Command</div>
+					<div className="text-xs text-[var(--muted)] mb-1">{t("mcp:commandLabel")}</div>
 					<input
 						type="text"
 						className="provider-key-input w-full font-mono"
@@ -583,7 +590,7 @@ function InstallBox(): VNode {
 			)}
 			{isSse && (
 				<div className="project-edit-group mb-2">
-					<div className="text-xs text-[var(--muted)] mb-1">Server URL</div>
+					<div className="text-xs text-[var(--muted)] mb-1">{t("mcp:serverUrlLabel")}</div>
 					<input
 						type="text"
 						className="provider-key-input w-full font-mono"
@@ -650,7 +657,7 @@ function InstallBox(): VNode {
 			</div>
 			<div className="flex gap-2 items-center">
 				<button className="provider-btn" onClick={onAdd} disabled={adding.value || !canAdd}>
-					{adding.value ? "Adding\u2026" : "Add"}
+					{adding.value ? "Adding\u2026" : t("common:actions.add")}
 				</button>
 				{!isSse && (
 					<button
@@ -659,7 +666,7 @@ function InstallBox(): VNode {
 						}}
 						className="provider-btn provider-btn-secondary provider-btn-sm whitespace-nowrap"
 					>
-						{showEnv.value ? "Hide env vars" : "+ Environment variables"}
+						{showEnv.value ? t("mcp:hideEnvVars") : t("mcp:showEnvVars")}
 					</button>
 				)}
 			</div>
@@ -854,7 +861,7 @@ function ServerCard({ server }: { server: McpServer }): VNode {
 						</button>
 					)}
 					<button onClick={startEdit} className="provider-btn provider-btn-secondary provider-btn-sm">
-						Edit
+						{t("mcp:edit")}
 					</button>
 					<button
 						onClick={(e) => {
@@ -864,7 +871,7 @@ function ServerCard({ server }: { server: McpServer }): VNode {
 						disabled={toggling.value}
 						className={`provider-btn provider-btn-sm ${server.enabled ? "provider-btn-secondary" : ""}`}
 					>
-						{toggling.value ? "\u2026" : server.enabled ? "Disable" : "Enable"}
+						{toggling.value ? "\u2026" : server.enabled ? t("common:actions.disable") : t("common:actions.enable")}
 					</button>
 					<button
 						onClick={(e) => {
@@ -874,10 +881,10 @@ function ServerCard({ server }: { server: McpServer }): VNode {
 						disabled={!server.enabled}
 						className="provider-btn provider-btn-secondary provider-btn-sm"
 					>
-						Restart
+						{t("mcp:restart")}
 					</button>
 					<button onClick={remove} className="provider-btn provider-btn-danger provider-btn-sm">
-						Remove
+						{t("common:actions.remove")}
 					</button>
 				</div>
 			</div>
@@ -984,7 +991,7 @@ function ServerCard({ server }: { server: McpServer }): VNode {
 					) : (
 						<>
 							<div className="project-edit-group mb-2">
-								<div className="text-xs text-[var(--muted)] mb-1">Command</div>
+								<div className="text-xs text-[var(--muted)] mb-1">{t("mcp:commandLabel")}</div>
 								<input
 									type="text"
 									className="provider-key-input w-full font-mono"
@@ -995,7 +1002,7 @@ function ServerCard({ server }: { server: McpServer }): VNode {
 								/>
 							</div>
 							<div className="project-edit-group mb-2">
-								<div className="text-xs text-[var(--muted)] mb-1">Arguments</div>
+								<div className="text-xs text-[var(--muted)] mb-1">{t("mcp:argumentsLabel")}</div>
 								<input
 									type="text"
 									className="provider-key-input w-full font-mono"
@@ -1054,7 +1061,7 @@ function ServerCard({ server }: { server: McpServer }): VNode {
 					</div>
 					<div className="flex gap-2">
 						<button className="provider-btn" onClick={saveEdit} disabled={saving.value}>
-							{saving.value ? "Saving\u2026" : "Save"}
+							{saving.value ? "Saving\u2026" : t("common:actions.save")}
 						</button>
 						<button
 							onClick={() => {
@@ -1062,7 +1069,7 @@ function ServerCard({ server }: { server: McpServer }): VNode {
 							}}
 							className="provider-btn provider-btn-secondary provider-btn-sm"
 						>
-							Cancel
+							{t("common:actions.cancel")}
 						</button>
 					</div>
 				</div>
@@ -1103,7 +1110,7 @@ function ServerCard({ server }: { server: McpServer }): VNode {
 							</div>
 						</div>
 					)}
-					{!tools.value && <div className="text-[var(--muted)] text-sm py-2">Loading tools&hellip;</div>}
+					{!tools.value && <div className="text-[var(--muted)] text-sm py-2">{t("mcp:loadingTools")}</div>}
 					{tools.value && tools.value.length > 0 && (
 						<div className="max-h-[360px] overflow-y-auto">
 							{tools.value.map((t) => (
@@ -1139,7 +1146,7 @@ function ServerCard({ server }: { server: McpServer }): VNode {
 function ConfiguredServersSection(): VNode {
 	return (
 		<div>
-			<h3 className="text-sm font-medium text-[var(--text-strong)] mb-2">Configured MCP Servers</h3>
+			<h3 className="text-sm font-medium text-[var(--text-strong)] mb-2">{t("mcp:configuredTitle")}</h3>
 			<div>
 				{(!servers.value || servers.value.length === 0) && !loading.value && (
 					<div className="p-3 text-[var(--muted)] text-sm">No MCP tools configured.</div>
@@ -1162,7 +1169,7 @@ function ConfigSection(): VNode {
 					onClick={refreshConfig}
 					disabled={configLoading.value || configSaving.value}
 				>
-					{configLoading.value ? "Loading\u2026" : "Reload"}
+					{configLoading.value ? "Loading\u2026" : t("common:actions.reload")}
 				</button>
 			</div>
 			<p className="text-xs text-[var(--muted)] mb-3">Controls how long Antre waits for an MCP server response.</p>
@@ -1186,7 +1193,7 @@ function ConfigSection(): VNode {
 					onClick={saveConfig}
 					disabled={configSaving.value || configLoading.value || !configDirty.value}
 				>
-					{configSaving.value ? "Saving\u2026" : "Save"}
+					{configSaving.value ? "Saving\u2026" : t("common:actions.save")}
 				</button>
 			</div>
 		</div>
@@ -1209,24 +1216,24 @@ function McpPageComponent(): VNode {
 	return (
 		<div className="flex-1 flex flex-col min-w-0 p-4 gap-4 overflow-y-auto">
 			<div className="flex items-center gap-3">
-				<h2 className="text-lg font-medium text-[var(--text-strong)]">MCP</h2>
+				<h2 className="text-lg font-medium text-[var(--text-strong)]">{t("mcp:title")}</h2>
 				<button className="provider-btn provider-btn-secondary provider-btn-sm" onClick={refreshServers}>
-					Refresh
+					{t("mcp:refresh")}
 				</button>
 			</div>
 			<div className="max-w-[600px] bg-[var(--surface2)] border border-[var(--border)] rounded-[var(--radius)] px-5 py-4 leading-relaxed">
 				<p className="text-sm text-[var(--text)] mb-2.5">
-					<strong className="text-[var(--text-strong)]">MCP (Model Context Protocol)</strong> tools extend the AI agent
-					with external capabilities.
+					<strong className="text-[var(--text-strong)]">{t("mcp:introTitle")}</strong> tools extend the AI agent with
+					external capabilities.
 				</p>
 				<div className="flex items-center gap-2 my-3 px-3.5 py-2.5 bg-[var(--surface)] rounded-[var(--radius-sm)] font-mono text-xs text-[var(--text-strong)]">
-					<span className="opacity-50">Agent</span>
+					<span className="opacity-50">{t("mcp:flowAgent")}</span>
 					<span className="text-[var(--accent)]">&rarr;</span>
-					<span>Antre</span>
+					<span>{t("mcp:flowAntre")}</span>
 					<span className="text-[var(--accent)]">&rarr;</span>
 					<span>Local / Remote MCP</span>
 					<span className="text-[var(--accent)]">&rarr;</span>
-					<span className="opacity-50">External API</span>
+					<span className="opacity-50">{t("mcp:flowExternalApi")}</span>
 				</div>
 				<p className="text-xs text-[var(--muted)]">
 					Supports both <strong>local stdio MCP processes</strong> and{" "}
@@ -1245,7 +1252,7 @@ function McpPageComponent(): VNode {
 			<FeaturedSection />
 			<ConfiguredServersSection />
 			{loading.value && servers.value.length === 0 && (
-				<div className="p-6 text-center text-[var(--muted)] text-sm">Loading MCP servers&hellip;</div>
+				<div className="p-6 text-center text-[var(--muted)] text-sm">{t("mcp:loadingServers")}</div>
 			)}
 		</div>
 	);

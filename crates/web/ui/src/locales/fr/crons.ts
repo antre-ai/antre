@@ -58,6 +58,12 @@ export default {
 		// Token display
 		tokenIn: "{{count}} en entrée",
 		tokenOut: "{{count}} en sortie",
+		deliveryHint: "Envoyer les réponses du heartbeat vers un canal ou une discussion.",
+		deliverToChannel: "Envoyer vers un canal",
+		deliveryRequired:
+			"Obligatoire quand l’envoi est activé. Le compte est l’identifiant du compte de canal configuré, l’ID de discussion celui du destinataire ou du groupe.",
+		customPromptHintRich:
+			"Laissez vide pour utiliser <code>HEARTBEAT.md</code> à la racine de votre espace de travail. Si ce fichier existe mais ne contient rien ou que des commentaires, les exécutions du LLM sont sautées pour économiser des jetons.",
 	},
 
 	// ── Cron Jobs section ───────────────────────────────────
@@ -93,6 +99,26 @@ export default {
 		noRunsYet: "Aucune exécution pour l’instant.",
 		// Delete confirmation
 		deleteConfirm: "Supprimer la tâche « {{name}} » ?",
+		delivery: "Envoi",
+		channelAccount: "Compte du canal",
+		chatId: "ID de la discussion",
+		execution: "Exécution",
+		close: "× Fermer",
+		durationMs: "{{ms}} ms",
+		runOnce: "Exécuter une fois",
+		agentTurnHint:
+			"Lance un tour d’agent isolé avec ce prompt. Activez l’envoi vers un canal ci-dessous pour recevoir le résultat dans une discussion.",
+		systemEventHint: "Ajoute ce texte à la session principale comme événement système à chaque exécution.",
+		promptPlaceholder: "Prompt envoyé à l’agent",
+		messagePlaceholder: "Message envoyé à la session principale",
+		modelAgentTurn: "Modèle (tour d’agent)",
+		modelAgentTurnHint: "Utilisé seulement pour les tâches de type tour d’agent.",
+		deliverOutput: "Envoyer le résultat vers un canal",
+		selectAccount: "Choisissez le compte du canal",
+		chatIdRecipient: "ID de la discussion (destinataire)",
+		executionTarget: "Cible d’exécution",
+		host: "Hôte",
+		sandboxOnly: "Utilisé seulement quand la cible d’exécution est la sandbox.",
 	},
 
 	// ── Modal (Add / Edit) ──────────────────────────────────

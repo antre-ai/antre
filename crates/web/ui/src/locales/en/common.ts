@@ -137,4 +137,8 @@ export default {
 		addChannel: "Add Channel",
 		manageProjects: "Manage Projects",
 	},
+	errors: {
+		unknown: "unknown error",
+		failed: "Failed: {{error}}",
+	},
 };

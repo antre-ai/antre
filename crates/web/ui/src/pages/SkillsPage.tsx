@@ -139,10 +139,16 @@ function emergencyDisableAllSkills(): void {
 		if (!yes) return;
 		sendRpc("skills.emergency_disable", {}).then((res) => {
 			if (!res?.ok) {
-				showToast(`Emergency disable failed: ${res?.error?.message || "unknown"}`, "error");
+				showToast(
+					t("skills:emergencyDisableFailed", { error: res?.error?.message || t("common:errors.unknown") }),
+					"error",
+				);
 				return;
 			}
-			showToast(`Disabled ${(res.payload as Record<string, number>)?.skills_disabled || 0} skills`, "success");
+			showToast(
+				t("skills:disabledCount", { count: (res.payload as Record<string, number>)?.skills_disabled || 0 }),
+				"success",
+			);
 			fetchAll();
 		});
 	});
@@ -168,7 +174,7 @@ function fetchAllAsync(): Promise<void> {
 
 function doInstall(source: string): Promise<void> {
 	if (!(source && S.connected)) {
-		if (!S.connected) showToast("Not connected to gateway.", "error");
+		if (!S.connected) showToast(t("skills:notConnected"), "error");
 		return Promise.resolve();
 	}
 	const opId = `skills-install-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
@@ -177,11 +183,11 @@ function doInstall(source: string): Promise<void> {
 		if (res?.ok) {
 			const p = (res.payload || {}) as Record<string, unknown[]>;
 			const installed = (p.installed || []) as Array<{ name?: string }>;
-			showToast(`Installed ${source} (${installed.length} skills) — review and enable the skills you need.`, "success");
+			showToast(t("skills:installedReview", { source, count: installed.length }), "success");
 			fetchAll();
 			stopInstallProgress(pid, true);
 		} else {
-			showToast(`Failed: ${res?.error?.message || "unknown error"}`, "error");
+			showToast(t("skills:failedGeneric", { error: res?.error?.message || t("common:errors.unknown") }), "error");
 			stopInstallProgress(pid, false);
 		}
 	});
@@ -191,17 +197,17 @@ function doExportBundle(source: string, path: string | null): Promise<void> {
 	const params: Record<string, string> = { source };
 	if (path) params.path = path;
 	return sendRpc("skills.repos.export", params).then((res) => {
-		if (res?.ok) showToast(`Exported ${source}`, "success");
-		else showToast(`Failed: ${res?.error?.message || "unknown"}`, "error");
+		if (res?.ok) showToast(t("skills:exported", { source }), "success");
+		else showToast(t("skills:failedGeneric", { error: res?.error?.message || t("common:errors.unknown") }), "error");
 	});
 }
 export function doUnquarantine(source: string): Promise<void> {
 	if (!(source && S.connected)) return Promise.resolve();
 	return sendRpc("skills.repos.unquarantine", { source }).then((res) => {
 		if (res?.ok) {
-			showToast(`Cleared quarantine for ${source}`, "success");
+			showToast(t("skills:quarantineCleared", { source }), "success");
 			fetchAll();
-		} else showToast(`Failed: ${res?.error?.message || "unknown"}`, "error");
+		} else showToast(t("skills:failedGeneric", { error: res?.error?.message || t("common:errors.unknown") }), "error");
 	});
 }
 function searchSkills(source: string, query: string): Promise<SkillSummary[]> {
@@ -227,8 +233,10 @@ function InstallProgressBar(): VNode | null {
 						color: "var(--muted)",
 					}}
 				>
-					<strong style={{ color: "var(--text-strong)" }}>Installing {p.source}...</strong>
-					<div style={{ marginTop: "3px" }}>This may take a while.</div>
+					<strong style={{ color: "var(--text-strong)" }}>
+						{t("skills:installingLabel")} {p.source}...
+					</strong>
+					<div style={{ marginTop: "3px" }}>{t("skills:mayTakeWhile")}</div>
 				</div>
 			))}
 		</div>
@@ -252,14 +260,14 @@ function InstallBox(): VNode {
 			<input
 				ref={ref}
 				type="text"
-				placeholder="owner/repo or full URL (e.g. anthropics/skills)"
+				placeholder={t("skills:installPlaceholder")}
 				className="skills-install-input"
 				onKeyDown={(e) => {
 					if ((e as KeyboardEvent).key === "Enter") go();
 				}}
 			/>
 			<button className="provider-btn" onClick={go} disabled={installing.value}>
-				{installing.value ? "Installing\u2026" : "Install"}
+				{installing.value ? t("skills:installing") : t("skills:install")}
 			</button>
 		</div>
 	);
@@ -289,7 +297,10 @@ async function checkPostInstallRecipe(source: string): Promise<void> {
 	const recipe = payload.recipe as { title?: string; instructions?: string } | undefined;
 	if (!recipe?.instructions) return;
 	showToast(
-		`${recipe.title || "Setup available"} \u2014 ask the agent: \u201Crun the ${source.split("/").pop() || source} setup recipe\u201D`,
+		t("skills:recipeHint", {
+			title: recipe.title || t("skills:setupAvailable"),
+			name: source.split("/").pop() || source,
+		}),
 		"success",
 	);
 }
@@ -374,7 +385,7 @@ function FeaturedCard({ skill: f }: { skill: FeaturedSkill }): VNode {
 					opacity: isInstalled ? 0.8 : 1,
 				}}
 			>
-				{isInstalled ? "Installed" : installing.value ? "Installing\u2026" : "Install"}
+				{isInstalled ? t("skills:installedBadge") : installing.value ? t("skills:installing") : t("skills:install")}
 			</button>
 		</div>
 	);
@@ -382,7 +393,7 @@ function FeaturedCard({ skill: f }: { skill: FeaturedSkill }): VNode {
 function FeaturedSection(): VNode {
 	return (
 		<div className="skills-section">
-			<h3 className="skills-section-title">Featured Repositories</h3>
+			<h3 className="skills-section-title">{t("skills:featuredTitle")}</h3>
 			<div className="skills-featured-grid">
 				{featuredSkills.map((f) => (
 					<FeaturedCard key={f.repo} skill={f} />
@@ -406,11 +417,15 @@ function SkillMetadata({ detail: d }: { detail: SkillDetail }): VNode | null {
 				flexWrap: "wrap",
 			}}
 		>
-			{d.author && <span>Author: {d.author}</span>}
+			{d.author && (
+				<span>
+					{t("skills:authorLabel")} {d.author}
+				</span>
+			)}
 			{d.version && <span>v{d.version}</span>}
 			{d.commit_sha && (
 				<span>
-					Commit: <code>{shortSha(d.commit_sha)}</code>
+					{t("skills:commit")} <code>{shortSha(d.commit_sha)}</code>
 				</span>
 			)}
 			{d.homepage && (
@@ -464,18 +479,19 @@ function SkillDetailPanel({
 					if (isDisc) onClose();
 					fetchAll();
 					onReload?.();
-				} else showToast(`Failed: ${r?.error?.message || "unknown"}`, "error");
+				} else
+					showToast(t("skills:failedGeneric", { error: r?.error?.message || t("common:errors.unknown") }), "error");
 			},
 		);
 	}
 	function onToggle(): void {
 		if (!S.connected || actionBusy.value) return;
 		if (isDisc && d.protected) {
-			showToast(`Protected`, "error");
+			showToast(t("skills:protected"), "error");
 			return;
 		}
 		if (isDisc && d.enabled) {
-			requestConfirm(`Delete "${d.name}"?`, { confirmLabel: "Delete", danger: true }).then((y) => {
+			requestConfirm(`Delete "${d.name}"?`, { confirmLabel: t("common:actions.delete"), danger: true }).then((y) => {
 				if (y) doToggle();
 			});
 			return;
@@ -502,7 +518,13 @@ function SkillDetailPanel({
 									: "provider-btn provider-btn-sm"
 						}
 					>
-						{actionBusy.value ? "..." : isDisc && d.enabled ? "Delete" : d.enabled ? "Disable" : "Install"}
+						{actionBusy.value
+							? "..."
+							: isDisc && d.enabled
+								? t("common:actions.delete")
+								: d.enabled
+									? t("common:actions.disable")
+									: t("skills:install")}
 					</button>
 					<button
 						onClick={onClose}
@@ -533,7 +555,7 @@ function SkillDetailPanel({
 							textTransform: "uppercase",
 						}}
 					>
-						SKILL.md source
+						{t("skills:skillMdSource")}
 					</div>
 					<div
 						ref={bodyRef}
@@ -620,13 +642,13 @@ function RepoCard({ repo }: { repo: RepoSummary }): VNode {
 		sendRpc("skills.skill.detail", { source: repo.source, skill: s.name }).then((r) => {
 			detailLoading.value = false;
 			if (r?.ok) activeDetail.value = r.payload as SkillDetail;
-			else showToast(`Failed: ${r?.error?.message || "unknown"}`, "error");
+			else showToast(t("skills:failedGeneric", { error: r?.error?.message || t("common:errors.unknown") }), "error");
 		});
 	}
 	const installingSkill = useSignal<string | null>(null);
 	function quickInstall(sk: SkillSummary): void {
 		if (installingSkill.value) {
-			showToast("Another install is in progress, please wait\u2026", "error");
+			showToast(t("skills:installInProgress"), "error");
 			return;
 		}
 		installingSkill.value = sk.name;
@@ -635,7 +657,7 @@ function RepoCard({ repo }: { repo: RepoSummary }): VNode {
 			if (r?.ok) {
 				allSkills.value = allSkills.value.map((s) => (s.name === sk.name ? { ...s, enabled: true } : s));
 				fetchAll();
-			} else showToast(`Failed: ${r?.error?.message || "unknown"}`, "error");
+			} else showToast(t("skills:failedGeneric", { error: r?.error?.message || t("common:errors.unknown") }), "error");
 		});
 	}
 	const installingAll = useSignal(false);
@@ -648,7 +670,7 @@ function RepoCard({ repo }: { repo: RepoSummary }): VNode {
 		const unenabled = skills.filter((sk) => !sk.enabled);
 		if (!unenabled.length) return;
 		const yes = await requestConfirm(`You are about to enable ${unenabled.length} skills, are you sure?`, {
-			confirmLabel: "Install All",
+			confirmLabel: t("skills:installAll"),
 		});
 		if (!yes) return;
 		installingAll.value = true;
@@ -658,12 +680,15 @@ function RepoCard({ repo }: { repo: RepoSummary }): VNode {
 			if (r?.ok) {
 				succeeded.add(sk.name);
 			} else {
-				showToast(`Failed to install ${sk.name}: ${r?.error?.message || "unknown"}`, "error");
+				showToast(
+					t("skills:installSkillFailed", { name: sk.name, error: r?.error?.message || t("common:errors.unknown") }),
+					"error",
+				);
 			}
 		}
 		installingAll.value = false;
 		if (succeeded.size > 0) {
-			showToast(`Installed ${succeeded.size} skill${succeeded.size > 1 ? "s" : ""}`, "success");
+			showToast(t("skills:installedCount", { count: succeeded.size }), "success");
 		}
 		// Re-fetch both the skill list and repo summary from the server
 		// so counts are accurate (no optimistic update).
@@ -718,7 +743,7 @@ function RepoCard({ repo }: { repo: RepoSummary }): VNode {
 						</span>
 					)}
 					<span style={{ fontSize: ".72rem", color: "var(--muted)" }}>
-						{repo.enabled_count}/{repo.skill_count} enabled
+						{repo.enabled_count}/{repo.skill_count} {t("skills:enabled")}
 					</span>
 					{repo.trusted_count != null && repo.skill_count > 0 && (
 						<span
@@ -747,7 +772,7 @@ function RepoCard({ repo }: { repo: RepoSummary }): VNode {
 								installAllSkills().catch(console.error);
 							}}
 						>
-							{installingAll.value ? "Installing\u2026" : "Install All"}
+							{installingAll.value ? t("skills:installing") : t("skills:installAll")}
 						</button>
 					)}
 					{!isOrphan && (
@@ -762,7 +787,7 @@ function RepoCard({ repo }: { repo: RepoSummary }): VNode {
 								});
 							}}
 						>
-							{exportingRepo.value ? "Exporting..." : "Export"}
+							{exportingRepo.value ? t("skills:exporting") : t("skills:export")}
 						</button>
 					)}
 					{repo.quarantined && (
@@ -773,7 +798,7 @@ function RepoCard({ repo }: { repo: RepoSummary }): VNode {
 								e.stopPropagation();
 								if (!S.connected || unquarantiningRepo.value) return;
 								requestConfirm(`Clear quarantine for ${repo.source}?`, {
-									confirmLabel: "Clear Quarantine",
+									confirmLabel: t("skills:clearQuarantine"),
 								}).then((confirmed) => {
 									if (!confirmed) return;
 									unquarantiningRepo.value = true;
@@ -783,7 +808,7 @@ function RepoCard({ repo }: { repo: RepoSummary }): VNode {
 								});
 							}}
 						>
-							{unquarantiningRepo.value ? "Clearing..." : "Clear Quarantine"}
+							{unquarantiningRepo.value ? t("projects:clearing") : t("skills:clearQuarantine")}
 						</button>
 					)}
 					<button
@@ -795,11 +820,15 @@ function RepoCard({ repo }: { repo: RepoSummary }): VNode {
 							sendRpc("skills.repos.remove", { source: repo.source }).then((r) => {
 								removingRepo.value = false;
 								if (r?.ok) fetchAll();
-								else showToast(`Failed: ${r?.error?.message || "unknown"}`, "error");
+								else
+									showToast(
+										t("skills:failedGeneric", { error: r?.error?.message || t("common:errors.unknown") }),
+										"error",
+									);
 							});
 						}}
 					>
-						{removingRepo.value ? "Removing..." : "Remove"}
+						{removingRepo.value ? t("skills:removing") : t("skills:remove")}
 					</button>
 				</div>
 			</div>
@@ -807,22 +836,23 @@ function RepoCard({ repo }: { repo: RepoSummary }): VNode {
 				<div style={{ padding: "8px 12px", fontSize: ".78rem", color: "var(--muted)" }}>
 					{repo.quarantined && (
 						<div style={{ marginBottom: "6px", color: "var(--warning)", fontWeight: 600 }}>
-							Quarantined{repo.quarantine_reason ? `: ${repo.quarantine_reason}` : ""}
+							{t("skills:quarantined")}
+							{repo.quarantine_reason ? `: ${repo.quarantine_reason}` : ""}
 						</div>
 					)}
 					{repo.provenance?.original_source && (
 						<div>
-							<strong>Original source:</strong> {repo.provenance.original_source}
+							<strong>{t("skills:originalSource")}</strong> {repo.provenance.original_source}
 						</div>
 					)}
 					{repo.provenance?.original_commit_sha && (
 						<div>
-							<strong>Original commit:</strong> <code>{shortSha(repo.provenance.original_commit_sha)}</code>
+							<strong>{t("skills:originalCommit")}</strong> <code>{shortSha(repo.provenance.original_commit_sha)}</code>
 						</div>
 					)}
 					{repo.provenance?.imported_from && (
 						<div>
-							<strong>Imported from:</strong> <code>{repo.provenance.imported_from}</code>
+							<strong>{t("skills:importedFrom")}</strong> <code>{repo.provenance.imported_from}</code>
 						</div>
 					)}
 				</div>
@@ -882,7 +912,7 @@ function RepoCard({ repo }: { repo: RepoSummary }): VNode {
 											className="provider-btn provider-btn-sm provider-btn-secondary"
 											onClick={() => loadDetail(sk)}
 										>
-											View
+											{t("skills:view")}
 										</button>
 										{!sk.enabled && (
 											<button
@@ -894,7 +924,7 @@ function RepoCard({ repo }: { repo: RepoSummary }): VNode {
 													quickInstall(sk);
 												}}
 											>
-												{installingSkill.value === sk.name ? "Installing\u2026" : "Install"}
+												{installingSkill.value === sk.name ? t("skills:installing") : t("skills:install")}
 											</button>
 										)}
 										{sk.enabled && (
@@ -906,7 +936,7 @@ function RepoCard({ repo }: { repo: RepoSummary }): VNode {
 													fontWeight: 500,
 												}}
 											>
-												Installed
+												{t("skills:installedBadge")}
 											</span>
 										)}
 									</div>
@@ -915,7 +945,9 @@ function RepoCard({ repo }: { repo: RepoSummary }): VNode {
 						</div>
 					)}
 					{searching.value && !activeDetail.value && (
-						<div style={{ padding: "8px", color: "var(--muted)", fontSize: ".78rem" }}>Searching...</div>
+						<div style={{ padding: "8px", color: "var(--muted)", fontSize: ".78rem" }}>
+							{t("providers:localModels.searching")}
+						</div>
 					)}
 					{activeDetail.value && (
 						<SkillDetailPanel
@@ -968,7 +1000,7 @@ function BundledCategoriesSection(): VNode | null {
 				);
 				fetchAll();
 			} else {
-				showToast(`Failed: ${res?.error?.message || "unknown"}`, "error");
+				showToast(t("skills:failedGeneric", { error: res?.error?.message || t("common:errors.unknown") }), "error");
 			}
 		});
 	}
@@ -1024,10 +1056,10 @@ function BundledCategoriesSection(): VNode | null {
 function ReposSection(): VNode {
 	return (
 		<div className="skills-section">
-			<h3 className="skills-section-title">Installed Repositories</h3>
+			<h3 className="skills-section-title">{t("skills:reposTitle")}</h3>
 			<div className="skills-section">
 				{!repos.value?.length && (
-					<div style={{ padding: "12px", color: "var(--muted)", fontSize: ".82rem" }}>No repositories installed.</div>
+					<div style={{ padding: "12px", color: "var(--muted)", fontSize: ".82rem" }}>{t("skills:noRepos")}</div>
 				)}
 				{repos.value.map((r) => (
 					<RepoCard key={r.source} repo={r} />
@@ -1077,17 +1109,17 @@ function EnabledSkillsTable(): VNode | null {
 				activeDetail.value = null;
 				showToast(isDisc(sk) ? `Deleted ${sk.name}` : `Disabled ${sk.name}`, "success");
 				fetchAll();
-			} else showToast(`Failed: ${r?.error?.message || "unknown"}`, "error");
+			} else showToast(t("skills:failedGeneric", { error: r?.error?.message || t("common:errors.unknown") }), "error");
 		});
 	}
 	function onDisable(sk: SkillSummary): void {
 		if (pending.value) return;
 		if (isDisc(sk) && sk.protected) {
-			showToast("Protected", "error");
+			showToast(t("skills:protected"), "error");
 			return;
 		}
 		if (isDisc(sk)) {
-			requestConfirm(`Delete "${sk.name}"?`, { confirmLabel: "Delete", danger: true }).then((y) => {
+			requestConfirm(`Delete "${sk.name}"?`, { confirmLabel: t("common:actions.delete"), danger: true }).then((y) => {
 				if (y) doDisable(sk);
 			});
 			return;
@@ -1109,7 +1141,7 @@ function EnabledSkillsTable(): VNode | null {
 		<div className="skills-section">
 			<div className="flex items-center gap-3 mb-2">
 				<h3 className="skills-section-title" style={{ margin: 0 }}>
-					Enabled Skills
+					{t("skills:enabledTitle")}
 					<span className="ml-2 text-xs font-normal text-[var(--muted)]">
 						({filtered.length}
 						{filtered.length === s.length ? "" : ` of ${s.length}`})
@@ -1117,7 +1149,7 @@ function EnabledSkillsTable(): VNode | null {
 				</h3>
 				<input
 					type="text"
-					placeholder="Search skills..."
+					placeholder={t("skills:searchSkills")}
 					value={searchQuery.value}
 					onInput={(e) => {
 						searchQuery.value = (e.target as HTMLInputElement).value;
@@ -1166,7 +1198,7 @@ function EnabledSkillsTable(): VNode | null {
 									textTransform: "uppercase",
 								}}
 							>
-								Name
+								{t("skills:colName")}
 							</th>
 							<th
 								style={{
@@ -1178,7 +1210,7 @@ function EnabledSkillsTable(): VNode | null {
 									textTransform: "uppercase",
 								}}
 							>
-								Description
+								{t("skills:colDescription")}
 							</th>
 							<th
 								style={{
@@ -1190,7 +1222,7 @@ function EnabledSkillsTable(): VNode | null {
 									textTransform: "uppercase",
 								}}
 							>
-								Source
+								{t("skills:colSource")}
 							</th>
 							<th />
 						</tr>
@@ -1240,7 +1272,11 @@ function EnabledSkillsTable(): VNode | null {
 														onDisable(sk);
 													}}
 												>
-													{pending.value === sk.name ? "..." : isDisc(sk) ? "Delete" : "Disable"}
+													{pending.value === sk.name
+														? "..."
+														: isDisc(sk)
+															? t("common:actions.delete")
+															: t("common:actions.disable")}
 												</button>
 											)}
 										</td>
@@ -1280,10 +1316,14 @@ const skillsTabs = computed(() => {
 	const enabledCats = bundledCategories.value.filter((c) => c.enabled).length;
 	const totalCats = bundledCategories.value.length;
 	return [
-		{ id: "skills", label: "Skills", badge: enabledSkills.value.length || undefined },
-		{ id: "categories", label: "Categories", badge: totalCats ? `${enabledCats}/${totalCats}` : undefined },
+		{ id: "skills", label: t("skills:title"), badge: enabledSkills.value.length || undefined },
+		{
+			id: "categories",
+			label: t("onboarding:skills.tabCategories"),
+			badge: totalCats ? `${enabledCats}/${totalCats}` : undefined,
+		},
 		{ id: "clawhub", label: "ClawHub" },
-		{ id: "repositories", label: "Repositories", badge: repos.value.length || undefined },
+		{ id: "repositories", label: t("onboarding:skills.tabRepositories"), badge: repos.value.length || undefined },
 	];
 });
 
@@ -1303,12 +1343,12 @@ function SkillsPageComponent(): VNode {
 	return (
 		<div className="flex-1 flex flex-col min-w-0 p-4 gap-4 overflow-y-auto">
 			<div className="flex items-center gap-3">
-				<h2 className="text-lg font-medium text-[var(--text-strong)]">Skills</h2>
+				<h2 className="text-lg font-medium text-[var(--text-strong)]">{t("skills:title")}</h2>
 				<button className="provider-btn provider-btn-secondary provider-btn-sm" onClick={fetchAll}>
-					Refresh
+					{t("skills:refresh")}
 				</button>
 				<button className="provider-btn provider-btn-danger provider-btn-sm" onClick={emergencyDisableAllSkills}>
-					Emergency Disable
+					{t("skills:emergencyDisable")}
 				</button>
 			</div>
 			<p className="text-sm text-[var(--muted)]">
@@ -1319,7 +1359,7 @@ function SkillsPageComponent(): VNode {
 					rel="noopener noreferrer"
 					className="text-[var(--accent)]"
 				>
-					How to write a skill?
+					{t("skills:howToWriteSkill")}
 				</a>
 			</p>
 			<TabBar
@@ -1332,7 +1372,9 @@ function SkillsPageComponent(): VNode {
 			{activeTab.value === "skills" && (
 				<>
 					{loading.value && !enabledSkills.value.length && (
-						<div style={{ padding: "24px", textAlign: "center", color: "var(--muted)" }}>Loading skills...</div>
+						<div style={{ padding: "24px", textAlign: "center", color: "var(--muted)" }}>
+							{t("skills:loadingSkills")}
+						</div>
 					)}
 					<EnabledSkillsTable />
 				</>

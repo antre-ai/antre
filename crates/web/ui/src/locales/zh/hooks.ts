@@ -62,4 +62,7 @@ export default {
 	hooksReloaded: "钩子已重新加载",
 	reloadFailed: "重新加载失败：{{error}}",
 	unknownError: "未知错误",
+	copyPathFailed: "无法复制路径",
+	emptyState:
+		"未发现 hook。在 <code>.antre/hooks/my-hook/</code> 或 <code>~/.antre/hooks/my-hook/</code> 中创建 <code>HOOK.md</code> 文件即可开始。",
 };

@@ -58,6 +58,11 @@ export default {
 		// Token display
 		tokenIn: "{{count}} 輸入",
 		tokenOut: "{{count}} 輸出",
+		deliveryHint: "將 heartbeat 回覆傳送到頻道/聊天目標。",
+		deliverToChannel: "傳遞到頻道",
+		deliveryRequired: "啟用傳遞時必填。帳號是你設定的頻道帳號 ID，聊天 ID 是目標接收者/群組 ID。",
+		customPromptHintRich:
+			"留空則使用工作區根目錄下的 <code>HEARTBEAT.md</code>。如果該檔案存在但為空或只有註解，將略過 heartbeat LLM 執行以節省權杖。",
 	},
 
 	// ── Cron Jobs section ───────────────────────────────────
@@ -93,6 +98,25 @@ export default {
 		noRunsYet: "尚無執行紀錄。",
 		// Delete confirmation
 		deleteConfirm: "確定要刪除任務「{{name}}」嗎？",
+		delivery: "傳遞",
+		channelAccount: "頻道帳號",
+		chatId: "聊天 ID",
+		execution: "執行",
+		close: "× 關閉",
+		durationMs: "{{ms}} 毫秒",
+		runOnce: "執行一次",
+		agentTurnHint: "使用此提示啟動一次獨立的代理輪次。在下方啟用頻道傳遞即可將結果傳送到聊天。",
+		systemEventHint: "任務執行時，將此文字作為系統事件加入主工作階段。",
+		promptPlaceholder: "傳送給代理的提示",
+		messagePlaceholder: "傳送到主工作階段的訊息",
+		modelAgentTurn: "模型（代理輪次）",
+		modelAgentTurnHint: "僅用於代理輪次任務。",
+		deliverOutput: "將輸出傳遞到頻道",
+		selectAccount: "選擇頻道帳號",
+		chatIdRecipient: "聊天 ID（接收者）",
+		executionTarget: "執行目標",
+		host: "主機",
+		sandboxOnly: "僅當執行目標為沙箱時使用。",
 	},
 
 	// ── Modal (Add / Edit) ──────────────────────────────────

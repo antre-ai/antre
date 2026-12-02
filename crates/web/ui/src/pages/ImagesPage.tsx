@@ -6,6 +6,7 @@ import { render } from "preact";
 import { useEffect } from "preact/hooks";
 import { TabBar } from "../components/forms/Tabs";
 import { localizedApiErrorMessage } from "../helpers";
+import { t } from "../i18n";
 import { updateNavCount } from "../nav-counts";
 import { sandboxInfo } from "../signals";
 import type { SandboxGonInfo } from "../types/gon";
@@ -107,7 +108,7 @@ const daytonaApiKey = signal("");
 const daytonaApiUrl = signal("");
 const activeTab = signal("general");
 const SANDBOX_TABS = [
-	{ id: "general", label: "General" },
+	{ id: "general", label: t("common:nav.general") },
 	{ id: "vercel", label: "Vercel" },
 	{ id: "daytona", label: "Daytona" },
 	{ id: "containers", label: "Containers & Images" },
@@ -542,7 +543,7 @@ function ContainerRow({
 							disabled={!sandboxAvailable}
 							title={sandboxAvailable ? "Stop container" : SANDBOX_DISABLED_HINT}
 						>
-							Stop
+							{t("common:actions.stop")}
 						</button>
 					)}
 					<button
@@ -551,7 +552,7 @@ function ContainerRow({
 						disabled={!sandboxAvailable}
 						title={sandboxAvailable ? "Delete container" : SANDBOX_DISABLED_HINT}
 					>
-						Delete
+						{t("common:actions.delete")}
 					</button>
 				</div>
 			</div>
@@ -619,7 +620,7 @@ function RunningContainersSection(): VNode {
 			<DiskUsageBar />
 			{containerError.value && <div className="alert-error-text mb-2">{containerError.value}</div>}
 			{loadingContainers.value && list.length === 0 && (
-				<div className="text-xs text-[var(--muted)]">Loading&hellip;</div>
+				<div className="text-xs text-[var(--muted)]">{t("common:status.loading")}</div>
 			)}
 			{!loadingContainers.value && list.length === 0 && (
 				<div className="text-xs text-[var(--muted)]" style={{ padding: "4px 0" }}>
@@ -642,41 +643,41 @@ function backendRecommendation(info: SandboxInfoValue | null): { level: string; 
 		if (os === "macos") {
 			return {
 				level: "warn",
-				text: "No container runtime detected. Install Apple Container (macOS 26+) for VM-isolated sandboxing, or install Docker as an alternative.",
+				text: t("images:recommendation.noRuntimeMacos"),
 				link: "https://developer.apple.com/documentation/virtualization",
 			};
 		}
 		if (os === "linux") {
 			return {
 				level: "warn",
-				text: "No container runtime detected. Install Docker for sandboxed execution, or ensure systemd is available for cgroup isolation.",
+				text: t("images:recommendation.noRuntimeLinux"),
 			};
 		}
-		return { level: "warn", text: "No container runtime detected. Install Docker for sandboxed execution." };
+		return { level: "warn", text: t("images:recommendation.noRuntimeGeneric") };
 	}
 
 	if (os === "macos" && backend === "docker") {
 		return {
 			level: "info",
-			text: "Apple Container provides stronger VM-level isolation on macOS 26+. Install it for automatic use (antre prefers it over Docker). Run: brew install container",
+			text: t("images:recommendation.macosDockerTip"),
 		};
 	}
 	if (os === "linux" && backend === "docker") {
 		return {
 			level: "info",
-			text: "Docker is a good choice on Linux. For lighter-weight isolation without Docker overhead, systemd cgroup sandboxing is also supported.",
+			text: t("images:recommendation.linuxDockerTip"),
 		};
 	}
 	if (backend === "restricted-host") {
 		return {
 			level: "info",
-			text: "Using restricted host execution (env clearing, rlimits). For stronger isolation, install Docker or Apple Container.",
+			text: t("images:recommendation.restrictedHostTip"),
 		};
 	}
 	if (backend === "wasm") {
 		return {
 			level: "info",
-			text: "Using WASM sandbox with filesystem isolation. For container-level isolation, install Docker or Apple Container.",
+			text: t("images:recommendation.wasmTip"),
 		};
 	}
 
@@ -826,11 +827,10 @@ function DefaultImageSelector(): VNode {
 	return (
 		<div className="max-w-form">
 			<h3 className="text-sm font-medium text-[var(--text-strong)]" style={{ marginBottom: "8px" }}>
-				Default image
+				{t("images:defaultImage.title")}
 			</h3>
 			<p className="text-xs text-[var(--muted)]" style={{ margin: "0 0 8px" }}>
-				Base image used for new sessions and projects unless overridden. Leave empty to use the built-in default
-				(ubuntu:25.10).
+				{t("images:defaultImage.description")}
 			</p>
 			<div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
 				<input
@@ -850,7 +850,7 @@ function DefaultImageSelector(): VNode {
 					disabled={savingDefault.value || !sandboxAvailable}
 					title={sandboxAvailable ? undefined : SANDBOX_DISABLED_HINT}
 				>
-					{savingDefault.value ? "Saving\u2026" : "Save"}
+					{savingDefault.value ? "Saving\u2026" : t("common:actions.save")}
 				</button>
 			</div>
 			<datalist id="default-image-list">
@@ -878,7 +878,7 @@ function SharedHomeSection(): VNode {
 				<span style={{ color: sharedHomeMode.value === "shared" ? "var(--accent)" : "var(--muted)" }}>{modeLabel}</span>
 			</div>
 			{sharedHomeLoading.value ? (
-				<div className="text-xs text-[var(--muted)]">Loading...</div>
+				<div className="text-xs text-[var(--muted)]">{t("common:status.loading")}</div>
 			) : (
 				<div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
 					<label
@@ -921,7 +921,7 @@ function SharedHomeSection(): VNode {
 					)}
 					<div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
 						<button className="provider-btn" onClick={saveSharedHomeConfig} disabled={sharedHomeSaving.value}>
-							{sharedHomeSaving.value ? "Saving..." : "Save"}
+							{sharedHomeSaving.value ? t("common:actions.saving") : t("common:actions.save")}
 						</button>
 						{sharedHomeErr.value ? (
 							<span className="text-xs" style={{ color: "var(--error)" }}>
@@ -967,7 +967,7 @@ function ImageRow({ image: img, sandboxAvailable }: { image: CachedImage; sandbo
 			</div>
 			<button
 				className="session-action-btn session-delete"
-				title={sandboxAvailable ? "Delete image" : SANDBOX_DISABLED_HINT}
+				title={sandboxAvailable ? t("images:deleteImage") : SANDBOX_DISABLED_HINT}
 				disabled={!sandboxAvailable}
 				onClick={() => deleteImage(img.tag)}
 			>
@@ -991,11 +991,11 @@ function ImagesPage(): VNode {
 		<div className="flex-1 flex flex-col min-w-0 overflow-y-auto">
 			<div className="px-4 pt-4 pb-0">
 				<h2 className="text-lg font-medium text-[var(--text-strong)]" style={{ marginBottom: "8px" }}>
-					Sandboxes
+					{t("images:title")}
 				</h2>
 				{!sandboxRuntimeAvailable() && (
 					<div className="alert-warning-text max-w-form" style={{ marginBottom: "8px" }}>
-						<span className="alert-label-warn">Warning: </span>
+						<span className="alert-label-warn">{t("images:alertWarning")} </span>
 						{SANDBOX_DISABLED_HINT}
 					</div>
 				)}
@@ -1048,7 +1048,7 @@ function VercelTabContent(): VNode {
 						className="text-[10px] px-1.5 py-0.5 rounded-full border"
 						style={{ borderColor: "var(--success)", color: "var(--success)" }}
 					>
-						configured
+						{t("common:status.configured")}
 					</span>
 				) : (
 					<span
@@ -1113,7 +1113,7 @@ function VercelTabContent(): VNode {
 					onClick={saveVercel}
 					disabled={remoteSaving.value === "vercel" || !vercelToken.value.trim() || !vercelProjectId.value.trim()}
 				>
-					{remoteSaving.value === "vercel" ? "Saving\u2026" : "Save"}
+					{remoteSaving.value === "vercel" ? "Saving\u2026" : t("common:actions.save")}
 				</button>
 			</div>
 			{remoteMsg.value && remoteMsg.value.includes("vercel") && (
@@ -1149,7 +1149,7 @@ function DaytonaTabContent(): VNode {
 						className="text-[10px] px-1.5 py-0.5 rounded-full border"
 						style={{ borderColor: "var(--success)", color: "var(--success)" }}
 					>
-						configured
+						{t("common:status.configured")}
 					</span>
 				) : (
 					<span
@@ -1203,7 +1203,7 @@ function DaytonaTabContent(): VNode {
 					onClick={saveDaytona}
 					disabled={remoteSaving.value === "daytona" || !daytonaApiKey.value.trim()}
 				>
-					{remoteSaving.value === "daytona" ? "Saving\u2026" : "Save"}
+					{remoteSaving.value === "daytona" ? "Saving\u2026" : t("common:actions.save")}
 				</button>
 			</div>
 			{remoteMsg.value && remoteMsg.value.includes("daytona") && (
@@ -1230,9 +1230,9 @@ function ContainersTabContent(): VNode {
 					className="provider-btn-secondary provider-btn-sm"
 					onClick={pruneAll}
 					disabled={pruning.value || !sandboxRuntimeAvailable()}
-					title={sandboxRuntimeAvailable() ? "Prune all" : SANDBOX_DISABLED_HINT}
+					title={sandboxRuntimeAvailable() ? t("images:pruneAll") : SANDBOX_DISABLED_HINT}
 				>
-					{pruning.value ? "Pruning\u2026" : "Prune all"}
+					{pruning.value ? "Pruning\u2026" : t("images:pruneAll")}
 				</button>
 			</div>
 			{sbInfo?.backend === "apple-container" && (
@@ -1245,10 +1245,10 @@ function ContainersTabContent(): VNode {
 
 			{/* Cached images list */}
 			<div className="max-w-form">
-				{loading.value && <div className="text-xs text-[var(--muted)]">Loading&hellip;</div>}
+				{loading.value && <div className="text-xs text-[var(--muted)]">{t("common:status.loading")}</div>}
 				{!loading.value && images.value.length === 0 && (
 					<div className="text-xs text-[var(--muted)]" style={{ padding: "12px 0" }}>
-						No cached images.
+						{t("images:noCachedImages")}
 					</div>
 				)}
 				{images.value.map((img) => (
@@ -1262,11 +1262,11 @@ function ContainersTabContent(): VNode {
 				style={{ marginTop: "8px", borderTop: "1px solid var(--border)", paddingTop: "16px" }}
 			>
 				<h3 className="text-sm font-medium text-[var(--text-strong)]" style={{ marginBottom: "12px" }}>
-					Build custom image
+					{t("images:build.title")}
 				</h3>
 				<div className="project-edit-group" style={{ marginBottom: "8px" }}>
 					<div className="text-xs text-[var(--muted)]" style={{ marginBottom: "4px" }}>
-						Image name
+						{t("images:build.imageNameLabel")}
 					</div>
 					<input
 						type="text"
@@ -1281,7 +1281,7 @@ function ContainersTabContent(): VNode {
 				</div>
 				<div className="project-edit-group" style={{ marginBottom: "8px" }}>
 					<div className="text-xs text-[var(--muted)]" style={{ marginBottom: "4px" }}>
-						Base image
+						{t("images:build.baseImageLabel")}
 					</div>
 					<input
 						type="text"
@@ -1296,7 +1296,7 @@ function ContainersTabContent(): VNode {
 				</div>
 				<div className="project-edit-group" style={{ marginBottom: "8px" }}>
 					<div className="text-xs text-[var(--muted)]" style={{ marginBottom: "4px" }}>
-						Packages (space or newline separated)
+						{t("images:build.packagesLabel")}
 					</div>
 					<textarea
 						className="provider-key-input"
@@ -1320,13 +1320,13 @@ function ContainersTabContent(): VNode {
 					disabled={
 						building.value || !buildName.value.trim() || !buildPackages.value.trim() || !sandboxRuntimeAvailable()
 					}
-					title={sandboxRuntimeAvailable() ? "Build" : SANDBOX_DISABLED_HINT}
+					title={sandboxRuntimeAvailable() ? t("images:build.buildButton") : SANDBOX_DISABLED_HINT}
 				>
-					{building.value ? "Building\u2026" : "Build"}
+					{building.value ? "Building\u2026" : t("images:build.buildButton")}
 				</button>
 				{buildWarning.value && (
 					<div className="alert-warning-text" style={{ marginTop: "8px" }}>
-						<span className="alert-label-warn">Warning: </span>
+						<span className="alert-label-warn">{t("images:alertWarning")} </span>
 						{buildWarning.value}
 					</div>
 				)}

@@ -58,6 +58,12 @@ export default {
 		// Token display
 		tokenIn: "{{count}} in",
 		tokenOut: "{{count}} out",
+		deliveryHint: "Send heartbeat replies to a channel/chat destination.",
+		deliverToChannel: "Deliver to channel",
+		deliveryRequired:
+			"Required when delivery is enabled. Account is your configured channel account id, chat ID is the destination recipient/group id.",
+		customPromptHintRich:
+			"Leave this empty to use <code>HEARTBEAT.md</code> in your workspace root. If that file exists but is empty/comments-only, heartbeat LLM runs are skipped to save tokens.",
 	},
 
 	// ── Cron Jobs section ───────────────────────────────────
@@ -93,6 +99,26 @@ export default {
 		noRunsYet: "No runs yet.",
 		// Delete confirmation
 		deleteConfirm: "Delete job '{{name}}'?",
+		delivery: "Delivery",
+		channelAccount: "Channel account",
+		chatId: "Chat ID",
+		execution: "Execution",
+		close: "× Close",
+		durationMs: "{{ms}} ms",
+		runOnce: "Run once",
+		agentTurnHint:
+			"Starts an isolated agent turn with this prompt. Enable channel delivery below to send the result to a chat.",
+		systemEventHint: "Adds this text to the main session as a system event when the job runs.",
+		promptPlaceholder: "Prompt sent to the agent",
+		messagePlaceholder: "Message sent to the main session",
+		modelAgentTurn: "Model (agent turn)",
+		modelAgentTurnHint: "Only used for agent turn jobs.",
+		deliverOutput: "Deliver output to channel",
+		selectAccount: "Select channel account",
+		chatIdRecipient: "Chat ID (recipient)",
+		executionTarget: "Execution target",
+		host: "Host",
+		sandboxOnly: "Used only when the execution target is Sandbox.",
 	},
 
 	// ── Modal (Add / Edit) ──────────────────────────────────

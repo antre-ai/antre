@@ -3,7 +3,9 @@
 import type { VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { SaveButton, SectionHeading, StatusMessage, SubHeading, useSaveState } from "../../components/forms";
+import { RichText } from "../../components/RichText";
 import { sendRpc } from "../../helpers";
+import { t } from "../../i18n";
 import { targetChecked, targetValue } from "../../typed-events";
 import type { RpcResponse } from "./_shared";
 import { rerender } from "./_shared";
@@ -139,8 +141,8 @@ export function MemorySection(): VNode {
 	if (memLoading) {
 		return (
 			<div className="flex-1 flex flex-col min-w-0 p-4 gap-4 overflow-y-auto">
-				<SectionHeading title="Memory" />
-				<div className="text-xs text-[var(--muted)]">Loading{"\u2026"}</div>
+				<SectionHeading title={t("settings:memory.title")} />
+				<div className="text-xs text-[var(--muted)]">{t("common:status.loading")}</div>
 			</div>
 		);
 	}
@@ -151,10 +153,9 @@ export function MemorySection(): VNode {
 
 	return (
 		<div className="flex-1 flex flex-col min-w-0 p-4 gap-4 overflow-y-auto">
-			<SectionHeading title="Memory" />
+			<SectionHeading title={t("settings:memory.title")} />
 			<p className="text-xs text-[var(--muted)] leading-relaxed max-w-form" style={{ margin: 0 }}>
-				Configure how the agent stores and retrieves long-term memory. Memory enables the agent to recall past
-				conversations, notes, and context across sessions.
+				{t("settings:memory.description")}
 			</p>
 
 			{memStatus ? (
@@ -167,9 +168,9 @@ export function MemorySection(): VNode {
 						background: "var(--bg)",
 					}}
 				>
-					<SubHeading title="Status" />
+					<SubHeading title={t("settings:memory.statusHeading")} />
 					<div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "10px" }}>
-						<span className="text-xs text-[var(--muted)]">Backend:</span>
+						<span className="text-xs text-[var(--muted)]">{t("settings:memory.backendLabel")}</span>
 						<span
 							style={{
 								fontSize: ".7rem",
@@ -190,24 +191,26 @@ export function MemorySection(): VNode {
 							{memStatus.backend_type || "builtin"}
 						</span>
 						{memStatus.hnsw_percent == null ? null : (
-							<span className="text-xs text-[var(--muted)]">HNSW: {memStatus.hnsw_percent}%</span>
+							<span className="text-xs text-[var(--muted)]">
+								{t("settings:memory.hnsw", { percent: memStatus.hnsw_percent })}
+							</span>
 						)}
 					</div>
 					<div style={{ display: "grid", gridTemplateColumns: "repeat(2,1fr)", gap: "8px 16px", fontSize: ".8rem" }}>
 						<div>
-							<span className="text-[var(--muted)]">Files:</span>
+							<span className="text-[var(--muted)]">{t("settings:memory.files")}</span>
 							<span className="text-[var(--text)]" style={{ marginLeft: "6px" }}>
 								{memStatus.total_files || 0}
 							</span>
 						</div>
 						<div>
-							<span className="text-[var(--muted)]">Chunks:</span>
+							<span className="text-[var(--muted)]">{t("settings:memory.chunks")}</span>
 							<span className="text-[var(--text)]" style={{ marginLeft: "6px" }}>
 								{memStatus.total_chunks || 0}
 							</span>
 						</div>
 						<div>
-							<span className="text-[var(--muted)]">Model:</span>
+							<span className="text-[var(--muted)]">{t("settings:memory.model")}</span>
 							<span
 								className="text-[var(--text)]"
 								style={{ marginLeft: "6px", fontFamily: "var(--font-mono)", fontSize: ".75rem" }}
@@ -216,7 +219,7 @@ export function MemorySection(): VNode {
 							</span>
 						</div>
 						<div>
-							<span className="text-[var(--muted)]">DB Size:</span>
+							<span className="text-[var(--muted)]">{t("settings:memory.dbSize")}</span>
 							<span className="text-[var(--text)]" style={{ marginLeft: "6px" }}>
 								{memStatus.db_size_display || "0 B"}
 							</span>
@@ -227,10 +230,9 @@ export function MemorySection(): VNode {
 
 			<form onSubmit={onSave} style={{ maxWidth: "600px", display: "flex", flexDirection: "column", gap: "16px" }}>
 				<div>
-					<SubHeading title="Memory Style" />
+					<SubHeading title={t("settings:memory.styleTitle")} />
 					<p className="text-xs text-[var(--muted)]" style={{ margin: "0 0 8px" }}>
-						Choose the high-level orchestration model. This controls whether prompt-visible <code>MEMORY.md</code> and
-						memory tools are both active, one is active, or both are off.
+						<RichText text={t("settings:memory.styleHint")} />
 					</p>
 					<select
 						className="provider-key-input"
@@ -241,15 +243,15 @@ export function MemorySection(): VNode {
 							rerender();
 						}}
 					>
-						<option value="hybrid">Hybrid</option>
-						<option value="prompt-only">Prompt-only</option>
-						<option value="search-only">Search-only</option>
-						<option value="off">Off</option>
+						<option value="hybrid">{t("settings:memory.styleHybrid")}</option>
+						<option value="prompt-only">{t("settings:memory.stylePromptOnly")}</option>
+						<option value="search-only">{t("settings:memory.styleSearchOnly")}</option>
+						<option value="off">{t("settings:memory.off")}</option>
 					</select>
 				</div>
 
 				<div>
-					<SubHeading title="Backend" />
+					<SubHeading title={t("settings:memory.backendHeading")} />
 					<div
 						style={{
 							marginBottom: "12px",
@@ -264,75 +266,99 @@ export function MemorySection(): VNode {
 							<thead>
 								<tr style={{ borderBottom: "1px solid var(--border)" }}>
 									<th style={{ textAlign: "left", padding: "4px 8px 8px 0", color: "var(--muted)", fontWeight: 500 }}>
-										Feature
+										{t("settings:memory.feature")}
 									</th>
 									<th style={{ textAlign: "center", padding: "4px 8px 8px", color: "var(--muted)", fontWeight: 500 }}>
-										Built-in
+										{t("settings:memory.builtIn")}
 									</th>
 									<th style={{ textAlign: "center", padding: "4px 8px 8px", color: "var(--muted)", fontWeight: 500 }}>
-										Zvec
+										{t("settings:memory.zvec")}
 									</th>
 									<th style={{ textAlign: "center", padding: "4px 8px 8px", color: "var(--muted)", fontWeight: 500 }}>
-										QMD
+										{t("settings:memory.qmd")}
 									</th>
 								</tr>
 							</thead>
 							<tbody>
 								<tr>
-									<td style={{ padding: "6px 8px 6px 0", color: "var(--text)" }}>Search type</td>
+									<td style={{ padding: "6px 8px 6px 0", color: "var(--text)" }}>{t("settings:memory.searchType")}</td>
 									<td style={{ padding: "6px 8px", textAlign: "center", color: "var(--muted)" }}>
-										FTS5 + vector (brute-force)
+										{t("settings:memory.builtInSearchType")}
 									</td>
 									<td style={{ padding: "6px 8px", textAlign: "center", color: "var(--muted)" }}>
-										HNSW + FTS (native)
+										{t("settings:memory.zvecSearchType")}
 									</td>
 									<td style={{ padding: "6px 8px", textAlign: "center", color: "var(--muted)" }}>
-										BM25 + vector + LLM
+										{t("settings:memory.qmdSearchType")}
 									</td>
 								</tr>
 								<tr>
-									<td style={{ padding: "6px 8px 6px 0", color: "var(--text)" }}>External dep</td>
-									<td style={{ padding: "6px 8px", textAlign: "center", color: "var(--accent)" }}>None</td>
-									<td style={{ padding: "6px 8px", textAlign: "center", color: "var(--muted)" }}>C++ zvec library</td>
-									<td style={{ padding: "6px 8px", textAlign: "center", color: "var(--muted)" }}>Node.js/Bun</td>
+									<td style={{ padding: "6px 8px 6px 0", color: "var(--text)" }}>
+										{t("settings:memory.externalDependency")}
+									</td>
+									<td style={{ padding: "6px 8px", textAlign: "center", color: "var(--accent)" }}>
+										{t("settings:memory.noDependency")}
+									</td>
+									<td style={{ padding: "6px 8px", textAlign: "center", color: "var(--muted)" }}>
+										{t("settings:memory.cppZvecLibrary")}
+									</td>
+									<td style={{ padding: "6px 8px", textAlign: "center", color: "var(--muted)" }}>
+										{t("settings:memory.nodejsBun")}
+									</td>
 								</tr>
 								<tr>
-									<td style={{ padding: "6px 8px 6px 0", color: "var(--text)" }}>Embedding cache</td>
-									<td style={{ padding: "6px 8px", textAlign: "center", color: "var(--muted)" }}>SQLite</td>
-									<td style={{ padding: "6px 8px", textAlign: "center", color: "var(--muted)" }}>redb (LSM-tree)</td>
+									<td style={{ padding: "6px 8px 6px 0", color: "var(--text)" }}>
+										{t("settings:memory.embeddingCache")}
+									</td>
+									<td style={{ padding: "6px 8px", textAlign: "center", color: "var(--muted)" }}>
+										{t("settings:memory.sqlite")}
+									</td>
+									<td style={{ padding: "6px 8px", textAlign: "center", color: "var(--muted)" }}>
+										{t("settings:memory.redbLsmTree")}
+									</td>
 									<td style={{ padding: "6px 8px", textAlign: "center", color: "var(--muted)" }}>{"\u2717"}</td>
 								</tr>
 								<tr>
-									<td style={{ padding: "6px 8px 6px 0", color: "var(--text)" }}>Batch operations</td>
+									<td style={{ padding: "6px 8px 6px 0", color: "var(--text)" }}>
+										{t("settings:memory.batchOperations")}
+									</td>
 									<td style={{ padding: "6px 8px", textAlign: "center", color: "var(--accent)" }}>{"\u2713"}</td>
 									<td style={{ padding: "6px 8px", textAlign: "center", color: "var(--accent)" }}>{"\u2713"}</td>
 									<td style={{ padding: "6px 8px", textAlign: "center", color: "var(--muted)" }}>{"\u2717"}</td>
 								</tr>
 								<tr>
-									<td style={{ padding: "6px 8px 6px 0", color: "var(--text)" }}>Graceful fallback</td>
+									<td style={{ padding: "6px 8px 6px 0", color: "var(--text)" }}>
+										{t("settings:memory.gracefulFallback")}
+									</td>
 									<td style={{ padding: "6px 8px", textAlign: "center", color: "var(--muted)" }}>N/A</td>
 									<td style={{ padding: "6px 8px", textAlign: "center", color: "var(--accent)" }}>
-										{"\u2713"} ({"\u2192"} SQLite)
+										{t("settings:memory.fallbackToSqlite")}
 									</td>
 									<td style={{ padding: "6px 8px", textAlign: "center", color: "var(--accent)" }}>
-										{"\u2713"} ({"\u2192"} SQLite)
+										{t("settings:memory.fallbackToSqlite")}
 									</td>
 								</tr>
 								<tr>
-									<td style={{ padding: "6px 8px 6px 0", color: "var(--text)" }}>Reranking</td>
+									<td style={{ padding: "6px 8px 6px 0", color: "var(--text)" }}>{t("settings:memory.reranking")}</td>
 									<td style={{ padding: "6px 8px", textAlign: "center", color: "var(--accent)" }}>{"\u2713"}</td>
 									<td style={{ padding: "6px 8px", textAlign: "center", color: "var(--accent)" }}>
-										{"\u2713"} (RRF + Weighted)
+										{t("settings:memory.rerankingZvec")}
 									</td>
-									<td style={{ padding: "6px 8px", textAlign: "center", color: "var(--accent)" }}>{"\u2713"} (LLM)</td>
+									<td style={{ padding: "6px 8px", textAlign: "center", color: "var(--accent)" }}>
+										{t("settings:memory.rerankingQmd")}
+									</td>
 								</tr>
 								<tr>
-									<td style={{ padding: "6px 8px 6px 0", color: "var(--text)" }}>Best for</td>
-									<td style={{ padding: "6px 8px", textAlign: "center", color: "var(--muted)" }}>Most users</td>
+									<td style={{ padding: "6px 8px 6px 0", color: "var(--text)" }}>{t("settings:memory.bestFor")}</td>
 									<td style={{ padding: "6px 8px", textAlign: "center", color: "var(--muted)" }}>
-										Vector-native workloads
+										{t("settings:memory.mostUsers")}
 									</td>
-									<td style={{ padding: "6px 8px", textAlign: "center", color: "var(--muted)" }}>Power users</td>
+									<td style={{ padding: "6px 8px", textAlign: "center", color: "var(--muted)" }}>
+										{t("settings:memory.zvecBestFor")}
+									</td>
+									<td style={{ padding: "6px 8px", textAlign: "center", color: "var(--muted)" }}>
+										{t("settings:memory.powerUsers")}
+									</td>
 								</tr>
 							</tbody>
 						</table>
@@ -347,7 +373,7 @@ export function MemorySection(): VNode {
 								rerender();
 							}}
 						>
-							Built-in (Recommended)
+							{t("settings:memory.builtInRecommended")}
 						</button>
 						<button
 							type="button"
@@ -358,7 +384,7 @@ export function MemorySection(): VNode {
 								rerender();
 							}}
 						>
-							Zvec (Experimental)
+							{t("settings:memory.zvecLabel")}
 						</button>
 						<button
 							type="button"
@@ -369,19 +395,19 @@ export function MemorySection(): VNode {
 								rerender();
 							}}
 						>
-							QMD
+							{t("settings:memory.qmd")}
 						</button>
 					</div>
 
 					{qmdFeatureEnabled ? null : (
 						<div className="text-xs text-[var(--error)]" style={{ marginTop: "8px" }}>
-							QMD feature is not enabled. Rebuild antre with{" "}
+							{t("settings:memory.qmdRebuild")}{" "}
 							<code style={{ fontFamily: "var(--font-mono)", fontSize: ".7rem" }}>--features qmd</code>
 						</div>
 					)}
 					{zvecFeatureEnabled ? null : (
 						<div className="text-xs text-[var(--error)]" style={{ marginTop: "8px" }}>
-							Zvec feature is not enabled. Rebuild antre with{" "}
+							{t("settings:memory.zvecRebuild")}{" "}
 							<code style={{ fontFamily: "var(--font-mono)", fontSize: ".7rem" }}>--features zvec</code>
 						</div>
 					)}
@@ -397,23 +423,23 @@ export function MemorySection(): VNode {
 							}}
 						>
 							<h4 className="text-xs font-medium text-[var(--text-strong)]" style={{ margin: "0 0 8px" }}>
-								QMD Status
+								{t("settings:memory.qmdStatus")}
 							</h4>
 							{qmdAvailable ? (
 								<div
 									className="text-xs"
 									style={{ color: "var(--accent)", display: "flex", alignItems: "center", gap: "6px" }}
 								>
-									<span>{"\u2713"}</span> QMD is installed{" "}
+									{t("settings:memory.qmdInstalled")}{" "}
 									{qmdStatus?.version ? <span className="text-[var(--muted)]">({qmdStatus.version})</span> : null}
 								</div>
 							) : (
 								<div>
 									<div className="text-xs" style={{ color: "var(--error)", marginBottom: "8px" }}>
-										{"\u2717"} QMD is not installed or not found in PATH
+										{t("settings:memory.qmdNotInstalled")}
 									</div>
 									<div className="text-xs text-[var(--muted)]" style={{ lineHeight: 1.6 }}>
-										<strong style={{ color: "var(--text)" }}>Installation:</strong>
+										<strong style={{ color: "var(--text)" }}>{t("settings:memory.installation")}</strong>
 										<br />
 										<code
 											style={{
@@ -426,7 +452,7 @@ export function MemorySection(): VNode {
 										>
 											npm install -g @tobilu/qmd
 										</code>
-										<span style={{ margin: "0 4px" }}>or</span>
+										<span style={{ margin: "0 4px" }}>{t("settings:memory.or")}</span>
 										<code
 											style={{
 												fontFamily: "var(--font-mono)",
@@ -440,7 +466,7 @@ export function MemorySection(): VNode {
 										</code>
 										<br />
 										<br />
-										Verify the CLI is available:
+										{t("settings:memory.verifyCli")}
 										<code
 											style={{
 												display: "block",
@@ -461,7 +487,7 @@ export function MemorySection(): VNode {
 											rel="noopener"
 											style={{ color: "var(--accent)" }}
 										>
-											View documentation {"\u2192"}
+											{t("settings:memory.viewDocumentation")}
 										</a>
 									</div>
 								</div>
@@ -471,10 +497,9 @@ export function MemorySection(): VNode {
 				</div>
 
 				<div>
-					<SubHeading title="Prompt Memory Mode" />
+					<SubHeading title={t("settings:memory.promptModeTitle")} />
 					<p className="text-xs text-[var(--muted)]" style={{ margin: "0 0 8px" }}>
-						When prompt memory is enabled, choose whether <code>MEMORY.md</code> is reread on every turn or frozen when
-						the session starts.
+						<RichText text={t("settings:memory.promptModeHint")} />
 					</p>
 					<select
 						className="provider-key-input"
@@ -486,22 +511,20 @@ export function MemorySection(): VNode {
 							rerender();
 						}}
 					>
-						<option value="live-reload">Live reload</option>
-						<option value="frozen-at-session-start">Frozen at session start</option>
+						<option value="live-reload">{t("settings:memory.liveReload")}</option>
+						<option value="frozen-at-session-start">{t("settings:memory.frozen")}</option>
 					</select>
 					{style === "search-only" || style === "off" ? (
 						<div className="text-xs text-[var(--muted)]" style={{ marginTop: "8px" }}>
-							Prompt memory is disabled by the current memory style, so this setting will only matter after you
-							re-enable prompt memory.
+							{t("settings:memory.promptModeDisabled")}
 						</div>
 					) : null}
 				</div>
 
 				<div>
-					<SubHeading title="Agent Memory Writes" />
+					<SubHeading title={t("settings:memory.writesTitle")} />
 					<p className="text-xs text-[var(--muted)]" style={{ margin: "0 0 8px" }}>
-						Control where agent-authored memory writes can land. This affects <code>memory_save</code> and silent
-						compaction memory flushes.
+						<RichText text={t("settings:memory.writesHint")} />
 					</p>
 					<select
 						className="provider-key-input"
@@ -512,18 +535,17 @@ export function MemorySection(): VNode {
 							rerender();
 						}}
 					>
-						<option value="hybrid">Hybrid (MEMORY.md and memory/*.md)</option>
-						<option value="prompt-only">Prompt-only (MEMORY.md only)</option>
-						<option value="search-only">Search-only (memory/*.md only)</option>
-						<option value="off">Off</option>
+						<option value="hybrid">{t("settings:memory.writesHybrid")}</option>
+						<option value="prompt-only">{t("settings:memory.writesPromptOnly")}</option>
+						<option value="search-only">{t("settings:memory.writesSearchOnly")}</option>
+						<option value="off">{t("settings:memory.off")}</option>
 					</select>
 				</div>
 
 				<div>
-					<SubHeading title="USER.md Writes" />
+					<SubHeading title={t("settings:memory.userWritesTitle")} />
 					<p className="text-xs text-[var(--muted)]" style={{ margin: "0 0 8px" }}>
-						Control whether Antre mirrors your profile into <code>USER.md</code>, and whether browser or channel
-						timezone/location signals can update it silently.
+						<RichText text={t("settings:memory.userWritesHint")} />
 					</p>
 					<select
 						className="provider-key-input"
@@ -534,17 +556,16 @@ export function MemorySection(): VNode {
 							rerender();
 						}}
 					>
-						<option value="explicit-and-auto">Explicit and auto</option>
-						<option value="explicit-only">Explicit only</option>
-						<option value="off">Off (antre.toml only)</option>
+						<option value="explicit-and-auto">{t("settings:memory.userWritesAuto")}</option>
+						<option value="explicit-only">{t("settings:memory.userWritesExplicit")}</option>
+						<option value="off">{t("settings:memory.userWritesOff")}</option>
 					</select>
 				</div>
 
 				<div>
-					<SubHeading title="Embedding Provider" />
+					<SubHeading title={t("settings:memory.embeddingTitle")} />
 					<p className="text-xs text-[var(--muted)]" style={{ margin: "0 0 8px" }}>
-						Select which embedding provider the built-in memory backend should use for RAG. QMD manages retrieval
-						separately, so this setting is ignored while the QMD backend is active.
+						{t("settings:memory.embeddingHint")}
 					</p>
 					<select
 						className="provider-key-input"
@@ -556,23 +577,23 @@ export function MemorySection(): VNode {
 							rerender();
 						}}
 					>
-						<option value="auto">Auto-detect</option>
-						<option value="local">Local GGUF</option>
+						<option value="auto">{t("projects:autoDetect")}</option>
+						<option value="local">{t("settings:memory.localGguf")}</option>
 						<option value="ollama">Ollama</option>
 						<option value="openai">OpenAI</option>
-						<option value="custom">Custom OpenAI-compatible</option>
+						<option value="custom">{t("settings:memory.customOpenai")}</option>
 					</select>
 					{backend === "qmd" ? (
 						<div className="text-xs text-[var(--muted)]" style={{ marginTop: "8px" }}>
-							This setting is kept for when you switch back to the built-in backend.
+							{t("settings:memory.embeddingKept")}
 						</div>
 					) : null}
 				</div>
 
 				<div>
-					<SubHeading title="Citations" />
+					<SubHeading title={t("settings:memory.citations")} />
 					<p className="text-xs text-[var(--muted)]" style={{ margin: "0 0 8px" }}>
-						Include source file and line number with search results to help track where information comes from.
+						{t("settings:memory.citationsDescription")}
 					</p>
 					<select
 						className="provider-key-input"
@@ -583,16 +604,16 @@ export function MemorySection(): VNode {
 							rerender();
 						}}
 					>
-						<option value="auto">Auto (multi-file only)</option>
-						<option value="on">Always</option>
-						<option value="off">Never</option>
+						<option value="auto">{t("settings:memory.citationsAuto")}</option>
+						<option value="on">{t("settings:memory.citationsAlways")}</option>
+						<option value="off">{t("settings:memory.citationsNever")}</option>
 					</select>
 				</div>
 
 				<div>
-					<SubHeading title="Search Merge Strategy" />
+					<SubHeading title={t("settings:memory.mergeTitle")} />
 					<p className="text-xs text-[var(--muted)]" style={{ margin: "0 0 8px" }}>
-						Choose how Antre blends vector and keyword memory hits before optional reranking.
+						{t("settings:memory.mergeHint")}
 					</p>
 					<select
 						className="provider-key-input"
@@ -604,7 +625,7 @@ export function MemorySection(): VNode {
 						}}
 					>
 						<option value="rrf">RRF</option>
-						<option value="linear">Linear</option>
+						<option value="linear">{t("settings:memory.mergeLinear")}</option>
 					</select>
 				</div>
 
@@ -619,18 +640,18 @@ export function MemorySection(): VNode {
 							}}
 						/>
 						<div>
-							<span className="text-sm font-medium text-[var(--text-strong)]">LLM Reranking</span>
+							<span className="text-sm font-medium text-[var(--text-strong)]">{t("settings:memory.llmReranking")}</span>
 							<p className="text-xs text-[var(--muted)]" style={{ margin: "2px 0 0" }}>
-								Use the LLM to rerank search results for better relevance (slower but more accurate).
+								{t("settings:memory.llmRerankingDescription")}
 							</p>
 						</div>
 					</label>
 				</div>
 
 				<div>
-					<SubHeading title="Agent Self-Improvement" />
+					<SubHeading title={t("settings:memory.selfImproveTitle")} />
 					<p className="text-xs text-[var(--muted)]" style={{ margin: "0 0 8px" }}>
-						Controls how the agent learns autonomously across sessions.
+						{t("settings:memory.selfImproveHint")}
 					</p>
 					<div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
 						<label className="text-xs flex items-center gap-2 cursor-pointer">
@@ -643,9 +664,9 @@ export function MemorySection(): VNode {
 								}}
 							/>
 							<div>
-								<span className="text-[var(--text)]">Skill self-improvement prompting</span>
+								<span className="text-[var(--text)]">{t("settings:memory.skillPrompting")}</span>
 								<span className="text-[var(--muted)] block text-[.7rem]">
-									Encourage the agent to create reusable skills after complex tasks
+									{t("settings:memory.skillPromptingHint")}
 								</span>
 							</div>
 						</label>
@@ -659,16 +680,14 @@ export function MemorySection(): VNode {
 								}}
 							/>
 							<div>
-								<span className="text-[var(--text)]">Memory recall (prefetch)</span>
-								<span className="text-[var(--muted)] block text-[.7rem]">
-									Automatically recall relevant memories before each turn
-								</span>
+								<span className="text-[var(--text)]">{t("settings:memory.recall")}</span>
+								<span className="text-[var(--muted)] block text-[.7rem]">{t("settings:memory.recallHint")}</span>
 							</div>
 						</label>
 						{enablePrefetch ? (
 							<div style={{ marginLeft: "24px" }}>
 								<label className="text-xs text-[var(--muted)]">
-									Max results per turn:{" "}
+									{t("settings:memory.recallMax")}{" "}
 									<input
 										type="number"
 										min={1}
@@ -694,16 +713,14 @@ export function MemorySection(): VNode {
 								}}
 							/>
 							<div>
-								<span className="text-[var(--text)]">Periodic memory extraction</span>
-								<span className="text-[var(--muted)] block text-[.7rem]">
-									Automatically save important context every N turns
-								</span>
+								<span className="text-[var(--text)]">{t("settings:memory.extraction")}</span>
+								<span className="text-[var(--muted)] block text-[.7rem]">{t("settings:memory.extractionHint")}</span>
 							</div>
 						</label>
 						{autoExtractInterval > 0 ? (
 							<div style={{ marginLeft: "24px" }}>
 								<label className="text-xs text-[var(--muted)]">
-									Every{" "}
+									{t("settings:memory.every")}{" "}
 									<input
 										type="number"
 										min={1}
@@ -716,7 +733,7 @@ export function MemorySection(): VNode {
 											rerender();
 										}}
 									/>
-									turns
+									{t("settings:memory.turns")}
 								</label>
 							</div>
 						) : null}
@@ -730,9 +747,9 @@ export function MemorySection(): VNode {
 								}}
 							/>
 							<div>
-								<span className="text-[var(--text)]">Session-end summary</span>
+								<span className="text-[var(--text)]">{t("settings:memory.sessionSummary")}</span>
 								<span className="text-[var(--muted)] block text-[.7rem]">
-									Summarize accomplishments when a session is reset
+									{t("settings:memory.sessionSummaryHint")}
 								</span>
 							</div>
 						</label>
@@ -740,9 +757,9 @@ export function MemorySection(): VNode {
 				</div>
 
 				<div>
-					<SubHeading title="Session Export" />
+					<SubHeading title={t("settings:memory.sessionExport")} />
 					<p className="text-xs text-[var(--muted)]" style={{ margin: "0 0 8px" }}>
-						Export session transcripts into searchable memory when a session is rolled over.
+						{t("settings:memory.sessionExportHint")}
 					</p>
 					<select
 						className="provider-key-input"
@@ -753,8 +770,8 @@ export function MemorySection(): VNode {
 							rerender();
 						}}
 					>
-						<option value="on-new-or-reset">On session change</option>
-						<option value="off">Off</option>
+						<option value="on-new-or-reset">{t("settings:memory.onSessionChange")}</option>
+						<option value="off">{t("settings:memory.off")}</option>
 					</select>
 				</div>
 
@@ -768,7 +785,7 @@ export function MemorySection(): VNode {
 					}}
 				>
 					<SaveButton saving={save.saving} saved={save.saved} type="submit" />
-					<StatusMessage error={save.error} success={save.saved ? "Saved" : null} />
+					<StatusMessage error={save.error} success={save.saved ? t("common:actions.saved") : null} />
 				</div>
 			</form>
 		</div>

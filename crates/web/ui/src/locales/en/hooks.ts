@@ -64,4 +64,7 @@ export default {
 	hooksReloaded: "Hooks reloaded",
 	reloadFailed: "Reload failed: {{error}}",
 	unknownError: "unknown error",
+	copyPathFailed: "Could not copy path",
+	emptyState:
+		"No hooks discovered. Create a <code>HOOK.md</code> file in <code>.antre/hooks/my-hook/</code> or <code>~/.antre/hooks/my-hook/</code> to get started.",
 };

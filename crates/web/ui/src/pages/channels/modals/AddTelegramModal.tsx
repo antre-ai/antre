@@ -4,6 +4,7 @@ import { useSignal } from "@preact/signals";
 import type { VNode } from "preact";
 
 import { addChannel, parseChannelConfigPatch, validateChannelFields } from "../../../channel-utils";
+import { t } from "../../../i18n";
 import { models as modelsSig } from "../../../stores/model-store";
 import { targetValue } from "../../../typed-events";
 import { ChannelType } from "../../../types";
@@ -75,7 +76,7 @@ export function AddTelegramModal(): VNode {
 			<div className="channel-form">
 				<div className="channel-card">
 					<div>
-						<span className="text-xs font-medium text-[var(--text-strong)]">How to create a Telegram bot</span>
+						<span className="text-xs font-medium text-[var(--text-strong)]">{t("channels:add.helpHeading")}</span>
 						<div className="text-xs text-[var(--muted)] channel-help">
 							1. Open{" "}
 							<a
@@ -84,29 +85,27 @@ export function AddTelegramModal(): VNode {
 								className="text-[var(--accent)] underline"
 								rel="noopener"
 							>
-								@BotFather
+								{t("channels:add.botFather")}
 							</a>{" "}
 							in Telegram
 						</div>
-						<div className="text-xs text-[var(--muted)]">
-							2. Send /newbot and follow the prompts to choose a name and username
-						</div>
+						<div className="text-xs text-[var(--muted)]">{t("channels:add.helpStep2")}</div>
 						<div className="text-xs text-[var(--muted)]">3. Copy the bot token and paste it below</div>
 					</div>
 				</div>
 				<ConnectionModeHint type={ChannelType.Telegram} />
-				<label className="text-xs text-[var(--muted)]">Bot username</label>
+				<label className="text-xs text-[var(--muted)]">{t("channels:add.botUsernameLabel")}</label>
 				<input
 					data-field="accountId"
 					type="text"
-					placeholder="e.g. my_assistant_bot"
+					placeholder={t("channels:add.botUsernamePlaceholder")}
 					value={accountDraft.value}
 					onInput={(e) => {
 						accountDraft.value = targetValue(e);
 					}}
 					className="channel-input"
 				/>
-				<label className="text-xs text-[var(--muted)]">Bot Token (from @BotFather)</label>
+				<label className="text-xs text-[var(--muted)]">{t("channels:add.botTokenLabel")}</label>
 				<input
 					data-field="credential"
 					type="password"

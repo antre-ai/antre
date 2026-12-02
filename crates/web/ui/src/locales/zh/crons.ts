@@ -57,6 +57,11 @@ export default {
 		// Token display
 		tokenIn: "{{count}} 输入",
 		tokenOut: "{{count}} 输出",
+		deliveryHint: "将 heartbeat 回复发送到渠道/聊天目标。",
+		deliverToChannel: "投递到渠道",
+		deliveryRequired: "启用投递时必填。账户是你配置的渠道账户 ID，聊天 ID 是目标接收者/群组 ID。",
+		customPromptHintRich:
+			"留空则使用工作区根目录下的 <code>HEARTBEAT.md</code>。如果该文件存在但为空或只有注释，将跳过 heartbeat LLM 运行以节省令牌。",
 	},
 
 	// ── Cron Jobs section ───────────────────────────────────
@@ -92,6 +97,25 @@ export default {
 		noRunsYet: "暂无运行记录。",
 		// Delete confirmation
 		deleteConfirm: "删除任务 '{{name}}'？",
+		delivery: "投递",
+		channelAccount: "渠道账户",
+		chatId: "聊天 ID",
+		execution: "执行",
+		close: "× 关闭",
+		durationMs: "{{ms}} 毫秒",
+		runOnce: "运行一次",
+		agentTurnHint: "使用此提示启动一次独立的代理轮次。在下方启用渠道投递即可将结果发送到聊天。",
+		systemEventHint: "任务运行时，将此文本作为系统事件添加到主会话。",
+		promptPlaceholder: "发送给代理的提示",
+		messagePlaceholder: "发送到主会话的消息",
+		modelAgentTurn: "模型（代理轮次）",
+		modelAgentTurnHint: "仅用于代理轮次任务。",
+		deliverOutput: "将输出投递到渠道",
+		selectAccount: "选择渠道账户",
+		chatIdRecipient: "聊天 ID（接收者）",
+		executionTarget: "执行目标",
+		host: "主机",
+		sandboxOnly: "仅当执行目标为沙箱时使用。",
 	},
 
 	// ── Modal (Add / Edit) ──────────────────────────────────

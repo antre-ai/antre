@@ -3,7 +3,7 @@
 import type { Signal } from "@preact/signals";
 import { useSignal } from "@preact/signals";
 import type { VNode } from "preact";
-
+import { t } from "../../i18n";
 import { models as modelsSig } from "../../stores/model-store";
 import { targetValue } from "../../typed-events";
 import { ModelSelect } from "../../ui";
@@ -24,12 +24,11 @@ export function AdvancedConfigPatchField({
 }: AdvancedConfigPatchFieldProps): VNode {
 	return (
 		<details className="channel-card">
-			<summary className="cursor-pointer text-xs font-medium text-[var(--text-strong)]">Advanced Config JSON</summary>
+			<summary className="cursor-pointer text-xs font-medium text-[var(--text-strong)]">
+				{t("channels:form.advancedTitle")}
+			</summary>
 			<div className="mt-2 flex flex-col gap-3">
-				<div className="text-xs text-[var(--muted)]">
-					Optional JSON object merged on top of the form before save. Use this for channel-specific settings that do not
-					have dedicated fields yet.
-				</div>
+				<div className="text-xs text-[var(--muted)]">{t("channels:form.advancedHint")}</div>
 				{currentConfig && (
 					<div className="flex flex-col gap-1">
 						<label className="text-xs text-[var(--muted)]">Current stored config (read-only)</label>
@@ -41,7 +40,7 @@ export function AdvancedConfigPatchField({
 					</div>
 				)}
 				<div className="flex flex-col gap-1">
-					<label className="text-xs text-[var(--muted)]">Advanced config JSON patch (optional)</label>
+					<label className="text-xs text-[var(--muted)]">{t("channels:form.advancedLabel")}</label>
 					<textarea
 						data-field="advancedConfigPatch"
 						className="channel-input min-h-[140px] font-mono text-xs"
@@ -135,7 +134,7 @@ export function AllowlistInput({ value, onChange, preserveAt, placeholder }: All
 					input.value = targetValue(e);
 				}}
 				onKeyDown={onKeyDown}
-				placeholder={value.length === 0 ? placeholder || "Type a username and press Enter" : ""}
+				placeholder={value.length === 0 ? placeholder || t("channels:allowlistPlaceholder") : ""}
 				className="flex-1 bg-transparent text-[var(--text)] text-sm outline-none border-none"
 				style={{ minWidth: "80px", padding: "2px 0", fontFamily: "var(--font-body)" }}
 			/>
@@ -158,19 +157,19 @@ export function SharedChannelFields({ addModel, allowlistItems }: SharedChannelF
 
 	return (
 		<>
-			<label className="text-xs text-[var(--muted)]">DM Policy</label>
+			<label className="text-xs text-[var(--muted)]">{t("channels:form.dmPolicyLabel")}</label>
 			<select data-field="dmPolicy" className="channel-select">
-				<option value="allowlist">Allowlist only</option>
-				<option value="open">Open (anyone)</option>
-				<option value="disabled">Disabled</option>
+				<option value="allowlist">{t("channels:form.dmPolicyAllowlist")}</option>
+				<option value="open">{t("channels:form.dmPolicyOpen")}</option>
+				<option value="disabled">{t("channels:form.dmPolicyDisabled")}</option>
 			</select>
-			<label className="text-xs text-[var(--muted)]">Group Mention Mode</label>
+			<label className="text-xs text-[var(--muted)]">{t("channels:form.mentionModeLabel")}</label>
 			<select data-field="mentionMode" className="channel-select">
-				<option value="mention">Must @mention bot</option>
-				<option value="always">Always respond</option>
-				<option value="none">Don't respond in groups</option>
+				<option value="mention">{t("channels:form.mentionModeMention")}</option>
+				<option value="always">{t("channels:form.mentionModeAlways")}</option>
+				<option value="none">{t("channels:form.mentionModeNone")}</option>
 			</select>
-			<label className="text-xs text-[var(--muted)]">Default Model</label>
+			<label className="text-xs text-[var(--muted)]">{t("channels:form.defaultModelLabel")}</label>
 			<ModelSelect
 				models={modelsSig.value}
 				value={addModel.value}
@@ -179,7 +178,7 @@ export function SharedChannelFields({ addModel, allowlistItems }: SharedChannelF
 				}}
 				placeholder={defaultPlaceholder}
 			/>
-			<label className="text-xs text-[var(--muted)]">DM Allowlist</label>
+			<label className="text-xs text-[var(--muted)]">{t("channels:form.dmAllowlistLabel")}</label>
 			<AllowlistInput
 				value={allowlistItems.value}
 				onChange={(v) => {

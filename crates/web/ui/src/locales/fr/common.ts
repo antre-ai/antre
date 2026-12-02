@@ -139,4 +139,8 @@ export default {
 		addChannel: "Ajouter un canal",
 		manageProjects: "Gérer les projets",
 	},
+	errors: {
+		unknown: "erreur inconnue",
+		failed: "Échec : {{error}}",
+	},
 };

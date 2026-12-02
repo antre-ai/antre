@@ -5,6 +5,7 @@ import type { VNode } from "preact";
 import { render } from "preact";
 import { useEffect } from "preact/hooks";
 import { fetchChannelStatus } from "../channel-utils";
+import { RichText } from "../components/RichText";
 import * as gon from "../gon";
 import { refresh as refreshGon } from "../gon";
 import { sendRpc } from "../helpers";
@@ -202,8 +203,8 @@ function TokenBadge({ run }: { run: CronRun }): VNode | null {
 }
 
 function HeartbeatRunsList({ runs }: { runs: CronRun[] | null }): VNode {
-	if (runs === null) return <div className="text-xs text-[var(--muted)]">Loading&hellip;</div>;
-	if (runs.length === 0) return <div className="text-xs text-[var(--muted)]">No runs yet.</div>;
+	if (runs === null) return <div className="text-xs text-[var(--muted)]">{t("common:status.loading")}</div>;
+	if (runs.length === 0) return <div className="text-xs text-[var(--muted)]">{t("crons:heartbeat.noRunsYet")}</div>;
 	return (
 		<div className="flex flex-col">
 			{runs.map((run) => (
@@ -214,7 +215,9 @@ function HeartbeatRunsList({ runs }: { runs: CronRun[] | null }): VNode {
 				>
 					<span className={`status-dot ${run.status === "ok" ? "connected" : ""}`} />
 					<span className={`cron-badge ${run.status}`}>{run.status}</span>
-					<span className="text-xs text-[var(--muted)] font-mono">{run.durationMs}ms</span>
+					<span className="text-xs text-[var(--muted)] font-mono">
+						{t("crons:jobs.durationMs", { ms: run.durationMs })}
+					</span>
 					<TokenBadge run={run} />
 					{run.error && <span className="text-xs text-[var(--error)] truncate">{run.error}</span>}
 					<span className="flex-1" />
@@ -234,17 +237,17 @@ function HeartbeatJobStatus({ job }: { job: CronJob | null }): VNode | null {
 		<div className="info-bar" style={{ marginTop: "16px", marginBottom: "16px" }}>
 			<span className="info-field">
 				<span className={`status-dot ${statusDotClass}`} />
-				<span className="info-label">{job.enabled ? "Enabled" : "Disabled"}</span>
+				<span className="info-label">{job.enabled ? t("crons:jobs.headerEnabled") : t("common:status.disabled")}</span>
 			</span>
 			{job.state?.lastStatus && (
 				<span className="info-field">
-					<span className="info-label">Last:</span>
+					<span className="info-label">{t("crons:heartbeat.lastLabel")}</span>
 					<span className={`cron-badge ${job.state.lastStatus}`}>{job.state.lastStatus}</span>
 				</span>
 			)}
 			{job.state?.nextRunAtMs && (
 				<span className="info-field">
-					<span className="info-label">Next:</span>
+					<span className="info-label">{t("crons:heartbeat.nextLabel")}</span>
 					<span className="info-value">
 						<time data-epoch-ms={job.state.nextRunAtMs}>{new Date(job.state.nextRunAtMs).toLocaleString()}</time>
 					</span>
@@ -355,12 +358,12 @@ function HeartbeatSection(): VNode {
 		<div className="heartbeat-form" style={{ maxWidth: "600px" }}>
 			<div className="flex items-center justify-between mb-2">
 				<div className="flex items-center gap-3">
-					<h2 className="text-lg font-medium text-[var(--text-strong)]">Heartbeat</h2>
+					<h2 className="text-lg font-medium text-[var(--text-strong)]">{t("crons:sidebar.heartbeat")}</h2>
 					<label className="cron-toggle">
 						<input data-hb="enabled" type="checkbox" checked={cfg.enabled !== false} onChange={onToggleEnabled} />
 						<span className="cron-slider" />
 					</label>
-					<span className="text-xs text-[var(--muted)]">Enable</span>
+					<span className="text-xs text-[var(--muted)]">{t("crons:heartbeat.enable")}</span>
 				</div>
 				<button
 					className="provider-btn provider-btn-secondary"
@@ -368,29 +371,27 @@ function HeartbeatSection(): VNode {
 					disabled={runNowDisabled}
 					title={runBlockedReason || undefined}
 				>
-					{running ? "Running\u2026" : "Run Now"}
+					{running ? t("crons:heartbeat.running") : t("crons:heartbeat.runNow")}
 				</button>
 			</div>
-			<p className="text-sm text-[var(--muted)] mb-4">
-				Periodic AI check-in that monitors your environment and reports status.
-			</p>
+			<p className="text-sm text-[var(--muted)] mb-4">{t("crons:heartbeat.description")}</p>
 			{runBlockedReason && (
 				<div className="alert-info-text max-w-form mb-4">
-					<span className="alert-label-info">Heartbeat inactive:</span> {runBlockedReason}
+					<span className="alert-label-info">{t("crons:heartbeat.inactiveLabel")}</span> {runBlockedReason}
 				</div>
 			)}
 			<HeartbeatJobStatus job={job} />
 
 			{/* Schedule */}
 			<div style={{ marginTop: "24px", borderTop: "1px solid var(--border)", paddingTop: "16px" }}>
-				<h3 className="text-sm font-medium text-[var(--text-strong)] mb-3">Schedule</h3>
+				<h3 className="text-sm font-medium text-[var(--text-strong)] mb-3">{t("crons:heartbeat.scheduleTitle")}</h3>
 				<div className="grid gap-4" style={{ gridTemplateColumns: "1fr 1fr" }}>
 					<div>
-						<label className="block text-xs text-[var(--muted)] mb-1">Interval</label>
+						<label className="block text-xs text-[var(--muted)] mb-1">{t("crons:heartbeat.intervalLabel")}</label>
 						<input data-hb="every" className="provider-key-input" placeholder="30m" value={cfg.every || "30m"} />
 					</div>
 					<div>
-						<label className="block text-xs text-[var(--muted)] mb-1">Model</label>
+						<label className="block text-xs text-[var(--muted)] mb-1">{t("crons:heartbeat.modelLabel")}</label>
 						<ModelSelect
 							models={modelsSig.value}
 							value={heartbeatModel.value}
@@ -405,25 +406,26 @@ function HeartbeatSection(): VNode {
 
 			{/* Prompt */}
 			<div style={{ marginTop: "24px", borderTop: "1px solid var(--border)", paddingTop: "16px" }}>
-				<h3 className="text-sm font-medium text-[var(--text-strong)] mb-3">Prompt</h3>
-				<label className="block text-xs text-[var(--muted)] mb-1">Custom Prompt (optional)</label>
+				<h3 className="text-sm font-medium text-[var(--text-strong)] mb-3">{t("crons:heartbeat.promptTitle")}</h3>
+				<label className="block text-xs text-[var(--muted)] mb-1">{t("crons:heartbeat.customPromptLabel")}</label>
 				<textarea
 					data-hb="prompt"
 					className="provider-key-input textarea-sm"
-					placeholder="Leave blank to use default heartbeat prompt"
+					placeholder={t("crons:heartbeat.customPromptPlaceholder")}
 				>
 					{cfg.prompt || ""}
 				</textarea>
 				<p className="text-xs text-[var(--muted)] mt-2">
-					Leave this empty to use <code>HEARTBEAT.md</code> in your workspace root. If that file exists but is
-					empty/comments-only, heartbeat LLM runs are skipped to save tokens.
+					<RichText text={t("crons:heartbeat.customPromptHintRich")} />
 				</p>
 				<p className="text-xs text-[var(--muted)] mt-1">
-					Effective prompt source: <span className="text-[var(--text)]">{promptSourceText}</span>
+					{t("crons:heartbeat.promptSourceLabel")} <span className="text-[var(--text)]">{promptSourceText}</span>
 				</p>
 				<div className="grid gap-4 mt-3" style={{ gridTemplateColumns: "1fr" }}>
 					<div>
-						<label className="block text-xs text-[var(--muted)] mb-1">Max Response Characters</label>
+						<label className="block text-xs text-[var(--muted)] mb-1">
+							{t("crons:heartbeat.maxResponseCharsLabel")}
+						</label>
 						<input
 							data-hb="ackMax"
 							className="provider-key-input"
@@ -437,38 +439,35 @@ function HeartbeatSection(): VNode {
 
 			{/* Delivery */}
 			<div style={{ marginTop: "24px", borderTop: "1px solid var(--border)", paddingTop: "16px" }}>
-				<h3 className="text-sm font-medium text-[var(--text-strong)] mb-3">Delivery</h3>
-				<p className="text-xs text-[var(--muted)] mb-3">Send heartbeat replies to a channel/chat destination.</p>
+				<h3 className="text-sm font-medium text-[var(--text-strong)] mb-3">{t("crons:jobs.delivery")}</h3>
+				<p className="text-xs text-[var(--muted)] mb-3">{t("crons:heartbeat.deliveryHint")}</p>
 				<div className="flex items-center gap-3 mb-3">
 					<label className="cron-toggle">
 						<input data-hb="deliver" type="checkbox" checked={cfg.deliver === true} />
 						<span className="cron-slider" />
 					</label>
-					<span className="text-sm text-[var(--text)]">Deliver to channel</span>
+					<span className="text-sm text-[var(--text)]">{t("crons:heartbeat.deliverToChannel")}</span>
 				</div>
 				<div className="grid gap-4" style={{ gridTemplateColumns: "1fr 1fr" }}>
 					<div>
-						<label className="block text-xs text-[var(--muted)] mb-1">Channel Account</label>
+						<label className="block text-xs text-[var(--muted)] mb-1">{t("crons:jobs.channelAccount")}</label>
 						<input data-hb="channel" className="provider-key-input" placeholder="my-bot" value={cfg.channel || ""} />
 					</div>
 					<div>
-						<label className="block text-xs text-[var(--muted)] mb-1">Chat ID</label>
+						<label className="block text-xs text-[var(--muted)] mb-1">{t("crons:jobs.chatId")}</label>
 						<input data-hb="to" className="provider-key-input" placeholder="123456789" value={cfg.to || ""} />
 					</div>
 				</div>
-				<p className="text-xs text-[var(--muted)] mt-2">
-					Required when delivery is enabled. Account is your configured channel account id, chat ID is the destination
-					recipient/group id.
-				</p>
+				<p className="text-xs text-[var(--muted)] mt-2">{t("crons:heartbeat.deliveryRequired")}</p>
 			</div>
 
 			{/* Active Hours */}
 			<div style={{ marginTop: "24px", borderTop: "1px solid var(--border)", paddingTop: "16px" }}>
-				<h3 className="text-sm font-medium text-[var(--text-strong)] mb-3">Active Hours</h3>
-				<p className="text-xs text-[var(--muted)] mb-3">Only run heartbeat during these hours.</p>
+				<h3 className="text-sm font-medium text-[var(--text-strong)] mb-3">{t("crons:heartbeat.activeHoursTitle")}</h3>
+				<p className="text-xs text-[var(--muted)] mb-3">{t("crons:heartbeat.activeHoursDescription")}</p>
 				<div className="grid gap-4" style={{ gridTemplateColumns: "1fr 1fr" }}>
 					<div>
-						<label className="block text-xs text-[var(--muted)] mb-1">Start</label>
+						<label className="block text-xs text-[var(--muted)] mb-1">{t("crons:heartbeat.startLabel")}</label>
 						<input
 							data-hb="ahStart"
 							type="time"
@@ -477,7 +476,7 @@ function HeartbeatSection(): VNode {
 						/>
 					</div>
 					<div>
-						<label className="block text-xs text-[var(--muted)] mb-1">End</label>
+						<label className="block text-xs text-[var(--muted)] mb-1">{t("crons:heartbeat.endLabel")}</label>
 						<input
 							data-hb="ahEnd"
 							type="time"
@@ -487,10 +486,10 @@ function HeartbeatSection(): VNode {
 					</div>
 				</div>
 				<div className="mt-3">
-					<label className="block text-xs text-[var(--muted)] mb-1">Timezone</label>
+					<label className="block text-xs text-[var(--muted)] mb-1">{t("crons:heartbeat.timezoneLabel")}</label>
 					<select data-hb="ahTz" className="provider-key-input">
 						<option value="local" selected={!cfg.active_hours?.timezone || cfg.active_hours?.timezone === "local"}>
-							Local ({systemTimezone})
+							{t("crons:heartbeat.timezoneLocal", { tz: systemTimezone })}
 						</option>
 						<option value="UTC" selected={cfg.active_hours?.timezone === "UTC"}>
 							UTC
@@ -534,24 +533,24 @@ function HeartbeatSection(): VNode {
 
 			{/* Sandbox */}
 			<div style={{ marginTop: "24px", borderTop: "1px solid var(--border)", paddingTop: "16px" }}>
-				<h3 className="text-sm font-medium text-[var(--text-strong)] mb-3">Sandbox</h3>
-				<p className="text-xs text-[var(--muted)] mb-3">Run heartbeat commands in an isolated container.</p>
+				<h3 className="text-sm font-medium text-[var(--text-strong)] mb-3">{t("crons:heartbeat.sandboxTitle")}</h3>
+				<p className="text-xs text-[var(--muted)] mb-3">{t("crons:heartbeat.sandboxDescription")}</p>
 				<div className="flex items-center gap-3 mb-3">
 					<label className="cron-toggle">
 						<input data-hb="sandboxEnabled" type="checkbox" checked={cfg.sandbox_enabled !== false} />
 						<span className="cron-slider" />
 					</label>
-					<span className="text-sm text-[var(--text)]">Enable sandbox</span>
+					<span className="text-sm text-[var(--text)]">{t("crons:heartbeat.enableSandbox")}</span>
 				</div>
 				<div>
-					<label className="block text-xs text-[var(--muted)] mb-1">Sandbox Image</label>
+					<label className="block text-xs text-[var(--muted)] mb-1">{t("crons:heartbeat.sandboxImageLabel")}</label>
 					<ComboSelect
 						options={sandboxImages.value.map((img) => ({ value: img.tag, label: img.tag }))}
 						value={heartbeatSandboxImage.value}
 						onChange={(v: string) => {
 							heartbeatSandboxImage.value = v;
 						}}
-						placeholder="Default image"
+						placeholder={t("crons:heartbeat.sandboxImagePlaceholder")}
 						searchPlaceholder="Search images\u2026"
 					/>
 				</div>
@@ -559,14 +558,14 @@ function HeartbeatSection(): VNode {
 
 			{/* Recent Runs */}
 			<div style={{ marginTop: "24px", borderTop: "1px solid var(--border)", paddingTop: "16px" }}>
-				<h3 className="text-sm font-medium text-[var(--text-strong)] mb-3">Recent Runs</h3>
+				<h3 className="text-sm font-medium text-[var(--text-strong)] mb-3">{t("crons:heartbeat.recentRunsTitle")}</h3>
 				<HeartbeatRunsList runs={heartbeatRuns.value} />
 			</div>
 
 			{/* Save */}
 			<div style={{ marginTop: "24px", borderTop: "1px solid var(--border)", paddingTop: "16px" }}>
 				<button className="provider-btn" onClick={onSave} disabled={saving}>
-					{saving ? "Saving\u2026" : "Save"}
+					{saving ? t("common:actions.saving") : t("common:actions.save")}
 				</button>
 			</div>
 		</div>
@@ -577,7 +576,7 @@ function HeartbeatSection(): VNode {
 
 function StatusBar(): VNode {
 	const s = cronStatus.value;
-	if (!s) return <div className="cron-status-bar">Loading&hellip;</div>;
+	if (!s) return <div className="cron-status-bar">{t("common:status.loading")}</div>;
 	const parts = [
 		s.running ? "Running" : "Stopped",
 		`${s.jobCount} job${s.jobCount === 1 ? "" : "s"}`,
@@ -653,16 +652,16 @@ function CronJobRow({ job }: { job: CronJob }): VNode {
 						showModal.value = true;
 					}}
 				>
-					Edit
+					{t("crons:jobs.edit")}
 				</button>
 				<button className="cron-action-btn" onClick={onRun}>
-					Run
+					{t("crons:jobs.run")}
 				</button>
 				<button className="cron-action-btn" onClick={onHistory}>
-					History
+					{t("crons:jobs.history")}
 				</button>
 				<button className="cron-action-btn cron-action-danger" onClick={onDelete}>
-					Delete
+					{t("common:actions.delete")}
 				</button>
 			</td>
 			<td>
@@ -677,20 +676,20 @@ function CronJobRow({ job }: { job: CronJob }): VNode {
 
 function CronJobTable(): VNode {
 	const jobs = cronJobs.value.filter((j) => !j.system);
-	if (jobs.length === 0) return <div className="text-sm text-[var(--muted)]">No cron jobs configured.</div>;
+	if (jobs.length === 0) return <div className="text-sm text-[var(--muted)]">{t("crons:jobs.noCronJobs")}</div>;
 	return (
 		<table className="cron-table">
 			<thead>
 				<tr>
-					<th>Name</th>
-					<th>Schedule</th>
-					<th>Model</th>
-					<th>Delivery</th>
-					<th>Execution</th>
-					<th>Next Run</th>
-					<th>Last Status</th>
-					<th>Actions</th>
-					<th>Enabled</th>
+					<th>{t("crons:jobs.headerName")}</th>
+					<th>{t("crons:heartbeat.scheduleTitle")}</th>
+					<th>{t("crons:heartbeat.modelLabel")}</th>
+					<th>{t("crons:jobs.delivery")}</th>
+					<th>{t("crons:jobs.execution")}</th>
+					<th>{t("crons:jobs.headerNextRun")}</th>
+					<th>{t("crons:jobs.headerLastStatus")}</th>
+					<th>{t("crons:jobs.headerActions")}</th>
+					<th>{t("crons:jobs.headerEnabled")}</th>
 				</tr>
 			</thead>
 			<tbody>
@@ -708,25 +707,29 @@ function RunHistoryPanel(): VNode | null {
 	return (
 		<div className="mb-md">
 			<div className="flex items-center justify-between mb-md">
-				<span className="text-sm font-medium text-[var(--text-strong)]">Run History: {h.jobName}</span>
+				<span className="text-sm font-medium text-[var(--text-strong)]">
+					{t("crons:jobs.runHistoryTitle", { name: h.jobName })}
+				</span>
 				<button
 					className="text-xs text-[var(--muted)] cursor-pointer bg-transparent border-none hover:text-[var(--text)]"
 					onClick={() => {
 						runsHistory.value = null;
 					}}
 				>
-					&times; Close
+					{t("crons:jobs.close")}
 				</button>
 			</div>
-			{h.runs === null && <div className="text-sm text-[var(--muted)]">Loading&hellip;</div>}
-			{h.runs !== null && h.runs.length === 0 && <div className="text-xs text-[var(--muted)]">No runs yet.</div>}
+			{h.runs === null && <div className="text-sm text-[var(--muted)]">{t("common:status.loading")}</div>}
+			{h.runs !== null && h.runs.length === 0 && (
+				<div className="text-xs text-[var(--muted)]">{t("crons:heartbeat.noRunsYet")}</div>
+			)}
 			{h.runs?.map((run) => (
 				<div className="cron-run-item" key={run.startedAtMs}>
 					<span className="text-xs text-[var(--muted)]">
 						<time data-epoch-ms={run.startedAtMs}>{new Date(run.startedAtMs).toISOString()}</time>
 					</span>
 					<span className={`cron-badge ${run.status}`}>{run.status}</span>
-					<span className="text-xs text-[var(--muted)]">{run.durationMs}ms</span>
+					<span className="text-xs text-[var(--muted)]">{t("crons:jobs.durationMs", { ms: run.durationMs })}</span>
 					<TokenBadge run={run} />
 					{run.error && <span className="text-xs text-[var(--error)]">{run.error}</span>}
 				</div>
@@ -902,7 +905,7 @@ function CronModal(): VNode {
 					data-field="every"
 					className={`provider-key-input ${errorField.value === "every" ? "field-error" : ""}`}
 					type="number"
-					placeholder="Interval in seconds"
+					placeholder={t("crons:modal.everyPlaceholder")}
 					min="1"
 					value={schedEverySecs.value}
 					onInput={(e) => {
@@ -924,7 +927,7 @@ function CronModal(): VNode {
 				<input
 					data-field="tz"
 					className="provider-key-input"
-					placeholder="Timezone (optional, e.g. Europe/Paris)"
+					placeholder={t("crons:modal.timezonePlaceholder")}
 					value={schedCronTz.value}
 					onInput={(e) => {
 						schedCronTz.value = (e.target as HTMLInputElement).value;
@@ -942,20 +945,20 @@ function CronModal(): VNode {
 				showModal.value = false;
 				editingJob.value = null;
 			}}
-			title={isEdit ? "Edit Job" : "Add Job"}
+			title={isEdit ? t("crons:modal.editJobTitle") : t("crons:modal.addJobTitle")}
 		>
 			<div className="provider-key-form">
-				<label className="text-xs text-[var(--muted)]">Name</label>
+				<label className="text-xs text-[var(--muted)]">{t("crons:jobs.headerName")}</label>
 				<input
 					data-field="name"
 					className={`provider-key-input ${errorField.value === "name" ? "field-error" : ""}`}
-					placeholder="Job name"
+					placeholder={t("crons:modal.namePlaceholder")}
 					value={jobName.value}
 					onInput={(e) => {
 						jobName.value = (e.target as HTMLInputElement).value;
 					}}
 				/>
-				<label className="text-xs text-[var(--muted)]">Schedule Type</label>
+				<label className="text-xs text-[var(--muted)]">{t("crons:modal.scheduleTypeLabel")}</label>
 				<select
 					data-field="schedKind"
 					className="provider-key-input"
@@ -964,12 +967,12 @@ function CronModal(): VNode {
 						schedKind.value = (e.target as HTMLSelectElement).value;
 					}}
 				>
-					<option value="at">Run Once</option>
-					<option value="every">Every (interval)</option>
-					<option value="cron">Cron (expression)</option>
+					<option value="at">{t("crons:jobs.runOnce")}</option>
+					<option value="every">{t("crons:modal.scheduleEveryOption")}</option>
+					<option value="cron">{t("crons:modal.scheduleCronOption")}</option>
 				</select>
 				{schedParams()}
-				<label className="text-xs text-[var(--muted)]">Payload Type</label>
+				<label className="text-xs text-[var(--muted)]">{t("crons:modal.payloadTypeLabel")}</label>
 				<select
 					data-field="payloadKind"
 					className="provider-key-input"
@@ -979,27 +982,25 @@ function CronModal(): VNode {
 						sessionTarget.value = (e.target as HTMLSelectElement).value === "systemEvent" ? "main" : "isolated";
 					}}
 				>
-					<option value="systemEvent">System Event</option>
-					<option value="agentTurn">Agent Turn</option>
+					<option value="systemEvent">{t("crons:modal.systemEventOption")}</option>
+					<option value="agentTurn">{t("crons:modal.agentTurnOption")}</option>
 				</select>
 				<p className="text-xs text-[var(--muted)] mt-1">
-					{payloadKind.value === "agentTurn"
-						? "Starts an isolated agent turn with this prompt. Enable channel delivery below to send the result to a chat."
-						: "Adds this text to the main session as a system event when the job runs."}
+					{payloadKind.value === "agentTurn" ? t("crons:jobs.agentTurnHint") : t("crons:jobs.systemEventHint")}
 				</p>
-				<label className="text-xs text-[var(--muted)]">Message</label>
+				<label className="text-xs text-[var(--muted)]">{t("crons:modal.messageLabel")}</label>
 				<textarea
 					data-field="message"
 					className={`provider-key-input textarea-sm ${errorField.value === "message" ? "field-error" : ""}`}
 					placeholder={
-						payloadKind.value === "agentTurn" ? "Prompt sent to the agent" : "Message sent to the main session"
+						payloadKind.value === "agentTurn" ? t("crons:jobs.promptPlaceholder") : t("crons:jobs.messagePlaceholder")
 					}
 					value={messageText.value}
 					onInput={(e) => {
 						messageText.value = (e.target as HTMLTextAreaElement).value;
 					}}
 				/>
-				<label className="text-xs text-[var(--muted)]">Model (Agent Turn)</label>
+				<label className="text-xs text-[var(--muted)]">{t("crons:jobs.modelAgentTurn")}</label>
 				<ModelSelect
 					models={modelsSig.value}
 					value={jobModel.value}
@@ -1008,7 +1009,7 @@ function CronModal(): VNode {
 					}}
 					placeholder={defaultModelPlaceholder()}
 				/>
-				<p className="text-xs text-[var(--muted)] mt-1">Only used for Agent Turn jobs.</p>
+				<p className="text-xs text-[var(--muted)] mt-1">{t("crons:jobs.modelAgentTurnHint")}</p>
 
 				{payloadKind.value === "agentTurn" && (
 					<div style={{ marginTop: "12px", borderTop: "1px solid var(--border)", paddingTop: "12px" }}>
@@ -1020,24 +1021,24 @@ function CronModal(): VNode {
 									deliverToChannel.value = (e.target as HTMLInputElement).checked;
 								}}
 							/>{" "}
-							Deliver output to channel
+							{t("crons:jobs.deliverOutput")}
 						</label>
 						{deliverToChannel.value && (
 							<>
 								<div className="mt-3">
-									<label className="block text-xs text-[var(--muted)] mb-1">Channel Account</label>
+									<label className="block text-xs text-[var(--muted)] mb-1">{t("crons:jobs.channelAccount")}</label>
 									<ComboSelect
 										options={channelAccounts.value.map((c) => ({ value: c.account_id, label: c.name || c.account_id }))}
 										value={deliverChannel.value}
 										onChange={(v: string) => {
 											deliverChannel.value = v;
 										}}
-										placeholder="Select channel account"
+										placeholder={t("crons:jobs.selectAccount")}
 										searchPlaceholder="Search channels\u2026"
 									/>
 								</div>
 								<div className="mt-3">
-									<label className="block text-xs text-[var(--muted)] mb-1">Chat ID (recipient)</label>
+									<label className="block text-xs text-[var(--muted)] mb-1">{t("crons:jobs.chatIdRecipient")}</label>
 									<input
 										className="provider-key-input"
 										placeholder="Telegram chat_id"
@@ -1052,7 +1053,7 @@ function CronModal(): VNode {
 					</div>
 				)}
 
-				<label className="text-xs text-[var(--muted)]">Session Target</label>
+				<label className="text-xs text-[var(--muted)]">{t("crons:modal.sessionTargetLabel")}</label>
 				<select
 					data-field="target"
 					className="provider-key-input"
@@ -1062,10 +1063,10 @@ function CronModal(): VNode {
 						payloadKind.value = (e.target as HTMLSelectElement).value === "main" ? "systemEvent" : "agentTurn";
 					}}
 				>
-					<option value="isolated">Isolated</option>
-					<option value="main">Main</option>
+					<option value="isolated">{t("crons:modal.targetIsolated")}</option>
+					<option value="main">{t("crons:modal.targetMain")}</option>
 				</select>
-				<label className="text-xs text-[var(--muted)]">Execution Target</label>
+				<label className="text-xs text-[var(--muted)]">{t("crons:jobs.executionTarget")}</label>
 				<select
 					data-field="executionTarget"
 					className="provider-key-input"
@@ -1074,21 +1075,21 @@ function CronModal(): VNode {
 						executionTarget.value = (e.target as HTMLSelectElement).value;
 					}}
 				>
-					<option value="sandbox">Sandbox</option>
-					<option value="host">Host</option>
+					<option value="sandbox">{t("crons:heartbeat.sandboxTitle")}</option>
+					<option value="host">{t("crons:jobs.host")}</option>
 				</select>
 				<div>
-					<label className="text-xs text-[var(--muted)]">Sandbox Image</label>
+					<label className="text-xs text-[var(--muted)]">{t("crons:heartbeat.sandboxImageLabel")}</label>
 					<ComboSelect
 						options={sandboxImages.value.map((img) => ({ value: img.tag, label: img.tag }))}
 						value={jobSandboxImage.value}
 						onChange={(v: string) => {
 							jobSandboxImage.value = v;
 						}}
-						placeholder="Default image"
+						placeholder={t("crons:heartbeat.sandboxImagePlaceholder")}
 						searchPlaceholder="Search images\u2026"
 					/>
-					<p className="text-xs text-[var(--muted)] mt-1">Used only when execution target is Sandbox.</p>
+					<p className="text-xs text-[var(--muted)] mt-1">{t("crons:jobs.sandboxOnly")}</p>
 				</div>
 				<label className="text-xs text-[var(--muted)] flex items-center gap-2">
 					<input
@@ -1099,7 +1100,7 @@ function CronModal(): VNode {
 							deleteAfterRun.value = (e.target as HTMLInputElement).checked;
 						}}
 					/>{" "}
-					Delete after run
+					{t("crons:modal.deleteAfterRun")}
 				</label>
 				<label className="text-xs text-[var(--muted)] flex items-center gap-2">
 					<input
@@ -1110,7 +1111,7 @@ function CronModal(): VNode {
 							jobEnabled.value = (e.target as HTMLInputElement).checked;
 						}}
 					/>{" "}
-					Enabled
+					{t("crons:jobs.headerEnabled")}
 				</label>
 				<div className="btn-row-mt">
 					<button
@@ -1120,10 +1121,10 @@ function CronModal(): VNode {
 							editingJob.value = null;
 						}}
 					>
-						Cancel
+						{t("common:actions.cancel")}
 					</button>
 					<button className="provider-btn" onClick={onSave} disabled={saving.value}>
-						{saving.value ? "Saving\u2026" : isEdit ? "Update" : "Create"}
+						{saving.value ? "Saving\u2026" : isEdit ? t("common:actions.update") : t("crons:modal.create")}
 					</button>
 				</div>
 			</div>
@@ -1164,7 +1165,7 @@ function CronJobsPanel(): VNode {
 						showModal.value = true;
 					}}
 				>
-					+ Add Job
+					{t("crons:jobs.addJob")}
 				</button>
 			</div>
 			<StatusBar />

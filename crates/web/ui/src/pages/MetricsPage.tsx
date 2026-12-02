@@ -767,7 +767,7 @@ interface InsightsData {
 }
 
 const INSIGHTS_RANGES = [
-	{ label: "7 days", days: 7 },
+	{ label: t("metrics:timeRange.sevenDays"), days: 7 },
 	{ label: "30 days", days: 30 },
 	{ label: "90 days", days: 90 },
 ];
@@ -835,13 +835,13 @@ function InsightsTab(): VNode {
 
 			{/* Summary cards */}
 			<div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-				<InsightCard label="LLM Completions" value={formatNumber(data.completions)} />
+				<InsightCard label={t("metrics:series.llmCompletions")} value={formatNumber(data.completions)} />
 				<InsightCard label="Total Tokens" value={formatNumber(data.total_tokens)} />
-				<InsightCard label="Input Tokens" value={formatNumber(data.input_tokens)} />
-				<InsightCard label="Output Tokens" value={formatNumber(data.output_tokens)} />
+				<InsightCard label={t("metrics:cards.inputTokens")} value={formatNumber(data.input_tokens)} />
+				<InsightCard label={t("metrics:cards.outputTokens")} value={formatNumber(data.output_tokens)} />
 				<InsightCard label="Completions/hour" value={completionsPerHour} />
 				<InsightCard label="LLM Errors" value={formatNumber(data.errors)} alert={data.errors > 0} />
-				<InsightCard label="Tool Executions" value={formatNumber(data.tool_executions)} />
+				<InsightCard label={t("metrics:cards.toolExecutions")} value={formatNumber(data.tool_executions)} />
 				<InsightCard label="Tool Errors" value={formatNumber(data.tool_errors)} alert={data.tool_errors > 0} />
 			</div>
 
@@ -853,10 +853,10 @@ function InsightsTab(): VNode {
 						<table className="w-full text-sm">
 							<thead>
 								<tr className="bg-[var(--bg-secondary)] text-[var(--muted)]">
-									<th className="text-left px-4 py-2 font-medium">Provider</th>
-									<th className="text-right px-4 py-2 font-medium">Completions</th>
-									<th className="text-right px-4 py-2 font-medium">Input Tokens</th>
-									<th className="text-right px-4 py-2 font-medium">Output Tokens</th>
+									<th className="text-left px-4 py-2 font-medium">{t("metrics:table.provider")}</th>
+									<th className="text-right px-4 py-2 font-medium">{t("metrics:cards.completions")}</th>
+									<th className="text-right px-4 py-2 font-medium">{t("metrics:cards.inputTokens")}</th>
+									<th className="text-right px-4 py-2 font-medium">{t("metrics:cards.outputTokens")}</th>
 									<th className="text-right px-4 py-2 font-medium">Total</th>
 								</tr>
 							</thead>

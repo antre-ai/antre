@@ -5,8 +5,10 @@ import type { VNode } from "preact";
 import { render } from "preact";
 import { useEffect, useRef } from "preact/hooks";
 import { Loading } from "../components/forms";
+import { RichText } from "../components/RichText";
 import { onEvent } from "../events";
 import { sendRpc } from "../helpers";
+import { t } from "../i18n";
 import { updateNavCount } from "../nav-counts";
 import { copyToClipboard } from "../ui";
 
@@ -96,12 +98,12 @@ function Toasts(): VNode | null {
 
 function StatusBadge({ hook }: { hook: Hook }): VNode {
 	if (!hook.eligible) {
-		return <span className="tier-badge">Ineligible</span>;
+		return <span className="tier-badge">{t("hooks:statusIneligible")}</span>;
 	}
 	if (!hook.enabled) {
-		return <span className="tier-badge">Disabled</span>;
+		return <span className="tier-badge">{t("common:status.disabled")}</span>;
 	}
-	return <span className="recommended-badge">Active</span>;
+	return <span className="recommended-badge">{t("hooks:statusActive")}</span>;
 }
 
 function SourceBadge({ source }: { source: string }): VNode {
@@ -151,9 +153,9 @@ function HookCard({ hook }: { hook: Hook }): VNode {
 		const method = hook.enabled ? "hooks.disable" : "hooks.enable";
 		const res = await sendRpc(method, { name: hook.name });
 		if (res?.ok) {
-			showToast(`Hook "${hook.name}" ${hook.enabled ? "disabled" : "enabled"}`, "success");
+			showToast(t(hook.enabled ? "hooks:hookDisabled" : "hooks:hookEnabled", { name: hook.name }), "success");
 		} else {
-			showToast(`Failed: ${res?.error?.message || "unknown error"}`, "error");
+			showToast(t("hooks:failedAction", { error: res?.error?.message || t("hooks:unknownError") }), "error");
 		}
 	}
 
@@ -166,9 +168,9 @@ function HookCard({ hook }: { hook: Hook }): VNode {
 		saving.value = false;
 		if (res?.ok) {
 			dirty.value = false;
-			showToast(`Saved "${hook.name}"`, "success");
+			showToast(t("hooks:savedHook", { name: hook.name }), "success");
 		} else {
-			showToast(`Failed to save: ${res?.error?.message || "unknown error"}`, "error");
+			showToast(t("hooks:failedToSave", { error: res?.error?.message || t("hooks:unknownError") }), "error");
 		}
 	}
 
@@ -203,11 +205,13 @@ function HookCard({ hook }: { hook: Hook }): VNode {
 				<div className="flex items-center gap-2 text-xs text-[var(--muted)] shrink-0">
 					{hook.enabled && hook.call_count > 0 ? (
 						<>
-							<span title="Calls">{hook.call_count} calls</span>
+							<span title={t("hooks:callCountTitle")}>
+								{hook.call_count} {t("hooks:callCountTitle")}
+							</span>
 							{hook.failure_count > 0 ? (
-								<span className="text-[var(--danger)]">{hook.failure_count} failed</span>
+								<span className="text-[var(--danger)]">{t("hooks:failedCount", { count: hook.failure_count })}</span>
 							) : null}
-							{hook.avg_latency_ms > 0 ? <span>{hook.avg_latency_ms}ms avg</span> : null}
+							{hook.avg_latency_ms > 0 ? <span>{t("hooks:avgLatency", { value: hook.avg_latency_ms })}</span> : null}
 						</>
 					) : null}
 					<span className={`icon icon-chevron-down transition-transform ${expanded.value ? "rotate-180" : ""}`} />
@@ -217,7 +221,7 @@ function HookCard({ hook }: { hook: Hook }): VNode {
 			{expanded.value ? (
 				<div className="border-t border-[var(--border)] px-4 py-3 flex flex-col gap-3">
 					<div className="flex flex-wrap gap-2 text-xs">
-						<span className="text-[var(--muted)]">Events:</span>
+						<span className="text-[var(--muted)]">{t("hooks:eventsLabel")}</span>
 						{hook.events.map((ev) => (
 							<span key={ev} className="tier-badge">
 								{ev}
@@ -226,20 +230,20 @@ function HookCard({ hook }: { hook: Hook }): VNode {
 					</div>
 					{hook.command ? (
 						<div className="flex items-center gap-2 text-xs">
-							<span className="text-[var(--muted)]">Command:</span>
+							<span className="text-[var(--muted)]">{t("hooks:commandLabel")}</span>
 							<code className="font-mono text-[var(--text)]">{hook.command}</code>
 						</div>
 					) : null}
 					<div className="flex items-center gap-2 text-xs text-[var(--muted)]">
-						<span>Priority: {hook.priority}</span>
-						<span>Timeout: {hook.timeout}s</span>
+						<span>{t("hooks:priorityLabel", { value: hook.priority })}</span>
+						<span>{t("hooks:timeoutLabel", { value: hook.timeout })}</span>
 						<span
 							className="truncate cursor-pointer hover:text-[var(--text)] transition-colors"
-							title="Click to copy path"
+							title={t("hooks:clickToCopyPath")}
 							onClick={(e) => {
 								e.stopPropagation();
 								copyToClipboard(hook.source_path, "", "").then((ok) =>
-									showToast(ok ? "Path copied" : "Could not copy path", ok ? "success" : "error"),
+									showToast(ok ? t("hooks:pathCopied") : t("hooks:copyPathFailed"), ok ? "success" : "error"),
 								);
 							}}
 						>
@@ -266,7 +270,7 @@ function HookCard({ hook }: { hook: Hook }): VNode {
 										tab.value = "preview";
 									}}
 								>
-									Preview
+									{t("hooks:tabPreview")}
 								</button>
 								<button
 									className={
@@ -279,7 +283,7 @@ function HookCard({ hook }: { hook: Hook }): VNode {
 										tab.value = "source";
 									}}
 								>
-									Source
+									{t("hooks:tabSource")}
 								</button>
 							</div>
 						)}
@@ -296,7 +300,7 @@ function HookCard({ hook }: { hook: Hook }): VNode {
 										rel="noopener noreferrer"
 										className="text-[var(--accent)] hover:underline"
 									>
-										View source on GitHub {"\u2197"}
+										{t("hooks:viewSourceOnGitHub")}
 									</a>
 								</p>
 							</div>
@@ -320,12 +324,12 @@ function HookCard({ hook }: { hook: Hook }): VNode {
 								className={`provider-btn provider-btn-sm ${hook.enabled ? "provider-btn-secondary" : ""}`}
 								onClick={handleEnableDisable}
 							>
-								{hook.enabled ? "Disable" : "Enable"}
+								{hook.enabled ? t("common:actions.disable") : t("common:actions.enable")}
 							</button>
 						)}
 						{dirty.value ? (
 							<button className="provider-btn provider-btn-sm" onClick={handleSave} disabled={saving.value}>
-								{saving.value ? "Saving\u2026" : "Save"}
+								{saving.value ? t("common:actions.saving") : t("common:actions.save")}
 							</button>
 						) : null}
 					</div>
@@ -354,9 +358,9 @@ function HooksPageComponent(): VNode {
 		loading.value = true;
 		const res = await sendRpc("hooks.reload", {});
 		if (res?.ok) {
-			showToast("Hooks reloaded", "success");
+			showToast(t("hooks:hooksReloaded"), "success");
 		} else {
-			showToast(`Reload failed: ${res?.error?.message || "unknown error"}`, "error");
+			showToast(t("hooks:reloadFailed", { error: res?.error?.message || t("hooks:unknownError") }), "error");
 		}
 		loading.value = false;
 	}
@@ -365,41 +369,37 @@ function HooksPageComponent(): VNode {
 		<>
 			<div className="flex-1 flex flex-col min-w-0 p-4 gap-4 overflow-y-auto">
 				<div className="flex items-center gap-3">
-					<h2 className="text-lg font-medium text-[var(--text-strong)]">Hooks</h2>
+					<h2 className="text-lg font-medium text-[var(--text-strong)]">{t("hooks:title")}</h2>
 					<button
 						className="provider-btn provider-btn-secondary provider-btn-sm"
 						onClick={handleReload}
 						disabled={loading.value}
 					>
-						{loading.value ? "Reloading\u2026" : "Reload"}
+						{loading.value ? t("hooks:reloading") : t("common:actions.reload")}
 					</button>
 				</div>
 
 				<div className="max-w-[600px] bg-[var(--surface2)] border border-[var(--border)] rounded-[var(--radius)] px-5 py-4 leading-relaxed">
 					<p className="text-sm text-[var(--text)] mb-2.5">
-						<strong className="text-[var(--text-strong)]">Hooks</strong> run shell commands in response to lifecycle
-						events (tool calls, messages, sessions, etc.). They live in{" "}
-						<code className="font-mono text-xs">.antre/hooks/</code> directories.
+						<strong className="text-[var(--text-strong)]">{t("hooks:title")}</strong> {t("hooks:introDescriptionBody")}{" "}
+						<code className="font-mono text-xs">.antre/hooks/</code> {t("hooks:introDescriptionSuffix")}
 					</p>
 					<div className="flex items-center gap-2 my-3 px-3.5 py-2.5 bg-[var(--surface)] rounded-[var(--radius-sm)] font-mono text-xs text-[var(--text-strong)]">
-						<span className="opacity-50">Event</span>
+						<span className="opacity-50">{t("hooks:flowEvent")}</span>
 						<span className="text-[var(--accent)]">{"\u2192"}</span>
-						<span>Hook Script</span>
+						<span>{t("hooks:flowHookScript")}</span>
 						<span className="text-[var(--accent)]">{"\u2192"}</span>
-						<span>Continue / Modify / Block</span>
+						<span>{t("hooks:flowResult")}</span>
 					</div>
 					<p className="text-xs text-[var(--muted)]">
-						Each hook is a directory containing a <code className="font-mono">HOOK.md</code> file with TOML frontmatter
-						(events, command, requirements) and optional documentation. Edit the content below and click{" "}
-						<strong>Save</strong> to update.
+						{t("hooks:introHookMdPrefix")} <code className="font-mono">HOOK.md</code> {t("hooks:introHookMdMiddle")}{" "}
+						<strong>{t("common:actions.save")}</strong> {t("hooks:introHookMdSuffix")}
 					</p>
 				</div>
 
 				{hooks.value.length === 0 && !loading.value ? (
 					<div className="max-w-[600px] text-sm text-[var(--muted)] px-1">
-						No hooks discovered. Create a <code className="font-mono text-xs">HOOK.md</code> file in{" "}
-						<code className="font-mono text-xs">.antre/hooks/my-hook/</code> or{" "}
-						<code className="font-mono text-xs">~/.antre/hooks/my-hook/</code> to get started.
+						<RichText text={t("hooks:emptyState")} />
 					</div>
 				) : null}
 

@@ -16,6 +16,7 @@ import { TabBar } from "../components/forms/Tabs";
 import { onEvent } from "../events";
 import { get as getGon } from "../gon";
 import { sendRpc } from "../helpers";
+import { t } from "../i18n";
 import { updateNavCount } from "../nav-counts";
 import { connected } from "../signals";
 import * as S from "../state";
@@ -283,7 +284,8 @@ function ChannelStorageNotice({ compact = false }: ChannelStorageNoticeProps): V
 		<div
 			className={`rounded-md border border-[var(--border)] bg-[var(--surface2)] px-3 py-2 text-xs text-[var(--muted)] ${compact ? "" : "max-w-3xl"}`}
 		>
-			<span className="font-medium text-[var(--text-strong)]">Storage note.</span> {channelStorageNote()}
+			<span className="font-medium text-[var(--text-strong)]">{t("channels:form.storageNote")}</span>{" "}
+			{channelStorageNote()}
 		</div>
 	);
 }
@@ -310,7 +312,7 @@ function MatrixInfoRow({ label, value, copyLabel = null }: MatrixInfoRowProps): 
 					className="provider-btn provider-btn-sm provider-btn-secondary"
 					onClick={() => copyToClipboard(text, copyLabel || `${label} copied`)}
 				>
-					Copy
+					{t("common:actions.copy")}
 				</button>
 			)}
 		</div>
@@ -602,9 +604,9 @@ function ChannelCard({ channel: ch }: ChannelCardProps): VNode {
 						<div key={i} className="mt-1">
 							<div>With {prompt.other_user_id}</div>
 							<div className="text-emerald-200/90">
-								Send <span className="font-mono">verify yes</span>, <span className="font-mono">verify no</span>,{" "}
-								<span className="font-mono">verify show</span>, or <span className="font-mono">verify cancel</span> as a
-								normal message in that same Matrix chat.
+								{t("common:actions.send")} <span className="font-mono">verify yes</span>,{" "}
+								<span className="font-mono">verify no</span>, <span className="font-mono">verify show</span>, or{" "}
+								<span className="font-mono">verify cancel</span> as a normal message in that same Matrix chat.
 							</div>
 						</div>
 					))}
@@ -626,7 +628,7 @@ function ChannelCard({ channel: ch }: ChannelCardProps): VNode {
 					title={`Remove ${ch.account_id || "channel"}`}
 					onClick={onRemove}
 				>
-					Remove
+					{t("common:actions.remove")}
 				</button>
 			</div>
 		</div>
@@ -678,7 +680,7 @@ function ConnectButtons(): VNode {
 						if (connected.value) showAddSlack.value = true;
 					}}
 				>
-					<span className="icon icon-slack" /> Connect Slack
+					<span className="icon icon-slack" /> {t("channels:slack.connect")}
 				</button>
 			)}
 			{offered.has("matrix") && (
@@ -688,7 +690,7 @@ function ConnectButtons(): VNode {
 						if (connected.value) showAddMatrix.value = true;
 					}}
 				>
-					<span className="icon icon-matrix" /> Connect Matrix
+					<span className="icon icon-matrix" /> {t("channels:matrix.connect")}
 				</button>
 			)}
 			{offered.has("whatsapp") && (
@@ -708,7 +710,7 @@ function ConnectButtons(): VNode {
 						if (connected.value) showAddNostr.value = true;
 					}}
 				>
-					<span className="icon icon-nostr" /> Connect Nostr
+					<span className="icon icon-nostr" /> {t("channels:nostr.connect")}
 				</button>
 			)}
 			{offered.has("signal") && (
@@ -718,7 +720,7 @@ function ConnectButtons(): VNode {
 						if (connected.value) showAddSignal.value = true;
 					}}
 				>
-					<span className="icon icon-signal" /> Connect Signal
+					<span className="icon icon-signal" /> {t("channels:signal.connect")}
 				</button>
 			)}
 		</div>
@@ -758,20 +760,20 @@ function renderSenderRow(s: SenderEntry, onAction: (sender: SenderEntry, action:
 			style={{ background: "var(--warning-bg)", color: "var(--warning-text)" }}
 			onClick={() => copyToClipboard(s.otp_pending?.code ?? "", "OTP code copied")}
 		>
-			OTP: <code className="text-xs">{s.otp_pending.code}</code>
+			{t("channels:senders.otpPrefix")} <code className="text-xs">{s.otp_pending.code}</code>
 		</span>
 	) : (
 		<span className={`provider-item-badge ${s.allowed ? "configured" : "oauth"}`}>
-			{s.allowed ? "Allowed" : "Denied"}
+			{s.allowed ? t("channels:senders.allowed") : t("channels:senders.denied")}
 		</span>
 	);
 	const actionBtn = s.allowed ? (
 		<button className="provider-btn provider-btn-sm provider-btn-danger" onClick={() => onAction(s, "deny")}>
-			Deny
+			{t("channels:senders.deny")}
 		</button>
 	) : (
 		<button className="provider-btn provider-btn-sm" onClick={() => onAction(s, "approve")}>
-			Approve
+			{t("channels:senders.approve")}
 		</button>
 	);
 	return (
@@ -804,7 +806,7 @@ function SendersTab(): VNode {
 	}, [sendersAccount.value]);
 
 	if (channels.value.length === 0) {
-		return <div className="text-sm text-[var(--muted)]">No channels configured.</div>;
+		return <div className="text-sm text-[var(--muted)]">{t("channels:empty.noChannelsConfigured")}</div>;
 	}
 
 	// Approving asks for a role first: access and host privilege are separate
@@ -829,7 +831,7 @@ function SendersTab(): VNode {
 		<div>
 			<div style={{ marginBottom: "12px" }}>
 				<label className="text-xs text-[var(--muted)]" style={{ marginRight: "6px" }}>
-					Account:
+					{t("channels:senders.accountLabel")}
 				</label>
 				<select
 					style={{
@@ -853,18 +855,18 @@ function SendersTab(): VNode {
 				</select>
 			</div>
 			{senders.value.length === 0 && (
-				<div className="text-sm text-[var(--muted)] senders-empty">No messages received yet for this account.</div>
+				<div className="text-sm text-[var(--muted)] senders-empty">{t("channels:senders.noMessagesYet")}</div>
 			)}
 			{senders.value.length > 0 && (
 				<table className="senders-table">
 					<thead>
 						<tr>
-							<th className="senders-th">Sender</th>
-							<th className="senders-th">Username</th>
-							<th className="senders-th">Messages</th>
-							<th className="senders-th">Last Seen</th>
-							<th className="senders-th">Status</th>
-							<th className="senders-th">Action</th>
+							<th className="senders-th">{t("channels:senders.colSender")}</th>
+							<th className="senders-th">{t("channels:senders.colUsername")}</th>
+							<th className="senders-th">{t("channels:senders.colMessages")}</th>
+							<th className="senders-th">{t("channels:senders.colLastSeen")}</th>
+							<th className="senders-th">{t("channels:senders.colStatus")}</th>
+							<th className="senders-th">{t("channels:senders.colAction")}</th>
 						</tr>
 					</thead>
 					<tbody>{senders.value.map((s) => renderSenderRow(s, onAction))}</tbody>
@@ -934,14 +936,14 @@ function ChannelsPageComponent(): VNode {
 	}, [connected.value]);
 
 	const channelsTabs = computed(() => [
-		{ id: "channels", label: "Channels", badge: channels.value.length || undefined },
-		{ id: "senders", label: "Senders", badge: senders.value.length || undefined },
+		{ id: "channels", label: t("channels:title"), badge: channels.value.length || undefined },
+		{ id: "senders", label: t("channels:tabs.senders"), badge: senders.value.length || undefined },
 	]);
 
 	return (
 		<div className="flex-1 flex flex-col min-w-0 p-4 gap-4 overflow-y-auto">
 			<div className="flex items-center gap-3 flex-wrap">
-				<h2 className="text-lg font-medium text-[var(--text-strong)]">Channels</h2>
+				<h2 className="text-lg font-medium text-[var(--text-strong)]">{t("channels:title")}</h2>
 				{activeTab.value === "channels" && channels.value.length > 0 && <ConnectButtons />}
 			</div>
 			<TabBar

@@ -64,4 +64,7 @@ export default {
 	hooksReloaded: "Hooks rechargés",
 	reloadFailed: "Échec du rechargement : {{error}}",
 	unknownError: "erreur inconnue",
+	copyPathFailed: "Impossible de copier le chemin",
+	emptyState:
+		"Aucun hook trouvé. Créez un fichier <code>HOOK.md</code> dans <code>.antre/hooks/my-hook/</code> ou <code>~/.antre/hooks/my-hook/</code> pour commencer.",
 };
