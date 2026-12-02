@@ -1,4 +1,6 @@
-/dist/
+# tauri::generate_context! needs frontendDist to exist; bench/build.mjs fills it.
+/dist/*
+!/dist/.gitkeep
 /gen/schemas/
 /target/
 /binaries/
