@@ -740,16 +740,10 @@ pre.mermaid-source {
   min-width: 0;
 }
 
-.session-title-stack .session-working {
-  padding: 0 6px;
-}
-
-@media (min-width: 768px) {
-  .session-title-stack .session-working { display: none; }
-}
-
-@media (max-width: 767px) {
-  .chat-composer-actions .composer-working { display: none; }
+/* While the agent works, its timer sits under the last message, on the left. */
+.thread-working {
+  align-self: flex-start;
+  padding: 2px 0 0 2px;
 }
 
 .chat-command-prompt {

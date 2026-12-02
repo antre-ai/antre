@@ -8,6 +8,7 @@ import { effect } from "@preact/signals";
 import { Fragment, render } from "preact";
 import { useLayoutEffect } from "preact/hooks";
 import { isChatAtBottom, scrollChatToBottom, showNewContentIndicator } from "../../../chat-ui";
+import { WorkingStatus } from "../../../components/WorkingStatus";
 import * as S from "../../../state";
 import { sessionStore } from "../../../stores/session-store";
 import { DesignCard, type DesignCardRef, designCardAnchors } from "../canvas/ArtifactCard";
@@ -128,6 +129,7 @@ export function Transcript() {
 					</Fragment>
 				);
 			})}
+			<WorkingStatus withLabel className="thread-working" />
 			{nextStep && <NextStepBox key={`next-${nextStep.id}`} item={nextStep} sessionKey={sessionKey} current />}
 			<PinnedTaskChecklist />
 		</>

@@ -27,7 +27,6 @@ import { saveSessionAsMarkdown } from "../sessions/session-markdown";
 import { sessionStore } from "../stores/session-store";
 import { ComboSelect, confirmDialog, shareLinkDialog, shareVisibilityDialog, showToast } from "../ui";
 import { MenuButton, type MenuItem, type MenuSpec } from "./ContextMenu";
-import { WorkingStatus } from "./WorkingStatus";
 
 // ── Types ────────────────────────────────────────────────────
 
@@ -820,7 +819,6 @@ export function SessionHeader({
 											</span>
 											<span className="icon icon-sm icon-chevron-down shrink-0" aria-hidden="true" />
 										</MenuButton>
-										<WorkingStatus withLabel className="session-working" />
 									</div>
 								) : (
 									<>
