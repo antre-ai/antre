@@ -766,11 +766,13 @@ interface InsightsData {
 	span_hours: number;
 }
 
-const INSIGHTS_RANGES = [
-	{ label: t("metrics:timeRange.sevenDays"), days: 7 },
-	{ label: "30 days", days: 30 },
-	{ label: "90 days", days: 90 },
-];
+function insightsRanges(): { label: string; days: number }[] {
+	return [
+		{ label: t("metrics:timeRange.sevenDays"), days: 7 },
+		{ label: t("metrics:timeRange.thirtyDays"), days: 30 },
+		{ label: t("metrics:timeRange.ninetyDays"), days: 90 },
+	];
+}
 
 function InsightsTab(): VNode {
 	const [data, setData] = useState<InsightsData | null>(null);
@@ -795,14 +797,16 @@ function InsightsTab(): VNode {
 	}, [insightsDays]);
 
 	if (insightsLoading) {
-		return <div className="flex items-center justify-center h-32 text-[var(--muted)]">Loading insights...</div>;
+		return (
+			<div className="flex items-center justify-center h-32 text-[var(--muted)]">{t("metrics:insights.loading")}</div>
+		);
 	}
 
 	if (!data || data.data_points === 0) {
 		return (
 			<div className="text-center text-[var(--muted)] py-16">
-				<p className="text-lg mb-2">No usage data yet</p>
-				<p className="text-sm">Metrics are collected while the gateway is running.</p>
+				<p className="text-lg mb-2">{t("metrics:insights.empty")}</p>
+				<p className="text-sm">{t("metrics:insights.emptyHint")}</p>
 			</div>
 		);
 	}
@@ -817,7 +821,7 @@ function InsightsTab(): VNode {
 		<div className="space-y-8">
 			{/* Time range selector */}
 			<div className="flex gap-2">
-				{INSIGHTS_RANGES.map((r) => (
+				{insightsRanges().map((r) => (
 					<button
 						key={r.days}
 						type="button"
@@ -836,19 +840,29 @@ function InsightsTab(): VNode {
 			{/* Summary cards */}
 			<div className="grid grid-cols-2 md:grid-cols-4 gap-4">
 				<InsightCard label={t("metrics:series.llmCompletions")} value={formatNumber(data.completions)} />
-				<InsightCard label="Total Tokens" value={formatNumber(data.total_tokens)} />
+				<InsightCard label={t("metrics:insights.totalTokens")} value={formatNumber(data.total_tokens)} />
 				<InsightCard label={t("metrics:cards.inputTokens")} value={formatNumber(data.input_tokens)} />
 				<InsightCard label={t("metrics:cards.outputTokens")} value={formatNumber(data.output_tokens)} />
-				<InsightCard label="Completions/hour" value={completionsPerHour} />
-				<InsightCard label="LLM Errors" value={formatNumber(data.errors)} alert={data.errors > 0} />
+				<InsightCard label={t("metrics:insights.completionsPerHour")} value={completionsPerHour} />
+				<InsightCard
+					label={t("metrics:insights.llmErrors")}
+					value={formatNumber(data.errors)}
+					alert={data.errors > 0}
+				/>
 				<InsightCard label={t("metrics:cards.toolExecutions")} value={formatNumber(data.tool_executions)} />
-				<InsightCard label="Tool Errors" value={formatNumber(data.tool_errors)} alert={data.tool_errors > 0} />
+				<InsightCard
+					label={t("metrics:insights.toolErrors")}
+					value={formatNumber(data.tool_errors)}
+					alert={data.tool_errors > 0}
+				/>
 			</div>
 
 			{/* Provider breakdown */}
 			{providers.length > 0 && (
 				<div>
-					<h3 className="text-sm font-semibold text-[var(--muted)] uppercase tracking-wider mb-4">Usage by Provider</h3>
+					<h3 className="text-sm font-semibold text-[var(--muted)] uppercase tracking-wider mb-4">
+						{t("metrics:insights.byProvider")}
+					</h3>
 					<div className="border border-[var(--border)] rounded-lg overflow-hidden">
 						<table className="w-full text-sm">
 							<thead>
@@ -857,7 +871,7 @@ function InsightsTab(): VNode {
 									<th className="text-right px-4 py-2 font-medium">{t("metrics:cards.completions")}</th>
 									<th className="text-right px-4 py-2 font-medium">{t("metrics:cards.inputTokens")}</th>
 									<th className="text-right px-4 py-2 font-medium">{t("metrics:cards.outputTokens")}</th>
-									<th className="text-right px-4 py-2 font-medium">Total</th>
+									<th className="text-right px-4 py-2 font-medium">{t("metrics:insights.total")}</th>
 								</tr>
 							</thead>
 							<tbody>
@@ -880,7 +894,7 @@ function InsightsTab(): VNode {
 
 			{/* Footer */}
 			<p className="text-xs text-[var(--muted)]">
-				Based on {formatNumber(data.data_points)} data points over {data.span_hours.toFixed(1)} hours.
+				{t("metrics:insights.basedOn", { points: formatNumber(data.data_points), hours: data.span_hours.toFixed(1) })}
 			</p>
 		</div>
 	);
@@ -966,7 +980,7 @@ function MonitoringPage({ initialTab }: { initialTab: string }): VNode {
 						tabs={[
 							{ id: "overview", label: t("metrics:tabs.overview") },
 							{ id: "charts", label: t("metrics:tabs.charts") },
-							{ id: "insights", label: "Insights" },
+							{ id: "insights", label: t("metrics:insights.tab") },
 						]}
 						active={activeTab}
 						onChange={handleTabChange}

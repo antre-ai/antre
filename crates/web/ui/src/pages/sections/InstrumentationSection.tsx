@@ -10,7 +10,9 @@
 import type { VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { Badge, Loading, SectionHeading, StatusMessage, SubHeading } from "../../components/forms";
+import { RichText } from "../../components/RichText";
 import { sendRpc } from "../../helpers";
+import { t } from "../../i18n";
 import { connected } from "../../signals";
 import { rerender } from "./_shared";
 
@@ -81,10 +83,10 @@ interface TestResult {
 	error?: string;
 }
 
-const CONTENT_LABELS: Record<ContentMode, string> = {
-	full: "Full conversation",
-	metadata_only: "Metadata only",
-	none: "Nothing",
+const CONTENT_LABEL_KEYS: Record<ContentMode, string> = {
+	full: "settings:instrumentation.contentFull",
+	metadata_only: "settings:instrumentation.contentMetadata",
+	none: "settings:instrumentation.contentNone",
 };
 
 // ── Read-only field rows ────────────────────────────────────
@@ -127,7 +129,7 @@ interface DeliveryRowsProps {
 
 function DeliveryRows({ delivery }: DeliveryRowsProps): VNode {
 	if (delivery.length === 0) {
-		return <Row label="Delivery" value="no exporters running" />;
+		return <Row label={t("crons:jobs.delivery")} value={t("settings:instrumentation.noExporters")} />;
 	}
 
 	return (
@@ -165,16 +167,18 @@ function BackendCard({ title, purpose, enabled, running, skippedReason, children
 			<div className="flex items-center justify-between gap-2">
 				<span className="font-medium text-sm">{title}</span>
 				{running ? (
-					<Badge label="Running" variant="running" />
+					<Badge label={t("crons:jobs.statusRunning")} variant="running" />
 				) : enabled ? (
-					<Badge label="Not running" variant="error" />
+					<Badge label={t("settings:instrumentation.notRunning")} variant="error" />
 				) : (
-					<Badge label="Off" variant="muted" />
+					<Badge label={t("settings:memory.off")} variant="muted" />
 				)}
 			</div>
 			<p className="text-xs text-[var(--muted)]">{purpose}</p>
 			{skippedReason ? (
-				<p className="text-xs text-[var(--danger)]">Enabled in config but did not start: {skippedReason}</p>
+				<p className="text-xs text-[var(--danger)]">
+					{t("settings:instrumentation.didNotStart", { reason: skippedReason })}
+				</p>
 			) : null}
 			{children}
 		</div>
@@ -197,67 +201,81 @@ function Backends({ config, status, testing, onTestLangfuse }: BackendsProps): V
 
 	const captures =
 		[
-			config.langfuse.capture_input ? "input" : null,
-			config.langfuse.capture_output ? "output" : null,
-			config.langfuse.capture_tool_io ? "tool I/O" : null,
+			config.langfuse.capture_input ? t("settings:instrumentation.input") : null,
+			config.langfuse.capture_output ? t("settings:instrumentation.output") : null,
+			config.langfuse.capture_tool_io ? t("settings:instrumentation.toolIo") : null,
 		]
 			.filter(Boolean)
-			.join(", ") || "structure only";
+			.join(", ") || t("settings:instrumentation.structureOnly");
 
 	return (
 		<>
 			<BackendCard
 				title="Langfuse"
-				purpose="LLM observability: prompts, completions, sessions, inferred cost and reaction feedback."
+				purpose={t("settings:instrumentation.langfusePurpose")}
 				enabled={config.langfuse.enabled}
 				running={isRunning("langfuse")}
 				skippedReason={skippedFor("langfuse")}
 			>
-				<Row label="Host" value={config.langfuse.host || "not set"} />
-				<Row label="Public key" value={config.langfuse.public_key || "not set"} />
-				<Row label="Secret key" value={config.langfuse.secret_key_set ? "configured" : "not set"} />
-				<Row label="Captures" value={captures} />
+				<Row label={t("crons:jobs.host")} value={config.langfuse.host || t("settings:instrumentation.notSet")} />
+				<Row
+					label={t("settings:instrumentation.publicKey")}
+					value={config.langfuse.public_key || t("settings:instrumentation.notSet")}
+				/>
+				<Row
+					label={t("channels:nostr.secretKey")}
+					value={config.langfuse.secret_key_set ? t("common:status.configured") : t("settings:instrumentation.notSet")}
+				/>
+				<Row label={t("settings:instrumentation.captures")} value={captures} />
 				<button
 					type="button"
 					className="provider-btn self-start"
 					disabled={testing || !config.langfuse.enabled}
 					onClick={onTestLangfuse}
 				>
-					{testing ? "Testing\u2026" : "Test connection"}
+					{testing ? t("common:status.testing") : t("settings:instrumentation.testConnection")}
 				</button>
 			</BackendCard>
 
 			<BackendCard
 				title="OpenTelemetry (Grafana, Honeycomb, Collector)"
-				purpose="Operational traces over OTLP. Pair with the Prometheus /metrics endpoint for dashboards."
+				purpose={t("settings:instrumentation.otlpPurpose")}
 				enabled={config.otlp.enabled}
 				running={isRunning("otlp")}
 				skippedReason={skippedFor("otlp")}
 			>
-				<Row label="Endpoint" value={config.otlp.endpoint || "not set"} />
-				<Row label="Sends" value={CONTENT_LABELS[config.otlp.content]} />
 				<Row
-					label="End-user id"
-					value={config.otlp.emit_user_id ? "included" : "omitted"}
-					hint={config.otlp.emit_user_id ? undefined : "high-cardinality in an APM index"}
+					label={t("settings:instrumentation.endpoint")}
+					value={config.otlp.endpoint || t("settings:instrumentation.notSet")}
+				/>
+				<Row label={t("settings:instrumentation.sends")} value={t(CONTENT_LABEL_KEYS[config.otlp.content])} />
+				<Row
+					label={t("settings:instrumentation.endUserId")}
+					value={
+						config.otlp.emit_user_id ? t("settings:instrumentation.included") : t("settings:instrumentation.omitted")
+					}
+					hint={config.otlp.emit_user_id ? undefined : t("settings:instrumentation.highCardinality")}
 				/>
 			</BackendCard>
 
 			<BackendCard
 				title="Datadog"
-				purpose="Datadog APM through the Agent's OTLP intake. Tags are omitted: Datadog bills on tag cardinality."
+				purpose={t("settings:instrumentation.datadogPurpose")}
 				enabled={config.datadog.enabled}
 				running={isRunning("datadog")}
 				skippedReason={skippedFor("datadog")}
 			>
-				<Row label="Endpoint" value={config.datadog.endpoint || "not set"} />
-				<Row label="Service" value={config.datadog.service} />
 				<Row
-					label="API key"
-					value={config.datadog.api_key_set ? "configured" : "not set"}
-					hint={config.datadog.api_key_set ? undefined : "not needed when using a local Agent"}
+					label={t("settings:instrumentation.endpoint")}
+					value={config.datadog.endpoint || t("settings:instrumentation.notSet")}
 				/>
-				<Row label="Sends" value={CONTENT_LABELS[config.datadog.content]} />
+				<Row label={t("settings:instrumentation.service")} value={config.datadog.service} />
+				<Row
+					label={t("settings:voice.apiKeyLabel")}
+					value={config.datadog.api_key_set ? t("common:status.configured") : t("settings:instrumentation.notSet")}
+					hint={config.datadog.api_key_set ? undefined : t("settings:instrumentation.noAgentKey")}
+				/>
+				<Row label={t("settings:instrumentation.sends")} value={t(CONTENT_LABEL_KEYS[config.datadog.content])} />
 			</BackendCard>
 		</>
 	);
@@ -267,13 +285,8 @@ function Backends({ config, status, testing, onTestLangfuse }: BackendsProps): V
 function ProfileExplainer(): VNode {
 	return (
 		<div className="rounded border border-[var(--border)] p-3 flex flex-col gap-1">
-			<SubHeading title="What each backend receives" />
-			<p className="text-xs text-[var(--muted)]">
-				Langfuse gets completed observations with the full conversation, token usage and session context. It infers cost
-				from its current model pricing. OTLP and Datadog get operational shape only: latency, errors, model and token
-				counts, with payload sizes instead of payloads. Prompt bodies in an APM mean unbounded span size, cardinality
-				pressure, per-byte ingest billing, and conversation content in a system nobody scoped for it.
-			</p>
+			<SubHeading title={t("settings:instrumentation.whatReceives")} />
+			<p className="text-xs text-[var(--muted)]">{t("settings:instrumentation.whatReceivesText")}</p>
 		</div>
 	);
 }
@@ -322,7 +335,7 @@ export function InstrumentationSection(): VNode {
 	if (!status) {
 		return (
 			<div className="flex-1 flex flex-col min-w-0 p-4 gap-4 overflow-y-auto">
-				<SectionHeading title="Instrumentation" />
+				<SectionHeading title={t("settings:nav.items.instrumentation")} />
 				<StatusMessage error={error} success={success} />
 			</div>
 		);
@@ -332,31 +345,33 @@ export function InstrumentationSection(): VNode {
 
 	return (
 		<div className="flex-1 flex flex-col min-w-0 p-4 gap-4 overflow-y-auto">
-			<SectionHeading title="Instrumentation" />
+			<SectionHeading title={t("settings:nav.items.instrumentation")} />
 
 			<p className="text-xs text-[var(--muted)]">
-				Exports what each agent run did (LLM calls, tool calls, retrievals) to an external backend. Configured in{" "}
-				<code>antre.toml</code> under <code>[instrumentation]</code>, or in Settings then Configuration, and applied on
-				restart. This page is read-only: it shows what is running and lets you verify connectivity.
+				<RichText text={t("settings:instrumentation.intro")} />
 			</p>
 
-			{config.enabled ? null : (
-				<p className="text-xs text-[var(--muted)]">
-					Instrumentation is off. It stays off until you enable it explicitly, because turning it on sends data about
-					your conversations to a third party.
-				</p>
-			)}
+			{config.enabled ? null : <p className="text-xs text-[var(--muted)]">{t("settings:instrumentation.off")}</p>}
 
 			<StatusMessage error={error} success={success} />
 			<ProfileExplainer />
 
 			<div className="rounded border border-[var(--border)] p-3 flex flex-col gap-1">
-				<SubHeading title="Status" />
-				<Row label="Active" value={status.active ? "Yes" : "No"} />
-				<Row label="Backends" value={status.backends.length > 0 ? status.backends.join(", ") : "none"} />
-				<Row label="Environment" value={config.environment} />
-				<Row label="Sample rate" value={`${Math.round(config.sample_rate * 100)}% of turns`} />
-				<Row label="Queue capacity" value={String(config.queue_capacity)} />
+				<SubHeading title={t("settings:memory.statusHeading")} />
+				<Row
+					label={t("settings:instrumentation.active")}
+					value={status.active ? t("common:status.yes") : t("common:status.no")}
+				/>
+				<Row
+					label={t("settings:instrumentation.backends")}
+					value={status.backends.length > 0 ? status.backends.join(", ") : t("settings:memory.modelNone")}
+				/>
+				<Row label={t("settings:nav.items.environment")} value={config.environment} />
+				<Row
+					label={t("settings:instrumentation.sampleRate")}
+					value={t("settings:instrumentation.sampleRateValue", { pct: Math.round(config.sample_rate * 100) })}
+				/>
+				<Row label={t("settings:instrumentation.queueCapacity")} value={String(config.queue_capacity)} />
 				<DeliveryRows delivery={status.delivery} />
 			</div>
 

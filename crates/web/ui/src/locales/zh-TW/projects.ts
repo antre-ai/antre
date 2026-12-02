@@ -52,4 +52,6 @@ export default {
 		autoWorktree: "每個工作階段自動建立 git 工作目錄",
 		codeIndex: "啟用程式碼索引（語意搜尋）",
 	},
+	autoDetectHint:
+		"<strong>自動偵測</strong>會掃描主目錄下的常見資料夾（<code>~/Projects</code>、<code>~/Developer</code>、<code>~/src</code>、<code>~/code</code>、<code>~/repos</code>、<code>~/workspace</code>、<code>~/dev</code>、<code>~/git</code>）以及 Superset worktree（<code>~/.superset/worktrees</code>）中的 git 儲存庫，並將其新增為專案。",
 };

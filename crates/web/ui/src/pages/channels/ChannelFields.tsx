@@ -31,7 +31,7 @@ export function AdvancedConfigPatchField({
 				<div className="text-xs text-[var(--muted)]">{t("channels:form.advancedHint")}</div>
 				{currentConfig && (
 					<div className="flex flex-col gap-1">
-						<label className="text-xs text-[var(--muted)]">Current stored config (read-only)</label>
+						<label className="text-xs text-[var(--muted)]">{t("channels:form.storedConfig")}</label>
 						<textarea
 							className="channel-input min-h-[160px] font-mono text-xs"
 							readOnly

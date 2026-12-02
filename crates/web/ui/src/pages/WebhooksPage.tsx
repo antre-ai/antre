@@ -6,6 +6,7 @@ import { render } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import * as gon from "../gon";
 import { parseAgentsListPayload, sendRpc } from "../helpers";
+import { t } from "../i18n";
 import { models as modelsSig } from "../stores/model-store";
 import { ComboSelect, ConfirmDialog, copyToClipboard, Modal, ModelSelect, requestConfirm } from "../ui";
 
@@ -128,7 +129,7 @@ function WebhooksListPanel(): VNode {
 	return (
 		<div className="p-4 flex flex-col gap-4">
 			<div className="flex items-center gap-3">
-				<h2 className="text-lg font-medium text-[var(--text-strong)]">Webhooks</h2>
+				<h2 className="text-lg font-medium text-[var(--text-strong)]">{t("settings:nav.items.webhooks")}</h2>
 				<button
 					className="provider-btn"
 					onClick={() => {
@@ -177,7 +178,7 @@ function CopyTestCommandButton({ webhook }: { webhook: Webhook }): VNode {
 		<button
 			className="provider-btn provider-btn-sm provider-btn-secondary"
 			style={{ whiteSpace: "nowrap" }}
-			title={copied ? "Copied!" : "Copy a curl command to test this webhook"}
+			title={copied ? t("common:actions.copied") : "Copy a curl command to test this webhook"}
 			onClick={() => {
 				copyToClipboard(cmd, "", "").then((ok) => {
 					if (!ok) return;
@@ -186,7 +187,7 @@ function CopyTestCommandButton({ webhook }: { webhook: Webhook }): VNode {
 				});
 			}}
 		>
-			{copied ? "Copied!" : "Copy test command"}
+			{copied ? t("common:actions.copied") : "Copy test command"}
 		</button>
 	);
 }
@@ -268,7 +269,7 @@ function WebhookCard({ webhook }: { webhook: Webhook }): VNode {
 							}
 						}}
 					>
-						Delete
+						{t("common:actions.delete")}
 					</button>
 				</div>
 			</div>
@@ -298,7 +299,7 @@ function DeliveriesPanel(): VNode {
 						viewingDeliveries.value = null;
 					}}
 				>
-					Back
+					{t("common:actions.back")}
 				</button>
 				<h2 className="text-lg font-medium text-[var(--text-strong)]">
 					{name} {"\u2014"} Deliveries
@@ -543,7 +544,7 @@ function WebhookModal(): VNode | null {
 					</div>
 				)}
 
-				<label className="text-xs text-[var(--muted)]">Agent</label>
+				<label className="text-xs text-[var(--muted)]">{t("settings:identity.agent")}</label>
 				<ComboSelect
 					options={agentOptions}
 					value={selectedAgent.value}
@@ -554,7 +555,7 @@ function WebhookModal(): VNode | null {
 					searchPlaceholder={"Search agents\u2026"}
 				/>
 
-				<label className="text-xs text-[var(--muted)]">Model</label>
+				<label className="text-xs text-[var(--muted)]">{t("settings:voice.modelFieldLabel")}</label>
 				<ModelSelect
 					models={modelsSig.value}
 					value={selectedModel.value}
@@ -607,10 +608,10 @@ function WebhookModal(): VNode | null {
 							editingWebhook.value = null;
 						}}
 					>
-						Cancel
+						{t("settings:devices.cancel")}
 					</button>
 					<button type="submit" className="provider-btn" disabled={saving.value}>
-						{saving.value ? "Saving..." : isEdit ? "Save" : "Create"}
+						{saving.value ? t("settings:config.savingBtn") : isEdit ? t("settings:config.saveBtn") : "Create"}
 					</button>
 				</div>
 			</form>

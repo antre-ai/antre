@@ -14,6 +14,7 @@ import {
 } from "../../components/forms";
 import * as gon from "../../gon";
 import { localizedApiErrorMessage } from "../../helpers";
+import { t } from "../../i18n";
 import { targetValue } from "../../typed-events";
 import type { VaultStatus } from "../../types/gon";
 import { rerender } from "./_shared";
@@ -46,32 +47,33 @@ function EnvVaultNotice({ vaultStatus, authHasPassword }: EnvVaultNoticeProps): 
 		>
 			{vaultStatus === "unsealed" ? (
 				<>
-					<span style={{ color: "var(--accent)" }}>Vault unlocked.</span> Your keys are stored encrypted.
+					<span style={{ color: "var(--accent)" }}>{t("settings:environment.vaultUnlocked")}</span>{" "}
+					{t("settings:environment.keysEncrypted")}
 				</>
 			) : vaultStatus === "sealed" ? (
 				<>
-					<span style={{ color: "var(--warning)" }}>Vault locked.</span> Encrypted keys can{"\u2019"}t be read{" "}
-					{"\u2014"} sandbox commands won{"\u2019"}t work.{" "}
+					<span style={{ color: "var(--warning)" }}>{t("settings:environment.vaultLocked")}</span>{" "}
+					{t("settings:environment.lockedHint")}{" "}
 					<a href="/settings/vault" style={{ color: "inherit", textDecoration: "underline" }}>
-						Unlock in Encryption settings.
+						{t("settings:environment.unlockInSettings")}
 					</a>
 				</>
 			) : (
 				<>
-					<span className="text-[var(--muted)]">Vault not set up.</span>{" "}
+					<span className="text-[var(--muted)]">{t("settings:environment.vaultNotSetUp")}</span>{" "}
 					{authHasPassword ? (
 						<>
 							<a href="/settings/vault" style={{ color: "inherit", textDecoration: "underline" }}>
-								Initialize the vault
+								{t("settings:environment.initVault")}
 							</a>{" "}
-							to encrypt your stored keys.
+							{t("settings:environment.toEncrypt")}
 						</>
 					) : (
 						<>
 							<a href="/settings/security" style={{ color: "inherit", textDecoration: "underline" }}>
-								Set a password
+								{t("settings:environment.setPassword")}
 							</a>{" "}
-							to encrypt your stored keys.
+							{t("settings:environment.toEncrypt")}
 						</>
 					)}
 				</>
@@ -112,12 +114,12 @@ export function EnvironmentSection(): VNode {
 		save.reset();
 		const key = newKey.trim();
 		if (!key) {
-			save.setError("Key is required.");
+			save.setError(t("settings:environment.keyRequired"));
 			rerender();
 			return;
 		}
 		if (!/^[A-Za-z0-9_]+$/.test(key)) {
-			save.setError("Key must contain only letters, digits, and underscores.");
+			save.setError(t("settings:environment.keyInvalid"));
 			rerender();
 			return;
 		}
@@ -188,9 +190,9 @@ export function EnvironmentSection(): VNode {
 
 	return (
 		<div className="flex-1 flex flex-col min-w-0 p-4 gap-4 overflow-y-auto">
-			<SectionHeading title="Environment Variables" />
+			<SectionHeading title={t("settings:environment.title")} />
 			<p className="text-xs text-[var(--muted)] leading-relaxed" style={{ maxWidth: "600px", margin: 0 }}>
-				Environment variables are injected into sandbox command execution. Values are write-only and never displayed.
+				{t("settings:environment.description")}
 			</p>
 			<EnvVaultNotice vaultStatus={envVaultStatus} authHasPassword={authHasPassword} />
 
@@ -213,7 +215,11 @@ export function EnvironmentSection(): VNode {
 												}}
 											>
 												<code style={{ fontSize: "0.8rem", fontFamily: "var(--font-mono)" }}>{v.key}</code>
-												{v.encrypted ? <Badge label="Encrypted" variant="configured" /> : <Badge label="Plaintext" />}
+												{v.encrypted ? (
+													<Badge label={t("settings:environment.encrypted")} variant="configured" />
+												) : (
+													<Badge label={t("settings:environment.plaintext")} />
+												)}
 												<input
 													type="password"
 													className="provider-key-input"
@@ -224,14 +230,14 @@ export function EnvironmentSection(): VNode {
 													spellcheck={false}
 													value={updateValue}
 													onInput={(e: Event) => setUpdateValue(targetValue(e))}
-													placeholder="New value"
+													placeholder={t("common:actions.newValue")}
 													style={{ flex: 1 }}
 												/>
 												<button type="submit" className="provider-btn">
-													Save
+													{t("common:actions.save")}
 												</button>
 												<button type="button" className="provider-btn" onClick={onCancelUpdate}>
-													Cancel
+													{t("common:actions.cancel")}
 												</button>
 											</form>
 										</div>
@@ -240,7 +246,11 @@ export function EnvironmentSection(): VNode {
 											key={v.id}
 											name={<span style={{ fontFamily: "var(--font-mono)", fontSize: ".8rem" }}>{v.key}</span>}
 											badges={[
-												v.encrypted ? <Badge label="Encrypted" variant="configured" /> : <Badge label="Plaintext" />,
+												v.encrypted ? (
+													<Badge label={t("settings:environment.encrypted")} variant="configured" />
+												) : (
+													<Badge label={t("settings:environment.plaintext")} />
+												),
 											]}
 											meta={
 												<span style={{ display: "flex", gap: "12px" }}>
@@ -255,7 +265,7 @@ export function EnvironmentSection(): VNode {
 													className="provider-btn provider-btn-sm"
 													onClick={() => onStartUpdate(v.id)}
 												>
-													Update
+													{t("common:actions.update")}
 												</button>,
 												<button
 													type="button"
@@ -263,7 +273,7 @@ export function EnvironmentSection(): VNode {
 													className="provider-btn provider-btn-sm provider-btn-danger"
 													onClick={() => onDelete(v.id)}
 												>
-													Delete
+													{t("common:actions.delete")}
 												</button>,
 											]}
 										/>
@@ -277,7 +287,7 @@ export function EnvironmentSection(): VNode {
 
 					{/* Add variable */}
 					<div style={{ maxWidth: "600px", borderTop: "1px solid var(--border)", paddingTop: "16px" }}>
-						<SubHeading title="Add Variable" />
+						<SubHeading title={t("settings:environment.addVariable")} />
 						<form onSubmit={onAdd}>
 							<div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
 								<input
@@ -303,14 +313,14 @@ export function EnvironmentSection(): VNode {
 									spellcheck={false}
 									value={newValue}
 									onInput={(e: Event) => setNewValue(targetValue(e))}
-									placeholder="Value"
+									placeholder={t("settings:environment.valuePlaceholder")}
 									style={{ flex: 2, minWidth: "200px" }}
 								/>
 								<button type="submit" className="provider-btn" disabled={save.saving || !newKey.trim()}>
-									{save.saving ? "Saving\u2026" : "Add"}
+									{save.saving ? t("common:actions.saving") : t("common:actions.add")}
 								</button>
 							</div>
-							<StatusMessage error={save.error} success={save.saved ? "Variable saved." : null} />
+							<StatusMessage error={save.error} success={save.saved ? t("settings:environment.variableSaved") : null} />
 						</form>
 					</div>
 				</>

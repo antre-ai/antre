@@ -7,6 +7,7 @@
 // only hard-coded markup -- no user input is interpolated.
 
 import { localizedApiErrorMessage } from "../helpers";
+import { t } from "../i18n";
 import { copyToClipboard } from "../ui";
 
 // ── Types ────────────────────────────────────────────────────
@@ -271,14 +272,14 @@ function renderWindowTabs(): void {
 	if (!tmuxPersistenceEnabled) {
 		const s = document.createElement("span");
 		s.className = "terminal-tab-empty";
-		s.textContent = "tmux unavailable";
+		s.textContent = t("settings:terminal.tmuxUnavailable");
 		tabsEl.appendChild(s);
 		return;
 	}
 	if (!terminalWindows.length) {
 		const s = document.createElement("span");
 		s.className = "terminal-tab-empty";
-		s.textContent = "No tmux windows";
+		s.textContent = t("settings:terminal.noWindows");
 		tabsEl.appendChild(s);
 		return;
 	}
@@ -287,7 +288,7 @@ function renderWindowTabs(): void {
 		tab.type = "button";
 		tab.className = "terminal-tab";
 		if (w.id === activeWindowId) tab.classList.add("active");
-		tab.title = `Attach ${windowLabel(w)}`;
+		tab.title = t("settings:terminal.attach", { name: windowLabel(w) });
 		tab.textContent = windowLabel(w);
 		tab.addEventListener("click", () => onWindowTabClick(w.id));
 		tabsEl.appendChild(tab);
@@ -413,7 +414,7 @@ function requestWindowSwitch(windowId: string): boolean {
 	pendingWindowId = windowId;
 	activeWindowId = windowId;
 	renderWindowTabs();
-	setStatus("Switching tmux window...", "ok");
+	setStatus(t("settings:terminal.switching"), "ok");
 	return socket?.readyState === WebSocket.OPEN && sendSocketMessage({ type: "switch_window", window: windowId });
 }
 
@@ -423,7 +424,7 @@ function handleActiveWindowEvent(payload: TerminalMessage): void {
 	activeWindowId = wid;
 	pendingWindowId = null;
 	renderWindowTabs();
-	setStatus("Switched tmux window.", "ok");
+	setStatus(t("settings:terminal.switched"), "ok");
 	startWindowsRefreshLoop();
 	kickResizeSettleLoop();
 	if (xterm) xterm.focus();
@@ -443,7 +444,7 @@ async function createTerminalWindow(): Promise<void> {
 	if (!(tmuxPersistenceEnabled && terminalAvailable) || creatingWindow) return;
 	creatingWindow = true;
 	setWindowControlsEnabled();
-	setStatus("Creating new tab...", "ok");
+	setStatus(t("settings:terminal.creatingTab"), "ok");
 	try {
 		const r = await fetch("/api/terminal/windows", {
 			method: "POST",
@@ -471,7 +472,7 @@ async function createTerminalWindow(): Promise<void> {
 			pendingWindowId = null;
 			renderWindowTabs();
 		}
-		setStatus("New tab created.", "ok");
+		setStatus(t("settings:terminal.tabCreated"), "ok");
 		if (xterm) xterm.reset();
 		connectTerminalSocket();
 	} catch (e) {
@@ -702,18 +703,14 @@ function applyReadyPayload(payload: ReadyPayload): void {
 				: `Ephemeral host shell, user ${payload.user || "unknown"}`
 			: "Host shell unavailable";
 	if (hintEl) {
-		if (!terminalAvailable) hintEl.textContent = "Unable to open host shell.";
-		else if (pe)
-			hintEl.textContent =
-				"Interactive host shell with persistent tmux session. Click inside terminal and type commands directly.";
-		else if (pa)
-			hintEl.textContent =
-				"Interactive host shell (ephemeral). Enable tmux persistence from terminal settings when available.";
+		if (!terminalAvailable) hintEl.textContent = t("settings:terminal.openFailed");
+		else if (pe) hintEl.textContent = t("settings:terminal.persistentHint");
+		else if (pa) hintEl.textContent = t("settings:terminal.ephemeralEnable");
 		else if (ic)
 			hintEl.textContent = first
 				? "First connection tip: run the install command once to enable persistent tmux sessions."
 				: `Interactive host shell (ephemeral). Install tmux for persistence: ${ic}`;
-		else hintEl.textContent = "Interactive host shell (ephemeral). Install tmux to persist sessions across reconnects.";
+		else hintEl.textContent = t("settings:terminal.ephemeralInstall");
 	}
 	if (first) markTmuxInstallPromptSeen();
 	renderWindowTabs();
@@ -722,11 +719,11 @@ function applyReadyPayload(payload: ReadyPayload): void {
 		kickResizeSettleLoop();
 		updateSizeIndicator(xterm?.cols || 0, xterm?.rows || 0);
 		if (pe) {
-			setStatus("Connected to host shell with persistent tmux session.", "ok");
+			setStatus(t("settings:terminal.connectedPersistent"), "ok");
 			startWindowsRefreshLoop();
 			void refreshTerminalWindows({ preferredWindowId: activeWindowId, silent: true });
 		} else {
-			setStatus("Connected to host shell (ephemeral session).", "ok");
+			setStatus(t("settings:terminal.connectedEphemeral"), "ok");
 			clearWindowsRefreshTimer();
 		}
 		flushInputQueue();
@@ -734,7 +731,7 @@ function applyReadyPayload(payload: ReadyPayload): void {
 	} else {
 		clearWindowsRefreshTimer();
 		updateSizeIndicator(0, 0);
-		setStatus("Failed to open host shell.", "error");
+		setStatus(t("settings:terminal.openFailed2"), "error");
 	}
 }
 
@@ -768,7 +765,7 @@ function handleTerminalMessage(payload: TerminalMessage): void {
 
 function connectTerminalSocket(): void {
 	if (typeof WebSocket === "undefined") {
-		setStatus("WebSocket not supported in this browser", "error");
+		setStatus(t("settings:terminal.noWebsocket"), "error");
 		return;
 	}
 	clearReconnectTimer();
@@ -784,8 +781,8 @@ function connectTerminalSocket(): void {
 	if (selectedContainer) params.push(`container=${encodeURIComponent(selectedContainer)}`);
 	if (params.length > 0) wsUrl += `?${params.join("&")}`;
 	socket = new WebSocket(wsUrl);
-	setStatus("Connecting terminal websocket...");
-	socket.onopen = () => setStatus("Terminal websocket connected.", "ok");
+	setStatus(t("settings:terminal.connecting"));
+	socket.onopen = () => setStatus(t("settings:terminal.connected"), "ok");
 	socket.onmessage = (ev: MessageEvent) => {
 		let p: TerminalMessage | null = null;
 		try {
@@ -805,7 +802,7 @@ function connectTerminalSocket(): void {
 		clearWindowsRefreshTimer();
 		setWindowControlsEnabled();
 		if (shuttingDown) return;
-		setStatus("Terminal disconnected. Reconnecting...", "error");
+		setStatus(t("settings:terminal.reconnecting"), "error");
 		scheduleReconnect();
 	};
 }
@@ -826,10 +823,10 @@ function bindEvents(): void {
 		installTmuxBtn.addEventListener("click", () => {
 			if (!(terminalAvailable && tmuxInstallCommand)) return;
 			if (!sendSocketMessage({ type: "input", data: `${tmuxInstallCommand}\n` })) {
-				setStatus("Failed to queue install command.", "error");
+				setStatus(t("settings:terminal.queueFailed"), "error");
 				return;
 			}
-			setStatus(`Queued install command: ${tmuxInstallCommand}`, "ok");
+			setStatus(t("settings:terminal.queued", { command: tmuxInstallCommand }), "ok");
 			if (xterm) xterm.focus();
 		});
 	if (copyInstallBtn)
@@ -940,7 +937,7 @@ export async function initTerminal(container: HTMLElement): Promise<void> {
 		populateTargetSelector();
 	}
 
-	setStatus("Initializing terminal...");
+	setStatus(t("settings:terminal.initializing"));
 	setControlsEnabled(false);
 	renderWindowTabs();
 	bindEvents();

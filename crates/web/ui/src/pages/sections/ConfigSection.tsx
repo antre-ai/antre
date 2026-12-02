@@ -4,6 +4,7 @@ import type { VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { Loading } from "../../components/forms";
 import { sendRpc } from "../../helpers";
+import { t } from "../../i18n";
 import { clearAllSessions } from "../../sessions";
 import { connected } from "../../signals";
 import { targetChecked, targetValue } from "../../typed-events";
@@ -139,14 +140,14 @@ export function GraphqlSection(): VNode {
 			>
 				<div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px" }}>
 					<div>
-						<div className="text-sm font-medium text-[var(--text-strong)]">GraphQL server</div>
+						<div className="text-sm font-medium text-[var(--text-strong)]">{t("settings:config.graphqlServer")}</div>
 						{enabled ? (
 							<div className="text-xs text-[var(--muted)]" style={{ marginTop: "8px" }}>
 								<div>
-									HTTP endpoint: <code>{httpEndpoint}</code>
+									{t("settings:config.httpEndpoint")} <code>{httpEndpoint}</code>
 								</div>
 								<div style={{ marginTop: "2px" }}>
-									WebSocket endpoint: <code>{wsEndpoint}</code>
+									{t("settings:config.wsEndpoint")} <code>{wsEndpoint}</code>
 								</div>
 							</div>
 						) : null}
@@ -164,7 +165,7 @@ export function GraphqlSection(): VNode {
 				</div>
 				{saving ? (
 					<div className="text-xs text-[var(--muted)]" style={{ marginTop: "8px" }}>
-						Applying...
+						{t("onboarding:remote.applying")}
 					</div>
 				) : null}
 				{msg ? (
@@ -184,7 +185,7 @@ export function GraphqlSection(): VNode {
 					<iframe
 						src="/graphql"
 						className="h-full w-full border-0"
-						title="GraphiQL Playground"
+						title={t("settings:config.graphiql")}
 						allow="clipboard-write"
 					/>
 				</div>
@@ -385,11 +386,7 @@ export function ConfigSection(): VNode {
 	}
 
 	function onResetToTemplate(): void {
-		if (
-			!confirm(
-				"Replace current config with the default template?\n\nThis will show all available options with documentation. Your current values will be lost unless you copy them first.",
-			)
-		) {
+		if (!confirm(t("settings:config.resetConfirm"))) {
 			return;
 		}
 		setResettingTemplate(true);
@@ -429,7 +426,7 @@ export function ConfigSection(): VNode {
 	if (configLoading) {
 		return (
 			<div className="flex-1 flex flex-col min-w-0 p-4 gap-4 overflow-y-auto">
-				<h2 className="text-lg font-medium text-[var(--text-strong)]">Configuration</h2>
+				<h2 className="text-lg font-medium text-[var(--text-strong)]">{t("settings:config.title")}</h2>
 				<Loading />
 			</div>
 		);
@@ -437,22 +434,21 @@ export function ConfigSection(): VNode {
 
 	return (
 		<div className="flex-1 flex flex-col min-w-0 p-4 gap-4 overflow-y-auto">
-			<h2 className="text-lg font-medium text-[var(--text-strong)]">Configuration</h2>
+			<h2 className="text-lg font-medium text-[var(--text-strong)]">{t("settings:config.title")}</h2>
 			<p className="text-xs text-[var(--muted)] leading-relaxed" style={{ maxWidth: "700px", margin: 0 }}>
-				Edit the full antre configuration. This includes server, tools, LLM providers, auth, and all other settings.
-				Test your changes before saving. Changes require a restart to take effect.{" "}
+				{t("settings:config.descriptionShort")}{" "}
 				<a
 					href="https://antre-ai.github.io/docs/configuration"
 					target="_blank"
 					rel="noopener"
 					style={{ color: "var(--accent)", textDecoration: "underline" }}
 				>
-					View documentation {"\u2197"}
+					{t("settings:config.viewDocs")}
 				</a>
 			</p>
 			{configPath ? (
 				<div className="text-xs text-[var(--muted)]" style={{ fontFamily: "var(--font-mono)" }}>
-					<span style={{ opacity: 0.7 }}>File:</span> {configPath}
+					<span style={{ opacity: 0.7 }}>{t("settings:config.fileLabel")}</span> {configPath}
 				</div>
 			) : null}
 
@@ -494,7 +490,7 @@ export function ConfigSection(): VNode {
 						}}
 					>
 						<div className="text-xs font-medium" style={{ color: "orange", marginBottom: "6px" }}>
-							Warnings:
+							{t("settings:config.warnings")}
 						</div>
 						<ul style={{ margin: 0, paddingLeft: "16px" }}>
 							{warnings.map((w, i) => (
@@ -513,7 +509,7 @@ export function ConfigSection(): VNode {
 						onClick={onTest}
 						disabled={testing || saving || resettingTemplate || restarting}
 					>
-						{testing ? "Testing\u2026" : "Test"}
+						{testing ? t("settings:config.testingBtn") : t("settings:config.testBtn")}
 					</button>
 					<button
 						type="button"
@@ -521,7 +517,7 @@ export function ConfigSection(): VNode {
 						onClick={onReset}
 						disabled={saving || testing || resettingTemplate || restarting}
 					>
-						Reload
+						{t("settings:config.reloadBtn")}
 					</button>
 					<button
 						type="button"
@@ -529,7 +525,7 @@ export function ConfigSection(): VNode {
 						onClick={onResetToTemplate}
 						disabled={saving || testing || resettingTemplate || restarting}
 					>
-						{resettingTemplate ? "Resetting\u2026" : "Reset to defaults"}
+						{resettingTemplate ? t("settings:config.resetting") : t("settings:config.resetToDefaults")}
 					</button>
 					<button
 						type="button"
@@ -537,7 +533,7 @@ export function ConfigSection(): VNode {
 						onClick={onRestart}
 						disabled={saving || testing || resettingTemplate || restarting}
 					>
-						{restarting ? "Restarting\u2026" : "Restart"}
+						{restarting ? t("settings:config.restarting") : t("settings:config.restartBtn")}
 					</button>
 					<div style={{ flex: 1 }} />
 					<button
@@ -545,7 +541,7 @@ export function ConfigSection(): VNode {
 						className="provider-btn"
 						disabled={saving || testing || resettingTemplate || restarting}
 					>
-						{saving ? "Saving\u2026" : "Save"}
+						{saving ? t("settings:config.savingBtn") : t("settings:config.saveBtn")}
 					</button>
 				</div>
 
@@ -564,15 +560,14 @@ export function ConfigSection(): VNode {
 				) : null}
 				{restarting ? (
 					<div className="text-xs text-[var(--muted)]" style={{ marginTop: "8px" }}>
-						The page will reload automatically when the server is back up.
+						{t("settings:config.autoReloadHint")}
 					</div>
 				) : null}
 			</form>
 
 			<div style={{ maxWidth: "800px", marginTop: "8px", paddingTop: "16px", borderTop: "1px solid var(--border)" }}>
 				<p className="text-xs text-[var(--muted)] leading-relaxed">
-					<strong>Tip:</strong> Click "Load Template" to see all available configuration options with documentation.
-					This replaces the editor content with a fully documented template - copy your current values first if needed.
+					<strong>{t("settings:config.tipLabel")}</strong> {t("settings:config.templateTip")}
 				</p>
 			</div>
 
@@ -591,7 +586,7 @@ function DeleteAllSessionsCard(): VNode {
 		clearAllSessions()
 			.then((res) => {
 				if (res?.ok && !res?.skipped) {
-					showToast("All sessions deleted", "success");
+					showToast(t("settings:config.sessionsDeleted"), "success");
 				}
 			})
 			.finally(() => {
@@ -610,10 +605,10 @@ function DeleteAllSessionsCard(): VNode {
 			}}
 		>
 			<div className="text-sm font-medium text-[var(--text-strong)]" style={{ marginBottom: "6px" }}>
-				Danger zone
+				{t("settings:security.dangerZone")}
 			</div>
 			<p className="text-xs text-[var(--muted)] leading-relaxed" style={{ margin: "0 0 10px" }}>
-				Permanently delete all chat sessions except the main session. This cannot be undone.
+				{t("settings:config.deleteSessionsHint")}
 			</p>
 			<button
 				type="button"
@@ -623,7 +618,7 @@ function DeleteAllSessionsCard(): VNode {
 				disabled={deleting}
 			>
 				<span className="icon icon-sm icon-x-circle shrink-0" />
-				{deleting ? "Deleting\u2026" : "Delete all sessions"}
+				{deleting ? t("skills:deleting") : t("settings:config.deleteSessions")}
 			</button>
 		</div>
 	);

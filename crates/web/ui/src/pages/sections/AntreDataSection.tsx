@@ -3,6 +3,7 @@
 import type { VNode } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { CheckboxField, Loading, SectionHeading, StatusMessage, SubHeading } from "../../components/forms";
+import { t } from "../../i18n";
 import { rerender } from "./_shared";
 
 interface ImportedItem {
@@ -64,7 +65,7 @@ function ExportSection(): VNode {
 
 		const frame = document.createElement("iframe");
 		frame.className = "hidden";
-		frame.title = "Backup download";
+		frame.title = t("settings:data.backupFrame");
 		frame.addEventListener("load", () => {
 			if (frame.contentWindow?.location.href === "about:blank") return;
 			const responseText = frame.contentDocument?.body.textContent?.trim();
@@ -78,13 +79,11 @@ function ExportSection(): VNode {
 
 	return (
 		<div className="flex flex-col gap-3">
-			<SectionHeading title="Export" />
-			<p className="text-sm text-gray-400">
-				Download a backup of your Antre config, databases, sessions, and workspace files.
-			</p>
+			<SectionHeading title={t("skills:export")} />
+			<p className="text-sm text-gray-400">{t("settings:data.exportHint")}</p>
 			<div className="flex flex-col gap-2">
 				<CheckboxField
-					label="Include provider API keys"
+					label={t("settings:data.includeKeys")}
 					checked={includeKeys}
 					onChange={(checked) => {
 						setIncludeKeys(checked);
@@ -92,7 +91,7 @@ function ExportSection(): VNode {
 					}}
 				/>
 				<CheckboxField
-					label="Include session media (audio, images)"
+					label={t("settings:data.includeMedia")}
 					checked={includeMedia}
 					onChange={(checked) => {
 						setIncludeMedia(checked);
@@ -100,20 +99,18 @@ function ExportSection(): VNode {
 					}}
 				/>
 				<CheckboxField
-					label="Include Files"
+					label={t("settings:data.includeFiles")}
 					checked={includeFiles}
 					onChange={(checked) => {
 						setIncludeFiles(checked);
 						rerender();
 					}}
 				/>
-				<p className="text-xs text-gray-500">
-					Managed Files are excluded by default and may significantly increase archive size.
-				</p>
+				<p className="text-xs text-gray-500">{t("settings:data.filesHint")}</p>
 			</div>
 			<div>
 				<button type="button" className="provider-btn" disabled={exporting} onClick={doExport}>
-					{exporting ? "Exporting..." : "Download backup (.tar.gz)"}
+					{exporting ? t("skills:exporting") : t("settings:data.download")}
 				</button>
 			</div>
 			<StatusMessage error={error} />
@@ -196,7 +193,7 @@ function ImportDataSection(): VNode {
 	function doApply(): void {
 		if (!selectedFile) return;
 		if (previewedFile.current !== selectedFile || previewedConflict.current !== conflict) {
-			setError("Preview this archive with the selected conflict policy before importing it.");
+			setError(t("settings:data.previewFirst"));
 			return;
 		}
 		setApplying(true);
@@ -224,14 +221,12 @@ function ImportDataSection(): VNode {
 
 	return (
 		<div className="flex flex-col gap-3">
-			<SectionHeading title="Import" />
-			<p className="text-sm text-gray-400">
-				Restore from a previously exported Antre backup archive. Compressed archives are limited to 2 GB.
-			</p>
+			<SectionHeading title={t("settings:data.importTitle")} />
+			<p className="text-sm text-gray-400">{t("settings:data.importHint")}</p>
 
 			{/* Conflict strategy */}
 			<div className="flex flex-col gap-1">
-				<SubHeading title="On conflict" />
+				<SubHeading title={t("settings:data.onConflict")} />
 				<div className="flex gap-4 text-sm">
 					<label className="flex items-center gap-1.5 cursor-pointer">
 						<input
@@ -245,7 +240,7 @@ function ImportDataSection(): VNode {
 								rerender();
 							}}
 						/>
-						Skip existing
+						{t("settings:data.skipExisting")}
 					</label>
 					<label className="flex items-center gap-1.5 cursor-pointer">
 						<input
@@ -259,7 +254,7 @@ function ImportDataSection(): VNode {
 								rerender();
 							}}
 						/>
-						Overwrite
+						{t("settings:data.overwrite")}
 					</label>
 				</div>
 			</div>
@@ -288,10 +283,11 @@ function ImportDataSection(): VNode {
 				/>
 				{selectedFile ? (
 					<span className="text-sm">
-						Selected: <strong>{selectedFile.name}</strong> ({(selectedFile.size / 1024 / 1024).toFixed(1)} MB)
+						{t("settings:data.selected")} <strong>{selectedFile.name}</strong>{" "}
+						{t("settings:data.sizeMb", { size: (selectedFile.size / 1024 / 1024).toFixed(1) })}
 					</span>
 				) : (
-					<span className="text-sm text-gray-400">Drop a .tar.gz archive here or click to select</span>
+					<span className="text-sm text-gray-400">{t("settings:data.dropHint")}</span>
 				)}
 			</button>
 
@@ -331,23 +327,26 @@ function PreviewTable({ preview, onApply, applying }: PreviewTableProps): VNode 
 		.join(", ");
 	return (
 		<div className="flex flex-col gap-3 p-3 bg-gray-800 rounded-lg">
-			<SubHeading title="Archive preview" />
+			<SubHeading title={t("settings:data.preview")} />
 			<p className="text-xs text-gray-400">
 				Antre {preview.manifest.antre_version} — {preview.manifest.created_at}
 			</p>
 			<table className="text-sm w-full">
 				<tbody>
-					<Row label="Config files" value={inv.config_files.length} />
-					<Row label="Workspace files" value={inv.workspace_files.length} />
-					<Row label="antre.db" value={inv.has_antre_db ? "Yes" : "No"} />
-					<Row label="memory.db" value={inv.has_memory_db ? "Yes" : "No"} />
-					<Row label="Sessions" value={inv.session_files.filter((f) => f.endsWith(".jsonl")).length} />
-					<Row label="Media files" value={inv.media_files.length} />
+					<Row label={t("settings:data.configFiles")} value={inv.config_files.length} />
+					<Row label={t("settings:data.workspaceFiles")} value={inv.workspace_files.length} />
+					<Row label="antre.db" value={inv.has_antre_db ? t("common:status.yes") : "No"} />
+					<Row label="memory.db" value={inv.has_memory_db ? t("common:status.yes") : "No"} />
 					<Row
-						label="Managed Files"
+						label={t("settings:data.sessions")}
+						value={inv.session_files.filter((f) => f.endsWith(".jsonl")).length}
+					/>
+					<Row label={t("settings:data.mediaFiles")} value={inv.media_files.length} />
+					<Row
+						label={t("settings:data.managedFiles")}
 						value={`${inv.managed_files.files.length} files, ${formatBytes(inv.managed_files.total_bytes)}`}
 					/>
-					{collisionSummary ? <Row label="Files collisions" value={collisionSummary} /> : null}
+					{collisionSummary ? <Row label={t("settings:data.collisions")} value={collisionSummary} /> : null}
 				</tbody>
 			</table>
 			{preview.warnings.length > 0 ? (
@@ -358,7 +357,7 @@ function PreviewTable({ preview, onApply, applying }: PreviewTableProps): VNode 
 				</div>
 			) : null}
 			<button type="button" className="provider-btn" disabled={applying} onClick={onApply}>
-				{applying ? "Importing..." : "Apply import"}
+				{applying ? t("settings:data.importing") : t("settings:data.applyImport")}
 			</button>
 		</div>
 	);
@@ -369,11 +368,15 @@ function PreviewTable({ preview, onApply, applying }: PreviewTableProps): VNode 
 function ResultTable({ result }: { result: ImportPreview }): VNode {
 	return (
 		<div className="flex flex-col gap-2 p-3 bg-gray-800 rounded-lg">
-			<SubHeading title="Import complete" />
-			<StatusMessage success={`${result.imported.length} items imported, ${result.skipped.length} skipped.`} />
+			<SubHeading title={t("settings:data.complete")} />
+			<StatusMessage
+				success={t("settings:data.summary", { imported: result.imported.length, skipped: result.skipped.length })}
+			/>
 			{result.imported.length > 0 ? (
 				<details className="text-xs">
-					<summary className="cursor-pointer text-gray-400">Imported ({result.imported.length})</summary>
+					<summary className="cursor-pointer text-gray-400">
+						{t("settings:data.importedCount", { count: result.imported.length })}
+					</summary>
 					<ul className="mt-1 ml-4 list-disc">
 						{result.imported.map((item) => (
 							<li key={`${item.category}-${item.path}`}>
@@ -385,7 +388,9 @@ function ResultTable({ result }: { result: ImportPreview }): VNode {
 			) : null}
 			{result.skipped.length > 0 ? (
 				<details className="text-xs">
-					<summary className="cursor-pointer text-gray-400">Skipped ({result.skipped.length})</summary>
+					<summary className="cursor-pointer text-gray-400">
+						{t("settings:data.skippedCount", { count: result.skipped.length })}
+					</summary>
 					<ul className="mt-1 ml-4 list-disc">
 						{result.skipped.map((item) => (
 							<li key={`${item.category}-${item.path}`}>

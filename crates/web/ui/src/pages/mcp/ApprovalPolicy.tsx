@@ -3,6 +3,7 @@
 import { useSignal } from "@preact/signals";
 import type { VNode } from "preact";
 import { sendRpc } from "../../helpers";
+import { t } from "../../i18n";
 
 /** Mirrors `McpTrustTier` in `crates/config/src/schema/runtime.rs`. */
 export type McpTrustTier = "read-only" | "remember" | "ask" | "trusted" | "untrusted";
@@ -15,36 +16,38 @@ interface PolicyOption {
 
 export const DEFAULT_TRUST_TIER: McpTrustTier = "read-only";
 
-export const POLICY_OPTIONS: PolicyOption[] = [
-	{
-		tier: "read-only",
-		label: "Allow read-only tools",
-		description: "Tools the server marks read-only run; others ask, and “always allow” is remembered.",
-	},
-	{
-		tier: "remember",
-		label: "Ask, then remember",
-		description: "Every tool asks until you choose “always allow” for it.",
-	},
-	{
-		tier: "ask",
-		label: "Ask every time",
-		description: "Every call asks. Nothing is remembered.",
-	},
-	{
-		tier: "trusted",
-		label: "Allow everything",
-		description: "Tools run without asking.",
-	},
-	{
-		tier: "untrusted",
-		label: "Untrusted",
-		description: "Every call asks, results are flagged, no sampling or questions.",
-	},
-];
+export function policyOptions(): PolicyOption[] {
+	return [
+		{
+			tier: "read-only",
+			label: t("mcp:policy.readOnly"),
+			description: t("mcp:policy.readOnlyHint"),
+		},
+		{
+			tier: "remember",
+			label: t("mcp:policy.remember"),
+			description: t("mcp:policy.rememberHint"),
+		},
+		{
+			tier: "ask",
+			label: t("mcp:policy.ask"),
+			description: t("mcp:policy.askHint"),
+		},
+		{
+			tier: "trusted",
+			label: t("mcp:policy.trusted"),
+			description: t("mcp:policy.trustedHint"),
+		},
+		{
+			tier: "untrusted",
+			label: t("mcp:policy.untrusted"),
+			description: t("mcp:policy.untrustedHint"),
+		},
+	];
+}
 
 export function policyLabel(tier: string | undefined): string {
-	const option = POLICY_OPTIONS.find((candidate) => candidate.tier === (tier || DEFAULT_TRUST_TIER));
+	const option = policyOptions().find((candidate) => candidate.tier === (tier || DEFAULT_TRUST_TIER));
 	return option ? option.label : tier || "";
 }
 
@@ -78,9 +81,9 @@ export function ApprovalPolicy({ serverName, trust, alwaysAllow, onSaved }: Appr
 	return (
 		<div className="py-2">
 			<fieldset className="border-0 p-0 m-0" disabled={saving.value}>
-				<legend className="text-xs text-[var(--muted)] mb-1">Tool approval</legend>
+				<legend className="text-xs text-[var(--muted)] mb-1">{t("mcp:policy.title")}</legend>
 				<div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-					{POLICY_OPTIONS.map((option) => {
+					{policyOptions().map((option) => {
 						const selected = option.tier === current;
 						return (
 							<label
@@ -105,13 +108,11 @@ export function ApprovalPolicy({ serverName, trust, alwaysAllow, onSaved }: Appr
 			</fieldset>
 			{remembersApprovals(current) && (
 				<div className="mt-2">
-					<div className="text-xs text-[var(--muted)] mb-1">Always allowed tools</div>
+					<div className="text-xs text-[var(--muted)] mb-1">{t("mcp:policy.alwaysAllowed")}</div>
 					{alwaysAllow.length === 0 ? (
-						<div className="text-xs text-[var(--muted)]">
-							None yet. Choose &ldquo;Always allow&rdquo; when a tool asks for approval.
-						</div>
+						<div className="text-xs text-[var(--muted)]">{t("mcp:policy.alwaysAllowedEmpty")}</div>
 					) : (
-						<ul className="flex flex-wrap gap-1.5" aria-label="Always allowed tools">
+						<ul className="flex flex-wrap gap-1.5" aria-label={t("mcp:policy.alwaysAllowed")}>
 							{alwaysAllow.map((tool) => (
 								<li
 									key={tool}

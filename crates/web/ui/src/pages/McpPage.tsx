@@ -4,6 +4,7 @@ import { signal, useSignal } from "@preact/signals";
 import type { VNode } from "preact";
 import { render } from "preact";
 import { useEffect } from "preact/hooks";
+import { RichText } from "../components/RichText";
 import { onEvent } from "../events";
 import { sendRpc } from "../helpers";
 import { t } from "../i18n";
@@ -75,7 +76,7 @@ function showToast(message: string, type: string): void {
 	const id = ++toastId;
 	toasts.value = [...toasts.value, { id, message, type }];
 	setTimeout(() => {
-		toasts.value = toasts.value.filter((t) => t.id !== id);
+		toasts.value = toasts.value.filter((toast) => toast.id !== id);
 	}, 4000);
 }
 
@@ -108,10 +109,9 @@ async function refreshConfig(): Promise<void> {
 function normalizeOptionalTimeout(rawValue: string): { ok: boolean; value: number | null; message?: string } {
 	const trimmed = String(rawValue || "").trim();
 	if (!trimmed) return { ok: true, value: null };
-	if (!/^\d+$/.test(trimmed)) return { ok: false, value: null, message: "Timeout must be a positive number" };
+	if (!/^\d+$/.test(trimmed)) return { ok: false, value: null, message: t("mcp:timeoutPositive") };
 	const parsed = Number.parseInt(trimmed, 10);
-	if (!Number.isFinite(parsed) || parsed <= 0)
-		return { ok: false, value: null, message: "Timeout must be a positive number" };
+	if (!Number.isFinite(parsed) || parsed <= 0) return { ok: false, value: null, message: t("mcp:timeoutPositive") };
 	return { ok: true, value: parsed };
 }
 
@@ -119,29 +119,29 @@ function resolveTimeoutOrAbort(
 	rawValue: string,
 	setBusy: (v: boolean) => void,
 ): { ok: boolean; value?: number | null } {
-	const t = normalizeOptionalTimeout(rawValue);
-	if (!t.ok) {
-		showToast(t.message || "Invalid timeout", "error");
+	const parsed = normalizeOptionalTimeout(rawValue);
+	if (!parsed.ok) {
+		showToast(parsed.message || t("mcp:timeoutPositive"), "error");
 		setBusy(false);
 		return { ok: false };
 	}
-	return { ok: true, value: t.value };
+	return { ok: true, value: parsed.value };
 }
 
 async function saveConfig(): Promise<void> {
-	const t = normalizeOptionalTimeout(requestTimeoutSecs.value);
-	if (!t.ok || t.value === null) {
-		showToast("MCP request timeout must be a positive number", "error");
+	const parsed = normalizeOptionalTimeout(requestTimeoutSecs.value);
+	if (!parsed.ok || parsed.value === null) {
+		showToast(t("mcp:requestTimeoutPositive"), "error");
 		return;
 	}
 	configSaving.value = true;
 	try {
-		const res = await sendRpc("mcp.config.update", { request_timeout_secs: t.value });
+		const res = await sendRpc("mcp.config.update", { request_timeout_secs: parsed.value });
 		if (res?.ok) {
-			requestTimeoutSecs.value = String((res.payload as Record<string, number>)?.request_timeout_secs || t.value);
+			requestTimeoutSecs.value = String((res.payload as Record<string, number>)?.request_timeout_secs || parsed.value);
 			configDirty.value = false;
-			showToast("Saved MCP settings. Restart servers to apply.", "success");
-		} else showToast(`Failed: ${res?.error?.message || "unknown"}`, "error");
+			showToast(t("mcp:settingsSaved"), "success");
+		} else showToast(t("mcp:failedGeneric", { error: res?.error?.message || t("common:errors.unknown") }), "error");
 	} finally {
 		configSaving.value = false;
 	}
@@ -153,14 +153,19 @@ function oauthCallbackUrl(): string {
 
 async function addServer(payload: Record<string, unknown>): Promise<void> {
 	const req = { ...payload };
-	const t = (payload.transport as string) || "stdio";
-	if (t === "sse" || t === "streamable-http") (req as Record<string, string>).redirectUri = oauthCallbackUrl();
+	const transport = (payload.transport as string) || "stdio";
+	if (transport === "sse" || transport === "streamable-http")
+		(req as Record<string, string>).redirectUri = oauthCallbackUrl();
 	const res = await sendRpc("mcp.add", req);
 	if (res?.ok) {
 		const p = res.payload as Record<string, unknown>;
-		showToast(`Added MCP tool "${p?.name || payload.name}"`, "success");
+		showToast(t("mcp:addedServer", { name: p?.name || payload.name }), "success");
 		if (p?.oauthPending && p?.authUrl) window.open(p.authUrl as string, "_blank", "noopener,noreferrer");
-	} else showToast(`Failed to add "${payload.name}": ${res?.error?.message || "unknown"}`, "error");
+	} else
+		showToast(
+			t("mcp:failedToAdd", { name: payload.name, error: res?.error?.message || t("common:errors.unknown") }),
+			"error",
+		);
 	await refreshServers();
 }
 
@@ -238,56 +243,58 @@ function stdioEnvSummary(server: McpServer): string {
 
 // ── Featured MCP servers ────────────────────────────────────
 
-const featuredServers: FeaturedServer[] = [
-	{
-		name: "filesystem",
-		repo: "modelcontextprotocol/servers",
-		desc: "Secure file operations",
-		command: "npx",
-		args: ["-y", "@modelcontextprotocol/server-filesystem", "/tmp"],
-		requiresConfig: true,
-		hint: t("mcp:featured.filesystemHint"),
-	},
-	{
-		name: "memory",
-		repo: "modelcontextprotocol/servers",
-		desc: "Knowledge graph-based persistent memory",
-		command: "npx",
-		args: ["-y", "@modelcontextprotocol/server-memory"],
-	},
-	{
-		name: "github",
-		repo: "modelcontextprotocol/servers",
-		desc: "GitHub API integration",
-		command: "npx",
-		args: ["-y", "@modelcontextprotocol/server-github"],
-		requiresConfig: true,
-		envKeys: ["GITHUB_PERSONAL_ACCESS_TOKEN"],
-		hint: t("mcp:featured.githubHint"),
-	},
-	{
-		name: "linear",
-		repo: "linear/linear",
-		desc: "Remote Linear MCP server with browser OAuth",
-		transport: "sse",
-		url: "https://mcp.linear.app/mcp",
-		hint: "After adding, click Enable and complete OAuth",
-	},
-];
+function featuredServers(): FeaturedServer[] {
+	return [
+		{
+			name: "filesystem",
+			repo: "modelcontextprotocol/servers",
+			desc: t("mcp:featured.filesystemDesc"),
+			command: "npx",
+			args: ["-y", "@modelcontextprotocol/server-filesystem", "/tmp"],
+			requiresConfig: true,
+			hint: t("mcp:featured.filesystemHint"),
+		},
+		{
+			name: "memory",
+			repo: "modelcontextprotocol/servers",
+			desc: t("mcp:featured.memoryDesc"),
+			command: "npx",
+			args: ["-y", "@modelcontextprotocol/server-memory"],
+		},
+		{
+			name: "github",
+			repo: "modelcontextprotocol/servers",
+			desc: t("mcp:featured.githubDesc"),
+			command: "npx",
+			args: ["-y", "@modelcontextprotocol/server-github"],
+			requiresConfig: true,
+			envKeys: ["GITHUB_PERSONAL_ACCESS_TOKEN"],
+			hint: t("mcp:featured.githubHint"),
+		},
+		{
+			name: "linear",
+			repo: "linear/linear",
+			desc: t("mcp:featured.linearDesc"),
+			transport: "sse",
+			url: "https://mcp.linear.app/mcp",
+			hint: t("mcp:oauthHint"),
+		},
+	];
+}
 
 // ── Components ──────────────────────────────────────────────
 
 function Toasts(): VNode {
 	return (
 		<div className="skills-toast-container">
-			{toasts.value.map((t) => {
-				const cls = t.type === "error" ? "bg-state-error text-ground" : "bg-lake text-on-lake";
+			{toasts.value.map((toast) => {
+				const cls = toast.type === "error" ? "bg-state-error text-ground" : "bg-lake text-on-lake";
 				return (
 					<div
-						key={t.id}
+						key={toast.id}
 						className={`pointer-events-auto max-w-[420px] px-4 py-2.5 rounded-md text-xs font-medium shadow-lg ${cls}`}
 					>
-						{t.message}
+						{toast.message}
 					</div>
 				);
 			})}
@@ -331,7 +338,7 @@ function FeaturedCard({ server: f }: { server: FeaturedServer }): VNode {
 		if (isSse) {
 			const url = (urlVal.value || "").trim();
 			if (!url) {
-				showToast("URL required", "error");
+				showToast(t("mcp:urlRequired"), "error");
 				installing.value = false;
 				return;
 			}
@@ -379,7 +386,7 @@ function FeaturedCard({ server: f }: { server: FeaturedServer }): VNode {
 					className="shrink-0 whitespace-nowrap provider-btn provider-btn-sm"
 				>
 					{installing.value
-						? "Adding\u2026"
+						? t("mcp:adding")
 						: configuring.value
 							? t("mcp:confirm")
 							: needsConfig
@@ -403,7 +410,7 @@ function FeaturedCard({ server: f }: { server: FeaturedServer }): VNode {
 								/>
 							</div>
 							<div className="project-edit-group">
-								<div className="text-xs text-[var(--muted)] mb-1">Headers (KEY=VALUE per line)</div>
+								<div className="text-xs text-[var(--muted)] mb-1">{t("mcp:headersLabel")}</div>
 								<textarea
 									value={headerVal.value}
 									onInput={(e) => {
@@ -429,7 +436,7 @@ function FeaturedCard({ server: f }: { server: FeaturedServer }): VNode {
 							</div>
 							{f.envKeys?.length ? (
 								<div className="project-edit-group">
-									<div className="text-xs text-[var(--muted)] mb-1">Env vars (KEY=VALUE per line)</div>
+									<div className="text-xs text-[var(--muted)] mb-1">{t("mcp:envLabel")}</div>
 									<textarea
 										value={envVal.value}
 										onInput={(e) => {
@@ -467,11 +474,11 @@ function FeaturedSection(): VNode {
 					rel="noopener noreferrer"
 					className="text-xs text-[var(--accent)] hover:underline"
 				>
-					Browse all on GitHub &rarr;
+					{t("mcp:browseAll")}
 				</a>
 			</div>
 			<div>
-				{featuredServers.map((f) => (
+				{featuredServers().map((f) => (
 					<FeaturedCard key={f.name} server={f} />
 				))}
 			</div>
@@ -568,7 +575,7 @@ function InstallBox(): VNode {
 					}}
 					className={`provider-btn provider-btn-sm ${transportType.value === "streamable-http" ? "" : "provider-btn-secondary"}`}
 				>
-					Streamable HTTP
+					{t("mcp:streamableHttp")}
 				</button>
 			</div>
 			{!isSse && (
@@ -604,15 +611,13 @@ function InstallBox(): VNode {
 						}}
 					/>
 					<div className="text-xs text-[var(--muted)] mt-1">
-						If the server requires OAuth, your browser opens for sign-in when you enable or restart it. URL query values
-						may use <code>$NAME</code> or <code>{"${NAME}"}</code> placeholders from Settings &rarr; Environment
-						Variables.
+						<RichText text={t("mcp:sseUrlHint")} />
 					</div>
 				</div>
 			)}
 			{isSse && (
 				<div className="project-edit-group mb-2">
-					<div className="text-xs text-[var(--muted)] mb-1">Request headers (optional, KEY=VALUE per line)</div>
+					<div className="text-xs text-[var(--muted)] mb-1">{t("mcp:requestHeaders")}</div>
 					<textarea
 						className="provider-key-input w-full min-h-[72px] resize-y font-mono text-sm"
 						rows={3}
@@ -623,14 +628,13 @@ function InstallBox(): VNode {
 						}}
 					/>
 					<div className="text-xs text-[var(--muted)] mt-1">
-						Optional request headers are sent to the remote MCP host. Stored header values stay hidden after save, and
-						values may use <code>$NAME</code> or <code>{"${NAME}"}</code> placeholders.
+						<RichText text={t("mcp:headersHint")} />
 					</div>
 				</div>
 			)}
 			{showEnv.value && (
 				<div className="project-edit-group mb-2">
-					<div className="text-xs text-[var(--muted)] mb-1">Env vars (KEY=VALUE per line)</div>
+					<div className="text-xs text-[var(--muted)] mb-1">{t("mcp:envLabel")}</div>
 					<textarea
 						className="provider-key-input w-full min-h-[60px] resize-y font-mono text-sm"
 						rows={3}
@@ -642,13 +646,13 @@ function InstallBox(): VNode {
 				</div>
 			)}
 			<div className="project-edit-group mb-2">
-				<div className="text-xs text-[var(--muted)] mb-1">Timeout override (seconds, optional)</div>
+				<div className="text-xs text-[var(--muted)] mb-1">{t("mcp:timeoutOverrideOptional")}</div>
 				<input
 					type="number"
 					className="provider-key-input w-full font-mono"
 					min="1"
 					step="1"
-					placeholder="Use global default"
+					placeholder={t("mcp:useGlobalDefault")}
 					value={timeoutVal.value}
 					onInput={(e) => {
 						timeoutVal.value = (e.target as HTMLInputElement).value;
@@ -657,7 +661,7 @@ function InstallBox(): VNode {
 			</div>
 			<div className="flex gap-2 items-center">
 				<button className="provider-btn" onClick={onAdd} disabled={adding.value || !canAdd}>
-					{adding.value ? "Adding\u2026" : t("common:actions.add")}
+					{adding.value ? t("mcp:adding") : t("common:actions.add")}
 				</button>
 				{!isSse && (
 					<button
@@ -708,16 +712,17 @@ function ServerCard({ server }: { server: McpServer }): VNode {
 		if (res?.ok) {
 			const p = res.payload as Record<string, unknown>;
 			if (p?.oauthPending) {
-				showToast(`OAuth required for "${server.name}"`, "success");
+				showToast(t("mcp:oauthRequiredFor", { name: server.name }), "success");
 				if (p?.authUrl) window.open(p.authUrl as string, "_blank", "noopener,noreferrer");
-			} else showToast(`${server.enabled ? "Disabled" : "Enabled"} "${server.name}"`, "success");
-		} else showToast(`Failed: ${res?.error?.message || "unknown"}`, "error");
+			} else
+				showToast(t(server.enabled ? "mcp:serverDisabled" : "mcp:serverEnabled", { name: server.name }), "success");
+		} else showToast(t("mcp:failedGeneric", { error: res?.error?.message || t("common:errors.unknown") }), "error");
 		await refreshServers();
 		toggling.value = false;
 	}
 	async function restart(): Promise<void> {
 		await sendRpc("mcp.restart", { name: server.name });
-		showToast(`Restarted "${server.name}"`, "success");
+		showToast(t("mcp:restarted", { name: server.name }), "success");
 		await refreshServers();
 	}
 	async function reauth(e: Event): Promise<void> {
@@ -726,9 +731,9 @@ function ServerCard({ server }: { server: McpServer }): VNode {
 		const res = await sendRpc("mcp.reauth", { name: server.name, redirectUri: oauthCallbackUrl() });
 		if (res?.ok) {
 			const p = res.payload as Record<string, unknown>;
-			showToast(`OAuth started for "${server.name}"`, "success");
+			showToast(t("mcp:oauthStarted", { name: server.name }), "success");
 			if (p?.authUrl) window.open(p.authUrl as string, "_blank", "noopener,noreferrer");
-		} else showToast(`Re-auth failed: ${res?.error?.message || "unknown"}`, "error");
+		} else showToast(t("mcp:reauthFailed", { error: res?.error?.message || t("common:errors.unknown") }), "error");
 		await refreshServers();
 		authing.value = false;
 	}
@@ -755,13 +760,13 @@ function ServerCard({ server }: { server: McpServer }): VNode {
 				saving.value = v;
 			});
 			if (!tr.ok) return;
-			const t = editTransport.value;
-			const isSseEdit = t === "sse" || t === "streamable-http";
+			const transport = editTransport.value;
+			const isSseEdit = transport === "sse" || transport === "streamable-http";
 			let payload: Record<string, unknown>;
 			if (isSseEdit) {
 				payload = {
 					name: server.name,
-					transport: t,
+					transport,
 					request_timeout_secs: tr.value,
 					command: "",
 					args: [],
@@ -773,12 +778,12 @@ function ServerCard({ server }: { server: McpServer }): VNode {
 			} else {
 				const cmd = editCmd.value.trim();
 				if (!cmd) {
-					showToast("Command required", "error");
+					showToast(t("mcp:commandRequired"), "error");
 					return;
 				}
 				payload = {
 					name: server.name,
-					transport: t,
+					transport,
 					request_timeout_secs: tr.value,
 					command: cmd,
 					args: editArgs.value.split(/\s+/).filter(Boolean),
@@ -794,9 +799,9 @@ function ServerCard({ server }: { server: McpServer }): VNode {
 			}
 			const res = await sendRpc("mcp.update", payload);
 			if (res?.ok) {
-				showToast(`Updated "${server.name}"`, "success");
+				showToast(t("mcp:updated", { name: server.name }), "success");
 				editing.value = false;
-			} else showToast(`Failed: ${res?.error?.message || "unknown"}`, "error");
+			} else showToast(t("mcp:failedGeneric", { error: res?.error?.message || t("common:errors.unknown") }), "error");
 			await refreshServers();
 		} finally {
 			saving.value = false;
@@ -807,7 +812,7 @@ function ServerCard({ server }: { server: McpServer }): VNode {
 		requestConfirm(`Remove "${server.name}"?`).then((yes) => {
 			if (!yes) return;
 			sendRpc("mcp.remove", { name: server.name }).then(() => {
-				showToast(`Removed "${server.name}"`, "success");
+				showToast(t("mcp:removed", { name: server.name }), "success");
 				refreshServers();
 			});
 		});
@@ -842,22 +847,20 @@ function ServerCard({ server }: { server: McpServer }): VNode {
 					<span className="text-[0.62rem] px-1.5 py-px rounded-full bg-[var(--surface2)] text-[var(--muted)] font-medium">
 						{transportLabel(server.transport)}
 					</span>
-					<span className="text-xs text-[var(--muted)]">
-						{server.tool_count} tool{server.tool_count === 1 ? "" : "s"}
-					</span>
+					<span className="text-xs text-[var(--muted)]">{t("mcp:toolCountLabel", { count: server.tool_count })}</span>
 					<span className="text-[0.62rem] px-1.5 py-px rounded-full bg-[var(--surface2)] text-[var(--muted)] font-medium">
 						{policyLabel(server.trust)}
 					</span>
 					{needsReauth && (
 						<span className="text-[0.62rem] px-1.5 py-px rounded-full bg-state-error text-ground font-medium">
-							{server.auth_state === "failed" ? "Auth failed" : "OAuth required"}
+							{server.auth_state === "failed" ? t("mcp:authFailed") : t("mcp:oauthRequired")}
 						</span>
 					)}
 				</div>
 				<div className="flex items-center gap-1.5">
 					{needsReauth && (
 						<button onClick={reauth} disabled={authing.value} className="provider-btn provider-btn-sm">
-							{authing.value ? "\u2026" : "Re-auth"}
+							{authing.value ? "\u2026" : t("mcp:reauth")}
 						</button>
 					)}
 					<button onClick={startEdit} className="provider-btn provider-btn-secondary provider-btn-sm">
@@ -894,7 +897,7 @@ function ServerCard({ server }: { server: McpServer }): VNode {
 					onClick={(e) => e.stopPropagation()}
 				>
 					<div className="project-edit-group mb-2 mt-2">
-						<div className="text-xs text-[var(--muted)] mb-1">Transport</div>
+						<div className="text-xs text-[var(--muted)] mb-1">{t("mcp:transport")}</div>
 						<div className="flex gap-2">
 							<button
 								onClick={() => {
@@ -918,20 +921,18 @@ function ServerCard({ server }: { server: McpServer }): VNode {
 								}}
 								className={`provider-btn provider-btn-sm ${editTransport.value === "streamable-http" ? "" : "provider-btn-secondary"}`}
 							>
-								Streamable HTTP
+								{t("mcp:streamableHttp")}
 							</button>
 						</div>
 					</div>
 					{editTransport.value === "sse" || editTransport.value === "streamable-http" ? (
 						<>
 							<div className="project-edit-group mb-2">
-								<div className="text-xs text-[var(--muted)] mb-1">Current URL</div>
+								<div className="text-xs text-[var(--muted)] mb-1">{t("mcp:currentUrl")}</div>
 								<div className="rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface2)] px-3 py-2 text-xs font-mono text-[var(--text)]">
-									{currentSafeUrl || "(stored URL hidden until the API returns sanitized text)"}
+									{currentSafeUrl || t("mcp:urlHidden")}
 								</div>
-								<div className="text-xs text-[var(--muted)] mt-2 mb-1">
-									Replace URL (leave blank to keep the current URL)
-								</div>
+								<div className="text-xs text-[var(--muted)] mt-2 mb-1">{t("mcp:replaceUrl")}</div>
 								<input
 									type="text"
 									className="provider-key-input w-full font-mono"
@@ -942,13 +943,11 @@ function ServerCard({ server }: { server: McpServer }): VNode {
 									}}
 								/>
 								<div className="text-xs text-[var(--muted)] mt-1">
-									Leave this blank to preserve the stored URL. Query values may use <code>$NAME</code> or{" "}
-									<code>{"${NAME}"}</code> placeholders. OAuth, if required, runs in your browser when the server is
-									enabled.
+									<RichText text={t("mcp:replaceUrlHint")} />
 								</div>
 							</div>
 							<div className="project-edit-group mb-2">
-								<div className="text-xs text-[var(--muted)] mb-1">Current headers</div>
+								<div className="text-xs text-[var(--muted)] mb-1">{t("mcp:currentHeaders")}</div>
 								<div className="rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface2)] px-3 py-2 text-xs font-mono text-[var(--text)]">
 									{currentHeaderSummary}
 								</div>
@@ -959,12 +958,10 @@ function ServerCard({ server }: { server: McpServer }): VNode {
 										}}
 										className="provider-btn provider-btn-secondary provider-btn-sm"
 									>
-										{clearHeaders.value ? "Keep stored headers" : "Clear stored headers"}
+										{clearHeaders.value ? t("mcp:keepHeaders") : t("mcp:clearHeaders")}
 									</button>
 								</div>
-								<div className="text-xs text-[var(--muted)] mt-2 mb-1">
-									Replace headers (optional, KEY=VALUE per line)
-								</div>
+								<div className="text-xs text-[var(--muted)] mt-2 mb-1">{t("mcp:replaceHeaders")}</div>
 								<textarea
 									className="provider-key-input w-full min-h-[72px] resize-y font-mono text-sm"
 									rows={3}
@@ -976,15 +973,7 @@ function ServerCard({ server }: { server: McpServer }): VNode {
 									}}
 								/>
 								<div className="text-xs text-[var(--muted)] mt-1">
-									{clearHeaders.value ? (
-										"Saving now removes every stored header for this remote server."
-									) : (
-										<>
-											Leave blank to preserve stored headers. Enter new lines to replace them, or click{" "}
-											<strong>Clear stored headers</strong> to remove them entirely. Use <code>$NAME</code> or{" "}
-											<code>{"${NAME}"}</code> for env-backed values.
-										</>
-									)}
+									{clearHeaders.value ? t("mcp:clearHeadersWarning") : <RichText text={t("mcp:replaceHeadersHint")} />}
 								</div>
 							</div>
 						</>
@@ -1013,7 +1002,7 @@ function ServerCard({ server }: { server: McpServer }): VNode {
 								/>
 							</div>
 							<div className="project-edit-group mb-2">
-								<div className="text-xs text-[var(--muted)] mb-1">Current env vars</div>
+								<div className="text-xs text-[var(--muted)] mb-1">{t("mcp:currentEnv")}</div>
 								<div className="rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface2)] px-3 py-2 text-xs font-mono text-[var(--text)] mb-2">
 									{currentEnvSummary}
 								</div>
@@ -1024,10 +1013,10 @@ function ServerCard({ server }: { server: McpServer }): VNode {
 										}}
 										className="provider-btn provider-btn-secondary provider-btn-sm"
 									>
-										{clearEnv.value ? "Keep stored env vars" : "Clear stored env vars"}
+										{clearEnv.value ? t("mcp:keepEnv") : t("mcp:clearEnv")}
 									</button>
 								</div>
-								<div className="text-xs text-[var(--muted)] mb-1">Replace env values (KEY=VALUE per line)</div>
+								<div className="text-xs text-[var(--muted)] mb-1">{t("mcp:replaceEnv")}</div>
 								<textarea
 									className="provider-key-input w-full min-h-[40px] resize-y font-mono text-sm"
 									rows={2}
@@ -1038,21 +1027,19 @@ function ServerCard({ server }: { server: McpServer }): VNode {
 									}}
 								/>
 								<div className="text-xs text-[var(--muted)] mt-1">
-									{clearEnv.value
-										? "Saving now removes every stored env var for this stdio server."
-										: "Stored values are hidden. Leave values blank to preserve existing env vars; enter values only for keys you want to replace."}
+									{clearEnv.value ? t("mcp:clearEnvWarning") : t("mcp:envHint")}
 								</div>
 							</div>
 						</>
 					)}
 					<div className="project-edit-group mb-2">
-						<div className="text-xs text-[var(--muted)] mb-1">Timeout override (seconds)</div>
+						<div className="text-xs text-[var(--muted)] mb-1">{t("mcp:timeoutOverride")}</div>
 						<input
 							type="number"
 							className="provider-key-input w-full font-mono"
 							min="1"
 							step="1"
-							placeholder="Use global default"
+							placeholder={t("mcp:useGlobalDefault")}
 							value={editTimeout.value}
 							onInput={(e) => {
 								editTimeout.value = (e.target as HTMLInputElement).value;
@@ -1061,7 +1048,7 @@ function ServerCard({ server }: { server: McpServer }): VNode {
 					</div>
 					<div className="flex gap-2">
 						<button className="provider-btn" onClick={saveEdit} disabled={saving.value}>
-							{saving.value ? "Saving\u2026" : t("common:actions.save")}
+							{saving.value ? t("common:actions.saving") : t("common:actions.save")}
 						</button>
 						<button
 							onClick={() => {
@@ -1089,10 +1076,10 @@ function ServerCard({ server }: { server: McpServer }): VNode {
 						<div>
 							<div className="flex items-center gap-1.5 py-1.5 text-xs text-[var(--muted)]">
 								<span className="opacity-60">URL</span>
-								<code className="font-mono text-[var(--text)]">{currentSafeUrl || "(hidden)"}</code>
+								<code className="font-mono text-[var(--text)]">{currentSafeUrl || t("mcp:hidden")}</code>
 							</div>
 							<div className="flex items-center gap-1.5 py-1.5 text-xs text-[var(--muted)]">
-								<span className="opacity-60">HEADERS</span>
+								<span className="opacity-60">{t("mcp:headersShort")}</span>
 								<code className="font-mono text-[var(--text)]">{currentHeaderSummary}</code>
 							</div>
 						</div>
@@ -1113,20 +1100,23 @@ function ServerCard({ server }: { server: McpServer }): VNode {
 					{!tools.value && <div className="text-[var(--muted)] text-sm py-2">{t("mcp:loadingTools")}</div>}
 					{tools.value && tools.value.length > 0 && (
 						<div className="max-h-[360px] overflow-y-auto">
-							{tools.value.map((t) => (
-								<div key={t.name} className="flex items-center justify-between py-1.5 border-b border-[var(--border)]">
+							{tools.value.map((tool) => (
+								<div
+									key={tool.name}
+									className="flex items-center justify-between py-1.5 border-b border-[var(--border)]"
+								>
 									<div className="flex items-center gap-2 min-w-0 flex-1 overflow-hidden">
 										<span className="font-mono text-sm font-medium text-[var(--text-strong)] whitespace-nowrap">
-											{t.name}
+											{tool.name}
 										</span>
-										{t.annotations?.readOnlyHint && (
+										{tool.annotations?.readOnlyHint && (
 											<span className="text-[0.62rem] px-1.5 py-px rounded-full bg-[var(--surface2)] text-[var(--muted)] font-medium">
-												read-only
+												{t("mcp:readOnly")}
 											</span>
 										)}
-										{t.description && (
+										{tool.description && (
 											<span className="text-[var(--muted)] text-xs overflow-hidden text-ellipsis whitespace-nowrap">
-												{t.description}
+												{tool.description}
 											</span>
 										)}
 									</div>
@@ -1135,7 +1125,7 @@ function ServerCard({ server }: { server: McpServer }): VNode {
 						</div>
 					)}
 					{tools.value && tools.value.length === 0 && (
-						<div className="text-[var(--muted)] text-sm py-2">No tools exposed.</div>
+						<div className="text-[var(--muted)] text-sm py-2">{t("mcp:noTools")}</div>
 					)}
 				</div>
 			)}
@@ -1149,7 +1139,7 @@ function ConfiguredServersSection(): VNode {
 			<h3 className="text-sm font-medium text-[var(--text-strong)] mb-2">{t("mcp:configuredTitle")}</h3>
 			<div>
 				{(!servers.value || servers.value.length === 0) && !loading.value && (
-					<div className="p-3 text-[var(--muted)] text-sm">No MCP tools configured.</div>
+					<div className="p-3 text-[var(--muted)] text-sm">{t("mcp:noServers")}</div>
 				)}
 				{servers.value.map((s) => (
 					<ServerCard key={s.name} server={s} />
@@ -1163,19 +1153,19 @@ function ConfigSection(): VNode {
 	return (
 		<div className="max-w-[600px] bg-[var(--surface2)] border border-[var(--border)] rounded-[var(--radius)] px-5 py-4">
 			<div className="flex items-center justify-between gap-3 mb-2">
-				<h3 className="text-sm font-medium text-[var(--text-strong)]">Request Timeout</h3>
+				<h3 className="text-sm font-medium text-[var(--text-strong)]">{t("mcp:requestTimeout")}</h3>
 				<button
 					className="provider-btn provider-btn-secondary provider-btn-sm"
 					onClick={refreshConfig}
 					disabled={configLoading.value || configSaving.value}
 				>
-					{configLoading.value ? "Loading\u2026" : t("common:actions.reload")}
+					{configLoading.value ? t("common:status.loading") : t("common:actions.reload")}
 				</button>
 			</div>
-			<p className="text-xs text-[var(--muted)] mb-3">Controls how long Antre waits for an MCP server response.</p>
+			<p className="text-xs text-[var(--muted)] mb-3">{t("mcp:requestTimeoutHint")}</p>
 			<div className="flex flex-wrap items-end gap-3">
 				<label className="flex flex-col gap-1">
-					<span className="text-xs text-[var(--muted)]">Timeout (seconds)</span>
+					<span className="text-xs text-[var(--muted)]">{t("mcp:timeoutSeconds")}</span>
 					<input
 						type="number"
 						min="1"
@@ -1223,29 +1213,29 @@ function McpPageComponent(): VNode {
 			</div>
 			<div className="max-w-[600px] bg-[var(--surface2)] border border-[var(--border)] rounded-[var(--radius)] px-5 py-4 leading-relaxed">
 				<p className="text-sm text-[var(--text)] mb-2.5">
-					<strong className="text-[var(--text-strong)]">{t("mcp:introTitle")}</strong> tools extend the AI agent with
-					external capabilities.
+					<strong className="text-[var(--text-strong)]">{t("mcp:introTitle")}</strong> {t("mcp:introShort")}
 				</p>
 				<div className="flex items-center gap-2 my-3 px-3.5 py-2.5 bg-[var(--surface)] rounded-[var(--radius-sm)] font-mono text-xs text-[var(--text-strong)]">
 					<span className="opacity-50">{t("mcp:flowAgent")}</span>
 					<span className="text-[var(--accent)]">&rarr;</span>
 					<span>{t("mcp:flowAntre")}</span>
 					<span className="text-[var(--accent)]">&rarr;</span>
-					<span>Local / Remote MCP</span>
+					<span>{t("mcp:flowLocalRemote")}</span>
 					<span className="text-[var(--accent)]">&rarr;</span>
 					<span className="opacity-50">{t("mcp:flowExternalApi")}</span>
 				</div>
 				<p className="text-xs text-[var(--muted)]">
-					Supports both <strong>local stdio MCP processes</strong> and{" "}
-					<strong>remote Streamable HTTP/SSE servers</strong>.
+					<RichText text={t("mcp:supportsBoth")} />
 				</p>
 			</div>
 			<div className="skills-warn max-w-[600px]">
-				<div className="skills-warn-title">{"\u26a0\ufe0f"} Review MCP trust boundaries before enabling</div>
-				<div>
-					Local stdio servers run with <strong>your full system privileges</strong>.
+				<div className="skills-warn-title">
+					{"\u26a0\ufe0f"} {t("mcp:trustTitle")}
 				</div>
-				<div className="mt-1">Remote SSE servers receive your tool inputs. Use trusted hosts only.</div>
+				<div>
+					<RichText text={t("mcp:trustLocal")} />
+				</div>
+				<div className="mt-1">{t("mcp:trustRemote")}</div>
 			</div>
 			<ConfigSection />
 			<InstallBox />

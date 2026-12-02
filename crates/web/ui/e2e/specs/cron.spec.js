@@ -16,7 +16,7 @@ test.describe("Cron jobs page", () => {
 
 		await expect(page.getByRole("heading", { name: /heartbeat/i })).toBeVisible();
 		await expect(page.getByText("Deliver to channel", { exact: true })).toBeVisible();
-		await expect(page.getByText("Channel Account", { exact: true })).toBeVisible();
+		await expect(page.getByText("Channel account", { exact: true })).toBeVisible();
 		await expect(page.getByText("Chat ID", { exact: true })).toBeVisible();
 		expect(pageErrors).toEqual([]);
 	});
@@ -44,9 +44,9 @@ test.describe("Cron jobs page", () => {
 
 		await page.getByRole("button", { name: "+ Add job", exact: true }).click();
 
-		await expect(page.getByText("Model (Agent Turn)", { exact: true })).toBeVisible();
-		await expect(page.getByText("Execution Target", { exact: true })).toBeVisible();
-		await expect(page.getByText("Sandbox Image", { exact: true })).toBeVisible();
+		await expect(page.getByText("Model (agent turn)", { exact: true })).toBeVisible();
+		await expect(page.getByText("Execution target", { exact: true })).toBeVisible();
+		await expect(page.getByText("Sandbox image", { exact: true })).toBeVisible();
 
 		await page.locator('[data-field="executionTarget"]').selectOption("host");
 		await expect(page.locator('[data-field="executionTarget"]')).toHaveValue("host");
@@ -70,7 +70,7 @@ test.describe("Cron jobs page", () => {
 
 		await page.getByRole("button", { name: "+ Add job", exact: true }).click();
 
-		await expect(page.locator('[data-field="schedKind"] option[value="at"]')).toHaveText("Run Once");
+		await expect(page.locator('[data-field="schedKind"] option[value="at"]')).toHaveText("Run once");
 		await expect(page.locator('[data-field="schedKind"]')).toHaveValue("cron");
 		await expect(page.getByText(/Leave blank to use UTC/)).toBeVisible();
 		await expect(page.getByText(/Adds this text to the main session as a system event/)).toBeVisible();
@@ -166,7 +166,7 @@ test.describe("Cron jobs page", () => {
 		await page.locator('[data-field="payloadKind"]').selectOption("agentTurn");
 
 		// Channel fields not visible before checking toggle
-		await expect(page.getByText("Channel Account", { exact: true })).not.toBeVisible();
+		await expect(page.getByText("Channel account", { exact: true })).not.toBeVisible();
 		await expect(page.getByText("Chat ID (recipient)", { exact: true })).not.toBeVisible();
 
 		// Check the delivery toggle
@@ -177,7 +177,7 @@ test.describe("Cron jobs page", () => {
 		// Channel fields should appear (scroll to make visible)
 		const chatIdLabel = page.getByText("Chat ID (recipient)", { exact: true });
 		await chatIdLabel.scrollIntoViewIfNeeded();
-		await expect(page.getByText("Channel Account", { exact: true })).toBeVisible();
+		await expect(page.getByText("Channel account", { exact: true })).toBeVisible();
 		await expect(chatIdLabel).toBeVisible();
 
 		// Uncheck the toggle
@@ -185,7 +185,7 @@ test.describe("Cron jobs page", () => {
 		await toggle.click();
 
 		// Channel fields should disappear
-		await expect(page.getByText("Channel Account", { exact: true })).not.toBeVisible();
+		await expect(page.getByText("Channel account", { exact: true })).not.toBeVisible();
 		await expect(page.getByText("Chat ID (recipient)", { exact: true })).not.toBeVisible();
 
 		expect(pageErrors).toEqual([]);
@@ -342,7 +342,7 @@ test.describe("Cron jobs page", () => {
 
 		await page.getByRole("button", { name: "+ Add job", exact: true }).click();
 
-		// Select "Run Once" schedule and pick a date
+		// Select "Run once" schedule and pick a date
 		await page.locator('[data-field="schedKind"]').selectOption("at");
 		await page.locator('[data-field="at"]').fill("2026-12-25T12:00");
 		await expect(page.locator('[data-field="at"]')).toHaveValue("2026-12-25T12:00");

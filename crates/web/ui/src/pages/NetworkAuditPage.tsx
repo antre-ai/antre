@@ -5,6 +5,7 @@ import type { VNode } from "preact";
 import { render } from "preact";
 import { useEffect, useRef } from "preact/hooks";
 import { sendRpc } from "../helpers";
+import { t } from "../i18n";
 import * as S from "../state";
 import { ComboSelect } from "../ui";
 
@@ -128,10 +129,10 @@ function Toolbar(): VNode {
 	];
 
 	const actionOptions: ComboOption[] = [
-		{ value: "allowed", label: "Allowed" },
-		{ value: "denied", label: "Denied" },
-		{ value: "approved_by_user", label: "Approved" },
-		{ value: "timeout", label: "Timeout" },
+		{ value: "allowed", label: t("chat:allowed") },
+		{ value: "denied", label: t("chat:denied") },
+		{ value: "approved_by_user", label: t("settings:networkAudit.approved") },
+		{ value: "timeout", label: t("settings:networkAudit.timeout") },
 	];
 
 	return (
@@ -151,7 +152,7 @@ function Toolbar(): VNode {
 					onChange={(v: string) => {
 						protocolFilter.value = v;
 					}}
-					placeholder="All protocols"
+					placeholder={t("settings:networkAudit.allProtocols")}
 					searchable={false}
 				/>
 			</div>
@@ -162,7 +163,7 @@ function Toolbar(): VNode {
 					onChange={(v: string) => {
 						actionFilter.value = v;
 					}}
-					placeholder="All actions"
+					placeholder={t("settings:networkAudit.allActions")}
 					searchable={false}
 				/>
 			</div>
@@ -173,7 +174,7 @@ function Toolbar(): VNode {
 				}}
 				style={paused.value ? { borderColor: "var(--warn)" } : undefined}
 			>
-				{paused.value ? "Resume" : "Pause"}
+				{paused.value ? t("logs:toolbar.resume") : t("logs:toolbar.pause")}
 			</button>
 			<button
 				className="logs-btn"
@@ -183,9 +184,11 @@ function Toolbar(): VNode {
 					entryCount.value = 0;
 				}}
 			>
-				Clear
+				{t("common:sessions.clear")}
 			</button>
-			<span className="logs-count">{entryCount.value} entries</span>
+			<span className="logs-count">
+				{entryCount.value} {t("logs:toolbar.entries")}
+			</span>
 		</div>
 	);
 }
@@ -259,7 +262,7 @@ function NetworkAuditPage(): VNode {
 	return (
 		<>
 			<div className="logs-page-head">
-				<h2>Network audit</h2>
+				<h2>{t("settings:nav.items.network-audit")}</h2>
 			</div>
 			<Toolbar />
 			<div ref={areaRef} id="networkAuditArea" className="logs-area" />

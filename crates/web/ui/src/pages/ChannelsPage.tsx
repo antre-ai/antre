@@ -13,6 +13,7 @@ import {
 	normalizeMatrixOwnershipMode,
 } from "../channel-utils";
 import { TabBar } from "../components/forms/Tabs";
+import { RichText } from "../components/RichText";
 import { onEvent } from "../events";
 import { get as getGon } from "../gon";
 import { sendRpc } from "../helpers";
@@ -240,20 +241,25 @@ function channelDescriptor(type: string | undefined): ChannelDescriptor | null {
 	return descs.find((d) => d.channel_type === channelType(type)) || null;
 }
 
-const MODE_LABELS: Record<string, string> = {
-	none: "Send only",
-	polling: "Polling",
-	gateway_loop: "Gateway",
-	socket_mode: "Socket Mode",
-	webhook: "Webhook",
+const MODE_LABEL_KEYS: Record<string, string> = {
+	none: "channels:page.modeSendOnly",
+	polling: "channels:page.modePolling",
+	gateway_loop: "channels:page.modeGateway",
+	socket_mode: "channels:page.modeSocket",
+	webhook: "channels:page.modeWebhook",
 };
 
-const MODE_HINTS: Record<string, string> = {
-	webhook: "Requires a publicly reachable URL. Configure your platform to send events to the endpoint shown below.",
-	polling: "Connects automatically via long-polling. No public URL needed.",
-	gateway_loop: "Maintains a persistent connection. No public URL needed.",
-	socket_mode: "Connects via Socket Mode. No public URL needed.",
-	none: "This channel is send-only and cannot receive inbound messages.",
+function modeLabelFor(mode: string): string | undefined {
+	const key = MODE_LABEL_KEYS[mode];
+	return key ? t(key) : undefined;
+}
+
+const MODE_HINT_KEYS: Record<string, string> = {
+	webhook: "channels:page.hintWebhook",
+	polling: "channels:page.hintPolling",
+	gateway_loop: "channels:page.hintGateway",
+	socket_mode: "channels:page.hintSocket",
+	none: "channels:page.hintSendOnly",
 };
 
 // ── Small sub-components ─────────────────────────────────────
@@ -265,11 +271,12 @@ interface ConnectionModeHintProps {
 export function ConnectionModeHint({ type }: ConnectionModeHintProps): VNode | null {
 	const desc = channelDescriptor(type);
 	if (!desc) return null;
-	const hint = MODE_HINTS[desc.capabilities.inbound_mode];
+	const hintKey = MODE_HINT_KEYS[desc.capabilities.inbound_mode];
+	const hint = hintKey ? t(hintKey) : undefined;
 	if (!hint) return null;
 	return (
 		<div className="text-xs text-[var(--muted)] mt-1 flex items-center gap-1">
-			<span className="tier-badge">{MODE_LABELS[desc.capabilities.inbound_mode]}</span>
+			<span className="tier-badge">{modeLabelFor(desc.capabilities.inbound_mode)}</span>
 			<span>{hint}</span>
 		</div>
 	);
@@ -345,34 +352,36 @@ function MatrixOwnershipCard({ channel, matrixStatus }: MatrixOwnershipCardProps
 					: "generic_blocked";
 	const modeTitle =
 		ownershipIssue === "approval_required"
-			? "Ownership approval required"
+			? t("channels:matrix.ownApprovalRequired")
 			: ownershipIssue === "none"
 				? ownershipMode === "antre_owned"
-					? "Managed by Antre"
-					: "User-managed in Element"
-				: "Antre ownership blocked";
+					? t("channels:matrix.ownManaged")
+					: t("channels:matrix.ownUserManaged")
+				: t("channels:matrix.ownBlocked");
 	const modeText =
 		ownershipIssue === "approval_required"
-			? "This existing Matrix account can already chat, but Matrix needs one browser approval before Antre can take over encryption ownership. Open the approval page, approve the reset, then retry ownership setup."
+			? t("channels:matrix.ownApprovalText")
 			: ownershipIssue === "incomplete_secret_storage"
-				? "This account already has partial Matrix secure-backup state. Finish or repair it in Element, or switch this channel to user-managed mode."
+				? t("channels:matrix.ownPartialText")
 				: ownershipIssue === "generic_blocked"
-					? "Antre could not take ownership of this Matrix account automatically. Repair the account in Element or switch this channel to user-managed mode."
+					? t("channels:matrix.ownFailedText")
 					: authMode === "password" || authMode === "oidc"
 						? matrixOwnershipModeGuidance(authMode, ownershipMode)
-						: "Access token auth is always user-managed. If you want encrypted Matrix chats, reconnect this channel with OIDC or password auth so Antre can create its own device.";
+						: t("channels:matrix.ownTokenText");
 	const detailTitle =
 		ownershipIssue === "approval_required"
-			? "Browser approval pending"
+			? t("channels:matrix.ownBrowserPending")
 			: ownershipError
-				? "Ownership setup needs attention"
+				? t("channels:matrix.ownNeedsAttention")
 				: "";
 	const detailText =
 		ownershipIssue === "approval_required"
-			? `Approve the reset while signed into ${matrixStatus?.user_id || "this Matrix account"} in the browser, then use the retry button here so Antre can finish taking ownership.`
+			? t("channels:matrix.approveResetText", { user: matrixStatus?.user_id || t("channels:matrix.thisAccount") })
 			: ownershipError;
 	const approvalUrl = approvalMatch ? approvalMatch[0].replace(/[;),.]+$/, "") : "";
-	const verificationText = deviceVerified ? "Device verified by owner" : "Device not yet verified by owner";
+	const verificationText = deviceVerified
+		? t("channels:matrix.deviceVerified")
+		: t("channels:matrix.deviceNotVerified");
 	const hasAccountDetails =
 		!!String(channel.config?.homeserver || "").trim() ||
 		!!String(matrixStatus?.user_id || "").trim() ||
@@ -388,14 +397,14 @@ function MatrixOwnershipCard({ channel, matrixStatus }: MatrixOwnershipCardProps
 		}).then((res) => {
 			retryingOwnership.value = false;
 			if (res?.ok) {
-				showToast("Retrying Matrix ownership setup");
+				showToast(t("channels:matrix.retrying"));
 				loadChannels();
 				return;
 			}
 			retryOwnershipError.value =
 				(res?.error as { message?: string; detail?: string })?.message ||
 				(res?.error as { detail?: string })?.detail ||
-				"Failed to retry Matrix ownership setup.";
+				t("channels:matrix.retryFailed");
 		});
 	}
 
@@ -407,27 +416,37 @@ function MatrixOwnershipCard({ channel, matrixStatus }: MatrixOwnershipCardProps
 			</div>
 			<div className="mt-1 text-sky-900">{modeText}</div>
 			<div className="mt-2 text-sky-900">
-				Cross-signing:{" "}
-				<span className="font-medium">{matrixStatus?.cross_signing_complete ? "ready" : "not ready"}</span>. Recovery:{" "}
-				<span className="font-medium">{recoveryState}</span>.
+				{t("channels:matrix.crossSigning")}{" "}
+				<span className="font-medium">
+					{matrixStatus?.cross_signing_complete ? t("channels:matrix.ready") : t("channels:matrix.notReady")}
+				</span>
+				. {t("channels:matrix.recovery")} <span className="font-medium">{recoveryState}</span>.
 			</div>
 			{hasAccountDetails && (
 				<details className="mt-2 rounded-md border border-sky-600/20 bg-sky-100/50 px-3 py-2">
 					<summary className="cursor-pointer text-[11px] font-medium uppercase tracking-wide text-sky-800">
-						Matrix account details
+						{t("channels:matrix.accountDetails")}
 					</summary>
 					<div className="mt-2 grid gap-2">
-						<MatrixInfoRow label="Homeserver" value={channel.config?.homeserver || ""} copyLabel="Homeserver copied" />
-						<MatrixInfoRow label="Matrix user" value={matrixStatus?.user_id || ""} copyLabel="Matrix user ID copied" />
 						<MatrixInfoRow
-							label="Device ID"
-							value={matrixStatus?.device_id || ""}
-							copyLabel="Matrix device ID copied"
+							label={t("channels:matrix.homeserverShort")}
+							value={channel.config?.homeserver || ""}
+							copyLabel={t("channels:matrix.homeserverCopied")}
 						/>
 						<MatrixInfoRow
-							label="Device name"
+							label={t("channels:matrix.userShort")}
+							value={matrixStatus?.user_id || ""}
+							copyLabel={t("channels:matrix.userIdCopied")}
+						/>
+						<MatrixInfoRow
+							label={t("channels:matrix.deviceId")}
+							value={matrixStatus?.device_id || ""}
+							copyLabel={t("channels:matrix.deviceIdCopied")}
+						/>
+						<MatrixInfoRow
+							label={t("channels:matrix.deviceNameShort")}
 							value={matrixStatus?.device_display_name || channel.config?.device_display_name || ""}
-							copyLabel="Matrix device name copied"
+							copyLabel={t("channels:matrix.deviceNameCopied")}
 						/>
 					</div>
 				</details>
@@ -440,9 +459,11 @@ function MatrixOwnershipCard({ channel, matrixStatus }: MatrixOwnershipCardProps
 							target="_blank"
 							rel="noreferrer"
 							className="provider-btn provider-btn-sm"
-							aria-label={`Open approval page for ${matrixStatus?.user_id || "this Matrix account"}`}
+							aria-label={t("channels:matrix.openApproval", {
+								user: matrixStatus?.user_id || t("channels:matrix.thisAccount"),
+							})}
 						>
-							Open approval page for {matrixStatus?.user_id || "this account"}
+							{t("channels:matrix.openApproval", { user: matrixStatus?.user_id || t("channels:matrix.thisAccount") })}
 						</a>
 						<button
 							type="button"
@@ -450,12 +471,15 @@ function MatrixOwnershipCard({ channel, matrixStatus }: MatrixOwnershipCardProps
 							onClick={retryOwnershipSetup}
 							disabled={retryingOwnership.value}
 						>
-							{retryingOwnership.value ? "Retrying ownership setup..." : "Click here once you reset the account"}
+							{retryingOwnership.value ? t("channels:matrix.retryingShort") : t("channels:matrix.resetDone")}
 						</button>
 					</div>
 					<div className="mt-2 text-[11px] text-sky-800">
-						Make sure the browser page is signed into{" "}
-						<span className="font-mono text-sky-800">{matrixStatus?.user_id || "the Matrix bot account"}</span>.
+						{t("channels:matrix.signedInto")}{" "}
+						<span className="font-mono text-sky-800">
+							{matrixStatus?.user_id || t("channels:matrix.theBotAccount")}
+						</span>
+						.
 					</div>
 					{retryOwnershipError.value && (
 						<div className="mt-2 rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-amber-100">
@@ -542,7 +566,7 @@ interface ChannelCardProps {
 
 function ChannelCard({ channel: ch }: ChannelCardProps): VNode {
 	function onRemove(): void {
-		requestConfirm(`Remove ${ch.name || ch.account_id}?`).then((yes) => {
+		requestConfirm(t("channels:card.removeConfirm", { name: ch.name || ch.account_id })).then((yes) => {
 			if (!yes) return;
 			sendRpc("channels.remove", { type: channelType(ch.type), account_id: ch.account_id }).then((r) => {
 				if (r?.ok) loadChannels();
@@ -560,7 +584,7 @@ function ChannelCard({ channel: ch }: ChannelCardProps): VNode {
 				: "No active session";
 	}
 	const desc = channelDescriptor(ch.type);
-	const modeLabel = desc ? MODE_LABELS[desc.capabilities.inbound_mode] || desc.capabilities.inbound_mode : null;
+	const modeLabel = desc ? modeLabelFor(desc.capabilities.inbound_mode) || desc.capabilities.inbound_mode : null;
 	const matrixStatus = ch.extra?.matrix || null;
 	const pendingVerifications = Array.isArray(matrixStatus?.pending_verifications)
 		? matrixStatus.pending_verifications
@@ -581,7 +605,9 @@ function ChannelCard({ channel: ch }: ChannelCardProps): VNode {
 					{ch.details && <span className="text-xs text-[var(--muted)]">{ch.details}</span>}
 					{sessionLine && <span className="text-xs text-[var(--muted)]">{sessionLine}</span>}
 					{channelType(ch.type) === "matrix" && verificationStateLabel && (
-						<span className="text-xs text-[var(--muted)]">Encryption device state: {verificationStateLabel}</span>
+						<span className="text-xs text-[var(--muted)]">
+							{t("channels:matrix.deviceState", { state: verificationStateLabel })}
+						</span>
 					)}
 					{channelType(ch.type) === "telegram" && ch.account_id && (
 						<a
@@ -599,14 +625,21 @@ function ChannelCard({ channel: ch }: ChannelCardProps): VNode {
 			</div>
 			{channelType(ch.type) === "matrix" && pendingVerifications.length > 0 && (
 				<div className="rounded-md border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-100">
-					<div className="font-medium text-sky-900">Verification pending</div>
+					<div className="font-medium text-sky-900">{t("channels:matrix.verificationPending")}</div>
 					{pendingVerifications.map((prompt, i) => (
 						<div key={i} className="mt-1">
-							<div>With {prompt.other_user_id}</div>
+							<div>{t("channels:matrix.verifyWith", { user: prompt.other_user_id })}</div>
 							<div className="text-emerald-200/90">
-								{t("common:actions.send")} <span className="font-mono">verify yes</span>,{" "}
-								<span className="font-mono">verify no</span>, <span className="font-mono">verify show</span>, or{" "}
-								<span className="font-mono">verify cancel</span> as a normal message in that same Matrix chat.
+								<RichText
+									text={t("channels:matrix.verifyHint")}
+									tags={{
+										code: (children, key) => (
+											<span key={key} className="font-mono">
+												{children}
+											</span>
+										),
+									}}
+								/>
 							</div>
 						</div>
 					))}
@@ -621,7 +654,7 @@ function ChannelCard({ channel: ch }: ChannelCardProps): VNode {
 						editingChannel.value = ch;
 					}}
 				>
-					Edit
+					{t("mcp:edit")}
 				</button>
 				<button
 					className="provider-btn provider-btn-sm provider-btn-danger"
@@ -650,7 +683,7 @@ function ConnectButtons(): VNode {
 						if (connected.value) showAddTelegram.value = true;
 					}}
 				>
-					<span className="icon icon-telegram" /> Connect Telegram
+					<span className="icon icon-telegram" /> {t("onboarding:channel.connectTelegram")}
 				</button>
 			)}
 			{offered.has("msteams") && (
@@ -660,7 +693,7 @@ function ConnectButtons(): VNode {
 						if (connected.value) showAddTeams.value = true;
 					}}
 				>
-					<span className="icon icon-msteams" /> Connect Microsoft Teams
+					<span className="icon icon-msteams" /> {t("channels:page.connectTeams")}
 				</button>
 			)}
 			{offered.has("discord") && (
@@ -670,7 +703,7 @@ function ConnectButtons(): VNode {
 						if (connected.value) showAddDiscord.value = true;
 					}}
 				>
-					<span className="icon icon-discord" /> Connect Discord
+					<span className="icon icon-discord" /> {t("channels:page.connectDiscord")}
 				</button>
 			)}
 			{offered.has("slack") && (
@@ -700,7 +733,7 @@ function ConnectButtons(): VNode {
 						if (connected.value) showAddWhatsApp.value = true;
 					}}
 				>
-					<span className="icon icon-whatsapp" /> Connect WhatsApp
+					<span className="icon icon-whatsapp" /> {t("channels:page.connectWhatsApp")}
 				</button>
 			)}
 			{offered.has("nostr") && (
@@ -733,7 +766,7 @@ function ChannelsTab(): VNode {
 	if (channels.value.length === 0) {
 		return (
 			<div className="text-center py-10">
-				<div className="text-sm text-[var(--muted)] mb-4">No channels connected.</div>
+				<div className="text-sm text-[var(--muted)] mb-4">{t("channels:page.noChannels")}</div>
 				<div className="flex justify-center">
 					<ConnectButtons />
 				</div>
@@ -884,7 +917,7 @@ function handleWhatsAppPairingEvent(p: ChannelEvent): void {
 		waQrSvg.value = p.qr_svg || null;
 	}
 	if (p.kind === "pairing_complete" && p.account_id === waPairingAccountId.value) {
-		showToast("WhatsApp connected!");
+		showToast(t("channels:page.whatsappConnected"));
 		showAddWhatsApp.value = false;
 		waPairingAccountId.value = null;
 		waQrData.value = null;

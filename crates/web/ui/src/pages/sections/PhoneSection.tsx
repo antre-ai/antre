@@ -4,6 +4,8 @@ import { signal } from "@preact/signals";
 import type { VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { PlainInput } from "../../components/forms/PlainInput";
+import { RichText } from "../../components/RichText";
+import { t } from "../../i18n";
 import {
 	fetchPhoneProviders,
 	type PhoneProviderData,
@@ -115,18 +117,17 @@ export function PhoneSection(): VNode {
 	if (loading) {
 		return (
 			<div className="flex-1 flex flex-col min-w-0 p-4 gap-3 overflow-y-auto">
-				<h2 className="text-base font-medium text-[var(--text-strong)]">Phone</h2>
-				<div className="text-xs text-[var(--muted)]">Loading providers...</div>
+				<h2 className="text-base font-medium text-[var(--text-strong)]">{t("settings:nav.items.phone")}</h2>
+				<div className="text-xs text-[var(--muted)]">{t("settings:phone.loadingProviders")}</div>
 			</div>
 		);
 	}
 
 	return (
 		<div className="flex-1 flex flex-col min-w-0 p-4 gap-3 overflow-y-auto">
-			<h2 className="text-base font-medium text-[var(--text-strong)]">Phone</h2>
+			<h2 className="text-base font-medium text-[var(--text-strong)]">{t("settings:nav.items.phone")}</h2>
 			<p className="text-xs text-[var(--muted)] max-w-form leading-relaxed">
-				Configure telephony providers for making and receiving phone calls. Enable a provider, add your credentials, and
-				agents can initiate calls via the <code>voice_call</code> tool.
+				<RichText text={t("settings:phone.description")} />
 			</p>
 
 			{msg && <div className="text-xs text-green-600">{msg}</div>}
@@ -143,7 +144,7 @@ export function PhoneSection(): VNode {
 						onRemoveKey={() => onRemoveKey(p)}
 					/>
 				))}
-				{providers.length === 0 && <div className="text-xs text-[var(--muted)]">No telephony providers available.</div>}
+				{providers.length === 0 && <div className="text-xs text-[var(--muted)]">{t("settings:phone.noProviders")}</div>}
 			</div>
 
 			<PhoneConfigModal
@@ -188,7 +189,9 @@ function PhoneProviderCard({ provider, saving, onToggle, onConfigure, onRemoveKe
 					{configured && (
 						<label className="flex items-center gap-1.5 cursor-pointer">
 							<input type="checkbox" checked={enabled} disabled={saving} onChange={(e) => onToggle(targetChecked(e))} />
-							<span className="text-xs text-[var(--muted)]">{enabled ? "Enabled" : "Disabled"}</span>
+							<span className="text-xs text-[var(--muted)]">
+								{enabled ? t("common:status.enabled") : t("common:status.disabled")}
+							</span>
 						</label>
 					)}
 				</div>
@@ -198,13 +201,14 @@ function PhoneProviderCard({ provider, saving, onToggle, onConfigure, onRemoveKe
 
 			{provider.settings?.from_number && (
 				<div className="text-xs text-[var(--muted)]">
-					Number: <span className="font-mono text-[var(--text-strong)]">{provider.settings.from_number}</span>
+					{t("settings:phone.numberLabel")}{" "}
+					<span className="font-mono text-[var(--text-strong)]">{provider.settings.from_number}</span>
 				</div>
 			)}
 
 			<div className="flex items-center gap-2 mt-1">
 				<button type="button" className="provider-btn provider-btn-secondary text-xs px-2 py-1" onClick={onConfigure}>
-					{configured ? "Configure" : "Set up credentials"}
+					{configured ? t("common:actions.configure") : t("settings:phone.setupCredentials")}
 				</button>
 				{configured && (
 					<button
@@ -213,7 +217,7 @@ function PhoneProviderCard({ provider, saving, onToggle, onConfigure, onRemoveKe
 						disabled={saving}
 						onClick={onRemoveKey}
 					>
-						Remove
+						{t("common:actions.remove")}
 					</button>
 				)}
 			</div>
@@ -255,7 +259,7 @@ function PhoneConfigModal({ onSaved }: PhoneConfigModalProps): VNode {
 		const hasCredentials = primaryCredential.trim() && secondaryCredential.trim();
 
 		if (fromNumber.trim() && !fromNumber.trim().startsWith("+")) {
-			setError("Phone number must be in E.164 format (start with +).");
+			setError(t("settings:phone.e164"));
 			return;
 		}
 
@@ -293,14 +297,16 @@ function PhoneConfigModal({ onSaved }: PhoneConfigModalProps): VNode {
 			onClose={() => {
 				showConfigModal.value = false;
 			}}
-			title={provider ? `Configure ${provider.name}` : "Configure Provider"}
+			title={
+				provider ? t("settings:phone.configureNamed", { name: provider.name }) : t("settings:phone.configureProvider")
+			}
 		>
 			<form className="flex flex-col gap-3" onSubmit={onSubmit}>
 				{provider?.hint && <div className="text-xs text-[var(--muted)]">{provider.hint}</div>}
 
 				{provider?.keyUrl && (
 					<div className="text-xs text-[var(--muted)]">
-						Get credentials from{" "}
+						{t("settings:phone.credentialsFrom")}{" "}
 						<a
 							href={provider.keyUrl}
 							target="_blank"
@@ -337,7 +343,7 @@ function PhoneConfigModal({ onSaved }: PhoneConfigModalProps): VNode {
 				/>
 
 				<label className="text-xs text-[var(--muted)]" htmlFor="phone-from-number">
-					Phone Number (E.164)
+					{t("settings:phone.phoneNumber")}
 				</label>
 				<input
 					id="phone-from-number"
@@ -349,7 +355,7 @@ function PhoneConfigModal({ onSaved }: PhoneConfigModalProps): VNode {
 				/>
 
 				<label className="text-xs text-[var(--muted)]" htmlFor="phone-webhook-url">
-					Webhook URL (optional)
+					{t("settings:phone.webhookUrl")}
 				</label>
 				<input
 					id="phone-webhook-url"
@@ -359,16 +365,13 @@ function PhoneConfigModal({ onSaved }: PhoneConfigModalProps): VNode {
 					value={webhookUrl}
 					onInput={(e) => setWebhookUrl(targetValue(e))}
 				/>
-				<span className="text-[10px] text-[var(--muted)]">
-					Public HTTPS URL for provider callbacks. Required for inbound calls. Auto-detected from Tailscale/ngrok if
-					configured.
-				</span>
+				<span className="text-[10px] text-[var(--muted)]">{t("settings:phone.webhookUrlHint")}</span>
 
 				{error && <div className="text-xs text-red-500">{error}</div>}
 
 				<div className="flex gap-2 mt-1">
 					<button type="submit" className="provider-btn text-xs" disabled={saving}>
-						{saving ? "Saving..." : "Save"}
+						{saving ? t("settings:config.savingBtn") : t("settings:config.saveBtn")}
 					</button>
 					<button
 						type="button"
@@ -377,7 +380,7 @@ function PhoneConfigModal({ onSaved }: PhoneConfigModalProps): VNode {
 							showConfigModal.value = false;
 						}}
 					>
-						Cancel
+						{t("settings:devices.cancel")}
 					</button>
 				</div>
 			</form>

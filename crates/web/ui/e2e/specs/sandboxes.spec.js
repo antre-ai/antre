@@ -3,7 +3,7 @@ const { navigateAndWait, watchPageErrors } = require("../helpers");
 
 async function openSandboxContainersTab(page) {
 	await navigateAndWait(page, "/settings/sandboxes");
-	const tab = page.getByRole("tab", { name: "Containers & Images", exact: true });
+	const tab = page.getByRole("tab", { name: "Containers & images", exact: true });
 	await tab.click();
 	await expect(tab).toHaveAttribute("aria-selected", "true");
 }
@@ -245,7 +245,7 @@ test.describe("Sandboxes page – Running Containers", () => {
 		await openSandboxContainersTab(page);
 
 		await expect(page.getByRole("heading", { name: "Sandboxes", exact: true })).toBeVisible();
-		await expect(page.getByText("Running Containers")).toBeVisible();
+		await expect(page.getByText("Running containers")).toBeVisible();
 		await expect(page.getByRole("button", { name: "Refresh", exact: true })).toBeVisible();
 
 		expect(pageErrors).toEqual([]);

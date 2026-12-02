@@ -5,6 +5,7 @@ import type { VNode } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import * as gon from "../../gon";
 import { sendRpc } from "../../helpers";
+import { t } from "../../i18n";
 import { fetchPhrase } from "../../tts-phrases";
 import { targetValue } from "../../typed-events";
 import { Modal } from "../../ui";
@@ -335,7 +336,7 @@ export function PersonaEditModal({ editingId, existingPersona, onClose, onSaved 
 						/>
 					</label>
 					<label className="text-xs text-[var(--muted)] flex flex-col gap-1">
-						Model
+						{t("settings:voice.modelFieldLabel")}
 						<input
 							className="provider-key-input w-full"
 							placeholder="gpt-4o-mini-tts"
@@ -363,13 +364,13 @@ export function PersonaEditModal({ editingId, existingPersona, onClose, onSaved 
 				{error ? <div className="text-xs text-[var(--error)]">{error}</div> : null}
 				<div className="flex gap-2 justify-end" style={{ marginTop: "8px" }}>
 					<button type="button" className="provider-btn provider-btn-secondary" disabled={testing} onClick={handleTest}>
-						{testing ? "Testing..." : "Test Voice"}
+						{testing ? t("common:status.testing") : "Test Voice"}
 					</button>
 					<button type="button" className="provider-btn provider-btn-secondary" onClick={onClose}>
-						Cancel
+						{t("common:actions.cancel")}
 					</button>
 					<button type="button" className="provider-btn" disabled={saving} onClick={handleSave}>
-						{saving ? "Saving..." : isNew ? "Create" : "Save"}
+						{saving ? t("common:actions.saving") : isNew ? "Create" : t("common:actions.save")}
 					</button>
 				</div>
 			</div>
@@ -622,13 +623,13 @@ export function AddVoiceProviderModal({
 						<div className="text-sm text-[var(--text-strong)]">{providerMeta.name}</div>
 						<div className="mb-3 text-xs text-[var(--muted)]">{providerMeta.description}</div>
 
-						<label className="text-xs text-[var(--muted)]">API Key</label>
+						<label className="text-xs text-[var(--muted)]">{t("settings:voice.apiKeyLabel")}</label>
 						<input
 							type="password"
 							className="provider-key-input w-full"
 							value={apiKey}
 							onInput={(e: Event) => setApiKey(targetValue(e))}
-							placeholder={providerMeta.keyPlaceholder || "Leave blank to keep existing key"}
+							placeholder={providerMeta.keyPlaceholder || t("settings:voice.keepExistingPlaceholder")}
 						/>
 						{providerMeta.keyUrl ? (
 							<div className="text-xs text-[var(--muted)]">
@@ -664,16 +665,16 @@ export function AddVoiceProviderModal({
 
 						{supportsTtsVoiceSettings ? (
 							<div className="flex flex-col gap-2">
-								<label className="text-xs text-[var(--muted)]">Voice</label>
+								<label className="text-xs text-[var(--muted)]">{t("settings:voice.title")}</label>
 								{isElevenLabsProvider && elevenlabsCatalogLoading ? (
-									<div className="text-xs text-[var(--muted)]">Loading ElevenLabs voices...</div>
+									<div className="text-xs text-[var(--muted)]">{t("settings:voice.loadingVoices")}</div>
 								) : null}
 								{isElevenLabsProvider && elevenlabsCatalog.warning ? (
 									<div className="text-xs text-[var(--muted)]">{elevenlabsCatalog.warning}</div>
 								) : null}
 								{isElevenLabsProvider && elevenlabsCatalog.voices.length > 0 ? (
 									<select className="provider-key-input w-full" onChange={(e: Event) => setVoiceValue(targetValue(e))}>
-										<option value="">Pick a voice from your account...</option>
+										<option value="">{t("settings:voice.pickVoice")}</option>
 										{elevenlabsCatalog.voices.map((v) => (
 											<option key={v.id} value={v.id}>
 												{v.name} ({v.id})
@@ -687,7 +688,7 @@ export function AddVoiceProviderModal({
 									value={voiceValue}
 									onInput={(e: Event) => setVoiceValue(targetValue(e))}
 									list={isElevenLabsProvider ? "elevenlabs-voice-options" : undefined}
-									placeholder="voice id / name (optional)"
+									placeholder={t("settings:voice.voiceIdPlaceholder")}
 								/>
 								{isElevenLabsProvider ? (
 									<datalist id="elevenlabs-voice-options">
@@ -703,10 +704,10 @@ export function AddVoiceProviderModal({
 
 						{supportsModelSettings ? (
 							<div className="flex flex-col gap-2">
-								<label className="text-xs text-[var(--muted)]">Model</label>
+								<label className="text-xs text-[var(--muted)]">{t("settings:voice.modelFieldLabel")}</label>
 								{isElevenLabsProvider && elevenlabsCatalog.models.length > 0 ? (
 									<select className="provider-key-input w-full" onChange={(e: Event) => setModelValue(targetValue(e))}>
-										<option value="">Pick a model...</option>
+										<option value="">{t("settings:voice.pickModel")}</option>
 										{elevenlabsCatalog.models.map((m) => (
 											<option key={m.id} value={m.id}>
 												{m.name} ({m.id})
@@ -726,7 +727,7 @@ export function AddVoiceProviderModal({
 												? "voice-model-options"
 												: undefined
 									}
-									placeholder="model (optional)"
+									placeholder={t("settings:voice.modelPlaceholder")}
 								/>
 								{isElevenLabsProvider ? (
 									<datalist id="elevenlabs-model-options">
@@ -770,13 +771,13 @@ export function AddVoiceProviderModal({
 
 						{supportsTtsVoiceSettings && (selectedProvider === "google" || selectedProvider === "google-tts") ? (
 							<div className="flex flex-col gap-2">
-								<label className="text-xs text-[var(--muted)]">Language Code</label>
+								<label className="text-xs text-[var(--muted)]">{t("settings:voice.languageCode")}</label>
 								<input
 									type="text"
 									className="provider-key-input w-full"
 									value={languageCodeValue}
 									onInput={(e: Event) => setLanguageCodeValue(targetValue(e))}
-									placeholder="en-US (optional)"
+									placeholder={t("settings:voice.languageCodePlaceholder")}
 								/>
 							</div>
 						) : null}
@@ -811,10 +812,10 @@ export function AddVoiceProviderModal({
 									setError("");
 								}}
 							>
-								Back
+								{t("common:actions.back")}
 							</button>
 							<button className="provider-btn" disabled={saving} onClick={onSaveKey}>
-								{saving ? "Saving\u2026" : "Save"}
+								{saving ? "Saving\u2026" : t("common:actions.save")}
 							</button>
 						</div>
 					</div>
@@ -838,7 +839,7 @@ export function AddVoiceProviderModal({
 									voiceSelectedProvider.value = null;
 								}}
 							>
-								Back
+								{t("common:actions.back")}
 							</button>
 						</div>
 					</div>
@@ -872,7 +873,7 @@ export function AddVoiceProviderModal({
 	);
 
 	return (
-		<Modal show={voiceShowAddModal.value} onClose={onClose} title="Add Voice Provider">
+		<Modal show={voiceShowAddModal.value} onClose={onClose} title={t("settings:voice.addVoiceProvider")}>
 			<div className="channel-form" style={{ gap: "16px" }}>
 				{sttCloud.length > 0 ? (
 					<div>
@@ -914,7 +915,7 @@ export function AddVoiceProviderModal({
 
 				{unconfiguredProviders.length === 0 ? (
 					<div className="text-sm text-[var(--muted)]" style={{ textAlign: "center", padding: "20px 0" }}>
-						All available providers are already configured.
+						{t("settings:voice.allProvidersConfigured")}
 					</div>
 				) : null}
 			</div>

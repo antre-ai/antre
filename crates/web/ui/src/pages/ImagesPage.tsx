@@ -5,6 +5,7 @@ import type { VNode } from "preact";
 import { render } from "preact";
 import { useEffect } from "preact/hooks";
 import { TabBar } from "../components/forms/Tabs";
+import { RichText } from "../components/RichText";
 import { localizedApiErrorMessage } from "../helpers";
 import { t } from "../i18n";
 import { updateNavCount } from "../nav-counts";
@@ -107,14 +108,17 @@ const vercelTeamId = signal("");
 const daytonaApiKey = signal("");
 const daytonaApiUrl = signal("");
 const activeTab = signal("general");
-const SANDBOX_TABS = [
-	{ id: "general", label: t("common:nav.general") },
-	{ id: "vercel", label: "Vercel" },
-	{ id: "daytona", label: "Daytona" },
-	{ id: "containers", label: "Containers & Images" },
-];
-const SANDBOX_DISABLED_HINT =
-	"No local container runtime detected. Install Docker, configure a remote backend (Vercel or Daytona), or deploy on a VM with Docker to enable sandboxes.";
+function sandboxTabs(): { id: string; label: string }[] {
+	return [
+		{ id: "general", label: t("common:nav.general") },
+		{ id: "vercel", label: "Vercel" },
+		{ id: "daytona", label: "Daytona" },
+		{ id: "containers", label: t("images:tabContainers") },
+	];
+}
+function sandboxDisabledHint(): string {
+	return t("images:noRuntimeHint");
+}
 
 function sandboxRuntimeAvailable(): boolean {
 	return ((sandboxInfo.value as SandboxInfoValue | null)?.backend || "none") !== "none";
@@ -541,7 +545,7 @@ function ContainerRow({
 							className="text-xs px-2 py-0.5 rounded border border-[var(--border)] bg-transparent text-[var(--muted)] hover:text-[var(--text)] hover:border-[var(--border-strong)] transition-colors cursor-pointer"
 							onClick={() => stopContainer(c.name)}
 							disabled={!sandboxAvailable}
-							title={sandboxAvailable ? "Stop container" : SANDBOX_DISABLED_HINT}
+							title={sandboxAvailable ? t("images:stopContainer") : sandboxDisabledHint()}
 						>
 							{t("common:actions.stop")}
 						</button>
@@ -550,7 +554,7 @@ function ContainerRow({
 						className="text-xs text-ground border border-[var(--error)] px-2 py-0.5 rounded bg-[var(--error)] hover:opacity-80 transition-colors cursor-pointer"
 						onClick={() => removeContainer(c.name)}
 						disabled={!sandboxAvailable}
-						title={sandboxAvailable ? "Delete container" : SANDBOX_DISABLED_HINT}
+						title={sandboxAvailable ? t("images:deleteContainer") : sandboxDisabledHint()}
 					>
 						{t("common:actions.delete")}
 					</button>
@@ -567,11 +571,19 @@ function DiskUsageBar(): VNode | null {
 	return (
 		<div className="text-xs text-[var(--muted)] flex flex-wrap gap-x-4 gap-y-1 mt-1 mb-2">
 			<span>
-				Containers: {du.containers_total} total, {du.containers_active} active &middot;{" "}
-				{formatBytes(du.containers_size_bytes)} ({formatBytes(du.containers_reclaimable_bytes)} reclaimable)
+				{t("images:diskContainers", {
+					total: du.containers_total,
+					active: du.containers_active,
+					size: formatBytes(du.containers_size_bytes),
+					reclaimable: formatBytes(du.containers_reclaimable_bytes),
+				})}
 			</span>
 			<span>
-				Images: {du.images_total} total, {du.images_active} active &middot; {formatBytes(du.images_size_bytes)}
+				{t("images:diskImages", {
+					total: du.images_total,
+					active: du.images_active,
+					size: formatBytes(du.images_size_bytes),
+				})}
 			</span>
 		</div>
 	);
@@ -585,15 +597,16 @@ function RunningContainersSection(): VNode {
 		<div className="max-w-form">
 			<div className="flex items-center gap-3 mb-2">
 				<h3 className="text-sm font-medium text-[var(--text-strong)]">
-					Running Containers{list.length > 0 ? ` (${list.length})` : ""}
+					{t("images:runningContainers")}
+					{list.length > 0 ? ` (${list.length})` : ""}
 				</h3>
 				<button
 					className="text-xs text-[var(--muted)] border border-[var(--border)] px-2 py-0.5 rounded-md hover:text-[var(--text)] hover:border-[var(--border-strong)] transition-colors cursor-pointer bg-transparent"
 					onClick={restartDaemon}
 					disabled={restarting.value || !sandboxAvailable}
-					title={sandboxAvailable ? "Restart container daemon" : SANDBOX_DISABLED_HINT}
+					title={sandboxAvailable ? t("images:restartDaemon") : sandboxDisabledHint()}
 				>
-					{restarting.value ? "Restarting\u2026" : "Restart"}
+					{restarting.value ? t("settings:config.restarting") : t("settings:config.restartBtn")}
 				</button>
 				<button
 					className="text-xs text-[var(--muted)] border border-[var(--border)] px-2 py-0.5 rounded-md hover:text-[var(--text)] hover:border-[var(--border-strong)] transition-colors cursor-pointer bg-transparent"
@@ -602,18 +615,18 @@ function RunningContainersSection(): VNode {
 						fetchDiskUsage();
 					}}
 					disabled={loadingContainers.value || !sandboxAvailable}
-					title={sandboxAvailable ? "Refresh" : SANDBOX_DISABLED_HINT}
+					title={sandboxAvailable ? t("skills:refresh") : sandboxDisabledHint()}
 				>
-					{loadingContainers.value ? "Loading\u2026" : "Refresh"}
+					{loadingContainers.value ? t("common:status.loading") : t("skills:refresh")}
 				</button>
 				{list.length > 0 && (
 					<button
 						className="text-xs text-ground border border-[var(--error)] px-2 py-0.5 rounded-md bg-[var(--error)] hover:opacity-80 transition-colors cursor-pointer"
 						onClick={cleanAllContainers}
 						disabled={cleaningAll.value || !sandboxAvailable}
-						title={sandboxAvailable ? "Stop and remove all containers" : SANDBOX_DISABLED_HINT}
+						title={sandboxAvailable ? t("images:cleanAllTitle") : sandboxDisabledHint()}
 					>
-						{cleaningAll.value ? "Cleaning\u2026" : "Clean All"}
+						{cleaningAll.value ? t("images:cleaning") : t("images:cleanAll")}
 					</button>
 				)}
 			</div>
@@ -624,7 +637,7 @@ function RunningContainersSection(): VNode {
 			)}
 			{!loadingContainers.value && list.length === 0 && (
 				<div className="text-xs text-[var(--muted)]" style={{ padding: "4px 0" }}>
-					No containers found.
+					{t("images:noContainers")}
 				</div>
 			)}
 			{list.map((c) => (
@@ -725,10 +738,10 @@ function SandboxBanner(): VNode | null {
 	return (
 		<div className="max-w-form">
 			<h3 className="text-sm font-medium text-[var(--text-strong)]" style={{ marginBottom: "8px" }}>
-				Available backends
+				{t("images:availableBackends")}
 			</h3>
 			<p className="text-xs text-[var(--muted)] leading-relaxed" style={{ margin: "0 0 10px" }}>
-				Backends available for sandbox execution. Select one per session in the chat panel, or set a default below.
+				{t("images:availableBackendsHint")}
 			</p>
 
 			{backends.length > 0 ? (
@@ -739,9 +752,9 @@ function SandboxBanner(): VNode | null {
 							(b.id === defaultBackendId.value || (defaultBackendId.value === "auto" && b.id === info.backend));
 						const title = b.available
 							? isDefault
-								? "Active default backend"
-								: `Set ${b.label} as default`
-							: b.installHint || `${b.label} is not installed`;
+								? t("images:activeDefault")
+								: t("images:setDefault", { name: b.label })
+							: b.installHint || t("images:notInstalled", { name: b.label });
 						return (
 							<button
 								type="button"
@@ -762,22 +775,26 @@ function SandboxBanner(): VNode | null {
 							>
 								{b.label}
 								{b.kind === "remote" && <span style={{ marginLeft: "4px", opacity: 0.6 }}>{"\u2601"}</span>}
-								{isDefault && <span style={{ marginLeft: "6px", fontSize: "0.6rem", opacity: 0.7 }}>(default)</span>}
-								{!b.available && <span style={{ marginLeft: "6px", fontSize: "0.6rem", opacity: 0.8 }}>(install)</span>}
+								{isDefault && (
+									<span style={{ marginLeft: "6px", fontSize: "0.6rem", opacity: 0.7 }}>{t("images:defaultTag")}</span>
+								)}
+								{!b.available && (
+									<span style={{ marginLeft: "6px", fontSize: "0.6rem", opacity: 0.8 }}>{t("images:installTag")}</span>
+								)}
 							</button>
 						);
 					})}
 				</div>
 			) : (
 				<div className="text-xs text-[var(--muted)]" style={{ marginBottom: "12px" }}>
-					Loading backends...
+					{t("images:loadingBackends")}
 				</div>
 			)}
 
 			{rec && (
 				<div className={rec.level === "warn" ? "alert-warning-text" : "alert-info-text"}>
 					<span className={rec.level === "warn" ? "alert-label-warn" : "alert-label-info"}>
-						{rec.level === "warn" ? "Warning: " : "Tip: "}
+						{rec.level === "warn" ? t("images:alertWarning") : t("images:alertTip")}
 					</span>
 					{rec.text}
 				</div>
@@ -786,7 +803,7 @@ function SandboxBanner(): VNode | null {
 				.filter((b) => !b.available && (b.installHint || b.installCommand))
 				.map((b) => (
 					<div key={`${b.id}-install`} className="alert-info-text" style={{ marginTop: "8px" }}>
-						<span className="alert-label-info">Recommended: </span>
+						<span className="alert-label-info">{t("images:recommendedLabel")} </span>
 						{b.installHint}
 						{b.installCommand && (
 							<code className="ml-1 rounded border border-[var(--border)] px-1 py-0.5 text-[10px]">
@@ -848,9 +865,9 @@ function DefaultImageSelector(): VNode {
 					className="provider-btn"
 					onClick={onSave}
 					disabled={savingDefault.value || !sandboxAvailable}
-					title={sandboxAvailable ? undefined : SANDBOX_DISABLED_HINT}
+					title={sandboxAvailable ? undefined : sandboxDisabledHint()}
 				>
-					{savingDefault.value ? "Saving\u2026" : t("common:actions.save")}
+					{savingDefault.value ? t("common:actions.saving") : t("common:actions.save")}
 				</button>
 			</div>
 			<datalist id="default-image-list">
@@ -863,18 +880,21 @@ function DefaultImageSelector(): VNode {
 }
 
 function SharedHomeSection(): VNode {
-	const modeLabel = sharedHomeMode.value === "shared" ? "enabled" : `disabled (${sharedHomeMode.value})`;
+	const modeLabel =
+		sharedHomeMode.value === "shared"
+			? t("images:sharedEnabled")
+			: t("images:sharedDisabled", { mode: sharedHomeMode.value });
 
 	return (
 		<div className="max-w-form" style={{ borderTop: "1px solid var(--border)", paddingTop: "16px" }}>
 			<h3 className="text-sm font-medium text-[var(--text-strong)]" style={{ marginBottom: "8px" }}>
-				Shared home folder
+				{t("images:sharedHome")}
 			</h3>
 			<p className="text-xs text-[var(--muted)] leading-relaxed" style={{ margin: "0 0 10px" }}>
-				Controls where <code>/home/sandbox</code> is persisted when shared home mode is enabled.
+				<RichText text={t("images:sharedHomeHint")} />
 			</p>
 			<div className="text-xs text-[var(--muted)]" style={{ marginBottom: "10px" }}>
-				Status:{" "}
+				{t("images:statusLabel")}{" "}
 				<span style={{ color: sharedHomeMode.value === "shared" ? "var(--accent)" : "var(--muted)" }}>{modeLabel}</span>
 			</div>
 			{sharedHomeLoading.value ? (
@@ -894,10 +914,10 @@ function SharedHomeSection(): VNode {
 								sharedHomeEnabled.value = (e.target as HTMLInputElement).checked;
 							}}
 						/>
-						<span>Enable shared home folder</span>
+						<span>{t("images:enableSharedHome")}</span>
 					</label>
 					<label htmlFor="sandboxSharedHomePath" className="text-xs text-[var(--muted)]">
-						Shared folder location
+						{t("images:sharedLocation")}
 					</label>
 					<input
 						id="sandboxSharedHomePath"
@@ -912,11 +932,11 @@ function SharedHomeSection(): VNode {
 					/>
 					{sharedHomeConfiguredPath.value ? (
 						<div className="text-xs text-[var(--muted)]">
-							Configured path: <code>{sharedHomeConfiguredPath.value}</code>
+							{t("images:configuredPath")} <code>{sharedHomeConfiguredPath.value}</code>
 						</div>
 					) : (
 						<div className="text-xs text-[var(--muted)]">
-							Configured path: <em>default</em>
+							{t("images:configuredPath")} <em>{t("images:defaultPath")}</em>
 						</div>
 					)}
 					<div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
@@ -967,7 +987,7 @@ function ImageRow({ image: img, sandboxAvailable }: { image: CachedImage; sandbo
 			</div>
 			<button
 				className="session-action-btn session-delete"
-				title={sandboxAvailable ? t("images:deleteImage") : SANDBOX_DISABLED_HINT}
+				title={sandboxAvailable ? t("images:deleteImage") : sandboxDisabledHint()}
 				disabled={!sandboxAvailable}
 				onClick={() => deleteImage(img.tag)}
 			>
@@ -996,12 +1016,12 @@ function ImagesPage(): VNode {
 				{!sandboxRuntimeAvailable() && (
 					<div className="alert-warning-text max-w-form" style={{ marginBottom: "8px" }}>
 						<span className="alert-label-warn">{t("images:alertWarning")} </span>
-						{SANDBOX_DISABLED_HINT}
+						{sandboxDisabledHint()}
 					</div>
 				)}
 			</div>
 			<TabBar
-				tabs={SANDBOX_TABS}
+				tabs={sandboxTabs()}
 				active={activeTab.value}
 				onChange={(id) => {
 					activeTab.value = id;
@@ -1042,7 +1062,7 @@ function VercelTabContent(): VNode {
 	return (
 		<div className="max-w-form">
 			<div className="flex items-center gap-2" style={{ marginBottom: "8px" }}>
-				<h3 className="text-sm font-medium text-[var(--text-strong)]">Vercel Sandbox</h3>
+				<h3 className="text-sm font-medium text-[var(--text-strong)]">{t("images:vercelTitle")}</h3>
 				{cfg?.vercel?.configured ? (
 					<span
 						className="text-[10px] px-1.5 py-0.5 rounded-full border"
@@ -1055,12 +1075,12 @@ function VercelTabContent(): VNode {
 						className="text-[10px] px-1.5 py-0.5 rounded-full border"
 						style={{ borderColor: "var(--muted)", color: "var(--muted)" }}
 					>
-						not configured
+						{t("images:notConfigured")}
 					</span>
 				)}
 			</div>
 			<p className="text-xs text-[var(--muted)] leading-relaxed" style={{ margin: "0 0 12px" }}>
-				Firecracker microVMs via the Vercel API. Each session gets an ephemeral isolated VM with millisecond boot times.
+				{t("images:vercelHint")}
 			</p>
 			<div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
 				<input
@@ -1068,10 +1088,10 @@ function VercelTabContent(): VNode {
 					className="provider-key-input"
 					placeholder={
 						cfg?.vercel?.from_env
-							? "\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022 (set via VERCEL_TOKEN env var)"
+							? t("images:vercelFromEnv")
 							: cfg?.vercel?.configured
-								? "\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022 (set in config)"
-								: "Vercel token (VERCEL_TOKEN)"
+								? t("images:setInConfig")
+								: t("images:vercelToken")
 					}
 					style={{ fontFamily: "var(--font-mono)", fontSize: ".8rem" }}
 					value={vercelToken.value}
@@ -1080,16 +1100,12 @@ function VercelTabContent(): VNode {
 						vercelToken.value = (e.target as HTMLInputElement).value;
 					}}
 				/>
-				{cfg?.vercel?.from_env && (
-					<div className="text-[10px] text-[var(--muted)]">
-						Token managed by environment variable. Remove VERCEL_TOKEN from env to configure here.
-					</div>
-				)}
+				{cfg?.vercel?.from_env && <div className="text-[10px] text-[var(--muted)]">{t("images:vercelEnvManaged")}</div>}
 				<div style={{ display: "flex", gap: "6px" }}>
 					<input
 						type="text"
 						className="provider-key-input"
-						placeholder="Project ID (required)"
+						placeholder={t("images:projectId")}
 						style={{ flex: 1, fontFamily: "var(--font-mono)", fontSize: ".8rem" }}
 						value={vercelProjectId.value}
 						onInput={(e) => {
@@ -1099,7 +1115,7 @@ function VercelTabContent(): VNode {
 					<input
 						type="text"
 						className="provider-key-input"
-						placeholder="Team ID (optional)"
+						placeholder={t("images:teamId")}
 						style={{ flex: 1, fontFamily: "var(--font-mono)", fontSize: ".8rem" }}
 						value={vercelTeamId.value}
 						onInput={(e) => {
@@ -1113,7 +1129,7 @@ function VercelTabContent(): VNode {
 					onClick={saveVercel}
 					disabled={remoteSaving.value === "vercel" || !vercelToken.value.trim() || !vercelProjectId.value.trim()}
 				>
-					{remoteSaving.value === "vercel" ? "Saving\u2026" : t("common:actions.save")}
+					{remoteSaving.value === "vercel" ? t("common:actions.saving") : t("common:actions.save")}
 				</button>
 			</div>
 			{remoteMsg.value && remoteMsg.value.includes("vercel") && (
@@ -1156,13 +1172,12 @@ function DaytonaTabContent(): VNode {
 						className="text-[10px] px-1.5 py-0.5 rounded-full border"
 						style={{ borderColor: "var(--muted)", color: "var(--muted)" }}
 					>
-						not configured
+						{t("images:notConfigured")}
 					</span>
 				)}
 			</div>
 			<p className="text-xs text-[var(--muted)] leading-relaxed" style={{ margin: "0 0 12px" }}>
-				Open-source cloud sandboxes. Self-hostable on your own infrastructure (Proxmox, bare-metal) or use the managed
-				Daytona service.
+				{t("images:daytonaHint")}
 			</p>
 			<div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
 				<input
@@ -1170,10 +1185,10 @@ function DaytonaTabContent(): VNode {
 					className="provider-key-input"
 					placeholder={
 						cfg?.daytona?.from_env
-							? "\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022 (set via DAYTONA_API_KEY env var)"
+							? t("images:daytonaFromEnv")
 							: cfg?.daytona?.configured
-								? "\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022 (set in config)"
-								: "Daytona API key (DAYTONA_API_KEY)"
+								? t("images:setInConfig")
+								: t("images:daytonaKey")
 					}
 					style={{ fontFamily: "var(--font-mono)", fontSize: ".8rem" }}
 					value={daytonaApiKey.value}
@@ -1183,14 +1198,12 @@ function DaytonaTabContent(): VNode {
 					}}
 				/>
 				{cfg?.daytona?.from_env && (
-					<div className="text-[10px] text-[var(--muted)]">
-						Token managed by environment variable. Remove DAYTONA_API_KEY from env to configure here.
-					</div>
+					<div className="text-[10px] text-[var(--muted)]">{t("images:daytonaEnvManaged")}</div>
 				)}
 				<input
 					type="text"
 					className="provider-key-input"
-					placeholder="API URL (default: https://app.daytona.io/api)"
+					placeholder={t("images:daytonaUrl")}
 					style={{ fontFamily: "var(--font-mono)", fontSize: ".8rem" }}
 					value={daytonaApiUrl.value}
 					onInput={(e) => {
@@ -1203,7 +1216,7 @@ function DaytonaTabContent(): VNode {
 					onClick={saveDaytona}
 					disabled={remoteSaving.value === "daytona" || !daytonaApiKey.value.trim()}
 				>
-					{remoteSaving.value === "daytona" ? "Saving\u2026" : t("common:actions.save")}
+					{remoteSaving.value === "daytona" ? t("common:actions.saving") : t("common:actions.save")}
 				</button>
 			</div>
 			{remoteMsg.value && remoteMsg.value.includes("daytona") && (
@@ -1230,15 +1243,14 @@ function ContainersTabContent(): VNode {
 					className="provider-btn-secondary provider-btn-sm"
 					onClick={pruneAll}
 					disabled={pruning.value || !sandboxRuntimeAvailable()}
-					title={sandboxRuntimeAvailable() ? t("images:pruneAll") : SANDBOX_DISABLED_HINT}
+					title={sandboxRuntimeAvailable() ? t("images:pruneAll") : sandboxDisabledHint()}
 				>
-					{pruning.value ? "Pruning\u2026" : t("images:pruneAll")}
+					{pruning.value ? t("images:pruning") : t("images:pruneAll")}
 				</button>
 			</div>
 			{sbInfo?.backend === "apple-container" && (
 				<p className="text-xs text-[var(--muted)] leading-relaxed max-w-form" style={{ margin: 0 }}>
-					Apple Container provides VM-isolated execution but does not support building images. Docker (or OrbStack) is
-					required alongside Apple Container to build and cache custom images.
+					{t("images:appleContainerShort")}
 				</p>
 			)}
 			<RunningContainersSection />
@@ -1320,9 +1332,9 @@ function ContainersTabContent(): VNode {
 					disabled={
 						building.value || !buildName.value.trim() || !buildPackages.value.trim() || !sandboxRuntimeAvailable()
 					}
-					title={sandboxRuntimeAvailable() ? t("images:build.buildButton") : SANDBOX_DISABLED_HINT}
+					title={sandboxRuntimeAvailable() ? t("images:build.buildButton") : sandboxDisabledHint()}
 				>
-					{building.value ? "Building\u2026" : t("images:build.buildButton")}
+					{building.value ? t("images:build.building") : t("images:build.buildButton")}
 				</button>
 				{buildWarning.value && (
 					<div className="alert-warning-text" style={{ marginTop: "8px" }}>

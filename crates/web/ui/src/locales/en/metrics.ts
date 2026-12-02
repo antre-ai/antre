@@ -29,6 +29,8 @@ export default {
 		oneHour: "1 hour",
 		twentyFourHours: "24 hours",
 		sevenDays: "7 days",
+		thirtyDays: "30 days",
+		ninetyDays: "90 days",
 	},
 
 	// ── Section headings ───────────────────────────────────
@@ -98,4 +100,17 @@ export default {
 
 	// ── Prometheus section ─────────────────────────────────
 	prometheusDescription: "Scrape this endpoint with Prometheus or import into Grafana for advanced visualization.",
+	insights: {
+		loading: "Loading insights…",
+		empty: "No usage data yet",
+		emptyHint: "Metrics are collected while the gateway is running.",
+		totalTokens: "Total tokens",
+		completionsPerHour: "Completions/hour",
+		llmErrors: "LLM errors",
+		toolErrors: "Tool errors",
+		byProvider: "Usage by provider",
+		total: "Total",
+		basedOn: "Based on {{points}} data points over {{hours}} hours.",
+		tab: "Insights",
+	},
 };

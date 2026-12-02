@@ -142,4 +142,7 @@ export default {
 	importedFrom: "匯入自：",
 	view: "檢視",
 	searchSkills: "搜尋技能……",
+	categoriesEnabled: "（已啟用 {{enabled}}/{{total}}）",
+	allCount: "全部（{{count}}）",
+	skillMdBased: "基於 SKILL.md 的技能。",
 };

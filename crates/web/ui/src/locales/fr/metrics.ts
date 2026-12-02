@@ -29,6 +29,8 @@ export default {
 		oneHour: "1 heure",
 		twentyFourHours: "24 heures",
 		sevenDays: "7 jours",
+		thirtyDays: "30 jours",
+		ninetyDays: "90 jours",
 	},
 
 	// ── Section headings ───────────────────────────────────
@@ -99,4 +101,17 @@ export default {
 	// ── Prometheus section ─────────────────────────────────
 	prometheusDescription:
 		"Interrogez ce point de terminaison avec Prometheus ou importez-le dans Grafana pour des visualisations avancées.",
+	insights: {
+		loading: "Chargement des statistiques…",
+		empty: "Aucune donnée d’utilisation pour l’instant",
+		emptyHint: "Les métriques sont collectées pendant que la passerelle tourne.",
+		totalTokens: "Total des jetons",
+		completionsPerHour: "Complétions/heure",
+		llmErrors: "Erreurs LLM",
+		toolErrors: "Erreurs d’outils",
+		byProvider: "Utilisation par fournisseur",
+		total: "Total",
+		basedOn: "Sur la base de {{points}} points de mesure sur {{hours}} heures.",
+		tab: "Statistiques",
+	},
 };

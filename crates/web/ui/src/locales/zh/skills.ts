@@ -141,4 +141,7 @@ export default {
 	importedFrom: "导入自：",
 	view: "查看",
 	searchSkills: "搜索技能……",
+	categoriesEnabled: "（已启用 {{enabled}}/{{total}}）",
+	allCount: "全部（{{count}}）",
+	skillMdBased: "基于 SKILL.md 的技能。",
 };

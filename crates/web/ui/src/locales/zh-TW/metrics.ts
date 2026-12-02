@@ -27,6 +27,8 @@ export default {
 		oneHour: "1 小時",
 		twentyFourHours: "24 小時",
 		sevenDays: "7 天",
+		thirtyDays: "30 天",
+		ninetyDays: "90 天",
 	},
 
 	// ── Section headings ───────────────────────────────────
@@ -96,4 +98,17 @@ export default {
 
 	// ── Prometheus section ─────────────────────────────────
 	prometheusDescription: "使用 Prometheus 擷取此端點的指標，或匯入 Grafana 以進行進階視覺化。",
+	insights: {
+		loading: "正在載入洞察……",
+		empty: "尚無使用資料",
+		emptyHint: "閘道執行期間會收集指標。",
+		totalTokens: "權杖總數",
+		completionsPerHour: "每小時補全數",
+		llmErrors: "LLM 錯誤",
+		toolErrors: "工具錯誤",
+		byProvider: "依供應商統計用量",
+		total: "總計",
+		basedOn: "基於 {{hours}} 小時內的 {{points}} 個資料點。",
+		tab: "洞察",
+	},
 };

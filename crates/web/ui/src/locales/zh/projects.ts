@@ -52,4 +52,6 @@ export default {
 		autoWorktree: "每个会话自动创建 git 工作树",
 		codeIndex: "启用代码索引（语义搜索）",
 	},
+	autoDetectHint:
+		"<strong>自动检测</strong>会扫描主目录下的常见文件夹（<code>~/Projects</code>、<code>~/Developer</code>、<code>~/src</code>、<code>~/code</code>、<code>~/repos</code>、<code>~/workspace</code>、<code>~/dev</code>、<code>~/git</code>）以及 Superset worktree（<code>~/.superset/worktrees</code>）中的 git 仓库，并将其添加为项目。",
 };

@@ -69,12 +69,12 @@ test("phone drawer drives settings and sessions", async ({ page }) => {
 	await page.locator(".settings-nav-item", { hasText: "Memory" }).click();
 	await expect(page).toHaveURL(/\/settings\/memory$/);
 	await expect(page.locator(".settings-sidebar")).toHaveCount(0);
-	await expect(page.getByText("Memory Style", { exact: true })).toBeVisible();
-	await expect(page.getByText("Prompt Memory Mode", { exact: true })).toBeVisible();
-	await expect(page.getByText("Agent Memory Writes", { exact: true })).toBeVisible();
+	await expect(page.getByText("Memory style", { exact: true })).toBeVisible();
+	await expect(page.getByText("Prompt memory mode", { exact: true })).toBeVisible();
+	await expect(page.getByText("Agent memory writes", { exact: true })).toBeVisible();
 	await expect(page.getByText("USER.md Writes", { exact: true })).toBeVisible();
-	await expect(page.getByText("Embedding Provider", { exact: true })).toBeVisible();
-	await expect(page.getByText("Search Merge Strategy", { exact: true })).toBeVisible();
+	await expect(page.getByText("Embedding provider", { exact: true })).toBeVisible();
+	await expect(page.getByText("Search merge strategy", { exact: true })).toBeVisible();
 	await expect(page.getByText("Session export", { exact: true })).toBeVisible();
 	await page.locator(".settings-mobile-menu-btn").click();
 	var voiceNav = page.locator(".settings-nav-item", { hasText: "Voice" });

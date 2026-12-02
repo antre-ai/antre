@@ -1013,7 +1013,7 @@ function BundledCategoriesSection(): VNode | null {
 				<h3 className="skills-section-title" style={{ margin: 0 }}>
 					{t("skills:bundledTitle")}
 					<span className="ml-2 text-xs font-normal text-[var(--muted)]">
-						({enabledCount}/{cats.length} enabled)
+						{t("skills:categoriesEnabled", { enabled: enabledCount, total: cats.length })}
 					</span>
 				</h3>
 			</div>
@@ -1166,7 +1166,7 @@ function EnabledSkillsTable(): VNode | null {
 							activeCategory.value = null;
 						}}
 					>
-						All ({s.length})
+						{t("skills:allCount", { count: s.length })}
 					</button>
 					{categories.value.map((cat) => {
 						const count = s.filter((sk) => (sk.category || "other") === cat).length;
@@ -1352,7 +1352,7 @@ function SkillsPageComponent(): VNode {
 				</button>
 			</div>
 			<p className="text-sm text-[var(--muted)]">
-				SKILL.md-based skills.{" "}
+				{t("skills:skillMdBased")}{" "}
 				<a
 					href="https://platform.claude.com/docs/en/agents-and-tools/agent-skills/overview"
 					target="_blank"

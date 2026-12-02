@@ -75,7 +75,7 @@ test.describe("Skills page", () => {
 
 		// Featured section is behind the Repositories tab
 		await page.getByRole("tab", { name: /Repositories/ }).click();
-		await expect(page.getByRole("heading", { name: "Featured Repositories", exact: true })).toBeVisible();
+		await expect(page.getByRole("heading", { name: "Featured repositories", exact: true })).toBeVisible();
 		await expect(page.getByRole("link", { name: "anthropics/skills", exact: true })).toBeVisible();
 	});
 
@@ -391,7 +391,7 @@ test.describe("Skills page", () => {
 
 		await page.getByRole("tab", { name: /Repositories/ }).click();
 		// Install All button should be visible in the repo header (2 unenabled out of 3)
-		await expect(page.getByRole("button", { name: "Install All", exact: true })).toBeVisible();
+		await expect(page.getByRole("button", { name: "Install all", exact: true })).toBeVisible();
 
 		// Expand to verify skill list loaded
 		await page.getByText("1/3 enabled", { exact: true }).click();
@@ -425,7 +425,7 @@ test.describe("Skills page", () => {
 
 		await page.getByRole("tab", { name: /Repositories/ }).click();
 		// All skills are enabled, so Install All should not be visible
-		await expect(page.getByRole("button", { name: "Install All", exact: true })).not.toBeVisible();
+		await expect(page.getByRole("button", { name: "Install all", exact: true })).not.toBeVisible();
 
 		expect(pageErrors).toEqual([]);
 	});
@@ -477,7 +477,7 @@ test.describe("Skills page", () => {
 		await page.getByRole("tab", { name: /Repositories/ }).click();
 		await page.getByText("0/1 enabled", { exact: true }).click();
 		await expect(page.getByRole("button", { name: "Export", exact: true })).toBeVisible();
-		await expect(page.getByRole("button", { name: "Clear Quarantine", exact: true })).toBeVisible();
+		await expect(page.getByRole("button", { name: "Clear quarantine", exact: true })).toBeVisible();
 		await expect(page.getByText("Original source:")).toBeVisible();
 		await expect(page.getByText("Imported from:")).toBeVisible();
 		expect(pageErrors).toEqual([]);

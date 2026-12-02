@@ -4,6 +4,7 @@ import { signal } from "@preact/signals";
 import type { VNode } from "preact";
 import { render } from "preact";
 import { useEffect, useRef } from "preact/hooks";
+import { RichText } from "../components/RichText";
 import { sendRpc } from "../helpers";
 import { t } from "../i18n";
 import { fetchProjects } from "../projects";
@@ -426,14 +427,16 @@ function ProjectsPageComponent(): VNode {
 				{t("projects:description")}
 			</p>
 			<p className="text-sm text-[var(--muted)]" style={{ maxWidth: "600px", margin: 0 }}>
-				<strong className="text-[var(--text)]">{t("projects:autoDetect")}</strong> scans common directories under your
-				home folder (<code className="font-mono text-xs">~/Projects</code>,{" "}
-				<code className="font-mono text-xs">~/Developer</code>, <code className="font-mono text-xs">~/src</code>,{" "}
-				<code className="font-mono text-xs">~/code</code>, <code className="font-mono text-xs">~/repos</code>,{" "}
-				<code className="font-mono text-xs">~/workspace</code>, <code className="font-mono text-xs">~/dev</code>,{" "}
-				<code className="font-mono text-xs">~/git</code>) and Superset worktrees (
-				<code className="font-mono text-xs">~/.superset/worktrees</code>) for git repositories and adds them as
-				projects.
+				<RichText
+					text={t("projects:autoDetectHint")}
+					tags={{
+						code: (children, key) => (
+							<code key={key} className="font-mono text-xs">
+								{children}
+							</code>
+						),
+					}}
+				/>
 			</p>
 			<div className="project-form-row">
 				<PathInput onAdd={onAdd} />

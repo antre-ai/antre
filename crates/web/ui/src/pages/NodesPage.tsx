@@ -6,6 +6,7 @@ import { render } from "preact";
 import { useEffect } from "preact/hooks";
 import { onEvent } from "../events";
 import { sendRpc } from "../helpers";
+import { t } from "../i18n";
 import { navigate } from "../router";
 import { settingsPath } from "../routes";
 import { ConfirmDialog, copyToClipboard, requestConfirm } from "../ui";
@@ -337,7 +338,7 @@ async function revokeDevice(deviceId: string): Promise<void> {
 
 function TabBar(): VNode {
 	const tabs = [
-		{ id: "connected" as const, label: "Connected", count: nodes.value.length },
+		{ id: "connected" as const, label: t("common:status.connected"), count: nodes.value.length },
 		{ id: "paired" as const, label: "Paired Devices", count: pairedDevices.value.length },
 		{ id: "pending" as const, label: "Pending", count: pendingPairs.value.length },
 	];
@@ -473,7 +474,7 @@ function ConnectNodeForm(): VNode {
 							)
 						}
 					>
-						Copy
+						{t("common:actions.copy")}
 					</button>
 				</div>
 			)}
@@ -493,7 +494,7 @@ function ConnectNodeForm(): VNode {
 						)
 					}
 				>
-					Copy
+					{t("common:actions.copy")}
 				</button>
 			</div>
 			<p className="text-xs text-[var(--text-muted)]">
@@ -563,7 +564,7 @@ function RemoteExecStatusCard(): VNode {
 							onClick={testActiveSshRoute}
 							disabled={doctorTestLoading.value}
 						>
-							{doctorTestLoading.value ? "Testing..." : "Test Active SSH Route"}
+							{doctorTestLoading.value ? t("settings:config.testingBtn") : "Test Active SSH Route"}
 						</button>
 					) : null}
 					{execHost === "ssh" && activeRoute && canManageActivePin ? (
@@ -601,7 +602,9 @@ function RemoteExecStatusCard(): VNode {
 			</div>
 			<div className="grid gap-2 md:grid-cols-5">
 				<div className="rounded border border-[var(--border)] bg-[var(--bg)] px-3 py-2">
-					<div className="text-[10px] uppercase tracking-wide text-[var(--text-muted)]">Backend</div>
+					<div className="text-[10px] uppercase tracking-wide text-[var(--text-muted)]">
+						{t("settings:memory.backendHeading")}
+					</div>
 					<div className="text-sm text-[var(--text-strong)] mt-1">{execHost}</div>
 				</div>
 				<div className="rounded border border-[var(--border)] bg-[var(--bg)] px-3 py-2">
@@ -672,10 +675,10 @@ function SshTargetCard({ node }: { node: NodeInfo }): VNode {
 				<div className="flex items-center gap-2 flex-wrap">
 					<div className="text-sm font-medium text-[var(--text-strong)] truncate">{nodeDisplayLabel(node)}</div>
 					<span className="text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-500">
-						ssh
+						{t("settings:nav.items.ssh")}
 					</span>
 					<span className="text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-[var(--bg)] text-[var(--text-muted)] border border-[var(--border)]">
-						configured
+						{t("common:status.configured")}
 					</span>
 				</div>
 				<div className="text-xs text-[var(--text-muted)] mt-1">
@@ -720,7 +723,7 @@ function ConnectedNodesList(): VNode {
 							key={n.nodeId}
 							className="flex items-center gap-3 p-3 rounded-lg bg-[var(--surface-alt)] border border-[var(--border)]"
 						>
-							<div className="w-2 h-2 rounded-full bg-green-500 shrink-0" title="Connected" />
+							<div className="w-2 h-2 rounded-full bg-green-500 shrink-0" title={t("common:status.connected")} />
 							<div className="flex-1 min-w-0">
 								<div className="text-sm font-medium text-[var(--text-strong)] truncate">{nodeDisplayLabel(n)}</div>
 								<div className="text-xs text-[var(--text-muted)]">
@@ -778,7 +781,7 @@ function PairedDevicesList(): VNode {
 						className="provider-btn-danger text-xs px-2 py-1"
 						onClick={() => revokeDevice(d.deviceId)}
 					>
-						Revoke
+						{t("settings:security.revoke")}
 					</button>
 				</div>
 			))}
@@ -805,7 +808,7 @@ function PendingPairsList(): VNode {
 					</div>
 					<div className="flex gap-1.5">
 						<button type="button" className="provider-btn text-xs px-2 py-1" onClick={() => approvePair(r.id)}>
-							Approve
+							{t("settings:devices.approve")}
 						</button>
 						<button type="button" className="provider-btn-secondary text-xs px-2 py-1" onClick={() => rejectPair(r.id)}>
 							Reject
@@ -884,7 +887,7 @@ function NodesPage(): VNode {
 			<div className="max-w-form flex flex-col gap-4">
 				<div>
 					<div className="flex items-center gap-3 mb-1">
-						<h2 className="text-lg font-medium text-[var(--text-strong)]">Nodes</h2>
+						<h2 className="text-lg font-medium text-[var(--text-strong)]">{t("settings:nav.items.nodes")}</h2>
 						<button
 							type="button"
 							className="provider-btn provider-btn-secondary provider-btn-sm"

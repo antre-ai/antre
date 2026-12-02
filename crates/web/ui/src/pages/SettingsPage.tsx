@@ -29,6 +29,7 @@ import { initWebhooks, teardownWebhooks } from "./WebhooksPage";
 
 // ── Section components (extracted into ./sections/) ──────
 
+import { RichText } from "../components/RichText";
 import type { SectionItem } from "./sections/_shared";
 import {
 	activeSection,
@@ -471,11 +472,9 @@ function SettingsPage(): VNode {
 					{ps ? (
 						section === "terminal" && gon.get("terminal_enabled") !== true ? (
 							<div className="flex-1 flex flex-col min-w-0 p-4 gap-3 overflow-y-auto">
-								<h2 className="text-base font-medium text-[var(--text-strong)]">Terminal</h2>
+								<h2 className="text-base font-medium text-[var(--text-strong)]">{t("settings:nav.items.terminal")}</h2>
 								<div className="text-xs text-[var(--muted)] max-w-form">
-									The host terminal has been disabled by the server administrator. To re-enable it, set{" "}
-									<code>terminal_enabled = true</code> under <code>[server]</code> in the configuration file, or remove
-									the <code>ANTRE_TERMINAL_DISABLED</code> environment variable if it is set.
+									<RichText text={t("settings:terminalPage.disabled")} />
 								</div>
 							</div>
 						) : (
@@ -499,11 +498,8 @@ function SettingsPage(): VNode {
 							<VoiceSection />
 						) : (
 							<div className="flex-1 flex flex-col min-w-0 p-4 gap-3 overflow-y-auto">
-								<h2 className="text-base font-medium text-[var(--text-strong)]">Voice</h2>
-								<div className="text-xs text-[var(--muted)] max-w-form">
-									Voice settings are unavailable in this build. Start a binary with the voice feature enabled to
-									configure STT/TTS providers.
-								</div>
+								<h2 className="text-base font-medium text-[var(--text-strong)]">{t("settings:nav.items.voice")}</h2>
+								<div className="text-xs text-[var(--muted)] max-w-form">{t("settings:voice.unavailableBuild")}</div>
 							</div>
 						)
 					) : null}

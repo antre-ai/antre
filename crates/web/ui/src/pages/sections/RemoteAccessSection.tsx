@@ -3,6 +3,7 @@
 import type { VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { TabBar } from "../../components/forms/Tabs";
+import { t } from "../../i18n";
 import { navigate } from "../../router";
 import { settingsPath } from "../../routes";
 import { targetValue } from "../../typed-events";
@@ -500,7 +501,7 @@ export function RemoteAccessSection(): VNode {
 		return (
 			<section className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-4 flex flex-col gap-4">
 				<div className="flex flex-col gap-1">
-					<h3 className="text-base font-medium text-[var(--text-strong)]">Tailscale</h3>
+					<h3 className="text-base font-medium text-[var(--text-strong)]">{t("settings:tailscale.title")}</h3>
 					<p className="text-xs text-[var(--muted)] leading-relaxed">
 						Expose the gateway via Tailscale Serve (tailnet-only HTTPS) or Funnel (public HTTPS). The gateway stays
 						bound to localhost while Tailscale proxies traffic to it.
@@ -556,7 +557,8 @@ export function RemoteAccessSection(): VNode {
 						style={{ justifyContent: "center", flexDirection: "column", gap: "12px", textAlign: "center" }}
 					>
 						<p className="text-sm text-[var(--text)]">
-							The <code className="font-mono text-sm">tailscale</code> CLI was not found on this machine.
+							The <code className="font-mono text-sm">{t("settings:tailscale.title")}</code> CLI was not found on this
+							machine.
 						</p>
 						<div className="flex items-center justify-center gap-2 flex-wrap">
 							<a
@@ -612,7 +614,7 @@ export function RemoteAccessSection(): VNode {
 									className="provider-btn self-start"
 									onClick={() => navigate(settingsPath("security"))}
 								>
-									Set up authentication
+									{t("common:banners.setupAuthentication")}
 								</button>
 							</div>
 						)}
@@ -1004,7 +1006,7 @@ export function RemoteAccessSection(): VNode {
 	const cfBadge = cfLoading ? undefined : cfStatus?.enabled ? "on" : undefined;
 
 	const tabs = [
-		{ id: "tailscale", label: "Tailscale", badge: tsBadge },
+		{ id: "tailscale", label: t("settings:tailscale.title"), badge: tsBadge },
 		{ id: "netbird", label: "NetBird", badge: nbBadge },
 		{ id: "ngrok", label: "ngrok", badge: ngBadge },
 		{ id: "cloudflare", label: "Cloudflare", badge: cfBadge },

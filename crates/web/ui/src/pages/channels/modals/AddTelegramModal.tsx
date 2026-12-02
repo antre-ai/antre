@@ -4,6 +4,7 @@ import { useSignal } from "@preact/signals";
 import type { VNode } from "preact";
 
 import { addChannel, parseChannelConfigPatch, validateChannelFields } from "../../../channel-utils";
+import { RichText } from "../../../components/RichText";
 import { t } from "../../../i18n";
 import { models as modelsSig } from "../../../stores/model-store";
 import { targetValue } from "../../../typed-events";
@@ -71,26 +72,32 @@ export function AddTelegramModal(): VNode {
 			onClose={() => {
 				showAddTelegram.value = false;
 			}}
-			title="Connect Telegram"
+			title={t("onboarding:channel.connectTelegram")}
 		>
 			<div className="channel-form">
 				<div className="channel-card">
 					<div>
 						<span className="text-xs font-medium text-[var(--text-strong)]">{t("channels:add.helpHeading")}</span>
 						<div className="text-xs text-[var(--muted)] channel-help">
-							1. Open{" "}
-							<a
-								href="https://t.me/BotFather"
-								target="_blank"
-								className="text-[var(--accent)] underline"
-								rel="noopener"
-							>
-								{t("channels:add.botFather")}
-							</a>{" "}
-							in Telegram
+							<RichText
+								text={t("channels:telegram.step1")}
+								tags={{
+									link: (children, key) => (
+										<a
+											key={key}
+											href="https://t.me/BotFather"
+											target="_blank"
+											className="text-[var(--accent)] underline"
+											rel="noopener"
+										>
+											{children}
+										</a>
+									),
+								}}
+							/>
 						</div>
 						<div className="text-xs text-[var(--muted)]">{t("channels:add.helpStep2")}</div>
-						<div className="text-xs text-[var(--muted)]">3. Copy the bot token and paste it below</div>
+						<div className="text-xs text-[var(--muted)]">{t("onboarding:channel.step3")}</div>
 					</div>
 				</div>
 				<ConnectionModeHint type={ChannelType.Telegram} />
@@ -119,7 +126,7 @@ export function AddTelegramModal(): VNode {
 				/>
 				{accountDraft.value.trim() && (
 					<div className="flex items-center gap-1.5 text-xs py-1">
-						<span className="text-[var(--muted)]">Chat with your bot:</span>
+						<span className="text-[var(--muted)]">{t("channels:telegram.chatWithBot")}</span>
 						<a
 							href={`https://t.me/${encodeURIComponent(accountDraft.value.trim())}`}
 							target="_blank"
@@ -139,7 +146,7 @@ export function AddTelegramModal(): VNode {
 				/>
 				{error.value && <div className="text-xs text-[var(--error)] py-1">{error.value}</div>}
 				<button className="provider-btn" onClick={onSubmit} disabled={saving.value}>
-					{saving.value ? "Connecting\u2026" : "Connect Telegram"}
+					{saving.value ? t("common:status.connecting") : t("onboarding:channel.connectTelegram")}
 				</button>
 			</div>
 		</Modal>

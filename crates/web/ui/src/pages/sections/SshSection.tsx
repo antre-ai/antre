@@ -6,6 +6,7 @@ import { Badge, EmptyState, Loading } from "../../components/forms";
 import { TabBar } from "../../components/forms/Tabs";
 import * as gon from "../../gon";
 import { localizedApiErrorMessage } from "../../helpers";
+import { t } from "../../i18n";
 import { targetChecked, targetValue } from "../../typed-events";
 import { copyToClipboard, showToast } from "../../ui";
 import { rerender } from "./_shared";
@@ -417,7 +418,7 @@ export function SshSection(): VNode {
 
 	return (
 		<div className="flex-1 flex flex-col min-w-0 p-4 gap-4 overflow-y-auto">
-			<h2 className="text-lg font-medium text-[var(--text-strong)]">SSH</h2>
+			<h2 className="text-lg font-medium text-[var(--text-strong)]">{t("settings:nav.items.ssh")}</h2>
 			<p className="text-xs text-[var(--muted)] leading-relaxed max-w-[760px]" style={{ margin: 0 }}>
 				Manage outbound SSH keys and named remote exec targets. Current auth path:
 				<strong className="text-[var(--text)]">
@@ -525,7 +526,7 @@ export function SshSection(): VNode {
 											onClick={() => onDeleteKey(entry.id)}
 											disabled={busyAction === `delete-key:${entry.id}` || (entry.target_count ?? 0) > 0}
 										>
-											{busyAction === `delete-key:${entry.id}` ? "Deleting\u2026" : "Delete"}
+											{busyAction === `delete-key:${entry.id}` ? "Deleting\u2026" : t("common:actions.delete")}
 										</button>
 									</div>
 								</div>
@@ -677,7 +678,7 @@ export function SshSection(): VNode {
 											onClick={() => onTestTarget(entry.id)}
 											disabled={busyAction === `test-target:${entry.id}`}
 										>
-											{busyAction === `test-target:${entry.id}` ? "Testing\u2026" : "Test"}
+											{busyAction === `test-target:${entry.id}` ? "Testing\u2026" : t("settings:config.testBtn")}
 										</button>
 										<button
 											type="button"
@@ -717,7 +718,7 @@ export function SshSection(): VNode {
 											onClick={() => onDeleteTarget(entry.id)}
 											disabled={busyAction === `delete-target:${entry.id}`}
 										>
-											{busyAction === `delete-target:${entry.id}` ? "Deleting\u2026" : "Delete"}
+											{busyAction === `delete-target:${entry.id}` ? "Deleting\u2026" : t("common:actions.delete")}
 										</button>
 									</div>
 								</div>

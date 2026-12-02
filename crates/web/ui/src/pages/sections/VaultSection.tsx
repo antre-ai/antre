@@ -3,8 +3,10 @@
 import type { VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { SectionHeading, StatusMessage } from "../../components/forms";
+import { RichText } from "../../components/RichText";
 import * as gon from "../../gon";
 import { refresh as refreshGon } from "../../gon";
+import { t } from "../../i18n";
 import { targetValue } from "../../typed-events";
 import type { VaultStatus } from "../../types/gon";
 import { rerender } from "./_shared";
@@ -17,8 +19,8 @@ interface DisabledVaultStateProps {
 function DisabledVaultState({ error, success }: DisabledVaultStateProps): VNode {
 	return (
 		<div className="flex-1 flex flex-col min-w-0 p-4 gap-4 overflow-y-auto">
-			<SectionHeading title="Encryption" />
-			<p className="text-xs text-[var(--muted)]">Encryption at rest is disabled or not available in this build.</p>
+			<SectionHeading title={t("settings:nav.items.vault")} />
+			<p className="text-xs text-[var(--muted)]">{t("settings:vault.unavailable")}</p>
 			<StatusMessage error={error} success={success} />
 		</div>
 	);
@@ -63,18 +65,15 @@ function DisableVaultForm({ vaultStatus, onDisabled, onError }: DisableVaultForm
 
 	return (
 		<form onSubmit={onDisableVault} className="mt-6 rounded border border-red-900/50 bg-red-950/20 p-3">
-			<div className="text-sm font-semibold text-red-200">Disable encryption at rest</div>
-			<p className="my-2 text-xs leading-relaxed text-[var(--muted)]">
-				This decrypts stored provider, connector, channel, webhook, environment, and SSH secrets so password login no
-				longer requires unlocking the vault after restart.
-			</p>
+			<div className="text-sm font-semibold text-red-200">{t("settings:vault.disableTitle")}</div>
+			<p className="my-2 text-xs leading-relaxed text-[var(--muted)]">{t("settings:vault.disableHint")}</p>
 			{needsPassword ? (
 				<input
 					type="password"
 					className="provider-key-input mb-2 w-full"
 					value={disablePw}
 					onInput={(event: Event) => setDisablePw(targetValue(event))}
-					placeholder="Vault password required while locked"
+					placeholder={t("settings:vault.passwordWhileLocked")}
 				/>
 			) : null}
 			<button
@@ -82,7 +81,7 @@ function DisableVaultForm({ vaultStatus, onDisabled, onError }: DisableVaultForm
 				className="provider-btn provider-btn-danger"
 				disabled={disabling || (needsPassword && !disablePw.trim())}
 			>
-				{disabling ? "Disabling..." : "Decrypt secrets and disable vault"}
+				{disabling ? t("settings:notifications.disabling") : t("settings:vault.decryptAndDisable")}
 			</button>
 		</form>
 	);
@@ -112,7 +111,7 @@ function UnlockForms({
 	return (
 		<div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
 			<form onSubmit={onUnlockPw} style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
-				<div className="text-xs text-[var(--muted)]">Unlock with password</div>
+				<div className="text-xs text-[var(--muted)]">{t("settings:vault.unlockPassword")}</div>
 				<div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
 					<input
 						type="password"
@@ -120,20 +119,20 @@ function UnlockForms({
 						style={{ flex: 1 }}
 						value={unlockPw}
 						onInput={(e: Event) => onUnlockPwInput(targetValue(e))}
-						placeholder="Your password"
+						placeholder={t("settings:vault.yourPassword")}
 					/>
 					<button type="submit" className="provider-btn" disabled={unlockingPw || !unlockPw.trim()}>
-						{unlockingPw ? "Unlocking..." : "Unlock"}
+						{unlockingPw ? t("settings:vault.unlocking") : t("settings:vault.unlock")}
 					</button>
 				</div>
 			</form>
 			<div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
 				<div style={{ flex: 1, borderTop: "1px solid var(--border)" }} />
-				<span className="text-xs text-[var(--muted)]">or</span>
+				<span className="text-xs text-[var(--muted)]">{t("settings:memory.or")}</span>
 				<div style={{ flex: 1, borderTop: "1px solid var(--border)" }} />
 			</div>
 			<form onSubmit={onUnlockRecovery} style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
-				<div className="text-xs text-[var(--muted)]">Unlock with recovery key</div>
+				<div className="text-xs text-[var(--muted)]">{t("settings:vault.unlockRecovery")}</div>
 				<div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
 					<input
 						type="password"
@@ -144,7 +143,7 @@ function UnlockForms({
 						placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX"
 					/>
 					<button type="submit" className="provider-btn" disabled={unlockingRk || !recoveryKey.trim()}>
-						{unlockingRk ? "Unlocking..." : "Unlock"}
+						{unlockingRk ? t("settings:vault.unlocking") : t("settings:vault.unlock")}
 					</button>
 				</div>
 			</form>
@@ -156,18 +155,10 @@ function VaultIntro(): VNode {
 	return (
 		<div className="rounded border border-[var(--border)] bg-[var(--surface2)] p-3 mb-4">
 			<p className="text-xs text-[var(--muted)] leading-relaxed m-0 mb-1.5">
-				Your API keys and secrets are encrypted at rest using{" "}
-				<strong className="text-[var(--text)]">XChaCha20-Poly1305</strong> AEAD with keys derived from your password via{" "}
-				<strong className="text-[var(--text)]">Argon2id</strong>.
+				<RichText text={t("settings:vault.intro1")} />
 			</p>
-			<p className="text-xs text-[var(--muted)] leading-relaxed m-0 mb-1.5">
-				The vault uses a two-layer key hierarchy: your password derives a Key Encryption Key (KEK) which unwraps a
-				random 256-bit Data Encryption Key (DEK). Changing your password only re-wraps the DEK; all encrypted data stays
-				intact. A recovery key (shown once at setup) provides emergency access if you forget your password.
-			</p>
-			<p className="text-xs text-[var(--muted)] leading-relaxed m-0">
-				The vault locks automatically when the server restarts and unlocks when you log in.
-			</p>
+			<p className="text-xs text-[var(--muted)] leading-relaxed m-0 mb-1.5">{t("settings:vault.intro2")}</p>
+			<p className="text-xs text-[var(--muted)] leading-relaxed m-0">{t("settings:vault.intro3")}</p>
 		</div>
 	);
 }
@@ -218,30 +209,26 @@ function InitializeVaultForm({
 		<div className="mt-3 rounded border border-[var(--border)] bg-[var(--surface2)] p-3">
 			{recoveryKey ? (
 				<>
-					<div className="text-sm font-semibold text-[var(--text)]">Vault initialized. Save this recovery key.</div>
-					<p className="my-2 text-xs leading-relaxed text-[var(--muted)]">
-						This key is shown once. Store it somewhere safe so you can unlock the vault if you forget your password.
-					</p>
+					<div className="text-sm font-semibold text-[var(--text)]">{t("settings:vault.initialized")}</div>
+					<p className="my-2 text-xs leading-relaxed text-[var(--muted)]">{t("settings:vault.keyOnce")}</p>
 					<code className="block select-all rounded border border-[var(--border)] bg-[var(--bg)] p-2 font-mono text-xs">
 						{recoveryKey}
 					</code>
 				</>
 			) : (
 				<form onSubmit={onInitialize}>
-					<div className="text-sm font-semibold text-[var(--text)]">Initialize encryption vault</div>
-					<p className="my-2 text-xs leading-relaxed text-[var(--muted)]">
-						Use your current password to create the encrypted vault and receive a one-time recovery key.
-					</p>
+					<div className="text-sm font-semibold text-[var(--text)]">{t("settings:vault.initTitle")}</div>
+					<p className="my-2 text-xs leading-relaxed text-[var(--muted)]">{t("settings:vault.initHint")}</p>
 					<div className="flex items-center gap-2">
 						<input
 							type="password"
 							className="provider-key-input flex-1"
 							value={password}
 							onInput={(event: Event) => onPasswordInput(targetValue(event))}
-							placeholder="Current password"
+							placeholder={t("settings:security.currentPassword")}
 						/>
 						<button type="submit" className="provider-btn" disabled={initializing || !password.trim()}>
-							{initializing ? "Initializing..." : "Initialize vault"}
+							{initializing ? t("settings:vault.initializing") : t("settings:vault.initialize")}
 						</button>
 					</div>
 				</form>
@@ -371,7 +358,7 @@ export function VaultSection(): VNode {
 
 	return (
 		<div className="flex-1 flex flex-col min-w-0 p-4 gap-4 overflow-y-auto">
-			<SectionHeading title="Encryption" />
+			<SectionHeading title={t("settings:nav.items.vault")} />
 
 			<div style={{ maxWidth: "600px" }}>
 				<VaultIntro />
@@ -407,7 +394,7 @@ export function VaultSection(): VNode {
 							className="provider-btn provider-btn-secondary"
 							style={{ fontSize: ".75rem", textDecoration: "none", display: "inline-block" }}
 						>
-							Set a password
+							{t("settings:environment.setPassword")}
 						</a>
 					</div>
 				) : null}

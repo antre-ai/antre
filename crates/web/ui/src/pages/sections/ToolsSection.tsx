@@ -2,7 +2,9 @@
 
 import type { VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
+import { RichText } from "../../components/RichText";
 import { sendRpc } from "../../helpers";
+import { t } from "../../i18n";
 import type { RpcResponse } from "./_shared";
 
 interface ToolEntry {
@@ -32,10 +34,6 @@ interface NodeInventoryEntry {
 interface RemoteExecSummary {
 	pairedNodes: number;
 	sshTargets: number;
-}
-
-function pluralizeToolsCount(count: number, noun: string): string {
-	return `${count} ${noun}${count === 1 ? "" : "s"}`;
 }
 
 export function toolsOverviewCategory(name: string | undefined): string {
@@ -100,7 +98,7 @@ export function ToolsSection(): VNode {
 				const contextResult = results[0];
 				if (contextResult.status !== "fulfilled" || !(contextResult.value as RpcResponse)?.ok) {
 					const errValue = contextResult.status === "fulfilled" ? (contextResult.value as RpcResponse) : null;
-					throw new Error(errValue?.error?.message || "Failed to load tools overview.");
+					throw new Error(errValue?.error?.message || t("settings:tools.loadFailed"));
 				}
 				const nextToolData = ((contextResult.value as RpcResponse).payload || {}) as ToolsContextData;
 				const nodesResult = results[1];
@@ -132,26 +130,25 @@ export function ToolsSection(): VNode {
 	const toolGroups = groupToolsForOverview(tools);
 	const remoteExecInventory = summarizeRemoteExecInventory(nodeInventory);
 	const routeDetails: string[] = [];
-	routeDetails.push(execution.mode === "sandbox" ? "sandboxed commands" : "host commands");
+	routeDetails.push(
+		execution.mode === "sandbox" ? t("settings:tools.sandboxedCommands") : t("settings:tools.hostCommands"),
+	);
 	if (remoteExecInventory.pairedNodes > 0) {
-		routeDetails.push(pluralizeToolsCount(remoteExecInventory.pairedNodes, "paired node"));
+		routeDetails.push(t("settings:tools.pairedNodes", { count: remoteExecInventory.pairedNodes }));
 	}
 	if (remoteExecInventory.sshTargets > 0) {
-		routeDetails.push(pluralizeToolsCount(remoteExecInventory.sshTargets, "SSH target"));
+		routeDetails.push(t("settings:tools.sshTargets", { count: remoteExecInventory.sshTargets }));
 	}
 	if (remoteExecInventory.pairedNodes === 0 && remoteExecInventory.sshTargets === 0) {
-		routeDetails.push("local only");
+		routeDetails.push(t("settings:tools.localOnly"));
 	}
 
 	return (
 		<div className="flex-1 flex flex-col min-w-0 p-4 gap-4 overflow-y-auto">
 			<div className="flex items-start justify-between gap-3 flex-wrap max-w-[1100px]">
 				<div className="min-w-0">
-					<h2 className="text-lg font-medium text-[var(--text-strong)]">Tools</h2>
-					<p className="text-xs text-[var(--muted)] mt-1 max-w-[900px] leading-relaxed">
-						This page shows the effective tool inventory for the active session and model. Change the current LLM,
-						disable MCP for a session, or switch execution routes and the inventory here will change with it.
-					</p>
+					<h2 className="text-lg font-medium text-[var(--text-strong)]">{t("settings:nav.items.tools")}</h2>
+					<p className="text-xs text-[var(--muted)] mt-1 max-w-[900px] leading-relaxed">{t("settings:tools.intro")}</p>
 				</div>
 				<button
 					type="button"
@@ -159,7 +156,7 @@ export function ToolsSection(): VNode {
 					onClick={loadToolsOverview}
 					disabled={loadingTools}
 				>
-					{loadingTools ? "Refreshing\u2026" : "Refresh"}
+					{loadingTools ? t("settings:tools.refreshing") : t("skills:refresh")}
 				</button>
 			</div>
 
@@ -167,41 +164,42 @@ export function ToolsSection(): VNode {
 
 			<div className="grid gap-4 md:grid-cols-2 max-w-[1100px]">
 				<div className="rounded border border-[var(--border)] bg-[var(--surface)] p-4">
-					<div className="text-xs uppercase tracking-wide text-[var(--muted)]">Tool Calling</div>
+					<div className="text-xs uppercase tracking-wide text-[var(--muted)]">{t("settings:tools.toolCalling")}</div>
 					<div className="mt-2 flex items-center gap-2 flex-wrap">
 						<span className={`provider-item-badge ${data.supportsTools === false ? "warning" : "configured"}`}>
-							{data.supportsTools === false ? "Disabled" : "Enabled"}
+							{data.supportsTools === false ? t("common:status.disabled") : t("common:status.enabled")}
 						</span>
 						<span className="text-sm font-medium text-[var(--text)]">
-							{tools.length} registered tool{tools.length === 1 ? "" : "s"}
+							{t("settings:tools.registeredCount", { count: tools.length })}
 						</span>
 					</div>
 					<div className="text-xs text-[var(--muted)] mt-2 leading-relaxed">
-						{data.supportsTools === false
-							? "The current model is chat-only, so the agent cannot call tools in this session."
-							: "Built-in, MCP, and runtime-routed tools available to the active model."}
+						{data.supportsTools === false ? t("settings:tools.chatOnly") : t("settings:tools.available")}
 					</div>
 				</div>
 
 				<div className="rounded border border-[var(--border)] bg-[var(--surface)] p-4">
-					<div className="text-xs uppercase tracking-wide text-[var(--muted)]">Active Model</div>
+					<div className="text-xs uppercase tracking-wide text-[var(--muted)]">{t("settings:tools.activeModel")}</div>
 					<div className="mt-2 text-sm font-medium text-[var(--text)] break-words">
-						{session.model || "Default model selection"}
+						{session.model || t("settings:tools.defaultModel")}
 					</div>
 					<div className="text-xs text-[var(--muted)] mt-2 leading-relaxed">
-						{session.provider ? `Provider: ${session.provider}` : "Provider selected automatically."}
-						{session.label ? ` Session: ${session.label}.` : ""}
+						{session.provider ? t("chat:provider", { name: session.provider }) : t("settings:tools.autoProvider")}
+						{session.label ? ` ${t("settings:tools.sessionLabel", { label: session.label })}` : ""}
 					</div>
 				</div>
 
 				<div className="rounded border border-[var(--border)] bg-[var(--surface)] p-4">
-					<div className="text-xs uppercase tracking-wide text-[var(--muted)]">Execution Routes</div>
+					<div className="text-xs uppercase tracking-wide text-[var(--muted)]">
+						{t("settings:tools.executionRoutes")}
+					</div>
 					<div className="mt-2 text-sm font-medium text-[var(--text)]">{routeDetails.join(" \u00b7 ")}</div>
 					<div className="text-xs text-[var(--muted)] mt-2 leading-relaxed">
-						{sandbox.enabled ? `Sandbox backend: ${sandbox.backend || "configured"}. ` : ""}
-						{execution.promptSymbol ? `Prompt symbol: ${execution.promptSymbol}. ` : ""}
-						The <code className="text-[var(--text)]">exec</code> tool uses these routes rather than exposing SSH as a
-						separate command runner.
+						{sandbox.enabled
+							? `${t("settings:tools.sandboxBackend", { backend: sandbox.backend || t("common:status.configured") })} `
+							: ""}
+						{execution.promptSymbol ? `${t("settings:tools.promptSymbol", { symbol: execution.promptSymbol })} ` : ""}
+						<RichText text={t("settings:tools.execRoutes")} />
 					</div>
 				</div>
 			</div>
@@ -209,15 +207,14 @@ export function ToolsSection(): VNode {
 			{data.supportsTools === false ? (
 				<div className="rounded border border-[var(--warn)] bg-[var(--surface2)] p-3 max-w-[1100px]">
 					<div className="text-xs text-[var(--muted)] leading-relaxed">
-						Tools are unavailable because the current model does not support tool calling. Switch to a tool-capable
-						model in <strong className="text-[var(--text)]">Settings {"\u2192"} LLMs</strong> and refresh this page.
+						<RichText text={t("settings:tools.unavailable")} />
 					</div>
 				</div>
 			) : null}
 
 			<div className="rounded border border-[var(--border)] bg-[var(--surface)] p-4 max-w-[1100px]">
 				<div className="flex items-center justify-between gap-2 flex-wrap">
-					<h3 className="text-sm font-medium text-[var(--text-strong)] m-0">Registered Tools</h3>
+					<h3 className="text-sm font-medium text-[var(--text-strong)] m-0">{t("settings:tools.registered")}</h3>
 					<span className="provider-item-badge muted">{tools.length}</span>
 				</div>
 				{toolGroups.length > 0 ? (
@@ -233,11 +230,11 @@ export function ToolsSection(): VNode {
 											<div className="flex items-center justify-between gap-2 flex-wrap">
 												<div className="text-xs font-medium text-[var(--text)] break-words">{tool.name}</div>
 												{tool.name?.startsWith("mcp__") ? (
-													<span className="provider-item-badge configured">MCP</span>
+													<span className="provider-item-badge configured">{t("settings:nav.items.mcp")}</span>
 												) : null}
 											</div>
 											<div className="text-xs text-[var(--muted)] mt-1 leading-relaxed">
-												{tool.description || "No description provided."}
+												{tool.description || t("settings:tools.noDescription")}
 											</div>
 										</div>
 									))}
@@ -246,7 +243,7 @@ export function ToolsSection(): VNode {
 						))}
 					</div>
 				) : (
-					<div className="text-xs text-[var(--muted)] mt-3">No tools are currently exposed to this session.</div>
+					<div className="text-xs text-[var(--muted)] mt-3">{t("settings:tools.noneExposed")}</div>
 				)}
 			</div>
 		</div>

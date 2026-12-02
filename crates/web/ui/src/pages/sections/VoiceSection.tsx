@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { TabBar } from "../../components/forms/Tabs";
 import * as gon from "../../gon";
 import { sendRpc } from "../../helpers";
+import { t } from "../../i18n";
 import { connected } from "../../signals";
 import * as S from "../../state";
 import { fetchPhrase } from "../../tts-phrases";
@@ -337,7 +338,7 @@ export function VoiceSection(): VNode {
 	if (voiceLoading || !connected.value) {
 		return (
 			<div className="flex-1 flex flex-col min-w-0 p-4 gap-4 overflow-y-auto">
-				<h2 className="text-lg font-medium text-[var(--text-strong)]">Voice</h2>
+				<h2 className="text-lg font-medium text-[var(--text-strong)]">{t("settings:voice.title")}</h2>
 				<div className="text-xs text-[var(--muted)]">{connected.value ? "Loading\u2026" : "Connecting\u2026"}</div>
 			</div>
 		);
@@ -352,7 +353,7 @@ export function VoiceSection(): VNode {
 
 	return (
 		<div className="flex-1 flex flex-col min-w-0 p-4 gap-4 overflow-y-auto">
-			<h2 className="text-lg font-medium text-[var(--text-strong)]">Voice</h2>
+			<h2 className="text-lg font-medium text-[var(--text-strong)]">{t("settings:voice.title")}</h2>
 
 			<TabBar tabs={voiceTabs} active={activeTab} onChange={setActiveTab} />
 
@@ -523,7 +524,7 @@ export function VoiceSection(): VNode {
 													? "Testing\u2026"
 													: personaTesting[pr.persona.id] === "playing"
 														? "Playing\u2026"
-														: "Test"}
+														: t("common:actions.test")}
 											</button>
 											<button
 												type="button"
@@ -563,7 +564,7 @@ export function VoiceSection(): VNode {
 													fetchPersonas();
 												}}
 											>
-												Remove
+												{t("common:actions.remove")}
 											</button>
 										</div>
 									</div>
@@ -690,7 +691,7 @@ function VoiceProviderRow({
 		provider.keySource === "env" ? "(from env)" : provider.keySource === "llm_provider" ? "(from LLM provider)" : "";
 	const showTestBtn = canEnable && provider.enabled;
 
-	let buttonText = "Test";
+	let buttonText = t("common:actions.test");
 	let buttonDisabled = false;
 	if (testState) {
 		if (testState.phase === "recording") {
@@ -713,13 +714,15 @@ function VoiceProviderRow({
 				<div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
 					<span className="text-sm text-[var(--text-strong)]">{meta.name}</span>
 					{preferred ? <span className="text-[10px] px-1.5 py-0.5 rounded bg-lake text-on-lake">preferred</span> : null}
-					{provider.category === "local" ? <span className="provider-item-badge">local</span> : null}
+					{provider.category === "local" ? (
+						<span className="provider-item-badge">{t("settings:voice.localBadge")}</span>
+					) : null}
 					{keySourceLabel ? <span className="text-xs text-[var(--muted)]">{keySourceLabel}</span> : null}
 				</div>
 				<span className="text-xs text-[var(--muted)]">{meta.description}</span>
 				{provider.settingsSummary ? (
 					<span className="text-xs text-[var(--muted)]">
-						{type === "tts" ? "Voice" : "Settings"}: {provider.settingsSummary}
+						{type === "tts" ? t("settings:voice.title") : t("common:header.settings")}: {provider.settingsSummary}
 					</span>
 				) : null}
 				{provider.binaryPath ? (
@@ -731,25 +734,25 @@ function VoiceProviderRow({
 				{testState?.phase === "recording" ? (
 					<div className="voice-recording-hint">
 						<span className="voice-recording-dot" />
-						<span>Speak now, then click Stop when finished</span>
+						<span>{t("settings:voice.speakNow")}</span>
 					</div>
 				) : null}
 				{testState?.phase === "transcribing" ? (
-					<span className="text-xs text-[var(--muted)]">Transcribing...</span>
+					<span className="text-xs text-[var(--muted)]">{t("settings:voice.transcribing")}</span>
 				) : null}
 				{testState?.phase === "testing" && type === "tts" ? (
-					<span className="text-xs text-[var(--muted)]">Playing audio...</span>
+					<span className="text-xs text-[var(--muted)]">{t("settings:voice.playingAudio")}</span>
 				) : null}
 				{testResult?.text ? (
 					<div className="voice-transcription-result">
-						<span className="voice-transcription-label">Transcribed:</span>
+						<span className="voice-transcription-label">{t("settings:voice.transcribed")}</span>
 						<span className="voice-transcription-text">"{testResult.text}"</span>
 					</div>
 				) : null}
 				{testResult?.success === true ? (
 					<div className="voice-success-result">
 						<span className="icon icon-md icon-check-circle" />
-						<span>Audio played successfully</span>
+						<span>{t("settings:voice.audioSuccess")}</span>
 					</div>
 				) : null}
 				{testResult?.error ? (
@@ -770,14 +773,14 @@ function VoiceProviderRow({
 					</button>
 				) : null}
 				<button className="provider-btn provider-btn-secondary provider-btn-sm" onClick={onConfigure}>
-					Configure
+					{t("common:actions.configure")}
 				</button>
 				{showTestBtn ? (
 					<button
 						className="provider-btn provider-btn-secondary provider-btn-sm"
 						onClick={onTest}
 						disabled={buttonDisabled}
-						title={type === "tts" ? "Test voice output" : "Test voice input"}
+						title={type === "tts" ? t("settings:voice.testVoiceOutput") : t("settings:voice.testVoiceInput")}
 					>
 						{buttonText}
 					</button>
@@ -793,7 +796,7 @@ function VoiceProviderRow({
 						<span className="toggle-slider" />
 					</label>
 				) : provider.category === "local" ? (
-					<span className="text-xs text-[var(--muted)]">Install required</span>
+					<span className="text-xs text-[var(--muted)]">{t("settings:voice.installRequired")}</span>
 				) : null}
 			</div>
 		</div>

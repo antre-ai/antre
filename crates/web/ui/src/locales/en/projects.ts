@@ -53,4 +53,6 @@ export default {
 		autoWorktree: "Auto-create git worktree per session",
 		codeIndex: "Enable code indexing (semantic search)",
 	},
+	autoDetectHint:
+		"<strong>Auto-detect</strong> scans common directories under your home folder (<code>~/Projects</code>, <code>~/Developer</code>, <code>~/src</code>, <code>~/code</code>, <code>~/repos</code>, <code>~/workspace</code>, <code>~/dev</code>, <code>~/git</code>) and Superset worktrees (<code>~/.superset/worktrees</code>) for git repositories and adds them as projects.",
 };

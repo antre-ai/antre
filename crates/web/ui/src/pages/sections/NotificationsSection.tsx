@@ -3,7 +3,9 @@
 import type { VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { SectionHeading, StatusMessage, SubHeading } from "../../components/forms";
+import { RichText } from "../../components/RichText";
 import { onEvent } from "../../events";
+import { t } from "../../i18n";
 import * as push from "../../push";
 import { isNativeApp, isStandalone } from "../../pwa";
 import { rerender } from "./_shared";
@@ -118,8 +120,8 @@ export function NotificationsSection(): VNode {
 	if (isLoading) {
 		return (
 			<div className="flex-1 flex flex-col min-w-0 p-4 gap-4 overflow-y-auto">
-				<SectionHeading title="Notifications" />
-				<div className="text-xs text-[var(--muted)]">Loading{"\u2026"}</div>
+				<SectionHeading title={t("settings:notifications.title")} />
+				<div className="text-xs text-[var(--muted)]">{t("common:status.loading")}</div>
 			</div>
 		);
 	}
@@ -127,12 +129,10 @@ export function NotificationsSection(): VNode {
 	if (isNativeApp()) {
 		return (
 			<div className="flex-1 flex flex-col min-w-0 p-4 gap-4 overflow-y-auto">
-				<SectionHeading title="Notifications" />
+				<SectionHeading title={t("settings:notifications.title")} />
 				<div className="max-w-[600px] rounded-md border border-[var(--border)] bg-[var(--surface)] px-4 py-3">
-					<p className="m-0 text-sm text-[var(--text)]">This device gets notifications through the Antre app.</p>
-					<p className="mt-2 mb-0 text-xs text-[var(--muted)]">
-						Turn them on or off in the phone's settings for Antre.
-					</p>
+					<p className="m-0 text-sm text-[var(--text)]">{t("settings:notifications.nativeApp")}</p>
+					<p className="mt-2 mb-0 text-xs text-[var(--muted)]">{t("settings:notifications.nativeAppHint")}</p>
 				</div>
 			</div>
 		);
@@ -141,12 +141,10 @@ export function NotificationsSection(): VNode {
 	if (!supported) {
 		return (
 			<div className="flex-1 flex flex-col min-w-0 p-4 gap-4 overflow-y-auto">
-				<SectionHeading title="Notifications" />
+				<SectionHeading title={t("settings:notifications.title")} />
 				<div className="max-w-[600px] rounded-md border border-[var(--border)] bg-[var(--surface)] px-4 py-3">
-					<p className="m-0 text-sm text-[var(--text)]">Push notifications are not supported in this browser.</p>
-					<p className="mt-2 mb-0 text-xs text-[var(--muted)]">
-						Try using Safari, Chrome, or Firefox on a device that supports web push.
-					</p>
+					<p className="m-0 text-sm text-[var(--text)]">{t("settings:notifications.notSupported")}</p>
+					<p className="mt-2 mb-0 text-xs text-[var(--muted)]">{t("settings:notifications.trySupportedBrowser")}</p>
 				</div>
 			</div>
 		);
@@ -155,11 +153,11 @@ export function NotificationsSection(): VNode {
 	if (serverStatus === null) {
 		return (
 			<div className="flex-1 flex flex-col min-w-0 p-4 gap-4 overflow-y-auto">
-				<SectionHeading title="Notifications" />
+				<SectionHeading title={t("settings:notifications.title")} />
 				<div className="max-w-[600px] rounded-md border border-[var(--border)] bg-[var(--surface)] px-4 py-3">
-					<p className="m-0 text-sm text-[var(--text)]">Push notifications are not configured on the server.</p>
+					<p className="m-0 text-sm text-[var(--text)]">{t("settings:notifications.notConfigured")}</p>
 					<p className="mt-2 mb-0 text-xs text-[var(--muted)]">
-						The server was built without the <code className="font-mono text-xs">push-notifications</code> feature.
+						<RichText text={t("settings:notifications.featureNotBuiltRich")} />
 					</p>
 				</div>
 			</div>
@@ -171,23 +169,23 @@ export function NotificationsSection(): VNode {
 
 	return (
 		<div className="flex-1 flex flex-col min-w-0 p-4 gap-4 overflow-y-auto">
-			<SectionHeading title="Notifications" />
+			<SectionHeading title={t("settings:notifications.title")} />
 			<p className="m-0 max-w-[600px] text-xs leading-relaxed text-[var(--muted)]">
-				Receive push notifications when the agent completes a task or needs your attention.
+				{t("settings:notifications.description")}
 			</p>
 
 			<div className="max-w-[600px]">
 				<div className="provider-item mb-0">
 					<div className="min-w-0 flex-1">
-						<div className="provider-item-name text-sm">Push Notifications</div>
+						<div className="provider-item-name text-sm">{t("settings:notifications.pushNotifications")}</div>
 						<div className="mt-0.5 text-xs text-[var(--muted)]">
 							{needsInstall
-								? "Add this app to your Dock to enable notifications."
+								? t("settings:notifications.addToDock")
 								: subscribed
-									? "You will receive notifications on this device."
+									? t("settings:notifications.willReceive")
 									: permission === "denied"
-										? "Notifications are blocked. Enable them in browser settings."
-										: "Enable to receive notifications on this device."}
+										? t("settings:notifications.blocked")
+										: t("settings:notifications.enableHint")}
 						</div>
 					</div>
 					<button
@@ -196,9 +194,15 @@ export function NotificationsSection(): VNode {
 						onClick={onToggle}
 						disabled={toggling || permission === "denied" || needsInstall}
 						aria-busy={toggling}
-						aria-label={subscribed ? "Disable push notifications" : "Enable push notifications"}
+						aria-label={subscribed ? t("settings:notifications.disablePush") : t("settings:notifications.enablePush")}
 					>
-						{toggling ? (subscribed ? "Disabling\u2026" : "Enabling\u2026") : subscribed ? "Disable" : "Enable"}
+						{toggling
+							? subscribed
+								? t("settings:notifications.disabling")
+								: t("settings:notifications.enabling")
+							: subscribed
+								? t("common:actions.disable")
+								: t("common:actions.enable")}
 					</button>
 				</div>
 				<div role="alert" aria-live="assertive">
@@ -208,10 +212,8 @@ export function NotificationsSection(): VNode {
 				{(serverStatus?.subscription_count || 0) > 0 ? (
 					<div className="provider-item mt-1.5 mb-0">
 						<div className="min-w-0 flex-1">
-							<div className="provider-item-name text-sm">Test Notification</div>
-							<div className="mt-0.5 text-xs text-[var(--muted)]">
-								Send a notification to every subscribed device to verify delivery.
-							</div>
+							<div className="provider-item-name text-sm">{t("settings:notifications.testTitle")}</div>
+							<div className="mt-0.5 text-xs text-[var(--muted)]">{t("settings:notifications.testHint")}</div>
 						</div>
 						<button
 							type="button"
@@ -219,9 +221,9 @@ export function NotificationsSection(): VNode {
 							onClick={onSendTest}
 							disabled={testing}
 							aria-busy={testing}
-							aria-label="Send test notification"
+							aria-label={t("settings:notifications.sendTest")}
 						>
-							{testing ? "Sending\u2026" : "Send"}
+							{testing ? t("settings:notifications.sending") : t("common:actions.send")}
 						</button>
 					</div>
 				) : null}
@@ -231,28 +233,24 @@ export function NotificationsSection(): VNode {
 			</div>
 
 			<p className="m-0 max-w-[600px] text-xs leading-relaxed text-[var(--muted)]">
-				Notifications are grouped per chat, so a busy conversation produces one notification rather than a stack. The
-				device you are actively reading a chat on is skipped — other devices still get notified.
+				{t("settings:notifications.grouping")}
 			</p>
 
 			{needsInstall ? (
 				<div className="max-w-[600px] rounded-md border border-[var(--border)] bg-[var(--surface)] px-4 py-3">
-					<p className="m-0 text-sm font-medium text-[var(--text)]">Installation required</p>
+					<p className="m-0 text-sm font-medium text-[var(--text)]">{t("settings:notifications.installRequired")}</p>
 					<p className="mt-2 mb-0 text-xs text-[var(--muted)]">
-						On Safari, push notifications are only available for installed apps. Add antre to your Dock using{" "}
-						<strong>File {"\u2192"} Add to Dock</strong> (or Share {"\u2192"} Add to Dock on iOS), then open it from
-						there.
+						<RichText text={t("settings:notifications.safariInstall")} />
 					</p>
 				</div>
 			) : null}
 
 			{permission === "denied" && !needsInstall ? (
 				<div className="max-w-[600px] rounded-md border border-[var(--error)] bg-[var(--surface)] px-4 py-3">
-					<p className="m-0 text-sm font-medium text-[var(--error)]">Notifications are blocked</p>
-					<p className="mt-2 mb-0 text-xs text-[var(--muted)]">
-						You previously blocked notifications for this site. To enable them, you'll need to update your browser's
-						site settings and allow notifications for this origin.
+					<p className="m-0 text-sm font-medium text-[var(--error)]">
+						{t("settings:notifications.notificationsBlocked")}
 					</p>
+					<p className="mt-2 mb-0 text-xs text-[var(--muted)]">{t("settings:notifications.blockedExplanation")}</p>
 				</div>
 			) : null}
 
@@ -274,13 +272,13 @@ export function NotificationsSection(): VNode {
 									className="provider-btn provider-btn-danger"
 									onClick={() => onRemoveSubscription(sub.endpoint)}
 								>
-									Remove
+									{t("common:actions.remove")}
 								</button>
 							</div>
 						))}
 					</div>
 				) : (
-					<div className="py-1 text-xs text-[var(--muted)]">No devices subscribed yet.</div>
+					<div className="py-1 text-xs text-[var(--muted)]">{t("settings:notifications.noDevicesYet")}</div>
 				)}
 			</div>
 		</div>

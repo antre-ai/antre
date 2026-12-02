@@ -334,9 +334,9 @@ test.describe("Settings navigation", () => {
 				exact: false,
 			}),
 		).toBeVisible();
-		await expect(page.getByText("Tool Calling", { exact: true })).toBeVisible();
-		await expect(page.getByText("Execution Routes", { exact: true })).toBeVisible();
-		await expect(page.getByText("Registered Tools", { exact: true })).toBeVisible();
+		await expect(page.getByText("Tool calling", { exact: true })).toBeVisible();
+		await expect(page.getByText("Execution routes", { exact: true })).toBeVisible();
+		await expect(page.getByText("Registered tools", { exact: true })).toBeVisible();
 
 		expect(pageErrors).toEqual([]);
 	});

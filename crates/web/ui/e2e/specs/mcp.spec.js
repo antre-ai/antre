@@ -65,7 +65,7 @@ test.describe("MCP page", () => {
 		const pageErrors = watchPageErrors(page);
 		await navigateAndWait(page, "/settings/mcp");
 
-		await expect(page.getByRole("heading", { name: "Popular MCP Servers", exact: true })).toBeVisible();
+		await expect(page.getByRole("heading", { name: "Popular MCP servers", exact: true })).toBeVisible();
 		await expect(page.getByText("linear", { exact: true })).toBeVisible();
 		await expect(page.getByText("sse remote")).toBeVisible();
 		expect(pageErrors).toEqual([]);
@@ -76,11 +76,11 @@ test.describe("MCP page", () => {
 		await navigateAndWait(page, "/settings/mcp");
 
 		const requestTimeoutSection = page
-			.getByRole("heading", { name: "Request Timeout", exact: true })
+			.getByRole("heading", { name: "Request timeout", exact: true })
 			.locator("..")
 			.locator("..");
 		const timeoutInput = requestTimeoutSection.locator('input[type="number"][min="1"]');
-		await expect(requestTimeoutSection.getByRole("heading", { name: "Request Timeout", exact: true })).toBeVisible();
+		await expect(requestTimeoutSection.getByRole("heading", { name: "Request timeout", exact: true })).toBeVisible();
 		await expect(
 			requestTimeoutSection.getByText("Controls how long Antre waits for an MCP server response", { exact: false }),
 		).toBeVisible();
@@ -310,7 +310,7 @@ test.describe("MCP page", () => {
 			var pageErrors = watchPageErrors(page);
 			await navigateAndWait(page, "/settings/mcp");
 			await waitForWsConnected(page);
-			var customServerSection = page.getByRole("heading", { name: "Add Custom MCP Server", exact: true }).locator("..");
+			var customServerSection = page.getByRole("heading", { name: "Add custom MCP server", exact: true }).locator("..");
 			var expectedServerName = "127";
 
 			// Fill out the Streamable HTTP custom server form

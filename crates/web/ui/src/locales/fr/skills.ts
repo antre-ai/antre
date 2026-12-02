@@ -148,4 +148,7 @@ export default {
 	importedFrom: "Importé depuis :",
 	view: "Voir",
 	searchSkills: "Rechercher une compétence…",
+	categoriesEnabled: "({{enabled}}/{{total}} activées)",
+	allCount: "Toutes ({{count}})",
+	skillMdBased: "Compétences fondées sur SKILL.md.",
 };

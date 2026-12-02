@@ -10,7 +10,7 @@ import { Loading, TabBar } from "../components/forms";
 import { EmojiPicker } from "../emoji-picker";
 import { refresh as refreshGon } from "../gon";
 import { parseAgentsListPayload, sendRpc } from "../helpers";
-import { useTranslation } from "../i18n";
+import { t, useTranslation } from "../i18n";
 import { fetchSessions } from "../sessions";
 import { targetChecked, targetValue } from "../typed-events";
 import type { RpcResponse } from "../types";
@@ -467,7 +467,7 @@ function AgentForm({ agent, onSave, onCancel }: AgentFormProps): VNode {
 			)}
 
 			<label className="flex flex-col gap-1">
-				<span className="text-xs text-[var(--muted)]">Name</span>
+				<span className="text-xs text-[var(--muted)]">{t("agents:coding.name")}</span>
 				<input
 					type="text"
 					className="provider-key-input"
@@ -526,7 +526,7 @@ function AgentForm({ agent, onSave, onCancel }: AgentFormProps): VNode {
 							<div className="flex gap-3 text-xs">
 								<label className="flex items-center gap-1">
 									<input type="radio" name="mcp-mode" checked={mcpMode === "all"} onChange={() => setMcpMode("all")} />
-									All
+									{t("agents:filter.all")}
 								</label>
 								<label className="flex items-center gap-1">
 									<input
@@ -591,7 +591,7 @@ function AgentForm({ agent, onSave, onCancel }: AgentFormProps): VNode {
 
 						{/* Skills */}
 						<fieldset className="flex flex-col gap-2 border border-[var(--border)] rounded p-2">
-							<legend className="text-xs font-medium text-[var(--text-strong)] px-1">Skills</legend>
+							<legend className="text-xs font-medium text-[var(--text-strong)] px-1">{t("common:nav.skills")}</legend>
 							<label className="flex flex-col gap-1">
 								<span className="text-xs text-[var(--muted)]">Allowed (comma-separated, empty = all)</span>
 								<input
@@ -657,10 +657,10 @@ function AgentForm({ agent, onSave, onCancel }: AgentFormProps): VNode {
 
 			<div className="flex gap-2">
 				<button type="submit" className="provider-btn" disabled={saving}>
-					{saving ? "Saving\u2026" : isEdit ? "Save" : "Create"}
+					{saving ? "Saving\u2026" : isEdit ? t("agents:coding.save") : "Create"}
 				</button>
 				<button type="button" className="provider-btn provider-btn-secondary" onClick={onCancel}>
-					Cancel
+					{t("agents:coding.cancel")}
 				</button>
 			</div>
 		</form>
@@ -757,7 +757,7 @@ function PresetForm({ preset, onSave, onCancel }: PresetFormProps): VNode {
 				/>
 			</label>
 			<label className="flex flex-col gap-1">
-				<span className="text-xs text-[var(--muted)]">Name</span>
+				<span className="text-xs text-[var(--muted)]">{t("agents:coding.name")}</span>
 				<input
 					type="text"
 					className="provider-key-input"
@@ -857,10 +857,10 @@ function PresetForm({ preset, onSave, onCancel }: PresetFormProps): VNode {
 			{error && <span className="text-xs text-[var(--error)]">{error}</span>}
 			<div className="flex gap-2">
 				<button type="submit" className="provider-btn" disabled={saving}>
-					{saving ? "Saving..." : isEdit ? "Save" : "Create"}
+					{saving ? t("common:actions.saving") : isEdit ? t("agents:coding.save") : "Create"}
 				</button>
 				<button type="button" className="provider-btn provider-btn-secondary" onClick={onCancel}>
-					Cancel
+					{t("agents:coding.cancel")}
 				</button>
 			</div>
 		</form>
@@ -898,7 +898,7 @@ function AgentCard({ agent, defaultId, onEdit, onDelete, onSetDefault }: AgentCa
 							style={{ fontSize: "0.7rem", padding: "3px 8px" }}
 							onClick={() => onDelete(agent)}
 						>
-							Delete
+							{t("common:actions.delete")}
 						</button>
 					)}
 					{!isDefault && (
@@ -986,7 +986,7 @@ function PresetCard({ preset, creating, onCreate, onEdit, onDelete, onRevert }: 
 							className="provider-btn provider-btn-danger provider-btn-sm"
 							onClick={() => onDelete(preset)}
 						>
-							Delete
+							{t("common:actions.delete")}
 						</button>
 					)}
 					{isOverridden && onRevert && (

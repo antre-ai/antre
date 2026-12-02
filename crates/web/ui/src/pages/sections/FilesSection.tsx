@@ -1,6 +1,7 @@
 import type { VNode } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { SectionHeading } from "../../components/forms";
+import { t } from "../../i18n";
 import { targetValue } from "../../typed-events";
 import {
 	bufferDownload,
@@ -206,7 +207,7 @@ function ConfirmationDialog({ state, onClose }: ConfirmationDialogProps): VNode 
 				</p>
 				<div className="mt-5 flex justify-end gap-2">
 					<button type="button" className="provider-btn provider-btn-secondary" onClick={() => onClose(false)}>
-						Cancel
+						{t("settings:devices.cancel")}
 					</button>
 					<button
 						ref={confirmRef}
@@ -290,7 +291,7 @@ function EditorDialog({
 									className="text-[var(--accent)] hover:underline"
 									onClick={() => onChange({ ...state, browsePath: "" })}
 								>
-									Files
+									{t("settings:nav.items.files")}
 								</button>
 								{breadcrumbParts(state.browsePath).map((part) => (
 									<span key={part.path} className="flex items-center gap-1">
@@ -339,10 +340,10 @@ function EditorDialog({
 
 					<div className="mt-5 flex justify-end gap-2">
 						<button type="button" className="provider-btn provider-btn-secondary" onClick={onClose}>
-							Cancel
+							{t("settings:devices.cancel")}
 						</button>
 						<button type="submit" className="provider-btn">
-							{state.kind === "new-folder" ? "Create" : state.kind === "rename" ? "Rename" : "Move"}
+							{state.kind === "new-folder" ? "Create" : state.kind === "rename" ? t("common:actions.rename") : "Move"}
 						</button>
 					</div>
 				</form>
@@ -672,7 +673,10 @@ export function FilesSection(): VNode {
 			onDragLeave={onDragLeave}
 			onDrop={onDrop}
 		>
-			<SectionHeading title="Files" subtitle="Manage files shared with Antre and its sandboxes." />
+			<SectionHeading
+				title={t("settings:nav.items.files")}
+				subtitle="Manage files shared with Antre and its sandboxes."
+			/>
 			<p className="max-w-3xl text-xs leading-relaxed text-[var(--muted)]">
 				Files are available locally through <code>ANTRE_FILES_DIR</code> and inside sandboxes at{" "}
 				<code>/home/sandbox/files</code>. This browser shows relative paths only and never exposes the host path.
@@ -735,7 +739,7 @@ export function FilesSection(): VNode {
 
 			<nav className="flex flex-wrap items-center gap-1 text-sm" aria-label="File path">
 				<button type="button" className="text-[var(--accent)] hover:underline" onClick={() => setCurrentPath("")}>
-					Files
+					{t("settings:nav.items.files")}
 				</button>
 				{breadcrumbParts(currentPath).map((part) => (
 					<span key={part.path} className="flex items-center gap-1">
@@ -886,7 +890,7 @@ export function FilesSection(): VNode {
 																onClick={() => setEditor({ kind: "rename", entry, value: entry.name })}
 																aria-label={`Rename ${entry.name}`}
 															>
-																Rename
+																{t("common:actions.rename")}
 															</button>
 															<button
 																type="button"
@@ -906,7 +910,7 @@ export function FilesSection(): VNode {
 														onClick={() => void removeEntry(entry)}
 														aria-label={`Delete ${entry.name}`}
 													>
-														Delete
+														{t("common:actions.delete")}
 													</button>
 												</div>
 											</td>

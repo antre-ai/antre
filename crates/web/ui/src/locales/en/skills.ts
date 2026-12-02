@@ -145,4 +145,7 @@ export default {
 	importedFrom: "Imported from:",
 	view: "View",
 	searchSkills: "Search skills…",
+	categoriesEnabled: "({{enabled}}/{{total}} enabled)",
+	allCount: "All ({{count}})",
+	skillMdBased: "SKILL.md-based skills.",
 };

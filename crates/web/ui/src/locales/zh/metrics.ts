@@ -27,6 +27,8 @@ export default {
 		oneHour: "1 小时",
 		twentyFourHours: "24 小时",
 		sevenDays: "7 天",
+		thirtyDays: "30 天",
+		ninetyDays: "90 天",
 	},
 
 	// ── Section headings ───────────────────────────────────
@@ -96,4 +98,17 @@ export default {
 
 	// ── Prometheus section ─────────────────────────────────
 	prometheusDescription: "使用 Prometheus 抓取此端点或导入到 Grafana 进行高级可视化。",
+	insights: {
+		loading: "正在加载洞察……",
+		empty: "暂无使用数据",
+		emptyHint: "网关运行期间会收集指标。",
+		totalTokens: "令牌总数",
+		completionsPerHour: "每小时补全数",
+		llmErrors: "LLM 错误",
+		toolErrors: "工具错误",
+		byProvider: "按提供商统计用量",
+		total: "总计",
+		basedOn: "基于 {{hours}} 小时内的 {{points}} 个数据点。",
+		tab: "洞察",
+	},
 };

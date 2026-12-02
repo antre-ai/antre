@@ -76,4 +76,57 @@ export default {
 	// ── Alert labels ───────────────────────────────────────
 	alertWarning: "Attention : ",
 	alertTip: "Astuce : ",
+	tabContainers: "Conteneurs et images",
+	noRuntimeHint:
+		"Aucun moteur de conteneurs local détecté. Installez Docker, configurez un moteur distant (Vercel ou Daytona) ou déployez sur une VM avec Docker pour activer les sandboxes.",
+	stopContainer: "Arrêter le conteneur",
+	deleteContainer: "Supprimer le conteneur",
+	diskContainers: "Conteneurs : {{total}} au total, {{active}} actifs · {{size}} ({{reclaimable}} récupérables)",
+	diskImages: "Images : {{total}} au total, {{active}} actives · {{size}}",
+	runningContainers: "Conteneurs en cours",
+	restartDaemon: "Redémarrer le démon de conteneurs",
+	cleanAllTitle: "Arrêter et supprimer tous les conteneurs",
+	cleaning: "Nettoyage…",
+	cleanAll: "Tout nettoyer",
+	noContainers: "Aucun conteneur trouvé.",
+	availableBackends: "Moteurs disponibles",
+	availableBackendsHint:
+		"Moteurs disponibles pour l’exécution en sandbox. Choisissez-en un par session dans la discussion, ou définissez une valeur par défaut ci-dessous.",
+	activeDefault: "Moteur par défaut actif",
+	setDefault: "Définir {{name}} par défaut",
+	notInstalled: "{{name}} n’est pas installé",
+	defaultTag: "(par défaut)",
+	installTag: "(à installer)",
+	loadingBackends: "Chargement des moteurs…",
+	recommendedLabel: "Recommandé :",
+	sharedHome: "Dossier personnel partagé",
+	sharedHomeHint:
+		"Emplacement où <code>/home/sandbox</code> est conservé quand le dossier personnel partagé est activé.",
+	statusLabel: "État :",
+	sharedEnabled: "activé",
+	sharedDisabled: "désactivé ({{mode}})",
+	enableSharedHome: "Activer le dossier personnel partagé",
+	sharedLocation: "Emplacement du dossier partagé",
+	configuredPath: "Chemin configuré :",
+	defaultPath: "par défaut",
+	vercelTitle: "Vercel Sandbox",
+	notConfigured: "non configuré",
+	vercelHint:
+		"MicroVM Firecracker via l’API Vercel. Chaque session obtient une VM isolée éphémère qui démarre en quelques millisecondes.",
+	vercelFromEnv: "•••••••• (défini par la variable VERCEL_TOKEN)",
+	setInConfig: "•••••••• (défini dans la configuration)",
+	vercelToken: "Jeton Vercel (VERCEL_TOKEN)",
+	vercelEnvManaged:
+		"Jeton géré par une variable d’environnement. Retirez VERCEL_TOKEN de l’environnement pour le configurer ici.",
+	projectId: "ID du projet (obligatoire)",
+	teamId: "ID de l’équipe (facultatif)",
+	daytonaHint:
+		"Sandboxes cloud open source. Hébergeables sur votre propre infrastructure (Proxmox, serveur nu) ou via le service géré Daytona.",
+	daytonaFromEnv: "•••••••• (défini par la variable DAYTONA_API_KEY)",
+	daytonaKey: "Clé API Daytona (DAYTONA_API_KEY)",
+	daytonaEnvManaged:
+		"Jeton géré par une variable d’environnement. Retirez DAYTONA_API_KEY de l’environnement pour le configurer ici.",
+	daytonaUrl: "URL de l’API (par défaut : https://app.daytona.io/api)",
+	appleContainerShort:
+		"Apple Container isole l’exécution dans une VM mais ne sait pas construire d’images. Docker (ou OrbStack) est nécessaire en plus pour construire et mettre en cache des images personnalisées.",
 };

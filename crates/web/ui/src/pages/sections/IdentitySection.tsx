@@ -7,9 +7,10 @@
 import type { VNode } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { SectionHeading, StatusMessage, SubHeading } from "../../components/forms";
+import { RichText } from "../../components/RichText";
 import * as gon from "../../gon";
 import { refresh as refreshGon } from "../../gon";
-import { setLocale } from "../../i18n";
+import { setLocale, t } from "../../i18n";
 import { updateIdentity } from "../../identity-utils";
 import { targetValue } from "../../typed-events";
 import type { IdentityData, RpcResponse } from "./_shared";
@@ -49,7 +50,7 @@ export function IdentitySection(): VNode {
 	if (loading.value) {
 		return (
 			<div className="flex-1 flex flex-col min-w-0 p-4 gap-4 overflow-y-auto">
-				<div className="text-xs text-[var(--muted)]">Loading{"\u2026"}</div>
+				<div className="text-xs text-[var(--muted)]">{t("common:status.loading")}</div>
 			</div>
 		);
 	}
@@ -63,7 +64,7 @@ export function IdentitySection(): VNode {
 		}
 		if (!trimmed) {
 			userNameEditingRef.current = false;
-			setError("Your name is required.");
+			setError(t("settings:identity.yourNameRequired"));
 			return;
 		}
 		setError(null);
@@ -118,9 +119,9 @@ export function IdentitySection(): VNode {
 			<div style={{ maxWidth: "600px", display: "flex", flexDirection: "column", gap: "16px" }}>
 				{/* User name */}
 				<div>
-					<SubHeading title="Your Name" />
+					<SubHeading title={t("settings:identity.yourNameTitle")} />
 					<p className="text-xs text-[var(--muted)]" style={{ margin: "0 0 8px" }}>
-						Saved to your user profile. Depending on memory settings, Antre may also mirror it to <code>USER.md</code>.
+						<RichText text={t("settings:identity.userNameSavedTo")} />
 					</p>
 					<div className="flex items-center gap-2">
 						<input
@@ -133,22 +134,22 @@ export function IdentitySection(): VNode {
 							}}
 							onInput={(e: Event) => setUserName(targetValue(e))}
 							onBlur={onUserNameBlur}
-							placeholder="e.g. Alice"
+							placeholder={t("settings:identity.yourNamePlaceholder")}
 						/>
-						{userNameSaving && <span className="text-xs text-[var(--muted)]">Saving{"\u2026"}</span>}
-						<StatusMessage error={error} success={saved ? "Saved" : null} />
+						{userNameSaving && <span className="text-xs text-[var(--muted)]">{t("common:actions.saving")}</span>}
+						<StatusMessage error={error} success={saved ? t("common:actions.saved") : null} />
 					</div>
 				</div>
 
 				{/* Language */}
 				<div>
-					<SubHeading title="Language" />
+					<SubHeading title={t("settings:identity.languageSection")} />
 					<p className="text-xs text-[var(--muted)]" style={{ margin: "0 0 8px" }}>
-						Choose the UI language for this browser.
+						{t("settings:identity.uiLanguageHint")}
 					</p>
 					<div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
 						<label htmlFor="identityLanguageSelect" className="text-xs text-[var(--muted)]">
-							UI language
+							{t("settings:identity.uiLanguage")}
 						</label>
 						<select
 							id="identityLanguageSelect"
@@ -162,9 +163,9 @@ export function IdentitySection(): VNode {
 								rerender();
 							}}
 						>
-							<option value="auto">Browser default</option>
-							<option value="en">English</option>
-							<option value="fr">French</option>
+							<option value="auto">{t("settings:identity.languageAuto")}</option>
+							<option value="en">{t("settings:identity.languageEnglish")}</option>
+							<option value="fr">{t("settings:identity.languageFrench")}</option>
 							<option value="zh">{"\u7B80\u4F53\u4E2D\u6587"}</option>
 							<option value="zh-TW">{"\u6B63\u9AD4\u4E2D\u6587\uFF08\u81FA\u7063\uFF09"}</option>
 						</select>
@@ -175,9 +176,12 @@ export function IdentitySection(): VNode {
 							disabled={languageSaving}
 							onClick={onApplyLanguage}
 						>
-							{languageSaving ? "Applying..." : "Apply language"}
+							{languageSaving ? t("onboarding:remote.applying") : t("settings:identity.applyLanguage")}
 						</button>
-						<StatusMessage error={languageError} success={languageSaved ? "Language updated" : null} />
+						<StatusMessage
+							error={languageError}
+							success={languageSaved ? t("settings:identity.languageUpdated") : null}
+						/>
 					</div>
 				</div>
 			</div>
