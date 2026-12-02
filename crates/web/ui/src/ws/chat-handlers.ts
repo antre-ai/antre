@@ -494,11 +494,11 @@ function appendContinueButton(card: HTMLElement | null): void {
 	if (!body) return;
 	const btn = document.createElement("button");
 	btn.className = "provider-btn error-continue-btn";
-	btn.textContent = t("errors:chat.continue", "Continue");
+	btn.textContent = t("errors:chat.continue");
 	btn.onclick = () => {
 		btn.disabled = true;
-		btn.textContent = t("errors:chat.continuing", "Continuing...");
-		(S.chatInput as HTMLInputElement).value = t("errors:chat.continueMessage", "Please continue where you left off.");
+		btn.textContent = t("errors:chat.continuing");
+		(S.chatInput as HTMLInputElement).value = t("errors:chat.continueMessage");
 		S.chatSendBtn?.click();
 	};
 	body.appendChild(btn);

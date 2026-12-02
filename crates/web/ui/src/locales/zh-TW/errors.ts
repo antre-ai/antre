@@ -52,6 +52,9 @@ export default {
 		unsupportedModel: {
 			title: "不支援的模型",
 		},
+		continue: "繼續",
+		continuing: "正在繼續…",
+		continueMessage: "請從上次中斷的地方繼續。",
 	},
 	wsNotConnected: "WebSocket 未連線",
 	codes: {

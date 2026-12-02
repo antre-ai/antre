@@ -52,6 +52,9 @@ export default {
 		unsupportedModel: {
 			title: "Model not supported",
 		},
+		continue: "Continue",
+		continuing: "Continuing…",
+		continueMessage: "Please continue where you left off.",
 	},
 	wsNotConnected: "WebSocket not connected",
 	codes: {

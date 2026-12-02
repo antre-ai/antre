@@ -52,6 +52,9 @@ export default {
 		unsupportedModel: {
 			title: "Modèle non pris en charge",
 		},
+		continue: "Continuer",
+		continuing: "Reprise…",
+		continueMessage: "Reprends là où tu t’es arrêté.",
 	},
 	wsNotConnected: "WebSocket non connecté",
 	codes: {
