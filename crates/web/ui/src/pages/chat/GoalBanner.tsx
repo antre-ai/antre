@@ -32,7 +32,11 @@ export function GoalBanner() {
 				<span className="goal-objective" title={goal.objective}>
 					{goal.objective}
 				</span>
-				<span className="goal-meta">{t("goal.turns", { used: goal.turnsUsed, max: goal.maxTurns })}</span>
+				<span className="goal-meta">
+					{goal.maxTurns === null
+						? t("goal.turnsUnlimited", { used: goal.turnsUsed })
+						: t("goal.turns", { used: goal.turnsUsed, max: goal.maxTurns })}
+				</span>
 				{goal.status === "active" ? (
 					<button type="button" className="queued-action" disabled={busy} onClick={() => void act("pause")}>
 						{t("goal.pause")}

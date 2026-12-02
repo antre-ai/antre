@@ -12,7 +12,7 @@ fn push(diagnostics: &mut Vec<Diagnostic>, severity: Severity, path: &str, messa
 }
 
 pub(super) fn check_goals(goals: &crate::schema::GoalsConfig, diagnostics: &mut Vec<Diagnostic>) {
-    if goals.max_turns_limit == 0 {
+    if goals.max_turns_limit == Some(0) {
         push(
             diagnostics,
             Severity::Error,
@@ -20,14 +20,15 @@ pub(super) fn check_goals(goals: &crate::schema::GoalsConfig, diagnostics: &mut 
             "goals.max_turns_limit must be at least 1".into(),
         );
     }
-    if goals.default_max_turns > goals.max_turns_limit {
+    if let (Some(default), Some(limit)) = (goals.default_max_turns, goals.max_turns_limit)
+        && default > limit
+    {
         push(
             diagnostics,
             Severity::Warning,
             "goals.default_max_turns",
             format!(
-                "goals.default_max_turns ({}) is above goals.max_turns_limit ({}); the limit wins",
-                goals.default_max_turns, goals.max_turns_limit
+                "goals.default_max_turns ({default}) is above goals.max_turns_limit ({limit}); the limit wins"
             ),
         );
     }
@@ -66,7 +67,8 @@ mod tests {
     #[test]
     fn suspicious_values_are_reported() {
         let goals = GoalsConfig {
-            default_max_turns: 500,
+            default_max_turns: Some(500),
+            max_turns_limit: Some(200),
             check_model: Some(" ".into()),
             ..GoalsConfig::default()
         };
@@ -75,8 +77,8 @@ mod tests {
             "goals.check_model"
         ]);
         let zero = GoalsConfig {
-            max_turns_limit: 0,
-            default_max_turns: 0,
+            max_turns_limit: Some(0),
+            default_max_turns: Some(0),
             ..GoalsConfig::default()
         };
         assert_eq!(paths(&zero), vec!["goals.max_turns_limit"]);

@@ -470,8 +470,8 @@ Background sub-agents kept across restarts. Read at startup. See [Durable Delega
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
 | `enabled` | bool | `true` | Allow `/goal`; off, active goals stop being pursued. |
-| `default_max_turns` | integer | `20` | Turn budget when `/goal` does not give one. |
-| `max_turns_limit` | integer | `200` | Highest turn budget a goal may ask for. |
+| `default_max_turns` | integer | unset | Turn budget when `/goal` does not give one. Unset, a goal runs until it is met, blocked or stopped. |
+| `max_turns_limit` | integer | unset | Highest turn budget a goal may ask for. Unset, no cap. |
 | `check_model` | optional string | — | Model for the progress check; default: catalog utility model, then the session's model. |
 | `notify_channel` | bool | `true` | Post to the session's channel when a goal is met, blocked or out of turns. |
 | `notify_push` | bool | `true` | Send a push notification for the same events. |

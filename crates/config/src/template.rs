@@ -410,8 +410,8 @@ loopback_http = true                # Plain HTTP on loopback binds: http://local
 #
 # [goals]
 # enabled = true
-# default_max_turns = 20             # Budget when /goal does not give one
-# max_turns_limit = 200              # Highest budget a goal may ask for
+# default_max_turns = 20             # Budget when /goal does not give one (default: none)
+# max_turns_limit = 200              # Highest budget a goal may ask for (default: no cap)
 # check_model = "anthropic::claude-haiku-5-5"  # Default: catalog utility model, then the session model
 # notify_channel = true              # Tell the session's channel when a goal ends
 # notify_push = true                 # Send a push notification too

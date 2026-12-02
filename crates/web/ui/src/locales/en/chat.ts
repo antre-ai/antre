@@ -656,6 +656,7 @@ export default {
 		criteria: "Done when: {{criteria}}",
 		check: "Validated by:",
 		turns: "Turn {{used}} of {{max}}",
+		turnsUnlimited: "Turn {{used}}",
 		status: {
 			active: "Working",
 			paused: "Paused",

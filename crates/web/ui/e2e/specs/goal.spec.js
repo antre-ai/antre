@@ -46,8 +46,10 @@ test.describe("Session goals", () => {
 			start: false,
 		});
 		expect(set.payload.goal.checkCommand).toBe("cargo test -p antre-sessions");
+		expect(set.payload.goal.maxTurns).toBeNull();
 
 		const banner = page.getByTestId("goal-banner");
+		await expect(banner.getByText("Turn 0", { exact: true })).toBeVisible();
 		await expect(banner.getByText("cargo test -p antre-sessions", { exact: true })).toBeVisible();
 		await expect(banner.getByText("Validated by:")).toBeVisible();
 

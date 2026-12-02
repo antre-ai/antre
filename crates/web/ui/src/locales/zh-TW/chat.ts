@@ -617,6 +617,7 @@ export default {
 		criteria: "完成條件：{{criteria}}",
 		check: "驗證命令：",
 		turns: "第 {{used}} / {{max}} 輪",
+		turnsUnlimited: "第 {{used}} 輪",
 		status: {
 			active: "進行中",
 			paused: "已暫停",

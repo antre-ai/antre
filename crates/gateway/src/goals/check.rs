@@ -66,10 +66,10 @@ pub(crate) fn user_prompt(
         .as_deref()
         .unwrap_or("(none given: judge whether the objective is achieved)");
     let mut prompt = format!(
-        "Goal: {}\nCompletion criteria: {criteria}\nTurn {} of {}.\n\nLatest turn:\n{}",
+        "Goal: {}\nCompletion criteria: {criteria}\nTurn {}{}.\n\nLatest turn:\n{}",
         goal.objective,
         goal.turns_used,
-        goal.max_turns,
+        goal.budget_suffix(),
         clip_tail(exchange, MAX_EXCHANGE_CHARS)
     );
     if let Some(validation) = validation {
@@ -126,9 +126,9 @@ pub(crate) fn continuation_message(
     failed: Option<&Validation>,
 ) -> String {
     let mut message = format!(
-        "[Goal, turn {} of {}] Keep working toward the goal: {}",
+        "[Goal, turn {}{}] Keep working toward the goal: {}",
         goal.turns_used + 1,
-        goal.max_turns,
+        goal.budget_suffix(),
         goal.objective
     );
     if let Some(criteria) = &goal.criteria {
@@ -146,10 +146,14 @@ pub(crate) fn continuation_message(
 
 /// The message that starts a goal.
 pub(crate) fn kickoff_message(goal: &SessionGoal) -> String {
+    let budget = goal
+        .max_turns
+        .map(|turns| format!(" (budget: {turns} turns)"))
+        .unwrap_or_default();
     let mut message = format!(
         "[Goal] {}\nWork toward this across turns; after each turn a check decides whether \
-         to continue (budget: {} turns).",
-        goal.objective, goal.max_turns
+         to continue{budget}.",
+        goal.objective
     );
     if let Some(criteria) = &goal.criteria {
         message.push_str(&format!("\nDone when: {criteria}"));
@@ -173,7 +177,7 @@ mod tests {
             objective: "make CI green".into(),
             criteria: Some("all checks pass".into()),
             status: GoalStatus::Active,
-            max_turns: 5,
+            max_turns: Some(5),
             turns_used: 2,
             created_at_ms: 0,
             updated_at_ms: 0,
@@ -225,6 +229,17 @@ mod tests {
         assert!(kickoff.starts_with("[Goal] make CI green"));
         assert!(kickoff.contains("budget: 5 turns"));
         assert!(!kickoff.contains("runs first"));
+    }
+
+    #[test]
+    fn goals_without_a_budget_name_no_limit() {
+        let mut goal = goal();
+        goal.max_turns = None;
+        assert!(user_prompt(&goal, "done", None).contains("\nTurn 2.\n"));
+        assert!(continuation_message(&goal, None, None).starts_with("[Goal, turn 3] Keep working"));
+        let kickoff = kickoff_message(&goal);
+        assert!(!kickoff.contains("budget"));
+        assert!(kickoff.contains("decides whether to continue."));
     }
 
     #[test]

@@ -10,7 +10,7 @@ happens next:
 - **blocked**: the agent cannot go further without you. The goal ends and you
   are notified, with the reason.
 - **continue**: Antre starts another turn with a reminder of the goal and the
-  suggested next step, until the turn budget runs out.
+  suggested next step, until the turn budget runs out when the goal has one.
 
 ## Setting a goal
 
@@ -26,8 +26,10 @@ happens next:
 - The text before `done when:` (or `until:`) is the objective; the text after
   it is the completion criteria. Criteria make the check stricter: without
   them it judges the objective itself.
-- `--turns N` (or `-n N`) sets the turn budget. Without it the budget is
-  `goals.default_max_turns`, and it is never above `goals.max_turns_limit`.
+- `--turns N` (or `-n N`) sets a turn budget. Without it the budget is
+  `goals.default_max_turns`; when neither is set, the goal has no budget and
+  runs until it is met, blocked or stopped. `goals.max_turns_limit`, when
+  set, caps every goal.
 - `--check "<command>"` declares a validation command, run before each
   check (see [Validation command](#validation-command)). Quote it when it
   has spaces; single or double quotes both work.
@@ -43,7 +45,7 @@ channel.
 | --- | --- |
 | `/goal` or `/goal status` | Show the goal, its status, turns used and the last check |
 | `/goal pause` | Keep the goal but start no new turn |
-| `/goal resume` | Start the next turn. A blocked goal or one out of turns gets a fresh budget |
+| `/goal resume` | Start the next turn. A blocked goal or one out of turns gets a fresh budget, or none when no default is set |
 | `/goal stop` | End the goal |
 | `/goal clear` | End and forget the goal |
 
@@ -68,7 +70,8 @@ The check is one model call without tools. It sees the objective, the
 criteria, the turn count and the latest messages of the session (up to 8,000
 characters), and answers `done`, `continue` or `blocked` with a reason. Claims
 without evidence in the turn do not count as done. An answer it cannot read
-counts as `continue`, so the turn budget always bounds a goal.
+counts as `continue`; set a turn budget (`--turns` or
+`goals.default_max_turns`) if a goal must stop after a number of turns.
 
 The model is `goals.check_model` when set, else the catalog's utility model for
 the session's provider, else the session's own model.
@@ -107,8 +110,8 @@ channel; with `goals.notify_push`, a push notification goes to your devices.
 ```toml
 [goals]
 enabled = true
-default_max_turns = 20         # Budget when /goal does not give one
-max_turns_limit = 200          # Highest budget a goal may ask for
+# default_max_turns = 20       # Budget when /goal does not give one (default: none)
+# max_turns_limit = 200        # Highest budget a goal may ask for (default: no cap)
 # check_model = "anthropic::claude-haiku-5-5"
 notify_channel = true          # Tell the session's channel when a goal ends
 notify_push = true             # Send a push notification too

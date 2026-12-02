@@ -69,7 +69,8 @@ pub struct SessionGoal {
     /// What "done" means, when the user said it.
     pub criteria: Option<String>,
     pub status: GoalStatus,
-    pub max_turns: u32,
+    /// Turns the goal may use; `None` runs until it is met, blocked or stopped.
+    pub max_turns: Option<u32>,
     pub turns_used: u32,
     pub created_at_ms: i64,
     pub updated_at_ms: i64,
@@ -81,8 +82,17 @@ pub struct SessionGoal {
 
 impl SessionGoal {
     #[must_use]
-    pub fn turns_left(&self) -> u32 {
-        self.max_turns.saturating_sub(self.turns_used)
+    pub fn turns_left(&self) -> Option<u32> {
+        self.max_turns
+            .map(|max_turns| max_turns.saturating_sub(self.turns_used))
+    }
+
+    /// `" of N"` when the goal has a budget, else empty: reads after a turn count.
+    #[must_use]
+    pub fn budget_suffix(&self) -> String {
+        self.max_turns
+            .map(|max_turns| format!(" of {max_turns}"))
+            .unwrap_or_default()
     }
 }
 
@@ -114,7 +124,7 @@ impl GoalStore {
         .bind(&goal.objective)
         .bind(&goal.criteria)
         .bind(goal.status.as_str())
-        .bind(i64::from(goal.max_turns))
+        .bind(i64::from(goal.max_turns.unwrap_or(NO_BUDGET)))
         .bind(i64::from(goal.turns_used))
         .bind(goal.created_at_ms)
         .bind(goal.updated_at_ms)
@@ -150,6 +160,9 @@ impl GoalStore {
     }
 }
 
+/// `max_turns` is `NOT NULL` in SQLite; 0 stores "no budget" (a real budget is at least 1).
+const NO_BUDGET: u32 = 0;
+
 fn count(row: &SqliteRow, column: &str) -> u32 {
     u32::try_from(row.get::<i64, _>(column)).unwrap_or_default()
 }
@@ -160,7 +173,7 @@ fn goal_from_row(row: &SqliteRow) -> SessionGoal {
         objective: row.get("objective"),
         criteria: row.get("criteria"),
         status: GoalStatus::parse(row.get::<&str, _>("status")),
-        max_turns: count(row, "max_turns"),
+        max_turns: Some(count(row, "max_turns")).filter(|turns| *turns != NO_BUDGET),
         turns_used: count(row, "turns_used"),
         created_at_ms: row.get("created_at"),
         updated_at_ms: row.get("updated_at"),
@@ -190,7 +203,7 @@ mod tests {
             objective: "make the tests pass".into(),
             criteria: Some("cargo test is green".into()),
             status,
-            max_turns: 10,
+            max_turns: Some(10),
             turns_used: 0,
             created_at_ms: 1,
             updated_at_ms: 1,
@@ -246,6 +259,20 @@ mod tests {
     fn turns_left_never_underflows() {
         let mut over = goal("x", GoalStatus::Active);
         over.turns_used = 12;
-        assert_eq!(over.turns_left(), 0);
+        assert_eq!(over.turns_left(), Some(0));
+        assert_eq!(over.budget_suffix(), " of 10");
+    }
+
+    #[tokio::test]
+    async fn goals_without_a_budget_round_trip() {
+        let store = store().await;
+        let mut open = goal("open", GoalStatus::Active);
+        open.max_turns = None;
+        open.turns_used = 40;
+        store.save(&open).await.unwrap();
+        let loaded = store.get("open").await.unwrap().unwrap();
+        assert_eq!(loaded.max_turns, None);
+        assert_eq!(loaded.turns_left(), None);
+        assert_eq!(loaded.budget_suffix(), "");
     }
 }

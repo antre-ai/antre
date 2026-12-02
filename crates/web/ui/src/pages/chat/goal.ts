@@ -17,7 +17,8 @@ export interface SessionGoal {
 	criteria: string | null;
 	checkCommand: string | null;
 	status: GoalStatus;
-	maxTurns: number;
+	/** Null when the goal has no turn budget. */
+	maxTurns: number | null;
 	turnsUsed: number;
 	createdAtMs: number;
 	updatedAtMs: number;

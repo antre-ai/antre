@@ -147,7 +147,7 @@ pub(crate) async fn set(
     save(state, &goal).await?;
     #[cfg(feature = "metrics")]
     antre_metrics::counter!(antre_metrics::goals::STARTED_TOTAL).increment(1);
-    info!(session = %session_key, max_turns = goal.max_turns, "goal set");
+    info!(session = %session_key, max_turns = ?goal.max_turns, "goal set");
     if start {
         start_turn(state, session_key, check::kickoff_message(&goal));
     }
@@ -205,9 +205,11 @@ pub(crate) async fn resume(
     match goal.status {
         GoalStatus::Paused => {},
         GoalStatus::Blocked | GoalStatus::BudgetExhausted => {
-            goal.max_turns = goal
-                .turns_used
-                .saturating_add(state.config().goals.turn_budget(None));
+            goal.max_turns = state
+                .config()
+                .goals
+                .turn_budget(None)
+                .map(|budget| goal.turns_used.saturating_add(budget));
         },
         other => return Err(format!("the goal is {}", other.as_str())),
     }
@@ -429,7 +431,7 @@ async fn check_turn(state: &Arc<GatewayState>, session_key: &str) -> Result<(), 
     goal.status = match kind {
         check::VerdictKind::Done => GoalStatus::Done,
         check::VerdictKind::Blocked => GoalStatus::Blocked,
-        check::VerdictKind::Continue if goal.turns_left() == 0 => GoalStatus::BudgetExhausted,
+        check::VerdictKind::Continue if goal.turns_left() == Some(0) => GoalStatus::BudgetExhausted,
         check::VerdictKind::Continue => GoalStatus::Active,
     };
     save(state, &goal).await?;
@@ -437,7 +439,7 @@ async fn check_turn(state: &Arc<GatewayState>, session_key: &str) -> Result<(), 
         session = %session_key,
         status = goal.status.as_str(),
         turns = goal.turns_used,
-        max_turns = goal.max_turns,
+        max_turns = ?goal.max_turns,
         "goal checked"
     );
 
@@ -499,8 +501,9 @@ fn notice_text(goal: &SessionGoal) -> (String, String) {
         body.push_str(&format!("\n\n{reason}"));
     }
     body.push_str(&format!(
-        "\n\n_{} of {} turns used._",
-        goal.turns_used, goal.max_turns
+        "\n\n_{}{} turns used._",
+        goal.turns_used,
+        goal.budget_suffix()
     ));
     if matches!(
         goal.status,
@@ -601,11 +604,11 @@ pub(crate) async fn resume_after_restart(state: &Arc<GatewayState>) {
 /// A human-readable summary of a goal, for channels and `/goal`.
 pub(crate) fn describe(goal: &SessionGoal) -> String {
     let mut text = format!(
-        "Goal ({}): {}\nTurn {} of {}.",
+        "Goal ({}): {}\nTurn {}{}.",
         goal.status.as_str().replace('_', " "),
         goal.objective,
         goal.turns_used,
-        goal.max_turns
+        goal.budget_suffix()
     );
     if let Some(criteria) = &goal.criteria {
         text.push_str(&format!("\nDone when: {criteria}"));
@@ -733,7 +736,7 @@ mod tests {
             objective: "ship the release".into(),
             criteria: Some("the tag is pushed".into()),
             status,
-            max_turns: 4,
+            max_turns: Some(4),
             turns_used: 4,
             created_at_ms: 0,
             updated_at_ms: 0,
@@ -763,6 +766,11 @@ mod tests {
         assert!(text.contains("Done when: the tag is pushed"));
         assert!(text.contains("Validated by: cargo test"));
         assert!(text.contains("Last check: tests still fail"));
+
+        let mut open = goal(GoalStatus::Active);
+        open.max_turns = None;
+        assert!(describe(&open).contains("\nTurn 4."));
+        assert!(notice_text(&open).1.contains("_4 turns used._"));
     }
 
     #[test]

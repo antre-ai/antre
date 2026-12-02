@@ -11,10 +11,13 @@ pub struct GoalsConfig {
     /// Allow `/goal`. Off, the command refuses and active goals stop being
     /// pursued.
     pub enabled: bool,
-    /// Turns a goal may use when `/goal` does not say.
-    pub default_max_turns: u32,
-    /// Highest turn budget a goal may ask for.
-    pub max_turns_limit: u32,
+    /// Turns a goal may use when `/goal` does not say. Unset, a goal runs
+    /// until it is met, blocked or stopped.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub default_max_turns: Option<u32>,
+    /// Highest turn budget a goal may ask for. Unset, no cap.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub max_turns_limit: Option<u32>,
     /// Model that checks progress after each turn. Unset uses the catalog's
     /// utility model for the session's provider, then the session's model.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -34,8 +37,8 @@ impl Default for GoalsConfig {
     fn default() -> Self {
         Self {
             enabled: true,
-            default_max_turns: 20,
-            max_turns_limit: 200,
+            default_max_turns: None,
+            max_turns_limit: None,
             check_model: None,
             notify_channel: true,
             notify_push: true,
@@ -47,13 +50,16 @@ impl Default for GoalsConfig {
 
 impl GoalsConfig {
     /// The turn budget for a goal: `requested`, else the default, capped by
-    /// `max_turns_limit`, and at least one turn.
+    /// `max_turns_limit`, and at least one turn. `None` means no budget.
     #[must_use]
-    pub fn turn_budget(&self, requested: Option<u32>) -> u32 {
-        requested
-            .unwrap_or(self.default_max_turns)
-            .min(self.max_turns_limit)
-            .max(1)
+    pub fn turn_budget(&self, requested: Option<u32>) -> Option<u32> {
+        let budget = requested.or(self.default_max_turns);
+        let capped = match (budget, self.max_turns_limit) {
+            (Some(budget), Some(limit)) => Some(budget.min(limit)),
+            (budget, None) => budget,
+            (None, limit) => limit,
+        };
+        capped.map(|turns| turns.max(1))
     }
 }
 
@@ -63,12 +69,34 @@ mod tests {
     use super::*;
 
     #[test]
-    fn turn_budget_is_capped_and_never_zero() {
+    fn no_turn_budget_by_default() {
         let config = GoalsConfig::default();
-        assert_eq!(config.turn_budget(None), 20);
-        assert_eq!(config.turn_budget(Some(5)), 5);
-        assert_eq!(config.turn_budget(Some(10_000)), 200);
-        assert_eq!(config.turn_budget(Some(0)), 1);
+        assert_eq!(config.turn_budget(None), None);
+        assert_eq!(config.turn_budget(Some(5)), Some(5));
+        assert_eq!(config.turn_budget(Some(10_000)), Some(10_000));
+    }
+
+    #[test]
+    fn turn_budget_is_capped_and_never_zero() {
+        let config = GoalsConfig {
+            default_max_turns: Some(20),
+            max_turns_limit: Some(200),
+            ..GoalsConfig::default()
+        };
+        assert_eq!(config.turn_budget(None), Some(20));
+        assert_eq!(config.turn_budget(Some(5)), Some(5));
+        assert_eq!(config.turn_budget(Some(10_000)), Some(200));
+        assert_eq!(config.turn_budget(Some(0)), Some(1));
+    }
+
+    #[test]
+    fn limit_alone_caps_goals_without_a_budget() {
+        let config = GoalsConfig {
+            max_turns_limit: Some(50),
+            ..GoalsConfig::default()
+        };
+        assert_eq!(config.turn_budget(None), Some(50));
+        assert_eq!(config.turn_budget(Some(80)), Some(50));
     }
 
     #[test]

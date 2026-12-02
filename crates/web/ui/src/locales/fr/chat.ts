@@ -658,6 +658,7 @@ export default {
 		criteria: "Terminé quand : {{criteria}}",
 		check: "Validé par :",
 		turns: "Tour {{used}} sur {{max}}",
+		turnsUnlimited: "Tour {{used}}",
 		status: {
 			active: "En cours",
 			paused: "En pause",
