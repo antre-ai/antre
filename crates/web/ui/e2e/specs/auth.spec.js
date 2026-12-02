@@ -198,12 +198,17 @@ test.describe("Authentication", () => {
 			};
 		});
 
+		// The account menu lives in the chat sidebar; Settings replaces that sidebar.
+		await page.goto("/");
+		await expectPageContentMounted(page);
+		await page.getByRole("button", { name: "Settings and account", exact: true }).click();
+		await expect(page.getByRole("menu")).toBeVisible();
+		await expect(page.getByRole("menuitem", { name: "Sign out", exact: true })).toHaveCount(0);
+		await page.keyboard.press("Escape");
+
 		await page.goto("/settings/security");
 		await expectPageContentMounted(page);
 		await expect(page.getByRole("heading", { name: "Authentication" })).toBeVisible();
-		await page.getByRole("button", { name: "Settings and account", exact: true }).click();
-		await expect(page.getByRole("menuitem", { name: "Sign out", exact: true })).toHaveCount(0);
-		await page.keyboard.press("Escape");
 		await expect(page.getByText("Localhost bypass is active.", { exact: false })).toBeVisible();
 		await expect(page.getByText("Sign out has no effect.", { exact: false })).toBeVisible();
 		expect(pageErrors).toEqual([]);
