@@ -1263,6 +1263,21 @@ async fn sandbox_write_denied_by_path_policy_before_bridge() {
     assert!(mock.last_command().is_none());
 }
 
+/// The first approval request the tool under test registers, however long
+/// the tool takes to get there.
+async fn first_pending_approval(manager: &ApprovalManager) -> String {
+    tokio::time::timeout(std::time::Duration::from_secs(10), async {
+        loop {
+            if let Some(id) = manager.pending_ids().await.first().cloned() {
+                return id;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+        }
+    })
+    .await
+    .expect("the tool asked for approval")
+}
+
 #[tokio::test]
 async fn sandbox_write_requires_approval_before_bridge() {
     use {
@@ -1301,13 +1316,7 @@ async fn sandbox_write_requires_approval_before_bridge() {
 
     let mgr = approval_manager.clone();
     let resolver = tokio::spawn(async move {
-        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
-        let id = mgr
-            .pending_ids()
-            .await
-            .first()
-            .cloned()
-            .expect("request id");
+        let id = first_pending_approval(&mgr).await;
         mgr.resolve(&id, ApprovalDecision::Approved, Some("Write /data/out.txt"))
             .await;
     });
@@ -1349,13 +1358,7 @@ async fn edit_denied_without_approval_does_not_mutate_host_file() {
 
     let mgr = approval_manager.clone();
     let resolver = tokio::spawn(async move {
-        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
-        let id = mgr
-            .pending_ids()
-            .await
-            .first()
-            .cloned()
-            .expect("request id");
+        let id = first_pending_approval(&mgr).await;
         mgr.resolve(&id, ApprovalDecision::Denied, None).await;
     });
 
@@ -1397,13 +1400,7 @@ async fn multi_edit_denied_without_approval_does_not_mutate_host_file() {
 
     let mgr = approval_manager.clone();
     let resolver = tokio::spawn(async move {
-        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
-        let id = mgr
-            .pending_ids()
-            .await
-            .first()
-            .cloned()
-            .expect("request id");
+        let id = first_pending_approval(&mgr).await;
         mgr.resolve(&id, ApprovalDecision::Denied, None).await;
     });
 
