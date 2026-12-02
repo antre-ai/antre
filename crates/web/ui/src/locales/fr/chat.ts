@@ -8,6 +8,19 @@ export default {
 	sendBtn: "Send",
 	micTooltip: "Cliquez pour enregistrer",
 	working: "En cours · {{elapsed}}",
+	nodeLocal: "Local",
+	welcome: {
+		greeting: "Bonjour, {{name}} !",
+		greetingNoName: "Bonjour !",
+		intro: "Je suis {{name}}. Comment puis-je vous aider ?",
+		hatch: "Faire éclore un nouvel agent",
+		features: {
+			models: "Discutez avec plusieurs fournisseurs et modèles de LLM",
+			sandbox: "Exécutez des commandes dans un environnement isolé",
+			web: "Naviguez sur le web et récupérez du contenu",
+			memory: "Gardez le contexte d’une session à l’autre grâce à la mémoire à long terme",
+		},
+	},
 	voiceInput: "Dictée",
 	micSetup: "Configurer la dictée dans Paramètres",
 	attachFiles: "Joindre des fichiers",
@@ -77,6 +90,7 @@ export default {
 	reasoningMax: "Maximum",
 	modelSelector: {
 		loading: "Chargement des modèles…",
+		search: "Rechercher un modèle ou un agent ACP…",
 		noModel: "Aucun modèle",
 		noModelHint: "Ajoutez un fournisseur dans Paramètres › LLMs",
 		restoringSession: "Restauration de la session",

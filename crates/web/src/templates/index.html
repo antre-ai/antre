@@ -371,7 +371,7 @@ endpoint = "http://localhost:8080"</code>
       <span data-welcome-greeting></span>
     </h2>
     <p class="text-sm text-[var(--muted)] mb-6">
-      I'm <span data-welcome-bot-name class="font-medium text-[var(--text)]"></span>. How can I help?
+      <span data-welcome-intro-before>I'm </span><span data-welcome-bot-name class="font-medium text-[var(--text)]"></span><span data-welcome-intro-after>. How can I help?</span>
     </p>
     <div data-welcome-agents class="hidden flex-wrap items-center justify-center gap-2 w-full mb-6"></div>
     <ul class="text-left text-sm text-[var(--muted)] flex flex-col gap-3 w-full">
@@ -379,25 +379,25 @@ endpoint = "http://localhost:8080"</code>
         <span class="text-[var(--accent)] mt-0.5 flex-shrink-0">
           <span class="icon icon-chat-bubble"></span>
         </span>
-        <span>Chat with multiple LLM providers and models</span>
+        <span data-i18n="chat:welcome.features.models">Chat with multiple LLM providers and models</span>
       </li>
       <li class="flex items-start gap-3">
         <span class="text-[var(--accent)] mt-0.5 flex-shrink-0">
           <span class="icon icon-terminal-cmd"></span>
         </span>
-        <span>Run commands in a sandboxed environment</span>
+        <span data-i18n="chat:welcome.features.sandbox">Run commands in a sandboxed environment</span>
       </li>
       <li class="flex items-start gap-3">
         <span class="text-[var(--accent)] mt-0.5 flex-shrink-0">
           <span class="icon icon-search"></span>
         </span>
-        <span>Browse the web and fetch content</span>
+        <span data-i18n="chat:welcome.features.web">Browse the web and fetch content</span>
       </li>
       <li class="flex items-start gap-3">
         <span class="text-[var(--accent)] mt-0.5 flex-shrink-0">
           <span class="icon icon-file"></span>
         </span>
-        <span>Remember context across sessions with long-term memory</span>
+        <span data-i18n="chat:welcome.features.memory">Remember context across sessions with long-term memory</span>
       </li>
       <li class="flex items-start gap-3">
         <span class="text-[var(--accent)] mt-0.5 flex-shrink-0">

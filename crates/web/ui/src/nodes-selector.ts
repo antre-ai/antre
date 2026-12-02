@@ -2,6 +2,7 @@
 
 import { onEvent } from "./events";
 import { sendRpc } from "./helpers";
+import { t } from "./i18n";
 import * as S from "./state";
 import { nodeStore } from "./stores/node-store";
 import type { NodeInfo } from "./types";
@@ -14,7 +15,7 @@ function isSshTargetNode(node: Partial<NodeInfo> | null): boolean {
 }
 
 function nodeDisplayLabel(node: Partial<NodeInfo> | null): string {
-	if (!node) return "Local";
+	if (!node) return t("chat:nodeLocal");
 	if (node.displayName) return node.displayName;
 	if (isSshTargetNode(node)) {
 		const target = String(node.nodeId || "").replace(/^ssh:/, "");

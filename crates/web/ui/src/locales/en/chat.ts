@@ -8,6 +8,19 @@ export default {
 	sendBtn: "Send",
 	micTooltip: "Click to start recording",
 	working: "Working · {{elapsed}}",
+	nodeLocal: "Local",
+	welcome: {
+		greeting: "Hello, {{name}}!",
+		greetingNoName: "Hello!",
+		intro: "I'm {{name}}. How can I help?",
+		hatch: "Hatch a new agent",
+		features: {
+			models: "Chat with multiple LLM providers and models",
+			sandbox: "Run commands in a sandboxed environment",
+			web: "Browse the web and fetch content",
+			memory: "Remember context across sessions with long-term memory",
+		},
+	},
 	voiceInput: "Voice input",
 	micSetup: "Set up voice input in Settings",
 	attachFiles: "Attach files",
@@ -77,6 +90,7 @@ export default {
 	reasoningMax: "Max",
 	modelSelector: {
 		loading: "Loading models…",
+		search: "Search models or ACP agents…",
 		noModel: "No model",
 		noModelHint: "Add a provider in Settings › LLMs",
 		restoringSession: "Restoring session",

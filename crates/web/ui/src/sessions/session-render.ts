@@ -12,7 +12,7 @@ import {
 } from "../chat-ui";
 import * as gon from "../gon";
 import { parseAgentsListPayload, sendRpc } from "../helpers";
-import { t } from "../i18n";
+import { t, translateStaticElements } from "../i18n";
 import {
 	appendNode,
 	hideThinking,
@@ -443,7 +443,7 @@ export function renderWelcomeAgentPicker(
 		hatchBtn.className = "provider-btn provider-btn-secondary";
 		hatchBtn.style.fontSize = "0.7rem";
 		hatchBtn.style.padding = "3px 8px";
-		hatchBtn.textContent = "\u{1F95A} Hatch a new agent";
+		hatchBtn.textContent = `\u{1F95A} ${t("chat:welcome.hatch")}`;
 		hatchBtn.addEventListener("click", () => {
 			navigate(settingsPath("agents/new"));
 		});
@@ -498,13 +498,23 @@ function showWelcomeCard(): void {
 	const tpl = S.$<HTMLTemplateElement>("tpl-welcome-card");
 	if (!tpl) return;
 	const card = (tpl.content.cloneNode(true) as DocumentFragment).firstElementChild as HTMLElement;
+	translateStaticElements(card);
 	const identity = gon.get("identity");
 	const userName = identity?.user_name;
 	const botName = identity?.name || "antre";
 	const botEmoji = identity?.emoji || "";
 
 	const greetingEl = card.querySelector("[data-welcome-greeting]") as HTMLElement | null;
-	if (greetingEl) greetingEl.textContent = userName ? `Hello, ${userName}!` : "Hello!";
+	if (greetingEl)
+		greetingEl.textContent = userName
+			? t("chat:welcome.greeting", { name: userName })
+			: t("chat:welcome.greetingNoName");
+	// The bot name keeps its own styled span, so split the sentence around it.
+	const [introBefore, introAfter = ""] = t("chat:welcome.intro", { name: "\u0001" }).split("\u0001");
+	const beforeEl = card.querySelector("[data-welcome-intro-before]");
+	if (beforeEl) beforeEl.textContent = introBefore;
+	const afterEl = card.querySelector("[data-welcome-intro-after]");
+	if (afterEl) afterEl.textContent = introAfter;
 	const emojiEl = card.querySelector("[data-welcome-emoji]") as HTMLElement | null;
 	if (emojiEl) emojiEl.textContent = botEmoji;
 	const nameEl = card.querySelector("[data-welcome-bot-name]") as HTMLElement | null;
