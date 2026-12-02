@@ -494,8 +494,15 @@ pub fn register_wasm_tools(
 
     // --- calc (pure tool) ---
     let precompiled = crate::embedded_wasm::is_precompiled();
-    match crate::embedded_wasm::calc_component_bytes() {
-        Ok(calc_bytes) => {
+    let calc_bytes = if registry.get("calc").is_some() {
+        tracing::debug!("calc is already registered natively; skipping the calc WASM component");
+        None
+    } else {
+        Some(crate::embedded_wasm::calc_component_bytes())
+    };
+    match calc_bytes {
+        None => {},
+        Some(Ok(calc_bytes)) => {
             let (fuel, memory) = wasm_limits.resolve_store_limits("calc");
             #[allow(unsafe_code)]
             let runner_result = if precompiled {
@@ -529,7 +536,7 @@ pub fn register_wasm_tools(
                 Err(e) => tracing::warn!(%e, "failed to initialize calc_wasm tool"),
             }
         },
-        Err(e) => tracing::warn!(
+        Some(Err(e)) => tracing::warn!(
             %e,
             "calc_wasm component unavailable; run `just wasm-tools` to build guest components"
         ),
@@ -1135,6 +1142,16 @@ mod tests {
         // When binaries are missing, individual tools log warnings but the
         // function itself returns Ok.
         assert!(result.is_ok(), "register_wasm_tools failed: {result:?}");
+    }
+
+    #[test]
+    fn a_native_calc_is_kept_and_the_wasm_one_skipped() {
+        let mut registry = ToolRegistry::new();
+        registry.register_public(Box::new(CalcTool::new()));
+        let limits = WasmToolLimits::default();
+        super::register_wasm_tools(&mut registry, &limits, 100, 30, 5, 15, 5, None).unwrap();
+        let public = registry.clone_for_audience(antre_agents::tool_registry::ToolAudience::Public);
+        assert!(public.get("calc").is_some());
     }
 
     // --- http runner integration test ---
