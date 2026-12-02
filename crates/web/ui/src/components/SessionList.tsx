@@ -19,7 +19,17 @@ import {
 } from "../icons";
 import { currentPrefix, navigate, sessionPath } from "../router";
 import { switchSession } from "../sessions";
-import { pendingDeleteKeys, pinnedSessionKeys, renameSession, renamingSessionKey } from "../sessions/session-actions";
+import {
+	editingGroupId,
+	groupOf,
+	PINNED,
+	pinnedSessionKeys,
+	SESSION_DRAG_TYPE,
+	sessionGroups,
+	sessionPlacements,
+	UNGROUPED,
+} from "../sessions/organization";
+import { pendingDeleteKeys, renameSession, renamingSessionKey } from "../sessions/session-actions";
 import { sessionDisplayName } from "../sessions/session-label";
 import { sessionMenu } from "../sessions/session-menu";
 import { sessionHasPendingApproval } from "../stores/approval-store";
@@ -36,6 +46,7 @@ import * as projectStore from "../stores/project-store";
 import { type Session, sessionStore } from "../stores/session-store";
 import { ChannelType } from "../types";
 import { contextMenuTrigger, MenuButton } from "./ContextMenu";
+import { dropHandler, GroupNameInput, matchesFilters, SessionFilters, SessionSection } from "./SessionSections";
 
 // ── Braille spinner ───────────��─────────────────────────────
 const spinnerFrames: string[] = [
@@ -338,7 +349,19 @@ function SessionItem({
 	const trigger = contextMenuTrigger(() => sessionMenu(session));
 
 	return (
-		<a href={href} className={className} data-session-key={session.key} style={style} onClick={onClick} {...trigger}>
+		<a
+			href={href}
+			className={className}
+			data-session-key={session.key}
+			style={style}
+			onClick={onClick}
+			draggable={!(isBranch || renaming)}
+			onDragStart={(e) => {
+				e.dataTransfer?.setData(SESSION_DRAG_TYPE, session.key);
+				if (e.dataTransfer) e.dataTransfer.effectAllowed = "move";
+			}}
+			{...trigger}
+		>
 			<div className="session-info">
 				<div className="session-label">
 					{descendantCount > 0 && (
@@ -430,6 +453,70 @@ function SessionAgentFilter(): VNode | null {
 	);
 }
 
+// ── Sections ────────────────────────────────────────────────
+
+interface OrganizedRootsProps {
+	roots: Session[];
+	pinned: Set<string>;
+	renderTree: (session: Session, depth: number) => VNode;
+}
+
+/** Pinned sessions, then each group, then the ungrouped sessions. */
+function OrganizedRoots({ roots, pinned, renderTree }: OrganizedRootsProps): VNode {
+	const { t } = useTranslation("sessions");
+	const groups = sessionGroups.value;
+	void sessionPlacements.value;
+	const pinnedRoots = roots.filter((s) => pinned.has(s.key));
+	const unpinned = roots.filter((s) => !pinned.has(s.key));
+	const inGroup = (id: string | null): Session[] => unpinned.filter((s) => groupOf(s.key) === id);
+	const ungrouped = inGroup(null);
+	const creating = editingGroupId.value === "new";
+	const plain = groups.length === 0 && pinnedRoots.length === 0 && !creating;
+	if (plain) return <>{ungrouped.map((s) => renderTree(s, 0))}</>;
+	return (
+		<>
+			{pinnedRoots.length > 0 && (
+				<SessionSection
+					id={PINNED}
+					title={t("groups.pinned")}
+					count={pinnedRoots.length}
+					onDropSession={dropHandler(PINNED, pinned)}
+				>
+					{pinnedRoots.map((s) => renderTree(s, 0))}
+				</SessionSection>
+			)}
+			{groups.map((group) => {
+				const members = inGroup(group.id);
+				return (
+					<SessionSection
+						key={group.id}
+						id={group.id}
+						title={group.name}
+						count={members.length}
+						group={group}
+						onDropSession={dropHandler(group.id, pinned)}
+					>
+						{members.map((s) => renderTree(s, 0))}
+					</SessionSection>
+				);
+			})}
+			{creating && (
+				<div className="session-section-header">
+					<GroupNameInput />
+				</div>
+			)}
+			<SessionSection
+				id={UNGROUPED}
+				title={t("groups.sessions")}
+				count={ungrouped.length}
+				onDropSession={dropHandler(UNGROUPED, pinned)}
+			>
+				{ungrouped.map((s) => renderTree(s, 0))}
+			</SessionSection>
+		</>
+	);
+}
+
 // ── SessionList component ──────────────────���────────────────
 export function SessionList(): VNode {
 	const allSessions = sessionStore.sessions.value;
@@ -486,7 +573,8 @@ export function SessionList(): VNode {
 			(s) =>
 				!(s.key || "").startsWith("cron:") &&
 				(showArchived || !s.archived) &&
-				(!knownFilter || matchesAgentFilter(s, agentFilter) || s.key === activeKey),
+				(!knownFilter || matchesAgentFilter(s, agentFilter) || s.key === activeKey) &&
+				matchesFilters(s, activeKey),
 		);
 	} else if (tab === "cron") {
 		filtered = filtered.filter((s) => (s.key || "").startsWith("cron:") && (showArchived || !s.archived));
@@ -550,10 +638,16 @@ export function SessionList(): VNode {
 		);
 	}
 
+	const sessionsTab = allSessions.filter((s) => !(s.key || "").startsWith("cron:"));
 	return (
 		<div ref={spinnersRef}>
 			{tab === "sessions" && <SessionAgentFilter />}
-			{roots.map((s) => renderTree(s, 0))}
+			{tab === "sessions" && <SessionFilters sessions={sessionsTab} />}
+			{tab === "sessions" ? (
+				<OrganizedRoots roots={roots} pinned={pinned} renderTree={renderTree} />
+			) : (
+				roots.map((s) => renderTree(s, 0))
+			)}
 		</div>
 	);
 }

@@ -6,15 +6,22 @@ import { openSessionInPane } from "../pages/chat/panes/session/session-panes";
 import { projectStore } from "../stores/project-store";
 import { activeSessionKey, type Session } from "../stores/session-store";
 import {
+	editingGroupId,
+	groupOf,
+	moveSessionToGroup,
+	pendingGroupSession,
+	pinnedSessionKeys,
+	sessionGroups,
+	togglePinned,
+} from "./organization";
+import {
 	canRenameSession,
 	deleteSessionWithUndo,
 	forkSession,
 	moveSessionToProject,
-	pinnedSessionKeys,
 	renamingSessionKey,
 	setArchived,
 	shareSession,
-	togglePinned,
 } from "./session-actions";
 import { sessionDisplayName } from "./session-label";
 
@@ -33,6 +40,41 @@ function projectMenu(session: Session, anchor: { x: number; y: number }): void {
 		onSelect: () => void moveSessionToProject(session.key, ""),
 	});
 	openContextMenu({ label: t("sessions:menu.moveToProjectTitle"), items }, anchor);
+}
+
+function groupMenu(session: Session, anchor: { x: number; y: number }): void {
+	const current = groupOf(session.key);
+	const items: MenuItem[] = sessionGroups.value.map((group) => ({
+		id: `group-${group.id}`,
+		label: group.name,
+		icon: group.id === current ? "icon-checkmark" : "icon-layers",
+		onSelect: () => void moveSessionToGroup(session.key, group.id),
+	}));
+	items.push(
+		{
+			id: "group-none",
+			label: t("sessions:groups.ungrouped"),
+			separatorBefore: items.length > 0,
+			disabled: !current,
+			onSelect: () => void moveSessionToGroup(session.key, null),
+		},
+		{
+			id: "group-new",
+			label: t("sessions:groups.new"),
+			icon: "icon-list-plus",
+			onSelect: () => {
+				pendingGroupSession.value = session.key;
+				editingGroupId.value = "new";
+			},
+		},
+	);
+	openContextMenu({ label: t("sessions:groups.moveTitle"), items }, anchor);
+}
+
+function rowAnchor(key: string): { x: number; y: number } {
+	const row = document.querySelector<HTMLElement>(`.session-item[data-session-key="${CSS.escape(key)}"]`);
+	const rect = row?.getBoundingClientRect();
+	return { x: rect ? rect.right : 80, y: rect ? rect.top : 80 };
 }
 
 export function sessionMenu(session: Session): MenuSpec {
@@ -75,6 +117,13 @@ export function sessionMenu(session: Session): MenuSpec {
 				icon: "icon-chat",
 				disabled: session.key === activeSessionKey.value || document.body.classList.contains("is-embedded"),
 				onSelect: () => openSessionInPane(session.key, sessionDisplayName(session)),
+			},
+			{
+				id: "group",
+				label: t("sessions:groups.moveTo"),
+				icon: "icon-layers",
+				disabled: isCron,
+				onSelect: () => groupMenu(session, rowAnchor(session.key)),
 			},
 			{
 				id: "fork",

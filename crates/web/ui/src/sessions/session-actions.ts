@@ -12,36 +12,10 @@ import { sessionStore } from "../stores/session-store";
 import { shareLinkDialog, shareVisibilityDialog, showToast } from "../ui";
 import { clearSessionHistoryCache } from "./session-history";
 
-const PINNED_STORAGE_KEY = "antre-pinned-sessions";
 const DELETE_UNDO_MS = 5000;
-
-function loadPinned(): Set<string> {
-	try {
-		const raw = localStorage.getItem(PINNED_STORAGE_KEY);
-		const keys: unknown = raw ? JSON.parse(raw) : [];
-		return new Set(Array.isArray(keys) ? keys.filter((k): k is string => typeof k === "string") : []);
-	} catch {
-		return new Set();
-	}
-}
-
-/** Sessions pinned to the top of the list, kept in this browser. */
-export const pinnedSessionKeys = signal<Set<string>>(loadPinned());
 
 /** Sessions whose deletion waits for its undo window to pass. */
 export const pendingDeleteKeys = signal<Set<string>>(new Set());
-
-export function togglePinned(key: string): void {
-	const next = new Set(pinnedSessionKeys.value);
-	if (next.has(key)) next.delete(key);
-	else next.add(key);
-	pinnedSessionKeys.value = next;
-	try {
-		localStorage.setItem(PINNED_STORAGE_KEY, JSON.stringify([...next]));
-	} catch {
-		// Private mode: pinning lasts for this page only.
-	}
-}
 
 function errorMessage(res: { error?: { message?: string } | string } | null | undefined, fallback: string): string {
 	const err = res?.error;

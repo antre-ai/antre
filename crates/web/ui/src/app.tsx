@@ -17,6 +17,7 @@ import * as gon from "./gon";
 import { installBackgroundNotify } from "./pages/chat/background-notify";
 import { mountShortcutsDialog } from "./pages/chat/ShortcutsDialog";
 import { installChatShortcuts } from "./pages/chat/shortcuts";
+import { loadOrganization } from "./sessions/organization";
 import "./github-stats";
 import { initAppShell } from "./app-shell";
 import * as _helpers from "./helpers";
@@ -242,6 +243,10 @@ function removeSessionFromEvent(sessionKey: string): boolean {
 onEvent("session", (_payload: unknown) => {
 	const payload = _payload as Record<string, unknown>;
 	if (!payload?.kind) return;
+	if (payload.kind === "organizationChanged") {
+		void loadOrganization();
+		return;
+	}
 	if (payload.kind === "deleted") {
 		if (!removeSessionFromEvent(payload.sessionKey as string)) {
 			fetchSessions();

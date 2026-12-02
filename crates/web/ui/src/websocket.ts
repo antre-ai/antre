@@ -10,6 +10,7 @@ import { resumeChatSession } from "./pages/ChatPage";
 import { fetchProjects } from "./projects";
 import { currentPage, currentPrefix, mount } from "./router";
 import { fetchSessions } from "./sessions";
+import { loadOrganization } from "./sessions/organization";
 import * as S from "./state";
 import { handleApprovalRequested, handleApprovalResolved, refreshPendingApprovals } from "./stores/approval-store";
 import { sessionStore } from "./stores/session-store";
@@ -156,6 +157,7 @@ const connectOpts: ConnectOptions = {
 		S.setSubscribed(true);
 		void refreshPendingApprovals();
 		startLearningNotifications();
+		void loadOrganization();
 		// Keep initial hydration authoritative via app bootstrap/gon.
 		// On reconnect, force a fresh snapshot in case realtime events were missed.
 		if (isReconnect) {

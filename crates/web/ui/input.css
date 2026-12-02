@@ -2031,6 +2031,106 @@
     background: var(--surface2, var(--surface));
     border-color: var(--border-strong);
   }
+  .session-filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+    padding-right: 8px;
+  }
+  .session-filters .session-agent-filter {
+    padding-right: 0;
+  }
+  .session-branch-filter {
+    font-size: 0.7rem;
+    max-width: 10rem;
+    padding: 1px 4px;
+    border-radius: var(--radius-sm, 4px);
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--muted);
+  }
+  .session-new-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin-left: auto;
+    font-size: 0.7rem;
+    padding: 1px 6px;
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+  }
+  .session-new-group:hover {
+    color: var(--text);
+  }
+  .session-section {
+    border-radius: var(--radius-sm, 4px);
+  }
+  .session-section.drop-target {
+    outline: 1px dashed var(--accent);
+    outline-offset: -1px;
+    background: var(--surface2, var(--surface));
+  }
+  .session-section-header {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 6px 8px 2px 8px;
+  }
+  .session-section-toggle {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+    align-items: center;
+    gap: 6px;
+    border: 0;
+    background: transparent;
+    padding: 0;
+    color: var(--muted);
+    font-size: 0.7rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    cursor: pointer;
+    text-align: left;
+  }
+  .session-section-toggle:hover {
+    color: var(--text);
+  }
+  .session-section-chevron {
+    display: inline-block;
+    transition: transform 120ms ease;
+  }
+  .session-section-toggle[aria-expanded="true"] .session-section-chevron {
+    transform: rotate(90deg);
+  }
+  .session-section-title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .session-section-count {
+    font-weight: 400;
+  }
+  .session-section-header .session-menu-btn {
+    opacity: 0;
+  }
+  .session-section-header:hover .session-menu-btn,
+  .session-section-header:focus-within .session-menu-btn {
+    opacity: 1;
+  }
+  .session-group-input {
+    flex: 1;
+    min-width: 0;
+    font-size: 0.75rem;
+    padding: 1px 4px;
+    border-radius: var(--radius-sm, 4px);
+    border: 1px solid var(--border-strong);
+    background: var(--surface);
+    color: var(--text);
+  }
   .session-time {
     font-size: 0.7rem;
     color: var(--muted);
