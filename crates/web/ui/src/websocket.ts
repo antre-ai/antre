@@ -175,7 +175,13 @@ const connectOpts: ConnectOptions = {
 				else updateLogsAlert();
 			}
 		});
-		if ((currentPage === "/chats" || currentPrefix === "/chats") && !resumeChatSession()) mount(currentPage || "");
+		if (currentPage === "/chats" || currentPrefix === "/chats") {
+			if (!resumeChatSession()) mount(currentPage || "");
+			// A chat page that mounted before the socket opened asked for models
+			// and coding agents while RPCs could not go out, and resuming does not
+			// remount it. Reconnects already refetched them above.
+			else if (!isReconnect) fetchModels();
+		}
 	},
 	onHandshakeFailed: (frame) => {
 		setStatus("", "handshake failed");
