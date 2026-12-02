@@ -306,6 +306,7 @@ installCodeCopyHandler();
 mountContextMenuHost();
 // Both render translated labels, so wait for the locale bundles.
 void i18nReady.then(() => {
+	applyMemory(gon.get("mem") as MemInfo | null);
 	mountSidebarAccount();
 	mountShortcutsDialog();
 	initSidebarResize();
