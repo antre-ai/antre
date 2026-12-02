@@ -12,6 +12,8 @@ export const REASONING_SEP = "@reasoning-";
 
 // ── Signals ──────────────────────────────────────────────────
 export const models = signal<ModelInfo[]>([]);
+/** Whether a model list has arrived, from bootstrap or `models.list`. */
+export const loaded = signal(false);
 export const selectedModelId = signal<string>(localStorage.getItem("antre-model") || "");
 export const reasoningEffort = signal<string>(
 	gon.get("reasoning_default") ?? (localStorage.getItem("antre-reasoning-effort") || ""),
@@ -60,6 +62,7 @@ export function isReasoningVariant(modelId: string): boolean {
 export function setAll(arr: ModelInfo[]): void {
 	modelListGeneration++;
 	models.value = arr || [];
+	loaded.value = true;
 }
 
 /** Fetch models from the server via RPC. Returns whether the response succeeded. */
@@ -70,6 +73,7 @@ export function fetch(): Promise<boolean> {
 		if (!res?.ok) return false;
 		if (generation !== modelListGeneration) return true;
 		models.value = res.payload || [];
+		loaded.value = true;
 		if (models.value.length === 0) return true;
 		let saved = localStorage.getItem("antre-model") || "";
 		// If the saved model has a reasoning suffix, strip it and restore the effort
@@ -105,6 +109,7 @@ export function getById(id: string): ModelInfo | null {
 
 export const modelStore = {
 	models,
+	loaded,
 	selectedModelId,
 	selectedModel,
 	reasoningEffort,

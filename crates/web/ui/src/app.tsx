@@ -24,7 +24,7 @@ import * as _helpers from "./helpers";
 import * as _i18n from "./i18n";
 import { init as initI18n, translateStaticElements } from "./i18n";
 import { initMobile } from "./mobile";
-import { fetchModels } from "./models";
+import { fetchModels, updateModelComboAvailability } from "./models";
 import { updateNavCounts } from "./nav-counts";
 import * as _nodeSelector from "./nodes-selector";
 import * as _channelsPage from "./pages/ChannelsPage";
@@ -574,7 +574,10 @@ function fetchBootstrap(): void {
 				// Keep full list fetch separate from bootstrap payload size.
 				fetchSessions();
 			}
-			if (boot.models) applyModels(boot.models);
+			if (boot.models) {
+				applyModels(boot.models);
+				updateModelComboAvailability();
+			}
 			refreshWelcomeCardIfNeeded();
 			if (boot.projects) {
 				const bootProjects = boot.projects || [];

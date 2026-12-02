@@ -76,9 +76,15 @@ export function updateModelComboAvailability(autoBindAcp = true): void {
 }
 
 function updateAcpOnlyModelComboLabel(): void {
-	if (!(S.modelComboLabel && modelStore.models.value.length === 0 && selectableAcpAgents().length > 0)) return;
-	S.modelComboLabel.textContent = t("chat:modelSelector.acpAgent");
-	S.modelComboLabel.title = t("chat:modelSelector.selectAcpAgent");
+	if (!S.modelComboLabel || modelStore.models.value.length > 0) return;
+	if (selectableAcpAgents().length > 0) {
+		S.modelComboLabel.textContent = t("chat:modelSelector.acpAgent");
+		S.modelComboLabel.title = t("chat:modelSelector.selectAcpAgent");
+		return;
+	}
+	const loaded = modelStore.loaded.value;
+	S.modelComboLabel.textContent = loaded ? t("chat:modelSelector.noModel") : t("chat:modelSelector.loading");
+	S.modelComboLabel.title = loaded ? t("chat:modelSelector.noModelHint") : "";
 }
 
 function setExternalAgentKind(sessionKey: string, kind: string | null, agentId: string | null = null): void {

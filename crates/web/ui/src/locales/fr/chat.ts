@@ -6,7 +6,16 @@ export default {
 	placeholderShort: "Message, / commandes, @ fichiers",
 	commandPlaceholder: "Commande shell…",
 	sendBtn: "Send",
-	micTooltip: "Click to start recording",
+	micTooltip: "Cliquez pour enregistrer",
+	voiceInput: "Dictée",
+	micSetup: "Configurer la dictée dans Paramètres",
+	attachFiles: "Joindre des fichiers",
+	contextMeter: {
+		title: "Contexte utilisé par le dernier tour : {{used}} sur {{window}}",
+		titleUnknown: "Contexte utilisé par le dernier tour : {{used}} ; taille du contexte inconnue",
+		toolsDisabled: "Outils désactivés",
+		shellMode: "mode /sh",
+	},
 	micStarting: "Démarrage du microphone...",
 	micStopAndSend: "Cliquez pour arrêter et transcrire",
 	voiceNote: {
@@ -66,6 +75,9 @@ export default {
 	reasoningExtraHigh: "Très élevé",
 	reasoningMax: "Maximum",
 	modelSelector: {
+		loading: "Chargement des modèles…",
+		noModel: "Aucun modèle",
+		noModelHint: "Ajoutez un fournisseur dans Paramètres › LLMs",
 		restoringSession: "Restauration de la session",
 		switchingBackend: "Changement du moteur de conversation",
 		selectModelOrAgent: "Sélectionner un modèle ou un agent ACP",

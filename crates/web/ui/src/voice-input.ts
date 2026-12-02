@@ -25,6 +25,8 @@ import {
 	showVoiceNoteText,
 	voiceNoteBusy,
 } from "./pages/chat/VoiceNote";
+import { navigate } from "./router";
+import { settingsPath } from "./routes";
 import * as S from "./state";
 import { sessionStore } from "./stores/session-store";
 import { showToast } from "./ui";
@@ -159,11 +161,18 @@ async function checkSttStatus(): Promise<void> {
 
 function updateMicButton(): void {
 	if (!micBtn) return;
+	// A build without voice has no settings page to send the user to.
+	micBtn.classList.toggle("hidden", !isSttEnabled());
 	const available = sttConfigured && isSttEnabled();
-	micBtn.classList.toggle("hidden", !available);
-	micBtn.style.display = available ? "" : "none";
-	micBtn.disabled = !S.connected;
-	micBtn.title = isStarting ? t("chat:micStarting") : isRecording ? t("chat:micStopAndSend") : t("chat:micTooltip");
+	micBtn.dataset.setup = available ? "" : "needed";
+	micBtn.disabled = available && !S.connected;
+	micBtn.title = available
+		? isStarting
+			? t("chat:micStarting")
+			: isRecording
+				? t("chat:micStopAndSend")
+				: t("chat:micTooltip")
+		: t("chat:micSetup");
 }
 
 // ── VAD button ───────────────────────────────────────────────
@@ -668,6 +677,10 @@ async function transcribeVoiceNote(id: number): Promise<void> {
 
 function onMicClick(e: Event): void {
 	e.preventDefault();
+	if (micBtn?.dataset.setup === "needed") {
+		navigate(settingsPath("voice"));
+		return;
+	}
 	if (vadActive) return;
 	if (isRecording) {
 		releaseVoiceLock();

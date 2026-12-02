@@ -7,6 +7,15 @@ export default {
 	commandPlaceholder: "Run shell command…",
 	sendBtn: "Send",
 	micTooltip: "Click to start recording",
+	voiceInput: "Voice input",
+	micSetup: "Set up voice input in Settings",
+	attachFiles: "Attach files",
+	contextMeter: {
+		title: "Context used by the latest turn: {{used}} of {{window}}",
+		titleUnknown: "Context used by the latest turn: {{used}}; context window unknown",
+		toolsDisabled: "Tools disabled",
+		shellMode: "/sh mode",
+	},
 	micStarting: "Starting microphone...",
 	micStopAndSend: "Click to stop and transcribe",
 	voiceNote: {
@@ -66,6 +75,9 @@ export default {
 	reasoningExtraHigh: "Extra High",
 	reasoningMax: "Max",
 	modelSelector: {
+		loading: "Loading models…",
+		noModel: "No model",
+		noModelHint: "Add a provider in Settings › LLMs",
 		restoringSession: "Restoring session",
 		switchingBackend: "Switching chat backend",
 		selectModelOrAgent: "Select model or ACP agent",

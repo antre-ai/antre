@@ -718,24 +718,18 @@ pre.mermaid-source {
 .approval-resolved { opacity: 0.6; }
 .approval-expired { opacity: 0.4; }
 
-/* ── Token bar ── */
+/* ── Context meter (composer) ── */
 
 .token-bar {
-  color: var(--muted);
-  text-align: left;
-  border: 0;
-  background: transparent;
-  padding: 0 2px;
-  font-size: 0.8em;
-  line-height: 1.35;
-  min-width: 0;
-  max-width: 180px;
-  overflow: visible;
-  text-overflow: clip;
+  flex: none;
   white-space: nowrap;
 }
 
 .token-bar:empty { display: none; }
+
+.token-bar-note {
+  color: var(--ink-faint);
+}
 
 .chat-command-prompt {
   min-width: 20px;
@@ -837,12 +831,12 @@ pre.mermaid-source {
 }
 
 .chat-composer-tools {
-  flex: 0 1 auto;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
 }
 
-.chat-composer-footer .token-bar {
-  flex: 0 0 auto;
-  margin-right: auto;
+.chat-composer-actions {
+  flex: none;
 }
 
 .chat-composer-footer .model-dropdown {
@@ -890,13 +884,15 @@ pre.mermaid-source {
 }
 
 .chat-composer-icon-btn {
-  background: var(--surface);
+  border-color: transparent;
+  border-radius: var(--corner-m);
+  background: transparent;
   color: var(--muted);
 }
 
 .chat-composer-icon-btn:hover:not(:disabled),
 .chat-composer-icon-btn:focus-visible:not(:disabled) {
-  border-color: var(--border-strong);
+  background: var(--raised-2);
   color: var(--text);
   outline: none;
 }

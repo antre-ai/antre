@@ -687,7 +687,47 @@ test.describe("Chat input and slash commands", () => {
 		expect(layout.borderRadius).toBeGreaterThanOrEqual(18);
 		expect(layout.footerDirection).toBe("flex");
 		expect(layout.rowBackground).toBe(layout.pageBackground);
-		expect(layout.tokenParentClass).toContain("chat-composer-footer");
+		expect(layout.tokenParentClass).toContain("chat-composer-actions");
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("composer bar follows the mockup: attach and dictation first, meter and send last", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const order = await page.evaluate(() =>
+			Array.from(document.querySelectorAll(".chat-composer-footer [id]"))
+				.map((el) => el.id)
+				.filter((id) => ["attachBtn", "micBtn", "modelCombo", "tokenBar", "sendBtn"].includes(id)),
+		);
+		expect(order).toEqual(["attachBtn", "micBtn", "modelCombo", "tokenBar", "sendBtn"]);
+		await expect(page.getByRole("button", { name: "Voice input" })).toBeVisible();
+		await expect(page.locator("#modelComboLabel")).not.toHaveText(/^loading/i);
+		await expect(page.locator("#modelComboLabel")).not.toHaveText("Loading models\u2026");
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("dictation without a speech provider opens the voice settings", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const mic = page.getByRole("button", { name: "Voice input" });
+		await expect(mic).toHaveAttribute("data-setup", "needed");
+		await expect(mic).toHaveAttribute("title", "Set up voice input in Settings");
+		await mic.click();
+		await expect(page).toHaveURL(/\/settings\/voice$/);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("context ring turns to warning near a full window", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const bar = page.locator("#tokenBar");
+		await page.evaluate(() => {
+			var S = window.__antre_modules.state;
+			S.setSessionCurrentContextTokens(110000);
+			S.setSessionContextWindow(128000);
+			S.setSessionContextWindowKnown(true);
+			window.__antre_modules["chat-ui"].updateTokenBar();
+		});
+		await expect(bar).toHaveClass(/an-meter--warn/);
+		await expect(bar.locator(".an-meter__ring")).toBeVisible();
+		await expect(bar).toHaveText("110.0K");
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -1066,10 +1106,12 @@ test.describe("Chat input and slash commands", () => {
 					state.setSessionToolsEnabled(true);
 					chatUi.updateTokenBar();
 					var tokenBar = document.getElementById("tokenBar");
-					return tokenBar && tokenBar.offsetParent !== null ? tokenBar.textContent || "" : "";
+					if (!tokenBar || tokenBar.offsetParent === null) return "";
+					var fill = tokenBar.querySelector(".an-meter__ring")?.style.getPropertyValue("--p");
+					return `${tokenBar.textContent} ${fill}%`;
 				});
 			})
-			.toBe("62.0K (31%)");
+			.toBe("62.0K 31%");
 
 		expect(pageErrors).toEqual([]);
 	});
@@ -1217,7 +1259,7 @@ test.describe("Chat input and slash commands", () => {
 				return document.querySelector("#tokenBar")?.textContent || "";
 			});
 		}
-		await expect.poll(forceContextTokenBar, { timeout: 10_000 }).toContain("62.0K (31%)");
+		await expect.poll(forceContextTokenBar, { timeout: 10_000 }).toBe("62.0K");
 
 		const reset = await runClearSlashCommandWithRetry(page);
 		expect(reset).toBeTruthy();

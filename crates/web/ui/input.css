@@ -2480,18 +2480,6 @@
     opacity: 0.85;
   }
 
-  /* Token usage bar (bottom of chat, above input) */
-  .token-bar {
-    font-size: 0.7rem;
-    color: var(--muted);
-    text-align: center;
-    padding: 2px 12px;
-    border-top: 1px solid var(--border);
-    background: var(--surface);
-  }
-  .token-bar:empty {
-    display: none;
-  }
 
   /* Model footer (shown below assistant messages) */
   .msg-model-footer {

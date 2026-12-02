@@ -364,33 +364,43 @@ export function setComposerStopButton(active: boolean, sessionKey: string = S.ac
 	}
 }
 
+const METER_WARN_PCT = 80;
+const METER_FULL_PCT = 95;
+
+function meterNote(text: string): HTMLElement {
+	const note = document.createElement("span");
+	note.className = "token-bar-note";
+	note.textContent = text;
+	return note;
+}
+
 export function updateTokenBar(): void {
 	const bar = S.$("tokenBar");
 	if (!bar) return;
 	const total =
 		S.sessionCurrentContextTokens || S.sessionCurrentInputTokens || S.sessionTokens.input + S.sessionTokens.output;
-	let text = formatTokens(total);
-	if (!S.sessionContextWindowKnown) {
-		if (total > 0) text += " (?)";
-	} else if (S.sessionContextWindow > 0) {
-		const pct = Math.min(100, Math.max(0, Math.round((total / S.sessionContextWindow) * 100)));
-		text += ` (${pct}%)`;
+	const knownWindow = S.sessionContextWindowKnown && S.sessionContextWindow > 0;
+	const pct = knownWindow ? Math.min(100, Math.max(0, Math.round((total / S.sessionContextWindow) * 100))) : 0;
+	const parts: HTMLElement[] = [];
+	// Nothing used yet in a session with a known or default window: no meter.
+	if (total > 0 || S.sessionContextWindow <= 0) {
+		const ring = document.createElement("span");
+		ring.className = "an-meter__ring";
+		ring.style.setProperty("--p", String(pct));
+		const count = document.createElement("span");
+		count.className = "token-bar-count";
+		count.textContent = S.sessionContextWindowKnown ? formatTokens(total) : `${formatTokens(total)} (?)`;
+		parts.push(ring, count);
 	}
+	bar.classList.toggle("an-meter--warn", pct >= METER_WARN_PCT && pct < METER_FULL_PCT);
+	bar.classList.toggle("an-meter--full", pct >= METER_FULL_PCT);
 	bar.title =
 		total > 0
-			? S.sessionContextWindowKnown
-				? "Context tokens used by the latest assistant turn"
-				: `Context tokens used by the latest assistant turn; ${t("common:labels.contextUnknown")}`
+			? knownWindow
+				? t("chat:contextMeter.title", { used: formatTokens(total), window: formatTokens(S.sessionContextWindow) })
+				: t("chat:contextMeter.titleUnknown", { used: formatTokens(total) })
 			: "";
-	// Nothing used yet in a session with a known or default window: hide.
-	if (total === 0 && S.sessionContextWindow > 0) {
-		text = "";
-	}
-	if (!S.sessionToolsEnabled) {
-		text += `${text ? " \u00b7 " : ""}Tools: disabled`;
-	}
-	if (S.commandModeEnabled) {
-		text += `${text ? " \u00b7 " : ""}/sh mode`;
-	}
-	bar.textContent = text;
+	if (!S.sessionToolsEnabled) parts.push(meterNote(t("chat:contextMeter.toolsDisabled")));
+	if (S.commandModeEnabled) parts.push(meterNote(t("chat:contextMeter.shellMode")));
+	bar.replaceChildren(...parts);
 }
