@@ -526,6 +526,12 @@ impl SqliteSessionMetadata {
         .execute(pool)
         .await?;
 
+        sqlx::raw_sql(include_str!(
+            "../migrations/20261201183000_session_organization.sql"
+        ))
+        .execute(pool)
+        .await?;
+
         Ok(())
     }
 
@@ -1009,6 +1015,9 @@ impl SqliteSessionMetadata {
         if let Err(error) = self.versions().clear(key).await {
             tracing::warn!(session = %key, %error, "failed to forget message versions");
         }
+        if let Err(error) = self.groups().forget(key).await {
+            tracing::warn!(session = %key, %error, "failed to forget the session's group and pin");
+        }
         if entry.is_some() {
             self.emit(crate::session_events::SessionEvent::Deleted {
                 session_key: key.to_string(),
@@ -1021,6 +1030,12 @@ impl SqliteSessionMetadata {
     #[must_use]
     pub fn versions(&self) -> crate::versions::SessionVersionStore {
         crate::versions::SessionVersionStore::new(self.pool.clone())
+    }
+
+    /// The user's groups and pins, kept in the same database.
+    #[must_use]
+    pub fn groups(&self) -> crate::groups::SessionGroupStore {
+        crate::groups::SessionGroupStore::new(self.pool.clone())
     }
 
     pub async fn list(&self) -> Vec<SessionEntry> {

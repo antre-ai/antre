@@ -8,6 +8,7 @@ pub mod compaction;
 pub mod delegation;
 pub mod error;
 pub mod goals;
+pub mod groups;
 pub mod key;
 pub mod metadata;
 pub mod queued_turns;

@@ -546,6 +546,7 @@ pub(crate) mod mcp_features;
 mod modes;
 #[cfg(feature = "mods")]
 mod mods;
+mod session_organization;
 mod sessions;
 mod side_panes;
 mod status_line;
@@ -564,6 +565,7 @@ pub(super) fn register(reg: &mut MethodRegistry) {
     #[cfg(feature = "mods")]
     mods::register(reg);
     sessions::register(reg);
+    session_organization::register(reg);
     side_panes::register(reg);
     status_line::register(reg);
     git::register(reg);
