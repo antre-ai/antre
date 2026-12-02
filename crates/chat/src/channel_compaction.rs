@@ -36,11 +36,16 @@ fn format_channel_compaction_notice(
             output = outcome.output_tokens,
         )
     };
-    let body = format!(
+    let mut body = format!(
         "🧹 Conversation compacted\n\
          Mode: {mode_label}\n\
          {token_line}",
     );
+    if let Some(reason) = &outcome.fallback_reason {
+        body.push_str(&format!(
+            "\nThe summary model failed ({reason}); kept a local summary instead."
+        ));
+    }
     if include_settings_hint {
         format!("{body}\n{hint}", hint = compaction_run::SETTINGS_HINT)
     } else {

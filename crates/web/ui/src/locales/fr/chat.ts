@@ -131,6 +131,7 @@ export default {
 		windowUsed: "{{used}} sur {{window}} tokens utilisés ({{percent}} %)",
 		compacting: "Compactage de la conversation (limite de contexte atteinte)…",
 		compactFailed: "Échec du compactage automatique : {{error}}",
+		compactFallback: "Échec du modèle de résumé",
 		compactAt: "Compactage auto à",
 		compactAtCeiling: "{{threshold}} (chat.compaction.max_context_tokens)",
 		compactAtWindow: "{{threshold}} ({{percent}} % de la fenêtre utilisable)",

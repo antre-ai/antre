@@ -168,6 +168,8 @@ impl ChatRuntime for TestRuntime {
 
 struct TestProvider {
     context_window: u32,
+    /// Every stream fails like a provider out of credit.
+    failing: bool,
 }
 
 #[async_trait]
@@ -196,6 +198,11 @@ impl LlmProvider for TestProvider {
         &self,
         _messages: Vec<ChatMessage>,
     ) -> Pin<Box<dyn Stream<Item = StreamEvent> + Send + '_>> {
+        if self.failing {
+            return Box::pin(tokio_stream::iter(vec![StreamEvent::Error(
+                "HTTP 429 Too Many Requests: insufficient balance".into(),
+            )]));
+        }
         let usage = Usage {
             input_tokens: 10,
             output_tokens: 1,
@@ -218,6 +225,10 @@ struct Fixture {
 impl Fixture {
     /// `compaction_toml` is written under `[chat.compaction]` in antre.toml.
     async fn new(context_window: u32, compaction_toml: &str) -> Self {
+        Self::with_provider(context_window, compaction_toml, false).await
+    }
+
+    async fn with_provider(context_window: u32, compaction_toml: &str, failing: bool) -> Self {
         let mut directory = TEST_DIRECTORY.lock().await;
         let temporary = tempfile::tempdir().unwrap();
         let config_dir = temporary.path().join("config");
@@ -255,7 +266,10 @@ impl Fixture {
                 recommended: false,
                 capabilities: ModelCapabilities::infer("compaction"),
             },
-            Arc::new(TestProvider { context_window }),
+            Arc::new(TestProvider {
+                context_window,
+                failing,
+            }),
         );
         let runtime = Arc::new(TestRuntime::default());
         let service = Arc::new(
@@ -425,4 +439,25 @@ async fn chat_context_reports_the_trigger() {
     assert_eq!(usage["compactThreshold"], 300_000);
     assert_eq!(usage["compactCeiling"], 300_000);
     assert_eq!(usage["estimatedNextInputTokens"], 23_050);
+}
+
+#[tokio::test]
+async fn a_failing_summary_model_still_compacts_and_says_why() {
+    let fixture = Fixture::with_provider(128_000, "mode = \"llm_replace\"", true).await;
+    fixture.seed_history(3_000, 20_000).await;
+    fixture
+        .service
+        .compact(json!({"_session_key": SESSION}))
+        .await
+        .unwrap();
+
+    assert!(fixture.stored_messages().await < 24);
+    let events = fixture.runtime.events.read().await;
+    let done = events
+        .iter()
+        .find(|event| event["state"] == "compact" && event["phase"] == "done")
+        .expect("compaction finished");
+    assert_eq!(done["mode"], "deterministic");
+    let reason = done["fallbackReason"].as_str().unwrap();
+    assert!(reason.contains("insufficient balance"), "{reason}");
 }

@@ -181,6 +181,7 @@ interface CompactCardData {
 	compactionInputTokens?: number;
 	compactionOutputTokens?: number;
 	settingsHint?: string;
+	fallbackReason?: string;
 }
 
 const COMPACTION_MODE_LABELS: Record<string, string> = {
@@ -209,6 +210,9 @@ export function renderCompactCard(data: CompactCardData): void {
 	if (data.mode) {
 		const stratSec = ctxSection(t("chat:page.strategy"));
 		stratSec.appendChild(ctxRow(t("chat:ctx.row.mode"), compactionModeLabel(data.mode)));
+		if (data.fallbackReason) {
+			stratSec.appendChild(ctxRow(t("chat:context.compactFallback"), data.fallbackReason));
+		}
 		const totalTokens = Number(data.compactionTotalTokens || 0);
 		if (totalTokens > 0) {
 			const inp = Number(data.compactionInputTokens || 0);

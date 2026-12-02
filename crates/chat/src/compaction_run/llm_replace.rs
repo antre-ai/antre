@@ -96,6 +96,7 @@ pub(super) async fn run(
         effective_mode: CompactionMode::LlmReplace,
         input_tokens: usage.input_tokens,
         output_tokens: usage.output_tokens,
+        fallback_reason: None,
     })
 }
 
@@ -158,19 +159,18 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn llm_replace_mode_without_provider_returns_provider_required() {
+    async fn llm_replace_mode_without_provider_falls_back_to_deterministic() {
         let history = sample_history();
         let config = CompactionConfig {
             mode: CompactionMode::LlmReplace,
             ..Default::default()
         };
-        let err = super::super::run_compaction(&history, &config, None, 50_000)
+        let outcome = super::super::run_compaction(&history, &config, None, 50_000)
             .await
-            .unwrap_err();
-        match err {
-            CompactionRunError::ProviderRequired { mode } => assert_eq!(mode, "llm_replace"),
-            other => panic!("expected ProviderRequired, got {other:?}"),
-        }
+            .unwrap();
+        assert_eq!(outcome.effective_mode, CompactionMode::Deterministic);
+        let reason = outcome.fallback_reason.unwrap();
+        assert!(reason.contains("requires an LLM provider"), "{reason}");
     }
 
     #[tokio::test]

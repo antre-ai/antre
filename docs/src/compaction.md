@@ -254,6 +254,18 @@ silent memory turn so room content never reaches owner memory. `/context`
 shows the trigger as "Auto-compact at", and the chat shows "Compacting
 conversation…" while it runs.
 
+### When the summary model fails
+
+`structured` and `llm_replace` call a model. That call, and the silent
+memory turn before it, go through the provider failover chain
+(`[failover]`), so a rate-limited or out-of-credit provider hands over to
+the next one. When every provider fails, or none is available, compaction
+still happens: `structured` keeps head and tail with a local summary
+(`recency_preserving`), `llm_replace` falls back to `deterministic`. The
+compact card in the web UI and the channel notice say which model call
+failed and why, so a dead summary provider never leaves a session growing
+unnoticed. The next turn checks the trigger again.
+
 ### Model sizes and model switches
 
 The context window comes from the [model catalog](model-catalog.md) entry of

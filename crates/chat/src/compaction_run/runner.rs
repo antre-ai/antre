@@ -78,9 +78,18 @@ pub(crate) struct CompactionOutcome {
     /// Output tokens produced by the summary LLM call, if any. Zero for
     /// the no-LLM strategies and for LLM strategies that fell back.
     pub output_tokens: u32,
+    /// Why the requested LLM strategy fell back to a local one, shown to the
+    /// user so a failing summary model is not silent.
+    pub fallback_reason: Option<String>,
 }
 
 impl CompactionOutcome {
+    #[must_use]
+    pub(crate) fn with_fallback_reason(mut self, reason: impl Into<String>) -> Self {
+        self.fallback_reason = Some(reason.into());
+        self
+    }
+
     /// Total tokens consumed by the compaction call (sum of input + output).
     #[must_use]
     pub(crate) fn total_tokens(&self) -> u32 {
@@ -103,6 +112,9 @@ impl CompactionOutcome {
             "compactionOutputTokens": self.output_tokens,
             "compactionTotalTokens": self.total_tokens(),
         });
+        if let (Some(reason), Some(obj)) = (&self.fallback_reason, fragment.as_object_mut()) {
+            obj.insert("fallbackReason".to_string(), Value::String(reason.clone()));
+        }
         if include_settings_hint && let Some(obj) = fragment.as_object_mut() {
             obj.insert(
                 "settingsHint".to_string(),
@@ -180,6 +192,35 @@ fn capped_window(config: &CompactionConfig, context_window: u32) -> u32 {
     u32::try_from(config.capped_window(u64::from(context_window))).unwrap_or(u32::MAX)
 }
 
+/// Run the strategy `config` selects, falling back to `deterministic` when an
+/// LLM strategy fails (no provider, quota, provider error, empty summary), so
+/// a session over its trigger always shrinks. `fallback_reason` says why.
+pub(crate) async fn run_compaction(
+    history: &[Value],
+    config: &CompactionConfig,
+    provider: Option<&dyn LlmProvider>,
+    max_tool_result_bytes: usize,
+) -> Result<CompactionOutcome, CompactionRunError> {
+    let result = run_strategy(history, config, provider, max_tool_result_bytes).await;
+    #[cfg(feature = "llm-compaction")]
+    if let Err(error) = &result
+        && matches!(
+            config.mode,
+            CompactionMode::Structured | CompactionMode::LlmReplace
+        )
+        && !matches!(error, CompactionRunError::EmptyHistory)
+    {
+        tracing::warn!(
+            %error,
+            mode = compaction_mode_key(config.mode),
+            "chat.compact: LLM compaction failed, compacting deterministically"
+        );
+        return deterministic::run(history)
+            .map(|outcome| outcome.with_fallback_reason(error.to_string()));
+    }
+    result
+}
+
 /// Run the compaction strategy selected by `config` against `history`.
 ///
 /// Returns a [`CompactionOutcome`] containing the replacement history
@@ -194,7 +235,7 @@ fn capped_window(config: &CompactionConfig, context_window: u32) -> u32 {
 /// [`CompactionRunError::ProviderRequired`] when called without one (or
 /// [`CompactionRunError::FeatureDisabled`] when the `llm-compaction`
 /// cargo feature is off).
-pub(crate) async fn run_compaction(
+async fn run_strategy(
     history: &[Value],
     config: &CompactionConfig,
     provider: Option<&dyn LlmProvider>,
@@ -333,6 +374,7 @@ mod tests {
             effective_mode: CompactionMode::Structured,
             input_tokens: 1_234,
             output_tokens: 567,
+            fallback_reason: None,
         };
         let meta = outcome.broadcast_metadata(true);
         assert_eq!(meta["mode"], "structured");
@@ -354,6 +396,7 @@ mod tests {
             effective_mode: CompactionMode::Deterministic,
             input_tokens: 0,
             output_tokens: 0,
+            fallback_reason: None,
         };
         let meta = outcome.broadcast_metadata(false);
         assert_eq!(meta["mode"], "deterministic");
@@ -457,5 +500,71 @@ mod tests {
             extract_summary_body(&compacted),
             "Fresh summary body from this compaction"
         );
+    }
+
+    #[cfg(feature = "llm-compaction")]
+    fn long_history() -> Vec<Value> {
+        (0..30)
+            .flat_map(|turn| {
+                [
+                    json!({"role": "user", "content": format!("question {turn} {}", "x".repeat(200))}),
+                    json!({"role": "assistant", "content": format!("answer {turn} {}", "y".repeat(200))}),
+                ]
+            })
+            .collect()
+    }
+
+    #[cfg(feature = "llm-compaction")]
+    #[tokio::test]
+    async fn failing_llm_replace_compacts_deterministically_and_says_why() {
+        let config = CompactionConfig {
+            mode: CompactionMode::LlmReplace,
+            ..Default::default()
+        };
+        let provider = super::super::test_support::StubProvider::new_error(
+            "429 Too Many Requests: insufficient balance",
+        );
+        let outcome = run_compaction(&long_history(), &config, Some(&provider), 50_000)
+            .await
+            .unwrap();
+        assert_eq!(outcome.effective_mode, CompactionMode::Deterministic);
+        assert!(outcome.history.len() < 60);
+        let reason = outcome.fallback_reason.as_deref().unwrap();
+        assert!(reason.contains("insufficient balance"), "{reason}");
+        assert_eq!(
+            outcome.broadcast_metadata(false)["fallbackReason"],
+            json!(reason)
+        );
+    }
+
+    #[cfg(feature = "llm-compaction")]
+    #[tokio::test]
+    async fn llm_modes_without_a_provider_still_compact() {
+        for mode in [CompactionMode::LlmReplace, CompactionMode::Structured] {
+            let config = CompactionConfig {
+                mode,
+                ..Default::default()
+            };
+            let outcome = run_compaction(&long_history(), &config, None, 50_000)
+                .await
+                .unwrap();
+            assert_eq!(outcome.effective_mode, CompactionMode::Deterministic);
+            assert!(outcome.fallback_reason.is_some());
+        }
+    }
+
+    #[cfg(feature = "llm-compaction")]
+    #[tokio::test]
+    async fn failing_structured_summary_keeps_the_tail_and_says_why() {
+        let config = CompactionConfig {
+            mode: CompactionMode::Structured,
+            ..Default::default()
+        };
+        let provider = super::super::test_support::StubProvider::new_error("provider down");
+        let outcome = run_compaction(&long_history(), &config, Some(&provider), 50_000)
+            .await
+            .unwrap();
+        assert_eq!(outcome.effective_mode, CompactionMode::RecencyPreserving);
+        assert!(outcome.fallback_reason.unwrap().contains("provider down"));
     }
 }

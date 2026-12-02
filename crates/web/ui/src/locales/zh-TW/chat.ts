@@ -95,6 +95,7 @@ export default {
 		windowUsed: "已使用 {{used}} / {{window}} 個 token（{{percent}}%）",
 		compacting: "正在壓縮對話（已達到上下文上限）…",
 		compactFailed: "自動壓縮失敗：{{error}}",
+		compactFallback: "摘要模型失敗",
 		compactAt: "自動壓縮門檻",
 		compactAtCeiling: "{{threshold}}（chat.compaction.max_context_tokens）",
 		compactAtWindow: "{{threshold}}（可用視窗的 {{percent}}%）",

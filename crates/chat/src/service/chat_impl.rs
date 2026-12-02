@@ -437,9 +437,10 @@ impl ChatService for LiveChatService {
         // The manager implements MemoryWriter directly (with path validation, size limits,
         // and automatic re-indexing), so no manual sync_path is needed after the turn.
         // Skipped for public contexts: shared-room content never goes to owner memory.
+        let provider_arc = self.compaction_provider(&session_key, &history, None).await;
         if tool_policy::allows_private_context(&params)
             && let Some(mm) = self.state.memory_manager()
-            && let Ok(provider) = self.resolve_provider(&session_key, &history).await
+            && let Some(provider) = provider_arc.clone()
         {
             let config = antre_config::discover_and_load();
             let write_mode = config.memory.agent_write_mode;
@@ -489,7 +490,6 @@ impl ChatService for LiveChatService {
         // ignores it, so resolution failures are only fatal for the other
         // modes — and `run_compaction` returns a clear ProviderRequired
         // error in that case.
-        let provider_arc = self.resolve_provider(&session_key, &history).await.ok();
 
         let outcome = compaction_run::run_compaction(
             &history,

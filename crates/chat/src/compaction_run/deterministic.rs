@@ -33,6 +33,7 @@ pub(super) fn run(history: &[Value]) -> Result<CompactionOutcome, CompactionRunE
         effective_mode: CompactionMode::Deterministic,
         input_tokens: 0,
         output_tokens: 0,
+        fallback_reason: None,
     })
 }
 

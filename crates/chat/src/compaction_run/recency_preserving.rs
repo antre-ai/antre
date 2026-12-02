@@ -72,6 +72,7 @@ pub(super) fn run(
         effective_mode: CompactionMode::RecencyPreserving,
         input_tokens: 0,
         output_tokens: 0,
+        fallback_reason: None,
     })
 }
 

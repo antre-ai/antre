@@ -237,6 +237,7 @@ pub(super) async fn run(
             effective_mode: CompactionMode::Structured,
             input_tokens: 0,
             output_tokens: 0,
+            fallback_reason: None,
         });
     }
 
@@ -310,14 +311,16 @@ pub(super) async fn run(
             error = %err,
             "chat.compact: structured summary stream failed, falling back to recency_preserving"
         );
-        return recency_preserving::run(history, config, context_window);
+        return recency_preserving::run(history, config, context_window)
+            .map(|outcome| outcome.with_fallback_reason(err.to_string()));
     }
     let summary = summary.trim();
     if summary.is_empty() {
         tracing::warn!(
             "chat.compact: structured summary was empty, falling back to recency_preserving"
         );
-        return recency_preserving::run(history, config, context_window);
+        return recency_preserving::run(history, config, context_window)
+            .map(|outcome| outcome.with_fallback_reason("the summary model returned no text"));
     }
 
     // Assemble head + structured-summary + tail.
@@ -346,6 +349,7 @@ pub(super) async fn run(
         effective_mode: CompactionMode::Structured,
         input_tokens: usage.input_tokens,
         output_tokens: usage.output_tokens,
+        fallback_reason: None,
     })
 }
 
@@ -422,19 +426,18 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn structured_mode_without_provider_returns_provider_required() {
+    async fn structured_mode_without_provider_falls_back_to_deterministic() {
         let history = sample_history();
         let config = CompactionConfig {
             mode: CompactionMode::Structured,
             ..Default::default()
         };
-        let err = super::super::run_compaction(&history, &config, None, 50_000)
+        let outcome = super::super::run_compaction(&history, &config, None, 50_000)
             .await
-            .unwrap_err();
-        match err {
-            CompactionRunError::ProviderRequired { mode } => assert_eq!(mode, "structured"),
-            other => panic!("expected ProviderRequired, got {other:?}"),
-        }
+            .unwrap();
+        assert_eq!(outcome.effective_mode, CompactionMode::Deterministic);
+        let reason = outcome.fallback_reason.unwrap();
+        assert!(reason.contains("requires an LLM provider"), "{reason}");
     }
 
     #[tokio::test]

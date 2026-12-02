@@ -131,6 +131,7 @@ export default {
 		windowUsed: "{{used}} of {{window}} tokens used ({{percent}}%)",
 		compacting: "Compacting conversation (context limit reached)…",
 		compactFailed: "Auto-compact failed: {{error}}",
+		compactFallback: "Summary model failed",
 		compactAt: "Auto-compact at",
 		compactAtCeiling: "{{threshold}} (chat.compaction.max_context_tokens)",
 		compactAtWindow: "{{threshold}} ({{percent}}% of the usable window)",
