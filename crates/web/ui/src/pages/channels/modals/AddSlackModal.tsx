@@ -4,6 +4,8 @@ import { useSignal } from "@preact/signals";
 import type { VNode } from "preact";
 
 import { addChannel, parseChannelConfigPatch } from "../../../channel-utils";
+import { RichText } from "../../../components/RichText";
+import { t } from "../../../i18n";
 import { models as modelsSig } from "../../../stores/model-store";
 import { targetValue } from "../../../typed-events";
 import { ChannelType } from "../../../types";
@@ -110,79 +112,106 @@ export function AddSlackModal(): VNode {
 			onClose={() => {
 				showAddSlack.value = false;
 			}}
-			title="Connect Slack"
+			title={t("channels:slack.connect")}
 		>
 			<div className="channel-form">
 				<div className="channel-card" data-testid="slack-setup-guide">
 					<div>
-						<span className="text-xs font-medium text-[var(--text-strong)]">How to set up a Slack bot</span>
+						<span className="text-xs font-medium text-[var(--text-strong)]">{t("channels:slack.guideTitle")}</span>
 						<div className="text-xs text-[var(--muted)] channel-help">
-							1. Go to{" "}
-							<a
-								href="https://api.slack.com/apps"
-								target="_blank"
-								className="text-[var(--accent)] underline"
-								rel="noopener"
-							>
-								api.slack.com/apps
-							</a>{" "}
-							and create a new app
+							<RichText
+								text={t("channels:slack.guide1")}
+								tags={{
+									link: (children, key) => (
+										<a
+											key={key}
+											href="https://api.slack.com/apps"
+											target="_blank"
+											className="text-[var(--accent)] underline"
+											rel="noopener"
+										>
+											{children}
+										</a>
+									),
+								}}
+							/>
 						</div>
 						<div className="text-xs text-[var(--muted)]">
-							2. Under OAuth &amp; Permissions, add bot scopes:{" "}
-							<code className="text-[var(--accent)]">app_mentions:read</code>,{" "}
-							<code className="text-[var(--accent)]">chat:write</code>,{" "}
-							<code className="text-[var(--accent)]">files:write</code>,{" "}
-							<code className="text-[var(--accent)]">im:history</code>, and{" "}
-							<code className="text-[var(--accent)]">reactions:write</code>
+							<RichText
+								text={t("channels:slack.guide2")}
+								tags={{
+									code: (children, key) => (
+										<code key={key} className="text-[var(--accent)]">
+											{children}
+										</code>
+									),
+								}}
+							/>
 						</div>
 						<div className="text-xs text-[var(--muted)]">
-							3. Subscribe to bot events: <code className="text-[var(--accent)]">app_mention</code> and{" "}
-							<code className="text-[var(--accent)]">message.im</code>. For reaction triggers, also add the{" "}
-							<code className="text-[var(--accent)]">reactions:read</code> scope and{" "}
-							<code className="text-[var(--accent)]">reaction_added</code> event
+							<RichText
+								text={t("channels:slack.guide3")}
+								tags={{
+									code: (children, key) => (
+										<code key={key} className="text-[var(--accent)]">
+											{children}
+										</code>
+									),
+								}}
+							/>
 						</div>
 						<div className="text-xs text-[var(--muted)]">
-							4. For <code className="text-[var(--accent)]">mention_mode = always</code> in public channels, add both{" "}
-							<code className="text-[var(--accent)]">channels:history</code> and{" "}
-							<code className="text-[var(--accent)]">message.channels</code>. For private channels, add{" "}
-							<code className="text-[var(--accent)]">groups:history</code> and{" "}
-							<code className="text-[var(--accent)]">message.groups</code>. For MPIMs, add{" "}
-							<code className="text-[var(--accent)]">mpim:history</code> and{" "}
-							<code className="text-[var(--accent)]">message.mpim</code>. Each scope permits access; its paired event
-							delivers messages
+							<RichText
+								text={t("channels:slack.guide4")}
+								tags={{
+									code: (children, key) => (
+										<code key={key} className="text-[var(--accent)]">
+											{children}
+										</code>
+									),
+								}}
+							/>
+						</div>
+						<div className="text-xs text-[var(--muted)]">{t("channels:slack.guide5")}</div>
+						<div className="text-xs text-[var(--muted)]">
+							<RichText
+								text={t("channels:slack.guide6")}
+								tags={{
+									code: (children, key) => (
+										<code key={key} className="text-[var(--accent)]">
+											{children}
+										</code>
+									),
+								}}
+							/>
 						</div>
 						<div className="text-xs text-[var(--muted)]">
-							5. Install the app to your workspace and copy the Bot User OAuth Token
-						</div>
-						<div className="text-xs text-[var(--muted)]">
-							6. For Socket Mode: enable Socket Mode and generate an App-Level Token with{" "}
-							<code className="text-[var(--accent)]">connections:write</code> scope
-						</div>
-						<div className="text-xs text-[var(--muted)]">
-							7. For Events API, set these Request URLs (replace{" "}
-							<code className="text-[var(--accent)]">&lt;id&gt;</code> with the Account ID below): Event Subscriptions{" "}
-							<code className="text-[var(--accent)]">https://your-host/api/channels/slack/&lt;id&gt;/events</code>,
-							Interactivity{" "}
-							<code className="text-[var(--accent)]">https://your-host/api/channels/slack/&lt;id&gt;/interactions</code>
-							, Slash Commands{" "}
-							<code className="text-[var(--accent)]">https://your-host/api/channels/slack/&lt;id&gt;/commands</code>
+							<RichText
+								text={t("channels:slack.guide7")}
+								tags={{
+									code: (children, key) => (
+										<code key={key} className="text-[var(--accent)]">
+											{children}
+										</code>
+									),
+								}}
+							/>
 						</div>
 					</div>
 				</div>
 				<ConnectionModeHint type={ChannelType.Slack} />
-				<label className="text-xs text-[var(--muted)]">Account ID</label>
+				<label className="text-xs text-[var(--muted)]">{t("channels:form.accountId")}</label>
 				<input
 					data-field="accountId"
 					type="text"
-					placeholder="e.g. my-slack-bot"
+					placeholder={t("channels:slack.accountIdPlaceholder")}
 					value={accountDraft.value}
 					onInput={(e) => {
 						accountDraft.value = targetValue(e);
 					}}
 					className="channel-input"
 				/>
-				<label className="text-xs text-[var(--muted)]">Bot Token (xoxb-...)</label>
+				<label className="text-xs text-[var(--muted)]">{t("channels:slack.botToken")}</label>
 				<input
 					data-field="botToken"
 					type="password"
@@ -197,7 +226,7 @@ export function AddSlackModal(): VNode {
 					autoCorrect="off"
 					spellcheck={false}
 				/>
-				<label className="text-xs text-[var(--muted)]">Connection Mode</label>
+				<label className="text-xs text-[var(--muted)]">{t("channels:slack.connectionMode")}</label>
 				<select
 					data-field="connectionMode"
 					className="channel-select"
@@ -206,12 +235,12 @@ export function AddSlackModal(): VNode {
 						connectionMode.value = targetValue(e);
 					}}
 				>
-					<option value="socket_mode">Socket Mode (recommended)</option>
-					<option value="events_api">Events API (HTTP webhook)</option>
+					<option value="socket_mode">{t("channels:slack.socketMode")}</option>
+					<option value="events_api">{t("channels:slack.eventsApi")}</option>
 				</select>
 				{connectionMode.value === "socket_mode" && (
 					<>
-						<label className="text-xs text-[var(--muted)]">App Token (xapp-...)</label>
+						<label className="text-xs text-[var(--muted)]">{t("channels:slack.appToken")}</label>
 						<input
 							data-field="appToken"
 							type="password"
@@ -230,11 +259,11 @@ export function AddSlackModal(): VNode {
 				)}
 				{connectionMode.value === "events_api" && (
 					<>
-						<label className="text-xs text-[var(--muted)]">Signing Secret</label>
+						<label className="text-xs text-[var(--muted)]">{t("channels:slack.signingSecret")}</label>
 						<input
 							data-field="signingSecret"
 							type="password"
-							placeholder="Signing secret from Basic Information"
+							placeholder={t("channels:slack.signingSecretPlaceholder")}
 							className="channel-input"
 							value={signingSecretDraft.value}
 							onInput={(e) => {
@@ -247,7 +276,7 @@ export function AddSlackModal(): VNode {
 						/>
 					</>
 				)}
-				<label className="text-xs text-[var(--muted)]">Slack API Base URL</label>
+				<label className="text-xs text-[var(--muted)]">{t("channels:slack.apiBaseUrl")}</label>
 				<input
 					data-field="apiBaseUrl"
 					type="url"
@@ -262,11 +291,9 @@ export function AddSlackModal(): VNode {
 					autoCorrect="off"
 					spellcheck={false}
 				/>
-				<div className="text-xs text-[var(--muted)] -mt-2">
-					Leave blank for Slack. Set this only for Slack-compatible proxies or test gateways.
-				</div>
+				<div className="text-xs text-[var(--muted)] -mt-2">{t("channels:slack.apiBaseUrlHint")}</div>
 				<label className="text-xs text-[var(--muted)]" htmlFor="slack-stream-mode">
-					Response streaming
+					{t("channels:slack.streaming")}
 				</label>
 				<select
 					id="slack-stream-mode"
@@ -275,23 +302,21 @@ export function AddSlackModal(): VNode {
 					onChange={(e) => {
 						streamMode.value = targetValue(e);
 					}}
-					aria-label="Response streaming"
+					aria-label={t("channels:slack.streaming")}
 				>
-					<option value="edit_in_place">Edit-in-place text (default)</option>
-					<option value="native">Slack live text and tool cards</option>
-					<option value="off">Off (send once complete)</option>
+					<option value="edit_in_place">{t("channels:slack.streamEdit")}</option>
+					<option value="native">{t("channels:slack.streamNative")}</option>
+					<option value="off">{t("channels:slack.streamOff")}</option>
 				</select>
-				<div className="text-xs text-[var(--muted)] -mt-2">
-					Native streaming requires threaded replies and a Slack-compatible streaming API.
-				</div>
-				<label className="text-xs text-[var(--muted)]">Group/Channel Policy</label>
+				<div className="text-xs text-[var(--muted)] -mt-2">{t("channels:slack.nativeStreamingHint")}</div>
+				<label className="text-xs text-[var(--muted)]">{t("channels:slack.groupPolicy")}</label>
 				<select data-field="groupPolicy" className="channel-select">
-					<option value="open">Open (respond in any channel)</option>
-					<option value="allowlist">Channel allowlist only</option>
-					<option value="disabled">Disabled (no channel messages)</option>
+					<option value="open">{t("channels:slack.groupOpen")}</option>
+					<option value="allowlist">{t("channels:slack.groupAllowlist")}</option>
+					<option value="disabled">{t("channels:slack.groupDisabled")}</option>
 				</select>
 				<SharedChannelFields addModel={addModel} allowlistItems={allowlistItems} />
-				<label className="text-xs text-[var(--muted)]">Channel Allowlist (Slack channel IDs)</label>
+				<label className="text-xs text-[var(--muted)]">{t("channels:slack.channelAllowlist")}</label>
 				<AllowlistInput
 					value={channelAllowlistItems.value}
 					onChange={(items) => {
@@ -306,7 +331,7 @@ export function AddSlackModal(): VNode {
 				/>
 				{error.value && <div className="text-xs text-[var(--error)] py-1">{error.value}</div>}
 				<button className="provider-btn" onClick={onSubmit} disabled={saving.value}>
-					{saving.value ? "Connecting\u2026" : "Connect Slack"}
+					{saving.value ? t("common:status.connecting") : t("channels:slack.connect")}
 				</button>
 			</div>
 		</Modal>

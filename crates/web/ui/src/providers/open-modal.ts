@@ -87,7 +87,7 @@ export function openProviderModalImpl(): void {
 			m.body.appendChild(item);
 		});
 
-		// Separator + t("providers:modal.openaiCompatible") entry
+		// Separator + "OpenAI Compatible" entry
 		const separator = document.createElement("div");
 		separator.className = "border-t border-[var(--border)] my-2";
 		m.body.appendChild(separator);

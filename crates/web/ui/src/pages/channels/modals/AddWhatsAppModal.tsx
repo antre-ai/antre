@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 
 import { addChannel, parseChannelConfigPatch } from "../../../channel-utils";
 import { sendRpc } from "../../../helpers";
+import { t } from "../../../i18n";
 import { models as modelsSig } from "../../../stores/model-store";
 import { targetValue } from "../../../typed-events";
 import { ChannelType } from "../../../types";
@@ -52,7 +53,9 @@ function QrCodeDisplay({ data, svg }: QrCodeDisplayProps): VNode {
 
 	if (!data)
 		return (
-			<div className="flex items-center justify-center p-8 text-[var(--muted)] text-sm">Waiting for QR code...</div>
+			<div className="flex items-center justify-center p-8 text-[var(--muted)] text-sm">
+				{t("channels:whatsapp.waitingQr")}
+			</div>
 		);
 
 	return (
@@ -64,7 +67,7 @@ function QrCodeDisplay({ data, svg }: QrCodeDisplayProps): VNode {
 				{svgUrl ? (
 					<img
 						src={svgUrl}
-						alt="WhatsApp pairing QR code"
+						alt={t("channels:whatsapp.qrAlt")}
 						style={{ width: "100%", height: "100%", display: "block" }}
 					/>
 				) : (
@@ -83,11 +86,7 @@ function QrCodeDisplay({ data, svg }: QrCodeDisplayProps): VNode {
 					</div>
 				)}
 			</div>
-			<div className="text-xs text-[var(--muted)] text-center">
-				Scan this QR code in your terminal output,
-				<br />
-				or open WhatsApp &gt; Settings &gt; Linked Devices &gt; Link a Device.
-			</div>
+			<div className="text-xs text-[var(--muted)] text-center">{t("channels:whatsapp.scanHint")}</div>
 		</div>
 	);
 }
@@ -146,7 +145,7 @@ export function AddWhatsAppModal(): VNode {
 						if (ch.status === "connected" || (waQrData.value && !ch.extra?.qr_data)) {
 							clearInterval(qrPollRef.current!);
 							qrPollRef.current = null;
-							showToast("WhatsApp connected!");
+							showToast(t("channels:page.whatsappConnected"));
 							showAddWhatsApp.value = false;
 							waPairingAccountId.value = null;
 							waQrData.value = null;
@@ -191,7 +190,7 @@ export function AddWhatsAppModal(): VNode {
 			: "(server default)";
 
 	return (
-		<Modal show={showAddWhatsApp.value} onClose={onClose} title="Connect WhatsApp">
+		<Modal show={showAddWhatsApp.value} onClose={onClose} title={t("channels:page.connectWhatsApp")}>
 			<div className="channel-form">
 				{pairingStarted.value ? (
 					<div className="flex flex-col items-center gap-4">
@@ -201,28 +200,26 @@ export function AddWhatsAppModal(): VNode {
 							<QrCodeDisplay data={waQrData.value} svg={waQrSvg.value} />
 						)}
 						<div className="text-xs text-[var(--muted)]">
-							QR code refreshes automatically. Keep this window open.
+							{t("channels:whatsapp.qrRefresh")}
 							<br />
-							Only new messages will be processed &mdash; past conversations are not synced.
+							{t("channels:whatsapp.onlyNew")}
 						</div>
 					</div>
 				) : (
 					<>
 						<div className="channel-card">
 							<div>
-								<span className="text-xs font-medium text-[var(--text-strong)]">Link your WhatsApp</span>
-								<div className="text-xs text-[var(--muted)] channel-help">
-									1. Choose an account ID below (any name you like)
-								</div>
-								<div className="text-xs text-[var(--muted)]">2. Click "Start Pairing" to generate a QR code</div>
-								<div className="text-xs text-[var(--muted)]">
-									3. Open WhatsApp on your phone &gt; Settings &gt; Linked Devices &gt; Link a Device
-								</div>
-								<div className="text-xs text-[var(--muted)]">4. Scan the QR code to connect</div>
+								<span className="text-xs font-medium text-[var(--text-strong)]">
+									{t("channels:whatsapp.linkTitle")}
+								</span>
+								<div className="text-xs text-[var(--muted)] channel-help">{t("channels:whatsapp.modalStep1")}</div>
+								<div className="text-xs text-[var(--muted)]">{t("channels:whatsapp.step1")}</div>
+								<div className="text-xs text-[var(--muted)]">{t("channels:whatsapp.modalStep3")}</div>
+								<div className="text-xs text-[var(--muted)]">{t("channels:whatsapp.modalStep4")}</div>
 							</div>
 						</div>
 						<ConnectionModeHint type={ChannelType.WhatsApp} />
-						<label className="text-xs text-[var(--muted)]">Account ID</label>
+						<label className="text-xs text-[var(--muted)]">{t("channels:form.accountId")}</label>
 						<input
 							data-field="accountId"
 							type="text"
@@ -233,13 +230,13 @@ export function AddWhatsAppModal(): VNode {
 								accountDraft.value = targetValue(e);
 							}}
 						/>
-						<label className="text-xs text-[var(--muted)]">DM Policy</label>
+						<label className="text-xs text-[var(--muted)]">{t("channels:form.dmPolicyLabel")}</label>
 						<select data-field="dmPolicy" className="channel-select">
-							<option value="open">Open (anyone)</option>
-							<option value="allowlist">Allowlist only</option>
-							<option value="disabled">Disabled</option>
+							<option value="open">{t("channels:form.dmPolicyOpen")}</option>
+							<option value="allowlist">{t("channels:form.dmPolicyAllowlist")}</option>
+							<option value="disabled">{t("channels:form.dmPolicyDisabled")}</option>
 						</select>
-						<label className="text-xs text-[var(--muted)]">Default Model</label>
+						<label className="text-xs text-[var(--muted)]">{t("channels:form.defaultModelLabel")}</label>
 						<ModelSelect
 							models={modelsSig.value}
 							value={addModel.value}
@@ -248,7 +245,7 @@ export function AddWhatsAppModal(): VNode {
 							}}
 							placeholder={defaultPlaceholder}
 						/>
-						<label className="text-xs text-[var(--muted)]">DM Allowlist</label>
+						<label className="text-xs text-[var(--muted)]">{t("channels:form.dmAllowlistLabel")}</label>
 						<AllowlistInput
 							value={allowlistItems.value}
 							onChange={(v) => {
@@ -263,7 +260,7 @@ export function AddWhatsAppModal(): VNode {
 						/>
 						{error.value && <div className="text-xs text-[var(--error)] py-1">{error.value}</div>}
 						<button className="provider-btn" onClick={onStartPairing} disabled={saving.value}>
-							{saving.value ? "Starting\u2026" : "Start Pairing"}
+							{saving.value ? t("channels:whatsapp.starting") : t("channels:whatsapp.startPairing")}
 						</button>
 					</>
 				)}

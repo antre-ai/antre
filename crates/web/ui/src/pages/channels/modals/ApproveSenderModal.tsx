@@ -11,8 +11,9 @@
 import { useSignal } from "@preact/signals";
 import type { VNode } from "preact";
 import { useEffect } from "preact/hooks";
-
+import { RichText } from "../../../components/RichText";
 import { sendRpc } from "../../../helpers";
+import { t } from "../../../i18n";
 import { Modal } from "../../../ui";
 import {
 	loadChannels,
@@ -127,7 +128,7 @@ export function ApproveSenderModal(): VNode | null {
 				<RoleOption
 					value="guest"
 					selected={role.value}
-					title="Guest"
+					title={t("channels:senders.guest")}
 					detail="Can chat with the bot. No access to this machine."
 					onSelect={(next) => {
 						role.value = next;
@@ -136,7 +137,7 @@ export function ApproveSenderModal(): VNode | null {
 				<RoleOption
 					value="operator"
 					selected={role.value}
-					title="Operator"
+					title={t("channels:senders.operator")}
 					detail="Can run /sh and other commands on this machine, and read this instance's sessions and memory. This is equivalent to giving someone your terminal — grant it to yourself, or to someone you trust with the host."
 					onSelect={(next) => {
 						role.value = next;
@@ -145,8 +146,7 @@ export function ApproveSenderModal(): VNode | null {
 
 				{!hasOperators && (
 					<p className="text-xs text-[var(--muted)]" data-testid="approve-first-operator-hint">
-						This channel has no operators yet, so nobody — including you — can run <code>/sh</code> or other privileged
-						commands on it. Approve yourself as an operator to enable them.
+						<RichText text={t("channels:senders.noOperators")} />
 					</p>
 				)}
 
@@ -154,10 +154,10 @@ export function ApproveSenderModal(): VNode | null {
 
 				<div className="flex justify-end gap-2">
 					<button type="button" className="provider-btn provider-btn-secondary" onClick={close}>
-						Cancel
+						{t("common:actions.cancel")}
 					</button>
 					<button type="button" className="provider-btn" disabled={saving.value} onClick={approve}>
-						{role.value === "operator" ? "Approve as operator" : "Approve"}
+						{role.value === "operator" ? t("channels:senders.approveOperator") : t("channels:senders.approve")}
 					</button>
 				</div>
 			</div>

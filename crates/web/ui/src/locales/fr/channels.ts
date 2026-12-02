@@ -45,6 +45,11 @@ export default {
 		denied: "Refusé",
 		approve: "Approuver",
 		deny: "Refuser",
+		guest: "Invité",
+		operator: "Opérateur",
+		noOperators:
+			"Ce canal n’a pas encore d’opérateur : personne, vous compris, ne peut y lancer <code>/sh</code> ni d’autres commandes privilégiées. Approuvez-vous comme opérateur pour les activer.",
+		approveOperator: "Approuver comme opérateur",
 	},
 
 	// ── Allowlist input ─────────────────────────────────────
@@ -74,6 +79,42 @@ export default {
 		modalTitle: "Modifier le bot Telegram",
 		saveChangesBtn: "Enregistrer les modifications",
 		failedToUpdate: "Impossible de mettre à jour le bot.",
+		appPasswordKeep: "App Password (facultatif : laissez vide pour garder l’actuel)",
+		streaming: "Diffusion",
+		streamEditLive: "Modification sur place (mises à jour en direct)",
+		replyStyle: "Style de réponse",
+		topLevel: "Message principal",
+		inThread: "Répondre dans le fil",
+		botName: "Nom du bot (pour la carte d’accueil)",
+		welcomeCard: "Carte d’accueil",
+		botTokenKeep: "Jeton du bot (facultatif : laissez vide pour garder l’actuel)",
+		slackEndpointHint:
+			"Utilisez le point de terminaison par défaut de Slack, sauf si vous passez par un proxy compatible Slack ou une passerelle de test.",
+		ackReactions: "Accuser réception par une réaction",
+		ackReactionsHint:
+			"Réagir aux messages qui mentionnent le bot (ou aux messages privés) par 👀 à la réception, puis ✅ ou ❌ une fois terminé.",
+		reactionTriggers: "Déclenchement par réaction",
+		reactionTriggersHint:
+			"Laisser les utilisateurs piloter le bot en réagissant à un message (ex. ✅ pour approuver). Limitez les emoji déclencheurs avec <code>reaction_trigger_emojis</code> dans la configuration avancée.",
+		blockKit: "Rendu Block Kit enrichi",
+		blockKitHint:
+			"Afficher les réponses avec titres, séparateurs et blocs de code au lieu d’un message brut. Revient au texte simple quand les limites de Slack sont dépassées.",
+		secretKeyKeep: "Clé secrète (facultatif : laissez vide pour garder l’actuelle)",
+		signalAccount: "Compte Signal",
+		keepExisting: "(facultatif : laissez vide pour garder l’actuel)",
+		matrixPasswordNeeded:
+			"L’authentification par mot de passe est obligatoire pour les discussions Matrix chiffrées, car Antre a besoin de ses propres clés d’appareil.",
+		agent: "Agent",
+		defaultAgent: "(agent par défaut)",
+		operators: "Opérateurs",
+		operatorsHint:
+			"Expéditeurs autorisés à lancer <code>/sh</code> et d’autres commandes sur <strong>cette machine</strong>, et à lire les sessions et la mémoire de cette instance. Cela revient à donner votre terminal — ajoutez-vous, ou quelqu’un à qui vous confiez l’hôte. Les entrées sont des ID d’expéditeur exacts, sensibles à la casse.",
+		operatorPlaceholder: "Saisissez un ID utilisateur puis Entrée",
+		operatorsSet:
+			"Seuls ces ID d’expéditeur exacts peuvent utiliser les commandes privilégiées. Les tours d’agent dans les salons partagés restent limités pour tout le monde.",
+		operatorsNone:
+			"Aucun opérateur — les commandes privilégiées et l’accès privé à l’hôte sont désactivés pour tous les expéditeurs de ce canal.",
+		roomAllowlist: "Salons autorisés",
 	},
 
 	// ── Shared form labels ──────────────────────────────────
@@ -220,6 +261,14 @@ export default {
 		verifyWith: "Avec {{user}}",
 		verifyHint:
 			"Envoyez <code>verify yes</code>, <code>verify no</code>, <code>verify show</code> ou <code>verify cancel</code> comme un message normal dans cette même discussion Matrix.",
+		stepOidc:
+			"2. OIDC est le mode par défaut : c’est le plus simple et il prend en charge les discussions Matrix chiffrées. Le mot de passe les prend aussi en charge. Le jeton d’accès ne convient qu’au trafic Matrix non chiffré",
+		encryptedNeedsOidc: "Les discussions chiffrées exigent l’authentification OIDC ou par mot de passe",
+		authOidc: "OIDC (recommandé)",
+		userIdLabel: "ID utilisateur Matrix",
+		roomAllowlistShort: "Salons autorisés uniquement",
+		waitingOidc: "En attente d’OIDC…",
+		authOidcBtn: "S’authentifier avec OIDC",
 	},
 	whatsapp: {
 		qrAlt: "QR code d’appairage WhatsApp",
@@ -239,6 +288,10 @@ export default {
 		startPairing: "Démarrer l’appairage",
 		pairingFailed: "Échec de l’appairage",
 		startFailed: "Impossible de démarrer l’appairage.",
+		qrRefresh: "Le QR code se renouvelle automatiquement. Gardez cette fenêtre ouverte.",
+		modalStep1: "1. Choisissez un ID de compte ci-dessous (le nom de votre choix)",
+		modalStep3: "3. Ouvrez WhatsApp sur votre téléphone > Réglages > Appareils connectés > Connecter un appareil",
+		modalStep4: "4. Scannez le QR code pour vous connecter",
 	},
 	slack: {
 		botTokenRequired: "Le jeton du bot est obligatoire.",
@@ -278,6 +331,12 @@ export default {
 		allowedUsers: "Utilisateurs Slack autorisés",
 		allowedUsersHint: "Un par ligne. Ces personnes pourront écrire à votre bot.",
 		connect: "Connecter Slack",
+		nativeStreamingHint: "La diffusion native exige des réponses en fil et une API de diffusion compatible Slack.",
+		groupPolicy: "Groupes et canaux",
+		groupOpen: "Ouvert (répondre dans tous les canaux)",
+		groupAllowlist: "Canaux autorisés uniquement",
+		groupDisabled: "Désactivé (aucun message de canal)",
+		channelAllowlist: "Canaux autorisés (ID de canaux Slack)",
 	},
 	teams: {
 		appIdFirst: "Saisissez d’abord l’App ID.",
@@ -311,6 +370,26 @@ export default {
 		endpointHint: "Point de terminaison de messagerie — collez-le dans la configuration du bot :",
 		connect: "Connecter Teams",
 		appPasswordRequired: "L’App Password est obligatoire.",
+		endpointGenerated: "Point de terminaison Teams généré",
+		webhookHttps:
+			"Teams envoie les messages à votre serveur par webhook. Votre instance Antre doit être joignable en HTTPS.",
+		tailscaleConnected:
+			"Tailscale est connecté. Activez <strong>Funnel</strong> pour le rendre joignable publiquement :",
+		enableFunnel: "Activer Tailscale Funnel",
+		enableFunnelOr:
+			"Activez <strong>Tailscale Funnel</strong> dans Paramètres, ou utilisez <ngrok>ngrok</ngrok> / <cf>Cloudflare Tunnel</cf>.",
+		funnelActive: "Tailscale Funnel actif — joignable publiquement sur",
+		modalA2: "2. Cliquez sur <strong>+ New Bot</strong>, donnez-lui un nom, copiez le <strong>Bot ID</strong> (App ID)",
+		modalA3: "3. Dans <strong>Client secrets</strong>, ajoutez un secret et copiez sa valeur (App Password)",
+		modalB1: "1. <link>Créez un Azure Bot</link>, puis trouvez l’App ID dans Configuration",
+		modalB2: "2. Cliquez sur <strong>Manage Password</strong> → <strong>New client secret</strong> pour l’App Password",
+		thenGenerate:
+			"Générez ensuite le point de terminaison ci-dessous et collez-le comme <strong>Messaging endpoint</strong> dans les réglages du bot.",
+		fullGuide: "Guide complet →",
+		bootstrap: "Préparer Teams",
+		copyEndpoint: "Copier le point de terminaison",
+		httpsLocal:
+			"Teams exige HTTPS. En développement local, utilisez <ngrok>ngrok</ngrok> ou <cf>Cloudflare Tunnel</cf>.",
 	},
 	telegram: {
 		step1: "1. Ouvrez <link>@BotFather</link> dans Telegram",
@@ -333,6 +412,15 @@ export default {
 		channelPatterns: "Motifs de noms de salon (facultatif)",
 		channelPatternsHint:
 			"Un motif glob par ligne. Une fois renseigné, le bot ne répond que dans les salons correspondants (sans @mention). Le joker * est accepté. Ex. ticket-*, support-*.",
+		step3Plain: "3. Activez « Message Content Intent » dans Privileged Gateway Intents",
+		accountIdPlaceholder2: "ex. mon-bot-discord",
+		tokenPlaceholder: "Jeton du bot Discord",
+		patternPlaceholder: "ex. ticket-* (motifs glob, Entrée pour ajouter)",
+		patternHint:
+			"Une fois renseigné, le bot ne répond que dans les salons dont le nom correspond à un motif. Ces salons ne demandent pas de @mention. Le joker * est accepté.",
+		categoryIds: "ID de catégories (facultatif)",
+		categoryPlaceholder: "ID de catégorie Discord (Entrée pour ajouter)",
+		categoryHint: "Ne répondre que dans les salons de ces catégories Discord. Combiné aux motifs de nom par un OU.",
 	},
 	nostr: {
 		secretKeyRequired: "La clé secrète est obligatoire.",
@@ -347,6 +435,18 @@ export default {
 		relays: "Relais (séparés par des virgules)",
 		allowedKeys: "Clés publiques autorisées (une par ligne, npub1 ou hex)",
 		connect: "Connecter Nostr",
+		allowedKeysShort: "Clés publiques autorisées",
+		groups: "Groupes Buzz / NIP-29 (séparés par des virgules, facultatif)",
+		groupsHint:
+			"ID de groupes NIP-29 à rejoindre sur un relais de type Buzz. Laissez vide pour les messages privés uniquement.",
+		mentionOnly: "Mentions uniquement (@)",
+		neverRespond: "Ne jamais répondre",
+		messageKind: "Type des messages de groupe",
+		kindStandard: "NIP-29 standard (kind 9)",
+		kindBuzz: "Buzz (kind 40002)",
+		kindHint:
+			"Les deux types sont toujours lus et les réponses reprennent celui du message auquel elles répondent. Ce réglage ne concerne que les messages lancés par le bot lui-même.",
+		ackReactions: "Accuser réception des messages de groupe par une réaction",
 	},
 	signal: {
 		accountRequired: "Le compte Signal (numéro de téléphone) est obligatoire.",
@@ -363,6 +463,7 @@ export default {
 		groupAllowlist: "Groupes autorisés",
 		groupIdPlaceholder: "ID de groupe Signal encodé en base64",
 		connect: "Connecter Signal",
+		noGroups: "Ne pas répondre dans les groupes",
 	},
 	page: {
 		modeSendOnly: "Envoi seul",

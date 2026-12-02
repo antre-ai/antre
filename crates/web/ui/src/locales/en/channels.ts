@@ -44,6 +44,11 @@ export default {
 		denied: "Denied",
 		approve: "Approve",
 		deny: "Deny",
+		guest: "Guest",
+		operator: "Operator",
+		noOperators:
+			"This channel has no operators yet, so nobody — including you — can run <code>/sh</code> or other privileged commands on it. Approve yourself as an operator to enable them.",
+		approveOperator: "Approve as operator",
 	},
 
 	// ── Allowlist input ─────────────────────────────────────
@@ -73,6 +78,40 @@ export default {
 		modalTitle: "Edit Telegram bot",
 		saveChangesBtn: "Save changes",
 		failedToUpdate: "Failed to update bot.",
+		appPasswordKeep: "App password (optional: leave blank to keep existing)",
+		streaming: "Streaming",
+		streamEditLive: "Edit-in-place (live updates)",
+		replyStyle: "Reply style",
+		topLevel: "Top-level message",
+		inThread: "Reply in thread",
+		botName: "Bot name (for welcome card)",
+		welcomeCard: "Welcome card",
+		botTokenKeep: "Bot token (optional: leave blank to keep existing)",
+		slackEndpointHint: "Use Slack's default endpoint unless you use a Slack-compatible proxy or test gateway.",
+		ackReactions: "Acknowledge with reactions",
+		ackReactionsHint: "React to messages that mention the bot (or DMs) with 👀 on receipt, then ✅ or ❌ when done.",
+		reactionTriggers: "Reaction triggers",
+		reactionTriggersHint:
+			"Let users drive the bot by reacting to a message (e.g. react ✅ to approve). Restrict which emoji trigger it via <code>reaction_trigger_emojis</code> in Advanced config.",
+		blockKit: "Rich Block Kit rendering",
+		blockKitHint:
+			"Render replies with headings, dividers, and code blocks instead of one flat message. Falls back to plain text when it can't fit Slack's limits.",
+		secretKeyKeep: "Secret key (optional: leave blank to keep existing)",
+		signalAccount: "Signal account",
+		keepExisting: "(optional: leave blank to keep existing)",
+		matrixPasswordNeeded:
+			"Password auth is required for encrypted Matrix chats because Antre needs its own Matrix device keys.",
+		agent: "Agent",
+		defaultAgent: "(default agent)",
+		operators: "Operators",
+		operatorsHint:
+			"Senders who may run <code>/sh</code> and other commands on <strong>this machine</strong>, and read this instance's sessions and memory. This is equivalent to giving someone your terminal — add yourself, or someone you trust with the host. Entries are exact, case-sensitive platform sender IDs.",
+		operatorPlaceholder: "Type a user ID and press Enter",
+		operatorsSet:
+			"Only these exact sender IDs can use privileged commands. Shared-room agent turns remain restricted for everyone.",
+		operatorsNone:
+			"No operators set — privileged commands and private host access are disabled for every sender on this channel.",
+		roomAllowlist: "Room allowlist",
 	},
 
 	// ── Shared form labels ──────────────────────────────────
@@ -217,6 +256,14 @@ export default {
 		verifyWith: "With {{user}}",
 		verifyHint:
 			"Send <code>verify yes</code>, <code>verify no</code>, <code>verify show</code>, or <code>verify cancel</code> as a normal message in that same Matrix chat.",
+		stepOidc:
+			"2. OIDC is the default because it is the simplest and supports encrypted Matrix chats. Password also supports encryption. Access token auth is only for plain Matrix traffic",
+		encryptedNeedsOidc: "Encrypted chats require OIDC or password auth",
+		authOidc: "OIDC (recommended)",
+		userIdLabel: "Matrix user ID",
+		roomAllowlistShort: "Room allowlist only",
+		waitingOidc: "Waiting for OIDC…",
+		authOidcBtn: "Authenticate with OIDC",
 	},
 	whatsapp: {
 		qrAlt: "WhatsApp pairing QR code",
@@ -235,6 +282,10 @@ export default {
 		startPairing: "Start pairing",
 		pairingFailed: "Pairing failed",
 		startFailed: "Failed to start pairing.",
+		qrRefresh: "QR code refreshes automatically. Keep this window open.",
+		modalStep1: "1. Choose an account ID below (any name you like)",
+		modalStep3: "3. Open WhatsApp on your phone > Settings > Linked Devices > Link a Device",
+		modalStep4: "4. Scan the QR code to connect",
 	},
 	slack: {
 		botTokenRequired: "Bot token is required.",
@@ -271,6 +322,12 @@ export default {
 		allowedUsers: "Allowed Slack users",
 		allowedUsersHint: "One per line. These users can DM your bot.",
 		connect: "Connect Slack",
+		nativeStreamingHint: "Native streaming requires threaded replies and a Slack-compatible streaming API.",
+		groupPolicy: "Group/channel policy",
+		groupOpen: "Open (respond in any channel)",
+		groupAllowlist: "Channel allowlist only",
+		groupDisabled: "Disabled (no channel messages)",
+		channelAllowlist: "Channel allowlist (Slack channel IDs)",
 	},
 	teams: {
 		appIdFirst: "Enter the App ID first.",
@@ -304,6 +361,23 @@ export default {
 		endpointHint: "Messaging endpoint — paste this into your bot’s configuration:",
 		connect: "Connect Teams",
 		appPasswordRequired: "App password is required.",
+		endpointGenerated: "Teams endpoint generated",
+		webhookHttps: "Teams sends messages to your server via webhook. Your Antre instance must be reachable over HTTPS.",
+		tailscaleConnected: "Tailscale is connected. Enable <strong>Funnel</strong> to make it publicly reachable:",
+		enableFunnel: "Enable Tailscale Funnel",
+		enableFunnelOr:
+			"Enable <strong>Tailscale Funnel</strong> in Settings, or use <ngrok>ngrok</ngrok> / <cf>Cloudflare Tunnel</cf>.",
+		funnelActive: "Tailscale Funnel active — publicly reachable at",
+		modalA2: "2. Click <strong>+ New Bot</strong>, give it a name, copy the <strong>Bot ID</strong> (App ID)",
+		modalA3: "3. Under <strong>Client secrets</strong>, add a secret and copy the value (App Password)",
+		modalB1: "1. <link>Create an Azure Bot</link>, then find App ID in Configuration",
+		modalB2: "2. Click <strong>Manage Password</strong> → <strong>New client secret</strong> for the App Password",
+		thenGenerate:
+			"Then generate the endpoint below and paste it as the <strong>Messaging endpoint</strong> in your bot settings.",
+		fullGuide: "Full guide →",
+		bootstrap: "Bootstrap Teams",
+		copyEndpoint: "Copy endpoint",
+		httpsLocal: "Teams requires HTTPS. For local dev, use <ngrok>ngrok</ngrok> or <cf>Cloudflare Tunnel</cf>.",
 	},
 	telegram: {
 		step1: "1. Open <link>@BotFather</link> in Telegram",
@@ -326,6 +400,15 @@ export default {
 		channelPatterns: "Channel name patterns (optional)",
 		channelPatternsHint:
 			"One glob pattern per line. When set, the bot only responds in matching guild channels (no @mention needed). Supports * wildcards. E.g., ticket-*, support-*.",
+		step3Plain: '3. Enable "Message Content Intent" under Privileged Gateway Intents',
+		accountIdPlaceholder2: "e.g. my-discord-bot",
+		tokenPlaceholder: "Discord bot token",
+		patternPlaceholder: "e.g. ticket-* (glob patterns, Enter to add)",
+		patternHint:
+			"When set, the bot only responds in guild channels whose name matches a pattern. Matched channels do not require @mention. Supports * wildcards.",
+		categoryIds: "Category IDs (optional)",
+		categoryPlaceholder: "Discord category ID (Enter to add)",
+		categoryHint: "Only respond in channels under these Discord categories. Combined with name patterns via OR.",
 	},
 	nostr: {
 		secretKeyRequired: "Secret key is required.",
@@ -340,6 +423,17 @@ export default {
 		relays: "Relays (comma-separated)",
 		allowedKeys: "Allowed public keys (one per line, npub1 or hex)",
 		connect: "Connect Nostr",
+		allowedKeysShort: "Allowed public keys",
+		groups: "Buzz / NIP-29 groups (comma-separated, optional)",
+		groupsHint: "NIP-29 group ids to join on a Buzz-style relay. Leave empty for DM-only.",
+		mentionOnly: "Mention only (@-tagged)",
+		neverRespond: "Never respond",
+		messageKind: "Group message kind",
+		kindStandard: "Standard NIP-29 (kind 9)",
+		kindBuzz: "Buzz (kind 40002)",
+		kindHint:
+			"Both kinds are always read and replies match the message they answer. This only sets the kind for messages the bot starts itself.",
+		ackReactions: "Acknowledge group messages with reactions",
 	},
 	signal: {
 		accountRequired: "Signal account (phone number) is required.",
@@ -356,6 +450,7 @@ export default {
 		groupAllowlist: "Group allowlist",
 		groupIdPlaceholder: "base64-encoded Signal group ID",
 		connect: "Connect Signal",
+		noGroups: "Do not respond in groups",
 	},
 	page: {
 		modeSendOnly: "Send only",

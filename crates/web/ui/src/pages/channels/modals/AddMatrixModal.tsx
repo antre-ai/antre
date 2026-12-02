@@ -22,6 +22,7 @@ import {
 	validateChannelFields,
 } from "../../../channel-utils";
 import { sendRpc } from "../../../helpers";
+import { t } from "../../../i18n";
 import { models as modelsSig } from "../../../stores/model-store";
 import { targetChecked, targetValue } from "../../../typed-events";
 import { ChannelType } from "../../../types";
@@ -215,31 +216,26 @@ export function AddMatrixModal(): VNode {
 			onClose={() => {
 				showAddMatrix.value = false;
 			}}
-			title="Connect Matrix"
+			title={t("channels:matrix.connect")}
 		>
 			<div className="channel-form">
 				<div className="channel-card">
 					<div>
-						<span className="text-xs font-medium text-[var(--text-strong)]">Connect a Matrix bot user</span>
+						<span className="text-xs font-medium text-[var(--text-strong)]">{t("channels:matrix.connectTitle")}</span>
 						<div className="text-xs text-[var(--muted)] channel-help">
-							1. Leave the homeserver as <span className="font-mono">{MATRIX_DEFAULT_HOMESERVER}</span> for matrix.org
-							accounts
+							{t("channels:matrix.stepHomeserverBefore")} <span className="font-mono">{MATRIX_DEFAULT_HOMESERVER}</span>{" "}
+							{t("channels:matrix.stepHomeserverAfter")}
 						</div>
-						<div className="text-xs text-[var(--muted)]">
-							2. OIDC is the default because it is the simplest and supports encrypted Matrix chats. Password also
-							supports encryption. Access token auth is only for plain Matrix traffic
-						</div>
-						<div className="text-xs text-[var(--muted)]">
-							3. Antre generates the local account ID automatically from the Matrix user or homeserver
-						</div>
+						<div className="text-xs text-[var(--muted)]">{t("channels:matrix.stepOidc")}</div>
+						<div className="text-xs text-[var(--muted)]">{t("channels:matrix.stepAccountId")}</div>
 					</div>
 				</div>
 				<div className="rounded-md border border-emerald-600/30 bg-emerald-50 px-3 py-2 text-xs text-emerald-900">
-					<div className="font-medium text-emerald-800">Encrypted chats require OIDC or Password auth</div>
+					<div className="font-medium text-emerald-800">{t("channels:matrix.encryptedNeedsOidc")}</div>
 					<div>{matrixEncryptionGuidance()}</div>
 				</div>
 				<ConnectionModeHint type={ChannelType.Matrix} />
-				<label className="text-xs text-[var(--muted)]">Homeserver URL</label>
+				<label className="text-xs text-[var(--muted)]">{t("channels:matrix.homeserverLabel")}</label>
 				<input
 					data-field="homeserver"
 					type="text"
@@ -254,7 +250,7 @@ export function AddMatrixModal(): VNode {
 					autoCorrect="off"
 					spellcheck={false}
 				/>
-				<label className="text-xs text-[var(--muted)]">Authentication</label>
+				<label className="text-xs text-[var(--muted)]">{t("channels:matrix.authLabel")}</label>
 				<select
 					data-field="authMode"
 					className="channel-select"
@@ -263,23 +259,23 @@ export function AddMatrixModal(): VNode {
 						authModeDraft.value = normalizeMatrixAuthMode(targetValue(e));
 					}}
 				>
-					<option value="oidc">OIDC (recommended)</option>
-					<option value="password">Password</option>
-					<option value="access_token">Access token</option>
+					<option value="oidc">{t("channels:matrix.authOidc")}</option>
+					<option value="password">{t("channels:matrix.authPassword")}</option>
+					<option value="access_token">{t("channels:matrix.authAccessToken")}</option>
 				</select>
 				<div className="text-xs text-[var(--muted)]">{matrixAuthModeGuidance(authModeDraft.value)}</div>
 				{authModeDraft.value === "password" || authModeDraft.value === "oidc" ? (
 					<label className="flex items-start gap-2 rounded-md border border-[var(--border)] bg-[var(--surface2)] px-3 py-2">
 						<input
 							type="checkbox"
-							aria-label="Let Antre own this Matrix account"
+							aria-label={t("channels:matrix.ownAccount")}
 							checked={normalizeMatrixOwnershipMode(ownershipModeDraft.value) === "antre_owned"}
 							onChange={(e) => {
 								ownershipModeDraft.value = targetChecked(e) ? "antre_owned" : "user_managed";
 							}}
 						/>
 						<span className="flex flex-col gap-1">
-							<span className="text-xs font-medium text-[var(--text-strong)]">Let Antre own this Matrix account</span>
+							<span className="text-xs font-medium text-[var(--text-strong)]">{t("channels:matrix.ownAccount")}</span>
 							<span className="text-xs text-[var(--muted)]">
 								{matrixOwnershipModeGuidance(authModeDraft.value, ownershipModeDraft.value)}
 							</span>
@@ -293,7 +289,8 @@ export function AddMatrixModal(): VNode {
 				{authModeDraft.value !== "oidc" && (
 					<>
 						<label className="text-xs text-[var(--muted)]">
-							Matrix User ID{authModeDraft.value === "password" ? " (required)" : " (optional)"}
+							{t("channels:matrix.userIdLabel")}
+							{authModeDraft.value === "password" ? " (required)" : " (optional)"}
 						</label>
 						<input
 							data-field="userId"
@@ -322,22 +319,21 @@ export function AddMatrixModal(): VNode {
 						/>
 						<div className="text-xs text-[var(--muted)]">
 							{authModeDraft.value === "password" ? (
-								"Use the password for the dedicated Matrix bot account. This is the required mode for encrypted Matrix chats because Antre needs to create and persist its own Matrix device keys."
+								t("channels:matrix.passwordHelp")
 							) : (
 								<>
-									Get the access token in Element:{" "}
-									<span className="font-mono">Settings -&gt; Help & About -&gt; Advanced -&gt; Access Token</span>.
-									Access token mode does <span className="font-medium">not</span> support encrypted Matrix chats because
-									Antre cannot import that existing device's private encryption keys.
+									{t("channels:matrix.tokenWhere")}{" "}
+									<span className="font-mono">Settings -&gt; Help & About -&gt; Advanced -&gt; Access Token</span>.{" "}
+									{t("channels:matrix.tokenNoEncryption")}
 								</>
 							)}{" "}
 							<a href={MATRIX_DOCS_URL} target="_blank" rel="noreferrer" className="text-[var(--accent)] underline">
-								Matrix setup docs
+								{t("channels:matrix.setupDocs")}
 							</a>
 						</div>
 					</>
 				)}
-				<label className="text-xs text-[var(--muted)]">Device Display Name (optional)</label>
+				<label className="text-xs text-[var(--muted)]">{t("channels:matrix.deviceName")}</label>
 				<input
 					data-field="deviceDisplayName"
 					type="text"
@@ -348,31 +344,31 @@ export function AddMatrixModal(): VNode {
 					}}
 					className="channel-input"
 				/>
-				<label className="text-xs text-[var(--muted)]">DM Policy</label>
+				<label className="text-xs text-[var(--muted)]">{t("channels:form.dmPolicyLabel")}</label>
 				<select data-field="dmPolicy" className="channel-select">
-					<option value="allowlist">Allowlist only</option>
-					<option value="open">Open (anyone)</option>
-					<option value="disabled">Disabled</option>
+					<option value="allowlist">{t("channels:form.dmPolicyAllowlist")}</option>
+					<option value="open">{t("channels:form.dmPolicyOpen")}</option>
+					<option value="disabled">{t("channels:form.dmPolicyDisabled")}</option>
 				</select>
-				<label className="text-xs text-[var(--muted)]">Room Policy</label>
+				<label className="text-xs text-[var(--muted)]">{t("channels:matrix.roomPolicy")}</label>
 				<select data-field="roomPolicy" className="channel-select">
-					<option value="allowlist">Room allowlist only</option>
-					<option value="open">Open (any joined room)</option>
-					<option value="disabled">Disabled</option>
+					<option value="allowlist">{t("channels:matrix.roomAllowlistShort")}</option>
+					<option value="open">{t("channels:matrix.roomOpen")}</option>
+					<option value="disabled">{t("channels:form.dmPolicyDisabled")}</option>
 				</select>
-				<label className="text-xs text-[var(--muted)]">Room Mention Mode</label>
+				<label className="text-xs text-[var(--muted)]">{t("channels:matrix.mentionMode")}</label>
 				<select data-field="mentionMode" className="channel-select">
-					<option value="mention">Must mention bot</option>
-					<option value="always">Always respond</option>
-					<option value="none">Never respond in rooms</option>
+					<option value="mention">{t("channels:matrix.mustMention")}</option>
+					<option value="always">{t("channels:form.mentionModeAlways")}</option>
+					<option value="none">{t("channels:matrix.neverInRooms")}</option>
 				</select>
-				<label className="text-xs text-[var(--muted)]">Invite Auto-Join</label>
+				<label className="text-xs text-[var(--muted)]">{t("channels:matrix.autoJoin")}</label>
 				<select data-field="autoJoin" className="channel-select">
-					<option value="always">Always join invites</option>
-					<option value="allowlist">Only when inviter or room is allowlisted</option>
-					<option value="off">Do not auto-join</option>
+					<option value="always">{t("channels:matrix.autoJoinAlways")}</option>
+					<option value="allowlist">{t("channels:matrix.autoJoinAllowlist")}</option>
+					<option value="off">{t("channels:matrix.autoJoinOff")}</option>
 				</select>
-				<label className="text-xs text-[var(--muted)]">Unknown DM Approval</label>
+				<label className="text-xs text-[var(--muted)]">{t("channels:matrix.unknownDm")}</label>
 				<select
 					data-field="otpSelfApproval"
 					className="channel-select"
@@ -381,10 +377,10 @@ export function AddMatrixModal(): VNode {
 						otpSelfApprovalDraft.value = targetValue(e) !== "off";
 					}}
 				>
-					<option value="on">PIN challenge enabled (recommended)</option>
-					<option value="off">Reject unknown DMs without a PIN</option>
+					<option value="on">{t("channels:matrix.pinOn")}</option>
+					<option value="off">{t("channels:matrix.pinOff")}</option>
 				</select>
-				<label className="text-xs text-[var(--muted)]">PIN Cooldown Seconds</label>
+				<label className="text-xs text-[var(--muted)]">{t("channels:matrix.pinCooldown")}</label>
 				<input
 					data-field="otpCooldown"
 					type="number"
@@ -396,10 +392,8 @@ export function AddMatrixModal(): VNode {
 						otpCooldownDraft.value = targetValue(e);
 					}}
 				/>
-				<div className="text-xs text-[var(--muted)]">
-					With DM policy on allowlist, unknown users get a 6-digit PIN challenge by default.
-				</div>
-				<label className="text-xs text-[var(--muted)]">Default Model</label>
+				<div className="text-xs text-[var(--muted)]">{t("channels:matrix.pinHint")}</div>
+				<label className="text-xs text-[var(--muted)]">{t("channels:form.defaultModelLabel")}</label>
 				<ModelSelect
 					models={modelsSig.value}
 					value={addModel.value}
@@ -408,7 +402,7 @@ export function AddMatrixModal(): VNode {
 					}}
 					placeholder={defaultPlaceholder}
 				/>
-				<label className="text-xs text-[var(--muted)]">DM Allowlist (Matrix user IDs)</label>
+				<label className="text-xs text-[var(--muted)]">{t("channels:matrix.dmAllowlist")}</label>
 				<AllowlistInput
 					value={userAllowlistItems.value}
 					preserveAt={true}
@@ -416,7 +410,7 @@ export function AddMatrixModal(): VNode {
 						userAllowlistItems.value = items;
 					}}
 				/>
-				<label className="text-xs text-[var(--muted)]">Room Allowlist (room IDs or aliases)</label>
+				<label className="text-xs text-[var(--muted)]">{t("channels:matrix.roomAllowlist")}</label>
 				<AllowlistInput
 					value={roomAllowlistItems.value}
 					preserveAt={true}
@@ -433,12 +427,12 @@ export function AddMatrixModal(): VNode {
 				{error.value && <div className="text-xs text-[var(--error)] py-1">{error.value}</div>}
 				<button className="provider-btn" onClick={onSubmit} disabled={saving.value || oidcWaiting.value}>
 					{saving.value
-						? "Connecting\u2026"
+						? t("common:status.connecting")
 						: oidcWaiting.value
-							? "Waiting for OIDC\u2026"
+							? t("channels:matrix.waitingOidc")
 							: authModeDraft.value === "oidc"
-								? "Authenticate with OIDC"
-								: "Connect Matrix"}
+								? t("channels:matrix.authOidcBtn")
+								: t("channels:matrix.connect")}
 				</button>
 			</div>
 		</Modal>

@@ -4,6 +4,8 @@ import { useSignal } from "@preact/signals";
 import type { VNode } from "preact";
 
 import { addChannel, deriveSignalAccountId, parseChannelConfigPatch } from "../../../channel-utils";
+import { RichText } from "../../../components/RichText";
+import { t } from "../../../i18n";
 import { models as modelsSig } from "../../../stores/model-store";
 import { targetValue } from "../../../typed-events";
 import { ChannelType } from "../../../types";
@@ -91,25 +93,30 @@ export function AddSignalModal(): VNode {
 			onClose={() => {
 				showAddSignal.value = false;
 			}}
-			title="Connect Signal"
+			title={t("channels:signal.connect")}
 		>
 			<div className="channel-form">
 				<div className="channel-card">
 					<div>
-						<span className="text-xs font-medium text-[var(--text-strong)]">Requires signal-cli</span>
+						<span className="text-xs font-medium text-[var(--text-strong)]">{t("channels:signal.requires")}</span>
 						{/* biome-ignore lint: single-line keeps whitespace intact */}
 						<div className="text-xs text-[var(--muted)] channel-help">
-							Signal integration requires a running{" "}
-							<a
-								href="https://github.com/AsamK/signal-cli"
-								target="_blank"
-								rel="noopener noreferrer"
-								className="underline text-[var(--text-strong)]"
-							>
-								signal-cli
-							</a>{" "}
-							daemon with JSON-RPC HTTP enabled. Install it, register or link your Signal account, then start the
-							daemon:
+							<RichText
+								text={t("channels:signal.intro")}
+								tags={{
+									link: (children, key) => (
+										<a
+											key={key}
+											href="https://github.com/AsamK/signal-cli"
+											target="_blank"
+											rel="noopener noreferrer"
+											className="underline text-[var(--text-strong)]"
+										>
+											{children}
+										</a>
+									),
+								}}
+							/>
 						</div>
 						<code className="text-[10px] bg-[var(--surface1)] px-1.5 py-0.5 rounded mt-1 block">
 							signal-cli daemon --http localhost:8080
@@ -117,7 +124,7 @@ export function AddSignalModal(): VNode {
 					</div>
 				</div>
 				<ConnectionModeHint type={ChannelType.Signal} />
-				<label className="text-xs text-[var(--muted)]">Signal Account (phone number)</label>
+				<label className="text-xs text-[var(--muted)]">{t("channels:signal.account")}</label>
 				<input
 					data-field="account"
 					type="text"
@@ -129,7 +136,7 @@ export function AddSignalModal(): VNode {
 					className="channel-input"
 					autoComplete="off"
 				/>
-				<label className="text-xs text-[var(--muted)]">signal-cli Daemon URL</label>
+				<label className="text-xs text-[var(--muted)]">{t("channels:signal.daemonUrl")}</label>
 				<input
 					data-field="httpUrl"
 					type="url"
@@ -140,7 +147,7 @@ export function AddSignalModal(): VNode {
 					}}
 					className="channel-input"
 				/>
-				<label className="text-xs text-[var(--muted)]">DM Policy</label>
+				<label className="text-xs text-[var(--muted)]">{t("channels:form.dmPolicyLabel")}</label>
 				<select
 					data-field="dmPolicy"
 					className="channel-select"
@@ -149,11 +156,11 @@ export function AddSignalModal(): VNode {
 						dmPolicy.value = targetValue(e);
 					}}
 				>
-					<option value="allowlist">Allowlist only</option>
-					<option value="open">Open (anyone)</option>
-					<option value="disabled">Disabled</option>
+					<option value="allowlist">{t("channels:form.dmPolicyAllowlist")}</option>
+					<option value="open">{t("channels:form.dmPolicyOpen")}</option>
+					<option value="disabled">{t("channels:form.dmPolicyDisabled")}</option>
 				</select>
-				<label className="text-xs text-[var(--muted)]">Group Policy</label>
+				<label className="text-xs text-[var(--muted)]">{t("channels:signal.groupPolicy")}</label>
 				<select
 					data-field="groupPolicy"
 					className="channel-select"
@@ -162,11 +169,11 @@ export function AddSignalModal(): VNode {
 						groupPolicy.value = targetValue(e);
 					}}
 				>
-					<option value="disabled">Disabled</option>
-					<option value="allowlist">Allowlist only</option>
-					<option value="open">Open (any group)</option>
+					<option value="disabled">{t("channels:form.dmPolicyDisabled")}</option>
+					<option value="allowlist">{t("channels:form.dmPolicyAllowlist")}</option>
+					<option value="open">{t("channels:signal.groupOpen")}</option>
 				</select>
-				<label className="text-xs text-[var(--muted)]">Group Mention Mode</label>
+				<label className="text-xs text-[var(--muted)]">{t("channels:form.mentionModeLabel")}</label>
 				<select
 					data-field="mentionMode"
 					className="channel-select"
@@ -175,11 +182,11 @@ export function AddSignalModal(): VNode {
 						mentionMode.value = targetValue(e);
 					}}
 				>
-					<option value="mention">Must mention bot</option>
-					<option value="always">Always respond</option>
-					<option value="none">Do not respond in groups</option>
+					<option value="mention">{t("channels:matrix.mustMention")}</option>
+					<option value="always">{t("channels:form.mentionModeAlways")}</option>
+					<option value="none">{t("channels:signal.noGroups")}</option>
 				</select>
-				<label className="text-xs text-[var(--muted)]">Default Model</label>
+				<label className="text-xs text-[var(--muted)]">{t("channels:form.defaultModelLabel")}</label>
 				<ModelSelect
 					models={modelsSig.value}
 					value={addModel.value}
@@ -187,14 +194,14 @@ export function AddSignalModal(): VNode {
 						addModel.value = v;
 					}}
 				/>
-				<label className="text-xs text-[var(--muted)]">DM Allowlist</label>
+				<label className="text-xs text-[var(--muted)]">{t("channels:form.dmAllowlistLabel")}</label>
 				<AllowlistInput
 					value={allowlistItems.value}
 					onChange={(v) => {
 						allowlistItems.value = v;
 					}}
 				/>
-				<label className="text-xs text-[var(--muted)]">Group Allowlist</label>
+				<label className="text-xs text-[var(--muted)]">{t("channels:signal.groupAllowlist")}</label>
 				<AllowlistInput
 					value={groupAllowlistItems.value}
 					onChange={(v) => {
@@ -209,7 +216,7 @@ export function AddSignalModal(): VNode {
 				/>
 				{error.value && <div className="text-xs text-[var(--error)] py-1">{error.value}</div>}
 				<button className="provider-btn" onClick={onSubmit} disabled={saving.value}>
-					{saving.value ? "Connecting\u2026" : "Connect Signal"}
+					{saving.value ? t("common:status.connecting") : t("channels:signal.connect")}
 				</button>
 			</div>
 		</Modal>

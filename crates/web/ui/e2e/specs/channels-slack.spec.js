@@ -109,7 +109,7 @@ test.describe("Slack channel settings", () => {
 		await modal.locator('[data-field="accountId"]').fill("test-add");
 		await modal.locator('[data-field="botToken"]').fill("xoxb-test");
 		await modal.locator('[data-field="appToken"]').fill("xapp-test");
-		await modal.getByText("Advanced Config JSON", { exact: true }).click();
+		await modal.getByText("Advanced config JSON", { exact: true }).click();
 		await modal
 			.locator('[data-field="advancedConfigPatch"]')
 			.fill('{"stream_mode":"native","thread_replies":false,"rich_blocks":true}');
@@ -172,7 +172,7 @@ test.describe("Slack channel settings", () => {
 		await richBlocksCheckbox.check();
 		await streaming.selectOption("native");
 		await streaming.selectOption("edit_in_place");
-		await modal.getByText("Advanced Config JSON", { exact: true }).click();
+		await modal.getByText("Advanced config JSON", { exact: true }).click();
 		await modal
 			.locator('[data-field="advancedConfigPatch"]')
 			.fill('{"stream_mode":"native","thread_replies":false,"rich_blocks":true}');

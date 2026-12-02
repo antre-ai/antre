@@ -4,6 +4,7 @@ import { useSignal } from "@preact/signals";
 import type { VNode } from "preact";
 
 import { addChannel, parseChannelConfigPatch } from "../../../channel-utils";
+import { t } from "../../../i18n";
 import { models as modelsSig } from "../../../stores/model-store";
 import { targetChecked, targetValue } from "../../../typed-events";
 import { ChannelType } from "../../../types";
@@ -102,41 +103,35 @@ export function AddNostrModal(): VNode {
 			onClose={() => {
 				showAddNostr.value = false;
 			}}
-			title="Connect Nostr"
+			title={t("channels:nostr.connect")}
 		>
 			<div className="channel-form">
 				<div className="channel-card">
 					<div>
-						<span className="text-xs font-medium text-[var(--text-strong)]">How to set up Nostr DMs</span>
-						<div className="text-xs text-[var(--muted)] channel-help">
-							1. Generate or use an existing Nostr secret key (nsec1... or hex)
-						</div>
-						<div className="text-xs text-[var(--muted)]">2. Configure relay URLs (defaults are provided)</div>
-						<div className="text-xs text-[var(--muted)]">
-							3. Add allowed public keys (npub1... or hex) to the allowlist
-						</div>
-						<div className="text-xs text-[var(--muted)]">
-							4. Send a DM to the bot's public key from any Nostr client
-						</div>
+						<span className="text-xs font-medium text-[var(--text-strong)]">{t("channels:nostr.guideTitle")}</span>
+						<div className="text-xs text-[var(--muted)] channel-help">{t("channels:nostr.step1")}</div>
+						<div className="text-xs text-[var(--muted)]">{t("channels:nostr.step2")}</div>
+						<div className="text-xs text-[var(--muted)]">{t("channels:nostr.step3")}</div>
+						<div className="text-xs text-[var(--muted)]">{t("channels:nostr.step4")}</div>
 					</div>
 				</div>
 				<ConnectionModeHint type={ChannelType.Nostr} />
-				<label className="text-xs text-[var(--muted)]">Account ID</label>
+				<label className="text-xs text-[var(--muted)]">{t("channels:form.accountId")}</label>
 				<input
 					data-field="accountId"
 					type="text"
-					placeholder="e.g. my-nostr-bot"
+					placeholder={t("channels:nostr.accountIdPlaceholder")}
 					value={accountDraft.value}
 					onInput={(e) => {
 						accountDraft.value = targetValue(e);
 					}}
 					className="channel-input"
 				/>
-				<label className="text-xs text-[var(--muted)]">Secret Key</label>
+				<label className="text-xs text-[var(--muted)]">{t("channels:nostr.secretKey")}</label>
 				<input
 					data-field="credential"
 					type="password"
-					placeholder="nsec1... or 64-char hex"
+					placeholder={t("channels:nostr.secretKeyPlaceholder")}
 					className="channel-input"
 					value={secretKeyDraft.value}
 					onInput={(e) => {
@@ -148,7 +143,7 @@ export function AddNostrModal(): VNode {
 					spellcheck={false}
 					name="nostr_secret_key"
 				/>
-				<label className="text-xs text-[var(--muted)]">Relays (comma-separated)</label>
+				<label className="text-xs text-[var(--muted)]">{t("channels:nostr.relays")}</label>
 				<input
 					data-field="relays"
 					type="text"
@@ -159,13 +154,13 @@ export function AddNostrModal(): VNode {
 					}}
 					className="channel-input"
 				/>
-				<label className="text-xs text-[var(--muted)]">DM Policy</label>
+				<label className="text-xs text-[var(--muted)]">{t("channels:form.dmPolicyLabel")}</label>
 				<select data-field="dmPolicy" className="channel-select">
-					<option value="allowlist">Allowlist only</option>
-					<option value="open">Open (anyone)</option>
-					<option value="disabled">Disabled</option>
+					<option value="allowlist">{t("channels:form.dmPolicyAllowlist")}</option>
+					<option value="open">{t("channels:form.dmPolicyOpen")}</option>
+					<option value="disabled">{t("channels:form.dmPolicyDisabled")}</option>
 				</select>
-				<label className="text-xs text-[var(--muted)]">Default Model</label>
+				<label className="text-xs text-[var(--muted)]">{t("channels:form.defaultModelLabel")}</label>
 				<ModelSelect
 					models={modelsSig.value}
 					value={addModel.value}
@@ -173,14 +168,14 @@ export function AddNostrModal(): VNode {
 						addModel.value = v;
 					}}
 				/>
-				<label className="text-xs text-[var(--muted)]">Allowed Public Keys</label>
+				<label className="text-xs text-[var(--muted)]">{t("channels:nostr.allowedKeysShort")}</label>
 				<AllowlistInput
 					value={allowlistItems.value}
 					onChange={(v) => {
 						allowlistItems.value = v;
 					}}
 				/>
-				<label className="text-xs text-[var(--muted)]">Buzz / NIP-29 Groups (comma-separated, optional)</label>
+				<label className="text-xs text-[var(--muted)]">{t("channels:nostr.groups")}</label>
 				<input
 					data-field="groups"
 					type="text"
@@ -191,10 +186,8 @@ export function AddNostrModal(): VNode {
 					}}
 					className="channel-input"
 				/>
-				<div className="text-xs text-[var(--muted)]">
-					NIP-29 group ids to join on a Buzz-style relay. Leave empty for DM-only.
-				</div>
-				<label className="text-xs text-[var(--muted)]">Group Mention Mode</label>
+				<div className="text-xs text-[var(--muted)]">{t("channels:nostr.groupsHint")}</div>
+				<label className="text-xs text-[var(--muted)]">{t("channels:form.mentionModeLabel")}</label>
 				<select
 					data-field="groupMentionMode"
 					className="channel-select"
@@ -203,11 +196,11 @@ export function AddNostrModal(): VNode {
 						groupMentionMode.value = targetValue(e);
 					}}
 				>
-					<option value="mention">Mention only (@-tagged)</option>
-					<option value="always">Always respond</option>
-					<option value="none">Never respond</option>
+					<option value="mention">{t("channels:nostr.mentionOnly")}</option>
+					<option value="always">{t("channels:form.mentionModeAlways")}</option>
+					<option value="none">{t("channels:nostr.neverRespond")}</option>
 				</select>
-				<label className="text-xs text-[var(--muted)]">Group Message Kind</label>
+				<label className="text-xs text-[var(--muted)]">{t("channels:nostr.messageKind")}</label>
 				<select
 					data-field="groupMessageKind"
 					className="channel-select"
@@ -216,13 +209,10 @@ export function AddNostrModal(): VNode {
 						groupMessageKind.value = targetValue(e);
 					}}
 				>
-					<option value="nip29">Standard NIP-29 (kind 9)</option>
-					<option value="buzz_v2">Buzz (kind 40002)</option>
+					<option value="nip29">{t("channels:nostr.kindStandard")}</option>
+					<option value="buzz_v2">{t("channels:nostr.kindBuzz")}</option>
 				</select>
-				<div className="text-xs text-[var(--muted)]">
-					Both kinds are always read and replies match the message they answer. This only sets the kind for messages the
-					bot starts itself.
-				</div>
+				<div className="text-xs text-[var(--muted)]">{t("channels:nostr.kindHint")}</div>
 				<label className="flex items-center gap-2 text-xs text-[var(--muted)]">
 					<input
 						data-field="groupAckReactions"
@@ -232,7 +222,7 @@ export function AddNostrModal(): VNode {
 							groupAckReactions.value = targetChecked(e);
 						}}
 					/>
-					Acknowledge group messages with reactions
+					{t("channels:nostr.ackReactions")}
 				</label>
 				<AdvancedConfigPatchField
 					value={advancedConfigPatch.value}
@@ -242,7 +232,7 @@ export function AddNostrModal(): VNode {
 				/>
 				{error.value && <div className="text-xs text-[var(--error)] py-1">{error.value}</div>}
 				<button className="provider-btn" onClick={onSubmit} disabled={saving.value}>
-					{saving.value ? "Connecting\u2026" : "Connect Nostr"}
+					{saving.value ? t("common:status.connecting") : t("channels:nostr.connect")}
 				</button>
 			</div>
 		</Modal>

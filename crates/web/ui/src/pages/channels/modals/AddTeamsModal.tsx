@@ -12,6 +12,8 @@ import {
 	parseChannelConfigPatch,
 	validateChannelFields,
 } from "../../../channel-utils";
+import { RichText } from "../../../components/RichText";
+import { t } from "../../../i18n";
 import { models as modelsSig } from "../../../stores/model-store";
 import { targetValue } from "../../../typed-events";
 import { ChannelType } from "../../../types";
@@ -103,7 +105,7 @@ export function AddTeamsModal(): VNode {
 		}
 		bootstrapEndpoint.value = endpoint;
 		error.value = "";
-		showToast("Teams endpoint generated");
+		showToast(t("channels:teams.endpointGenerated"));
 	}
 
 	function copyBootstrapEndpoint(): void {
@@ -167,19 +169,17 @@ export function AddTeamsModal(): VNode {
 			onClose={() => {
 				showAddTeams.value = false;
 			}}
-			title="Connect Microsoft Teams"
+			title={t("channels:page.connectTeams")}
 		>
 			<div className="channel-form">
 				{!(tsLoading.value || (tsStatus.value?.mode === "funnel" && tsStatus.value?.url)) && (
 					<div className="rounded-md border border-amber-500/30 bg-amber-500/5 p-3 text-xs flex flex-col gap-2">
-						<span className="font-medium text-[var(--text-strong)]">Public URL required</span>
-						<span className="text-[var(--muted)]">
-							Teams sends messages to your server via webhook. Your Antre instance must be reachable over HTTPS.
-						</span>
+						<span className="font-medium text-[var(--text-strong)]">{t("channels:teams.publicUrlRequired")}</span>
+						<span className="text-[var(--muted)]">{t("channels:teams.webhookHttps")}</span>
 						{tsStatus.value?.installed && tsStatus.value?.tailscale_up ? (
 							<div className="flex flex-col gap-2">
 								<span className="text-[var(--muted)]">
-									Tailscale is connected. Enable <strong>Funnel</strong> to make it publicly reachable:
+									<RichText text={t("channels:teams.tailscaleConnected")} />
 								</span>
 								<button
 									type="button"
@@ -187,25 +187,38 @@ export function AddTeamsModal(): VNode {
 									onClick={onEnableFunnel}
 									disabled={enablingFunnel.value}
 								>
-									{enablingFunnel.value ? "Enabling\u2026" : "Enable Tailscale Funnel"}
+									{enablingFunnel.value ? t("settings:notifications.enabling") : t("channels:teams.enableFunnel")}
 								</button>
 							</div>
 						) : (
 							<span className="text-[var(--muted)]">
-								Enable <strong>Tailscale Funnel</strong> in Settings, or use{" "}
-								<a href="https://ngrok.com/" target="_blank" className="text-[var(--accent)] underline" rel="noopener">
-									ngrok
-								</a>{" "}
-								/{" "}
-								<a
-									href="https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/"
-									target="_blank"
-									className="text-[var(--accent)] underline"
-									rel="noopener"
-								>
-									Cloudflare Tunnel
-								</a>
-								.
+								<RichText
+									text={t("channels:teams.enableFunnelOr")}
+									tags={{
+										ngrok: (children, key) => (
+											<a
+												key={key}
+												href="https://ngrok.com/"
+												target="_blank"
+												className="text-[var(--accent)] underline"
+												rel="noopener"
+											>
+												{children}
+											</a>
+										),
+										cf: (children, key) => (
+											<a
+												key={key}
+												href="https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/"
+												target="_blank"
+												className="text-[var(--accent)] underline"
+												rel="noopener"
+											>
+												{children}
+											</a>
+										),
+									}}
+								/>
 							</span>
 						)}
 					</div>
@@ -214,74 +227,86 @@ export function AddTeamsModal(): VNode {
 					<div className="rounded-md border border-green-500/30 bg-green-500/5 p-3 text-xs flex items-center gap-2">
 						<span className="text-green-600">{"\u2713"}</span>
 						<span className="text-[var(--muted)]">
-							Tailscale Funnel active &mdash; publicly reachable at <strong>{tsStatus.value.url}</strong>
+							{t("channels:teams.funnelActive")} <strong>{tsStatus.value.url}</strong>
 						</span>
 					</div>
 				)}
 				<div className="channel-card">
 					<div className="flex flex-col gap-1">
-						<span className="text-xs font-medium text-[var(--text-strong)]">How to create a Teams bot</span>
+						<span className="text-xs font-medium text-[var(--text-strong)]">{t("channels:teams.guideTitle")}</span>
 						<span className="text-xs font-medium text-[var(--text-strong)] opacity-70" style={{ fontSize: "10px" }}>
-							Option A: Teams Developer Portal (easiest)
+							{t("channels:teams.optionA")}
 						</span>
 						<div className="text-xs text-[var(--muted)]">
-							1. Open{" "}
-							<a
-								href="https://dev.teams.microsoft.com/bots"
-								target="_blank"
-								className="text-[var(--accent)] underline"
-								rel="noopener"
-							>
-								Teams Developer Portal &rarr; Bot Management
-							</a>
+							<RichText
+								text={t("channels:teams.a1")}
+								tags={{
+									link: (children, key) => (
+										<a
+											key={key}
+											href="https://dev.teams.microsoft.com/bots"
+											target="_blank"
+											className="text-[var(--accent)] underline"
+											rel="noopener"
+										>
+											{children}
+										</a>
+									),
+								}}
+							/>
 						</div>
 						<div className="text-xs text-[var(--muted)]">
-							2. Click <strong>+ New Bot</strong>, give it a name, copy the <strong>Bot ID</strong> (App ID)
+							<RichText text={t("channels:teams.modalA2")} />
 						</div>
 						<div className="text-xs text-[var(--muted)]">
-							3. Under <strong>Client secrets</strong>, add a secret and copy the value (App Password)
+							<RichText text={t("channels:teams.modalA3")} />
 						</div>
 						<span
 							className="text-xs font-medium text-[var(--text-strong)] opacity-70"
 							style={{ fontSize: "10px", marginTop: "4px" }}
 						>
-							Option B: Azure Portal
+							{t("channels:teams.optionB")}
 						</span>
 						<div className="text-xs text-[var(--muted)]">
-							1.{" "}
-							<a
-								href="https://portal.azure.com/#create/Microsoft.AzureBot"
-								target="_blank"
-								className="text-[var(--accent)] underline"
-								rel="noopener"
-							>
-								Create an Azure Bot
-							</a>
-							, then find App ID in Configuration
+							<RichText
+								text={t("channels:teams.modalB1")}
+								tags={{
+									link: (children, key) => (
+										<a
+											key={key}
+											href="https://portal.azure.com/#create/Microsoft.AzureBot"
+											target="_blank"
+											className="text-[var(--accent)] underline"
+											rel="noopener"
+										>
+											{children}
+										</a>
+									),
+								}}
+							/>
 						</div>
 						<div className="text-xs text-[var(--muted)]">
-							2. Click <strong>Manage Password</strong> &rarr; <strong>New client secret</strong> for the App Password
+							<RichText text={t("channels:teams.modalB2")} />
 						</div>
 						<div className="text-xs text-[var(--muted)]" style={{ marginTop: "4px" }}>
-							Then generate the endpoint below and paste it as the <strong>Messaging endpoint</strong> in your bot
-							settings.{" "}
+							<RichText text={t("channels:teams.thenGenerate")} />{" "}
 							<a
 								href="https://antre-ai.github.io/docs/teams"
 								target="_blank"
 								className="text-[var(--accent)] underline"
 								rel="noopener"
 							>
-								Full guide &rarr;
+								{t("channels:teams.fullGuide")}
 							</a>
 						</div>
 					</div>
 				</div>
 				<ConnectionModeHint type={ChannelType.MsTeams} />
-				<label className="text-xs text-[var(--muted)]">App ID (Bot ID from Azure)</label>
+				<label className="text-xs text-[var(--muted)]">{t("channels:teams.appId")}</label>
 				<input
 					data-field="accountId"
 					type="text"
-					placeholder="e.g. 12345678-abcd-efgh-ijkl-000000000000"
+					placeholder={t("channels:teams.appIdPlaceholder")}
 					value={accountDraft.value}
 					onInput={(e) => {
 						accountDraft.value = targetValue(e);
@@ -289,11 +314,11 @@ export function AddTeamsModal(): VNode {
 					}}
 					className="channel-input"
 				/>
-				<label className="text-xs text-[var(--muted)]">App Password (client secret from Azure)</label>
+				<label className="text-xs text-[var(--muted)]">{t("channels:teams.appPassword")}</label>
 				<input
 					data-field="credential"
 					type="password"
-					placeholder="Client secret value"
+					placeholder={t("channels:teams.clientSecretPlaceholder")}
 					className="channel-input"
 					autoComplete="new-password"
 					autoCapitalize="none"
@@ -303,11 +328,12 @@ export function AddTeamsModal(): VNode {
 				/>
 				<div>
 					<label className="text-xs text-[var(--muted)]">
-						Webhook Secret <span className="opacity-60">(optional &mdash; auto-generated if blank)</span>
+						{t("channels:teams.webhookSecret")}{" "}
+						<span className="opacity-60">{t("channels:teams.webhookSecretHint")}</span>
 					</label>
 					<input
 						type="text"
-						placeholder="Leave blank to auto-generate"
+						placeholder={t("channels:teams.autoGenerate")}
 						className="channel-input"
 						value={webhookSecret.value}
 						onInput={(e) => {
@@ -316,7 +342,8 @@ export function AddTeamsModal(): VNode {
 						}}
 					/>
 					<label className="text-xs text-[var(--muted)] mt-2">
-						Public Base URL <span className="opacity-60">(your server's HTTPS address)</span>
+						{t("channels:teams.publicBaseUrl")}{" "}
+						<span className="opacity-60">{t("channels:teams.publicBaseUrlHint")}</span>
 					</label>
 					<input
 						type="text"
@@ -334,7 +361,7 @@ export function AddTeamsModal(): VNode {
 							className="provider-btn provider-btn-sm provider-btn-secondary"
 							onClick={onBootstrapTeams}
 						>
-							Bootstrap Teams
+							{t("channels:teams.bootstrap")}
 						</button>
 						{bootstrapEndpoint.value && (
 							<button
@@ -342,33 +369,44 @@ export function AddTeamsModal(): VNode {
 								className="provider-btn provider-btn-sm provider-btn-secondary"
 								onClick={copyBootstrapEndpoint}
 							>
-								Copy Endpoint
+								{t("channels:teams.copyEndpoint")}
 							</button>
 						)}
 					</div>
 					{bootstrapEndpoint.value && (
 						<div className="mt-2 rounded-md border border-[var(--border)] bg-[var(--surface2)] p-2">
-							<div className="text-xs text-[var(--muted)] mb-1">
-								Messaging endpoint &mdash; paste this into your bot's configuration:
-							</div>
+							<div className="text-xs text-[var(--muted)] mb-1">{t("channels:teams.endpointHint")}</div>
 							<code className="text-xs block break-all select-all">{bootstrapEndpoint.value}</code>
 						</div>
 					)}
 					<div className="text-[10px] text-[var(--muted)] mt-1 opacity-70">
-						Teams requires HTTPS. For local dev, use{" "}
-						<a href="https://ngrok.com/" target="_blank" className="text-[var(--accent)] underline" rel="noopener">
-							ngrok
-						</a>{" "}
-						or{" "}
-						<a
-							href="https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/"
-							target="_blank"
-							className="text-[var(--accent)] underline"
-							rel="noopener"
-						>
-							Cloudflare Tunnel
-						</a>
-						.
+						<RichText
+							text={t("channels:teams.httpsLocal")}
+							tags={{
+								ngrok: (children, key) => (
+									<a
+										key={key}
+										href="https://ngrok.com/"
+										target="_blank"
+										className="text-[var(--accent)] underline"
+										rel="noopener"
+									>
+										{children}
+									</a>
+								),
+								cf: (children, key) => (
+									<a
+										key={key}
+										href="https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/"
+										target="_blank"
+										className="text-[var(--accent)] underline"
+										rel="noopener"
+									>
+										{children}
+									</a>
+								),
+							}}
+						/>
 					</div>
 				</div>
 				<SharedChannelFields addModel={addModel} allowlistItems={allowlistItems} />
@@ -380,7 +418,7 @@ export function AddTeamsModal(): VNode {
 				/>
 				{error.value && <div className="text-xs text-[var(--error)] py-1">{error.value}</div>}
 				<button className="provider-btn" onClick={onSubmit} disabled={saving.value}>
-					{saving.value ? "Connecting\u2026" : "Connect Microsoft Teams"}
+					{saving.value ? t("common:status.connecting") : t("channels:page.connectTeams")}
 				</button>
 			</div>
 		</Modal>

@@ -195,7 +195,7 @@ test.describe("Settings channels", () => {
 			"https://antre-ai.github.io/docs/matrix",
 		);
 		await modal.locator('input[data-field="credential"]').fill("syt_test_token");
-		await modal.getByText("Advanced Config JSON", { exact: true }).click();
+		await modal.getByText("Advanced config JSON", { exact: true }).click();
 		await page
 			.locator('textarea[data-field="advancedConfigPatch"]')
 			.fill('{"reply_to_message":true,"stream_mode":"off"}');

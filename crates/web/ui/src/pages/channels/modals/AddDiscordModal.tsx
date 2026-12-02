@@ -4,6 +4,8 @@ import { useSignal } from "@preact/signals";
 import type { VNode } from "preact";
 
 import { addChannel, parseChannelConfigPatch, validateChannelFields } from "../../../channel-utils";
+import { RichText } from "../../../components/RichText";
+import { t } from "../../../i18n";
 import { models as modelsSig } from "../../../stores/model-store";
 import { targetValue } from "../../../typed-events";
 import { ChannelType } from "../../../types";
@@ -95,54 +97,53 @@ export function AddDiscordModal(): VNode {
 			onClose={() => {
 				showAddDiscord.value = false;
 			}}
-			title="Connect Discord"
+			title={t("channels:page.connectDiscord")}
 		>
 			<div className="channel-form">
 				<div className="channel-card">
 					<div>
-						<span className="text-xs font-medium text-[var(--text-strong)]">How to set up a Discord bot</span>
+						<span className="text-xs font-medium text-[var(--text-strong)]">{t("channels:discord.guideTitle")}</span>
 						<div className="text-xs text-[var(--muted)] channel-help">
-							1. Go to the{" "}
-							<a
-								href="https://discord.com/developers/applications"
-								target="_blank"
-								className="text-[var(--accent)] underline"
-								rel="noopener"
-							>
-								Discord Developer Portal
-							</a>
+							<RichText
+								text={t("channels:discord.step1")}
+								tags={{
+									link: (children, key) => (
+										<a
+											key={key}
+											href="https://discord.com/developers/applications"
+											target="_blank"
+											className="text-[var(--accent)] underline"
+											rel="noopener"
+										>
+											{children}
+										</a>
+									),
+								}}
+							/>
 						</div>
-						<div className="text-xs text-[var(--muted)]">
-							2. Create a new Application &rarr; Bot tab &rarr; copy the bot token
-						</div>
-						<div className="text-xs text-[var(--muted)]">
-							3. Enable "Message Content Intent" under Privileged Gateway Intents
-						</div>
-						<div className="text-xs text-[var(--muted)]">
-							4. Paste the token below &mdash; an invite link will be generated automatically
-						</div>
-						<div className="text-xs text-[var(--muted)]">
-							5. You can also DM the bot directly without adding it to a server
-						</div>
+						<div className="text-xs text-[var(--muted)]">{t("channels:discord.step2")}</div>
+						<div className="text-xs text-[var(--muted)]">{t("channels:discord.step3Plain")}</div>
+						<div className="text-xs text-[var(--muted)]">{t("channels:discord.step4")}</div>
+						<div className="text-xs text-[var(--muted)]">{t("channels:discord.step5")}</div>
 					</div>
 				</div>
 				<ConnectionModeHint type={ChannelType.Discord} />
-				<label className="text-xs text-[var(--muted)]">Account ID</label>
+				<label className="text-xs text-[var(--muted)]">{t("channels:form.accountId")}</label>
 				<input
 					data-field="accountId"
 					type="text"
-					placeholder="e.g. my-discord-bot"
+					placeholder={t("channels:discord.accountIdPlaceholder2")}
 					value={accountDraft.value}
 					onInput={(e) => {
 						accountDraft.value = targetValue(e);
 					}}
 					className="channel-input"
 				/>
-				<label className="text-xs text-[var(--muted)]">Bot Token</label>
+				<label className="text-xs text-[var(--muted)]">{t("channels:discord.botToken")}</label>
 				<input
 					data-field="credential"
 					type="password"
-					placeholder="Discord bot token"
+					placeholder={t("channels:discord.tokenPlaceholder")}
 					className="channel-input"
 					value={tokenDraft.value}
 					onInput={(e) => {
@@ -156,10 +157,8 @@ export function AddDiscordModal(): VNode {
 				/>
 				{inviteUrl && (
 					<div className="rounded-md border border-[var(--border)] bg-[var(--surface2)] p-2.5 flex flex-col gap-1">
-						<span className="text-xs font-medium text-[var(--text-strong)]">Invite bot to a server</span>
-						<span className="text-xs text-[var(--muted)]">
-							Open this link to add the bot (Send Messages, Attach Files, Read Message History):
-						</span>
+						<span className="text-xs font-medium text-[var(--text-strong)]">{t("channels:discord.inviteTitle")}</span>
+						<span className="text-xs text-[var(--muted)]">{t("channels:discord.inviteHint")}</span>
 						<a
 							href={inviteUrl}
 							target="_blank"
@@ -171,29 +170,24 @@ export function AddDiscordModal(): VNode {
 					</div>
 				)}
 				<SharedChannelFields addModel={addModel} allowlistItems={allowlistItems} />
-				<label className="text-xs text-[var(--muted)]">Channel Name Patterns (optional)</label>
+				<label className="text-xs text-[var(--muted)]">{t("channels:discord.channelPatterns")}</label>
 				<AllowlistInput
 					value={channelNamePatterns.value}
 					onChange={(v) => {
 						channelNamePatterns.value = v;
 					}}
-					placeholder="e.g. ticket-* (glob patterns, Enter to add)"
+					placeholder={t("channels:discord.patternPlaceholder")}
 				/>
-				<div className="text-xs text-[var(--muted)] -mt-1">
-					When set, the bot only responds in guild channels whose name matches a pattern. Matched channels do not
-					require @mention. Supports * wildcards.
-				</div>
-				<label className="text-xs text-[var(--muted)]">Category IDs (optional)</label>
+				<div className="text-xs text-[var(--muted)] -mt-1">{t("channels:discord.patternHint")}</div>
+				<label className="text-xs text-[var(--muted)]">{t("channels:discord.categoryIds")}</label>
 				<AllowlistInput
 					value={categoryAllowlist.value}
 					onChange={(v) => {
 						categoryAllowlist.value = v;
 					}}
-					placeholder="Discord category ID (Enter to add)"
+					placeholder={t("channels:discord.categoryPlaceholder")}
 				/>
-				<div className="text-xs text-[var(--muted)] -mt-1">
-					Only respond in channels under these Discord categories. Combined with name patterns via OR.
-				</div>
+				<div className="text-xs text-[var(--muted)] -mt-1">{t("channels:discord.categoryHint")}</div>
 				<AdvancedConfigPatchField
 					value={advancedConfigPatch.value}
 					onInput={(value) => {
@@ -202,7 +196,7 @@ export function AddDiscordModal(): VNode {
 				/>
 				{error.value && <div className="text-xs text-[var(--error)] py-1">{error.value}</div>}
 				<button className="provider-btn" onClick={onSubmit} disabled={saving.value}>
-					{saving.value ? "Connecting\u2026" : "Connect Discord"}
+					{saving.value ? t("common:status.connecting") : t("channels:page.connectDiscord")}
 				</button>
 			</div>
 		</Modal>
