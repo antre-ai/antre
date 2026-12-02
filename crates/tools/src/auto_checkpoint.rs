@@ -124,15 +124,32 @@ impl HookHandler for AutoCheckpointHook {
             .unwrap_or("unknown")
             .to_string();
 
-        // Snapshot the file before the tool modifies it.
-        let path = PathBuf::from(file_path);
-        let checkpoint = match self.manager.checkpoint_path(&path, tool_name).await {
+        // Snapshot the file before the tool modifies it, where the tool will
+        // modify it: sandboxed sessions edit through their sandbox.
+        let sandbox = match crate::checkpoints::sandbox_router() {
+            Some(router) if router.is_sandboxed(session_key).await => Some(router),
+            _ => None,
+        };
+        let snapshot = match sandbox {
+            Some(router) => {
+                self.manager
+                    .checkpoint_sandboxed(router, session_key, file_path, tool_name)
+                    .await
+            },
+            None => {
+                self.manager
+                    .checkpoint_path(&PathBuf::from(file_path), tool_name)
+                    .await
+            },
+        };
+        let checkpoint = match snapshot {
             Ok(cp) => cp,
             Err(e) => {
                 // Don't block the tool call if checkpointing fails.
                 warn!(
                     file = %file_path,
                     tool = %tool_name,
+                    sandboxed = sandbox.is_some(),
                     error = %e,
                     "auto-checkpoint failed, tool will proceed without snapshot"
                 );

@@ -20,6 +20,18 @@ The hook also fires on skill and memory mutations:
 Each mutation creates a manifest-backed snapshot in `~/.antre/checkpoints/`
 before the write or delete happens.
 
+### Sandboxed sessions
+
+In a sandboxed session the file tools edit through the sandbox, so a file such
+as `/home/sandbox/project/main.py` may exist only inside the container. The
+hook then snapshots the file through the sandbox too, and restoring writes it
+back there (or removes it when the edit had created it). The snapshot itself
+is kept on the host with the other checkpoints.
+
+Files larger than 512 KB in the sandbox are not snapshotted, since they could
+not be written back in one piece; the edit still goes ahead and the server log
+records the skipped checkpoint.
+
 ## /rollback Command
 
 Available in the web UI, all channels (Telegram, Discord, Slack, etc.), and CLI.

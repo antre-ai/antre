@@ -13,6 +13,10 @@ use {
 
 use antre_agents::tool_registry::AgentTool;
 
+mod sandboxed;
+
+pub use sandboxed::{sandbox_router, set_sandbox_router};
+
 use crate::{
     Error, Result,
     params::{require_str, str_param, u64_param},
@@ -41,6 +45,9 @@ pub struct CheckpointRecord {
     pub source_kind: Option<CheckpointSourceKind>,
     pub existed: bool,
     pub backup_path: Option<String>,
+    /// Session whose sandbox holds the file; `None` for a file on the host.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sandbox_session: Option<String>,
 }
 
 impl CheckpointRecord {
@@ -126,6 +133,11 @@ impl CheckpointManager {
     }
 
     pub async fn restore(&self, id: &str) -> Result<CheckpointRecord> {
+        validate_checkpoint_id(id)?;
+        let checkpoint_dir = self.base_dir.join(id);
+        if let Some((record, session_key)) = sandboxed::sandbox_record(&checkpoint_dir).await? {
+            return sandboxed::restore(checkpoint_dir, record, &session_key).await;
+        }
         let base_dir = self.base_dir.clone();
         let id = id.to_string();
 
@@ -414,6 +426,7 @@ fn checkpoint_path_blocking(
         source_kind: None,
         existed: metadata.is_some(),
         backup_path: None,
+        sandbox_session: None,
     };
 
     if let Some(metadata) = metadata {

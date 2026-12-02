@@ -1029,6 +1029,7 @@ pub async fn prepare_gateway_core_with_profile(
         &sandbox_container_prefix,
         config.user.timezone.as_ref().map(|tz| tz.name()),
     ));
+    antre_tools::checkpoints::set_sandbox_router(Arc::clone(&sandbox_router));
 
     // ── Upstream proxy (user-configured) ─────────────────────────────────
     let upstream_proxy = config.upstream_proxy.as_ref().map(|s| s.expose_secret());
