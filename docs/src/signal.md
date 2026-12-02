@@ -33,6 +33,10 @@ signal-cli --account +15551234567 daemon --http 127.0.0.1:8080
 You can also use signal-cli's linked-device flow instead of registering a new
 number. Keep the HTTP daemon reachable only from trusted local services.
 
+The daemon does not have to be up before Antre starts: an account whose
+daemon is not reachable yet still starts and connects in the background,
+retrying with a backoff that grows from 2 seconds to 1 minute.
+
 ## Configuration
 
 Add a `[channels.signal.<account-id>]` section to `antre.toml`:

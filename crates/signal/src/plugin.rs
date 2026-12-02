@@ -95,7 +95,16 @@ impl ChannelPlugin for SignalPlugin {
         }
 
         let client = SignalClient::new();
-        client.check(&signal_config.http_url).await?;
+        // signal-cli often starts after Antre (systemd ordering, slow JVM
+        // start), so an unreachable daemon is not fatal: the event loop
+        // reconnects with backoff.
+        if let Err(error) = client.check(&signal_config.http_url).await {
+            tracing::warn!(
+                account_id,
+                %error,
+                "signal-cli daemon not reachable yet; connecting in the background with backoff"
+            );
+        }
 
         let event_sink = self
             .event_sink
@@ -365,3 +374,7 @@ async fn handle_sse_data(
         },
     }
 }
+
+#[cfg(test)]
+#[path = "plugin_tests.rs"]
+mod tests;
