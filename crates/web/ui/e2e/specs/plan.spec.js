@@ -57,4 +57,46 @@ test.describe("Plan card", () => {
 		await expect(page.getByTestId("plan-card")).toHaveCount(0);
 		expect(pageErrors).toEqual([]);
 	});
+
+	test("the card sits in the chat column and widens only on demand", async ({ page }) => {
+		await page.setViewportSize({ width: 1400, height: 900 });
+		const pageErrors = await navigateAndWait(page, "/chats/main");
+		await waitForWsConnected(page);
+		await emitPlan(page, "main", PLAN);
+		const card = page.getByTestId("plan-card");
+		await expect(card).toBeVisible();
+
+		const sizes = async () =>
+			page.evaluate(() => {
+				const plan = document.querySelector('[data-testid="plan-card"]');
+				const composer = document.getElementById("chatComposer");
+				const area = document.getElementById("sessionWorkMount");
+				if (!(plan && composer && area)) throw new Error("layout element missing");
+				return {
+					plan: plan.getBoundingClientRect().width,
+					composer: composer.getBoundingClientRect().width,
+					area: area.getBoundingClientRect().width,
+				};
+			});
+		const narrow = await sizes();
+		expect(Math.abs(narrow.plan - narrow.composer)).toBeLessThanOrEqual(2);
+
+		const widen = card.getByRole("button", { name: "Widen the plan", exact: true });
+		await widen.click();
+		await expect(card.getByRole("button", { name: "Back to the chat column", exact: true })).toHaveAttribute(
+			"aria-pressed",
+			"true",
+		);
+		await expect
+			.poll(async () => {
+				const wide = await sizes();
+				return wide.area - wide.plan;
+			})
+			.toBeLessThanOrEqual(40);
+		expect((await sizes()).plan).toBeGreaterThan(narrow.composer + 100);
+
+		await card.getByRole("button", { name: "Back to the chat column", exact: true }).click();
+		await expect.poll(async () => Math.abs((await sizes()).plan - narrow.composer)).toBeLessThanOrEqual(2);
+		expect(pageErrors).toEqual([]);
+	});
 });

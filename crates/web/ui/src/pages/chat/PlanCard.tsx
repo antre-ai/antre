@@ -24,6 +24,7 @@ export function PlanCard() {
 	const sessionKey = sessionStore.activeSessionKey.value;
 	const plan = sessionPlan.value;
 	const [collapsed, setCollapsed] = useState(false);
+	const [wide, setWide] = useState(false);
 	useEffect(() => watchPlan(), []);
 	useEffect(() => {
 		void refreshPlan(sessionKey);
@@ -31,11 +32,28 @@ export function PlanCard() {
 	if (!plan || plan.steps.length === 0) return null;
 	const done = completedSteps(plan);
 	return (
-		<div className="plan-card" data-testid="plan-card">
-			<button type="button" className="plan-header" aria-expanded={!collapsed} onClick={() => setCollapsed(!collapsed)}>
-				<span>{t("plan.title")}</span>
-				<span className="plan-progress">{t("plan.progress", { done, total: plan.steps.length })}</span>
-			</button>
+		<div className={wide ? "plan-card is-wide" : "plan-card"} data-testid="plan-card">
+			<div className="plan-head">
+				<button
+					type="button"
+					className="plan-header"
+					aria-expanded={!collapsed}
+					onClick={() => setCollapsed(!collapsed)}
+				>
+					<span>{t("plan.title")}</span>
+					<span className="plan-progress">{t("plan.progress", { done, total: plan.steps.length })}</span>
+				</button>
+				<button
+					type="button"
+					className="an-btn an-btn--ghost an-btn--icon an-btn--sm plan-widen"
+					aria-pressed={wide}
+					aria-label={wide ? t("plan.narrow") : t("plan.widen")}
+					title={wide ? t("plan.narrow") : t("plan.widen")}
+					onClick={() => setWide(!wide)}
+				>
+					<span className={`an-i ${wide ? "an-i-shrink" : "an-i-expand"} an-i--sm`} aria-hidden="true" />
+				</button>
+			</div>
 			{collapsed ? null : (
 				<>
 					{plan.explanation ? <div className="plan-explanation">{plan.explanation}</div> : null}

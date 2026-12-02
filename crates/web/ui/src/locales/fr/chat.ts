@@ -673,6 +673,8 @@ export default {
 			in_progress: "En cours",
 			completed: "Fait",
 		},
+		widen: "Élargir le plan",
+		narrow: "Revenir à la colonne du chat",
 	},
 	chapters: {
 		label: "Chapitres",

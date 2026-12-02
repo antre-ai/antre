@@ -671,6 +671,8 @@ export default {
 			in_progress: "In progress",
 			completed: "Done",
 		},
+		widen: "Widen the plan",
+		narrow: "Back to the chat column",
 	},
 	chapters: {
 		label: "Chapters",

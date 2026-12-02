@@ -109,6 +109,16 @@ Ces points corrigent la maquette elle-même ; l'app et le canvas doivent les sui
     GitHub d'`antre-ai/antre` (leurs notes viennent du changelog git-cliff).
    **Corrigé** (« point docs and changelog links to antre-ai.github.io »).
 11. **Pas d'action en double** dans l'interface : voir la section Doublons.
+12. **Puces sandbox et image dans l'en-tête de session**, à côté de la puce de
+    branche, même style. La maquette les met dans le composer : c'est elle qui
+    change.
+    **Corrigé** sur `claude/design-feedback` (« move the sandbox chips back to the session header »).
+13. **Plan dans la colonne du chat** : la carte du plan prend la largeur de la
+    colonne (760 px) comme les messages et le composer ; elle ne s'élargit,
+    avec une petite marge, que quand on la met au premier plan.
+    **Corrigé** sur `claude/design-feedback` (bouton « Élargir le plan », spec `plan.spec.js`).
+14. **Minuteur de session sous le dernier message**, à gauche, et plus dans le
+    composer.
 
 ## Hors de cette branche
 
