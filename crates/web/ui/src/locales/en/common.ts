@@ -53,6 +53,8 @@ export default {
 	},
 	sidebar: {
 		resize: "Resize the sidebar",
+		expand: "Expand sidebar",
+		collapse: "Collapse sidebar",
 	},
 	header: {
 		memoryTooltip: "Process memory · System free memory",
@@ -223,5 +225,12 @@ export default {
 		runCommand: "Run this command to update:\n\n{{command}}",
 		upToDate: "Up to date",
 		failed: "Update failed: {{error}}",
+	},
+	time: {
+		justNow: "just now",
+	},
+	emoji: {
+		close: "Close",
+		pick: "Pick",
 	},
 };

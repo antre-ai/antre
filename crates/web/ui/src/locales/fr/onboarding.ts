@@ -231,7 +231,7 @@ export default {
 
 	// ── Skills step ──────────────────────────────────────────
 	skills: {
-		title: "Skills inclus",
+		title: "Compétences incluses",
 		description:
 			"Antre inclut des compétences dans de nombreux domaines. Désactivez les catégories dont vous n'avez pas besoin pour garder l'agent concentré. Vous pouvez modifier cela plus tard dans les Paramètres.",
 		enableAll: "Tout activer",
@@ -358,5 +358,10 @@ export default {
 		disableCloudflare: "Désactiver Cloudflare",
 		enableCloudflare: "Activer Cloudflare",
 		keepToken: "Laissez vide pour garder le jeton actuel",
+	},
+	identityErrors: {
+		both: "Le nom de l’agent et votre nom sont obligatoires.",
+		agent: "Le nom de l’agent est obligatoire.",
+		user: "Votre nom est obligatoire.",
 	},
 };

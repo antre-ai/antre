@@ -105,11 +105,11 @@ export function NotificationsSection(): VNode {
 		if (result.success) {
 			setTestResult(
 				result.sent === 0
-					? "No devices accepted the notification — check that a device is still subscribed."
-					: `Sent to ${result.sent} device${result.sent === 1 ? "" : "s"}.`,
+					? t("settings:notifications.noneAccepted")
+					: t("settings:notifications.sentTo", { count: result.sent }),
 			);
 		} else {
-			const accepted = result.sent ? ` ${result.sent} accepted.` : "";
+			const accepted = result.sent ? ` ${t("settings:notifications.accepted", { count: result.sent })}` : "";
 			setTestResult(`${result.error || t("common:errors.testNotificationFailed")}.${accepted}`);
 		}
 
@@ -257,7 +257,7 @@ export function NotificationsSection(): VNode {
 			) : null}
 
 			<div className="mt-2 max-w-[600px] border-t border-[var(--border)] pt-4">
-				<SubHeading title={`Subscribed Devices (${serverStatus?.subscription_count || 0})`} />
+				<SubHeading title={t("settings:notifications.subscribed", { count: serverStatus?.subscription_count || 0 })} />
 				{(serverStatus?.subscriptions?.length || 0) > 0 ? (
 					<div className="flex flex-col gap-1.5">
 						{serverStatus?.subscriptions?.map((sub) => (

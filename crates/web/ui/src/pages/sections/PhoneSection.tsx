@@ -401,11 +401,11 @@ function phoneCredentialFields(provider: PhoneProviderData | null): PhoneCredent
 	switch (provider?.id) {
 		case "telnyx":
 			return {
-				primaryLabel: "API Key",
+				primaryLabel: t("settings:phone.apiKey"),
 				primaryPlaceholder: provider.keyPlaceholder || "KEY_...",
 				primaryIsSecret: true,
-				secondaryLabel: "Connection ID",
-				secondaryPlaceholder: "Call Control connection ID",
+				secondaryLabel: t("settings:phone.connectionId"),
+				secondaryPlaceholder: t("settings:phone.connectionIdPlaceholder"),
 				secondaryIsSecret: false,
 			};
 		case "plivo":
@@ -413,8 +413,8 @@ function phoneCredentialFields(provider: PhoneProviderData | null): PhoneCredent
 				primaryLabel: "Auth ID",
 				primaryPlaceholder: provider.keyPlaceholder || "MA...",
 				primaryIsSecret: false,
-				secondaryLabel: "Auth Token",
-				secondaryPlaceholder: "Auth token",
+				secondaryLabel: t("settings:phone.authToken"),
+				secondaryPlaceholder: t("settings:phone.authToken"),
 				secondaryIsSecret: true,
 			};
 		default:
@@ -422,8 +422,8 @@ function phoneCredentialFields(provider: PhoneProviderData | null): PhoneCredent
 				primaryLabel: "Account SID",
 				primaryPlaceholder: provider?.keyPlaceholder || "AC...",
 				primaryIsSecret: false,
-				secondaryLabel: "Auth Token",
-				secondaryPlaceholder: "Auth token",
+				secondaryLabel: t("settings:phone.authToken"),
+				secondaryPlaceholder: t("settings:phone.authToken"),
 				secondaryIsSecret: true,
 			};
 	}

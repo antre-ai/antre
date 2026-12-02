@@ -895,7 +895,7 @@ function TeamsForm({ onConnected, error, setError }: ChannelFormProps): VNode {
 		if (baseUrl !== currentDefault) return undefined;
 		Promise.all([
 			fetchRemoteAccessStatus("/api/ngrok/status", "ngrok feature is not enabled in this build."),
-			fetchRemoteAccessStatus("/api/tailscale/status", "Tailscale feature is not enabled in this build."),
+			fetchRemoteAccessStatus("/api/tailscale/status", t("onboarding:remote.tailscaleNotBuilt")),
 		]).then(([nextNgrokStatus, nextTailscaleStatus]) => {
 			if (cancelled) return;
 			const nextPublicBaseUrl = preferredPublicBaseUrl({
@@ -931,7 +931,7 @@ function TeamsForm({ onConnected, error, setError }: ChannelFormProps): VNode {
 
 	function onCopyEndpoint(): void {
 		if (!bootstrapEndpoint) return;
-		copyToClipboard(bootstrapEndpoint, "Endpoint copied");
+		copyToClipboard(bootstrapEndpoint, t("channels:validation.endpointCopiedShort"));
 	}
 
 	function onSubmit(e: Event): void {

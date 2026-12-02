@@ -53,6 +53,8 @@ export default {
 	},
 	sidebar: {
 		resize: "Redimensionner la barre latérale",
+		expand: "Déplier la barre latérale",
+		collapse: "Replier la barre latérale",
 	},
 	header: {
 		memoryTooltip: "Mémoire du processus · Mémoire système disponible",
@@ -225,5 +227,12 @@ export default {
 		runCommand: "Lancez cette commande pour mettre à jour :\n\n{{command}}",
 		upToDate: "À jour",
 		failed: "Échec de la mise à jour : {{error}}",
+	},
+	time: {
+		justNow: "à l’instant",
+	},
+	emoji: {
+		close: "Fermer",
+		pick: "Choisir",
 	},
 };

@@ -72,7 +72,10 @@ export function ApprovalPolicy({ serverName, trust, alwaysAllow, onSaved }: Appr
 		saving.value = true;
 		try {
 			const res = await sendRpc("mcp.update", { name: serverName, ...payload });
-			onSaved(res?.ok ? success : `Failed: ${res?.error?.message || "unknown"}`, Boolean(res?.ok));
+			onSaved(
+				res?.ok ? success : t("common:errors.failed", { error: res?.error?.message || t("common:errors.unknown") }),
+				Boolean(res?.ok),
+			);
 		} finally {
 			saving.value = false;
 		}
@@ -122,7 +125,7 @@ export function ApprovalPolicy({ serverName, trust, alwaysAllow, onSaved }: Appr
 									<button
 										type="button"
 										className="text-[var(--muted)] hover:text-[var(--text-strong)]"
-										aria-label={`Forget ${tool}`}
+										aria-label={t("mcp:forgetTool", { tool })}
 										disabled={saving.value}
 										onClick={() =>
 											void update(

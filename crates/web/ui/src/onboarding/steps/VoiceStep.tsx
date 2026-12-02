@@ -563,7 +563,7 @@ export function VoiceStep({ onNext, onBack }: { onNext: () => void; onBack: () =
 									...prev,
 									[providerId]: {
 										text: transcriptText || null,
-										error: transcriptText ? null : "No speech detected",
+										error: transcriptText ? null : t("settings:voice.noSpeech"),
 									},
 								}));
 							} else {

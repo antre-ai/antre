@@ -185,5 +185,30 @@ export default {
 	progress: {
 		saving: "Enregistrement des réglages du fournisseur…",
 		discovering: "Recherche des modèles…",
+		discoveredAny: "Modèles candidats trouvés.",
+		discovered_one: "{{count}} modèle candidat trouvé.",
+		discovered_other: "{{count}} modèles candidats trouvés.",
+		probingNamed: "Test de {{model}} ({{attempt}}/{{total}})…",
+		probing: "Test du modèle {{attempt}}/{{total}}…",
+	},
+	validation: {
+		needScheme: "L’URL du point de terminaison doit contenir http:// ou https:// et un hôte.",
+		invalidUrl:
+			"L’URL du point de terminaison doit être une URL HTTP(S) valide, par exemple « https://api.example.com/v1 ».",
+		noAccess: "Votre clé d’API n’a pas accès. Vérifiez les autorisations de votre compte.",
+		rateLimited: "Limite de débit atteinte chez le fournisseur. Patientez un instant puis réessayez.",
+		timeout: "Délai de connexion dépassé. Vérifiez l’URL du point de terminaison et réessayez.",
+		refused: "Connexion refusée. Vérifiez que le point de terminaison du fournisseur est lancé et joignable.",
+		modelNotFound: "Modèle introuvable sur ce point de terminaison. Vérifiez qu’il est installé et réessayez.",
+		basePath:
+			"L’URL doit être l’URL de base de l’API, pas le chemin de complétion. Utilisez « {{suggested}} » au lieu de « {{trimmed}} ».",
+		savedButFailed: "Les identifiants sont enregistrés, mais la validation a échoué : {{reason}}",
+		endpointRequired: "L’URL du point de terminaison est obligatoire.",
+		modelIdRequired: "L’ID du modèle est obligatoire.",
+		noneSelected: "Aucun modèle sélectionné",
+		selected_one: "{{count}} modèle sélectionné",
+		selected_other: "{{count}} modèles sélectionnés",
+		goTo: "Ouvrez",
+		enterCode: "et saisissez le code :",
 	},
 };

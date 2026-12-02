@@ -4,6 +4,7 @@
 
 import type { VNode } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
+import { t } from "./i18n";
 
 export const EMOJI_LIST: string[] = [
 	"\u{1f436}",
@@ -93,7 +94,7 @@ export function EmojiPicker({ value, onChange, onSelect }: EmojiPickerProps): VN
 				placeholder={"\u{1f43e}"}
 			/>
 			<button type="button" class="provider-btn provider-btn-sm" onClick={() => setOpen(!open)}>
-				{open ? "Close" : "Pick"}
+				{open ? t("common:emoji.close") : t("common:emoji.pick")}
 			</button>
 			{open ? (
 				<div class="settings-emoji-picker">

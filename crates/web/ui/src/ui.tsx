@@ -41,7 +41,7 @@ export function showToast(
 
 export async function copyToClipboard(
 	text: string,
-	successMessage = "Copied to clipboard",
+	successMessage = t("settings:nodes.copied"),
 	failMessage = t("common:errors.copyFailed"),
 ): Promise<boolean> {
 	const onSuccess = () => {

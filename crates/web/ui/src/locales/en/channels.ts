@@ -112,6 +112,7 @@ export default {
 		operatorsNone:
 			"No operators set — privileged commands and private host access are disabled for every sender on this channel.",
 		roomAllowlist: "Room allowlist",
+		title: "Edit {{channel}} channel",
 	},
 
 	// ── Shared form labels ──────────────────────────────────
@@ -469,5 +470,29 @@ export default {
 		connectWhatsApp: "Connect WhatsApp",
 		noChannels: "No channels connected.",
 		whatsappConnected: "WhatsApp connected!",
+		sessionMsgs_one: "{{label}} ({{count}} message)",
+		sessionMsgs_other: "{{label}} ({{count}} messages)",
+		noActiveSession: "No active session",
+		editTitle: "Edit {{name}}",
+		removeTitle: "Remove {{name}}",
+		channelWord: "channel",
+	},
+	approve: {
+		title: "Approve {{name}}",
+		chatOnly: "Can chat with the bot. No access to this machine.",
+	},
+	validation: {
+		accountRequired: "Account ID is required.",
+		botTokenRequired: "Bot token is required.",
+		appTokenRequired: "App token is required for Socket Mode.",
+		signingRequired: "Signing secret is required for Events API mode.",
+		secretRequired: "Secret key is required.",
+		homeserverRequired: "Homeserver URL is required.",
+		signalRequired: "Signal account (phone number) is required.",
+		tailscaleError: "Tailscale error: {{error}}",
+		appIdFirst: "Enter the App ID or account ID first.",
+		publicUrl: "Enter a valid public base URL (for example https://bot.example.com).",
+		endpointCopied: "Messaging endpoint copied",
+		endpointCopiedShort: "Endpoint copied",
 	},
 };

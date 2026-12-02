@@ -40,6 +40,10 @@ export default {
 		errorPrefix: "Erreur : {{message}}",
 		allPresent: "Tous les paquets demandés sont déjà dans {{base}} : {{packages}}. Inutile de construire une image.",
 		alreadyInBase: "Déjà dans {{base}} : {{present}}. Installation de : {{missing}}.",
+		partial: "Déjà dans {{base}} : {{present}}. Installation uniquement de : {{missing}}.",
+		deleteFailed: "Échec de la suppression de {{name}} : {{error}}",
+		cleanFailed: "Échec du nettoyage des conteneurs : {{error}}",
+		restartFailed: "Échec du redémarrage du démon : {{error}}",
 	},
 
 	// ── Backend labels ─────────────────────────────────────

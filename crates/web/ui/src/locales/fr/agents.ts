@@ -123,7 +123,7 @@ export default {
 		subAgentsPanel: "Panneau des sous-agents",
 		modesPanel: "Panneau des modes",
 		chatAgentsIntro:
-			"Identités persistantes avec leur propre mémoire, prompt système, sessions et limites de capacités (modèle, serveurs MCP, politique de sandbox, skills). Associez des agents aux canaux selon les utilisateurs ou les contextes.",
+			"Identités persistantes avec leur propre mémoire, prompt système, sessions et limites de capacités (modèle, serveurs MCP, politique de sandbox, compétences). Associez des agents aux canaux selon les utilisateurs ou les contextes.",
 		presetsTitle: "Préréglages de sous-agents",
 		presetsIntro:
 			"Les modifications faites dans l’interface sont enregistrées en Markdown dans <code>~/.antre/agents</code>. spawn_agent peut utiliser ces rôles pour le travail délégué. Ajoutez-en un au chat pour en faire un agent persistant avec mémoire et sessions.",

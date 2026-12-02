@@ -135,7 +135,10 @@ function stopInstallProgress(id: string, _ok: boolean): void {
 }
 
 function emergencyDisableAllSkills(): void {
-	requestConfirm("Disable all third-party skills now?", { confirmLabel: "Disable All", danger: true }).then((yes) => {
+	requestConfirm(t("skills:extra.disableAllConfirm"), {
+		confirmLabel: t("skills:extra.disableAll"),
+		danger: true,
+	}).then((yes) => {
 		if (!yes) return;
 		sendRpc("skills.emergency_disable", {}).then((res) => {
 			if (!res?.ok) {
@@ -278,12 +281,12 @@ interface FeaturedSkill {
 	hasRecipe?: boolean;
 }
 const featuredSkills: FeaturedSkill[] = [
-	{ repo: "anthropics/skills", desc: "Official Anthropic agent skills" },
-	{ repo: "vercel-labs/agent-skills", desc: "Vercel agent skills collection" },
-	{ repo: "vercel-labs/skills", desc: "Vercel skills toolkit" },
+	{ repo: "anthropics/skills", desc: "skills:repos.anthropic" },
+	{ repo: "vercel-labs/agent-skills", desc: "skills:repos.vercelAgent" },
+	{ repo: "vercel-labs/skills", desc: "skills:repos.vercel" },
 	{
 		repo: "garrytan/gbrain",
-		desc: "Knowledge graph with hybrid search for agent memory",
+		desc: "skills:repos.gbrain",
 		hasRecipe: true,
 	},
 ];
@@ -357,7 +360,7 @@ function FeaturedCard({ skill: f }: { skill: FeaturedSkill }): VNode {
 				>
 					{f.repo}
 				</a>
-				<div style={{ fontSize: ".75rem", color: "var(--muted)" }}>{f.desc}</div>
+				<div style={{ fontSize: ".75rem", color: "var(--muted)" }}>{t(f.desc)}</div>
 			</div>
 			<button
 				onClick={() => {
@@ -669,7 +672,7 @@ function RepoCard({ repo }: { repo: RepoSummary }): VNode {
 		}
 		const unenabled = skills.filter((sk) => !sk.enabled);
 		if (!unenabled.length) return;
-		const yes = await requestConfirm(`You are about to enable ${unenabled.length} skills, are you sure?`, {
+		const yes = await requestConfirm(t("skills:extra.enableAllConfirm", { count: unenabled.length }), {
 			confirmLabel: t("skills:installAll"),
 		});
 		if (!yes) return;
@@ -797,7 +800,7 @@ function RepoCard({ repo }: { repo: RepoSummary }): VNode {
 							onClick={(e) => {
 								e.stopPropagation();
 								if (!S.connected || unquarantiningRepo.value) return;
-								requestConfirm(`Clear quarantine for ${repo.source}?`, {
+								requestConfirm(t("skills:extra.clearQuarantineConfirm", { source: repo.source }), {
 									confirmLabel: t("skills:clearQuarantine"),
 								}).then((confirmed) => {
 									if (!confirmed) return;
@@ -862,7 +865,7 @@ function RepoCard({ repo }: { repo: RepoSummary }): VNode {
 					<div style={{ marginBottom: "8px" }}>
 						<input
 							type="text"
-							placeholder={`Search skills in ${repo.source}\u2026`}
+							placeholder={t("skills:extra.searchIn", { source: repo.source })}
 							value={searchQuery.value}
 							disabled={isOrphan}
 							onInput={onSearch}
@@ -1107,7 +1110,10 @@ function EnabledSkillsTable(): VNode | null {
 			pending.value = null;
 			if (r?.ok) {
 				activeDetail.value = null;
-				showToast(isDisc(sk) ? `Deleted ${sk.name}` : `Disabled ${sk.name}`, "success");
+				showToast(
+					isDisc(sk) ? t("skills:extra.deleted", { name: sk.name }) : t("skills:extra.disabled", { name: sk.name }),
+					"success",
+				);
 				fetchAll();
 			} else showToast(t("skills:failedGeneric", { error: r?.error?.message || t("common:errors.unknown") }), "error");
 		});

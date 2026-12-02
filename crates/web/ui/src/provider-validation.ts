@@ -55,16 +55,16 @@ export function providerBaseUrlError(baseUrl: string | null | undefined): string
 	try {
 		const parsed = new URL(trimmed);
 		if (!((parsed.protocol === "http:" || parsed.protocol === "https:") && parsed.hostname)) {
-			return "Endpoint URL must include an http:// or https:// scheme and a host.";
+			return t("providers:validation.needScheme");
 		}
 	} catch {
-		return "Endpoint URL must be a valid HTTP(S) URL, such as 'https://api.example.com/v1'.";
+		return t("providers:validation.invalidUrl");
 	}
 	const lower = trimmed.toLowerCase();
 	const suffix = COMPLETION_ENDPOINT_SUFFIXES.find((value) => lower.endsWith(value));
 	if (!suffix) return null;
 	const suggested = trimmed.slice(0, -suffix.length) || trimmed;
-	return `Endpoint URL should be the API base URL, not the completion path. Use '${suggested}' instead of '${trimmed}'.`;
+	return t("providers:validation.basePath", { suggested, trimmed });
 }
 
 function firstProbeFailure(payload: DetectPayload | undefined): string | null {
@@ -93,19 +93,19 @@ export function humanizeProbeError(error: string | null | undefined): string | n
 		return t("common:errors.invalidApiKey");
 	}
 	if (lower.includes("403") || lower.includes("forbidden")) {
-		return "Your API key doesn't have access. Check your account permissions.";
+		return t("providers:validation.noAccess");
 	}
 	if (lower.includes("permission")) {
 		return error;
 	}
 	if (lower.includes("429") || lower.includes("rate limit") || lower.includes("too many requests")) {
-		return "Rate limited by the provider. Wait a moment and try again.";
+		return t("providers:validation.rateLimited");
 	}
 	if (lower.includes("timeout") || lower.includes("timed out")) {
-		return "Connection timed out. Check your endpoint URL and try again.";
+		return t("providers:validation.timeout");
 	}
 	if (lower.includes("connection refused") || lower.includes("econnrefused")) {
-		return "Connection refused. Make sure the provider endpoint is running and reachable.";
+		return t("providers:validation.refused");
 	}
 	if (lower.includes("dns") || lower.includes("getaddrinfo") || lower.includes("name or service not known")) {
 		return t("common:errors.endpointUnresolved");
@@ -114,7 +114,7 @@ export function humanizeProbeError(error: string | null | undefined): string | n
 		return error;
 	}
 	if (lower.includes("404") || lower.includes("not found")) {
-		return "Model not found at this endpoint. Make sure it is installed and try again.";
+		return t("providers:validation.modelNotFound");
 	}
 
 	return error;
@@ -268,6 +268,6 @@ export async function validateProviderConnection(providerName: string): Promise<
 
 	return {
 		ok: false,
-		message: `Credentials were saved, but validation failed: ${reason}`,
+		message: t("providers:validation.savedButFailed", { reason }),
 	};
 }

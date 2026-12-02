@@ -23,15 +23,15 @@ interface ConfigSaveResponse {
 export function configSavedMessage(d: ConfigSaveResponse): string {
 	const restart = d.restart_paths ?? [];
 	if (d.restart_required && restart.length > 0) {
-		return `Configuration saved. Restart required for: ${restart.join(", ")}. Everything else is already applied.`;
+		return t("settings:config.savedRestartFor", { paths: restart.join(", ") });
 	}
 	if (d.restart_required) {
-		return "Configuration saved. Restart required for changes to take effect.";
+		return t("settings:config.configSaved");
 	}
 	if ((d.applied_paths ?? []).length > 0) {
-		return "Configuration saved and applied. No restart needed.";
+		return t("settings:config.savedApplied");
 	}
-	return "Configuration saved. Nothing changed.";
+	return t("settings:config.savedNoChange");
 }
 
 export function GraphqlSection(): VNode {
@@ -266,7 +266,7 @@ export function ConfigSection(): VNode {
 			.then((d: { valid?: boolean; error?: string; warnings?: string[] }) => {
 				setTesting(false);
 				if (d.valid) {
-					setMsg("Configuration is valid.");
+					setMsg(t("settings:config.valid"));
 					setWarnings(d.warnings || []);
 				} else {
 					setErr(d.error || t("common:errors.invalidConfig"));
@@ -320,7 +320,7 @@ export function ConfigSection(): VNode {
 
 	function onRestart(): void {
 		setRestarting(true);
-		setMsg("Restarting antre...");
+		setMsg(t("settings:config.restartingAntre"));
 		setErr(null);
 		rerender();
 
@@ -360,7 +360,7 @@ export function ConfigSection(): VNode {
 						setTimeout(check, 1000);
 					} else {
 						setRestarting(false);
-						setErr("Server did not come back up. Check if antre is running.");
+						setErr(t("settings:config.serverNotBack"));
 						rerender();
 					}
 				})
@@ -369,7 +369,7 @@ export function ConfigSection(): VNode {
 						setTimeout(check, 1000);
 					} else {
 						setRestarting(false);
-						setErr("Server did not come back up. Check if antre is running.");
+						setErr(t("settings:config.serverNotBack"));
 						rerender();
 					}
 				});
@@ -398,7 +398,7 @@ export function ConfigSection(): VNode {
 		fetch("/api/config/template")
 			.then((r) => {
 				if (!r.ok) {
-					return { error: `HTTP ${r.status}: Failed to load template` };
+					return { error: t("settings:config.templateFailed", { status: r.status }) };
 				}
 				return r.json().catch(() => ({ error: t("common:errors.invalidJson") }));
 			})
@@ -408,7 +408,7 @@ export function ConfigSection(): VNode {
 					setErr(d.error);
 				} else {
 					setToml(d.toml || "");
-					setMsg("Loaded default template with all options. Review and save when ready.");
+					setMsg(t("settings:config.templateLoaded"));
 				}
 				rerender();
 			})

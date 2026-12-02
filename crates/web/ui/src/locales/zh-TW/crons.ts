@@ -146,4 +146,23 @@ export default {
 	search: {
 		channels: "搜尋頻道…",
 	},
+	status: {
+		hbDisabled: "心跳已停用。啟用後才能手動執行。",
+		hbNoPrompt: "未設定提示詞，心跳處於非使用狀態。請新增自訂提示詞，或在 HEARTBEAT.md 中寫入可執行的內容。",
+		hbNoJob: "心跳尚無使用中的排程任務。儲存心跳設定即可重新建立。",
+		at: "於 {{date}}",
+		everyH: "每 {{value}} 小時",
+		everyM: "每 {{value}} 分鐘",
+		everyS: "每 {{value}} 秒",
+		tzHelp: "留空則使用 UTC。輸入 {{tz}} 可使用本地時區。",
+		tzHelpGeneric: "留空則使用 UTC。輸入如 Europe/Paris 的時區可使用本地時區。",
+		running: "執行中",
+		stopped: "已停止",
+		jobs_one: "{{count}} 個任務",
+		jobs_other: "{{count}} 個任務",
+		enabled_one: "{{count}} 個已啟用",
+		enabled_other: "{{count}} 個已啟用",
+		next: "下次：{{date}}",
+		deleteConfirm: "刪除任務「{{name}}」？",
+	},
 };

@@ -286,6 +286,11 @@ export default {
 		sessionsDeleted: "All sessions deleted",
 		deleteSessionsHint: "Permanently delete all chat sessions except the main session. This cannot be undone.",
 		deleteSessions: "Delete all sessions",
+		savedRestartFor: "Configuration saved. Restart required for: {{paths}}. Everything else is already applied.",
+		savedApplied: "Configuration saved and applied. No restart needed.",
+		savedNoChange: "Configuration saved. Nothing changed.",
+		valid: "Configuration is valid.",
+		templateFailed: "HTTP {{status}}: Failed to load the template",
 	},
 
 	// ── Tailscale section ────────────────────────────────────
@@ -549,6 +554,11 @@ export default {
 			"Notifications are grouped per chat, so a busy conversation produces one notification rather than a stack. The device you are actively reading a chat on is skipped — other devices still get notified.",
 		safariInstall:
 			"On Safari, push notifications are only available for installed apps. Add antre to your Dock using <strong>File → Add to Dock</strong> (or Share → Add to Dock on iOS), then open it from there.",
+		noneAccepted: "No device accepted the notification. Check that a device is still subscribed.",
+		sentTo_one: "Sent to {{count}} device.",
+		sentTo_other: "Sent to {{count}} devices.",
+		accepted: "{{count}} accepted.",
+		subscribed: "Subscribed devices ({{count}})",
 	},
 	// ── Devices section ──────────────────────────────────────
 	devices: {
@@ -656,6 +666,10 @@ export default {
 		webhookUrl: "Webhook URL (optional)",
 		webhookUrlHint:
 			"Public HTTPS URL for provider callbacks. Required for inbound calls. Auto-detected from Tailscale/ngrok if configured.",
+		apiKey: "API key",
+		connectionId: "Connection ID",
+		connectionIdPlaceholder: "Call Control connection ID",
+		authToken: "Auth token",
 	},
 	networkAudit: {
 		approved: "Approved",
@@ -721,6 +735,15 @@ export default {
 		disableFailed: "Disable failed",
 		initFailed: "Vault initialization failed",
 		unlockFailed: "Unlock failed",
+		disabledRestart:
+			"Vault disabled. Stored secrets were decrypted; restart Antre to fully remove the vault startup behavior.",
+		statusUnlocked: "Unlocked",
+		statusLocked: "Locked",
+		statusOff: "Off",
+		detailUnlocked: "Your API keys and secrets are encrypted in the database. Everything is working.",
+		detailLocked: "Log in or unlock below to access your encrypted keys.",
+		detailNotInit: "Password authentication is configured, but the vault has not been initialized yet.",
+		detailNoPassword: "Set a password in Authentication settings to start encrypting your stored keys.",
 	},
 	instrumentation: {
 		contentFull: "Full conversation",
@@ -759,6 +782,12 @@ export default {
 		sampleRate: "Sample rate",
 		sampleRateValue: "{{pct}}% of turns",
 		queueCapacity: "Queue capacity",
+		langfuseTraces: "Langfuse traces",
+		langfuseScores: "Langfuse scores",
+		failures: "{{drops}} queue drops, {{failed}} failed, {{retries}} retries",
+		latestWithError: "Last success: {{success}}. Last error: {{error}} ({{errorAt}}).",
+		latest: "Last success: {{success}}.",
+		langfuseOk: "Langfuse is reachable and the credentials were accepted.",
 	},
 	data: {
 		backupFrame: "Backup download",
@@ -827,6 +856,14 @@ export default {
 		output: "Host terminal output",
 		hint: "Interactive host shell. Click inside the terminal and type commands directly.",
 		runInstall: "Run install command",
+		runInstallFirst: "Run install command (first time)",
+		metaPersistent: "Persistent tmux session, user {{user}}",
+		metaEphemeral: "Ephemeral host shell, user {{user}}",
+		metaUnavailable: "Host shell unavailable",
+		firstTip: "First connection tip: run the install command once to enable persistent tmux sessions.",
+		installForPersistence: "Interactive host shell (ephemeral). Install tmux for persistence: {{command}}",
+		installCopied: "Install command copied to clipboard.",
+		clipboardUnavailable: "Clipboard unavailable. Copy the command manually.",
 	},
 	remote: {
 		deleteNgrokConfirm: "Delete the current ngrok token from config when you save?",
@@ -875,6 +912,8 @@ export default {
 			"Cloudflare Tunnel can be enabled now, but remote visitors will see the setup-required page until authentication is configured.",
 		intro:
 			"Choose how Antre is reachable beyond localhost. Tailscale is the safer default for tailnet access and optional public Funnel. NetBird provides private mesh access, while ngrok and Cloudflare Tunnel provide managed public HTTPS URLs.",
+		cfNotEnabled: "Cloudflare Tunnel feature is not enabled. Rebuild with --features cloudflare-tunnel.",
+		cfApplied: "Cloudflare Tunnel settings applied.",
 	},
 	ssh: {
 		keyNameRequired: "Key name is required.",

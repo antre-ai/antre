@@ -24,6 +24,7 @@ export interface IdentityFields {
 	user_timezone?: string;
 }
 
+import { t } from "./i18n";
 import type { RpcResponse } from "./types/rpc";
 
 interface UpdateIdentityOptions {
@@ -35,13 +36,13 @@ interface UpdateIdentityOptions {
  */
 export function validateIdentityFields(name: string, userName: string): ValidationResult {
 	if (!(name.trim() || userName.trim())) {
-		return { valid: false, error: "Agent name and your name are required." };
+		return { valid: false, error: t("onboarding:identityErrors.both") };
 	}
 	if (!name.trim()) {
-		return { valid: false, error: "Agent name is required." };
+		return { valid: false, error: t("onboarding:identityErrors.agent") };
 	}
 	if (!userName.trim()) {
-		return { valid: false, error: "Your name is required." };
+		return { valid: false, error: t("onboarding:identityErrors.user") };
 	}
 	return { valid: true };
 }

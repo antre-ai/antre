@@ -30,10 +30,10 @@ interface RepoSummary {
 }
 
 const FEATURED: FeaturedRepo[] = [
-	{ repo: "anthropics/skills", desc: "Official Anthropic agent skills" },
-	{ repo: "vercel-labs/agent-skills", desc: "Vercel agent skills collection" },
-	{ repo: "vercel-labs/skills", desc: "Vercel skills toolkit" },
-	{ repo: "garrytan/gbrain", desc: "Knowledge graph with hybrid search for agent memory", hasRecipe: true },
+	{ repo: "anthropics/skills", desc: "skills:repos.anthropic" },
+	{ repo: "vercel-labs/agent-skills", desc: "skills:repos.vercelAgent" },
+	{ repo: "vercel-labs/skills", desc: "skills:repos.vercel" },
+	{ repo: "garrytan/gbrain", desc: "skills:repos.gbrain", hasRecipe: true },
 ];
 
 // ── Categories tab ───────────────────────────────────────────
@@ -268,7 +268,7 @@ function RepositoriesTab(): VNode {
 									>
 										{f.repo}
 									</a>
-									<div style={{ fontSize: ".75rem", color: "var(--muted)" }}>{f.desc}</div>
+									<div style={{ fontSize: ".75rem", color: "var(--muted)" }}>{t(f.desc)}</div>
 								</div>
 								<button
 									type="button"

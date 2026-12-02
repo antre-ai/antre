@@ -85,7 +85,7 @@ export function AddMatrixModal(): VNode {
 			return;
 		}
 		if (!homeserver) {
-			error.value = "Homeserver URL is required.";
+			error.value = t("channels:validation.homeserverRequired");
 			return;
 		}
 		const advancedPatch = parseChannelConfigPatch(advancedConfigPatch.value);

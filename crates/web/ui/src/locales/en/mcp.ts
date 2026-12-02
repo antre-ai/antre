@@ -157,4 +157,5 @@ export default {
 		alwaysAllowed: "Always allowed tools",
 		alwaysAllowedEmpty: "None yet. Choose “Always allow” when a tool asks for approval.",
 	},
+	forgetTool: "Forget {{tool}}",
 };

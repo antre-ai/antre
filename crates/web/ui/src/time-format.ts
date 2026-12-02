@@ -1,6 +1,7 @@
 // ── Auto-hydration for <time> elements using luxon ──────────
 
 import { DateTime } from "luxon";
+import { locale, t } from "./i18n";
 
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -15,12 +16,13 @@ function parseTime(el: Element): DateTime | null {
 }
 
 function formatTime(dt: DateTime, format: string | null): string {
-	if (format === "year-month") return dt.toFormat("LLL yyyy");
+	if (format === "year-month") return dt.setLocale(locale.value).toFormat("LLL yyyy");
 	const now = DateTime.now();
 	const diff = now.toMillis() - dt.toMillis();
-	if (diff >= 0 && diff < 30000) return "just now";
-	if (diff >= 0 && diff < SEVEN_DAYS_MS) return dt.toRelative() ?? "";
-	return dt.toLocaleString(DateTime.DATETIME_MED);
+	if (diff >= 0 && diff < 30000) return t("common:time.justNow");
+	const localized = dt.setLocale(locale.value);
+	if (diff >= 0 && diff < SEVEN_DAYS_MS) return localized.toRelative() ?? "";
+	return localized.toLocaleString(DateTime.DATETIME_MED);
 }
 
 function hydrateTimeElements(): void {
@@ -32,7 +34,7 @@ function hydrateTimeElements(): void {
 		if (!dt?.isValid) continue;
 		const fmt = el.getAttribute("data-format") || null;
 		el.textContent = formatTime(dt, fmt);
-		(el as HTMLElement).title = dt.toLocaleString(DateTime.DATETIME_FULL);
+		(el as HTMLElement).title = dt.setLocale(locale.value).toLocaleString(DateTime.DATETIME_FULL);
 		el.setAttribute("data-hydrated", "1");
 	}
 }

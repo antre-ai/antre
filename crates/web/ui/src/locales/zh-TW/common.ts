@@ -137,6 +137,8 @@ export default {
 	},
 	sidebar: {
 		resize: "調整側邊欄寬度",
+		expand: "展開側邊欄",
+		collapse: "收合側邊欄",
 	},
 	errors: {
 		unknown: "未知錯誤",
@@ -223,5 +225,12 @@ export default {
 		runCommand: "執行以下指令進行更新：\n\n{{command}}",
 		upToDate: "已是最新",
 		failed: "更新失敗：{{error}}",
+	},
+	time: {
+		justNow: "剛剛",
+	},
+	emoji: {
+		close: "關閉",
+		pick: "選擇",
 	},
 };

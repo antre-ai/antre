@@ -174,7 +174,7 @@ export function SecuritySection(): VNode {
 		setPwErr(null);
 		setPwMsg(null);
 		if (newPw.length < 12) {
-			setPwErr("New password must be at least 12 characters.");
+			setPwErr(t("settings:security.passwordMinLength"));
 			return;
 		}
 		if (newPw !== confirmPw) {

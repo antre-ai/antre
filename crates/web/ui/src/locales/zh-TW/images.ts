@@ -39,6 +39,10 @@ export default {
 		errorPrefix: "錯誤：{{message}}",
 		allPresent: "所有請求的套件已存在於 {{base}} 中：{{packages}}。無須建置映像檔。",
 		alreadyInBase: "已存在於 {{base}} 中：{{present}}。僅安裝：{{missing}}。",
+		partial: "{{base}} 中已有：{{present}}。僅安裝：{{missing}}。",
+		deleteFailed: "刪除 {{name}} 失敗：{{error}}",
+		cleanFailed: "清理容器失敗：{{error}}",
+		restartFailed: "重新啟動常駐程式失敗：{{error}}",
 	},
 
 	// ── Backend labels ─────────────────────────────────────

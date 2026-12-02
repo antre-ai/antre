@@ -809,7 +809,7 @@ function ServerCard({ server }: { server: McpServer }): VNode {
 	}
 	function remove(e: Event): void {
 		e.stopPropagation();
-		requestConfirm(`Remove "${server.name}"?`).then((yes) => {
+		requestConfirm(t("mcp:removeConfirm", { name: server.name })).then((yes) => {
 			if (!yes) return;
 			sendRpc("mcp.remove", { name: server.name }).then(() => {
 				showToast(t("mcp:removed", { name: server.name }), "success");

@@ -41,7 +41,8 @@ function progressFromValidationEvent(payload: ValidationEventPayload): Validatio
 	}
 	if (phase === "candidates_discovered") {
 		const count = Number.isFinite(payload.modelCount) ? payload.modelCount : null;
-		const message = count == null ? "Discovered candidate models." : `Discovered ${count} candidate models.`;
+		const message =
+			count == null ? t("providers:progress.discoveredAny") : t("providers:progress.discovered", { count });
 		return { value: 24, message };
 	}
 	if (phase === "probe_started" || phase === "probe_failed" || phase === "probe_timeout") {
@@ -50,8 +51,8 @@ function progressFromValidationEvent(payload: ValidationEventPayload): Validatio
 		const value = 24 + (attempt / total) * 62;
 		const modelName = stripModelNamespace(payload.modelId);
 		const defaultMessage = modelName
-			? `Probing ${modelName} (${attempt}/${total})...`
-			: `Probing model ${attempt}/${total}...`;
+			? t("providers:progress.probingNamed", { model: modelName, attempt, total })
+			: t("providers:progress.probing", { attempt, total });
 		return {
 			value,
 			message: payload.message || defaultMessage,

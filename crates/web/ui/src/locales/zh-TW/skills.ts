@@ -182,4 +182,20 @@ export default {
 		searchFailedWith: "ClawHub 搜尋失敗：{{error}}",
 		noResults: "找不到技能，請嘗試其他搜尋詞。",
 	},
+	extra: {
+		disableAllConfirm: "立即停用所有第三方技能？",
+		disableAll: "全部停用",
+		enableAllConfirm_one: "即將啟用 {{count}} 個技能，確定嗎？",
+		enableAllConfirm_other: "即將啟用 {{count}} 個技能，確定嗎？",
+		clearQuarantineConfirm: "解除 {{source}} 的隔離？",
+		searchIn: "在 {{source}} 中搜尋技能…",
+		deleted: "已刪除 {{name}}",
+		disabled: "已停用 {{name}}",
+	},
+	repos: {
+		anthropic: "Anthropic 官方代理技能",
+		vercelAgent: "Vercel 代理技能合集",
+		vercel: "Vercel 技能工具包",
+		gbrain: "用於代理記憶的混合搜尋知識圖譜",
+	},
 };

@@ -156,10 +156,9 @@ function loadHeartbeatRuns(): void {
 	});
 }
 function heartbeatRunBlockedReason(cfg: HeartbeatConfig, promptSource: string, job: CronJob | null): string | null {
-	if (cfg.enabled === false) return "Heartbeat is disabled. Enable it to allow manual runs.";
-	if (promptSource === "default")
-		return "Heartbeat is inactive because no prompt is configured. Add a custom prompt or write actionable content in HEARTBEAT.md.";
-	if (!job) return "Heartbeat has no active cron job yet. Save the heartbeat settings to recreate it.";
+	if (cfg.enabled === false) return t("crons:status.hbDisabled");
+	if (promptSource === "default") return t("crons:status.hbNoPrompt");
+	if (!job) return t("crons:status.hbNoJob");
 	return null;
 }
 function loadStatus(): void {
@@ -177,12 +176,12 @@ function loadJobs(): void {
 }
 
 function formatSchedule(sched: CronSchedule): string {
-	if (sched.kind === "at") return `At ${new Date(sched.at_ms!).toLocaleString()}`;
+	if (sched.kind === "at") return t("crons:status.at", { date: new Date(sched.at_ms!).toLocaleString() });
 	if (sched.kind === "every") {
 		const ms = sched.every_ms!;
-		if (ms >= 3600000) return `Every ${ms / 3600000}h`;
-		if (ms >= 60000) return `Every ${ms / 60000}m`;
-		return `Every ${ms / 1000}s`;
+		if (ms >= 3600000) return t("crons:status.everyH", { value: ms / 3600000 });
+		if (ms >= 60000) return t("crons:status.everyM", { value: ms / 60000 });
+		return t("crons:status.everyS", { value: ms / 1000 });
 	}
 	if (sched.kind === "cron") return sched.expr! + (sched.tz ? ` (${sched.tz})` : "");
 	return JSON.stringify(sched);
@@ -265,9 +264,7 @@ function defaultModelPlaceholder(): string {
 
 const systemTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 function cronTimezoneHelpText(): string {
-	return systemTimezone
-		? `Leave blank to use UTC. Enter ${systemTimezone} to use your local timezone.`
-		: "Leave blank to use UTC. Enter a timezone like Europe/Paris to use your local timezone.";
+	return systemTimezone ? t("crons:status.tzHelp", { tz: systemTimezone }) : t("crons:status.tzHelpGeneric");
 }
 
 // heartbeat.update merges its payload onto the config already in effect, so a
@@ -578,11 +575,11 @@ function StatusBar(): VNode {
 	const s = cronStatus.value;
 	if (!s) return <div className="cron-status-bar">{t("common:status.loading")}</div>;
 	const parts = [
-		s.running ? "Running" : "Stopped",
-		`${s.jobCount} job${s.jobCount === 1 ? "" : "s"}`,
-		`${s.enabledCount} enabled`,
+		s.running ? t("crons:status.running") : t("crons:status.stopped"),
+		t("crons:status.jobs", { count: s.jobCount }),
+		t("crons:status.enabled", { count: s.enabledCount }),
 	];
-	if (s.nextRunAtMs) parts.push(`next: ${new Date(s.nextRunAtMs).toLocaleString()}`);
+	if (s.nextRunAtMs) parts.push(t("crons:status.next", { date: new Date(s.nextRunAtMs).toLocaleString() }));
 	return <div className="cron-status-bar">{parts.join(" \u2022 ")}</div>;
 }
 
@@ -608,7 +605,7 @@ function CronJobRow({ job }: { job: CronJob }): VNode {
 		});
 	}
 	function onDelete(): void {
-		requestConfirm(`Delete job '${job.name}'?`).then((yes) => {
+		requestConfirm(t("crons:status.deleteConfirm", { name: job.name })).then((yes) => {
 			if (yes)
 				sendRpc("cron.remove", { id: job.id }).then(() => {
 					loadJobs();

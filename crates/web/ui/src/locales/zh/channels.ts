@@ -108,6 +108,7 @@ export default {
 		operatorsSet: "只有这些精确的发送者 ID 可以使用特权命令。共享房间中的代理轮次对所有人仍受限。",
 		operatorsNone: "未设置操作员——此渠道的所有发送者都无法使用特权命令和私有主机访问。",
 		roomAllowlist: "房间允许列表",
+		title: "编辑 {{channel}} 渠道",
 	},
 
 	// ── Shared form labels ──────────────────────────────────
@@ -450,5 +451,29 @@ export default {
 		connectWhatsApp: "连接 WhatsApp",
 		noChannels: "未连接任何渠道。",
 		whatsappConnected: "WhatsApp 已连接！",
+		sessionMsgs_one: "{{label}}（{{count}} 条消息）",
+		sessionMsgs_other: "{{label}}（{{count}} 条消息）",
+		noActiveSession: "没有活跃会话",
+		editTitle: "编辑 {{name}}",
+		removeTitle: "移除 {{name}}",
+		channelWord: "渠道",
+	},
+	approve: {
+		title: "批准 {{name}}",
+		chatOnly: "可以与机器人聊天，无权访问这台机器。",
+	},
+	validation: {
+		accountRequired: "账户 ID 为必填项。",
+		botTokenRequired: "机器人令牌为必填项。",
+		appTokenRequired: "Socket 模式需要应用令牌。",
+		signingRequired: "Events API 模式需要签名密钥。",
+		secretRequired: "密钥为必填项。",
+		homeserverRequired: "Homeserver URL 为必填项。",
+		signalRequired: "Signal 账户（手机号码）为必填项。",
+		tailscaleError: "Tailscale 错误：{{error}}",
+		appIdFirst: "请先输入 App ID 或账户 ID。",
+		publicUrl: "请输入有效的公共基础 URL（例如 https://bot.example.com）。",
+		endpointCopied: "已复制消息端点",
+		endpointCopiedShort: "已复制端点",
 	},
 };

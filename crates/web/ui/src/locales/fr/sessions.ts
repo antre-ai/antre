@@ -31,6 +31,8 @@ export default {
 		expand: "Déplier les sous-sessions",
 		subSessions_one: "{{count}} sous-session",
 		subSessions_other: "{{count}} sous-sessions",
+		channelActive: "Session {{channel}} active",
+		channelInactive: "Session {{channel}} (inactive)",
 	},
 
 	// Session header

@@ -91,7 +91,7 @@ export function showCustomProviderForm(): void {
 		const model = modelInp.value.trim() || null;
 
 		if (!url) {
-			setFormError(errorPanel, "Endpoint URL is required.");
+			setFormError(errorPanel, t("providers:validation.endpointRequired"));
 			return;
 		}
 		if (!key) {

@@ -31,6 +31,8 @@ export default {
 		expand: "展開子工作階段",
 		subSessions_one: "{{count}} 個子工作階段",
 		subSessions_other: "{{count}} 個子工作階段",
+		channelActive: "使用中的 {{channel}} 工作階段",
+		channelInactive: "{{channel}} 工作階段（未使用）",
 	},
 
 	// Session header

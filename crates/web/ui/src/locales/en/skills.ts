@@ -185,4 +185,20 @@ export default {
 		searchFailedWith: "ClawHub search failed: {{error}}",
 		noResults: "No skills found. Try a different search term.",
 	},
+	extra: {
+		disableAllConfirm: "Disable all third-party skills now?",
+		disableAll: "Disable all",
+		enableAllConfirm_one: "You are about to enable {{count}} skill. Continue?",
+		enableAllConfirm_other: "You are about to enable {{count}} skills. Continue?",
+		clearQuarantineConfirm: "Clear quarantine for {{source}}?",
+		searchIn: "Search skills in {{source}}…",
+		deleted: "Deleted {{name}}",
+		disabled: "Disabled {{name}}",
+	},
+	repos: {
+		anthropic: "Official Anthropic agent skills",
+		vercelAgent: "Vercel agent skills collection",
+		vercel: "Vercel skills toolkit",
+		gbrain: "Knowledge graph with hybrid search for agent memory",
+	},
 };

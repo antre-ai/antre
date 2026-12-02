@@ -34,19 +34,19 @@ export function AddSlackModal(): VNode {
 		const accountId = accountDraft.value.trim();
 		const botToken = botTokenDraft.value.trim();
 		if (!accountId) {
-			error.value = "Account ID is required.";
+			error.value = t("channels:validation.accountRequired");
 			return;
 		}
 		if (!botToken) {
-			error.value = "Bot Token is required.";
+			error.value = t("channels:validation.botTokenRequired");
 			return;
 		}
 		if (connectionMode.value === "socket_mode" && !appTokenDraft.value.trim()) {
-			error.value = "App Token is required for Socket Mode.";
+			error.value = t("channels:validation.appTokenRequired");
 			return;
 		}
 		if (connectionMode.value === "events_api" && !signingSecretDraft.value.trim()) {
-			error.value = "Signing Secret is required for Events API mode.";
+			error.value = t("channels:validation.signingRequired");
 			return;
 		}
 		const advancedPatch = parseChannelConfigPatch(advancedConfigPatch.value);

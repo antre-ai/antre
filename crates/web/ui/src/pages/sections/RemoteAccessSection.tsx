@@ -133,7 +133,7 @@ export function RemoteAccessSection(): VNode {
 			.then((r) => {
 				const ct = r.headers.get("content-type") || "";
 				if (r.status === 404 || !ct.includes("application/json")) {
-					setTsError("Tailscale feature is not enabled. Rebuild with --features tailscale.");
+					setTsError(t("settings:tailscale.featureNotEnabled"));
 					setTsLoading(false);
 					rerender();
 					return null;
@@ -229,7 +229,7 @@ export function RemoteAccessSection(): VNode {
 			.then((r) => {
 				const ct = r.headers.get("content-type") || "";
 				if (r.status === 404 || !ct.includes("application/json")) {
-					setCfError("Cloudflare Tunnel feature is not enabled. Rebuild with --features cloudflare-tunnel.");
+					setCfError(t("settings:remote.cfNotEnabled"));
 					setCfStatus(null);
 					setCfLoading(false);
 					rerender();
@@ -449,13 +449,16 @@ export function RemoteAccessSection(): VNode {
 
 	function saveCloudflareTunnelConfig(e: Event): void {
 		e.preventDefault();
-		persistCloudflareTunnelConfig(cfForm, "Cloudflare Tunnel settings applied.");
+		persistCloudflareTunnelConfig(cfForm, t("settings:remote.cfApplied"));
 	}
 
 	function toggleCloudflareTunnelEnabled(): void {
 		const nextForm = { ...cfForm, enabled: !cfForm.enabled };
 		setCfForm(nextForm);
-		persistCloudflareTunnelConfig(nextForm, `Cloudflare Tunnel ${nextForm.enabled ? "enabled" : "disabled"}.`);
+		persistCloudflareTunnelConfig(
+			nextForm,
+			nextForm.enabled ? t("onboarding:remote.cloudflareEnabled") : t("onboarding:remote.cloudflareDisabled"),
+		);
 	}
 
 	useEffect(() => {

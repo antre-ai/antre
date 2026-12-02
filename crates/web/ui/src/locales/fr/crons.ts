@@ -148,4 +148,24 @@ export default {
 	search: {
 		channels: "Rechercher un canal…",
 	},
+	status: {
+		hbDisabled: "Le heartbeat est désactivé. Activez-le pour permettre les exécutions manuelles.",
+		hbNoPrompt:
+			"Le heartbeat est inactif car aucun prompt n’est configuré. Ajoutez un prompt personnalisé ou écrivez des consignes dans HEARTBEAT.md.",
+		hbNoJob: "Le heartbeat n’a pas encore de tâche cron active. Enregistrez ses réglages pour la recréer.",
+		at: "Le {{date}}",
+		everyH: "Toutes les {{value}} h",
+		everyM: "Toutes les {{value}} min",
+		everyS: "Toutes les {{value}} s",
+		tzHelp: "Laissez vide pour UTC. Saisissez {{tz}} pour utiliser votre fuseau horaire local.",
+		tzHelpGeneric: "Laissez vide pour UTC. Saisissez un fuseau comme Europe/Paris pour utiliser votre heure locale.",
+		running: "En marche",
+		stopped: "Arrêté",
+		jobs_one: "{{count}} tâche",
+		jobs_other: "{{count}} tâches",
+		enabled_one: "{{count}} activée",
+		enabled_other: "{{count}} activées",
+		next: "prochaine : {{date}}",
+		deleteConfirm: "Supprimer la tâche « {{name}} » ?",
+	},
 };

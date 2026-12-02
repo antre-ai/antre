@@ -166,8 +166,8 @@ function SessionIcon({ session, isBranch, unread }: SessionIconProps): VNode {
 						: "Telegram";
 	const title = channelBound
 		? session.activeChannel
-			? `Active ${channelLabel} session`
-			: `${channelLabel} session (inactive)`
+			? t("sessions:list.channelActive", { channel: channelLabel })
+			: t("sessions:list.channelInactive", { channel: channelLabel })
 		: "";
 
 	const awaitingApproval = sessionHasPendingApproval(session.key);

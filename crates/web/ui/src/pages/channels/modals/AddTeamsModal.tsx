@@ -78,7 +78,7 @@ export function AddTeamsModal(): VNode {
 			})
 			.catch((e: Error) => {
 				enablingFunnel.value = false;
-				error.value = `Tailscale error: ${e.message}`;
+				error.value = t("channels:validation.tailscaleError", { error: e.message });
 			});
 	}
 
@@ -90,7 +90,7 @@ export function AddTeamsModal(): VNode {
 	function onBootstrapTeams(): void {
 		const accountId = accountDraft.value.trim();
 		if (!accountId) {
-			error.value = "Enter App ID / Account ID first.";
+			error.value = t("channels:validation.appIdFirst");
 			return;
 		}
 		let secret = webhookSecret.value.trim();
@@ -100,7 +100,7 @@ export function AddTeamsModal(): VNode {
 		}
 		const endpoint = buildTeamsEndpoint(baseUrlDraft.value, accountId, secret);
 		if (!endpoint) {
-			error.value = "Enter a valid public base URL (example: https://bot.example.com).";
+			error.value = t("channels:validation.publicUrl");
 			return;
 		}
 		bootstrapEndpoint.value = endpoint;
@@ -110,7 +110,7 @@ export function AddTeamsModal(): VNode {
 
 	function copyBootstrapEndpoint(): void {
 		if (!bootstrapEndpoint.value) return;
-		copyToClipboard(bootstrapEndpoint.value, "Messaging endpoint copied");
+		copyToClipboard(bootstrapEndpoint.value, t("channels:validation.endpointCopied"));
 	}
 
 	function onSubmit(e: Event): void {

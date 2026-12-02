@@ -1,5 +1,6 @@
 // ── App shell: sidebar collapse, phone drawer and top bar ────
 
+import { t } from "./i18n";
 import { closeSessions, isMobile, toggleSessions } from "./mobile";
 import { shortcutText } from "./pages/chat/shortcut-keys";
 
@@ -25,9 +26,11 @@ export function setSidebarCollapsed(collapsed: boolean): void {
 	document.body.classList.toggle("sidebar-collapsed", collapsed);
 	const btn = document.getElementById("sidebarCollapseBtn");
 	if (btn) {
-		const label = collapsed ? "Expand sidebar" : "Collapse sidebar";
-		btn.setAttribute("aria-label", label);
-		btn.setAttribute("title", label);
+		const key = collapsed ? "common:sidebar.expand" : "common:sidebar.collapse";
+		btn.setAttribute("data-i18n-aria-label", key);
+		btn.setAttribute("data-i18n-title", key);
+		btn.setAttribute("aria-label", t(key));
+		btn.setAttribute("title", t(key));
 		btn.setAttribute("aria-expanded", collapsed ? "false" : "true");
 	}
 	writeCollapsed(collapsed);

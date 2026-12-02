@@ -108,6 +108,7 @@ export default {
 		operatorsSet: "只有這些精確的傳送者 ID 可以使用特權指令。共用房間中的代理輪次對所有人仍受限。",
 		operatorsNone: "未設定操作員——此頻道的所有傳送者都無法使用特權指令和私有主機存取。",
 		roomAllowlist: "房間允許清單",
+		title: "編輯 {{channel}} 頻道",
 	},
 
 	// ── Shared form labels ──────────────────────────────────
@@ -453,5 +454,29 @@ export default {
 		connectWhatsApp: "連接 WhatsApp",
 		noChannels: "未連接任何頻道。",
 		whatsappConnected: "WhatsApp 已連接！",
+		sessionMsgs_one: "{{label}}（{{count}} 則訊息）",
+		sessionMsgs_other: "{{label}}（{{count}} 則訊息）",
+		noActiveSession: "沒有使用中的工作階段",
+		editTitle: "編輯 {{name}}",
+		removeTitle: "移除 {{name}}",
+		channelWord: "頻道",
+	},
+	approve: {
+		title: "核准 {{name}}",
+		chatOnly: "可以與機器人聊天，無權存取這台機器。",
+	},
+	validation: {
+		accountRequired: "帳號 ID 為必填。",
+		botTokenRequired: "機器人權杖為必填。",
+		appTokenRequired: "Socket 模式需要 App 權杖。",
+		signingRequired: "Events API 模式需要簽署密鑰。",
+		secretRequired: "密鑰為必填。",
+		homeserverRequired: "Homeserver URL 為必填。",
+		signalRequired: "Signal 帳號（電話號碼）為必填。",
+		tailscaleError: "Tailscale 錯誤：{{error}}",
+		appIdFirst: "請先輸入 App ID 或帳號 ID。",
+		publicUrl: "請輸入有效的公用基礎 URL（例如 https://bot.example.com）。",
+		endpointCopied: "已複製訊息端點",
+		endpointCopiedShort: "已複製端點",
 	},
 };

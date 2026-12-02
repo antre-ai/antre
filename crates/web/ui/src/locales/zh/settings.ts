@@ -269,6 +269,11 @@ export default {
 		sessionsDeleted: "已删除所有会话",
 		deleteSessionsHint: "永久删除除主会话外的所有聊天会话。此操作无法撤销。",
 		deleteSessions: "删除所有会话",
+		templateFailed: "HTTP {{status}}：加载模板失败",
+		savedRestartFor: "配置已保存。以下项需要重启：{{paths}}。其他已生效。",
+		savedApplied: "配置已保存并生效，无需重启。",
+		savedNoChange: "配置已保存，没有变化。",
+		valid: "配置有效。",
 	},
 
 	// ── Tailscale section ────────────────────────────────────
@@ -521,6 +526,11 @@ export default {
 			"通知按聊天分组，因此繁忙的对话只会产生一条通知，而不是一堆。你正在阅读该聊天的设备会被跳过——其他设备仍会收到通知。",
 		safariInstall:
 			"在 Safari 中，推送通知仅适用于已安装的应用。请通过<strong>文件 → 添加到程序坞</strong>（iOS 上为分享 → 添加到程序坞）将 antre 添加到程序坞，然后从那里打开。",
+		noneAccepted: "没有设备接收通知，请检查是否仍有设备订阅。",
+		sentTo_one: "已发送到 {{count}} 台设备。",
+		sentTo_other: "已发送到 {{count}} 台设备。",
+		accepted: "{{count}} 台已接收。",
+		subscribed: "已订阅设备（{{count}}）",
 	},
 	devices: {
 		title: "设备",
@@ -631,6 +641,10 @@ export default {
 		phoneNumber: "电话号码（E.164）",
 		webhookUrl: "Webhook URL（可选）",
 		webhookUrlHint: "用于提供商回调的公共 HTTPS URL。接听来电时必需。如已配置 Tailscale/ngrok 会自动检测。",
+		apiKey: "API 密钥",
+		connectionId: "连接 ID",
+		connectionIdPlaceholder: "Call Control 连接 ID",
+		authToken: "认证令牌",
 	},
 	networkAudit: {
 		approved: "已批准",
@@ -696,6 +710,14 @@ export default {
 		disableFailed: "禁用失败",
 		initFailed: "保管库初始化失败",
 		unlockFailed: "解锁失败",
+		disabledRestart: "保管库已禁用。已解密存储的密钥；重启 Antre 以完全移除保管库启动行为。",
+		statusUnlocked: "已解锁",
+		statusLocked: "已锁定",
+		statusOff: "关闭",
+		detailUnlocked: "你的 API 密钥和机密已在数据库中加密，一切正常。",
+		detailLocked: "请登录或在下方解锁以访问加密的密钥。",
+		detailNotInit: "已配置密码认证，但保管库尚未初始化。",
+		detailNoPassword: "在认证设置中设置密码，即可开始加密存储的密钥。",
 	},
 	instrumentation: {
 		contentFull: "完整对话",
@@ -734,6 +756,12 @@ export default {
 		sampleRate: "采样率",
 		sampleRateValue: "{{pct}}% 的轮次",
 		queueCapacity: "队列容量",
+		langfuseTraces: "Langfuse 追踪",
+		langfuseScores: "Langfuse 评分",
+		failures: "队列丢弃 {{drops}}，失败 {{failed}}，重试 {{retries}}",
+		latestWithError: "上次成功：{{success}}。上次错误：{{error}}（{{errorAt}}）。",
+		latest: "上次成功：{{success}}。",
+		langfuseOk: "Langfuse 可访问，凭据已通过验证。",
 	},
 	data: {
 		backupFrame: "备份下载",
@@ -800,6 +828,14 @@ export default {
 		output: "主机终端输出",
 		hint: "交互式主机 Shell。点击终端内部即可直接输入命令。",
 		runInstall: "运行安装命令",
+		runInstallFirst: "运行安装命令（首次）",
+		metaPersistent: "持久 tmux 会话，用户 {{user}}",
+		metaEphemeral: "临时主机 Shell，用户 {{user}}",
+		metaUnavailable: "主机 Shell 不可用",
+		firstTip: "首次连接提示：运行一次安装命令即可启用持久 tmux 会话。",
+		installForPersistence: "交互式主机 Shell（临时）。安装 tmux 以保持会话：{{command}}",
+		installCopied: "已将安装命令复制到剪贴板。",
+		clipboardUnavailable: "剪贴板不可用，请手动复制命令。",
 	},
 	remote: {
 		deleteNgrokConfirm: "保存时从配置中删除当前的 ngrok 令牌？",
@@ -842,6 +878,8 @@ export default {
 		cloudflareAuthWarning: "现在即可启用 Cloudflare Tunnel，但在配置认证之前，远程访客将看到“需要设置”页面。",
 		intro:
 			"选择 Antre 在 localhost 之外的访问方式。Tailscale 是更安全的默认选择，适用于 tailnet 访问并可选公共 Funnel。NetBird 提供私有网格访问，ngrok 和 Cloudflare Tunnel 提供托管的公共 HTTPS URL。",
+		cfNotEnabled: "未启用 Cloudflare Tunnel 功能。请使用 --features cloudflare-tunnel 重新构建。",
+		cfApplied: "已应用 Cloudflare Tunnel 设置。",
 	},
 	ssh: {
 		keyNameRequired: "密钥名称为必填项。",

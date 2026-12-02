@@ -154,4 +154,5 @@ export default {
 		alwaysAllowed: "一律允許的工具",
 		alwaysAllowedEmpty: "尚無。工具請求審核時選擇「一律允許」。",
 	},
+	forgetTool: "忘記 {{tool}}",
 };

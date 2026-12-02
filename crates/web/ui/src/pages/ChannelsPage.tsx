@@ -581,7 +581,7 @@ function ChannelCard({ channel: ch }: ChannelCardProps): VNode {
 		sessionLine =
 			active.length > 0
 				? active.map((s) => `${s.label || s.key} (${s.messageCount} msgs)`).join(", ")
-				: "No active session";
+				: t("channels:page.noActiveSession");
 	}
 	const desc = channelDescriptor(ch.type);
 	const modeLabel = desc ? modeLabelFor(desc.capabilities.inbound_mode) || desc.capabilities.inbound_mode : null;
@@ -649,7 +649,7 @@ function ChannelCard({ channel: ch }: ChannelCardProps): VNode {
 			<div className="flex gap-2">
 				<button
 					className="provider-btn provider-btn-sm provider-btn-secondary"
-					title={`Edit ${ch.account_id || "channel"}`}
+					title={t("channels:page.editTitle", { name: ch.account_id || t("channels:page.channelWord") })}
 					onClick={() => {
 						editingChannel.value = ch;
 					}}
@@ -658,7 +658,7 @@ function ChannelCard({ channel: ch }: ChannelCardProps): VNode {
 				</button>
 				<button
 					className="provider-btn provider-btn-sm provider-btn-danger"
-					title={`Remove ${ch.account_id || "channel"}`}
+					title={t("channels:page.removeTitle", { name: ch.account_id || t("channels:page.channelWord") })}
 					onClick={onRemove}
 				>
 					{t("common:actions.remove")}

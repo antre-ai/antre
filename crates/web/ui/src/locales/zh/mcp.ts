@@ -153,4 +153,5 @@ export default {
 		alwaysAllowed: "始终允许的工具",
 		alwaysAllowedEmpty: "暂无。工具请求审批时选择“始终允许”。",
 	},
+	forgetTool: "忘记 {{tool}}",
 };

@@ -234,13 +234,17 @@ function buildImage(): void {
 
 			if (present.length > 0 && missing.length === 0) {
 				building.value = false;
-				buildWarning.value = `All requested packages are already present in ${base}: ${present.join(", ")}. No image build needed.`;
+				buildWarning.value = t("images:build.allPresent", { base, packages: present.join(", ") });
 				buildStatus.value = "";
 				return;
 			}
 
 			if (present.length > 0) {
-				buildWarning.value = `Already in ${base}: ${present.join(", ")}. Only installing: ${missing.join(", ")}.`;
+				buildWarning.value = t("images:build.partial", {
+					base,
+					present: present.join(", "),
+					missing: missing.join(", "),
+				});
 			}
 
 			doBuild(name, base, missing.length > 0 ? missing : pkgs);
@@ -281,13 +285,13 @@ function removeContainer(name: string): void {
 		.then(async (r) => {
 			if (!r.ok) {
 				const msg = await responseErrorMessage(r, r.statusText);
-				containerError.value = `Failed to delete ${name}: ${msg}`;
+				containerError.value = t("images:build.deleteFailed", { name, error: msg });
 				return;
 			}
 			fetchContainers();
 		})
 		.catch((e: Error) => {
-			containerError.value = `Failed to delete ${name}: ${e.message}`;
+			containerError.value = t("images:build.deleteFailed", { name, error: e.message });
 		});
 }
 
@@ -308,14 +312,14 @@ function cleanAllContainers(): void {
 		.then(async (r) => {
 			if (!r.ok) {
 				const msg = await responseErrorMessage(r, r.statusText);
-				containerError.value = `Failed to clean containers: ${msg}`;
+				containerError.value = t("images:build.cleanFailed", { error: msg });
 				return;
 			}
 			fetchContainers();
 			fetchDiskUsage();
 		})
 		.catch((e: Error) => {
-			containerError.value = `Failed to clean containers: ${e.message}`;
+			containerError.value = t("images:build.cleanFailed", { error: e.message });
 		})
 		.finally(() => {
 			cleaningAll.value = false;
@@ -328,14 +332,14 @@ function restartDaemon(): void {
 		.then(async (r) => {
 			if (!r.ok) {
 				const msg = await responseErrorMessage(r, r.statusText);
-				containerError.value = `Failed to restart daemon: ${msg}`;
+				containerError.value = t("images:build.restartFailed", { error: msg });
 				return;
 			}
 			fetchContainers();
 			fetchDiskUsage();
 		})
 		.catch((e: Error) => {
-			containerError.value = `Failed to restart daemon: ${e.message}`;
+			containerError.value = t("images:build.restartFailed", { error: e.message });
 		})
 		.finally(() => {
 			restarting.value = false;

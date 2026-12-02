@@ -357,4 +357,9 @@ export default {
 		enableCloudflare: "Enable Cloudflare",
 		keepToken: "Leave blank to keep the current token",
 	},
+	identityErrors: {
+		both: "Agent name and your name are required.",
+		agent: "Agent name is required.",
+		user: "Your name is required.",
+	},
 };

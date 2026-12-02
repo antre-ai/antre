@@ -344,4 +344,9 @@ export default {
 		enableCloudflare: "启用 Cloudflare",
 		keepToken: "留空以保留当前令牌",
 	},
+	identityErrors: {
+		both: "代理名称和你的名字为必填项。",
+		agent: "代理名称为必填项。",
+		user: "你的名字为必填项。",
+	},
 };

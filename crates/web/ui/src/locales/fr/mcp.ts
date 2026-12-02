@@ -160,4 +160,5 @@ export default {
 		alwaysAllowedEmpty:
 			"Aucun pour l’instant. Choisissez « Toujours autoriser » quand un outil demande une approbation.",
 	},
+	forgetTool: "Oublier {{tool}}",
 };

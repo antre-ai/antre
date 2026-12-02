@@ -39,6 +39,10 @@ export default {
 		errorPrefix: "错误：{{message}}",
 		allPresent: "所有请求的软件包已存在于 {{base}} 中：{{packages}}。无需构建镜像。",
 		alreadyInBase: "已在 {{base}} 中：{{present}}。仅安装：{{missing}}。",
+		partial: "{{base}} 中已有：{{present}}。仅安装：{{missing}}。",
+		deleteFailed: "删除 {{name}} 失败：{{error}}",
+		cleanFailed: "清理容器失败：{{error}}",
+		restartFailed: "重启守护进程失败：{{error}}",
 	},
 
 	// ── Backend labels ─────────────────────────────────────

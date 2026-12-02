@@ -148,7 +148,7 @@ export function showApiKeyForm(provider: ProviderInfo): void {
 
 		// Model is required for bring-your-own providers
 		if (needsModel && modelInp && !modelInp.value.trim()) {
-			setFormError(errorPanel, "Model ID is required.");
+			setFormError(errorPanel, t("providers:validation.modelIdRequired"));
 			return;
 		}
 
@@ -291,7 +291,8 @@ export function showModelSelector(
 
 	function updateStatus(): void {
 		const count = selectedIds.size;
-		statusArea.textContent = count === 0 ? "No models selected" : `${count} model${count > 1 ? "s" : ""} selected`;
+		statusArea.textContent =
+			count === 0 ? t("providers:validation.noneSelected") : t("providers:validation.selected", { count });
 	}
 
 	const errorArea = document.createElement("div");
@@ -656,9 +657,9 @@ export function showOAuthFlow(provider: ProviderInfo): void {
 				linkEl.textContent = result.verificationUrl || "";
 				const codeEl = document.createElement("strong");
 				codeEl.textContent = result.userCode || "";
-				desc.appendChild(document.createTextNode("Go to "));
+				desc.appendChild(document.createTextNode(`${t("providers:validation.goTo")} `));
 				desc.appendChild(linkEl);
-				desc.appendChild(document.createTextNode(" and enter code: "));
+				desc.appendChild(document.createTextNode(` ${t("providers:validation.enterCode")} `));
 				desc.appendChild(codeEl);
 				pollOAuthStatus(provider, finishOAuthOnce);
 			} else {

@@ -268,7 +268,7 @@ export function EditChannelModal(): VNode | null {
 			onClose={() => {
 				editingChannel.value = null;
 			}}
-			title={`Edit ${channelLabel(ch.type)} Channel`}
+			title={t("channels:edit.title", { channel: channelLabel(ch.type) })}
 		>
 			<div className="channel-form">
 				<div className="text-sm text-[var(--text-strong)]">{ch.name || ch.account_id}</div>
@@ -625,11 +625,9 @@ export function EditChannelModal(): VNode | null {
 							placeholder={matrixCredentialPlaceholder(editMatrixAuthMode.value)}
 						/>
 						<div className="text-xs text-[var(--muted)]">
-							{editMatrixAuthMode.value === "password" ? (
-								t("channels:edit.matrixPasswordNeeded")
-							) : (
-								t("channels:matrix.tokenNoEncryption")
-							)}{" "}
+							{editMatrixAuthMode.value === "password"
+								? t("channels:edit.matrixPasswordNeeded")
+								: t("channels:matrix.tokenNoEncryption")}{" "}
 							<a href={MATRIX_DOCS_URL} target="_blank" rel="noreferrer" className="text-[var(--accent)] underline">
 								{t("channels:matrix.setupDocs")}
 							</a>

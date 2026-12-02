@@ -148,4 +148,24 @@ export default {
 	search: {
 		channels: "Search channels…",
 	},
+	status: {
+		hbDisabled: "Heartbeat is disabled. Enable it to allow manual runs.",
+		hbNoPrompt:
+			"Heartbeat is inactive because no prompt is configured. Add a custom prompt or write actionable content in HEARTBEAT.md.",
+		hbNoJob: "Heartbeat has no active cron job yet. Save the heartbeat settings to recreate it.",
+		at: "At {{date}}",
+		everyH: "Every {{value}}h",
+		everyM: "Every {{value}}m",
+		everyS: "Every {{value}}s",
+		tzHelp: "Leave blank to use UTC. Enter {{tz}} to use your local timezone.",
+		tzHelpGeneric: "Leave blank to use UTC. Enter a timezone like Europe/Paris to use your local timezone.",
+		running: "Running",
+		stopped: "Stopped",
+		jobs_one: "{{count}} job",
+		jobs_other: "{{count}} jobs",
+		enabled_one: "{{count}} enabled",
+		enabled_other: "{{count}} enabled",
+		next: "next: {{date}}",
+		deleteConfirm: "Delete job '{{name}}'?",
+	},
 };

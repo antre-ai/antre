@@ -145,4 +145,23 @@ export default {
 	search: {
 		channels: "搜索渠道…",
 	},
+	status: {
+		hbDisabled: "心跳已禁用。启用后才能手动运行。",
+		hbNoPrompt: "未配置提示词，心跳处于非活动状态。请添加自定义提示词，或在 HEARTBEAT.md 中写入可执行的内容。",
+		hbNoJob: "心跳尚无活动的定时任务。保存心跳设置即可重新创建。",
+		at: "于 {{date}}",
+		everyH: "每 {{value}} 小时",
+		everyM: "每 {{value}} 分钟",
+		everyS: "每 {{value}} 秒",
+		tzHelp: "留空则使用 UTC。输入 {{tz}} 可使用本地时区。",
+		tzHelpGeneric: "留空则使用 UTC。输入如 Europe/Paris 的时区可使用本地时区。",
+		running: "运行中",
+		stopped: "已停止",
+		jobs_one: "{{count}} 个任务",
+		jobs_other: "{{count}} 个任务",
+		enabled_one: "{{count}} 个已启用",
+		enabled_other: "{{count}} 个已启用",
+		next: "下次：{{date}}",
+		deleteConfirm: "删除任务“{{name}}”？",
+	},
 };

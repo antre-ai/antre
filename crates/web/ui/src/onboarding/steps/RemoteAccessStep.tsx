@@ -393,7 +393,10 @@ export function RemoteAccessStep({ onNext, onBack }: { onNext: () => void; onBac
 			enabled: !cfForm.enabled,
 		};
 		setCfForm(nextForm);
-		applyCloudflareTunnelConfig(nextForm, `Cloudflare Tunnel ${nextForm.enabled ? "enabled" : "disabled"}.`);
+		applyCloudflareTunnelConfig(
+			nextForm,
+			nextForm.enabled ? t("onboarding:remote.cloudflareEnabled") : t("onboarding:remote.cloudflareDisabled"),
+		);
 	}
 
 	const tailscaleAvailable = tsStatus !== null;

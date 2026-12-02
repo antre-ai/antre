@@ -31,6 +31,8 @@ export default {
 		expand: "展开子会话",
 		subSessions_one: "{{count}} 个子会话",
 		subSessions_other: "{{count}} 个子会话",
+		channelActive: "活跃的 {{channel}} 会话",
+		channelInactive: "{{channel}} 会话（未活跃）",
 	},
 
 	// Session header

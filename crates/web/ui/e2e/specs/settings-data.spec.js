@@ -16,7 +16,7 @@ test.describe("Settings > Imports > Antre data", () => {
 		});
 		await navigateAndWait(page, "/settings/import");
 
-		const includeFiles = page.getByRole("checkbox", { name: "Include Files", exact: true });
+		const includeFiles = page.getByRole("checkbox", { name: "Include files", exact: true });
 		await expect(includeFiles).not.toBeChecked();
 		await includeFiles.check();
 		await page.getByRole("button", { name: "Download backup (.tar.gz)", exact: true }).click();

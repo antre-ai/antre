@@ -288,6 +288,11 @@ export default {
 		deleteSessionsHint:
 			"Supprimer définitivement toutes les sessions sauf la session principale. Cette action est irréversible.",
 		deleteSessions: "Supprimer toutes les sessions",
+		templateFailed: "HTTP {{status}} : échec du chargement du modèle",
+		savedRestartFor: "Configuration enregistrée. Redémarrage nécessaire pour : {{paths}}. Le reste est déjà appliqué.",
+		savedApplied: "Configuration enregistrée et appliquée. Aucun redémarrage nécessaire.",
+		savedNoChange: "Configuration enregistrée. Rien n’a changé.",
+		valid: "La configuration est valide.",
 	},
 
 	// ── Tailscale section ────────────────────────────────────
@@ -554,6 +559,11 @@ export default {
 			"Les notifications sont regroupées par discussion : une conversation animée produit une seule notification plutôt qu’une pile. L’appareil sur lequel vous lisez la discussion est ignoré — les autres sont quand même prévenus.",
 		safariInstall:
 			"Sur Safari, les notifications push ne sont disponibles que pour les applications installées. Ajoutez antre au Dock avec <strong>Fichier → Ajouter au Dock</strong> (ou Partager → Ajouter au Dock sur iOS), puis ouvrez-le depuis le Dock.",
+		noneAccepted: "Aucun appareil n’a accepté la notification. Vérifiez qu’un appareil est toujours abonné.",
+		sentTo_one: "Envoyée à {{count}} appareil.",
+		sentTo_other: "Envoyée à {{count}} appareils.",
+		accepted: "{{count}} acceptée(s).",
+		subscribed: "Appareils abonnés ({{count}})",
 	},
 	// ── Devices section ──────────────────────────────────────
 	devices: {
@@ -661,6 +671,10 @@ export default {
 		webhookUrl: "URL du webhook (facultatif)",
 		webhookUrlHint:
 			"URL HTTPS publique pour les rappels du fournisseur. Requise pour les appels entrants. Détectée automatiquement depuis Tailscale ou ngrok s’ils sont configurés.",
+		apiKey: "Clé d’API",
+		connectionId: "ID de connexion",
+		connectionIdPlaceholder: "ID de connexion Call Control",
+		authToken: "Jeton d’authentification",
 	},
 	networkAudit: {
 		approved: "Approuvé",
@@ -730,6 +744,16 @@ export default {
 		disableFailed: "Échec de la désactivation",
 		initFailed: "Échec de l’initialisation du coffre",
 		unlockFailed: "Échec du déverrouillage",
+		disabledRestart:
+			"Coffre désactivé. Les secrets enregistrés ont été déchiffrés ; redémarrez Antre pour supprimer complètement le comportement du coffre au démarrage.",
+		statusUnlocked: "Déverrouillé",
+		statusLocked: "Verrouillé",
+		statusOff: "Désactivé",
+		detailUnlocked: "Vos clés d’API et secrets sont chiffrés dans la base. Tout fonctionne.",
+		detailLocked: "Connectez-vous ou déverrouillez ci-dessous pour accéder à vos clés chiffrées.",
+		detailNotInit: "L’authentification par mot de passe est configurée, mais le coffre n’est pas encore initialisé.",
+		detailNoPassword:
+			"Définissez un mot de passe dans les réglages d’authentification pour chiffrer vos clés enregistrées.",
 	},
 	instrumentation: {
 		contentFull: "Conversation complète",
@@ -770,6 +794,12 @@ export default {
 		sampleRate: "Taux d’échantillonnage",
 		sampleRateValue: "{{pct}} % des tours",
 		queueCapacity: "Capacité de la file",
+		langfuseTraces: "Traces Langfuse",
+		langfuseScores: "Scores Langfuse",
+		failures: "{{drops}} rejets de file, {{failed}} échecs, {{retries}} nouvelles tentatives",
+		latestWithError: "Dernier succès : {{success}}. Dernière erreur : {{error}} ({{errorAt}}).",
+		latest: "Dernier succès : {{success}}.",
+		langfuseOk: "Langfuse est joignable et les identifiants sont acceptés.",
 	},
 	data: {
 		backupFrame: "Téléchargement de la sauvegarde",
@@ -841,6 +871,15 @@ export default {
 		output: "Sortie du terminal de l’hôte",
 		hint: "Shell interactif de l’hôte. Cliquez dans le terminal et tapez vos commandes.",
 		runInstall: "Lancer la commande d’installation",
+		runInstallFirst: "Lancer la commande d’installation (première fois)",
+		metaPersistent: "Session tmux persistante, utilisateur {{user}}",
+		metaEphemeral: "Shell hôte éphémère, utilisateur {{user}}",
+		metaUnavailable: "Shell hôte indisponible",
+		firstTip:
+			"Astuce de première connexion : lancez une fois la commande d’installation pour activer les sessions tmux persistantes.",
+		installForPersistence: "Shell hôte interactif (éphémère). Installez tmux pour la persistance : {{command}}",
+		installCopied: "Commande d’installation copiée.",
+		clipboardUnavailable: "Presse-papiers indisponible. Copiez la commande manuellement.",
 	},
 	remote: {
 		deleteNgrokConfirm: "Supprimer le jeton ngrok actuel de la configuration à l’enregistrement ?",
@@ -892,6 +931,9 @@ export default {
 			"Cloudflare Tunnel peut être activé dès maintenant, mais les visiteurs distants verront la page de configuration requise tant que l’authentification n’est pas configurée.",
 		intro:
 			"Choisissez comment Antre est accessible au-delà de localhost. Tailscale est le choix le plus sûr pour l’accès tailnet, avec Funnel public en option. NetBird fournit un accès en maillage privé, tandis que ngrok et Cloudflare Tunnel fournissent des URL HTTPS publiques gérées.",
+		cfNotEnabled:
+			"La fonctionnalité Cloudflare Tunnel n’est pas activée. Recompilez avec --features cloudflare-tunnel.",
+		cfApplied: "Réglages Cloudflare Tunnel appliqués.",
 	},
 	ssh: {
 		keyNameRequired: "Le nom de la clé est obligatoire.",
@@ -1158,7 +1200,7 @@ export default {
 		importSelected: "Importer la sélection",
 		cat: {
 			mcpServers: "Serveurs MCP",
-			skills: "Skills",
+			skills: "Compétences",
 			memory: "Mémoire",
 			instructions: "Instructions",
 			credentials: "Identifiants",
@@ -1169,8 +1211,8 @@ export default {
 		},
 		fromClaudeDesktop: "depuis Claude Code + Desktop",
 		fromClaude: "depuis Claude Code",
-		skillsCount_one: "{{count}} skill",
-		skillsCount_other: "{{count}} skills",
+		skillsCount_one: "{{count}} compétence",
+		skillsCount_other: "{{count}} compétences",
 		commandsCount_one: "{{count}} commande",
 		commandsCount_other: "{{count}} commandes",
 		serversCount_one: "{{count}} serveur",

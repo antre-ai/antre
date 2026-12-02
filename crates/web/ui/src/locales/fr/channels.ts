@@ -115,6 +115,7 @@ export default {
 		operatorsNone:
 			"Aucun opérateur — les commandes privilégiées et l’accès privé à l’hôte sont désactivés pour tous les expéditeurs de ce canal.",
 		roomAllowlist: "Salons autorisés",
+		title: "Modifier le canal {{channel}}",
 	},
 
 	// ── Shared form labels ──────────────────────────────────
@@ -482,5 +483,29 @@ export default {
 		connectWhatsApp: "Connecter WhatsApp",
 		noChannels: "Aucun canal connecté.",
 		whatsappConnected: "WhatsApp connecté !",
+		sessionMsgs_one: "{{label}} ({{count}} message)",
+		sessionMsgs_other: "{{label}} ({{count}} messages)",
+		noActiveSession: "Aucune session active",
+		editTitle: "Modifier {{name}}",
+		removeTitle: "Retirer {{name}}",
+		channelWord: "canal",
+	},
+	approve: {
+		title: "Approuver {{name}}",
+		chatOnly: "Peut discuter avec le bot. Aucun accès à cette machine.",
+	},
+	validation: {
+		accountRequired: "L’ID du compte est obligatoire.",
+		botTokenRequired: "Le jeton du bot est obligatoire.",
+		appTokenRequired: "Le jeton d’app est obligatoire en mode Socket.",
+		signingRequired: "Le secret de signature est obligatoire en mode Events API.",
+		secretRequired: "La clé secrète est obligatoire.",
+		homeserverRequired: "L’URL du homeserver est obligatoire.",
+		signalRequired: "Le compte Signal (numéro de téléphone) est obligatoire.",
+		tailscaleError: "Erreur Tailscale : {{error}}",
+		appIdFirst: "Saisissez d’abord l’App ID ou l’ID du compte.",
+		publicUrl: "Saisissez une URL de base publique valide (par exemple https://bot.example.com).",
+		endpointCopied: "Point de terminaison de messagerie copié",
+		endpointCopiedShort: "Point de terminaison copié",
 	},
 };

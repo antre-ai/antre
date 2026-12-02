@@ -694,22 +694,23 @@ function applyReadyPayload(payload: ReadyPayload): void {
 	const first = shouldOffer && !tmuxInstallPromptSeen;
 	tmuxInstallCommand = shouldOffer ? ic : "";
 	if (installCommandEl) installCommandEl.textContent = tmuxInstallCommand;
-	if (installTmuxBtn) installTmuxBtn.textContent = first ? "Run install command (first time)" : "Run install command";
+	if (installTmuxBtn)
+		installTmuxBtn.textContent = first ? t("settings:terminal.runInstallFirst") : t("settings:terminal.runInstall");
 	setInstallActionsVisible(shouldOffer);
 	if (metaEl)
 		metaEl.textContent = terminalAvailable
 			? pe
-				? `Persistent tmux session, user ${payload.user || "unknown"}`
-				: `Ephemeral host shell, user ${payload.user || "unknown"}`
-			: "Host shell unavailable";
+				? t("settings:terminal.metaPersistent", { user: payload.user || t("settings:nodes.unknown") })
+				: t("settings:terminal.metaEphemeral", { user: payload.user || t("settings:nodes.unknown") })
+			: t("settings:terminal.metaUnavailable");
 	if (hintEl) {
 		if (!terminalAvailable) hintEl.textContent = t("settings:terminal.openFailed");
 		else if (pe) hintEl.textContent = t("settings:terminal.persistentHint");
 		else if (pa) hintEl.textContent = t("settings:terminal.ephemeralEnable");
 		else if (ic)
 			hintEl.textContent = first
-				? "First connection tip: run the install command once to enable persistent tmux sessions."
-				: `Interactive host shell (ephemeral). Install tmux for persistence: ${ic}`;
+				? t("settings:terminal.firstTip")
+				: t("settings:terminal.installForPersistence", { command: ic });
 		else hintEl.textContent = t("settings:terminal.ephemeralInstall");
 	}
 	if (first) markTmuxInstallPromptSeen();
@@ -834,7 +835,7 @@ function bindEvents(): void {
 			if (!tmuxInstallCommand) return;
 			copyToClipboard(tmuxInstallCommand, "", "").then((ok) => {
 				setStatus(
-					ok ? "Install command copied to clipboard." : "Clipboard unavailable — copy the command manually.",
+					ok ? t("settings:terminal.installCopied") : t("settings:terminal.clipboardUnavailable"),
 					ok ? "ok" : "error",
 				);
 			});

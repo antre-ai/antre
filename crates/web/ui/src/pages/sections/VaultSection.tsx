@@ -49,9 +49,7 @@ function DisableVaultForm({ vaultStatus, onDisabled, onError }: DisableVaultForm
 			.then((r) => {
 				if (r.ok) {
 					setDisablePw("");
-					onDisabled(
-						"Vault disabled. Stored secrets were decrypted; restart Antre to fully remove vault startup behavior.",
-					);
+					onDisabled(t("settings:vault.disabledRestart"));
 					return;
 				}
 				return r.text().then((text) => onError(text || t("settings:vault.disableFailed")));
@@ -169,15 +167,20 @@ interface VaultStatusRowProps {
 }
 
 function VaultStatusRow({ vaultStatus, hasPassword }: VaultStatusRowProps): VNode {
-	const label = vaultStatus === "unsealed" ? "Unlocked" : vaultStatus === "sealed" ? "Locked" : "Off";
+	const label =
+		vaultStatus === "unsealed"
+			? t("settings:vault.statusUnlocked")
+			: vaultStatus === "sealed"
+				? t("settings:vault.statusLocked")
+				: t("settings:vault.statusOff");
 	const detail =
 		vaultStatus === "unsealed"
-			? "Your API keys and secrets are encrypted in the database. Everything is working."
+			? t("settings:vault.detailUnlocked")
 			: vaultStatus === "sealed"
-				? "Log in or unlock below to access your encrypted keys."
+				? t("settings:vault.detailLocked")
 				: hasPassword
-					? "Password authentication is configured, but the vault has not been initialized yet."
-					: "Set a password in Authentication settings to start encrypting your stored keys.";
+					? t("settings:vault.detailNotInit")
+					: t("settings:vault.detailNoPassword");
 	return (
 		<div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "12px" }}>
 			<span
@@ -285,7 +288,7 @@ export function VaultSection(): VNode {
 					setInitializePw("");
 					setInitializeRecoveryKey(data.recovery_key || null);
 					setVaultStatus(data.status || "sealed");
-					setMsg("Vault initialized.");
+					setMsg(t("settings:vault.initialized"));
 					refreshGon();
 				});
 			})
@@ -324,7 +327,7 @@ export function VaultSection(): VNode {
 		})
 			.then((r) => {
 				if (r.ok) {
-					setMsg("Vault unlocked.");
+					setMsg(t("settings:environment.vaultUnlocked"));
 					setUnlockPw("");
 					setRecoveryKey("");
 					refreshGon();

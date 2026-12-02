@@ -137,6 +137,8 @@ export default {
 	},
 	sidebar: {
 		resize: "调整侧边栏宽度",
+		expand: "展开侧边栏",
+		collapse: "收起侧边栏",
 	},
 	errors: {
 		unknown: "未知错误",
@@ -223,5 +225,12 @@ export default {
 		runCommand: "运行以下命令进行更新：\n\n{{command}}",
 		upToDate: "已是最新",
 		failed: "更新失败：{{error}}",
+	},
+	time: {
+		justNow: "刚刚",
+	},
+	emoji: {
+		close: "关闭",
+		pick: "选择",
 	},
 };

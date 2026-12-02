@@ -110,8 +110,8 @@ function Row({ label, value, hint }: RowProps): VNode {
 }
 
 function deliveryLabel(name: string): string {
-	if (name === "langfuse") return "Langfuse traces";
-	if (name === "langfuse-scores") return "Langfuse scores";
+	if (name === "langfuse") return t("settings:instrumentation.langfuseTraces");
+	if (name === "langfuse-scores") return t("settings:instrumentation.langfuseScores");
 	if (name === "otlp") return "OpenTelemetry";
 	if (name === "datadog") return "Datadog";
 	return name;
@@ -135,10 +135,18 @@ function DeliveryRows({ delivery }: DeliveryRowsProps): VNode {
 	return (
 		<>
 			{delivery.map((stats) => {
-				const failures = `${stats.dropped_queue_full} queue drops, ${stats.dropped_failed} failed, ${stats.retries} retries`;
+				const failures = t("settings:instrumentation.failures", {
+					drops: stats.dropped_queue_full,
+					failed: stats.dropped_failed,
+					retries: stats.retries,
+				});
 				const latest = stats.last_error
-					? `Last success: ${formatDeliveryTime(stats.last_success_at)}. Last error: ${stats.last_error} (${formatDeliveryTime(stats.last_error_at)}).`
-					: `Last success: ${formatDeliveryTime(stats.last_success_at)}.`;
+					? t("settings:instrumentation.latestWithError", {
+							success: formatDeliveryTime(stats.last_success_at),
+							error: stats.last_error,
+							errorAt: formatDeliveryTime(stats.last_error_at),
+						})
+					: t("settings:instrumentation.latest", { success: formatDeliveryTime(stats.last_success_at) });
 				return (
 					<Row
 						key={stats.name}
@@ -321,7 +329,7 @@ export function InstrumentationSection(): VNode {
 		rerender();
 		sendRpc<TestResult>("instrumentation.test", { backend: "langfuse" })
 			.then((res) => {
-				if (res.payload?.ok) setSuccess("Langfuse reachable and credentials accepted.");
+				if (res.payload?.ok) setSuccess(t("settings:instrumentation.langfuseOk"));
 				else setError(res.payload?.error ?? res.error?.message ?? t("common:errors.connectionTestFailed"));
 			})
 			.catch((e: Error) => setError(e.message))

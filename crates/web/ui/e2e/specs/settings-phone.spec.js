@@ -116,7 +116,7 @@ test.describe("Settings > Phone", () => {
 		await telnyxCard.getByRole("button", { name: "Set up credentials", exact: true }).click();
 		const modal = page.locator(".modal-box").filter({ has: page.getByText("Configure Telnyx", { exact: true }) });
 		await expect(modal).toBeVisible();
-		await expect(modal.getByText("API Key", { exact: true })).toBeVisible();
+		await expect(modal.getByText("API key", { exact: true })).toBeVisible();
 		await expect(modal.getByText("Connection ID", { exact: true })).toBeVisible();
 		await expect(modal.locator('input[placeholder="KEY_..."]')).toHaveAttribute("type", "password");
 		await expect(modal.locator('input[placeholder="Call Control connection ID"]')).toHaveAttribute("type", "text");

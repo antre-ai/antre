@@ -118,7 +118,11 @@ export function ApproveSenderModal(): VNode | null {
 	}
 
 	return (
-		<Modal show={true} onClose={close} title={`Approve ${sender.sender_name || sender.peer_id}`}>
+		<Modal
+			show={true}
+			onClose={close}
+			title={t("channels:approve.title", { name: sender.sender_name || sender.peer_id })}
+		>
 			<div className="flex flex-col gap-3">
 				<div className="text-xs text-[var(--muted)]" data-testid="approve-sender-identity">
 					{sender.username ? `@${String(sender.username).replace(/^@/, "")} · ` : ""}
@@ -129,7 +133,7 @@ export function ApproveSenderModal(): VNode | null {
 					value="guest"
 					selected={role.value}
 					title={t("channels:senders.guest")}
-					detail="Can chat with the bot. No access to this machine."
+					detail={t("channels:approve.chatOnly")}
 					onSelect={(next) => {
 						role.value = next;
 					}}
