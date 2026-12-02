@@ -6,7 +6,7 @@
 // `visible: false` to pause live work. With no tab open the dock lists the
 // panes it can open. On phones the dock is a full-screen sheet (CSS).
 
-import type { TargetedDragEvent, TargetedKeyboardEvent } from "preact";
+import { Fragment, type TargetedDragEvent, type TargetedKeyboardEvent } from "preact";
 import { useRef, useState } from "preact/hooks";
 import { contextMenuTrigger, MenuButton, type MenuItem, type MenuSpec } from "../../../components/ContextMenu";
 import { findPane, type PaneContribution } from "../../../contrib/panes";
@@ -147,20 +147,14 @@ function onTabKeyDown(event: TargetedKeyboardEvent<HTMLButtonElement>, id: strin
 interface DockTabProps {
 	pane: PaneContribution;
 	active: boolean;
-	dropSide: "before" | "after" | null;
 	dragging: boolean;
 	onDragStart: (event: TargetedDragEvent<HTMLDivElement>) => void;
 	onDragEnd: () => void;
 }
 
-function DockTab({ pane, active, dropSide, dragging, onDragStart, onDragEnd }: DockTabProps) {
+function DockTab({ pane, active, dragging, onDragStart, onDragEnd }: DockTabProps) {
 	const { t } = useTranslation("panes");
-	const classes = [
-		"side-dock-tab",
-		active ? "is-active" : "",
-		dragging ? "is-dragging" : "",
-		dropSide ? `is-drop-${dropSide}` : "",
-	];
+	const classes = ["an-pane__tab", "side-dock-tab", active ? "is-active" : "", dragging ? "is-dragging" : ""];
 	return (
 		<div
 			className={classes.filter(Boolean).join(" ")}
@@ -189,7 +183,7 @@ function DockTab({ pane, active, dropSide, dragging, onDragStart, onDragEnd }: D
 			</button>
 			<button
 				type="button"
-				className="side-dock-tab__close"
+				className="an-btn an-btn--ghost an-btn--icon an-btn--sm side-dock-tab__close"
 				tabIndex={-1}
 				aria-label={t("closePane", { title: pane.title() })}
 				title={t("closeTab")}
@@ -235,12 +229,8 @@ function TabStrip({ openPanes, active }: { openPanes: PaneContribution[]; active
 		reorderPane(dragId, index > from ? index - 1 : index);
 		endDrag();
 	};
-	const dropSide = (index: number): "before" | "after" | null => {
-		if (dropIndex === null || !dragId) return null;
-		if (dropIndex === index) return "before";
-		if (dropIndex === openPanes.length && index === openPanes.length - 1) return "after";
-		return null;
-	};
+	const dropBar = (index: number) =>
+		dragId && dropIndex === index ? <span className="an-pane__drop" aria-hidden="true" /> : null;
 
 	return (
 		<div className="side-dock-strip">
@@ -256,23 +246,25 @@ function TabStrip({ openPanes, active }: { openPanes: PaneContribution[]; active
 				}}
 			>
 				{openPanes.map((pane, index) => (
-					<DockTab
-						key={pane.id}
-						pane={pane}
-						active={pane.id === active}
-						dragging={pane.id === dragId}
-						dropSide={dropSide(index)}
-						onDragStart={(event) => {
-							if (event.dataTransfer) {
-								event.dataTransfer.effectAllowed = "move";
-								event.dataTransfer.setData(DRAG_TYPE, pane.id);
-								event.dataTransfer.setData("text/plain", pane.title());
-							}
-							setDragId(pane.id);
-						}}
-						onDragEnd={endDrag}
-					/>
+					<Fragment key={pane.id}>
+						{dropBar(index)}
+						<DockTab
+							pane={pane}
+							active={pane.id === active}
+							dragging={pane.id === dragId}
+							onDragStart={(event) => {
+								if (event.dataTransfer) {
+									event.dataTransfer.effectAllowed = "move";
+									event.dataTransfer.setData(DRAG_TYPE, pane.id);
+									event.dataTransfer.setData("text/plain", pane.title());
+								}
+								setDragId(pane.id);
+							}}
+							onDragEnd={endDrag}
+						/>
+					</Fragment>
 				))}
+				{dropBar(openPanes.length)}
 			</div>
 			<MenuButton
 				getMenu={() => ({ label: t("addPane"), items: paneMenuItems(t("openBadge")) })}
@@ -290,7 +282,7 @@ function PaneChooser() {
 	const { t } = useTranslation("panes");
 	const choices = paneChoices();
 	return (
-		<section className="side-dock-empty" aria-labelledby="side-dock-empty-title">
+		<section className="an-empty side-dock-empty" aria-labelledby="side-dock-empty-title">
 			<h2 id="side-dock-empty-title" className="side-dock-empty__title">
 				{t("chooseTitle")}
 			</h2>
