@@ -908,10 +908,14 @@ pub(crate) async fn run_with_tools(
                     "sessionKey": sk,
                     "state": "notice",
                     "title": "Auto-continue",
-                    "message": format!(
-                        "Model paused at iteration {}/{}. Asking it to continue...",
-                        iteration, max_iterations
-                    ),
+                    "message": match max_iterations {
+                        Some(max_iterations) => format!(
+                            "Model paused at iteration {iteration}/{max_iterations}. Asking it to continue..."
+                        ),
+                        None => format!(
+                            "Model paused at iteration {iteration}. Asking it to continue..."
+                        ),
+                    },
                     "seq": seq,
                 }),
                 RunnerEvent::RetryingAfterError { error, delay_ms } => {
@@ -1074,7 +1078,7 @@ pub(crate) async fn run_with_tools(
         sender_name.clone(),
         Some(steer_inbox.clone()),
         AgentLoopLimits {
-            max_iterations: Some(runtime_limits.max_iterations),
+            max_iterations: runtime_limits.max_iterations,
             context_ceiling,
         },
     );
@@ -1183,7 +1187,7 @@ pub(crate) async fn run_with_tools(
                         sender_name,
                         Some(steer_inbox.clone()),
                         AgentLoopLimits {
-                            max_iterations: Some(runtime_limits.max_iterations),
+                            max_iterations: runtime_limits.max_iterations,
                             context_ceiling,
                         },
                     );

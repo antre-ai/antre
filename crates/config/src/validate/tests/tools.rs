@@ -340,22 +340,32 @@ model = "claude-haiku-5-5"
 }
 
 #[test]
-fn tools_agent_max_iterations_must_be_positive() {
+fn tools_agent_max_iterations_zero_means_no_cap() {
     let toml = r#"
 [tools]
 agent_max_iterations = 0
 "#;
     let result = validate_toml_str(toml);
-    let invalid = result.diagnostics.iter().find(|d| {
-        d.path == "tools.agent_max_iterations"
-            && d.severity == Severity::Error
-            && d.category == "invalid-value"
-    });
     assert!(
-        invalid.is_some(),
-        "expected tools.agent_max_iterations invalid-value error, got: {:?}",
+        result
+            .diagnostics
+            .iter()
+            .all(|d| d.path != "tools.agent_max_iterations"),
+        "0 is a valid way to say no cap: {:?}",
         result.diagnostics
     );
+}
+
+#[test]
+fn tools_agent_max_iterations_is_unset_by_default() {
+    let config = AntreConfig::default();
+    assert_eq!(config.tools.agent_max_iterations, None);
+    assert_eq!(config.tools.agent_iteration_cap(), None);
+    let mut capped = config.tools.clone();
+    capped.agent_max_iterations = Some(0);
+    assert_eq!(capped.agent_iteration_cap(), None);
+    capped.agent_max_iterations = Some(40);
+    assert_eq!(capped.agent_iteration_cap(), Some(40));
 }
 
 #[test]

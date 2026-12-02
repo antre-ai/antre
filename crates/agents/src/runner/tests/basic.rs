@@ -110,14 +110,6 @@ fn test_explicit_shell_command_supports_telegram_style_bot_mention() {
     );
 }
 
-#[test]
-fn test_resolve_agent_max_iterations_falls_back_for_zero() {
-    assert_eq!(
-        resolve_agent_max_iterations(0),
-        DEFAULT_AGENT_MAX_ITERATIONS
-    );
-}
-
 // ── Tests ────────────────────────────────────────────────────────
 
 #[tokio::test]

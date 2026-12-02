@@ -20,7 +20,7 @@ model = "openai/gpt-5.2"
     let limits = config.agent_runtime_limits("quick");
     assert_eq!(limits.timeout_secs, 120);
     assert_eq!(limits.timeout_source, AgentRuntimeLimitSource::GlobalTools);
-    assert_eq!(limits.max_iterations, 11);
+    assert_eq!(limits.max_iterations, Some(11));
     assert_eq!(
         limits.max_iterations_source,
         AgentRuntimeLimitSource::GlobalTools
@@ -44,7 +44,7 @@ timeout_secs = 5
     let limits = config.agent_runtime_limits("quick");
     assert_eq!(limits.timeout_secs, 5);
     assert_eq!(limits.timeout_source, AgentRuntimeLimitSource::AgentPreset);
-    assert_eq!(limits.max_iterations, 11);
+    assert_eq!(limits.max_iterations, Some(11));
     assert_eq!(
         limits.max_iterations_source,
         AgentRuntimeLimitSource::GlobalTools
@@ -64,7 +64,7 @@ max_iterations = 7
     let preset = config.agents.get_preset("quick");
     let limits = AgentRuntimeLimits::resolve_for_spawned_agent(&config.tools, preset);
     assert_eq!(limits.timeout_secs, 0);
-    assert_eq!(limits.max_iterations, 7);
+    assert_eq!(limits.max_iterations, Some(7));
 }
 
 #[test]
@@ -84,7 +84,7 @@ max_iterations = 80
     let limits = AgentRuntimeLimits::resolve_for_spawned_agent(&config.tools, preset);
     assert_eq!(limits.timeout_secs, 0);
     assert_eq!(limits.timeout_source, AgentRuntimeLimitSource::GlobalTools);
-    assert_eq!(limits.max_iterations, 80);
+    assert_eq!(limits.max_iterations, Some(80));
 }
 
 #[test]
@@ -105,7 +105,7 @@ max_iterations = 80
     let limits = AgentRuntimeLimits::resolve_for_spawned_agent(&config.tools, preset);
     assert_eq!(limits.timeout_secs, 600);
     assert_eq!(limits.timeout_source, AgentRuntimeLimitSource::AgentPreset);
-    assert_eq!(limits.max_iterations, 80);
+    assert_eq!(limits.max_iterations, Some(80));
 }
 
 #[test]
@@ -459,4 +459,27 @@ binary = "claude"
         "expected typo suggestion in warning, got: {:?}",
         warning
     );
+}
+
+#[test]
+fn agent_runtime_limits_have_no_iteration_cap_by_default() {
+    let config: AntreConfig = toml::from_str(
+        r#"
+[agents.presets.quick]
+model = "openai/gpt-5.2"
+"#,
+    )
+    .unwrap();
+
+    assert_eq!(config.agent_runtime_limits("main").max_iterations, None);
+    assert_eq!(config.agent_runtime_limits("quick").max_iterations, None);
+    let preset = config.agents.get_preset("quick");
+    let spawned = AgentRuntimeLimits::resolve_for_spawned_agent(&config.tools, preset);
+    assert_eq!(spawned.max_iterations, None);
+}
+
+#[test]
+fn a_zero_global_cap_is_no_cap() {
+    let config: AntreConfig = toml::from_str("[tools]\nagent_max_iterations = 0\n").unwrap();
+    assert_eq!(config.agent_runtime_limits("main").max_iterations, None);
 }

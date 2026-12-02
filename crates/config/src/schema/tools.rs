@@ -27,9 +27,10 @@ pub struct ToolsConfig {
     /// Maximum wall-clock seconds for an agent run (0 = no timeout). Default 600.
     #[serde(default = "default_agent_timeout_secs")]
     pub agent_timeout_secs: u64,
-    /// Maximum number of agent loop iterations before aborting. Default 25.
-    #[serde(default = "default_agent_max_iterations")]
-    pub agent_max_iterations: usize,
+    /// Optional cap on agent loop iterations per run. Unset or 0 runs until
+    /// the model stops, the user stops it, or a guard trips.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent_max_iterations: Option<usize>,
     /// Maximum auto-continue nudges when the model stops mid-task (0 = disabled). Default 2.
     #[serde(default = "default_agent_max_auto_continues")]
     pub agent_max_auto_continues: usize,
@@ -90,7 +91,7 @@ impl Default for ToolsConfig {
             fs: FsToolsConfig::default(),
             permission_mode: antre_protocol::PermissionMode::default(),
             agent_timeout_secs: default_agent_timeout_secs(),
-            agent_max_iterations: default_agent_max_iterations(),
+            agent_max_iterations: None,
             agent_max_auto_continues: default_agent_max_auto_continues(),
             agent_auto_continue_min_tool_calls: default_agent_auto_continue_min_tool_calls(),
             max_tool_result_bytes: default_max_tool_result_bytes(),
@@ -103,6 +104,14 @@ impl Default for ToolsConfig {
             preemptive_overflow_ratio: default_preemptive_overflow_ratio(),
             compaction_min_iterations: default_compaction_min_iterations(),
         }
+    }
+}
+
+impl ToolsConfig {
+    /// The configured iteration cap; `None` when unset or 0.
+    #[must_use]
+    pub fn agent_iteration_cap(&self) -> Option<usize> {
+        self.agent_max_iterations.filter(|&cap| cap > 0)
     }
 }
 
@@ -224,10 +233,6 @@ pub const DEFAULT_AGENT_TIMEOUT_SECS: u64 = 600;
 
 fn default_agent_timeout_secs() -> u64 {
     DEFAULT_AGENT_TIMEOUT_SECS
-}
-
-fn default_agent_max_iterations() -> usize {
-    25
 }
 
 fn default_agent_max_auto_continues() -> usize {

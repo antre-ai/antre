@@ -22,7 +22,8 @@ pub async fn run_agent_loop_streaming(
     let max_tool_result_bytes = config.tools.max_tool_result_bytes;
     let max_auto_continues = config.tools.agent_max_auto_continues;
     let auto_continue_min_tool_calls = config.tools.agent_auto_continue_min_tool_calls;
-    let base_max_iterations = resolve_agent_max_iterations(config.tools.agent_max_iterations);
+    let base_max_iterations =
+        resolve_agent_max_iterations(config.tools.agent_iteration_cap().unwrap_or_default());
     // Lazy mode needs extra iterations for tool_search discovery round-trips.
     let max_iterations = if config.tools.registry_mode == antre_config::ToolRegistryMode::Lazy {
         base_max_iterations * 3

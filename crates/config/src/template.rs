@@ -576,7 +576,7 @@ loopback_http = true                # Plain HTTP on loopback binds: http://local
 
 # [tools]
 # agent_timeout_secs = 600          # Max seconds for an agent run (0 = no timeout)
-# agent_max_iterations = 25         # Max LLM/tool loop iterations before stopping
+# agent_max_iterations = 0          # Optional cap on LLM/tool loop iterations per run (0 or unset = no cap)
 # agent_max_auto_continues = 2      # Auto-continue nudges when model stops mid-task (0 = off)
 # agent_auto_continue_min_tool_calls = 3  # Min tool calls before auto-continue can trigger
 # max_tool_result_bytes = 50000     # Max bytes per tool result before truncation (50KB)
@@ -584,6 +584,7 @@ loopback_http = true                # Plain HTTP on loopback binds: http://local
 #                                   # "auto" = built-ins in full, MCP tools behind tool_search
 # lazy_mcp_threshold = 20           # "auto": defer MCP tools above this count
 # agent_loop_detector_window = 2    # Fire intervention after N identical failing tool calls in a row
+#                                   # (also after 10 identical calls in a row, even successful; 0 = off)
 # tool_result_compaction_ratio = 75 # % of context_window before oldest tool results are compacted
 # preemptive_overflow_ratio = 90    # % of context_window before hard ContextWindowExceeded error
 

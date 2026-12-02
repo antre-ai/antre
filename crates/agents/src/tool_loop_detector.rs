@@ -11,7 +11,9 @@
 //!    schema list to the LLM so it *physically* cannot emit another tool call.
 //!
 //! A successful tool call resets both the ring buffer and the escalation
-//! stage.
+//! stage, unless it repeats the same call (same tool, same arguments)
+//! [`IDENTICAL_CALL_LIMIT`] times in a row: runs have no iteration cap by
+//! default, so that pattern escalates the same way.
 
 use std::{
     collections::{VecDeque, hash_map::DefaultHasher},
@@ -74,6 +76,20 @@ impl ToolCallFingerprint {
     }
 }
 
+/// Consecutive identical calls (same tool and arguments, any outcome) that
+/// trigger an intervention even when every one of them succeeds.
+pub const IDENTICAL_CALL_LIMIT: usize = 10;
+
+/// What made the detector fire.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum LoopReason {
+    /// The same call kept failing.
+    #[default]
+    Failures,
+    /// The same call kept being made, whatever its outcome.
+    Repeats,
+}
+
 /// Escalation stages for the loop detector.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum InterventionStage {
@@ -111,6 +127,10 @@ pub struct ToolLoopDetector {
     /// the current intervention cycle. Cleared on a hard reset (success or
     /// `clear_strip_tools`).
     nudge_delivered: bool,
+    reason: LoopReason,
+    /// The latest call and how many times in a row it was made.
+    last_call: Option<ToolCallFingerprint>,
+    repeats: usize,
 }
 
 impl ToolLoopDetector {
@@ -124,6 +144,55 @@ impl ToolLoopDetector {
             strip_on_second_fire,
             stage: InterventionStage::None,
             nudge_delivered: false,
+            reason: LoopReason::Failures,
+            last_call: None,
+            repeats: 0,
+        }
+    }
+
+    #[must_use]
+    pub fn reason(&self) -> LoopReason {
+        self.reason
+    }
+
+    /// The call repeated past [`IDENTICAL_CALL_LIMIT`] and its count, when
+    /// that is why the detector fired.
+    #[must_use]
+    pub fn repeated_call(&self) -> Option<(&ToolCallFingerprint, usize)> {
+        if self.reason != LoopReason::Repeats {
+            return None;
+        }
+        self.last_call.as_ref().map(|call| (call, self.repeats))
+    }
+
+    fn count_repeat(&mut self, fp: &ToolCallFingerprint) -> usize {
+        let same = self
+            .last_call
+            .as_ref()
+            .is_some_and(|last| last.tool_name == fp.tool_name && last.args_hash == fp.args_hash);
+        if same {
+            self.repeats += 1;
+        } else {
+            self.repeats = 1;
+        }
+        self.last_call = Some(fp.clone());
+        self.repeats
+    }
+
+    fn escalate(&mut self) -> LoopDetectorAction {
+        match self.stage {
+            InterventionStage::None => {
+                self.stage = InterventionStage::Nudged;
+                LoopDetectorAction::InjectNudge
+            },
+            InterventionStage::Nudged if self.strip_on_second_fire => {
+                self.stage = InterventionStage::StripTools;
+                LoopDetectorAction::StripTools
+            },
+            InterventionStage::Nudged | InterventionStage::StripTools => {
+                // Already escalated — don't re-fire.
+                LoopDetectorAction::None
+            },
         }
     }
 
@@ -155,7 +224,13 @@ impl ToolLoopDetector {
             return LoopDetectorAction::None;
         }
 
-        // Success anywhere resets everything.
+        if self.count_repeat(&fp) >= IDENTICAL_CALL_LIMIT {
+            self.recent.clear();
+            self.reason = LoopReason::Repeats;
+            return self.escalate();
+        }
+
+        // Success anywhere else resets everything.
         if !fp.is_failure() {
             self.reset();
             return LoopDetectorAction::None;
@@ -176,20 +251,8 @@ impl ToolLoopDetector {
             return LoopDetectorAction::None;
         }
 
-        match self.stage {
-            InterventionStage::None => {
-                self.stage = InterventionStage::Nudged;
-                LoopDetectorAction::InjectNudge
-            },
-            InterventionStage::Nudged if self.strip_on_second_fire => {
-                self.stage = InterventionStage::StripTools;
-                LoopDetectorAction::StripTools
-            },
-            InterventionStage::Nudged | InterventionStage::StripTools => {
-                // Already escalated — don't re-fire.
-                LoopDetectorAction::None
-            },
-        }
+        self.reason = LoopReason::Failures;
+        self.escalate()
     }
 
     /// Called by the runner once the post-strip iteration has run. Fully
@@ -207,6 +270,8 @@ impl ToolLoopDetector {
             self.stage = InterventionStage::None;
             self.recent.clear();
             self.nudge_delivered = false;
+            self.last_call = None;
+            self.repeats = 0;
         }
     }
 
@@ -318,6 +383,20 @@ pub fn format_intervention_message(window: &[ToolCallFingerprint]) -> String {
     msg.push_str("5. If you do not know what arguments to use, ask the user for clarification.\n");
     msg.push_str("\nThe user is waiting for a text response.");
     msg
+}
+
+/// Build the stage-1 nudge for a call repeated [`IDENTICAL_CALL_LIMIT`] times.
+#[must_use]
+pub fn format_repeat_message(call: &ToolCallFingerprint, times: usize) -> String {
+    let args = serde_json::to_string(&call.arguments).unwrap_or_else(|_| "{}".to_string());
+    format!(
+        "SYSTEM INTERVENTION — REPEATED CALL\n\nYou called `{tool}({args})` {times} times in a \
+         row with the same arguments. Repeating it again will not make progress.\n\nOn your \
+         next turn, do not make this call again. Either take a different step toward the task \
+         or stop and tell the user in plain text where things stand. If you are waiting on \
+         something, say what you are waiting for.",
+        tool = call.tool_name,
+    )
 }
 
 /// Stage-2 reinforcement message used when the runner strips tool schemas for
@@ -681,5 +760,74 @@ mod tests {
         assert!(msg.contains("missing 'command'"));
         assert!(msg.contains("Do NOT"));
         assert!(msg.contains("plain text"));
+    }
+
+    #[test]
+    fn the_same_successful_call_repeated_escalates() {
+        let mut det = ToolLoopDetector::new(2, true);
+        let call = ToolCallFingerprint::success("exec", &json!({"command": "git status"}));
+        for _ in 1..IDENTICAL_CALL_LIMIT {
+            assert_eq!(det.record(call.clone()), LoopDetectorAction::None);
+        }
+        assert_eq!(det.record(call.clone()), LoopDetectorAction::InjectNudge);
+        assert_eq!(det.reason(), LoopReason::Repeats);
+        let (repeated, times) = det.repeated_call().unwrap();
+        assert_eq!(repeated.tool_name, "exec");
+        assert_eq!(times, IDENTICAL_CALL_LIMIT);
+        assert_eq!(
+            det.consume_pending_action(),
+            LoopDetectorAction::InjectNudge
+        );
+
+        assert_eq!(det.record(call.clone()), LoopDetectorAction::StripTools);
+        assert_eq!(det.consume_pending_action(), LoopDetectorAction::StripTools);
+        det.clear_strip_tools();
+        assert_eq!(det.stage(), InterventionStage::None);
+        assert_eq!(det.record(call), LoopDetectorAction::None);
+    }
+
+    #[test]
+    fn varied_successful_calls_never_escalate() {
+        let mut det = ToolLoopDetector::new(2, true);
+        for step in 0..IDENTICAL_CALL_LIMIT * 5 {
+            let call = ToolCallFingerprint::success("read", &json!({"path": format!("f{step}")}));
+            assert_eq!(det.record(call), LoopDetectorAction::None);
+        }
+        let same = ToolCallFingerprint::success("read", &json!({"path": "a"}));
+        let other = ToolCallFingerprint::success("read", &json!({"path": "b"}));
+        for _ in 0..IDENTICAL_CALL_LIMIT * 2 {
+            assert_eq!(det.record(same.clone()), LoopDetectorAction::None);
+            assert_eq!(det.record(other.clone()), LoopDetectorAction::None);
+        }
+    }
+
+    #[test]
+    fn a_different_call_after_the_nudge_clears_it() {
+        let mut det = ToolLoopDetector::new(2, true);
+        let call = ToolCallFingerprint::success("exec", &json!({"command": "ls"}));
+        for _ in 0..IDENTICAL_CALL_LIMIT {
+            det.record(call.clone());
+        }
+        assert_eq!(det.stage(), InterventionStage::Nudged);
+        let next = ToolCallFingerprint::success("exec", &json!({"command": "cargo test"}));
+        assert_eq!(det.record(next), LoopDetectorAction::None);
+        assert_eq!(det.stage(), InterventionStage::None);
+    }
+
+    #[test]
+    fn a_disabled_detector_ignores_repeats() {
+        let mut det = ToolLoopDetector::new(0, true);
+        let call = ToolCallFingerprint::success("exec", &json!({"command": "ls"}));
+        for _ in 0..IDENTICAL_CALL_LIMIT * 2 {
+            assert_eq!(det.record(call.clone()), LoopDetectorAction::None);
+        }
+    }
+
+    #[test]
+    fn the_repeat_message_names_the_call_and_the_count() {
+        let call = ToolCallFingerprint::success("exec", &json!({"command": "ls"}));
+        let message = format_repeat_message(&call, 10);
+        assert!(message.contains("exec({\"command\":\"ls\"})"), "{message}");
+        assert!(message.contains("10 times in a row"), "{message}");
     }
 }

@@ -116,19 +116,7 @@ pub async fn run_agent_loop_with_context_and_limits(
     let compaction_ratio = config.tools.tool_result_compaction_ratio as usize;
     let overflow_ratio = config.tools.preemptive_overflow_ratio as usize;
     let compaction_min_iterations = config.tools.compaction_min_iterations;
-    let configured_max_iterations = limits
-        .max_iterations
-        .unwrap_or(config.tools.agent_max_iterations);
-    let base_max_iterations = resolve_agent_max_iterations(configured_max_iterations);
-    // Lazy mode needs extra iterations for tool_search discovery round-trips.
-    let max_iterations = if matches!(
-        config.tools.registry_mode,
-        antre_config::ToolRegistryMode::Lazy | antre_config::ToolRegistryMode::Auto
-    ) {
-        base_max_iterations * 3
-    } else {
-        base_max_iterations
-    };
+    let max_iterations = resolve_agent_max_iterations(limits.max_iterations, &config.tools);
 
     let is_multimodal = matches!(user_content, UserContent::Multimodal(_));
     info!(
@@ -213,7 +201,9 @@ pub async fn run_agent_loop_with_context_and_limits(
 
     loop {
         iterations += 1;
-        if iterations > max_iterations {
+        if let Some(max_iterations) = max_iterations
+            && iterations > max_iterations
+        {
             warn!("agent loop exceeded max iterations ({})", max_iterations);
             return Err(AgentRunError::Other(anyhow::anyhow!(
                 "agent loop exceeded max iterations ({})",

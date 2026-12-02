@@ -862,7 +862,7 @@ pub(crate) async fn run_spawned_agent(
         None,
         None,
         AgentLoopLimits {
-            max_iterations: Some(runtime_limits.max_iterations),
+            max_iterations: runtime_limits.max_iterations,
             context_ceiling: None,
         },
     );

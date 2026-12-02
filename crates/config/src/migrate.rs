@@ -15,7 +15,7 @@ use {
 use crate::{Error, Result};
 
 /// Version written by this build.
-pub const CURRENT_VERSION: u32 = 1;
+pub const CURRENT_VERSION: u32 = 2;
 /// Top-level key holding the version.
 pub const VERSION_KEY: &str = "config_version";
 
@@ -26,10 +26,19 @@ struct Step {
 }
 
 /// Ordered, one step per version.
-const STEPS: &[Step] = &[Step {
-    to: 1,
-    apply: memory_embedding_fields,
-}];
+const STEPS: &[Step] = &[
+    Step {
+        to: 1,
+        apply: memory_embedding_fields,
+    },
+    Step {
+        to: 2,
+        apply: legacy_iteration_cap,
+    },
+];
+
+/// The iteration cap every run had before it became optional.
+const LEGACY_ITERATION_CAP: i64 = 25;
 
 /// What a migration did.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -157,6 +166,26 @@ fn memory_embedding_fields(doc: &mut DocumentMut) -> Vec<String> {
     changes
 }
 
+/// v1 → v2: runs have no iteration cap unless one is set. Older builds wrote
+/// their default of 25 into the file; drop that value so it stops capping
+/// runs. Any other value was chosen by the user and stays.
+fn legacy_iteration_cap(doc: &mut DocumentMut) -> Vec<String> {
+    let Some(tools) = doc.get_mut("tools").and_then(Item::as_table_like_mut) else {
+        return Vec::new();
+    };
+    let legacy = tools
+        .get("agent_max_iterations")
+        .and_then(Item::as_integer)
+        .is_some_and(|cap| cap == LEGACY_ITERATION_CAP);
+    if !legacy {
+        return Vec::new();
+    }
+    tools.remove("agent_max_iterations");
+    vec![format!(
+        "removed tools.agent_max_iterations = {LEGACY_ITERATION_CAP}: the old default; runs now have no iteration cap"
+    )]
+}
+
 #[cfg(test)]
 #[allow(clippy::unwrap_used, clippy::expect_used)]
 mod tests {
@@ -180,7 +209,10 @@ mod tests {
         assert_eq!(report.changes.len(), 3, "{:?}", report.changes);
 
         let text = doc.to_string();
-        assert!(text.starts_with("config_version = 1\n"), "{text}");
+        assert!(
+            text.starts_with(&format!("config_version = {CURRENT_VERSION}\n")),
+            "{text}"
+        );
         assert!(text.contains("# my config"), "{text}");
         assert!(text.contains("port = 1234 # keep me"), "{text}");
         assert!(text.contains("provider = \"openai\""), "{text}");
@@ -226,5 +258,32 @@ mod tests {
             "{migrated}"
         );
         assert!(migrate_file(&path, false).unwrap().is_none());
+    }
+
+    #[test]
+    fn the_old_default_iteration_cap_is_dropped() {
+        let mut doc: DocumentMut =
+            "config_version = 1\n\n[tools]\nagent_timeout_secs = 600\nagent_max_iterations = 25\n"
+                .parse()
+                .unwrap();
+        let report = migrate_document(&mut doc).unwrap().unwrap();
+        assert_eq!((report.from, report.to), (1, 2));
+        assert_eq!(report.changes.len(), 1, "{:?}", report.changes);
+        let text = doc.to_string();
+        assert!(!text.contains("agent_max_iterations"), "{text}");
+        assert!(text.contains("agent_timeout_secs = 600"), "{text}");
+        let config: crate::AntreConfig = toml::from_str(&text).unwrap();
+        assert_eq!(config.tools.agent_iteration_cap(), None);
+    }
+
+    #[test]
+    fn a_chosen_iteration_cap_is_kept() {
+        let mut doc: DocumentMut = "config_version = 1\n\n[tools]\nagent_max_iterations = 60\n"
+            .parse()
+            .unwrap();
+        let report = migrate_document(&mut doc).unwrap().unwrap();
+        assert!(report.changes.is_empty(), "{:?}", report.changes);
+        let config: crate::AntreConfig = toml::from_str(&doc.to_string()).unwrap();
+        assert_eq!(config.tools.agent_iteration_cap(), Some(60));
     }
 }

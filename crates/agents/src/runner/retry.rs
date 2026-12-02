@@ -1,7 +1,5 @@
 //! Error classification and retry delay logic for transient provider failures.
 
-use tracing::warn;
-
 /// Error patterns that indicate the context window has been exceeded.
 const CONTEXT_WINDOW_PATTERNS: &[&str] = &[
     "context_length_exceeded",
@@ -234,18 +232,27 @@ pub(crate) fn next_typed_retry_delay_ms(
     }
 }
 
-/// Fallback loop limit when config is missing or invalid.
-pub(crate) const DEFAULT_AGENT_MAX_ITERATIONS: usize = 25;
+/// Lazy and auto registries spend extra rounds discovering tools.
+const DISCOVERY_ITERATION_FACTOR: usize = 3;
 
-pub(crate) fn resolve_agent_max_iterations(configured: usize) -> usize {
-    if configured == 0 {
-        warn!(
-            default = DEFAULT_AGENT_MAX_ITERATIONS,
-            "tools.agent_max_iterations was 0; falling back to default"
-        );
-        return DEFAULT_AGENT_MAX_ITERATIONS;
-    }
-    configured
+/// The run's iteration cap, `None` for no cap: the run's own limit, else the
+/// configured one, with room for tool discovery in lazy registries.
+pub(crate) fn resolve_agent_max_iterations(
+    run_limit: Option<usize>,
+    tools: &antre_config::schema::ToolsConfig,
+) -> Option<usize> {
+    let cap = run_limit
+        .filter(|&cap| cap > 0)
+        .or_else(|| tools.agent_iteration_cap())?;
+    let discovers_tools = matches!(
+        tools.registry_mode,
+        antre_config::ToolRegistryMode::Lazy | antre_config::ToolRegistryMode::Auto
+    );
+    Some(if discovers_tools {
+        cap.saturating_mul(DISCOVERY_ITERATION_FACTOR)
+    } else {
+        cap
+    })
 }
 
 #[cfg(test)]

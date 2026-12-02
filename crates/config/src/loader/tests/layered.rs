@@ -225,7 +225,7 @@ fn defaults_toml_is_generated_and_parseable() {
         toml::from_str(&content).expect("defaults.toml should parse as valid AntreConfig");
     // Verify it matches the built-in defaults.
     assert_eq!(config.tools.agent_timeout_secs, 600);
-    assert_eq!(config.tools.agent_max_iterations, 25);
+    assert_eq!(config.tools.agent_max_iterations, None);
     assert!(config.tls.enabled);
 }
 
@@ -255,7 +255,7 @@ agent_timeout_secs = 120
     // User override applied.
     assert_eq!(config.tools.agent_timeout_secs, 120);
     // Defaults preserved.
-    assert_eq!(config.tools.agent_max_iterations, 25);
+    assert_eq!(config.tools.agent_max_iterations, None);
     assert!(config.tls.enabled);
     assert!(!config.auth.disabled);
 }
@@ -373,7 +373,7 @@ fn layered_load_user_override_wins_over_defaults() {
     // User override wins.
     assert_eq!(config.tools.agent_timeout_secs, 999);
     // Defaults inherited.
-    assert_eq!(config.tools.agent_max_iterations, 25);
+    assert_eq!(config.tools.agent_max_iterations, None);
     assert!(config.tls.enabled);
 
     clear_config_dir();
@@ -398,7 +398,7 @@ fn upgrade_adds_new_defaults_automatically() {
     let config = discover_and_load();
     // Defaults should be inherited even though user didn't specify them.
     assert_eq!(config.tools.agent_timeout_secs, 600);
-    assert_eq!(config.tools.agent_max_iterations, 25);
+    assert_eq!(config.tools.agent_max_iterations, None);
     assert!(config.heartbeat.enabled);
 
     clear_config_dir();

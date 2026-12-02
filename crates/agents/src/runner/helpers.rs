@@ -13,7 +13,7 @@ use crate::{
     },
     response_sanitizer::clean_response,
     tool_loop_detector::{
-        LoopDetectorAction, ToolLoopDetector, format_intervention_message,
+        LoopDetectorAction, ToolLoopDetector, format_intervention_message, format_repeat_message,
         format_strip_tools_message,
     },
 };
@@ -72,6 +72,7 @@ pub struct AgentRunResult {
 
 #[derive(Debug, Clone, Copy, Default)]
 pub struct AgentLoopLimits {
+    /// Falls back to `tools.agent_max_iterations`; no cap when both are unset.
     pub max_iterations: Option<usize>,
     /// Prompt size at which the loop returns `ContextWindowExceeded` so the
     /// caller can compact the session, even below the model's window.
@@ -151,7 +152,8 @@ pub enum RunnerEvent {
     /// the runner is automatically re-prompting.
     AutoContinue {
         iteration: usize,
-        max_iterations: usize,
+        /// `None` when the run has no iteration cap.
+        max_iterations: Option<usize>,
     },
     /// A tool call was rejected by pre-dispatch schema validation before the
     /// tool's `execute` method ran. Used in place of the usual
@@ -772,12 +774,17 @@ pub(crate) fn apply_loop_detector_intervention(
     match loop_detector.consume_pending_action() {
         LoopDetectorAction::None => {},
         LoopDetectorAction::InjectNudge => {
-            let window = loop_detector.window_snapshot();
-            let stuck_tool = window
-                .first()
-                .map(|fp| fp.tool_name.clone())
-                .unwrap_or_default();
-            let intervention = format_intervention_message(&window);
+            let (stuck_tool, intervention) = match loop_detector.repeated_call() {
+                Some((call, times)) => (call.tool_name.clone(), format_repeat_message(call, times)),
+                None => {
+                    let window = loop_detector.window_snapshot();
+                    let stuck_tool = window
+                        .first()
+                        .map(|fp| fp.tool_name.clone())
+                        .unwrap_or_default();
+                    (stuck_tool, format_intervention_message(&window))
+                },
+            };
             info!(
                 tool = %stuck_tool,
                 "loop detector fired (stage 1): injecting directive intervention"
@@ -791,11 +798,14 @@ pub(crate) fn apply_loop_detector_intervention(
             messages.push(ChatMessage::user(intervention));
         },
         LoopDetectorAction::StripTools => {
-            let stuck_tool = loop_detector
-                .window_snapshot()
-                .first()
-                .map(|fp| fp.tool_name.clone())
-                .unwrap_or_default();
+            let stuck_tool = match loop_detector.repeated_call() {
+                Some((call, _)) => call.tool_name.clone(),
+                None => loop_detector
+                    .window_snapshot()
+                    .first()
+                    .map(|fp| fp.tool_name.clone())
+                    .unwrap_or_default(),
+            };
             info!(
                 tool = %stuck_tool,
                 "loop detector fired (stage 2): stripping tools for next iteration"

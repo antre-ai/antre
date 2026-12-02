@@ -114,8 +114,9 @@ registry_mode = "lazy"   # default: "full"
 4. On the next iteration the model calls `memory_search` directly — standard pipeline, hooks fire normally.
 
 The runner re-computes schemas each iteration, so activated tools appear
-immediately. The iteration limit is tripled in lazy mode to account for the
-extra discovery round-trips.
+immediately. Runs have no iteration cap by default; when
+`tools.agent_max_iterations` sets one, it is tripled in lazy mode to account
+for the extra discovery round-trips.
 
 ### Auto mode: defer only MCP tools
 

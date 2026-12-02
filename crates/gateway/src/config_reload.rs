@@ -177,17 +177,15 @@ mod tests {
     async fn apply_swaps_the_snapshot_and_reports_the_plan() {
         let state = test_state();
         let mut new = (*state.config()).clone();
-        new.tools.agent_max_iterations += 7;
+        new.tools.agent_max_iterations = Some(32);
         new.server.port = new.server.port.wrapping_add(1);
 
         let before = state.config();
         let plan = apply(&state, new.clone()).await;
         assert_eq!(plan.applied, vec!["tools.agent_max_iterations"]);
         assert_eq!(plan.restart_required, vec!["server.port"]);
-        assert_eq!(
-            state.config().tools.agent_max_iterations,
-            before.tools.agent_max_iterations + 7
-        );
+        assert_ne!(before.tools.agent_max_iterations, Some(32));
+        assert_eq!(state.config().tools.agent_max_iterations, Some(32));
         assert!(apply(&state, new).await.is_empty());
     }
 }

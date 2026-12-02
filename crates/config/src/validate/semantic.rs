@@ -446,15 +446,6 @@ pub(super) fn check_semantic_warnings(config: &AntreConfig, diagnostics: &mut Ve
         });
     }
 
-    // Loop limit must be positive to avoid immediate run failures.
-    if config.tools.agent_max_iterations == 0 {
-        diagnostics.push(Diagnostic {
-            severity: Severity::Error,
-            category: "invalid-value",
-            path: "tools.agent_max_iterations".into(),
-            message: "tools.agent_max_iterations must be at least 1".into(),
-        });
-    }
     agent_presets::check_agent_presets(&config.agents.presets, diagnostics);
 
     // A zero workspace file limit would silently drop all AGENTS.md / TOOLS.md content.

@@ -478,7 +478,8 @@ impl AgentRuntimeLimitSource {
 pub struct AgentRuntimeLimits {
     pub timeout_secs: u64,
     pub timeout_source: AgentRuntimeLimitSource,
-    pub max_iterations: usize,
+    /// `None` runs without an iteration cap.
+    pub max_iterations: Option<usize>,
     pub max_iterations_source: AgentRuntimeLimitSource,
 }
 
@@ -496,12 +497,12 @@ impl AgentRuntimeLimits {
             .and_then(|preset| preset.max_iterations)
             .map(|max_iterations| {
                 (
-                    usize::try_from(max_iterations).unwrap_or(usize::MAX),
+                    Some(usize::try_from(max_iterations).unwrap_or(usize::MAX)),
                     AgentRuntimeLimitSource::AgentPreset,
                 )
             })
             .unwrap_or((
-                tools.agent_max_iterations,
+                tools.agent_iteration_cap(),
                 AgentRuntimeLimitSource::GlobalTools,
             ));
 

@@ -139,7 +139,7 @@ name = "Antre"                 # Agent display name
 
 [tools]
 agent_timeout_secs = 600        # Agent run timeout (seconds, 0 = no timeout)
-agent_max_iterations = 25       # Max tool call iterations per run
+# agent_max_iterations = 200    # Optional cap on tool call iterations per run (unset = no cap)
 ```
 
 ## LLM Providers
@@ -643,7 +643,6 @@ name = "Atlas"
 
 [tools]
 agent_timeout_secs = 600
-agent_max_iterations = 25
 
 [providers]
 offered = ["anthropic", "openai", "gemini"]

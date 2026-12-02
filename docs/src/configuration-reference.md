@@ -359,7 +359,7 @@ Channel replies are saved to an outbox, retried with exponential backoff, and re
 | `tools.deny` | array | `[]` | Tools to deny (blacklist). Applied after `allow`. |
 | `delegate_only` | bool | `false` | Restrict sub-agent to delegation/session/task tools only. |
 | `system_prompt_suffix` | optional string | `null` | Extra instructions appended to the sub-agent system prompt. |
-| `max_iterations` | optional integer | `null` | Maximum iterations for matching direct agent sessions and spawned sub-agents. Falls back to `tools.agent_max_iterations`. |
+| `max_iterations` | optional integer | `null` | Maximum iterations for matching direct agent sessions and spawned sub-agents. Falls back to `tools.agent_max_iterations`; no cap when both are unset. |
 | `timeout_secs` | optional integer | `null` | Timeout in seconds for matching direct agent sessions and spawned sub-agents (`0` = no timeout). Direct sessions fall back to `tools.agent_timeout_secs`; spawned sub-agents preserve no-timeout behavior unless the preset sets `timeout_secs`. |
 | `reasoning_effort` | optional enum: `minimal`, `low`, `medium`, `high`, `xhigh`, `max` | `null` | Reasoning/thinking effort level for models that support extended thinking. Providers clamp unsupported levels to their nearest supported equivalent. |
 | `sessions` | optional `SessionAccessPolicyConfig` | `null` | Session access policy for inter-agent communication. |
@@ -714,13 +714,13 @@ Used when `provider` is `anthropic`, `openai` or `gemini`.
 |-----|------|---------|-------------|
 | agent_timeout_secs | integer | `600` | Maximum wall-clock seconds for an agent run (0 = no timeout). |
 | permission_mode | enum(`default`, `accept_edits`, `plan`, `auto`, `bypass`) | `"accept_edits"` | Permission mode of sessions that did not pick one. See [Permission Modes](permission-modes.md). |
-| agent_max_iterations | integer | `25` | Maximum number of agent loop iterations before aborting. |
+| agent_max_iterations | optional integer | unset | Optional cap on agent loop iterations per run. Unset or `0` means no cap: the run goes on until the model answers, you press Stop, or a guard below trips (loop detector, `agent_timeout_secs`, `/goal` and delegation budgets). Lazy and auto registries get three times the cap for tool discovery. |
 | agent_max_auto_continues | integer | `2` | Maximum auto-continue nudges when the model stops mid-task (0 = disabled). |
 | agent_auto_continue_min_tool_calls | integer | `3` | Minimum tool calls in the current run before auto-continue can trigger. |
 | max_tool_result_bytes | integer | `50000` (50 KB) | Maximum bytes for a single tool result before truncation. |
 | registry_mode | string (enum) | `"full"` | How tool schemas are presented to the model. One of: `full` (all schemas sent every turn), `lazy` (only `tool_search` sent; model discovers tools on demand), `auto` (built-in tools sent in full; MCP tools behind `tool_search` once there are more than `lazy_mcp_threshold`). |
 | lazy_mcp_threshold | integer | `20` | With `registry_mode = "auto"`, the number of MCP tools above which they are deferred. |
-| agent_loop_detector_window | integer | `2` | Window size for the tool-call reflex-loop detector. When this many consecutive tool calls share the same tool + (args or error), the runner injects a directive intervention message. Set to 0 to disable. |
+| agent_loop_detector_window | integer | `2` | Window size for the tool-call reflex-loop detector. When this many consecutive tool calls share the same tool + (args or error), the runner injects a directive intervention message. Ten identical calls in a row (same tool and arguments) fire it too, even when they succeed. Set to 0 to disable both. |
 | agent_loop_detector_strip_tools_on_second_fire | bool | `true` | When the loop detector fires a second time (stage 2), strip the tool schema list for a single LLM turn so the model is forced to respond in text. |
 
 ---

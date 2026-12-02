@@ -155,7 +155,7 @@ mod tests {
             crate::MessageQueueMode::Collect => crate::MessageQueueMode::Followup,
             _ => crate::MessageQueueMode::Collect,
         };
-        new.tools.agent_max_iterations += 1;
+        new.tools.agent_max_iterations = Some(40);
         new.server.port = old.server.port.wrapping_add(1);
 
         let plan = plan(&old, &new);
