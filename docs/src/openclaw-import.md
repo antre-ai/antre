@@ -58,7 +58,7 @@ Current OpenClaw releases keep each agent's sessions in a SQLite database, `agen
 
 - The database is opened **read-only**, so the import works while OpenClaw is running (it waits up to 5 seconds for OpenClaw's write lock)
 - Each OpenClaw conversation becomes one Antre session. OpenClaw starts a new transcript generation (`session_windows` row) on `/new`, resets and compaction; the generations of one session key are joined in order, under the key of the first one, `oc:<agent_id>:<session_id>` (the key a `<session_id>.jsonl` file gets)
-- Cron jobs become one session per job, keyed `cron:oc-<agent_id>-<job_id>`, so they appear in the Cron tab. Isolated runs (`agent:<id>:cron:<job>:run:<run>`) join their job's session
+- Cron jobs become one session per job, keyed `cron:oc-<agent_id>-<job_id>`, so they appear in the sidebar's cron runs view. Isolated runs (`agent:<id>:cron:<job>:run:<run>`) join their job's session
 - Transcript records come from `transcript_events`, stored as plain JSON or zstd-compressed. Records that OpenClaw moved to a cold archive (`session_transcript_cold_archives`, embedded in the database or published under `agents/<id>/sessions/cold/`) are read back from that archive; if an archive file is missing, the rest of the session is still imported and the report shows a warning
 - Titles come from the session key and its origin (`session_nodes.entry_json`), falling back to the session's display name or label. Sessions archived in OpenClaw are imported as archived
 - Subagent and child sessions (`spawnedBy` / `parentSessionKey`, also read from `sessions.json` for JSONL installs) stay nested under their parent, even when the parent belongs to another agent

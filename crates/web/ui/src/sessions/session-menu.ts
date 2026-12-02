@@ -144,7 +144,9 @@ export function sessionMenu(session: Session): MenuSpec {
 				id: "archive",
 				label: session.archived ? t("sessions:header.unarchive") : t("sessions:header.archive"),
 				icon: "icon-layers",
-				disabled: session.key === "main",
+				// Archiving main stays in the chat header; an archived main must be
+				// restorable from the archived list, where only this menu exists.
+				disabled: session.key === "main" && !session.archived,
 				onSelect: () => void setArchived(session.key, !session.archived),
 			},
 			{

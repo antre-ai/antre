@@ -12,15 +12,24 @@ export default {
 	},
 
 	// Session list tabs
-	tabs: {
-		sessions: "Sessions",
-		cron: "Cron",
+	views: {
+		cron: "Cron runs",
+		cronUnread_one: "Cron runs, {{count}} unread",
+		cronUnread_other: "Cron runs, {{count}} unread",
+		cronTitle: "Cron runs",
+		archivedCount_one: "{{count}} archived session",
+		archivedCount_other: "{{count}} archived sessions",
+		archivedTitle: "Archived",
+		back: "Back to sessions",
+		searchArchived: "Search archived sessions",
+		noCron: "No cron runs.",
+		noArchived: "No archived sessions.",
+		noArchivedMatch: "No archived session matches.",
 	},
 
 	// Session list
 	list: {
 		newSession: "New session",
-		showArchived: "Show archived sessions",
 		clearAll: "Clear",
 		clearAllConfirm: "Delete {{count}} session? Main, Telegram and cron sessions will be kept.",
 		clearAllConfirmPlural: "Delete {{count}} sessions? Main, Telegram and cron sessions will be kept.",

@@ -12,9 +12,19 @@ export default {
 	},
 
 	// Session list tabs
-	tabs: {
-		sessions: "会话",
-		cron: "定时任务",
+	views: {
+		cron: "定时任务运行",
+		cronUnread_one: "定时任务运行，{{count}} 条未读",
+		cronUnread_other: "定时任务运行，{{count}} 条未读",
+		cronTitle: "定时任务运行",
+		archivedCount_one: "{{count}} 个已归档会话",
+		archivedCount_other: "{{count}} 个已归档会话",
+		archivedTitle: "已归档",
+		back: "返回会话",
+		searchArchived: "搜索已归档会话",
+		noCron: "没有定时任务运行。",
+		noArchived: "没有已归档会话。",
+		noArchivedMatch: "没有匹配的已归档会话。",
 	},
 
 	// Session list
@@ -24,7 +34,6 @@ export default {
 		clearAllConfirm: "删除 {{count}} 个会话？主会话、Telegram 和定时任务会话将保留。",
 		clearAllConfirmPlural: "删除 {{count}} 个会话？主会话、Telegram 和定时任务会话将保留。",
 		clearing: "清除中\u2026",
-		showArchived: "显示已归档的会话",
 		waitingApproval: "等待批准",
 		sessionName: "会话名称",
 		collapse: "收起子会话",

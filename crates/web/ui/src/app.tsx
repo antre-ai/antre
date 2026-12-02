@@ -605,40 +605,6 @@ function fetchBootstrap(): void {
 		});
 }
 
-function initSessionTabBar(): void {
-	const bar = S.$("sessionTabBar");
-	if (!bar) return;
-	const buttons = bar.querySelectorAll<HTMLElement>(".session-tab");
-	const archivedRow = S.$("archivedSessionsRow");
-
-	function updateActive(): void {
-		const current = sessionStore.sessionListTab.value;
-		for (const btn of buttons) {
-			btn.classList.toggle("active", btn.dataset.tab === current);
-		}
-		if (archivedRow) {
-			archivedRow.classList.toggle("hidden", current !== "sessions" && current !== "cron");
-		}
-	}
-
-	for (const btn of buttons) {
-		btn.addEventListener("click", function (this: HTMLElement) {
-			sessionStore.setSessionListTab(this.dataset.tab || "sessions");
-			updateActive();
-		});
-	}
-	updateActive();
-}
-
-function initArchivedSessionsToggle(): void {
-	const checkbox = S.$<HTMLInputElement>("showArchivedSessions");
-	if (!checkbox) return;
-	checkbox.checked = sessionStore.showArchivedSessions.value;
-	checkbox.addEventListener("change", function (this: HTMLInputElement) {
-		sessionStore.setShowArchivedSessions(this.checked);
-	});
-}
-
 function startApp(): void {
 	// Mount the reactive SessionList once — signals drive all re-renders.
 	const sessionListEl = S.$("sessionList");
@@ -655,9 +621,6 @@ function startApp(): void {
 	toastRoot.id = "preactToastRoot";
 	document.body.appendChild(toastRoot);
 	render(<Toasts />, toastRoot);
-
-	initSessionTabBar();
-	initArchivedSessionsToggle();
 
 	let path = location.pathname;
 	if (path === "/") {

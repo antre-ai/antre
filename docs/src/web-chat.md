@@ -74,7 +74,7 @@ The left sidebar holds everything outside the conversation:
 
 - the agent name and connection status, **New chat** and **Search** (the
   command palette, Cmd/Ctrl+K);
-- a session filter and the Sessions / Cron tabs, then the session list;
+- the session filters, the cron and archived buttons, then the session list;
 - at the bottom, your account (its menu has settings, theme, links and
   sign-out), a settings button, the light / system / dark switch and, when a
   password or passkey is set, sign-out.
@@ -111,8 +111,14 @@ the page loads. Which sections are collapsed is remembered per browser.
 
 Above the list, **All / Running / Unread** filter by status and, once some
 session works on a git branch, a branch picker filters by branch.
-**Show archived sessions** still applies; archived sessions are unarchived
-from their menu.
+Cron runs and archived sessions are kept out of this list and its filters.
+Two buttons at the end of the filter row open them: the clock opens the cron
+runs, its badge counting the runs you have not read; the archive box, shown
+with the number of archived sessions, opens the archived list, which has a
+search field. Each view has a back arrow to the everyday list (Escape in an
+empty search field goes back too); an archived session is unarchived or
+deleted from its **…** menu. A button is hidden while there is nothing to
+show. Both views only see the sessions the sidebar has loaded.
 
 RPC: `sessions.organization` returns `{ groups: [{ id, name, position }],
 placements: { <key>: { groupId?, pinned } } }`; `sessions.groups.create`

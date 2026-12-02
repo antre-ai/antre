@@ -12,15 +12,24 @@ export default {
 	},
 
 	// Session list tabs
-	tabs: {
-		sessions: "Sessions",
-		cron: "Cron",
+	views: {
+		cron: "Exécutions cron",
+		cronUnread_one: "Exécutions cron, {{count}} non lue",
+		cronUnread_other: "Exécutions cron, {{count}} non lues",
+		cronTitle: "Exécutions cron",
+		archivedCount_one: "{{count}} session archivée",
+		archivedCount_other: "{{count}} sessions archivées",
+		archivedTitle: "Archivées",
+		back: "Retour aux sessions",
+		searchArchived: "Rechercher dans les sessions archivées",
+		noCron: "Aucune exécution cron.",
+		noArchived: "Aucune session archivée.",
+		noArchivedMatch: "Aucune session archivée ne correspond.",
 	},
 
 	// Session list
 	list: {
 		newSession: "Nouvelle session",
-		showArchived: "Afficher les sessions archivées",
 		clearAll: "Effacer",
 		clearAllConfirm: "Supprimer {{count}} session ? Les sessions principale, Telegram et cron sont conservées.",
 		clearAllConfirmPlural: "Supprimer {{count}} sessions ? Les sessions principale, Telegram et cron sont conservées.",

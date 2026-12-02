@@ -48,6 +48,14 @@ import { ChannelType } from "../types";
 import { contextMenuTrigger, MenuButton } from "./ContextMenu";
 import { dropHandler, GroupNameInput, matchesFilters, SessionFilters, SessionSection } from "./SessionSections";
 import { SessionTree } from "./SessionTree";
+import {
+	archivedQuery,
+	isCronSession,
+	matchesArchivedQuery,
+	SessionViewButtons,
+	SessionViewEmpty,
+	SessionViewHeader,
+} from "./SessionViews";
 
 // ── Braille spinner ───────────��─────────────────────────────
 const spinnerFrames: string[] = [
@@ -555,8 +563,8 @@ export function SessionList(): VNode {
 	const allSessions = sessionStore.sessions.value;
 	const activeKey = sessionStore.activeSessionKey.value;
 	const refreshingKey = sessionStore.refreshInProgressKey.value;
-	const tab = sessionStore.sessionListTab.value;
-	const showArchived = sessionStore.showArchivedSessions.value;
+	const view = sessionStore.sessionListView.value;
+	const query = archivedQuery.value;
 	const expandedKeys = sessionStore.expandedSessionKeys.value;
 	const [nowMs, setNowMs] = useState(Date.now);
 
@@ -598,19 +606,21 @@ export function SessionList(): VNode {
 		agentFilter === ALL_AGENTS ||
 		agentFilter === ANTRE_ONLY ||
 		agentsWithSessions.value.some((agent) => agent.identity === agentFilter);
-	if (tab === "sessions") {
+	if (view === "sessions") {
 		filtered = filtered.filter(
 			(s) =>
-				!(s.key || "").startsWith("cron:") &&
-				(showArchived || !s.archived) &&
+				!(isCronSession(s) || s.archived) &&
 				(!knownFilter || matchesAgentFilter(s, agentFilter) || s.key === activeKey) &&
 				matchesFilters(s, activeKey),
 		);
-	} else if (tab === "cron") {
-		filtered = filtered.filter((s) => (s.key || "").startsWith("cron:") && (showArchived || !s.archived));
+	} else if (view === "cron") {
+		filtered = filtered.filter((s) => isCronSession(s) && !s.archived);
+	} else {
+		filtered = filtered.filter((s) => s.archived && matchesArchivedQuery(s, query));
 	}
 
-	const contextKeys = addFilteredOutParents(filtered, allSessions, pendingDelete);
+	const contextKeys =
+		view === "sessions" ? addFilteredOutParents(filtered, allSessions, pendingDelete) : new Set<string>();
 
 	// Build parent→children map for tree rendering
 	const childrenMap: Record<string, Session[]> = {};
@@ -671,16 +681,23 @@ export function SessionList(): VNode {
 		);
 	}
 
-	const sessionsTab = allSessions.filter((s) => !(s.key || "").startsWith("cron:"));
+	if (view !== "sessions") {
+		return (
+			<div ref={spinnersRef}>
+				<SessionViewHeader view={view} count={filtered.length} />
+				{roots.length > 0 ? roots.map((s) => renderTree(s, 0)) : <SessionViewEmpty view={view} />}
+			</div>
+		);
+	}
+	const visible = allSessions.filter((s) => !pendingDelete.has(s.key));
+	const everyday = visible.filter((s) => !(isCronSession(s) || s.archived));
 	return (
 		<div ref={spinnersRef}>
-			{tab === "sessions" && <SessionAgentFilter />}
-			{tab === "sessions" && <SessionFilters sessions={sessionsTab} />}
-			{tab === "sessions" ? (
-				<OrganizedRoots roots={roots} pinned={pinned} nowMs={nowMs} renderTree={renderTree} />
-			) : (
-				roots.map((s) => renderTree(s, 0))
-			)}
+			<SessionAgentFilter />
+			<SessionFilters sessions={everyday}>
+				<SessionViewButtons sessions={visible} activeKey={activeKey} />
+			</SessionFilters>
+			<OrganizedRoots roots={roots} pinned={pinned} nowMs={nowMs} renderTree={renderTree} />
 		</div>
 	);
 }

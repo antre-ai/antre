@@ -16,8 +16,8 @@ test("the sidebar's static labels follow the interface language", async ({ page 
 	const pageErrors = watchPageErrors(page);
 	await navigateAndWait(page, "/chats/main");
 	await setLocale(page, "fr");
-	await expect(page.locator("#archivedSessionsRow span")).toHaveText("Afficher les sessions archivées");
+	await expect(page.locator("#commandPaletteBtn .app-sidebar-label")).toHaveText("Rechercher");
 	await setLocale(page, "en");
-	await expect(page.locator("#archivedSessionsRow span")).toHaveText("Show archived sessions");
+	await expect(page.locator("#commandPaletteBtn .app-sidebar-label")).toHaveText("Search");
 	expect(pageErrors).toEqual([]);
 });

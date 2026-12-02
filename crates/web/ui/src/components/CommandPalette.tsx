@@ -10,7 +10,6 @@ import { sendRpc } from "../helpers";
 import { t } from "../i18n";
 import { currentPrefix, navigate, sessionPath } from "../router";
 import { buildCommands, type Command, closePalette, paletteOpen, startAgentPrompt } from "../stores/command-store";
-import { sessionStore } from "../stores/session-store";
 import { targetValue } from "../typed-events";
 
 // ── Types ───────────────────────────────────────��────────────
@@ -221,7 +220,7 @@ export function CommandPalette(): VNode | null {
 		searchTimer.current = setTimeout(() => {
 			sendRpc<SessionHit[]>("sessions.search", {
 				query,
-				includeArchived: sessionStore.showArchivedSessions.value,
+				includeArchived: false,
 			})
 				.then((res) => {
 					if (thisReq !== reqIdRef.current) return;

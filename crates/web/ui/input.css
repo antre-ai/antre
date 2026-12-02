@@ -2015,6 +2015,85 @@
     background: transparent;
     color: var(--muted);
   }
+  .session-view-buttons {
+    display: inline-flex;
+    gap: 2px;
+    padding-left: 8px;
+  }
+  .session-view-btn,
+  .session-view-back {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    min-width: 24px;
+    height: 24px;
+    padding: 0 4px;
+    border: 0;
+    border-radius: var(--corner-s);
+    background: transparent;
+    color: var(--ink-muted);
+    font-size: 0.7rem;
+    cursor: pointer;
+  }
+  .session-view-btn:hover,
+  .session-view-btn:focus-visible,
+  .session-view-back:hover,
+  .session-view-back:focus-visible {
+    background: var(--raised-2);
+    color: var(--ink-strong);
+  }
+  .session-view-badge {
+    min-width: 15px;
+    height: 15px;
+    padding: 0 4px;
+    border-radius: 999px;
+    background: var(--lake);
+    color: var(--on-lake);
+    font-size: 0.62rem;
+    font-weight: 600;
+    line-height: 15px;
+    text-align: center;
+  }
+  .session-view-count {
+    font-size: 0.7rem;
+    color: var(--muted);
+  }
+  .session-view-header {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 2px 4px 8px;
+  }
+  .session-view-title-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .session-view-back .icon {
+    transform: rotate(180deg);
+  }
+  .session-view-title {
+    margin: 0;
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--text);
+  }
+  .session-view-search {
+    width: 100%;
+    padding: 4px 8px;
+    border: 1px solid var(--line);
+    border-radius: var(--corner-s);
+    background: var(--raised);
+    color: var(--text);
+    font-size: 0.75rem;
+  }
+  .session-view-empty {
+    margin: 0;
+    padding: 8px 10px;
+    font-size: 0.75rem;
+    color: var(--muted);
+  }
   .session-new-group {
     display: inline-flex;
     align-items: center;
@@ -3008,6 +3087,10 @@
     -webkit-mask-image: url("./icons/masks/devices.svg");
     mask-image: url("./icons/masks/devices.svg");
   }
+  .icon-archive {
+    -webkit-mask-image: url("./icons/masks/archive.svg");
+    mask-image: url("./icons/masks/archive.svg");
+  }
   .icon-cron {
     -webkit-mask-image: url("./icons/masks/mask-47feaf85cf1fb335.svg");
     mask-image: url("./icons/masks/mask-47feaf85cf1fb335.svg");
@@ -3939,47 +4022,6 @@
   min-height: 0;
   display: flex;
   flex-direction: column;
-}
-.app-session-tabs {
-  display: flex;
-  gap: 2px;
-  margin: 0 var(--space-3) var(--space-1);
-  padding: 2px;
-  border-radius: var(--corner-m);
-  background: var(--raised-2);
-}
-.app-session-tabs .session-tab {
-  flex: 1;
-  height: 26px;
-  border: 0;
-  border-radius: var(--corner-s);
-  background: transparent;
-  color: var(--ink-muted);
-  font-family: var(--font-display);
-  font-size: 12px;
-  font-weight: 500;
-  cursor: pointer;
-}
-.app-session-tabs .session-tab:hover {
-  color: var(--ink-strong);
-}
-.app-session-tabs .session-tab.active {
-  background: var(--raised);
-  color: var(--ink-strong);
-  box-shadow: var(--elev-1);
-}
-.app-archived-row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-1) var(--space-4) var(--space-2);
-  font-size: 12px;
-  color: var(--ink-muted);
-  cursor: pointer;
-  user-select: none;
-}
-.app-archived-row.hidden {
-  display: none;
 }
 #sessionList {
   padding: 0 var(--space-2) var(--space-2);

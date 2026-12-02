@@ -12,9 +12,19 @@ export default {
 	},
 
 	// Session list tabs
-	tabs: {
-		sessions: "工作階段",
-		cron: "排程",
+	views: {
+		cron: "排程執行",
+		cronUnread_one: "排程執行，{{count}} 筆未讀",
+		cronUnread_other: "排程執行，{{count}} 筆未讀",
+		cronTitle: "排程執行",
+		archivedCount_one: "{{count}} 個已封存工作階段",
+		archivedCount_other: "{{count}} 個已封存工作階段",
+		archivedTitle: "已封存",
+		back: "返回工作階段",
+		searchArchived: "搜尋已封存工作階段",
+		noCron: "沒有排程執行。",
+		noArchived: "沒有已封存工作階段。",
+		noArchivedMatch: "沒有符合的已封存工作階段。",
 	},
 
 	// Session list
@@ -24,7 +34,6 @@ export default {
 		clearAllConfirm: "確定要刪除 {{count}} 個工作階段嗎？主要、Telegram 和排程工作階段將會保留。",
 		clearAllConfirmPlural: "確定要刪除 {{count}} 個工作階段嗎？主要、Telegram 和排程工作階段將會保留。",
 		clearing: "清除中\u2026",
-		showArchived: "顯示已封存的工作階段",
 		waitingApproval: "等待核准",
 		sessionName: "工作階段名稱",
 		collapse: "收合子工作階段",

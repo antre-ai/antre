@@ -222,9 +222,9 @@ export const activeSessionKey = signal<string>(localStorage.getItem("antre-sessi
 export const switchInProgress = signal<boolean>(false);
 export const refreshInProgressKey = signal<string>("");
 const runStateRevisions = new Map<string, number>();
-/** Session list tab filter: "all" | "sessions" | "cron" */
-export const sessionListTab = signal<string>(localStorage.getItem("antre-session-tab") || "sessions");
-export const showArchivedSessions = signal<boolean>(localStorage.getItem("antre-show-archived-sessions") === "1");
+/** What the sidebar list shows: everyday sessions, cron runs, or archived sessions. */
+export type SessionListView = "sessions" | "cron" | "archived";
+export const sessionListView = signal<SessionListView>("sessions");
 
 const EXPANDED_SESSIONS_STORAGE_KEY = "antre-expanded-sessions";
 
@@ -378,16 +378,8 @@ export function setActive(key: string): void {
 	localStorage.setItem("antre-session", key);
 }
 
-/** Set the session list tab and persist it. */
-export function setSessionListTab(tab: string): void {
-	sessionListTab.value = tab;
-	localStorage.setItem("antre-session-tab", tab);
-}
-
-/** Toggle whether archived sessions are shown in the sidebar. */
-export function setShowArchivedSessions(show: boolean): void {
-	showArchivedSessions.value = !!show;
-	localStorage.setItem("antre-show-archived-sessions", show ? "1" : "0");
+export function setSessionListView(view: SessionListView): void {
+	sessionListView.value = view;
 }
 
 /** Show or hide a session's sub-sessions in the sidebar tree. */
@@ -405,8 +397,7 @@ export const sessionStore = {
 	activeSession,
 	switchInProgress,
 	refreshInProgressKey,
-	sessionListTab,
-	showArchivedSessions,
+	sessionListView,
 	expandedSessionKeys,
 	Session,
 	setAll,
@@ -415,8 +406,7 @@ export const sessionStore = {
 	fetch,
 	getByKey,
 	setActive,
-	setSessionListTab,
-	setShowArchivedSessions,
+	setSessionListView,
 	toggleSessionExpanded,
 	notify,
 };

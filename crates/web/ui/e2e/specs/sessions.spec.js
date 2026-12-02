@@ -79,6 +79,11 @@ async function setSwitchRpcSendMode(page, mode, delayMs = 0) {
 	);
 }
 
+async function openArchivedView(page) {
+	await page.getByRole("button", { name: /^\d+ archived sessions?$/ }).click();
+	await expect(page.getByRole("heading", { name: "Archived", exact: true })).toBeVisible();
+}
+
 test.describe("Session management", () => {
 	test("session list renders on load", async ({ page }) => {
 		await navigateAndWait(page, "/");
@@ -483,24 +488,22 @@ test.describe("Session management", () => {
 		await expect(page).toHaveURL(/\/chats\/main$/);
 		await expect(sessionItem).toHaveCount(0);
 
-		const archivedToggle = page.locator("#showArchivedSessions");
-		await expect(archivedToggle).toBeVisible();
-		await archivedToggle.check();
+		await openArchivedView(page);
 		await expect(sessionItem).toBeVisible({ timeout: 10_000 });
 
 		await sessionItem.click();
 		await expect(page).toHaveURL(new RegExp(`/chats/${sessionKey.replace(/:/g, "/")}$`));
 
 		await (await sessionMenuItem(page, "Unarchive session")).click();
-		await expect(sessionItem).toBeVisible({ timeout: 10_000 });
+		await expect(sessionItem).toHaveCount(0);
 
-		await archivedToggle.uncheck();
+		await page.getByRole("button", { name: "Back to sessions", exact: true }).click();
 		await expect(sessionItem).toBeVisible({ timeout: 10_000 });
 
 		expect(pageErrors).toEqual([]);
 	});
 
-	test("main session can be archived and restored from the sidebar toggle", async ({ page }) => {
+	test("main session can be archived and restored from the archived list", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await navigateAndWait(page, "/");
 		await waitForWsConnected(page);
@@ -511,16 +514,14 @@ test.describe("Session management", () => {
 		await (await sessionMenuItem(page, "Archive session")).click();
 		await expect(mainItem).toHaveCount(0);
 
-		const archivedToggle = page.locator("#showArchivedSessions");
-		await expect(archivedToggle).toBeVisible();
-		await archivedToggle.check();
+		await openArchivedView(page);
 		await expect(mainItem).toBeVisible({ timeout: 10_000 });
 
-		await (await sessionMenuItem(page, "Unarchive session")).click();
-		await expect(await sessionMenuItem(page, "Archive session")).toBeVisible({ timeout: 10_000 });
-		await page.keyboard.press("Escape");
+		await mainItem.click({ button: "right" });
+		await page.getByRole("menuitem", { name: "Unarchive", exact: true }).click();
+		await expect(mainItem).toHaveCount(0);
 
-		await archivedToggle.uncheck();
+		await page.getByRole("button", { name: "Back to sessions", exact: true }).click();
 		await expect(mainItem).toBeVisible({ timeout: 10_000 });
 
 		expect(pageErrors).toEqual([]);
@@ -622,7 +623,7 @@ test.describe("Session management", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
-	test("cron tab hides archived sessions until the shared archive toggle is enabled", async ({ page }) => {
+	test("cron runs and archived sessions each open from their own sidebar button", async ({ page }) => {
 		const suffix = Date.now();
 		const keys = {
 			activeKey: `cron:e2e-archive-filter-active-${suffix}`,
@@ -632,7 +633,7 @@ test.describe("Session management", () => {
 			route.fulfill({
 				json: {
 					sessions: [
-						{ key: keys.activeKey, label: "Active cron run", archived: false },
+						{ key: keys.activeKey, label: "Active cron run", archived: false, messageCount: 2 },
 						{ key: keys.archivedKey, label: "Archived cron run", archived: true },
 					],
 					hasMore: false,
@@ -644,26 +645,31 @@ test.describe("Session management", () => {
 		const pageErrors = await navigateAndWait(page, "/");
 		await waitForWsConnected(page);
 
-		await page.evaluate(() => {
-			const store = window.__antre_stores?.sessionStore;
-			if (!store) throw new Error("session store unavailable");
-			store.setShowArchivedSessions(false);
-		});
-
-		await page.locator('#sessionTabBar .session-tab[data-tab="cron"]').click();
-
 		const activeItem = page.locator(`#sessionList .session-item[data-session-key="${keys.activeKey}"]`);
 		const archivedItem = page.locator(`#sessionList .session-item[data-session-key="${keys.archivedKey}"]`);
-		const archivedToggle = page.locator("#showArchivedSessions");
+		await expect(page.locator("#sessionTabBar")).toHaveCount(0);
+		await expect(page.locator("#showArchivedSessions")).toHaveCount(0);
+		await expect(activeItem).toHaveCount(0);
+		await expect(archivedItem).toHaveCount(0);
+
+		const cronButton = page.getByRole("button", { name: "Cron runs, 1 unread", exact: true });
+		await expect(cronButton.locator(".session-view-badge")).toHaveText("1");
+		await expect(page.getByRole("button", { name: "1 archived session", exact: true })).toBeVisible();
+		await cronButton.click();
+		await expect(page.getByRole("heading", { name: "Cron runs", exact: true })).toBeVisible();
 		await expect(activeItem).toBeVisible();
 		await expect(archivedItem).toHaveCount(0);
-		await expect(archivedToggle).toBeVisible();
+		await page.getByRole("button", { name: "Back to sessions", exact: true }).click();
 
-		await archivedToggle.check();
+		await openArchivedView(page);
 		await expect(archivedItem).toBeVisible();
-
-		await archivedToggle.uncheck();
+		await expect(activeItem).toHaveCount(0);
+		const search = page.getByRole("searchbox", { name: "Search archived sessions", exact: true });
+		await search.fill("no such session");
 		await expect(archivedItem).toHaveCount(0);
+		await expect(page.getByText("No archived session matches.", { exact: true })).toBeVisible();
+		await search.fill("Archived cron");
+		await expect(archivedItem).toBeVisible();
 
 		expect(pageErrors).toEqual([]);
 	});
@@ -1207,11 +1213,7 @@ test.describe("Session management", () => {
 		// Give the session an initial display name before the rename step.
 		await expectRpcOk(page, "sessions.patch", { key: channelKey, label: "Telegram 1" });
 
-		// Channel-bound sessions are listed in the regular Sessions tab.
-		const sessionsTab = page.locator('#sessionTabBar .session-tab[data-tab="sessions"]');
-		await expect(sessionsTab).toBeVisible({ timeout: 5_000 });
-		await sessionsTab.click();
-
+		// Channel-bound sessions are listed with the everyday sessions.
 		// Click the channel session to select it.
 		const channelItem = page.locator(`#sessionList .session-item[data-session-key="${channelKey}"]`);
 		await expect(channelItem).toBeVisible({ timeout: 10_000 });
@@ -1301,10 +1303,10 @@ test.describe("Session management", () => {
 			},
 		});
 
-		// Switch to the cron tab so the session is visible
-		const cronTab = page.locator('#sessionTabBar .session-tab[data-tab="cron"]');
-		await expect(cronTab).toBeVisible({ timeout: 5_000 });
-		await cronTab.click();
+		// Cron runs have their own view, opened from the sidebar's cron button.
+		const cronButton = page.getByRole("button", { name: /^Cron runs/ });
+		await expect(cronButton).toBeVisible({ timeout: 5_000 });
+		await cronButton.click();
 
 		// Click the cron session to select it
 		const cronItem = page.locator(`#sessionList .session-item[data-session-key="${cronKey}"]`);

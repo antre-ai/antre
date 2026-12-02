@@ -56,10 +56,11 @@ export function matchesFilters(session: Session, activeKey: string): boolean {
 
 interface SessionFiltersProps {
 	sessions: Session[];
+	children?: ComponentChildren;
 }
 
 /** Status chips, a branch picker once sessions have branches, and New group. */
-export function SessionFilters({ sessions }: SessionFiltersProps): VNode {
+export function SessionFilters({ sessions, children }: SessionFiltersProps): VNode {
 	const { t } = useTranslation("sessions");
 	const branches = [...new Set(sessions.map((s) => s.worktree_branch).filter((b): b is string => !!b))].sort();
 	const status = statusFilter.value;
@@ -80,6 +81,7 @@ export function SessionFilters({ sessions }: SessionFiltersProps): VNode {
 					</button>
 				))}
 			</fieldset>
+			{children}
 			{(branches.length > 0 || branchFilter.value) && (
 				<select
 					className="session-branch-filter"

@@ -191,7 +191,6 @@ export function SessionHeader({
 	const canArchive = !!session && isArchivableSession(session.toMeta());
 	const canUnbindChannel = !!session && isChannelUnbindableSession(session.toMeta());
 	const boundChannelLabel = session ? channelBindingLabel(session.toMeta()) : "";
-	const showArchivedSessions = sessionStore.showArchivedSessions.value;
 	const currentAgentId = session?.agent_id || defaultAgentId || "main";
 	const currentNodeId = session?.node_id || "";
 
@@ -424,12 +423,12 @@ export function SessionHeader({
 				session.archived = nextArchived;
 				session.dataVersion.value++;
 			}
-			if (nextArchived && !showArchivedSessions) {
+			if (nextArchived && sessionStore.sessionListView.value !== "archived") {
 				switchSession("main");
 			}
 			fetchSessions();
 		});
-	}, [canArchive, currentKey, onBeforeArchive, session, showArchivedSessions]);
+	}, [canArchive, currentKey, onBeforeArchive, session]);
 
 	// A session attached to a chat runs every turn as an untrusted public turn:
 	// no tools, no memory, no project context, because the chat's history holds
