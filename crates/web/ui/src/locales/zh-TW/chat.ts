@@ -615,4 +615,23 @@ export default {
 			completed: "已完成",
 		},
 	},
+	chapters: {
+		label: "章節",
+		count_one: "{{count}} 個章節",
+		count_other: "{{count}} 個章節",
+	},
+	nextStep: {
+		label: "下一步",
+		recap: "回顧：",
+	},
+	proposal: {
+		label: "建議的工作階段：{{title}}",
+		brief: "說明",
+		start: "開始工作階段",
+		open: "開啟工作階段",
+		running: "執行中",
+		unread: "已完成，未讀",
+		idle: "閒置",
+		failed: "無法開始工作階段",
+	},
 };

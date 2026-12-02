@@ -1234,3 +1234,158 @@ pre.mermaid-source {
   background: var(--surface2);
   border-color: var(--accent-hover);
 }
+
+/* Chapter dividers and the floating table of contents. */
+.chapter-divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 18px 0 10px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  scroll-margin-top: 48px;
+}
+
+.chapter-divider::before,
+.chapter-divider::after {
+  content: "";
+  flex: 1;
+  border-top: 1px solid var(--border);
+}
+
+.chapter-toc {
+  position: sticky;
+  top: 8px;
+  z-index: 5;
+  height: 0;
+  display: flex;
+  justify-content: flex-end;
+  pointer-events: none;
+}
+
+.chapter-toc-panel {
+  pointer-events: auto;
+  max-width: 260px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius, 8px);
+  background: var(--surface);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.12);
+  font-size: 12px;
+}
+
+.chapter-toc-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 4px 10px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.chapter-toc-toggle:hover {
+  color: var(--text);
+}
+
+.chapter-toc-list {
+  margin: 0;
+  padding: 0 4px 6px;
+  list-style: none;
+  max-height: 50vh;
+  overflow-y: auto;
+}
+
+.chapter-toc-list button {
+  display: block;
+  width: 100%;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.chapter-toc-list button:hover {
+  background: var(--surface2, var(--surface));
+}
+
+/* The end-of-turn next step box and session proposal cards. */
+.next-step,
+.proposal-card {
+  margin: 10px 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius, 8px);
+  background: var(--surface);
+  font-size: 13px;
+}
+
+.next-step p {
+  margin: 0;
+}
+
+.next-step .next-step-ask {
+  margin-top: 8px;
+  font-weight: 600;
+  color: var(--text-strong);
+}
+
+.next-step-actions,
+.proposal-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.next-step-past {
+  border-style: dashed;
+  background: transparent;
+  color: var(--muted);
+}
+
+.next-step-heading {
+  font-weight: 600;
+}
+
+.proposal-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.proposal-title {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+  color: var(--text-strong);
+}
+
+.proposal-status {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.proposal-status.running {
+  color: var(--accent);
+}
+
+.proposal-brief {
+  margin-top: 6px;
+  color: var(--muted);
+}
+
+.proposal-brief summary {
+  cursor: pointer;
+}
+
+.proposal-brief p {
+  margin: 6px 0 0;
+  white-space: pre-wrap;
+}

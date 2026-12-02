@@ -638,4 +638,23 @@ export default {
 			completed: "Done",
 		},
 	},
+	chapters: {
+		label: "Chapters",
+		count_one: "{{count}} chapter",
+		count_other: "{{count}} chapters",
+	},
+	nextStep: {
+		label: "Next step",
+		recap: "Recap:",
+	},
+	proposal: {
+		label: "Proposed session: {{title}}",
+		brief: "Brief",
+		start: "Start session",
+		open: "Open session",
+		running: "Running",
+		unread: "Finished, unread",
+		idle: "Idle",
+		failed: "Could not start the session",
+	},
 };

@@ -615,4 +615,23 @@ export default {
 			completed: "已完成",
 		},
 	},
+	chapters: {
+		label: "章节",
+		count_one: "{{count}} 个章节",
+		count_other: "{{count}} 个章节",
+	},
+	nextStep: {
+		label: "下一步",
+		recap: "回顾：",
+	},
+	proposal: {
+		label: "建议的会话：{{title}}",
+		brief: "说明",
+		start: "开始会话",
+		open: "打开会话",
+		running: "运行中",
+		unread: "已完成，未读",
+		idle: "空闲",
+		failed: "无法开始会话",
+	},
 };

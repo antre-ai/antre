@@ -15,6 +15,7 @@ import { sessionArtifacts } from "../canvas/artifacts";
 import { AssistantMessage, DomSlot, NoticeMessage, ThinkingIndicator, UserMessage } from "./Messages";
 import type { ToolItem, TranscriptItem } from "./model";
 import { transcriptItems } from "./store";
+import { ChapterToc, currentWrapUp, FlowItem, isFlowItem, NextStepBox } from "./tools/session-flow";
 import { ToolCallCard, ToolGroup } from "./tools/ToolCallCard";
 import { PinnedTaskChecklist } from "./tools/tasks";
 
@@ -33,6 +34,7 @@ function renderItem(item: TranscriptItem, sessionKey: string, isLast: boolean) {
 		case "assistant":
 			return <AssistantMessage key={item.id} item={item} sessionKey={sessionKey} isLast={isLast} />;
 		case "tool":
+			if (isFlowItem(item)) return <FlowItem key={item.id} item={item} sessionKey={sessionKey} />;
 			return <ToolCallCard key={item.id} item={item} sessionKey={sessionKey} />;
 		case "notice":
 			return <NoticeMessage key={item.id} item={item} />;
@@ -55,7 +57,7 @@ function groupToolRuns(items: TranscriptItem[]): (TranscriptItem | ToolItem[])[]
 		run = [];
 	};
 	for (const item of items) {
-		if (item.kind === "tool") {
+		if (item.kind === "tool" && !isFlowItem(item)) {
 			run.push(item);
 			continue;
 		}
@@ -100,9 +102,11 @@ export function Transcript() {
 	const lastIndex = lastSettledIndex(items);
 	const entries = sessionArtifacts.value;
 	const anchors = designCardAnchors(items, entries, sessionKey);
+	const nextStep = currentWrapUp(items);
 	useLayoutEffect(followNewContent, [items]);
 	return (
 		<>
+			<ChapterToc />
 			{groupToolRuns(items).map((entry) => {
 				const node = Array.isArray(entry) ? (
 					<ToolGroup key={`group-${entry[0].id}`} items={entry} sessionKey={sessionKey} />
@@ -124,6 +128,7 @@ export function Transcript() {
 					</Fragment>
 				);
 			})}
+			{nextStep && <NextStepBox key={`next-${nextStep.id}`} item={nextStep} sessionKey={sessionKey} current />}
 			<PinnedTaskChecklist />
 		</>
 	);
