@@ -107,13 +107,22 @@ fn id() -> SandboxId {
     }
 }
 
+/// What libtest prints on stdout before [`proxy_relay_entrypoint`] runs,
+/// even with `--quiet`. The test relay starts the command after it, on the
+/// same stdout; the Antre binary acting as the relay prints nothing.
+const TEST_RELAY_BANNER: &str = "\nrunning 1 test\n";
+
 async fn run(sandbox: &OsSandbox, command: &str) -> ExecResult {
     let opts = ExecOpts {
         timeout: Duration::from_secs(30),
         ..ExecOpts::default()
     };
     sandbox.ensure_ready(&id(), None).await.unwrap();
-    sandbox.exec(&id(), command, &opts).await.unwrap()
+    let mut result = sandbox.exec(&id(), command, &opts).await.unwrap();
+    if let Some(output) = result.stdout.strip_prefix(TEST_RELAY_BANNER) {
+        result.stdout = output.to_string();
+    }
+    result
 }
 
 fn q(path: &Path) -> String {
