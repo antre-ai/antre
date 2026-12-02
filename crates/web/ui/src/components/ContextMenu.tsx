@@ -26,6 +26,10 @@ export interface MenuItem {
 	checked?: boolean;
 	/** A second, smaller line under the label. */
 	description?: string;
+	/** Key hint drawn at the end of the row, e.g. `⌘⌥1`. */
+	shortcut?: string;
+	/** Short status after the label, e.g. "Open". */
+	badge?: string;
 	onSelect: () => void;
 }
 
@@ -298,6 +302,12 @@ export function ContextMenuHost() {
 							) : (
 								<span>{item.label}</span>
 							)}
+							{item.badge ? <span className="context-menu-badge">{item.badge}</span> : null}
+							{item.shortcut ? (
+								<span className="context-menu-kbd" aria-hidden="true">
+									<kbd className="an-kbd">{item.shortcut}</kbd>
+								</span>
+							) : null}
 						</button>
 					</Fragment>
 				))}

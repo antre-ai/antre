@@ -1,14 +1,16 @@
 // ── Side dock state ─────────────────────────────────────────
 //
-// Which panes a session has open, which one is in front, and the dock
-// width. Kept per session in localStorage, so switching chats brings back
-// each chat's own panes.
+// Whether the dock is shown, which panes a session has open as tabs (in
+// order), which one is in front, and the dock width. Kept per session in
+// localStorage, so switching chats brings back each chat's own panes. Hiding
+// the dock keeps its tabs; an open dock with no tab shows the pane choices.
 
 import { computed, signal } from "@preact/signals";
 import { findPane, panes } from "../../../contrib/panes";
 import { activeSessionKey } from "../../../stores/session-store";
 
 export interface DockState {
+	visible: boolean;
 	open: string[];
 	active: string | null;
 }
@@ -18,7 +20,7 @@ const WIDTH_KEY = "antre-panes-width";
 export const MIN_DOCK_WIDTH = 320;
 export const DEFAULT_DOCK_WIDTH = 520;
 
-const EMPTY: DockState = { open: [], active: null };
+const EMPTY: DockState = { visible: false, open: [], active: null };
 
 function readJson(key: string): unknown {
 	try {
@@ -45,7 +47,9 @@ export function loadDockState(sessionKey: string): DockState {
 		? raw.open.filter((id): id is string => typeof id === "string" && Boolean(findPane(id)))
 		: [];
 	const active = typeof raw?.active === "string" && open.includes(raw.active) ? raw.active : (open[0] ?? null);
-	return { open, active };
+	// States saved before the dock could be hidden had no flag: open tabs meant a shown dock.
+	const visible = typeof raw?.visible === "boolean" ? raw.visible : open.length > 0;
+	return { visible, open, active };
 }
 
 function storedWidth(): number {
@@ -55,7 +59,7 @@ function storedWidth(): number {
 
 export const dockState = signal<DockState>(EMPTY);
 export const dockWidth = signal<number>(storedWidth());
-export const dockOpen = computed(() => dockState.value.open.length > 0);
+export const dockOpen = computed(() => dockState.value.visible);
 
 let stateSession = "";
 
@@ -69,46 +73,78 @@ function commit(next: DockState): void {
 	dockState.value = next;
 	const key = stateSession || activeSessionKey.value;
 	if (!key) return;
-	writeStorage(STATE_PREFIX + key, next.open.length ? JSON.stringify(next) : null);
+	writeStorage(STATE_PREFIX + key, next.visible || next.open.length ? JSON.stringify(next) : null);
 }
 
+/** Show the dock with `id` in front, adding its tab if it is not open yet. */
 export function openPane(id: string): void {
 	if (!findPane(id)) return;
 	const { open } = dockState.value;
-	commit({ open: open.includes(id) ? open : [...open, id], active: id });
+	commit({ visible: true, open: open.includes(id) ? open : [...open, id], active: id });
 }
 
+/** Close a tab; the dock stays open and shows the pane choices after the last one. */
 export function closePane(id: string): void {
-	const { open, active } = dockState.value;
+	const { visible, open, active } = dockState.value;
 	const index = open.indexOf(id);
 	if (index < 0) return;
 	const rest = open.filter((entry) => entry !== id);
 	const nextActive = active === id ? (rest[Math.min(index, rest.length - 1)] ?? null) : active;
-	commit({ open: rest, active: nextActive });
+	commit({ visible, open: rest, active: nextActive });
 }
 
 export function closeOtherPanes(id: string): void {
-	commit({ open: [id], active: id });
+	commit({ visible: true, open: [id], active: id });
 }
 
+export function closeAllPanes(): void {
+	commit({ visible: true, open: [], active: null });
+}
+
+/** Hide the dock, keeping its tabs for next time. */
 export function closeDock(): void {
-	commit(EMPTY);
+	if (!dockState.value.visible) return;
+	commit({ ...dockState.value, visible: false });
 }
 
-/** Show the pane, or close it when it is already in front. */
+/** Show the dock on the tab last in front (or the pane choices), or hide it. */
+export function toggleDock(): void {
+	const state = dockState.value;
+	if (state.visible) closeDock();
+	else commit({ ...state, visible: true, active: state.active ?? state.open[0] ?? null });
+}
+
+/** Show the pane, or hide the dock when that pane is already in front. */
 export function togglePane(id: string): void {
-	const { open, active } = dockState.value;
-	if (open.includes(id) && active === id) closePane(id);
+	const { visible, open, active } = dockState.value;
+	if (visible && open.includes(id) && active === id) closeDock();
 	else openPane(id);
 }
 
+/** Bring the next (`1`) or previous (`-1`) tab to the front, wrapping around. */
+export function cycleActivePane(delta: -1 | 1): void {
+	const { visible, open, active } = dockState.value;
+	if (!visible || open.length < 2) return;
+	const index = active ? open.indexOf(active) : -1;
+	const next = open[(index + delta + open.length) % open.length] as string;
+	commit({ ...dockState.value, active: next });
+}
+
+/** Put the tab `id` at position `index` among the open tabs. */
+export function reorderPane(id: string, index: number): void {
+	const { open } = dockState.value;
+	const from = open.indexOf(id);
+	if (from < 0) return;
+	const rest = open.filter((entry) => entry !== id);
+	const target = Math.max(0, Math.min(rest.length, index));
+	if (target === from) return;
+	commit({ ...dockState.value, open: [...rest.slice(0, target), id, ...rest.slice(target)] });
+}
+
 export function movePane(id: string, delta: -1 | 1): void {
-	const open = [...dockState.value.open];
-	const index = open.indexOf(id);
-	const target = index + delta;
-	if (index < 0 || target < 0 || target >= open.length) return;
-	[open[index], open[target]] = [open[target] as string, open[index] as string];
-	commit({ ...dockState.value, open });
+	const index = dockState.value.open.indexOf(id);
+	if (index < 0) return;
+	reorderPane(id, index + delta);
 }
 
 export function setDockWidth(width: number): void {

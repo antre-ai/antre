@@ -19,7 +19,17 @@ import { GitHeader } from "./git/GitHeader";
 import { PanesToggle, SideDock } from "./SideDock";
 import { trackSessionPanes } from "./session/session-panes";
 import { SIDE_QUESTIONS_PANE, SideQuestionsPane } from "./session/side-questions";
-import { closeDock, dockOpen, dockState, followSession, openPane, togglePane } from "./store";
+import {
+	closeDock,
+	closePane,
+	cycleActivePane,
+	dockOpen,
+	dockState,
+	followSession,
+	openPane,
+	toggleDock,
+	togglePane,
+} from "./store";
 import { TerminalPane } from "./terminal/TerminalPane";
 
 export const TERMINAL_PANE = "core/pane.terminal";
@@ -67,6 +77,7 @@ function registerCorePanes(): void {
 			icon: "an-i-chat",
 			menuIcon: "icon-chat-bubble",
 			order: 50,
+			shortcutDigit: "5",
 			render: () => <SideQuestionsPane />,
 		}),
 		registerPane({
@@ -123,15 +134,30 @@ const DIGIT_PANES: Record<string, string> = {
 	Digit2: FILES_PANE,
 	Digit3: CHANGES_PANE,
 	Digit4: BROWSER_PANE,
+	Digit5: SIDE_QUESTIONS_PANE,
+};
+
+function closeActiveTab(): void {
+	const { visible, active } = dockState.value;
+	if (visible && active) closePane(active);
+}
+
+/** Mod+Alt shortcuts, keyed on the physical key: Alt changes `key` on macOS layouts. */
+const DOCK_KEYS: Record<string, () => void> = {
+	Digit0: toggleDock,
+	BracketLeft: () => cycleActivePane(-1),
+	BracketRight: () => cycleActivePane(1),
+	KeyW: closeActiveTab,
 };
 
 function onKeyDown(event: KeyboardEvent): void {
 	if (event.defaultPrevented || event.isComposing || !event.altKey || event.shiftKey) return;
 	const mod = isMac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey;
 	if (!mod) return;
-	// Alt changes `key` on macOS layouts, so match the physical key.
-	if (event.code === "Digit0") closeDock();
-	else if (DIGIT_PANES[event.code]) togglePane(DIGIT_PANES[event.code] as string);
+	const pane = DIGIT_PANES[event.code];
+	const action = DOCK_KEYS[event.code];
+	if (pane) togglePane(pane);
+	else if (action) action();
 	else return;
 	event.preventDefault();
 	event.stopPropagation();
@@ -164,7 +190,7 @@ export function mountPanes(): void {
 	);
 	disposers.push(
 		effect(() => {
-			if (canvasOpen.value && dockState.peek().open.length > 0) closeDock();
+			if (canvasOpen.value && dockState.peek().visible) closeDock();
 		}),
 	);
 	window.addEventListener("keydown", onKeyDown, true);

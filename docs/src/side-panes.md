@@ -1,23 +1,44 @@
 # Side Panes
 
-Next to the chat, the web UI can show four panes for the session you are in:
-**Terminal**, **Files**, **Changes** and **Browser**. Open them from the
-panes button in the chat toolbar, the **+** button of the dock, or the
-keyboard. Each session remembers which panes it had open (per browser),
-and switching chats brings back that chat's own panes.
+Next to the chat, the web UI can show panes for the session you are in:
+**Terminal**, **Files**, **Changes**, **Browser** and **Side questions**, plus
+any pane a mod adds. The panes button in the chat toolbar shows or hides the
+dock. The first time, the dock lists the panes it can open; pick one and it
+becomes a tab.
+
+Each pane is a tab. The **+** at the end of the tab strip lists every pane
+with its shortcut; a pane that is already open is marked **Open**, and picking
+it brings its tab to the front instead of opening a second one. Drag a tab to
+reorder it, close it with its **×** (or a middle click), or right-click it to
+close the others, close all, or move it. Closing the last tab leaves the dock
+open on the list of panes.
+
+Hiding the dock keeps its tabs: showing it again brings back the tab that was
+in front. Each session remembers its tabs, their order, the tab in front and
+whether the dock was shown (per browser), so switching chats brings back that
+chat's own panes.
 
 | Key | Effect |
 |-----|--------|
+| Cmd/Ctrl+Alt+0 | Show or hide the dock |
 | Cmd/Ctrl+Alt+1 | Show or hide the Terminal |
 | Cmd/Ctrl+Alt+2 | Show or hide the Files |
 | Cmd/Ctrl+Alt+3 | Show or hide the Changes |
 | Cmd/Ctrl+Alt+4 | Show or hide the Browser |
-| Cmd/Ctrl+Alt+0 | Close the dock |
+| Cmd/Ctrl+Alt+5 | Show or hide the Side questions |
+| Cmd/Ctrl+Alt+[ / ] | Previous or next tab |
+| Cmd/Ctrl+Alt+W | Close the tab in front |
+
+A pane shortcut opens the pane, or hides the dock when that pane is already
+in front. On a focused tab, the left and right arrows (and Home/End) move
+between tabs, Alt+Shift+arrows move the tab, and Delete closes it.
 
 Drag the left edge of the dock (or focus it and use the arrow keys) to resize
-it. Right-click a pane's tab to close it, close the others or move it. On a
-phone the dock covers the screen; close it to get back to the chat. The dock
-and the design preview share the same space: opening one closes the other.
+it. On a phone the dock covers the screen; hide it to get back to the chat.
+
+The design canvas is listed among the panes too, but it keeps its own pane:
+picking it hides the dock, and showing the dock hides the canvas, since both
+use the same space.
 
 ## Where the panes look
 

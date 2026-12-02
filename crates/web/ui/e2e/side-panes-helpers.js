@@ -26,10 +26,11 @@ async function openChat(page) {
 	});
 }
 
-/** Open a pane from the toolbar's Panes menu. */
+/** Show the dock from the toolbar if needed, then open a pane from its "+" menu. */
 async function openPaneFromMenu(page, title) {
-	await page.getByRole("button", { name: "Panes", exact: true }).click();
-	await page.getByRole("menuitemradio", { name: new RegExp(`^${title}`) }).click();
+	if (!(await dock(page).isVisible())) await page.getByRole("button", { name: "Panes", exact: true }).click();
+	await dock(page).getByRole("button", { name: "Open a pane", exact: true }).click();
+	await page.getByRole("menuitem", { name: new RegExp(`^${title}`) }).click();
 	await expect(dock(page).getByRole("tab", { name: title, exact: true })).toHaveAttribute("aria-selected", "true");
 }
 

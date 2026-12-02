@@ -33,7 +33,11 @@ export const SHORTCUTS: ShortcutSpec[] = [
 	{ id: "pane-2", labelKey: "filesPane", keys: [MOD, "Alt", "2"] },
 	{ id: "pane-3", labelKey: "changesPane", keys: [MOD, "Alt", "3"] },
 	{ id: "pane-4", labelKey: "browserPane", keys: [MOD, "Alt", "4"] },
-	{ id: "pane-0", labelKey: "closePanes", keys: [MOD, "Alt", "0"] },
+	{ id: "pane-5", labelKey: "sideQuestionsPane", keys: [MOD, "Alt", "5"] },
+	{ id: "pane-0", labelKey: "togglePanes", keys: [MOD, "Alt", "0"] },
+	{ id: "pane-prev", labelKey: "prevPane", keys: [MOD, "Alt", "["] },
+	{ id: "pane-next", labelKey: "nextPane", keys: [MOD, "Alt", "]"] },
+	{ id: "pane-close", labelKey: "closePaneTab", keys: [MOD, "Alt", "W"] },
 	{ id: "help", labelKey: "help", keys: [MOD, "/"] },
 ];
 

@@ -27,7 +27,9 @@ messages while a reply runs.
 | Alt+Shift+C | Chat page | Copy the last reply as Markdown |
 | Cmd/Ctrl+K | Anywhere | Command palette |
 | Cmd/Ctrl+/ | Anywhere | List these shortcuts |
-| Cmd/Ctrl+Alt+1…4, 0 | Chat page | Show or hide the Terminal, Files, Changes, Browser pane; close them ([Side Panes](side-panes.md)) |
+| Cmd/Ctrl+Alt+0 | Chat page | Show or hide the side panes ([Side Panes](side-panes.md)) |
+| Cmd/Ctrl+Alt+1…5 | Chat page | Show or hide the Terminal, Files, Changes, Browser or Side questions pane |
+| Cmd/Ctrl+Alt+[ / ], W | Chat page | Previous or next pane tab; close the tab in front |
 
 ## Mentions
 

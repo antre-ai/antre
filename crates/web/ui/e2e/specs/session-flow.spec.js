@@ -158,7 +158,7 @@ test.describe("Chapters, next step and session proposals", () => {
 			.click();
 		const dock = page.getByRole("complementary", { name: "Panes next to the chat", exact: true });
 		await expect(dock.getByRole("tab", { name: "Changes", exact: true })).toBeVisible();
-		await dock.getByRole("button", { name: "Close the panes", exact: true }).click();
+		await dock.getByRole("button", { name: "Hide the panes", exact: true }).click();
 		await expect(dock).toHaveCount(0);
 		expect(pageErrors).toEqual([]);
 	});
