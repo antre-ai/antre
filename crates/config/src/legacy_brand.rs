@@ -13,6 +13,10 @@ use std::{
 pub const LEGACY_ENV_PREFIX: &str = "MOLTIS_";
 pub const ENV_PREFIX: &str = "ANTRE_";
 
+/// Prefix of the internal variables Moltis kept in the credential store,
+/// such as `__MOLTIS_SANDBOX_API_KEY`. Antre never reads them.
+pub const LEGACY_INTERNAL_ENV_PREFIX: &str = "__MOLTIS_";
+
 /// Config file names read when no `antre.*` file exists.
 pub const LEGACY_CONFIG_FILENAMES: &[&str] =
     &["moltis.toml", "moltis.yaml", "moltis.yml", "moltis.json"];

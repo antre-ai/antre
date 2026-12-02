@@ -16,6 +16,7 @@ mod webhook_security;
 
 use credential_env::{
     CredentialEnvVarProvider, ensure_sandbox_api_key, gateway_credentials_allowed,
+    remove_legacy_internal_env_vars,
 };
 
 use {
@@ -559,6 +560,7 @@ pub(super) async fn complete_startup(
         } else {
             None
         };
+        remove_legacy_internal_env_vars(&credential_store).await;
         let sandbox_api_key = if sandbox_network_allows_host {
             ensure_sandbox_api_key(&credential_store).await
         } else {

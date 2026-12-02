@@ -52,6 +52,23 @@ impl antre_tools::exec::EnvVarProvider for CredentialEnvVarProvider {
     }
 }
 
+/// Delete the internal variables Moltis left in the credential store. They
+/// are never read, and decrypting them on every listing fails while the
+/// vault is sealed.
+pub(super) async fn remove_legacy_internal_env_vars(store: &auth::CredentialStore) {
+    let prefix = antre_config::legacy_brand::LEGACY_INTERNAL_ENV_PREFIX;
+    match store.delete_env_vars_with_prefix(prefix).await {
+        Ok(keys) if !keys.is_empty() => {
+            info!(
+                ?keys,
+                "removed internal environment variables left by Moltis"
+            );
+        },
+        Ok(_) => {},
+        Err(error) => warn!(%error, "failed to remove legacy internal environment variables"),
+    }
+}
+
 pub(super) async fn ensure_sandbox_api_key(store: &auth::CredentialStore) -> Option<String> {
     if let Ok(vals) = store.get_all_env_values().await
         && let Some((_, key)) = vals.iter().find(|(k, _)| k == "__ANTRE_SANDBOX_API_KEY")

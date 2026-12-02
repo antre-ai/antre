@@ -793,3 +793,29 @@ async fn test_env_var_decrypt_round_trip() {
         ("WEBHOOK_URL".into(), "https://example.com/hook".into())
     );
 }
+
+#[tokio::test]
+async fn deleting_by_prefix_leaves_other_variables() {
+    let pool = SqlitePool::connect("sqlite::memory:").await.unwrap();
+    let store = CredentialStore::new(pool).await.unwrap();
+    let legacy = antre_config::legacy_brand::LEGACY_INTERNAL_ENV_PREFIX;
+    let legacy_key = format!("{legacy}SANDBOX_API_KEY");
+    let lookalike = format!("X{legacy}");
+    store.set_env_var(&legacy_key, "old").await.unwrap();
+    store
+        .set_env_var("__ANTRE_SANDBOX_API_KEY", "new")
+        .await
+        .unwrap();
+    store.set_env_var(&lookalike, "user").await.unwrap();
+
+    let deleted = store.delete_env_vars_with_prefix(legacy).await.unwrap();
+    assert_eq!(deleted, vec![legacy_key]);
+    let keys: Vec<String> = store
+        .list_env_vars()
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|entry| entry.key)
+        .collect();
+    assert_eq!(keys, vec![lookalike, "__ANTRE_SANDBOX_API_KEY".to_string()]);
+}

@@ -82,6 +82,25 @@ impl CredentialStore {
         Ok(key.map(|(k,)| k))
     }
 
+    /// Delete every environment variable whose name starts with `prefix`,
+    /// without decrypting it, so it works while the vault is sealed. Returns
+    /// the deleted names.
+    pub async fn delete_env_vars_with_prefix(&self, prefix: &str) -> Result<Vec<String>> {
+        let prefix_len = i64::try_from(prefix.chars().count()).unwrap_or(i64::MAX);
+        let keys: Vec<(String,)> =
+            sqlx::query_as("SELECT key FROM env_variables WHERE substr(key, 1, ?) = ?")
+                .bind(prefix_len)
+                .bind(prefix)
+                .fetch_all(&self.pool)
+                .await?;
+        sqlx::query("DELETE FROM env_variables WHERE substr(key, 1, ?) = ?")
+            .bind(prefix_len)
+            .bind(prefix)
+            .execute(&self.pool)
+            .await?;
+        Ok(keys.into_iter().map(|(key,)| key).collect())
+    }
+
     /// Get all environment variable key-value pairs (internal use for sandbox injection).
     pub async fn get_all_env_values(&self) -> Result<Vec<(String, String)>> {
         let rows: Vec<(String, String, i64)> = sqlx::query_as(
