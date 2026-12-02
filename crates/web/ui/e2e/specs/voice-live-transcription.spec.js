@@ -104,8 +104,9 @@ async function openChatWithMic(page) {
 	await navigateAndWait(page, "/chats/main");
 	await waitForWsConnected(page);
 	await mockVoiceRpc(page);
-	const mic = page.getByRole("button", { name: "Click to start recording", exact: true });
+	const mic = micButton(page);
 	await expect(mic).toBeVisible();
+	await expect(mic).toHaveAttribute("title", "Click to start recording");
 	await expect(mic).toBeEnabled();
 	return mic;
 }
@@ -125,8 +126,15 @@ function composer(page) {
 	return page.getByRole("textbox", { name: "Chat input" });
 }
 
-function stopButton(page) {
-	return page.getByRole("button", { name: "Click to stop and transcribe", exact: true });
+/** The dictation button keeps one accessible name; its title tells the state. */
+function micButton(page) {
+	return page.getByRole("button", { name: "Voice input", exact: true });
+}
+
+async function stopButton(page) {
+	const mic = micButton(page);
+	await expect(mic).toHaveAttribute("title", "Click to stop and transcribe");
+	return mic;
 }
 
 /** A stream that says "hello from" while recording and "hello from live" at the end. */
@@ -181,7 +189,7 @@ test.describe("Voice notes in the composer", () => {
 
 		// The recording button pulses, so Playwright never sees it as stable for a
 		// click; Enter goes through the same handler.
-		await stopButton(page).press("Enter");
+		await (await stopButton(page)).press("Enter");
 
 		await expect(composer(page)).toHaveValue("Note: hello from live");
 		await expect(page.getByText("Transcribed: edit, then send", { exact: true })).toBeVisible();
@@ -209,9 +217,9 @@ test.describe("Voice notes in the composer", () => {
 
 		const mic = await openChatWithMic(page);
 		await mic.click();
-		await expect(stopButton(page)).toBeVisible();
+		await expect(await stopButton(page)).toBeVisible();
 		await keepRecording(page, 1500);
-		await stopButton(page).press("Enter");
+		await (await stopButton(page)).press("Enter");
 
 		await expect(composer(page)).toHaveValue("hello from clip");
 		const requests = await page.evaluate(() => window.__sttRequests);
@@ -248,7 +256,7 @@ test.describe("Voice notes in the composer", () => {
 
 		await expect(composer(page)).toHaveValue("my draft");
 		await expect(page.getByRole("group", { name: "Voice note", exact: true })).toHaveCount(0);
-		await expect(page.getByRole("button", { name: "Click to start recording", exact: true })).toBeVisible();
+		await expect(micButton(page)).toHaveAttribute("title", "Click to start recording");
 		expect(await chatSends(page)).toHaveLength(0);
 		expect(await page.evaluate(() => window.__sttRequests)).toHaveLength(0);
 		expect(uploads).toEqual([]);
@@ -268,13 +276,13 @@ test.describe("Voice notes in the composer", () => {
 		await composer(page).fill("keep me");
 		await mic.click();
 		await keepRecording(page, 1500);
-		await stopButton(page).press("Enter");
+		await (await stopButton(page)).press("Enter");
 
 		await expect(page.getByText(/^Transcribing into the message/)).toBeVisible();
 		await expect.poll(() => page.evaluate(() => typeof window.__heldStt)).toBe("function");
 		await page.getByRole("button", { name: "Cancel", exact: true }).click();
 		await expect(composer(page)).toHaveValue("keep me");
-		await expect(page.getByRole("button", { name: "Click to start recording", exact: true })).toBeVisible();
+		await expect(micButton(page)).toHaveAttribute("title", "Click to start recording");
 
 		await page.evaluate(() => window.__heldStt());
 		// Let the late reply's continuation run before checking it changed nothing.
