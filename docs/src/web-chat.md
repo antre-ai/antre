@@ -57,8 +57,8 @@ Right-click (or long-press on a phone, or use the **…** button) a session,
 a message or a tool card for its actions. On phones menus open as a sheet
 from the bottom of the screen.
 
-- **Sessions**: rename, pin to the top (per browser), move to a project,
-  fork, share, archive, delete. A deleted session can be restored with
+- **Sessions**: rename, pin, move to a project or a group, fork, share,
+  archive or unarchive, delete. A deleted session can be restored with
   **Undo** for five seconds.
 - **The chat title**: the same session actions plus auto-title, Markdown
   export, MCP tools on/off, and the debug and full-context views.
@@ -77,6 +77,33 @@ The left sidebar holds everything outside the conversation:
 - at the bottom, your account (its menu has settings, theme, links and
   sign-out), a settings button, the light / system / dark switch and, when a
   password or passkey is set, sign-out.
+
+### Organizing the session list
+
+Pinned sessions come first, in a **Pinned** section. **New group** (above the
+list) adds a section of your own; move a session into it from its menu
+(**Move to group…**, which can also create the group) or drag its row onto
+the section. Dragging a row onto **Pinned** pins it; dragging it onto another
+section unpins it. A group's **…** menu renames it, moves it up or down, or
+deletes it, which puts its sessions back with the ungrouped ones. Sub-sessions
+(forks, proposed sessions) follow their parent.
+
+Groups and pins are stored on the server (`session_groups` and
+`session_placements` in `antre.db`), so every browser shows the same list;
+pins made before were kept per browser and move to the server the first time
+the page loads. Which sections are collapsed is remembered per browser.
+
+Above the list, **All / Running / Unread** filter by status and, once some
+session works on a git branch, a branch picker filters by branch. The project
+filter and **Show archived sessions** still apply; archived sessions are unarchived
+from their menu.
+
+RPC: `sessions.organization` returns `{ groups: [{ id, name, position }],
+placements: { <key>: { groupId?, pinned } } }`; `sessions.groups.create`
+`{ name }`, `.rename` `{ id, name }`, `.reorder` `{ id, position }`,
+`.delete` `{ id }`; `sessions.move` `{ key, groupId | null }`;
+`sessions.pin` `{ key, pinned }`. Changes are broadcast as a `session` event
+of kind `organizationChanged`.
 
 Collapse the sidebar to an icon rail with its button or Cmd/Ctrl+B; the
 choice is remembered per browser. Settings opens as a full page with its
@@ -122,6 +149,37 @@ Documents, screenshots and maps a tool returns stay visible.
 Consecutive calls are folded into one group line, open while they run.
 `task_list` calls are summarised as a checklist pinned under the
 conversation while a task is still open.
+
+## Chapters, next step and proposed sessions
+
+Three agent tools change how a long session reads. They change no state:
+their calls are kept in the history like any tool call and the page draws
+them in place of a tool card.
+
+- **Chapters** (`mark_chapter` `{ title, summary? }`): the agent marks where
+  the work moves to a new phase. Each chapter is a heading across the
+  conversation, and a **Chapters** button floating at the top right lists
+  them; picking one scrolls to it.
+- **Next step** (`wrap_up` `{ recap, ask?, actions? }`): at the end of a turn
+  with real work, a box under the last message gives a short recap and, when
+  something waits on you, one question with one or two buttons. A button sends
+  its label as your reply; a **commit** or **create_pr** button opens the
+  Changes pane so you review and commit, or push and open the pull request,
+  yourself. The box disappears while a reply runs; once you write again, it
+  stays in the conversation as a one-line recap.
+- **Proposed sessions** (`propose_session` `{ title, brief }`): the agent
+  suggests a separate session for a self-contained follow-up. The card shows
+  the title and the brief; **Start session** creates a session under the
+  current one (same model, project and agent) and sends it the brief as its
+  first message, without the current conversation. You stay where you are;
+  the card then shows the new session's state (running, finished and unread,
+  idle) and **Open session**. Starting the same card again opens the session
+  it already started.
+
+RPC: `sessions.proposals` `{ key }` returns `{ started: { <toolCallId>:
+<sessionKey> } }`; `sessions.start_proposal` `{ key, toolCallId }` returns
+`{ sessionKey, created }`. Channels see neither the cards nor the box: they
+get the agent's text reply as usual.
 
 ## Edit an earlier message, regenerate
 

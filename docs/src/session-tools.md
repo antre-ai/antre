@@ -4,6 +4,10 @@ Session tools enable persistent, asynchronous coordination between agent session
 
 ## Available Tools
 
+The tools that shape how a session reads in the web UI (`mark_chapter`,
+`wrap_up`, `propose_session`) are described in
+[Web Chat](web-chat.md#chapters-next-step-and-proposed-sessions).
+
 ### `sessions_list`
 
 List sessions visible to the current policy.
