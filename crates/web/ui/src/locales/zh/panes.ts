@@ -77,4 +77,11 @@ export default {
 	browserIdle: "代理尚未在此聊天中打开浏览器。",
 	browserDisconnected: "实时视图已断开。重新打开面板以重新连接。",
 	browserView: "代理的浏览器",
+	sideQuestions: "旁支问题",
+	btw: {
+		hint: "用 /btw 快速提问：它不使用工具运行，也不会进入对话。",
+		thinking: "思考中…",
+		empty: "（无回复）",
+		failed: "/btw 失败",
+	},
 };

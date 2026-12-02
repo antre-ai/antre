@@ -24,6 +24,7 @@ export default {
 		clearAllConfirm: "删除 {{count}} 个会话？主会话、Telegram 和定时任务会话将保留。",
 		clearAllConfirmPlural: "删除 {{count}} 个会话？主会话、Telegram 和定时任务会话将保留。",
 		clearing: "清除中\u2026",
+		showArchived: "显示已归档的会话",
 	},
 
 	// Session header
@@ -134,6 +135,7 @@ export default {
 		moveToProjectTitle: "移动到项目",
 		noProject: "无项目",
 		share: "分享…",
+		openInPane: "在此对话旁打开",
 	},
 	groups: {
 		pinned: "已置顶",

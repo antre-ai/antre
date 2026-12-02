@@ -128,4 +128,7 @@ export default {
 		addChannel: "添加频道",
 		manageProjects: "管理项目",
 	},
+	sidebar: {
+		resize: "调整侧边栏宽度",
+	},
 };

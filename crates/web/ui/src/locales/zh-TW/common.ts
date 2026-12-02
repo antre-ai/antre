@@ -128,4 +128,7 @@ export default {
 		addChannel: "新增頻道",
 		manageProjects: "管理專案",
 	},
+	sidebar: {
+		resize: "調整側邊欄寬度",
+	},
 };

@@ -24,6 +24,7 @@ export default {
 		clearAllConfirm: "確定要刪除 {{count}} 個工作階段嗎？主要、Telegram 和排程工作階段將會保留。",
 		clearAllConfirmPlural: "確定要刪除 {{count}} 個工作階段嗎？主要、Telegram 和排程工作階段將會保留。",
 		clearing: "清除中\u2026",
+		showArchived: "顯示已封存的工作階段",
 	},
 
 	// Session header
@@ -134,6 +135,7 @@ export default {
 		moveToProjectTitle: "移至專案",
 		noProject: "無專案",
 		share: "分享…",
+		openInPane: "在此對話旁開啟",
 	},
 	groups: {
 		pinned: "已釘選",
