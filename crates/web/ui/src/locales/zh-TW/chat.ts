@@ -656,6 +656,7 @@ export default {
 			sandbox: "在沙盒環境中執行指令",
 			web: "瀏覽網頁並取得內容",
 			memory: "透過長期記憶在工作階段之間保留脈絡",
+			extend: "透過 MCP 工具、技能和外掛擴充功能",
 		},
 	},
 	voiceInput: "語音輸入",
@@ -676,5 +677,15 @@ export default {
 		dismiss: "捨棄錄音",
 		cancel: "取消",
 		attachFailed: "無法附加錄音",
+	},
+	modelNotice: {
+		title: "僅聊天模式",
+		llm: "LLM",
+		toolsDisabled: "工具已停用——檔案操作、Shell 指令和記憶搜尋均無法使用。",
+	},
+	noProviders: {
+		title: "未連接 LLM",
+		description: "你還沒有連接任何 LLM 供應商。新增一個即可開始聊天。",
+		goToLlms: "前往 LLM 設定",
 	},
 };

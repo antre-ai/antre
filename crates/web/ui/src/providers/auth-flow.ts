@@ -1,6 +1,7 @@
 // ── Provider auth flows: OAuth, API key form, model selector ──
 
 import { sendRpc } from "../helpers";
+import { t } from "../i18n";
 import { fetchModels } from "../models";
 import { providerApiKeyHelp } from "../provider-key-help";
 import { completeProviderOAuth, startProviderOAuth } from "../provider-oauth";
@@ -51,7 +52,7 @@ export function showApiKeyForm(provider: ProviderInfo): void {
 	// API Key field
 	const keyLabel = document.createElement("label");
 	keyLabel.className = "text-xs text-[var(--muted)]";
-	keyLabel.textContent = "API Key";
+	keyLabel.textContent = t("providers:apiKey");
 	form.appendChild(keyLabel);
 
 	const keyInp = document.createElement("input");
@@ -90,7 +91,7 @@ export function showApiKeyForm(provider: ProviderInfo): void {
 		const endpointLabel = document.createElement("label");
 		endpointLabel.className = "text-xs text-[var(--muted)]";
 		endpointLabel.style.marginTop = "8px";
-		endpointLabel.textContent = "Endpoint (optional)";
+		endpointLabel.textContent = t("providers:endpointOptional");
 		form.appendChild(endpointLabel);
 
 		endpointInp = document.createElement("input");
@@ -102,7 +103,7 @@ export function showApiKeyForm(provider: ProviderInfo): void {
 		const hint = document.createElement("div");
 		hint.className = "text-xs text-[var(--muted)]";
 		hint.style.marginTop = "2px";
-		hint.textContent = "Leave empty to use the default endpoint.";
+		hint.textContent = t("providers:endpointHint");
 		form.appendChild(hint);
 	}
 
@@ -113,7 +114,7 @@ export function showApiKeyForm(provider: ProviderInfo): void {
 		const modelLabel = document.createElement("label");
 		modelLabel.className = "text-xs text-[var(--muted)]";
 		modelLabel.style.marginTop = "8px";
-		modelLabel.textContent = "Model ID";
+		modelLabel.textContent = t("providers:modelId");
 		form.appendChild(modelLabel);
 
 		modelInp = document.createElement("input");
@@ -131,13 +132,13 @@ export function showApiKeyForm(provider: ProviderInfo): void {
 
 	const backBtn = document.createElement("button");
 	backBtn.className = "provider-btn provider-btn-secondary";
-	backBtn.textContent = "Back";
+	backBtn.textContent = t("common:actions.back");
 	backBtn.addEventListener("click", openProviderModal);
 	btns.appendChild(backBtn);
 
 	const saveBtn = document.createElement("button");
 	saveBtn.className = "provider-btn";
-	saveBtn.textContent = "Save";
+	saveBtn.textContent = t("common:actions.save");
 	saveBtn.addEventListener("click", () => {
 		const key = keyInp.value.trim();
 		if (!(key || provider.keyOptional)) {
@@ -152,7 +153,7 @@ export function showApiKeyForm(provider: ProviderInfo): void {
 		}
 
 		saveBtn.disabled = true;
-		saveBtn.textContent = "Saving...";
+		saveBtn.textContent = t("common:actions.saving");
 		setValidationProgress(validationProgress, 10, "Discovering models...");
 		setFormError(errorPanel, null);
 
@@ -162,7 +163,7 @@ export function showApiKeyForm(provider: ProviderInfo): void {
 		const endpointError = providerBaseUrlError(endpointVal);
 		if (endpointError) {
 			saveBtn.disabled = false;
-			saveBtn.textContent = "Save";
+			saveBtn.textContent = t("common:actions.save");
 			resetValidationProgress(validationProgress);
 			setFormError(errorPanel, endpointError);
 			return;
@@ -174,9 +175,9 @@ export function showApiKeyForm(provider: ProviderInfo): void {
 			.then((result) => {
 				if (!result.valid) {
 					saveBtn.disabled = false;
-					saveBtn.textContent = "Save";
+					saveBtn.textContent = t("common:actions.save");
 					resetValidationProgress(validationProgress);
-					setFormError(errorPanel, result.error || "Failed to connect. Please check your credentials.");
+					setFormError(errorPanel, result.error || t("providers:modal.connectFailedCredentials"));
 					return;
 				}
 
@@ -194,9 +195,9 @@ export function showApiKeyForm(provider: ProviderInfo): void {
 			})
 			.catch((err: Error) => {
 				saveBtn.disabled = false;
-				saveBtn.textContent = "Save";
+				saveBtn.textContent = t("common:actions.save");
 				resetValidationProgress(validationProgress);
-				setFormError(errorPanel, err?.message || "Failed to connect.");
+				setFormError(errorPanel, err?.message || t("providers:modal.connectFailed"));
 			})
 			.finally(() => {
 				stopProgressEvents();
@@ -219,7 +220,7 @@ export function showModelSelector(
 	skipSave?: boolean,
 ): void {
 	const m = els();
-	m.title.textContent = `${provider.displayName} \u2014 Select Models`;
+	m.title.textContent = t("providers:modal.selectModelsTitle", { provider: provider.displayName });
 	m.body.textContent = "";
 
 	const selectedIds: Set<string> = new Set();
@@ -229,12 +230,12 @@ export function showModelSelector(
 
 	const label = document.createElement("div");
 	label.className = "text-xs font-medium text-[var(--text-strong)] mb-1 shrink-0";
-	label.textContent = "Select models to add";
+	label.textContent = t("providers:modal.selectModelsToAdd");
 	wrapper.appendChild(label);
 
 	const hint = document.createElement("div");
 	hint.className = "text-xs text-[var(--muted)] mb-2 shrink-0";
-	hint.textContent = "Click models to toggle selection, or use Select All.";
+	hint.textContent = t("providers:modal.selectModelsHint");
 	wrapper.appendChild(hint);
 
 	// Search + Select All row when >5 models
@@ -243,7 +244,7 @@ export function showModelSelector(
 		searchInp = document.createElement("input");
 		searchInp.type = "text";
 		searchInp.className = "provider-key-input w-full text-xs mb-2 shrink-0";
-		searchInp.placeholder = "Search models\u2026";
+		searchInp.placeholder = t("common:labels.searchModels");
 		wrapper.appendChild(searchInp);
 	}
 
@@ -262,7 +263,7 @@ export function showModelSelector(
 	function updateSelectAllLabel(): void {
 		const visible = getVisibleModels();
 		const allVisible = visible.length > 0 && visible.every((mdl: ModelEntry) => selectedIds.has(mdl.id));
-		selectAllBtn.textContent = allVisible ? "Deselect All" : "Select All";
+		selectAllBtn.textContent = allVisible ? t("providers:modal.deselectAll") : t("providers:modal.selectAll");
 	}
 	updateSelectAllLabel();
 
@@ -310,7 +311,7 @@ export function showModelSelector(
 		if (filtered.length === 0) {
 			const empty = document.createElement("div");
 			empty.className = "text-xs text-[var(--muted)] py-4 text-center";
-			empty.textContent = "No models match your search.";
+			empty.textContent = t("providers:selectModel.noMatches");
 			list.appendChild(empty);
 			return;
 		}
@@ -332,7 +333,7 @@ export function showModelSelector(
 			if (mdl.supportsTools) {
 				const toolsBadge = document.createElement("span");
 				toolsBadge.className = "recommended-badge";
-				toolsBadge.textContent = "Tools";
+				toolsBadge.textContent = t("providers:badges.tools");
 				badges.appendChild(toolsBadge);
 			}
 
@@ -376,7 +377,7 @@ export function showModelSelector(
 
 	const backBtn = document.createElement("button");
 	backBtn.className = "provider-btn provider-btn-secondary";
-	backBtn.textContent = "Back";
+	backBtn.textContent = t("common:actions.back");
 	backBtn.addEventListener("click", () => {
 		if (skipSave) {
 			openProviderModal();
@@ -388,16 +389,16 @@ export function showModelSelector(
 
 	const continueBtn = document.createElement("button");
 	continueBtn.className = "provider-btn";
-	continueBtn.textContent = "Continue";
+	continueBtn.textContent = t("common:actions.continue");
 	continueBtn.addEventListener("click", () => {
 		if (selectedIds.size === 0) {
-			errorArea.textContent = "Select at least one model to continue.";
+			errorArea.textContent = t("providers:modal.selectAtLeastOne");
 			errorArea.style.display = "";
 			return;
 		}
 		errorArea.style.display = "none";
 		continueBtn.disabled = true;
-		continueBtn.textContent = "Saving\u2026";
+		continueBtn.textContent = t("common:actions.saving");
 		saveAndFinishProvider(provider, keyVal, endpointVal, modelVal, Array.from(selectedIds), !!skipSave);
 	});
 	btns.appendChild(continueBtn);
@@ -408,7 +409,7 @@ export function showModelSelector(
 	wrapper._errorArea = errorArea;
 	wrapper._resetSelection = () => {
 		continueBtn.disabled = false;
-		continueBtn.textContent = "Continue";
+		continueBtn.textContent = t("common:actions.continue");
 		renderCards(searchInp?.value.trim() || null);
 	};
 
@@ -461,7 +462,7 @@ function saveAndFinishProvider(
 	savePromise
 		.then(async (res: RpcResponse) => {
 			if (!res?.ok) {
-				showError(res?.error?.message || "Failed to save credentials.");
+				showError(res?.error?.message || t("providers:failedToSave"));
 				return;
 			}
 			const savedProviderName = saveAsCustomProvider
@@ -480,7 +481,7 @@ function saveAndFinishProvider(
 				const modelServiceUnavailable = !testResult.ok && isModelServiceNotConfigured(testResult.error || "");
 				modelTimedOut = !testResult.ok && isTimeoutError(testResult.error || "");
 				if (!(testResult.ok || modelServiceUnavailable || modelTimedOut)) {
-					showError(testResult.error || "Model test failed. Try another model.");
+					showError(testResult.error || t("providers:modelTestFailed"));
 					return;
 				}
 				if (modelTimedOut) {
@@ -497,7 +498,7 @@ function saveAndFinishProvider(
 					models: modelsForSave,
 				});
 				if (!saveModelsRes?.ok) {
-					showError(saveModelsRes?.error?.message || "Failed to save models.");
+					showError(saveModelsRes?.error?.message || t("providers:modal.saveModelsFailed"));
 					return;
 				}
 				if (modelServiceUnavailable) {
@@ -510,13 +511,15 @@ function saveAndFinishProvider(
 			m.body.textContent = "";
 			const status = document.createElement("div");
 			status.className = "provider-status";
-			const countMsg = modelIds.length > 1 ? ` with ${modelIds.length} models` : "";
-			status.textContent = `${successDisplayName} configured successfully${countMsg}!`;
+			status.textContent =
+				modelIds.length > 1
+					? t("providers:modal.configuredWithModels", { provider: successDisplayName, count: modelIds.length })
+					: t("providers:modal.configured", { provider: successDisplayName });
 			m.body.appendChild(status);
 			if (modelTimedOut) {
 				const slowHint = document.createElement("div");
 				slowHint.className = "text-xs text-[var(--muted)] mt-1";
-				slowHint.textContent = "Note: model was slow to respond. It may need a moment to finish loading.";
+				slowHint.textContent = t("providers:modal.slowModel");
 				m.body.appendChild(slowHint);
 			}
 			fetchModels();
@@ -524,7 +527,7 @@ function saveAndFinishProvider(
 			setTimeout(closeProviderModal, modelTimedOut ? 3500 : 1500);
 		})
 		.catch((err: Error) => {
-			showError(err?.message || "Failed to save credentials.");
+			showError(err?.message || t("providers:failedToSave"));
 		});
 }
 
@@ -540,7 +543,7 @@ export function showOAuthFlow(provider: ProviderInfo): void {
 
 	const desc = document.createElement("div");
 	desc.className = "text-xs text-[var(--muted)]";
-	desc.textContent = `Click below to authenticate with ${provider.displayName} via OAuth.`;
+	desc.textContent = t("providers:oauthAuthenticateWith", { provider: provider.displayName });
 	wrapper.appendChild(desc);
 
 	const manualWrap = document.createElement("div");
@@ -548,7 +551,7 @@ export function showOAuthFlow(provider: ProviderInfo): void {
 
 	const manualHint = document.createElement("div");
 	manualHint.className = "text-xs text-[var(--muted)]";
-	manualHint.textContent = "If localhost callback fails, paste the redirect URL (or code#state) below.";
+	manualHint.textContent = t("onboarding:provider.oauthCallbackHint");
 	manualWrap.appendChild(manualHint);
 
 	const manualInput = document.createElement("input");
@@ -561,7 +564,7 @@ export function showOAuthFlow(provider: ProviderInfo): void {
 	manualBtns.className = "btn-row";
 	const manualSubmitBtn = document.createElement("button");
 	manualSubmitBtn.className = "provider-btn provider-btn-secondary";
-	manualSubmitBtn.textContent = "Submit Callback";
+	manualSubmitBtn.textContent = t("onboarding:provider.submitCallback");
 	manualBtns.appendChild(manualSubmitBtn);
 	manualWrap.appendChild(manualBtns);
 	wrapper.appendChild(manualWrap);
@@ -571,7 +574,7 @@ export function showOAuthFlow(provider: ProviderInfo): void {
 
 	const backBtn = document.createElement("button");
 	backBtn.className = "provider-btn provider-btn-secondary";
-	backBtn.textContent = "Back";
+	backBtn.textContent = t("common:actions.back");
 	backBtn.addEventListener("click", () => {
 		clearOAuthStatusTimer();
 		openProviderModal();
@@ -580,7 +583,7 @@ export function showOAuthFlow(provider: ProviderInfo): void {
 
 	const connectBtn = document.createElement("button");
 	connectBtn.className = "provider-btn";
-	connectBtn.textContent = "Connect";
+	connectBtn.textContent = t("providers:modal.connect");
 	let oauthCompleted = false;
 
 	function finishOAuthOnce(): void {
@@ -593,32 +596,34 @@ export function showOAuthFlow(provider: ProviderInfo): void {
 	function setManualSubmitting(submitting: boolean): void {
 		manualSubmitBtn.disabled = submitting;
 		manualInput.disabled = submitting;
-		manualSubmitBtn.textContent = submitting ? "Submitting..." : "Submit Callback";
+		manualSubmitBtn.textContent = submitting
+			? t("onboarding:provider.submitting")
+			: t("onboarding:provider.submitCallback");
 	}
 
 	manualSubmitBtn.addEventListener("click", () => {
 		const callback = manualInput.value.trim();
 		if (!callback) {
 			desc.classList.add("text-error");
-			desc.textContent = "Paste the callback URL (or code#state) to continue.";
+			desc.textContent = t("onboarding:provider.pasteCallback");
 			return;
 		}
 		setManualSubmitting(true);
 		completeProviderOAuth(provider.name, callback)
 			.then((res: RpcResponse) => {
 				if (res?.ok) {
-					connectBtn.textContent = "Connected";
+					connectBtn.textContent = t("common:status.connected");
 					desc.classList.remove("text-error");
-					desc.textContent = `${provider.displayName} connected successfully!`;
+					desc.textContent = t("providers:oauthConnectedSuccessfully", { provider: provider.displayName });
 					finishOAuthOnce();
 					return;
 				}
 				desc.classList.add("text-error");
-				desc.textContent = res?.error?.message || "Failed to complete OAuth callback.";
+				desc.textContent = res?.error?.message || t("providers:modal.oauthCallbackFailed");
 			})
 			.catch((error: Error) => {
 				desc.classList.add("text-error");
-				desc.textContent = error?.message || "Failed to complete OAuth callback.";
+				desc.textContent = error?.message || t("providers:modal.oauthCallbackFailed");
 			})
 			.finally(() => {
 				setManualSubmitting(false);
@@ -627,20 +632,20 @@ export function showOAuthFlow(provider: ProviderInfo): void {
 
 	connectBtn.addEventListener("click", () => {
 		connectBtn.disabled = true;
-		connectBtn.textContent = "Starting...";
+		connectBtn.textContent = t("channels:whatsapp.starting");
 		startProviderOAuth(provider.name).then((result) => {
 			if (result.status === "already") {
-				connectBtn.textContent = "Connected";
+				connectBtn.textContent = t("common:status.connected");
 				desc.classList.remove("text-error");
-				desc.textContent = `${provider.displayName} is already connected (imported credentials found).`;
+				desc.textContent = t("providers:oauthAlreadyConnected", { provider: provider.displayName });
 				finishOAuthOnce();
 			} else if (result.status === "browser") {
 				window.open(result.authUrl, "_blank");
-				connectBtn.textContent = "Waiting for auth...";
+				connectBtn.textContent = t("providers:oauthWaitingForAuth");
 				manualWrap.classList.remove("hidden");
 				pollOAuthStatus(provider, finishOAuthOnce);
 			} else if (result.status === "device") {
-				connectBtn.textContent = "Waiting for auth...";
+				connectBtn.textContent = t("providers:oauthWaitingForAuth");
 				desc.classList.remove("text-error");
 				desc.textContent = "";
 				manualWrap.classList.add("hidden");
@@ -659,9 +664,9 @@ export function showOAuthFlow(provider: ProviderInfo): void {
 			} else {
 				clearOAuthStatusTimer();
 				connectBtn.disabled = false;
-				connectBtn.textContent = "Connect";
+				connectBtn.textContent = t("providers:modal.connect");
 				manualWrap.classList.add("hidden");
-				desc.textContent = result.error || "Failed to start OAuth";
+				desc.textContent = result.error || t("providers:failedToStartOAuth");
 				desc.classList.add("text-error");
 			}
 		});
@@ -684,7 +689,7 @@ function pollOAuthStatus(provider: ProviderInfo, onAuthenticated: () => void): v
 				m.body.textContent = "";
 				const timeout = document.createElement("div");
 				timeout.className = "text-xs text-[var(--error)]";
-				timeout.textContent = "OAuth timed out. Please try again.";
+				timeout.textContent = t("providers:oauthTimedOut");
 				m.body.appendChild(timeout);
 				return;
 			}
@@ -725,7 +730,7 @@ function showOAuthModelSelector(provider: ProviderInfo): void {
 			modal.body.textContent = "";
 			const status = document.createElement("div");
 			status.className = "provider-status";
-			status.textContent = `${provider.displayName} connected successfully!`;
+			status.textContent = t("providers:oauthConnectedSuccessfully", { provider: provider.displayName });
 			modal.body.appendChild(status);
 			setTimeout(closeProviderModal, 1500);
 		}

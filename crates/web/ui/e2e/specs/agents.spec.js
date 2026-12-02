@@ -29,7 +29,7 @@ async function waitForWelcomeOrNoProvidersCard(page) {
 
 	const noProvidersCard = page.locator("#noProvidersCard");
 	await expect(noProvidersCard).toBeVisible();
-	await expect(noProvidersCard.getByRole("heading", { name: "No LLMs Connected", exact: true })).toBeVisible();
+	await expect(noProvidersCard.getByRole("heading", { name: "No LLMs connected", exact: true })).toBeVisible();
 	await expect(noProvidersCard.getByRole("link", { name: "Go to LLMs", exact: true })).toBeVisible();
 	return null;
 }

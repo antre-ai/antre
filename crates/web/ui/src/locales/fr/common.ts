@@ -75,6 +75,10 @@ export default {
 		updateAvailable: "Une mise à jour est disponible",
 		viewRelease: "Voir la version",
 		dismiss: "Ignorer",
+		updateNow: "Mettre à jour",
+		vaultLocked:
+			"Votre coffre chiffré est verrouillé — les clés API sont indisponibles tant qu’il n’est pas déverrouillé.",
+		unlockVault: "Déverrouiller le coffre",
 	},
 	sessions: {
 		allSessions: "Toutes les sessions",
@@ -126,6 +130,9 @@ export default {
 		contextUnknown: "taille de contexte inconnue",
 		contextSize: "contexte {{size}}",
 		retiresOn: "retiré le {{date}}",
+		memoryInfo: "Mémoire du processus · mémoire libre du système",
+		menu: "Menu",
+		openSidebar: "Ouvrir la barre latérale",
 	},
 	modals: {
 		addProvider: "Ajouter un fournisseur",

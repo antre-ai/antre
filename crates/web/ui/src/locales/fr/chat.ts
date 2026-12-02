@@ -19,6 +19,7 @@ export default {
 			sandbox: "Exécutez des commandes dans un environnement isolé",
 			web: "Naviguez sur le web et récupérez du contenu",
 			memory: "Gardez le contexte d’une session à l’autre grâce à la mémoire à long terme",
+			extend: "Ajoutez des outils MCP, des compétences et des plugins",
 		},
 	},
 	voiceInput: "Dictée",
@@ -681,5 +682,16 @@ export default {
 		unread: "Terminée, non lue",
 		idle: "Au repos",
 		failed: "Impossible de démarrer la session",
+	},
+	modelNotice: {
+		title: "Mode discussion seule",
+		llm: "LLM",
+		toolsDisabled:
+			"Outils désactivés — opérations sur les fichiers, commandes shell et recherche en mémoire indisponibles.",
+	},
+	noProviders: {
+		title: "Aucun LLM connecté",
+		description: "Vous n’avez encore connecté aucun fournisseur de LLM. Ajoutez-en un pour commencer à discuter.",
+		goToLlms: "Aller aux LLM",
 	},
 };

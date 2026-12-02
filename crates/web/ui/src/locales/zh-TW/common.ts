@@ -71,6 +71,9 @@ export default {
 		updateAvailable: "有新版本",
 		viewRelease: "檢視版本",
 		dismiss: "關閉",
+		updateNow: "立即更新",
+		vaultLocked: "你的加密保險庫已鎖定——解鎖前 API 金鑰無法使用。",
+		unlockVault: "解鎖保險庫",
 	},
 	sessions: {
 		allSessions: "所有工作階段",
@@ -122,6 +125,9 @@ export default {
 		contextUnknown: "上下文視窗未知",
 		contextSize: "{{size}} 上下文",
 		retiresOn: "{{date}} 下線",
+		memoryInfo: "程序記憶體 · 系統可用記憶體",
+		menu: "選單",
+		openSidebar: "開啟側邊欄",
 	},
 	modals: {
 		addProvider: "新增供應商",

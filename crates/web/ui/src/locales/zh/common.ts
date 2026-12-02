@@ -71,6 +71,9 @@ export default {
 		updateAvailable: "有可用更新",
 		viewRelease: "查看版本",
 		dismiss: "忽略",
+		updateNow: "立即更新",
+		vaultLocked: "你的加密保险库已锁定——解锁前 API 密钥不可用。",
+		unlockVault: "解锁保险库",
 	},
 	sessions: {
 		allSessions: "所有会话",
@@ -122,6 +125,9 @@ export default {
 		contextUnknown: "上下文窗口未知",
 		contextSize: "{{size}} 上下文",
 		retiresOn: "{{date}} 下线",
+		memoryInfo: "进程内存 · 系统可用内存",
+		menu: "菜单",
+		openSidebar: "打开侧边栏",
 	},
 	modals: {
 		addProvider: "添加供应商",

@@ -74,6 +74,9 @@ export default {
 		updateAvailable: "An update is available",
 		viewRelease: "View release",
 		dismiss: "Dismiss",
+		updateNow: "Update now",
+		vaultLocked: "Your encryption vault is locked — API keys are unavailable until unlocked.",
+		unlockVault: "Unlock vault",
 	},
 	sessions: {
 		allSessions: "All sessions",
@@ -125,6 +128,9 @@ export default {
 		contextUnknown: "context window unknown",
 		contextSize: "{{size}} context",
 		retiresOn: "retires {{date}}",
+		memoryInfo: "Process memory · System free memory",
+		menu: "Menu",
+		openSidebar: "Open sidebar",
 	},
 	modals: {
 		addProvider: "Add Provider",

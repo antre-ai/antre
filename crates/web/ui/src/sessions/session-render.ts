@@ -490,6 +490,7 @@ function showWelcomeCard(): void {
 		const noProvTpl = S.$<HTMLTemplateElement>("tpl-no-providers-card");
 		if (!noProvTpl) return;
 		const noProvCard = (noProvTpl.content.cloneNode(true) as DocumentFragment).firstElementChild as HTMLElement;
+		translateStaticElements(noProvCard);
 		appendNode(noProvCard);
 		S.chatMsgBox.classList.add("chat-messages-empty");
 		return;

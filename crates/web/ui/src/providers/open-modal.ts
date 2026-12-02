@@ -5,6 +5,7 @@
 // and this module imports from the sub-modules that depend on shared.ts.
 
 import { sendRpc } from "../helpers";
+import { t } from "../i18n";
 import type { RpcResponse } from "../types";
 import { showApiKeyForm, showOAuthFlow } from "./auth-flow";
 import { showCustomProviderForm } from "./custom-provider";
@@ -27,11 +28,11 @@ export function openProviderSetupImpl(provider: ProviderInfo): void {
 export function openProviderModalImpl(): void {
 	const m = els();
 	m.modal.classList.remove("hidden");
-	m.title.textContent = "Add LLM";
-	m.body.textContent = "Loading...";
+	m.title.textContent = t("providers:addLlm");
+	m.body.textContent = t("common:status.loading");
 	sendRpc<ProviderInfo[]>("providers.available", {}).then((res: RpcResponse<ProviderInfo[]>) => {
 		if (!res?.ok) {
-			m.body.textContent = "Failed to load LLM providers.";
+			m.body.textContent = t("providers:failedToLoadProviders");
 			return;
 		}
 		const providers: ProviderInfo[] = (res.payload as ProviderInfo[]) || [];
@@ -66,17 +67,17 @@ export function openProviderModalImpl(): void {
 			if (p.isCustom) {
 				const customBadge = document.createElement("span");
 				customBadge.className = "provider-item-badge api-key";
-				customBadge.textContent = "Custom";
+				customBadge.textContent = t("providers:modal.custom");
 				badges.appendChild(customBadge);
 			} else {
 				const badge = document.createElement("span");
 				badge.className = `provider-item-badge ${p.authType}`;
 				if (p.authType === "oauth") {
-					badge.textContent = "OAuth";
+					badge.textContent = t("providers:badges.oauth");
 				} else if (p.authType === "local") {
-					badge.textContent = "Local";
+					badge.textContent = t("providers:badges.local");
 				} else {
-					badge.textContent = "API Key";
+					badge.textContent = t("providers:badges.apiKey");
 				}
 				badges.appendChild(badge);
 			}
@@ -86,7 +87,7 @@ export function openProviderModalImpl(): void {
 			m.body.appendChild(item);
 		});
 
-		// Separator + "OpenAI Compatible" entry
+		// Separator + t("providers:modal.openaiCompatible") entry
 		const separator = document.createElement("div");
 		separator.className = "border-t border-[var(--border)] my-2";
 		m.body.appendChild(separator);
@@ -96,14 +97,14 @@ export function openProviderModalImpl(): void {
 
 		const customName = document.createElement("span");
 		customName.className = "provider-item-name";
-		customName.textContent = "OpenAI Compatible";
+		customName.textContent = t("providers:modal.openaiCompatible");
 		customItem.appendChild(customName);
 
 		const customBadges = document.createElement("div");
 		customBadges.className = "badge-row";
 		const anyBadge = document.createElement("span");
 		anyBadge.className = "provider-item-badge api-key";
-		anyBadge.textContent = "Any Endpoint";
+		anyBadge.textContent = t("providers:modal.anyEndpoint");
 		customBadges.appendChild(anyBadge);
 		customItem.appendChild(customBadges);
 

@@ -1,6 +1,7 @@
 // ── Custom OpenAI-compatible provider form ───────────────────
 
 import { sendRpc } from "../helpers";
+import { t } from "../i18n";
 import { fetchModels } from "../models";
 import { providerBaseUrlError, validateProviderKey } from "../provider-validation";
 import * as S from "../state";
@@ -22,7 +23,7 @@ import type { AddCustomPayload, ModelEntry, ProviderInfo } from "./types";
 
 export function showCustomProviderForm(): void {
 	const m = els();
-	m.title.textContent = "OpenAI Compatible";
+	m.title.textContent = t("providers:modal.openaiCompatible");
 	m.body.textContent = "";
 
 	const form = document.createElement("div");
@@ -31,7 +32,7 @@ export function showCustomProviderForm(): void {
 	// Endpoint URL
 	const urlLabel = document.createElement("label");
 	urlLabel.className = "text-xs text-[var(--muted)]";
-	urlLabel.textContent = "Endpoint URL";
+	urlLabel.textContent = t("providers:custom.endpointUrl");
 	form.appendChild(urlLabel);
 
 	const urlInp = document.createElement("input");
@@ -43,7 +44,7 @@ export function showCustomProviderForm(): void {
 	// API Key
 	const keyLabel = document.createElement("label");
 	keyLabel.className = "text-xs text-[var(--muted)] mt-2";
-	keyLabel.textContent = "API Key";
+	keyLabel.textContent = t("providers:apiKey");
 	form.appendChild(keyLabel);
 
 	const keyInp = document.createElement("input");
@@ -55,13 +56,13 @@ export function showCustomProviderForm(): void {
 	// Model ID (optional)
 	const modelLabel = document.createElement("label");
 	modelLabel.className = "text-xs text-[var(--muted)] mt-2";
-	modelLabel.textContent = "Model ID (optional)";
+	modelLabel.textContent = t("providers:custom.modelIdOptional");
 	form.appendChild(modelLabel);
 
 	const modelInp = document.createElement("input");
 	modelInp.className = "provider-key-input";
 	modelInp.type = "text";
-	modelInp.placeholder = "Leave blank for auto-discovery";
+	modelInp.placeholder = t("providers:custom.autoDiscovery");
 	form.appendChild(modelInp);
 
 	const errorPanel = document.createElement("div");
@@ -77,13 +78,13 @@ export function showCustomProviderForm(): void {
 
 	const backBtn = document.createElement("button");
 	backBtn.className = "provider-btn provider-btn-secondary";
-	backBtn.textContent = "Back";
+	backBtn.textContent = t("common:actions.back");
 	backBtn.addEventListener("click", openProviderModal);
 	btns.appendChild(backBtn);
 
 	const saveBtn = document.createElement("button");
 	saveBtn.className = "provider-btn";
-	saveBtn.textContent = "Add Provider";
+	saveBtn.textContent = t("providers:custom.addProvider");
 	saveBtn.addEventListener("click", () => {
 		const url = urlInp.value.trim();
 		const key = keyInp.value.trim();
@@ -104,7 +105,7 @@ export function showCustomProviderForm(): void {
 		}
 
 		saveBtn.disabled = true;
-		saveBtn.textContent = "Adding...";
+		saveBtn.textContent = t("providers:custom.adding");
 		setValidationProgress(validationProgress, 8, "Saving provider settings...");
 		setFormError(errorPanel, null);
 
@@ -112,9 +113,9 @@ export function showCustomProviderForm(): void {
 			.then((res: RpcResponse<AddCustomPayload>) => {
 				if (!res?.ok) {
 					saveBtn.disabled = false;
-					saveBtn.textContent = "Add Provider";
+					saveBtn.textContent = t("providers:custom.addProvider");
 					resetValidationProgress(validationProgress);
-					setFormError(errorPanel, res?.error?.message || "Failed to add provider.");
+					setFormError(errorPanel, res?.error?.message || t("providers:custom.addFailed"));
 					return;
 				}
 				const result = res.payload as AddCustomPayload;
@@ -129,9 +130,9 @@ export function showCustomProviderForm(): void {
 					.then((valResult) => {
 						if (!(valResult.valid || model)) {
 							saveBtn.disabled = false;
-							saveBtn.textContent = "Add Provider";
+							saveBtn.textContent = t("providers:custom.addProvider");
 							resetValidationProgress(validationProgress);
-							setFormError(errorPanel, valResult.error || "No models discovered. Please specify a model ID.");
+							setFormError(errorPanel, valResult.error || t("providers:custom.noModelsDiscovered"));
 							return;
 						}
 
@@ -155,22 +156,22 @@ export function showCustomProviderForm(): void {
 								m.body.textContent = "";
 								const status = document.createElement("div");
 								status.className = "provider-status";
-								status.textContent = `${displayName} configured successfully!`;
+								status.textContent = t("providers:modal.configured", { provider: displayName });
 								m.body.appendChild(status);
 								setTimeout(closeProviderModal, 1500);
 							});
 						} else {
 							saveBtn.disabled = false;
-							saveBtn.textContent = "Add Provider";
+							saveBtn.textContent = t("providers:custom.addProvider");
 							resetValidationProgress(validationProgress);
-							setFormError(errorPanel, "No models discovered. Please specify a model ID.");
+							setFormError(errorPanel, t("providers:custom.noModelsDiscovered"));
 						}
 					})
 					.catch((err: Error) => {
 						saveBtn.disabled = false;
-						saveBtn.textContent = "Add Provider";
+						saveBtn.textContent = t("providers:custom.addProvider");
 						resetValidationProgress(validationProgress);
-						setFormError(errorPanel, err?.message || "Validation failed.");
+						setFormError(errorPanel, err?.message || t("providers:validationError"));
 					})
 					.finally(() => {
 						stopProgressEvents();
@@ -178,9 +179,9 @@ export function showCustomProviderForm(): void {
 			})
 			.catch((err: Error) => {
 				saveBtn.disabled = false;
-				saveBtn.textContent = "Add Provider";
+				saveBtn.textContent = t("providers:custom.addProvider");
 				resetValidationProgress(validationProgress);
-				setFormError(errorPanel, err?.message || "Failed to add provider.");
+				setFormError(errorPanel, err?.message || t("providers:custom.addFailed"));
 			});
 	});
 	btns.appendChild(saveBtn);

@@ -1,3 +1,5 @@
+import { t } from "./i18n";
+
 // ── API key help text for providers ───────────────────────
 
 interface KeySource {
@@ -82,14 +84,14 @@ export function providerApiKeyHelp(provider: ProviderInfo | null): ApiKeyHelp | 
 
 	if (provider.keyOptional) {
 		return {
-			text: `API key is optional for ${provider.displayName}. Leave blank unless your gateway requires one.`,
+			text: t("providers:keyHelp.optional", { provider: provider.displayName }),
 		};
 	}
 
 	const source = KEY_SOURCE_BY_PROVIDER[provider.name];
 	if (source) {
 		return {
-			text: "Get your key at",
+			text: t("providers:keyHelp.getKeyAt"),
 			url: source.url,
 			label: source.label,
 		};

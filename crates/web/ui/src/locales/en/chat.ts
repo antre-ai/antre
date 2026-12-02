@@ -19,6 +19,7 @@ export default {
 			sandbox: "Run commands in a sandboxed environment",
 			web: "Browse the web and fetch content",
 			memory: "Remember context across sessions with long-term memory",
+			extend: "Extend with MCP tools, skills, and plugins",
 		},
 	},
 	voiceInput: "Voice input",
@@ -679,5 +680,15 @@ export default {
 		unread: "Finished, unread",
 		idle: "Idle",
 		failed: "Could not start the session",
+	},
+	modelNotice: {
+		title: "Chat-only mode",
+		llm: "LLM",
+		toolsDisabled: "Tools disabled — file operations, shell commands, and memory search are not available.",
+	},
+	noProviders: {
+		title: "No LLMs connected",
+		description: "You have not connected any LLM providers yet. Add one to start chatting.",
+		goToLlms: "Go to LLMs",
 	},
 };

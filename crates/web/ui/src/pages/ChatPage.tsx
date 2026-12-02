@@ -615,6 +615,7 @@ export function showModelNotice(model: ModelNotice): void {
 	const tpl = document.getElementById("tpl-model-notice") as HTMLTemplateElement | null;
 	if (!tpl) return;
 	const card = (tpl.content.cloneNode(true) as DocumentFragment).firstElementChild as HTMLElement;
+	translateStaticElements(card);
 	const nameEl = card.querySelector("[data-model-name]");
 	if (nameEl) nameEl.textContent = model.displayName || model.id;
 	const providerEl = card.querySelector("[data-provider]");
