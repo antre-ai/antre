@@ -5141,7 +5141,9 @@ body.sidebar-collapsed .app-sidebar-handle {
 .git-check--neutral {
   color: var(--ink-muted);
 }
-.git-chip {
+/* Session header chips (branch, sandbox, image) share one look. */
+.git-chip,
+.header-chip {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -5155,8 +5157,25 @@ body.sidebar-collapsed .app-sidebar-handle {
   border-radius: 6px;
   cursor: pointer;
 }
-.git-chip:hover {
+.git-chip:hover,
+.header-chip:hover:not(:disabled) {
   background: var(--raised);
+}
+.header-chip {
+  color: var(--ink-muted);
+  font-family: var(--font-body);
+  white-space: nowrap;
+}
+.header-chip.is-active {
+  color: var(--lake);
+  border-color: var(--lake);
+}
+.header-chip:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.header-chip__label {
+  max-width: 140px;
 }
 .git-chip__branch {
   font-family: var(--font-code);

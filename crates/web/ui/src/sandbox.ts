@@ -103,8 +103,6 @@ function applyButtonAvailability(
 	disabledTitle: string,
 ): void {
 	btn.disabled = !available;
-	btn.style.opacity = available ? "" : "0.55";
-	btn.style.cursor = available ? "pointer" : "not-allowed";
 	btn.title = available ? enabledTitle : disabledTitle;
 }
 
@@ -144,19 +142,11 @@ export function updateSandboxUI(enabled: boolean): void {
 	if (!(label && toggleBtn)) return;
 	if (!applySandboxControlAvailability()) {
 		label.textContent = t("chat:sandboxDirect");
-		toggleBtn.style.borderColor = "";
-		toggleBtn.style.color = "var(--muted)";
+		toggleBtn.classList.remove("is-active");
 		return;
 	}
-	if (S.sessionSandboxEnabled) {
-		label.textContent = t("chat:sandboxed");
-		toggleBtn.style.borderColor = "var(--accent)";
-		toggleBtn.style.color = "var(--accent)";
-	} else {
-		label.textContent = t("chat:sandboxDirect");
-		toggleBtn.style.borderColor = "";
-		toggleBtn.style.color = "var(--muted)";
-	}
+	label.textContent = S.sessionSandboxEnabled ? t("chat:sandboxed") : t("chat:sandboxDirect");
+	toggleBtn.classList.toggle("is-active", S.sessionSandboxEnabled);
 }
 
 export function bindSandboxToggleEvents(): void {

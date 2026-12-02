@@ -19,7 +19,7 @@ thème seulement dans Paramètres › Apparence ; sidebar redimensionnable ;
 session et `/btw` à côté de la discussion ; liens moltis.org remplacés ;
 réponse de l'agent sans carte, colonne de 760 px ; titre de session en bouton
 et « Nouvelle session » ; une seule barre sur téléphone ; recherche dans
-Paramètres ; puces sandbox dans le composer ; doublons retirés (voir le
+Paramètres ; puces sandbox dans l'en-tête (décision utilisateur) ; doublons retirés (voir le
 tableau).
 
 **Fait sur `claude/design-gaps-2`** (un commit par point, specs Playwright) :
@@ -153,6 +153,7 @@ les commandes de la palette restent comme alternatives.
 3. **Puces sandbox et image dans l'en-tête** : la maquette les met dans la
    barre du composer, à côté du mode et de l'effort.
    **Corrigé** (« move the sandbox chips from the session header to the composer »).
+   **Décision utilisateur, contre la maquette** : les puces « sandboxed » et image reviennent dans l'en-tête de session, à côté de la puce de branche, avec le même style (`header-chip`, état actif en `--lake`). Fait sur `claude/design-feedback` (« move the sandbox chips back to the session header »).
 4. **Titre de session** : texte simple suivi de « ⋮ » ; maquette : bouton titre
    avec chevron qui ouvre le menu. Les sessions sans titre affichent leur clé
    brute (`session:a0ff615d-…`) au lieu d'un libellé lisible.

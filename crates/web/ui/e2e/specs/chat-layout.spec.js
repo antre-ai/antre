@@ -150,14 +150,23 @@ test.describe("Chat layout — no horizontal overflow (#945)", () => {
 		await waitForSessionReady(page);
 	});
 
-	test("sandbox controls sit in the composer bar, not the session header", async ({ page }) => {
+	test("sandbox controls sit in the session header next to the branch chip", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await navigateAndWait(page, "/chats/main");
 		await waitForWsConnected(page);
-		await expect(page.locator("#chatComposer .chat-composer-tools #sandboxToggle")).toBeVisible();
-		await expect(page.locator("#chatComposer #sandboxImageBtn")).toBeAttached();
-		await expect(page.locator(".chat-toolbar #sandboxToggle")).toHaveCount(0);
-		await expect(page.locator(".chat-toolbar #sandboxImageBtn")).toHaveCount(0);
+		const toggle = page.locator(".chat-toolbar #sandboxToggle");
+		await expect(toggle).toBeVisible();
+		await expect(toggle).toHaveClass(/header-chip/);
+		await expect(page.locator(".chat-toolbar #sandboxImageBtn")).toBeAttached();
+		await expect(page.locator(".chat-toolbar #sandboxImageBtn")).toHaveClass(/header-chip/);
+		await expect(page.locator("#chatComposer #sandboxToggle")).toHaveCount(0);
+		await expect(page.locator("#chatComposer #sandboxImageBtn")).toHaveCount(0);
+		// The chips follow the branch chip mount, not the composer tools.
+		const order = await page.evaluate(() => {
+			const ids = [...document.querySelectorAll(".chat-toolbar [id]")].map((el) => el.id);
+			return { git: ids.indexOf("gitStatusMount"), sandbox: ids.indexOf("sandboxToggle") };
+		});
+		expect(order.sandbox).toBeGreaterThan(order.git);
 		expect(pageErrors).toEqual([]);
 	});
 

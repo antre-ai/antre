@@ -437,7 +437,8 @@ function handleChatAutoCompact(p: ChatPayload, isActive: boolean, isChatPage: bo
 		resetTokensAfterCompaction();
 	} else if (p.phase === "error") {
 		removeCompactingStatus(p as CompactPayload);
-		const error = typeof p.error === "string" ? p.error : p.error?.message || p.error?.detail || t("common:errors.unknown");
+		const error =
+			typeof p.error === "string" ? p.error : p.error?.message || p.error?.detail || t("common:errors.unknown");
 		chatAddMsg("error", t("chat:context.compactFailed", { error }));
 	}
 }
