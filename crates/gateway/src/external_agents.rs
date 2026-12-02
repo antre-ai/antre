@@ -447,6 +447,14 @@ impl SessionService for ExternalAgentSessionService {
         self.inner.switch_version(params).await
     }
 
+    async fn proposals(&self, params: Value) -> ServiceResult {
+        self.inner.proposals(params).await
+    }
+
+    async fn start_proposal(&self, params: Value) -> ServiceResult {
+        self.inner.start_proposal(params).await
+    }
+
     async fn branches(&self, params: Value) -> ServiceResult {
         self.inner.branches(params).await
     }

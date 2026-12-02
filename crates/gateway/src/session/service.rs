@@ -345,6 +345,14 @@ impl SessionService for LiveSessionService {
         self.switch_version_impl(params).await
     }
 
+    async fn proposals(&self, params: Value) -> ServiceResult {
+        self.proposals_impl(params).await
+    }
+
+    async fn start_proposal(&self, params: Value) -> ServiceResult {
+        self.start_proposal_impl(params).await
+    }
+
     async fn branches(&self, params: Value) -> ServiceResult {
         self.branches_impl(params).await
     }

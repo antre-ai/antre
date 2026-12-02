@@ -61,6 +61,14 @@ pub trait SessionService: Send + Sync {
     async fn switch_version(&self, _params: Value) -> ServiceResult {
         Err("message versions not available".into())
     }
+    /// The sessions already started from the agent's `propose_session` cards.
+    async fn proposals(&self, _params: Value) -> ServiceResult {
+        Err("session proposals not available".into())
+    }
+    /// Start a session from one of those cards, linked to the proposing one.
+    async fn start_proposal(&self, _params: Value) -> ServiceResult {
+        Err("session proposals not available".into())
+    }
     async fn branches(&self, params: Value) -> ServiceResult;
     async fn run_detail(&self, params: Value) -> ServiceResult;
     async fn clear_all(&self) -> ServiceResult;

@@ -1074,6 +1074,9 @@ pub(super) async fn complete_startup(
         tool_registry.register(Box::new(antre_tools::task_list::TaskListTool::new(
             &data_dir,
         )));
+        tool_registry.register(Box::new(antre_tools::session_flow::MarkChapterTool));
+        tool_registry.register(Box::new(antre_tools::session_flow::WrapUpTool));
+        tool_registry.register(Box::new(antre_tools::session_flow::ProposeSessionTool));
         #[cfg(feature = "voice")]
         {
             let mut speak_tool =

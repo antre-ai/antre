@@ -866,6 +866,7 @@ async fn to_shared_message(
 
 mod code_states;
 mod maintenance;
+pub(crate) mod proposals;
 mod service;
 mod share;
 pub(crate) mod summary;

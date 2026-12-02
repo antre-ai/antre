@@ -1436,6 +1436,9 @@ mod tests {
     #[path = "fork_media_tests.rs"]
     mod fork_media_tests;
 
+    #[path = "proposal_tests.rs"]
+    mod proposal_tests;
+
     #[cfg(feature = "fs-tools")]
     #[tokio::test]
     async fn delete_clears_fs_state_for_session() {
