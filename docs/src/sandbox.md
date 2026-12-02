@@ -526,7 +526,7 @@ When the restricted-host sandbox runs a command, it:
 2. **Sets a restricted PATH** — only `/usr/local/bin:/usr/bin:/bin`
 3. **Sets HOME to `/tmp`** — prevents access to the user's home directory
 4. **Applies resource limits** via shell `ulimit`:
-   - `ulimit -u` (max processes) only when `pids_max` is set: the limit counts
+   - `ulimit -u` (`ulimit -p` in dash) (max processes) only when `pids_max` is set: the limit counts
      every process of your user, not just the sandbox, so a default cap broke
      commands on busy desktops
    - `ulimit -n 1024` (max open files)
@@ -729,7 +729,7 @@ How resource limits are applied depends on the backend:
 |-------|--------|-----------------|------|------------|-----------------|----------------|
 | `memory_limit` | `--memory` | `--memory` | Wasmtime reservation | `ulimit -v` | `ulimit -v` | `MemoryMax=` |
 | `cpu_quota` | `--cpus` | `--cpus` | epoch timeout | `ulimit -t` (seconds) | `ulimit -t` (seconds) | `CPUQuota=` |
-| `pids_max` | `--pids-limit` | `--ulimit nproc=` | n/a | `ulimit -u` (only when set) | `ulimit -u` | `TasksMax=` |
+| `pids_max` | `--pids-limit` | `--ulimit nproc=` | n/a | `ulimit -u` / `-p` (only when set) | `ulimit -u` / `-p` | `TasksMax=` |
 
 Apple Container requires version 0.9 or newer to apply `pids_max`.
 Its `--cpus` option only accepts positive whole CPU counts, so fractional

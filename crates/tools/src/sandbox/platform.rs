@@ -202,9 +202,13 @@ impl RestrictedHostSandbox {
 pub(crate) fn ulimit_wrapped_command(limits: &ResourceLimits, command: &str) -> String {
     let mut preamble = Vec::new();
 
-    // Max user processes.
+    // Max user processes: `-u` in bash, ksh and busybox; dash (`sh` on
+    // Debian and Ubuntu) has no `-u` and calls it `-p`, which bash uses for
+    // the read-only pipe size.
     if let Some(nproc) = limits.pids_max {
-        preamble.push(format!("ulimit -u {nproc} 2>/dev/null"));
+        preamble.push(format!(
+            "{{ ulimit -u {nproc} || ulimit -p {nproc}; }} 2>/dev/null"
+        ));
     }
 
     // Max open file descriptors.

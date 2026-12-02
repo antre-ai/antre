@@ -44,13 +44,16 @@ async fn test_restricted_host_sandbox_exec_simple_echo() {
 #[cfg(unix)]
 #[tokio::test]
 async fn restricted_host_caps_processes_only_when_pids_max_is_set() {
+    // dash, Debian's and Ubuntu's `sh`, names the process limit `-p`.
+    const READ_PROCESS_LIMIT: &str = "ulimit -u 2>/dev/null || ulimit -p";
+
     let id = SandboxId {
         scope: SandboxScope::Session,
         key: "test-rh-nproc".into(),
     };
     let unset = RestrictedHostSandbox::new(SandboxConfig::default());
     let before = unset
-        .exec(&id, "ulimit -u", &ExecOpts::default())
+        .exec(&id, READ_PROCESS_LIMIT, &ExecOpts::default())
         .await
         .unwrap();
     assert_ne!(before.stdout.trim(), "256");
@@ -63,7 +66,7 @@ async fn restricted_host_caps_processes_only_when_pids_max_is_set() {
         ..SandboxConfig::default()
     });
     let result = capped
-        .exec(&id, "ulimit -u", &ExecOpts::default())
+        .exec(&id, READ_PROCESS_LIMIT, &ExecOpts::default())
         .await
         .unwrap();
     assert_eq!(result.stdout.trim(), "1000");

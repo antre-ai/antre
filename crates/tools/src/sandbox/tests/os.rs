@@ -81,5 +81,7 @@ fn ulimit_nproc_only_when_requested() {
         pids_max: Some(64),
         ..ResourceLimits::default()
     };
-    assert!(ulimit_wrapped_command(&explicit, "true").contains("ulimit -u 64"));
+    let wrapped = ulimit_wrapped_command(&explicit, "true");
+    assert!(wrapped.contains("ulimit -u 64"));
+    assert!(wrapped.contains("ulimit -p 64"), "dash fallback: {wrapped}");
 }
