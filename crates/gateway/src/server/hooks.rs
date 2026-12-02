@@ -316,7 +316,7 @@ pub(crate) async fn discover_and_build_hooks_with(
     use antre_plugins::{
         bundled::{command_logger::CommandLoggerHook, session_memory::SessionMemoryHook},
         hook_discovery::{FsHookDiscoverer, HookDiscoverer, HookSource},
-        hook_eligibility::check_hook_eligibility,
+        hook_eligibility::{check_hook_eligibility, missing_command_file},
         shell_hook::ShellHookHandler,
     };
 
@@ -332,10 +332,25 @@ pub(crate) async fn discover_and_build_hooks_with(
     for (parsed, source) in &discovered {
         let meta = &parsed.metadata;
         let elig = check_hook_eligibility(meta);
+        let missing_files: Vec<String> = meta
+            .command
+            .as_deref()
+            .and_then(|command| missing_command_file(command, Some(&parsed.source_path), &meta.env))
+            .into_iter()
+            .collect();
+        let eligible = elig.eligible && missing_files.is_empty();
         let is_disabled = disabled.contains(&meta.name);
         let needs_approval = approvals.get(&meta.name).cloned();
-        let is_enabled = elig.eligible && !is_disabled && needs_approval.is_none();
+        let is_enabled = eligible && !is_disabled && needs_approval.is_none();
 
+        if !missing_files.is_empty() {
+            warn!(
+                hook = %meta.name,
+                source = ?source,
+                missing = ?missing_files,
+                "hook command runs a script that does not exist; not loading it"
+            );
+        }
         if !elig.eligible {
             info!(
                 hook = %meta.name,
@@ -366,10 +381,12 @@ pub(crate) async fn discover_and_build_hooks_with(
             priority: meta.priority,
             source: source_str.to_string(),
             source_path: parsed.source_path.display().to_string(),
-            eligible: elig.eligible,
+            eligible,
             missing_os: elig.missing_os,
             missing_bins: elig.missing_bins.clone(),
             missing_env: elig.missing_env.clone(),
+            missing_files,
+            broken: None,
             enabled: is_enabled,
             body: raw_content,
             body_html: crate::services::markdown_to_html(&parsed.body),
@@ -432,7 +449,18 @@ pub(crate) async fn discover_and_build_hooks_with(
                 })
                 .collect::<Vec<_>>();
             let event_names = events.iter().map(|event| event.to_string()).collect();
-            let is_enabled = !disabled.contains(&hook.name) && !events.is_empty();
+            let missing_files: Vec<String> = missing_command_file(&hook.command, None, &hook.env)
+                .into_iter()
+                .collect();
+            if !missing_files.is_empty() {
+                warn!(
+                    hook = %hook.name,
+                    missing = ?missing_files,
+                    "config hook command runs a script that does not exist; not loading it"
+                );
+            }
+            let eligible = !events.is_empty() && missing_files.is_empty();
+            let is_enabled = !disabled.contains(&hook.name) && eligible;
             config_hook_count += 1;
 
             info_list.push(crate::state::DiscoveredHookInfo {
@@ -445,10 +473,12 @@ pub(crate) async fn discover_and_build_hooks_with(
                 priority: 0,
                 source: "config".to_string(),
                 source_path: config_path.clone(),
-                eligible: !events.is_empty(),
+                eligible,
                 missing_os: false,
                 missing_bins: vec![],
                 missing_env: vec![],
+                missing_files,
+                broken: None,
                 enabled: is_enabled,
                 body: String::new(),
                 body_html: "<p><em>Shell hook declared in antre.toml.</em></p>".to_string(),
@@ -530,6 +560,8 @@ pub(crate) async fn discover_and_build_hooks_with(
             missing_os: false,
             missing_bins: vec![],
             missing_env: vec![],
+            missing_files: vec![],
+            broken: None,
             enabled,
             body: String::new(),
             body_html: format!(
@@ -636,6 +668,8 @@ fn mod_hook_infos(
             missing_os: false,
             missing_bins: vec![],
             missing_env: vec![],
+            missing_files: vec![],
+            broken: None,
             enabled: !disabled.contains(handler.name()),
             body: String::new(),
             body_html: "<p><em>Hook provided by an installed mod.</em></p>".to_string(),

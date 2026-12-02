@@ -378,6 +378,13 @@ pub trait HookHandler: Send + Sync {
     /// Handle the event, returning an action that may modify or block the flow.
     async fn handle(&self, event: HookEvent, payload: &HookPayload) -> Result<HookAction>;
 
+    /// Why this handler can no longer run, such as a missing script. The
+    /// registry stops calling a broken handler instead of retrying it after
+    /// the circuit-breaker cooldown.
+    fn broken_reason(&self) -> Option<String> {
+        None
+    }
+
     /// Synchronous handle for hot-path use (e.g. `ToolResultPersist`).
     /// Default implementation blocks on the async `handle`.
     fn handle_sync(&self, event: HookEvent, payload: &HookPayload) -> Result<HookAction> {
@@ -528,6 +535,16 @@ impl HookRegistry {
         None
     }
 
+    /// Why the named handler cannot run, when it reported that it is broken.
+    #[must_use]
+    pub fn broken_reason(&self, name: &str) -> Option<String> {
+        self.handlers
+            .values()
+            .flatten()
+            .find(|entry| entry.handler.name() == name)
+            .and_then(|entry| entry.handler.broken_reason())
+    }
+
     /// List all registered handler names (deduplicated).
     pub fn handler_names(&self) -> Vec<String> {
         let mut names: Vec<String> = self
@@ -543,6 +560,16 @@ impl HookRegistry {
 
     /// Check if a handler is circuit-broken and potentially re-enable it.
     fn check_circuit_breaker(&self, entry: &HandlerEntry) -> bool {
+        if let Some(reason) = entry.handler.broken_reason() {
+            if !entry.stats.disabled.swap(true, Ordering::Relaxed) {
+                warn!(
+                    handler = entry.handler.name(),
+                    %reason,
+                    "hook disabled until reloaded: it cannot run"
+                );
+            }
+            return true;
+        }
         let is_disabled = entry.stats.disabled.load(Ordering::Relaxed);
 
         if !is_disabled {

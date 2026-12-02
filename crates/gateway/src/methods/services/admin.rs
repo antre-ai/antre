@@ -1163,25 +1163,7 @@ pub(super) fn register(reg: &mut MethodRegistry) {
         Box::new(|ctx| {
             Box::pin(async move {
                 let inner = ctx.state.inner.read().await;
-                let mut list = inner.discovered_hooks.clone();
-
-                // Enrich with live stats from the registry.
-                if let Some(ref registry) = inner.hook_registry {
-                    for hook in &mut list {
-                        if let Some(stats) = registry.handler_stats(&hook.name) {
-                            let calls = stats.call_count.load(std::sync::atomic::Ordering::Relaxed);
-                            let failures = stats
-                                .failure_count
-                                .load(std::sync::atomic::Ordering::Relaxed);
-                            let total_us = stats
-                                .total_latency_us
-                                .load(std::sync::atomic::Ordering::Relaxed);
-                            hook.call_count = calls;
-                            hook.failure_count = failures;
-                            hook.avg_latency_ms = total_us.checked_div(calls).unwrap_or(0) / 1000;
-                        }
-                    }
-                }
+                let list = crate::hook_listing::hooks_with_live_stats(&inner);
 
                 Ok(serde_json::json!({ "hooks": list }))
             })

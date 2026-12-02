@@ -243,6 +243,12 @@ pub struct DiscoveredHookInfo {
     pub missing_os: bool,
     pub missing_bins: Vec<String>,
     pub missing_env: Vec<String>,
+    /// Scripts the command runs that do not exist; such a hook is not loaded.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub missing_files: Vec<String>,
+    /// Why the hook stopped running, when its command could not run at all.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub broken: Option<String>,
     pub enabled: bool,
     /// Raw HOOK.md content (frontmatter + body).
     pub body: String,

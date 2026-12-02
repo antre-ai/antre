@@ -22,6 +22,7 @@ export default {
 
 	// ── Status badges ───────────────────────────────────────
 	statusIneligible: "Inéligible",
+	statusBroken: "Cassé",
 	statusActive: "Actif",
 
 	// ── Source badges ───────────────────────────────────────
@@ -46,6 +47,8 @@ export default {
 	missingOs: "Système non pris en charge",
 	missingBins: "Manquant : {{bins}}",
 	missingEnv: "Environnement : {{vars}}",
+	missingFiles: "Script introuvable : {{files}}",
+	brokenReason: "Arrêté : {{reason}}",
 
 	// ── Tabs ────────────────────────────────────────────────
 	tabPreview: "Aperçu",

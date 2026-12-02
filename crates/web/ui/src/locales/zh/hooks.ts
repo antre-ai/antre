@@ -20,6 +20,7 @@ export default {
 
 	// ── Status badges ───────────────────────────────────────
 	statusIneligible: "不符合条件",
+	statusBroken: "已损坏",
 	statusActive: "活跃",
 
 	// ── Source badges ───────────────────────────────────────
@@ -44,6 +45,8 @@ export default {
 	missingOs: "不支持此操作系统",
 	missingBins: "缺少：{{bins}}",
 	missingEnv: "环境变量：{{vars}}",
+	missingFiles: "找不到脚本：{{files}}",
+	brokenReason: "已停止：{{reason}}",
 
 	// ── Tabs ────────────────────────────────────────────────
 	tabPreview: "预览",

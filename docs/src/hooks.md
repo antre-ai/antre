@@ -483,6 +483,18 @@ Hooks that fail repeatedly are automatically disabled:
 
 This prevents a broken hook from blocking all operations.
 
+### Broken Hooks
+
+A hook whose command runs a script by path (`./handler.sh`,
+`bash scripts/guard.py`, `${CLAUDE_PLUGIN_ROOT}/hooks/check.sh`) that does
+not exist is not loaded. The Hooks page marks it **Broken** and names the
+missing script.
+
+A hook whose command cannot run at all (the shell exits 126 or 127: not
+found or not executable) is stopped for good instead of being retried after
+the cooldown. The Hooks page shows why. Fix the hook, then reload hooks or
+restart Antre to run it again.
+
 ## CLI Commands
 
 ```bash

@@ -1599,6 +1599,7 @@ dependencies = [
  "async-trait",
  "serde",
  "serde_json",
+ "shell-words",
  "tempfile",
  "thiserror 2.0.21",
  "time",

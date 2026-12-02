@@ -8,7 +8,7 @@
 //! - Exit 2 → [`HookAction::Block`] with stderr as reason
 //! - Any other exit code or a timeout → error (non-fatal, logged by registry)
 
-use std::{collections::HashMap, path::PathBuf, time::Duration};
+use std::{collections::HashMap, path::PathBuf, sync::OnceLock, time::Duration};
 
 use {async_trait::async_trait, tokio::io::AsyncWriteExt, tracing::debug};
 
@@ -28,6 +28,13 @@ pub struct ShellHookHandler {
     timeout: Duration,
     env: HashMap<String, String>,
     working_dir: Option<PathBuf>,
+    broken: OnceLock<String>,
+}
+
+/// `sh` exits 127 when the command is not found and 126 when it is not
+/// executable; retrying such a hook cannot succeed.
+fn is_unrunnable(exit_code: i32) -> bool {
+    matches!(exit_code, 126 | 127)
 }
 
 impl ShellHookHandler {
@@ -46,6 +53,7 @@ impl ShellHookHandler {
             timeout,
             env,
             working_dir,
+            broken: OnceLock::new(),
         }
     }
 
@@ -96,10 +104,11 @@ impl HookHandler for ShellHookHandler {
         }
 
         let mut child = cmd.spawn().map_err(|source| {
-            HookError::message(format!(
-                "failed to spawn hook command '{}': {source}",
-                self.command
-            ))
+            let message = format!("failed to spawn hook command '{}': {source}", self.command);
+            if source.kind() == std::io::ErrorKind::NotFound {
+                let _ = self.broken.set(message.clone());
+            }
+            HookError::message(message)
         })?;
 
         // Write payload to stdin (ignore broken pipe if child doesn't read it).
@@ -141,7 +150,19 @@ impl HookHandler for ShellHookHandler {
             "shell hook completed"
         );
 
+        if is_unrunnable(exit_code) {
+            let _ = self.broken.set(format!(
+                "command '{}' exited {exit_code}: {}",
+                self.command,
+                stderr.trim()
+            ));
+        }
+
         interpret_claude(&self.hook_name, exit_code, &stdout, &stderr)
+    }
+
+    fn broken_reason(&self) -> Option<String> {
+        self.broken.get().cloned()
     }
 }
 
@@ -192,6 +213,53 @@ mod tests {
             HookAction::Block(reason) => assert!(reason.contains("session_id"), "{reason}"),
             other => panic!("expected block, got {other:?}"),
         }
+    }
+
+    #[tokio::test]
+    async fn a_missing_script_marks_the_hook_broken() {
+        let dir = tempfile::tempdir().unwrap();
+        let handler = ShellHookHandler::new(
+            "dcg-guard",
+            "./handler.sh",
+            vec![HookEvent::SessionStart],
+            Duration::from_secs(5),
+            HashMap::new(),
+            Some(dir.path().to_path_buf()),
+        );
+        assert!(handler.broken_reason().is_none());
+        assert!(
+            handler
+                .handle(HookEvent::SessionStart, &test_payload())
+                .await
+                .is_err()
+        );
+        let reason = handler.broken_reason().unwrap();
+        assert!(reason.contains("exited 127"), "{reason}");
+    }
+
+    #[tokio::test]
+    async fn the_registry_stops_calling_a_broken_hook() {
+        let dir = tempfile::tempdir().unwrap();
+        let handler = std::sync::Arc::new(ShellHookHandler::new(
+            "dcg-guard",
+            "./handler.sh",
+            vec![HookEvent::SessionStart],
+            Duration::from_secs(5),
+            HashMap::new(),
+            Some(dir.path().to_path_buf()),
+        ));
+        let mut registry =
+            antre_common::hooks::HookRegistry::new().with_circuit_breaker(3, Duration::ZERO);
+        registry.register(handler);
+        for _ in 0..5 {
+            registry.dispatch(&test_payload()).await.unwrap();
+        }
+        let stats = registry.handler_stats("dcg-guard").unwrap();
+        assert_eq!(
+            stats.call_count.load(std::sync::atomic::Ordering::Relaxed),
+            1
+        );
+        assert!(stats.disabled.load(std::sync::atomic::Ordering::Relaxed));
     }
 
     #[tokio::test]

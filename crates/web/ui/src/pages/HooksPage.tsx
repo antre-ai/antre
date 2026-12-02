@@ -34,6 +34,8 @@ interface Hook {
 	missing_os: boolean;
 	missing_bins: string[];
 	missing_env: string[];
+	missing_files?: string[];
+	broken?: string;
 }
 
 interface ToastEntry {
@@ -97,6 +99,9 @@ function Toasts(): VNode | null {
 }
 
 function StatusBadge({ hook }: { hook: Hook }): VNode {
+	if (hook.broken || hook.missing_files?.length) {
+		return <span className="tier-badge">{t("hooks:statusBroken")}</span>;
+	}
 	if (!hook.eligible) {
 		return <span className="tier-badge">{t("hooks:statusIneligible")}</span>;
 	}
@@ -184,6 +189,8 @@ function HookCard({ hook }: { hook: Hook }): VNode {
 	if (hook.missing_os) missingInfo.push("OS not supported");
 	if (hook.missing_bins.length > 0) missingInfo.push(`Missing: ${hook.missing_bins.join(", ")}`);
 	if (hook.missing_env.length > 0) missingInfo.push(`Env: ${hook.missing_env.join(", ")}`);
+	if (hook.missing_files?.length) missingInfo.push(t("hooks:missingFiles", { files: hook.missing_files.join(", ") }));
+	if (hook.broken) missingInfo.push(t("hooks:brokenReason", { reason: hook.broken }));
 
 	return (
 		<div className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius)] overflow-hidden">

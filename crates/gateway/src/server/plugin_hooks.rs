@@ -17,7 +17,7 @@ use {
         ModId,
         claude_plugin::{ClaudePlugin, PluginHook},
     },
-    antre_plugins::shell_hook::ShellHookHandler,
+    antre_plugins::{hook_eligibility::missing_command_file, shell_hook::ShellHookHandler},
     async_trait::async_trait,
     tracing::warn,
 };
@@ -62,11 +62,28 @@ impl HookHandler for MatchedHook {
         }
         self.inner.handle(event, payload).await
     }
+
+    fn broken_reason(&self) -> Option<String> {
+        self.inner.broken_reason()
+    }
 }
 
 /// Claude Code anchors the matcher to the whole tool name.
 fn compile_matcher(matcher: &str) -> Result<regex::Regex, regex::Error> {
     regex::Regex::new(&format!("^(?:{matcher})$"))
+}
+
+fn plugin_env(plugin_root: &Path, plugin_data: &Path) -> HashMap<String, String> {
+    HashMap::from([
+        (
+            "CLAUDE_PLUGIN_ROOT".to_string(),
+            plugin_root.display().to_string(),
+        ),
+        (
+            "CLAUDE_PLUGIN_DATA".to_string(),
+            plugin_data.display().to_string(),
+        ),
+    ])
 }
 
 /// The handler for one plugin hook, or `None` when its matcher is invalid.
@@ -76,16 +93,7 @@ pub(crate) fn plugin_hook_handler(
     plugin_root: &Path,
     plugin_data: &Path,
 ) -> Option<Arc<dyn HookHandler>> {
-    let env = HashMap::from([
-        (
-            "CLAUDE_PLUGIN_ROOT".to_string(),
-            plugin_root.display().to_string(),
-        ),
-        (
-            "CLAUDE_PLUGIN_DATA".to_string(),
-            plugin_data.display().to_string(),
-        ),
-    ]);
+    let env = plugin_env(plugin_root, plugin_data);
     let shell = ShellHookHandler::new(
         name.clone(),
         hook.command.clone(),
@@ -133,11 +141,25 @@ pub(crate) fn plugin_hooks(
         }
         for (index, hook) in plugin.hooks.iter().enumerate() {
             let name = hook_name(&id, hook, index);
-            let enabled = !disabled.contains(&name);
+            let missing_files: Vec<String> =
+                missing_command_file(&hook.command, None, &plugin_env(&root, &data_dir))
+                    .into_iter()
+                    .collect();
+            if !missing_files.is_empty() {
+                warn!(
+                    hook = %name,
+                    missing = ?missing_files,
+                    "plugin hook command runs a script that does not exist; not loading it"
+                );
+            }
+            let enabled = !disabled.contains(&name) && missing_files.is_empty();
             let handler = enabled
                 .then(|| plugin_hook_handler(name.clone(), hook, &root, &data_dir))
                 .flatten();
-            hooks.push((handler, hook_info(name, hook, &plugin, &root, enabled)));
+            let mut info = hook_info(name, hook, &plugin, &root, enabled);
+            info.eligible = missing_files.is_empty();
+            info.missing_files = missing_files;
+            hooks.push((handler, info));
         }
     }
     hooks
@@ -168,6 +190,8 @@ fn hook_info(
         missing_os: false,
         missing_bins: Vec::new(),
         missing_env: Vec::new(),
+        missing_files: Vec::new(),
+        broken: None,
         enabled,
         body: String::new(),
         body_html: format!(

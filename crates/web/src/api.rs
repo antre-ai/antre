@@ -566,8 +566,9 @@ pub async fn api_mcp_handler(State(state): State<AppState>) -> impl IntoResponse
 }
 
 pub async fn api_hooks_handler(State(state): State<AppState>) -> impl IntoResponse {
-    let hooks = state.gateway.inner.read().await;
-    Json(serde_json::json!({ "hooks": hooks.discovered_hooks }))
+    let inner = state.gateway.inner.read().await;
+    let hooks = antre_gateway::hook_listing::hooks_with_live_stats(&inner);
+    Json(serde_json::json!({ "hooks": hooks }))
 }
 
 // ── Skills ───────────────────────────────────────────────────────────────────
