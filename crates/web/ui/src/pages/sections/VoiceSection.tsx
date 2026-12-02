@@ -3,6 +3,7 @@
 import type { VNode } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { TabBar } from "../../components/forms/Tabs";
+import { RichText } from "../../components/RichText";
 import * as gon from "../../gon";
 import { sendRpc } from "../../helpers";
 import { t } from "../../i18n";
@@ -85,7 +86,7 @@ function PttKeyPicker({ pttListening, setPttListening, pttKeyValue, setPttKeyVal
 				rerender();
 			}}
 		>
-			{pttListening ? "Press any key..." : pttKeyValue}
+			{pttListening ? t("settings:voice.pressKey") : pttKeyValue}
 		</button>
 	);
 }
@@ -161,10 +162,13 @@ export function VoiceSection(): VNode {
 				const res = r as RpcResponse;
 				setSavingProvider(null);
 				if (res?.ok) {
-					showToast(`${provider.name} ${enabled ? "enabled" : "disabled"}.`, "success");
+					showToast(
+						t(enabled ? "settings:voice.providerEnabled" : "settings:voice.providerDisabled", { name: provider.name }),
+						"success",
+					);
 					fetchVoiceStatus({ silent: true });
 				} else {
-					showToast((res?.error as { message?: string })?.message || "Failed to toggle provider", "error");
+					showToast((res?.error as { message?: string })?.message || t("settings:voice.toggleFailed"), "error");
 				}
 				rerender();
 			})
@@ -193,15 +197,15 @@ export function VoiceSection(): VNode {
 
 	function humanizeMicError(err: { name?: string; message?: string }): string {
 		if (err.name === "OverconstrainedError" || (err.message && /constraint/i.test(err.message))) {
-			return "No compatible microphone found. Check your audio input device.";
+			return t("settings:voice.noCompatibleMic");
 		}
 		if (err.name === "NotFoundError" || err.name === "NotAllowedError") {
-			return "Microphone access denied or no microphone found. Check browser permissions.";
+			return t("settings:voice.micAccess");
 		}
 		if (err.name === "NotReadableError") {
-			return "Microphone is in use by another application.";
+			return t("settings:voice.micBusy");
 		}
-		return err.message || "STT test failed";
+		return err.message || t("settings:voice.sttTestFailed");
 	}
 
 	async function testVoiceProvider(providerId: string, type: string): Promise<void> {
@@ -240,13 +244,16 @@ export function VoiceSection(): VNode {
 				} else {
 					setVoiceTestResults((prev) => ({
 						...prev,
-						[providerId]: { success: false, error: (res?.error as { message?: string })?.message || "TTS test failed" },
+						[providerId]: {
+							success: false,
+							error: (res?.error as { message?: string })?.message || t("settings:voice.ttsTestFailed"),
+						},
 					}));
 				}
 			} catch (err) {
 				setVoiceTestResults((prev) => ({
 					...prev,
-					[providerId]: { success: false, error: (err as Error).message || "TTS test failed" },
+					[providerId]: { success: false, error: (err as Error).message || t("settings:voice.ttsTestFailed") },
 				}));
 			}
 			setVoiceTesting(null);
@@ -292,7 +299,7 @@ export function VoiceSection(): VNode {
 									...prev,
 									[providerId]: {
 										text: transcriptText || null,
-										error: transcriptText ? null : "No speech detected",
+										error: transcriptText ? null : t("settings:voice.noSpeech"),
 									},
 								}));
 							} else {
@@ -300,14 +307,14 @@ export function VoiceSection(): VNode {
 									...prev,
 									[providerId]: {
 										text: null,
-										error: sttRes.transcriptionError || sttRes.error || "STT test failed",
+										error: sttRes.transcriptionError || sttRes.error || t("settings:voice.sttTestFailed"),
 									},
 								}));
 							}
 						} else {
 							const errBody = await resp.text();
 							console.error("[STT] upload failed: status=%d body=%s", resp.status, errBody);
-							let errMsg = "STT test failed";
+							let errMsg = t("settings:voice.sttTestFailed");
 							try {
 								errMsg = (JSON.parse(errBody) as { error?: string })?.error || errMsg;
 							} catch (_e) {
@@ -321,7 +328,7 @@ export function VoiceSection(): VNode {
 					} catch (fetchErr) {
 						setVoiceTestResults((prev) => ({
 							...prev,
-							[providerId]: { text: null, error: (fetchErr as Error).message || "STT test failed" },
+							[providerId]: { text: null, error: (fetchErr as Error).message || t("settings:voice.sttTestFailed") },
 						}));
 					}
 					setVoiceTesting(null);
@@ -339,16 +346,18 @@ export function VoiceSection(): VNode {
 		return (
 			<div className="flex-1 flex flex-col min-w-0 p-4 gap-4 overflow-y-auto">
 				<h2 className="text-lg font-medium text-[var(--text-strong)]">{t("settings:voice.title")}</h2>
-				<div className="text-xs text-[var(--muted)]">{connected.value ? "Loading\u2026" : "Connecting\u2026"}</div>
+				<div className="text-xs text-[var(--muted)]">
+					{connected.value ? t("common:status.loading") : t("common:status.connecting")}
+				</div>
 			</div>
 		);
 	}
 
 	const voiceTabs = [
-		{ id: "stt", label: "Speech-to-Text" },
-		{ id: "tts", label: "Text-to-Speech" },
-		{ id: "personas", label: "Voice Personas" },
-		{ id: "input", label: "Input Settings" },
+		{ id: "stt", label: t("settings:voice.tabStt") },
+		{ id: "tts", label: t("settings:voice.tabTts") },
+		{ id: "personas", label: t("settings:voice.tabPersonas") },
+		{ id: "input", label: t("settings:voice.tabInput") },
 	];
 
 	return (
@@ -361,12 +370,11 @@ export function VoiceSection(): VNode {
 				{activeTab === "stt" && (
 					<div className="flex flex-col gap-3">
 						<p className="text-xs text-[var(--muted)] leading-relaxed" style={{ margin: 0 }}>
-							STT lets you use the microphone button in chat to record voice input.
+							{t("settings:voice.sttIntro")}
 						</p>
 						{gon.get("stt_enabled") === false && (
 							<div className="rounded border border-[var(--border-strong)] bg-[var(--surface2)] px-3 py-2 text-xs text-[var(--muted)]">
-								Speech-to-text is disabled in your config (<code>voice.stt.enabled = false</code> in{" "}
-								<code>antre.toml</code>). Provider configuration is shown for reference.
+								<RichText text={t("settings:voice.sttDisabled")} />
 							</div>
 						)}
 						<div className="flex flex-col gap-2">
@@ -395,12 +403,11 @@ export function VoiceSection(): VNode {
 				{activeTab === "tts" && (
 					<div className="flex flex-col gap-3">
 						<p className="text-xs text-[var(--muted)] leading-relaxed" style={{ margin: 0 }}>
-							TTS lets you hear responses as audio. Configure providers and test voices.
+							{t("settings:voice.ttsIntro")}
 						</p>
 						{gon.get("tts_enabled") === false && (
 							<div className="rounded border border-[var(--border-strong)] bg-[var(--surface2)] px-3 py-2 text-xs text-[var(--muted)]">
-								Text-to-speech is disabled in your config (<code>voice.tts.enabled = false</code> in{" "}
-								<code>antre.toml</code>). Provider configuration is shown for reference.
+								<RichText text={t("settings:voice.ttsDisabled")} />
 							</div>
 						)}
 						<div className="flex flex-col gap-2">
@@ -436,11 +443,10 @@ export function VoiceSection(): VNode {
 				{activeTab === "personas" && (
 					<div className="flex flex-col gap-3">
 						<p className="text-xs text-[var(--muted)] leading-relaxed" style={{ margin: 0 }}>
-							Named voice identities injected into every TTS call. Instead of improvising tone per-message, a persona
-							defines a stable spoken character.
+							{t("settings:voice.personasIntro")}
 						</p>
 						{personas.length === 0 ? (
-							<p className="text-xs text-[var(--muted)] italic">No personas configured yet.</p>
+							<p className="text-xs text-[var(--muted)] italic">{t("settings:voice.noPersonas")}</p>
 						) : (
 							<div className="flex flex-col gap-2">
 								{personas.map((pr) => (
@@ -453,7 +459,9 @@ export function VoiceSection(): VNode {
 											<div className="flex items-center gap-2 flex-wrap">
 												<span className="text-sm font-medium text-[var(--text-strong)]">{pr.persona.label}</span>
 												{pr.isActive ? (
-													<span className="text-[10px] px-1.5 py-0.5 rounded bg-lake text-on-lake">active</span>
+													<span className="text-[10px] px-1.5 py-0.5 rounded bg-lake text-on-lake">
+														{t("settings:voice.activeBadge")}
+													</span>
 												) : null}
 												{(pr.persona.provider_bindings || []).map((b) => (
 													<span
@@ -521,9 +529,9 @@ export function VoiceSection(): VNode {
 												}}
 											>
 												{personaTesting[pr.persona.id] === "testing"
-													? "Testing\u2026"
+													? t("settings:voice.testing")
 													: personaTesting[pr.persona.id] === "playing"
-														? "Playing\u2026"
+														? t("settings:voice.playing")
 														: t("common:actions.test")}
 											</button>
 											<button
@@ -531,7 +539,7 @@ export function VoiceSection(): VNode {
 												className="provider-btn provider-btn-secondary text-xs !py-1 !px-2.5"
 												onClick={() => setPersonaEditing(pr.persona.id)}
 											>
-												Edit
+												{t("settings:voice.edit")}
 											</button>
 											{pr.isActive ? (
 												<button
@@ -542,7 +550,7 @@ export function VoiceSection(): VNode {
 														fetchPersonas();
 													}}
 												>
-													Deactivate
+													{t("settings:voice.deactivate")}
 												</button>
 											) : (
 												<button
@@ -553,7 +561,7 @@ export function VoiceSection(): VNode {
 														fetchPersonas();
 													}}
 												>
-													Activate
+													{t("settings:voice.activate")}
 												</button>
 											)}
 											<button
@@ -572,7 +580,7 @@ export function VoiceSection(): VNode {
 							</div>
 						)}
 						<button type="button" className="provider-btn" onClick={() => setPersonaEditing("__new__")}>
-							+ Add Persona
+							{t("settings:voice.addPersona")}
 						</button>
 
 						{personaEditing === null ? null : (
@@ -594,13 +602,12 @@ export function VoiceSection(): VNode {
 				{activeTab === "input" && (
 					<div className="flex flex-col gap-6">
 						<div className="flex flex-col gap-3">
-							<h3 className="text-sm font-medium text-[var(--text-strong)]">Push-to-Talk</h3>
+							<h3 className="text-sm font-medium text-[var(--text-strong)]">{t("settings:voice.ptt")}</h3>
 							<p className="text-xs text-[var(--muted)] leading-relaxed" style={{ margin: 0 }}>
-								Hold a keyboard key to record voice input. Release to send. Function keys (F1–F24) work even when
-								focused in an input field.
+								{t("settings:voice.pttIntro")}
 							</p>
 							<div className="flex items-center gap-3">
-								<span className="text-xs text-[var(--muted)]">PTT Key:</span>
+								<span className="text-xs text-[var(--muted)]">{t("settings:voice.pttKey")}</span>
 								<PttKeyPicker
 									pttListening={pttListening}
 									setPttListening={setPttListening}
@@ -611,14 +618,13 @@ export function VoiceSection(): VNode {
 						</div>
 
 						<div className="flex flex-col gap-3">
-							<h3 className="text-sm font-medium text-[var(--text-strong)]">Conversation Mode (VAD)</h3>
+							<h3 className="text-sm font-medium text-[var(--text-strong)]">{t("settings:voice.vad")}</h3>
 							<p className="text-xs text-[var(--muted)] leading-relaxed" style={{ margin: 0 }}>
-								Adjust how sensitive the voice activity detection is. Higher values pick up softer speech but may
-								trigger on background noise.
+								{t("settings:voice.vadIntro")}
 							</p>
 							<div className="flex items-center gap-3">
 								<span className="text-xs text-[var(--muted)]" style={{ minWidth: "80px" }}>
-									Sensitivity:
+									{t("settings:voice.sensitivity")}
 								</span>
 								<input
 									type="range"
@@ -688,19 +694,23 @@ function VoiceProviderRow({
 }: VoiceProviderRowProps): VNode {
 	const canEnable = provider.available;
 	const keySourceLabel =
-		provider.keySource === "env" ? "(from env)" : provider.keySource === "llm_provider" ? "(from LLM provider)" : "";
+		provider.keySource === "env"
+			? t("settings:voice.fromEnv")
+			: provider.keySource === "llm_provider"
+				? t("settings:voice.fromLlmProvider")
+				: "";
 	const showTestBtn = canEnable && provider.enabled;
 
 	let buttonText = t("common:actions.test");
 	let buttonDisabled = false;
 	if (testState) {
 		if (testState.phase === "recording") {
-			buttonText = "Stop";
+			buttonText = t("settings:voice.stop");
 		} else if (testState.phase === "transcribing") {
-			buttonText = "Testing\u2026";
+			buttonText = t("settings:voice.testing");
 			buttonDisabled = true;
 		} else {
-			buttonText = "Testing\u2026";
+			buttonText = t("settings:voice.testing");
 			buttonDisabled = true;
 		}
 	}
@@ -713,7 +723,11 @@ function VoiceProviderRow({
 			<div style={{ flex: 1, display: "flex", flexDirection: "column", gap: "2px" }}>
 				<div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
 					<span className="text-sm text-[var(--text-strong)]">{meta.name}</span>
-					{preferred ? <span className="text-[10px] px-1.5 py-0.5 rounded bg-lake text-on-lake">preferred</span> : null}
+					{preferred ? (
+						<span className="text-[10px] px-1.5 py-0.5 rounded bg-lake text-on-lake">
+							{t("settings:voice.preferredBadge")}
+						</span>
+					) : null}
 					{provider.category === "local" ? (
 						<span className="provider-item-badge">{t("settings:voice.localBadge")}</span>
 					) : null}
@@ -726,7 +740,9 @@ function VoiceProviderRow({
 					</span>
 				) : null}
 				{provider.binaryPath ? (
-					<span className="text-xs text-[var(--muted)]">Found at: {provider.binaryPath}</span>
+					<span className="text-xs text-[var(--muted)]">
+						{t("settings:voice.foundAt", { path: provider.binaryPath })}
+					</span>
 				) : null}
 				{!canEnable && provider.statusMessage ? (
 					<span className="text-xs text-[var(--muted)]">{provider.statusMessage}</span>
@@ -767,7 +783,7 @@ function VoiceProviderRow({
 					<button
 						className="provider-btn provider-btn-secondary text-xs !py-1 !px-2"
 						onClick={onSetPreferred}
-						title="Set as preferred TTS provider"
+						title={t("settings:voice.setPreferred")}
 					>
 						📌
 					</button>

@@ -1,6 +1,7 @@
 import type { VNode } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { SectionHeading } from "../../components/forms";
+import { RichText } from "../../components/RichText";
 import { t } from "../../i18n";
 import { targetValue } from "../../typed-events";
 import {
@@ -235,11 +236,16 @@ function EditorDialog({
 }: EditorDialogProps): VNode {
 	const title =
 		state.kind === "new-folder"
-			? "New Folder"
+			? t("settings:files.newFolder")
 			: state.kind === "rename"
-				? `Rename ${state.entry.name}`
-				: `Move ${state.entry.name}`;
-	const label = state.kind === "move" ? "Destination folder" : state.kind === "rename" ? "New name" : "Folder name";
+				? t("settings:files.renameTitle", { name: state.entry.name })
+				: t("settings:files.moveTitle", { name: state.entry.name });
+	const label =
+		state.kind === "move"
+			? t("settings:files.destination")
+			: state.kind === "rename"
+				? t("settings:files.newName")
+				: t("settings:files.folderName");
 	const value = state.kind === "move" ? state.destination : state.value;
 	const inputRef = useRef<HTMLInputElement>(null);
 	useEffect(() => inputRef.current?.focus(), []);
@@ -267,7 +273,12 @@ function EditorDialog({
 						<h3 id="files-editor-title" className="text-base font-semibold text-[var(--text-strong)]">
 							{title}
 						</h3>
-						<button type="button" className="text-lg text-[var(--muted)]" aria-label="Close dialog" onClick={onClose}>
+						<button
+							type="button"
+							className="text-lg text-[var(--muted)]"
+							aria-label={t("settings:files.closeDialog")}
+							onClick={onClose}
+						>
 							x
 						</button>
 					</div>
@@ -285,7 +296,10 @@ function EditorDialog({
 
 					{state.kind === "move" ? (
 						<div className="mt-4 rounded-md border border-[var(--border)] bg-[var(--bg)] p-3">
-							<nav className="flex flex-wrap items-center gap-1 text-xs" aria-label="Browse destination folders">
+							<nav
+								className="flex flex-wrap items-center gap-1 text-xs"
+								aria-label={t("settings:files.browseDestinations")}
+							>
 								<button
 									type="button"
 									className="text-[var(--accent)] hover:underline"
@@ -311,17 +325,21 @@ function EditorDialog({
 								className="provider-btn provider-btn-secondary provider-btn-sm mt-3"
 								onClick={() => onChange({ ...state, destination: state.browsePath })}
 							>
-								Use this folder
+								{t("settings:files.useFolder")}
 							</button>
-							{browseLoading ? <p className="mt-3 text-xs text-[var(--muted)]">Loading folders...</p> : null}
+							{browseLoading ? (
+								<p className="mt-3 text-xs text-[var(--muted)]">{t("settings:files.loadingFolders")}</p>
+							) : null}
 							{browseError ? (
 								<p className="mt-3 text-xs text-[var(--error)]" role="alert">
 									{browseError}
 								</p>
 							) : null}
 							{browseLoading || browseError ? null : (
-								<ul className="mt-3 max-h-36 space-y-1 overflow-y-auto" aria-label="Folders">
-									{browseFolders.length === 0 ? <li className="text-xs text-[var(--muted)]">No subfolders</li> : null}
+								<ul className="mt-3 max-h-36 space-y-1 overflow-y-auto" aria-label={t("settings:files.folders")}>
+									{browseFolders.length === 0 ? (
+										<li className="text-xs text-[var(--muted)]">{t("settings:files.noSubfolders")}</li>
+									) : null}
 									{browseFolders.map((folder) => (
 										<li key={folder.path}>
 											<button
@@ -343,7 +361,11 @@ function EditorDialog({
 							{t("settings:devices.cancel")}
 						</button>
 						<button type="submit" className="provider-btn">
-							{state.kind === "new-folder" ? "Create" : state.kind === "rename" ? t("common:actions.rename") : "Move"}
+							{state.kind === "new-folder"
+								? t("settings:files.create")
+								: state.kind === "rename"
+									? t("common:actions.rename")
+									: t("settings:files.move")}
 						</button>
 					</div>
 				</form>
@@ -397,7 +419,7 @@ export function FilesSection(): VNode {
 				if (requestError instanceof Error && requestError.name === "AbortError") return;
 				setEntries([]);
 				setLoading(false);
-				setError(errorMessage(requestError, "Could not load files"));
+				setError(errorMessage(requestError, t("settings:files.loadFailed")));
 			});
 		return () => controller.abort();
 	}, [currentPath, refreshVersion]);
@@ -421,7 +443,7 @@ export function FilesSection(): VNode {
 				if (requestError instanceof Error && requestError.name === "AbortError") return;
 				setBrowseFolders([]);
 				setBrowseLoading(false);
-				setBrowseError(errorMessage(requestError, "Could not browse folders"));
+				setBrowseError(errorMessage(requestError, t("settings:files.browseFailed")));
 			});
 		return () => controller.abort();
 	}, [moveBrowsePath]);
@@ -468,7 +490,7 @@ export function FilesSection(): VNode {
 				await createDirectory(joinPath(destination, directory.relativePath));
 			} catch (requestError) {
 				if (!isConflict(requestError))
-					failures.push(errorMessage(requestError, `Could not create ${directory.relativePath}`));
+					failures.push(errorMessage(requestError, t("settings:files.createFailed", { name: directory.relativePath })));
 			}
 		}
 		return failures;
@@ -478,7 +500,7 @@ export function FilesSection(): VNode {
 	async function uploadContents(contents: DroppedContents, destination: string): Promise<void> {
 		if (contents.files.length === 0 && contents.directories.length === 0) return;
 		if (uploadActive.current) {
-			setError("Wait for the current upload to finish before starting another one.");
+			setError(t("settings:files.uploadBusy"));
 			return;
 		}
 		uploadActive.current = true;
@@ -486,7 +508,7 @@ export function FilesSection(): VNode {
 		const controller = new AbortController();
 		uploadController.current = controller;
 		setError(null);
-		setStatus(`Uploading ${contents.files.length} file${contents.files.length === 1 ? "" : "s"}...`);
+		setStatus(t("settings:files.uploading", { count: contents.files.length }));
 		try {
 			const failures = await createUploadDirectories(contents.directories, destination);
 			const uploadResults = await uploadWithConcurrency(contents.files, destination, controller.signal);
@@ -494,25 +516,29 @@ export function FilesSection(): VNode {
 
 			for (const result of uploadResults) {
 				if (!isConflict(result.error)) {
-					failures.push(errorMessage(result.error, `Could not upload ${result.item.relativePath}`));
+					failures.push(
+						errorMessage(result.error, t("settings:files.uploadFailed", { name: result.item.relativePath })),
+					);
 					continue;
 				}
 				const overwrite = await requestConfirmation(
-					"Replace file?",
-					`${result.item.relativePath} already exists. Overwrite it with the uploaded file?`,
-					"Overwrite",
+					t("settings:files.replaceFileTitle"),
+					t("settings:files.replaceFileMessage", { name: result.item.relativePath }),
+					t("settings:files.overwrite"),
 				);
 				if (!overwrite) continue;
 				try {
 					await uploadFile(joinPath(destination, result.item.relativePath), result.item.file, true, controller.signal);
 					uploaded += 1;
 				} catch (requestError) {
-					failures.push(errorMessage(requestError, `Could not overwrite ${result.item.relativePath}`));
+					failures.push(
+						errorMessage(requestError, t("settings:files.overwriteFailed", { name: result.item.relativePath })),
+					);
 				}
 			}
 
 			if (failures.length > 0) setError(failures.join(" "));
-			setStatus(`Upload complete: ${uploaded} file${uploaded === 1 ? "" : "s"} uploaded.`);
+			setStatus(t("settings:files.uploadComplete", { count: uploaded }));
 			refresh();
 		} finally {
 			uploadActive.current = false;
@@ -528,11 +554,11 @@ export function FilesSection(): VNode {
 		try {
 			if (editor.kind === "new-folder") {
 				if (!validName(editor.value)) {
-					setError("Enter a folder name without slashes.");
+					setError(t("settings:files.noSlashes"));
 					return;
 				}
 				await createDirectory(joinPath(currentPath, editor.value.trim()));
-				setStatus(`Created folder ${editor.value.trim()}.`);
+				setStatus(t("settings:files.folderCreated", { name: editor.value.trim() }));
 			} else {
 				const destination =
 					editor.kind === "rename"
@@ -541,7 +567,7 @@ export function FilesSection(): VNode {
 							: ""
 						: joinPath(editor.destination, editor.entry.name);
 				if (!destination) {
-					setError("Enter a valid name or destination.");
+					setError(t("settings:files.invalidTarget"));
 					return;
 				}
 				try {
@@ -549,31 +575,35 @@ export function FilesSection(): VNode {
 				} catch (requestError) {
 					if (!isConflict(requestError)) throw requestError;
 					if (editor.entry.kind !== "file") {
-						throw new Error("A folder already exists at that destination.");
+						throw new Error(t("settings:files.folderExists"));
 					}
 					const overwrite = await requestConfirmation(
-						"Replace existing item?",
-						`${destination} already exists. Replace it?`,
-						"Replace",
+						t("settings:files.replaceItemTitle"),
+						t("settings:files.replaceItemMessage", { name: destination }),
+						t("settings:files.replace"),
 						false,
 					);
 					if (!overwrite) return;
 					await moveEntry(editor.entry.path, destination, true);
 				}
-				setStatus(editor.kind === "rename" ? `Renamed ${editor.entry.name}.` : `Moved ${editor.entry.name}.`);
+				setStatus(
+					editor.kind === "rename"
+						? t("settings:files.renamed", { name: editor.entry.name })
+						: t("settings:files.moved", { name: editor.entry.name }),
+				);
 			}
 			setEditor(null);
 			refresh();
 		} catch (requestError) {
-			setError(errorMessage(requestError, "File operation failed"));
+			setError(errorMessage(requestError, t("settings:files.operationFailed")));
 		}
 	}
 
 	async function removeEntry(entry: FileEntry): Promise<void> {
 		const confirmed = await requestConfirmation(
-			`Delete ${entry.name}?`,
-			`Delete ${entry.name}? This action cannot be undone.`,
-			"Delete",
+			t("settings:files.deleteTitle", { name: entry.name }),
+			t("settings:files.deleteMessage", { name: entry.name }),
+			t("settings:files.delete"),
 			true,
 		);
 		if (!confirmed) return;
@@ -582,24 +612,24 @@ export function FilesSection(): VNode {
 			await deleteEntry(entry.path, false);
 		} catch (requestError) {
 			if (!(entry.kind === "directory" && isConflict(requestError))) {
-				setError(errorMessage(requestError, `Could not delete ${entry.name}`));
+				setError(errorMessage(requestError, t("settings:files.deleteNamedFailed", { name: entry.name })));
 				return;
 			}
 			const recursive = await requestConfirmation(
-				"Delete non-empty folder?",
-				`${entry.name} is not empty. Delete the folder and everything inside it?`,
-				"Delete all",
+				t("settings:files.deleteFolderTitle"),
+				t("settings:files.deleteFolderMessage", { name: entry.name }),
+				t("settings:files.deleteAll"),
 				true,
 			);
 			if (!recursive) return;
 			try {
 				await deleteEntry(entry.path, true);
 			} catch (retryError) {
-				setError(errorMessage(retryError, `Could not delete ${entry.name}`));
+				setError(errorMessage(retryError, t("settings:files.deleteNamedFailed", { name: entry.name })));
 				return;
 			}
 		}
-		setStatus(`Deleted ${entry.name}.`);
+		setStatus(t("settings:files.deleted", { name: entry.name }));
 		refresh();
 	}
 
@@ -610,7 +640,7 @@ export function FilesSection(): VNode {
 			if (picker) {
 				const handle = await picker({ suggestedName: entry.name });
 				const response = await downloadFile(entry.path);
-				if (!response.body) throw new Error("The download response did not contain a file stream.");
+				if (!response.body) throw new Error(t("settings:files.noStream"));
 				const writable = await handle.createWritable();
 				await response.body.pipeTo(writable);
 				return;
@@ -628,7 +658,7 @@ export function FilesSection(): VNode {
 			setTimeout(() => URL.revokeObjectURL(url), 0);
 		} catch (requestError) {
 			if (requestError instanceof Error && requestError.name === "AbortError") return;
-			setError(errorMessage(requestError, `Could not download ${entry.name}`));
+			setError(errorMessage(requestError, t("settings:files.downloadNamedFailed", { name: entry.name })));
 		}
 	}
 
@@ -653,7 +683,7 @@ export function FilesSection(): VNode {
 		try {
 			await uploadContents(await collectDroppedContents(event.dataTransfer), destination);
 		} catch (requestError) {
-			setError(errorMessage(requestError, "Could not read dropped files"));
+			setError(errorMessage(requestError, t("settings:files.dropFailed")));
 		}
 	}
 
@@ -673,23 +703,19 @@ export function FilesSection(): VNode {
 			onDragLeave={onDragLeave}
 			onDrop={onDrop}
 		>
-			<SectionHeading
-				title={t("settings:nav.items.files")}
-				subtitle="Manage files shared with Antre and its sandboxes."
-			/>
+			<SectionHeading title={t("settings:nav.items.files")} subtitle={t("settings:files.subtitle")} />
 			<p className="max-w-3xl text-xs leading-relaxed text-[var(--muted)]">
-				Files are available locally through <code>ANTRE_FILES_DIR</code> and inside sandboxes at{" "}
-				<code>/home/sandbox/files</code>. This browser shows relative paths only and never exposes the host path.
+				<RichText text={t("settings:files.intro")} />
 			</p>
 
-			<div className="flex flex-wrap items-center gap-2" role="toolbar" aria-label="File actions">
+			<div className="flex flex-wrap items-center gap-2" role="toolbar" aria-label={t("settings:files.fileActions")}>
 				<button
 					type="button"
 					className="provider-btn"
 					disabled={uploading}
 					onClick={() => fileInputRef.current?.click()}
 				>
-					Upload Files
+					{t("settings:files.uploadFiles")}
 				</button>
 				<button
 					type="button"
@@ -697,17 +723,17 @@ export function FilesSection(): VNode {
 					disabled={uploading}
 					onClick={() => folderInputRef.current?.click()}
 				>
-					Upload Folder
+					{t("settings:files.uploadFolder")}
 				</button>
 				<button
 					type="button"
 					className="provider-btn provider-btn-secondary"
 					onClick={() => setEditor({ kind: "new-folder", value: "" })}
 				>
-					New Folder
+					{t("settings:files.newFolder")}
 				</button>
 				<button type="button" className="provider-btn provider-btn-secondary" onClick={refresh}>
-					Refresh
+					{t("settings:files.refresh")}
 				</button>
 			</div>
 			<input
@@ -715,7 +741,7 @@ export function FilesSection(): VNode {
 				type="file"
 				multiple
 				className="hidden"
-				aria-label="Choose files to upload"
+				aria-label={t("settings:files.chooseFiles")}
 				onChange={(event) => {
 					const input = event.currentTarget;
 					const destination = currentPath;
@@ -728,7 +754,7 @@ export function FilesSection(): VNode {
 				type="file"
 				multiple
 				className="hidden"
-				aria-label="Choose folder to upload"
+				aria-label={t("settings:files.chooseFolder")}
 				onChange={(event) => {
 					const input = event.currentTarget;
 					const destination = currentPath;
@@ -737,7 +763,7 @@ export function FilesSection(): VNode {
 				}}
 			/>
 
-			<nav className="flex flex-wrap items-center gap-1 text-sm" aria-label="File path">
+			<nav className="flex flex-wrap items-center gap-1 text-sm" aria-label={t("settings:files.filePath")}>
 				<button type="button" className="text-[var(--accent)] hover:underline" onClick={() => setCurrentPath("")}>
 					{t("settings:nav.items.files")}
 				</button>
@@ -770,11 +796,11 @@ export function FilesSection(): VNode {
 
 			<section
 				className={`min-h-48 overflow-x-auto rounded-lg border border-[var(--border)] bg-[var(--surface)] ${dragging ? "border-[var(--accent)]" : ""}`}
-				aria-label="Files table"
+				aria-label={t("settings:files.filesTable")}
 			>
 				{dragging ? (
 					<div className="pointer-events-none absolute inset-4 z-10 flex items-center justify-center rounded-lg border-2 border-dashed border-[var(--accent)] bg-[var(--surface)]/90 text-sm font-medium text-[var(--accent)]">
-						Drop files and folders here
+						{t("settings:files.dropHere")}
 					</div>
 				) : null}
 				<table className="w-full min-w-[720px] border-collapse text-sm">
@@ -786,8 +812,9 @@ export function FilesSection(): VNode {
 									className="font-medium hover:text-[var(--text)]"
 									onClick={() => setSortKey("name")}
 								>
-									Filename<span aria-hidden="true">{sortIndicator("name")}</span>
-									<span className="sr-only">Sort by filename</span>
+									{t("settings:files.filename")}
+									<span aria-hidden="true">{sortIndicator("name")}</span>
+									<span className="sr-only">{t("settings:files.sortFilename")}</span>
 								</button>
 							</th>
 							<th className="px-4 py-3 font-medium" aria-sort={ariaSort("modifiedAt")}>
@@ -796,8 +823,9 @@ export function FilesSection(): VNode {
 									className="font-medium hover:text-[var(--text)]"
 									onClick={() => setSortKey("modifiedAt")}
 								>
-									Date Modified<span aria-hidden="true">{sortIndicator("modifiedAt")}</span>
-									<span className="sr-only">Sort by date modified</span>
+									{t("settings:files.modified")}
+									<span aria-hidden="true">{sortIndicator("modifiedAt")}</span>
+									<span className="sr-only">{t("settings:files.sortModified")}</span>
 								</button>
 							</th>
 							<th className="px-4 py-3 font-medium" aria-sort={ariaSort("sizeBytes")}>
@@ -806,25 +834,26 @@ export function FilesSection(): VNode {
 									className="font-medium hover:text-[var(--text)]"
 									onClick={() => setSortKey("sizeBytes")}
 								>
-									Size<span aria-hidden="true">{sortIndicator("sizeBytes")}</span>
-									<span className="sr-only">Sort by size</span>
+									{t("settings:files.size")}
+									<span aria-hidden="true">{sortIndicator("sizeBytes")}</span>
+									<span className="sr-only">{t("settings:files.sortSize")}</span>
 								</button>
 							</th>
-							<th className="px-4 py-3 text-right font-medium">Actions</th>
+							<th className="px-4 py-3 text-right font-medium">{t("settings:files.actions")}</th>
 						</tr>
 					</thead>
 					<tbody>
 						{loading ? (
 							<tr>
 								<td colSpan={4} className="px-4 py-10 text-center text-sm text-[var(--muted)]">
-									Loading files...
+									{t("settings:files.loadingFiles")}
 								</td>
 							</tr>
 						) : null}
 						{!loading && displayedEntries.length === 0 ? (
 							<tr>
 								<td colSpan={4} className="px-4 py-10 text-center text-sm text-[var(--muted)]">
-									This folder is empty. Upload files or drop them here.
+									{t("settings:files.empty")}
 								</td>
 							</tr>
 						) : null}
@@ -877,9 +906,9 @@ export function FilesSection(): VNode {
 															type="button"
 															className="provider-btn provider-btn-secondary provider-btn-sm"
 															onClick={() => void startDownload(entry)}
-															aria-label={`Download ${entry.name}`}
+															aria-label={t("settings:files.downloadNamed", { name: entry.name })}
 														>
-															Download
+															{t("settings:files.download")}
 														</button>
 													) : null}
 													{entry.kind === "other" ? null : (
@@ -888,7 +917,7 @@ export function FilesSection(): VNode {
 																type="button"
 																className="provider-btn provider-btn-secondary provider-btn-sm"
 																onClick={() => setEditor({ kind: "rename", entry, value: entry.name })}
-																aria-label={`Rename ${entry.name}`}
+																aria-label={t("settings:files.renameTitle", { name: entry.name })}
 															>
 																{t("common:actions.rename")}
 															</button>
@@ -898,9 +927,9 @@ export function FilesSection(): VNode {
 																onClick={() =>
 																	setEditor({ kind: "move", entry, destination: currentPath, browsePath: currentPath })
 																}
-																aria-label={`Move ${entry.name}`}
+																aria-label={t("settings:files.moveTitle", { name: entry.name })}
 															>
-																Move
+																{t("settings:files.move")}
 															</button>
 														</>
 													)}
@@ -908,7 +937,7 @@ export function FilesSection(): VNode {
 														type="button"
 														className="provider-btn provider-btn-danger provider-btn-sm"
 														onClick={() => void removeEntry(entry)}
-														aria-label={`Delete ${entry.name}`}
+														aria-label={t("settings:files.deleteNamed", { name: entry.name })}
 													>
 														{t("common:actions.delete")}
 													</button>

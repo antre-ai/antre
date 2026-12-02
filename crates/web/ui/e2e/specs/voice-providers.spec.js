@@ -92,7 +92,7 @@ test.describe("Voice provider visibility", () => {
 	test("all TTS providers are visible by default", async ({ page }) => {
 		await openVoicePage(page);
 		await waitForProviderCards(page);
-		await openVoiceTab(page, "Text-to-Speech");
+		await openVoiceTab(page, "Text to speech");
 
 		const pageText = await page.locator("#pageContent").innerText();
 
@@ -241,7 +241,7 @@ test.describe("Cloud TTS provider configuration", () => {
 		const pageErrors = watchPageErrors(page);
 		await openVoicePage(page);
 		await waitForProviderCards(page);
-		await openVoiceTab(page, "Text-to-Speech");
+		await openVoiceTab(page, "Text to speech");
 
 		await configureCloudProvider(page, "OpenAI TTS", OPENAI_KEY);
 
@@ -256,7 +256,7 @@ test.describe("Cloud TTS provider configuration", () => {
 		const pageErrors = watchPageErrors(page);
 		await openVoicePage(page);
 		await waitForProviderCards(page);
-		await openVoiceTab(page, "Text-to-Speech");
+		await openVoiceTab(page, "Text to speech");
 
 		await configureCloudProvider(page, "ElevenLabs", ELEVENLABS_KEY);
 
@@ -271,7 +271,7 @@ test.describe("Cloud TTS provider configuration", () => {
 		const pageErrors = watchPageErrors(page);
 		await openVoicePage(page);
 		await waitForProviderCards(page);
-		await openVoiceTab(page, "Text-to-Speech");
+		await openVoiceTab(page, "Text to speech");
 
 		await configureCloudProvider(page, "Google Cloud TTS", GOOGLE_KEY);
 

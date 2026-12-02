@@ -1,3 +1,4 @@
+import { t } from "../../../i18n";
 export type FileEntryKind = "file" | "directory" | "other";
 
 export interface FileEntry {
@@ -65,7 +66,7 @@ export async function listEntries(path: string, signal?: AbortSignal): Promise<F
 		headers: { "X-Antre-File-Path": pathHeader(path) },
 		signal,
 	});
-	await requireOk(response, "Could not load files");
+	await requireOk(response, t("settings:files.loadFailed"));
 	return (await response.json()) as FileEntriesResponse;
 }
 
@@ -81,22 +82,22 @@ export async function uploadFile(path: string, file: File, overwrite = false, si
 		body: file,
 		signal,
 	});
-	await requireOk(response, `Could not upload ${file.name}`);
+	await requireOk(response, t("settings:files.uploadFailed", { name: file.name }));
 }
 
 export async function downloadFile(path: string): Promise<Response> {
 	const response = await fetch("/api/files/content", {
 		headers: { "X-Antre-File-Path": pathHeader(path) },
 	});
-	return requireOk(response, "Could not download file");
+	return requireOk(response, t("settings:files.downloadFailed"));
 }
 
 export async function bufferDownload(response: Response, maxBytes: number): Promise<Blob> {
 	const declaredSize = Number(response.headers.get("Content-Length"));
 	if (!Number.isSafeInteger(declaredSize) || declaredSize < 0 || declaredSize > maxBytes) {
-		throw new Error("This browser cannot safely buffer this file. Use a Chromium-based browser to download it.");
+		throw new Error(t("settings:files.cannotBuffer"));
 	}
-	if (!response.body) throw new Error("The download response did not contain a file stream.");
+	if (!response.body) throw new Error(t("settings:files.noStream"));
 
 	const reader = response.body.getReader();
 	const chunks: BlobPart[] = [];
@@ -107,7 +108,7 @@ export async function bufferDownload(response: Response, maxBytes: number): Prom
 		received += value.byteLength;
 		if (received > maxBytes) {
 			await reader.cancel();
-			throw new Error("This browser cannot safely buffer this file. Use a Chromium-based browser to download it.");
+			throw new Error(t("settings:files.cannotBuffer"));
 		}
 		chunks.push(new Uint8Array(value).buffer);
 	}
@@ -120,7 +121,7 @@ export async function createDirectory(path: string): Promise<void> {
 		headers: { "Content-Type": "application/json" },
 		body: JSON.stringify({ path }),
 	});
-	await requireOk(response, "Could not create folder");
+	await requireOk(response, t("settings:files.createFolderFailed"));
 }
 
 export async function moveEntry(source: string, destination: string, overwrite = false): Promise<void> {
@@ -129,7 +130,7 @@ export async function moveEntry(source: string, destination: string, overwrite =
 		headers: { "Content-Type": "application/json" },
 		body: JSON.stringify({ source, destination, overwrite }),
 	});
-	await requireOk(response, "Could not move entry");
+	await requireOk(response, t("settings:files.moveFailed"));
 }
 
 export async function deleteEntry(path: string, recursive: boolean): Promise<void> {
@@ -138,5 +139,5 @@ export async function deleteEntry(path: string, recursive: boolean): Promise<voi
 		headers: { "Content-Type": "application/json" },
 		body: JSON.stringify({ path, recursive }),
 	});
-	await requireOk(response, "Could not delete entry");
+	await requireOk(response, t("settings:files.deleteFailed"));
 }

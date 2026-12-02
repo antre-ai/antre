@@ -70,8 +70,8 @@ test.describe("Settings > Files", () => {
 			.toEqual(["alpha-folder", "zeta-folder", "alpha.txt", "beta.txt", "zeta.txt"]);
 		await expect(page.getByRole("columnheader", { name: /Filename/ })).toHaveAttribute("aria-sort", "ascending");
 
-		await page.getByRole("button", { name: /Date Modified/ }).click();
-		await expect(page.getByRole("columnheader", { name: /Date Modified/ })).toHaveAttribute("aria-sort", "descending");
+		await page.getByRole("button", { name: /Date modified/ }).click();
+		await expect(page.getByRole("columnheader", { name: /Date modified/ })).toHaveAttribute("aria-sort", "descending");
 		await expect
 			.poll(() => firstCellNames(page))
 			.toEqual(["zeta-folder", "alpha-folder", "zeta.txt", "beta.txt", "alpha.txt"]);
@@ -275,8 +275,8 @@ test.describe("Settings > Files", () => {
 		});
 
 		await openFiles(page);
-		await page.getByRole("button", { name: "New Folder", exact: true }).click();
-		let dialog = page.getByRole("dialog", { name: "New Folder" });
+		await page.getByRole("button", { name: "New folder", exact: true }).click();
+		let dialog = page.getByRole("dialog", { name: "New folder" });
 		await dialog.getByLabel("Folder name").fill("archive");
 		await dialog.getByRole("button", { name: "Create", exact: true }).click();
 		await expect.poll(() => directoryRequests).toContainEqual({ path: "archive" });
