@@ -3,6 +3,7 @@
 import { useEffect } from "preact/hooks";
 import { onEvent } from "../../../../events";
 import { useTranslation } from "../../../../i18n";
+import { connected } from "../../../../signals";
 import { activeSessionKey } from "../../../../stores/session-store";
 import { WsEventName } from "../../../../types/ws-events";
 import { openPane } from "../store";
@@ -23,15 +24,17 @@ export function GitHeader() {
 	const repo = sessionKey ? gitRepos.value[sessionKey] : null;
 	const info = sessionKey ? gitPulls.value[sessionKey] : undefined;
 	const checksState = info?.checks?.state ?? null;
+	// The chat page mounts before the WebSocket opens, and RPCs fail until then.
+	const online = connected.value;
 
 	useEffect(() => {
-		if (!sessionKey) return;
+		if (!(sessionKey && online)) return;
 		quietly(
 			refreshStatus(sessionKey).then((loaded) => {
 				if (loaded?.branch && loaded.remote) quietly(refreshPull(sessionKey));
 			}),
 		);
-	}, [sessionKey]);
+	}, [sessionKey, online]);
 
 	useEffect(() => {
 		const offGit = onEvent(WsEventName.Git, (payload) => {
