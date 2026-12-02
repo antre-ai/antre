@@ -2,7 +2,9 @@
 import { useSignal } from "@preact/signals";
 import type { VNode } from "preact";
 import { useEffect, useRef } from "preact/hooks";
+import { RichText } from "../../components/RichText";
 import { sendRpc } from "../../helpers";
+import { t } from "../../i18n";
 import { showToast } from "../../ui";
 
 // ── Types ────────────────────────────────────────────────────
@@ -50,14 +52,14 @@ const CLAWHUB_SEARCH_TIMEOUT_MS = 20_000;
 function relativeTime(ms: number): string {
 	const diff = Date.now() - ms;
 	const mins = Math.floor(diff / 60000);
-	if (mins < 60) return `${mins}m ago`;
+	if (mins < 60) return t("skills:clawhub.ago.m", { count: mins });
 	const hours = Math.floor(mins / 60);
-	if (hours < 24) return `${hours}h ago`;
+	if (hours < 24) return t("skills:clawhub.ago.h", { count: hours });
 	const days = Math.floor(hours / 24);
-	if (days < 30) return `${days}d ago`;
+	if (days < 30) return t("skills:clawhub.ago.d", { count: days });
 	const months = Math.floor(days / 30);
-	if (months < 12) return `${months}mo ago`;
-	return `${Math.floor(months / 12)}y ago`;
+	if (months < 12) return t("skills:clawhub.ago.mo", { count: months });
+	return t("skills:clawhub.ago.y", { count: Math.floor(months / 12) });
 }
 
 function fmtNumber(n: number): string {
@@ -86,16 +88,18 @@ function SecurityScanPanel({ scan }: { scan: ScanData | null }): VNode | null {
 			}}
 		>
 			<div style={{ fontWeight: 600, marginBottom: "4px" }}>
-				Security Scan: {isClean ? "Benign" : scan.status || "Unknown"}
+				{t("skills:clawhub.securityScan", {
+					status: isClean ? t("skills:clawhub.benign") : scan.status || t("skills:clawhub.unknownStatus"),
+				})}
 				{!isClean && scan.hasWarnings && (
-					<span style={{ color: "var(--warning)", marginLeft: "6px" }}>(has warnings)</span>
+					<span style={{ color: "var(--warning)", marginLeft: "6px" }}>{t("skills:clawhub.hasWarnings")}</span>
 				)}
 			</div>
 			{vt && (
 				<div style={{ display: "flex", alignItems: "center", gap: "6px", marginBottom: "2px" }}>
 					<span style={{ fontWeight: 500 }}>VirusTotal:</span>
 					<span style={{ color: vt.verdict === "benign" ? "var(--success)" : "var(--warning)" }}>
-						{vt.verdict || "unknown"}
+						{vt.verdict || t("skills:clawhub.unknown")}
 					</span>
 					{scan.virustotalUrl && (
 						<a
@@ -104,16 +108,16 @@ function SecurityScanPanel({ scan }: { scan: ScanData | null }): VNode | null {
 							rel="noopener noreferrer"
 							style={{ color: "var(--accent)", fontSize: ".68rem" }}
 						>
-							view report
+							{t("skills:clawhub.viewReport")}
 						</a>
 					)}
 				</div>
 			)}
 			{llm && (
 				<div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-					<span style={{ fontWeight: 500 }}>AI Analysis:</span>
+					<span style={{ fontWeight: 500 }}>{t("skills:clawhub.aiAnalysis")}</span>
 					<span style={{ color: llm.verdict === "benign" ? "var(--success)" : "var(--warning)" }}>
-						{llm.verdict || "unknown"}
+						{llm.verdict || t("skills:clawhub.unknown")}
 					</span>
 				</div>
 			)}
@@ -150,7 +154,7 @@ function DetailPanel({
 			.then(([infoRes, scanRes]) => {
 				loading.value = false;
 				if (infoRes?.ok) info.value = infoRes.payload as ClawHubSkillInfo;
-				else error.value = infoRes?.error?.message || "Failed to load skill info";
+				else error.value = infoRes?.error?.message || t("skills:clawhub.loadFailed");
 				if (scanRes?.ok) {
 					const p = scanRes.payload as { security?: ScanData } | undefined;
 					if (p?.security) scan.value = p.security;
@@ -158,7 +162,7 @@ function DetailPanel({
 			})
 			.catch(() => {
 				loading.value = false;
-				error.value = "Failed to load skill info";
+				error.value = t("skills:clawhub.loadFailed");
 			});
 	}, [reference]);
 
@@ -168,10 +172,10 @@ function DetailPanel({
 			const res = await sendRpc("skills.clawhub.install", { reference });
 			if (res?.ok) {
 				installed.value = true;
-				showToast("Installed — review and enable the skill in the Skills tab.", "success");
+				showToast(t("skills:clawhub.installedToast"), "success");
 				onInstalled();
 			} else {
-				error.value = res?.error?.message || "Install failed";
+				error.value = res?.error?.message || t("skills:clawhub.installFailed");
 			}
 		} finally {
 			installing.value = false;
@@ -196,7 +200,9 @@ function DetailPanel({
 		>
 			<div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
 				<div style={{ flex: 1, minWidth: 0 }}>
-					{loading.value && <div style={{ color: "var(--muted)", fontSize: ".78rem" }}>Loading...</div>}
+					{loading.value && (
+						<div style={{ color: "var(--muted)", fontSize: ".78rem" }}>{t("common:status.loading")}</div>
+					)}
 					{error.value && <div style={{ color: "var(--danger)", fontSize: ".78rem" }}>{error.value}</div>}
 					{s && (
 						<>
@@ -240,9 +246,13 @@ function DetailPanel({
 								style={{ display: "flex", gap: "10px", fontSize: ".72rem", color: "var(--muted)", marginTop: "6px" }}
 							>
 								{stats?.stars != null && stats.stars > 0 && <span>&#11088; {stats.stars}</span>}
-								{stats?.downloads != null && stats.downloads > 0 && <span>{fmtNumber(stats.downloads)} downloads</span>}
+								{stats?.downloads != null && stats.downloads > 0 && (
+									<span>
+										{t("skills:clawhub.downloads", { count: stats.downloads, value: fmtNumber(stats.downloads) })}
+									</span>
+								)}
 								{stats?.installsAllTime != null && stats.installsAllTime > 0 && (
-									<span>{stats.installsAllTime} installs</span>
+									<span>{t("skills:clawhub.installs", { count: stats.installsAllTime })}</span>
 								)}
 							</div>
 
@@ -255,7 +265,7 @@ function DetailPanel({
 									<div
 										style={{ fontSize: ".72rem", fontWeight: 600, color: "var(--text-strong)", marginBottom: "2px" }}
 									>
-										Changelog (v{ver.version})
+										{t("skills:clawhub.changelog", { version: ver.version })}
 									</div>
 									<div
 										style={{
@@ -273,7 +283,7 @@ function DetailPanel({
 
 							{ver?.license && (
 								<div style={{ marginTop: "4px", fontSize: ".68rem", color: "var(--muted)" }}>
-									License: {ver.license}
+									{t("skills:clawhub.license", { license: ver.license })}
 								</div>
 							)}
 						</>
@@ -288,14 +298,18 @@ function DetailPanel({
 						className="provider-btn provider-btn-sm"
 						style={{ minWidth: "80px" }}
 					>
-						{installed.value ? "Installed" : installing.value ? "Installing\u2026" : "Install"}
+						{installed.value
+							? t("skills:clawhub.installed")
+							: installing.value
+								? t("skills:clawhub.installing")
+								: t("skills:clawhub.install")}
 					</button>
 					<button
 						onClick={onClose}
 						className="provider-btn provider-btn-sm provider-btn-secondary"
 						style={{ minWidth: "80px" }}
 					>
-						Close
+						{t("skills:clawhub.close")}
 					</button>
 					<a
 						href={`https://clawhub.ai/${owner?.handle || "_"}/${slug}`}
@@ -372,7 +386,7 @@ function ResultCard({ result, onInstalled }: { result: ClawHubResult; onInstalle
 						whiteSpace: "nowrap",
 					}}
 				>
-					{expanded.value ? "Close" : "View"}
+					{expanded.value ? t("skills:clawhub.close") : t("skills:clawhub.view")}
 				</span>
 			</div>
 			{expanded.value && (
@@ -431,7 +445,7 @@ export function ClawHubSection({ onChanged }: { onChanged: () => void }): VNode 
 					console.info("ClawHub search completed", { query: trimmedQuery, resultCount: results.value.length });
 					return;
 				}
-				const message = res?.error?.message || "ClawHub search failed";
+				const message = res?.error?.message || t("skills:clawhub.searchFailed");
 				results.value = [];
 				error.value = message;
 				console.error("ClawHub search failed", { query: trimmedQuery, error: res?.error });
@@ -442,7 +456,7 @@ export function ClawHubSection({ onChanged }: { onChanged: () => void }): VNode 
 				searching.value = false;
 				searched.value = true;
 				results.value = [];
-				const message = cause instanceof Error ? cause.message : "ClawHub search failed";
+				const message = cause instanceof Error ? cause.message : t("skills:clawhub.searchFailed");
 				error.value = message;
 				console.error("ClawHub search failed", { query: trimmedQuery, cause });
 				showToast(message, "error");
@@ -487,17 +501,29 @@ export function ClawHubSection({ onChanged }: { onChanged: () => void }): VNode 
 						marginLeft: "8px",
 					}}
 				>
-					52k+ community skills from{" "}
-					<a href="https://clawhub.ai" target="_blank" rel="noopener noreferrer" style={{ color: "var(--accent)" }}>
-						clawhub.ai
-					</a>
+					<RichText
+						text={t("skills:clawhub.tagline")}
+						tags={{
+							link: (children, key) => (
+								<a
+									key={key}
+									href="https://clawhub.ai"
+									target="_blank"
+									rel="noopener noreferrer"
+									style={{ color: "var(--accent)" }}
+								>
+									{children}
+								</a>
+							),
+						}}
+					/>
 				</span>
 			</h3>
 			<div className="skills-install-box">
 				<input
 					ref={inputRef}
 					type="text"
-					placeholder="Search ClawHub skills (e.g. csv, weather, github)..."
+					placeholder={t("skills:clawhub.searchPlaceholder")}
 					className="skills-install-input"
 					value={query.value}
 					onInput={onInput}
@@ -508,7 +534,7 @@ export function ClawHubSection({ onChanged }: { onChanged: () => void }): VNode 
 					disabled={searching.value || !query.value.trim()}
 					onClick={() => searchNow(query.value)}
 				>
-					{searching.value ? "Searching\u2026" : "Search"}
+					{searching.value ? t("skills:clawhub.searching") : t("skills:clawhub.search")}
 				</button>
 			</div>
 			{error.value && (
@@ -516,7 +542,7 @@ export function ClawHubSection({ onChanged }: { onChanged: () => void }): VNode 
 					role="alert"
 					className="mt-2 rounded border border-[var(--danger)]/40 bg-[var(--danger)]/10 px-3 py-2 text-sm text-[var(--danger)]"
 				>
-					ClawHub search failed: {error.value}
+					{t("skills:clawhub.searchFailedWith", { error: error.value })}
 				</div>
 			)}
 			{results.value.length > 0 && (
@@ -535,7 +561,7 @@ export function ClawHubSection({ onChanged }: { onChanged: () => void }): VNode 
 						textAlign: "center",
 					}}
 				>
-					No skills found. Try a different search term.
+					{t("skills:clawhub.noResults")}
 				</div>
 			)}
 		</div>

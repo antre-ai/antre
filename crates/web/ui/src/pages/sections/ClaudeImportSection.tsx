@@ -4,6 +4,7 @@ import type { VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { SectionHeading } from "../../components/forms";
 import { sendRpc } from "../../helpers";
+import { t } from "../../i18n";
 import type { RpcResponse } from "./_shared";
 import { rerender } from "./_shared";
 
@@ -59,7 +60,7 @@ export function ClaudeImportSection(): VNode {
 		sendRpc("claude.detect", {}).then((res: RpcResponse) => {
 			if (cancelled) return;
 			if (res?.ok) setScan(res.payload as ClaudeScanResult);
-			else setError("Failed to scan Claude installation");
+			else setError(t("settings:importer.scanFailed", { product: "Claude" }));
 			setLoading(false);
 			rerender();
 		});
@@ -85,7 +86,7 @@ export function ClaudeImportSection(): VNode {
 				setResult(res.payload as ImportResult);
 				setDone(true);
 			} else {
-				setError((res?.error as { message?: string })?.message || "Import failed");
+				setError((res?.error as { message?: string })?.message || t("settings:importer.failed"));
 			}
 			rerender();
 		});
@@ -95,7 +96,7 @@ export function ClaudeImportSection(): VNode {
 		return (
 			<div>
 				<SectionHeading title="Claude Code" />
-				<div className="text-xs text-[var(--muted)]">Scanning{"\u2026"}</div>
+				<div className="text-xs text-[var(--muted)]">{t("settings:importer.scanning")}</div>
 			</div>
 		);
 	}
@@ -104,7 +105,9 @@ export function ClaudeImportSection(): VNode {
 		return (
 			<div>
 				<SectionHeading title="Claude Code" />
-				<div className="text-xs text-[var(--muted)]">No Claude Code installation detected.</div>
+				<div className="text-xs text-[var(--muted)]">
+					{t("settings:importer.notDetected", { product: "Claude Code" })}
+				</div>
 			</div>
 		);
 	}
@@ -112,24 +115,24 @@ export function ClaudeImportSection(): VNode {
 	const categories = [
 		{
 			key: "mcp_servers",
-			label: "MCP Servers",
+			label: t("settings:importer.cat.mcpServers"),
 			available: scan.has_mcp_servers,
-			detail: scan.has_desktop_config ? "from Claude Code + Desktop" : "from Claude Code",
+			detail: scan.has_desktop_config ? t("settings:importer.fromClaudeDesktop") : t("settings:importer.fromClaude"),
 		},
 		{
 			key: "skills",
-			label: "Skills",
+			label: t("settings:importer.cat.skills"),
 			available: (scan.skills_count || 0) + (scan.commands_count || 0) > 0,
 			detail: [
-				scan.skills_count ? `${scan.skills_count} skill(s)` : null,
-				scan.commands_count ? `${scan.commands_count} command(s)` : null,
+				scan.skills_count ? t("settings:importer.skillsCount", { count: scan.skills_count }) : null,
+				scan.commands_count ? t("settings:importer.commandsCount", { count: scan.commands_count }) : null,
 			]
 				.filter(Boolean)
 				.join(", "),
 		},
 		{
 			key: "memory",
-			label: "Memory",
+			label: t("settings:importer.cat.memory"),
 			available: scan.has_memory,
 			detail: "CLAUDE.md",
 		},
@@ -140,18 +143,17 @@ export function ClaudeImportSection(): VNode {
 		<div>
 			<SectionHeading title="Claude Code" />
 			<p className="text-xs text-[var(--muted)] leading-relaxed mb-3 max-w-[600px]">
-				Import data from your Claude Code and Claude Desktop installation. This is a read-only copy {"\u2014"} your
-				Claude files will not be modified.
+				{t("settings:importer.introClaude")}
 			</p>
 			{error ? (
 				<div role="alert" className="alert-error-text whitespace-pre-line mb-3 max-w-[600px]">
-					<span className="text-[var(--error)] font-medium">Error:</span> {error}
+					<span className="text-[var(--error)] font-medium">{t("settings:importer.error")}</span> {error}
 				</div>
 			) : null}
 			{done && result ? (
 				<div className="flex flex-col gap-2 max-w-[600px]">
 					<div className="text-sm font-medium text-[var(--ok)]">
-						Import complete: {result.total_imported || 0} item(s) imported.
+						{t("settings:importer.complete", { count: result.total_imported || 0 })}
 					</div>
 					{result.categories ? (
 						<div className="flex flex-col gap-1">
@@ -168,7 +170,11 @@ export function ClaudeImportSection(): VNode {
 													: "!"}
 										]
 									</span>{" "}
-									{cat.category}: {cat.items_imported} imported, {cat.items_skipped} skipped
+									{t("settings:importer.categoryLine", {
+										category: cat.category,
+										imported: cat.items_imported,
+										skipped: cat.items_skipped,
+									})}
 								</div>
 							))}
 						</div>
@@ -182,7 +188,7 @@ export function ClaudeImportSection(): VNode {
 							rerender();
 						}}
 					>
-						Import Again
+						{t("settings:importer.importAgain")}
 					</button>
 				</div>
 			) : (
@@ -209,7 +215,9 @@ export function ClaudeImportSection(): VNode {
 									{cat.detail && cat.available ? (
 										<div className="text-xs text-[var(--muted)] mt-0.5">{cat.detail}</div>
 									) : null}
-									{cat.available ? null : <div className="text-xs text-[var(--muted)] mt-0.5">not found</div>}
+									{cat.available ? null : (
+										<div className="text-xs text-[var(--muted)] mt-0.5">{t("settings:importer.notFound")}</div>
+									)}
 								</div>
 								<div className="shrink-0">
 									{checked ? (
@@ -230,7 +238,7 @@ export function ClaudeImportSection(): VNode {
 					onClick={doImport}
 					disabled={!anySelected || importing}
 				>
-					{importing ? "Importing\u2026" : "Import Selected"}
+					{importing ? t("settings:importer.importing") : t("settings:importer.importSelected")}
 				</button>
 			)}
 		</div>

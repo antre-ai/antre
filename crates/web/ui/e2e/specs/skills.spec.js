@@ -114,7 +114,7 @@ test.describe("Skills page", () => {
 		const pageErrors = watchPageErrors(page);
 		await navigateAndWait(page, "/skills");
 		await page.getByRole("tab", { name: "ClawHub", exact: true }).click();
-		await page.getByPlaceholder("Search ClawHub skills (e.g. csv, weather, github)...").fill("csv");
+		await page.getByPlaceholder("Search ClawHub skills (e.g. csv, weather, github)…").fill("csv");
 
 		await expect(page.getByText("CSV by Ivan", { exact: true })).toBeVisible();
 		await expect(page.getByText("CSV by THCJP", { exact: true })).toBeVisible();
@@ -135,7 +135,7 @@ test.describe("Skills page", () => {
 		const pageErrors = watchPageErrors(page);
 		await navigateAndWait(page, "/skills");
 		await page.getByRole("tab", { name: "ClawHub", exact: true }).click();
-		await page.getByPlaceholder("Search ClawHub skills (e.g. csv, weather, github)...").fill("csv");
+		await page.getByPlaceholder("Search ClawHub skills (e.g. csv, weather, github)…").fill("csv");
 
 		await expect(page.getByRole("alert")).toContainText("The request timed out. Please try again.");
 		await expect(page.getByText("The request timed out. Please try again.", { exact: true })).toBeVisible();
@@ -178,7 +178,7 @@ test.describe("Skills page", () => {
 		const pageErrors = watchPageErrors(page);
 		await navigateAndWait(page, "/skills");
 		await page.getByRole("tab", { name: "ClawHub", exact: true }).click();
-		const searchInput = page.getByPlaceholder("Search ClawHub skills (e.g. csv, weather, github)...");
+		const searchInput = page.getByPlaceholder("Search ClawHub skills (e.g. csv, weather, github)…");
 
 		await searchInput.fill("csv");
 		await page.waitForFunction(() => window.__clawHubSearchRequests?.includes("csv"));
@@ -213,7 +213,7 @@ test.describe("Skills page", () => {
 		await navigateAndWait(page, "/skills");
 		await page.getByRole("tab", { name: "ClawHub", exact: true }).click();
 		await deferClawHubDebounceTimers(page);
-		const searchInput = page.getByPlaceholder("Search ClawHub skills (e.g. csv, weather, github)...");
+		const searchInput = page.getByPlaceholder("Search ClawHub skills (e.g. csv, weather, github)…");
 
 		await searchInput.fill("csv");
 		await searchInput.fill("weather");

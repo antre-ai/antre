@@ -3,7 +3,9 @@
 import type { VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { SectionHeading } from "../../components/forms";
+import { RichText } from "../../components/RichText";
 import { sendRpc } from "../../helpers";
+import { t } from "../../i18n";
 import type { RpcResponse } from "./_shared";
 import { rerender } from "./_shared";
 
@@ -60,7 +62,7 @@ export function HermesImportSection(): VNode {
 		sendRpc("hermes.detect", {}).then((res: RpcResponse) => {
 			if (cancelled) return;
 			if (res?.ok) setScan(res.payload as HermesScanResult);
-			else setError("Failed to scan Hermes installation");
+			else setError(t("settings:importer.scanFailed", { product: "Hermes" }));
 			setLoading(false);
 			rerender();
 		});
@@ -86,7 +88,7 @@ export function HermesImportSection(): VNode {
 				setResult(res.payload as ImportResult);
 				setDone(true);
 			} else {
-				setError((res?.error as { message?: string })?.message || "Import failed");
+				setError((res?.error as { message?: string })?.message || t("settings:importer.failed"));
 			}
 			rerender();
 		});
@@ -96,7 +98,7 @@ export function HermesImportSection(): VNode {
 		return (
 			<div>
 				<SectionHeading title="Hermes" />
-				<div className="text-xs text-[var(--muted)]">Scanning{"\u2026"}</div>
+				<div className="text-xs text-[var(--muted)]">{t("settings:importer.scanning")}</div>
 			</div>
 		);
 	}
@@ -105,7 +107,7 @@ export function HermesImportSection(): VNode {
 		return (
 			<div>
 				<SectionHeading title="Hermes" />
-				<div className="text-xs text-[var(--muted)]">No Hermes installation detected.</div>
+				<div className="text-xs text-[var(--muted)]">{t("settings:importer.notDetected", { product: "Hermes" })}</div>
 			</div>
 		);
 	}
@@ -115,19 +117,21 @@ export function HermesImportSection(): VNode {
 	const categories = [
 		{
 			key: "credentials",
-			label: "Credentials",
+			label: t("settings:importer.cat.credentials"),
 			available: scan.has_credentials,
-			detail: scan.credentials_count ? `${scan.credentials_count} provider(s)` : undefined,
+			detail: scan.credentials_count
+				? t("settings:importer.providersCount", { count: scan.credentials_count })
+				: undefined,
 		},
 		{
 			key: "skills",
-			label: "Skills",
+			label: t("settings:importer.cat.skills"),
 			available: (scan.skills_count || 0) > 0,
-			detail: `${scan.skills_count} skill(s)`,
+			detail: t("settings:importer.skillsCount", { count: scan.skills_count }),
 		},
 		{
 			key: "memory",
-			label: "Memory",
+			label: t("settings:importer.cat.memory"),
 			available: scan.has_memory,
 			detail: memoryDetail || undefined,
 		},
@@ -138,18 +142,17 @@ export function HermesImportSection(): VNode {
 		<div>
 			<SectionHeading title="Hermes" />
 			<p className="text-xs text-[var(--muted)] leading-relaxed mb-3 max-w-[600px]">
-				Import data from your Hermes installation at <code className="text-[var(--text)]">{scan.home_dir}</code>. This
-				is a read-only copy {"\u2014"} your Hermes files will not be modified.
+				<RichText text={t("settings:importer.introAt", { product: "Hermes", path: scan.home_dir })} />
 			</p>
 			{error ? (
 				<div role="alert" className="alert-error-text whitespace-pre-line mb-3 max-w-[600px]">
-					<span className="text-[var(--error)] font-medium">Error:</span> {error}
+					<span className="text-[var(--error)] font-medium">{t("settings:importer.error")}</span> {error}
 				</div>
 			) : null}
 			{done && result ? (
 				<div className="flex flex-col gap-2 max-w-[600px]">
 					<div className="text-sm font-medium text-[var(--ok)]">
-						Import complete: {result.total_imported || 0} item(s) imported.
+						{t("settings:importer.complete", { count: result.total_imported || 0 })}
 					</div>
 					{result.categories ? (
 						<div className="flex flex-col gap-1">
@@ -166,7 +169,11 @@ export function HermesImportSection(): VNode {
 													: "!"}
 										]
 									</span>{" "}
-									{cat.category}: {cat.items_imported} imported, {cat.items_skipped} skipped
+									{t("settings:importer.categoryLine", {
+										category: cat.category,
+										imported: cat.items_imported,
+										skipped: cat.items_skipped,
+									})}
 								</div>
 							))}
 						</div>
@@ -180,7 +187,7 @@ export function HermesImportSection(): VNode {
 							rerender();
 						}}
 					>
-						Import Again
+						{t("settings:importer.importAgain")}
 					</button>
 				</div>
 			) : (
@@ -207,7 +214,9 @@ export function HermesImportSection(): VNode {
 									{cat.detail && cat.available ? (
 										<div className="text-xs text-[var(--muted)] mt-0.5">{cat.detail}</div>
 									) : null}
-									{cat.available ? null : <div className="text-xs text-[var(--muted)] mt-0.5">not found</div>}
+									{cat.available ? null : (
+										<div className="text-xs text-[var(--muted)] mt-0.5">{t("settings:importer.notFound")}</div>
+									)}
 								</div>
 								<div className="shrink-0">
 									{checked ? (
@@ -228,7 +237,7 @@ export function HermesImportSection(): VNode {
 					onClick={doImport}
 					disabled={!anySelected || importing}
 				>
-					{importing ? "Importing\u2026" : "Import Selected"}
+					{importing ? t("settings:importer.importing") : t("settings:importer.importSelected")}
 				</button>
 			)}
 		</div>

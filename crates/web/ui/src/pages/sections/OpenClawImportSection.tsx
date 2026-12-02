@@ -3,7 +3,9 @@
 import type { VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { SectionHeading } from "../../components/forms";
+import { RichText } from "../../components/RichText";
 import { sendRpc } from "../../helpers";
+import { t } from "../../i18n";
 import { ChannelType } from "../../types";
 import type { RpcResponse } from "./_shared";
 import { rerender } from "./_shared";
@@ -75,7 +77,7 @@ export function OpenClawImportSection(): VNode {
 		sendRpc("openclaw.scan", {}).then((res: RpcResponse) => {
 			if (cancelled) return;
 			if (res?.ok) setScan(res.payload as ScanResult);
-			else setError("Failed to scan OpenClaw installation");
+			else setError(t("settings:importer.scanFailed", { product: "OpenClaw" }));
 			setImportLoading(false);
 			rerender();
 		});
@@ -101,7 +103,7 @@ export function OpenClawImportSection(): VNode {
 				setResult(res.payload as ImportResult);
 				setDone(true);
 			} else {
-				setError((res?.error as { message?: string })?.message || "Import failed");
+				setError((res?.error as { message?: string })?.message || t("settings:importer.failed"));
 			}
 			rerender();
 		});
@@ -110,8 +112,8 @@ export function OpenClawImportSection(): VNode {
 	if (importLoading) {
 		return (
 			<div className="flex-1 flex flex-col min-w-0 p-4 gap-4 overflow-y-auto">
-				<SectionHeading title="OpenClaw import" />
-				<div className="text-xs text-[var(--muted)]">Scanning{"\u2026"}</div>
+				<SectionHeading title={t("settings:importer.openclawTitle")} />
+				<div className="text-xs text-[var(--muted)]">{t("settings:importer.scanning")}</div>
 			</div>
 		);
 	}
@@ -119,8 +121,8 @@ export function OpenClawImportSection(): VNode {
 	if (!scan?.detected) {
 		return (
 			<div className="flex-1 flex flex-col min-w-0 p-4 gap-4 overflow-y-auto">
-				<SectionHeading title="OpenClaw import" />
-				<div className="text-xs text-[var(--muted)]">No OpenClaw installation detected.</div>
+				<SectionHeading title={t("settings:importer.openclawTitle")} />
+				<div className="text-xs text-[var(--muted)]">{t("settings:importer.notDetected", { product: "OpenClaw" })}</div>
 			</div>
 		);
 	}
@@ -129,45 +131,53 @@ export function OpenClawImportSection(): VNode {
 	const discordAccounts = Number(scan.discord_accounts) || 0;
 	const signalAccounts = Number(scan.signal_accounts) || 0;
 	const channelParts: string[] = [];
-	if (telegramAccounts > 0) channelParts.push(`${telegramAccounts} Telegram account(s)`);
-	if (discordAccounts > 0) channelParts.push(`${discordAccounts} Discord account(s)`);
-	if (signalAccounts > 0) channelParts.push(`${signalAccounts} Signal account(s)`);
+	if (telegramAccounts > 0)
+		channelParts.push(t("settings:importer.accountsCount", { count: telegramAccounts, platform: "Telegram" }));
+	if (discordAccounts > 0)
+		channelParts.push(t("settings:importer.accountsCount", { count: discordAccounts, platform: "Discord" }));
+	if (signalAccounts > 0)
+		channelParts.push(t("settings:importer.accountsCount", { count: signalAccounts, platform: "Signal" }));
 	const channelDetail = channelParts.length > 0 ? channelParts.join(", ") : null;
 	const unsupportedChannels = (scan.unsupported_channels || []).filter(
 		(channel) => String(channel).toLowerCase() !== ChannelType.Discord,
 	);
 
 	const categories = [
-		{ key: "identity", label: "Identity", available: scan.identity_available, detail: undefined as string | undefined },
+		{
+			key: "identity",
+			label: t("settings:importer.cat.identity"),
+			available: scan.identity_available,
+			detail: undefined as string | undefined,
+		},
 		{
 			key: "providers",
-			label: "Providers",
+			label: t("settings:importer.cat.providers"),
 			available: scan.providers_available,
 			detail: undefined as string | undefined,
 		},
 		{
 			key: "skills",
-			label: "Skills",
+			label: t("settings:importer.cat.skills"),
 			available: (scan.skills_count || 0) > 0,
-			detail: `${scan.skills_count} skill(s)`,
+			detail: t("settings:importer.skillsCount", { count: scan.skills_count }),
 		},
 		{
 			key: "memory",
-			label: "Memory",
+			label: t("settings:importer.cat.memory"),
 			available: scan.memory_available,
-			detail: `${scan.memory_files_count} memory file(s)`,
+			detail: t("settings:importer.memoryFilesCount", { count: scan.memory_files_count }),
 		},
 		{
 			key: "channels",
-			label: "Channels",
+			label: t("settings:importer.cat.channels"),
 			available: scan.channels_available,
 			detail: channelDetail || undefined,
 		},
 		{
 			key: "sessions",
-			label: "Sessions",
+			label: t("settings:importer.cat.sessions"),
 			available: (scan.sessions_count || 0) > 0,
-			detail: `${scan.sessions_count} session(s)`,
+			detail: t("settings:importer.sessionsCount", { count: scan.sessions_count }),
 		},
 	];
 	const anySelected = categories.some((c) => c.available && selection[c.key]);
@@ -176,21 +186,20 @@ export function OpenClawImportSection(): VNode {
 		<div>
 			<SectionHeading title="OpenClaw" />
 			<p className="text-xs text-[var(--muted)] leading-relaxed" style={{ maxWidth: "600px", margin: 0 }}>
-				Import data from your OpenClaw installation at <code className="text-[var(--text)]">{scan.home_dir}</code>. This
-				is a read-only copy {"\u2014"} your OpenClaw files will not be modified or removed. You can keep using both side
-				by side and re-import whenever you like.
+				<RichText text={t("settings:importer.introAt", { product: "OpenClaw", path: scan.home_dir })} />{" "}
+				{t("settings:importer.keepBoth")}
 			</p>
 			{error ? (
 				<div role="alert" className="alert-error-text whitespace-pre-line" style={{ maxWidth: "600px" }}>
-					<span className="text-[var(--error)] font-medium">Error:</span> {error}
+					<span className="text-[var(--error)] font-medium">{t("settings:importer.error")}</span> {error}
 				</div>
 			) : null}
 			{done && result ? (
 				<div className="flex flex-col gap-2" style={{ maxWidth: "600px" }}>
 					<div className="text-sm font-medium text-[var(--ok)]">
-						Import complete:{" "}
-						{(result.categories || []).reduce((sum, cat) => sum + (Number(cat.items_imported) || 0), 0)} item(s)
-						imported.
+						{t("settings:importer.complete", {
+							count: (result.categories || []).reduce((sum, cat) => sum + (Number(cat.items_imported) || 0), 0),
+						})}
 					</div>
 					{result.categories ? (
 						<div className="flex flex-col gap-1">
@@ -207,7 +216,11 @@ export function OpenClawImportSection(): VNode {
 													: "!"}
 										]
 									</span>{" "}
-									{cat.category}: {cat.items_imported} imported, {cat.items_skipped} skipped
+									{t("settings:importer.categoryLine", {
+										category: cat.category,
+										imported: cat.items_imported,
+										skipped: cat.items_skipped,
+									})}
 								</div>
 							))}
 						</div>
@@ -221,7 +234,7 @@ export function OpenClawImportSection(): VNode {
 							rerender();
 						}}
 					>
-						Import Again
+						{t("settings:importer.importAgain")}
 					</button>
 				</div>
 			) : (
@@ -248,7 +261,9 @@ export function OpenClawImportSection(): VNode {
 									{cat.detail && cat.available ? (
 										<div className="text-xs text-[var(--muted)] mt-0.5">{cat.detail}</div>
 									) : null}
-									{cat.available ? null : <div className="text-xs text-[var(--muted)] mt-0.5">not found</div>}
+									{cat.available ? null : (
+										<div className="text-xs text-[var(--muted)] mt-0.5">{t("settings:importer.notFound")}</div>
+									)}
 								</div>
 								<div className="shrink-0">
 									{checked ? (
@@ -264,7 +279,7 @@ export function OpenClawImportSection(): VNode {
 			)}
 			{!done && unsupportedChannels.length > 0 ? (
 				<p className="text-xs text-[var(--muted)]" style={{ maxWidth: "600px" }}>
-					Unsupported channels (coming soon): {unsupportedChannels.join(", ")}
+					{t("settings:importer.unsupportedChannels", { list: unsupportedChannels.join(", ") })}
 				</p>
 			) : null}
 			{done ? null : (
@@ -274,7 +289,7 @@ export function OpenClawImportSection(): VNode {
 					onClick={doImport}
 					disabled={!anySelected || importing}
 				>
-					{importing ? "Importing\u2026" : "Import Selected"}
+					{importing ? t("settings:importer.importing") : t("settings:importer.importSelected")}
 				</button>
 			)}
 		</div>

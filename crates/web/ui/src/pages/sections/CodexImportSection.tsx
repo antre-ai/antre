@@ -3,7 +3,9 @@
 import type { VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { SectionHeading } from "../../components/forms";
+import { RichText } from "../../components/RichText";
 import { sendRpc } from "../../helpers";
+import { t } from "../../i18n";
 import type { RpcResponse } from "./_shared";
 import { rerender } from "./_shared";
 
@@ -55,7 +57,7 @@ export function CodexImportSection(): VNode {
 		sendRpc("codex.detect", {}).then((res: RpcResponse) => {
 			if (cancelled) return;
 			if (res?.ok) setScan(res.payload as CodexScanResult);
-			else setError("Failed to scan Codex CLI installation");
+			else setError(t("settings:importer.scanFailed", { product: "Codex CLI" }));
 			setLoading(false);
 			rerender();
 		});
@@ -81,7 +83,7 @@ export function CodexImportSection(): VNode {
 				setResult(res.payload as ImportResult);
 				setDone(true);
 			} else {
-				setError((res?.error as { message?: string })?.message || "Import failed");
+				setError((res?.error as { message?: string })?.message || t("settings:importer.failed"));
 			}
 			rerender();
 		});
@@ -91,7 +93,7 @@ export function CodexImportSection(): VNode {
 		return (
 			<div>
 				<SectionHeading title="Codex CLI" />
-				<div className="text-xs text-[var(--muted)]">Scanning{"\u2026"}</div>
+				<div className="text-xs text-[var(--muted)]">{t("settings:importer.scanning")}</div>
 			</div>
 		);
 	}
@@ -100,7 +102,9 @@ export function CodexImportSection(): VNode {
 		return (
 			<div>
 				<SectionHeading title="Codex CLI" />
-				<div className="text-xs text-[var(--muted)]">No Codex CLI installation detected.</div>
+				<div className="text-xs text-[var(--muted)]">
+					{t("settings:importer.notDetected", { product: "Codex CLI" })}
+				</div>
 			</div>
 		);
 	}
@@ -108,13 +112,15 @@ export function CodexImportSection(): VNode {
 	const categories = [
 		{
 			key: "mcp_servers",
-			label: "MCP Servers",
+			label: t("settings:importer.cat.mcpServers"),
 			available: scan.has_mcp_servers,
-			detail: scan.mcp_servers_count ? `${scan.mcp_servers_count} server(s)` : undefined,
+			detail: scan.mcp_servers_count
+				? t("settings:importer.serversCount", { count: scan.mcp_servers_count })
+				: undefined,
 		},
 		{
 			key: "memory",
-			label: "Instructions",
+			label: t("settings:importer.cat.instructions"),
 			available: scan.has_memory,
 			detail: "instructions.md",
 		},
@@ -125,18 +131,17 @@ export function CodexImportSection(): VNode {
 		<div>
 			<SectionHeading title="Codex CLI" />
 			<p className="text-xs text-[var(--muted)] leading-relaxed mb-3 max-w-[600px]">
-				Import data from your Codex CLI installation at <code className="text-[var(--text)]">{scan.home_dir}</code>.
-				This is a read-only copy {"\u2014"} your Codex files will not be modified.
+				<RichText text={t("settings:importer.introAt", { product: "Codex CLI", path: scan.home_dir })} />
 			</p>
 			{error ? (
 				<div role="alert" className="alert-error-text whitespace-pre-line mb-3 max-w-[600px]">
-					<span className="text-[var(--error)] font-medium">Error:</span> {error}
+					<span className="text-[var(--error)] font-medium">{t("settings:importer.error")}</span> {error}
 				</div>
 			) : null}
 			{done && result ? (
 				<div className="flex flex-col gap-2 max-w-[600px]">
 					<div className="text-sm font-medium text-[var(--ok)]">
-						Import complete: {result.total_imported || 0} item(s) imported.
+						{t("settings:importer.complete", { count: result.total_imported || 0 })}
 					</div>
 					{result.categories ? (
 						<div className="flex flex-col gap-1">
@@ -153,7 +158,11 @@ export function CodexImportSection(): VNode {
 													: "!"}
 										]
 									</span>{" "}
-									{cat.category}: {cat.items_imported} imported, {cat.items_skipped} skipped
+									{t("settings:importer.categoryLine", {
+										category: cat.category,
+										imported: cat.items_imported,
+										skipped: cat.items_skipped,
+									})}
 								</div>
 							))}
 						</div>
@@ -167,7 +176,7 @@ export function CodexImportSection(): VNode {
 							rerender();
 						}}
 					>
-						Import Again
+						{t("settings:importer.importAgain")}
 					</button>
 				</div>
 			) : (
@@ -194,7 +203,9 @@ export function CodexImportSection(): VNode {
 									{cat.detail && cat.available ? (
 										<div className="text-xs text-[var(--muted)] mt-0.5">{cat.detail}</div>
 									) : null}
-									{cat.available ? null : <div className="text-xs text-[var(--muted)] mt-0.5">not found</div>}
+									{cat.available ? null : (
+										<div className="text-xs text-[var(--muted)] mt-0.5">{t("settings:importer.notFound")}</div>
+									)}
 								</div>
 								<div className="shrink-0">
 									{checked ? (
@@ -215,7 +226,7 @@ export function CodexImportSection(): VNode {
 					onClick={doImport}
 					disabled={!anySelected || importing}
 				>
-					{importing ? "Importing\u2026" : "Import Selected"}
+					{importing ? t("settings:importer.importing") : t("settings:importer.importSelected")}
 				</button>
 			)}
 		</div>
