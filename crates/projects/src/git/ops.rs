@@ -56,6 +56,34 @@ pub async fn unstage(dir: &Path, paths: &[RepoPath]) -> Result<()> {
     Ok(())
 }
 
+/// Throw away the working-tree changes of these files: tracked files go
+/// back to their staged (or committed) content, untracked files are
+/// deleted. Staged changes are kept.
+pub async fn discard(dir: &Path, paths: &[RepoPath]) -> Result<()> {
+    if paths.is_empty() {
+        return Ok(());
+    }
+    let files = status(dir).await?.files;
+    let untracked = |path: &RepoPath| {
+        files
+            .iter()
+            .any(|file| file.untracked && file.path == path.as_str())
+    };
+    let (new, tracked): (Vec<&RepoPath>, Vec<&RepoPath>) =
+        paths.iter().partition(|path| untracked(path));
+    if !tracked.is_empty() {
+        let mut args = vec!["restore".to_string(), "--worktree".into(), "--".into()];
+        args.extend(tracked.iter().map(|path| path.pathspec()));
+        Git::new(args).output(dir, "git restore").await?;
+    }
+    if !new.is_empty() {
+        let mut args = vec!["clean".to_string(), "-f".into(), "-q".into(), "--".into()];
+        args.extend(new.iter().map(|path| path.pathspec()));
+        Git::new(args).output(dir, "git clean").await?;
+    }
+    Ok(())
+}
+
 /// Stage one hunk of the working-tree diff, or unstage one of the index diff.
 pub async fn apply_hunk(
     dir: &Path,

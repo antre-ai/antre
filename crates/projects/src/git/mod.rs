@@ -16,8 +16,8 @@ mod tests;
 pub use {
     diff::{DiffSide, FileDiff, Hunk, HunkLine, LineKind, file_diff},
     ops::{
-        Commit, HunkAction, PushOptions, RebaseOutcome, SHARED_BRANCHES, apply_hunk, commit, push,
-        rebase, session_branch, stage, unstage,
+        Commit, HunkAction, PushOptions, RebaseOutcome, SHARED_BRANCHES, apply_hunk, commit,
+        discard, push, rebase, session_branch, stage, unstage,
     },
     path::RepoPath,
     remote::{RemoteRepo, parse_remote, remote_url},

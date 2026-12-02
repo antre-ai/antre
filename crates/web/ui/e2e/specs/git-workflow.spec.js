@@ -127,6 +127,42 @@ test.describe("Session git workflow", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	test("discards a file's unstaged changes after confirmation", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		origin = initRepository(project.directory, "antre/e2e");
+		const notes = path.join(project.directory, "notes.md");
+		fs.writeFileSync(notes, "notes\nstaged\n");
+		git(project.directory, "add", "notes.md");
+		fs.writeFileSync(notes, "notes\nstaged\nnot staged\n");
+		fs.writeFileSync(path.join(project.directory, "scratch.txt"), "scratch\n");
+		await page.reload();
+		await openChat(page);
+		await openGit(page);
+		const unstaged = dock(page).getByRole("region", { name: "Changes", exact: true });
+		const staged = dock(page).getByRole("region", { name: "Staged", exact: true });
+		await expect(unstaged.getByRole("button", { name: /^\w notes\.md$/ })).toBeVisible();
+		await expect(staged.getByRole("button", { name: "Discard the changes to notes.md" })).toHaveCount(0);
+
+		await unstaged.getByRole("button", { name: "Discard the changes to scratch.txt", exact: true }).click();
+		await expect(page.getByText(/Delete the new file scratch\.txt\?/)).toBeVisible();
+		await page.getByRole("button", { name: "Cancel", exact: true }).click();
+		expect(fs.existsSync(path.join(project.directory, "scratch.txt"))).toBe(true);
+
+		await unstaged.getByRole("button", { name: "Discard the changes to scratch.txt", exact: true }).click();
+		await page.getByRole("button", { name: "Discard", exact: true }).click();
+		await expect(unstaged.getByRole("button", { name: /^\w scratch\.txt$/ })).toHaveCount(0);
+		expect(fs.existsSync(path.join(project.directory, "scratch.txt"))).toBe(false);
+
+		await unstaged.getByRole("button", { name: "Discard the changes to notes.md", exact: true }).click();
+		await expect(page.getByText(/staged changes are kept/)).toBeVisible();
+		await page.getByRole("button", { name: "Discard", exact: true }).click();
+		await expect(page.getByText("Changes to notes.md discarded", { exact: true })).toBeVisible();
+		expect(fs.readFileSync(notes, "utf8")).toBe("notes\nstaged\n");
+		await expect(staged.getByRole("button", { name: /^\w notes\.md$/ })).toBeVisible();
+		await expect(unstaged).toHaveCount(0);
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("fills the commit message from the agent's draft", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		origin = initRepository(project.directory, "antre/e2e");

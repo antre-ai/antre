@@ -1,7 +1,7 @@
 //! RPCs of the session git workflow (`git.*`). Reads and local changes need
-//! the read and write scopes; `git.push`, `git.pr.create` and
-//! `git.worktree.remove` are left out of both lists so only an admin login,
-//! a person clicking in the UI, can run them.
+//! the read and write scopes; `git.push`, `git.pr.create`, `git.discard`
+//! and `git.worktree.remove` are left out of both lists so only an admin
+//! login, a person clicking in the UI, can run them.
 
 use {
     antre_projects::{
@@ -157,6 +157,17 @@ async fn stage_files(ctx: MethodContext, unstage: bool) -> Result<serde_json::Va
         repo_git::stage(&repo.dir, &paths).await
     };
     result.map_err(|error| git_error(error, None))?;
+    changed(&ctx, &key, "index").await;
+    Ok(serde_json::json!({ "ok": true }))
+}
+
+async fn discard(ctx: MethodContext) -> Result<serde_json::Value, ErrorShape> {
+    let Call { key, params } = call(&ctx).await?;
+    let repo = require_repo(&ctx, &key).await?;
+    let paths = repo_paths(&params.paths)?;
+    repo_git::discard(&repo.dir, &paths)
+        .await
+        .map_err(|error| git_error(error, None))?;
     changed(&ctx, &key, "index").await;
     Ok(serde_json::json!({ "ok": true }))
 }
@@ -417,6 +428,7 @@ pub(super) fn register(reg: &mut MethodRegistry) {
         "git.unstage",
         Box::new(|ctx| Box::pin(stage_files(ctx, true))),
     );
+    reg.register("git.discard", Box::new(|ctx| Box::pin(discard(ctx))));
     reg.register("git.hunk", Box::new(|ctx| Box::pin(hunk(ctx))));
     reg.register("git.commit", Box::new(|ctx| Box::pin(commit(ctx))));
     reg.register("git.draft", Box::new(|ctx| Box::pin(draft(ctx))));

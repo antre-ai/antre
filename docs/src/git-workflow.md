@@ -26,6 +26,11 @@ hunk has its own **Stage hunk** or **Unstage hunk** button. When the file
 changed since the diff was loaded, the action is refused and the diff
 reloads, so a hunk is never applied to the wrong lines.
 
+The bin button of a file under **Changes** discards its unstaged changes,
+after a confirmation: a tracked file goes back to its staged (or
+committed) content, a new file is deleted. Staged changes are kept, and
+discarded changes cannot be recovered.
+
 Type a message and press **Commit** (or Cmd/Ctrl+Enter). **Draft with the
 agent** asks the session's model for a message from the staged diff, the
 repository's recent commit subjects and your recent requests in the chat; the
@@ -126,8 +131,8 @@ closes a pull request.
 |-----|-------|
 | `git.status`, `git.diff`, `git.pr` | `operator.read` |
 | `git.stage`, `git.unstage`, `git.hunk`, `git.commit`, `git.draft`, `git.rebase`, `git.pr.autofix` | `operator.write` |
-| `git.push`, `git.pr.create`, `git.worktree.remove` | `operator.admin` |
+| `git.push`, `git.pr.create`, `git.discard`, `git.worktree.remove` | `operator.admin` |
 
-Paths sent to `git.stage`, `git.unstage`, `git.diff` and `git.hunk` must be
+Paths sent to `git.stage`, `git.unstage`, `git.discard`, `git.diff` and `git.hunk` must be
 relative to the repository, without `..`; they are passed to git as literal
 pathspecs.

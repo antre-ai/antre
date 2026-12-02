@@ -14,6 +14,12 @@ export default {
 	unstageAll: "Tout désindexer",
 	stageFile: "Indexer {{path}}",
 	unstageFile: "Désindexer {{path}}",
+	discardFile: "Annuler les modifications de {{path}}",
+	discard: "Annuler les modifications",
+	discardConfirm:
+		"Annuler les modifications non indexées de {{path}} ? Elles seront perdues ; les modifications indexées sont conservées.",
+	discardNewConfirm: "Supprimer le nouveau fichier {{path}} ? Il sera perdu.",
+	discarded: "Modifications de {{path}} annulées",
 	untracked: "Non suivi",
 	change_modified: "Modifié",
 	change_added: "Ajouté",

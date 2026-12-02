@@ -14,6 +14,7 @@ import {
 	canPush,
 	commit,
 	commitMessage,
+	discardPaths,
 	draftText,
 	type GitFile,
 	type GitRepo,
@@ -57,6 +58,16 @@ function FileList({ sessionKey, files, staged, selected, onSelect }: FileListPro
 	if (files.length === 0) return null;
 	const move = (paths: string[]) =>
 		void stagePaths(sessionKey, paths, staged).catch((reason: Error) => showToast(reason.message, "error"));
+	const discard = async (file: GitFile) => {
+		const message = t(file.untracked ? "discardNewConfirm" : "discardConfirm", { path: file.path });
+		if (!(await confirmDialog(message, t("discard")))) return;
+		try {
+			await discardPaths(sessionKey, [file.path]);
+			showToast(t("discarded", { path: file.path }), "success");
+		} catch (reason) {
+			showToast((reason as Error).message, "error");
+		}
+	};
 	const label = staged ? t("stagedChanges") : t("unstagedChanges");
 	return (
 		<section className="git-section" aria-label={label}>
@@ -96,6 +107,17 @@ function FileList({ sessionKey, files, staged, selected, onSelect }: FileListPro
 									{file.path}
 								</span>
 							</button>
+							{staged ? null : (
+								<button
+									type="button"
+									className="an-btn an-btn--ghost an-btn--sm an-btn--icon git-file__action"
+									aria-label={t("discardFile", { path: file.path })}
+									title={t("discardFile", { path: file.path })}
+									onClick={() => void discard(file)}
+								>
+									<span className="an-i an-i--sm an-i-trash" aria-hidden="true" />
+								</button>
+							)}
 							<button
 								type="button"
 								className="an-btn an-btn--ghost an-btn--sm an-btn--icon git-file__action"

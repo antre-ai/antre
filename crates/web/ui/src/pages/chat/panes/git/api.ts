@@ -162,6 +162,10 @@ export function stagePaths(sessionKey: string, paths: string[], unstage: boolean
 	return changing(sessionKey, rpc(unstage ? "git.unstage" : "git.stage", { sessionKey, paths }));
 }
 
+export function discardPaths(sessionKey: string, paths: string[]): Promise<unknown> {
+	return changing(sessionKey, rpc("git.discard", { sessionKey, paths }));
+}
+
 export function applyHunk(
 	sessionKey: string,
 	path: string,

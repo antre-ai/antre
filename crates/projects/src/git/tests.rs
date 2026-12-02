@@ -90,6 +90,34 @@ async fn files_are_staged_and_unstaged() {
 }
 
 #[tokio::test]
+async fn discard_restores_tracked_files_keeps_staged_and_deletes_new_ones() {
+    let (_root, work) = repo_with_origin().await;
+    std::fs::write(work.join("a.txt"), "staged\n").unwrap();
+    stage(&work, &paths(&["a.txt"])).await.unwrap();
+    std::fs::write(work.join("a.txt"), "staged\nthen edited\n").unwrap();
+    std::fs::write(work.join("new file.txt"), "hello\n").unwrap();
+    std::fs::write(work.join("kept.txt"), "kept\n").unwrap();
+
+    discard(&work, &paths(&["a.txt", "new file.txt"]))
+        .await
+        .unwrap();
+
+    assert_eq!(
+        std::fs::read_to_string(work.join("a.txt")).unwrap(),
+        "staged\n"
+    );
+    assert!(!work.join("new file.txt").exists());
+    assert!(work.join("kept.txt").exists());
+    let after = status(&work).await.unwrap();
+    let edited = after
+        .files
+        .iter()
+        .find(|file| file.path == "a.txt")
+        .unwrap();
+    assert!(edited.staged.is_some() && edited.unstaged.is_none());
+}
+
+#[tokio::test]
 async fn a_single_hunk_is_staged_then_unstaged() {
     let (_root, work) = repo_with_origin().await;
     let lines: Vec<String> = (1..=30).map(|n| format!("line {n}")).collect();

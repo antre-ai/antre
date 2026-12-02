@@ -712,7 +712,12 @@ mod tests {
                 "{method}"
             );
         }
-        for method in ["git.push", "git.pr.create", "git.worktree.remove"] {
+        for method in [
+            "git.push",
+            "git.pr.create",
+            "git.discard",
+            "git.worktree.remove",
+        ] {
             assert_error_code(
                 authorize_method(
                     method,
