@@ -68,6 +68,41 @@ an HTTPS `origin`; it is passed to git through environment variables, never
 on the command line, and removed from error messages. SSH remotes use your
 SSH agent as usual.
 
+## Following a pull request
+
+Once a session opens a pull request (or the Git view finds one for the
+session branch), the server watches it every minute until it is merged or
+closed:
+
+- **Checks and comments live in the session.** The Git view lists the
+  checks of the last commit and the latest review comments (inline, in the
+  conversation, and review summaries), with a warning when the pull request
+  has conflicts with its base branch.
+- **Auto-fix**, a switch per pull request in the Git view, off by default.
+  - Off: a CI failure, a merge conflict or new review comments are posted in
+    the chat as a notice, once each.
+  - On: each of them starts a turn in the session that asks the agent to fix
+    it on the session branch, push with `git_push`, answer review comments
+    with `pr_reply`, and report what it did. The agent never merges the pull
+    request and cannot push the base branch. A busy session gets the turn on
+    the next check. After 10 turns on the same pull request auto-fix turns
+    itself off; turning it back on gives it 10 more.
+- **Wrap-up.** When the pull request is merged or closed, a line says so in
+  the chat and the Git view offers **Archive the session**.
+
+Comments the agent posts carry a hidden marker, so its own replies never
+start another turn.
+
+### The agent's outward actions
+
+`git_push` and `pr_reply` are the agent's only ways to act outside the
+machine on its pull request. They follow the session's permission mode, as
+an outward action: asked to the user in *default* and *accept edits*,
+judged by the review model in *auto*, run without asking in *bypass*, and
+refused in *plan* mode. `git_push` refuses shared branches (`main`,
+`master`, `develop`, `trunk`) and only pushes the session branch, with
+`--force-with-lease` after a rebase.
+
 ## Removing the worktree
 
 The branch menu (**…**) of a session that has a worktree offers:
@@ -81,14 +116,16 @@ The session stays; its panes and tools fall back to the project directory.
 
 ## Who can do what
 
-The agent can draft commit messages and pull requests, but it never pushes,
-opens a pull request or removes a worktree through this feature: those
-actions run only from a click in the UI.
+From the UI, pushing, opening a pull request and removing a worktree run
+only on a click. The agent drafts commit messages and pull requests; it can
+push and answer review comments only through `git_push` and `pr_reply`,
+under the session's permission mode (see above). It never opens, merges or
+closes a pull request.
 
 | RPC | Scope |
 |-----|-------|
 | `git.status`, `git.diff`, `git.pr` | `operator.read` |
-| `git.stage`, `git.unstage`, `git.hunk`, `git.commit`, `git.draft`, `git.rebase` | `operator.write` |
+| `git.stage`, `git.unstage`, `git.hunk`, `git.commit`, `git.draft`, `git.rebase`, `git.pr.autofix` | `operator.write` |
 | `git.push`, `git.pr.create`, `git.worktree.remove` | `operator.admin` |
 
 Paths sent to `git.stage`, `git.unstage`, `git.diff` and `git.hunk` must be
