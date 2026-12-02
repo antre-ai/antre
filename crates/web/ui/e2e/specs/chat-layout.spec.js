@@ -170,6 +170,45 @@ test.describe("Chat layout — no horizontal overflow (#945)", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	test("header, thread and composer use the design system sizes", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await page.setViewportSize({ width: 1280, height: 800 });
+		await navigateAndWait(page, "/chats/main");
+		await waitForWsConnected(page);
+		const sizes = await page.evaluate(() => {
+			const css = (selector) => {
+				const el = document.querySelector(selector);
+				if (!el) throw new Error(`${selector} missing`);
+				return { style: getComputedStyle(el), rect: el.getBoundingClientRect() };
+			};
+			const toolbar = css(".chat-toolbar");
+			const composer = css("#chatComposer");
+			const send = css("#sendBtn");
+			const attach = css("#attachBtn");
+			const model = css("#modelComboBtn");
+			const input = css("#chatInput");
+			return {
+				toolbarHeight: toolbar.rect.height,
+				composerRadius: composer.style.borderTopLeftRadius,
+				composerPadding: composer.style.paddingTop,
+				sendSize: [send.rect.width, send.rect.height],
+				sendRadius: send.style.borderTopLeftRadius,
+				attachSize: [attach.rect.width, attach.rect.height],
+				modelHeight: model.rect.height,
+				inputFont: [input.style.fontSize, input.style.lineHeight],
+			};
+		});
+		expect(sizes.toolbarHeight).toBeGreaterThanOrEqual(52);
+		expect(sizes.composerRadius).toBe("12px");
+		expect(sizes.composerPadding).toBe("12px");
+		expect(sizes.sendSize).toEqual([34, 34]);
+		expect(sizes.sendRadius).toBe("8px");
+		expect(sizes.attachSize).toEqual([34, 28]);
+		expect(sizes.modelHeight).toBe(26);
+		expect(sizes.inputFont).toEqual(["15px", "23px"]);
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("messages container does not scroll horizontally with long content", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 

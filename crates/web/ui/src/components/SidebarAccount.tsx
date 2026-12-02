@@ -109,7 +109,7 @@ export function SidebarAccount() {
 				getMenu={accountMenu}
 			>
 				<span
-					className="sidebar-account-avatar relative shrink-0 w-7 h-7 grid place-items-center rounded-corner-m bg-raised-2 border border-line font-display text-[11px] font-semibold text-ink-strong"
+					className="sidebar-account-avatar relative shrink-0 w-8 h-8 grid place-items-center rounded-corner-m bg-raised-2 border border-line font-display text-[13px] font-semibold text-ink-strong"
 					aria-hidden="true"
 				>
 					{initials(name)}

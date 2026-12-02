@@ -684,7 +684,7 @@ test.describe("Chat input and slash commands", () => {
 
 		expect(layout.composerWidth).toBeLessThan(layout.rowWidth);
 		expect(Math.abs(layout.leftGap - layout.rightGap)).toBeLessThanOrEqual(2);
-		expect(layout.borderRadius).toBeGreaterThanOrEqual(18);
+		expect(layout.borderRadius).toBe(12);
 		expect(layout.footerDirection).toBe("flex");
 		expect(layout.rowBackground).toBe(layout.pageBackground);
 		expect(layout.tokenParentClass).toContain("chat-composer-actions");

@@ -241,6 +241,43 @@ Maquette : une carte par fournisseur avec boutons icônes, rafraîchissement par
 fournisseur et étoile pour le modèle préféré. App : liste de modèles avec
 sélecteur du modèle préféré. Confié à la session upstream-picks.
 
+## Deuxième passe de fidélité (conversation, sidebar, composer)
+
+Mesures des styles calculés de l'app (1280×800, thème sombre) comparées aux
+valeurs de la maquette (`Main.dc.html`, `Sidebar.dc.html`, bundle du design
+system). Le CSS du design system est identique des deux côtés : les écarts
+venaient des anciennes classes encore utilisées par l'app. Fait sur
+`claude/design-feedback` (« match the chat screen, composer and sidebar to the mockup »).
+
+| Élément | App avant | Maquette | État |
+|---|---|---|---|
+| En-tête de session | 48 px, fond `raised` | `an-topbar` : 52 px min, fond du sol | **Corrigé** |
+| Titre de session | 28 px, graisse 500, marge 6 px | 32 px, display 600, marge 8 px | **Corrigé** |
+| Fil | écart 8 px, marge haute 16 px | `an-thread` : écart 20 px, 24 px / 32 px | **Corrigé** |
+| Texte des messages | 14,4 px / 23 px | `an-prose` : 15 px / 25 px | **Corrigé** |
+| Bulle utilisateur | marge 10 / 14 px, `--user-bg` | 12 / 16 px, `--user-bubble` | **Corrigé** |
+| Composer | rayon 18 px, bord `line`, fond `raised-2`, grosse ombre, marge 14 / 16 px | `an-composer` : rayon 12 px, bord `line-strong`, fond `raised`, `elev-1`, marge 12 px | **Corrigé** |
+| Bord du composer au focus | `lake` (visible dès l'ouverture, le champ a le focus) | inchangé (`line-strong`) | **Corrigé** : `line-strong` et ombre `elev-2` |
+| Champ de saisie | 15,2 px / 24,3 px, 40 px min, texte d'aide estompé | 15 px / 23 px, 44 px min, `ink-faint` | **Corrigé** |
+| Barre du composer | écarts 8 et 12 px | `an-composer__bar` : 4 px | **Corrigé** |
+| Pièce jointe, dictée | 40 × 40 px, icônes 20 px | `an-btn--ghost --sm --icon` : 34 × 28 px, icônes 16 px | **Corrigé** (40 px gardés sur téléphone) |
+| Modèle, effort | pilule 36 px, rayon 14 px, police texte | `an-chip` : 26 px, rayon 5 px, display 12 px, fond `ground-sunken` | **Corrigé** |
+| Envoyer | rond 40 px, fond `ink` | `an-send` : 34 px, rayon 8 px, fond `lake` | **Corrigé** |
+| Arrêter | rouge `#ef4444` | `an-send--stop` : fond `ink-strong`, icône `ground` | **Corrigé** |
+| Raccourcis (`⌘K`, nouvelle discussion) | 10 px, sans relief | `an-kbd` : 11 px, bord bas 2 px, fond `raised` | **Corrigé** |
+| Avatar du compte | 28 px, initiales 11 px | `an-avatar` : 32 px, 13 px | **Corrigé** |
+| Pied de la sidebar | marge 4 / 8 px | 12 px | **Corrigé** (8 / 12 px) |
+
+Restent, hors de cette passe :
+- **Plan** : la maquette (`an-todo`) a une icône « liste » dans l'en-tête et des
+  cases à cocher ; l'app garde ses puces ✓ ● ○. À reprendre avec la carte.
+- **Logo de la sidebar** : la maquette montre le logo « antre » ; l'app montre
+  le nom de l'agent et son état. Choix fonctionnel, à trancher.
+- **Ligne du compte** : la maquette ajoute l'hôte (« mac-studio · local ») et
+  une roue à droite ; l'app affiche la mémoire sous le nom.
+- **Lignes de session** et **onglets du panneau de droite** : confiés à
+  d'autres sessions, non touchés ici.
+
 ## Maquette à corriger
 
 - Puce modèle dans l'en-tête → composer (décision 1).

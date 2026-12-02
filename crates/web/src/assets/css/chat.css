@@ -50,8 +50,17 @@
   animation: 0.2s ease-out msg-in;
 }
 
+/* The mockup's an-prose and user bubble. */
+.msg.user,
+.msg.assistant {
+  font-family: var(--font-text);
+  font-size: 15px;
+  line-height: 25px;
+}
+
 .msg.user {
-  background: var(--user-bg);
+  padding: var(--space-3) var(--space-4);
+  background: var(--user-bubble);
   border: 1px solid transparent;
   border-radius: var(--corner-l) var(--corner-l) var(--corner-s) var(--corner-l);
   color: var(--ink-strong);
@@ -780,6 +789,15 @@ pre.mermaid-source {
 
 #messages {
   padding-inline: max(16px, calc((100% - var(--thread-width)) / 2));
+  padding-block: var(--space-6) var(--space-8);
+  gap: var(--space-5);
+}
+
+/* The mockup's an-topbar: 52 px, on the page ground, title in display 600. */
+.chat-toolbar {
+  height: auto;
+  min-height: 52px;
+  background: var(--ground);
 }
 
 /* Plan, goal, loop and background work sit in the thread column like the
@@ -858,16 +876,16 @@ pre.mermaid-source {
   min-width: 0;
   box-sizing: border-box;
   margin: 0 auto;
-  border: 1px solid var(--border);
-  border-radius: 18px;
-  background: var(--surface2);
-  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.08);
-  padding: 14px 16px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--corner-l);
+  background: var(--raised);
+  box-shadow: var(--elev-1);
+  padding: var(--space-3);
 }
 
 .chat-composer:focus-within {
-  border-color: var(--border);
-  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.08);
+  border-color: var(--line-strong);
+  box-shadow: var(--elev-2);
 }
 
 .chat-composer-input-line {
@@ -880,40 +898,44 @@ pre.mermaid-source {
 .chat-composer-textarea {
   flex: 1;
   min-width: 0;
-  min-height: 40px;
+  min-height: 44px;
   max-height: 140px;
   border: 0;
   outline: 0;
   resize: none;
   background: transparent;
-  color: var(--text);
-  font-family: var(--font-body);
-  font-size: 0.95rem;
-  line-height: 1.6;
-  padding: 4px 2px;
+  color: var(--ink-strong);
+  font-family: var(--font-text);
+  font-size: 15px;
+  line-height: 23px;
+  padding: 0 2px;
   overflow-x: hidden;
   overflow-wrap: anywhere;
 }
 
 .chat-composer-textarea::placeholder {
-  color: var(--muted);
-  opacity: 0.72;
+  color: var(--ink-faint);
+  opacity: 1;
 }
 
 .chat-composer-footer {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  margin-top: 8px;
+  gap: var(--space-1);
+  margin-top: var(--space-2);
 }
 
 .chat-composer-tools,
 .chat-composer-actions {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-1);
   min-width: 0;
+}
+
+.chat-composer-actions {
+  gap: var(--space-2);
 }
 
 .chat-composer-tools {
@@ -938,12 +960,23 @@ pre.mermaid-source {
 }
 
 .chat-composer-footer .model-combo-btn {
-  min-height: 36px;
-  border-radius: 14px;
-  padding: 6px 12px;
-  background: var(--surface);
-  color: var(--text);
-  font-size: 0.85rem;
+  height: 26px;
+  min-height: 26px;
+  gap: 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--corner-s);
+  padding: 0 var(--space-2);
+  background: var(--ground-sunken);
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.chat-composer-footer .model-combo-btn .icon {
+  width: 14px;
+  height: 14px;
+  color: var(--ink-muted);
 }
 
 .chat-composer-footer #modelComboBtn {
@@ -958,10 +991,10 @@ pre.mermaid-source {
 
 .chat-composer-icon-btn,
 .chat-composer-send-btn {
-  width: 40px;
-  height: 40px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
+  width: 34px;
+  height: 34px;
+  border: 1px solid transparent;
+  border-radius: var(--corner-m);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -970,10 +1003,16 @@ pre.mermaid-source {
 }
 
 .chat-composer-icon-btn {
+  height: 28px;
   border-color: transparent;
-  border-radius: var(--corner-m);
+  border-radius: var(--corner-s);
   background: transparent;
-  color: var(--muted);
+  color: var(--ink);
+}
+
+.chat-composer-icon-btn .icon {
+  width: 16px;
+  height: 16px;
 }
 
 .chat-composer-icon-btn:hover:not(:disabled),
@@ -985,24 +1024,38 @@ pre.mermaid-source {
 
 .chat-composer-send-btn {
   border-color: transparent;
-  background: var(--text);
-  color: var(--surface);
+  background: var(--lake);
+  color: var(--on-lake);
+}
+
+.chat-composer-send-btn .icon {
+  width: 16px;
+  height: 16px;
 }
 
 .chat-composer-send-btn:hover:not(:disabled),
 .chat-composer-send-btn:focus-visible:not(:disabled) {
-  background: var(--accent);
+  background: var(--lake-hover);
   outline: none;
 }
 
 .chat-composer-send-btn.is-stop {
-  background: #ef4444;
-  color: #fff;
+  background: var(--ink-strong);
+  color: var(--ground);
 }
 
 .chat-composer-send-btn.is-stop:hover:not(:disabled),
 .chat-composer-send-btn.is-stop:focus-visible:not(:disabled) {
-  background: #dc2626;
+  background: var(--ink);
+}
+
+/* Touch targets stay 40 px on phones. */
+@media (max-width: 767px) {
+  .chat-composer-icon-btn,
+  .chat-composer-send-btn {
+    width: 40px;
+    height: 40px;
+  }
 }
 
 .chat-composer-icon-btn:disabled,
