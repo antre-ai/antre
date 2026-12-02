@@ -81,6 +81,24 @@ test.describe("Queued messages", () => {
 		await expect(tray).not.toHaveClass(/\bhidden\b/);
 		await expect(tray.locator(".queued-label")).toHaveText(["Next", "Queued"]);
 		await expect(page.locator("#messages .msg.user")).toHaveCount(0);
+		// The mockup's an-queue: a dashed frame in the composer's column, one row per message.
+		const layout = await page.evaluate(() => {
+			const trayEl = document.getElementById("queuedMessages");
+			const composerEl = document.getElementById("chatComposer");
+			const trayBox = trayEl.getBoundingClientRect();
+			const composerBox = composerEl.getBoundingClientRect();
+			return {
+				border: getComputedStyle(trayEl).borderTopStyle,
+				leftGap: Math.abs(trayBox.left - composerBox.left),
+				rightGap: Math.abs(trayBox.right - composerBox.right),
+			};
+		});
+		expect(layout.border).toBe("dashed");
+		expect(layout.leftGap).toBeLessThanOrEqual(2);
+		expect(layout.rightGap).toBeLessThanOrEqual(2);
+		const first = queuedItem(page, "first queued");
+		await expect(first.getByRole("button", { name: "Remove from the queue" })).toBeVisible();
+		await expect(first.locator(".an-i-clock")).toBeVisible();
 		expect(await rpcCalls(page, "chat.inject_queued")).toEqual([]);
 		expect(await rpcCalls(page, "chat.steer")).toEqual([]);
 		// The run ends and the server replays the oldest message.

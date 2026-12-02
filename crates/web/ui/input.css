@@ -152,17 +152,6 @@
     border: 1px solid var(--user-border);
     color: var(--text);
   }
-  .queued-tray {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    padding: 8px 16px;
-    border-top: 1px dashed var(--border);
-    background: var(--surface);
-  }
-  .queued-tray.hidden {
-    display: none;
-  }
   .session-work:empty {
     display: none;
   }
@@ -322,66 +311,6 @@
     color: var(--muted);
     font-style: italic;
   }
-  .msg.user.queued {
-    opacity: 0.6;
-    border-style: dashed;
-    max-width: 100%;
-    align-self: flex-end;
-  }
-  .queued-badge {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    margin-top: 6px;
-    font-size: 0.75rem;
-    color: var(--muted);
-  }
-  .queued-label {
-    font-style: italic;
-  }
-  .queued-cancel {
-    background: none;
-    border: 1px solid var(--border);
-    border-radius: 4px;
-    color: var(--muted);
-    cursor: pointer;
-    padding: 1px 6px;
-    font-size: 0.7rem;
-    transition: color 0.15s, border-color 0.15s;
-  }
-  .queued-cancel:hover {
-    color: var(--error);
-    border-color: var(--error);
-  }
-  .queued-action {
-    background: none;
-    border: 1px solid var(--line);
-    border-radius: 4px;
-    color: var(--ink-muted);
-    cursor: pointer;
-    padding: 1px 6px;
-    font-size: 0.72rem;
-  }
-  .queued-action:hover {
-    color: var(--ink);
-    border-color: var(--ink);
-  }
-  .queued-action:disabled,
-  .queued-cancel:disabled {
-    opacity: 0.5;
-    cursor: default;
-  }
-  .queued-text {
-    white-space: pre-wrap;
-    word-break: break-word;
-  }
-  .queued-badge {
-    flex-wrap: wrap;
-  }
-  .msg.user.queued[data-steering="true"] {
-    opacity: 0.85;
-    border-style: solid;
-  }
   .composer-queue-bar {
     display: flex;
     align-items: center;
@@ -416,11 +345,6 @@
     background: var(--raised-2);
   }
   @media (max-width: 767px) {
-    .queued-action,
-    .queued-cancel {
-      min-height: 32px;
-      padding: 4px 10px;
-    }
     .composer-queue-btn {
       min-height: 36px;
     }
