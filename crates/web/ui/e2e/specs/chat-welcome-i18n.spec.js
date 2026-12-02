@@ -12,8 +12,47 @@ async function setLocale(page, lng) {
 	await expect(page.locator("html")).toHaveAttribute("lang", lng);
 }
 
+const WELCOME_MODEL = { id: "e2e/welcome", displayName: "E2E Welcome", provider: "e2e" };
+
+/**
+ * The welcome card shows only once a model is available, and the E2E gateway
+ * has no provider: add one to the bootstrap and to `models.list` replies.
+ */
+async function provideModel(page) {
+	await page.route("**/api/bootstrap?**", async (route) => {
+		const response = await route.fetch();
+		const json = await response.json();
+		json.models = [WELCOME_MODEL];
+		await route.fulfill({ response, json });
+	});
+	await page.routeWebSocket("**/ws/chat", (ws) => {
+		const server = ws.connectToServer();
+		const modelRequests = new Set();
+		ws.onMessage((message) => {
+			if (typeof message === "string") {
+				const frame = JSON.parse(message);
+				if (frame.method === "models.list") modelRequests.add(frame.id);
+			}
+			server.send(message);
+		});
+		server.onMessage((message) => {
+			if (typeof message !== "string") {
+				ws.send(message);
+				return;
+			}
+			const frame = JSON.parse(message);
+			if (!modelRequests.delete(frame.id)) {
+				ws.send(message);
+				return;
+			}
+			ws.send(JSON.stringify({ ...frame, ok: true, payload: [WELCOME_MODEL] }));
+		});
+	});
+}
+
 test("the welcome card and chat menus follow the interface language", async ({ page }) => {
 	const pageErrors = watchPageErrors(page);
+	await provideModel(page);
 	await navigateAndWait(page, "/chats/main");
 	await waitForWsConnected(page);
 	await setLocale(page, "fr");
