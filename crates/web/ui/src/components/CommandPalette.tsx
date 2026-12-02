@@ -9,7 +9,6 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/ho
 import { sendRpc } from "../helpers";
 import { t } from "../i18n";
 import { currentPrefix, navigate, sessionPath } from "../router";
-import { switchSession } from "../sessions";
 import { buildCommands, type Command, closePalette, paletteOpen, startAgentPrompt } from "../stores/command-store";
 import { sessionStore } from "../stores/session-store";
 import { targetValue } from "../typed-events";
@@ -43,7 +42,12 @@ const GROUP_ORDER = ["navigation", "settings", "actions", "sessions", "agent"];
 /** Open a search hit; in the chat view, scroll to and highlight the matching message. */
 function openSessionHit(hit: SessionHit, query: string): void {
 	if (currentPrefix === "/chats" && typeof hit.messageIndex === "number") {
-		switchSession(hit.sessionKey, { query: query.trim(), messageIndex: hit.messageIndex });
+		const messageIndex = hit.messageIndex;
+		// The palette is mounted from ui.tsx, which the login and onboarding pages
+		// load too; a static import would pull the whole chat app into them.
+		void import("../sessions").then(({ switchSession }) =>
+			switchSession(hit.sessionKey, { query: query.trim(), messageIndex }),
+		);
 		return;
 	}
 	navigate(sessionPath(hit.sessionKey));
