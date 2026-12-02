@@ -2121,6 +2121,22 @@
   .session-section-header:focus-within .session-menu-btn {
     opacity: 1;
   }
+  .session-section-project .session-section-header {
+    padding-left: 16px;
+  }
+  .session-section-project .session-item {
+    padding-left: 18px;
+  }
+  .session-date-heading {
+    margin: 0;
+    padding: 6px 10px 2px;
+    font-size: 0.68rem;
+    font-weight: 500;
+    color: var(--muted);
+  }
+  .session-section-project .session-date-heading {
+    padding-left: 18px;
+  }
   .session-group-input {
     flex: 1;
     min-width: 0;

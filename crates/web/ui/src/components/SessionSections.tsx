@@ -165,6 +165,10 @@ interface SectionProps {
 	/** Called with the key of a session row dropped on the section. */
 	onDropSession: (key: string) => void;
 	group?: SessionGroup;
+	/** Menu of a section that is not a group. */
+	menu?: () => MenuSpec;
+	/** A project inside an agent section is indented one step. */
+	level?: "project";
 	children: ComponentChildren;
 }
 
@@ -204,7 +208,7 @@ function groupMenu(group: SessionGroup, index: number, total: number, t: (key: s
 	};
 }
 
-export function SessionSection({ id, title, count, onDropSession, group, children }: SectionProps): VNode {
+export function SessionSection({ id, title, count, onDropSession, group, menu, level, children }: SectionProps): VNode {
 	const { t } = useTranslation("sessions");
 	const [dropping, setDropping] = useState(false);
 	const collapsed = collapsedSections.value.has(id);
@@ -215,7 +219,7 @@ export function SessionSection({ id, title, count, onDropSession, group, childre
 	const accepts = (e: DragEvent): boolean => !!e.dataTransfer?.types.includes(SESSION_DRAG_TYPE);
 	return (
 		<section
-			className={`session-section${dropping ? " drop-target" : ""}`}
+			className={`session-section${level ? ` session-section-${level}` : ""}${dropping ? " drop-target" : ""}`}
 			data-section={id}
 			aria-label={title}
 			onDragOver={(e) => {
@@ -257,6 +261,9 @@ export function SessionSection({ id, title, count, onDropSession, group, childre
 						label={t("groups.actionsFor", { name: group.name })}
 						getMenu={() => groupMenu(group, index, groups.length, t)}
 					/>
+				)}
+				{!group && menu && (
+					<MenuButton className="session-menu-btn" label={t("groups.actionsFor", { name: title })} getMenu={menu} />
 				)}
 			</div>
 			{!collapsed && children}

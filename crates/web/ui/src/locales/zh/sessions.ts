@@ -159,4 +159,14 @@ export default {
 		branch: "按分支筛选",
 		allBranches: "所有分支",
 	},
+	dates: {
+		today: "今天",
+		yesterday: "昨天",
+		week: "本周",
+		older: "更早",
+	},
+	tree: {
+		noProject: "无项目",
+		newChatHere: "在此项目中新建对话",
+	},
 };

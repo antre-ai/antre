@@ -72,19 +72,27 @@ The left sidebar holds everything outside the conversation:
 
 - the agent name and connection status, **New chat** and **Search** (the
   command palette, Cmd/Ctrl+K);
-- the project filter, a session filter and the Sessions / Cron tabs, then the
-  session list;
+- a session filter and the Sessions / Cron tabs, then the session list;
 - at the bottom, your account (its menu has settings, theme, links and
   sign-out), a settings button, the light / system / dark switch and, when a
   password or passkey is set, sign-out.
 
 ### Organizing the session list
 
+Sessions are shown by agent, then by project, then by date (**Today**,
+**Yesterday**, **This week**, **Older**). A level appears only when it has
+more than one value: with a single agent there are no agent headings, and
+project headings appear once some session belongs to a project (the others
+are under **No project**). Projects have no separate filter: a project
+heading's **…** menu starts a new chat in that project, and dragging a session
+onto a project heading moves it to that project.
+
 Pinned sessions come first, in a **Pinned** section. **New group** (above the
 list) adds a section of your own; move a session into it from its menu
 (**Move to group…**, which can also create the group) or drag its row onto
 the section. Dragging a row onto **Pinned** pins it; dragging it onto another
-section unpins it. A group's **…** menu renames it, moves it up or down, or
+section unpins it. Pinned sessions and groups sit above the agent, project
+and date headings, which then go under a **Sessions** section. A group's **…** menu renames it, moves it up or down, or
 deletes it, which puts its sessions back with the ungrouped ones. Sub-sessions
 (forks, proposed sessions) follow their parent.
 
@@ -94,8 +102,8 @@ pins made before were kept per browser and move to the server the first time
 the page loads. Which sections are collapsed is remembered per browser.
 
 Above the list, **All / Running / Unread** filter by status and, once some
-session works on a git branch, a branch picker filters by branch. The project
-filter and **Show archived sessions** still apply; archived sessions are unarchived
+session works on a git branch, a branch picker filters by branch.
+**Show archived sessions** still applies; archived sessions are unarchived
 from their menu.
 
 RPC: `sessions.organization` returns `{ groups: [{ id, name, position }],

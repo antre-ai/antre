@@ -1,3 +1,4 @@
+const path = require("node:path");
 const { expect, test } = require("../base-test");
 const {
 	createSession,
@@ -23,6 +24,11 @@ function rowIn(container, key) {
 
 function section(page, name) {
 	return page.locator("#sessionList").getByRole("region", { name, exact: true });
+}
+
+/** A section's heading, where a dragged row is dropped: the section itself can run past the fold. */
+function sectionHeading(page, name) {
+	return section(page, name).locator(".session-section-header");
 }
 
 async function createGroup(page, name) {
@@ -103,16 +109,16 @@ test.describe("Session list groups, pins and filters", () => {
 		const key = await activeSessionKey(page);
 		await createGroup(page, "Review");
 
-		await sessionRow(page, key).dragTo(section(page, "Review"));
+		await sessionRow(page, key).dragTo(sectionHeading(page, "Review"));
 		await expect(rowIn(section(page, "Review"), key)).toBeVisible();
 
 		await sessionRow(page, "main").click({ button: "right" });
 		await page.getByRole("menuitem", { name: "Pin", exact: true }).click();
 		await expect(rowIn(section(page, "Pinned"), "main")).toBeVisible();
-		await sessionRow(page, key).dragTo(section(page, "Pinned"));
+		await sessionRow(page, key).dragTo(sectionHeading(page, "Pinned"));
 		await expect(rowIn(section(page, "Pinned"), key)).toBeVisible();
 
-		await sessionRow(page, key).dragTo(section(page, "Sessions"));
+		await sessionRow(page, key).dragTo(sectionHeading(page, "Sessions"));
 		await expect(rowIn(section(page, "Sessions"), key)).toBeVisible();
 		await expect(rowIn(section(page, "Pinned"), key)).toHaveCount(0);
 		expect(pageErrors).toEqual([]);
@@ -141,6 +147,7 @@ test.describe("Session list groups, pins and filters", () => {
 		await createSession(page);
 		const key = await activeSessionKey(page);
 		const filters = page.getByRole("group", { name: "Filter by status", exact: true });
+		await expect(sessionRow(page, key)).toBeVisible();
 		await page.evaluate((k) => {
 			window.__antre_stores.sessionStore.getByKey(k).replying.value = true;
 		}, key);
@@ -154,6 +161,43 @@ test.describe("Session list groups, pins and filters", () => {
 		await page.evaluate((k) => {
 			window.__antre_stores.sessionStore.getByKey(k).replying.value = false;
 		}, key);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("sessions are headed by project and date, and a project heading takes a dropped session", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const now = Date.now();
+		const projectId = `e2e-tree-${now}`;
+		await expectRpcOk(page, "projects.upsert", {
+			id: projectId,
+			label: "Tree project",
+			directory: path.resolve(__dirname, ".."),
+			created_at: now,
+			updated_at: now,
+		});
+		try {
+			await createSession(page);
+			const key = await activeSessionKey(page);
+			await page.reload();
+			await waitForWsConnected(page);
+			await expect(page.locator("#projectSelectWrapper")).toBeHidden();
+			const list = page.locator("#sessionList");
+			await expect(list.getByRole("heading", { name: "Today", exact: true }).first()).toBeVisible();
+
+			await expectRpcOk(page, "sessions.patch", { key: "main", projectId });
+			const project = section(page, "Tree project");
+			await expect(rowIn(project, "main")).toBeVisible();
+			await expect(rowIn(section(page, "No project"), key)).toBeVisible();
+
+			await sessionRow(page, key).dragTo(project);
+			await expect(rowIn(project, key)).toBeVisible();
+			await expect
+				.poll(() => page.evaluate((k) => window.__antre_stores.sessionStore.getByKey(k)?.projectId, key))
+				.toBe(projectId);
+		} finally {
+			await expectRpcOk(page, "sessions.patch", { key: "main", projectId: "" });
+			await expectRpcOk(page, "projects.delete", { id: projectId });
+		}
 		expect(pageErrors).toEqual([]);
 	});
 });

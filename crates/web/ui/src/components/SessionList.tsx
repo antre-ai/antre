@@ -47,6 +47,7 @@ import { type Session, sessionStore } from "../stores/session-store";
 import { ChannelType } from "../types";
 import { contextMenuTrigger, MenuButton } from "./ContextMenu";
 import { dropHandler, GroupNameInput, matchesFilters, SessionFilters, SessionSection } from "./SessionSections";
+import { SessionTree } from "./SessionTree";
 
 // ── Braille spinner ───────────��─────────────────────────────
 const spinnerFrames: string[] = [
@@ -458,11 +459,12 @@ function SessionAgentFilter(): VNode | null {
 interface OrganizedRootsProps {
 	roots: Session[];
 	pinned: Set<string>;
+	nowMs: number;
 	renderTree: (session: Session, depth: number) => VNode;
 }
 
-/** Pinned sessions, then each group, then the ungrouped sessions. */
-function OrganizedRoots({ roots, pinned, renderTree }: OrganizedRootsProps): VNode {
+/** Pinned sessions, then each group, then the others by agent, project and date. */
+function OrganizedRoots({ roots, pinned, nowMs, renderTree }: OrganizedRootsProps): VNode {
 	const { t } = useTranslation("sessions");
 	const groups = sessionGroups.value;
 	void sessionPlacements.value;
@@ -472,7 +474,8 @@ function OrganizedRoots({ roots, pinned, renderTree }: OrganizedRootsProps): VNo
 	const ungrouped = inGroup(null);
 	const creating = editingGroupId.value === "new";
 	const plain = groups.length === 0 && pinnedRoots.length === 0 && !creating;
-	if (plain) return <>{ungrouped.map((s) => renderTree(s, 0))}</>;
+	const tree = <SessionTree sessions={ungrouped} pinned={pinned} nowMs={nowMs} renderTree={renderTree} />;
+	if (plain) return tree;
 	return (
 		<>
 			{pinnedRoots.length > 0 && (
@@ -511,7 +514,7 @@ function OrganizedRoots({ roots, pinned, renderTree }: OrganizedRootsProps): VNo
 				count={ungrouped.length}
 				onDropSession={dropHandler(UNGROUPED, pinned)}
 			>
-				{ungrouped.map((s) => renderTree(s, 0))}
+				{tree}
 			</SessionSection>
 		</>
 	);
@@ -522,7 +525,6 @@ export function SessionList(): VNode {
 	const allSessions = sessionStore.sessions.value;
 	const activeKey = sessionStore.activeSessionKey.value;
 	const refreshingKey = sessionStore.refreshInProgressKey.value;
-	const filterId = projectStore.projectFilterId.value;
 	const tab = sessionStore.sessionListTab.value;
 	const showArchived = sessionStore.showArchivedSessions.value;
 	const expandedKeys = sessionStore.expandedSessionKeys.value;
@@ -560,9 +562,7 @@ export function SessionList(): VNode {
 
 	const pendingDelete = pendingDeleteKeys.value;
 	const pinned = pinnedSessionKeys.value;
-	let filtered = (filterId ? allSessions.filter((s) => s.projectId === filterId) : allSessions).filter(
-		(s) => !pendingDelete.has(s.key),
-	);
+	let filtered = allSessions.filter((s) => !pendingDelete.has(s.key));
 	const agentFilter = sessionAgentFilter.value;
 	const knownFilter =
 		agentFilter === ALL_AGENTS ||
@@ -644,7 +644,7 @@ export function SessionList(): VNode {
 			{tab === "sessions" && <SessionAgentFilter />}
 			{tab === "sessions" && <SessionFilters sessions={sessionsTab} />}
 			{tab === "sessions" ? (
-				<OrganizedRoots roots={roots} pinned={pinned} renderTree={renderTree} />
+				<OrganizedRoots roots={roots} pinned={pinned} nowMs={nowMs} renderTree={renderTree} />
 			) : (
 				roots.map((s) => renderTree(s, 0))
 			)}

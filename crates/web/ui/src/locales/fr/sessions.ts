@@ -164,4 +164,14 @@ export default {
 		branch: "Filtrer par branche",
 		allBranches: "Toutes les branches",
 	},
+	dates: {
+		today: "Aujourd’hui",
+		yesterday: "Hier",
+		week: "Cette semaine",
+		older: "Plus ancien",
+	},
+	tree: {
+		noProject: "Aucun projet",
+		newChatHere: "Nouvelle discussion dans ce projet",
+	},
 };

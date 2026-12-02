@@ -113,23 +113,14 @@ function updateKbActive(): void {
 	}
 }
 
+/** Projects are sections of the session list, so the old project filter stays hidden and cleared. */
 export function renderProjectSelect(): void {
-	const wrapper = S.$("projectSelectWrapper");
-	const allProjects = projectStore.projects.value;
-	const filterId = projectStore.projectFilterId.value;
-	if (allProjects.length === 0) {
-		if (wrapper) wrapper.classList.add("hidden");
-		if (filterId) {
-			projectStore.setFilterId("");
-			S.setProjectFilterId("");
-		}
-		label.textContent = t("common:sessions.allSessions");
-		return;
+	S.$("projectSelectWrapper")?.classList.add("hidden");
+	if (projectStore.projectFilterId.value) {
+		projectStore.setFilterId("");
+		S.setProjectFilterId("");
 	}
-	if (wrapper) wrapper.classList.remove("hidden");
-
-	const p = projectStore.getById(filterId);
-	label.textContent = p ? (p as ProjectInfo & { label?: string }).label || p.id : t("common:sessions.allSessions");
+	label.textContent = t("common:sessions.allSessions");
 }
 
 btn.addEventListener("click", () => {
