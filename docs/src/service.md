@@ -23,6 +23,10 @@ The launchd and systemd configurations:
 - **Start on boot** (`RunAtLoad` / `WantedBy=default.target`)
 - **Restart on failure** with a 10-second cooldown
 - **Log to** `~/.antre/antre.log`
+- **Stop within 30 seconds** (systemd): Antre gets SIGTERM and shuts down
+  within 20 seconds, then child processes it left (MCP servers, shell tasks)
+  are killed (`KillMode=mixed`, `TimeoutStopSec=30`). Run
+  `antre service install` again to add this to a unit installed earlier.
 
 On Linux, the generated user service is compatible with rootless Podman. If you
 hand-edit the unit, avoid `NoNewPrivileges=true` and `ProtectHome=true` when

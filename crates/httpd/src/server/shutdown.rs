@@ -17,6 +17,56 @@ pub(super) struct ShutdownHooks {
     pub tailscale_reset: Option<TailscaleMode>,
 }
 
+/// Whole graceful shutdown, kept well under the 30 s `TimeoutStopSec` of the
+/// generated systemd units so the service never reaches SIGKILL.
+const SHUTDOWN_BUDGET: std::time::Duration = std::time::Duration::from_secs(20);
+
+/// Each step that waits on something outside the process.
+const STEP_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
+
+async fn graceful_shutdown(hooks: ShutdownHooks) {
+    #[cfg(feature = "connectors")]
+    if tokio::time::timeout(STEP_TIMEOUT, hooks.state.shutdown_connectors())
+        .await
+        .is_err()
+    {
+        warn!(
+            timeout_secs = STEP_TIMEOUT.as_secs(),
+            "connectors did not stop in time"
+        );
+    }
+    #[cfg(feature = "mdns")]
+    if let Some(shutdown_mdns) = hooks.mdns {
+        shutdown_mdns();
+    }
+    #[cfg(feature = "tailscale")]
+    if let Some(ts_mode) = hooks.tailscale_reset {
+        info!("shutting down tailscale {ts_mode}");
+        let manager = CliTailscaleManager::new();
+        match tokio::time::timeout(STEP_TIMEOUT, manager.disable()).await {
+            Ok(Ok(())) => {},
+            Ok(Err(e)) => warn!("failed to reset tailscale on exit: {e}"),
+            Err(_) => warn!("tailscale reset did not finish in time"),
+        }
+    }
+    hooks.state.instrumentation.shutdown(STEP_TIMEOUT).await;
+    info!(
+        grace_secs = STEP_TIMEOUT.as_secs(),
+        "shutting down browser pool"
+    );
+    if hooks.browser.shutdown_with_grace(STEP_TIMEOUT).await {
+        info!(
+            grace_secs = STEP_TIMEOUT.as_secs(),
+            "browser pool shut down"
+        );
+    } else {
+        warn!(
+            grace_secs = STEP_TIMEOUT.as_secs(),
+            "browser pool shutdown exceeded grace period, forcing process exit"
+        );
+    }
+}
+
 #[allow(clippy::expect_used)]
 pub(super) fn spawn_shutdown_handler(hooks: ShutdownHooks) {
     tokio::spawn(async move {
@@ -61,35 +111,13 @@ pub(super) fn spawn_shutdown_handler(hooks: ShutdownHooks) {
             std::process::exit(0);
         }
         info!(signal = signal_name, "starting graceful shutdown");
-        #[cfg(feature = "connectors")]
-        hooks.state.shutdown_connectors().await;
-        #[cfg(feature = "mdns")]
-        if let Some(shutdown_mdns) = hooks.mdns {
-            shutdown_mdns();
-        }
-        #[cfg(feature = "tailscale")]
-        if let Some(ts_mode) = hooks.tailscale_reset {
-            info!("shutting down tailscale {ts_mode}");
-            let manager = CliTailscaleManager::new();
-            if let Err(e) = manager.disable().await {
-                warn!("failed to reset tailscale on exit: {e}");
-            }
-        }
-        let shutdown_grace = std::time::Duration::from_secs(5);
-        instrumentation.shutdown(shutdown_grace).await;
-        info!(
-            grace_secs = shutdown_grace.as_secs(),
-            "shutting down browser pool"
-        );
-        if hooks.browser.shutdown_with_grace(shutdown_grace).await {
-            info!(
-                grace_secs = shutdown_grace.as_secs(),
-                "browser pool shut down"
-            );
-        } else {
+        if tokio::time::timeout(SHUTDOWN_BUDGET, graceful_shutdown(hooks))
+            .await
+            .is_err()
+        {
             warn!(
-                grace_secs = shutdown_grace.as_secs(),
-                "browser pool shutdown exceeded grace period, forcing process exit"
+                budget_secs = SHUTDOWN_BUDGET.as_secs(),
+                "graceful shutdown exceeded its budget, exiting now"
             );
         }
 

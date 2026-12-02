@@ -229,6 +229,8 @@ in
           ExecStart = lib.escapeShellArgs ([ (lib.getExe cfg.package) ] ++ common.gatewayArgs cfg);
           Restart = "on-failure";
           RestartSec = 5;
+          KillMode = "mixed";
+          TimeoutStopSec = 30;
         }
         // lib.optionalAttrs (cfg.environmentFile != null) {
           EnvironmentFile = cfg.environmentFile;

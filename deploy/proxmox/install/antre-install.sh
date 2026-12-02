@@ -40,6 +40,10 @@ Type=simple
 ExecStart=/usr/bin/antre --bind 0.0.0.0 --port 13131 --config-dir /etc/antre --data-dir /var/lib/antre
 Restart=on-failure
 RestartSec=5
+# SIGTERM goes to Antre only, which shuts down within 20 s; leftover child
+# processes (MCP servers, shell tasks) are then killed instead of awaited.
+KillMode=mixed
+TimeoutStopSec=30
 
 [Install]
 WantedBy=multi-user.target

@@ -496,6 +496,8 @@ Type=simple
 ExecStart={exec_args}
 Restart=on-failure
 RestartSec=10
+KillMode=mixed
+TimeoutStopSec=30
 StandardOutput=append:{log}
 StandardError=append:{log}
 Environment=RUST_LOG=info
@@ -1118,6 +1120,8 @@ mod tests {
         assert!(unit.contains("/usr/bin/antre --log-level info"));
         assert!(unit.contains("Restart=on-failure"));
         assert!(unit.contains("RestartSec=10"));
+        assert!(unit.contains("KillMode=mixed"));
+        assert!(unit.contains("TimeoutStopSec=30"));
         assert!(unit.contains("/var/log/antre.log"));
         assert!(unit.contains("WantedBy=default.target"));
     }
