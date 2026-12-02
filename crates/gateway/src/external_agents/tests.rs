@@ -1078,3 +1078,36 @@ async fn custom_agent_sessions_fail_clearly_once_the_agent_is_removed() {
         .unwrap_err();
     assert!(error.to_string().contains("was removed"));
 }
+
+#[tokio::test]
+async fn removing_a_custom_agent_unbinds_its_sessions() {
+    let metadata = Arc::new(SqliteSessionMetadata::new(sqlite_pool().await));
+    let service = fake_external_agents_with_config(
+        config_with_custom_agent(),
+        Arc::clone(&metadata),
+        Arc::new(FakeAgentState::default()),
+    );
+    service
+        .bind(serde_json::json!({ "sessionKey": "mock-session", "kind": "acp", "agentId": "mock" }))
+        .await
+        .unwrap();
+    service
+        .bind(serde_json::json!({ "sessionKey": "codex-session", "kind": "codex" }))
+        .await
+        .unwrap();
+
+    let unbound = service.unbind_custom_agent_sessions("mock").await;
+
+    assert_eq!(unbound, ["mock-session"]);
+    let cleared = metadata.get("mock-session").await.unwrap();
+    assert_eq!(cleared.external_agent_kind, None);
+    assert_eq!(cleared.external_agent_id, None);
+    assert!(
+        metadata
+            .get("codex-session")
+            .await
+            .unwrap()
+            .external_agent_kind
+            .is_some()
+    );
+}

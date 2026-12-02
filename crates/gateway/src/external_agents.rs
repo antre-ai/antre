@@ -259,6 +259,34 @@ impl GatewayExternalAgentService {
         }
     }
 
+    /// Stop the session's agent and return the session to Antre's own models.
+    async fn clear_binding(&self, session_key: &str) {
+        self.shutdown_binding(session_key).await;
+        self.session_metadata
+            .set_external_agent(session_key, None, None)
+            .await;
+        self.session_metadata
+            .set_external_agent_id(session_key, None)
+            .await;
+    }
+
+    /// Unbind the sessions that ran a removed user-added agent, which could
+    /// otherwise no longer send anything. Returns their keys.
+    async fn unbind_custom_agent_sessions(&self, agent_id: &str) -> Vec<String> {
+        let bound: Vec<String> = self
+            .session_metadata
+            .list()
+            .await
+            .into_iter()
+            .filter(|entry| entry.external_agent_id.as_deref() == Some(agent_id))
+            .map(|entry| entry.key)
+            .collect();
+        for session_key in &bound {
+            self.clear_binding(session_key).await;
+        }
+        bound
+    }
+
     /// Spec for a built-in kind, or for a user-added agent on the generic
     /// `acp` kind.
     fn spec_for_binding(
@@ -592,13 +620,7 @@ impl ExternalAgentService for GatewayExternalAgentService {
             .or_else(|| params.get("session_key"))
             .and_then(|value| value.as_str())
             .ok_or_else(|| "missing sessionKey".to_string())?;
-        self.shutdown_binding(session_key).await;
-        self.session_metadata
-            .set_external_agent(session_key, None, None)
-            .await;
-        self.session_metadata
-            .set_external_agent_id(session_key, None)
-            .await;
+        self.clear_binding(session_key).await;
         Ok(serde_json::json!({ "ok": true, "sessionKey": session_key }))
     }
 
@@ -678,7 +700,8 @@ impl ExternalAgentService for GatewayExternalAgentService {
             .unwrap_or_else(|error| error.into_inner())
             .remove(&id)
             .is_some();
-        Ok(serde_json::json!({ "ok": true, "id": id, "removed": removed }))
+        let unbound = self.unbind_custom_agent_sessions(&id).await;
+        Ok(serde_json::json!({ "ok": true, "id": id, "removed": removed, "unbound": unbound }))
     }
 }
 
