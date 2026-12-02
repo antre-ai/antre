@@ -7,6 +7,7 @@ export default {
 	commandPlaceholder: "Commande shell…",
 	sendBtn: "Send",
 	micTooltip: "Cliquez pour enregistrer",
+	working: "En cours · {{elapsed}}",
 	voiceInput: "Dictée",
 	micSetup: "Configurer la dictée dans Paramètres",
 	attachFiles: "Joindre des fichiers",

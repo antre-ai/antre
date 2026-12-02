@@ -7,6 +7,7 @@ export default {
 	commandPlaceholder: "Run shell command…",
 	sendBtn: "Send",
 	micTooltip: "Click to start recording",
+	working: "Working · {{elapsed}}",
 	voiceInput: "Voice input",
 	micSetup: "Set up voice input in Settings",
 	attachFiles: "Attach files",

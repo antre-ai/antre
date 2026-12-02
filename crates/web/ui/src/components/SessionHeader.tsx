@@ -27,6 +27,7 @@ import { saveSessionAsMarkdown } from "../sessions/session-markdown";
 import { sessionStore } from "../stores/session-store";
 import { ComboSelect, confirmDialog, shareLinkDialog, shareVisibilityDialog, showToast } from "../ui";
 import { MenuButton, type MenuItem, type MenuSpec } from "./ContextMenu";
+import { WorkingStatus } from "./WorkingStatus";
 
 // ── Types ────────────────────────────────────────────────────
 
@@ -809,12 +810,19 @@ export function SessionHeader({
 					? createPortal(
 							<div className="flex items-center gap-1 min-w-0">
 								{slots.actionsAsMenu && showName && !renaming ? (
-									<MenuButton className="session-title-btn" label={t("chat:a11y.sessionActions")} getMenu={sessionMenu}>
-										<span className="chat-session-name min-w-0 truncate" style={nameStyle}>
-											{displayName}
-										</span>
-										<span className="icon icon-sm icon-chevron-down shrink-0" aria-hidden="true" />
-									</MenuButton>
+									<div className="session-title-stack">
+										<MenuButton
+											className="session-title-btn"
+											label={t("chat:a11y.sessionActions")}
+											getMenu={sessionMenu}
+										>
+											<span className="chat-session-name min-w-0 truncate" style={nameStyle}>
+												{displayName}
+											</span>
+											<span className="icon icon-sm icon-chevron-down shrink-0" aria-hidden="true" />
+										</MenuButton>
+										<WorkingStatus withLabel className="session-working" />
+									</div>
 								) : (
 									<>
 										{nameControl}

@@ -731,6 +731,27 @@ pre.mermaid-source {
   color: var(--ink-faint);
 }
 
+/* ── Working timer: composer on desktop, under the title on phones ── */
+
+.session-title-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+}
+
+.session-title-stack .session-working {
+  padding: 0 6px;
+}
+
+@media (min-width: 768px) {
+  .session-title-stack .session-working { display: none; }
+}
+
+@media (max-width: 767px) {
+  .chat-composer-actions .composer-working { display: none; }
+}
+
 .chat-command-prompt {
   min-width: 20px;
   height: 40px;
