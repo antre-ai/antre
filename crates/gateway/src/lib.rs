@@ -45,6 +45,7 @@ pub(crate) mod fast_mode;
 pub mod files;
 pub mod git_workflow;
 pub mod goals;
+pub mod imported_agents;
 pub(crate) mod learning;
 #[cfg(feature = "local-llm")]
 pub mod local_llm_setup;

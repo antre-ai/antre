@@ -298,6 +298,7 @@ impl AgentPersonaStore {
         .await?;
 
         self.ensure_workspace(&params.id)?;
+        antre_sessions::unknown_agents::forget(&params.id);
 
         // Write initial IDENTITY.md and SOUL.md if values provided.
         let identity = antre_config::schema::AgentIdentity {

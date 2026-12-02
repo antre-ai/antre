@@ -227,13 +227,16 @@ impl LiveSessionService {
                 Ok(Some(_)) => {
                     return agent_id.to_string();
                 },
-                Ok(None) => {
+                Ok(None) if antre_sessions::unknown_agents::first_report(agent_id) => {
                     warn!(
                         session = %entry.key,
                         agent_id,
                         fallback = %fallback,
                         "session references unknown agent, falling back to default"
                     );
+                },
+                Ok(None) => {
+                    tracing::debug!(session = %entry.key, agent_id, "session references unknown agent");
                 },
                 Err(error) => {
                     warn!(

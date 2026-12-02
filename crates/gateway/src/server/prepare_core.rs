@@ -654,6 +654,11 @@ pub async fn prepare_gateway_core_with_profile(
     if let Err(e) = agent_persona_store.sync_default_agent_id_marker().await {
         tracing::warn!(error = %e, "failed to sync default_agent_id marker");
     }
+    if let Err(e) =
+        crate::imported_agents::adopt_imported_agents(&agent_persona_store, &session_metadata).await
+    {
+        tracing::warn!(error = %e, "failed to create the agents of imported OpenClaw sessions");
+    }
 
     #[cfg(feature = "voice")]
     let voice_persona_store = Arc::new(crate::voice_persona::VoicePersonaStore::new(

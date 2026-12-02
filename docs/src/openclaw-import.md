@@ -50,6 +50,7 @@ If your OpenClaw installation has multiple agents (defined in `openclaw.json`'s 
 - **Non-default agents become `spawn_agent` presets** in `antre.toml`, so the main agent can delegate tasks to them via the `spawn_agent` tool. Each preset inherits the agent's name, theme, and model override. See [Agent Presets](agent-presets.md) for details
 - **Per-agent workspace files** (`SOUL.md`, `IDENTITY.md`, etc.) are copied to `~/.antre/agents/<id>/`, giving each agent its own personality
 - **Per-agent sessions** are prefixed with `oc:<agent_id>:` so they appear under the correct agent
+- The CLI import and the session watcher cannot create agent personas, so at startup Antre creates one for each agent that `oc:<agent_id>:` sessions name but no persona defines, and points those sessions back at it if they had fallen back to the default agent
 - Agents without per-agent workspace files inherit from the root files automatically
 
 ### Session storage

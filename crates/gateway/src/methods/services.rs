@@ -6,7 +6,7 @@ use std::{
 #[cfg(feature = "agent")]
 use std::path::Component;
 
-use tracing::warn;
+use tracing::{debug, warn};
 
 #[cfg(feature = "agent")]
 use antre_agents::prompt::WorkspaceFilePromptStatus;
@@ -72,12 +72,16 @@ async fn resolve_session_agent_id_for_ctx(ctx: &MethodContext) -> String {
     if agent_exists_for_ctx(ctx, agent_id).await {
         return agent_id.to_string();
     }
-    warn!(
-        session = %session_key,
-        agent_id,
-        fallback = %default_id,
-        "session references unknown agent, falling back to default"
-    );
+    if antre_sessions::unknown_agents::first_report(agent_id) {
+        warn!(
+            session = %session_key,
+            agent_id,
+            fallback = %default_id,
+            "session references unknown agent, falling back to default"
+        );
+    } else {
+        debug!(session = %session_key, agent_id, "session references unknown agent");
+    }
     let _ = metadata.set_agent_id(&session_key, Some(&default_id)).await;
     default_id
 }

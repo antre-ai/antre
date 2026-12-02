@@ -109,12 +109,14 @@ pub(crate) fn resolve_prompt_agent_id(session_entry: Option<&SessionEntry>) -> S
     if antre_config::agent_workspace_dir(agent_id).exists() {
         return agent_id.to_string();
     }
-    warn!(
-        session = %entry.key,
-        agent_id,
-        fallback = %fallback,
-        "session references unknown agent workspace, falling back to default prompt persona"
-    );
+    if antre_sessions::unknown_agents::first_report(agent_id) {
+        warn!(
+            session = %entry.key,
+            agent_id,
+            fallback = %fallback,
+            "session references unknown agent workspace, falling back to default prompt persona"
+        );
+    }
     fallback
 }
 
