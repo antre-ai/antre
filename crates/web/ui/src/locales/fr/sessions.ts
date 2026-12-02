@@ -3,11 +3,11 @@
 export default {
 	// Welcome card
 	welcome: {
-		greeting: "Hello!",
-		greetingWithName: "Hello, {{name}}!",
+		greeting: "Bonjour !",
+		greetingWithName: "Bonjour, {{name}} !",
 		noProviders: {
-			title: "No LLM providers configured",
-			description: "Configure at least one provider to start chatting.",
+			title: "Aucun fournisseur de LLM configuré",
+			description: "Configurez au moins un fournisseur pour commencer à discuter.",
 		},
 	},
 
@@ -21,26 +21,26 @@ export default {
 	list: {
 		newSession: "Nouvelle session",
 		showArchived: "Afficher les sessions archivées",
-		clearAll: "Clear",
-		clearAllConfirm: "Delete {{count}} session? Main, Telegram and cron sessions will be kept.",
-		clearAllConfirmPlural: "Delete {{count}} sessions? Main, Telegram and cron sessions will be kept.",
-		clearing: "Clearing\u2026",
+		clearAll: "Effacer",
+		clearAllConfirm: "Supprimer {{count}} session ? Les sessions principale, Telegram et cron sont conservées.",
+		clearAllConfirmPlural: "Supprimer {{count}} sessions ? Les sessions principale, Telegram et cron sont conservées.",
+		clearing: "Effacement…",
 	},
 
 	// Session header
 	header: {
-		fork: "Fork",
-		forkTooltip: "Fork session",
-		share: "Share",
-		shareTooltip: "Share snapshot",
-		clear: "Clear",
-		clearTooltip: "Clear session",
-		clearing: "Clearing\u2026",
-		delete: "Delete",
-		deleteTooltip: "Delete session",
-		deleteConfirm: "Delete this session?",
-		deleteWorktreeConfirm: "Worktree has uncommitted changes. Force delete?",
-		renameTooltip: "Click to rename",
+		fork: "Bifurquer",
+		forkTooltip: "Bifurquer la session",
+		share: "Partager",
+		shareTooltip: "Partager un instantané",
+		clear: "Effacer",
+		clearTooltip: "Effacer la session",
+		clearing: "Effacement…",
+		delete: "Supprimer",
+		deleteTooltip: "Supprimer la session",
+		deleteConfirm: "Supprimer cette session ?",
+		deleteWorktreeConfirm: "Le worktree contient des modifications non commitées. Forcer la suppression ?",
+		renameTooltip: "Cliquez pour renommer",
 		renameSessionTooltip: "Renommer la session",
 		generateTitleTooltip: "Générer automatiquement un titre à partir de la conversation",
 		generateTitleFailed: "Échec de la génération automatique du titre",
@@ -72,47 +72,47 @@ export default {
 		defaultAgentSuffix: " (par défaut)",
 		switching: "Changement en cours\u2026",
 		local: "Local",
-		sshTarget: "SSH: {{target}}",
+		sshTarget: "SSH : {{target}}",
 		sessionAgent: "Agent de la session",
 		sessionNode: "Nœud de la session",
 	},
 
 	// Session item (list)
 	item: {
-		activeTelegram: "Active Telegram session",
-		inactiveTelegram: "Telegram session (inactive)",
+		activeTelegram: "Session Telegram active",
+		inactiveTelegram: "Session Telegram (inactive)",
 		fork: "fork@{{point}}",
 	},
 
 	// Session metadata (footer)
 	meta: {
-		tokenUsage: "{{inTokens}} in / {{outTokens}} out",
+		tokenUsage: "{{inTokens}} en entrée / {{outTokens}} en sortie",
 		modelProvider: "{{provider}} / {{model}}",
 	},
 
 	// Session actions
 	actions: {
-		clearFailed: "Clear failed",
+		clearFailed: "Échec de l’effacement",
 	},
 
 	// Share
 	share: {
-		linkCopied: "Share link copied",
-		privateNotice: "Private link includes a key, share it only with trusted people",
-		createFailed: "Failed to create share link",
+		linkCopied: "Lien de partage copié",
+		privateNotice: "Le lien privé contient une clé : ne le partagez qu’avec des personnes de confiance",
+		createFailed: "Impossible de créer le lien de partage",
 	},
 
 	// Search
 	search: {
-		noResults: "No results",
-		placeholder: "Search sessions\u2026",
+		noResults: "Aucun résultat",
+		placeholder: "Rechercher une session…",
 	},
 
 	// Projects
 	projects: {
-		allSessions: "All sessions",
-		noMatching: "No matching projects",
-		filterTooltip: "Filter sessions by project",
+		allSessions: "Toutes les sessions",
+		noMatching: "Aucun projet correspondant",
+		filterTooltip: "Filtrer les sessions par projet",
 	},
 	// ── Context menus ────────────────────────────────────────
 	menu: {

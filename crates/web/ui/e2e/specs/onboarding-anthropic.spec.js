@@ -105,7 +105,7 @@ test.describe("Onboarding Anthropic provider", () => {
 
 		// Successful save + model probe collapses the form and marks provider configured.
 		await expect(anthropicRow.locator(".provider-item-badge.configured")).toBeVisible({ timeout: 45_000 });
-		await expect(anthropicRow.getByRole("button", { name: "Choose Model", exact: true })).toBeVisible();
+		await expect(anthropicRow.getByRole("button", { name: "Choose model", exact: true })).toBeVisible();
 		await expect(page.getByText("Detected LLM providers", { exact: true })).toBeVisible();
 
 		expect(pageErrors).toEqual([]);
@@ -157,7 +157,7 @@ test.describe("Onboarding Anthropic provider", () => {
 			.first();
 		await expect(anthropicRowAfter).toBeVisible();
 		await expect(anthropicRowAfter.locator(".provider-item-badge.configured")).toBeVisible({ timeout: 45_000 });
-		await expect(anthropicRowAfter.getByRole("button", { name: "Choose Model", exact: true })).toBeVisible();
+		await expect(anthropicRowAfter.getByRole("button", { name: "Choose model", exact: true })).toBeVisible();
 
 		expect(pageErrors).toEqual([]);
 	});

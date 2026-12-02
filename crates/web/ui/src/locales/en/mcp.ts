@@ -24,7 +24,7 @@ export default {
 		"Each enabled server also adds tool definitions to every chat session's context, consuming tokens. Only enable servers you actively need.",
 
 	// ── Featured servers section ─────────────────────────────
-	popularTitle: "Popular MCP Servers",
+	popularTitle: "Popular MCP servers",
 	browseAll: "Browse all servers on GitHub \u2192",
 	configRequired: "config required",
 	adding: "Adding\u2026",
@@ -44,7 +44,7 @@ export default {
 	envVarsLabel: "Environment variables (KEY=VALUE per line)",
 
 	// ── Install box (custom server) ─────────────────────────
-	addCustomTitle: "Add Custom MCP Server",
+	addCustomTitle: "Add custom MCP server",
 	stdioLocal: "Stdio (local)",
 	sseRemote: "SSE (remote)",
 	commandLabel: "Command",
@@ -67,7 +67,7 @@ export default {
 	noTools: "No tools exposed by this server.",
 
 	// ── Configured servers section ──────────────────────────
-	configuredTitle: "Configured MCP Servers",
+	configuredTitle: "Configured MCP servers",
 	noServersConfigured: "No MCP tools configured. Add one from the popular list above or enter a custom command.",
 	loadingServers: "Loading MCP servers\u2026",
 

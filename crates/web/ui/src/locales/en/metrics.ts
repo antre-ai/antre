@@ -34,27 +34,27 @@ export default {
 	// ── Section headings ───────────────────────────────────
 	sections: {
 		system: "System",
-		llmUsage: "LLM Usage",
+		llmUsage: "LLM usage",
 		toolsMcp: "Tools & MCP",
-		byProvider: "By Provider",
-		prometheus: "Prometheus Endpoint",
+		byProvider: "By provider",
+		prometheus: "Prometheus endpoint",
 	},
 
 	// ── Metric card titles ─────────────────────────────────
 	cards: {
 		uptime: "Uptime",
-		connectedClients: "Connected Clients",
-		activeSessions: "Active Sessions",
-		httpRequests: "HTTP Requests",
-		processMemory: "Process Memory",
+		connectedClients: "Connected clients",
+		activeSessions: "Active sessions",
+		httpRequests: "HTTP requests",
+		processMemory: "Process memory",
 		completions: "Completions",
-		inputTokens: "Input Tokens",
-		outputTokens: "Output Tokens",
-		cacheTokens: "Cache Tokens",
-		toolExecutions: "Tool Executions",
-		toolsActive: "Tools Active",
-		mcpToolCalls: "MCP Tool Calls",
-		mcpServers: "MCP Servers",
+		inputTokens: "Input tokens",
+		outputTokens: "Output tokens",
+		cacheTokens: "Cache tokens",
+		toolExecutions: "Tool executions",
+		toolsActive: "Tools active",
+		mcpToolCalls: "MCP tool calls",
+		mcpServers: "MCP servers",
 	},
 
 	// ── Metric card subtitles (interpolated) ───────────────
@@ -63,36 +63,36 @@ export default {
 
 	// ── Chart titles ───────────────────────────────────────
 	charts: {
-		tokenUsageTotal: "Token Usage (Total)",
-		inputTokensByProvider: "Input Tokens by Provider",
-		outputTokensByProvider: "Output Tokens by Provider",
+		tokenUsageTotal: "Token usage (total)",
+		inputTokensByProvider: "Input tokens by provider",
+		outputTokensByProvider: "Output tokens by provider",
 		requests: "Requests",
 		connections: "Connections",
-		memoryUsage: "Memory Usage (MiB)",
-		toolActivity: "Tool Activity",
+		memoryUsage: "Memory usage (MiB)",
+		toolActivity: "Tool activity",
 	},
 
 	// ── Chart series labels ────────────────────────────────
 	series: {
 		time: "Time",
-		inputTokens: "Input Tokens",
-		outputTokens: "Output Tokens",
-		httpRequests: "HTTP Requests",
-		llmCompletions: "LLM Completions",
-		wsActive: "WebSocket Active",
-		activeSessions: "Active Sessions",
-		processMemory: "Process Memory",
+		inputTokens: "Input tokens",
+		outputTokens: "Output tokens",
+		httpRequests: "HTTP requests",
+		llmCompletions: "LLM completions",
+		wsActive: "WebSocket active",
+		activeSessions: "Active sessions",
+		processMemory: "Process memory",
 		localLlamaCpp: "Local llama.cpp",
-		toolExecutions: "Tool Executions",
-		mcpCalls: "MCP Calls",
+		toolExecutions: "Tool executions",
+		mcpCalls: "MCP calls",
 	},
 
 	// ── Provider table headers ─────────────────────────────
 	table: {
 		provider: "Provider",
 		completions: "Completions",
-		inputTokens: "Input Tokens",
-		outputTokens: "Output Tokens",
+		inputTokens: "Input tokens",
+		outputTokens: "Output tokens",
 		errors: "Errors",
 	},
 

@@ -177,7 +177,7 @@ test.describe("Slack channel settings", () => {
 			.locator('[data-field="advancedConfigPatch"]')
 			.fill('{"stream_mode":"native","thread_replies":false,"rich_blocks":true}');
 
-		await modal.getByRole("button", { name: "Save Changes", exact: true }).click();
+		await modal.getByRole("button", { name: "Save changes", exact: true }).click();
 
 		await expect
 			.poll(() => page.evaluate(() => window.__slackUpdateRequest))

@@ -103,14 +103,14 @@ test.describe("Onboarding OpenAI provider", () => {
 
 		await expect(openaiRow).toBeVisible();
 		await expect(openaiRow.locator(".provider-item-badge.configured")).toBeVisible();
-		await expect(openaiRow.getByRole("button", { name: "Choose Model", exact: true })).toBeVisible();
+		await expect(openaiRow.getByRole("button", { name: "Choose model", exact: true })).toBeVisible();
 		const providerList = openaiRow.locator(
 			"xpath=ancestor::div[contains(@class,'flex') and contains(@class,'flex-col') and contains(@class,'gap-2')][1]",
 		);
 		await expect(providerList).not.toHaveClass(/overflow-y-auto/);
 		await expect(providerList).not.toHaveClass(/max-h-80/);
 
-		await openaiRow.getByRole("button", { name: "Choose Model", exact: true }).click();
+		await openaiRow.getByRole("button", { name: "Choose model", exact: true }).click();
 
 		await expect(openaiRow.getByText("Select preferred models", { exact: true })).toBeVisible({ timeout: 45_000 });
 		const firstModelCard = openaiRow.locator(".model-card").first();
@@ -147,7 +147,7 @@ test.describe("Onboarding OpenAI provider", () => {
 			.first();
 
 		await expect(openaiRow).toBeVisible();
-		await openaiRow.getByRole("button", { name: "Choose Model", exact: true }).click();
+		await openaiRow.getByRole("button", { name: "Choose model", exact: true }).click();
 		await expect(openaiRow.getByText("Select preferred models", { exact: true })).toBeVisible({ timeout: 45_000 });
 		const firstModelCard = openaiRow.locator(".model-card").first();
 		await expect(firstModelCard).toBeVisible({ timeout: 45_000 });
@@ -173,7 +173,7 @@ test.describe("Onboarding OpenAI provider", () => {
 			.first();
 
 		await expect(openaiRowAfterContinue).toBeVisible();
-		await openaiRowAfterContinue.getByRole("button", { name: "Choose Model", exact: true }).click();
+		await openaiRowAfterContinue.getByRole("button", { name: "Choose model", exact: true }).click();
 		const persistedCard = openaiRowAfterContinue.locator(".model-card").filter({ hasText: selectedModelId }).first();
 		await expect(persistedCard).toBeVisible({ timeout: 45_000 });
 		await expect(persistedCard).toHaveClass(/selected/);

@@ -33,7 +33,7 @@ async function detectOnboardingStep(page) {
 	if (headingText === "Bundled Skills") return "skills";
 	if (headingText === "Remote Access") return "remote-access";
 	if (headingText === "Connect a Channel") return "channel";
-	if (headingText === "Setup Summary") return "summary";
+	if (headingText === "Setup summary") return "summary";
 	return "pending";
 }
 

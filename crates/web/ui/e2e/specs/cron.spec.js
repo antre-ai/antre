@@ -25,7 +25,7 @@ test.describe("Cron jobs page", () => {
 		const pageErrors = watchPageErrors(page);
 		await navigateAndWait(page, "/settings/heartbeat");
 
-		await expect(page.getByRole("button", { name: "Run Now", exact: true })).toBeDisabled();
+		await expect(page.getByRole("button", { name: "Run now", exact: true })).toBeDisabled();
 		await expect(page.getByText(/Heartbeat inactive:/)).toBeVisible();
 		expect(pageErrors).toEqual([]);
 	});
@@ -42,7 +42,7 @@ test.describe("Cron jobs page", () => {
 		const pageErrors = watchPageErrors(page);
 		await navigateAndWait(page, "/settings/crons");
 
-		await page.getByRole("button", { name: "+ Add Job", exact: true }).click();
+		await page.getByRole("button", { name: "+ Add job", exact: true }).click();
 
 		await expect(page.getByText("Model (Agent Turn)", { exact: true })).toBeVisible();
 		await expect(page.getByText("Execution Target", { exact: true })).toBeVisible();
@@ -57,7 +57,7 @@ test.describe("Cron jobs page", () => {
 		const pageErrors = watchPageErrors(page);
 		await navigateAndWait(page, "/settings/crons");
 
-		await page.getByRole("button", { name: "+ Add Job", exact: true }).click();
+		await page.getByRole("button", { name: "+ Add job", exact: true }).click();
 
 		await expect(page.locator('[data-field="payloadKind"]')).toHaveValue("systemEvent");
 		await expect(page.locator('[data-field="target"]')).toHaveValue("main");
@@ -68,7 +68,7 @@ test.describe("Cron jobs page", () => {
 		const pageErrors = watchPageErrors(page);
 		await navigateAndWait(page, "/settings/crons");
 
-		await page.getByRole("button", { name: "+ Add Job", exact: true }).click();
+		await page.getByRole("button", { name: "+ Add job", exact: true }).click();
 
 		await expect(page.locator('[data-field="schedKind"] option[value="at"]')).toHaveText("Run Once");
 		await expect(page.locator('[data-field="schedKind"]')).toHaveValue("cron");
@@ -90,7 +90,7 @@ test.describe("Cron jobs page", () => {
 		const pageErrors = watchPageErrors(page);
 		await navigateAndWait(page, "/settings/crons");
 
-		await page.getByRole("button", { name: "+ Add Job", exact: true }).click();
+		await page.getByRole("button", { name: "+ Add job", exact: true }).click();
 
 		// Default state
 		await expect(page.locator('[data-field="payloadKind"]')).toHaveValue("systemEvent");
@@ -119,7 +119,7 @@ test.describe("Cron jobs page", () => {
 		const pageErrors = watchPageErrors(page);
 		await navigateAndWait(page, "/settings/crons");
 
-		await page.getByRole("button", { name: "+ Add Job", exact: true }).click();
+		await page.getByRole("button", { name: "+ Add job", exact: true }).click();
 
 		// Fill in the name field
 		await page.locator('[data-field="name"]').fill("test-job-persist");
@@ -142,7 +142,7 @@ test.describe("Cron jobs page", () => {
 		const pageErrors = watchPageErrors(page);
 		await navigateAndWait(page, "/settings/crons");
 
-		await page.getByRole("button", { name: "+ Add Job", exact: true }).click();
+		await page.getByRole("button", { name: "+ Add job", exact: true }).click();
 
 		// Default: systemEvent — no delivery toggle
 		await expect(page.getByText("Deliver output to channel")).not.toBeVisible();
@@ -162,7 +162,7 @@ test.describe("Cron jobs page", () => {
 		const pageErrors = watchPageErrors(page);
 		await navigateAndWait(page, "/settings/crons");
 
-		await page.getByRole("button", { name: "+ Add Job", exact: true }).click();
+		await page.getByRole("button", { name: "+ Add job", exact: true }).click();
 		await page.locator('[data-field="payloadKind"]').selectOption("agentTurn");
 
 		// Channel fields not visible before checking toggle
@@ -294,7 +294,7 @@ test.describe("Cron jobs page", () => {
 		await page.keyboard.press("Escape");
 
 		// Open Add modal
-		await page.getByRole("button", { name: "+ Add Job", exact: true }).click();
+		await page.getByRole("button", { name: "+ Add job", exact: true }).click();
 
 		// Fields should be reset to defaults
 		await expect(page.locator('[data-field="name"]')).toHaveValue("");
@@ -320,7 +320,7 @@ test.describe("Cron jobs page", () => {
 		const pageErrors = watchPageErrors(page);
 		await navigateAndWait(page, "/settings/crons");
 
-		await page.getByRole("button", { name: "+ Add Job", exact: true }).click();
+		await page.getByRole("button", { name: "+ Add job", exact: true }).click();
 
 		// Select "Every" schedule and enter a value
 		await page.locator('[data-field="schedKind"]').selectOption("every");
@@ -340,7 +340,7 @@ test.describe("Cron jobs page", () => {
 		const pageErrors = watchPageErrors(page);
 		await navigateAndWait(page, "/settings/crons");
 
-		await page.getByRole("button", { name: "+ Add Job", exact: true }).click();
+		await page.getByRole("button", { name: "+ Add job", exact: true }).click();
 
 		// Select "Run Once" schedule and pick a date
 		await page.locator('[data-field="schedKind"]').selectOption("at");
@@ -360,7 +360,7 @@ test.describe("Cron jobs page", () => {
 		const pageErrors = watchPageErrors(page);
 		await navigateAndWait(page, "/settings/crons");
 
-		await page.getByRole("button", { name: "+ Add Job", exact: true }).click();
+		await page.getByRole("button", { name: "+ Add job", exact: true }).click();
 
 		// Cron is the default schedule type — enter an expression
 		await page.locator('[data-field="cron"]').fill("*/5 * * * *");
@@ -379,7 +379,7 @@ test.describe("Cron jobs page", () => {
 		const pageErrors = watchPageErrors(page);
 		await navigateAndWait(page, "/settings/crons");
 
-		await page.getByRole("button", { name: "+ Add Job", exact: true }).click();
+		await page.getByRole("button", { name: "+ Add job", exact: true }).click();
 
 		// Fill only name and message, leave cron expression empty
 		await page.locator('[data-field="name"]').fill("error-test-job");
@@ -401,7 +401,7 @@ test.describe("Cron jobs page", () => {
 		const pageErrors = watchPageErrors(page);
 		await navigateAndWait(page, "/settings/crons");
 
-		await page.getByRole("button", { name: "+ Add Job", exact: true }).click();
+		await page.getByRole("button", { name: "+ Add job", exact: true }).click();
 
 		// Select Every, fill name and message, leave interval empty
 		await page.locator('[data-field="schedKind"]').selectOption("every");
@@ -422,7 +422,7 @@ test.describe("Cron jobs page", () => {
 		await navigateAndWait(page, "/settings/crons");
 		await waitForWsConnected(page);
 
-		await page.getByRole("button", { name: "+ Add Job", exact: true }).click();
+		await page.getByRole("button", { name: "+ Add job", exact: true }).click();
 
 		// Fill all required fields
 		await page.locator('[data-field="name"]').fill("e2e-create-every");

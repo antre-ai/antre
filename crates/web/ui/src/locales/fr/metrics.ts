@@ -2,100 +2,101 @@
 
 export default {
 	// ── Page chrome ────────────────────────────────────────
-	title: "Monitoring",
+	title: "Supervision",
 	tabs: {
-		overview: "Overview",
-		charts: "Charts",
+		overview: "Vue d’ensemble",
+		charts: "Graphiques",
 	},
 
 	// ── Live indicator ─────────────────────────────────────
-	live: "Live",
+	live: "En direct",
 
 	// ── Loading & error states ─────────────────────────────
-	loadingMetrics: "Loading metrics\u2026",
-	metricsDisabled: "Metrics are not enabled. Enable them in antre.toml with [metrics] enabled = true",
+	loadingMetrics: "Chargement des métriques…",
+	metricsDisabled: "Les métriques ne sont pas activées. Activez-les dans antre.toml avec [metrics] enabled = true",
 
 	// ── Empty states ───────────────────────────────────────
-	noActivityTitle: "No activity yet",
+	noActivityTitle: "Aucune activité pour l’instant",
 	noActivityDescription:
-		"Metrics will appear here once you start using antre. Try sending a message or running a tool to see data.",
-	collectingTitle: "Collecting data\u2026",
+		"Les métriques apparaîtront ici dès que vous utiliserez antre. Envoyez un message ou lancez un outil pour voir des données.",
+	collectingTitle: "Collecte des données…",
 	collectingDescription:
-		"Historical charts will appear here after a few data points are collected. This typically takes about 20\u201330 seconds.",
+		"Les graphiques historiques apparaîtront après quelques points de mesure, en général au bout de 20 à 30 secondes.",
 
 	// ── Time range selector ────────────────────────────────
 	timeRange: {
 		fiveMin: "5 min",
-		oneHour: "1 hour",
-		twentyFourHours: "24 hours",
-		sevenDays: "7 days",
+		oneHour: "1 heure",
+		twentyFourHours: "24 heures",
+		sevenDays: "7 jours",
 	},
 
 	// ── Section headings ───────────────────────────────────
 	sections: {
-		system: "System",
-		llmUsage: "LLM Usage",
-		toolsMcp: "Tools & MCP",
-		byProvider: "By Provider",
-		prometheus: "Prometheus Endpoint",
+		system: "Système",
+		llmUsage: "Utilisation des LLM",
+		toolsMcp: "Outils et MCP",
+		byProvider: "Par fournisseur",
+		prometheus: "Point de terminaison Prometheus",
 	},
 
 	// ── Metric card titles ─────────────────────────────────
 	cards: {
-		uptime: "Uptime",
-		connectedClients: "Connected Clients",
-		activeSessions: "Active Sessions",
-		httpRequests: "HTTP Requests",
-		processMemory: "Process Memory",
-		completions: "Completions",
-		inputTokens: "Input Tokens",
-		outputTokens: "Output Tokens",
-		cacheTokens: "Cache Tokens",
-		toolExecutions: "Tool Executions",
-		toolsActive: "Tools Active",
-		mcpToolCalls: "MCP Tool Calls",
-		mcpServers: "MCP Servers",
+		uptime: "Disponibilité",
+		connectedClients: "Clients connectés",
+		activeSessions: "Sessions actives",
+		httpRequests: "Requêtes HTTP",
+		processMemory: "Mémoire du processus",
+		completions: "Complétions",
+		inputTokens: "Jetons en entrée",
+		outputTokens: "Jetons en sortie",
+		cacheTokens: "Jetons en cache",
+		toolExecutions: "Exécutions d’outils",
+		toolsActive: "Outils actifs",
+		mcpToolCalls: "Appels d’outils MCP",
+		mcpServers: "Serveurs MCP",
 	},
 
 	// ── Metric card subtitles (interpolated) ───────────────
-	errorsCount: "{{count}} errors",
-	cacheRead: "read: {{value}}",
+	errorsCount: "{{count}} erreurs",
+	cacheRead: "lus : {{value}}",
 
 	// ── Chart titles ───────────────────────────────────────
 	charts: {
-		tokenUsageTotal: "Token Usage (Total)",
-		inputTokensByProvider: "Input Tokens by Provider",
-		outputTokensByProvider: "Output Tokens by Provider",
-		requests: "Requests",
-		connections: "Connections",
-		memoryUsage: "Memory Usage (MiB)",
-		toolActivity: "Tool Activity",
+		tokenUsageTotal: "Utilisation des jetons (total)",
+		inputTokensByProvider: "Jetons en entrée par fournisseur",
+		outputTokensByProvider: "Jetons en sortie par fournisseur",
+		requests: "Requêtes",
+		connections: "Connexions",
+		memoryUsage: "Utilisation mémoire (Mio)",
+		toolActivity: "Activité des outils",
 	},
 
 	// ── Chart series labels ────────────────────────────────
 	series: {
-		time: "Time",
-		inputTokens: "Input Tokens",
-		outputTokens: "Output Tokens",
-		httpRequests: "HTTP Requests",
-		llmCompletions: "LLM Completions",
-		wsActive: "WebSocket Active",
-		activeSessions: "Active Sessions",
-		processMemory: "Process Memory",
-		localLlamaCpp: "Local llama.cpp",
-		toolExecutions: "Tool Executions",
-		mcpCalls: "MCP Calls",
+		time: "Temps",
+		inputTokens: "Jetons en entrée",
+		outputTokens: "Jetons en sortie",
+		httpRequests: "Requêtes HTTP",
+		llmCompletions: "Complétions LLM",
+		wsActive: "WebSocket actifs",
+		activeSessions: "Sessions actives",
+		processMemory: "Mémoire du processus",
+		localLlamaCpp: "llama.cpp local",
+		toolExecutions: "Exécutions d’outils",
+		mcpCalls: "Appels MCP",
 	},
 
 	// ── Provider table headers ─────────────────────────────
 	table: {
-		provider: "Provider",
-		completions: "Completions",
-		inputTokens: "Input Tokens",
-		outputTokens: "Output Tokens",
-		errors: "Errors",
+		provider: "Fournisseur",
+		completions: "Complétions",
+		inputTokens: "Jetons en entrée",
+		outputTokens: "Jetons en sortie",
+		errors: "Erreurs",
 	},
 
 	// ── Prometheus section ─────────────────────────────────
-	prometheusDescription: "Scrape this endpoint with Prometheus or import into Grafana for advanced visualization.",
+	prometheusDescription:
+		"Interrogez ce point de terminaison avec Prometheus ou importez-le dans Grafana pour des visualisations avancées.",
 };

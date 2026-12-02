@@ -241,7 +241,7 @@ async function advanceVisibleOnboardingStep(page) {
 }
 
 async function moveToSummaryStep(page) {
-	const summaryHeading = page.getByRole("heading", { name: "Setup Summary", exact: true });
+	const summaryHeading = page.getByRole("heading", { name: "Setup summary", exact: true });
 	for (let i = 0; i < 50; i++) {
 		await waitForOnboardingStepLoaded(page);
 		if (await isVisible(summaryHeading)) return true;

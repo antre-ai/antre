@@ -231,7 +231,7 @@ test.describe("Authentication", () => {
 		} else {
 			await expect(
 				page.getByRole("heading", {
-					name: /^(Secure your instance|Set up your identity|Import from OpenClaw|Import Your Data|Add LLMs|Add providers|Voice \(optional\)|Remote Access|Connect a Channel|Setup Summary)$/,
+					name: /^(Secure your instance|Set up your identity|Import from OpenClaw|Import Your Data|Add LLMs|Add providers|Voice \(optional\)|Remote Access|Connect a Channel|Setup summary)$/,
 				}),
 			).toBeVisible();
 		}
@@ -258,7 +258,7 @@ test.describe("Authentication", () => {
 		await expectPageContentMounted(page);
 		await expect(page.getByRole("heading", { name: "Authentication" })).toBeVisible();
 		await expect(page.getByRole("heading", { name: "Passkeys", exact: true })).toBeVisible();
-		await expect(page.getByRole("heading", { name: "API Keys", exact: true })).toBeVisible();
+		await expect(page.getByRole("heading", { name: "API keys", exact: true })).toBeVisible();
 		for (const token of ["api_key", "auth", "connect"]) {
 			await expect(page.locator("p code").getByText(token, { exact: true })).toBeVisible();
 		}
@@ -282,7 +282,7 @@ test.describe("Authentication", () => {
 		);
 		await page.goto("/settings/security");
 		await expectPageContentMounted(page);
-		await expect(page.getByRole("heading", { name: "Danger Zone", exact: true })).toBeVisible();
+		await expect(page.getByRole("heading", { name: "Danger zone", exact: true })).toBeVisible();
 		await expect(
 			page.getByText(
 				"If you know what you're doing, you can fully disable authentication. Anyone with network access will be able to access antre and your computer. This removes your password, all passkeys, all API keys, and all sessions.",
@@ -352,7 +352,7 @@ test.describe("Authentication", () => {
 		).toBeVisible();
 		await expect(page.getByText("Sign out has no effect.", { exact: false })).toBeVisible();
 		await expect(page.locator(".alert-info-text")).toHaveCount(0);
-		await expect(page.getByRole("heading", { name: "Set Password" })).toBeVisible();
+		await expect(page.getByRole("heading", { name: "Set password" })).toBeVisible();
 		await expect(page.getByRole("heading", { name: "Passkeys" })).toBeVisible();
 		await expect(page.getByRole("button", { name: "Set up authentication" })).toHaveCount(0);
 		expect(pageErrors).toEqual([]);

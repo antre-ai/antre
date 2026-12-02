@@ -3,7 +3,7 @@
 export default {
 	// ── Sidebar ─────────────────────────────────────────────
 	sidebar: {
-		cronJobs: "Cron Jobs",
+		cronJobs: "Cron jobs",
 		heartbeat: "Heartbeat",
 	},
 
@@ -11,7 +11,7 @@ export default {
 	heartbeat: {
 		title: "Heartbeat",
 		enable: "Enable",
-		runNow: "Run Now",
+		runNow: "Run now",
 		running: "Running\u2026",
 		description: "Periodic AI check-in that monitors your environment and reports status.",
 		inactiveLabel: "Heartbeat inactive:",
@@ -29,7 +29,7 @@ export default {
 		modelServerDefault: "(server default)",
 		// Prompt
 		promptTitle: "Prompt",
-		customPromptLabel: "Custom Prompt (optional)",
+		customPromptLabel: "Custom prompt (optional)",
 		customPromptPlaceholder: "Leave blank to use default heartbeat prompt",
 		customPromptHint:
 			"Leave this empty to use HEARTBEAT.md in your workspace root. If that file exists but is empty/comments-only, heartbeat LLM runs are skipped to save tokens.",
@@ -37,9 +37,9 @@ export default {
 		promptSourceConfig: "config custom prompt",
 		promptSourceMd: "HEARTBEAT.md",
 		promptSourceDefault: "none (heartbeat inactive)",
-		maxResponseCharsLabel: "Max Response Characters",
+		maxResponseCharsLabel: "Max response characters",
 		// Active Hours
-		activeHoursTitle: "Active Hours",
+		activeHoursTitle: "Active hours",
 		activeHoursDescription: "Only run heartbeat during these hours.",
 		startLabel: "Start",
 		endLabel: "End",
@@ -49,11 +49,11 @@ export default {
 		sandboxTitle: "Sandbox",
 		sandboxDescription: "Run heartbeat commands in an isolated container.",
 		enableSandbox: "Enable sandbox",
-		sandboxImageLabel: "Sandbox Image",
+		sandboxImageLabel: "Sandbox image",
 		sandboxImagePlaceholder: "Default image",
 		sandboxSearchPlaceholder: "Search images\u2026",
 		// Recent Runs
-		recentRunsTitle: "Recent Runs",
+		recentRunsTitle: "Recent runs",
 		noRunsYet: "No runs yet.",
 		// Token display
 		tokenIn: "{{count}} in",
@@ -63,7 +63,7 @@ export default {
 	// ── Cron Jobs section ───────────────────────────────────
 	jobs: {
 		title: "Cron jobs",
-		addJob: "+ Add Job",
+		addJob: "+ Add job",
 		noCronJobs: "No cron jobs configured.",
 		// Status bar
 		statusRunning: "Running",
@@ -75,8 +75,8 @@ export default {
 		// Table headers
 		headerName: "Name",
 		headerSchedule: "Schedule",
-		headerNextRun: "Next Run",
-		headerLastStatus: "Last Status",
+		headerNextRun: "Next run",
+		headerLastStatus: "Last status",
 		headerActions: "Actions",
 		headerEnabled: "Enabled",
 		// Actions
@@ -89,7 +89,7 @@ export default {
 		scheduleEveryMinutes: "Every {{count}}m",
 		scheduleEverySeconds: "Every {{count}}s",
 		// Run history panel
-		runHistoryTitle: "Run History: {{name}}",
+		runHistoryTitle: "Run history: {{name}}",
 		noRunsYet: "No runs yet.",
 		// Delete confirmation
 		deleteConfirm: "Delete job '{{name}}'?",
@@ -97,23 +97,23 @@ export default {
 
 	// ── Modal (Add / Edit) ──────────────────────────────────
 	modal: {
-		addJobTitle: "Add Job",
-		editJobTitle: "Edit Job",
+		addJobTitle: "Add job",
+		editJobTitle: "Edit job",
 		nameLabel: "Name",
 		namePlaceholder: "Job name",
-		scheduleTypeLabel: "Schedule Type",
+		scheduleTypeLabel: "Schedule type",
 		scheduleAtOption: "At (one-shot)",
 		scheduleEveryOption: "Every (interval)",
 		scheduleCronOption: "Cron (expression)",
 		everyPlaceholder: "Interval in seconds",
 		cronPlaceholder: "*/5 * * * *",
 		timezonePlaceholder: "Timezone (optional, e.g. Europe/Paris)",
-		payloadTypeLabel: "Payload Type",
-		systemEventOption: "System Event",
-		agentTurnOption: "Agent Turn",
+		payloadTypeLabel: "Payload type",
+		systemEventOption: "System event",
+		agentTurnOption: "Agent turn",
 		messageLabel: "Message",
 		messagePlaceholder: "Message text",
-		sessionTargetLabel: "Session Target",
+		sessionTargetLabel: "Session target",
 		targetIsolated: "Isolated",
 		targetMain: "Main",
 		deleteAfterRun: "Delete after run",

@@ -151,7 +151,7 @@ test.describe("i18n", () => {
 
 	test("API key instructions preserve protocol identifiers across locales", async ({ page }) => {
 		const pageErrors = await navigateAndWait(page, "/settings/security");
-		await expect(page.getByRole("heading", { name: "API Keys", exact: true })).toBeVisible();
+		await expect(page.getByRole("heading", { name: "API keys", exact: true })).toBeVisible();
 
 		for (const locale of ["en", "fr", "zh", "zh-TW"]) {
 			await page.evaluate(async (nextLocale) => {

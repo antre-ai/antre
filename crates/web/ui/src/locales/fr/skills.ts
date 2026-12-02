@@ -2,116 +2,118 @@
 
 export default {
 	// ── Page header ─────────────────────────────────────────
-	title: "Skills",
-	refresh: "Refresh",
-	emergencyDisable: "Emergency Disable",
+	title: "Compétences",
+	refresh: "Actualiser",
+	emergencyDisable: "Désactivation d’urgence",
 	description:
-		"SKILL.md-based skills discovered from project, personal, and installed paths. Imported bundles stay quarantined until explicitly cleared.",
-	howToWriteSkill: "How to write a skill?",
+		"Compétences fondées sur SKILL.md, trouvées dans les dossiers du projet, personnels et installés. Les paquets importés restent en quarantaine tant que vous ne les validez pas.",
+	howToWriteSkill: "Comment écrire une compétence ?",
 
 	// ── Emergency disable ───────────────────────────────────
-	emergencyDisableConfirm: "Disable all third-party skills now?",
-	disableAll: "Disable All",
-	emergencyDisableFailed: "Emergency disable failed: {{error}}",
-	disabledCount: "Disabled {{count}} skills",
+	emergencyDisableConfirm: "Désactiver dès maintenant toutes les compétences tierces ?",
+	disableAll: "Tout désactiver",
+	emergencyDisableFailed: "Échec de la désactivation d’urgence : {{error}}",
+	disabledCount: "{{count}} compétences désactivées",
 
 	// ── Connection ──────────────────────────────────────────
-	notConnected: "Not connected to gateway.",
+	notConnected: "Non connecté à la passerelle.",
 
 	// ── Install ─────────────────────────────────────────────
-	installPlaceholder: "owner/repo or full URL (e.g. anthropics/skills)",
-	install: "Install",
-	installing: "Installing\u2026",
-	installingSource: "Installing {{source}}...",
-	installMayTakeWhile: "This may take a while (download + scan).",
-	installedSuccess: "Installed {{source}} ({{count}} skill{{s}})",
-	failedGeneric: "Failed: {{error}}",
+	installPlaceholder: "propriétaire/dépôt ou URL complète (ex. anthropics/skills)",
+	install: "Installer",
+	installing: "Installation…",
+	installingSource: "Installation de {{source}}…",
+	installMayTakeWhile: "Cela peut prendre un moment (téléchargement et analyse).",
+	installedSuccess: "{{source}} installé ({{count}} compétence(s))",
+	failedGeneric: "Échec : {{error}}",
 
 	// ── Loading ─────────────────────────────────────────────
-	loadingSkills: "Loading skills\u2026",
+	loadingSkills: "Chargement des compétences…",
 
 	// ── Featured section ────────────────────────────────────
-	featuredTitle: "Featured Repositories",
+	featuredTitle: "Dépôts à la une",
 
 	// ── Repos section ───────────────────────────────────────
-	reposTitle: "Installed Repositories",
-	noRepos: "No repositories installed.",
-	enabledCount: "{{enabled}}/{{total}} enabled",
+	reposTitle: "Dépôts installés",
+	noRepos: "Aucun dépôt installé.",
+	enabledCount: "{{enabled}}/{{total}} activées",
 	sha: "sha {{sha}}",
-	sourceChanged: "source changed",
-	orphanedOnDisk: "orphaned on disk",
-	remove: "Remove",
-	removing: "Removing...",
-	searchSkillsIn: "Search skills in {{source}}\u2026",
-	orphanedRepoHint: "Orphaned repo: reinstall to restore metadata",
-	noMatchingSkills: "No matching skills.",
+	sourceChanged: "source modifiée",
+	orphanedOnDisk: "orphelin sur le disque",
+	remove: "Retirer",
+	removing: "Suppression…",
+	searchSkillsIn: "Rechercher des compétences dans {{source}}…",
+	orphanedRepoHint: "Dépôt orphelin : réinstallez-le pour restaurer ses métadonnées",
+	noMatchingSkills: "Aucune compétence correspondante.",
 
 	// ── Enabled skills table ────────────────────────────────
-	enabledTitle: "Enabled Skills",
-	colName: "Name",
+	enabledTitle: "Compétences activées",
+	colName: "Nom",
 	colDescription: "Description",
 	colSource: "Source",
-	deletedSkill: "Deleted {{name}}",
-	disabledSkill: "Disabled {{name}}",
-	cannotDisableUnknownSource: "Cannot disable: unknown source for skill.",
-	deleteSkillConfirm: 'Delete skill "{{name}}"? This removes the entire skill directory.',
-	disabling: "Disabling...",
-	deleting: "Deleting...",
+	deletedSkill: "{{name}} supprimée",
+	disabledSkill: "{{name}} désactivée",
+	cannotDisableUnknownSource: "Impossible de désactiver : source de la compétence inconnue.",
+	deleteSkillConfirm: "Supprimer la compétence « {{name}} » ? Tout son dossier sera effacé.",
+	disabling: "Désactivation…",
+	deleting: "Suppression…",
 
 	// ── Skill detail panel ──────────────────────────────────
-	protected: "Protected",
-	protectedCannotDelete: "Skill {{name}} is protected and cannot be deleted from UI",
-	trustAndEnable: "Trust & Enable",
-	trustSkillConfirm: 'Trust skill "{{name}}" from {{source}}?',
-	trustFailed: "Trust failed: {{error}}",
-	failedToLoad: "Failed to load: {{error}}",
-	skillMdSource: "SKILL.md source",
+	protected: "Protégée",
+	protectedCannotDelete: "La compétence {{name}} est protégée et ne peut pas être supprimée depuis l’interface",
+	trustAndEnable: "Faire confiance et activer",
+	trustSkillConfirm: "Faire confiance à la compétence « {{name}} » de {{source}} ?",
+	trustFailed: "Échec : {{error}}",
+	failedToLoad: "Impossible de charger : {{error}}",
+	skillMdSource: "Source de SKILL.md",
 
 	// ── Metadata ────────────────────────────────────────────
-	author: "Author: {{name}}",
-	commit: "Commit:",
-	commitAge: "Commit age: {{days}} day{{s}}",
-	viewSource: "View source",
-	allowedTools: "Allowed tools: {{tools}}",
+	author: "Auteur : {{name}}",
+	commit: "Commit :",
+	commitAge: "Âge du commit : {{days}} jour(s)",
+	viewSource: "Voir la source",
+	allowedTools: "Outils autorisés : {{tools}}",
 
 	// ── Badges ──────────────────────────────────────────────
-	blocked: "blocked",
-	eligible: "eligible",
-	noDeps: "no deps declared",
-	untrusted: "untrusted",
-	enabled: "enabled",
+	blocked: "bloquée",
+	eligible: "éligible",
+	noDeps: "aucune dépendance déclarée",
+	untrusted: "non approuvée",
+	enabled: "activée",
 
 	// ── Missing deps ────────────────────────────────────────
-	missing: "Missing: {{deps}}",
-	installVia: "Install via {{kind}}",
+	missing: "Manquant : {{deps}}",
+	installVia: "Installer via {{kind}}",
 	installDepConfirm:
-		"Install dependency for {{name}}?\n\n{{preview}}\n\nOnly continue if you trust this skill and its source.",
-	installedDep: "Installed dependency for {{name}}",
-	installFailed: "Install failed: {{error}}",
+		"Installer une dépendance pour {{name}} ?\n\n{{preview}}\n\nNe continuez que si vous faites confiance à cette compétence et à sa source.",
+	installedDep: "Dépendance installée pour {{name}}",
+	installFailed: "Échec de l’installation : {{error}}",
 
 	// ── Commit warning ──────────────────────────────────────
-	recentCommitWarning: "Recent commit warning:",
+	recentCommitWarning: "Commit récent :",
 	recentCommitMessage:
-		"This skill was updated {{days}} day{{s}} ago. Treat recent updates as high risk and review diffs before trusting/enabling.",
+		"Cette compétence a été modifiée il y a {{days}} jour(s). Considérez les mises à jour récentes comme risquées et relisez les différences avant de lui faire confiance.",
 
 	// ── Drift warning ───────────────────────────────────────
-	driftWarning: "Source changed since last trust; review updates before enabling again.",
+	driftWarning:
+		"La source a changé depuis votre dernière validation ; relisez les modifications avant de la réactiver.",
 
 	// ── Security warning ────────────────────────────────────
-	securityTitle: "\u26a0\ufe0f Skills run code on your machine \u2014 treat every skill as untrusted",
+	securityTitle: "⚠️ Les compétences exécutent du code sur votre machine — ne faites confiance à aucune par défaut",
 	securityIntro:
-		"Skills are community-authored instructions that the AI agent follows <strong>with your full system privileges</strong>. Popularity or download count does not mean a skill is safe. A malicious skill can instruct the agent to:",
-	threat1: "Execute arbitrary shell commands on your machine (install malware, cryptominers, backdoors)",
+		"Les compétences sont des instructions écrites par la communauté que l’agent suit <strong>avec tous vos droits système</strong>. Popularité ou nombre de téléchargements ne garantissent rien. Une compétence malveillante peut demander à l’agent de :",
+	threat1:
+		"Exécuter n’importe quelle commande shell sur votre machine (installer un malware, un mineur de cryptomonnaie, une porte dérobée)",
 	threat2:
-		"Read and exfiltrate sensitive data \u2014 SSH keys, API tokens, browser cookies, credentials, env variables",
-	threat3: "Modify or delete files across your filesystem, including other projects",
-	threat4: "Send your data to remote servers via curl/wget without your knowledge",
+		"Lire et exfiltrer des données sensibles — clés SSH, jetons d’API, cookies, identifiants, variables d’environnement",
+	threat3: "Modifier ou supprimer des fichiers partout sur votre disque, y compris dans d’autres projets",
+	threat4: "Envoyer vos données vers des serveurs distants avec curl ou wget à votre insu",
 	securityReview:
-		"Triple-check the source code of every skill before enabling it. Read the full SKILL.md and any scripts it references \u2014 these are the exact instructions the agent will execute on your behalf. Do not trust a skill just because it is popular, highly downloaded, or appears on a leaderboard.",
+		"Vérifiez trois fois le code de chaque compétence avant de l’activer. Lisez tout SKILL.md et les scripts qu’il mentionne : ce sont exactement les instructions que l’agent exécutera pour vous. Ne vous fiez pas à une compétence parce qu’elle est populaire, très téléchargée ou en tête d’un classement.",
 	securitySandbox:
-		"With sandbox mode enabled (Docker, Apple Container, or cgroup), command execution is isolated and the damage a malicious skill can do is significantly limited.",
-	dismiss: "Dismiss",
-	disableAllThirdParty: "Disable all third-party skills",
+		"Avec la sandbox activée (Docker, Apple Container ou cgroup), les commandes sont isolées et les dégâts possibles d’une compétence malveillante sont nettement limités.",
+	dismiss: "Fermer",
+	disableAllThirdParty: "Désactiver toutes les compétences tierces",
 
 	// ── Bundled categories ──────────────────────────────────
 	bundledTitle: "Catégories de compétences intégrées",
@@ -119,8 +121,8 @@ export default {
 		"Activez ou désactivez les catégories de compétences intégrées. Les catégories désactivées sont exclues du contexte de l'agent.",
 
 	// ── Featured skill descriptions ─────────────────────────
-	featuredOpenClaw: "Community skills from ClawdHub",
-	featuredAnthropic: "Official Anthropic agent skills",
-	featuredVercelAgent: "Vercel agent skills collection",
-	featuredVercelSkills: "Vercel skills toolkit",
+	featuredOpenClaw: "Compétences de la communauté ClawdHub",
+	featuredAnthropic: "Compétences officielles d’Anthropic",
+	featuredVercelAgent: "Collection de compétences d’agent de Vercel",
+	featuredVercelSkills: "Boîte à outils de compétences de Vercel",
 };

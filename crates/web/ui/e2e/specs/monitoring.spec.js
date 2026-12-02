@@ -20,7 +20,7 @@ test.describe("Monitoring dashboard", () => {
 
 	test("overview shows process memory card", async ({ page }) => {
 		await navigateAndWait(page, "/monitoring");
-		await expect(page.getByText("Process Memory", { exact: true })).toBeVisible();
+		await expect(page.getByText("Process memory", { exact: true })).toBeVisible();
 	});
 
 	test("page has no JS errors", async ({ page }) => {

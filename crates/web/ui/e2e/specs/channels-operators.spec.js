@@ -97,7 +97,7 @@ test.describe("Channel operators", () => {
 		await operatorsInput.fill("trusted-admin");
 		await operatorsInput.press("Enter");
 
-		await modal.getByRole("button", { name: "Save Changes", exact: true }).click();
+		await modal.getByRole("button", { name: "Save changes", exact: true }).click();
 
 		await expect
 			.poll(() => page.evaluate(() => window.__channelUpdateRequest))

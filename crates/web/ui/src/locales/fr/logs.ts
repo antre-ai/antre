@@ -2,13 +2,13 @@
 
 export default {
 	toolbar: {
-		allLevels: "All levels",
-		filterTarget: "Filter target\u2026",
+		allLevels: "Tous les niveaux",
+		filterTarget: "Filtrer par cible…",
 		pause: "Pause",
-		resume: "Resume",
-		clear: "Clear",
-		download: "Download",
-		entries: "entries",
+		resume: "Reprendre",
+		clear: "Effacer",
+		download: "Télécharger",
+		entries: "entrées",
 	},
 	levels: {
 		trace: "TRACE",

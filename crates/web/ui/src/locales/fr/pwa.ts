@@ -2,19 +2,19 @@
 
 export default {
 	install: {
-		title: "Install antre on your device",
-		quickAccessTitle: "Install antre for quick access",
-		quickAccessDesc: "Get a native app experience with offline support.",
+		title: "Installer antre sur votre appareil",
+		quickAccessTitle: "Installer antre pour y accéder rapidement",
+		quickAccessDesc: "Profitez d’une application native qui fonctionne hors ligne.",
 	},
 	ios: {
-		step1: "Tap the ",
-		step1Button: "Share",
-		step1After: " button ",
-		step2: 'Scroll down and tap "Add to Home Screen"',
-		safariTip: "Tip: Open this page in Safari for the best experience.",
+		step1: "Touchez le bouton ",
+		step1Button: "Partager",
+		step1After: " ",
+		step2: "Faites défiler et touchez « Sur l’écran d’accueil »",
+		safariTip: "Astuce : ouvrez cette page dans Safari pour une meilleure expérience.",
 	},
 	android: {
-		step1: "Tap the menu button ",
-		step2: 'Select "Add to Home Screen" or "Install App"',
+		step1: "Touchez le bouton de menu ",
+		step2: "Choisissez « Ajouter à l’écran d’accueil » ou « Installer l’application »",
 	},
 };

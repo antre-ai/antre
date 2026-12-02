@@ -7,7 +7,7 @@ export default {
 		channels: "Channels",
 		senders: "Senders",
 	},
-	addTelegramBot: "+ Add Telegram Bot",
+	addTelegramBot: "+ Add Telegram bot",
 
 	// ── Channel card ────────────────────────────────────────
 	card: {
@@ -24,7 +24,7 @@ export default {
 	// ── Empty states ────────────────────────────────────────
 	empty: {
 		noBotsConnected: "No Telegram bots connected.",
-		addBotHint: 'Click "+ Add Telegram Bot" to connect one using a token from @BotFather.',
+		addBotHint: 'Click "+ Add Telegram bot" to connect one using a token from @BotFather.',
 		noChannelsConfigured: "No channels configured.",
 	},
 
@@ -35,7 +35,7 @@ export default {
 		colSender: "Sender",
 		colUsername: "Username",
 		colMessages: "Messages",
-		colLastSeen: "Last Seen",
+		colLastSeen: "Last seen",
 		colStatus: "Status",
 		colAction: "Action",
 		otpCopied: "OTP code copied",
@@ -51,43 +51,43 @@ export default {
 
 	// ── Add channel modal ───────────────────────────────────
 	add: {
-		modalTitle: "Add Telegram Bot",
+		modalTitle: "Add Telegram bot",
 		helpHeading: "How to create a Telegram bot",
 		helpStep1: "1. Open {{link}} in Telegram",
 		helpStep2: "2. Send /newbot and follow the prompts to choose a name and username",
 		helpStep3: "3. Copy the bot token (looks like 123456:ABC-DEF...) and paste it below",
 		helpSeeMore: "See the {{link}} for more details.",
 		botFather: "@BotFather",
-		telegramBotTutorial: "Telegram Bot Tutorial",
+		telegramBotTutorial: "Telegram bot tutorial",
 		botUsernameLabel: "Bot username",
 		botUsernamePlaceholder: "e.g. my_assistant_bot",
-		botTokenLabel: "Bot Token (from @BotFather)",
+		botTokenLabel: "Bot token (from @BotFather)",
 		botTokenPlaceholder: "123456:ABC-DEF...",
 		connectingBtn: "Connecting\u2026",
-		connectBtn: "Connect Bot",
+		connectBtn: "Connect bot",
 		failedToConnect: "Failed to connect bot.",
 	},
 
 	// ── Edit channel modal ──────────────────────────────────
 	edit: {
-		modalTitle: "Edit Telegram Bot",
-		saveChangesBtn: "Save Changes",
+		modalTitle: "Edit Telegram bot",
+		saveChangesBtn: "Save changes",
 		failedToUpdate: "Failed to update bot.",
 	},
 
 	// ── Shared form labels ──────────────────────────────────
 	form: {
-		dmPolicyLabel: "DM Policy",
+		dmPolicyLabel: "DM policy",
 		dmPolicyOpen: "Open (anyone)",
 		dmPolicyAllowlist: "Allowlist only",
 		dmPolicyDisabled: "Disabled",
-		mentionModeLabel: "Group Mention Mode",
+		mentionModeLabel: "Group mention mode",
 		mentionModeMention: "Must @mention bot",
 		mentionModeAlways: "Always respond",
 		mentionModeNone: "Don't respond in groups",
-		defaultModelLabel: "Default Model",
+		defaultModelLabel: "Default model",
 		modelDefault: "(default: {{model}})",
 		modelServerDefault: "(server default)",
-		dmAllowlistLabel: "DM Allowlist",
+		dmAllowlistLabel: "DM allowlist",
 	},
 };

@@ -3,81 +3,82 @@
 export default {
 	// ── Page header & intro ─────────────────────────────────
 	title: "MCP",
-	refresh: "Refresh",
+	refresh: "Actualiser",
 	introTitle: "MCP (Model Context Protocol)",
 	introDescription:
-		"tools extend the AI agent with external capabilities \u2014 file access, web fetch, database queries, code search, and more.",
+		"Les outils étendent l’agent avec des capacités externes — accès aux fichiers, récupération web, requêtes en base, recherche de code, etc.",
 	flowAgent: "Agent",
 	flowAntre: "Antre",
-	flowLocalProcess: "Local MCP process",
-	flowExternalApi: "External API",
+	flowLocalProcess: "Processus MCP local",
+	flowExternalApi: "API externe",
 	introDetail:
-		"Each tool runs as a <strong>local process</strong> on your machine (spawned via npm/uvx). Antre connects to it over stdio and the process makes outbound API calls on your behalf using your tokens. No data is sent to third-party MCP hosts.",
+		"Chaque outil tourne comme un <strong>processus local</strong> sur votre machine (lancé via npm ou uvx). Antre s’y connecte par stdio et le processus appelle les API externes pour vous avec vos jetons. Aucune donnée n’est envoyée à des hébergeurs MCP tiers.",
 
 	// ── Security warning ────────────────────────────────────
-	securityTitle: "\u26a0\ufe0f MCP servers run as local processes \u2014 review before enabling",
+	securityTitle: "⚠️ Les serveurs MCP tournent comme des processus locaux — vérifiez-les avant de les activer",
 	securityPrivileges:
-		"Each MCP server runs with <strong>your full system privileges</strong>. A malicious or compromised server can read your files, exfiltrate credentials, or execute arbitrary commands \u2014 just like any local process.",
+		"Chaque serveur MCP tourne avec <strong>tous vos droits système</strong>. Un serveur malveillant ou compromis peut lire vos fichiers, exfiltrer des identifiants ou exécuter n’importe quelle commande — comme tout processus local.",
 	securityReview:
-		"<strong>Triple-check the source code</strong> of any MCP server before enabling it. Only install servers from authors you trust, and keep them updated.",
+		"<strong>Vérifiez trois fois le code source</strong> de chaque serveur MCP avant de l’activer. N’installez que des serveurs d’auteurs de confiance et tenez-les à jour.",
 	securityTokens:
-		"Each enabled server also adds tool definitions to every chat session's context, consuming tokens. Only enable servers you actively need.",
+		"Chaque serveur activé ajoute aussi ses définitions d’outils au contexte de chaque session, ce qui consomme des jetons. N’activez que ceux dont vous avez besoin.",
 
 	// ── Featured servers section ─────────────────────────────
-	popularTitle: "Popular MCP Servers",
-	browseAll: "Browse all servers on GitHub \u2192",
-	configRequired: "config required",
-	adding: "Adding\u2026",
-	confirm: "Confirm",
+	popularTitle: "Serveurs MCP populaires",
+	browseAll: "Voir tous les serveurs sur GitHub →",
+	configRequired: "configuration requise",
+	adding: "Ajout…",
+	confirm: "Confirmer",
 
 	// ── Featured server descriptions ────────────────────────
 	featured: {
-		filesystemDesc: "Secure file operations with configurable access controls",
-		filesystemHint: "Last arg is the allowed directory path",
-		memoryDesc: "Knowledge graph-based persistent memory system",
-		githubDesc: "GitHub API integration \u2014 repos, issues, PRs, code search",
-		githubHint: "Requires a GitHub personal access token",
+		filesystemDesc: "Opérations sur les fichiers sécurisées, avec contrôle d’accès configurable",
+		filesystemHint: "Le dernier argument est le dossier autorisé",
+		memoryDesc: "Mémoire persistante fondée sur un graphe de connaissances",
+		githubDesc: "Intégration de l’API GitHub — dépôts, tickets, PR, recherche de code",
+		githubHint: "Nécessite un jeton d’accès personnel GitHub",
 	},
 
 	// ── Config form ─────────────────────────────────────────
 	argumentsLabel: "Arguments",
-	envVarsLabel: "Environment variables (KEY=VALUE per line)",
+	envVarsLabel: "Variables d’environnement (CLE=VALEUR, une par ligne)",
 
 	// ── Install box (custom server) ─────────────────────────
-	addCustomTitle: "Add Custom MCP Server",
+	addCustomTitle: "Ajouter un serveur MCP personnalisé",
 	stdioLocal: "Stdio (local)",
-	sseRemote: "SSE (remote)",
-	commandLabel: "Command",
+	sseRemote: "SSE (distant)",
+	commandLabel: "Commande",
 	commandPlaceholder: "npx -y mcp-remote https://mcp.example.com/mcp",
-	serverUrlLabel: "Server URL",
+	serverUrlLabel: "URL du serveur",
 	serverUrlPlaceholder: "https://mcp.example.com/mcp",
-	nameLabel: "Name:",
-	editableAfterAdding: "(editable after adding)",
-	hideEnvVars: "Hide env vars",
-	showEnvVars: "+ Environment variables",
+	nameLabel: "Nom :",
+	editableAfterAdding: "(modifiable après l’ajout)",
+	hideEnvVars: "Masquer les variables d’environnement",
+	showEnvVars: "+ Variables d’environnement",
 	envVarsPlaceholder: "API_KEY=sk-...",
 
 	// ── Server card ─────────────────────────────────────────
-	edit: "Edit",
-	restart: "Restart",
-	toolCount: "{{count}} tool",
-	toolCountPlural: "{{count}} tools",
-	tokenEstimate: "~{{tokens}} tokens",
-	loadingTools: "Loading tools\u2026",
-	noTools: "No tools exposed by this server.",
+	edit: "Modifier",
+	restart: "Redémarrer",
+	toolCount: "{{count}} outil",
+	toolCountPlural: "{{count}} outils",
+	tokenEstimate: "~{{tokens}} jetons",
+	loadingTools: "Chargement des outils…",
+	noTools: "Ce serveur n’expose aucun outil.",
 
 	// ── Configured servers section ──────────────────────────
-	configuredTitle: "Configured MCP Servers",
-	noServersConfigured: "No MCP tools configured. Add one from the popular list above or enter a custom command.",
-	loadingServers: "Loading MCP servers\u2026",
+	configuredTitle: "Serveurs MCP configurés",
+	noServersConfigured:
+		"Aucun outil MCP configuré. Ajoutez-en un depuis la liste ci-dessus ou saisissez une commande personnalisée.",
+	loadingServers: "Chargement des serveurs MCP…",
 
 	// ── Toast messages ──────────────────────────────────────
-	addedServer: 'Added MCP tool "{{name}}"',
-	failedToAdd: 'Failed to add "{{name}}": {{error}}',
-	failedGeneric: "Failed: {{error}}",
-	restarted: 'Restarted "{{name}}"',
-	updated: 'Updated "{{name}}"',
-	failedToUpdate: "Failed to update: {{error}}",
-	removed: 'Removed "{{name}}"',
-	removeConfirm: 'This will stop and remove the "{{name}}" MCP tool. This action cannot be undone.',
+	addedServer: "Outil MCP « {{name}} » ajouté",
+	failedToAdd: "Impossible d’ajouter « {{name}} » : {{error}}",
+	failedGeneric: "Échec : {{error}}",
+	restarted: "« {{name}} » redémarré",
+	updated: "« {{name}} » mis à jour",
+	failedToUpdate: "Échec de la mise à jour : {{error}}",
+	removed: "« {{name}} » retiré",
+	removeConfirm: "L’outil MCP « {{name}} » va être arrêté et retiré. Cette action est irréversible.",
 };

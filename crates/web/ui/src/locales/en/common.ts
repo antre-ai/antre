@@ -87,7 +87,7 @@ export default {
 		toggleSessions: "Toggle sessions",
 	},
 	nav: {
-		backToChats: "Back to Chats",
+		backToChats: "Back to sessions",
 		backToChatSessions: "Back to chat sessions",
 		settings: "Settings",
 		general: "General",

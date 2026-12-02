@@ -4,42 +4,42 @@ export default {
 	// ── Page-level ──────────────────────────────────────────
 	title: "Sandboxes",
 	description:
-		"Container images cached by antre for sandbox execution. You can delete individual images or prune all. Build custom images from a base with apt packages.",
+		"Images de conteneur mises en cache par antre pour la sandbox. Vous pouvez supprimer une image ou tout nettoyer, et construire des images personnalisées à partir d’une base avec des paquets apt.",
 	appleContainerNote:
-		"Apple Container provides VM-isolated execution but does not support building images. Docker (or OrbStack) is required alongside Apple Container to build and cache custom images. Sandboxed commands run via Apple Container; image builds use Docker.",
+		"Apple Container isole l’exécution dans une VM mais ne sait pas construire d’images. Docker (ou OrbStack) est nécessaire en plus pour construire et mettre en cache des images personnalisées. Les commandes isolées passent par Apple Container ; les constructions d’images par Docker.",
 	sandboxDisabledHint:
-		"Sandboxes are disabled on cloud deploys without a container runtime. Install on a VM with Docker or Apple Container to enable this feature.",
-	noCachedImages: "No cached images.",
+		"Les sandboxes sont désactivées sur les déploiements cloud sans moteur de conteneurs. Installez antre sur une VM avec Docker ou Apple Container pour en profiter.",
+	noCachedImages: "Aucune image en cache.",
 
 	// ── Prune ──────────────────────────────────────────────
-	pruneAll: "Prune all",
-	pruning: "Pruning\u2026",
+	pruneAll: "Tout nettoyer",
+	pruning: "Nettoyage…",
 
 	// ── Default image selector ─────────────────────────────
 	defaultImage: {
-		title: "Default image",
+		title: "Image par défaut",
 		description:
-			"Base image used for new sessions and projects unless overridden. Leave empty to use the built-in default (ubuntu:25.10).",
+			"Image de base utilisée pour les nouvelles sessions et les nouveaux projets, sauf réglage contraire. Laissez vide pour utiliser l’image intégrée (ubuntu:25.10).",
 	},
 
 	// ── Image row ──────────────────────────────────────────
-	deleteImage: "Delete image",
+	deleteImage: "Supprimer l’image",
 
 	// ── Build section ──────────────────────────────────────
 	build: {
-		title: "Build custom image",
-		imageNameLabel: "Image name",
-		baseImageLabel: "Base image",
-		packagesLabel: "Packages (space or newline separated)",
-		buildButton: "Build",
-		building: "Building\u2026",
-		buildingImage: "Building image\u2026",
-		checkingPackages: "Checking packages in base image\u2026",
-		noPackages: "Please specify at least one package.",
-		builtTag: "Built: {{tag}}",
-		errorPrefix: "Error: {{message}}",
-		allPresent: "All requested packages are already present in {{base}}: {{packages}}. No image build needed.",
-		alreadyInBase: "Already in {{base}}: {{present}}. Only installing: {{missing}}.",
+		title: "Construire une image personnalisée",
+		imageNameLabel: "Nom de l’image",
+		baseImageLabel: "Image de base",
+		packagesLabel: "Paquets (séparés par des espaces ou des retours à la ligne)",
+		buildButton: "Construire",
+		building: "Construction…",
+		buildingImage: "Construction de l’image…",
+		checkingPackages: "Vérification des paquets dans l’image de base…",
+		noPackages: "Indiquez au moins un paquet.",
+		builtTag: "Construite : {{tag}}",
+		errorPrefix: "Erreur : {{message}}",
+		allPresent: "Tous les paquets demandés sont déjà dans {{base}} : {{packages}}. Inutile de construire une image.",
+		alreadyInBase: "Déjà dans {{base}} : {{present}}. Installation de : {{missing}}.",
 	},
 
 	// ── Backend labels ─────────────────────────────────────
@@ -74,6 +74,6 @@ export default {
 	zvec: "Zvec (vecteurs rapides)",
 
 	// ── Alert labels ───────────────────────────────────────
-	alertWarning: "Warning: ",
-	alertTip: "Tip: ",
+	alertWarning: "Attention : ",
+	alertTip: "Astuce : ",
 };

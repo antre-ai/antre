@@ -12,7 +12,7 @@ export default {
 		"file with TOML frontmatter (events, command, requirements) and optional documentation. Edit the content below and click",
 	introHookMdSuffix: "to update.",
 	flowEvent: "Event",
-	flowHookScript: "Hook Script",
+	flowHookScript: "Hook script",
 	flowResult: "Continue / Modify / Block",
 
 	// ── Empty & loading states ──────────────────────────────

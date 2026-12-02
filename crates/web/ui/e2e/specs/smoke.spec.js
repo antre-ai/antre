@@ -75,7 +75,7 @@ test("phone drawer drives settings and sessions", async ({ page }) => {
 	await expect(page.getByText("USER.md Writes", { exact: true })).toBeVisible();
 	await expect(page.getByText("Embedding Provider", { exact: true })).toBeVisible();
 	await expect(page.getByText("Search Merge Strategy", { exact: true })).toBeVisible();
-	await expect(page.getByText("Session Export", { exact: true })).toBeVisible();
+	await expect(page.getByText("Session export", { exact: true })).toBeVisible();
 	await page.locator(".settings-mobile-menu-btn").click();
 	var voiceNav = page.locator(".settings-nav-item", { hasText: "Voice" });
 	await voiceNav.scrollIntoViewIfNeeded();

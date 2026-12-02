@@ -4,14 +4,14 @@ export default {
 	// ── Page header ─────────────────────────────────────────
 	title: "Skills",
 	refresh: "Refresh",
-	emergencyDisable: "Emergency Disable",
+	emergencyDisable: "Emergency disable",
 	description:
 		"SKILL.md-based skills discovered from project, personal, and installed paths. Imported bundles stay quarantined until explicitly cleared.",
 	howToWriteSkill: "How to write a skill?",
 
 	// ── Emergency disable ───────────────────────────────────
 	emergencyDisableConfirm: "Disable all third-party skills now?",
-	disableAll: "Disable All",
+	disableAll: "Disable all",
 	emergencyDisableFailed: "Emergency disable failed: {{error}}",
 	disabledCount: "Disabled {{count}} skills",
 
@@ -31,10 +31,10 @@ export default {
 	loadingSkills: "Loading skills\u2026",
 
 	// ── Featured section ────────────────────────────────────
-	featuredTitle: "Featured Repositories",
+	featuredTitle: "Featured repositories",
 
 	// ── Repos section ───────────────────────────────────────
-	reposTitle: "Installed Repositories",
+	reposTitle: "Installed repositories",
 	noRepos: "No repositories installed.",
 	enabledCount: "{{enabled}}/{{total}} enabled",
 	sha: "sha {{sha}}",
@@ -47,7 +47,7 @@ export default {
 	noMatchingSkills: "No matching skills.",
 
 	// ── Enabled skills table ────────────────────────────────
-	enabledTitle: "Enabled Skills",
+	enabledTitle: "Enabled skills",
 	colName: "Name",
 	colDescription: "Description",
 	colSource: "Source",
@@ -61,7 +61,7 @@ export default {
 	// ── Skill detail panel ──────────────────────────────────
 	protected: "Protected",
 	protectedCannotDelete: "Skill {{name}} is protected and cannot be deleted from UI",
-	trustAndEnable: "Trust & Enable",
+	trustAndEnable: "Trust & enable",
 	trustSkillConfirm: 'Trust skill "{{name}}" from {{source}}?',
 	trustFailed: "Trust failed: {{error}}",
 	failedToLoad: "Failed to load: {{error}}",

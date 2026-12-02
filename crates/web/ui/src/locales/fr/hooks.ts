@@ -3,65 +3,65 @@
 export default {
 	// ── Page header & intro ─────────────────────────────────
 	title: "Hooks",
-	reloading: "Reloading\u2026",
+	reloading: "Rechargement…",
 	introDescriptionBody:
-		"run shell commands in response to lifecycle events (tool calls, messages, sessions, etc.). They live in",
-	introDescriptionSuffix: "directories.",
-	introHookMdPrefix: "Each hook is a directory containing a",
+		"exécutent des commandes shell en réponse aux événements du cycle de vie (appels d’outils, messages, sessions, etc.). Ils se trouvent dans les dossiers",
+	introDescriptionSuffix: ".",
+	introHookMdPrefix: "Chaque hook est un dossier contenant un fichier",
 	introHookMdMiddle:
-		"file with TOML frontmatter (events, command, requirements) and optional documentation. Edit the content below and click",
-	introHookMdSuffix: "to update.",
-	flowEvent: "Event",
-	flowHookScript: "Hook Script",
-	flowResult: "Continue / Modify / Block",
+		"avec un en-tête TOML (événements, commande, prérequis) et une documentation facultative. Modifiez le contenu ci-dessous et cliquez sur",
+	introHookMdSuffix: "pour l’enregistrer.",
+	flowEvent: "Événement",
+	flowHookScript: "Script du hook",
+	flowResult: "Continuer / modifier / bloquer",
 
 	// ── Empty & loading states ──────────────────────────────
-	emptyStatePrefix: "No hooks discovered. Create a",
-	emptyStateSuffix: "to get started.",
-	loadingHooks: "Loading hooks\u2026",
+	emptyStatePrefix: "Aucun hook trouvé. Créez un fichier",
+	emptyStateSuffix: "pour commencer.",
+	loadingHooks: "Chargement des hooks…",
 
 	// ── Status badges ───────────────────────────────────────
-	statusIneligible: "Ineligible",
-	statusActive: "Active",
+	statusIneligible: "Inéligible",
+	statusActive: "Actif",
 
 	// ── Source badges ───────────────────────────────────────
-	sourceProject: "Project",
-	sourceUser: "User",
-	sourceBuiltin: "Built-in",
+	sourceProject: "Projet",
+	sourceUser: "Utilisateur",
+	sourceBuiltin: "Intégré",
 
 	// ── Card detail labels ──────────────────────────────────
-	eventsLabel: "Events:",
-	commandLabel: "Command:",
-	priorityLabel: "Priority: {{value}}",
-	timeoutLabel: "Timeout: {{value}}s",
-	clickToCopyPath: "Click to copy path",
+	eventsLabel: "Événements :",
+	commandLabel: "Commande :",
+	priorityLabel: "Priorité : {{value}}",
+	timeoutLabel: "Délai : {{value}} s",
+	clickToCopyPath: "Cliquez pour copier le chemin",
 
 	// ── Card stats ──────────────────────────────────────────
-	callCount: "{{count}} calls",
-	callCountTitle: "Calls",
-	failedCount: "{{count}} failed",
-	avgLatency: "{{value}}ms avg",
+	callCount: "{{count}} appels",
+	callCountTitle: "Appels",
+	failedCount: "{{count}} échecs",
+	avgLatency: "{{value}} ms en moyenne",
 
 	// ── Missing requirements ────────────────────────────────
-	missingOs: "OS not supported",
-	missingBins: "Missing: {{bins}}",
-	missingEnv: "Env: {{vars}}",
+	missingOs: "Système non pris en charge",
+	missingBins: "Manquant : {{bins}}",
+	missingEnv: "Environnement : {{vars}}",
 
 	// ── Tabs ────────────────────────────────────────────────
-	tabPreview: "Preview",
+	tabPreview: "Aperçu",
 	tabSource: "Source",
 
 	// ── Built-in card ───────────────────────────────────────
-	viewSourceOnGitHub: "View source on GitHub \u2197",
+	viewSourceOnGitHub: "Voir la source sur GitHub ↗",
 
 	// ── Toasts ──────────────────────────────────────────────
-	hookEnabled: 'Hook "{{name}}" enabled',
-	hookDisabled: 'Hook "{{name}}" disabled',
-	failedAction: "Failed: {{error}}",
-	savedHook: 'Saved "{{name}}"',
-	failedToSave: "Failed to save: {{error}}",
-	pathCopied: "Path copied",
-	hooksReloaded: "Hooks reloaded",
-	reloadFailed: "Reload failed: {{error}}",
-	unknownError: "unknown error",
+	hookEnabled: "Hook « {{name}} » activé",
+	hookDisabled: "Hook « {{name}} » désactivé",
+	failedAction: "Échec : {{error}}",
+	savedHook: "« {{name}} » enregistré",
+	failedToSave: "Échec de l’enregistrement : {{error}}",
+	pathCopied: "Chemin copié",
+	hooksReloaded: "Hooks rechargés",
+	reloadFailed: "Échec du rechargement : {{error}}",
+	unknownError: "erreur inconnue",
 };
