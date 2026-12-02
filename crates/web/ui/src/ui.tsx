@@ -42,7 +42,7 @@ export function showToast(
 export async function copyToClipboard(
 	text: string,
 	successMessage = "Copied to clipboard",
-	failMessage = "Could not copy — please copy manually.",
+	failMessage = t("common:errors.copyFailed"),
 ): Promise<boolean> {
 	const onSuccess = () => {
 		if (successMessage) showToast(successMessage, "success");
@@ -548,7 +548,7 @@ export function ModelSelect({ models, value, onChange, placeholder }: ModelSelec
 					<input
 						class="model-search-input"
 						ref={searchRef}
-						placeholder={"Search models\u2026"}
+						placeholder={t("common:labels.searchModels")}
 						value={query}
 						onInput={(e: Event) => setQuery((e.target as HTMLInputElement).value)}
 					/>
@@ -716,7 +716,7 @@ export function ComboSelect({
 						<input
 							class="model-search-input"
 							ref={searchRef}
-							placeholder={searchPlaceholder || "Search\u2026"}
+							placeholder={searchPlaceholder || t("common:actions.search")}
 							value={query}
 							onInput={(e: Event) => setQuery((e.target as HTMLInputElement).value)}
 						/>

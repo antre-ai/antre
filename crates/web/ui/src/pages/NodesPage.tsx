@@ -143,7 +143,7 @@ function showToast(message: string, type: string): void {
 	const id = ++toastId;
 	toasts.value = toasts.value.concat([{ id, message, type }]);
 	setTimeout(() => {
-		toasts.value = toasts.value.filter((t) => t.id !== id);
+		toasts.value = toasts.value.filter((toast) => toast.id !== id);
 	}, 4000);
 }
 
@@ -845,12 +845,12 @@ function Toasts(): VNode | null {
 	if (toasts.value.length === 0) return null;
 	return (
 		<div className="fixed bottom-4 right-4 z-50 flex flex-col gap-2">
-			{toasts.value.map((t) => (
+			{toasts.value.map((toast) => (
 				<div
-					key={t.id}
-					className={`px-4 py-2 rounded-lg text-sm shadow-lg ${t.type === "error" ? "bg-state-error text-ground" : "bg-state-ok text-ground"}`}
+					key={toast.id}
+					className={`px-4 py-2 rounded-lg text-sm shadow-lg ${toast.type === "error" ? "bg-state-error text-ground" : "bg-state-ok text-ground"}`}
 				>
-					{t.message}
+					{toast.message}
 				</div>
 			))}
 		</div>

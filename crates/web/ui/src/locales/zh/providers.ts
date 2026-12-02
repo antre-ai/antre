@@ -177,4 +177,8 @@ export default {
 		optional: "{{provider}} 的 API 密钥可选。除非你的网关需要，否则请留空。",
 		getKeyAt: "获取密钥：",
 	},
+	progress: {
+		saving: "正在保存提供商设置…",
+		discovering: "正在发现模型…",
+	},
 };

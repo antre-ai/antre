@@ -141,7 +141,10 @@ export function EnvironmentSection(): VNode {
 						.json()
 						.then((d: unknown) =>
 							save.setError(
-								localizedApiErrorMessage(d as Parameters<typeof localizedApiErrorMessage>[0], "Failed to save"),
+								localizedApiErrorMessage(
+									d as Parameters<typeof localizedApiErrorMessage>[0],
+									t("common:errors.saveFailed"),
+								),
 							),
 						);
 				}
@@ -281,7 +284,7 @@ export function EnvironmentSection(): VNode {
 								)}
 							</div>
 						) : (
-							<EmptyState message="No environment variables set." />
+							<EmptyState message={t("settings:environment.noVariables")} />
 						)}
 					</div>
 

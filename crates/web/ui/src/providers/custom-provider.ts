@@ -106,7 +106,7 @@ export function showCustomProviderForm(): void {
 
 		saveBtn.disabled = true;
 		saveBtn.textContent = t("providers:custom.adding");
-		setValidationProgress(validationProgress, 8, "Saving provider settings...");
+		setValidationProgress(validationProgress, 8, t("providers:progress.saving"));
 		setFormError(errorPanel, null);
 
 		sendRpc<AddCustomPayload>("providers.add_custom", { baseUrl: url, apiKey: key, model: model })
@@ -122,7 +122,7 @@ export function showCustomProviderForm(): void {
 				const providerName = result.providerName;
 				const displayName = result.displayName;
 				const requestId = createValidationRequestId();
-				setValidationProgress(validationProgress, 12, "Discovering models...");
+				setValidationProgress(validationProgress, 12, t("providers:progress.discovering"));
 				const stopProgressEvents = bindValidationProgressEvents(validationProgress, requestId);
 
 				// Validate the provider to discover models

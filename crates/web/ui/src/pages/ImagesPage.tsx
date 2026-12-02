@@ -180,7 +180,7 @@ function pruneAll(): void {
 }
 
 function doBuild(name: string, base: string, pkgs: string[]): void {
-	buildStatus.value = "Building image\u2026";
+	buildStatus.value = t("images:build.buildingImage");
 	fetch("/api/images/build", {
 		method: "POST",
 		headers: { "Content-Type": "application/json" },
@@ -189,7 +189,7 @@ function doBuild(name: string, base: string, pkgs: string[]): void {
 		.then((r) => r.json())
 		.then((data) => {
 			if (data.error) {
-				buildStatus.value = `Error: ${localizedApiErrorMessage(data, "Failed to build image.")}`;
+				buildStatus.value = `Error: ${localizedApiErrorMessage(data, t("common:errors.buildImageFailed"))}`;
 			} else {
 				buildStatus.value = `Built: ${data.tag}`;
 				buildName.value = "";
@@ -214,12 +214,12 @@ function buildImage(): void {
 		.split(/[\s,]+/)
 		.filter(Boolean);
 	if (pkgs.length === 0) {
-		buildStatus.value = "Please specify at least one package.";
+		buildStatus.value = t("images:build.noPackages");
 		return;
 	}
 	building.value = true;
 	buildWarning.value = "";
-	buildStatus.value = "Checking packages in base image\u2026";
+	buildStatus.value = t("images:build.checkingPackages");
 
 	fetch("/api/images/check-packages", {
 		method: "POST",
@@ -357,7 +357,7 @@ function fetchSharedHomeConfig(): void {
 	fetch("/api/sandbox/shared-home")
 		.then(async (r) => {
 			if (!r.ok) {
-				throw new Error(await responseErrorMessage(r, "Failed to load shared folder settings."));
+				throw new Error(await responseErrorMessage(r, t("common:errors.sharedFolderLoadFailed")));
 			}
 			return r.json();
 		})
@@ -386,7 +386,7 @@ function saveSharedHomeConfig(): void {
 	})
 		.then(async (r) => {
 			if (!r.ok) {
-				throw new Error(await responseErrorMessage(r, "Failed to save shared folder settings."));
+				throw new Error(await responseErrorMessage(r, t("common:errors.sharedFolderSaveFailed")));
 			}
 			return r.json();
 		})
@@ -414,7 +414,7 @@ function fetchRemoteBackends(): void {
 	remoteErr.value = "";
 	fetch("/api/sandbox/remote-backends")
 		.then(async (r) => {
-			if (!r.ok) throw new Error(await responseErrorMessage(r, "Failed to load remote backend config."));
+			if (!r.ok) throw new Error(await responseErrorMessage(r, t("common:errors.remoteBackendLoadFailed")));
 			return r.json() as Promise<RemoteBackendsConfig>;
 		})
 		.then((data) => {
@@ -441,7 +441,7 @@ function saveRemoteBackend(backend: string, config: Record<string, unknown>): vo
 		body: JSON.stringify({ backend, config }),
 	})
 		.then(async (r) => {
-			if (!r.ok) throw new Error(await responseErrorMessage(r, "Failed to save remote backend config."));
+			if (!r.ok) throw new Error(await responseErrorMessage(r, t("common:errors.remoteBackendSaveFailed")));
 			return r.json();
 		})
 		.then((data) => {

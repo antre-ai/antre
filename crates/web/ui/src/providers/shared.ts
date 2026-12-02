@@ -1,6 +1,7 @@
 // ── Provider modal shared utilities and state ────────────────
 
 import { onEvent } from "../events";
+import { t } from "../i18n";
 import { ensureProviderModal } from "../modals";
 import * as S from "../state";
 import type {
@@ -187,7 +188,7 @@ export function resetValidationProgress(state: ValidationProgressState | null): 
 
 export function completeValidationProgress(state: ValidationProgressState | null, text?: string): void {
 	if (!state) return;
-	setValidationProgress(state, 100, text || "Validation complete.");
+	setValidationProgress(state, 100, text || t("common:errors.validationComplete"));
 }
 
 export function createValidationRequestId(): string {
@@ -207,7 +208,7 @@ function progressFromValidationEvent(
 	if (!payload?.phase) return null;
 	const phase = payload.phase;
 	if (phase === "start") {
-		return { value: 8, message: payload.message || "Starting provider validation..." };
+		return { value: 8, message: payload.message || t("common:errors.validationStarting") };
 	}
 	if (phase === "candidates_discovered") {
 		const count = Number.isFinite(payload.modelCount) ? payload.modelCount : null;
@@ -228,13 +229,13 @@ function progressFromValidationEvent(
 		};
 	}
 	if (phase === "probe_succeeded") {
-		return { value: 94, message: payload.message || "Model probe succeeded." };
+		return { value: 94, message: payload.message || t("common:errors.modelProbeOk") };
 	}
 	if (phase === "complete") {
-		return { value: 100, message: payload.message || "Validation complete." };
+		return { value: 100, message: payload.message || t("common:errors.validationComplete") };
 	}
 	if (phase === "error") {
-		return { value: 98, message: payload.message || "Validation failed." };
+		return { value: 98, message: payload.message || t("common:errors.validationFailed") };
 	}
 	return null;
 }

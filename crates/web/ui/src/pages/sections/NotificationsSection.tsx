@@ -63,7 +63,7 @@ export function NotificationsSection(): VNode {
 	async function onRemoveSubscription(endpoint: string): Promise<void> {
 		const result = await push.removeSubscription(endpoint);
 		if (!result.success) {
-			setError(result.error || "Failed to remove subscription");
+			setError(result.error || t("common:errors.removeSubscriptionFailed"));
 			rerender();
 		}
 	}
@@ -87,7 +87,9 @@ export function NotificationsSection(): VNode {
 			setSubscribed(!subscribed);
 			if (!subscribed) setPermission("granted");
 		} else {
-			setError(result.error || (subscribed ? "Failed to unsubscribe" : "Failed to subscribe"));
+			setError(
+				result.error || (subscribed ? t("common:errors.unsubscribeFailed") : t("common:errors.subscribeFailed")),
+			);
 		}
 
 		setToggling(false);
@@ -108,7 +110,7 @@ export function NotificationsSection(): VNode {
 			);
 		} else {
 			const accepted = result.sent ? ` ${result.sent} accepted.` : "";
-			setTestResult(`${result.error || "Failed to send test notification"}.${accepted}`);
+			setTestResult(`${result.error || t("common:errors.testNotificationFailed")}.${accepted}`);
 		}
 
 		// Sending prunes endpoints rejected as expired by the push service.

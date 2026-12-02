@@ -56,7 +56,7 @@ export function IdentityStep({ onNext, onBack }: { onNext: () => void; onBack?: 
 				refreshGon();
 				onNext();
 			} else {
-				setError(res?.error?.message || "Failed to save");
+				setError(res?.error?.message || t("common:errors.saveFailed"));
 			}
 		});
 	}

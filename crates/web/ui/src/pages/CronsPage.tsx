@@ -551,7 +551,7 @@ function HeartbeatSection(): VNode {
 							heartbeatSandboxImage.value = v;
 						}}
 						placeholder={t("crons:heartbeat.sandboxImagePlaceholder")}
-						searchPlaceholder="Search images\u2026"
+						searchPlaceholder={t("crons:heartbeat.sandboxSearchPlaceholder")}
 					/>
 				</div>
 			</div>
@@ -1034,7 +1034,7 @@ function CronModal(): VNode {
 											deliverChannel.value = v;
 										}}
 										placeholder={t("crons:jobs.selectAccount")}
-										searchPlaceholder="Search channels\u2026"
+										searchPlaceholder={t("crons:search.channels")}
 									/>
 								</div>
 								<div className="mt-3">
@@ -1087,7 +1087,7 @@ function CronModal(): VNode {
 							jobSandboxImage.value = v;
 						}}
 						placeholder={t("crons:heartbeat.sandboxImagePlaceholder")}
-						searchPlaceholder="Search images\u2026"
+						searchPlaceholder={t("crons:heartbeat.sandboxSearchPlaceholder")}
 					/>
 					<p className="text-xs text-[var(--muted)] mt-1">{t("crons:jobs.sandboxOnly")}</p>
 				</div>

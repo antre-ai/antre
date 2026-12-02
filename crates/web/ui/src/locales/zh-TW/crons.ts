@@ -143,4 +143,7 @@ export default {
 		deleteAfterRun: "執行後刪除",
 		create: "建立",
 	},
+	search: {
+		channels: "搜尋頻道…",
+	},
 };

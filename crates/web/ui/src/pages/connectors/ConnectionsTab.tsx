@@ -11,7 +11,7 @@ import {
 	StatusMessage,
 	TextField,
 } from "../../components/forms";
-import { useTranslation } from "../../i18n";
+import { t, useTranslation } from "../../i18n";
 import type {
 	CalDavConnectorAccount,
 	ChannelHistoryConnectorAccount,
@@ -180,7 +180,7 @@ function safeServerUrl(value: string): string {
 		url.hash = "";
 		return url.toString();
 	} catch {
-		return "Invalid server URL";
+		return t("common:errors.invalidServerUrl");
 	}
 }
 

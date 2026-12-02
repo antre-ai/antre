@@ -540,7 +540,7 @@ export function SecuritySection(): VNode {
 								style={{ width: "100%" }}
 								value={newPw}
 								onInput={(e: Event) => setNewPw(targetValue(e))}
-								placeholder="At least 12 characters"
+								placeholder={t("settings:security.passwordPlaceholder")}
 							/>
 						</div>
 						<div>

@@ -355,7 +355,7 @@ export function VoiceStep({ onNext, onBack }: { onNext: () => void; onBack: () =
 			setEnableSaving(false);
 			const failed = (results as Array<{ ok?: boolean; error?: { message?: string } }>).find((r) => !r?.ok);
 			if (failed) {
-				setError(failed?.error?.message || "Failed to enable voice provider");
+				setError(failed?.error?.message || t("common:errors.voiceProviderFailed"));
 				return;
 			}
 			fetchProviders();
@@ -421,7 +421,7 @@ export function VoiceStep({ onNext, onBack }: { onNext: () => void; onBack: () =
 				fetchProviders();
 			} else {
 				setSaving(false);
-				setError(res?.error?.message || "Failed to save");
+				setError(res?.error?.message || t("common:errors.saveFailed"));
 			}
 		});
 	}
@@ -456,7 +456,7 @@ export function VoiceStep({ onNext, onBack }: { onNext: () => void; onBack: () =
 					...prev,
 					[providerId]: {
 						success: false,
-						error: toggleRes?.error?.message || "Failed to enable provider",
+						error: toggleRes?.error?.message || t("common:errors.enableProviderFailed"),
 					},
 				}));
 				setVoiceTesting(null);

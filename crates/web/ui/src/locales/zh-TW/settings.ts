@@ -613,6 +613,7 @@ export default {
 		commands: "斜線指令",
 		commandsHint: "為輸入框新增 / 指令。",
 		hooksHint: "在工具呼叫前後執行程式碼。",
+		subtitle: "變更 App 的外觀和行為。每個模組都會宣告可修改的內容，並在隔離的框架中執行。",
 	},
 	terminalPage: {
 		disabled:
@@ -638,6 +639,7 @@ export default {
 		timeout: "逾時",
 		allProtocols: "所有協定",
 		allActions: "所有動作",
+		filterDomain: "篩選網域…",
 	},
 	tools: {
 		loadFailed: "無法載入工具概覽。",
@@ -693,6 +695,9 @@ export default {
 		initHint: "使用目前密碼建立加密保險庫，並取得一次性復原金鑰。",
 		initializing: "正在初始化……",
 		initialize: "初始化保險庫",
+		disableFailed: "停用失敗",
+		initFailed: "保管庫初始化失敗",
+		unlockFailed: "解鎖失敗",
 	},
 	instrumentation: {
 		contentFull: "完整對話",
@@ -785,6 +790,18 @@ export default {
 		initializing: "正在初始化終端機……",
 		attach: "附加 {{name}}",
 		queued: "已排入安裝指令：{{command}}",
+		sizeTitle: "終端機大小（欄 × 列）",
+		sendKey: "傳送 {{key}}",
+		clear: "清除",
+		restart: "重新啟動",
+		target: "終端機目標",
+		host: "主機",
+		tmuxWindows: "tmux 視窗",
+		newTabTitle: "新增分頁",
+		newTab: "+ 分頁",
+		output: "主機終端機輸出",
+		hint: "互動式主機 Shell。點擊終端機內部即可直接輸入指令。",
+		runInstall: "執行安裝指令",
 	},
 	remote: {
 		deleteNgrokConfirm: "儲存時從設定中刪除目前的 ngrok 權杖？",

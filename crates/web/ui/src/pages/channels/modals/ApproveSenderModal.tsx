@@ -103,7 +103,7 @@ export function ApproveSenderModal(): VNode | null {
 			.then((res) => {
 				const r = res as { ok?: boolean; error?: { message?: string } } | undefined;
 				if (!r?.ok) {
-					error.value = r?.error?.message || "Approval failed.";
+					error.value = r?.error?.message || t("common:errors.approvalFailed");
 					saving.value = false;
 					return;
 				}

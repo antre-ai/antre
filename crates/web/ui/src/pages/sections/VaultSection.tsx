@@ -54,7 +54,7 @@ function DisableVaultForm({ vaultStatus, onDisabled, onError }: DisableVaultForm
 					);
 					return;
 				}
-				return r.text().then((t) => onError(t || "Disable failed"));
+				return r.text().then((text) => onError(text || t("settings:vault.disableFailed")));
 			})
 			.catch((error: Error) => onError(error.message))
 			.finally(() => {
@@ -280,7 +280,7 @@ export function VaultSection(): VNode {
 			body: JSON.stringify({ password: initializePw }),
 		})
 			.then((r) => {
-				if (!r.ok) return r.text().then((t) => setErr(t || "Vault initialization failed"));
+				if (!r.ok) return r.text().then((text) => setErr(text || t("settings:vault.initFailed")));
 				return r.json().then((data: { recovery_key?: string; status?: VaultStatus }) => {
 					setInitializePw("");
 					setInitializeRecoveryKey(data.recovery_key || null);
@@ -329,7 +329,7 @@ export function VaultSection(): VNode {
 					setRecoveryKey("");
 					refreshGon();
 				} else {
-					return r.text().then((t) => setErr(t || "Unlock failed"));
+					return r.text().then((text) => setErr(text || t("settings:vault.unlockFailed")));
 				}
 				done();
 				rerender();

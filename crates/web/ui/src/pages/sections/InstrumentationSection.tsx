@@ -305,7 +305,7 @@ export function InstrumentationSection(): VNode {
 		sendRpc<InstrumentationStatus>("instrumentation.status", {})
 			.then((res) => {
 				if (res.payload) setStatus(res.payload);
-				else setError(res.error?.message ?? "Failed to load instrumentation status");
+				else setError(res.error?.message ?? t("common:errors.instrumentationLoadFailed"));
 			})
 			.catch((e: Error) => setError(e.message))
 			.finally(() => {
@@ -322,7 +322,7 @@ export function InstrumentationSection(): VNode {
 		sendRpc<TestResult>("instrumentation.test", { backend: "langfuse" })
 			.then((res) => {
 				if (res.payload?.ok) setSuccess("Langfuse reachable and credentials accepted.");
-				else setError(res.payload?.error ?? res.error?.message ?? "Connection test failed");
+				else setError(res.payload?.error ?? res.error?.message ?? t("common:errors.connectionTestFailed"));
 			})
 			.catch((e: Error) => setError(e.message))
 			.finally(() => {

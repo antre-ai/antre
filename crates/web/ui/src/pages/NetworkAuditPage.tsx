@@ -140,7 +140,7 @@ function Toolbar(): VNode {
 			<input
 				ref={domainRef}
 				type="text"
-				placeholder={"Filter domain\u2026"}
+				placeholder={t("settings:networkAudit.filterDomain")}
 				className="logs-input"
 				style={{ width: "180px" }}
 				onInput={debouncedDomain}

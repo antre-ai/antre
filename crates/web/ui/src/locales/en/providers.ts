@@ -180,4 +180,8 @@ export default {
 		optional: "API key is optional for {{provider}}. Leave blank unless your gateway requires one.",
 		getKeyAt: "Get your key at",
 	},
+	progress: {
+		saving: "Saving provider settings…",
+		discovering: "Discovering models…",
+	},
 };

@@ -92,7 +92,7 @@ export function AddNostrModal(): VNode {
 				advancedConfigPatch.value = "";
 				loadChannels();
 			} else {
-				error.value = r?.error?.message || r?.error?.detail || "Failed to connect channel.";
+				error.value = r?.error?.message || r?.error?.detail || t("common:errors.connectChannelFailed");
 			}
 		});
 	}

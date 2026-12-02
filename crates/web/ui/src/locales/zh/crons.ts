@@ -142,4 +142,7 @@ export default {
 		deleteAfterRun: "运行后删除",
 		create: "创建",
 	},
+	search: {
+		channels: "搜索渠道…",
+	},
 };

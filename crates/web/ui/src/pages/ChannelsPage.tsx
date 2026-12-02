@@ -225,14 +225,14 @@ export function channelType(type: string | undefined): string {
 }
 
 export function channelLabel(type: string | undefined): string {
-	const t = channelType(type);
-	if (t === "msteams") return "Microsoft Teams";
-	if (t === "discord") return "Discord";
-	if (t === "whatsapp") return "WhatsApp";
-	if (t === "slack") return "Slack";
-	if (t === "matrix") return "Matrix";
-	if (t === "nostr") return "Nostr";
-	if (t === "signal") return "Signal";
+	const kind = channelType(type);
+	if (kind === "msteams") return "Microsoft Teams";
+	if (kind === "discord") return "Discord";
+	if (kind === "whatsapp") return "WhatsApp";
+	if (kind === "slack") return "Slack";
+	if (kind === "matrix") return "Matrix";
+	if (kind === "nostr") return "Nostr";
+	if (kind === "signal") return "Signal";
 	return "Telegram";
 }
 
@@ -549,12 +549,12 @@ interface ChannelIconProps {
 }
 
 function ChannelIcon({ type }: ChannelIconProps): VNode {
-	const t = channelType(type);
-	if (t === "msteams") return <span className="icon icon-msteams" />;
-	if (t === "discord") return <span className="icon icon-discord" />;
-	if (t === "whatsapp") return <span className="icon icon-whatsapp" />;
-	if (t === "slack") return <span className="icon icon-slack" />;
-	if (t === "matrix") return <span className="icon icon-matrix" />;
+	const kind = channelType(type);
+	if (kind === "msteams") return <span className="icon icon-msteams" />;
+	if (kind === "discord") return <span className="icon icon-discord" />;
+	if (kind === "whatsapp") return <span className="icon icon-whatsapp" />;
+	if (kind === "slack") return <span className="icon icon-slack" />;
+	if (kind === "matrix") return <span className="icon icon-matrix" />;
 	return <span className="icon icon-telegram" />;
 }
 
@@ -925,7 +925,7 @@ function handleWhatsAppPairingEvent(p: ChannelEvent): void {
 		loadChannels();
 	}
 	if (p.kind === "pairing_failed" && p.account_id === waPairingAccountId.value) {
-		waPairingError.value = p.reason || "Pairing failed";
+		waPairingError.value = p.reason || t("common:errors.pairingFailed");
 	}
 }
 

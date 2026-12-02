@@ -161,7 +161,7 @@ export function AddMatrixModal(): VNode {
 					}, 1000);
 				} else {
 					saving.value = false;
-					error.value = r?.error?.message || r?.error?.detail || "Failed to start OIDC login.";
+					error.value = r?.error?.message || r?.error?.detail || t("common:errors.oidcStartFailed");
 				}
 			});
 			return;
@@ -200,7 +200,7 @@ export function AddMatrixModal(): VNode {
 				resetForm();
 				loadChannels();
 			} else {
-				error.value = r?.error?.message || r?.error?.detail || "Failed to connect Matrix.";
+				error.value = r?.error?.message || r?.error?.detail || t("common:errors.matrixFailed");
 			}
 		});
 	}

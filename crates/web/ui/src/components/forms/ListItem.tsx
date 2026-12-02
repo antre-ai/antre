@@ -76,13 +76,14 @@ interface LoadingProps {
 	className?: string;
 }
 
-export function Loading({ message = "Loading\u2026", className }: LoadingProps): VNode {
+export function Loading({ message = t("common:status.loading"), className }: LoadingProps): VNode {
 	return <div className={className ?? "text-xs text-[var(--muted)]"}>{message}</div>;
 }
 
 // ── Copy button ─────────────────────────────────────────────
 
 import { useCallback, useState } from "preact/hooks";
+import { t } from "../../i18n";
 import { copyToClipboard } from "../../ui";
 
 interface CopyButtonProps {
@@ -100,8 +101,8 @@ interface CopyButtonProps {
 
 export function CopyButton({
 	text,
-	label = "Copy",
-	copiedLabel = "Copied!",
+	label = t("common:actions.copy"),
+	copiedLabel = t("common:actions.copied"),
 	className,
 	small,
 }: CopyButtonProps): VNode {
@@ -131,7 +132,7 @@ interface DangerZoneProps {
 	children: VNode | VNode[];
 }
 
-export function DangerZone({ title = "Danger Zone", children }: DangerZoneProps): VNode {
+export function DangerZone({ title = t("settings:security.dangerZone"), children }: DangerZoneProps): VNode {
 	return (
 		<div
 			style={{

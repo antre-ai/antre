@@ -639,6 +639,8 @@ export default {
 		commands: "Commandes slash",
 		commandsHint: "Nouvelles commandes / pour la zone de saisie.",
 		hooksHint: "Exécutez du code avant ou après un appel d’outil.",
+		subtitle:
+			"Modifiez l’apparence et le comportement de l’app. Chaque mod déclare ce qu’il peut modifier et s’exécute dans un cadre isolé.",
 	},
 	terminalPage: {
 		disabled:
@@ -665,6 +667,7 @@ export default {
 		timeout: "Délai dépassé",
 		allProtocols: "Tous les protocoles",
 		allActions: "Toutes les actions",
+		filterDomain: "Filtrer par domaine…",
 	},
 	tools: {
 		loadFailed: "Impossible de charger la liste des outils.",
@@ -724,6 +727,9 @@ export default {
 			"Utilisez votre mot de passe actuel pour créer le coffre chiffré et recevoir une clé de récupération à usage unique.",
 		initializing: "Initialisation…",
 		initialize: "Initialiser le coffre",
+		disableFailed: "Échec de la désactivation",
+		initFailed: "Échec de l’initialisation du coffre",
+		unlockFailed: "Échec du déverrouillage",
 	},
 	instrumentation: {
 		contentFull: "Conversation complète",
@@ -823,6 +829,18 @@ export default {
 		initializing: "Initialisation du terminal…",
 		attach: "Rattacher {{name}}",
 		queued: "Commande d’installation en file : {{command}}",
+		sizeTitle: "Taille du terminal (colonnes × lignes)",
+		sendKey: "Envoyer {{key}}",
+		clear: "Effacer",
+		restart: "Redémarrer",
+		target: "Cible du terminal",
+		host: "Hôte",
+		tmuxWindows: "Fenêtres tmux",
+		newTabTitle: "Créer un onglet",
+		newTab: "+ Onglet",
+		output: "Sortie du terminal de l’hôte",
+		hint: "Shell interactif de l’hôte. Cliquez dans le terminal et tapez vos commandes.",
+		runInstall: "Lancer la commande d’installation",
 	},
 	remote: {
 		deleteNgrokConfirm: "Supprimer le jeton ngrok actuel de la configuration à l’enregistrement ?",
@@ -1222,9 +1240,9 @@ export default {
 		deleted: "{{name}} supprimé.",
 		downloadNamedFailed: "Impossible de télécharger {{name}}",
 		dropFailed: "Impossible de lire les fichiers déposés",
-		subtitle: "Gérez les fichiers partagés avec Antre et ses bacs à sable.",
+		subtitle: "Gérez les fichiers partagés avec Antre et ses sandboxes.",
 		intro:
-			"Les fichiers sont accessibles localement via <code>ANTRE_FILES_DIR</code> et dans les bacs à sable sous <code>/home/sandbox/files</code>. Ce navigateur n’affiche que des chemins relatifs et n’expose jamais le chemin de l’hôte.",
+			"Les fichiers sont accessibles localement via <code>ANTRE_FILES_DIR</code> et dans les sandboxes sous <code>/home/sandbox/files</code>. Ce navigateur n’affiche que des chemins relatifs et n’expose jamais le chemin de l’hôte.",
 		fileActions: "Actions sur les fichiers",
 		uploadFiles: "Envoyer des fichiers",
 		uploadFolder: "Envoyer un dossier",

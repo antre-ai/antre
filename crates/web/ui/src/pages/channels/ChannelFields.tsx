@@ -83,7 +83,7 @@ export function AllowlistInput({ value, onChange, preserveAt, placeholder }: All
 	}
 
 	function removeTag(tag: string): void {
-		onChange(value.filter((t) => t !== tag));
+		onChange(value.filter((item) => item !== tag));
 	}
 
 	function onKeyDown(e: KeyboardEvent): void {

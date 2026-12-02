@@ -101,7 +101,7 @@ export function AddSlackModal(): VNode {
 				advancedConfigPatch.value = "";
 				loadChannels();
 			} else {
-				error.value = r?.error?.message || r?.error?.detail || "Failed to connect Slack.";
+				error.value = r?.error?.message || r?.error?.detail || t("common:errors.slackFailed");
 			}
 		});
 	}

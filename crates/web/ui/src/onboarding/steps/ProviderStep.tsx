@@ -804,7 +804,7 @@ export function ProviderStep({ onNext, onBack }: { onNext: () => void; onBack?: 
 			.then(async (result: { valid: boolean; error?: string; models?: ModelSelectorRow[] }) => {
 				if (!result.valid) {
 					setPhase("form");
-					setError(result.error || "Validation failed.");
+					setError(result.error || t("common:errors.validationFailed"));
 					return;
 				}
 				if (BYOM_PROVIDERS.includes(p.name)) {
@@ -814,7 +814,7 @@ export function ProviderStep({ onNext, onBack }: { onNext: () => void; onBack?: 
 				const saveRes = await saveProviderKey(p.name, keyVal, endpointVal, modelVal);
 				if (!saveRes?.ok) {
 					setPhase("form");
-					setError((saveRes?.error as { message?: string })?.message || "Failed to save credentials.");
+					setError((saveRes?.error as { message?: string })?.message || t("common:errors.credentialsSaveFailed"));
 					return;
 				}
 				setProviderModels(result.models || []);
@@ -822,7 +822,7 @@ export function ProviderStep({ onNext, onBack }: { onNext: () => void; onBack?: 
 			})
 			.catch((err: Error) => {
 				setPhase("form");
-				setError(err?.message || "Validation failed.");
+				setError(err?.message || t("common:errors.validationFailed"));
 			});
 	}
 
@@ -873,14 +873,14 @@ export function ProviderStep({ onNext, onBack }: { onNext: () => void; onBack?: 
 				const res = await saveProviderKey(providerName, keyVal, endpointVal, modelVal);
 				if (!res?.ok) {
 					setSavingModels(false);
-					setError((res?.error as { message?: string })?.message || "Failed to save credentials.");
+					setError((res?.error as { message?: string })?.message || t("common:errors.credentialsSaveFailed"));
 					return false;
 				}
 			}
 			const res = await sendRpc("providers.save_models", { provider: providerName, models: modelIds });
 			if (!res?.ok) {
 				setSavingModels(false);
-				setError((res?.error as { message?: string })?.message || "Failed to save model preferences.");
+				setError((res?.error as { message?: string })?.message || t("common:errors.modelPrefsFailed"));
 				return false;
 			}
 			if (modelIds.length > 0) localStorage.setItem("antre-model", modelIds[0]);
@@ -890,7 +890,7 @@ export function ProviderStep({ onNext, onBack }: { onNext: () => void; onBack?: 
 			return true;
 		} catch (err) {
 			setSavingModels(false);
-			setError((err as Error)?.message || "Failed to save credentials.");
+			setError((err as Error)?.message || t("common:errors.credentialsSaveFailed"));
 			return false;
 		}
 	}
@@ -915,7 +915,7 @@ export function ProviderStep({ onNext, onBack }: { onNext: () => void; onBack?: 
 			.then(async (res: { ok?: boolean; error?: { message?: string } } | null) => {
 				if (!res?.ok) {
 					setPhase("form");
-					setError(res?.error?.message || "Failed to save credentials.");
+					setError(res?.error?.message || t("common:errors.credentialsSaveFailed"));
 					return;
 				}
 				if (modelVal) {
@@ -923,7 +923,7 @@ export function ProviderStep({ onNext, onBack }: { onNext: () => void; onBack?: 
 					const modelServiceUnavailable = !testResult.ok && isModelServiceNotConfigured(testResult.error || "");
 					if (!(testResult.ok || modelServiceUnavailable)) {
 						setPhase("form");
-						setError(testResult.error || "Model test failed.");
+						setError(testResult.error || t("common:errors.modelTestFailed"));
 						return;
 					}
 					await sendRpc("providers.save_models", { provider: providerName, models: [modelVal] });
@@ -944,7 +944,7 @@ export function ProviderStep({ onNext, onBack }: { onNext: () => void; onBack?: 
 			})
 			.catch((err: Error) => {
 				setPhase("form");
-				setError(err?.message || "Failed to save credentials.");
+				setError(err?.message || t("common:errors.credentialsSaveFailed"));
 			});
 	}
 
@@ -964,7 +964,7 @@ export function ProviderStep({ onNext, onBack }: { onNext: () => void; onBack?: 
 					setOauthInfo({ status: "device", uri: result.verificationUrl, code: result.userCode });
 					pollOAuth(p);
 				} else {
-					setError(result.error || "Failed to start OAuth");
+					setError(result.error || t("common:errors.oauthStartFailed"));
 					setOauthProvider(null);
 					setOauthInfo(null);
 					setOauthCallbackInput("");
@@ -1045,10 +1045,10 @@ export function ProviderStep({ onNext, onBack }: { onNext: () => void; onBack?: 
 					onOAuthAuthenticated(providerName);
 					return;
 				}
-				setError(res?.error?.message || "Failed to complete OAuth callback.");
+				setError(res?.error?.message || t("common:errors.oauthCallbackFailed"));
 			})
 			.catch((err: Error) => {
-				setError(err?.message || "Failed to complete OAuth callback.");
+				setError(err?.message || t("common:errors.oauthCallbackFailed"));
 			})
 			.finally(() => {
 				setOauthSubmitting(false);
@@ -1059,7 +1059,7 @@ export function ProviderStep({ onNext, onBack }: { onNext: () => void; onBack?: 
 		setLocalProvider(p.name);
 		sendRpc<SysInfo>("providers.local.system_info", {}).then((sysRes) => {
 			if (!sysRes?.ok) {
-				setError((sysRes?.error as { message?: string })?.message || "Failed to get system info");
+				setError((sysRes?.error as { message?: string })?.message || t("common:errors.systemInfoFailed"));
 				setLocalProvider(null);
 				return;
 			}
@@ -1083,7 +1083,7 @@ export function ProviderStep({ onNext, onBack }: { onNext: () => void; onBack?: 
 				setLocalModels([]);
 				setValidationResults((prev) => ({ ...prev, [provName!]: { ok: true, message: null } }));
 				refreshProviders();
-			} else setError((res?.error as { message?: string })?.message || "Failed to configure model");
+			} else setError((res?.error as { message?: string })?.message || t("common:errors.configureModelFailed"));
 		});
 	}
 

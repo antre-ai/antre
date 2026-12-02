@@ -132,7 +132,7 @@ export function MemorySection(): VNode {
 				setMemConfig(res.payload as MemoryConfig);
 				save.flashSaved();
 			} else {
-				save.setError((res?.error as { message?: string })?.message || "Failed to save");
+				save.setError((res?.error as { message?: string })?.message || t("common:errors.saveFailed"));
 			}
 			rerender();
 		});

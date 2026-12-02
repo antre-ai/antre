@@ -44,7 +44,7 @@ export default {
 		startLabel: "Début",
 		endLabel: "Fin",
 		timezoneLabel: "Fuseau horaire",
-		timezoneLocal: "Local ({{tz}})",
+		timezoneLocal: "Heure locale ({{tz}})",
 		// Sandbox
 		sandboxTitle: "Sandbox",
 		sandboxDescription: "Exécuter les commandes du heartbeat dans un conteneur isolé.",
@@ -144,5 +144,8 @@ export default {
 		targetMain: "Principale",
 		deleteAfterRun: "Supprimer après exécution",
 		create: "Créer",
+	},
+	search: {
+		channels: "Rechercher un canal…",
 	},
 };

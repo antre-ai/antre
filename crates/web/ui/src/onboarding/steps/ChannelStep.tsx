@@ -231,7 +231,7 @@ function MatrixForm({ onConnected, error, setError }: ChannelFormProps): VNode {
 				/>
 				<div className="text-xs text-[var(--muted)] mt-1">
 					{authMode === "password" ? (
-						<>{t("channels:matrix.passwordHelp")}</>
+						t("channels:matrix.passwordHelp")
 					) : (
 						<>
 							{t("channels:matrix.tokenWhere")}{" "}

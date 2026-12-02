@@ -182,4 +182,8 @@ export default {
 		optional: "La clé API est facultative pour {{provider}}. Laissez vide sauf si votre passerelle en exige une.",
 		getKeyAt: "Obtenez votre clé sur",
 	},
+	progress: {
+		saving: "Enregistrement des réglages du fournisseur…",
+		discovering: "Recherche des modèles…",
+	},
 };

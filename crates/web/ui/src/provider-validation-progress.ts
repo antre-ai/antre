@@ -1,4 +1,5 @@
 import { onEvent } from "./events";
+import { t } from "./i18n";
 
 export const VALIDATION_HINT_TEXT = "";
 export const VALIDATION_HINT_RUNNING_TEXT = "Discovering models...";
@@ -36,7 +37,7 @@ function progressFromValidationEvent(payload: ValidationEventPayload): Validatio
 	if (!payload?.phase) return null;
 	const phase = payload.phase;
 	if (phase === "start") {
-		return { value: 8, message: payload.message || "Starting provider validation..." };
+		return { value: 8, message: payload.message || t("common:errors.validationStarting") };
 	}
 	if (phase === "candidates_discovered") {
 		const count = Number.isFinite(payload.modelCount) ? payload.modelCount : null;
@@ -57,13 +58,13 @@ function progressFromValidationEvent(payload: ValidationEventPayload): Validatio
 		};
 	}
 	if (phase === "probe_succeeded") {
-		return { value: 94, message: payload.message || "Model probe succeeded." };
+		return { value: 94, message: payload.message || t("common:errors.modelProbeOk") };
 	}
 	if (phase === "complete") {
-		return { value: 100, message: payload.message || "Validation complete." };
+		return { value: 100, message: payload.message || t("common:errors.validationComplete") };
 	}
 	if (phase === "error") {
-		return { value: 98, message: payload.message || "Validation failed." };
+		return { value: 98, message: payload.message || t("common:errors.validationFailed") };
 	}
 	return null;
 }

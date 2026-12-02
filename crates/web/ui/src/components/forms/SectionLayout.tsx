@@ -5,6 +5,7 @@
 
 import type { VNode } from "preact";
 import { useCallback, useState } from "preact/hooks";
+import { t } from "../../i18n";
 
 // ── Section heading ─────────────────────────────────────────
 
@@ -60,9 +61,9 @@ export function SaveButton({
 	saving,
 	saved,
 	disabled,
-	label = "Save",
-	savingLabel = "Saving…",
-	savedLabel = "Saved ✓",
+	label = t("common:actions.save"),
+	savingLabel = t("common:actions.saving"),
+	savedLabel = t("common:status.savedCheck"),
 	onClick,
 	type = "button",
 	danger,

@@ -252,7 +252,7 @@ export function EditChannelModal(): VNode | null {
 				error.value =
 					(res?.error as { message?: string; detail?: string })?.message ||
 					(res?.error as { detail?: string })?.detail ||
-					"Failed to update channel.";
+					t("common:errors.updateChannelFailed");
 			}
 		});
 	}
@@ -628,7 +628,7 @@ export function EditChannelModal(): VNode | null {
 							{editMatrixAuthMode.value === "password" ? (
 								t("channels:edit.matrixPasswordNeeded")
 							) : (
-								<>{t("channels:matrix.tokenNoEncryption")}</>
+								t("channels:matrix.tokenNoEncryption")
 							)}{" "}
 							<a href={MATRIX_DOCS_URL} target="_blank" rel="noreferrer" className="text-[var(--accent)] underline">
 								{t("channels:matrix.setupDocs")}

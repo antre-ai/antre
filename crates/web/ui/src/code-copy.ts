@@ -3,6 +3,7 @@
 // Markdown output is plain HTML (no component owns it), so one delegated
 // listener serves every `.code-copy-btn` the renderer emits.
 
+import { t } from "./i18n";
 import { copyToClipboard } from "./ui";
 
 const COPIED_RESET_MS = 1500;
@@ -19,7 +20,7 @@ export function handleCodeCopyClick(e: MouseEvent): void {
 	e.preventDefault();
 	const text = codeTextFor(button);
 	if (text === null) return;
-	void copyToClipboard(text, "", "Could not copy — please copy manually.").then((ok) => {
+	void copyToClipboard(text, "", t("common:errors.copyFailed")).then((ok) => {
 		if (!ok) return;
 		button.textContent = "Copied";
 		button.classList.add("copied");

@@ -23,10 +23,7 @@ function modKinds(): ModKind[] {
 export function ModsSection(): VNode {
 	return (
 		<div className="flex-1 flex flex-col min-w-0 p-4 gap-4 overflow-y-auto">
-			<SectionHeading
-				title={t("settings:nav.items.mods")}
-				subtitle="Change how the app looks and behaves. Each mod declares what it can touch and runs in an isolated frame."
-			/>
+			<SectionHeading title={t("settings:nav.items.mods")} subtitle={t("settings:mods.subtitle")} />
 			<div className="mods-placeholder an-card an-card__pad flex flex-col gap-3 max-w-[720px]">
 				<div className="flex items-center gap-2">
 					<span className="icon icon-lg icon-puzzle text-ink-muted" aria-hidden="true" />

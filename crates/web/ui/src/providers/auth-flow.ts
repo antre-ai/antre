@@ -154,7 +154,7 @@ export function showApiKeyForm(provider: ProviderInfo): void {
 
 		saveBtn.disabled = true;
 		saveBtn.textContent = t("common:actions.saving");
-		setValidationProgress(validationProgress, 10, "Discovering models...");
+		setValidationProgress(validationProgress, 10, t("providers:progress.discovering"));
 		setFormError(errorPanel, null);
 
 		const keyVal = key || provider.name;

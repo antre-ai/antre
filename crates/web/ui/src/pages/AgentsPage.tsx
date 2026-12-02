@@ -403,7 +403,7 @@ function AgentForm({ agent, onSave, onCancel }: AgentFormProps): VNode {
 					: null;
 				if (tomlResult && !tomlResult?.ok) {
 					setSaving(false);
-					setError(tomlResult?.error?.message || "Failed to save preset TOML");
+					setError(tomlResult?.error?.message || t("common:errors.presetTomlFailed"));
 					return;
 				}
 				setSaving(false);
@@ -1093,7 +1093,7 @@ function AgentsPageComponent({ subPath }: { subPath?: string }): VNode {
 					setDefaultId(parsed.defaultId);
 					setAgents(parsed.agents.map((a) => ({ ...a, id: a.id || "", name: a.name || a.id || "" }) as AgentPersona));
 				} else {
-					setError(res?.error?.message || "Failed to load agents");
+					setError(res?.error?.message || t("common:errors.agentsLoadFailed"));
 				}
 			});
 		}
@@ -1193,7 +1193,7 @@ function AgentsPageComponent({ subPath }: { subPath?: string }): VNode {
 				refreshGon();
 				fetchAgents();
 			} else {
-				setError(res?.error?.message || "Failed to set default");
+				setError(res?.error?.message || t("common:errors.setDefaultFailed"));
 			}
 		});
 	}
@@ -1209,7 +1209,7 @@ function AgentsPageComponent({ subPath }: { subPath?: string }): VNode {
 		}).then((createRes) => {
 			if (!createRes?.ok) {
 				setCreatingPresetId(null);
-				setError(createRes?.error?.message || "Failed to create agent from preset");
+				setError(createRes?.error?.message || t("common:errors.agentFromPresetFailed"));
 				return;
 			}
 			const promptSuffix = preset.system_prompt_suffix?.trim();
@@ -1219,7 +1219,7 @@ function AgentsPageComponent({ subPath }: { subPath?: string }): VNode {
 			afterSoul.then((soulRes) => {
 				setCreatingPresetId(null);
 				if (!soulRes?.ok) {
-					setError(soulRes?.error?.message || "Created agent, but failed to copy preset prompt");
+					setError(soulRes?.error?.message || t("common:errors.presetPromptCopyFailed"));
 					return;
 				}
 				refreshGon();

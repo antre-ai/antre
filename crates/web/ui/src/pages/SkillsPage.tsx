@@ -118,7 +118,7 @@ function showToast(message: string, type: string): void {
 	const id = ++toastId;
 	toasts.value = toasts.value.concat([{ id, message, type }]);
 	setTimeout(() => {
-		toasts.value = toasts.value.filter((t) => t.id !== id);
+		toasts.value = toasts.value.filter((toast) => toast.id !== id);
 	}, 4000);
 }
 function shortSha(sha: string | null | undefined): string {

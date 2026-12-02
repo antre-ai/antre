@@ -378,7 +378,7 @@ function SummaryStep({ onBack, onFinish }: { onBack: () => void; onFinish: () =>
 							<div>{t("onboarding:summary.acpAvailable")}</div>
 						</div>
 					) : (
-						<>{t("onboarding:summary.noAcpAgents")}</>
+						t("onboarding:summary.noAcpAgents")
 					)}
 				</SummaryRow>
 
@@ -414,7 +414,7 @@ function SummaryStep({ onBack, onFinish }: { onBack: () => void; onFinish: () =>
 							})}
 						</div>
 					) : (
-						<>{t("onboarding:summary.noChannelsConfigured")}</>
+						t("onboarding:summary.noChannelsConfigured")
 					)}
 				</SummaryRow>
 
@@ -451,7 +451,7 @@ function SummaryStep({ onBack, onFinish }: { onBack: () => void; onFinish: () =>
 							) : null}
 						</>
 					) : (
-						<>{t("onboarding:summary.memoryUnavailable")}</>
+						t("onboarding:summary.memoryUnavailable")
 					)}
 				</SummaryRow>
 
@@ -463,7 +463,7 @@ function SummaryStep({ onBack, onFinish }: { onBack: () => void; onFinish: () =>
 					{data.sandbox?.backend && data.sandbox.backend !== "none" ? (
 						<Emphasized k="onboarding:summary.sandboxBackend" values={{ backend: data.sandbox.backend }} />
 					) : (
-						<>{t("onboarding:summary.noContainerRuntime")}</>
+						t("onboarding:summary.noContainerRuntime")
 					)}
 				</SummaryRow>
 
@@ -485,7 +485,7 @@ function SummaryStep({ onBack, onFinish }: { onBack: () => void; onFinish: () =>
 							</a>
 						</>
 					) : (
-						<>{t("onboarding:summary.latestVersion")}</>
+						t("onboarding:summary.latestVersion")
 					)}
 				</SummaryRow>
 
@@ -498,7 +498,7 @@ function SummaryStep({ onBack, onFinish }: { onBack: () => void; onFinish: () =>
 						label={t("onboarding:summary.tailscaleLabel")}
 					>
 						{data.tailscale?.tailscale_up ? (
-							<>{t("onboarding:summary.tailscaleConnected")}</>
+							t("onboarding:summary.tailscaleConnected")
 						) : data.tailscale?.installed ? (
 							<>
 								{t("onboarding:summary.tailscaleInstalledNotConnected")} &mdash;{" "}
@@ -507,7 +507,7 @@ function SummaryStep({ onBack, onFinish }: { onBack: () => void; onFinish: () =>
 								</a>
 							</>
 						) : (
-							<>{t("onboarding:summary.tailscaleNotInstalled")}</>
+							t("onboarding:summary.tailscaleNotInstalled")
 						)}
 					</SummaryRow>
 				)}

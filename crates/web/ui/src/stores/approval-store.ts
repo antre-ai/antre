@@ -6,6 +6,7 @@
 
 import { computed, signal } from "@preact/signals";
 import { sendRpc } from "../helpers";
+import { t } from "../i18n";
 
 export type ApprovalDecision = "approved" | "denied" | "timeout";
 
@@ -141,7 +142,7 @@ export async function resolvePendingApproval(requestId: string, choice: Approval
 	if (choice === "always" && approval.alwaysEntry) params.command = approval.alwaysEntry;
 	const res = await sendRpc("exec.approval.resolve", params);
 	if (!res?.ok) {
-		patch(requestId, { resolving: false, error: res?.error?.message || "Failed to resolve approval" });
+		patch(requestId, { resolving: false, error: res?.error?.message || t("common:errors.approvalResolveFailed") });
 		return false;
 	}
 	removeApproval(requestId);

@@ -67,7 +67,7 @@ export default {
 		restrictedHostTip:
 			"Exécution en hôte restreint (nettoyage d'environnement, rlimits). Pour une isolation plus forte, installez Docker ou Apple Container.",
 		wasmTip:
-			"Utilisation du bac à sable WASM avec isolation du système de fichiers. Pour une isolation conteneur, installez Docker ou Apple Container.",
+			"Utilisation de la sandbox WASM avec isolation du système de fichiers. Pour une isolation conteneur, installez Docker ou Apple Container.",
 	},
 
 	// ── Backends mémoire ────────────────────────────────────

@@ -634,6 +634,8 @@ export default {
 		commands: "Slash commands",
 		commandsHint: "New / commands for the composer.",
 		hooksHint: "Run code before or after a tool call.",
+		subtitle:
+			"Change how the app looks and behaves. Each mod declares what it can touch and runs in an isolated frame.",
 	},
 	terminalPage: {
 		disabled:
@@ -660,6 +662,7 @@ export default {
 		timeout: "Timeout",
 		allProtocols: "All protocols",
 		allActions: "All actions",
+		filterDomain: "Filter domain…",
 	},
 	tools: {
 		loadFailed: "Failed to load tools overview.",
@@ -715,6 +718,9 @@ export default {
 		initHint: "Use your current password to create the encrypted vault and receive a one-time recovery key.",
 		initializing: "Initializing…",
 		initialize: "Initialize vault",
+		disableFailed: "Disable failed",
+		initFailed: "Vault initialization failed",
+		unlockFailed: "Unlock failed",
 	},
 	instrumentation: {
 		contentFull: "Full conversation",
@@ -809,6 +815,18 @@ export default {
 		initializing: "Initializing terminal…",
 		attach: "Attach {{name}}",
 		queued: "Queued install command: {{command}}",
+		sizeTitle: "Terminal size (columns × rows)",
+		sendKey: "Send {{key}}",
+		clear: "Clear",
+		restart: "Restart",
+		target: "Terminal target",
+		host: "Host",
+		tmuxWindows: "tmux windows",
+		newTabTitle: "Create new tab",
+		newTab: "+ Tab",
+		output: "Host terminal output",
+		hint: "Interactive host shell. Click inside the terminal and type commands directly.",
+		runInstall: "Run install command",
 	},
 	remote: {
 		deleteNgrokConfirm: "Delete the current ngrok token from config when you save?",

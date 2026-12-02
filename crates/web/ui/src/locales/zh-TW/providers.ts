@@ -178,4 +178,8 @@ export default {
 		optional: "{{provider}} 的 API 金鑰為選填。除非你的閘道需要，否則請留空。",
 		getKeyAt: "取得金鑰：",
 	},
+	progress: {
+		saving: "正在儲存供應商設定…",
+		discovering: "正在探索模型…",
+	},
 };

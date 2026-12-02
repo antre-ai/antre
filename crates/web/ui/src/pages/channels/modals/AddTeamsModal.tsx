@@ -73,7 +73,7 @@ export function AddTeamsModal(): VNode {
 					tsStatus.value = data;
 					refreshBootstrapEndpoint();
 				} else {
-					error.value = data?.error || "Failed to enable Tailscale Funnel.";
+					error.value = data?.error || t("common:errors.funnelFailed");
 				}
 			})
 			.catch((e: Error) => {
@@ -158,7 +158,7 @@ export function AddTeamsModal(): VNode {
 				advancedConfigPatch.value = "";
 				loadChannels();
 			} else {
-				error.value = r?.error?.message || r?.error?.detail || "Failed to connect channel.";
+				error.value = r?.error?.message || r?.error?.detail || t("common:errors.connectChannelFailed");
 			}
 		});
 	}

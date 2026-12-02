@@ -145,4 +145,7 @@ export default {
 		deleteAfterRun: "Delete after run",
 		create: "Create",
 	},
+	search: {
+		channels: "Search channels…",
+	},
 };

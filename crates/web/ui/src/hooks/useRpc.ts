@@ -11,6 +11,7 @@
 
 import { useCallback, useEffect, useState } from "preact/hooks";
 import { sendRpc } from "../helpers";
+import { t } from "../i18n";
 import type { RpcMethod, RpcMethodMap } from "../types/rpc-methods";
 
 interface UseRpcResult<T> {
@@ -51,7 +52,7 @@ export function useRpc<M extends RpcMethod>(
 			if (res?.ok) {
 				setData(res.payload as RpcMethodMap[M]);
 			} else {
-				setError(res?.error?.message ?? "Request failed");
+				setError(res?.error?.message ?? t("common:errors.requestFailed"));
 			}
 			setLoading(false);
 		});

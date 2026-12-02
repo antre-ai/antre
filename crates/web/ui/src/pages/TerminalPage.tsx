@@ -203,7 +203,7 @@ function clearReconnectTimer(): void {
 	}
 }
 function clearResizeSettleTimers(): void {
-	for (const t of resizeSettleTimers) clearTimeout(t);
+	for (const timer of resizeSettleTimers) clearTimeout(timer);
 	resizeSettleTimers = [];
 }
 function clearInputQueue(): void {
@@ -330,7 +330,7 @@ async function fetchTerminalWindows(): Promise<WindowsPayload> {
 	} catch {
 		p = {};
 	}
-	if (!r.ok) throw new Error(localizedApiErrorMessage(p as never, "Failed to list tmux windows"));
+	if (!r.ok) throw new Error(localizedApiErrorMessage(p as never, t("common:errors.tmuxListFailed")));
 	return p;
 }
 
@@ -344,7 +344,7 @@ async function refreshTerminalWindows(opts?: { preferredWindowId?: string | null
 		setWindowControlsEnabled();
 		if (!tmuxPersistenceEnabled) clearWindowsRefreshTimer();
 	} catch (e) {
-		if (!opts?.silent) setStatus((e as Error)?.message || "Failed to refresh terminal windows", "error");
+		if (!opts?.silent) setStatus((e as Error)?.message || t("common:errors.terminalRefreshFailed"), "error");
 	}
 }
 
@@ -457,7 +457,7 @@ async function createTerminalWindow(): Promise<void> {
 		} catch {
 			p = {};
 		}
-		if (!r.ok) throw new Error(localizedApiErrorMessage(p as never, "Failed to create new tab"));
+		if (!r.ok) throw new Error(localizedApiErrorMessage(p as never, t("common:errors.createNewTabFailed")));
 		const cid = p?.window?.id || p?.windowId || null;
 		if (Array.isArray(p?.windows)) {
 			tmuxPersistenceEnabled = true;
@@ -476,7 +476,7 @@ async function createTerminalWindow(): Promise<void> {
 		if (xterm) xterm.reset();
 		connectTerminalSocket();
 	} catch (e) {
-		setStatus((e as Error)?.message || "Failed to create tab", "error");
+		setStatus((e as Error)?.message || t("common:errors.createTabFailed"), "error");
 	} finally {
 		creatingWindow = false;
 		setWindowControlsEnabled();
@@ -754,7 +754,7 @@ function handleTerminalMessage(payload: TerminalMessage): void {
 			setStatus(payload.text || "", payload.level || "");
 			break;
 		case "error":
-			setStatus(payload.error || "Terminal error", "error");
+			setStatus(payload.error || t("common:errors.terminalError"), "error");
 			break;
 		case "pong":
 			break;
@@ -865,37 +865,41 @@ function populateTargetSelector(): void {
 		.catch(() => {});
 }
 
-// Static HTML template for terminal page layout. No user input is interpolated.
+function htmlText(value: string): string {
+	return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+// Static HTML template for terminal page layout. Only escaped translations are interpolated.
 function buildTerminalHtml(): string {
 	return [
 		'<div class="terminal-page">',
 		'<div class="terminal-toolbar">',
 		'<div class="terminal-heading">',
-		'<h2 class="text-lg font-medium text-[var(--text-strong)]">Terminal</h2>',
+		`<h2 class="text-lg font-medium text-[var(--text-strong)]">${htmlText(t("settings:nav.items.terminal"))}</h2>`,
 		'<div id="terminalMeta" class="terminal-meta"></div>',
 		"</div>",
 		'<div class="terminal-actions">',
-		'<div id="terminalSize" class="terminal-size" title="Terminal size (columns \u00d7 rows)">\u2014\u00d7\u2014</div>',
-		'<button id="terminalCtrlC" class="logs-btn" type="button" title="Send Ctrl+C">Ctrl+C</button>',
-		'<button id="terminalClear" class="logs-btn" type="button" title="Send Ctrl+L">Clear</button>',
-		'<button id="terminalRestart" class="logs-btn" type="button">Restart</button>',
+		`<div id="terminalSize" class="terminal-size" title="${htmlText(t("settings:terminal.sizeTitle"))}">\u2014\u00d7\u2014</div>`,
+		`<button id="terminalCtrlC" class="logs-btn" type="button" title="${htmlText(t("settings:terminal.sendKey", { key: "Ctrl+C" }))}">Ctrl+C</button>`,
+		`<button id="terminalClear" class="logs-btn" type="button" title="${htmlText(t("settings:terminal.sendKey", { key: "Ctrl+L" }))}">${htmlText(t("settings:terminal.clear"))}</button>`,
+		`<button id="terminalRestart" class="logs-btn" type="button">${htmlText(t("settings:terminal.restart"))}</button>`,
 		"</div></div>",
 		'<div class="terminal-tabs-bar">',
-		'<select id="terminalTarget" class="logs-btn" style="font-size:0.75rem;padding:2px 8px;margin-right:8px;" title="Terminal target">',
-		'<option value="">Host</option>',
+		`<select id="terminalTarget" class="logs-btn" style="font-size:0.75rem;padding:2px 8px;margin-right:8px;" title="${htmlText(t("settings:terminal.target"))}">`,
+		`<option value="">${htmlText(t("settings:terminal.host"))}</option>`,
 		"</select>",
-		'<div id="terminalTabs" class="terminal-tabs" aria-label="tmux windows"></div>',
-		'<button id="terminalNewTab" class="logs-btn terminal-new-tab" type="button" title="Create new tab">+ Tab</button>',
+		`<div id="terminalTabs" class="terminal-tabs" aria-label="${htmlText(t("settings:terminal.tmuxWindows"))}"></div>`,
+		`<button id="terminalNewTab" class="logs-btn terminal-new-tab" type="button" title="${htmlText(t("settings:terminal.newTabTitle"))}">${htmlText(t("settings:terminal.newTab"))}</button>`,
 		"</div>",
 		'<div class="terminal-output-wrap">',
-		'<div id="terminalOutput" class="terminal-output" aria-label="Host terminal output"></div>',
+		`<div id="terminalOutput" class="terminal-output" aria-label="${htmlText(t("settings:terminal.output"))}"></div>`,
 		"</div>",
 		'<div id="terminalStatus" class="terminal-status"></div>',
-		'<div id="terminalHint" class="terminal-hint">Interactive host shell. Click inside terminal and type commands directly.</div>',
+		`<div id="terminalHint" class="terminal-hint">${htmlText(t("settings:terminal.hint"))}</div>`,
 		'<div id="terminalHintActions" class="terminal-hint-actions" hidden>',
 		'<code id="terminalInstallCommand" class="terminal-hint-code"></code>',
-		'<button id="terminalInstallTmux" class="logs-btn terminal-hint-btn terminal-hint-btn-primary" type="button">Run install command</button>',
-		'<button id="terminalCopyInstall" class="logs-btn terminal-hint-btn" type="button">Copy</button>',
+		`<button id="terminalInstallTmux" class="logs-btn terminal-hint-btn terminal-hint-btn-primary" type="button">${htmlText(t("settings:terminal.runInstall"))}</button>`,
+		`<button id="terminalCopyInstall" class="logs-btn terminal-hint-btn" type="button">${htmlText(t("common:actions.copy"))}</button>`,
 		"</div></div>",
 	].join("");
 }
@@ -947,7 +951,7 @@ export async function initTerminal(container: HTMLElement): Promise<void> {
 		await refreshTerminalWindows({ silent: true });
 		connectTerminalSocket();
 	} catch (err) {
-		setStatus((err as Error).message || "Failed to initialize terminal", "error");
+		setStatus((err as Error).message || t("common:errors.terminalInitFailed"), "error");
 	}
 }
 

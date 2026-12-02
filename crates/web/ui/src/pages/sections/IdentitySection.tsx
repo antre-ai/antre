@@ -81,7 +81,7 @@ export function IdentitySection(): VNode {
 				setUserName(payload?.user_name || "");
 				flashSaved();
 			} else {
-				setError(res?.error?.message || "Failed to save");
+				setError(res?.error?.message || t("common:errors.saveFailed"));
 			}
 			rerender();
 		});
@@ -108,14 +108,14 @@ export function IdentitySection(): VNode {
 			})
 			.catch((err: Error) => {
 				setLanguageSaving(false);
-				setLanguageError(err?.message || "Failed to update language");
+				setLanguageError(err?.message || t("common:errors.languageFailed"));
 				rerender();
 			});
 	}
 
 	return (
 		<div className="flex-1 flex flex-col min-w-0 p-4 gap-4 overflow-y-auto">
-			<SectionHeading title="User profile" />
+			<SectionHeading title={t("settings:nav.items.profile")} />
 			<div style={{ maxWidth: "600px", display: "flex", flexDirection: "column", gap: "16px" }}>
 				{/* User name */}
 				<div>

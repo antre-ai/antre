@@ -172,7 +172,7 @@ function ImportDataSection(): VNode {
 			.then((data: ImportPreview & { ok?: boolean; error?: string }) => {
 				if (controller.signal.aborted || previewGeneration.current !== generation) return;
 				if (data.ok === false) {
-					setError(data.error || "Preview failed");
+					setError(data.error || t("common:errors.previewFailed"));
 				} else {
 					setPreview(data);
 					previewedFile.current = file;
@@ -206,7 +206,7 @@ function ImportDataSection(): VNode {
 			.then((res) => res.json())
 			.then((data: ImportPreview & { ok?: boolean; error?: string }) => {
 				if (data.ok === false) {
-					setError(data.error || "Import failed");
+					setError(data.error || t("common:errors.importFailed"));
 				} else {
 					setResult(data);
 					setPreview(null);

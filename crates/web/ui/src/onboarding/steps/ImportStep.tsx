@@ -100,7 +100,7 @@ function getAllTabs(): ImportTabDef[] {
 }
 
 export function ImportStep({ onNext, onBack }: { onNext: () => void; onBack?: (() => void) | null }): VNode {
-	const detectedTabs = getAllTabs().filter((t) => t.detected);
+	const detectedTabs = getAllTabs().filter((tab) => tab.detected);
 	const [activeTab, setActiveTab] = useState(detectedTabs[0]?.id || "openclaw");
 	const [wsReady, setWsReady] = useState(false);
 	const [badges, setBadges] = useState<Record<string, number>>({});

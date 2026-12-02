@@ -1,4 +1,5 @@
 import { sendRpc } from "./helpers";
+import { t } from "./i18n";
 import type { RpcResponse } from "./types";
 
 interface OAuthStartPayload {
@@ -51,7 +52,7 @@ function normalizeOAuthStartResponse(res: RpcResponse<OAuthStartPayload> | null)
 
 	return {
 		status: "error",
-		error: res?.error?.message || "Failed to start OAuth",
+		error: res?.error?.message || t("common:errors.oauthStartFailed"),
 	};
 }
 

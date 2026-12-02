@@ -73,7 +73,7 @@ export function PhoneSection(): VNode {
 					}, 2000);
 					fetchStatus(true);
 				} else {
-					setErr((res?.error as { message?: string })?.message || "Failed to toggle provider");
+					setErr((res?.error as { message?: string })?.message || t("common:errors.toggleProviderFailed"));
 				}
 				rerender();
 			})
@@ -103,7 +103,7 @@ export function PhoneSection(): VNode {
 					}, 2000);
 					fetchStatus(true);
 				} else {
-					setErr((res?.error as { message?: string })?.message || "Failed to remove key");
+					setErr((res?.error as { message?: string })?.message || t("common:errors.removeKeyFailed"));
 				}
 				rerender();
 			})
@@ -282,7 +282,7 @@ function PhoneConfigModal({ onSaved }: PhoneConfigModalProps): VNode {
 				if (res?.ok) {
 					onSaved();
 				} else {
-					setError((res?.error as { message?: string })?.message || "Failed to save.");
+					setError((res?.error as { message?: string })?.message || t("common:errors.saveFailedDot"));
 				}
 			})
 			.catch((e: Error) => {

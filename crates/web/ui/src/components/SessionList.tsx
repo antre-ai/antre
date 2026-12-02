@@ -432,17 +432,17 @@ function SessionItem({
 
 /** Chips shown once some session runs on an external agent. */
 function SessionAgentFilter(): VNode | null {
-	const { t } = useTranslation("agents");
+	const { t: agentsT } = useTranslation("agents");
 	const agents = agentsWithSessions.value;
 	const active = sessionAgentFilter.value;
 	if (agents.length === 0) return null;
 	const options = [
-		{ id: ALL_AGENTS, name: t("filter.all") },
-		{ id: ANTRE_ONLY, name: t("filter.antre") },
+		{ id: ALL_AGENTS, name: agentsT("filter.all") },
+		{ id: ANTRE_ONLY, name: agentsT("filter.antre") },
 		...agents.map((agent) => ({ id: agent.identity, name: agent.name })),
 	];
 	return (
-		<fieldset className="session-agent-filter" aria-label={t("filter.label")}>
+		<fieldset className="session-agent-filter" aria-label={agentsT("filter.label")}>
 			{options.map((option) => (
 				<button
 					key={option.id}
@@ -469,7 +469,7 @@ interface OrganizedRootsProps {
 
 /** Pinned sessions, then each group, then the others by agent, project and date. */
 function OrganizedRoots({ roots, pinned, nowMs, renderTree }: OrganizedRootsProps): VNode {
-	const { t } = useTranslation("sessions");
+	const { t: sessionsT } = useTranslation("sessions");
 	const groups = sessionGroups.value;
 	void sessionPlacements.value;
 	const pinnedRoots = roots.filter((s) => pinned.has(s.key));
@@ -485,7 +485,7 @@ function OrganizedRoots({ roots, pinned, nowMs, renderTree }: OrganizedRootsProp
 			{pinnedRoots.length > 0 && (
 				<SessionSection
 					id={PINNED}
-					title={t("groups.pinned")}
+					title={sessionsT("groups.pinned")}
 					count={pinnedRoots.length}
 					onDropSession={dropHandler(PINNED, pinned)}
 				>
@@ -514,7 +514,7 @@ function OrganizedRoots({ roots, pinned, nowMs, renderTree }: OrganizedRootsProp
 			)}
 			<SessionSection
 				id={UNGROUPED}
-				title={t("groups.sessions")}
+				title={sessionsT("groups.sessions")}
 				count={ungrouped.length}
 				onDropSession={dropHandler(UNGROUPED, pinned)}
 			>

@@ -410,7 +410,7 @@ function HooksPageComponent(): VNode {
 				</div>
 
 				{loading.value && hooks.value.length === 0 ? (
-					<Loading message="Loading hooks..." className="p-6 text-center text-[var(--muted)] text-sm" />
+					<Loading message={t("hooks:loadingHooks")} className="p-6 text-center text-[var(--muted)] text-sm" />
 				) : null}
 			</div>
 			<Toasts />

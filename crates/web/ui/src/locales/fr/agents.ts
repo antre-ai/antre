@@ -69,11 +69,11 @@ export default {
 		allExcept: "Tous sauf",
 		disabled: "(désactivé)",
 		noMcp: "Aucun serveur MCP configuré",
-		sandbox: "Bac à sable",
+		sandbox: "Sandbox",
 		mode: "Mode",
 		inheritGlobal: "Hériter du réglage global",
-		alwaysSandbox: "Toujours en bac à sable",
-		noSandbox: "Sans bac à sable",
+		alwaysSandbox: "Toujours en sandbox",
+		noSandbox: "Sans sandbox",
 		nonMainOnly: "Hors session principale",
 		skillsAllowed: "Autorisés (séparés par des virgules, vide = tous)",
 		skillsDenied: "Refusés (séparés par des virgules)",
@@ -123,7 +123,7 @@ export default {
 		subAgentsPanel: "Panneau des sous-agents",
 		modesPanel: "Panneau des modes",
 		chatAgentsIntro:
-			"Identités persistantes avec leur propre mémoire, prompt système, sessions et limites de capacités (modèle, serveurs MCP, politique de bac à sable, skills). Associez des agents aux canaux selon les utilisateurs ou les contextes.",
+			"Identités persistantes avec leur propre mémoire, prompt système, sessions et limites de capacités (modèle, serveurs MCP, politique de sandbox, skills). Associez des agents aux canaux selon les utilisateurs ou les contextes.",
 		presetsTitle: "Préréglages de sous-agents",
 		presetsIntro:
 			"Les modifications faites dans l’interface sont enregistrées en Markdown dans <code>~/.antre/agents</code>. spawn_agent peut utiliser ces rôles pour le travail délégué. Ajoutez-en un au chat pour en faire un agent persistant avec mémoire et sessions.",

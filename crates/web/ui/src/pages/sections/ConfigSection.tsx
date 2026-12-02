@@ -57,13 +57,13 @@ export function GraphqlSection(): VNode {
 					setEnabled((res.payload as { enabled?: boolean })?.enabled !== false);
 					setErr(null);
 				} else {
-					setErr((res?.error as { message?: string })?.message || "Failed to load GraphQL config");
+					setErr((res?.error as { message?: string })?.message || t("common:errors.graphqlLoadFailed"));
 				}
 				setLoadingConfig(false);
 				rerender();
 			})
 			.catch((error: Error) => {
-				setErr(error?.message || "Failed to load GraphQL config");
+				setErr(error?.message || t("common:errors.graphqlLoadFailed"));
 				setLoadingConfig(false);
 				rerender();
 			});
@@ -100,13 +100,13 @@ export function GraphqlSection(): VNode {
 						setMsg("GraphQL updated for this runtime, but failed to persist to config. It may revert on restart.");
 					}
 				} else {
-					setErr((res?.error as { message?: string })?.message || "Failed to update GraphQL setting");
+					setErr((res?.error as { message?: string })?.message || t("common:errors.graphqlUpdateFailed"));
 				}
 				rerender();
 			})
 			.catch((error: Error) => {
 				setSaving(false);
-				setErr(error?.message || "Failed to update GraphQL setting");
+				setErr(error?.message || t("common:errors.graphqlUpdateFailed"));
 				rerender();
 			});
 	}
@@ -114,7 +114,7 @@ export function GraphqlSection(): VNode {
 	if (!connected.value) {
 		return (
 			<div className="flex-1 flex flex-col min-w-0 p-4 gap-4 overflow-y-auto">
-				<Loading message="Connecting..." />
+				<Loading message={t("common:status.connecting")} />
 			</div>
 		);
 	}
@@ -221,7 +221,7 @@ export function ConfigSection(): VNode {
 						}
 					});
 				}
-				return r.json().catch(() => ({ error: "Invalid JSON response from server" }));
+				return r.json().catch(() => ({ error: t("common:errors.invalidJsonServer") }));
 			})
 			.then((d: { error?: string; toml?: string; path?: string }) => {
 				if (d.error) {
@@ -235,9 +235,9 @@ export function ConfigSection(): VNode {
 				rerender();
 			})
 			.catch((fetchErr: Error) => {
-				let errMsg = fetchErr.message || "Network error";
+				let errMsg = fetchErr.message || t("common:errors.networkError");
 				if (errMsg.includes("pattern")) {
-					errMsg = "Failed to connect to server. Please check if antre is running.";
+					errMsg = t("common:errors.serverUnreachableHint");
 				}
 				setErr(errMsg);
 				setConfigLoading(false);
@@ -262,22 +262,22 @@ export function ConfigSection(): VNode {
 			headers: { "Content-Type": "application/json" },
 			body: JSON.stringify({ toml }),
 		})
-			.then((r) => r.json().catch(() => ({ error: "Invalid JSON response" })))
+			.then((r) => r.json().catch(() => ({ error: t("common:errors.invalidJson") })))
 			.then((d: { valid?: boolean; error?: string; warnings?: string[] }) => {
 				setTesting(false);
 				if (d.valid) {
 					setMsg("Configuration is valid.");
 					setWarnings(d.warnings || []);
 				} else {
-					setErr(d.error || "Invalid configuration");
+					setErr(d.error || t("common:errors.invalidConfig"));
 				}
 				rerender();
 			})
 			.catch((fetchErr: Error) => {
 				setTesting(false);
-				let errMsg = fetchErr.message || "Network error";
+				let errMsg = fetchErr.message || t("common:errors.networkError");
 				if (errMsg.includes("pattern")) {
-					errMsg = "Failed to connect to server";
+					errMsg = t("common:errors.serverUnreachable");
 				}
 				setErr(errMsg);
 				rerender();
@@ -297,21 +297,21 @@ export function ConfigSection(): VNode {
 			headers: { "Content-Type": "application/json" },
 			body: JSON.stringify({ toml }),
 		})
-			.then((r) => r.json().catch(() => ({ error: "Invalid JSON response" })))
+			.then((r) => r.json().catch(() => ({ error: t("common:errors.invalidJson") })))
 			.then((d: ConfigSaveResponse) => {
 				setSaving(false);
 				if (d.ok) {
 					setMsg(configSavedMessage(d));
 				} else {
-					setErr(d.error || "Failed to save");
+					setErr(d.error || t("common:errors.saveFailed"));
 				}
 				rerender();
 			})
 			.catch((fetchErr: Error) => {
 				setSaving(false);
-				let errMsg = fetchErr.message || "Network error";
+				let errMsg = fetchErr.message || t("common:errors.networkError");
 				if (errMsg.includes("pattern")) {
-					errMsg = "Failed to connect to server";
+					errMsg = t("common:errors.serverUnreachable");
 				}
 				setErr(errMsg);
 				rerender();
@@ -400,7 +400,7 @@ export function ConfigSection(): VNode {
 				if (!r.ok) {
 					return { error: `HTTP ${r.status}: Failed to load template` };
 				}
-				return r.json().catch(() => ({ error: "Invalid JSON response" }));
+				return r.json().catch(() => ({ error: t("common:errors.invalidJson") }));
 			})
 			.then((d: { error?: string; toml?: string }) => {
 				setResettingTemplate(false);
@@ -414,9 +414,9 @@ export function ConfigSection(): VNode {
 			})
 			.catch((fetchErr: Error) => {
 				setResettingTemplate(false);
-				let errMsg = fetchErr.message || "Network error";
+				let errMsg = fetchErr.message || t("common:errors.networkError");
 				if (errMsg.includes("pattern")) {
-					errMsg = "Failed to connect to server";
+					errMsg = t("common:errors.serverUnreachable");
 				}
 				setErr(errMsg);
 				rerender();

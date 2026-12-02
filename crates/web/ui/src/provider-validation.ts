@@ -1,4 +1,5 @@
 import { sendRpc } from "./helpers";
+import { t } from "./i18n";
 import type { RpcResponse } from "./types";
 
 const MODEL_SERVICE_NOT_CONFIGURED = "model service not configured";
@@ -89,7 +90,7 @@ export function humanizeProbeError(error: string | null | undefined): string | n
 		lower.includes("invalid api key") ||
 		lower.includes("invalid x-api-key")
 	) {
-		return "Invalid API key. Please double-check and try again.";
+		return t("common:errors.invalidApiKey");
 	}
 	if (lower.includes("403") || lower.includes("forbidden")) {
 		return "Your API key doesn't have access. Check your account permissions.";
@@ -107,7 +108,7 @@ export function humanizeProbeError(error: string | null | undefined): string | n
 		return "Connection refused. Make sure the provider endpoint is running and reachable.";
 	}
 	if (lower.includes("dns") || lower.includes("getaddrinfo") || lower.includes("name or service not known")) {
-		return "Could not resolve the endpoint address. Check the URL and try again.";
+		return t("common:errors.endpointUnresolved");
 	}
 	if (lower.includes("ollama pull")) {
 		return error;
@@ -150,7 +151,7 @@ export async function validateProviderKey(
 	if (!res?.ok) {
 		return {
 			valid: false,
-			error: humanizeProbeError(res?.error?.message || "Failed to validate credentials.") as string,
+			error: humanizeProbeError(res?.error?.message || t("common:errors.validateFailed")) as string,
 		};
 	}
 
@@ -160,7 +161,7 @@ export async function validateProviderKey(
 	}
 	return {
 		valid: false,
-		error: humanizeProbeError(data.error || "Validation failed.") as string,
+		error: humanizeProbeError(data.error || t("common:errors.validationFailed")) as string,
 	};
 }
 
@@ -175,7 +176,7 @@ export async function testModel(modelId: string): Promise<TestModelResult> {
 			return { ok: true };
 		}
 
-		const message = res?.error?.message || "Model test failed.";
+		const message = res?.error?.message || t("common:errors.modelTestFailed");
 		const lower = String(message).toLowerCase();
 		const shouldRetry = lower.includes(MODEL_SERVICE_NOT_CONFIGURED) && attempt < MODEL_TEST_RETRY_ATTEMPTS - 1;
 
@@ -193,7 +194,7 @@ export async function testModel(modelId: string): Promise<TestModelResult> {
 
 	return {
 		ok: false,
-		error: humanizeProbeError("Model test failed.") as string,
+		error: humanizeProbeError(t("common:errors.modelTestFailed")) as string,
 	};
 }
 
@@ -235,7 +236,7 @@ export async function validateProviderConnection(providerName: string): Promise<
 	if (!res?.ok) {
 		return {
 			ok: false,
-			message: res?.error?.message || "Failed to validate provider credentials.",
+			message: res?.error?.message || t("common:errors.validateProviderFailed"),
 		};
 	}
 

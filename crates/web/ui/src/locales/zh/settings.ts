@@ -611,6 +611,7 @@ export default {
 		commands: "斜杠命令",
 		commandsHint: "为输入框添加新的 / 命令。",
 		hooksHint: "在工具调用前后运行代码。",
+		subtitle: "更改应用的外观和行为。每个模组都会声明可修改的内容，并在隔离的框架中运行。",
 	},
 	terminalPage: {
 		disabled:
@@ -636,6 +637,7 @@ export default {
 		timeout: "超时",
 		allProtocols: "所有协议",
 		allActions: "所有操作",
+		filterDomain: "筛选域名…",
 	},
 	tools: {
 		loadFailed: "无法加载工具概览。",
@@ -691,6 +693,9 @@ export default {
 		initHint: "使用当前密码创建加密保险库，并获得一次性恢复密钥。",
 		initializing: "正在初始化……",
 		initialize: "初始化保险库",
+		disableFailed: "禁用失败",
+		initFailed: "保管库初始化失败",
+		unlockFailed: "解锁失败",
 	},
 	instrumentation: {
 		contentFull: "完整对话",
@@ -783,6 +788,18 @@ export default {
 		initializing: "正在初始化终端……",
 		attach: "附加 {{name}}",
 		queued: "已排队安装命令：{{command}}",
+		sizeTitle: "终端大小（列 × 行）",
+		sendKey: "发送 {{key}}",
+		clear: "清屏",
+		restart: "重启",
+		target: "终端目标",
+		host: "主机",
+		tmuxWindows: "tmux 窗口",
+		newTabTitle: "新建标签页",
+		newTab: "+ 标签页",
+		output: "主机终端输出",
+		hint: "交互式主机 Shell。点击终端内部即可直接输入命令。",
+		runInstall: "运行安装命令",
 	},
 	remote: {
 		deleteNgrokConfirm: "保存时从配置中删除当前的 ngrok 令牌？",

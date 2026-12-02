@@ -162,7 +162,7 @@ export function AddWhatsAppModal(): VNode {
 					}
 				}, 2000);
 			} else {
-				error.value = r?.error?.message || r?.error?.detail || "Failed to start pairing.";
+				error.value = r?.error?.message || r?.error?.detail || t("common:errors.pairingStartFailed");
 			}
 		});
 	}
