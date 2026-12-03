@@ -11,7 +11,7 @@ export interface Outcome<T> {
 async function call<T>(method: string, params: unknown, timeoutMs = 30_000): Promise<Outcome<T>> {
 	const res = await sendRpc<T>(method, params, timeoutMs);
 	if (res.ok) return { value: res.payload as T };
-	return { error: res.error?.message ?? method };
+	return { error: res.error?.serverMessage ?? res.error?.message ?? method };
 }
 
 export function listMods(): Promise<Outcome<{ mods: ModInfo[] }>> {

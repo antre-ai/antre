@@ -4,7 +4,7 @@
 // `<mod-id>/panel.<id>` in the side dock. Registrations follow `modUi`: a mod
 // that is disabled or revoked loses its panes at once.
 
-import { effect } from "@preact/signals";
+import { effect, untracked } from "@preact/signals";
 import { registerPane } from "../contrib/panes";
 import { ModSurface } from "./ModSurface";
 import { modUi, panelPaneId, startModUi } from "./store";
@@ -38,9 +38,16 @@ export function mountModPanes(): void {
 	startModUi();
 	let disposers: (() => void)[] = [];
 	stop = effect(() => {
+		const mods = modUi.value;
+		// Registering reads and writes the pane list; keep that out of this
+		// effect's dependencies or it re-runs itself.
+		untracked(() => register(mods));
+	});
+
+	function register(mods: typeof modUi.value): void {
 		for (const dispose of disposers) dispose();
 		disposers = [];
-		for (const mod of modUi.value) {
+		for (const mod of mods) {
 			mod.panels.forEach((panel, index) => {
 				disposers.push(
 					registerPane({
@@ -55,5 +62,5 @@ export function mountModPanes(): void {
 				);
 			});
 		}
-	});
+	}
 }

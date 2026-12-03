@@ -78,7 +78,7 @@ export interface RenderResult {
 export async function renderSurface(modId: string, surface: string): Promise<RenderResult> {
 	const res = await sendRpc<{ view: ViewNode }>("mods.render", { id: modId, surface }, 15_000);
 	if (res.ok && res.payload) return { view: res.payload.view };
-	return { error: res.error?.message ?? "render failed" };
+	return { error: res.error?.serverMessage ?? res.error?.message ?? "render failed" };
 }
 
 export interface ReactionResult {
@@ -89,13 +89,13 @@ export interface ReactionResult {
 export async function sendUiEvent(modId: string, surface: string, event: UiEventPayload): Promise<ReactionResult> {
 	const res = await sendRpc<Reaction>("mods.uiEvent", { id: modId, surface, event }, 15_000);
 	if (res.ok && res.payload) return { reaction: res.payload };
-	return { error: res.error?.message ?? "event failed" };
+	return { error: res.error?.serverMessage ?? res.error?.message ?? "event failed" };
 }
 
 export async function runModCommand(modId: string, command: string): Promise<ReactionResult> {
 	const res = await sendRpc<Reaction>("mods.runCommand", { id: modId, command }, 15_000);
 	if (res.ok && res.payload) return { reaction: res.payload };
-	return { error: res.error?.message ?? "command failed" };
+	return { error: res.error?.serverMessage ?? res.error?.message ?? "command failed" };
 }
 
 type PanelOpener = (paneId: string) => void;

@@ -11,6 +11,7 @@ import { SectionHeading, TextField } from "../../components/forms";
 import { onEvent } from "../../events";
 import { t } from "../../i18n";
 import type { ModInfo } from "../../mods/types";
+import { connected } from "../../signals";
 import { installMod, listMods } from "./mods/api";
 import { ModCard } from "./mods/ModCard";
 import { RegistryPanel } from "./mods/RegistryPanel";
@@ -28,10 +29,12 @@ export function ModsSection(): VNode {
 		setError(failure ?? result.error ?? null);
 	};
 
+	// The page can mount before the socket connects; list again once it does.
+	const online = connected.value;
 	useEffect(() => {
-		void refresh();
-		return onEvent("mods.changed", () => void refresh());
-	}, []);
+		if (online) void refresh();
+	}, [online]);
+	useEffect(() => onEvent("mods.changed", () => void refresh()), []);
 
 	const install = async (source: () => Promise<{ value?: { id: string }; error?: string }>) => {
 		setInstalling(true);

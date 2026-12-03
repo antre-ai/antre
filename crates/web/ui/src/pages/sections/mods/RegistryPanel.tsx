@@ -52,7 +52,7 @@ export function RegistryPanel({ installed, onInstalled }: RegistryPanelProps): V
 			setListing(list.payload);
 			setError(null);
 		} else {
-			setError(list.error?.message ?? "");
+			setError(list.error?.serverMessage ?? list.error?.message ?? "");
 		}
 		setUpdates(check.ok && check.payload ? check.payload.updates : []);
 	};
@@ -65,7 +65,7 @@ export function RegistryPanel({ installed, onInstalled }: RegistryPanelProps): V
 			setUpdates(updates.filter((entry) => entry.id !== id));
 			onInstalled(id);
 		} else {
-			onInstalled(null, res.error?.message);
+			onInstalled(null, res.error?.serverMessage ?? res.error?.message);
 		}
 	};
 

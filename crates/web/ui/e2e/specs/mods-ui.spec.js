@@ -96,7 +96,7 @@ test.describe("App-drawn mod UI", () => {
 		await rpcPayload(page, "mods.grant", { id: ADDON, consentHash: addon.consent.consent_hash });
 		const refused = await sendRpcFromPage(page, "mods.enable", { id: ADDON });
 		expect(refused.ok).toBe(false);
-		expect(refused.error.message).toContain("needs acme.ui-demo ^0.2");
+		expect(refused.error.serverMessage || refused.error.message).toContain("needs acme.ui-demo ^0.2");
 
 		await page.reload();
 		await expect(card(page, ADDON).getByText("Needs acme.ui-demo ^0.2, not installed", { exact: true })).toBeVisible();

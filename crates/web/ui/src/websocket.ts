@@ -136,6 +136,7 @@ const connectOpts: ConnectOptions = {
 				"session",
 				"update.available",
 				"hooks.status",
+				"mods.changed",
 				"push.subscriptions",
 				"channel",
 				"metrics.update",
