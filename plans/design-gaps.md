@@ -126,6 +126,11 @@ Ces points corrigent la maquette elle-même ; l'app et le canvas doivent les sui
     sont des `an-btn--icon` avec libellé traduit en `aria-label` et en infobulle. Ajout de
     l'icône `an-i-pause` au jeu d'icônes (`theme/icons.css`), absente de la maquette.
     **Corrigé** sur `claude/chat-ui-feedback` (spec `goal.spec.js`).
+16. **Largeur du chat au choix** : un bouton-icône de l'en-tête (bureau seulement) passe la
+    colonne de la largeur de lecture centrée (760 px) à toute la largeur de la zone de chat,
+    pour le fil, le travail de session et le composer ensemble. Le choix est gardé par
+    navigateur, comme le thème. Icônes `an-i-width-full` et `an-i-width-reading` ajoutées.
+    **Corrigé** sur `claude/chat-ui-feedback` (spec `chat-thread-width.spec.js`).
 
 ## Hors de cette branche
 

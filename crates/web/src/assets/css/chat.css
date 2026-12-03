@@ -787,6 +787,10 @@ pre.mermaid-source {
   --thread-width: 760px;
 }
 
+:root[data-chat-width="full"] {
+  --thread-width: 100%;
+}
+
 #messages {
   padding-inline: max(16px, calc((100% - var(--thread-width)) / 2));
   padding-block: var(--space-6) var(--space-8);

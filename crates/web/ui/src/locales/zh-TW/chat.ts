@@ -637,6 +637,10 @@ export default {
 		title: "計畫",
 		progress: "已完成 {{done}}/{{total}}",
 		status: {
+	width: {
+		full: "使用全部寬度",
+		reading: "恢復閱讀寬度",
+	},
 			pending: "待辦",
 			in_progress: "進行中",
 			completed: "已完成",

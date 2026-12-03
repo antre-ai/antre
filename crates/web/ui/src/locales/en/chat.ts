@@ -676,6 +676,10 @@ export default {
 		title: "Plan",
 		progress: "{{done}}/{{total}} done",
 		status: {
+	width: {
+		full: "Use the full width",
+		reading: "Back to the reading width",
+	},
 			pending: "Pending",
 			in_progress: "In progress",
 			completed: "Done",

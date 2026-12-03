@@ -45,6 +45,7 @@ import {
 	setMaybeRefreshFullContextFn,
 } from "./chat/chat-send";
 import { mcpToolsEnabled } from "./chat/chat-toggles";
+import { mountChatWidthToggle, unmountChatWidthToggle } from "./chat/chat-width";
 import { mountComposerQueueBar, queueModeForKey, submitComposer } from "./chat/composer-modes";
 import {
 	buildPromptMemorySummary,
@@ -1032,6 +1033,7 @@ const chatPageHTML =
 	'<div id="gitStatusMount" class="flex items-center min-w-0"></div>' +
 	'<button id="sandboxToggle" class="header-chip sandbox-toggle" type="button" title="Toggle sandbox mode" data-i18n-title="chat:sandboxToggleTooltip"><span class="an-i an-i-lock an-i--sm" aria-hidden="true"></span><span id="sandboxLabel">direct</span></button>' +
 	'<div class="chat-badge-desktop-only relative inline-block"><button id="sandboxImageBtn" class="header-chip" type="button" title="Sandbox image" data-i18n-title="chat:sandboxImageTooltip"><span class="an-i an-i-box an-i--sm" aria-hidden="true"></span><span id="sandboxImageLabel" class="header-chip__label truncate">unavailable</span></button><div id="sandboxImageDropdown" class="hidden" style="position:absolute;top:100%;right:0;z-index:50;margin-top:4px;min-width:200px;max-height:300px;overflow-y:auto;background:var(--surface);border:1px solid var(--border);border-radius:8px;box-shadow:0 4px 12px rgba(0,0,0,.15);"></div></div>' +
+	'<div id="chatWidthToggleMount" class="chat-badge-desktop-only flex items-center"></div>' +
 	'<div id="panesToggleMount" class="flex items-center"></div>' +
 	'<div id="approvalsBadgeMount" class="flex items-center"></div>' +
 	'<div id="sessionHeaderToolbarMount" class="flex items-center gap-1.5"></div>' +
@@ -1080,6 +1082,7 @@ registerPrefix(
 		mountSessionHeaderControls();
 		mountApprovalControls();
 		mountCanvas();
+		mountChatWidthToggle();
 		mountPanes();
 		bindChatShortcuts();
 
@@ -1115,6 +1118,7 @@ registerPrefix(
 		unbindChatShortcuts();
 		unmountApprovalControls();
 		unmountCanvas();
+		unmountChatWidthToggle();
 		unmountPanes();
 		teardownVoiceInput();
 		teardownMediaDrop();
