@@ -63,6 +63,7 @@
 - [Session State](session-state.md)
 - [Web Chat](web-chat.md)
   - [Side Panes](side-panes.md)
+  - [Previews: 3D, Emulators, Desktop](previews.md)
   - [Git Workflow](git-workflow.md)
   - [Images](images.md)
 - [Slash Commands](commands.md)
