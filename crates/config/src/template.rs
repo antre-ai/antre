@@ -86,6 +86,20 @@ port = {port}                           # Port number (auto-generated for this i
                                     # Can be toggled at runtime in Settings > GraphQL
 
 # ══════════════════════════════════════════════════════════════════════════════
+# OPENAI-COMPATIBLE API
+# ══════════════════════════════════════════════════════════════════════════════
+# Serves /v1/chat/completions, /v1/responses and /v1/models so OpenAI SDKs,
+# IDEs and scripts can use Antre. Each request needs an API key created in
+# Settings > OpenAI API, scoped to direct model calls and/or given agents.
+
+# [openai_api]
+# enabled = false                   # Serve /v1/* (keys are still required)
+# requests_per_minute = 60          # Per-key limit; 0 = no limit
+# agent_timeout_secs = 600          # Abort agent-mode requests after this long
+# agent_tools = "trusted"           # "trusted" (full tool set), "public" (webhook-safe tools) or "none"
+# allowed_origins = []              # Browser origins allowed cross-origin; empty = CORS off
+
+# ══════════════════════════════════════════════════════════════════════════════
 # TLS / HTTPS
 # ══════════════════════════════════════════════════════════════════════════════
 

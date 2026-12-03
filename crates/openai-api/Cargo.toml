@@ -1,0 +1,43 @@
+[package]
+description          = "OpenAI-compatible HTTP API (/v1) for the Antre gateway"
+edition.workspace    = true
+name                 = "antre-openai-api"
+repository.workspace = true
+version.workspace    = true
+
+[features]
+default = []
+metrics = ["antre-gateway/metrics", "dep:antre-metrics"]
+tracing = []
+
+[dependencies]
+antre-agents    = { workspace = true }
+antre-auth      = { workspace = true }
+antre-config    = { workspace = true }
+antre-gateway   = { workspace = true }
+antre-metrics   = { optional = true, workspace = true }
+antre-protocol  = { workspace = true }
+antre-providers = { workspace = true }
+async-stream    = { workspace = true }
+axum            = { workspace = true }
+dashmap         = { workspace = true }
+futures         = { workspace = true }
+serde           = { workspace = true }
+serde_json      = { workspace = true }
+time            = { workspace = true }
+tokio           = { workspace = true }
+tokio-stream    = { workspace = true }
+tracing         = { workspace = true }
+uuid            = { workspace = true }
+
+[dev-dependencies]
+antre-code-index = { workspace = true }
+anyhow           = { workspace = true }
+async-openai     = { features = ["chat-completion", "model", "responses"], workspace = true }
+async-trait      = { workspace = true }
+reqwest          = { workspace = true }
+sqlx             = { workspace = true }
+tempfile         = { workspace = true }
+
+[lints]
+workspace = true

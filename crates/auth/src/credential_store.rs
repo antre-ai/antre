@@ -6,10 +6,12 @@ use std::sync::atomic::AtomicBool;
 use antre_vault::Vault;
 use sqlx::SqlitePool;
 
+mod api_key_usage;
 mod api_keys;
 mod devices;
 mod env_vars;
 mod legacy;
+mod openai_scopes;
 mod passkeys;
 mod sessions;
 mod ssh;
@@ -19,7 +21,9 @@ mod types;
 mod util;
 
 pub use {
+    api_key_usage::{ApiKeyUsageEvent, ApiKeyUsageRow},
     legacy::{AuthMode, AuthResult, ResolvedAuth, authorize_connect, resolve_auth},
+    openai_scopes::{OpenAiScope, is_openai_scope_set, parse_openai_scopes},
     types::{
         ApiKeyEntry, ApiKeyVerification, AuthIdentity, AuthMethod, DeviceKind, DeviceLabel,
         EnvVarEntry, PasskeyEntry, SessionEntry, SshAuthMode, SshKeyEntry, SshResolvedTarget,

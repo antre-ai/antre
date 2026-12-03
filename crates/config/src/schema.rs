@@ -32,6 +32,8 @@ mod instrumentation;
 mod memory;
 #[path = "schema/modes.rs"]
 mod modes;
+#[path = "schema/openai_api.rs"]
+mod openai_api;
 #[path = "schema/phone.rs"]
 mod phone;
 #[path = "schema/previews.rs"]
@@ -53,8 +55,8 @@ mod voice;
 
 pub use {
     agents::*, canvas::*, catalog::*, chat::*, code_index::*, delegation::*, goals::*, hooks::*,
-    instrumentation::*, learning::*, memory::*, modes::*, mods::*, phone::*, previews::*,
-    providers::*, push::*, runtime::*, status_line::*, system::*, tools::*, voice::*,
+    instrumentation::*, learning::*, memory::*, modes::*, mods::*, openai_api::*, phone::*,
+    previews::*, providers::*, push::*, runtime::*, status_line::*, system::*, tools::*, voice::*,
 };
 
 // ── Reasoning effort ──────────────────────────────────────────────────────
@@ -351,6 +353,8 @@ pub struct AntreConfig {
     pub caldav: CalDavConfig,
     pub home_assistant: HomeAssistantConfig,
     pub webhooks: WebhooksConfig,
+    /// OpenAI-compatible HTTP API under `/v1` (`[openai_api]`).
+    pub openai_api: OpenAiApiConfig,
     /// Auxiliary model assignments for side tasks (compaction, titles, vision).
     pub auxiliary: AuxiliaryModelsConfig,
     /// Code-index configuration for codebase search tools.

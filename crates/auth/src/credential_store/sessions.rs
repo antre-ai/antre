@@ -194,6 +194,8 @@ impl CredentialStore {
         .execute(&self.pool)
         .await?;
 
+        self.init_api_key_usage().await?;
+
         sqlx::query(
             "CREATE TABLE IF NOT EXISTS auth_sessions (
                 token        TEXT PRIMARY KEY,
@@ -667,6 +669,9 @@ impl CredentialStore {
             .execute(&self.pool)
             .await?;
         sqlx::query("DELETE FROM api_keys")
+            .execute(&self.pool)
+            .await?;
+        sqlx::query("DELETE FROM api_key_usage")
             .execute(&self.pool)
             .await?;
         sqlx::query("DELETE FROM ssh_targets")

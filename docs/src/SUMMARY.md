@@ -60,6 +60,7 @@
   - [Email Connectors](email-connectors.md)
 - [CalDAV (Calendars)](caldav.md)
 - [GraphQL API](graphql.md)
+- [OpenAI-Compatible API](openai-api.md)
 - [Session State](session-state.md)
 - [Web Chat](web-chat.md)
   - [Side Panes](side-panes.md)

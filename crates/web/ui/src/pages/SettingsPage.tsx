@@ -56,6 +56,7 @@ import { LearningSection } from "./sections/learning/LearningSection";
 import { MemorySection } from "./sections/MemorySection";
 import { ModsSection } from "./sections/ModsSection";
 import { NotificationsSection } from "./sections/NotificationsSection";
+import { OpenAiApiSection } from "./sections/OpenAiApiSection";
 import { PhoneSection } from "./sections/PhoneSection";
 import { RemoteAccessSection } from "./sections/RemoteAccessSection";
 import { SecuritySection } from "./sections/SecuritySection";
@@ -249,6 +250,7 @@ const sections: SectionItem[] = [
 		icon: <span className="icon icon-instrumentation" />,
 	},
 	{ id: "graphql", label: "GraphQL" },
+	{ id: "openai-api", label: "OpenAI API" },
 	{ id: "config", label: "Configuration" },
 ];
 
@@ -509,6 +511,7 @@ function SettingsPage(): VNode {
 					{section === "import" ? <ImportSection /> : null}
 					{section === "instrumentation" ? <InstrumentationSection /> : null}
 					{section === "graphql" ? <GraphqlSection /> : null}
+					{section === "openai-api" ? <OpenAiApiSection /> : null}
 					{section === "config" ? <ConfigSection /> : null}
 				</div>
 			) : null}

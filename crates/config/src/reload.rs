@@ -24,6 +24,7 @@ pub const LIVE_PATHS: &[&str] = &[
     "memory.style",
     "mcp.request_timeout_secs",
     "modes",
+    "openai_api",
     "phone",
     "server.update_releases_url",
     "skills.disabled_bundled_categories",

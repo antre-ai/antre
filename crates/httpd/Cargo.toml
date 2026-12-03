@@ -18,6 +18,7 @@ antre-graphql        = { optional = true, workspace = true }
 antre-matrix         = { optional = true, workspace = true }
 antre-metrics        = { optional = true, workspace = true }
 antre-msteams        = { optional = true, workspace = true }
+antre-openai-api     = { optional = true, workspace = true }
 antre-portable       = { workspace = true }
 antre-protocol       = { workspace = true }
 antre-service-traits = { workspace = true }
@@ -82,6 +83,7 @@ default = [
   "msteams",
   "netbird",
   "nostr",
+  "openai-api",
   "prometheus",
   "push-notifications",
   "signal",
@@ -103,11 +105,12 @@ graphql = [
 ]
 matrix = ["antre-gateway/matrix", "dep:antre-matrix"]
 mdns = ["antre-gateway/mdns"]
-metrics = ["antre-gateway/metrics", "dep:antre-metrics"]
+metrics = ["antre-gateway/metrics", "antre-openai-api?/metrics", "dep:antre-metrics"]
 msteams = ["antre-gateway/msteams", "dep:antre-msteams"]
 netbird = ["antre-gateway/netbird"]
 ngrok = ["dep:ngrok"]
 nostr = ["antre-gateway/nostr"]
+openai-api = ["dep:antre-openai-api"]
 prometheus = ["antre-gateway/prometheus", "metrics"]
 push-notifications = ["antre-gateway/push-notifications", "dep:chrono"]
 signal = ["antre-gateway/signal"]

@@ -121,6 +121,8 @@ pub(super) fn build_gateway_base_internal(
         );
     }
 
+    router = with_openai_api(router, &app_state);
+
     #[cfg(feature = "ngrok")]
     {
         (router, app_state, ngrok_controller)
@@ -248,6 +250,8 @@ pub(super) fn build_gateway_base_internal(
         );
     }
 
+    router = with_openai_api(router, &app_state);
+
     #[cfg(feature = "ngrok")]
     {
         (router, app_state, ngrok_controller)
@@ -277,6 +281,20 @@ pub fn build_gateway_base(
     (router, app_state)
 }
 
+/// Merge the OpenAI-compatible `/v1` routes and their settings routes.
+#[cfg(feature = "openai-api")]
+fn with_openai_api(router: Router<AppState>, app_state: &AppState) -> Router<AppState> {
+    let api_state = antre_openai_api::ApiState::new(Arc::clone(&app_state.gateway));
+    router
+        .merge(antre_openai_api::v1_router(api_state.clone()))
+        .merge(antre_openai_api::settings_router(api_state))
+}
+
+#[cfg(not(feature = "openai-api"))]
+fn with_openai_api(router: Router<AppState>, _app_state: &AppState) -> Router<AppState> {
+    router
+}
+
 /// Apply throttle, auth gate, middleware, and state to a base router,
 /// producing the final `Router` ready for `axum::serve`.
 pub fn finalize_gateway_app(
@@ -284,7 +302,7 @@ pub fn finalize_gateway_app(
     app_state: AppState,
     http_request_logs: bool,
 ) -> Router {
-    let cors = build_cors_layer();
+    let cors = build_cors_layer(Arc::clone(&app_state.gateway));
     // Auth gate covers the entire router -- public paths are exempted inside
     // `is_public_path()`.  Only compiled when the web-ui feature is enabled
     // (matches the old architecture where auth_gate was global).

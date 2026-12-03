@@ -209,6 +209,7 @@ portable = [
   "netbird",
   "ngrok",
   "nostr",
+  "openai-api",
   "openclaw-import",
   "os-sandbox",
   "otlp",
@@ -282,6 +283,7 @@ msteams = ["antre-httpd/msteams"]
 netbird = ["antre-httpd/netbird", "antre-web?/netbird"]
 ngrok = ["antre-httpd/ngrok", "antre-web?/ngrok"]
 nostr = ["antre-httpd/nostr"]
+openai-api = ["antre-httpd/openai-api"]
 openclaw-import = ["antre-gateway/openclaw-import", "dep:antre-openclaw-import"]
 os-sandbox = ["antre-tools/os-sandbox"]
 otlp = ["antre-gateway/otlp"]

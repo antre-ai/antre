@@ -297,6 +297,9 @@ fn is_public_path(path: &str) -> bool {
             }
         }
         || path.starts_with("/api/webhooks/ingest/")
+        // The OpenAI-compatible API checks its own `openai.*` API keys and
+        // refuses requests without one, loopback included.
+        || (cfg!(feature = "openai-api") && path.starts_with("/v1/"))
         || path.starts_with("/assets/")
         || path.starts_with("/share/")
 }

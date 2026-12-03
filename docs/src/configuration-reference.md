@@ -33,6 +33,7 @@
   - [`auth`](#auth)
   - [`tls`](#tls)
   - [`graphql`](#graphql)
+  - [`openai_api`](#openai_api)
   - [`ngrok`](#ngrok)
   - [`tailscale`](#tailscale)
   - [`upstream_proxy`](#upstream-proxy)
@@ -182,6 +183,19 @@ Runtime GraphQL server configuration.
 | Key | Type | Default | Description |
 |---|---|---|---|
 | `enabled` | bool | `true` | Whether GraphQL HTTP/WS handlers accept requests. |
+
+
+### `openai_api` — OpenAiApiConfig
+
+OpenAI-compatible HTTP API under `/v1`. See [OpenAI-Compatible API](openai-api.md).
+
+| Key | Type | Default | Description |
+|---|---|---|---|
+| `enabled` | bool | `false` | Serve `/v1/*`. Every request still needs an API key with an `openai.*` scope. |
+| `requests_per_minute` | integer | `60` | Requests each key may make per minute. `0` removes the limit. |
+| `agent_timeout_secs` | integer | `600` | Longest an agent-mode request may run before it is aborted. Must be at least 1. |
+| `agent_tools` | string | `"trusted"` | Tools of agent-mode requests: `"trusted"` (full tool set), `"public"` (tools safe for untrusted callers) or `"none"`. |
+| `allowed_origins` | list of strings | `[]` | Browser origins (`scheme://host[:port]`) allowed to call `/v1` cross-origin. Empty keeps CORS off; `*` is refused. |
 
 
 ### `ngrok` — NgrokConfig

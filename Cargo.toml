@@ -47,6 +47,7 @@ default-members = [
   "crates/network-filter",
   "crates/node-host",
   "crates/nostr",
+  "crates/openai-api",
   "crates/oauth",
   "crates/observability",
   "crates/onboarding",
@@ -126,6 +127,7 @@ members = [
   "crates/netbird",
   "crates/node-host",
   "crates/nostr",
+  "crates/openai-api",
   "crates/oauth",
   "crates/observability",
   "crates/onboarding",
@@ -475,6 +477,7 @@ antre-portable           = { path = "crates/portable" }
 antre-projects           = { path = "crates/projects" }
 antre-protocol           = { path = "crates/protocol" }
 antre-provider-setup     = { path = "crates/provider-setup" }
+antre-openai-api         = { path = "crates/openai-api" }
 antre-providers          = { features = ["provider-kimi-code", "provider-openai-codex"], path = "crates/providers" }
 antre-push-protocol      = { path = "crates/push-protocol" }
 antre-qmd                = { path = "crates/qmd" }

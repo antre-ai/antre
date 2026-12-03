@@ -2,6 +2,7 @@ use crate::{
     Result,
     credential_store::{
         ApiKeyEntry, ApiKeyVerification, CredentialStore,
+        openai_scopes::is_openai_scope_set,
         util::{generate_token, hmac_sha256_hex, sha256_hex},
     },
 };
@@ -71,11 +72,27 @@ impl CredentialStore {
         Ok(())
     }
 
-    /// Verify a raw API key. Returns `Some(ApiKeyVerification)` if valid,
-    /// `None` if invalid or revoked.
-    ///
-    /// Supports both salted (HMAC-SHA256) and legacy unsalted (SHA-256) keys.
+    /// Verify a raw operator API key. Returns `Some(ApiKeyVerification)` if
+    /// valid, `None` if invalid, revoked, or made for the OpenAI-compatible
+    /// API (those keys never reach operator surfaces).
     pub async fn verify_api_key(&self, raw_key: &str) -> Result<Option<ApiKeyVerification>> {
+        Ok(self
+            .find_api_key(raw_key)
+            .await?
+            .filter(|key| !is_openai_scope_set(&key.scopes)))
+    }
+
+    /// Verify a raw key made for the OpenAI-compatible API. Operator keys,
+    /// unscoped keys included, are refused.
+    pub async fn verify_openai_api_key(&self, raw_key: &str) -> Result<Option<ApiKeyVerification>> {
+        Ok(self
+            .find_api_key(raw_key)
+            .await?
+            .filter(|key| is_openai_scope_set(&key.scopes)))
+    }
+
+    /// Supports both salted (HMAC-SHA256) and legacy unsalted (SHA-256) keys.
+    async fn find_api_key(&self, raw_key: &str) -> Result<Option<ApiKeyVerification>> {
         let rows: Vec<(i64, String, Option<String>, Option<String>)> = sqlx::query_as(
             "SELECT id, key_hash, scopes, key_salt FROM api_keys WHERE revoked_at IS NULL",
         )
@@ -83,12 +100,11 @@ impl CredentialStore {
         .await?;
 
         for (key_id, stored_hash, scopes_json, salt) in rows {
-            let matches = if let Some(ref s) = salt {
-                hmac_sha256_hex(raw_key, s) == stored_hash
-            } else {
-                sha256_hex(raw_key) == stored_hash
+            let candidate = match salt {
+                Some(ref s) => hmac_sha256_hex(raw_key, s),
+                None => sha256_hex(raw_key),
             };
-            if matches {
+            if constant_time_eq(candidate.as_bytes(), stored_hash.as_bytes()) {
                 let scopes = scopes_json
                     .and_then(|s| serde_json::from_str::<Vec<String>>(&s).ok())
                     .unwrap_or_default();
@@ -97,4 +113,13 @@ impl CredentialStore {
         }
         Ok(None)
     }
+}
+
+fn constant_time_eq(left: &[u8], right: &[u8]) -> bool {
+    left.len() == right.len()
+        && left
+            .iter()
+            .zip(right)
+            .fold(0_u8, |acc, (a, b)| acc | (a ^ b))
+            == 0
 }

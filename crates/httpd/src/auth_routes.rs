@@ -667,7 +667,18 @@ async fn list_api_keys_handler(
     State(state): State<AuthState>,
 ) -> impl IntoResponse {
     match state.credential_store.list_api_keys().await {
-        Ok(keys) => Json(serde_json::json!({ "api_keys": keys })).into_response(),
+        Ok(keys) => {
+            // OpenAI-compatible API keys are managed under /api/openai-api.
+            let keys: Vec<_> = keys
+                .into_iter()
+                .filter(|key| {
+                    !key.scopes
+                        .as_deref()
+                        .is_some_and(antre_auth::is_openai_scope_set)
+                })
+                .collect();
+            Json(serde_json::json!({ "api_keys": keys })).into_response()
+        },
         Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()).into_response(),
     }
 }

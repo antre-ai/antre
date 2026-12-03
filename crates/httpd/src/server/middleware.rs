@@ -14,6 +14,10 @@ use {
     tracing::Level,
 };
 
+use std::sync::Arc;
+
+use antre_gateway::state::GatewayState;
+
 use super::handlers::is_same_origin;
 
 /// 2 MiB default extractor body limit -- sufficient for any JSON API payload,
@@ -27,11 +31,12 @@ const STREAMING_REQUEST_BODY_LIMIT: usize = 2 * 1024 * 1024 * 1024;
 /// request's `Host` header using the same `is_same_origin` logic as the WebSocket
 /// CSWSH protection. This is secure for Docker/cloud deployments where the hostname
 /// is unknown at build time -- the server dynamically allows its own origin at
-/// request time.
-pub(super) fn build_cors_layer() -> CorsLayer {
+/// request time. `/v1/*` additionally accepts the origins listed in
+/// `openai_api.allowed_origins`, read per request so a saved change applies.
+pub(super) fn build_cors_layer(gateway: Arc<GatewayState>) -> CorsLayer {
     CorsLayer::new()
         .allow_origin(AllowOrigin::predicate(
-            |origin: &axum::http::HeaderValue, parts: &axum::http::request::Parts| {
+            move |origin: &axum::http::HeaderValue, parts: &axum::http::request::Parts| {
                 let origin_str = origin.to_str().unwrap_or("");
                 let host = parts
                     .headers
@@ -39,6 +44,8 @@ pub(super) fn build_cors_layer() -> CorsLayer {
                     .and_then(|v| v.to_str().ok())
                     .unwrap_or("");
                 is_same_origin(origin_str, host)
+                    || (parts.uri.path().starts_with("/v1/")
+                        && gateway.config().openai_api.allows_origin(origin_str))
             },
         ))
         .allow_methods(Any)

@@ -19,6 +19,8 @@ mod goals;
 mod learning;
 #[path = "validate/legacy_files.rs"]
 mod legacy_files;
+#[path = "validate/openai_api.rs"]
+mod openai_api;
 #[path = "validate/previews.rs"]
 mod previews;
 #[path = "validate/schema_map.rs"]

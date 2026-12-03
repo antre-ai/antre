@@ -2,7 +2,7 @@
 
 use {
     crate::credential_store::{
-        CredentialStore, SshAuthMode,
+        ApiKeyUsageEvent, CredentialStore, SshAuthMode,
         util::{generate_token, hash_password, is_loopback, sha256_hex, verify_password},
     },
     secrecy::ExposeSecret,
@@ -818,4 +818,83 @@ async fn deleting_by_prefix_leaves_other_variables() {
         .map(|entry| entry.key)
         .collect();
     assert_eq!(keys, vec![lookalike, "__ANTRE_SANDBOX_API_KEY".to_string()]);
+}
+
+#[tokio::test]
+async fn openai_keys_are_kept_apart_from_operator_keys() {
+    let pool = SqlitePool::connect("sqlite::memory:").await.unwrap();
+    let store = CredentialStore::new(pool).await.unwrap();
+
+    let openai_scopes = vec!["openai.passthrough".to_string()];
+    let (openai_id, openai_key) = store
+        .create_api_key("ide", Some(&openai_scopes))
+        .await
+        .unwrap();
+    let (_, operator_key) = store.create_api_key("full", None).await.unwrap();
+
+    assert!(store.verify_api_key(&openai_key).await.unwrap().is_none());
+    let verified = store
+        .verify_openai_api_key(&openai_key)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(verified.key_id, openai_id);
+    assert_eq!(verified.scopes, openai_scopes);
+
+    assert!(store.verify_api_key(&operator_key).await.unwrap().is_some());
+    assert!(
+        store
+            .verify_openai_api_key(&operator_key)
+            .await
+            .unwrap()
+            .is_none()
+    );
+
+    store.revoke_api_key(openai_id).await.unwrap();
+    assert!(
+        store
+            .verify_openai_api_key(&openai_key)
+            .await
+            .unwrap()
+            .is_none()
+    );
+}
+
+#[tokio::test]
+async fn api_key_usage_accumulates_per_model() {
+    let pool = SqlitePool::connect("sqlite::memory:").await.unwrap();
+    let store = CredentialStore::new(pool).await.unwrap();
+
+    for (model, input, output, failed) in [
+        ("openai::gpt-5", 10, 5, false),
+        ("openai::gpt-5", 3, 2, true),
+        ("agent:main", 7, 1, false),
+    ] {
+        store
+            .record_api_key_usage(&ApiKeyUsageEvent {
+                key_id: 4,
+                model,
+                input_tokens: input,
+                output_tokens: output,
+                failed,
+            })
+            .await
+            .unwrap();
+    }
+
+    let rows = store.api_key_usage(30).await.unwrap();
+    assert_eq!(rows.len(), 2);
+    let gpt = rows.iter().find(|r| r.model == "openai::gpt-5").unwrap();
+    assert_eq!(
+        (
+            gpt.requests,
+            gpt.errors,
+            gpt.input_tokens,
+            gpt.output_tokens
+        ),
+        (2, 1, 13, 7)
+    );
+    let agent = rows.iter().find(|r| r.model == "agent:main").unwrap();
+    assert_eq!((agent.requests, agent.errors), (1, 0));
+    assert_eq!(agent.last_day.len(), 10);
 }

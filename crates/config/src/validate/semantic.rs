@@ -442,6 +442,7 @@ pub(super) fn check_semantic_warnings(config: &AntreConfig, diagnostics: &mut Ve
     delegation::check_delegation(config, diagnostics);
     goals::check_goals(&config.goals, diagnostics);
     status_line::check_status_line(&config.status_line, diagnostics);
+    openai_api::check_openai_api(&config.openai_api, diagnostics);
     legacy_files::check_config_version(config.config_version, diagnostics);
     let quota_wait = &config.chat.quota_wait;
     if quota_wait.enabled

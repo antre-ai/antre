@@ -757,6 +757,16 @@ pub(super) fn build_schema_map() -> KnownKeys {
         ),
         ("netbird", Struct(HashMap::from([("mode", Leaf)]))),
         (
+            "openai_api",
+            Struct(HashMap::from([
+                ("enabled", Leaf),
+                ("requests_per_minute", Leaf),
+                ("agent_timeout_secs", Leaf),
+                ("agent_tools", Leaf),
+                ("allowed_origins", Leaf),
+            ])),
+        ),
+        (
             "failover",
             Struct(HashMap::from([
                 ("enabled", Leaf),
