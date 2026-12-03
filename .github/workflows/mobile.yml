@@ -35,6 +35,11 @@ jobs:
     runs-on: macos-latest
     permissions:
       contents: read
+    env:
+      # The Swift plugins are compiled for this target; without it swift-rs
+      # defaults below iOS 14 and rejects CryptoKit's HKDF. Matches
+      # bundle.iOS.minimumSystemVersion in tauri.ios.conf.json.
+      IPHONEOS_DEPLOYMENT_TARGET: "16.0"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
