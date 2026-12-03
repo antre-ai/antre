@@ -352,6 +352,19 @@
 .msg.exec-card.exec-ok { border-color: var(--border); }
 .msg.exec-card.exec-err { border-color: var(--error); }
 
+/* Inside a tool group the rows are plain lines in one shared box. These
+   rules live here, unlayered, because the card rules above would otherwise
+   win over anything in Tailwind's components layer. */
+.tool-group-body > .msg.exec-card {
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  max-width: 100%;
+}
+.tool-group-body > .msg.exec-card + .msg.exec-card {
+  border-top: 1px solid var(--line);
+}
+
 .exec-prompt {
   font-family: var(--font-mono);
   color: var(--text);

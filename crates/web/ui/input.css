@@ -1097,11 +1097,6 @@
   .tool-group-body[hidden] {
     display: none;
   }
-  .tool-group-body > .msg.exec-card.tool-card {
-    background: transparent;
-    border: none;
-    border-radius: 0;
-  }
   .tool-group-body > * + * {
     border-top: 1px solid var(--line);
   }
