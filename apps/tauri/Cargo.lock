@@ -652,6 +652,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "antre-devices"
+version = "0.1.0"
+dependencies = [
+ "antre-config",
+ "antre-metrics",
+ "async-trait",
+ "base64 0.23.1",
+ "image",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+ "tracing",
+ "which",
+]
+
+[[package]]
 name = "antre-discord"
 version = "0.1.0"
 dependencies = [
@@ -714,6 +732,7 @@ dependencies = [
  "antre-connectors",
  "antre-cron",
  "antre-delivery",
+ "antre-devices",
  "antre-discord",
  "antre-external-agents",
  "antre-learning",
@@ -835,6 +854,7 @@ dependencies = [
  "antre-matrix",
  "antre-metrics",
  "antre-msteams",
+ "antre-openai-api",
  "antre-portable",
  "antre-protocol",
  "antre-service-traits",
@@ -1167,6 +1187,30 @@ dependencies = [
  "tokio",
  "toml 1.2.3+spec-1.1.0",
  "tracing",
+]
+
+[[package]]
+name = "antre-openai-api"
+version = "0.1.0"
+dependencies = [
+ "antre-agents",
+ "antre-auth",
+ "antre-config",
+ "antre-gateway",
+ "antre-metrics",
+ "antre-protocol",
+ "antre-providers",
+ "async-stream",
+ "axum",
+ "dashmap 6.2.1",
+ "futures",
+ "serde",
+ "serde_json",
+ "time",
+ "tokio",
+ "tokio-stream",
+ "tracing",
+ "uuid",
 ]
 
 [[package]]
