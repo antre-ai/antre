@@ -95,7 +95,7 @@ test.describe("Chat strings follow the locale", () => {
 				result: { stdout: id, stderr: "", exit_code: 0 },
 			});
 		}
-		await expect(page.locator(".tool-group-summary")).toHaveText("2 commandes");
+		await expect(page.locator(".tool-group-summary")).toHaveText("Exécuté 2 commandes");
 		await page.locator(".tool-group-header").click();
 		await expect(page.locator("#tool-run-fr-fr1 .tool-card-verb")).toHaveText("Exécuter");
 		await expect(

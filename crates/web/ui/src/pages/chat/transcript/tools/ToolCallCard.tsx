@@ -9,8 +9,8 @@ import { appendToolResult, type ToolResultParts } from "../../../../ws/tool-help
 import { ReasoningBlock, UsageFooter } from "../Messages";
 import { toolCardMenu } from "../message-menu";
 import type { ToolItem } from "../model";
-import { toolNoun, toolView } from "./registry";
-import { type CountUnit, countLabel, isRecord } from "./shared";
+import { type ToolActivity, toolActivity, toolView } from "./registry";
+import { isRecord } from "./shared";
 
 const VALIDATION_ERROR_MARKERS = ["missing field", "missing required", "missing 'action'", "missing 'url'"];
 
@@ -97,14 +97,6 @@ function SkillHint({ name }: { name: string }) {
 	);
 }
 
-const STATUS_ICON: Record<string, string> = {
-	running: "",
-	"exec-ok": "icon-checkmark",
-	"exec-err": "icon-x-circle",
-	"exec-retry": "icon-retry",
-	"exec-cancelled": "icon-stop",
-};
-
 interface ToolCallCardProps {
 	item: ToolItem;
 	sessionKey: string;
@@ -113,12 +105,11 @@ interface ToolCallCardProps {
 export function ToolCallCard({ item, sessionKey }: ToolCallCardProps) {
 	const view = toolView(item);
 	const state = stateClass(item);
-	const failed = state === "exec-err";
+	const running = item.status === "running";
 	const [open, setOpen] = useState<boolean | null>(null);
-	// Failures open themselves so the error is seen; the user's toggle wins.
-	const expanded = open ?? (view.openByDefault === true || failed);
-	const now = useTicker(item.status === "running");
-	const elapsed = elapsedLabel(item, now);
+	const expanded = open ?? view.openByDefault === true;
+	const now = useTicker(running);
+	const elapsed = running ? elapsedLabel(item, now) : "";
 	const bodyId = `${item.id}-body`;
 	return (
 		<>
@@ -139,21 +130,16 @@ export function ToolCallCard({ item, sessionKey }: ToolCallCardProps) {
 						aria-controls={bodyId}
 						onClick={() => setOpen(!expanded)}
 					>
-						<span className={`icon icon-sm ${view.icon} tool-card-icon`} aria-hidden="true" />
 						<span className="tool-card-verb">{view.verb}</span>
 						{view.target ? (
 							<span className="tool-card-target" title={view.target}>
 								{view.target}
 							</span>
 						) : null}
-						{view.badge ? <span className="tool-card-badge">{view.badge}</span> : null}
 						<span className="tool-card-meta">
-							{item.status === "running" ? <span className="exec-status">{t("chat:tools.running")}</span> : null}
+							{running ? <span className="exec-status">{t("chat:tools.running")}</span> : null}
 							{elapsed ? <span className="tool-card-elapsed">{elapsed}</span> : null}
-							{STATUS_ICON[state] ? (
-								<span className={`icon icon-xs ${STATUS_ICON[state]} tool-card-status`} aria-hidden="true" />
-							) : null}
-							<span className="icon icon-xs icon-chevron-right tool-card-chevron" aria-hidden="true" />
+							<span className="an-i an-i-chevron-right an-i--sm tool-card-chevron" aria-hidden="true" />
 						</span>
 					</button>
 					<MenuButton
@@ -163,6 +149,7 @@ export function ToolCallCard({ item, sessionKey }: ToolCallCardProps) {
 					/>
 				</div>
 				<div className="tool-card-body" id={bodyId} hidden={!expanded}>
+					{view.badge ? <div className="tool-card-badge">{view.badge}</div> : null}
 					{view.body}
 					<GenericResult item={item} sessionKey={sessionKey} parts="text" />
 					{item.status === "error" && item.error ? (
@@ -182,13 +169,14 @@ export function ToolCallCard({ item, sessionKey }: ToolCallCardProps) {
 	);
 }
 
+/** "Ran 4 commands, Sent a message to the agent", in the order the calls ran. */
 function groupSummary(items: ToolItem[]): string {
-	const counts = new Map<CountUnit, number>();
+	const counts = new Map<ToolActivity, number>();
 	for (const item of items) {
-		const noun = toolNoun(item);
-		counts.set(noun, (counts.get(noun) || 0) + 1);
+		const activity = toolActivity(item);
+		counts.set(activity, (counts.get(activity) || 0) + 1);
 	}
-	return [...counts.entries()].map(([noun, count]) => countLabel(count, noun)).join(", ");
+	return [...counts.entries()].map(([activity, count]) => t(`chat:tools.done_${activity}`, { count })).join(", ");
 }
 
 interface ToolGroupProps {
@@ -203,19 +191,18 @@ export function ToolGroup({ items, sessionKey }: ToolGroupProps) {
 	const [open, setOpen] = useState<boolean | null>(null);
 	const expanded = open ?? (running || failed);
 	const startedAt = items.find((item) => item.startedAt)?.startedAt;
-	const endedAt = running ? undefined : Math.max(...items.map((item) => item.endedAt ?? 0));
 	const now = useTicker(running);
-	const elapsed = startedAt ? formatElapsed((endedAt || now) - startedAt) : "";
+	const elapsed = running && startedAt ? formatElapsed(now - startedAt) : "";
 	return (
 		<div
 			className={`tool-group${expanded ? " expanded" : ""}${running ? " running" : ""}`}
 			data-tool-count={items.length}
 		>
 			<button type="button" className="tool-group-header" aria-expanded={expanded} onClick={() => setOpen(!expanded)}>
-				<span className="icon icon-xs icon-chevron-right tool-card-chevron" aria-hidden="true" />
 				<span className="tool-group-summary">{groupSummary(items)}</span>
 				{running ? <span className="exec-status">{t("chat:tools.running")}</span> : null}
 				{elapsed ? <span className="tool-card-elapsed">{elapsed}</span> : null}
+				<span className="an-i an-i-chevron-down an-i--sm tool-group-chevron" aria-hidden="true" />
 			</button>
 			<div className="tool-group-body" hidden={!expanded}>
 				{items.map((item) => (

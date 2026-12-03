@@ -131,6 +131,14 @@ Ces points corrigent la maquette elle-même ; l'app et le canvas doivent les sui
     pour le fil, le travail de session et le composer ensemble. Le choix est gardé par
     navigateur, comme le thème. Icônes `an-i-width-full` et `an-i-width-reading` ajoutées.
     **Corrigé** sur `claude/chat-ui-feedback` (spec `chat-thread-width.spec.js`).
+17. **Liste d'actions de l'agent allégée**, façon Claude desktop : une ligne de résumé au
+    passé (« Exécuté 4 commandes, Message envoyé à l'agent ⌄ ») qui replie le groupe, puis
+    un seul conteneur arrondi avec des lignes simples séparées par un filet : description
+    courte et petit chevron, sans bordure par ligne, sans icône d'outil ni coche de
+    succès, sans compteur dans la ligne (il passe dans le détail). Un échec reste visible
+    en texte rouge dans la ligne, avec le détail au dépli ; il ne s'ouvre plus tout seul.
+    Un appel isolé est un conteneur d'une seule ligne.
+    **Corrigé** sur `claude/chat-ui-feedback` (spec `chat-tool-cards.spec.js`).
 
 ## Hors de cette branche
 

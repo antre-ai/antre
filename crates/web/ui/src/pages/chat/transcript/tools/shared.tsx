@@ -53,19 +53,7 @@ export function truncateText(text: string, max: number): { text: string; truncat
 	return { text: `${text.slice(0, max)}…`, truncated: true };
 }
 
-export type CountUnit =
-	| "line"
-	| "file"
-	| "match"
-	| "result"
-	| "source"
-	| "task"
-	| "command"
-	| "read"
-	| "edit"
-	| "search"
-	| "mcp"
-	| "tool";
+export type CountUnit = "line" | "file" | "match" | "result" | "source" | "task";
 
 /** "3 files", localized with plural forms. */
 export function countLabel(count: number, unit: CountUnit): string {

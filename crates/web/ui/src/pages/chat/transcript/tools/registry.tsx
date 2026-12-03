@@ -14,7 +14,6 @@ import { McpAppView, mcpAppUri, mcpToolParts, OpenDesignButton } from "./apps";
 import { collapseContext, type DiffLine, diffLines, diffStats } from "./diff";
 import {
 	arg,
-	type CountUnit,
 	countLabel,
 	isRecord,
 	JsonBlock,
@@ -512,7 +511,10 @@ export function toolView(item: ToolItem): ToolView {
 }
 
 /** Tools whose header names a file; used to summarise a group of calls. */
-export function toolNoun(item: ToolItem): CountUnit {
+/** What a call did, for the past-tense summary line of a group of calls. */
+export type ToolActivity = "command" | "read" | "edit" | "search" | "fetch" | "message" | "mcp" | "tool";
+
+export function toolActivity(item: ToolItem): ToolActivity {
 	switch (item.name) {
 		case "exec":
 			return "command";
@@ -526,6 +528,12 @@ export function toolNoun(item: ToolItem): CountUnit {
 		case "Grep":
 		case "web_search":
 			return "search";
+		case "web_fetch":
+		case "firecrawl_scrape":
+			return "fetch";
+		case "sessions_send":
+		case "spawn_agent":
+			return "message";
 		default:
 			return item.name.startsWith("mcp__") ? "mcp" : "tool";
 	}

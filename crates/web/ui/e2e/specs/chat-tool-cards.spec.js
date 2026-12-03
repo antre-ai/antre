@@ -118,7 +118,7 @@ test.describe("Tool call cards", () => {
 		await toolCall(page, { runId, id: "g1", name: "Grep", args: { pattern: "TODO", path: "/repo" } });
 		const group = page.locator(".tool-group");
 		await expect(group).toHaveAttribute("data-tool-count", "2");
-		await expect(group.locator(".tool-group-summary")).toHaveText("1 read, 1 search");
+		await expect(group.locator(".tool-group-summary")).toHaveText("Read 1 file, Ran 1 search");
 		// Still running: the group stays open.
 		await expect(page.locator("#tool-run-group-g1")).toBeVisible();
 		await chatEvent(page, {
@@ -143,7 +143,7 @@ test.describe("Tool call cards", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
-	test("a running card shows elapsed time and a failed card opens on its error", async ({ page }) => {
+	test("a running card shows elapsed time and a failed card shows its error on expand", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await toolCall(page, { runId: "run-time", id: "x1", name: "exec", args: { command: "sleep 2" } });
 		const card = page.locator("#tool-run-time-x1");
@@ -158,8 +158,88 @@ test.describe("Tool call cards", () => {
 			error: { detail: "permission denied" },
 		});
 		await expect(card).toHaveClass(/exec-err/);
+		await expect(card.locator(".tool-card-elapsed")).toHaveCount(0);
+		const header = card.locator(".tool-card-header");
+		const errorColor = await page.evaluate(() =>
+			getComputedStyle(document.documentElement).getPropertyValue("--state-error").trim(),
+		);
+		expect(errorColor).not.toBe("");
+		const headerColor = await header.evaluate((el) => getComputedStyle(el).color);
+		const expected = await page.evaluate((value) => {
+			const probe = document.createElement("span");
+			probe.style.color = value;
+			document.body.append(probe);
+			const color = getComputedStyle(probe).color;
+			probe.remove();
+			return color;
+		}, errorColor);
+		expect(headerColor).toBe(expected);
+		await expect(card.locator(".exec-error-detail")).toBeHidden();
+		await header.click();
 		await expect(card.locator(".exec-error-detail")).toBeVisible();
 		await expect(card.locator(".exec-error-detail")).toHaveText("permission denied");
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("a group of calls reads as one summary line over plain rows", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const runId = "run-light";
+		for (const id of ["c1", "c2"]) {
+			await toolCall(page, {
+				runId,
+				id,
+				name: "exec",
+				args: { command: `echo ${id}` },
+				result: { stdout: id, stderr: "", exit_code: 0 },
+			});
+		}
+		await toolCall(page, {
+			runId,
+			id: "m1",
+			name: "sessions_send",
+			args: { key: "agent:helper", message: "hello" },
+			result: { ok: true },
+		});
+		await chatEvent(page, {
+			state: "final",
+			runId,
+			text: "Done.",
+			messageIndex: 991102,
+			model: "test-model",
+			provider: "test-provider",
+		});
+		const group = page.locator(".tool-group");
+		const header = group.locator(".tool-group-header");
+		await expect(header).toHaveAttribute("aria-expanded", "false");
+		await expect(group.locator(".tool-group-summary")).toHaveText("Ran 2 commands, Sent a message to the agent");
+		await header.click();
+		await expect(header).toHaveAttribute("aria-expanded", "true");
+
+		const look = await group.evaluate((el) => {
+			const body = el.querySelector(".tool-group-body");
+			const rows = [...el.querySelectorAll(".tool-group-body > .tool-card")];
+			if (!body) throw new Error("group body missing");
+			const bodyStyle = getComputedStyle(body);
+			return {
+				bodyBorder: bodyStyle.borderTopWidth,
+				bodyRadius: Number.parseFloat(bodyStyle.borderTopLeftRadius),
+				rowCount: rows.length,
+				rowSideBorders: rows.map((row) => getComputedStyle(row).borderLeftWidth),
+				dividers: rows.slice(1).map((row) => getComputedStyle(row).borderTopWidth),
+				statusIcons: el.querySelectorAll(".tool-card-status, .tool-card-icon").length,
+			};
+		});
+		expect(look.bodyBorder).toBe("1px");
+		expect(look.bodyRadius).toBeGreaterThan(0);
+		expect(look.rowCount).toBe(3);
+		expect(look.rowSideBorders).toEqual(["0px", "0px", "0px"]);
+		expect(look.dividers).toEqual(["1px", "1px"]);
+		expect(look.statusIcons).toBe(0);
+
+		const row = page.locator("#tool-run-light-c1");
+		await expect(row.locator(".tool-card-body")).toBeHidden();
+		await row.locator(".tool-card-header").click();
+		await expect(row.locator(".tool-card-body")).toBeVisible();
 		expect(pageErrors).toEqual([]);
 	});
 
