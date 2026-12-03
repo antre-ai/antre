@@ -34,6 +34,8 @@ mod memory;
 mod modes;
 #[path = "schema/phone.rs"]
 mod phone;
+#[path = "schema/previews.rs"]
+mod previews;
 #[path = "schema/providers.rs"]
 mod providers;
 #[path = "schema/push.rs"]
@@ -51,8 +53,8 @@ mod voice;
 
 pub use {
     agents::*, canvas::*, catalog::*, chat::*, code_index::*, delegation::*, goals::*, hooks::*,
-    instrumentation::*, learning::*, memory::*, modes::*, mods::*, phone::*, providers::*, push::*,
-    runtime::*, status_line::*, system::*, tools::*, voice::*,
+    instrumentation::*, learning::*, memory::*, modes::*, mods::*, phone::*, previews::*,
+    providers::*, push::*, runtime::*, status_line::*, system::*, tools::*, voice::*,
 };
 
 // ── Reasoning effort ──────────────────────────────────────────────────────

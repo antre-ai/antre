@@ -19,6 +19,8 @@ mod goals;
 mod learning;
 #[path = "validate/legacy_files.rs"]
 mod legacy_files;
+#[path = "validate/previews.rs"]
+mod previews;
 #[path = "validate/schema_map.rs"]
 mod schema_map;
 #[path = "validate/semantic.rs"]

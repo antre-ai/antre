@@ -430,6 +430,7 @@ pub(super) fn check_semantic_warnings(config: &AntreConfig, diagnostics: &mut Ve
     check_push(&config.push, diagnostics);
     delivery::check_delivery(&config.chat.delivery, diagnostics);
     learning::check_learning(&config.learning, diagnostics);
+    previews::check_previews(config, diagnostics);
     delegation::check_delegation(config, diagnostics);
     goals::check_goals(&config.goals, diagnostics);
     status_line::check_status_line(&config.status_line, diagnostics);

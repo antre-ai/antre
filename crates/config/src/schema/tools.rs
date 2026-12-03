@@ -20,6 +20,12 @@ pub struct ToolsConfig {
     /// See moltis-org/moltis#657.
     #[serde(default)]
     pub fs: FsToolsConfig,
+    /// Android emulators and iOS Simulators: Emulators pane, `emulator` tool.
+    #[serde(default)]
+    pub emulators: EmulatorsConfig,
+    /// Desktop application windows: Desktop pane, `desktop` tool.
+    #[serde(default)]
+    pub desktop: DesktopConfig,
     /// Permission mode of sessions that did not choose one: `default` (ask
     /// before edits), `accept_edits`, `plan` (read-only), `auto` or `bypass`.
     #[serde(default)]
@@ -89,6 +95,8 @@ impl Default for ToolsConfig {
             browser: BrowserConfig::default(),
             ask_user: AskUserConfig::default(),
             fs: FsToolsConfig::default(),
+            emulators: EmulatorsConfig::default(),
+            desktop: DesktopConfig::default(),
             permission_mode: antre_protocol::PermissionMode::default(),
             agent_timeout_secs: default_agent_timeout_secs(),
             agent_max_iterations: None,

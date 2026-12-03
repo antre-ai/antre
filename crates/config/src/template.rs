@@ -748,6 +748,27 @@ loopback_http = true                # Plain HTTP on loopback binds: http://local
 # Browserless v2 example: set sandbox_image = "ghcr.io/browserless/chromium:v2.56.0"
 # and browserless_api_version = "v2" together.
 
+# ── Emulator and Desktop Previews ─────────────────────────────────────────────
+# Off until enabled: they let the web UI and the agent see and drive programs
+# on this machine. See docs/src/previews.md for the security model.
+
+# [tools.emulators]
+# enabled = false                   # Emulators pane and `emulator` tool
+# android = true                    # Android emulators/devices seen by adb
+# ios = true                        # iOS Simulators (macOS)
+# adb_path = "/path/to/adb"         # Default: Android SDK, then PATH
+# emulator_path = "/path/to/emulator" # Default: next to adb in the SDK
+# idb_path = "/path/to/idb"         # iOS Simulator input (without it: watch only)
+# frame_interval_ms = 250           # Pause between live-view frames
+# allow_sandboxed_sessions = false  # Let container-sandboxed sessions use the tool
+
+# [tools.desktop]
+# enabled = false                   # Desktop pane and `desktop` tool (macOS, Windows)
+# apps = ["Simulator"]              # Apps whose windows may be shown ("*" = all)
+# allow_input = false               # Let full-access users and the agent click and type
+# frame_interval_ms = 200
+# allow_sandboxed_sessions = false
+
 # ══════════════════════════════════════════════════════════════════════════════
 # SKILLS
 # ══════════════════════════════════════════════════════════════════════════════

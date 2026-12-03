@@ -25,6 +25,8 @@ mod learning;
 mod memory;
 #[path = "tests/mods.rs"]
 mod mods;
+#[path = "tests/previews.rs"]
+mod previews;
 #[path = "tests/providers.rs"]
 mod providers;
 #[path = "tests/push.rs"]

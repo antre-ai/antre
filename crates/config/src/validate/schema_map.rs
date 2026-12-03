@@ -243,6 +243,29 @@ pub(super) fn build_schema_map() -> KnownKeys {
             ),
             ("maps", Struct(HashMap::from([("provider", Leaf)]))),
             ("ask_user", Struct(HashMap::from([("timeout_secs", Leaf)]))),
+            (
+                "emulators",
+                Struct(HashMap::from([
+                    ("enabled", Leaf),
+                    ("android", Leaf),
+                    ("ios", Leaf),
+                    ("adb_path", Leaf),
+                    ("emulator_path", Leaf),
+                    ("idb_path", Leaf),
+                    ("frame_interval_ms", Leaf),
+                    ("allow_sandboxed_sessions", Leaf),
+                ])),
+            ),
+            (
+                "desktop",
+                Struct(HashMap::from([
+                    ("enabled", Leaf),
+                    ("apps", Array(Box::new(Leaf))),
+                    ("allow_input", Leaf),
+                    ("frame_interval_ms", Leaf),
+                    ("allow_sandboxed_sessions", Leaf),
+                ])),
+            ),
             ("permission_mode", Leaf),
             (
                 "fs",
