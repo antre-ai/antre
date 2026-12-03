@@ -165,6 +165,9 @@ pub fn classify_error(err: &anyhow::Error) -> ProviderErrorKind {
 /// When every provider in the chain failed on a temporary limit, report the
 /// one that resets first, so the caller can wait for it; otherwise the plain
 /// aggregated message.
+/// How long a provider whose quota is out, with no reset given, is skipped.
+const UNKNOWN_QUOTA_RECHECK: Duration = Duration::from_secs(15 * 60);
+
 fn exhausted_chain_failure(
     typed: &[ProviderFailure],
     total_failures: usize,
@@ -173,15 +176,21 @@ fn exhausted_chain_failure(
     if total_failures == 0 || typed.len() != total_failures {
         return Err(message);
     }
+    // A provider out of credit or refusing the key is not fixed by waiting
+    // or retrying, so a limit elsewhere in the chain still decides.
+    let permanent = |failure: &&ProviderFailure| {
+        matches!(failure.error, ProviderError::Billing | ProviderError::Auth)
+    };
     if !typed
         .iter()
-        .all(|failure| failure.error.is_temporary_limit())
+        .all(|failure| failure.error.is_temporary_limit() || permanent(&failure))
     {
         return Err(message);
     }
     let now = time::OffsetDateTime::now_utc();
     let soonest = typed
         .iter()
+        .filter(|failure| failure.error.is_temporary_limit())
         .min_by_key(|failure| {
             failure
                 .error
@@ -227,13 +236,19 @@ impl ProviderState {
     }
 
     /// Record a typed failure: a known reset blocks the provider until then
-    /// instead of the generic 60 s breaker.
+    /// instead of the generic 60 s breaker; a quota with no known reset is
+    /// checked again after [`UNKNOWN_QUOTA_RECHECK`].
     fn record_typed_failure(&self, failure: &ProviderFailure) {
         self.record_failure();
         let now = time::OffsetDateTime::now_utc();
-        if let Some(until) = failure.error.retry_instant(now)
-            && let Ok(wait) = Duration::try_from(until - now)
-        {
+        let wait = match failure.error.retry_instant(now) {
+            Some(until) => Duration::try_from(until - now).ok(),
+            None if matches!(failure.error, ProviderError::QuotaExhausted { .. }) => {
+                Some(UNKNOWN_QUOTA_RECHECK)
+            },
+            None => None,
+        };
+        if let Some(wait) = wait {
             blocked_until()
                 .lock()
                 .unwrap_or_else(|e| e.into_inner())
@@ -834,6 +849,54 @@ mod tests {
         assert!(!next.chain[0].state.is_tripped());
         let same_model = ProviderChain::new(vec![Arc::new(SuccessProvider { id: "glm-a" })]);
         assert!(same_model.chain[0].state.is_tripped());
+    }
+
+    #[tokio::test]
+    async fn quota_without_reset_skips_the_provider_for_a_while() {
+        let failure = ProviderFailure::new(
+            ProviderError::QuotaExhausted {
+                resets_at: None,
+                window: crate::provider_error::QuotaWindow::Rolling5h,
+            },
+            "custom-kimi",
+            "5-hour usage limit",
+        );
+        let chain = ProviderChain::new(vec![
+            Arc::new(TypedFailingProvider {
+                id: "kimi-no-reset",
+                failure,
+            }),
+            Arc::new(SuccessProvider { id: "glm-ok" }),
+        ]);
+        let response = chain.complete(&[], &[]).await.unwrap();
+        assert_eq!(response.text.as_deref(), Some("ok"));
+        assert!(chain.chain[0].state.is_tripped());
+    }
+
+    #[tokio::test]
+    async fn a_limit_still_wins_over_providers_out_of_credit() {
+        let billing = ProviderFailure::new(ProviderError::Billing, "kimi-code", "monthly credit");
+        let chain = ProviderChain::new(vec![
+            Arc::new(TypedFailingProvider {
+                id: "kimi-billing",
+                failure: billing.clone(),
+            }),
+            Arc::new(TypedFailingProvider {
+                id: "glm-quota",
+                failure: quota_failure("zai-code", 2),
+            }),
+        ]);
+        let error = chain.complete(&[], &[]).await.unwrap_err();
+        let failure = ProviderFailure::find(&error).expect("typed failure");
+        assert_eq!(failure.provider, "zai-code");
+        assert!(failure.error.is_temporary_limit());
+
+        let only_billing = ProviderChain::new(vec![Arc::new(TypedFailingProvider {
+            id: "kimi-billing-only",
+            failure: billing,
+        })]);
+        let error = only_billing.complete(&[], &[]).await.unwrap_err();
+        assert!(ProviderFailure::find(&error).is_none());
     }
 
     #[tokio::test]

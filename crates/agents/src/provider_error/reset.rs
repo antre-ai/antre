@@ -29,6 +29,10 @@ use super::{LimitScope, ProviderError, ProviderFailure, QuotaWindow};
 /// Resets further ahead than this are treated as parsing mistakes.
 pub const MAX_RESET_HORIZON: time::Duration = time::Duration::days(8);
 
+/// A shorter `Retry-After` on a quota error is a generic retry hint, not the
+/// quota's reset: Kimi sends `Retry-After: 30` with its 5-hour and monthly limits.
+const MIN_QUOTA_RETRY_AFTER: time::Duration = time::Duration::minutes(5);
+
 /// Phrases providers use for context-window overflow in error bodies.
 const CONTEXT_WINDOW_PATTERNS: &[&str] = &[
     "context_length_exceeded",
@@ -375,9 +379,14 @@ pub fn classify_http(failure: HttpFailure<'_>, now: OffsetDateTime) -> ProviderF
     let unified_rejected =
         header(headers, "anthropic-ratelimit-unified-status") == Some("rejected");
     let quota_wording = lower.contains("usage limit") || lower.contains("quota");
-    let billing = BILLING_PATTERNS.iter().any(|pattern| {
-        lower.contains(pattern) || parsed.code.contains(pattern) || parsed.kind.contains(pattern)
-    });
+    // "Billing cycle" names when a plan quota resets (Kimi's monthly limit), not
+    // an account out of credit.
+    let billing = !lower.contains("billing cycle")
+        && BILLING_PATTERNS.iter().any(|pattern| {
+            lower.contains(pattern)
+                || parsed.code.contains(pattern)
+                || parsed.kind.contains(pattern)
+        });
 
     match failure.status {
         401 | 403 if !(zai_quota || codex_quota) => build(ProviderError::Auth),
@@ -418,6 +427,7 @@ pub fn classify_http(failure: HttpFailure<'_>, now: OffsetDateTime) -> ProviderF
                             header(headers, "retry-after")
                                 .and_then(|v| parse_retry_after(v, now))
                                 .and_then(|d| time::Duration::try_from(d).ok())
+                                .filter(|d| *d >= MIN_QUOTA_RETRY_AFTER)
                                 .map(|d| now + d)
                         });
                     (at, window_from_text)
@@ -558,6 +568,27 @@ mod tests {
             ProviderError::QuotaExhausted {
                 resets_at: Some(datetime!(2026-11-27 13:00 UTC)),
                 window: QuotaWindow::Weekly,
+            }
+        );
+    }
+
+    #[test]
+    fn kimi_short_retry_after_is_not_the_quota_reset() {
+        let five_hour = r#"{"error":{"message":"You've reached your 5-hour usage limit. Your quota will reset when the current 5-hour window ends. To continue now, purchase extra usage or upgrade your plan: https://www.kimi.com/settings/subscription?tab=quota","type":"exceeded_current_quota_error"}}"#;
+        let monthly = r#"{"error":{"message":"You've reached your monthly usage limit for this billing cycle. Your quota will reset in the next cycle. To continue now, purchase extra usage or upgrade your plan: https://www.kimi.com/settings/subscription?tab=quota","type":"exceeded_current_quota_error"}}"#;
+        let h = headers(&[("retry-after", "30")]);
+        assert_eq!(
+            classify(429, &h, five_hour, CHINA),
+            ProviderError::QuotaExhausted {
+                resets_at: None,
+                window: QuotaWindow::Rolling5h,
+            }
+        );
+        assert_eq!(
+            classify(429, &h, monthly, CHINA),
+            ProviderError::QuotaExhausted {
+                resets_at: None,
+                window: QuotaWindow::Monthly,
             }
         );
     }
