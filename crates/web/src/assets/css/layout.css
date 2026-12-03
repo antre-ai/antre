@@ -138,8 +138,30 @@
 }
 
 .chat-toolbar #sessionHeaderToolbarMount,
-.chat-toolbar #sessionActionsMount {
+.chat-toolbar #sessionActionsMount,
+.chat-toolbar > .header-chip,
+.chat-toolbar > .relative,
+.chat-toolbar #canvasToggleMount,
+.chat-toolbar #chatWidthToggleMount,
+.chat-toolbar #panesToggleMount,
+.chat-toolbar #approvalsBadgeMount {
   flex: 0 0 auto;
+}
+/* When the chat column is narrow (side pane open, small window) the mode
+   label gives way first; the chips and buttons keep their size. */
+.chat-toolbar #permissionModeMount {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.chat-toolbar .permission-mode-btn {
+  min-width: 0;
+  max-width: 100%;
+}
+.chat-toolbar .permission-mode-btn > span:not(.icon) {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 @media (max-width: 1100px) {

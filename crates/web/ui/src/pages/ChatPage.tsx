@@ -1025,7 +1025,7 @@ const chatPageHTML =
 	// overflow-hidden keeps a long session name inside its own box.
 	'<button id="chatMenuBtn" type="button" class="app-icon-btn chat-toolbar-menu" title="Menu" aria-label="Open sidebar" data-i18n-title="common:labels.menu" data-i18n-aria-label="common:labels.openSidebar" aria-controls="sessionsPanel"><span class="icon icon-md icon-burger-mobile"></span></button>' +
 	'<div id="sessionNameMount" class="flex items-center min-w-0 overflow-hidden"></div>' +
-	'<div id="permissionModeMount" class="model-combo shrink-0"></div>' +
+	'<div id="permissionModeMount" class="model-combo"></div>' +
 	'<div class="flex-1"></div>' +
 	'<div id="nodeCombo" class="model-combo hidden"><button id="nodeComboBtn" class="model-combo-btn" type="button"><span class="icon icon-sm icon-server" style="flex-shrink:0;"></span><span id="nodeComboLabel">Local</span><span class="icon icon-sm icon-chevron-down model-combo-chevron"></span></button><div id="nodeDropdown" class="model-dropdown hidden" tabindex="-1"><div id="nodeDropdownList" class="model-dropdown-list"></div></div></div>' +
 	'<div id="projectCombo" class="model-combo hidden"><button id="projectComboBtn" class="model-combo-btn" type="button"><span class="icon icon-sm icon-folder" style="flex-shrink:0;"></span><span id="projectComboLabel">No project</span><span class="icon icon-sm icon-chevron-down model-combo-chevron"></span></button><div id="projectDropdown" class="model-dropdown hidden"><div id="projectDropdownList" class="model-dropdown-list"></div></div></div>' +

@@ -170,6 +170,27 @@ test.describe("Chat layout — no horizontal overflow (#945)", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	test("a narrow chat column shortens the mode label instead of overlapping the header chips", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await page.setViewportSize({ width: 900, height: 700 });
+		await navigateAndWait(page, "/chats/main");
+		await waitForWsConnected(page);
+		await page.getByRole("button", { name: "Panes", exact: true }).click();
+		const boxes = await page.evaluate(() => {
+			const box = (selector) => document.querySelector(selector)?.getBoundingClientRect().toJSON();
+			return {
+				mode: box("#permissionModeMount"),
+				sandbox: box("#sandboxToggle"),
+				panes: box("#panesToggleMount"),
+			};
+		});
+		expect(boxes.sandbox.width).toBeGreaterThan(40);
+		expect(boxes.panes.width).toBeGreaterThan(20);
+		expect(boxes.mode.right).toBeLessThanOrEqual(boxes.sandbox.left);
+		expect(boxes.sandbox.right).toBeLessThanOrEqual(boxes.panes.left);
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("header, thread and composer use the design system sizes", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await page.setViewportSize({ width: 1280, height: 800 });
