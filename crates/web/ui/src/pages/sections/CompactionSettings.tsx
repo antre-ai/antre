@@ -13,6 +13,7 @@ import {
 } from "../../components/forms";
 import { sendRpc } from "../../helpers";
 import { t } from "../../i18n";
+import { connected } from "../../signals";
 import { modelStore } from "../../stores/model-store";
 
 interface CompactionSettingsPayload {
@@ -28,7 +29,9 @@ export function CompactionSettings(): VNode {
 	const [loaded, setLoaded] = useState(false);
 	const save = useSaveState();
 
+	const isConnected = connected.value;
 	useEffect(() => {
+		if (!isConnected || loaded) return;
 		sendRpc<CompactionSettingsPayload>("memory.compaction.get", {}).then((res) => {
 			if (!(res?.ok && res.payload)) return;
 			setModel(res.payload.model || "");
@@ -36,7 +39,7 @@ export function CompactionSettings(): VNode {
 			setCeiling(String(res.payload.maxContextTokens));
 			setLoaded(true);
 		});
-	}, []);
+	}, [isConnected, loaded]);
 
 	const options = [
 		{ value: "", label: t("settings:compaction.sessionModel") },
