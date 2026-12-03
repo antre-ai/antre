@@ -74,13 +74,13 @@ test.describe("App shell", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
-	test("mods settings shows the placeholder and the kinds of mods", async ({ page }) => {
+	test("mods settings shows the install form and the registry", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await navigateAndWait(page, "/settings/mods");
 
 		await expect(page.getByRole("heading", { name: "Mods", exact: true })).toBeVisible();
-		await expect(page.getByText("No mods installed", { exact: true })).toBeVisible();
-		await expect(page.locator("[data-mod-kind]")).toHaveCount(5);
+		await expect(page.getByLabel("Install from a folder", { exact: true })).toBeVisible();
+		await expect(page.getByRole("region", { name: "Registry" })).toBeVisible();
 		await expect(page.locator('.settings-nav-item[data-section="mods"]')).toHaveClass(/active/);
 
 		expect(pageErrors).toEqual([]);

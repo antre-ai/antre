@@ -158,6 +158,14 @@ pub(super) fn check_semantic_warnings(config: &AntreConfig, diagnostics: &mut Ve
             });
         }
     }
+    if mods.registry.enabled && !mods.registry.url.starts_with("https://") {
+        diagnostics.push(Diagnostic {
+            severity: Severity::Error,
+            category: "mods",
+            path: "mods.registry.url".into(),
+            message: "the mod registry must be served over https://".into(),
+        });
+    }
     if mods.epoch_interval_ms > mods.timeout_ms {
         diagnostics.push(Diagnostic {
             severity: Severity::Warning,

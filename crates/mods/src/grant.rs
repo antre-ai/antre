@@ -28,11 +28,16 @@ pub enum GrantOrigin {
     Migrated,
 }
 
-/// An approved capability set.
+/// A decision on a capability set: what was approved and what was refused.
+/// `consent_hash` names the whole set the person was shown.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Grant {
     pub consent_hash: ConsentHash,
     pub capabilities: CapabilitySet,
+    /// Capabilities the person refused (partial grant). They stay refused
+    /// across updates without a new prompt.
+    #[serde(default, skip_serializing_if = "CapabilitySet::is_empty")]
+    pub denied: CapabilitySet,
     pub origin: GrantOrigin,
     #[serde(with = "time::serde::rfc3339")]
     pub granted_at: OffsetDateTime,
@@ -44,9 +49,53 @@ impl Grant {
         Self {
             consent_hash: capabilities.consent_hash(),
             capabilities,
+            denied: CapabilitySet::new(),
             origin,
             granted_at: OffsetDateTime::now_utc(),
         }
+    }
+
+    /// Approve `requested` except `denied`. Every denied entry must be part of
+    /// the requested set, so a client cannot record a refusal it never showed.
+    pub fn partial(
+        requested: &CapabilitySet,
+        denied: &[Capability],
+        origin: GrantOrigin,
+    ) -> Result<Self, Capability> {
+        if let Some(unknown) = denied
+            .iter()
+            .find(|capability| !requested.iter().any(|have| have == *capability))
+        {
+            return Err(unknown.clone());
+        }
+        let capabilities = requested
+            .iter()
+            .filter(|capability| !denied.contains(capability))
+            .cloned()
+            .collect();
+        Ok(Self {
+            consent_hash: requested.consent_hash(),
+            capabilities,
+            denied: denied.iter().cloned().collect(),
+            origin,
+            granted_at: OffsetDateTime::now_utc(),
+        })
+    }
+
+    /// What a mod requesting `requested` may actually use under this grant.
+    #[must_use]
+    pub fn effective(&self, requested: &CapabilitySet) -> CapabilitySet {
+        requested
+            .iter()
+            .filter(|capability| self.capabilities.allows(capability))
+            .cloned()
+            .collect()
+    }
+
+    /// Whether a person already decided on `capability`, either way.
+    fn decided(&self, capability: &Capability) -> bool {
+        self.capabilities.allows(capability)
+            || self.denied.iter().any(|denied| denied == capability)
     }
 }
 
@@ -67,8 +116,12 @@ pub enum ConsentState {
 impl ConsentState {
     #[must_use]
     pub fn evaluate(requested: &CapabilitySet, grant: Option<&Grant>) -> Self {
-        let missing = match grant {
-            Some(grant) => requested.missing_from(&grant.capabilities),
+        let missing: Vec<Capability> = match grant {
+            Some(grant) => requested
+                .iter()
+                .filter(|capability| !grant.decided(capability))
+                .cloned()
+                .collect(),
             None => requested.iter().cloned().collect(),
         };
         if grant.is_some() && missing.is_empty() {
@@ -138,6 +191,34 @@ mod tests {
             },
             ConsentState::Granted => panic!("widening accepted silently"),
         }
+    }
+
+    #[test]
+    fn partial_grants_keep_refusals_without_reprompting() {
+        let requested = set(&["tool", "net:api.github.com", "ui:pane"]);
+        let denied: Vec<Capability> = vec!["net:api.github.com".parse().unwrap()];
+        let grant = Grant::partial(&requested, &denied, GrantOrigin::Interactive).unwrap();
+        assert_eq!(grant.consent_hash, requested.consent_hash());
+        assert!(ConsentState::evaluate(&requested, Some(&grant)).is_granted());
+        let effective = grant.effective(&requested);
+        assert!(effective.allows(&"tool".parse().unwrap()));
+        assert!(!effective.allows(&"net:api.github.com".parse().unwrap()));
+
+        // An update that adds something new prompts for that alone.
+        let wider = set(&["tool", "net:api.github.com", "ui:pane", "ui:notify"]);
+        match ConsentState::evaluate(&wider, Some(&grant)) {
+            ConsentState::Pending { missing, .. } => {
+                assert_eq!(missing, vec!["ui:notify".parse::<Capability>().unwrap()]);
+            },
+            ConsentState::Granted => panic!("widening accepted"),
+        }
+    }
+
+    #[test]
+    fn partial_grant_refuses_unknown_denials() {
+        let requested = set(&["tool"]);
+        let denied: Vec<Capability> = vec!["exec".parse().unwrap()];
+        assert!(Grant::partial(&requested, &denied, GrantOrigin::Interactive).is_err());
     }
 
     #[test]

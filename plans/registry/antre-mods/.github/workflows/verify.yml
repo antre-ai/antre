@@ -1,0 +1,63 @@
+# Pull request checks: admission rules, then every new or changed release is
+# downloaded and checked with `antre mods verify-release`, the same code an
+# Antre gateway runs before installing it.
+name: verify
+
+on:
+  pull_request:
+    paths: ["mods/**", "scripts/**", ".github/workflows/**"]
+
+permissions:
+  contents: read
+
+env:
+  # Antre release whose CLI runs the checks; its own Sigstore bundle is
+  # verified before use.
+  ANTRE_VERSION: "20261203.01"
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Changed entries
+        id: changed
+        run: |
+          files=$(git diff --name-only --diff-filter=AM "origin/${{ github.base_ref }}"...HEAD -- 'mods/*/*.toml' | tr '\n' ' ')
+          ids=$(for f in $files; do d=$(dirname "$f"); echo "$(basename "$d").$(basename "$f" .toml)"; done | tr '\n' ' ')
+          echo "files=$files" >> "$GITHUB_OUTPUT"
+          echo "ids=$ids" >> "$GITHUB_OUTPUT"
+
+      - name: Admission checks
+        run: python3 scripts/admission.py --base "origin/${{ github.base_ref }}" ${{ steps.changed.outputs.files }}
+
+      - uses: sigstore/cosign-installer@v3
+
+      - name: Install the Antre CLI (signature checked)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          asset="antre-${ANTRE_VERSION}-x86_64-unknown-linux-gnu.tar.gz"
+          gh release download "$ANTRE_VERSION" --repo antre-ai/antre --pattern "$asset" --pattern "$asset.sigstore.json"
+          cosign verify-blob "$asset" --bundle "$asset.sigstore.json" \
+            --certificate-identity-regexp '^https://github\.com/antre-ai/antre/\.github/workflows/release\.yml@refs/tags/' \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com
+          tar -xzf "$asset"
+          sudo install -m 0755 antre /usr/local/bin/antre
+
+      - name: Build the index
+        run: python3 scripts/build_index.py --previous https://antre-ai.github.io/mods/index.toml --out site/index.toml
+
+      - name: Verify changed releases
+        if: steps.changed.outputs.ids != ''
+        run: scripts/verify_releases.sh site/index.toml ${{ steps.changed.outputs.ids }}
+
+      - name: Release details for reviewers
+        if: steps.changed.outputs.ids != ''
+        run: |
+          for id in ${{ steps.changed.outputs.ids }}; do
+            echo "### $id" >> "$GITHUB_STEP_SUMMARY"
+          done

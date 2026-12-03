@@ -89,6 +89,7 @@ antre-node-host        = { workspace = true }
 antre-oauth            = { workspace = true }
 antre-onboarding       = { workspace = true }
 antre-openclaw-import  = { optional = true, workspace = true }
+antre-mods             = { optional = true, workspace = true }
 antre-plugins          = { workspace = true }
 antre-portable         = { workspace = true }
 antre-projects         = { workspace = true }
@@ -157,7 +158,7 @@ bundled-skills = ["antre-gateway/bundled-skills", "antre-web?/bundled-skills"]
 default = ["full"]
 full = ["portable", "zvec"]
 llm-compaction = ["antre-gateway/llm-compaction"]
-mods = ["antre-gateway/mods", "antre-web?/mods"]
+mods = ["antre-gateway/mods", "antre-web?/mods", "dep:antre-mods"]
 portable = [
   "acp",
   "agent",

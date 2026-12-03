@@ -20,6 +20,34 @@ pub struct ModsConfig {
     /// Pin filesystem shell hooks by content: hooks that change or appear
     /// after the first run stay disabled until approved.
     pub pin_shell_hooks: bool,
+    /// `[mods.registry]`: where signed mods are listed.
+    pub registry: ModsRegistryConfig,
+}
+
+/// `[mods.registry]`. Only the location is configurable: the index is always
+/// verified against the registry workflow pinned in the binary, and every
+/// archive against its publisher's signature. There is deliberately no key
+/// that turns verification off.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ModsRegistryConfig {
+    /// List and install mods from the registry.
+    pub enabled: bool,
+    /// Base URL serving `index.toml` and its signatures (`https://` only).
+    /// A mirror works because it serves the same signed files.
+    pub url: String,
+}
+
+/// GitHub Pages of the `antre-ai/mods` repository.
+pub const DEFAULT_MODS_REGISTRY_URL: &str = "https://antre-ai.github.io/mods";
+
+impl Default for ModsRegistryConfig {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            url: DEFAULT_MODS_REGISTRY_URL.to_string(),
+        }
+    }
 }
 
 impl Default for ModsConfig {
@@ -32,6 +60,7 @@ impl Default for ModsConfig {
             epoch_interval_ms: 50,
             max_output_kb: 1024,
             pin_shell_hooks: true,
+            registry: ModsRegistryConfig::default(),
         }
     }
 }

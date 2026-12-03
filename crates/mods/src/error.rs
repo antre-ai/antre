@@ -27,6 +27,15 @@ pub enum Error {
         actual: String,
     },
 
+    #[error("mod `{mod_id}` failed: {message}")]
+    ModFailed { mod_id: ModId, message: String },
+
+    #[error("signature check failed: {0}")]
+    Signature(String),
+
+    #[error("invalid view: {0}")]
+    View(String),
+
     #[error("capability denied: {0}")]
     Denied(String),
 

@@ -32,6 +32,45 @@ impl HookMode {
     }
 }
 
+/// An app surface a mod draws on (`sdk = "0.2"`). Every surface is drawn by
+/// the app with its own components; none runs mod code in the page.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum UiSurface {
+    /// Side panels.
+    Pane,
+    /// Items in the status strip.
+    Status,
+    /// Command palette entries.
+    Palette,
+    /// A settings page with typed fields.
+    Settings,
+    /// Toast notifications.
+    Notify,
+}
+
+impl UiSurface {
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::Pane => "pane",
+            Self::Status => "status",
+            Self::Palette => "palette",
+            Self::Settings => "settings",
+            Self::Notify => "notify",
+        }
+    }
+
+    fn parse(value: &str) -> Option<Self> {
+        Some(match value {
+            "pane" => Self::Pane,
+            "status" => Self::Status,
+            "palette" => Self::Palette,
+            "settings" => Self::Settings,
+            "notify" => Self::Notify,
+            _ => return None,
+        })
+    }
+}
+
 /// How much a capability exposes, shown at consent time.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -166,13 +205,15 @@ pub enum Capability {
     Exec,
     /// Add agents, skills, commands or output styles: text the agent follows.
     Instructions,
+    /// Draw on an app surface.
+    Ui(UiSurface),
 }
 
 impl Capability {
     #[must_use]
     pub fn risk(&self) -> Risk {
         match self {
-            Self::Storage { .. } => Risk::Low,
+            Self::Storage { .. } | Self::Ui(_) => Risk::Low,
             Self::Tool | Self::Net(_) | Self::Instructions => Risk::Medium,
             Self::Hook {
                 mode: HookMode::Observe,
@@ -202,6 +243,7 @@ impl Capability {
                     mode: want_mode,
                 },
             ) => have_event == want_event && want_mode <= have_mode,
+            (Self::Ui(have), Self::Ui(want)) => have == want,
             (Self::Tool, Self::Tool)
             | (Self::Exec, Self::Exec)
             | (Self::Instructions, Self::Instructions) => true,
@@ -224,6 +266,14 @@ impl Capability {
             Self::Instructions => {
                 "Add agents, skills, commands or output styles the agent follows".to_string()
             },
+            Self::Ui(surface) => match surface {
+                UiSurface::Pane => "Show panels beside the chat",
+                UiSurface::Status => "Show items in the status strip",
+                UiSurface::Palette => "Add commands to the command palette",
+                UiSurface::Settings => "Add a settings page",
+                UiSurface::Notify => "Show notifications",
+            }
+            .to_string(),
         }
     }
 }
@@ -237,6 +287,7 @@ impl fmt::Display for Capability {
             Self::Hook { event, mode } => write!(f, "hook:{event}:{}", mode.as_str()),
             Self::Exec => f.write_str("exec"),
             Self::Instructions => f.write_str("instructions"),
+            Self::Ui(surface) => write!(f, "ui:{}", surface.as_str()),
         }
     }
 }
@@ -259,6 +310,7 @@ impl FromStr for Capability {
                 .map(|bytes| Self::Storage { bytes })
                 .map_err(|_| bad()),
             "net" => NetHost::parse(rest).map(Self::Net),
+            "ui" => UiSurface::parse(rest).map(Self::Ui).ok_or_else(bad),
             "hook" => {
                 let (event, mode) = rest.rsplit_once(':').ok_or_else(bad)?;
                 let event = event.parse::<HookEvent>().map_err(|_| bad())?;

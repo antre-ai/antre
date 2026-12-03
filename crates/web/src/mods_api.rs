@@ -51,7 +51,37 @@ struct InstallBody {
 struct GrantBody {
     consent_hash: String,
     #[serde(default)]
+    deny: Vec<String>,
+    #[serde(default)]
     enable: bool,
+}
+
+#[derive(Deserialize)]
+struct RenderBody {
+    surface: String,
+}
+
+#[derive(Deserialize)]
+struct EventBody {
+    surface: String,
+    event: runtime::UiEvent,
+}
+
+#[derive(Deserialize)]
+struct CommandBody {
+    command: String,
+}
+
+#[derive(Deserialize)]
+struct RegistryInstallBody {
+    id: String,
+    #[serde(default)]
+    version: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct SettingsBody {
+    values: std::collections::BTreeMap<String, serde_json::Value>,
 }
 
 async fn list_handler() -> Response {
@@ -92,6 +122,7 @@ async fn grant_as(
             identity.method.into(),
             id,
             &body.consent_hash,
+            &body.deny,
             body.enable,
         )
         .await,
@@ -130,9 +161,85 @@ async fn uninstall_handler(
     respond(runtime::uninstall(&state.gateway, &id).await)
 }
 
+async fn ui_handler() -> Response {
+    respond(runtime::ui().await)
+}
+
+async fn render_handler(Path(id): Path<String>, Json(body): Json<RenderBody>) -> Response {
+    respond(runtime::render(&id, &body.surface).await)
+}
+
+async fn event_handler(
+    _admin: RequireAdmin,
+    Path(id): Path<String>,
+    Json(body): Json<EventBody>,
+) -> Response {
+    respond(runtime::ui_event(&id, &body.surface, body.event).await)
+}
+
+async fn command_handler(
+    _admin: RequireAdmin,
+    Path(id): Path<String>,
+    Json(body): Json<CommandBody>,
+) -> Response {
+    respond(runtime::run_command(&id, &body.command).await)
+}
+
+async fn settings_get_handler(Path(id): Path<String>) -> Response {
+    respond(runtime::settings(&id).await)
+}
+
+async fn settings_put_handler(
+    _admin: RequireAdmin,
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+    Json(body): Json<SettingsBody>,
+) -> Response {
+    respond(runtime::set_settings(&state.gateway, &id, body.values).await)
+}
+
+async fn registry_list_handler() -> Response {
+    respond(antre_gateway::mods_registry::list().await)
+}
+
+async fn updates_handler() -> Response {
+    respond(antre_gateway::mods_registry::check_updates().await)
+}
+
+async fn registry_install_handler(
+    _admin: RequireAdmin,
+    State(state): State<AppState>,
+    Json(body): Json<RegistryInstallBody>,
+) -> Response {
+    respond(
+        antre_gateway::mods_registry::install(&state.gateway, &body.id, body.version.as_deref())
+            .await,
+    )
+}
+
+async fn update_handler(
+    _admin: RequireAdmin,
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+) -> Response {
+    respond(antre_gateway::mods_registry::update(&state.gateway, &id).await)
+}
+
 pub(crate) fn routes() -> Router<AppState> {
     Router::new()
         .route("/api/mods", get(list_handler))
+        .route("/api/mods/ui", get(ui_handler))
+        .route("/api/mods/registry", get(registry_list_handler))
+        .route("/api/mods/registry/install", post(registry_install_handler))
+        .route("/api/mods/updates", get(updates_handler))
+        .route("/api/mods/{id}/update", post(update_handler))
+        .route("/api/mods/{id}/render", post(render_handler))
+        .route("/api/mods/{id}/event", post(event_handler))
+        .route("/api/mods/{id}/command", post(command_handler))
+        .route(
+            "/api/mods/{id}/settings",
+            get(settings_get_handler).put(settings_put_handler),
+        )
         .route("/api/mods/install", post(install_handler))
         .route("/api/mods/{id}", get(get_handler).delete(uninstall_handler))
         .route("/api/mods/{id}/grant", post(grant_handler))
@@ -170,6 +277,7 @@ mod tests {
         let gateway = GatewayState::new(resolve_auth(None, None), GatewayServices::noop());
         let body = GrantBody {
             consent_hash: "h".into(),
+            deny: Vec::new(),
             enable: true,
         };
         let identity = |method| AuthIdentity {

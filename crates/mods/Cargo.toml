@@ -17,10 +17,16 @@ antre-metrics = { optional = true, workspace = true }
 antre-tools   = { optional = true, workspace = true }
 anyhow        = { workspace = true }
 async-trait   = { workspace = true }
+base64        = { workspace = true }
+blake2        = { workspace = true }
 hex           = { workspace = true }
+regex         = { workspace = true }
+ring          = { workspace = true }
+semver        = { workspace = true }
 serde         = { workspace = true }
 serde_json    = { workspace = true }
 sha2          = { workspace = true }
+tar           = { workspace = true }
 thiserror     = { workspace = true }
 time          = { workspace = true }
 tokio         = { workspace = true }
@@ -29,6 +35,8 @@ tracing       = { workspace = true }
 walkdir       = { workspace = true }
 wasmtime      = { optional = true, workspace = true }
 wasmtime-wasi = { optional = true, workspace = true }
+x509-parser   = { workspace = true }
+zstd          = { workspace = true }
 
 [dev-dependencies]
 tempfile = { workspace = true }

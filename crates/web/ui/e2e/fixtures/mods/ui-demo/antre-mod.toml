@@ -1,0 +1,50 @@
+# Test mod for the web UI E2E specs and the antre-mods service tests.
+# Its component is generated from crates/mods/src/test_fixtures.rs
+# (`plugin_v2_ui`); see the `e2e_ui_demo_fixture_is_current` test.
+schema      = 1
+id          = "acme.ui-demo"
+version     = "0.2.0"
+name        = "UI demo"
+description = "Draws a panel, two status items and a command with the app's own components."
+license     = "MIT"
+sdk         = "0.2"
+
+[server]
+component = "server/ui_demo.wasm"
+
+[capabilities]
+notify = true
+
+[[contributes.panels]]
+id    = "main"
+title = "Board"
+icon  = "list"
+
+[[contributes.status]]
+id      = "count"
+text    = "Board"
+tooltip = "Refresh the board"
+command = "refresh"
+
+[[contributes.status]]
+dynamic = true
+id      = "live"
+
+[[contributes.commands]]
+id       = "refresh"
+keywords = ["reload"]
+title    = "Refresh the board"
+
+[[contributes.settings]]
+default     = "world"
+description = "Shown when you press Say hello."
+key         = "greeting"
+label       = "Greeting"
+type        = "string"
+
+[[contributes.settings]]
+default = "new"
+key     = "sort"
+label   = "Sort"
+options = [{ value = "new", label = "Newest" }, { value = "old", label = "Oldest" }]
+type    = "select"

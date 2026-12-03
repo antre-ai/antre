@@ -1,0 +1,14 @@
+# Test mod that depends on acme.ui-demo (web UI E2E and service tests).
+schema  = 1
+id      = "acme.ui-addon"
+version = "1.0.0"
+name    = "UI demo add-on"
+sdk     = "0.2"
+
+[dependencies]
+"acme.ui-demo" = "^0.2"
+
+[[contributes.settings]]
+key   = "compact"
+label = "Compact board"
+type  = "boolean"

@@ -1,0 +1,78 @@
+# Builds index.toml from mods/, checks every listed release again, signs the
+# index with Sigstore (keyless, identity of THIS workflow on main, which Antre
+# pins) and deploys it to GitHub Pages. Runs weekly too, so the 30-day expiry
+# is renewed.
+#
+# Do not rename this file or run it from another branch: Antre accepts only
+# https://github.com/antre-ai/mods/.github/workflows/publish.yml@refs/heads/main.
+name: publish
+
+on:
+  push:
+    branches: [main]
+    paths: ["mods/**"]
+  schedule:
+    - cron: "17 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+env:
+  ANTRE_VERSION: "20261203.01"
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write  # Sigstore keyless signing
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: sigstore/cosign-installer@v3
+
+      - name: Install the Antre CLI (signature checked)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          asset="antre-${ANTRE_VERSION}-x86_64-unknown-linux-gnu.tar.gz"
+          gh release download "$ANTRE_VERSION" --repo antre-ai/antre --pattern "$asset" --pattern "$asset.sigstore.json"
+          cosign verify-blob "$asset" --bundle "$asset.sigstore.json" \
+            --certificate-identity-regexp '^https://github\.com/antre-ai/antre/\.github/workflows/release\.yml@refs/tags/' \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com
+          tar -xzf "$asset"
+          sudo install -m 0755 antre /usr/local/bin/antre
+
+      - name: Build the index (next serial)
+        run: python3 scripts/build_index.py --previous https://antre-ai.github.io/mods/index.toml --out site/index.toml
+
+      - name: Verify every release
+        run: scripts/verify_releases.sh site/index.toml
+
+      - name: Sign the index
+        run: cosign sign-blob --yes --bundle site/index.toml.sigstore.json site/index.toml
+
+      - name: Check the signature as Antre will
+        run: antre mods verify-index --index site/index.toml --sigstore site/index.toml.sigstore.json
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

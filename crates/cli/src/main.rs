@@ -44,6 +44,8 @@ mod hooks_commands;
 #[cfg(feature = "openclaw-import")]
 mod import_commands;
 mod memory_commands;
+#[cfg(feature = "mods")]
+mod mods_commands;
 #[cfg(feature = "netbird")]
 mod netbird_commands;
 mod node_commands;
@@ -180,6 +182,12 @@ enum Commands {
     Hooks {
         #[command(subcommand)]
         action: hooks_commands::HookAction,
+    },
+    /// Inspect mod packages and verify registry releases offline.
+    #[cfg(feature = "mods")]
+    Mods {
+        #[command(subcommand)]
+        action: mods_commands::ModsAction,
     },
     /// Sandbox image management.
     Sandbox {
@@ -645,6 +653,8 @@ async fn run(legacy_env: Vec<antre_config::legacy_brand::EnvPromotion>) -> anyho
         Some(Commands::Config { action }) => config_commands::handle_config(action).await,
         Some(Commands::Doctor) => doctor_commands::handle_doctor().await,
         Some(Commands::Hooks { action }) => hooks_commands::handle_hooks(action).await,
+        #[cfg(feature = "mods")]
+        Some(Commands::Mods { action }) => mods_commands::handle_mods(action),
         Some(Commands::VoiceCall { action }) => voicecall_commands::handle_voicecall(action).await,
         #[cfg(feature = "tls")]
         Some(Commands::TrustCa) => trust_ca().await,

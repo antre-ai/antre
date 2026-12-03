@@ -623,21 +623,6 @@ export default {
 		requirementsNotMet: "⚠ 不满足系统要求",
 		detected: "检测到：",
 	},
-	mods: {
-		none: "未安装模组",
-		comingSoon: "即将推出",
-		notAvailable: "此版本尚不支持安装、签名和审核模组。支持后，已安装的模组及其请求的权限会显示在这里。",
-		themes: "主题",
-		themesHint: "整个应用的颜色和字体。",
-		panes: "面板",
-		panesHint: "停靠在聊天旁边并实时更新的视图。",
-		renderers: "工具渲染器",
-		renderersHint: "按你的方式显示工具的输入和输出。",
-		commands: "斜杠命令",
-		commandsHint: "为输入框添加新的 / 命令。",
-		hooksHint: "在工具调用前后运行代码。",
-		subtitle: "更改应用的外观和行为。每个模组都会声明可修改的内容，并在隔离的框架中运行。",
-	},
 	terminalPage: {
 		disabled:
 			"主机终端已被服务器管理员停用。如需重新启用，请在配置文件的 <code>[server]</code> 下设置 <code>terminal_enabled = true</code>，或移除已设置的 <code>ANTRE_TERMINAL_DISABLED</code> 环境变量。",

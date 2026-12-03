@@ -112,7 +112,7 @@ Current Rust workspace: ~270K LoC across 59 crates. The table below groups the m
 | Setup and import | `antre-provider-setup`, `antre-openclaw-import`, `antre-onboarding` | 11.7K |
 | Native and node hosts | `antre-node-host`, `antre-courier` | 5.7K |
 | WASM tools | `antre-wasm-precompile`, `antre-wasm-calc`, `antre-wasm-web-fetch`, `antre-wasm-web-search` | 1.4K |
-| Mods | `antre-mods` | 5.7K |
+| Mods | `antre-mods` | 10.7K |
 | Supporting crates | `antre-media`, `antre-metrics`, `antre-tailscale`, `antre-canvas`, `benchmarks` | 2.1K |
 
 Use `--no-default-features --features lightweight` for constrained devices (Raspberry Pi, etc.).
@@ -151,7 +151,7 @@ Verify releases with `gh attestation verify <artifact> -R antre-ai/antre` or see
 - **Safer Agent Editing** — Automatic checkpoints before built-in skill and memory mutations, restore tooling, session branching
 - **Learning Loop** — Opt-in background review that turns finished conversations into skill and memory patches under strict anti-hoarding rules, a curator that ages and archives unused skills, write-approval staging and an append-only ledger with single-change rollback, reviewed from Settings → Learning (`learning.*` RPC)
 - **Extensibility** — MCP servers (stdio + HTTP/SSE) with resources, prompts, roots, sampling with spend limits, elicitation, per-server tool approval policies (read-only tools auto-allowed, "always allow" remembered per tool, ask every time, allow all, untrusted) and deferred tool schemas, skill system, 17 lifecycle hook events with circuit breaker, speaking the Claude Code hook protocol (older hooks converted once on upgrade), destructive command guard
-- **Mods** — sandboxed WASM mods that add tools and hooks, with capability manifests, a consent hash re-asked when an update widens access, and content-pinned shell hooks; Claude Code plugins install as mods (hooks and agents active)
+- **Mods** — sandboxed WASM mods that add tools, hooks (with tool matchers), panels, status items, palette commands and a settings page, all drawn by the app from declarative views (no mod HTML or script in the page); capability manifests reviewed per capability (each can be refused), a consent hash re-asked when an update widens access or changes signer, mod-to-mod dependencies, a signed registry (Sigstore keyless or minisign, signed index with rollback and expiry checks, `antre mods verify-release`), and content-pinned shell hooks; Claude Code plugins install as mods (hooks and agents active)
 - **Claude Code compatibility** — subagents from `.claude/agents`, output styles as session modes (`/output-style`), a command-driven status line under the composer, and `@path` imports in `CLAUDE.md`/`AGENTS.md`
 - **Agent Client Protocol** — drives external ACP agents (`codex-acp`, `claude-agent-acp`, Gemini CLI, opencode, or any agent added by its command) in the same chat, with tool cards, diffs, plans, approvals and resumed sessions, and serves Antre to ACP clients over stdio via `antre acp`
 - **First Run** — Opens onboarding in your browser with the setup code pre-filled, serves certificate-free `http://localhost`, offers once to trust a name-constrained local CA for LAN HTTPS, and pins the web UI URL below the terminal logs (with an `ssh -L` hint over SSH)

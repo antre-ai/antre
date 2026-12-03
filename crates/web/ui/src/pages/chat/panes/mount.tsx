@@ -5,6 +5,9 @@ import { render } from "preact";
 import { registerPane } from "../../../contrib/panes";
 import * as gon from "../../../gon";
 import { t } from "../../../i18n";
+import { ModStatusStrip } from "../../../mods/ModStatus";
+import { mountModPanes } from "../../../mods/panes";
+import { setPanelOpener } from "../../../mods/store";
 import * as S from "../../../state";
 import { activeSessionKey } from "../../../stores/session-store";
 import { paneOpen as canvasOpen, closePane as closeCanvasPane } from "../canvas/store";
@@ -42,7 +45,7 @@ export const BROWSER_PANE = "core/pane.browser";
 export const EMULATORS_PANE = "core/pane.emulators";
 export const DESKTOP_PANE = "core/pane.desktop";
 
-const MOUNTS = ["sideDockMount", "panesToggleMount", "gitStatusMount"] as const;
+const MOUNTS = ["sideDockMount", "panesToggleMount", "gitStatusMount", "modStatusMount"] as const;
 const FILE_TOOLS = new Set(["Read", "Edit", "Write", "MultiEdit"]);
 
 let disposers: (() => void)[] = [];
@@ -206,6 +209,8 @@ export function mountPanes(): void {
 	if (!coreRegistered) {
 		registerCorePanes();
 		registerToolCardAction(fileToolActions);
+		mountModPanes();
+		setPanelOpener(openPane);
 		coreRegistered = true;
 	}
 	disposers = [];
@@ -215,6 +220,8 @@ export function mountPanes(): void {
 	if (toggle) render(<PanesToggle />, toggle);
 	const git = S.$("gitStatusMount");
 	if (git) render(<GitHeader />, git);
+	const modStatus = S.$("modStatusMount");
+	if (modStatus) render(<ModStatusStrip />, modStatus);
 	disposers.push(effect(() => followSession(activeSessionKey.value)));
 	disposers.push(trackSessionPanes());
 	// The design preview and the dock share the space to the right of the chat.

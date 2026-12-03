@@ -68,6 +68,8 @@ pub mod methods;
 mod migration_versions_tests;
 #[cfg(feature = "mods")]
 pub mod mods;
+#[cfg(feature = "mods")]
+pub mod mods_registry;
 #[cfg(feature = "netbird")]
 pub mod netbird;
 pub mod network_audit;

@@ -1,0 +1,22 @@
+# Built by scripts/build_index.py. Do not edit; edit mods/ instead.
+schema = 1
+serial = 1
+generated = 2026-12-03T00:00:00Z
+expires = 2027-01-02T00:00:00Z
+
+[[mods]]
+id = "acme.github-prs"
+name = "GitHub PRs"
+description = "Open pull requests in a panel and the status strip."
+tier = "registry"
+[mods.signer.sigstore]
+repository = "github.com/acme/github-prs"
+workflow = ".github/workflows/release.yml"
+[[mods.versions]]
+commit = "0123456789abcdef0123456789abcdef01234567"
+consent_hash = "0000000000000000000000000000000000000000000000000000000000000000"
+sdk = "0.2"
+sha256 = "0000000000000000000000000000000000000000000000000000000000000000"
+size = 12345
+url = "https://github.com/acme/github-prs/releases/download/v0.2.0/acme.github-prs-0.2.0.tar.zst"
+version = "0.2.0"

@@ -652,23 +652,6 @@ export default {
 		requirementsNotMet: "⚠ Configuration requise non satisfaite",
 		detected: "Détecté :",
 	},
-	mods: {
-		none: "Aucun mod installé",
-		comingSoon: "Bientôt disponible",
-		notAvailable:
-			"L’installation, la signature et la vérification des mods ne sont pas encore disponibles dans cette version. Elles le seront bientôt : les mods installés et les permissions demandées par chacun apparaîtront ici.",
-		themes: "Thèmes",
-		themesHint: "Couleurs et typographie de toute l’application.",
-		panes: "Volets",
-		panesHint: "Une vue ancrée à côté de la discussion qui se met à jour en direct.",
-		renderers: "Rendus d’outils",
-		renderersHint: "Affichez l’entrée et la sortie d’un outil à votre façon.",
-		commands: "Commandes slash",
-		commandsHint: "Nouvelles commandes / pour la zone de saisie.",
-		hooksHint: "Exécutez du code avant ou après un appel d’outil.",
-		subtitle:
-			"Modifiez l’apparence et le comportement de l’app. Chaque mod déclare ce qu’il peut modifier et s’exécute dans un cadre isolé.",
-	},
 	terminalPage: {
 		disabled:
 			"Le terminal de l’hôte a été désactivé par l’administrateur du serveur. Pour le réactiver, définissez <code>terminal_enabled = true</code> dans <code>[server]</code> du fichier de configuration, ou retirez la variable d’environnement <code>ANTRE_TERMINAL_DISABLED</code> si elle est définie.",

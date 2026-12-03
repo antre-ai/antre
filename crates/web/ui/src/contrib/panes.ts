@@ -29,7 +29,7 @@ export interface PaneContribution {
 	render: (context: PaneContext) => ComponentChild;
 }
 
-const ID_PATTERN = /^[a-z0-9-]+(\.[a-z0-9-]+)*\/[a-z0-9][a-z0-9.-]*$/;
+const ID_PATTERN = /^[a-z0-9-]+(\.[a-z0-9-]+)*\/[a-z0-9][a-z0-9._-]*$/;
 
 export const panes = signal<PaneContribution[]>([]);
 

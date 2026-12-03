@@ -1,0 +1,137 @@
+const path = require("node:path");
+const { expect, test } = require("../base-test");
+const { navigateAndWait, sendRpcFromPage, waitForWsConnected, watchPageErrors } = require("../helpers");
+
+const DEMO_DIR = path.resolve(__dirname, "../fixtures/mods/ui-demo");
+const ADDON_DIR = path.resolve(__dirname, "../fixtures/mods/ui-addon");
+const DEMO = "acme.ui-demo";
+const ADDON = "acme.ui-addon";
+
+async function rpcPayload(page, method, params) {
+	const res = await sendRpcFromPage(page, method, params);
+	expect(res?.ok, `${method}: ${JSON.stringify(res?.error)}`).toBe(true);
+	return res.payload;
+}
+
+async function cleanUp(page) {
+	await sendRpcFromPage(page, "mods.uninstall", { id: ADDON });
+	await sendRpcFromPage(page, "mods.uninstall", { id: DEMO });
+}
+
+function card(page, id) {
+	return page.locator(`.mod-card[data-mod-id="${id}"]`);
+}
+
+test.describe("App-drawn mod UI", () => {
+	test.beforeEach(async ({ page }) => {
+		await navigateAndWait(page, "/settings/mods");
+		await waitForWsConnected(page);
+		await cleanUp(page);
+	});
+
+	test.afterEach(async ({ page }) => {
+		await cleanUp(page);
+	});
+
+	test("install, review, partial grant, settings, panel, status and palette", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+
+		await page.getByLabel("Install from a folder", { exact: true }).fill(DEMO_DIR);
+		await page.getByRole("button", { name: "Install", exact: true }).click();
+
+		const demo = card(page, DEMO);
+		await expect(demo.getByText("Needs approval", { exact: true })).toBeVisible();
+		const review = demo.getByRole("group", { name: "Permissions for UI demo" });
+		await expect(review).toBeVisible();
+		for (const capability of ["ui:pane", "ui:status", "ui:palette", "ui:settings", "ui:notify"]) {
+			await expect(review.locator(`[data-capability="${capability}"]`)).toHaveAttribute("data-risk", "low");
+		}
+
+		await review.getByRole("checkbox", { name: "Allow ui:notify" }).uncheck();
+		await review.getByRole("button", { name: "Approve the ticked ones and enable", exact: true }).click();
+		await expect(demo.getByText("Enabled", { exact: true })).toBeVisible();
+		await expect(demo.getByText("Not loaded: toasts need `ui:notify`", { exact: true })).toBeVisible();
+		await expect(demo.getByRole("switch", { name: "Enable UI demo" })).toBeChecked();
+
+		await demo.getByRole("button", { name: "Settings", exact: true }).click();
+		const settings = demo.getByRole("form", { name: "UI demo settings" });
+		const greeting = settings.getByLabel("Greeting", { exact: true });
+		await expect(greeting).toHaveValue("world");
+		await greeting.fill("Ada");
+		await settings.getByRole("button", { name: "Save", exact: true }).click();
+		await expect(settings.getByText("Saved", { exact: true })).toBeVisible();
+
+		await navigateAndWait(page, "/chats/main");
+		await waitForWsConnected(page);
+		const strip = page.locator("#modStatusMount");
+		await expect(strip.locator(".mod-status-item", { hasText: "Board" })).toBeVisible();
+		await expect(strip.getByText("live", { exact: true })).toBeVisible();
+
+		// The static item runs `refresh`, whose openPanel effect opens the mod's pane.
+		await strip.getByRole("button", { name: "Board" }).click();
+		const panel = page.locator('.mod-surface[data-surface="panel.main"]');
+		await expect(panel.getByText("Board panel", { exact: true })).toBeVisible();
+		await expect(panel.getByText("<b>literal</b>", { exact: true })).toBeVisible();
+		await expect(panel.locator("b")).toHaveCount(0);
+
+		await panel.getByRole("button", { name: "Say hello", exact: true }).click();
+		await expect(panel.getByText("Hello, Ada", { exact: true })).toBeVisible();
+
+		await page.keyboard.press("Control+k");
+		await page.locator(".cmd-palette-input").fill("Refresh the board");
+		await expect(page.getByRole("option", { name: /Refresh the board \(UI demo\)/ })).toBeVisible();
+		await page.keyboard.press("Escape");
+
+		// Revoking takes everything away at once.
+		await rpcPayload(page, "mods.revoke", { id: DEMO });
+		await expect(strip.locator(".mod-status-item")).toHaveCount(0);
+		await expect(page.locator('.mod-surface[data-surface="panel.main"]')).toHaveCount(0);
+
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("dependencies and refusal reasons are shown on the card", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const addon = await rpcPayload(page, "mods.install", { path: ADDON_DIR });
+		await rpcPayload(page, "mods.grant", { id: ADDON, consentHash: addon.consent.consent_hash });
+		const refused = await sendRpcFromPage(page, "mods.enable", { id: ADDON });
+		expect(refused.ok).toBe(false);
+		expect(refused.error.message).toContain("needs acme.ui-demo ^0.2");
+
+		await page.reload();
+		await expect(card(page, ADDON).getByText("Needs acme.ui-demo ^0.2, not installed", { exact: true })).toBeVisible();
+
+		const demo = await rpcPayload(page, "mods.install", { path: DEMO_DIR });
+		await rpcPayload(page, "mods.grant", { id: DEMO, consentHash: demo.consent.consent_hash, enable: true });
+		await rpcPayload(page, "mods.enable", { id: ADDON });
+		await expect(card(page, ADDON).getByText("Uses acme.ui-demo ^0.2", { exact: true })).toBeVisible();
+
+		await rpcPayload(page, "mods.disable", { id: DEMO });
+		await expect(card(page, ADDON).getByText("Disabled", { exact: true })).toBeVisible();
+		await expect(
+			card(page, ADDON).getByText("disabled because acme.ui-demo was disabled", { exact: true }),
+		).toBeVisible();
+
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("events and renders for undeclared surfaces are refused", async ({ page }) => {
+		const demo = await rpcPayload(page, "mods.install", { path: DEMO_DIR });
+		await rpcPayload(page, "mods.grant", { id: DEMO, consentHash: demo.consent.consent_hash, enable: true });
+		const ui = await rpcPayload(page, "mods.ui", {});
+		expect(ui.mods.map((entry) => entry.id)).toContain(DEMO);
+
+		const view = await rpcPayload(page, "mods.render", { id: DEMO, surface: "panel.main" });
+		expect(view.view.type).toBe("stack");
+		for (const surface of ["panel.other", "status.count", "../x"]) {
+			const res = await sendRpcFromPage(page, "mods.render", { id: DEMO, surface });
+			expect(res.ok, surface).toBe(false);
+		}
+		const bad = await sendRpcFromPage(page, "mods.uiEvent", {
+			id: DEMO,
+			surface: "panel.main",
+			event: { action: "hello", html: "<script>" },
+		});
+		expect(bad.ok).toBe(false);
+	});
+});

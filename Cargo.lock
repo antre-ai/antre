@@ -290,6 +290,7 @@ dependencies = [
  "antre-mcp-agent-bridge",
  "antre-memory",
  "antre-memory-zvec",
+ "antre-mods",
  "antre-node-host",
  "antre-oauth",
  "antre-onboarding",
@@ -1410,10 +1411,16 @@ dependencies = [
  "antre-tools",
  "anyhow",
  "async-trait",
+ "base64 0.23.1",
+ "blake2",
  "hex",
+ "regex",
+ "ring",
+ "semver",
  "serde",
  "serde_json",
  "sha2 0.11.2",
+ "tar",
  "tempfile",
  "thiserror 2.0.21",
  "time",
@@ -1424,6 +1431,8 @@ dependencies = [
  "wasmtime",
  "wasmtime-wasi",
  "wat",
+ "x509-parser",
+ "zstd 0.14.5",
 ]
 
 [[package]]

@@ -1,6 +1,9 @@
 //! `antre-mod.toml`: parsing and validation into concrete types.
 
-use std::path::{Component, Path, PathBuf};
+use std::{
+    collections::BTreeMap,
+    path::{Component, Path, PathBuf},
+};
 
 use {
     antre_common::hooks::HookEvent,
@@ -8,18 +11,53 @@ use {
 };
 
 use crate::{
-    capability::{Capability, CapabilitySet, HookMode, NetHost},
+    capability::{Capability, CapabilitySet, HookMode, NetHost, UiSurface},
     claude_plugin::{ClaudePlugin, PLUGIN_PUBLISHER},
+    deps::Dependency,
     error::{Error, Result},
     id::{LocalId, ModId},
+    ui::{RawUi, UiDecls},
 };
 
 /// File name of the manifest at the root of a mod package.
 pub const MANIFEST_FILE: &str = "antre-mod.toml";
 
-/// SDK major/minor this host implements. Mods built for another `0.x` minor
-/// are refused because `0.x` minors may break.
-pub const SDK_VERSION: &str = "0.1";
+/// Newest SDK this host implements.
+pub const SDK_VERSION: &str = "0.2";
+
+/// SDK versions this host implements. `0.x` minors may break, so each one is
+/// a separate WIT package (`antre:mods@0.1.0`, `@0.2.0`) and anything else is
+/// refused.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+pub enum SdkVersion {
+    #[serde(rename = "0.1")]
+    V0_1,
+    #[serde(rename = "0.2")]
+    V0_2,
+}
+
+impl SdkVersion {
+    fn parse(value: &str) -> Result<Self> {
+        match value {
+            "0.1" => Ok(Self::V0_1),
+            "0.2" => Ok(Self::V0_2),
+            other => Err(invalid(format!(
+                "mod targets SDK {other} but this host implements 0.1 and 0.2"
+            ))),
+        }
+    }
+
+    /// The WIT package version components of this SDK import and export.
+    #[must_use]
+    pub fn wit_version(self) -> &'static str {
+        match self {
+            Self::V0_1 => "0.1.0",
+            Self::V0_2 => "0.2.0",
+        }
+    }
+}
+
+const MAX_MATCHER: usize = 256;
 
 const MAX_TOOLS: usize = 64;
 const MAX_HOOKS: usize = 32;
@@ -47,6 +85,8 @@ struct RawManifest {
     capabilities: RawCapabilities,
     #[serde(default)]
     contributes: RawContributes,
+    #[serde(default)]
+    dependencies: BTreeMap<String, String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -62,6 +102,9 @@ struct RawCapabilities {
     net: Vec<String>,
     #[serde(default)]
     storage: Option<StorageSize>,
+    /// Show toasts from events and commands.
+    #[serde(default)]
+    notify: bool,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -71,6 +114,14 @@ struct RawContributes {
     tools: Vec<RawTool>,
     #[serde(default)]
     hooks: Vec<RawHook>,
+    #[serde(default)]
+    panels: Vec<crate::ui::RawPanel>,
+    #[serde(default)]
+    status: Vec<crate::ui::RawStatus>,
+    #[serde(default)]
+    commands: Vec<crate::ui::RawCommand>,
+    #[serde(default)]
+    settings: Vec<crate::ui::RawSetting>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -91,6 +142,9 @@ struct RawHook {
     mode: Option<HookMode>,
     #[serde(default)]
     priority: i32,
+    /// Regular expression over the whole tool name, for tool events.
+    #[serde(default)]
+    matcher: Option<String>,
 }
 
 /// A storage quota written as bytes (`65536`) or with a unit (`"64KiB"`).
@@ -148,6 +202,8 @@ pub struct HookDecl {
     pub events: Vec<HookEvent>,
     pub mode: HookMode,
     pub priority: i32,
+    /// Only call the hook for tools whose whole name matches.
+    pub matcher: Option<String>,
 }
 
 /// A validated manifest.
@@ -155,6 +211,7 @@ pub struct HookDecl {
 pub struct ModManifest {
     pub id: ModId,
     pub version: String,
+    pub sdk: SdkVersion,
     pub name: String,
     pub description: String,
     pub license: Option<String>,
@@ -164,6 +221,9 @@ pub struct ModManifest {
     pub hooks: Vec<HookDecl>,
     pub net: Vec<NetHost>,
     pub storage: Option<u64>,
+    pub notify: bool,
+    pub ui: UiDecls,
+    pub dependencies: Vec<Dependency>,
     /// Set when the package is a Claude Code plugin rather than a WASM mod.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub claude_plugin: Option<ClaudePlugin>,
@@ -264,6 +324,16 @@ fn check_parameters(
     Ok(parameters)
 }
 
+/// A tool-name matcher: a regular expression anchored on the whole name.
+fn check_matcher(hook: &LocalId, matcher: String) -> Result<String> {
+    if matcher.len() > MAX_MATCHER {
+        return Err(invalid(format!("hook `{hook}`: matcher is too long")));
+    }
+    regex::Regex::new(&format!("^(?:{matcher})$"))
+        .map_err(|error| invalid(format!("hook `{hook}`: invalid matcher: {error}")))?;
+    Ok(matcher)
+}
+
 impl ModManifest {
     /// Parse and validate manifest text.
     pub fn parse(text: &str) -> Result<Self> {
@@ -274,12 +344,7 @@ impl ModManifest {
                 raw.schema
             )));
         }
-        if raw.sdk != SDK_VERSION {
-            return Err(invalid(format!(
-                "mod targets SDK {} but this host implements {SDK_VERSION}",
-                raw.sdk
-            )));
-        }
+        let sdk = SdkVersion::parse(&raw.sdk)?;
         let id = ModId::parse(&raw.id)?;
         check_version(&raw.version)?;
         check_text("name", &raw.name, MAX_NAME, true)?;
@@ -304,10 +369,28 @@ impl ModManifest {
         if raw.contributes.hooks.len() > MAX_HOOKS {
             return Err(invalid(format!("more than {MAX_HOOKS} hooks")));
         }
-        let needs_component =
-            !raw.contributes.tools.is_empty() || !raw.contributes.hooks.is_empty();
+        let ui = UiDecls::from_raw(RawUi {
+            panels: raw.contributes.panels,
+            status: raw.contributes.status,
+            commands: raw.contributes.commands,
+            settings: raw.contributes.settings,
+        })?;
+        if (!ui.is_empty() || raw.capabilities.notify) && sdk < SdkVersion::V0_2 {
+            return Err(invalid(
+                "panels, status items, commands, settings and notify need `sdk = \"0.2\"`",
+            ));
+        }
+        let needs_component = !raw.contributes.tools.is_empty()
+            || !raw.contributes.hooks.is_empty()
+            || ui.needs_component();
         if needs_component && component.is_none() {
-            return Err(invalid("tools and hooks need a `[server] component`"));
+            return Err(invalid(
+                "tools, hooks, panels, commands and dynamic status items need a `[server] component`",
+            ));
+        }
+        let dependencies = crate::deps::parse(&id, &raw.dependencies)?;
+        if !dependencies.is_empty() && sdk < SdkVersion::V0_2 {
+            return Err(invalid("`[dependencies]` need `sdk = \"0.2\"`"));
         }
 
         let mut tools = Vec::with_capacity(raw.contributes.tools.len());
@@ -346,11 +429,22 @@ impl ModManifest {
                     events.push(event);
                 }
             }
+            let matcher = hook
+                .matcher
+                .filter(|matcher| !matcher.is_empty() && matcher != "*")
+                .map(|matcher| check_matcher(&id, matcher))
+                .transpose()?;
+            if matcher.is_some() && sdk < SdkVersion::V0_2 {
+                return Err(invalid(format!(
+                    "hook `{id}`: `matcher` needs `sdk = \"0.2\"`"
+                )));
+            }
             hooks.push(HookDecl {
                 id,
                 events,
                 mode: hook.mode.unwrap_or(HookMode::Observe),
                 priority: hook.priority.clamp(-1000, 1000),
+                matcher,
             });
         }
 
@@ -373,6 +467,7 @@ impl ModManifest {
         Ok(Self {
             id,
             version: raw.version,
+            sdk,
             name: raw.name,
             description: raw.description,
             license: raw.license,
@@ -381,6 +476,9 @@ impl ModManifest {
             hooks,
             net,
             storage,
+            notify: raw.capabilities.notify,
+            ui,
+            dependencies,
             claude_plugin: None,
         })
     }
@@ -397,6 +495,7 @@ impl ModManifest {
                 .clone()
                 .filter(|version| check_version(version).is_ok())
                 .unwrap_or_else(|| "0.0.0".to_string()),
+            sdk: SdkVersion::V0_1,
             name: plugin.name.clone(),
             description,
             license: plugin.license.clone(),
@@ -405,6 +504,9 @@ impl ModManifest {
             hooks: Vec::new(),
             net: Vec::new(),
             storage: None,
+            notify: false,
+            ui: UiDecls::default(),
+            dependencies: Vec::new(),
             claude_plugin: Some(plugin),
         })
     }
@@ -435,6 +537,18 @@ impl ModManifest {
         }
         if let Some(bytes) = self.storage {
             set.insert(Capability::Storage { bytes });
+        }
+        let ui = &self.ui;
+        for (present, surface) in [
+            (!ui.panels.is_empty(), UiSurface::Pane),
+            (!ui.status.is_empty(), UiSurface::Status),
+            (!ui.commands.is_empty(), UiSurface::Palette),
+            (!ui.settings.is_empty(), UiSurface::Settings),
+            (self.notify, UiSurface::Notify),
+        ] {
+            if present {
+                set.insert(Capability::Ui(surface));
+            }
         }
         if let Some(plugin) = &self.claude_plugin {
             for capability in plugin.capabilities().iter() {
@@ -519,7 +633,7 @@ mode = "intercept"
     fn rejects_bad_fields() {
         let cases = [
             ("schema = 1", "schema = 2"),
-            ("sdk = \"0.1\"", "sdk = \"0.2\""),
+            ("sdk = \"0.1\"", "sdk = \"0.3\""),
             ("id = \"acme.echo\"", "id = \"core.echo\""),
             ("id = \"acme.echo\"", "id = \"Acme\""),
             ("version = \"0.1.0\"", "version = \"1.0\""),

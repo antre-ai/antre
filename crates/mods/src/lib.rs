@@ -11,11 +11,15 @@
 pub mod adapters;
 pub mod capability;
 pub mod claude_plugin;
+pub mod deps;
+pub mod distribution;
 pub mod error;
 pub mod grant;
 pub mod hook_pins;
 #[cfg(feature = "wasm")]
 pub mod host;
+#[cfg(feature = "wasm")]
+pub mod host_v2;
 pub mod id;
 pub mod manifest;
 mod metrics_support;
@@ -26,9 +30,11 @@ pub mod service;
 pub mod state;
 #[cfg(all(test, feature = "wasm"))]
 mod test_fixtures;
+pub mod ui;
+pub mod view;
 
 pub use {
-    capability::{Capability, CapabilitySet, ConsentHash, Risk},
+    capability::{Capability, CapabilitySet, ConsentHash, Risk, UiSurface},
     error::{Error, Result},
     grant::{ConsentState, Grant, GrantOrigin, InstallMode},
     id::{ContributionId, LocalId, ModId, Owner},

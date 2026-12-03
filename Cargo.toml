@@ -265,6 +265,7 @@ zstd              = "0.14"
 # LLM provider crates (optional, behind feature flags)
 async-openai    = { features = ["chat-completion"], version = "0.43" }
 base64          = "0.23"
+blake2          = "0.11"
 bytemuck        = { features = ["derive"], version = "1" }
 bytes           = "1"
 ed25519-dalek   = "3.0"
@@ -289,7 +290,9 @@ nostr-sdk           = { features = ["nip04", "nip44", "nip59"], version = "0.44"
 open                = "5.4"
 rand                = "0.10"
 regex               = "1"
+semver              = "1"
 ring                = "0.17"
+x509-parser         = { features = ["verify"], version = "0.18" }
 rustix              = { features = ["fs"], version = "1.1" }
 secrecy             = { features = ["serde"], version = "0.10" }
 serenity            = { features = ["cache", "client", "gateway", "model", "rustls_backend"], version = "0.12" }

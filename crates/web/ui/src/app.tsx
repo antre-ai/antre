@@ -25,6 +25,7 @@ import * as _i18n from "./i18n";
 import { init as initI18n, t, translateStaticElements } from "./i18n";
 import { initMobile } from "./mobile";
 import { fetchModels, updateModelComboAvailability } from "./models";
+import { startModUi } from "./mods/store";
 import { updateNavCounts } from "./nav-counts";
 import * as _nodeSelector from "./nodes-selector";
 import * as _channelsPage from "./pages/ChannelsPage";
@@ -213,6 +214,7 @@ try {
 }
 gon.onChange("update", showUpdateBanner as (v: unknown) => void);
 onEvent("update.available", showUpdateBanner as (payload: unknown) => void);
+startModUi();
 onEvent("delivery", (payload: unknown) => {
 	_deliveryEvents.handleDeliveryEvent(payload as DeliveryPayload);
 });

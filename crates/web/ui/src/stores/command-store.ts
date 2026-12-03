@@ -7,6 +7,7 @@
 import { signal } from "@preact/signals";
 import * as gon from "../gon";
 import { t } from "../i18n";
+import { modUi, runCommandWithEffects } from "../mods/store";
 import { shortcutsHelpOpen, shortcutText } from "../pages/chat/shortcut-keys";
 import { navigate } from "../router";
 import { routes, settingsPath } from "../routes";
@@ -381,6 +382,21 @@ export function buildCommands(): Command[] {
 			action: signOut,
 		},
 	);
+
+	// ── Mod commands ─────────────────────────────────────────
+	for (const mod of modUi.value) {
+		for (const command of mod.commands) {
+			cmds.push({
+				id: `mod:${mod.id}/${command.id}`,
+				// Attributed so a mod cannot pass its command off as the app's.
+				label: `${command.title} (${mod.name})`,
+				group: "actions",
+				icon: "icon-puzzle",
+				keywords: [...command.keywords, mod.id, "mod"],
+				action: () => void runCommandWithEffects(mod.id, command.id),
+			});
+		}
+	}
 
 	return cmds;
 }

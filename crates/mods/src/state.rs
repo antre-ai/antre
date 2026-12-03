@@ -14,6 +14,10 @@ use {
 
 use crate::{
     capability::ConsentHash,
+    distribution::{
+        index::{Signer, Tier},
+        verify::SignatureRecord,
+    },
     error::Result,
     grant::{Grant, GrantOrigin},
     id::ModId,
@@ -25,7 +29,23 @@ const STATE_SCHEMA: u32 = 1;
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum ModSource {
-    LocalPath { path: String },
+    LocalPath {
+        path: String,
+    },
+    /// A signed release from a registry index.
+    Registry {
+        registry: String,
+        version: String,
+    },
+}
+
+/// Where a release came from and who signed it, pinned at install. A later
+/// version from another signer (or from a local folder) waits for consent.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Provenance {
+    pub signer: Signer,
+    pub signature: SignatureRecord,
+    pub tier: Tier,
 }
 
 /// A newer version waiting for consent because it widens capabilities.
@@ -34,6 +54,14 @@ pub struct PendingUpdate {
     pub version: String,
     pub content_hash: String,
     pub consent_hash: ConsentHash,
+    /// The update comes from another signer or source than the installed
+    /// version: it waits for consent even within the granted capabilities.
+    #[serde(default)]
+    pub signer_changed: bool,
+    #[serde(default)]
+    pub source: Option<ModSource>,
+    #[serde(default)]
+    pub provenance: Option<Provenance>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -46,6 +74,9 @@ pub struct InstalledMod {
     pub grant: Option<Grant>,
     #[serde(default)]
     pub pending_update: Option<PendingUpdate>,
+    /// Signer and signature of a registry install; `None` for local folders.
+    #[serde(default)]
+    pub provenance: Option<Provenance>,
     #[serde(with = "time::serde::rfc3339")]
     pub installed_at: OffsetDateTime,
     #[serde(with = "time::serde::rfc3339")]
@@ -72,6 +103,9 @@ pub struct ModsState {
     /// Set once existing shell hooks have been pinned as migrated.
     #[serde(default)]
     pub hooks_migrated: bool,
+    /// Highest registry index serial accepted; a lower one is a rollback.
+    #[serde(default)]
+    pub registry_serial: Option<u64>,
 }
 
 impl Default for ModsState {
@@ -81,6 +115,7 @@ impl Default for ModsState {
             mods: BTreeMap::new(),
             hook_pins: BTreeMap::new(),
             hooks_migrated: false,
+            registry_serial: None,
         }
     }
 }
@@ -157,6 +192,7 @@ mod tests {
                 enabled: false,
                 grant: Some(Grant::new(CapabilitySet::new(), GrantOrigin::Interactive)),
                 pending_update: None,
+                provenance: None,
                 installed_at: now,
                 updated_at: now,
             });

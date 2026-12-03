@@ -13,7 +13,7 @@ use std::{
 use {
     antre_agents::tool_registry::ToolRegistry,
     antre_mods::{
-        Error as ModError, InstallMode, ModId,
+        Capability, Error as ModError, InstallMode, ModId,
         host::HostLimits,
         service::{ModService, ModsSettings},
     },
@@ -23,6 +23,8 @@ use {
 };
 
 use crate::{methods::Caller, state::GatewayState};
+
+pub use antre_mods::service::UiEvent;
 
 static SERVICE: OnceLock<Arc<ModService>> = OnceLock::new();
 static TOOLS: OnceLock<Arc<RwLock<ToolRegistry>>> = OnceLock::new();
@@ -62,6 +64,7 @@ pub async fn init(config: &antre_config::schema::ModsConfig) -> Option<Arc<ModSe
     if let Some(existing) = SERVICE.get() {
         return Some(Arc::clone(existing));
     }
+    crate::mods_registry::configure(&config.registry);
     let settings = settings_from_config(config, antre_config::data_dir().join("mods"));
     match tokio::task::spawn_blocking(move || ModService::open(settings)).await {
         Ok(Ok(service)) => {
@@ -144,13 +147,17 @@ impl From<ModError> for ModsApiError {
             ModError::InvalidId { .. }
             | ModError::Manifest(_)
             | ModError::ManifestToml(_)
-            | ModError::Package(_) => ModsErrorKind::BadRequest,
+            | ModError::Package(_)
+            | ModError::View(_) => ModsErrorKind::BadRequest,
             ModError::NotInstalled(_) => ModsErrorKind::NotFound,
-            ModError::Denied(_) => ModsErrorKind::Forbidden,
+            ModError::Denied(_) | ModError::Signature(_) => ModsErrorKind::Forbidden,
             ModError::ConsentRequired { .. }
             | ModError::ConsentMismatch { .. }
             | ModError::DuplicateContribution(_) => ModsErrorKind::Conflict,
-            ModError::Wasm(_) | ModError::Io(_) | ModError::Json(_) => ModsErrorKind::Internal,
+            ModError::Wasm(_)
+            | ModError::ModFailed { .. }
+            | ModError::Io(_)
+            | ModError::Json(_) => ModsErrorKind::Internal,
         };
         Self::new(kind, error.to_string())
     }
@@ -179,7 +186,7 @@ pub fn parse_id(raw: &str) -> Result<ModId, ModsApiError> {
         .map_err(|error| ModsApiError::new(ModsErrorKind::BadRequest, error.to_string()))
 }
 
-async fn blocking<T, F>(work: F) -> Result<T, ModsApiError>
+pub(crate) async fn blocking<T, F>(work: F) -> Result<T, ModsApiError>
 where
     T: Send + 'static,
     F: FnOnce(Arc<ModService>) -> Result<T, ModError> + Send + 'static,
@@ -196,14 +203,22 @@ fn to_json<T: serde::Serialize>(value: T) -> ApiResult {
         .map_err(|error| ModsApiError::new(ModsErrorKind::Internal, error.to_string()))
 }
 
-/// Re-sync tools and rebuild the hook registry after a change.
-async fn after_change(state: &Arc<GatewayState>) {
+/// Re-sync tools and rebuild the hook registry after a change, then tell
+/// connected pages to redraw mod UI (`mods.changed`).
+pub(crate) async fn after_change(state: &Arc<GatewayState>) {
     sync_tools().await;
     if let Some(agents) = state.services.agents_config.as_ref() {
         crate::server::plugin_hooks::sync_plugin_agents(agents).await;
     }
     crate::server::plugin_components::sync().await;
     crate::methods::reload_hooks(state).await;
+    crate::broadcast::broadcast(
+        state,
+        "mods.changed",
+        serde_json::json!({}),
+        crate::broadcast::BroadcastOpts::default(),
+    )
+    .await;
 }
 
 pub async fn list() -> ApiResult {
@@ -231,21 +246,30 @@ pub async fn install(state: &Arc<GatewayState>, path: &str) -> ApiResult {
     to_json(outcome)
 }
 
-/// Approve a capability set. Only a person in a session may do this: an API
-/// key is refused whatever its scopes, so a script holding an admin key
-/// cannot widen what installed code may do.
+/// Approve a capability set, refusing the capabilities in `deny`. Only a
+/// person in a session may do this: an API key is refused whatever its
+/// scopes, so a script holding an admin key cannot widen what installed code
+/// may do.
 pub async fn grant(
     state: &Arc<GatewayState>,
     caller: Caller,
     id: &str,
     consent_hash: &str,
+    deny: &[String],
     enable: bool,
 ) -> ApiResult {
     require_interactive(caller)?;
     let id = parse_id(id)?;
     let hash = consent_hash.to_string();
+    let deny = deny
+        .iter()
+        .map(|raw| {
+            raw.parse::<Capability>()
+                .map_err(|error| ModsApiError::new(ModsErrorKind::BadRequest, error.to_string()))
+        })
+        .collect::<Result<Vec<_>, _>>()?;
     let info = blocking(move |service| {
-        let info = service.grant(&id, &hash, InstallMode::Interactive)?;
+        let info = service.grant_partial(&id, &hash, &deny, InstallMode::Interactive)?;
         if enable {
             service.enable(&id)
         } else {
@@ -295,6 +319,51 @@ pub async fn uninstall(state: &Arc<GatewayState>, id: &str) -> ApiResult {
     blocking(move |service| service.uninstall(&id)).await?;
     after_change(state).await;
     to_json(serde_json::json!({ "ok": true }))
+}
+
+/// UI contributions of the running mods, for the page to draw.
+pub async fn ui() -> ApiResult {
+    to_json(
+        serde_json::json!({ "mods": blocking(|service| Ok(service.ui_contributions())).await? }),
+    )
+}
+
+/// Render a mod surface (`panel.<id>`, `status.<id>`) as a validated view.
+pub async fn render(id: &str, surface: &str) -> ApiResult {
+    let id = parse_id(id)?;
+    let surface = surface.to_string();
+    let view = blocking(move |service| service.render(&id, &surface)).await?;
+    to_json(serde_json::json!({ "view": view }))
+}
+
+/// Route a user event on a mounted surface to its mod.
+pub async fn ui_event(id: &str, surface: &str, event: UiEvent) -> ApiResult {
+    let id = parse_id(id)?;
+    let surface = surface.to_string();
+    to_json(blocking(move |service| service.ui_event(&id, &surface, &event)).await?)
+}
+
+/// Run one of a mod's palette commands.
+pub async fn run_command(id: &str, command: &str) -> ApiResult {
+    let id = parse_id(id)?;
+    let command = command.to_string();
+    to_json(blocking(move |service| service.run_command(&id, &command)).await?)
+}
+
+pub async fn settings(id: &str) -> ApiResult {
+    let id = parse_id(id)?;
+    to_json(blocking(move |service| service.settings_view(&id)).await?)
+}
+
+pub async fn set_settings(
+    state: &Arc<GatewayState>,
+    id: &str,
+    values: std::collections::BTreeMap<String, Value>,
+) -> ApiResult {
+    let id = parse_id(id)?;
+    let view = blocking(move |service| service.set_settings(&id, values)).await?;
+    after_change(state).await;
+    to_json(view)
 }
 
 /// Approve a filesystem shell hook's current content after an operator
@@ -379,6 +448,7 @@ mod tests {
                 "CONFLICT",
             ),
             (ModError::Wasm("x".into()), "INTERNAL"),
+            (ModError::Signature("tampered".into()), "FORBIDDEN"),
         ];
         for (error, code) in cases {
             assert_eq!(ModsApiError::from(error).code(), code);
@@ -466,12 +536,37 @@ mod tests {
         assert!(authorize_method("mods.list", "operator", &read).is_none());
         assert!(authorize_method("mods.get", "operator", &read).is_none());
         for method in [
+            "mods.ui",
+            "mods.render",
+            "mods.settings.get",
+            "mods.registry.list",
+            "mods.updates.check",
+        ] {
+            assert!(
+                authorize_method(method, "operator", &read).is_none(),
+                "{method}"
+            );
+        }
+        for method in ["mods.uiEvent", "mods.runCommand"] {
+            assert!(
+                authorize_method(method, "operator", &read).is_some(),
+                "{method}"
+            );
+            assert!(
+                authorize_method(method, "operator", &write).is_none(),
+                "{method}"
+            );
+        }
+        for method in [
             "mods.install",
             "mods.grant",
             "mods.enable",
             "mods.disable",
             "mods.revoke",
             "mods.uninstall",
+            "mods.settings.set",
+            "mods.registry.install",
+            "mods.update",
         ] {
             assert!(
                 authorize_method(method, "operator", &write).is_some(),

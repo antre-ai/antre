@@ -625,21 +625,6 @@ export default {
 		requirementsNotMet: "⚠ 不符合系統需求",
 		detected: "偵測到：",
 	},
-	mods: {
-		none: "未安裝模組",
-		comingSoon: "即將推出",
-		notAvailable: "此版本尚不支援安裝、簽署和審核模組。支援後，已安裝的模組及其請求的權限會顯示在這裡。",
-		themes: "主題",
-		themesHint: "整個應用程式的顏色和字型。",
-		panes: "面板",
-		panesHint: "停靠在聊天旁邊並即時更新的檢視。",
-		renderers: "工具轉譯器",
-		renderersHint: "依你的方式顯示工具的輸入和輸出。",
-		commands: "斜線指令",
-		commandsHint: "為輸入框新增 / 指令。",
-		hooksHint: "在工具呼叫前後執行程式碼。",
-		subtitle: "變更 App 的外觀和行為。每個模組都會宣告可修改的內容，並在隔離的框架中執行。",
-	},
 	terminalPage: {
 		disabled:
 			"主機終端機已被伺服器管理員停用。如需重新啟用，請在設定檔的 <code>[server]</code> 下設定 <code>terminal_enabled = true</code>，或移除已設定的 <code>ANTRE_TERMINAL_DISABLED</code> 環境變數。",

@@ -693,6 +693,10 @@ pub(super) fn build_schema_map() -> KnownKeys {
                 ("epoch_interval_ms", Leaf),
                 ("max_output_kb", Leaf),
                 ("pin_shell_hooks", Leaf),
+                (
+                    "registry",
+                    Struct(HashMap::from([("enabled", Leaf), ("url", Leaf)])),
+                ),
             ])),
         ),
         (

@@ -199,6 +199,16 @@ const READ_METHODS: &[&str] = &[
     "mods.list",
     #[cfg(feature = "mods")]
     "mods.get",
+    #[cfg(feature = "mods")]
+    "mods.ui",
+    #[cfg(feature = "mods")]
+    "mods.render",
+    #[cfg(feature = "mods")]
+    "mods.settings.get",
+    #[cfg(feature = "mods")]
+    "mods.registry.list",
+    #[cfg(feature = "mods")]
+    "mods.updates.check",
     "network.audit.list",
     "network.audit.tail",
     "network.audit.stats",
@@ -226,6 +236,10 @@ const READ_METHODS: &[&str] = &[
 ];
 
 const WRITE_METHODS: &[&str] = &[
+    #[cfg(feature = "mods")]
+    "mods.uiEvent",
+    #[cfg(feature = "mods")]
+    "mods.runCommand",
     "git.stage",
     "git.unstage",
     "git.hunk",

@@ -646,23 +646,6 @@ export default {
 		requirementsNotMet: "⚠ System requirements not met",
 		detected: "Detected:",
 	},
-	mods: {
-		none: "No mods installed",
-		comingSoon: "Coming soon",
-		notAvailable:
-			"Installing, signing and reviewing mods is not available in this build yet. When it is, installed mods and the permissions each one asks for will be listed here.",
-		themes: "Themes",
-		themesHint: "Colors and type for the whole app.",
-		panes: "Panes",
-		panesHint: "A view that docks beside the chat and updates live.",
-		renderers: "Tool renderers",
-		renderersHint: "Show a tool's input and output your way.",
-		commands: "Slash commands",
-		commandsHint: "New / commands for the composer.",
-		hooksHint: "Run code before or after a tool call.",
-		subtitle:
-			"Change how the app looks and behaves. Each mod declares what it can touch and runs in an isolated frame.",
-	},
 	terminalPage: {
 		disabled:
 			"The host terminal has been disabled by the server administrator. To re-enable it, set <code>terminal_enabled = true</code> under <code>[server]</code> in the configuration file, or remove the <code>ANTRE_TERMINAL_DISABLED</code> environment variable if it is set.",

@@ -1077,6 +1077,10 @@ loopback_http = true                # Plain HTTP on loopback binds: http://local
 # max_output_kb = 1024              # Largest string a mod may return per call
 # pin_shell_hooks = true            # Shell hooks that change or appear later need approval
 
+# [mods.registry]                   # Signed mods (index and archives are always verified)
+# enabled = true
+# url = "https://antre-ai.github.io/mods"   # https only; a mirror serves the same signed files
+
 # ══════════════════════════════════════════════════════════════════════════════
 # EXTERNAL AGENTS
 # ══════════════════════════════════════════════════════════════════════════════

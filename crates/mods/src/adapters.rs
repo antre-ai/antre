@@ -134,6 +134,7 @@ pub struct ModHook {
     mode: HookMode,
     priority: i32,
     component: Arc<ModComponent>,
+    matcher: Option<regex::Regex>,
 }
 
 #[cfg(feature = "wasm")]
@@ -152,7 +153,34 @@ impl ModHook {
             mode,
             priority,
             component,
+            matcher: None,
         }
+    }
+
+    /// Only run for tools whose whole name matches `matcher` (Claude Code
+    /// semantics). Events without a tool always run.
+    pub fn with_matcher(mut self, matcher: Option<&str>) -> crate::error::Result<Self> {
+        self.matcher = matcher
+            .map(|pattern| {
+                regex::Regex::new(&format!("^(?:{pattern})$")).map_err(|error| {
+                    crate::error::Error::Manifest(format!("invalid matcher: {error}"))
+                })
+            })
+            .transpose()?;
+        Ok(self)
+    }
+
+    fn skips(&self, payload: &HookPayload) -> bool {
+        let Some(matcher) = &self.matcher else {
+            return false;
+        };
+        let tool = match payload {
+            HookPayload::BeforeToolCall { tool_name, .. }
+            | HookPayload::AfterToolCall { tool_name, .. }
+            | HookPayload::ToolResultPersist { tool_name, .. } => tool_name,
+            _ => return false,
+        };
+        !matcher.is_match(tool)
     }
 
     /// Block/modify answers only count when the hook declared intercept mode,
@@ -217,6 +245,9 @@ impl HookHandler for ModHook {
         event: HookEvent,
         payload: &HookPayload,
     ) -> antre_common::Result<HookAction> {
+        if self.skips(payload) {
+            return Ok(HookAction::Continue);
+        }
         let payload_json = Self::payload_json(payload)?;
         let component = Arc::clone(&self.component);
         let event_name = event.to_string();
@@ -238,6 +269,9 @@ impl HookHandler for ModHook {
         event: HookEvent,
         payload: &HookPayload,
     ) -> antre_common::Result<HookAction> {
+        if self.skips(payload) {
+            return Ok(HookAction::Continue);
+        }
         let payload_json = Self::payload_json(payload)?;
         let answer = self
             .component

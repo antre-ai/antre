@@ -1,0 +1,99 @@
+# Release workflow for a mod repository. Copy to .github/workflows/release.yml
+# and name it in your registry entry:
+#
+#   [signer.sigstore]
+#   repository = "github.com/<owner>/<repo>"
+#   workflow   = ".github/workflows/release.yml"
+#
+# On a `v*` tag it builds the component, packages `<id>-<version>.tar.zst`
+# reproducibly, signs it keyless with Sigstore and attaches the archive and
+# its bundle to the GitHub release. The job summary prints the registry entry
+# block to paste in your pull request to antre-ai/mods.
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write   # upload release assets
+  id-token: write   # Sigstore keyless signing
+
+env:
+  ANTRE_VERSION: "20261203.01"
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-wasip2
+
+      - name: Build the component
+        run: |
+          cargo build --release --target wasm32-wasip2
+          mkdir -p package/server
+          cp antre-mod.toml package/
+          cp target/wasm32-wasip2/release/*.wasm package/server/
+          # Copy anything else your manifest references (skills/, README.md…).
+
+      - uses: sigstore/cosign-installer@v3
+
+      - name: Install the Antre CLI (signature checked)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          asset="antre-${ANTRE_VERSION}-x86_64-unknown-linux-gnu.tar.gz"
+          gh release download "$ANTRE_VERSION" --repo antre-ai/antre --pattern "$asset" --pattern "$asset.sigstore.json"
+          cosign verify-blob "$asset" --bundle "$asset.sigstore.json" \
+            --certificate-identity-regexp '^https://github\.com/antre-ai/antre/\.github/workflows/release\.yml@refs/tags/' \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com
+          tar -xzf "$asset"
+          sudo install -m 0755 antre /usr/local/bin/antre
+
+      - name: Package
+        id: package
+        run: |
+          antre mods inspect package > inspect.json
+          id=$(jq -r .id inspect.json)
+          version=$(jq -r .version inspect.json)
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::tag $GITHUB_REF_NAME does not match manifest version $version"; exit 1
+          fi
+          archive="$id-$version.tar.zst"
+          # Reproducible: sorted names, fixed owner and mtime.
+          tar --sort=name --owner=0 --group=0 --numeric-owner --mtime='@0' \
+            -C package -cf - . | zstd -19 -o "$archive"
+          echo "archive=$archive" >> "$GITHUB_OUTPUT"
+
+      - name: Sign
+        run: cosign sign-blob --yes --bundle "${{ steps.package.outputs.archive }}.sigstore.json" "${{ steps.package.outputs.archive }}"
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARCHIVE: ${{ steps.package.outputs.archive }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" \
+            "$ARCHIVE" "$ARCHIVE.sigstore.json" 2>/dev/null \
+          || gh release upload "$GITHUB_REF_NAME" "$ARCHIVE" "$ARCHIVE.sigstore.json" --clobber
+
+      - name: Registry entry block
+        env:
+          ARCHIVE: ${{ steps.package.outputs.archive }}
+        run: |
+          {
+            echo '```toml'
+            echo '[[versions]]'
+            echo "version      = \"$(jq -r .version inspect.json)\""
+            echo "sdk          = \"$(jq -r .sdk inspect.json)\""
+            echo "url          = \"https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}/${ARCHIVE}\""
+            echo "sha256       = \"$(sha256sum "$ARCHIVE" | cut -d' ' -f1)\""
+            echo "size         = $(stat -c %s "$ARCHIVE")"
+            echo "commit       = \"${GITHUB_SHA}\""
+            echo "consent_hash = \"$(jq -r .consentHash inspect.json)\""
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
