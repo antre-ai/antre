@@ -67,10 +67,11 @@ pub type ExecCompletionFn = Arc<dyn Fn(ExecCompletionEvent) + Send + Sync>;
 
 use crate::{
     approval::{ApprovalAction, ApprovalDecision, ApprovalManager, PendingApprovalView},
-    sandbox::{ManagedFilesMount, NoSandbox, Sandbox, SandboxId, SandboxRouter},
+    sandbox::{
+        ManagedFilesMount, NoSandbox, Sandbox, SandboxId, SandboxRouter,
+        recovery::exec_with_recovery,
+    },
 };
-
-const MAX_SANDBOX_RECOVERY_RETRIES: usize = 1;
 
 /// Broadcaster that notifies connected clients about pending approval requests.
 #[async_trait]
@@ -1054,34 +1055,7 @@ impl AgentTool for ExecTool {
                     );
                 }
                 debug!(session = sk, sandbox_id = %id, command_bytes = command.len(), "sandbox running command");
-                let mut sandbox_result = backend.exec(&id, command, &opts).await?;
-                for retry_idx in 1..=MAX_SANDBOX_RECOVERY_RETRIES {
-                    if sandbox_result.exit_code == 0
-                        || !is_container_not_running_exec_error(&sandbox_result.stderr)
-                    {
-                        break;
-                    }
-
-                    warn!(
-                        session = sk,
-                        sandbox_id = %id,
-                        command_bytes = command.len(),
-                        retry_idx,
-                        max_retries = MAX_SANDBOX_RECOVERY_RETRIES,
-                        "sandbox exec failed because container is unavailable, reinitializing and retrying"
-                    );
-                    if let Err(error) = backend.cleanup(&id).await {
-                        warn!(
-                            session = sk,
-                            sandbox_id = %id,
-                            %error,
-                            "failed to clean up stale sandbox before retry, continuing"
-                        );
-                    }
-                    backend.ensure_ready(&id, Some(&image)).await?;
-                    sandbox_result = backend.exec(&id, command, &opts).await?;
-                }
-                sandbox_result
+                exec_with_recovery(&*backend, &id, Some(&image), command, &opts).await?
             } else {
                 debug!(
                     session = sk,
@@ -1093,32 +1067,7 @@ impl AgentTool for ExecTool {
         } else if let Some(ref id) = self.sandbox_id {
             debug!(sandbox_id = %id, command_bytes = command.len(), "static sandbox running command");
             self.sandbox.ensure_ready(id, None).await?;
-            let mut sandbox_result = self.sandbox.exec(id, command, &opts).await?;
-            for retry_idx in 1..=MAX_SANDBOX_RECOVERY_RETRIES {
-                if sandbox_result.exit_code == 0
-                    || !is_container_not_running_exec_error(&sandbox_result.stderr)
-                {
-                    break;
-                }
-
-                warn!(
-                    sandbox_id = %id,
-                    command_bytes = command.len(),
-                    retry_idx,
-                    max_retries = MAX_SANDBOX_RECOVERY_RETRIES,
-                    "sandbox exec failed because container is unavailable, reinitializing and retrying"
-                );
-                if let Err(error) = self.sandbox.cleanup(id).await {
-                    warn!(
-                        sandbox_id = %id,
-                        %error,
-                        "failed to clean up stale sandbox before retry, continuing"
-                    );
-                }
-                self.sandbox.ensure_ready(id, None).await?;
-                sandbox_result = self.sandbox.exec(id, command, &opts).await?;
-            }
-            sandbox_result
+            exec_with_recovery(&*self.sandbox, id, None, command, &opts).await?
         } else {
             exec_command(command, &opts).await?
         };
@@ -1234,24 +1183,6 @@ fn redaction_needles(value: &str) -> Vec<String> {
     }
 
     needles
-}
-
-fn is_container_not_running_exec_error(stderr: &str) -> bool {
-    let lower = stderr.to_ascii_lowercase();
-    lower.contains("cannot exec: container is not running")
-        || lower.contains("container is stopped")
-        || (lower.contains("no sandbox client exists") && lower.contains("container is stopped"))
-        || (lower.contains("failed to create process in container")
-            && lower.contains("container")
-            && lower.contains("not running"))
-        || (lower.contains("invalidstate")
-            && lower.contains("container")
-            && lower.contains("is not running"))
-        || (lower.contains("container")
-            && lower.contains("not running")
-            && lower.contains("failed to create process"))
-        || lower.contains("notfound")
-        || (lower.contains("not found") && lower.contains("container"))
 }
 
 #[cfg(test)]

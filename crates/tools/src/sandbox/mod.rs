@@ -18,6 +18,7 @@ pub(crate) mod oci_host;
 pub mod os;
 pub(crate) mod paths;
 pub(crate) mod platform;
+pub mod recovery;
 pub mod router;
 pub(crate) mod sync;
 pub(crate) mod types;

@@ -284,6 +284,7 @@ mod network;
 mod os;
 mod platform;
 mod probe;
+mod recovery;
 mod restricted_host;
 #[cfg(feature = "wasm")]
 mod wasm;

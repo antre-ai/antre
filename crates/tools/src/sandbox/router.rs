@@ -259,6 +259,18 @@ impl Sandbox for FailoverSandbox {
         }
     }
 
+    async fn recover(&self, id: &SandboxId, image_override: Option<&str>) -> Result<()> {
+        if self.fallback_enabled().await {
+            return self.fallback.recover(id, image_override).await;
+        }
+        match self.primary.recover(id, image_override).await {
+            Err(error) if self.should_failover(&error) => {
+                self.ensure_ready(id, image_override).await
+            },
+            other => other,
+        }
+    }
+
     async fn cleanup(&self, id: &SandboxId) -> Result<()> {
         if self.fallback_enabled().await {
             let result = self.fallback.cleanup(id).await;

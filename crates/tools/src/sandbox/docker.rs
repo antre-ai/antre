@@ -188,6 +188,17 @@ impl DockerSandbox {
         String::from_utf8_lossy(&output.stdout).trim() == "true"
     }
 
+    /// Unlike `is_container_running`, asks the OCI runtime itself: Podman's
+    /// database can list a container as running after its processes died.
+    async fn container_answers_exec(&self, name: &str) -> bool {
+        tokio::process::Command::new(self.cli)
+            .args(["exec", name, "true"])
+            .stdin(std::process::Stdio::null())
+            .output()
+            .await
+            .is_ok_and(|output| output.status.success())
+    }
+
     async fn container_podman_mode(&self, name: &str) -> Option<String> {
         let format = format!(r#"{{{{ index .Config.Labels "{PODMAN_MODE_LABEL}" }}}}"#);
         let output = tokio::process::Command::new(self.cli)
@@ -921,6 +932,32 @@ impl Sandbox for DockerSandbox {
             .acquire()
             .await
             .map_err(|_| Error::message("sandbox startup gate closed"))?;
+        let result = self.ensure_ready_locked(id, image_override).await;
+        if result.is_err() {
+            self.remove_startup_gate_if_unshared(&name, &gate).await;
+        }
+        result
+    }
+
+    async fn recover(&self, id: &SandboxId, image_override: Option<&str>) -> Result<()> {
+        let name = self.container_name(id);
+        let gate = self.startup_gate_for_inner(&name).await;
+        let _permit = gate
+            .acquire()
+            .await
+            .map_err(|_| Error::message("sandbox startup gate closed"))?;
+        // Another call may have restarted it while this one waited on the gate.
+        if self.container_answers_exec(&name).await {
+            debug!(container = %name, "sandbox container answers again, nothing to recover");
+            return Ok(());
+        }
+        info!(container = %name, "removing dead sandbox container before restarting it");
+        self.provisioned.lock().await.remove(&name);
+        if let Err(error) = self.remove_container_checked(&name).await
+            && !crate::sandbox::recovery::is_container_gone_error(&error.to_string())
+        {
+            return Err(error);
+        }
         let result = self.ensure_ready_locked(id, image_override).await;
         if result.is_err() {
             self.remove_startup_gate_if_unshared(&name, &gate).await;

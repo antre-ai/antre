@@ -624,6 +624,19 @@ but are not automatically reused because multiple session keys may have mapped
 to the same folder. Administrators can inspect and migrate trusted content
 manually.
 
+## Stopped containers
+
+A session's container can stop behind Antre's back: the runtime was restarted,
+the container ran out of memory, or the gateway's own service was restarted
+(under systemd, the containers live in the service's cgroup and stop with it,
+while Podman may still list them as running). When a command, Read, Write,
+Glob, Grep or a tmux process call then fails because the container is not
+running or no longer exists, Antre removes the dead container, starts a new
+one for the session and runs the call once more. Files under `/home/sandbox`
+come back with it when home persistence is on; running processes do not. If
+the second attempt fails too, the tool reports that the container stopped and
+could not be brought back, with the runtime's error.
+
 ## Workspace allow-list
 
 Sandboxes never see the whole data directory. Every backend (OS sandbox,

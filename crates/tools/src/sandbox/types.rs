@@ -523,6 +523,14 @@ pub trait Sandbox: Send + Sync {
     /// Clean up sandbox resources.
     async fn cleanup(&self, id: &SandboxId) -> Result<()>;
 
+    /// Bring back a sandbox whose container was found gone mid-call.
+    async fn recover(&self, id: &SandboxId, image_override: Option<&str>) -> Result<()> {
+        if let Err(error) = self.cleanup(id).await {
+            tracing::debug!(sandbox_id = %id, %error, "cleanup before sandbox recovery failed");
+        }
+        self.ensure_ready(id, image_override).await
+    }
+
     /// Whether this backend provides actual isolation.
     /// Returns `false` for `NoSandbox` (pass-through to host).
     fn is_real(&self) -> bool {

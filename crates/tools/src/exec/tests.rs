@@ -547,40 +547,30 @@ async fn test_exec_tool_retries_container_not_running_when_cleanup_fails() {
 }
 
 #[tokio::test]
-async fn test_exec_tool_stops_after_max_container_retries() {
+async fn test_exec_tool_reports_a_container_that_stays_gone() {
     use crate::sandbox::SandboxScope;
 
-    let sandbox = Arc::new(RetryRecoverySandbox::new(
-        false,
-        MAX_SANDBOX_RECOVERY_RETRIES + 1,
-    ));
+    let sandbox = Arc::new(RetryRecoverySandbox::new(false, 2));
     let sandbox_dyn: Arc<dyn Sandbox> = Arc::clone(&sandbox) as _;
     let id = SandboxId {
         scope: SandboxScope::Session,
         key: "retry-max-session".into(),
     };
-    let result = ExecTool::default()
+    let error = ExecTool::default()
         .with_sandbox(sandbox_dyn, id)
         .execute(serde_json::json!({ "command": "echo hi" }))
         .await
-        .unwrap();
+        .unwrap_err();
 
-    assert_eq!(result["exit_code"], 1);
-    assert!(is_container_not_running_exec_error(
-        result["stderr"].as_str().unwrap_or_default()
-    ));
-    assert_eq!(
-        sandbox.ensure_ready_calls.load(Ordering::SeqCst),
-        MAX_SANDBOX_RECOVERY_RETRIES + 1
+    assert!(
+        error
+            .to_string()
+            .contains("container had stopped; it was restarted"),
+        "{error}"
     );
-    assert_eq!(
-        sandbox.cleanup_calls.load(Ordering::SeqCst),
-        MAX_SANDBOX_RECOVERY_RETRIES
-    );
-    assert_eq!(
-        sandbox.exec_calls.load(Ordering::SeqCst),
-        MAX_SANDBOX_RECOVERY_RETRIES + 1
-    );
+    assert_eq!(sandbox.ensure_ready_calls.load(Ordering::SeqCst), 2);
+    assert_eq!(sandbox.cleanup_calls.load(Ordering::SeqCst), 1);
+    assert_eq!(sandbox.exec_calls.load(Ordering::SeqCst), 2);
 }
 
 #[tokio::test]
@@ -687,32 +677,6 @@ fn test_redaction_needles() {
     assert!(needles.iter().any(|n| n.contains("c2VjcmV0MTIz")));
     // hex
     assert!(needles.iter().any(|n| n.contains("736563726574313233")));
-}
-
-#[test]
-fn test_is_container_not_running_exec_error() {
-    assert!(is_container_not_running_exec_error(
-        "Error: internalError: \"failed to create process in container\" (cause: \"invalidState: \\\"cannot exec: container is not running\\\"\")"
-    ));
-    assert!(is_container_not_running_exec_error(
-        "cannot exec: container is not running"
-    ));
-    assert!(is_container_not_running_exec_error(
-        "Error: invalidState: \"container codex-stop-12016 is not running\""
-    ));
-    assert!(is_container_not_running_exec_error(
-        "Error: internalError: \"failed to create process in container\" (cause: \"invalidState: \\\"no sandbox client exists: container is stopped\\\"\")"
-    ));
-    // notFound errors from get/inspect failures
-    assert!(is_container_not_running_exec_error(
-        "Error: notFound: \"get failed: container antre-sandbox-main not found\""
-    ));
-    assert!(is_container_not_running_exec_error(
-        "container not found: antre-sandbox-session-abc"
-    ));
-    assert!(!is_container_not_running_exec_error(
-        "permission denied: operation not permitted"
-    ));
 }
 
 #[tokio::test]

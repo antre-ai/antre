@@ -23,7 +23,10 @@ use crate::{
     Result,
     error::Error,
     exec::ExecOpts,
-    sandbox::{Sandbox, SandboxId, SandboxRouter, containers::container_exec_shell_args},
+    sandbox::{
+        Sandbox, SandboxId, SandboxRouter, containers::container_exec_shell_args,
+        recovery::with_container_recovery,
+    },
 };
 
 /// Maximum file size Write/Edit/MultiEdit can send into a sandbox in a
@@ -173,12 +176,32 @@ pub trait SandboxFileSystem: Send + Sync {
 pub struct CommandSandboxFileSystem {
     backend: Arc<dyn Sandbox>,
     id: SandboxId,
+    image: Option<String>,
 }
 
 impl CommandSandboxFileSystem {
     #[must_use]
     pub fn new(backend: Arc<dyn Sandbox>, id: SandboxId) -> Self {
-        Self { backend, id }
+        Self {
+            backend,
+            id,
+            image: None,
+        }
+    }
+
+    /// Image to restart the container from if a call finds it gone.
+    #[must_use]
+    pub fn with_image(mut self, image: impl Into<String>) -> Self {
+        self.image = Some(image.into());
+        self
+    }
+
+    async fn recovering<T, F, Fut>(&self, op: F) -> Result<T>
+    where
+        F: Fn() -> Fut,
+        Fut: Future<Output = Result<T>>,
+    {
+        with_container_recovery(&*self.backend, &self.id, self.image.as_deref(), op).await
     }
 }
 
@@ -193,7 +216,9 @@ pub async fn sandbox_file_system_for_session(
         .resolve_image_for_backend_nowait(session_key, None, backend.backend_name())
         .await;
     backend.ensure_ready(&id, Some(&image)).await?;
-    Ok(Arc::new(CommandSandboxFileSystem::new(backend, id)))
+    Ok(Arc::new(
+        CommandSandboxFileSystem::new(backend, id).with_image(image),
+    ))
 }
 
 /// Default command-based sandbox read implementation used by the file service
@@ -457,19 +482,23 @@ pub async fn command_grep<S: Sandbox + ?Sized>(
 #[async_trait]
 impl SandboxFileSystem for CommandSandboxFileSystem {
     async fn read_file(&self, file_path: &str, max_bytes: u64) -> Result<SandboxReadResult> {
-        self.backend.read_file(&self.id, file_path, max_bytes).await
+        self.recovering(|| self.backend.read_file(&self.id, file_path, max_bytes))
+            .await
     }
 
     async fn write_file(&self, file_path: &str, content: &[u8]) -> Result<Option<Value>> {
-        self.backend.write_file(&self.id, file_path, content).await
+        self.recovering(|| self.backend.write_file(&self.id, file_path, content))
+            .await
     }
 
     async fn list_files(&self, root: &str) -> Result<SandboxListFilesResult> {
-        self.backend.list_files(&self.id, root).await
+        self.recovering(|| self.backend.list_files(&self.id, root))
+            .await
     }
 
     async fn grep(&self, opts: SandboxGrepOptions) -> Result<Value> {
-        self.backend.grep(&self.id, opts).await
+        self.recovering(|| self.backend.grep(&self.id, opts.clone()))
+            .await
     }
 }
 
@@ -1225,83 +1254,9 @@ pub async fn oci_container_list_files(
     }
 }
 
-#[allow(clippy::unwrap_used, clippy::expect_used)]
 #[cfg(test)]
-pub(crate) mod test_helpers {
-    use {
-        super::*,
-        crate::{exec::ExecResult, sandbox::types::BuildImageResult},
-        std::sync::Mutex,
-    };
-
-    pub struct MockSandbox {
-        pub calls: Mutex<Vec<String>>,
-        pub responses: Mutex<Vec<ExecResult>>,
-    }
-
-    impl MockSandbox {
-        pub fn new(responses: Vec<ExecResult>) -> Arc<Self> {
-            Arc::new(Self {
-                calls: Mutex::new(Vec::new()),
-                responses: Mutex::new(responses),
-            })
-        }
-
-        pub fn last_command(&self) -> Option<String> {
-            self.calls.lock().unwrap().last().cloned()
-        }
-    }
-
-    #[async_trait]
-    impl Sandbox for MockSandbox {
-        fn backend_name(&self) -> &'static str {
-            "mock"
-        }
-
-        fn is_real(&self) -> bool {
-            true
-        }
-
-        fn provides_fs_isolation(&self) -> bool {
-            true
-        }
-
-        async fn ensure_ready(&self, _id: &SandboxId, _image_override: Option<&str>) -> Result<()> {
-            Ok(())
-        }
-
-        async fn exec(
-            &self,
-            _id: &SandboxId,
-            command: &str,
-            _opts: &ExecOpts,
-        ) -> Result<ExecResult> {
-            self.calls.lock().unwrap().push(command.to_string());
-            let mut responses = self.responses.lock().unwrap();
-            if responses.is_empty() {
-                Ok(ExecResult {
-                    stdout: String::new(),
-                    stderr: String::new(),
-                    exit_code: 0,
-                })
-            } else {
-                Ok(responses.remove(0))
-            }
-        }
-
-        async fn cleanup(&self, _id: &SandboxId) -> Result<()> {
-            Ok(())
-        }
-
-        async fn build_image(
-            &self,
-            _base: &str,
-            _packages: &[String],
-        ) -> Result<Option<BuildImageResult>> {
-            Ok(None)
-        }
-    }
-}
+#[path = "file_system_test_helpers.rs"]
+pub(crate) mod test_helpers;
 
 #[allow(clippy::unwrap_used, clippy::expect_used)]
 #[cfg(test)]

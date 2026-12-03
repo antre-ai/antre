@@ -137,7 +137,14 @@ impl ProcessTool {
                     .resolve_image_for_backend_nowait(session_key, None, backend.backend_name())
                     .await;
                 backend.ensure_ready(&id, Some(&image)).await?;
-                return Ok(backend.exec(&id, &command, &opts).await?);
+                return Ok(crate::sandbox::recovery::exec_with_recovery(
+                    &*backend,
+                    &id,
+                    Some(&image),
+                    &command,
+                    &opts,
+                )
+                .await?);
             }
         }
 
