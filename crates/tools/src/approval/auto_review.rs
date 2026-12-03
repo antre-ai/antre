@@ -15,6 +15,8 @@ pub enum ReviewKind {
     Plan,
     /// An action others see: a push, a pull request comment.
     Publish,
+    /// Driving an emulator or a desktop window on the gateway host.
+    DeviceControl,
 }
 
 impl ReviewKind {
@@ -27,6 +29,7 @@ impl ReviewKind {
             Self::AgentAction => "coding agent action",
             Self::Plan => "plan",
             Self::Publish => "outward action (push, pull request comment)",
+            Self::DeviceControl => "control of an emulator or desktop window on the host",
         }
     }
 }

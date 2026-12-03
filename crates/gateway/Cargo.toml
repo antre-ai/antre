@@ -23,6 +23,7 @@ antre-connector-himalaya = { optional = true, workspace = true }
 antre-connectors         = { optional = true, workspace = true }
 antre-cron               = { workspace = true }
 antre-delivery           = { workspace = true }
+antre-devices            = { optional = true, workspace = true }
 antre-discord            = { optional = true, workspace = true }
 antre-external-agents    = { workspace = true }
 antre-hermes-import      = { optional = true, workspace = true }
@@ -150,6 +151,7 @@ default = [
   "codex-import",
   "connectors",
   "discord",
+  "emulators",
   "file-watcher",
   "firecrawl",
   "fs-tools",
@@ -187,6 +189,7 @@ default = [
   "whatsapp",
 ]
 discord = ["dep:antre-discord"]
+emulators = ["dep:antre-devices"]
 file-watcher = [
   "antre-code-index/file-watcher",
   "antre-memory/file-watcher",
@@ -215,6 +218,7 @@ metrics = [
   "antre-connector-gmail?/metrics",
   "antre-connector-himalaya?/metrics",
   "antre-connectors?/metrics",
+  "antre-devices?/metrics",
   "antre-discord?/metrics",
   "antre-matrix?/metrics",
   "antre-metrics/sqlite",

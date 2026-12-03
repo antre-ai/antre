@@ -414,6 +414,20 @@ mod tests {
     }
 
     #[test]
+    fn device_control_asks_except_in_bypass() {
+        let kind = ReviewKind::DeviceControl;
+        assert_eq!(mode_allows_prompt(PermissionMode::Bypass, kind), Some(true));
+        for mode in [
+            PermissionMode::Default,
+            PermissionMode::AcceptEdits,
+            PermissionMode::Auto,
+        ] {
+            assert_eq!(mode_allows_prompt(mode, kind), None, "{mode:?}");
+        }
+        assert!(!is_read_only("emulator") && !is_read_only("desktop"));
+    }
+
+    #[test]
     fn leaving_plan_mode_never_lands_in_plan_mode() {
         assert_eq!(
             mode_after_plan(PermissionMode::Plan),

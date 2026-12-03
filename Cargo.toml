@@ -24,6 +24,7 @@ default-members = [
   "crates/cron",
   "crates/ctl",
   "crates/delivery",
+  "crates/devices",
   "crates/discord",
   "crates/external-agents",
   "crates/gateway",
@@ -104,6 +105,7 @@ members = [
   "crates/cron",
   "crates/ctl",
   "crates/delivery",
+  "crates/devices",
   "crates/external-agents",
   "crates/gateway",
   "crates/graphql",
@@ -435,6 +437,7 @@ antre-connector-himalaya = { path = "crates/connector-himalaya" }
 antre-connectors         = { path = "crates/connectors" }
 antre-cron               = { path = "crates/cron" }
 antre-delivery           = { path = "crates/delivery" }
+antre-devices            = { path = "crates/devices" }
 antre-discord            = { path = "crates/discord" }
 antre-external-agents    = { path = "crates/external-agents" }
 antre-gateway            = { default-features = false, path = "crates/gateway" }

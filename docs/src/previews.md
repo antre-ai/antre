@@ -67,7 +67,9 @@ Back/Home keys.
   `key`); without it the pane only watches, and the agent can still boot,
   install, launch, open URLs and take screenshots.
 
-Frames are still images polled a few times a second (about 2–5 per second,
+The device list refreshes every few seconds; stopped AVDs and Simulators are
+listed but greyed out until something boots them. Frames are still images
+polled a few times a second (about 1–5 per second,
 depending on the device), not a video stream: enough to follow an app, not to
 judge an animation. A video stream (scrcpy's H.264 or `simctl io
 recordVideo`) is a possible follow-up.
@@ -108,7 +110,12 @@ Without them the pane shows what is missing instead of a black frame.
 Input is real: a click moves the host's pointer and brings the window to the
 front, keys go to the focused app. It is meant for a machine you are not
 using at the same time, such as a build Mac or a virtual machine, or for
-short checks while you watch.
+short checks while you watch. Two rules keep input on the window you picked:
+
+- clicks, drags and scrolling are refused at a point another app's window
+  covers (system overlays such as the menu bar and the Dock aside);
+- keys and text are refused unless the window has the focus: click in it
+  first.
 
 ### The `desktop` tool
 
@@ -169,11 +176,12 @@ The `emulator` and `desktop` tools are only registered when their section is
 enabled. They follow the session's [permission mode](permission-modes.md):
 
 - **Plan**: refused, like every tool with effects.
-- **Default** and **Accept edits**: the first action marked "asks first" on
-  a device or window asks you, once per session and target ("let the agent
-  control *iPhone 18 Pro* in this chat?"). Approved, the agent may act on that
-  target in that session until the gateway restarts; declined, the action
-  fails and the agent is told why.
+- **Default** and **Accept edits**: the first action marked "asks first"
+  asks you, once per session and target: a device for the `emulator` tool
+  ("let the agent control the iOS Simulator *iPhone 18 Pro* in this chat"),
+  an application for the `desktop` tool. Approved, the agent may act on that
+  target in that session until the gateway restarts; declined or left
+  unanswered, the action fails and the agent is told why.
 - **Auto**: the auto-mode reviewer judges that same request.
 - **Bypass**: runs without asking.
 

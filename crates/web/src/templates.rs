@@ -72,6 +72,8 @@ pub(crate) struct GonData {
     graphql_enabled: bool,
     connectors_enabled: bool,
     terminal_enabled: bool,
+    /// Device previews the host offers: the panes only show when true.
+    previews: PreviewsGon,
     rpc_timeout_ms: u64,
     reasoning_default: Option<antre_config::schema::ReasoningEffort>,
     /// Permission mode of sessions that did not pick one (`tools.permission_mode`).
@@ -103,6 +105,25 @@ pub(crate) struct GonData {
     auth_has_password: bool,
     #[cfg(feature = "vault")]
     vault_status: String,
+}
+
+#[derive(serde::Serialize)]
+struct PreviewsGon {
+    emulators: bool,
+    desktop: bool,
+}
+
+impl PreviewsGon {
+    fn of(gateway: &GatewayState) -> Self {
+        let _ = gateway;
+        Self {
+            #[cfg(feature = "emulators")]
+            emulators: gateway.side_panes.emulators.get().is_some(),
+            #[cfg(not(feature = "emulators"))]
+            emulators: false,
+            desktop: false,
+        }
+    }
 }
 
 #[derive(serde::Serialize)]
@@ -585,6 +606,7 @@ pub(crate) async fn build_gon_data(gw: &GatewayState) -> GonData {
         graphql_enabled: cfg!(feature = "graphql"),
         connectors_enabled: cfg!(feature = "connectors"),
         terminal_enabled: gw.config().server.is_terminal_enabled(),
+        previews: PreviewsGon::of(gw),
         rpc_timeout_ms: gw.config().server.rpc_timeout_ms,
         reasoning_default: gw.config().chat.reasoning_default,
         permission_mode_default: gw.config().tools.permission_mode,

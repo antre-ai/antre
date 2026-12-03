@@ -15,17 +15,13 @@ use {
             ConnectInfo, Query, State, WebSocketUpgrade,
             ws::{Message, WebSocket},
         },
-        http::StatusCode,
         response::{IntoResponse, Response},
     },
     futures::{SinkExt, StreamExt, stream::SplitSink},
     serde::Deserialize,
 };
 
-use crate::terminal::{
-    auth::{is_local_connection, is_same_origin},
-    view_access::{Access, access},
-};
+use crate::terminal::view_access::Access;
 
 const IDLE_POLL: Duration = Duration::from_secs(1);
 const LOCATION_POLL: Duration = Duration::from_millis(750);
@@ -169,39 +165,10 @@ pub async fn api_browser_view_ws_handler(
     ConnectInfo(addr): ConnectInfo<SocketAddr>,
     State(state): State<AppState>,
 ) -> Response {
-    if let Some(origin) = headers
-        .get(axum::http::header::ORIGIN)
-        .and_then(|value| value.to_str().ok())
-    {
-        let host = headers
-            .get(axum::http::header::HOST)
-            .and_then(|value| value.to_str().ok())
-            .unwrap_or("");
-        if !is_same_origin(origin, host) {
-            return (
-                StatusCode::FORBIDDEN,
-                "cross-origin WebSocket connections are not allowed",
-            )
-                .into_response();
-        }
-    }
-    let is_local = is_local_connection(
-        &headers,
-        addr,
-        state.gateway.behind_proxy,
-        state.gateway.trust_docker_loopback,
-    );
-    let Some(store) = state.gateway.credential_store.as_ref() else {
-        return StatusCode::UNAUTHORIZED.into_response();
+    let access = match crate::view_socket::authorize(&headers, addr, &state).await {
+        Ok(access) => access,
+        Err(rejection) => return rejection.into_response(),
     };
-    let identity = match antre_httpd::auth_middleware::check_auth(store, &headers, is_local).await {
-        antre_httpd::auth_middleware::AuthResult::Allowed(identity) => identity,
-        _ => return StatusCode::UNAUTHORIZED.into_response(),
-    };
-    let access = access(Some(&identity));
-    if access == Access::None {
-        return StatusCode::FORBIDDEN.into_response();
-    }
     let browsers = state.gateway.side_panes.browsers.get().cloned();
     let size = (
         query

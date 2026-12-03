@@ -10,4 +10,7 @@ pub struct SidePanes {
     pub terminal_logs: Arc<TerminalLogs>,
     /// Set when the browser tool is registered (browser support enabled).
     pub browsers: OnceLock<AgentBrowsers>,
+    /// Set when `[tools.emulators]` is enabled and an SDK was found.
+    #[cfg(feature = "emulators")]
+    pub emulators: OnceLock<Arc<antre_devices::emulators::Emulators>>,
 }

@@ -1,8 +1,9 @@
 # Side Panes
 
 Next to the chat, the web UI can show panes for the session you are in:
-**Terminal**, **Files**, **Changes**, **Browser** and **Side questions**, plus
-any pane a mod adds. The panes button in the chat toolbar shows or hides the
+**Terminal**, **Files**, **Changes**, **Browser** and **Side questions**,
+**Emulators** and **Desktop** when the host offers them (see
+[Previews](previews.md)), plus any pane a mod adds. The panes button in the chat toolbar shows or hides the
 dock. The first time, the dock lists the panes it can open; pick one and it
 becomes a tab.
 
@@ -26,6 +27,8 @@ chat's own panes.
 | Cmd/Ctrl+Alt+3 | Show or hide the Changes |
 | Cmd/Ctrl+Alt+4 | Show or hide the Browser |
 | Cmd/Ctrl+Alt+5 | Show or hide the Side questions |
+| Cmd/Ctrl+Alt+6 | Show or hide the Emulators (when enabled) |
+| Cmd/Ctrl+Alt+7 | Show or hide the Desktop (when enabled) |
 | Cmd/Ctrl+Alt+[ / ] | Previous or next tab |
 | Cmd/Ctrl+Alt+W | Close the tab in front |
 
@@ -146,6 +149,7 @@ WebSockets accept same-origin upgrades only.
 
 The panes register through the `pane` extension point of the mods SDK
 (`crates/web/ui/src/contrib/panes.ts`): ids `core/pane.terminal`,
-`core/pane.files`, `core/pane.changes` and `core/pane.browser`. Mods will
+`core/pane.files`, `core/pane.changes`, `core/pane.browser`,
+`core/pane.emulators` and `core/pane.desktop`. Mods will
 add panes with their own `<mod-id>/<name>` ids through the same registry
 once mod UI views ship; see [Mods](mods.md).

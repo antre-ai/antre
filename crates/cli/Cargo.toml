@@ -136,6 +136,7 @@ acp = [
 agent = ["antre-gateway/agent", "antre-web?/agent"]
 caldav = ["antre-gateway/caldav"]
 canvas = ["antre-gateway/canvas", "antre-httpd/canvas", "antre-web?/canvas"]
+emulators = ["antre-gateway/emulators", "antre-web?/emulators"]
 cloudflare-tunnel = ["antre-httpd/cloudflare-tunnel", "antre-web?/cloudflare-tunnel"]
 connectors = [
   "antre-gateway/connectors",
@@ -169,6 +170,7 @@ portable = [
   "codex-import",
   "connectors",
   "discord",
+  "emulators",
   "file-watcher",
   "firecrawl",
   "fs-tools",

@@ -855,6 +855,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "antre-devices"
+version = "0.1.0"
+dependencies = [
+ "antre-config",
+ "antre-metrics",
+ "async-trait",
+ "base64 0.23.1",
+ "image",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+ "tracing",
+ "which",
+]
+
+[[package]]
 name = "antre-discord"
 version = "0.1.0"
 dependencies = [
@@ -923,6 +941,7 @@ dependencies = [
  "antre-connectors",
  "antre-cron",
  "antre-delivery",
+ "antre-devices",
  "antre-discord",
  "antre-external-agents",
  "antre-hermes-import",
@@ -2144,6 +2163,7 @@ dependencies = [
  "antre-channels",
  "antre-config",
  "antre-cron",
+ "antre-devices",
  "antre-gateway",
  "antre-httpd",
  "antre-media",

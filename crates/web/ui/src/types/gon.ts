@@ -239,6 +239,8 @@ export interface GonData {
 	graphql_enabled: boolean;
 	connectors_enabled: boolean;
 	terminal_enabled: boolean;
+	/** Device previews this host offers (`[tools.emulators]`, `[tools.desktop]`). */
+	previews?: { emulators: boolean; desktop: boolean };
 	rpc_timeout_ms: number;
 	reasoning_default: "minimal" | "low" | "medium" | "high" | "xhigh" | "max" | null;
 	permission_mode_default: "default" | "accept_edits" | "plan" | "auto" | "bypass";

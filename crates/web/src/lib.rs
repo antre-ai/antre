@@ -9,6 +9,8 @@ pub mod api;
 pub mod assets;
 mod browser_view;
 mod container_management;
+#[cfg(feature = "emulators")]
+mod emulator_view;
 pub mod error;
 pub mod gon;
 mod image_input;
@@ -24,6 +26,7 @@ pub mod spa;
 mod stt_ws;
 pub mod templates;
 pub mod terminal;
+mod view_socket;
 mod workspace_raw;
 
 pub use error::{Error, Result};
@@ -253,6 +256,17 @@ fn build_api_routes() -> Router<AppState> {
 
     #[cfg(feature = "mods")]
     let protected = protected.merge(mods_api::routes());
+
+    #[cfg(feature = "emulators")]
+    let protected = protected
+        .route(
+            "/api/emulators/devices",
+            get(emulator_view::api_emulator_devices_handler),
+        )
+        .route(
+            "/api/emulators/ws",
+            get(emulator_view::api_emulator_ws_handler),
+        );
 
     // Add metrics API routes (protected).
     #[cfg(feature = "metrics")]

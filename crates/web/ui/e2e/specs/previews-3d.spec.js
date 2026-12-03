@@ -58,7 +58,10 @@ function triangleGltf() {
 
 async function toolCall(page, runId, toolCallId, toolName, args, result) {
 	const base = { sessionKey: "main", runId, toolCallId, toolName };
-	await expectRpcOk(page, "system-event", { event: "chat", payload: { ...base, state: "tool_call_start", arguments: args } });
+	await expectRpcOk(page, "system-event", {
+		event: "chat",
+		payload: { ...base, state: "tool_call_start", arguments: args },
+	});
 	await expectRpcOk(page, "system-event", {
 		event: "chat",
 		payload: { ...base, state: "tool_call_end", arguments: args, success: true, result },
@@ -102,7 +105,7 @@ test.describe("3D model previews", () => {
 		const outside = [];
 		page.on("request", (request) => {
 			const url = new URL(request.url());
-			if (!["127.0.0.1", "localhost"].includes(url.hostname) && !url.protocol.startsWith("data")) {
+			if (!(["127.0.0.1", "localhost"].includes(url.hostname) || url.protocol.startsWith("data"))) {
 				outside.push(request.url());
 			}
 		});
@@ -115,7 +118,10 @@ test.describe("3D model previews", () => {
 	});
 
 	test("the raw route serves models only, from inside the workspace", async ({ page }) => {
-		project = await bindProject(page, { "m.obj": "v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n", "page.html": "<script></script>" });
+		project = await bindProject(page, {
+			"m.obj": "v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n",
+			"page.html": "<script></script>",
+		});
 		const ok = await page.request.get(`/api/workspace/raw?session=main&path=m.obj`);
 		expect(ok.status()).toBe(200);
 		expect(ok.headers()["x-content-type-options"]).toBe("nosniff");
@@ -146,5 +152,19 @@ test.describe("3D model previews", () => {
 		await expect(dock(page).getByRole("tab", { name: "Files", exact: true })).toHaveAttribute("aria-selected", "true");
 		await expect(dock(page).getByTestId("model-viewer")).toHaveAttribute("data-state", "ready");
 		expect(pageErrors).toEqual([]);
+	});
+});
+
+test.describe("Device panes without devices", () => {
+	test("the panes are not offered when the host has no emulator or desktop preview", async ({ page }) => {
+		await openChat(page);
+		if (!(await dock(page).isVisible())) await page.getByRole("button", { name: "Panes", exact: true }).click();
+		await dock(page).getByRole("button", { name: "Open a pane", exact: true }).click();
+		await expect(page.getByRole("menuitem", { name: /^Terminal/ })).toBeVisible();
+		await expect(page.getByRole("menuitem", { name: /^Emulators/ })).toHaveCount(0);
+		await expect(page.getByRole("menuitem", { name: /^Desktop/ })).toHaveCount(0);
+		await page.keyboard.press("Escape");
+		const emulators = await page.request.get("/api/emulators/devices");
+		if (emulators.ok()) expect((await emulators.json()).enabled).toBe(false);
 	});
 });

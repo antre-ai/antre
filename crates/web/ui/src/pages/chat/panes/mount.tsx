@@ -3,6 +3,7 @@
 import { effect } from "@preact/signals";
 import { render } from "preact";
 import { registerPane } from "../../../contrib/panes";
+import * as gon from "../../../gon";
 import { t } from "../../../i18n";
 import * as S from "../../../state";
 import { activeSessionKey } from "../../../stores/session-store";
@@ -13,6 +14,7 @@ import type { ToolItem } from "../transcript/model";
 import { BrowserPane } from "./browser/BrowserPane";
 import { diffRequest } from "./changes/api";
 import { ChangesPane } from "./changes/ChangesPane";
+import { EmulatorsPane } from "./emulators/EmulatorsPane";
 import { revealRequest } from "./files/api";
 import { FilesPane } from "./files/FilesPane";
 import { GitHeader } from "./git/GitHeader";
@@ -36,13 +38,32 @@ export const TERMINAL_PANE = "core/pane.terminal";
 export const FILES_PANE = "core/pane.files";
 export const CHANGES_PANE = "core/pane.changes";
 export const BROWSER_PANE = "core/pane.browser";
+export const EMULATORS_PANE = "core/pane.emulators";
 
 const MOUNTS = ["sideDockMount", "panesToggleMount", "gitStatusMount"] as const;
 const FILE_TOOLS = new Set(["Read", "Edit", "Write", "MultiEdit"]);
 
 let disposers: (() => void)[] = [];
 
+/** Device panes exist only when the host offers them (`gon.previews`). */
+function registerDevicePanes(): void {
+	const previews = gon.get("previews");
+	if (previews?.emulators) {
+		registerPane({
+			id: EMULATORS_PANE,
+			title: () => t("panes:emulatorsPane"),
+			icon: "an-i-phone",
+			menuIcon: "icon-phone",
+			order: 60,
+			shortcutDigit: "6",
+			render: (context) => <EmulatorsPane {...context} />,
+		});
+		DIGIT_PANES.Digit6 = EMULATORS_PANE;
+	}
+}
+
 function registerCorePanes(): void {
+	registerDevicePanes();
 	[
 		registerPane({
 			id: TERMINAL_PANE,

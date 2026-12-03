@@ -834,6 +834,14 @@ pub(super) async fn complete_startup(
                 &state.side_panes.terminal_logs,
             )),
         ));
+        #[cfg(feature = "emulators")]
+        crate::devices::register_tools(
+            &mut tool_registry,
+            &state,
+            &config,
+            &approval_manager,
+            &broadcaster,
+        );
 
         #[cfg(feature = "caldav")]
         {

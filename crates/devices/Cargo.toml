@@ -1,0 +1,27 @@
+[package]
+description       = "Android emulators and iOS Simulators for antre previews"
+edition.workspace = true
+name              = "antre-devices"
+version.workspace = true
+
+[features]
+default = ["tracing"]
+metrics = ["dep:antre-metrics"]
+tracing = ["dep:tracing"]
+
+[dependencies]
+antre-config  = { workspace = true }
+antre-metrics = { optional = true, workspace = true }
+async-trait   = { workspace = true }
+base64        = { workspace = true }
+image         = { workspace = true }
+serde         = { workspace = true }
+serde_json    = { workspace = true }
+tempfile      = { workspace = true }
+thiserror     = { workspace = true }
+tokio         = { workspace = true }
+tracing       = { optional = true, workspace = true }
+which         = { workspace = true }
+
+[lints]
+workspace = true

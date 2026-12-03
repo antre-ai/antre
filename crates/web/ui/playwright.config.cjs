@@ -61,6 +61,7 @@ function defaultSpecFiles() {
 		/onboarding-openai\.spec\.js$/,
 		/onboarding-auth\.spec\.js$/,
 		/device-pairing\.spec\.js$/,
+		/previews-devices\.spec\.js$/,
 		/onboarding-anthropic\.spec\.js$/,
 		/openai-live\.spec\.js$/,
 		/ollama-qwen-live\.spec\.js$/,
@@ -144,6 +145,9 @@ const devicePairingPort = resolvePort("ANTRE_E2E_DEVICE_PAIRING_PORT", usedPorts
 const devicePairingBaseURL =
 	process.env.ANTRE_E2E_DEVICE_PAIRING_BASE_URL || `http://127.0.0.1:${devicePairingPort}`;
 
+const previewsPort = resolvePort("ANTRE_E2E_PREVIEWS_PORT", usedPorts);
+const previewsBaseURL = `http://127.0.0.1:${previewsPort}`;
+
 const oauthPort = resolvePort("ANTRE_E2E_OAUTH_PORT", usedPorts);
 const oauthBaseURL = `http://127.0.0.1:${oauthPort}`;
 const onboardingAnthropicPort = resolvePort("ANTRE_E2E_ONBOARDING_ANTHROPIC_PORT", usedPorts);
@@ -168,6 +172,7 @@ const defaultProjectIgnore = [
 	/onboarding-openai\.spec/,
 	/onboarding-auth\.spec/,
 	/device-pairing\.spec/,
+	/previews-devices\.spec/,
 	/onboarding-anthropic\.spec/,
 	/openai-live\.spec/,
 	/ollama-qwen-live\.spec/,
@@ -254,6 +259,15 @@ const projects = defaultProjects.concat(
 					testMatch: /device-pairing\.spec/,
 					use: {
 						baseURL: devicePairingBaseURL,
+					},
+				}
+			: null,
+		includeProject("previews")
+			? {
+					name: "previews",
+					testMatch: /previews-devices\.spec/,
+					use: {
+						baseURL: previewsBaseURL,
 					},
 				}
 			: null,
@@ -406,6 +420,28 @@ const webServer = defaultWebServers.concat(
 						// a password is set, and the setup code is known.
 						ANTRE_BEHIND_PROXY: "true",
 						ANTRE_E2E_SETUP_CODE: "123456",
+					},
+				}
+			: null,
+		includeProject("previews")
+			? {
+					command: "./e2e/start-gateway.sh",
+					cwd: __dirname,
+					url: `${previewsBaseURL}/health`,
+					reuseExistingServer: reuseExistingServer,
+					timeout: 60_000,
+					env: {
+						...process.env,
+						ANTRE_E2E_PORT: previewsPort,
+						ANTRE_E2E_RUNTIME_DIR: path.join(repoRoot, "target", "e2e-runtime-previews"),
+						// A scripted adb stands in for the Android SDK: it lists one
+						// emulator, serves a PNG screen and logs the input it gets.
+						ANTRE_TOOLS__EMULATORS__ENABLED: "true",
+						ANTRE_TOOLS__EMULATORS__IOS: "false",
+						ANTRE_TOOLS__EMULATORS__FRAME_INTERVAL_MS: "100",
+						ANTRE_TOOLS__EMULATORS__ADB_PATH: path.join(__dirname, "e2e/fixtures/fake-adb.sh"),
+						ANTRE_TOOLS__EMULATORS__EMULATOR_PATH: path.join(__dirname, "e2e/fixtures/fake-emulator.sh"),
+						ANTRE_E2E_FAKE_ADB_LOG: path.join(repoRoot, "target", "e2e-runtime-previews-adb.log"),
 					},
 				}
 			: null,
