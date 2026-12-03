@@ -120,6 +120,10 @@ Ces points corrigent la maquette elle-même ; l'app et le canvas doivent les sui
 14. **Minuteur de session sous le dernier message**, à gauche, et plus dans le
     composer.
     **Corrigé** sur `claude/design-feedback` : un seul emplacement, sur bureau comme sur téléphone (plus dans le composer ni sous le titre ; spec `working-status.spec.js`).
+15. **Boutons-icônes dans le bandeau d'objectif** : Pause, Reprendre, Arrêter et Masquer
+    sont des `an-btn--icon` avec libellé traduit en `aria-label` et en infobulle. Ajout de
+    l'icône `an-i-pause` au jeu d'icônes (`theme/icons.css`), absente de la maquette.
+    **Corrigé** sur `claude/chat-ui-feedback` (spec `goal.spec.js`).
 
 ## Hors de cette branche
 

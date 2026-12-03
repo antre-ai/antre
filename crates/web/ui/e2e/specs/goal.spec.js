@@ -25,7 +25,12 @@ test.describe("Session goals", () => {
 		await expect(banner.getByText("Turn 0 of 3", { exact: true })).toBeVisible();
 		await expect(banner.getByText("Done when: every spec passes", { exact: true })).toBeVisible();
 
-		await banner.getByRole("button", { name: "Pause", exact: true }).click();
+		const pause = banner.getByRole("button", { name: "Pause", exact: true });
+		await expect(pause).toHaveClass(/an-btn--icon/);
+		await expect(pause).toHaveText("");
+		await expect(pause).toHaveAttribute("title", "Pause");
+		await expect(banner.getByRole("button", { name: "Stop", exact: true })).toHaveClass(/an-btn--icon/);
+		await pause.click();
 		await expect(banner.getByText("Paused", { exact: true })).toBeVisible();
 		await expect(banner.getByRole("button", { name: "Resume", exact: true })).toBeVisible();
 		const stored = await expectRpcOk(page, "goal.get", { sessionKey: "main" });

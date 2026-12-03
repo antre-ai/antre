@@ -1,6 +1,7 @@
 // ── Session goal banner ─────────────────────────────────────
 
 import { useEffect, useState } from "preact/hooks";
+import { IconButton } from "../../components/IconButton";
 import { useTranslation } from "../../i18n";
 import { sessionStore } from "../../stores/session-store";
 import { showToast } from "../../ui";
@@ -38,24 +39,16 @@ export function GoalBanner() {
 						: t("goal.turns", { used: goal.turnsUsed, max: goal.maxTurns })}
 				</span>
 				{goal.status === "active" ? (
-					<button type="button" className="queued-action" disabled={busy} onClick={() => void act("pause")}>
-						{t("goal.pause")}
-					</button>
+					<IconButton icon="pause" label={t("goal.pause")} disabled={busy} onClick={() => void act("pause")} />
 				) : null}
 				{goal.status === "paused" || goal.status === "blocked" || goal.status === "budget_exhausted" ? (
-					<button type="button" className="queued-action" disabled={busy} onClick={() => void act("resume")}>
-						{t("goal.resume")}
-					</button>
+					<IconButton icon="play" label={t("goal.resume")} disabled={busy} onClick={() => void act("resume")} />
 				) : null}
 				{goal.status === "active" || goal.status === "paused" ? (
-					<button type="button" className="queued-action" disabled={busy} onClick={() => void act("stop")}>
-						{t("goal.stop")}
-					</button>
+					<IconButton icon="stop" label={t("goal.stop")} disabled={busy} onClick={() => void act("stop")} />
 				) : null}
 				{finished ? (
-					<button type="button" className="queued-action" onClick={() => setDismissed(goal.updatedAtMs)}>
-						{t("goal.dismiss")}
-					</button>
+					<IconButton icon="x" label={t("goal.dismiss")} onClick={() => setDismissed(goal.updatedAtMs)} />
 				) : null}
 			</div>
 			{goal.criteria ? <div className="goal-meta">{t("goal.criteria", { criteria: goal.criteria })}</div> : null}
