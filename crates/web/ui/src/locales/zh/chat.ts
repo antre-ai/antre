@@ -641,8 +641,8 @@ export default {
 			in_progress: "进行中",
 			completed: "已完成",
 		},
-		widen: "展开计划宽度",
-		narrow: "恢复到聊天栏宽度",
+		collapse: "折叠计划",
+		expand: "展开计划",
 	},
 	chapters: {
 		label: "章节",

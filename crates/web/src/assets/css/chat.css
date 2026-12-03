@@ -801,7 +801,7 @@ pre.mermaid-source {
 }
 
 /* Plan, goal, loop and background work sit in the thread column like the
-   messages; the plan alone can widen to the whole chat area when focused. */
+   messages. */
 .session-work > * {
   width: min(calc(100% - 32px), var(--thread-width));
   box-sizing: border-box;
@@ -814,11 +814,6 @@ pre.mermaid-source {
   border: 1px solid var(--line);
   border-radius: var(--corner-m);
   background: var(--raised);
-  transition: width 0.15s ease;
-}
-
-.session-work > .plan-card.is-wide {
-  width: calc(100% - 32px);
 }
 
 .plan-head {
@@ -832,13 +827,9 @@ pre.mermaid-source {
   min-width: 0;
 }
 
-.plan-widen {
+.plan-toggle {
   flex: none;
   color: var(--ink-muted);
-}
-
-@media (max-width: 767px) {
-  .plan-widen { display: none; }
 }
 
 /* Queued messages: the mockup's an-queue, in the composer's column. */

@@ -116,7 +116,9 @@ Ces points corrigent la maquette elle-même ; l'app et le canvas doivent les sui
 13. **Plan dans la colonne du chat** : la carte du plan prend la largeur de la
     colonne (760 px) comme les messages et le composer ; elle ne s'élargit,
     avec une petite marge, que quand on la met au premier plan.
-    **Corrigé** sur `claude/design-feedback` (bouton « Élargir le plan », spec `plan.spec.js`).
+    **Corrigé** sur `claude/design-feedback`. **Remplacé** ensuite : l'utilisateur ne veut
+    pas de bouton d'élargissement ; la carte reste dans la colonne et gagne un chevron qui la
+    replie et la déplie, en plus du clic sur le titre (`claude/chat-ui-feedback`, spec `plan.spec.js`).
 14. **Minuteur de session sous le dernier message**, à gauche, et plus dans le
     composer.
     **Corrigé** sur `claude/design-feedback` : un seul emplacement, sur bureau comme sur téléphone (plus dans le composer ni sous le titre ; spec `working-status.spec.js`).

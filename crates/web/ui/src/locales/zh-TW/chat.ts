@@ -641,8 +641,8 @@ export default {
 			in_progress: "進行中",
 			completed: "已完成",
 		},
-		widen: "加寬計畫",
-		narrow: "回到聊天欄寬度",
+		collapse: "收合計畫",
+		expand: "展開計畫",
 	},
 	chapters: {
 		label: "章節",

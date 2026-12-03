@@ -1,6 +1,7 @@
 // ── Plan card: the agent's steps, live ──────────────────────
 
 import { useEffect, useState } from "preact/hooks";
+import { IconButton } from "../../components/IconButton";
 import { useTranslation } from "../../i18n";
 import { sessionStore } from "../../stores/session-store";
 import { completedSteps, type PlanStep, refreshPlan, sessionPlan, watchPlan } from "./plan";
@@ -24,7 +25,6 @@ export function PlanCard() {
 	const sessionKey = sessionStore.activeSessionKey.value;
 	const plan = sessionPlan.value;
 	const [collapsed, setCollapsed] = useState(false);
-	const [wide, setWide] = useState(false);
 	useEffect(() => watchPlan(), []);
 	useEffect(() => {
 		void refreshPlan(sessionKey);
@@ -32,7 +32,7 @@ export function PlanCard() {
 	if (!plan || plan.steps.length === 0) return null;
 	const done = completedSteps(plan);
 	return (
-		<div className={wide ? "plan-card is-wide" : "plan-card"} data-testid="plan-card">
+		<div className="plan-card" data-testid="plan-card">
 			<div className="plan-head">
 				<button
 					type="button"
@@ -43,16 +43,13 @@ export function PlanCard() {
 					<span>{t("plan.title")}</span>
 					<span className="plan-progress">{t("plan.progress", { done, total: plan.steps.length })}</span>
 				</button>
-				<button
-					type="button"
-					className="an-btn an-btn--ghost an-btn--icon an-btn--sm plan-widen"
-					aria-pressed={wide}
-					aria-label={wide ? t("plan.narrow") : t("plan.widen")}
-					title={wide ? t("plan.narrow") : t("plan.widen")}
-					onClick={() => setWide(!wide)}
-				>
-					<span className={`an-i ${wide ? "an-i-shrink" : "an-i-expand"} an-i--sm`} aria-hidden="true" />
-				</button>
+				<IconButton
+					icon={collapsed ? "chevron-right" : "chevron-down"}
+					label={collapsed ? t("plan.expand") : t("plan.collapse")}
+					expanded={!collapsed}
+					className="plan-toggle"
+					onClick={() => setCollapsed(!collapsed)}
+				/>
 			</div>
 			{collapsed ? null : (
 				<>
