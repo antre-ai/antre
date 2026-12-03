@@ -72,6 +72,7 @@ export default {
 		show: "Show 3D preview",
 	},
 	emulatorsPane: "Emulators",
+	desktopPane: "Desktop",
 	devices: {
 		unavailable: "This preview is turned off on the server.",
 		disconnected: "The live view disconnected. Reopen the pane to reconnect.",
@@ -93,6 +94,14 @@ export default {
 			unauthorized: "not authorized",
 			booted: "running",
 		},
+	},
+	desktop: {
+		window: "Window",
+		none: "No window of an allowed app",
+		disabled: "Desktop previews are turned off. Set [tools.desktop] enabled = true and list apps in antre.toml.",
+		emptyHint: "No window of the apps in tools.desktop.apps is open.",
+		inputOff: "Input is off (tools.desktop.allow_input = false): you can watch.",
+		permissions: "macOS needs Screen Recording (and Accessibility for input) for the process running Antre.",
 	},
 	changedFiles_one: "{{count}} changed file",
 	changedFiles_other: "{{count}} changed files",

@@ -121,6 +121,9 @@ impl PreviewsGon {
             emulators: gateway.side_panes.emulators.get().is_some(),
             #[cfg(not(feature = "emulators"))]
             emulators: false,
+            #[cfg(feature = "desktop-preview")]
+            desktop: gateway.side_panes.desktop.get().is_some(),
+            #[cfg(not(feature = "desktop-preview"))]
             desktop: false,
         }
     }

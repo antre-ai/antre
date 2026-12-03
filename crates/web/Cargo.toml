@@ -39,6 +39,7 @@ uuid           = { workspace = true }
 which          = { workspace = true }
 
 [dev-dependencies]
+image    = { workspace = true }
 tempfile = { workspace = true }
 
 [features]
@@ -48,8 +49,9 @@ canvas             = ["antre-httpd/canvas"]
 cloudflare-tunnel  = ["antre-httpd/cloudflare-tunnel"]
 connectors         = ["antre-gateway/connectors", "antre-httpd/connectors"]
 default            = ["embedded-assets"]
-emulators          = ["antre-gateway/emulators", "dep:antre-devices"]
+desktop-preview    = ["antre-gateway/desktop-preview", "dep:antre-devices"]
 embedded-assets    = ["dep:include_dir"]
+emulators          = ["antre-gateway/emulators", "dep:antre-devices"]
 graphql            = ["antre-gateway/graphql", "antre-httpd/graphql"]
 mdns               = ["antre-httpd/mdns"]
 metrics            = ["antre-httpd/metrics"]

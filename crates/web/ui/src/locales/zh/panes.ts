@@ -64,6 +64,7 @@ export default {
 		show: "显示 3D 预览",
 	},
 	emulatorsPane: "模拟器",
+	desktopPane: "桌面",
 	devices: {
 		unavailable: "服务器上已关闭此预览。",
 		disconnected: "实时画面已断开。重新打开面板以重新连接。",
@@ -85,6 +86,14 @@ export default {
 			unauthorized: "未授权",
 			booted: "运行中",
 		},
+	},
+	desktop: {
+		window: "窗口",
+		none: "没有允许的应用窗口",
+		disabled: "桌面预览已关闭。在 antre.toml 中设置 [tools.desktop] enabled = true 并列出应用。",
+		emptyHint: "tools.desktop.apps 中的应用没有打开的窗口。",
+		inputOff: "输入已关闭（tools.desktop.allow_input = false）：只能观看。",
+		permissions: "macOS 需要为运行 Antre 的进程授予屏幕录制（输入还需辅助功能）权限。",
 	},
 	changedFiles_one: "{{count}} 个文件已更改",
 	changedFiles_other: "{{count}} 个文件已更改",

@@ -136,7 +136,6 @@ acp = [
 agent = ["antre-gateway/agent", "antre-web?/agent"]
 caldav = ["antre-gateway/caldav"]
 canvas = ["antre-gateway/canvas", "antre-httpd/canvas", "antre-web?/canvas"]
-emulators = ["antre-gateway/emulators", "antre-web?/emulators"]
 cloudflare-tunnel = ["antre-httpd/cloudflare-tunnel", "antre-web?/cloudflare-tunnel"]
 connectors = [
   "antre-gateway/connectors",
@@ -144,6 +143,8 @@ connectors = [
   "antre-web?/connectors",
   "dep:antre-connectors",
 ]
+desktop-preview = ["antre-gateway/desktop-preview", "antre-web?/desktop-preview"]
+emulators = ["antre-gateway/emulators", "antre-web?/emulators"]
 home-assistant = ["antre-gateway/home-assistant"]
 # User-facing integrations stay default-on in the CLI crate per workspace policy,
 # even when the underlying implementation remains feature-gated in lower crates.
@@ -169,6 +170,7 @@ portable = [
   "code-splitter",
   "codex-import",
   "connectors",
+  "desktop-preview",
   "discord",
   "emulators",
   "file-watcher",

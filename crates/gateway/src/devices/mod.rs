@@ -2,6 +2,8 @@
 //! host, and what they share with the panes' streams.
 //! Security model: docs/src/previews.md.
 
+#[cfg(feature = "desktop-preview")]
+pub mod desktop_tool;
 #[cfg(feature = "emulators")]
 pub mod emulator_tool;
 pub mod grants;

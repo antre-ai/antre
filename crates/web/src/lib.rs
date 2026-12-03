@@ -9,6 +9,8 @@ pub mod api;
 pub mod assets;
 mod browser_view;
 mod container_management;
+#[cfg(feature = "desktop-preview")]
+mod desktop_view;
 #[cfg(feature = "emulators")]
 mod emulator_view;
 pub mod error;
@@ -256,6 +258,14 @@ fn build_api_routes() -> Router<AppState> {
 
     #[cfg(feature = "mods")]
     let protected = protected.merge(mods_api::routes());
+
+    #[cfg(feature = "desktop-preview")]
+    let protected = protected
+        .route(
+            "/api/desktop/windows",
+            get(desktop_view::api_desktop_windows_handler),
+        )
+        .route("/api/desktop/ws", get(desktop_view::api_desktop_ws_handler));
 
     #[cfg(feature = "emulators")]
     let protected = protected

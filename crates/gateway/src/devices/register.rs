@@ -8,8 +8,7 @@ use {
     antre_tools::{approval::ApprovalManager, exec::ApprovalBroadcaster},
 };
 
-use super::grants::DeviceGrants;
-use crate::state::GatewayState;
+use {super::grants::DeviceGrants, crate::state::GatewayState};
 
 /// Detect the enabled devices, share them with the panes and register the
 /// agent's tools. Missing SDKs only leave the tools out.
@@ -33,6 +32,17 @@ pub fn register_tools(
             emulators,
             Arc::clone(&grants),
             config.tools.emulators.allow_sandboxed_sessions,
+        )));
+    }
+    #[cfg(feature = "desktop-preview")]
+    if let Some(desktop) = antre_devices::desktop::Desktop::detect(&config.tools.desktop) {
+        let desktop = Arc::new(desktop);
+        let _ = state.side_panes.desktop.set(Arc::clone(&desktop));
+        registry.register(Box::new(super::desktop_tool::DesktopTool::new(
+            Arc::clone(state),
+            desktop,
+            Arc::clone(&grants),
+            config.tools.desktop.allow_sandboxed_sessions,
         )));
     }
     let _ = (registry, state, config, grants);

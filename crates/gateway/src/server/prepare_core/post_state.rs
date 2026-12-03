@@ -834,7 +834,7 @@ pub(super) async fn complete_startup(
                 &state.side_panes.terminal_logs,
             )),
         ));
-        #[cfg(feature = "emulators")]
+        #[cfg(any(feature = "emulators", feature = "desktop-preview"))]
         crate::devices::register_tools(
             &mut tool_registry,
             &state,

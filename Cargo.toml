@@ -349,12 +349,14 @@ metrics                     = "0.24"
 metrics-exporter-prometheus = "0.18"
 metrics-tracing-context     = "0.18"
 # Content processing
-html2text      = "0.17"
-image          = { default-features = false, features = ["jpeg", "png", "webp"], version = "0.25" }
+html2text = "0.17"
+image     = { default-features = false, features = ["jpeg", "png", "webp"], version = "0.25" }
+enigo          = "0.6"
 ipnet          = "2"
 mdns-sd        = "0.22"
 mime_guess     = "2"
 pulldown-cmark = { default-features = false, version = "0.13" }
+xcap           = "0.9"
 # Code splitting (tree-sitter based)
 text-splitter          = { default-features = false, features = ["code"], version = "0.33" }
 tree-sitter-bash       = "0.25"

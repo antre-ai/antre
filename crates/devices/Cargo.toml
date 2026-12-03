@@ -1,11 +1,13 @@
 [package]
-description       = "Android emulators and iOS Simulators for antre previews"
+description       = "Android emulators, iOS Simulators and desktop windows for antre previews"
 edition.workspace = true
 name              = "antre-devices"
 version.workspace = true
 
 [features]
 default = ["tracing"]
+# Window capture and input on macOS and Windows (no-op elsewhere).
+desktop = ["dep:enigo", "dep:xcap"]
 metrics = ["dep:antre-metrics"]
 tracing = ["dep:tracing"]
 
@@ -22,6 +24,10 @@ thiserror     = { workspace = true }
 tokio         = { workspace = true }
 tracing       = { optional = true, workspace = true }
 which         = { workspace = true }
+
+[target.'cfg(any(target_os = "macos", target_os = "windows"))'.dependencies]
+enigo = { optional = true, workspace = true }
+xcap  = { optional = true, workspace = true }
 
 [lints]
 workspace = true

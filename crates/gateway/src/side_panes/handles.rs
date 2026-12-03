@@ -13,4 +13,7 @@ pub struct SidePanes {
     /// Set when `[tools.emulators]` is enabled and an SDK was found.
     #[cfg(feature = "emulators")]
     pub emulators: OnceLock<Arc<antre_devices::emulators::Emulators>>,
+    /// Set when `[tools.desktop]` is enabled on a supported platform.
+    #[cfg(feature = "desktop-preview")]
+    pub desktop: OnceLock<Arc<antre_devices::desktop::Desktop>>,
 }

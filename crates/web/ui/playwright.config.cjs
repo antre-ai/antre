@@ -442,6 +442,7 @@ const webServer = defaultWebServers.concat(
 						ANTRE_TOOLS__EMULATORS__ADB_PATH: path.join(__dirname, "e2e/fixtures/fake-adb.sh"),
 						ANTRE_TOOLS__EMULATORS__EMULATOR_PATH: path.join(__dirname, "e2e/fixtures/fake-emulator.sh"),
 						ANTRE_E2E_FAKE_ADB_LOG: path.join(repoRoot, "target", "e2e-runtime-previews-adb.log"),
+						ANTRE_TOOLS__DESKTOP__ENABLED: "true",
 					},
 				}
 			: null,

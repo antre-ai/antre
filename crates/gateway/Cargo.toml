@@ -150,6 +150,7 @@ default = [
   "code-index-builtin",
   "codex-import",
   "connectors",
+  "desktop-preview",
   "discord",
   "emulators",
   "file-watcher",
@@ -188,6 +189,7 @@ default = [
   "web-ui",
   "whatsapp",
 ]
+desktop-preview = ["antre-devices/desktop", "dep:antre-devices"]
 discord = ["dep:antre-discord"]
 emulators = ["dep:antre-devices"]
 file-watcher = [

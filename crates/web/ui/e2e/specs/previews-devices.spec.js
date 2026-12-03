@@ -1,5 +1,6 @@
 // Runs in the `previews` project: its gateway has emulators enabled with a
-// scripted adb (e2e/fixtures/fake-adb.sh).
+// scripted adb (e2e/fixtures/fake-adb.sh) and the desktop preview enabled
+// with no allowed app.
 
 const fs = require("node:fs");
 const path = require("node:path");
@@ -90,5 +91,22 @@ test.describe("Emulators pane", () => {
 		expect(replies.odd).toEqual(["unavailable"]);
 		expect(replies.shell).toEqual(["ready", "error"]);
 		expect(adbLog().some((line) => line.includes("reboot"))).toBe(false);
+	});
+});
+
+test.describe("Desktop pane", () => {
+	test("offers the pane only where supported and lists no window without allowed apps", async ({ page }) => {
+		await openChat(page);
+		const supported = await page.evaluate(() => Boolean(window.__ANTRE__?.previews?.desktop));
+		const response = await page.request.get("/api/desktop/windows");
+		if (!supported) {
+			if (response.ok()) expect((await response.json()).enabled).toBe(false);
+			return;
+		}
+		expect(await response.json()).toMatchObject({ enabled: true, input: false, windows: [] });
+		await openPaneFromMenu(page, "Desktop");
+		await expect(
+			dock(page).getByText("No window of the apps in tools.desktop.apps is open.", { exact: true }),
+		).toBeVisible();
 	});
 });

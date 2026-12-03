@@ -14,6 +14,7 @@ import type { ToolItem } from "../transcript/model";
 import { BrowserPane } from "./browser/BrowserPane";
 import { diffRequest } from "./changes/api";
 import { ChangesPane } from "./changes/ChangesPane";
+import { DesktopPane } from "./desktop/DesktopPane";
 import { EmulatorsPane } from "./emulators/EmulatorsPane";
 import { revealRequest } from "./files/api";
 import { FilesPane } from "./files/FilesPane";
@@ -39,6 +40,7 @@ export const FILES_PANE = "core/pane.files";
 export const CHANGES_PANE = "core/pane.changes";
 export const BROWSER_PANE = "core/pane.browser";
 export const EMULATORS_PANE = "core/pane.emulators";
+export const DESKTOP_PANE = "core/pane.desktop";
 
 const MOUNTS = ["sideDockMount", "panesToggleMount", "gitStatusMount"] as const;
 const FILE_TOOLS = new Set(["Read", "Edit", "Write", "MultiEdit"]);
@@ -59,6 +61,18 @@ function registerDevicePanes(): void {
 			render: (context) => <EmulatorsPane {...context} />,
 		});
 		DIGIT_PANES.Digit6 = EMULATORS_PANE;
+	}
+	if (previews?.desktop) {
+		registerPane({
+			id: DESKTOP_PANE,
+			title: () => t("panes:desktopPane"),
+			icon: "an-i-frame",
+			menuIcon: "icon-monitor",
+			order: 70,
+			shortcutDigit: "7",
+			render: (context) => <DesktopPane {...context} />,
+		});
+		DIGIT_PANES.Digit7 = DESKTOP_PANE;
 	}
 }
 

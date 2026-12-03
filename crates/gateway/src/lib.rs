@@ -40,7 +40,7 @@ mod connectors_planner;
 pub mod cron;
 pub mod db_migrations;
 pub mod delegation;
-#[cfg(feature = "emulators")]
+#[cfg(any(feature = "emulators", feature = "desktop-preview"))]
 pub mod devices;
 pub mod exec_allowlist;
 pub mod external_agents;

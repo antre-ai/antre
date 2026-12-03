@@ -72,6 +72,7 @@ export default {
 		show: "Afficher l'aperçu 3D",
 	},
 	emulatorsPane: "Émulateurs",
+	desktopPane: "Bureau",
 	devices: {
 		unavailable: "Cet aperçu est désactivé sur le serveur.",
 		disconnected: "La vue en direct s'est déconnectée. Rouvrez le panneau pour la relancer.",
@@ -94,6 +95,16 @@ export default {
 			unauthorized: "non autorisé",
 			booted: "lancé",
 		},
+	},
+	desktop: {
+		window: "Fenêtre",
+		none: "Aucune fenêtre d'une app autorisée",
+		disabled:
+			"Les aperçus du bureau sont désactivés. Ajoutez [tools.desktop] enabled = true et la liste des apps dans antre.toml.",
+		emptyHint: "Aucune fenêtre des apps de tools.desktop.apps n'est ouverte.",
+		inputOff: "Le contrôle est désactivé (tools.desktop.allow_input = false) : vous pouvez regarder.",
+		permissions:
+			"macOS demande l'enregistrement de l'écran (et l'accessibilité pour le contrôle) pour le processus qui exécute Antre.",
 	},
 	changedFiles_one: "{{count}} fichier modifié",
 	changedFiles_other: "{{count}} fichiers modifiés",
