@@ -84,7 +84,8 @@ neither listed nor readable. Paths are resolved inside the workspace without
 following symbolic links, so a link pointing outside it cannot be opened.
 
 Click a file to read it with syntax highlighting (up to 512 KiB; binary files
-are not shown). Right-click a file to mention it in the chat (`@path`) or copy
+are not shown). 3D models (`.glb`, `.gltf`, `.obj`, `.stl`, `.fbx`) open in a
+3D viewer instead: see [Previews](previews.md). Right-click a file to mention it in the chat (`@path`) or copy
 its path. Files the agent changed in this session carry a colored dot and an
 **Open diff** button.
 
@@ -134,7 +135,7 @@ support is turned off (`tools.browser.enabled = false`).
 
 | Pane | Endpoint | Scope |
 |------|----------|-------|
-| Files | RPC `workspace.list`, `workspace.read` (`sessionKey`, `path`) | `operator.read` |
+| Files | RPC `workspace.list`, `workspace.read` (`sessionKey`, `path`); `GET /api/workspace/raw?session=<key>&path=<path>` for 3D models | `operator.read` |
 | Changes | RPC `changes.list`, `changes.diff` (`sessionKey`, `path`: absolute path from the list) | `operator.read` |
 | Terminal | `GET/POST/DELETE /api/terminal/session/tabs?session=<key>[&tab=<id>]`, WebSocket `/api/terminal/session/ws?session=<key>&tab=<id>` | watch: read; open, close, type: admin |
 | Browser | WebSocket `/api/browser/view/ws?session=<key>` | watch: read; control: admin |

@@ -5,6 +5,7 @@
 pub mod changes;
 pub mod files;
 mod handles;
+pub mod raw;
 pub mod terminal_log;
 pub mod workspace;
 

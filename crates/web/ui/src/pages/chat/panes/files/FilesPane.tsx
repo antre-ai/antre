@@ -4,6 +4,7 @@ import { useEffect, useState } from "preact/hooks";
 import { contextMenuTrigger, type MenuSpec } from "../../../../components/ContextMenu";
 import type { PaneContext } from "../../../../contrib/panes";
 import { useTranslation } from "../../../../i18n";
+import { isModelPath } from "../../../../model-viewer/formats";
 import { copyToClipboard, showToast } from "../../../../ui";
 import { type ChangedFile, diffRequest, listChanges } from "../changes/api";
 import { insertIntoComposer } from "../composer";
@@ -189,6 +190,7 @@ export function FilesPane({ sessionKey, visible }: PaneContext) {
 						language={languageFor(selected)}
 						onClose={() => setSelected(null)}
 						onOpenDiff={selectedChange ? () => openDiff(selectedChange) : undefined}
+						modelSessionKey={isModelPath(selected) ? sessionKey : undefined}
 					/>
 				) : null}
 			</div>

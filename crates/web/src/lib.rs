@@ -24,6 +24,7 @@ pub mod spa;
 mod stt_ws;
 pub mod templates;
 pub mod terminal;
+mod workspace_raw;
 
 pub use error::{Error, Result};
 
@@ -151,6 +152,10 @@ fn build_api_routes() -> Router<AppState> {
         .route(
             "/api/browser/view/ws",
             get(browser_view::api_browser_view_ws_handler),
+        )
+        .route(
+            "/api/workspace/raw",
+            get(workspace_raw::api_workspace_raw_handler),
         )
         .route(
             "/api/env",

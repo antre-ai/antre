@@ -3,6 +3,7 @@
 import { useEffect, useState } from "preact/hooks";
 import { type CodeToken, highlightToTokens } from "../../../../code-highlight";
 import { useTranslation } from "../../../../i18n";
+import { ModelViewer } from "../../../../model-viewer/ModelViewer";
 import type { FileContent } from "./api";
 
 interface FileViewerProps {
@@ -11,18 +12,21 @@ interface FileViewerProps {
 	load: () => Promise<FileContent>;
 	onClose: () => void;
 	onOpenDiff?: () => void;
+	/** Session of a 3D model to show in the 3D viewer instead of as text. */
+	modelSessionKey?: string;
 }
 
 /** Above this many lines, colors would cost more than they help. */
 const HIGHLIGHT_MAX_LINES = 5_000;
 
-export function FileViewer({ path, language, load, onClose, onOpenDiff }: FileViewerProps) {
+export function FileViewer({ path, language, load, onClose, onOpenDiff, modelSessionKey }: FileViewerProps) {
 	const { t } = useTranslation("panes");
 	const [content, setContent] = useState<FileContent | null>(null);
 	const [error, setError] = useState<string | null>(null);
 	const [tokens, setTokens] = useState<CodeToken[][] | null>(null);
 
 	useEffect(() => {
+		if (modelSessionKey) return;
 		let cancelled = false;
 		load()
 			.then((result) => {
@@ -68,6 +72,7 @@ export function FileViewer({ path, language, load, onClose, onOpenDiff }: FileVi
 					<span className="an-i an-i-x an-i--sm" aria-hidden="true" />
 				</button>
 			</header>
+			{modelSessionKey ? <ModelViewer sessionKey={modelSessionKey} path={path} /> : null}
 			{error ? (
 				<p className="side-pane__notice" role="alert">
 					{error}

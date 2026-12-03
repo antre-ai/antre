@@ -1,0 +1,227 @@
+//! Raw bytes of 3D models and the files they refer to, for the model
+//! viewer. Same path rules as the Files pane, plus an extension allowlist so
+//! the route can never serve a page on the app origin.
+
+use std::{
+    io::Read,
+    path::{Path, PathBuf},
+};
+
+use antre_tools::fs::shared::FsPathPolicy;
+
+use {
+    super::{
+        files::PaneFilesError,
+        workspace::{self},
+    },
+    crate::{files::LocalFilesService, state::GatewayState},
+};
+
+/// Largest model the viewer loads.
+pub const MAX_RAW_BYTES: u64 = 64 * 1024 * 1024;
+
+/// Served extensions and their media types: models, their buffers,
+/// materials and textures.
+const RAW_TYPES: &[(&str, &str)] = &[
+    ("glb", "model/gltf-binary"),
+    ("gltf", "model/gltf+json"),
+    ("bin", "application/octet-stream"),
+    ("obj", "model/obj"),
+    ("mtl", "model/mtl"),
+    ("stl", "model/stl"),
+    ("fbx", "application/octet-stream"),
+    ("png", "image/png"),
+    ("jpg", "image/jpeg"),
+    ("jpeg", "image/jpeg"),
+    ("webp", "image/webp"),
+    ("ktx2", "image/ktx2"),
+];
+
+#[derive(Debug, PartialEq, Eq)]
+pub struct RawFile {
+    pub bytes: Vec<u8>,
+    pub content_type: &'static str,
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum RawError {
+    #[error("this session has no workspace")]
+    NoWorkspace,
+    #[error("only 3D models and their textures can be read this way")]
+    Unsupported,
+    #[error("the path is outside the session's workspace")]
+    Outside,
+    #[error("file is too large to preview ({0} bytes)")]
+    TooLarge(u64),
+    #[error(transparent)]
+    Files(#[from] PaneFilesError),
+}
+
+/// Media type served for `path`, `None` when its extension is not allowed.
+#[must_use]
+pub fn content_type(path: &str) -> Option<&'static str> {
+    let name = path.rsplit('/').next()?;
+    let (_, extension) = name.rsplit_once('.')?;
+    let extension = extension.to_ascii_lowercase();
+    RAW_TYPES
+        .iter()
+        .find(|(known, _)| *known == extension)
+        .map(|(_, media)| *media)
+}
+
+/// The workspace-relative form of `requested`: absolute paths must lie
+/// inside `root`, relative ones are kept as they are.
+pub fn logical_path(root: &Path, requested: &str) -> Result<String, RawError> {
+    if !requested.starts_with('/') {
+        return Ok(requested.to_string());
+    }
+    let relative = Path::new(requested)
+        .strip_prefix(root)
+        .map_err(|_| RawError::Outside)?;
+    relative
+        .to_str()
+        .map(str::to_string)
+        .ok_or(RawError::Outside)
+}
+
+pub fn read_raw(root: &Path, policy: &FsPathPolicy, requested: &str) -> Result<RawFile, RawError> {
+    let content_type = content_type(requested).ok_or(RawError::Unsupported)?;
+    let path = logical_path(root, requested)?;
+    if let Some(reason) = policy.check(&root.join(&path)) {
+        return Err(PaneFilesError::Denied(reason).into());
+    }
+    let service = LocalFilesService::new(root).map_err(PaneFilesError::from)?;
+    let opened = service.open_download(&path).map_err(PaneFilesError::from)?;
+    let size = opened.metadata.size_bytes.unwrap_or(0);
+    if size > MAX_RAW_BYTES {
+        return Err(RawError::TooLarge(size));
+    }
+    let mut bytes = Vec::with_capacity(usize::try_from(size).unwrap_or_default());
+    opened
+        .file
+        .take(MAX_RAW_BYTES)
+        .read_to_end(&mut bytes)
+        .map_err(PaneFilesError::from)?;
+    Ok(RawFile {
+        bytes,
+        content_type,
+    })
+}
+
+async fn canonical_root(state: &GatewayState, session_key: &str) -> Option<PathBuf> {
+    let root = workspace::resolve_root(state, session_key).await;
+    let path = root.path()?.to_path_buf();
+    tokio::task::spawn_blocking(move || path.canonicalize().ok())
+        .await
+        .ok()
+        .flatten()
+}
+
+/// Read a model file of a session's workspace.
+#[tracing::instrument(skip(state))]
+pub async fn read_session_file(
+    state: &GatewayState,
+    session_key: &str,
+    path: &str,
+) -> Result<RawFile, RawError> {
+    let root = canonical_root(state, session_key)
+        .await
+        .ok_or(RawError::NoWorkspace)?;
+    let config = state.config();
+    let policy = FsPathPolicy::new(&config.tools.fs.allow_paths, &config.tools.fs.deny_paths)
+        .map_err(|_| PaneFilesError::Denied("invalid [tools.fs] path lists"))?;
+    let path = path.to_string();
+    let result = tokio::task::spawn_blocking(move || read_raw(&root, &policy, &path))
+        .await
+        .map_err(|error| PaneFilesError::Io(std::io::Error::other(error)))?;
+    #[cfg(feature = "metrics")]
+    antre_metrics::counter!(
+        "antre_workspace_raw_reads_total",
+        "outcome" => if result.is_ok() { "ok" } else { "error" }
+    )
+    .increment(1);
+    result
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::expect_used)]
+mod tests {
+    use super::*;
+
+    fn workspace() -> (tempfile::TempDir, PathBuf) {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().canonicalize().unwrap();
+        std::fs::create_dir_all(root.join("out")).unwrap();
+        std::fs::write(root.join("out/cube.glb"), b"glTF\x02\0\0\0").unwrap();
+        std::fs::write(root.join("out/cube.STL"), b"solid cube").unwrap();
+        std::fs::write(root.join("index.html"), b"<script>alert(1)</script>").unwrap();
+        std::fs::write(root.join("secret.obj"), b"v 0 0 0").unwrap();
+        (dir, root)
+    }
+
+    #[test]
+    fn models_and_textures_have_media_types() {
+        assert_eq!(content_type("a/b.glb"), Some("model/gltf-binary"));
+        assert_eq!(content_type("a/B.GLTF"), Some("model/gltf+json"));
+        assert_eq!(content_type("tex.JPG"), Some("image/jpeg"));
+        assert_eq!(content_type("x.fbx"), Some("application/octet-stream"));
+        assert_eq!(content_type("page.html"), None);
+        assert_eq!(content_type("image.svg"), None);
+        assert_eq!(content_type("glb"), None);
+        assert_eq!(content_type("dir.glb/readme"), None);
+    }
+
+    #[test]
+    fn reads_a_model_by_relative_or_absolute_path() {
+        let (_dir, root) = workspace();
+        let policy = FsPathPolicy::default();
+        let relative = read_raw(&root, &policy, "out/cube.glb").unwrap();
+        assert_eq!(relative.content_type, "model/gltf-binary");
+        assert_eq!(&relative.bytes[..4], b"glTF");
+        let absolute = format!("{}/out/cube.STL", root.display());
+        assert_eq!(
+            read_raw(&root, &policy, &absolute).unwrap().bytes,
+            b"solid cube"
+        );
+    }
+
+    #[test]
+    fn refuses_pages_paths_outside_and_denied_files() {
+        let (_dir, root) = workspace();
+        let policy = FsPathPolicy::default();
+        assert!(matches!(
+            read_raw(&root, &policy, "index.html"),
+            Err(RawError::Unsupported)
+        ));
+        assert!(matches!(
+            read_raw(&root, &policy, "/etc/model.glb"),
+            Err(RawError::Outside)
+        ));
+        assert!(read_raw(&root, &policy, "../x.glb").is_err());
+        assert!(read_raw(&root, &policy, "out/../out/cube.glb").is_err());
+        let deny = FsPathPolicy::new(&[], &[format!("{}/secret.obj", root.display())]).unwrap();
+        assert!(matches!(
+            read_raw(&root, &deny, "secret.obj"),
+            Err(RawError::Files(PaneFilesError::Denied(_)))
+        ));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn does_not_follow_symlinks() {
+        let (_dir, root) = workspace();
+        let outside = tempfile::tempdir().unwrap();
+        std::fs::write(outside.path().join("m.glb"), b"glTF").unwrap();
+        std::os::unix::fs::symlink(outside.path().join("m.glb"), root.join("link.glb")).unwrap();
+        assert!(read_raw(&root, &FsPathPolicy::default(), "link.glb").is_err());
+    }
+
+    #[test]
+    fn missing_files_are_errors() {
+        let (_dir, root) = workspace();
+        assert!(matches!(
+            read_raw(&root, &FsPathPolicy::default(), "out/none.glb"),
+            Err(RawError::Files(_))
+        ));
+    }
+}

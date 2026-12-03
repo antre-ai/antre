@@ -9,6 +9,7 @@ import { Fragment, render } from "preact";
 import { useLayoutEffect } from "preact/hooks";
 import { isChatAtBottom, scrollChatToBottom, showNewContentIndicator } from "../../../chat-ui";
 import { WorkingStatus } from "../../../components/WorkingStatus";
+import { ModelCard, modelCardAnchors } from "../../../model-viewer/ModelCard";
 import * as S from "../../../state";
 import { sessionStore } from "../../../stores/session-store";
 import { DesignCard, type DesignCardRef, designCardAnchors } from "../canvas/ArtifactCard";
@@ -109,6 +110,7 @@ export function Transcript() {
 	const lastIndex = lastSettledIndex(items);
 	const entries = sessionArtifacts.value;
 	const anchors = designCardAnchors(items, entries, sessionKey);
+	const modelAnchors = modelCardAnchors(items);
 	const nextStep = currentWrapUp(items);
 	useLayoutEffect(followNewContent, [items]);
 	return (
@@ -121,6 +123,7 @@ export function Transcript() {
 					renderItem(entry, sessionKey, items.indexOf(entry) === lastIndex)
 				);
 				const cards = cardsAfter(entry, anchors);
+				const models = (Array.isArray(entry) ? entry : [entry]).flatMap((item) => modelAnchors.get(item.id) ?? []);
 				const anchorId = Array.isArray(entry) ? `group-${entry[0].id}` : entry.id;
 				return (
 					<Fragment key={anchorId}>
@@ -131,6 +134,9 @@ export function Transcript() {
 								cardRef={cardRef}
 								entries={entries}
 							/>
+						))}
+						{models.map((path) => (
+							<ModelCard key={`model-${path}`} sessionKey={sessionKey} path={path} />
 						))}
 					</Fragment>
 				);

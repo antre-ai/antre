@@ -1035,6 +1035,8 @@ pub(crate) async fn render_spa_template(
     let canvas_connect = canvas_connect_sources(gateway);
     // `frame-ancestors 'self'`: the side dock shows another session by
     // framing the app itself; other origins still cannot frame it.
+    // `connect-src blob: data:`: the 3D viewer's loaders fetch textures and
+    // buffers embedded in a model; neither scheme reaches the network.
     let csp = format!(
         "default-src 'self'; \
          script-src 'self' 'nonce-{nonce}' 'wasm-unsafe-eval'; \
@@ -1042,7 +1044,7 @@ pub(crate) async fn render_spa_template(
          img-src 'self' data: blob: https://github.com https://avatars.githubusercontent.com https://clawhub.ai; \
          media-src 'self' blob:; \
          font-src 'self'; \
-         connect-src 'self' ws: wss:{canvas_connect}; \
+         connect-src 'self' blob: data: ws: wss:{canvas_connect}; \
          {frame_src}\
          frame-ancestors 'self'; \
          form-action 'self'; \
