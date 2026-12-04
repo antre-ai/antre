@@ -140,7 +140,7 @@
           npmRoot = "crates/web/ui";
           npmDeps = pkgs.fetchNpmDeps {
             src = ./crates/web/ui;
-            hash = "sha256-NPML8Ha5Div/MMUrQ8wBfAvLUt1rZA7jDQ9En1a4ONU=";
+            hash = "sha256-N1NlG2tBVN+UX5PRaexYQxYVaZO9gnG2jIGr0Grklv8=";
           };
           buildPhase = ''
             runHook preBuild
