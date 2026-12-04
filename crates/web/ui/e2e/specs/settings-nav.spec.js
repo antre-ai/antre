@@ -691,6 +691,7 @@ test.describe("Settings navigation", () => {
 			"Logs",
 			"Instrumentation",
 			...presentOptionalItems(["GraphQL"]),
+			"OpenAI API",
 			"Configuration",
 		];
 		expect(navItems).toEqual(expected);
