@@ -59,6 +59,7 @@ export default {
 		resetView: "重設檢視",
 		wireframe: "線框",
 		triangles: "{{count}} 個三角形",
+		triangles_one: "{{count}} 個三角形",
 		card: "3D 模型",
 		openInFiles: "在檔案中開啟",
 		show: "顯示 3D 預覽",
