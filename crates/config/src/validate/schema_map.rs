@@ -32,6 +32,16 @@ pub(super) fn build_schema_map() -> KnownKeys {
 
     let model_override = || Struct(HashMap::from([("context_window", Leaf)]));
 
+    let provider_account = || {
+        Struct(HashMap::from([
+            ("id", Leaf),
+            ("label", Leaf),
+            ("api_key", Leaf),
+            ("setup_token", Leaf),
+            ("base_url", Leaf),
+        ]))
+    };
+
     let provider_entry = || {
         Struct(HashMap::from([
             ("enabled", Leaf),
@@ -55,6 +65,7 @@ pub(super) fn build_schema_map() -> KnownKeys {
             ("model_overrides", Map(Box::new(model_override()))),
             ("idle_timeout_secs", Leaf),
             ("probe_timeout_secs", Leaf),
+            ("accounts", Array(Box::new(provider_account()))),
         ]))
     };
 

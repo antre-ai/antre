@@ -176,6 +176,10 @@ export interface RpcMethodMap {
 	"modes.set_session": unknown;
 
 	// ── Providers ───────────────────────────────────────────────
+	"providers.accounts.list": unknown;
+	"providers.accounts.remove": unknown;
+	"providers.accounts.reorder": unknown;
+	"providers.accounts.save": unknown;
 	"providers.add_custom": unknown;
 	"providers.available": unknown;
 	"providers.local.configure": unknown;

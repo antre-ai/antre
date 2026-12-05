@@ -200,6 +200,17 @@ loopback_http = true                # Plain HTTP on loopback binds: http://local
 # models = ["MiniMax-M3.1-Flash", "MiniMax-M3"]
 # alias = "minimax-anthropic"
 #
+# Several accounts of one provider, tried in order: a rate limit, quota,
+# refused key or billing error moves the call to the next account before
+# other providers are tried (UI-added accounts live in provider_keys.json):
+# [[providers.anthropic.accounts]]
+# id = "work"
+# label = "Work"
+# api_key = "${{ANTHROPIC_WORK_KEY}}"
+# [[providers.anthropic.accounts]]
+# id = "max"
+# setup_token = "${{ANTHROPIC_OAUTH_TOKEN}}"  # base_url = "..." per account too
+#
 # Additional Anthropic accounts as separately selectable providers:
 # [providers.custom-anthropic-backup]
 # wire_api = "anthropic"                     # Anthropic Messages API on a custom-* provider

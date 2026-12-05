@@ -232,6 +232,70 @@ The page uses the `providers.status` RPC for quota state. It returns
 `[{ "provider": "...", "quotaResetsAt": <epoch ms> }]` for each provider with
 a run waiting for its quota.
 
+### Several accounts per provider
+
+A provider can hold several accounts — two Kimi Code plans, a personal and a
+work OpenAI key — so that one account's limit does not stop your work. Model
+ids stay `provider::model`; the account is picked at call time:
+
+1. Calls use the first account in the list that is not limited.
+2. A rate limit, an exhausted quota (Kimi's 5-hour window, a daily or weekly
+   quota), a refused key or a billing error marks that account as limited and
+   the call moves to the next account right away. An account is skipped until
+   the reset the provider gave, or for 60 seconds after a rate limit and 15
+   minutes after a quota with no reset, a refused key or a billing error.
+3. Server errors and network failures are not account problems: they go to
+   the [failover chain](rate-limits.md) as before.
+4. When every account is limited, the provider fails with the limit that
+   lifts first, and the usual failover to other providers — then the quota
+   wait — takes over.
+
+A call that already streamed text is never moved to another account.
+
+**In the web UI**, open a provider's row on the **LLMs** page (the chevron):
+the **Accounts** list shows each account with the end of its key, its
+endpoint if it has its own, and an **Out of quota until …** (or rate limited,
+key refused, billing) badge while it is limited. Add an account with **Add
+account** (a name, an API key and an optional endpoint), rename it or replace
+its key with the pencil, change the order with the arrows, and remove it with
+the trash button. OAuth and local providers have no account list.
+
+UI accounts are stored in `provider_keys.json` under the provider's
+`accounts` list. A provider saved before accounts existed keeps its single
+key, shown as the `default` account; it is turned into an account list the
+first time you change its accounts, and `apiKey` keeps mirroring the first
+account's key. Keys from environment variables are not part of the list: add
+them as accounts to rotate between them.
+
+**In `antre.toml`**, list accounts under the provider. Accounts in the file
+take precedence over the ones added in the UI, and are shown there as
+read-only (`antre.toml`):
+
+```toml
+[[providers.kimi-code.accounts]]
+id = "work"
+label = "Work plan"
+api_key = "${KIMI_WORK_KEY}"
+
+[[providers.kimi-code.accounts]]
+id = "perso"
+api_key = "${KIMI_PERSO_KEY}"
+base_url = "https://api.kimi.com/coding/v1"   # optional, per account
+
+[[providers.anthropic.accounts]]
+id = "max"
+setup_token = "${ANTHROPIC_OAUTH_TOKEN}"      # needs allow_claude_subscription_tokens
+```
+
+Each account needs a unique `id` and an `api_key` or `setup_token`. When the
+provider also has its own `api_key` that no account repeats, that key is tried
+first as the `primary` account.
+
+The `providers.accounts.list`, `providers.accounts.save`,
+`providers.accounts.remove` and `providers.accounts.reorder` RPCs back the
+UI. Limits are counted by the `antre_llm_account_limits_total` and
+`antre_llm_account_rotations_total` metrics.
+
 ### Via Configuration Files
 
 Configure providers in `antre.toml`:
@@ -273,6 +337,7 @@ Each provider supports these options:
 | `stream_transport` | `"sse"` | `"sse"`, `"websocket"`, or `"auto"` |
 | `alias` | — | Custom label for metrics |
 | `tool_mode` | `"auto"` | `"auto"`, `"native"`, `"text"`, or `"off"` |
+| `accounts` | `[]` | Several credentials tried in order, see [Several accounts per provider](#several-accounts-per-provider) |
 
 ## Provider Setup
 

@@ -103,6 +103,11 @@ pub struct ProviderConfig {
     pub models: Vec<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub display_name: Option<String>,
+    /// Several credentials for this provider, in the order calls try them.
+    /// When set, `api_key` mirrors the first account's key so readers that
+    /// only know the single key keep working.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub accounts: Vec<crate::accounts::StoredAccount>,
 }
 
 fn deserialize_provider_models<'de, D>(deserializer: D) -> Result<Vec<String>, D::Error>
@@ -137,8 +142,8 @@ pub struct KeyStore {
 }
 
 #[derive(Debug)]
-struct KeyStoreInner {
-    path: PathBuf,
+pub(crate) struct KeyStoreInner {
+    pub(crate) path: PathBuf,
 }
 
 impl Default for KeyStore {
@@ -163,7 +168,7 @@ impl KeyStore {
         }
     }
 
-    fn lock(&self) -> std::sync::MutexGuard<'_, KeyStoreInner> {
+    pub(crate) fn lock(&self) -> std::sync::MutexGuard<'_, KeyStoreInner> {
         self.inner.lock().unwrap_or_else(|e| e.into_inner())
     }
 
@@ -172,7 +177,7 @@ impl KeyStore {
     }
 
     /// Load all provider configs. Handles migration from old format (string values).
-    fn load_all_configs_from_path(path: &PathBuf) -> HashMap<String, ProviderConfig> {
+    pub(crate) fn load_all_configs_from_path(path: &PathBuf) -> HashMap<String, ProviderConfig> {
         let content = match std::fs::read_to_string(path) {
             Ok(c) => c,
             Err(error) => {
@@ -202,6 +207,7 @@ impl KeyStore {
                         base_url: None,
                         models: Vec::new(),
                         display_name: None,
+                        accounts: Vec::new(),
                     })
                 })
                 .collect();
@@ -220,7 +226,7 @@ impl KeyStore {
     }
 
     /// Save all provider configs to disk.
-    fn save_all_configs_to_path(
+    pub(crate) fn save_all_configs_to_path(
         path: &PathBuf,
         configs: &HashMap<String, ProviderConfig>,
     ) -> crate::error::Result<()> {
@@ -371,6 +377,7 @@ impl KeyStore {
                                 base_url: None,
                                 models: Vec::new(),
                                 display_name: None,
+                                accounts: Vec::new(),
                             })
                         })
                         .collect();
@@ -440,6 +447,9 @@ impl KeyStore {
 
         // Only update fields that are provided (Some), preserve existing for None
         if let Some(key) = api_key {
+            if let Some(first) = entry.accounts.first_mut() {
+                first.api_key = Some(secrecy::SecretString::from(key.clone()));
+            }
             entry.api_key = Some(key);
         }
         if let Some(url) = base_url {

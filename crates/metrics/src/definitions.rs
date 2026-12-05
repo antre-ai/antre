@@ -52,6 +52,10 @@ pub mod llm {
     pub const TIME_TO_FIRST_TOKEN_SECONDS: &str = "antre_llm_time_to_first_token_seconds";
     /// Tokens per second generation rate
     pub const TOKENS_PER_SECOND: &str = "antre_llm_tokens_per_second";
+    /// Provider accounts limited (rate limit, quota, auth, billing)
+    pub const ACCOUNT_LIMITS_TOTAL: &str = "antre_llm_account_limits_total";
+    /// Calls moved to another account of the same provider
+    pub const ACCOUNT_ROTATIONS_TOTAL: &str = "antre_llm_account_rotations_total";
 }
 
 /// Model catalog metrics

@@ -1,5 +1,6 @@
 //! Provider registry: model registration, lookup, discovery, and lifecycle.
 
+pub mod accounts;
 mod catalog_bridge;
 mod core;
 mod custom;

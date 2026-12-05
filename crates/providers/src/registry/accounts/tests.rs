@@ -1,0 +1,132 @@
+use {super::*, antre_config::schema::ProviderEntry, secrecy::SecretString};
+
+fn account(id: &str, key: Option<&str>) -> ProviderAccount {
+    ProviderAccount {
+        id: id.into(),
+        label: Some(format!("Label {id}")),
+        api_key: key.map(|k| SecretString::from(k.to_string())),
+        ..Default::default()
+    }
+}
+
+fn ids(accounts: &[ProviderAccount]) -> Vec<&str> {
+    accounts.iter().map(|a| a.id.as_str()).collect()
+}
+
+#[test]
+fn effective_accounts_skip_accounts_without_credentials() {
+    let entry = ProviderEntry {
+        accounts: vec![
+            account("a", Some("sk-a")),
+            account("b", None),
+            account("", Some("x")),
+        ],
+        ..Default::default()
+    };
+    assert_eq!(ids(&effective_accounts(&entry)), vec!["a"]);
+    assert!(effective_accounts(&ProviderEntry::default()).is_empty());
+}
+
+#[test]
+fn own_key_becomes_the_primary_account_unless_repeated() {
+    let mut entry = ProviderEntry {
+        api_key: Some(SecretString::from("sk-toml".to_string())),
+        accounts: vec![account("a", Some("sk-a")), account("b", Some("sk-b"))],
+        ..Default::default()
+    };
+    assert_eq!(ids(&effective_accounts(&entry)), vec![
+        PRIMARY_ACCOUNT_ID,
+        "a",
+        "b"
+    ]);
+    entry.api_key = Some(SecretString::from(" sk-b ".to_string()));
+    assert_eq!(ids(&effective_accounts(&entry)), vec!["a", "b"]);
+}
+
+#[test]
+fn account_config_keeps_only_the_provider_with_the_account_credential() {
+    let mut config = ProvidersConfig {
+        allow_claude_subscription_tokens: true,
+        ..Default::default()
+    };
+    let entry = ProviderEntry {
+        api_key: Some(SecretString::from("sk-main".to_string())),
+        base_url: Some("https://main.example".into()),
+        accounts: vec![account("a", Some("sk-a"))],
+        ..Default::default()
+    };
+    config.providers.insert("openai".into(), entry.clone());
+    config
+        .providers
+        .insert("anthropic".into(), ProviderEntry::default());
+
+    let mut with_url = account("a", Some("sk-a"));
+    with_url.base_url = Some("https://a.example".into());
+    let overlay = account_config(&config, "openai", &entry, &with_url);
+    assert_eq!(overlay.offered, vec!["openai".to_string()]);
+    assert!(overlay.allow_claude_subscription_tokens);
+    assert_eq!(overlay.providers.len(), 1);
+    let only = &overlay.providers["openai"];
+    assert_eq!(
+        only.api_key.as_ref().map(|k| k.expose_secret().to_string()),
+        Some("sk-a".into())
+    );
+    assert_eq!(only.base_url.as_deref(), Some("https://a.example"));
+    assert!(only.accounts.is_empty());
+
+    let overlay = account_config(&config, "openai", &entry, &account("a", Some("sk-a")));
+    assert_eq!(
+        overlay.providers["openai"].base_url.as_deref(),
+        Some("https://main.example")
+    );
+}
+
+fn deepseek_config(entry: ProviderEntry) -> ProvidersConfig {
+    let mut config = ProvidersConfig {
+        offered: vec!["deepseek".into()],
+        ..Default::default()
+    };
+    config.providers.insert("deepseek".into(), ProviderEntry {
+        models: vec!["deepseek-chat".into()],
+        fetch_models: false,
+        base_url: Some("http://127.0.0.1:9".into()),
+        ..entry
+    });
+    config
+}
+
+#[test]
+fn accounts_alone_register_the_provider_models() {
+    let config = deepseek_config(ProviderEntry {
+        accounts: vec![account("a", Some("sk-a")), account("b", Some("sk-b"))],
+        ..Default::default()
+    });
+    let registry = ProviderRegistry::from_config_with_static_catalogs(
+        &config,
+        &HashMap::new(),
+        HashMap::new(),
+    );
+    let provider = registry.get("deepseek::deepseek-chat");
+    assert!(provider.is_some(), "accounts must configure the provider");
+    assert_eq!(
+        provider.map(|p| p.id().to_string()),
+        Some("deepseek::deepseek-chat".into())
+    );
+}
+
+#[test]
+fn disabled_provider_accounts_are_ignored() {
+    let mut config = deepseek_config(ProviderEntry {
+        accounts: vec![account("a", Some("sk-a"))],
+        ..Default::default()
+    });
+    if let Some(entry) = config.providers.get_mut("deepseek") {
+        entry.enabled = false;
+    }
+    let registry = ProviderRegistry::from_config_with_static_catalogs(
+        &config,
+        &HashMap::new(),
+        HashMap::new(),
+    );
+    assert!(registry.get("deepseek::deepseek-chat").is_none());
+}

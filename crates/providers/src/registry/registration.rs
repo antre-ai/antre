@@ -80,6 +80,8 @@ impl ProviderRegistry {
         env_overrides: &HashMap<String, String>,
         result: &RediscoveryResult,
     ) -> usize {
+        let filled = config.with_account_credentials();
+        let config = filled.as_ref().unwrap_or(config);
         let fetched = &result.models;
         let mut added = 0usize;
         for (provider, models) in fetched {
@@ -404,6 +406,10 @@ impl ProviderRegistry {
                 );
                 added += 1;
             }
+        }
+
+        if added > 0 {
+            self.apply_accounts(config, env_overrides, fetched);
         }
 
         added

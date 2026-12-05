@@ -289,6 +289,14 @@ impl LiveProviderSetupService {
         {
             return true;
         }
+        if active_config.get(provider.name).is_some_and(|entry| {
+            entry
+                .accounts
+                .iter()
+                .any(antre_config::schema::ProviderAccount::has_credential)
+        }) {
+            return true;
+        }
         // Check home/global config file as fallback when using custom config dir.
         if home_provider_config()
             .as_ref()
@@ -403,5 +411,21 @@ impl ProviderSetupService for LiveProviderSetupService {
 
     async fn add_custom(&self, params: Value) -> ServiceResult {
         self.add_custom_inner(params).await
+    }
+
+    async fn accounts_list(&self, params: Value) -> ServiceResult {
+        self.accounts_list_inner(params).await
+    }
+
+    async fn accounts_save(&self, params: Value) -> ServiceResult {
+        self.accounts_save_inner(params).await
+    }
+
+    async fn accounts_remove(&self, params: Value) -> ServiceResult {
+        self.accounts_remove_inner(params).await
+    }
+
+    async fn accounts_reorder(&self, params: Value) -> ServiceResult {
+        self.accounts_reorder_inner(params).await
     }
 }

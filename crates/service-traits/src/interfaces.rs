@@ -1127,6 +1127,21 @@ pub trait ProviderSetupService: Send + Sync {
     async fn save_model(&self, params: Value) -> ServiceResult;
     async fn save_models(&self, params: Value) -> ServiceResult;
     async fn add_custom(&self, params: Value) -> ServiceResult;
+    /// Accounts of a provider (`{"provider"}`), with their current limits.
+    async fn accounts_list(&self, _params: Value) -> ServiceResult {
+        Err("provider setup not configured".into())
+    }
+    /// Add an account, or change the one `id` names.
+    async fn accounts_save(&self, _params: Value) -> ServiceResult {
+        Err("provider setup not configured".into())
+    }
+    async fn accounts_remove(&self, _params: Value) -> ServiceResult {
+        Err("provider setup not configured".into())
+    }
+    /// Set the order accounts are tried in (`{"provider", "ids"}`).
+    async fn accounts_reorder(&self, _params: Value) -> ServiceResult {
+        Err("provider setup not configured".into())
+    }
 }
 
 pub struct NoopProviderSetupService;

@@ -441,6 +441,7 @@ pub(super) fn check_semantic_warnings(config: &AntreConfig, diagnostics: &mut Ve
     previews::check_previews(config, diagnostics);
     delegation::check_delegation(config, diagnostics);
     goals::check_goals(&config.goals, diagnostics);
+    provider_accounts::check_provider_accounts(&config.providers, diagnostics);
     status_line::check_status_line(&config.status_line, diagnostics);
     openai_api::check_openai_api(&config.openai_api, diagnostics);
     legacy_files::check_config_version(config.config_version, diagnostics);

@@ -1003,6 +1003,8 @@ impl ProviderRegistry {
         prefetched: &HashMap<String, Vec<DiscoveredModel>>,
         global_cw_overrides: HashMap<String, u32>,
     ) -> Self {
+        let filled = config.with_account_credentials();
+        let config = filled.as_ref().unwrap_or(config);
         let mut reg = Self::empty();
         super::catalog_bridge::record_static_models(config);
         super::catalog_bridge::record_context_overrides(
@@ -1035,47 +1037,58 @@ impl ProviderRegistry {
             &merged_prefetched
         };
 
+        reg.register_all_providers(config, env_overrides, prefetched);
+        reg.apply_accounts(config, env_overrides, prefetched);
+
+        reg
+    }
+
+    /// Every provider family's registration, in preference order.
+    pub(crate) fn register_all_providers(
+        &mut self,
+        config: &ProvidersConfig,
+        env_overrides: &HashMap<String, String>,
+        prefetched: &HashMap<String, Vec<DiscoveredModel>>,
+    ) {
         // Built-in providers first: they support tool calling.
-        reg.register_builtin_providers(config, env_overrides, prefetched);
-        reg.register_openai_compatible_providers(config, env_overrides, prefetched);
-        reg.register_custom_providers(config, prefetched);
+        self.register_builtin_providers(config, env_overrides, prefetched);
+        self.register_openai_compatible_providers(config, env_overrides, prefetched);
+        self.register_custom_providers(config, prefetched);
 
         #[cfg(feature = "provider-async-openai")]
         {
-            reg.register_async_openai_providers(config, env_overrides);
+            self.register_async_openai_providers(config, env_overrides);
         }
 
         // GenAI providers last: they don't support tool calling,
         // so they only fill in models not already covered above.
         #[cfg(feature = "provider-genai")]
         {
-            reg.register_genai_providers(config, env_overrides);
+            self.register_genai_providers(config, env_overrides);
         }
 
         #[cfg(feature = "provider-openai-codex")]
         {
-            reg.register_openai_codex_providers(config, prefetched);
+            self.register_openai_codex_providers(config, prefetched);
         }
 
         #[cfg(feature = "provider-github-copilot")]
         {
-            reg.register_github_copilot_providers(config, prefetched);
+            self.register_github_copilot_providers(config, prefetched);
         }
 
         #[cfg(feature = "provider-kimi-code")]
         {
-            reg.register_kimi_code_providers(config, env_overrides);
+            self.register_kimi_code_providers(config, env_overrides);
         }
 
-        reg.register_opencode_zen_providers(config, env_overrides, prefetched);
+        self.register_opencode_zen_providers(config, env_overrides, prefetched);
 
         // Local GGUF providers (no API key needed, model runs locally)
         #[cfg(feature = "local-llm")]
         {
-            reg.register_local_gguf_providers(config);
+            self.register_local_gguf_providers(config);
         }
-
-        reg
     }
 
     /// Fire all provider model discovery HTTP requests concurrently.
@@ -1088,6 +1101,8 @@ impl ProviderRegistry {
         config: &ProvidersConfig,
         env_overrides: &HashMap<String, String>,
     ) -> PendingDiscoveries {
+        let filled = config.with_account_credentials();
+        let config = filled.as_ref().unwrap_or(config);
         let mut pending: PendingDiscoveries = Vec::new();
 
         // ── OpenAI builtin ───────────────────────────────────────────────

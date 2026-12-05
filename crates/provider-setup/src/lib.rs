@@ -2,6 +2,8 @@ use {async_trait::async_trait, serde_json::Value};
 
 pub mod error;
 
+mod accounts;
+
 mod config_helpers;
 mod custom_providers;
 mod key_store;
@@ -25,6 +27,7 @@ pub trait SetupBroadcaster: Send + Sync {
 // `antre_provider_setup::Foo` remain accessible at the crate root.
 
 pub use {
+    accounts::{AccountChange, LEGACY_ACCOUNT_ID, StoredAccount},
     config_helpers::{
         AutoDetectedProviderSource, config_with_saved_keys,
         detect_auto_provider_sources_with_overrides, has_explicit_provider_settings,

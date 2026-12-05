@@ -5,6 +5,7 @@
 #[path = "../support.rs"]
 mod support;
 
+mod accounts;
 mod available;
 mod credentials;
 mod custom;

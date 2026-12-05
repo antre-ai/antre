@@ -387,6 +387,77 @@ pub struct ProviderEntry {
     /// `None` (default) uses the built-in 30-second timeout.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub probe_timeout_secs: Option<u64>,
+
+    /// Several credentials for this provider, tried in order: a run moves
+    /// to the next account when one hits a rate limit, a quota or an
+    /// auth/billing error, before falling back to other providers. When
+    /// empty, `api_key` / `setup_token` is the only account. Accounts added
+    /// in the web UI live in `provider_keys.json`, not here.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub accounts: Vec<ProviderAccount>,
+}
+
+/// One credential of a provider (see [`ProviderEntry::accounts`]).
+#[derive(Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ProviderAccount {
+    /// Stable identifier, unique within the provider.
+    pub id: String,
+    /// Name shown in the UI; the id when empty.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
+    #[serde(
+        serialize_with = "serialize_option_secret",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub api_key: Option<SecretString>,
+    /// Anthropic `claude setup-token` credential for this account.
+    #[serde(
+        serialize_with = "serialize_option_secret",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub setup_token: Option<SecretString>,
+    /// Endpoint for this account; the provider's `base_url` when unset.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub base_url: Option<String>,
+}
+
+impl ProviderAccount {
+    /// Whether the account carries an API key or a setup token.
+    #[must_use]
+    pub fn has_credential(&self) -> bool {
+        let filled = |secret: &Option<SecretString>| {
+            secret
+                .as_ref()
+                .is_some_and(|value| !value.expose_secret().trim().is_empty())
+        };
+        filled(&self.api_key) || filled(&self.setup_token)
+    }
+
+    /// The label, or the id when no label is set.
+    #[must_use]
+    pub fn display_label(&self) -> &str {
+        self.label
+            .as_deref()
+            .map(str::trim)
+            .filter(|label| !label.is_empty())
+            .unwrap_or(&self.id)
+    }
+}
+
+impl std::fmt::Debug for ProviderAccount {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ProviderAccount")
+            .field("id", &self.id)
+            .field("label", &self.label)
+            .field("api_key", &self.api_key.as_ref().map(|_| "[REDACTED]"))
+            .field(
+                "setup_token",
+                &self.setup_token.as_ref().map(|_| "[REDACTED]"),
+            )
+            .field("base_url", &self.base_url)
+            .finish()
+    }
 }
 
 impl std::fmt::Debug for ProviderEntry {
@@ -406,6 +477,7 @@ impl std::fmt::Debug for ProviderEntry {
             .field("policy", &self.policy)
             .field("model_overrides", &self.model_overrides)
             .field("probe_timeout_secs", &self.probe_timeout_secs)
+            .field("accounts", &self.accounts)
             .finish()
     }
 }
@@ -433,6 +505,7 @@ impl Default for ProviderEntry {
             model_overrides: HashMap::new(),
             idle_timeout_secs: None,
             probe_timeout_secs: None,
+            accounts: Vec::new(),
         }
     }
 }
@@ -475,6 +548,35 @@ impl ProvidersConfig {
                 .or_else(|| self.providers.get("local")),
             _ => self.providers.get(name),
         }
+    }
+
+    /// A copy where each provider with accounts but no credential of its own
+    /// takes its first account's, so discovery and the main registration see
+    /// the provider as configured. `None` when nothing needs filling.
+    #[must_use]
+    pub fn with_account_credentials(&self) -> Option<Self> {
+        let missing = |entry: &ProviderEntry| {
+            entry.api_key.is_none()
+                && entry.setup_token.is_none()
+                && entry.accounts.iter().any(ProviderAccount::has_credential)
+        };
+        if !self.providers.values().any(missing) {
+            return None;
+        }
+        let mut filled = self.clone();
+        for entry in filled.providers.values_mut() {
+            if !missing(entry) {
+                continue;
+            }
+            if let Some(first) = entry.accounts.iter().find(|a| a.has_credential()) {
+                entry.api_key = first.api_key.clone();
+                entry.setup_token = first.setup_token.clone();
+                if entry.base_url.is_none() {
+                    entry.base_url = first.base_url.clone();
+                }
+            }
+        }
+        Some(filled)
     }
 
     /// Check if a provider is enabled (defaults to true if not configured).

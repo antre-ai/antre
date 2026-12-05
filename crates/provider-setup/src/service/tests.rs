@@ -1329,3 +1329,107 @@ async fn validate_key_custom_provider_connection_refused_returns_error() {
         "should report discovery failure, got: {error}"
     );
 }
+
+fn accounts_service() -> (tempfile::TempDir, LiveProviderSetupService) {
+    let registry = Arc::new(RwLock::new(ProviderRegistry::empty()));
+    let mut svc = LiveProviderSetupService::new(registry, ProvidersConfig::default(), None);
+    let dir = tempfile::tempdir().unwrap();
+    svc.key_store = KeyStore::with_path(dir.path().join("provider_keys.json"));
+    (dir, svc)
+}
+
+fn account_ids(result: &serde_json::Value) -> Vec<String> {
+    result["accounts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|a| a["id"].as_str().unwrap().to_string())
+        .collect()
+}
+
+#[tokio::test]
+async fn accounts_list_reorder_and_remove() {
+    let (_dir, svc) = accounts_service();
+    svc.key_store.save("deepseek", "sk-legacy-key").unwrap();
+    let listed = svc
+        .accounts_list(serde_json::json!({"provider": "deepseek"}))
+        .await
+        .unwrap();
+    assert_eq!(account_ids(&listed), vec!["default"]);
+    assert_eq!(listed["accounts"][0]["keyHint"], "…-key");
+    assert_eq!(listed["accounts"][0]["source"], "store");
+    assert!(listed["accounts"][0]["limit"].is_null());
+    assert!(!listed.to_string().contains("sk-legacy-key"));
+
+    svc.key_store
+        .save_account("deepseek", crate::AccountChange {
+            label: Some("Work".into()),
+            api_key: Some(SecretString::from("sk-work-key")),
+            ..Default::default()
+        })
+        .unwrap();
+    let listed = svc
+        .accounts_list(serde_json::json!({"provider": "deepseek"}))
+        .await
+        .unwrap();
+    assert_eq!(account_ids(&listed), vec!["default", "work"]);
+    assert_eq!(listed["accounts"][1]["label"], "Work");
+
+    svc.accounts_reorder(serde_json::json!({"provider": "deepseek", "ids": ["work", "default"]}))
+        .await
+        .unwrap();
+    assert!(
+        svc.accounts_reorder(serde_json::json!({"provider": "deepseek", "ids": ["work"]}))
+            .await
+            .is_err()
+    );
+    assert!(
+        svc.accounts_reorder(serde_json::json!({"provider": "deepseek"}))
+            .await
+            .is_err()
+    );
+    let listed = svc
+        .accounts_list(serde_json::json!({"provider": "deepseek"}))
+        .await
+        .unwrap();
+    assert_eq!(account_ids(&listed), vec!["work", "default"]);
+
+    svc.accounts_remove(serde_json::json!({"provider": "deepseek", "id": "default"}))
+        .await
+        .unwrap();
+    assert!(
+        svc.accounts_remove(serde_json::json!({"provider": "deepseek", "id": "default"}))
+            .await
+            .is_err()
+    );
+    assert!(
+        svc.accounts_remove(serde_json::json!({"provider": "deepseek"}))
+            .await
+            .is_err()
+    );
+    assert_eq!(
+        svc.key_store.load("deepseek").as_deref(),
+        Some("sk-work-key")
+    );
+}
+
+#[tokio::test]
+async fn accounts_save_rejects_bad_input_before_writing() {
+    let (_dir, svc) = accounts_service();
+    for params in [
+        serde_json::json!({"apiKey": "sk"}),
+        serde_json::json!({"provider": "openai-codex", "apiKey": "sk"}),
+        serde_json::json!({"provider": "openai", "apiKey": "sk", "baseUrl": "not a url"}),
+        serde_json::json!({"provider": "openai", "label": "no key"}),
+        serde_json::json!({"provider": "openai", "id": "missing", "label": "x"}),
+    ] {
+        assert!(svc.accounts_save(params.clone()).await.is_err(), "{params}");
+    }
+    assert!(svc.key_store.accounts("openai").is_empty());
+    assert!(
+        NoopProviderSetupService
+            .accounts_list(serde_json::json!({}))
+            .await
+            .is_err()
+    );
+}

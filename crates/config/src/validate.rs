@@ -23,6 +23,8 @@ mod legacy_files;
 mod openai_api;
 #[path = "validate/previews.rs"]
 mod previews;
+#[path = "validate/provider_accounts.rs"]
+mod provider_accounts;
 #[path = "validate/schema_map.rs"]
 mod schema_map;
 #[path = "validate/semantic.rs"]

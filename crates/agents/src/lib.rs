@@ -18,6 +18,7 @@ pub use {
     runner::AgentRunError,
 };
 pub mod lazy_tools;
+pub mod provider_accounts;
 pub mod provider_chain;
 pub mod provider_error;
 pub mod response_sanitizer;

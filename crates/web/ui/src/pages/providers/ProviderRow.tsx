@@ -6,6 +6,7 @@ import { IconButton } from "../../components/IconButton";
 import { t } from "../../i18n";
 import { openProviderSetup } from "../../providers";
 import { requestConfirm } from "../../ui";
+import { AccountList } from "./AccountList";
 import { ModelList } from "./ModelList";
 import {
 	busyProviders,
@@ -24,6 +25,11 @@ function authLabel(authType: string): string {
 	if (authType === "oauth") return t("providers:oauth");
 	if (authType === "local") return t("providers:local");
 	return t("providers:apiKey");
+}
+
+/** API-key providers can hold several accounts; OAuth and local ones cannot. */
+function supportsAccounts(group: ProviderGroup): boolean {
+	return group.authType !== "oauth" && group.authType !== "local";
 }
 
 function resetTime(resetsAt: number): string {
@@ -171,6 +177,7 @@ export function ProviderRow({ group }: ProviderRowProps): VNode {
 					/>
 				</div>
 			</div>
+			{open && supportsAccounts(group) ? <AccountList group={group} /> : null}
 			{open ? <ModelList group={group} /> : null}
 		</section>
 	);

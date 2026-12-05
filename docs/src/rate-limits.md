@@ -33,6 +33,10 @@ the past or more than eight days ahead is treated as unknown.
 
 ## What happens
 
+0. **The provider has several accounts**: the call first moves to the
+   provider's next account that is not limited (see
+   [Several accounts per provider](providers.md#several-accounts-per-provider));
+   the steps below apply once every account is limited.
 1. **A fallback exists** (`failover.fallback_models` or other chain entries):
    the run moves on to the next provider, and the exhausted one is skipped
    until its reset instead of for a fixed minute.

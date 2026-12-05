@@ -152,10 +152,22 @@ pub fn config_with_saved_keys(
         if !saved.models.is_empty() {
             entry.models = saved.models;
         }
+        if !saved.accounts.is_empty() {
+            entry.accounts = saved.accounts;
+        }
     }
 
     for (name, saved) in saved_configs {
         let entry = config.providers.entry(name).or_default();
+
+        // Accounts in antre.toml win over the ones added in the UI.
+        if entry.accounts.is_empty() && !saved.accounts.is_empty() {
+            entry.accounts = saved
+                .accounts
+                .iter()
+                .map(antre_config::schema::ProviderAccount::from)
+                .collect();
+        }
 
         // Only override API key if config doesn't already have one.
         if let Some(key) = saved.api_key
@@ -217,6 +229,10 @@ pub fn has_explicit_provider_settings(config: &ProvidersConfig) -> bool {
                 .base_url
                 .as_deref()
                 .is_some_and(|url| !url.trim().is_empty())
+            || entry
+                .accounts
+                .iter()
+                .any(antre_config::schema::ProviderAccount::has_credential)
     })
 }
 
@@ -370,6 +386,59 @@ mod tests {
         );
         assert_eq!(entry.base_url.as_deref(), Some("https://custom.api.com/v1"));
         assert_eq!(entry.models, vec!["gpt-4o"]);
+    }
+
+    #[test]
+    fn config_with_saved_keys_merges_accounts_unless_config_has_some() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = KeyStore::with_path(dir.path().join("keys.json"));
+        // A legacy single key stays a plain key, not a one-account pool.
+        store.save("anthropic", "sk-legacy").unwrap();
+        for (label, key) in [("A", "sk-a"), ("B", "sk-b")] {
+            store
+                .save_account("openai", crate::accounts::AccountChange {
+                    label: Some(label.into()),
+                    api_key: Some(SecretString::from(key)),
+                    ..Default::default()
+                })
+                .unwrap();
+        }
+
+        let merged = config_with_saved_keys(&ProvidersConfig::default(), &store, &[]);
+        assert!(merged.get("anthropic").unwrap().accounts.is_empty());
+        let openai = merged.get("openai").unwrap();
+        let ids: Vec<&str> = openai.accounts.iter().map(|a| a.id.as_str()).collect();
+        assert_eq!(ids, vec!["a", "b"]);
+        assert_eq!(
+            openai.api_key.as_ref().map(|s| s.expose_secret()),
+            Some("sk-a")
+        );
+        assert!(has_explicit_provider_settings(&ProvidersConfig {
+            providers: HashMap::from([("openai".into(), ProviderEntry {
+                accounts: openai.accounts.clone(),
+                ..Default::default()
+            })]),
+            ..Default::default()
+        }));
+
+        let mut base = ProvidersConfig::default();
+        base.providers.insert("openai".into(), ProviderEntry {
+            accounts: vec![antre_config::schema::ProviderAccount {
+                id: "toml".into(),
+                api_key: Some(SecretString::from("sk-toml")),
+                ..Default::default()
+            }],
+            ..Default::default()
+        });
+        let merged = config_with_saved_keys(&base, &store, &[]);
+        let ids: Vec<&str> = merged
+            .get("openai")
+            .unwrap()
+            .accounts
+            .iter()
+            .map(|a| a.id.as_str())
+            .collect();
+        assert_eq!(ids, vec!["toml"]);
     }
 
     #[test]

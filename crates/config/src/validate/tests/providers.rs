@@ -334,3 +334,56 @@ fn upstream_proxy_valid_schemes_accepted() {
         );
     }
 }
+
+#[test]
+fn provider_accounts_are_known_fields() {
+    let toml = r#"
+[[providers.kimi-code.accounts]]
+id = "work"
+label = "Work"
+api_key = "sk-work"
+base_url = "https://api.kimi.com/coding/v1"
+
+[[providers.anthropic.accounts]]
+id = "personal"
+setup_token = "sk-ant-oat01-x"
+"#;
+    let result = validate_toml_str(toml);
+    let problems: Vec<_> = result
+        .diagnostics
+        .iter()
+        .filter(|d| d.path.contains("accounts"))
+        .collect();
+    assert!(problems.is_empty(), "unexpected diagnostics: {problems:?}");
+}
+
+#[test]
+fn provider_accounts_need_unique_ids_and_a_credential() {
+    let toml = r#"
+[[providers.openai.accounts]]
+id = "a"
+api_key = "sk-1"
+
+[[providers.openai.accounts]]
+id = "a"
+api_key = "sk-2"
+
+[[providers.openai.accounts]]
+id = ""
+api_key = "sk-3"
+
+[[providers.openai.accounts]]
+id = "empty"
+"#;
+    let result = validate_toml_str(toml);
+    let find = |path: &str, severity: Severity| {
+        result
+            .diagnostics
+            .iter()
+            .any(|d| d.path == path && d.severity == severity)
+    };
+    assert!(find("providers.openai.accounts[1].id", Severity::Error));
+    assert!(find("providers.openai.accounts[2].id", Severity::Error));
+    assert!(find("providers.openai.accounts[3]", Severity::Warning));
+    assert!(!find("providers.openai.accounts[0].id", Severity::Error));
+}

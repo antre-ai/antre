@@ -1101,6 +1101,58 @@ pub(super) fn register(reg: &mut MethodRegistry) {
     );
 
     reg.register(
+        "providers.accounts.list",
+        Box::new(|ctx| {
+            Box::pin(async move {
+                ctx.state
+                    .services
+                    .provider_setup
+                    .accounts_list(ctx.params.clone())
+                    .await
+                    .map_err(ErrorShape::from)
+            })
+        }),
+    );
+    reg.register(
+        "providers.accounts.save",
+        Box::new(|ctx| {
+            Box::pin(async move {
+                ctx.state
+                    .services
+                    .provider_setup
+                    .accounts_save(ctx.params.clone())
+                    .await
+                    .map_err(ErrorShape::from)
+            })
+        }),
+    );
+    reg.register(
+        "providers.accounts.remove",
+        Box::new(|ctx| {
+            Box::pin(async move {
+                ctx.state
+                    .services
+                    .provider_setup
+                    .accounts_remove(ctx.params.clone())
+                    .await
+                    .map_err(ErrorShape::from)
+            })
+        }),
+    );
+    reg.register(
+        "providers.accounts.reorder",
+        Box::new(|ctx| {
+            Box::pin(async move {
+                ctx.state
+                    .services
+                    .provider_setup
+                    .accounts_reorder(ctx.params.clone())
+                    .await
+                    .map_err(ErrorShape::from)
+            })
+        }),
+    );
+    reg.register(
         "providers.add_custom",
         Box::new(|ctx| {
             Box::pin(async move {
