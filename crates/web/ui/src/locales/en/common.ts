@@ -134,6 +134,7 @@ export default {
 		memoryInfo: "Process memory · System free memory",
 		menu: "Menu",
 		openSidebar: "Open sidebar",
+		closeSidebar: "Close sidebar",
 	},
 	modals: {
 		addProvider: "Add Provider",

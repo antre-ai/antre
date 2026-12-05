@@ -51,8 +51,13 @@ test.describe("App shell", () => {
 		await expect(page.locator("#sessionsPanel")).toHaveClass(/open/);
 		await expect(page.locator("#newSessionBtn")).toBeVisible();
 		await expect(page.locator(".sidebar-account-btn")).toBeVisible();
+		await expect(page.getByRole("button", { name: "Close sidebar" })).toBeVisible();
 
 		await page.locator("#sessionsOverlay").click({ position: { x: 370, y: 400 } });
+		await expect(page.locator("#sessionsPanel")).not.toHaveClass(/open/);
+
+		await page.getByRole("button", { name: "Open sidebar" }).click();
+		await page.getByRole("button", { name: "Close sidebar" }).click();
 		await expect(page.locator("#sessionsPanel")).not.toHaveClass(/open/);
 
 		expect(pageErrors).toEqual([]);

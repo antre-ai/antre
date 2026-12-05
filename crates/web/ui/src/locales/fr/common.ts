@@ -136,6 +136,7 @@ export default {
 		memoryInfo: "Mémoire du processus · mémoire libre du système",
 		menu: "Menu",
 		openSidebar: "Ouvrir la barre latérale",
+		closeSidebar: "Fermer la barre latérale",
 	},
 	modals: {
 		addProvider: "Ajouter un fournisseur",

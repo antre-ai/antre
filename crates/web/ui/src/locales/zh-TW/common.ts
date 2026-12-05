@@ -129,6 +129,7 @@ export default {
 		memoryInfo: "程序記憶體 · 系統可用記憶體",
 		menu: "選單",
 		openSidebar: "開啟側邊欄",
+		closeSidebar: "關閉側邊欄",
 	},
 	modals: {
 		addProvider: "新增供應商",

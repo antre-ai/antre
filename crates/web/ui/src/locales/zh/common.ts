@@ -129,6 +129,7 @@ export default {
 		memoryInfo: "进程内存 · 系统可用内存",
 		menu: "菜单",
 		openSidebar: "打开侧边栏",
+		closeSidebar: "关闭侧边栏",
 	},
 	modals: {
 		addProvider: "添加供应商",
