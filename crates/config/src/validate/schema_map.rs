@@ -1129,6 +1129,9 @@ pub(super) fn build_schema_map() -> KnownKeys {
                 ("notify_push", Leaf),
                 ("check_timeout_secs", Leaf),
                 ("check_output_chars", Leaf),
+                ("error_retries", Leaf),
+                ("error_retry_initial_secs", Leaf),
+                ("error_retry_max_secs", Leaf),
             ])),
         ),
         (

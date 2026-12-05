@@ -44,6 +44,17 @@ pub(super) fn check_goals(goals: &crate::schema::GoalsConfig, diagnostics: &mut 
             "goals.check_model is empty; remove it to use the default model".into(),
         );
     }
+    if goals.error_retry_max_secs < goals.error_retry_initial_secs {
+        push(
+            diagnostics,
+            Severity::Warning,
+            "goals.error_retry_max_secs",
+            format!(
+                "goals.error_retry_max_secs ({}) is below goals.error_retry_initial_secs ({}); every retry waits the initial delay",
+                goals.error_retry_max_secs, goals.error_retry_initial_secs
+            ),
+        );
+    }
 }
 
 #[cfg(test)]
@@ -62,6 +73,16 @@ mod tests {
     #[test]
     fn defaults_are_clean() {
         assert!(paths(&GoalsConfig::default()).is_empty());
+    }
+
+    #[test]
+    fn retry_cap_below_the_first_delay_is_reported() {
+        let goals = GoalsConfig {
+            error_retry_initial_secs: 60,
+            error_retry_max_secs: 10,
+            ..GoalsConfig::default()
+        };
+        assert_eq!(paths(&goals), vec!["goals.error_retry_max_secs"]);
     }
 
     #[test]

@@ -639,6 +639,8 @@ pub mod goals {
     pub const FINISHED_TOTAL: &str = "antre_goals_finished_total";
     /// Turns run to pursue a goal
     pub const TURNS_TOTAL: &str = "antre_goals_turns_total";
+    /// Goal turns that failed on a provider error and were scheduled again
+    pub const RETRIES_TOTAL: &str = "antre_goals_retries_total";
     /// Progress checks after a goal turn (label: verdict=done|continue|blocked|error)
     pub const CHECKS_TOTAL: &str = "antre_goals_checks_total";
     /// Validation command runs before a goal check (label: result=passed|failed|error)

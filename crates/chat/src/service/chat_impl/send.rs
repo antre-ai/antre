@@ -1168,7 +1168,7 @@ impl LiveChatService {
                     &session_key_clone,
                     &resume_params,
                 );
-            let completion_result = match assistant_text.as_ref() {
+            let completion_result: ServiceResult = match assistant_text.as_ref() {
                 Some(output) => Ok(turn_result(output)),
                 None => Err(state
                     .last_run_error(&run_id_clone)
@@ -1320,7 +1320,12 @@ impl LiveChatService {
                 state.trigger_auto_title(&session_key_clone).await;
             }
             if private_context && !ephemeral && !queued_replay {
-                state.on_run_finished(&session_key_clone).await;
+                let outcome = match &completion_result {
+                    Ok(_) => crate::runtime::RunOutcome::Completed,
+                    Err(_) if parked => crate::runtime::RunOutcome::Parked,
+                    Err(error) => crate::runtime::RunOutcome::Failed(error.to_string()),
+                };
+                state.on_run_finished(&session_key_clone, &outcome).await;
             }
 
             let _ =

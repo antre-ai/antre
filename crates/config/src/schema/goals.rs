@@ -1,6 +1,8 @@
 //! `[goals]`: `/goal`, a session goal the agent keeps working toward across
 //! turns until it is met, blocked, stopped or out of budget.
 
+use std::time::Duration;
+
 use serde::{Deserialize, Serialize};
 
 /// Session goal settings. Read each time a goal turn ends, so changes apply
@@ -31,6 +33,13 @@ pub struct GoalsConfig {
     pub check_timeout_secs: u64,
     /// Characters of the validation command's output kept, from the end.
     pub check_output_chars: usize,
+    /// Failed goal turns in a row (provider errors the run could not recover
+    /// from) retried before the goal pauses. 0 pauses on the first failure.
+    pub error_retries: u32,
+    /// Wait before retrying the first failed turn; each retry doubles it.
+    pub error_retry_initial_secs: u64,
+    /// Upper bound of the wait between retries.
+    pub error_retry_max_secs: u64,
 }
 
 impl Default for GoalsConfig {
@@ -44,6 +53,9 @@ impl Default for GoalsConfig {
             notify_push: true,
             check_timeout_secs: 300,
             check_output_chars: 4_000,
+            error_retries: 10,
+            error_retry_initial_secs: 30,
+            error_retry_max_secs: 1_800,
         }
     }
 }
@@ -60,6 +72,19 @@ impl GoalsConfig {
             (None, limit) => limit,
         };
         capped.map(|turns| turns.max(1))
+    }
+
+    /// Wait before retrying after the `failures`-th failed turn in a row, or
+    /// `None` once `error_retries` is used up and the goal should pause.
+    #[must_use]
+    pub fn error_retry_delay(&self, failures: u32) -> Option<Duration> {
+        if failures == 0 || failures > self.error_retries {
+            return None;
+        }
+        let initial = self.error_retry_initial_secs.max(1);
+        let max = self.error_retry_max_secs.max(initial);
+        let factor = 1_u64.checked_shl(failures - 1).unwrap_or(u64::MAX);
+        Some(Duration::from_secs(initial.saturating_mul(factor).min(max)))
     }
 }
 
@@ -105,6 +130,45 @@ mod tests {
         assert_eq!(parsed.check_model.as_deref(), Some("openai::gpt-5-mini"));
         assert!(parsed.enabled);
         assert_eq!(parsed.check_timeout_secs, 300);
+    }
+
+    #[test]
+    fn error_retries_back_off_exponentially_up_to_the_cap() {
+        let config = GoalsConfig::default();
+        let delays: Vec<u64> = (1..=10)
+            .map(|failures| config.error_retry_delay(failures).unwrap().as_secs())
+            .collect();
+        assert_eq!(delays, [
+            30, 60, 120, 240, 480, 960, 1_800, 1_800, 1_800, 1_800
+        ]);
+        assert_eq!(config.error_retry_delay(11), None);
+        assert_eq!(config.error_retry_delay(0), None);
+    }
+
+    #[test]
+    fn error_retries_are_configurable() {
+        let parsed: GoalsConfig = toml::from_str(
+            "error_retries = 3\nerror_retry_initial_secs = 5\nerror_retry_max_secs = 12\n",
+        )
+        .unwrap();
+        assert_eq!(parsed.error_retry_delay(1), Some(Duration::from_secs(5)));
+        assert_eq!(parsed.error_retry_delay(2), Some(Duration::from_secs(10)));
+        assert_eq!(parsed.error_retry_delay(3), Some(Duration::from_secs(12)));
+        assert_eq!(parsed.error_retry_delay(4), None);
+        let never: GoalsConfig = toml::from_str("error_retries = 0\n").unwrap();
+        assert_eq!(never.error_retry_delay(1), None);
+    }
+
+    #[test]
+    fn huge_failure_counts_do_not_overflow() {
+        let config = GoalsConfig {
+            error_retries: u32::MAX,
+            ..GoalsConfig::default()
+        };
+        assert_eq!(
+            config.error_retry_delay(200),
+            Some(Duration::from_secs(1_800))
+        );
     }
 
     #[test]

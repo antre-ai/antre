@@ -105,6 +105,19 @@ When a goal is reached, blocked or out of turns, Antre posts a notice to the
 session. With `goals.notify_channel`, the notice is also sent to the session's
 channel; with `goals.notify_push`, a push notification goes to your devices.
 
+## Provider errors
+
+A turn that fails on a provider error is not judged and does not use the turn
+budget. The run itself already retries rate limits and server errors, falls
+back to other providers, and waits for a quota whose reset time is known
+(`chat.quota_wait`); a turn waiting for a quota reset leaves the goal alone.
+When the run still fails, the goal waits and tries the turn again:
+`goals.error_retry_initial_secs` the first time, twice as long each time after,
+at most `goals.error_retry_max_secs`. The goal banner shows the error and the
+retry. After `goals.error_retries` failed turns in a row the goal pauses and
+you are notified; `/goal resume` starts again. A turn that succeeds resets the
+count.
+
 ## Configuration
 
 ```toml
@@ -117,6 +130,9 @@ notify_channel = true          # Tell the session's channel when a goal ends
 notify_push = true             # Send a push notification too
 check_timeout_secs = 300       # Longest run of a goal's validation command
 check_output_chars = 4000      # Output of the validation command kept
+error_retries = 10             # Failed turns in a row retried before the goal pauses
+error_retry_initial_secs = 30  # Wait before the first retry; doubles each time
+error_retry_max_secs = 1800    # Longest wait between retries
 ```
 
 These settings apply on save. With `enabled = false`, `/goal` refuses and
@@ -141,5 +157,6 @@ Clients subscribed to `goal.updated` get `{ sessionKey, goal }` on every change;
 | `antre_goals_started_total` | Goals set |
 | `antre_goals_finished_total{status}` | Goals that ended: done, blocked, stopped, budget_exhausted |
 | `antre_goals_turns_total` | Turns run while a goal was active |
+| `antre_goals_retries_total` | Failed goal turns scheduled again after a provider error |
 | `antre_goals_checks_total{verdict}` | Checks after a goal turn: done, continue, blocked, error |
 | `antre_goals_validations_total{result}` | Validation command runs: passed, failed, error |

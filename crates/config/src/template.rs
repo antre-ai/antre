@@ -431,6 +431,9 @@ loopback_http = true                # Plain HTTP on loopback binds: http://local
 # notify_push = true                 # Send a push notification too
 # check_timeout_secs = 300           # Longest run of a goal's --check command
 # check_output_chars = 4000          # Output of the --check command kept
+# error_retries = 10                 # Failed turns in a row retried before the goal pauses
+# error_retry_initial_secs = 30      # Wait before the first retry; doubles each time
+# error_retry_max_secs = 1800        # Longest wait between retries
 
 # Status line under the composer: a command fed Claude Code's statusLine JSON
 # on stdin; each stdout line is a row. ANSI colors are shown.

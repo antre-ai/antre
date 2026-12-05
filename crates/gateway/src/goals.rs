@@ -2,11 +2,13 @@
 //!
 //! After each turn of a session with an active goal, a progress check reads
 //! the goal and the turn and decides: done, blocked, or continue. Continuing
-//! starts another turn, until the turn budget runs out. The user can pause,
-//! resume or stop at any time; stopping a reply pauses the goal.
+//! starts another turn, until the turn budget runs out. A turn that fails on a
+//! provider error is retried with a growing wait, then the goal pauses. The
+//! user can pause, resume or stop at any time; stopping a reply pauses the goal.
 
 mod check;
 mod command;
+mod retry;
 mod validation;
 
 use std::{
@@ -144,6 +146,7 @@ pub(crate) async fn set(
             .map(|command| command.trim().to_string())
             .filter(|command| !command.is_empty()),
     };
+    retry::reset(session_key);
     save(state, &goal).await?;
     #[cfg(feature = "metrics")]
     antre_metrics::counter!(antre_metrics::goals::STARTED_TOTAL).increment(1);
@@ -167,6 +170,7 @@ async fn change_status(
     if !allowed.contains(&goal.status) {
         return Err(format!("the goal is {}", goal.status.as_str()));
     }
+    retry::reset(session_key);
     goal.status = status;
     goal.updated_at_ms = now_ms();
     if reason.is_some() {
@@ -213,6 +217,7 @@ pub(crate) async fn resume(
         },
         other => return Err(format!("the goal is {}", other.as_str())),
     }
+    retry::reset(session_key);
     goal.status = GoalStatus::Active;
     goal.updated_at_ms = now_ms();
     save(state, &goal).await?;
@@ -241,6 +246,7 @@ pub(crate) async fn stop(
 }
 
 pub(crate) async fn clear(state: &Arc<GatewayState>, session_key: &str) -> Result<(), String> {
+    retry::reset(session_key);
     store()?
         .delete(session_key)
         .await
@@ -293,22 +299,107 @@ fn start_turn(state: &Arc<GatewayState>, session_key: &str, text: String) {
     });
 }
 
-/// A run ended in a session: check an active goal in the background.
-pub(crate) fn on_run_finished(state: &Arc<GatewayState>, session_key: &str) {
+/// A run ended in a session: check an active goal in the background, or
+/// schedule a retry when the run failed. A parked run resumes on its own and
+/// ends again later.
+pub(crate) fn on_run_finished(
+    state: &Arc<GatewayState>,
+    session_key: &str,
+    outcome: &crate::chat::runtime::RunOutcome,
+) {
+    use crate::chat::runtime::RunOutcome;
+
     if STORE.get().is_none() || !state.config().goals.enabled {
         return;
     }
+    let error = match outcome {
+        RunOutcome::Parked => return,
+        RunOutcome::Completed => {
+            retry::reset(session_key);
+            None
+        },
+        RunOutcome::Failed(error) => Some(error.clone()),
+    };
     let state = Arc::clone(state);
     let key = session_key.to_string();
     tokio::spawn(async move {
         if !begin_check(&key) {
             return;
         }
-        if let Err(error) = check_turn(&state, &key).await {
+        let result = match error {
+            Some(error) => handle_failed_turn(&state, &key, &error).await,
+            None => check_turn(&state, &key).await,
+        };
+        if let Err(error) = result {
             warn!(session = %key, %error, "goal check failed");
         }
         end_check(&key);
     });
+}
+
+/// A goal turn failed on an error the run could not recover from: wait and
+/// try again, or pause once the retries are used up. The failed turn is not
+/// judged and does not count against the turn budget.
+async fn handle_failed_turn(
+    state: &Arc<GatewayState>,
+    session_key: &str,
+    error: &str,
+) -> Result<(), String> {
+    let Some(mut goal) = get(session_key).await? else {
+        return Ok(());
+    };
+    if goal.status != GoalStatus::Active {
+        return Ok(());
+    }
+    let config = state.config().goals.clone();
+    goal.updated_at_ms = now_ms();
+    match retry::record_failure(session_key, &config) {
+        retry::Next::Retry { attempt, delay } => {
+            #[cfg(feature = "metrics")]
+            antre_metrics::counter!(antre_metrics::goals::RETRIES_TOTAL).increment(1);
+            goal.last_reason = Some(retry::waiting_reason(
+                error,
+                attempt,
+                config.error_retries,
+                delay,
+            ));
+            save(state, &goal).await?;
+            info!(
+                session = %session_key,
+                attempt,
+                delay_secs = delay.as_secs(),
+                "goal turn failed; retrying later"
+            );
+            let state = Arc::clone(state);
+            let key = session_key.to_string();
+            tokio::spawn(async move {
+                tokio::time::sleep(delay).await;
+                if !retry::is_current(&key, attempt) {
+                    return;
+                }
+                let Ok(Some(goal)) = get(&key).await else {
+                    return;
+                };
+                if goal.status != GoalStatus::Active {
+                    return;
+                }
+                let next = plan_step(&key).await;
+                start_turn(
+                    &state,
+                    &key,
+                    check::continuation_message(&goal, next.as_deref(), None),
+                );
+            });
+        },
+        retry::Next::Pause { failures } => {
+            goal.status = GoalStatus::Paused;
+            goal.last_reason = Some(retry::paused_reason(error, failures));
+            save(state, &goal).await?;
+            warn!(session = %session_key, failures, "goal paused after failed turns");
+            notify(state, &goal).await;
+        },
+    }
+    Ok(())
 }
 
 /// The latest exchange as plain text, for the progress check.
@@ -494,6 +585,7 @@ fn notice_text(goal: &SessionGoal) -> (String, String) {
         GoalStatus::Done => "Goal reached",
         GoalStatus::Blocked => "Goal blocked",
         GoalStatus::BudgetExhausted => "Goal out of turns",
+        GoalStatus::Paused => "Goal paused",
         _ => "Goal update",
     };
     let mut body = format!("**{title}:** {}", goal.objective);
@@ -743,6 +835,16 @@ mod tests {
             last_reason: Some("tests still fail".into()),
             check_command: Some("cargo test".into()),
         }
+    }
+
+    #[test]
+    fn paused_notice_carries_the_error() {
+        let mut paused = goal(GoalStatus::Paused);
+        paused.last_reason = Some(retry::paused_reason("HTTP 429 Too Many Requests", 11));
+        let (title, body) = notice_text(&paused);
+        assert_eq!(title, "Goal paused");
+        assert!(body.contains("Paused after 11 failed turns in a row: HTTP 429"));
+        assert!(body.contains("/goal resume"));
     }
 
     #[test]

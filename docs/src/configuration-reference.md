@@ -491,6 +491,9 @@ Background sub-agents kept across restarts. Read at startup. See [Durable Delega
 | `notify_push` | bool | `true` | Send a push notification for the same events. |
 | `check_timeout_secs` | integer | `300` | Longest run of a goal's validation command (`/goal --check`). |
 | `check_output_chars` | integer | `4000` | Characters of the validation command's output kept, from the end. |
+| `error_retries` | integer | `10` | Failed goal turns in a row (provider errors the run could not recover from) retried before the goal pauses. `0` pauses on the first failure. |
+| `error_retry_initial_secs` | integer | `30` | Wait before retrying the first failed turn; each retry doubles it. |
+| `error_retry_max_secs` | integer | `1800` | Longest wait between retries. |
 
 ---
 

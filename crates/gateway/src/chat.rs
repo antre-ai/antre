@@ -358,9 +358,9 @@ impl ChatRuntime for GatewayChatRuntime {
         crate::learning::on_run_started(session_key);
     }
 
-    async fn on_run_finished(&self, session_key: &str) {
+    async fn on_run_finished(&self, session_key: &str, outcome: &runtime::RunOutcome) {
         crate::learning::on_run_finished(&self.state, session_key);
-        crate::goals::on_run_finished(&self.state, session_key);
+        crate::goals::on_run_finished(&self.state, session_key, outcome);
     }
 }
 

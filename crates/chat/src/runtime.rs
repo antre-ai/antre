@@ -45,6 +45,17 @@ pub struct ConnectedNodeSummary {
 /// Abstraction over the mutable gateway runtime state that the chat engine
 /// requires. The gateway implements this for `GatewayState`; tests can provide
 /// a lightweight mock.
+/// How a run ended, for the end-of-run hook.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum RunOutcome {
+    /// The run produced a reply.
+    Completed,
+    /// The run is parked until a provider quota resets and resumes on its own.
+    Parked,
+    /// The run failed, with the error shown to the user.
+    Failed(String),
+}
+
 #[async_trait::async_trait]
 pub trait ChatRuntime: Send + Sync {
     // ── Broadcasting ─────────────────────────────────────────────────────
@@ -262,6 +273,7 @@ pub trait ChatRuntime: Send + Sync {
     async fn on_run_started(&self, _session_key: &str) {}
 
     /// A run finished in a session whose context allows private data. The
-    /// gateway may schedule a learning review; the default is a no-op.
-    async fn on_run_finished(&self, _session_key: &str) {}
+    /// gateway may schedule a learning review or continue a goal; the default
+    /// is a no-op.
+    async fn on_run_finished(&self, _session_key: &str, _outcome: &RunOutcome) {}
 }
