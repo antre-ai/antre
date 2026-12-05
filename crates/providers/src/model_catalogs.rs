@@ -31,7 +31,6 @@ pub(crate) const ANTHROPIC_MODELS: &[(&str, &str)] = &[
 pub(crate) const MISTRAL_MODELS: &[(&str, &str)] = &[
     ("mistral-large-4", "Mistral Large 4"),
     ("mistral-small-2603", "Mistral Small 4"),
-    ("codestral-2508", "Codestral 25.08"),
 ];
 
 /// Known Cerebras models.
@@ -112,9 +111,6 @@ pub(crate) const FIREWORKS_MODELS: &[(&str, &str)] = &[
 pub(crate) const ALIBABA_CODING_MODELS: &[(&str, &str)] = &[
     ("qwen3.7-plus", "Qwen 3.7 Plus"),
     ("qwen3.6-plus", "Qwen 3.6 Plus"),
-    ("glm-5", "GLM-5"),
-    ("MiniMax-M2.5", "MiniMax M2.5"),
-    ("kimi-k2.5", "Kimi K2.5"),
 ];
 
 /// Known DeepInfra models.
@@ -143,7 +139,6 @@ pub(crate) const MOONSHOT_MODELS: &[(&str, &str)] = &[
 /// See: <https://ai.google.dev/gemini-api/docs/models>
 pub(crate) const GEMINI_MODELS: &[(&str, &str)] = &[
     ("gemini-4-carbon", "Gemini 4 Carbon"),
-    ("gemini-4-argon", "Gemini 4 Argon"),
     ("gemini-3.8-flash", "Gemini 3.8 Flash"),
     ("gemini-4-neon", "Gemini 4 Neon"),
     ("gemini-4-hydrogen", "Gemini 4 Hydrogen"),
@@ -1249,7 +1244,8 @@ mod tests {
     fn alibaba_coding_models_have_recommended() {
         let discovered = catalog_to_discovered(ALIBABA_CODING_MODELS, 4);
         let recommended_count = discovered.iter().filter(|m| m.recommended).count();
-        assert_eq!(recommended_count, 4);
+        assert_eq!(recommended_count, ALIBABA_CODING_MODELS.len().min(4));
+        assert!(recommended_count > 0);
     }
 
     #[test]
