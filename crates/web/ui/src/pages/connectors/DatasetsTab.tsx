@@ -11,6 +11,7 @@ import {
 	TextAreaField,
 	TextField,
 } from "../../components/forms";
+import { IconButton } from "../../components/IconButton";
 import { useTranslation } from "../../i18n";
 import type {
 	CalDavConnectorDataset,
@@ -832,16 +833,13 @@ export function DatasetsTab({ accounts, datasets, onChanged }: DatasetsTabProps)
 								>
 									{t("datasets.preview")}
 								</button>
-								<button
-									type="button"
-									className="provider-btn provider-btn-secondary"
-									onClick={() => setEditing(dataset)}
-								>
-									{t("datasets.edit")}
-								</button>
-								<button type="button" className="provider-btn provider-btn-danger" onClick={() => void remove(dataset)}>
-									{t("datasets.remove")}
-								</button>
+								<IconButton icon="edit" label={t("datasets.edit")} onClick={() => setEditing(dataset)} />
+								<IconButton
+									icon="trash"
+									tone="danger"
+									label={t("datasets.remove")}
+									onClick={() => void remove(dataset)}
+								/>
 							</div>
 						</div>
 					</SettingsCard>

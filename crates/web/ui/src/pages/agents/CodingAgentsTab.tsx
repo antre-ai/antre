@@ -7,6 +7,7 @@
 import type { VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { Badge, TextAreaField, TextField } from "../../components/forms";
+import { IconButton } from "../../components/IconButton";
 import { useTranslation } from "../../i18n";
 import { navigate, sessionPath } from "../../router";
 import {
@@ -247,26 +248,14 @@ function CodingAgentCard({ agent, onResume }: CodingAgentCardProps): VNode {
 						</button>
 					)}
 					{agent.custom && (
-						<button
-							type="button"
-							className="provider-btn provider-btn-danger provider-btn-sm"
-							onClick={() => void remove()}
-						>
-							{t("coding.remove")}
-						</button>
+						<IconButton icon="trash" tone="danger" label={t("coding.remove")} onClick={() => void remove()} />
 					)}
 				</div>
 			) : (
 				<div className="flex items-center gap-2 flex-wrap">
 					<span className="text-xs text-[var(--muted)]">{t("coding.notInstalledHint")}</span>
 					{agent.custom && (
-						<button
-							type="button"
-							className="provider-btn provider-btn-danger provider-btn-sm"
-							onClick={() => void remove()}
-						>
-							{t("coding.remove")}
-						</button>
+						<IconButton icon="trash" tone="danger" label={t("coding.remove")} onClick={() => void remove()} />
 					)}
 				</div>
 			)}

@@ -4,6 +4,7 @@ import { signal, useSignal } from "@preact/signals";
 import type { VNode } from "preact";
 import { render } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
+import { IconButton } from "../components/IconButton";
 import { RichText } from "../components/RichText";
 import * as gon from "../gon";
 import { parseAgentsListPayload, sendRpc } from "../helpers";
@@ -260,27 +261,25 @@ function WebhookCard({ webhook }: { webhook: Webhook }): VNode {
 						{t("settings:webhooks.deliveries")}
 					</button>
 
-					<button
-						className="provider-btn provider-btn-sm provider-btn-secondary"
+					<IconButton
+						icon="edit"
+						label={t("settings:webhooks.edit")}
 						onClick={() => {
 							editingWebhook.value = wh;
 							showCreateModal.value = true;
 						}}
-					>
-						{t("settings:webhooks.edit")}
-					</button>
-
-					<button
-						className="provider-btn provider-btn-sm provider-btn-danger"
+					/>
+					<IconButton
+						icon="trash"
+						tone="danger"
+						label={t("common:actions.delete")}
 						onClick={async () => {
 							const ok = await requestConfirm(t("settings:webhooks.deleteConfirm", { name: wh.name }));
 							if (ok) {
 								sendRpc("webhooks.delete", { id: wh.id }).then(() => loadWebhooks());
 							}
 						}}
-					>
-						{t("common:actions.delete")}
-					</button>
+					/>
 				</div>
 			</div>
 

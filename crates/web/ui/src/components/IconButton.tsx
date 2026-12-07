@@ -7,6 +7,8 @@ export interface IconButtonProps {
 	icon: string;
 	/** Read by screen readers and shown as the tooltip. */
 	label: string;
+	/** Tooltip when it should say more than `label`, e.g. why the button is disabled. */
+	title?: string;
 	onClick: (event: MouseEvent) => void;
 	disabled?: boolean;
 	/** Shows a spinner instead of the icon and disables the button. */
@@ -22,6 +24,7 @@ export interface IconButtonProps {
 export function IconButton({
 	icon,
 	label,
+	title,
 	onClick,
 	disabled = false,
 	busy = false,
@@ -48,7 +51,7 @@ export function IconButton({
 			type="button"
 			className={classes}
 			aria-label={label}
-			title={label}
+			title={title ?? label}
 			aria-pressed={pressed}
 			aria-expanded={expanded}
 			aria-busy={busy || undefined}

@@ -4,6 +4,7 @@ import { signal, useSignal } from "@preact/signals";
 import type { VNode } from "preact";
 import { render } from "preact";
 import { useEffect } from "preact/hooks";
+import { IconButton } from "../components/IconButton";
 import { RichText } from "../components/RichText";
 import { onEvent } from "../events";
 import { sendRpc } from "../helpers";
@@ -863,9 +864,7 @@ function ServerCard({ server }: { server: McpServer }): VNode {
 							{authing.value ? "\u2026" : t("mcp:reauth")}
 						</button>
 					)}
-					<button onClick={startEdit} className="provider-btn provider-btn-secondary provider-btn-sm">
-						{t("mcp:edit")}
-					</button>
+					<IconButton icon="edit" label={t("mcp:edit")} onClick={startEdit} />
 					<button
 						onClick={(e) => {
 							e.stopPropagation();
@@ -876,19 +875,16 @@ function ServerCard({ server }: { server: McpServer }): VNode {
 					>
 						{toggling.value ? "\u2026" : server.enabled ? t("common:actions.disable") : t("common:actions.enable")}
 					</button>
-					<button
+					<IconButton
+						icon="refresh"
+						label={t("mcp:restart")}
+						disabled={!server.enabled}
 						onClick={(e) => {
 							e.stopPropagation();
 							restart();
 						}}
-						disabled={!server.enabled}
-						className="provider-btn provider-btn-secondary provider-btn-sm"
-					>
-						{t("mcp:restart")}
-					</button>
-					<button onClick={remove} className="provider-btn provider-btn-danger provider-btn-sm">
-						{t("common:actions.remove")}
-					</button>
+					/>
+					<IconButton icon="trash" tone="danger" label={t("common:actions.remove")} onClick={remove} />
 				</div>
 			</div>
 			{editing.value && (

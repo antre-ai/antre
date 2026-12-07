@@ -3,6 +3,7 @@
 import type { VNode } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { TabBar } from "../../components/forms/Tabs";
+import { IconButton } from "../../components/IconButton";
 import { RichText } from "../../components/RichText";
 import * as gon from "../../gon";
 import { sendRpc } from "../../helpers";
@@ -535,13 +536,11 @@ export function VoiceSection(): VNode {
 														? t("settings:voice.playing")
 														: t("common:actions.test")}
 											</button>
-											<button
-												type="button"
-												className="provider-btn provider-btn-secondary text-xs !py-1 !px-2.5"
+											<IconButton
+												icon="edit"
+												label={t("settings:voice.edit")}
 												onClick={() => setPersonaEditing(pr.persona.id)}
-											>
-												{t("settings:voice.edit")}
-											</button>
+											/>
 											{pr.isActive ? (
 												<button
 													type="button"
@@ -565,16 +564,15 @@ export function VoiceSection(): VNode {
 													{t("settings:voice.activate")}
 												</button>
 											)}
-											<button
-												type="button"
-												className="provider-btn text-xs !py-1 !px-2.5 !bg-[var(--error)] hover:!bg-red-700"
+											<IconButton
+												icon="trash"
+												tone="danger"
+												label={t("common:actions.remove")}
 												onClick={async () => {
 													await deleteVoicePersona(pr.persona.id);
 													fetchPersonas();
 												}}
-											>
-												{t("common:actions.remove")}
-											</button>
+											/>
 										</div>
 									</div>
 								))}

@@ -5,6 +5,7 @@ import type { VNode } from "preact";
 import { render } from "preact";
 import { useEffect } from "preact/hooks";
 import { TabBar } from "../components/forms/Tabs";
+import { IconButton } from "../components/IconButton";
 import { RichText } from "../components/RichText";
 import { localizedApiErrorMessage } from "../helpers";
 import { t } from "../i18n";
@@ -554,14 +555,14 @@ function ContainerRow({
 							{t("common:actions.stop")}
 						</button>
 					)}
-					<button
-						className="text-xs text-ground border border-[var(--error)] px-2 py-0.5 rounded bg-[var(--error)] hover:opacity-80 transition-colors cursor-pointer"
-						onClick={() => removeContainer(c.name)}
-						disabled={!sandboxAvailable}
+					<IconButton
+						icon="trash"
+						tone="danger"
+						label={t("common:actions.delete")}
 						title={sandboxAvailable ? t("images:deleteContainer") : sandboxDisabledHint()}
-					>
-						{t("common:actions.delete")}
-					</button>
+						disabled={!sandboxAvailable}
+						onClick={() => removeContainer(c.name)}
+					/>
 				</div>
 			</div>
 		</div>

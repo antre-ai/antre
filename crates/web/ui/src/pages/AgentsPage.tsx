@@ -7,6 +7,7 @@ import type { VNode } from "preact";
 import { render } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { Loading, TabBar } from "../components/forms";
+import { IconButton } from "../components/IconButton";
 import { RichText } from "../components/RichText";
 import { EmojiPicker } from "../emoji-picker";
 import { refresh as refreshGon } from "../gon";
@@ -886,23 +887,9 @@ function AgentCard({ agent, defaultId, onEdit, onDelete, onSetDefault }: AgentCa
 					{isDefault && <span className="recommended-badge">{t("agents:page.default")}</span>}
 				</div>
 				<div className="flex gap-2">
-					<button
-						type="button"
-						className="provider-btn provider-btn-secondary"
-						style={{ fontSize: "0.7rem", padding: "3px 8px" }}
-						onClick={() => onEdit(agent)}
-					>
-						{t("agents:page.edit")}
-					</button>
+					<IconButton icon="edit" label={t("agents:page.edit")} onClick={() => onEdit(agent)} />
 					{!isMain && (
-						<button
-							type="button"
-							className="provider-btn provider-btn-danger"
-							style={{ fontSize: "0.7rem", padding: "3px 8px" }}
-							onClick={() => onDelete(agent)}
-						>
-							{t("common:actions.delete")}
-						</button>
+						<IconButton icon="trash" tone="danger" label={t("common:actions.delete")} onClick={() => onDelete(agent)} />
 					)}
 					{!isDefault && (
 						<button
@@ -989,13 +976,12 @@ function PresetCard({ preset, creating, onCreate, onEdit, onDelete, onRevert }: 
 						{expanded ? t("agents:page.hide") : t("agents:page.view")}
 					</button>
 					{canDelete && (
-						<button
-							type="button"
-							className="provider-btn provider-btn-danger provider-btn-sm"
+						<IconButton
+							icon="trash"
+							tone="danger"
+							label={t("common:actions.delete")}
 							onClick={() => onDelete(preset)}
-						>
-							{t("common:actions.delete")}
-						</button>
+						/>
 					)}
 					{isOverridden && onRevert && (
 						<button

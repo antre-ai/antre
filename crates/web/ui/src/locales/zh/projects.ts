@@ -31,7 +31,6 @@ export default {
 	card: {
 		systemPromptPrefix: "系统提示：",
 		editProject: "编辑项目",
-		edit: "编辑",
 		removeProject: "移除项目",
 	},
 	editForm: {

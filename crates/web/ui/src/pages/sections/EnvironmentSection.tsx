@@ -12,6 +12,7 @@ import {
 	SubHeading,
 	useSaveState,
 } from "../../components/forms";
+import { IconButton } from "../../components/IconButton";
 import * as gon from "../../gon";
 import { localizedApiErrorMessage } from "../../helpers";
 import { t } from "../../i18n";
@@ -270,14 +271,13 @@ export function EnvironmentSection(): VNode {
 												>
 													{t("common:actions.update")}
 												</button>,
-												<button
-													type="button"
+												<IconButton
 													key="delete"
-													className="provider-btn provider-btn-sm provider-btn-danger"
+													icon="trash"
+													tone="danger"
+													label={t("common:actions.delete")}
 													onClick={() => onDelete(v.id)}
-												>
-													{t("common:actions.delete")}
-												</button>,
+												/>,
 											]}
 										/>
 									),

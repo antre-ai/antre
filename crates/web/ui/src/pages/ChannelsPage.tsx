@@ -13,6 +13,7 @@ import {
 	normalizeMatrixOwnershipMode,
 } from "../channel-utils";
 import { TabBar } from "../components/forms/Tabs";
+import { IconButton } from "../components/IconButton";
 import { RichText } from "../components/RichText";
 import { onEvent } from "../events";
 import { get as getGon } from "../gon";
@@ -647,22 +648,21 @@ function ChannelCard({ channel: ch }: ChannelCardProps): VNode {
 			)}
 			{showOwnershipCard && matrixStatus && <MatrixOwnershipCard channel={ch} matrixStatus={matrixStatus} />}
 			<div className="flex gap-2">
-				<button
-					className="provider-btn provider-btn-sm provider-btn-secondary"
+				<IconButton
+					icon="edit"
+					label={t("mcp:edit")}
 					title={t("channels:page.editTitle", { name: ch.account_id || t("channels:page.channelWord") })}
 					onClick={() => {
 						editingChannel.value = ch;
 					}}
-				>
-					{t("mcp:edit")}
-				</button>
-				<button
-					className="provider-btn provider-btn-sm provider-btn-danger"
+				/>
+				<IconButton
+					icon="trash"
+					tone="danger"
+					label={t("common:actions.remove")}
 					title={t("channels:page.removeTitle", { name: ch.account_id || t("channels:page.channelWord") })}
 					onClick={onRemove}
-				>
-					{t("common:actions.remove")}
-				</button>
+				/>
 			</div>
 		</div>
 	);

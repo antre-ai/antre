@@ -57,7 +57,7 @@ test.describe("Projects page", () => {
 		await expect(page.getByText("/tmp/test-project")).toBeVisible({ timeout: 10_000 });
 
 		// Open the edit form for the first project card
-		const editButton = page.locator("button").filter({ hasText: /edit/i }).first();
+		const editButton = page.getByRole("button", { name: "Edit project", exact: true }).first();
 		await expect(editButton).toBeVisible({ timeout: 5_000 });
 		await editButton.click();
 

@@ -3,6 +3,7 @@
 import type { VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { SectionHeading, StatusMessage, SubHeading } from "../../components/forms";
+import { IconButton } from "../../components/IconButton";
 import { RichText } from "../../components/RichText";
 import { onEvent } from "../../events";
 import { t } from "../../i18n";
@@ -269,13 +270,12 @@ export function NotificationsSection(): VNode {
 										<time dateTime={sub.created_at}>{new Date(sub.created_at || "").toLocaleDateString()}</time>
 									</div>
 								</div>
-								<button
-									type="button"
-									className="provider-btn provider-btn-danger"
+								<IconButton
+									icon="trash"
+									tone="danger"
+									label={t("common:actions.remove")}
 									onClick={() => onRemoveSubscription(sub.endpoint)}
-								>
-									{t("common:actions.remove")}
-								</button>
+								/>
 							</div>
 						))}
 					</div>

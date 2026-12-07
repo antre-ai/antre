@@ -4,6 +4,7 @@ import { signal } from "@preact/signals";
 import type { VNode } from "preact";
 import { render } from "preact";
 import { useEffect, useRef } from "preact/hooks";
+import { IconButton } from "../components/IconButton";
 import { RichText } from "../components/RichText";
 import { sendRpc } from "../helpers";
 import { t } from "../i18n";
@@ -316,22 +317,14 @@ function ProjectCard(props: ProjectCardProps): VNode {
 				)}
 			</div>
 			<div style={{ display: "flex", gap: "4px", flexShrink: 0 }}>
-				<button
-					className="session-action-btn"
-					title={t("projects:card.editProject")}
+				<IconButton
+					icon="edit"
+					label={t("projects:card.editProject")}
 					onClick={() => {
 						editingProject.value = p.id;
 					}}
-				>
-					{t("projects:card.edit")}
-				</button>
-				<button
-					className="session-action-btn session-delete"
-					title={t("projects:card.removeProject")}
-					onClick={onDelete}
-				>
-					x
-				</button>
+				/>
+				<IconButton icon="trash" tone="danger" label={t("projects:card.removeProject")} onClick={onDelete} />
 			</div>
 		</div>
 	);

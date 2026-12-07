@@ -5,6 +5,7 @@ import type { VNode } from "preact";
 import { render } from "preact";
 import { useEffect } from "preact/hooks";
 import { fetchChannelStatus } from "../channel-utils";
+import { IconButton } from "../components/IconButton";
 import { RichText } from "../components/RichText";
 import * as gon from "../gon";
 import { refresh as refreshGon } from "../gon";
@@ -642,24 +643,17 @@ function CronJobRow({ job }: { job: CronJob }): VNode {
 				)}
 			</td>
 			<td className="cron-actions">
-				<button
-					className="cron-action-btn"
+				<IconButton
+					icon="edit"
+					label={t("crons:jobs.edit")}
 					onClick={() => {
 						editingJob.value = job;
 						showModal.value = true;
 					}}
-				>
-					{t("crons:jobs.edit")}
-				</button>
-				<button className="cron-action-btn" onClick={onRun}>
-					{t("crons:jobs.run")}
-				</button>
-				<button className="cron-action-btn" onClick={onHistory}>
-					{t("crons:jobs.history")}
-				</button>
-				<button className="cron-action-btn cron-action-danger" onClick={onDelete}>
-					{t("common:actions.delete")}
-				</button>
+				/>
+				<IconButton icon="play" label={t("crons:jobs.run")} onClick={onRun} />
+				<IconButton icon="clock" label={t("crons:jobs.history")} onClick={onHistory} />
+				<IconButton icon="trash" tone="danger" label={t("common:actions.delete")} onClick={onDelete} />
 			</td>
 			<td>
 				<label className="cron-toggle">

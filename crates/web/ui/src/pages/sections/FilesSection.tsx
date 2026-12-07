@@ -1,6 +1,7 @@
 import type { VNode } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { SectionHeading } from "../../components/forms";
+import { IconButton } from "../../components/IconButton";
 import { RichText } from "../../components/RichText";
 import { t } from "../../i18n";
 import { targetValue } from "../../typed-events";
@@ -913,14 +914,11 @@ export function FilesSection(): VNode {
 													) : null}
 													{entry.kind === "other" ? null : (
 														<>
-															<button
-																type="button"
-																className="provider-btn provider-btn-secondary provider-btn-sm"
+															<IconButton
+																icon="edit"
+																label={t("settings:files.renameTitle", { name: entry.name })}
 																onClick={() => setEditor({ kind: "rename", entry, value: entry.name })}
-																aria-label={t("settings:files.renameTitle", { name: entry.name })}
-															>
-																{t("common:actions.rename")}
-															</button>
+															/>
 															<button
 																type="button"
 																className="provider-btn provider-btn-secondary provider-btn-sm"
@@ -933,14 +931,12 @@ export function FilesSection(): VNode {
 															</button>
 														</>
 													)}
-													<button
-														type="button"
-														className="provider-btn provider-btn-danger provider-btn-sm"
+													<IconButton
+														icon="trash"
+														tone="danger"
+														label={t("settings:files.deleteNamed", { name: entry.name })}
 														onClick={() => void removeEntry(entry)}
-														aria-label={t("settings:files.deleteNamed", { name: entry.name })}
-													>
-														{t("common:actions.delete")}
-													</button>
+													/>
 												</div>
 											</td>
 										</tr>

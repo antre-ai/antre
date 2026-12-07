@@ -32,7 +32,6 @@ export default {
 	card: {
 		systemPromptPrefix: "System prompt: ",
 		editProject: "Edit project",
-		edit: "edit",
 		removeProject: "Remove project",
 	},
 	editForm: {

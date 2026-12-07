@@ -11,6 +11,7 @@ import {
 	StatusMessage,
 	TextField,
 } from "../../components/forms";
+import { IconButton } from "../../components/IconButton";
 import { t, useTranslation } from "../../i18n";
 import type {
 	CalDavConnectorAccount,
@@ -695,18 +696,15 @@ export function ConnectionsTab({
 							>
 								{t("connections.test")}
 							</button>
-							<button type="button" className="provider-btn provider-btn-secondary" onClick={() => setEditing(account)}>
-								{t("connections.edit")}
-							</button>
-							<button
-								type="button"
-								className="provider-btn provider-btn-danger"
-								disabled={account.managed}
+							<IconButton icon="edit" label={t("connections.edit")} onClick={() => setEditing(account)} />
+							<IconButton
+								icon="trash"
+								tone="danger"
+								label={t("connections.remove")}
 								title={account.managed ? t("connections.managedRemove") : undefined}
+								disabled={account.managed}
 								onClick={() => void remove(account)}
-							>
-								{t("connections.remove")}
-							</button>
+							/>
 						</div>
 					</div>
 				</SettingsCard>
