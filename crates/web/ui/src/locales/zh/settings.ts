@@ -52,7 +52,7 @@ export default {
 			"remote-access": "远程访问",
 			"network-audit": "网络审计",
 			sandboxes: "沙盒",
-			providers: "LLM",
+			providers: "模型与供应商",
 			channels: "频道",
 			connectors: "连接器",
 			mcp: "MCP",

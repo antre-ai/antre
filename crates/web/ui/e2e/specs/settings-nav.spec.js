@@ -104,7 +104,7 @@ test.describe("Settings navigation", () => {
 		{ id: "remote-access", heading: "Remote access" },
 		{ id: "network-audit", heading: "Network audit" },
 		{ id: "notifications", heading: "Notifications" },
-		{ id: "providers", heading: "LLMs" },
+		{ id: "providers", heading: "Models & providers" },
 		{ id: "tools", heading: "Tools" },
 		{ id: "channels", heading: "Channels" },
 		{ id: "connectors", heading: "Connectors" },
@@ -676,7 +676,7 @@ test.describe("Settings navigation", () => {
 			"Remote access",
 			"Network audit",
 			"Sandboxes",
-			"LLMs",
+			"Models & providers",
 			"Channels",
 			"Connectors",
 			"MCP",
@@ -696,7 +696,7 @@ test.describe("Settings navigation", () => {
 		];
 		expect(navItems).toEqual(expected);
 
-		await expect(page.locator('.settings-nav-item[data-section="providers"]')).toHaveText("LLMs");
+		await expect(page.locator('.settings-nav-item[data-section="providers"]')).toHaveText("Models & providers");
 		await expect(page.locator('.settings-nav-item[data-section="logs"]')).toHaveText("Logs");
 		await expect(page.locator('.settings-nav-item[data-section="terminal"]')).toHaveText("Terminal");
 		await expect(page.locator('.settings-nav-item[data-section="config"]')).toHaveText("Configuration");

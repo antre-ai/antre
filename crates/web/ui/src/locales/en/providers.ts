@@ -5,7 +5,7 @@ export default {
 		missing: "Static models no longer served (dropped): {{models}}",
 		unknown: "Served models without a static entry (added): {{models}}",
 	},
-	title: "LLMs",
+	title: "Models & providers",
 	addLlm: "Add LLM",
 	description:
 		"Configure LLM providers for chat and agent tasks. You can add multiple providers and switch between models.",

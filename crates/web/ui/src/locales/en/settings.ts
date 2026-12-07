@@ -30,7 +30,7 @@ export default {
 			"remote-access": "Remote access",
 			"network-audit": "Network audit",
 			sandboxes: "Sandboxes",
-			providers: "LLMs",
+			providers: "Models & providers",
 			channels: "Channels",
 			connectors: "Connectors",
 			mcp: "MCP",

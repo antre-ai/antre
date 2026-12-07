@@ -181,7 +181,7 @@ const sections: SectionItem[] = [
 	{ group: "Integrations" },
 	{
 		id: "providers",
-		label: "LLMs",
+		label: "Models & providers",
 		icon: <span className="icon icon-layers" />,
 		page: true,
 	},

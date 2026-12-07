@@ -5,7 +5,7 @@ export default {
 		missing: "Modèles statiques qui ne sont plus servis (retirés) : {{models}}",
 		unknown: "Modèles servis sans entrée statique (ajoutés) : {{models}}",
 	},
-	title: "LLM",
+	title: "Modèles et fournisseurs",
 	addLlm: "Ajouter un LLM",
 	description:
 		"Configurez les fournisseurs de LLM pour la discussion et les tâches des agents. Vous pouvez en ajouter plusieurs et passer d’un modèle à l’autre.",

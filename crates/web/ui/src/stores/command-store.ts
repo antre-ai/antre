@@ -82,7 +82,7 @@ export function buildCommands(): Command[] {
 			label: t("settings:nav.items.providers"),
 			group: "navigation",
 			icon: "icon-layers",
-			keywords: ["llm", "model", "api", "providers"],
+			keywords: ["llm", "llms", "model", "models", "api", "providers", "modèles", "fournisseurs"],
 			action: nav(routes.providers),
 		},
 		{
