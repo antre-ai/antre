@@ -729,7 +729,7 @@ Used when `provider` is `anthropic`, `openai` or `gemini`.
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
-| agent_timeout_secs | integer | `600` | Maximum wall-clock seconds for an agent run (0 = no timeout). |
+| agent_timeout_secs | integer | `0` | Maximum wall-clock seconds for an agent run. `0`, the default, sets no limit: a run goes on until the model answers or you press Stop. A limit counts total time, so it also cuts a run that is still working, such as one waiting on a long background command. |
 | permission_mode | enum(`default`, `accept_edits`, `plan`, `auto`, `bypass`) | `"accept_edits"` | Permission mode of sessions that did not pick one. See [Permission Modes](permission-modes.md). |
 | agent_max_iterations | optional integer | unset | Optional cap on agent loop iterations per run. Unset or `0` means no cap: the run goes on until the model answers, you press Stop, or a guard below trips (loop detector, `agent_timeout_secs`, `/goal` and delegation budgets). Lazy and auto registries get three times the cap for tool discovery. |
 | agent_max_auto_continues | integer | `2` | Maximum auto-continue nudges when the model stops mid-task (0 = disabled). |

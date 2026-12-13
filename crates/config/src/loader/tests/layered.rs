@@ -224,7 +224,7 @@ fn defaults_toml_is_generated_and_parseable() {
     let config: AntreConfig =
         toml::from_str(&content).expect("defaults.toml should parse as valid AntreConfig");
     // Verify it matches the built-in defaults.
-    assert_eq!(config.tools.agent_timeout_secs, 600);
+    assert_eq!(config.tools.agent_timeout_secs, 0);
     assert_eq!(config.tools.agent_max_iterations, None);
     assert!(config.tls.enabled);
 }
@@ -236,7 +236,7 @@ fn defaults_toml_written_and_loaded_from_disk() {
     assert!(path.exists());
 
     let config = crate::defaults::load_defaults(dir.path());
-    assert_eq!(config.tools.agent_timeout_secs, 600);
+    assert_eq!(config.tools.agent_timeout_secs, 0);
     assert!(config.tls.enabled);
 }
 
@@ -397,7 +397,7 @@ fn upgrade_adds_new_defaults_automatically() {
 
     let config = discover_and_load();
     // Defaults should be inherited even though user didn't specify them.
-    assert_eq!(config.tools.agent_timeout_secs, 600);
+    assert_eq!(config.tools.agent_timeout_secs, 0);
     assert_eq!(config.tools.agent_max_iterations, None);
     assert!(config.heartbeat.enabled);
 
@@ -740,7 +740,7 @@ fn find_shadowed_defaults_detects_shadows() {
     // User config that overrides a built-in default
     let user = r#"
 [tools]
-agent_timeout_secs = 600
+agent_timeout_secs = 0
 
 [auth]
 disabled = false
@@ -770,7 +770,7 @@ disabled = true
     let shadowed = crate::defaults::find_shadowed_defaults(user);
     assert!(
         !shadowed.contains(&"tools.agent_timeout_secs".to_string()),
-        "intentional override (120 != default 600) should not be flagged as shadowed"
+        "intentional override (120 != default 0) should not be flagged as shadowed"
     );
     assert!(
         !shadowed.contains(&"auth.disabled".to_string()),

@@ -4,7 +4,7 @@ use super::*;
 fn shadowed_defaults_emits_info_diagnostics() {
     let user_toml = r#"
 [tools]
-agent_timeout_secs = 600
+agent_timeout_secs = 0
 
 [auth]
 disabled = false
@@ -65,7 +65,7 @@ name = "Rex"
 fn shadowed_defaults_message_suggests_removal() {
     let user_toml = r#"
 [tools]
-agent_timeout_secs = 600
+agent_timeout_secs = 0
 "#;
     let mut diagnostics = Vec::new();
     check_shadowed_defaults(user_toml, &mut diagnostics);

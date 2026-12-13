@@ -138,7 +138,7 @@ bind = "0.0.0.0"               # Listen address
 name = "Antre"                 # Agent display name
 
 [tools]
-agent_timeout_secs = 600        # Agent run timeout (seconds, 0 = no timeout)
+agent_timeout_secs = 0          # Agent run timeout (seconds, 0 = no limit)
 # agent_max_iterations = 200    # Optional cap on tool call iterations per run (unset = no cap)
 ```
 

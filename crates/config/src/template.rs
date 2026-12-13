@@ -603,7 +603,7 @@ loopback_http = true                # Plain HTTP on loopback binds: http://local
 # ══════════════════════════════════════════════════════════════════════════════
 
 # [tools]
-# agent_timeout_secs = 600          # Max seconds for an agent run (0 = no timeout)
+# agent_timeout_secs = 0            # Max seconds for an agent run (0 = no limit)
 # agent_max_iterations = 0          # Optional cap on LLM/tool loop iterations per run (0 or unset = no cap)
 # agent_max_auto_continues = 2      # Auto-continue nudges when model stops mid-task (0 = off)
 # agent_auto_continue_min_tool_calls = 3  # Min tool calls before auto-continue can trigger

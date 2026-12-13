@@ -30,7 +30,9 @@ pub struct ToolsConfig {
     /// before edits), `accept_edits`, `plan` (read-only), `auto` or `bypass`.
     #[serde(default)]
     pub permission_mode: antre_protocol::PermissionMode,
-    /// Maximum wall-clock seconds for an agent run (0 = no timeout). Default 600.
+    /// Maximum wall-clock seconds for an agent run (0 = no timeout, the
+    /// default). A limit on total time also cuts runs that are still working,
+    /// such as one waiting on a long background command.
     #[serde(default = "default_agent_timeout_secs")]
     pub agent_timeout_secs: u64,
     /// Optional cap on agent loop iterations per run. Unset or 0 runs until
@@ -237,7 +239,7 @@ pub enum FsBinaryPolicy {
     Base64,
 }
 
-pub const DEFAULT_AGENT_TIMEOUT_SECS: u64 = 600;
+pub const DEFAULT_AGENT_TIMEOUT_SECS: u64 = 0;
 
 fn default_agent_timeout_secs() -> u64 {
     DEFAULT_AGENT_TIMEOUT_SECS
