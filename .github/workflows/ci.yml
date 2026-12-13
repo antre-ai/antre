@@ -355,6 +355,8 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+    env:
+      CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
     steps:
       - name: Free disk space
         run: |
@@ -411,11 +413,14 @@ jobs:
           TAILWINDCSS=./tailwindcss-linux-x64 ./scripts/build-web-assets.sh
       - name: Generate coverage
         run: cargo llvm-cov --workspace --exclude antre-tools --lcov --output-path lcov.info
+      # Without the secret (forks, or before it is configured) the upload can
+      # only fail; the coverage run above still checks that the tests pass.
       - name: Upload to Codecov
+        if: ${{ env.CODECOV_TOKEN != '' }}
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         with:
           files: lcov.info
-          token: ${{ secrets.CODECOV_TOKEN }}
+          token: ${{ env.CODECOV_TOKEN }}
           fail_ci_if_error: true
           use_pypi: true
 
@@ -553,9 +558,24 @@ jobs:
       contents: read
     container:
       image: nvidia/cuda:12.4.1-devel-ubuntu22.04
+      # The job runs inside the container, so the host's preinstalled SDKs are
+      # mounted in to be deleted: without that the all-features build fills
+      # the runner's disk and the linker dies with "No space left on device".
+      options: >-
+        -v /usr/share/dotnet:/host-free/dotnet
+        -v /usr/local/lib/android:/host-free/android
+        -v /opt/ghc:/host-free/ghc
+        -v /usr/local/share/boost:/host-free/boost
     env:
       LD_LIBRARY_PATH: /usr/local/cuda/compat:/usr/local/nvidia/lib:/usr/local/nvidia/lib64
+      # Debug info is most of target/; the tests don't need it.
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CARGO_PROFILE_TEST_DEBUG: "0"
     steps:
+      - name: Free disk space
+        run: |
+          find /host-free -mindepth 2 -maxdepth 2 -exec rm -rf {} +
+          df -h "$GITHUB_WORKSPACE"
       - name: Install git for proper clone (CUDA image has none)
         run: apt-get update -qq && apt-get install -y -qq --no-install-recommends git ca-certificates >/dev/null
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
