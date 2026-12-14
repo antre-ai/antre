@@ -61,6 +61,22 @@ export async function moveSessionToProject(key: string, projectId: string): Prom
 	fetchSessions();
 }
 
+/** Nest `key` under `parentKey` in the sidebar tree; `null` moves it to the top level. */
+export async function setSessionParent(key: string, parentKey: string | null): Promise<void> {
+	const res = await sendRpc("sessions.patch", { key, parentSessionKey: parentKey });
+	if (!res?.ok) {
+		showToast(errorMessage(res, t("sessions:menu.nestFailed")), "error");
+		return;
+	}
+	const session = sessionStore.getByKey(key);
+	if (session && session.parentSessionKey !== (parentKey || "")) {
+		session.parentSessionKey = parentKey || "";
+		session.forkPoint = null;
+		session.dataVersion.value++;
+	}
+	fetchSessions();
+}
+
 export async function forkSession(key: string): Promise<void> {
 	const res = await sendRpc<{ sessionKey?: string }>("sessions.fork", { key });
 	const forkKey = res?.payload?.sessionKey;

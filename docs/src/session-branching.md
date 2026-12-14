@@ -91,6 +91,11 @@ Fork relationships are stored directly on the `sessions` table:
 These fields drive the tree rendering in the sidebar. Sessions with a parent
 appear indented under it; deeply nested forks indent further.
 
+The parent can be changed afterwards from the session's menu (**Nest under…**,
+**Move to top level**; see [Web chat](web-chat.md)). The fork point only
+refers to the parent the session was forked from, so it is cleared when the
+parent changes.
+
 ```admonish warning title="Deleting a parent"
 Deleting a parent session does **not** cascade to its children. Child sessions
 become top-level sessions — they keep their messages and history but lose

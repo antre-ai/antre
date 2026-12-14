@@ -1439,6 +1439,9 @@ mod tests {
     #[path = "proposal_tests.rs"]
     mod proposal_tests;
 
+    #[path = "reparent_tests.rs"]
+    mod reparent_tests;
+
     #[cfg(feature = "fs-tools")]
     #[tokio::test]
     async fn delete_clears_fs_state_for_session() {

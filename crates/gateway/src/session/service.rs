@@ -615,6 +615,13 @@ impl SessionService for LiveSessionService {
                 "session '{key}' cannot be archived"
             )));
         }
+        if let Some(parent) = &p.parent_session_key {
+            let parent = parent.as_deref().filter(|s| !s.is_empty());
+            self.metadata
+                .reparent(key, parent)
+                .await
+                .map_err(|e| ServiceError::message(e.to_string()))?;
+        }
         if p.label.is_some() {
             let _ = self.metadata.upsert(key, p.label).await;
         }

@@ -4,7 +4,7 @@ import { type MenuItem, type MenuSpec, openContextMenu } from "../components/Con
 import { t } from "../i18n";
 import { openSessionInPane } from "../pages/chat/panes/session/session-panes";
 import { projectStore } from "../stores/project-store";
-import { activeSessionKey, type Session } from "../stores/session-store";
+import { activeSessionKey, type Session, sessionStore } from "../stores/session-store";
 import {
 	editingGroupId,
 	groupOf,
@@ -21,6 +21,7 @@ import {
 	moveSessionToProject,
 	renamingSessionKey,
 	setArchived,
+	setSessionParent,
 	shareSession,
 } from "./session-actions";
 import { sessionDisplayName } from "./session-label";
@@ -69,6 +70,50 @@ function groupMenu(session: Session, anchor: { x: number; y: number }): void {
 		},
 	);
 	openContextMenu({ label: t("sessions:groups.moveTitle"), items }, anchor);
+}
+
+const NEST_MENU_LIMIT = 20;
+
+/** `key` and every session below it in the tree: none of them can become its parent. */
+function subtreeKeys(key: string, all: Session[]): Set<string> {
+	const keys = new Set([key]);
+	let grew = true;
+	while (grew) {
+		grew = false;
+		for (const session of all) {
+			if (session.parentSessionKey && keys.has(session.parentSessionKey) && !keys.has(session.key)) {
+				keys.add(session.key);
+				grew = true;
+			}
+		}
+	}
+	return keys;
+}
+
+function nestMenu(session: Session, anchor: { x: number; y: number }): void {
+	const all = sessionStore.sessions.value;
+	const excluded = subtreeKeys(session.key, all);
+	const candidates = all
+		.filter((other) => !(excluded.has(other.key) || other.key.startsWith("cron:")))
+		.filter((other) => !other.archived || other.key === session.parentSessionKey)
+		.sort((a, b) => b.updatedAt - a.updatedAt)
+		.slice(0, NEST_MENU_LIMIT);
+	const items: MenuItem[] = candidates.map((other) => ({
+		id: `nest-${other.key}`,
+		label: sessionDisplayName(other),
+		icon: other.key === session.parentSessionKey ? "icon-checkmark" : "icon-chat",
+		disabled: other.key === session.parentSessionKey,
+		onSelect: () => void setSessionParent(session.key, other.key),
+	}));
+	if (items.length === 0) {
+		items.push({
+			id: "nest-empty",
+			label: t("sessions:menu.nestNoCandidates"),
+			disabled: true,
+			onSelect: () => undefined,
+		});
+	}
+	openContextMenu({ label: t("sessions:menu.nestUnderTitle"), items }, anchor);
 }
 
 function rowAnchor(key: string): { x: number; y: number } {
@@ -124,6 +169,20 @@ export function sessionMenu(session: Session): MenuSpec {
 				icon: "icon-layers",
 				disabled: isCron,
 				onSelect: () => groupMenu(session, rowAnchor(session.key)),
+			},
+			{
+				id: "nest",
+				label: t("sessions:menu.nestUnder"),
+				icon: "icon-layers",
+				disabled: isCron,
+				onSelect: () => nestMenu(session, rowAnchor(session.key)),
+			},
+			{
+				id: "unnest",
+				label: t("sessions:menu.moveToTopLevel"),
+				icon: "icon-layers",
+				disabled: isCron || !session.parentSessionKey,
+				onSelect: () => void setSessionParent(session.key, null),
 			},
 			{
 				id: "fork",

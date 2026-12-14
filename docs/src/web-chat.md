@@ -59,8 +59,9 @@ Right-click (or long-press on a phone, or use the **…** button) a session,
 a message or a tool card for its actions. On phones menus open as a sheet
 from the bottom of the screen.
 
-- **Sessions**: rename, pin, move to a project or a group, fork, share,
-  archive or unarchive, delete. A deleted session can be restored with
+- **Sessions**: rename, pin, move to a project or a group, nest under
+  another session or move back to the top level, fork, share, archive or
+  unarchive, delete. A deleted session can be restored with
   **Undo** for five seconds.
 - **The chat title**: the same session actions plus auto-title, Markdown
   export, MCP tools on/off, and the debug and full-context views.
@@ -103,6 +104,14 @@ sub-sessions (if any) and the time of the last activity. Hovering the row, or
 reaching it with the keyboard, replaces those with its **…** menu, the same
 menu as a right-click or a long press on touch screens. The chevron before a
 parent's name folds or unfolds its sub-sessions.
+
+**Nest under…** in a session's menu picks a new parent among the 20 most
+recently active sessions; the session itself, its own sub-sessions and cron
+sessions are not offered. **Move to top level** detaches it from its parent.
+Other open clients update their sidebar at once. Over RPC, both are
+`sessions.patch` with `parentSessionKey` (a session key, or `null` for the top
+level); the server refuses an unknown parent, a cron session, and a parent
+that is the session itself or one of its descendants.
 
 Groups and pins are stored on the server (`session_groups` and
 `session_placements` in `antre.db`), so every browser shows the same list;

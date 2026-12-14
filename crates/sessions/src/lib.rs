@@ -12,6 +12,7 @@ pub mod groups;
 pub mod key;
 pub mod metadata;
 pub mod queued_turns;
+pub mod reparent;
 pub mod session_events;
 pub mod state_store;
 mod storage_layout;

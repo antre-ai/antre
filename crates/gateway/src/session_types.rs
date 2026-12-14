@@ -49,6 +49,13 @@ pub struct PatchParams {
     /// ignored, so a caller cannot believe it bound a session that it did not.
     #[serde(default, deserialize_with = "double_option", alias = "channel_binding")]
     pub channel_binding: Option<Option<serde_json::Value>>,
+    /// Parent in the sidebar tree; `null` moves the session to the top level.
+    #[serde(
+        default,
+        deserialize_with = "double_option",
+        alias = "parent_session_key"
+    )]
+    pub parent_session_key: Option<Option<String>>,
 }
 
 /// Deserialize a field as `Some(inner)` when present (even if null),
@@ -151,6 +158,18 @@ mod tests {
         assert_eq!(off.auto_approve, Some(None));
         let untouched: PatchParams = serde_json::from_value(json!({ "key": "main" })).unwrap();
         assert!(untouched.auto_approve.is_none());
+    }
+
+    #[test]
+    fn patch_params_parent_session_key_sets_and_clears() {
+        let nest: PatchParams =
+            serde_json::from_value(json!({ "key": "b", "parentSessionKey": "a" })).unwrap();
+        assert_eq!(nest.parent_session_key, Some(Some("a".to_string())));
+        let detach: PatchParams =
+            serde_json::from_value(json!({ "key": "b", "parent_session_key": null })).unwrap();
+        assert_eq!(detach.parent_session_key, Some(None));
+        let untouched: PatchParams = serde_json::from_value(json!({ "key": "b" })).unwrap();
+        assert!(untouched.parent_session_key.is_none());
     }
 
     #[test]
