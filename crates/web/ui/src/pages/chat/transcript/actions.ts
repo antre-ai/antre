@@ -250,8 +250,46 @@ function toolErrorText(p: ChatPayload): string | undefined {
 }
 
 /** Record a tool result. An end that beats its start creates the card. */
-export function endTool(p: ChatPayload): string {
+/** A call the run is waiting on, as `chat.peek` reports it. */
+export interface ActiveToolCall {
+	id: string;
+	name: string;
+	arguments?: Record<string, unknown>;
+	startedAt?: number;
+}
+
+/**
+ * Bring back the calls a run is waiting on after a reload or a session
+ * switch: history only holds finished calls, so without this the thread
+ * shows bare thinking dots with no idea of what is running.
+ */
+export function restoreRunningTools(calls: ActiveToolCall[]): void {
+	const known = new Set(transcriptItems.value.flatMap((item) => (item.kind === "tool" ? [item.toolCallId] : [])));
+	const fresh = calls.filter((call) => call.id && !known.has(call.id));
+	for (const call of fresh) {
+		appendItem({
+			kind: "tool",
+			id: toolItemId(call.id),
+			toolCallId: call.id,
+			name: call.name || "tool",
+			args: call.arguments ?? {},
+			status: "running",
+			startedAt: call.startedAt ?? Date.now(),
+		});
+	}
+	if (fresh.length > 0 && !currentThinkingText()) hideThinking();
+}
+
+/** The card of a call, even one restored without its run id. */
+function toolCardId(p: ChatPayload): string {
 	const id = toolItemId(p.toolCallId || "", p.runId);
+	if (getItem(id, "tool") || !p.toolCallId) return id;
+	const restored = toolItemId(p.toolCallId);
+	return getItem(restored, "tool") ? restored : id;
+}
+
+export function endTool(p: ChatPayload): string {
+	const id = toolCardId(p);
 	const status: ToolStatus = p.success ? "ok" : "error";
 	const fields: Partial<ToolItem> = {
 		status,

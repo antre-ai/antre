@@ -14,6 +14,7 @@ import * as S from "../../../state";
 import { sessionStore } from "../../../stores/session-store";
 import { DesignCard, type DesignCardRef, designCardAnchors } from "../canvas/ArtifactCard";
 import { sessionArtifacts } from "../canvas/artifacts";
+import { ShellTaskTray } from "../ShellTaskTray";
 import { BackgroundTaskCard } from "./BackgroundTaskCard";
 import { GoalTurnMarker } from "./GoalTurnMarker";
 import { AssistantMessage, DomSlot, NoticeMessage, ThinkingIndicator, UserMessage } from "./Messages";
@@ -145,7 +146,10 @@ export function Transcript() {
 					</Fragment>
 				);
 			})}
-			<WorkingStatus withLabel className="thread-working" />
+			<div className="thread-status">
+				<WorkingStatus withLabel className="thread-working" />
+				<ShellTaskTray />
+			</div>
 			{nextStep && <NextStepBox key={`next-${nextStep.id}`} item={nextStep} sessionKey={sessionKey} current />}
 			<PinnedTaskChecklist />
 		</>

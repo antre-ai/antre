@@ -30,8 +30,8 @@ the last 256 KiB of its output.
 
 ## In the web UI
 
-Under the conversation, a **background commands** tray lists the session's
-commands with their status. **Output** opens the output, refreshed while the
+At the end of the thread, next to the run's timer, a **background commands**
+chip counts the session's commands; it opens on the list with their status. **Output** opens the output, refreshed while the
 command runs; **Stop** ends it, and the agent is told it was stopped.
 
 In the conversation itself:

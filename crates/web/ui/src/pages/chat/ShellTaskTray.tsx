@@ -1,4 +1,7 @@
 // ── Background commands tray ────────────────────────────────
+//
+// A chip next to the run status at the end of the thread; it opens on the
+// list of the session's background commands.
 
 import { useEffect, useRef, useState } from "preact/hooks";
 import { useTranslation } from "../../i18n";
@@ -141,18 +144,28 @@ export function ShellTaskTray() {
 	if (tasks.length === 0) return null;
 	const running = tasks.filter((task) => task.status === "running").length;
 	return (
-		<div className="delegation-tray" data-testid="shell-task-tray">
+		<div className="shell-task-chip" data-testid="shell-task-tray" data-running={running > 0}>
 			<button
 				type="button"
-				className="delegation-summary"
+				className="shell-task-chip-btn"
 				aria-expanded={expanded}
 				onClick={() => setExpanded(!expanded)}
 			>
-				{running > 0
-					? t("shellTasks.summaryRunning", { count: tasks.length, running })
-					: t("shellTasks.summary", { count: tasks.length })}
+				<span className="an-i an-i--sm an-i-terminal" aria-hidden="true" />
+				<span>
+					{running > 0
+						? t("shellTasks.summaryRunning", { count: tasks.length, running })
+						: t("shellTasks.summary", { count: tasks.length })}
+				</span>
+				<span className={`an-i an-i--sm ${expanded ? "an-i-chevron-down" : "an-i-chevron-right"}`} aria-hidden="true" />
 			</button>
-			{expanded ? tasks.map((task) => <TaskRow key={task.id} task={task} onOpen={setOpenTask} />) : null}
+			{expanded ? (
+				<div className="shell-task-list">
+					{tasks.map((task) => (
+						<TaskRow key={task.id} task={task} onOpen={setOpenTask} />
+					))}
+				</div>
+			) : null}
 			{openTask ? <OutputDialog taskId={openTask} onClose={() => setOpenTask(null)} /> : null}
 		</div>
 	);

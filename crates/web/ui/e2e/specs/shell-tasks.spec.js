@@ -1,5 +1,12 @@
 const { expect, test } = require("../base-test");
-const { expectRpcOk, navigateAndWait, sendRpcFromPage, waitForWsConnected } = require("../helpers");
+const {
+	expectRpcOk,
+	navigateAndWait,
+	sendRpcFromPage,
+	waitForChatSessionReady,
+	waitForWsConnected,
+	watchPageErrors,
+} = require("../helpers");
 
 function task(overrides) {
 	return {
@@ -125,6 +132,59 @@ test.describe("Background commands", () => {
 		const row = page.locator('[data-task-id="sh-e2e0002"]');
 		await expect(row.getByText("Exited 101", { exact: true })).toBeVisible();
 		await expect(row.locator(".delegation-status-failed")).toHaveCount(1);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("the commands sit next to the run status at the end of the thread", async ({ page }) => {
+		const pageErrors = await navigateAndWait(page, "/chats/main");
+		await waitForWsConnected(page);
+		await emitTaskUpdate(page, task({}));
+		const tray = page.getByTestId("shell-task-tray");
+		await expect(tray).toBeVisible();
+		await expect(page.locator(".session-work [data-testid='shell-task-tray']")).toHaveCount(0);
+		await page.evaluate(() => {
+			window.__antre_modules["stores/session-store"].sessionStore.activeSession.value.replying.value = true;
+		});
+		const status = page.locator("#messages .thread-status");
+		await expect(status.locator(".thread-working")).toBeVisible();
+		await expect(status.getByTestId("shell-task-tray")).toBeVisible();
+		const [timer, chip] = await Promise.all([
+			status.locator(".thread-working").boundingBox(),
+			status.getByRole("button", { name: "1 background command, 1 running", exact: true }).boundingBox(),
+		]);
+		expect(Math.abs(timer.y + timer.height / 2 - (chip.y + chip.height / 2))).toBeLessThan(6);
+		expect(chip.x).toBeGreaterThan(timer.x + timer.width);
+		await page.evaluate(() => {
+			window.__antre_modules["stores/session-store"].sessionStore.activeSession.value.replying.value = false;
+		});
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("a reload mid-run brings back the command the run waits on", async ({ page }) => {
+		await navigateAndWait(page, "/chats/main");
+		await waitForWsConnected(page);
+		await waitForChatSessionReady(page);
+		await expectRpcOk(page, "chat.clear", {});
+		const pageErrors = watchPageErrors(page);
+		const switched = await expectRpcOk(page, "sessions.switch", { key: "main" });
+		await mockRpcs(page, {
+			"sessions.switch": { ...switched.payload, replying: true },
+			"chat.peek": {
+				active: true,
+				sessionKey: "main",
+				toolCalls: [
+					{ id: "call-e2e-run", name: "exec", arguments: { command: "sleep 600" }, startedAt: Date.now() - 4_000 },
+				],
+			},
+		});
+		await page.evaluate(() => window.__antre_modules.sessions.switchSession("main"));
+		const card = page.locator(".tool-card, .exec-card").filter({ hasText: "sleep 600" });
+		await expect(card).toBeVisible();
+		await expect(page.locator("#thinkingIndicator")).toHaveCount(0);
+		expect((await rpcCalls(page, "chat.peek")).length).toBeGreaterThan(0);
+		await page.evaluate(() => {
+			window.__antre_modules["stores/session-store"].sessionStore.activeSession.value.replying.value = false;
+		});
 		expect(pageErrors).toEqual([]);
 	});
 });

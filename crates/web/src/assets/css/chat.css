@@ -762,10 +762,54 @@ pre.mermaid-source {
   min-width: 0;
 }
 
-/* While the agent works, its timer sits under the last message, on the left. */
-.thread-working {
-  align-self: flex-start;
+/* Under the last message, on the left: the run's timer, then the session's
+   background commands. */
+.thread-status {
+  align-self: stretch;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  min-width: 0;
   padding: 2px 0 0 2px;
+}
+.thread-status:empty {
+  display: none;
+}
+.shell-task-chip {
+  display: contents;
+}
+.shell-task-chip-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink-muted);
+  font-family: var(--font-display);
+  font-size: 12px;
+  cursor: pointer;
+}
+.shell-task-chip-btn:hover,
+.shell-task-chip-btn[aria-expanded="true"] {
+  color: var(--ink);
+  border-color: var(--line-strong);
+}
+.shell-task-chip[data-running="true"] .an-i-terminal {
+  color: var(--lantern);
+}
+.shell-task-list {
+  flex-basis: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--corner-m);
+  background: var(--raised);
+  font-size: 0.75rem;
 }
 
 .chat-command-prompt {
@@ -1697,3 +1741,4 @@ pre.mermaid-source {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+

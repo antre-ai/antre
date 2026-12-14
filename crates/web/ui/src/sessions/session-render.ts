@@ -15,9 +15,11 @@ import { parseAgentsListPayload, sendRpc } from "../helpers";
 import { t, translateStaticElements } from "../i18n";
 import { isMessageOrigin } from "../pages/chat/shell-tasks";
 import {
+	type ActiveToolCall,
 	appendNode,
 	hideThinking,
 	resetStream,
+	restoreRunningTools,
 	showThinking,
 	usageFromPayload,
 } from "../pages/chat/transcript/actions";
@@ -379,6 +381,11 @@ export function postHistoryLoadActions(
 	if (session?.replying.value && S.chatMsgBox) {
 		showThinking(thinkingText || "");
 		if (!skipAutoScroll) scrollChatToBottom(true);
+		void sendRpc<{ toolCalls?: ActiveToolCall[] }>("chat.peek", { sessionKey: key }).then((res) => {
+			const calls = res?.ok ? res.payload?.toolCalls : undefined;
+			if (!(calls?.length && key === sessionStore.activeSessionKey.value && session.replying.value)) return;
+			restoreRunningTools(calls);
+		});
 	}
 }
 
