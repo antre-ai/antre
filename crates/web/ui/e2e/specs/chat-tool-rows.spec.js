@@ -1,0 +1,187 @@
+const { expect, test } = require("../base-test");
+const {
+	expectRpcOk,
+	navigateAndWait,
+	waitForChatSessionReady,
+	waitForWsConnected,
+	watchPageErrors,
+} = require("../helpers");
+
+async function chatEvent(page, payload) {
+	await expectRpcOk(page, "system-event", { event: "chat", payload: { sessionKey: "main", ...payload } });
+}
+
+async function toolCall(page, { runId, id, name, args, result }) {
+	await chatEvent(page, { state: "tool_call_start", runId, toolCallId: id, toolName: name, arguments: args });
+	await chatEvent(page, {
+		state: "tool_call_end",
+		runId,
+		toolCallId: id,
+		toolName: name,
+		arguments: args,
+		success: true,
+		result,
+	});
+}
+
+/** Record what the page copies instead of touching the system clipboard. */
+async function captureClipboard(page) {
+	await page.evaluate(() => {
+		window.__copied = [];
+		Object.defineProperty(navigator, "clipboard", {
+			configurable: true,
+			value: {
+				writeText: (text) => {
+					window.__copied.push(text);
+					return Promise.resolve();
+				},
+			},
+		});
+	});
+}
+
+const lastCopied = (page) => page.evaluate(() => window.__copied.at(-1));
+
+async function seedGroup(page) {
+	const runId = "run-rows";
+	await toolCall(page, {
+		runId,
+		id: "e1",
+		name: "exec",
+		args: { command: "git status --short", description: "List changed files" },
+		result: { stdout: " M src/lib.rs\n M src/main.rs\n", stderr: "", exit_code: 0 },
+	});
+	await toolCall(page, {
+		runId,
+		id: "e2",
+		name: "exec",
+		args: { command: "cargo fmt --all -- --check" },
+		result: { stdout: "", stderr: "", exit_code: 0 },
+	});
+	await toolCall(page, {
+		runId,
+		id: "r1",
+		name: "Read",
+		args: { file_path: "/repo/src/lib.rs" },
+		result: { content: "pub fn answer() -> u32 {\n    42\n}", total_lines: 3 },
+	});
+	await chatEvent(page, {
+		state: "final",
+		runId,
+		text: "Done.",
+		messageIndex: 991201,
+		model: "test-model",
+		provider: "test-provider",
+	});
+	const group = page.locator(".tool-group");
+	await group.locator(".tool-group-header").click();
+	return group;
+}
+
+/** Height of each row header, and the gap between each label and its chevron. */
+function rowGeometry(group) {
+	return group.evaluate((el) =>
+		[...el.querySelectorAll(".tool-group-body > .tool-card > .tool-card-header")].map((header) => {
+			const text =
+				header.querySelector(".tool-card-label") ||
+				header.querySelector(".tool-card-target") ||
+				header.querySelector(".tool-card-verb");
+			const chevron = header.querySelector(".tool-card-chevron");
+			if (!(text && chevron)) throw new Error("row parts missing");
+			return {
+				height: header.getBoundingClientRect().height,
+				chevronGap: chevron.getBoundingClientRect().left - text.getBoundingClientRect().right,
+			};
+		}),
+	);
+}
+
+test.describe("Compact tool rows", () => {
+	test.beforeEach(async ({ page }, testInfo) => {
+		await page.emulateMedia({ colorScheme: testInfo.title.includes("(dark)") ? "dark" : "light" });
+		await navigateAndWait(page, "/chats/main");
+		await waitForWsConnected(page);
+		await waitForChatSessionReady(page);
+		await expectRpcOk(page, "chat.clear", {});
+	});
+
+	for (const theme of ["light", "dark"]) {
+		test(`rows are one short line with their description and a chevron (${theme})`, async ({ page }) => {
+			const pageErrors = watchPageErrors(page);
+			await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+			const group = await seedGroup(page);
+
+			const described = page.locator("#tool-run-rows-e1");
+			await expect(described.locator(".tool-card-label")).toHaveText("List changed files");
+			await expect(described.locator(".tool-card-verb")).toHaveCount(0);
+			await expect(page.locator("#tool-run-rows-e2 .tool-card-target")).toHaveText("cargo fmt --all -- --check");
+			await expect(page.locator("#tool-run-rows-r1 .tool-card-target")).toHaveText("/repo/src/lib.rs");
+			await expect(group.locator(".tool-card-menu-btn")).toHaveCount(0);
+
+			const rows = await rowGeometry(group);
+			expect(rows).toHaveLength(3);
+			for (const row of rows) {
+				expect(row.height).toBeLessThanOrEqual(32);
+				expect(row.chevronGap).toBeGreaterThanOrEqual(0);
+				expect(row.chevronGap).toBeLessThan(12);
+			}
+			const rowBackground = await described.evaluate((el) => getComputedStyle(el).backgroundColor);
+			expect(rowBackground).toBe("rgba(0, 0, 0, 0)");
+			expect(pageErrors).toEqual([]);
+		});
+	}
+
+	test("an expanded command copies the command and the output separately", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await seedGroup(page);
+		await captureClipboard(page);
+		const row = page.locator("#tool-run-rows-e1");
+		await row.locator(".tool-card-header").click();
+
+		const input = row.locator(".tool-input");
+		await expect(input).toContainText("$ git status --short");
+		const copyCommand = input.getByRole("button", { name: "Copy command", exact: true });
+		await copyCommand.click();
+		expect(await lastCopied(page)).toBe("git status --short");
+		await expect(input.getByRole("button", { name: "Copied", exact: true })).toBeVisible();
+
+		const output = row.locator(".tool-output");
+		await output.hover();
+		const copyOutput = output.getByRole("button", { name: "Copy output", exact: true });
+		await expect(copyOutput).toBeVisible();
+		await copyOutput.click();
+		expect(await lastCopied(page)).toBe(" M src/lib.rs\n M src/main.rs");
+		await expect(copyCommand).toBeVisible();
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("an expanded read copies the path and the content separately", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await seedGroup(page);
+		await captureClipboard(page);
+		const row = page.locator("#tool-run-rows-r1");
+		await row.locator(".tool-card-header").click();
+
+		await row.getByRole("button", { name: "Copy path", exact: true }).click();
+		expect(await lastCopied(page)).toBe("/repo/src/lib.rs");
+		await row.locator(".tool-output").hover();
+		await row.getByRole("button", { name: "Copy content", exact: true }).click();
+		expect(await lastCopied(page)).toBe("pub fn answer() -> u32 {\n    42\n}");
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("rows stay one line and inside the screen on a phone", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await page.setViewportSize({ width: 375, height: 812 });
+		const group = await seedGroup(page);
+		// Phones keep rows a little taller, to tap them.
+		for (const row of await rowGeometry(group)) expect(row.height).toBeLessThanOrEqual(36);
+
+		const row = page.locator("#tool-run-rows-e1");
+		await row.locator(".tool-card-header").click();
+		const overflow = await group.evaluate((el) => el.scrollWidth - el.clientWidth);
+		expect(overflow).toBeLessThanOrEqual(0);
+		await expect(row.getByRole("button", { name: "Copy command", exact: true })).toBeVisible();
+		expect(pageErrors).toEqual([]);
+	});
+});

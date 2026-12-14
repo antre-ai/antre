@@ -1,16 +1,16 @@
 // ── Collapsible tool call card and groups ───────────────────
 
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { contextMenuTrigger, MenuButton } from "../../../../components/ContextMenu";
+import { contextMenuTrigger } from "../../../../components/ContextMenu";
 import { t } from "../../../../i18n";
 import { navigate } from "../../../../router";
 import type { ToolResult } from "../../../../types/ws-events";
-import { appendToolResult, type ToolResultParts } from "../../../../ws/tool-helpers";
+import { appendToolResult } from "../../../../ws/tool-helpers";
 import { ReasoningBlock, UsageFooter } from "../Messages";
 import { toolCardMenu } from "../message-menu";
 import type { ToolItem } from "../model";
 import { type ToolActivity, toolActivity, toolView } from "./registry";
-import { isRecord } from "./shared";
+import { isRecord, num, OutputBlock, str } from "./shared";
 
 const VALIDATION_ERROR_MARKERS = ["missing field", "missing required", "missing 'action'", "missing 'url'"];
 
@@ -61,22 +61,31 @@ function elapsedLabel(item: ToolItem, now: number): string {
 	return end === undefined ? "" : formatElapsed(end - item.startedAt);
 }
 
-interface GenericResultProps {
-	item: ToolItem;
-	sessionKey: string;
-	parts: ToolResultParts;
+/** stdout and stderr, each with its own copy button, and a non-zero exit code. */
+function TextResult({ item }: { item: ToolItem }) {
+	if (item.status !== "ok" || !isRecord(item.result)) return null;
+	const stdout = str(item.result.stdout).replace(/\n+$/, "");
+	const stderr = str(item.result.stderr).replace(/\n+$/, "");
+	const exit = num(item.result.exit_code);
+	return (
+		<>
+			<OutputBlock text={stdout} />
+			<OutputBlock text={stderr} className="exec-stderr" />
+			{exit !== null && exit !== 0 ? <div className="exec-exit">{`exit ${exit}`}</div> : null}
+		</>
+	);
 }
 
-/** stdout/stderr (in the collapsible body) or deliverables (always shown), for every tool. */
-function GenericResult({ item, sessionKey, parts }: GenericResultProps) {
+/** Deliverables (screenshots, documents, maps), shown under the row even when it is folded. */
+function MediaResult({ item, sessionKey }: { item: ToolItem; sessionKey: string }) {
 	const ref = useRef<HTMLDivElement>(null);
 	useLayoutEffect(() => {
 		const el = ref.current;
 		if (!el) return;
 		el.textContent = "";
 		if (item.status === "ok" && isRecord(item.result))
-			appendToolResult(el, item.result as ToolResult, sessionKey, parts);
-	}, [item.result, item.status, sessionKey, parts]);
+			appendToolResult(el, item.result as ToolResult, sessionKey, "media");
+	}, [item.result, item.status, sessionKey]);
 	return <div ref={ref} className="contents" />;
 }
 
@@ -122,42 +131,45 @@ export function ToolCallCard({ item, sessionKey }: ToolCallCardProps) {
 				data-tool-state={item.status}
 				data-history-index={item.historyIndex}
 			>
-				<div className="tool-card-head-row">
-					<button
-						type="button"
-						className="tool-card-header"
-						aria-expanded={expanded}
-						aria-controls={bodyId}
-						onClick={() => setOpen(!expanded)}
-					>
-						<span className="tool-card-verb">{view.verb}</span>
-						{view.target ? (
-							<span className="tool-card-target" title={view.target}>
-								{view.target}
-							</span>
-						) : null}
+				<button
+					type="button"
+					className="tool-card-header"
+					aria-expanded={expanded}
+					aria-controls={bodyId}
+					onClick={() => setOpen(!expanded)}
+				>
+					{view.label ? (
+						<span className="tool-card-label" title={view.target || view.label}>
+							{view.label}
+						</span>
+					) : (
+						<>
+							<span className="tool-card-verb">{view.verb}</span>
+							{view.target ? (
+								<span className="tool-card-target" title={view.target}>
+									{view.target}
+								</span>
+							) : null}
+						</>
+					)}
+					<span className="an-i an-i-chevron-right an-i--sm tool-card-chevron" aria-hidden="true" />
+					{running || elapsed ? (
 						<span className="tool-card-meta">
 							{running ? <span className="exec-status">{t("chat:tools.running")}</span> : null}
 							{elapsed ? <span className="tool-card-elapsed">{elapsed}</span> : null}
-							<span className="an-i an-i-chevron-right an-i--sm tool-card-chevron" aria-hidden="true" />
 						</span>
-					</button>
-					<MenuButton
-						className="tool-card-menu-btn"
-						label={t("chat:tools.actions")}
-						getMenu={() => toolCardMenu(item)}
-					/>
-				</div>
+					) : null}
+				</button>
 				<div className="tool-card-body" id={bodyId} hidden={!expanded}>
 					{view.badge ? <div className="tool-card-badge">{view.badge}</div> : null}
 					{view.body}
-					<GenericResult item={item} sessionKey={sessionKey} parts="text" />
+					<TextResult item={item} />
 					{item.status === "error" && item.error ? (
 						<div className={isValidationError(item) ? "exec-retry-detail" : "exec-error-detail"}>{item.error}</div>
 					) : null}
 				</div>
 				<div className="tool-card-media">
-					<GenericResult item={item} sessionKey={sessionKey} parts="media" />
+					<MediaResult item={item} sessionKey={sessionKey} />
 				</div>
 				{item.status === "cancelled" ? <div className="exec-cancelled-detail">{t("chat:tools.cancelled")}</div> : null}
 				{item.status === "ok" && (item.name === "create_skill" || item.name === "update_skill") ? (

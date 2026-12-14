@@ -14,7 +14,9 @@ import { McpAppView, mcpAppUri, mcpToolParts, OpenDesignButton } from "./apps";
 import { collapseContext, type DiffLine, diffLines, diffStats } from "./diff";
 import {
 	arg,
+	CopyButton,
 	countLabel,
+	InputBox,
 	isRecord,
 	JsonBlock,
 	type JsonRecord,
@@ -32,6 +34,8 @@ export interface ToolView {
 	/** Icon class from the mask icon set (`icon-terminal`, ...). */
 	icon: string;
 	verb: string;
+	/** The call's own one-line description, shown in place of verb and target when set. */
+	label?: string;
 	/** What the call acted on: a path, a command, a URL. Rendered monospace. */
 	target?: string;
 	/** Short result summary shown in the header (`+12 −3`, `4 matches`). */
@@ -46,24 +50,35 @@ type Renderer = (item: ToolItem) => ToolView;
 
 // ── Edits and diffs ──────────────────────────────────────────
 
+function diffLineText(line: DiffLine): string {
+	return `${line.kind === "add" ? "+" : line.kind === "del" ? "-" : " "} ${line.text}`;
+}
+
 function DiffView({ lines }: { lines: DiffLine[] }) {
 	const shown = collapseContext(lines);
 	return (
-		<pre className="tool-diff">
-			{shown.map((line, index) =>
-				line === null ? (
-					// biome-ignore lint/suspicious/noArrayIndexKey: gap markers have no identity.
-					<span key={`gap-${index}`} className="tool-diff-gap">
-						{"⋯\n"}
-					</span>
-				) : (
-					// biome-ignore lint/suspicious/noArrayIndexKey: lines are positional.
-					<span key={index} className={`tool-diff-line tool-diff-${line.kind}`}>
-						{`${line.kind === "add" ? "+" : line.kind === "del" ? "-" : " "} ${line.text}\n`}
-					</span>
-				),
-			)}
-		</pre>
+		<div className="tool-output">
+			<pre className="tool-diff">
+				{shown.map((line, index) =>
+					line === null ? (
+						// biome-ignore lint/suspicious/noArrayIndexKey: gap markers have no identity.
+						<span key={`gap-${index}`} className="tool-diff-gap">
+							{"⋯\n"}
+						</span>
+					) : (
+						// biome-ignore lint/suspicious/noArrayIndexKey: lines are positional.
+						<span key={index} className={`tool-diff-line tool-diff-${line.kind}`}>
+							{`${diffLineText(line)}\n`}
+						</span>
+					),
+				)}
+			</pre>
+			<CopyButton
+				text={lines.map(diffLineText).join("\n")}
+				label={t("chat:tools.copyDiff")}
+				className="tool-output-copy"
+			/>
+		</div>
 	);
 }
 
@@ -109,12 +124,8 @@ const renderEdit: Renderer = (item) => {
 		badge: <DiffBadge added={stats.added} removed={stats.removed} />,
 		body: (
 			<>
-				{path ? (
-					<div className="tool-path" title={path}>
-						{path}
-						{replaceAll ? t("chat:tools.allOccurrences") : ""}
-					</div>
-				) : null}
+				<InputBox text={path} copyLabel={t("chat:tools.copyPath")} />
+				{replaceAll ? <div className="tool-path">{t("chat:tools.allOccurrences")}</div> : null}
 				{diffs.map((lines, index) => (
 					// biome-ignore lint/suspicious/noArrayIndexKey: edits are positional.
 					<DiffView key={index} lines={lines} />
@@ -144,12 +155,8 @@ const renderRead: Renderer = (item) => {
 		badge: total === null ? undefined : countLabel(total, "line"),
 		body: (
 			<>
-				{path ? (
-					<div className="tool-path" title={path}>
-						{path}
-					</div>
-				) : null}
-				<OutputBlock text={content} maxChars={8_000} />
+				<InputBox text={path} copyLabel={t("chat:tools.copyPath")} />
+				<OutputBlock text={content} maxChars={8_000} copyLabel={t("chat:tools.copyContent")} />
 			</>
 		),
 	};
@@ -212,10 +219,12 @@ const renderExec: Renderer = (item) => {
 	const exit = num(res?.exit_code);
 	// A background start returns at once with the task id; the command runs on.
 	const taskId = str(res?.task_id);
+	const command = arg(item, "command");
 	return {
 		icon: "icon-terminal",
 		verb: t("chat:tools.verb.run"),
-		target: toolCallSummary("exec", item.args as Parameters<typeof toolCallSummary>[1]),
+		label: arg(item, "description") || undefined,
+		target: command ? toolCallSummary("exec", item.args as Parameters<typeof toolCallSummary>[1]) : undefined,
 		badge: taskId
 			? t("chat:shellTasks.card.background")
 			: exit !== null && exit !== 0
@@ -224,10 +233,7 @@ const renderExec: Renderer = (item) => {
 		openByDefault: taskId ? true : undefined,
 		body: (
 			<>
-				<div className="exec-prompt">
-					<span className="exec-prompt-char">$</span>
-					<span data-cmd>{` ${arg(item, "command")}`}</span>
-				</div>
+				<InputBox text={command} prompt="$" copyLabel={t("chat:menu.copyCommand")} />
 				{taskId ? <BackgroundTaskLive taskId={taskId} /> : null}
 			</>
 		),
@@ -405,7 +411,7 @@ const renderMcp: Renderer = (item) => {
 			<>
 				{appUri ? <McpAppView item={item} uri={appUri} /> : null}
 				<Section label={t("chat:tools.arguments")}>
-					<JsonBlock value={item.args} />
+					<JsonBlock value={item.args} copyLabel={t("chat:menu.copyArgs")} />
 				</Section>
 				{item.result === undefined ? null : (
 					<Section label={t("chat:tools.result")}>
@@ -447,7 +453,7 @@ const renderDefault: Renderer = (item) => {
 			<>
 				{hasArgs ? (
 					<Section label={t("chat:tools.arguments")}>
-						<JsonBlock value={item.args} />
+						<JsonBlock value={item.args} copyLabel={t("chat:menu.copyArgs")} />
 					</Section>
 				) : null}
 				{extraResult ? (

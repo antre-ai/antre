@@ -352,24 +352,100 @@
 .msg.exec-card.exec-ok { border-color: var(--border); }
 .msg.exec-card.exec-err { border-color: var(--error); }
 
-/* Inside a tool group the rows are plain lines in one shared box. These
-   rules live here, unlayered, because the card rules above would otherwise
-   win over anything in Tailwind's components layer. */
-.tool-group-body > .msg.exec-card {
+/* Tool call rows are compact one-line rows. These rules live here, unlayered,
+   because the message and card rules above would otherwise win over anything
+   in Tailwind's components layer. */
+.msg.exec-card.tool-card {
+  align-self: stretch;
+  width: 100%;
+  max-width: 100%;
+  padding: 0;
+  gap: 0;
+  font-size: 13px;
+  line-height: 18px;
+  white-space: normal;
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: var(--corner-m);
+}
+.msg.exec-card.tool-card.exec-ok,
+.msg.exec-card.tool-card.exec-err,
+.msg.exec-card.tool-card.exec-retry { border-color: var(--line); }
+.tool-group-body > .msg.exec-card.tool-card {
   background: transparent;
   border: none;
   border-radius: 0;
-  max-width: 100%;
 }
-.tool-group-body > .msg.exec-card + .msg.exec-card {
+.tool-group-body > .msg.exec-card.tool-card + .msg.exec-card.tool-card {
   border-top: 1px solid var(--line);
 }
 
-.exec-prompt {
-  font-family: var(--font-mono);
-  color: var(--text);
-  font-size: 0.8rem;
-  line-height: 1.4;
+/* What a call was given (`$ command`, a path), with its copy button at the right. */
+.tool-input {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+  padding: 3px 3px 3px 10px;
+  background: var(--ground);
+  border: 1px solid var(--line);
+  border-radius: var(--corner-m);
+}
+.tool-input > .tool-input-text {
+  flex: 1;
+  min-width: 0;
+  max-height: 9em;
+  overflow-y: auto;
+  padding: 2px 0;
+  font-family: var(--font-code);
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--ink);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: none;
+  border: none;
+  border-radius: 0;
+}
+.tool-output {
+  position: relative;
+  min-width: 0;
+}
+.tool-output > .exec-output,
+.tool-output > .tool-diff { margin: 0; }
+
+/* Small and quiet: the output's button shows on hover, always on touch screens. */
+.an-btn--sm.an-btn--icon.tool-copy-btn {
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  color: var(--ink-faint);
+}
+.an-btn--sm.an-btn--icon.tool-copy-btn:hover { color: var(--ink); }
+.an-btn--sm.an-btn--icon.tool-copy-btn.copied { color: var(--state-ok); }
+.tool-output > .tool-output-copy {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  background: var(--raised);
+  opacity: 0;
+  transition: opacity var(--dur-instant, 0.1s);
+}
+.tool-output:hover > .tool-output-copy,
+.tool-output > .tool-output-copy:focus-visible,
+.tool-output > .tool-output-copy.copied { opacity: 1; }
+@media (hover: none) {
+  .tool-output > .tool-output-copy { opacity: 1; }
+}
+/* Phones: full-width rows stay easy to tap below the global 44px button minimum. */
+@media (max-width: 767px) {
+  .tool-group-header { min-height: 32px; }
+  .msg.exec-card.tool-card > .tool-card-header { min-height: 36px; }
+  .an-btn--sm.an-btn--icon.tool-copy-btn {
+    width: 32px;
+    height: 32px;
+    min-height: 0;
+  }
 }
 
 .exec-prompt-char {

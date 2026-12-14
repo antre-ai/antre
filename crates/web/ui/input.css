@@ -631,12 +631,6 @@
     color: var(--ink-muted);
     font-style: italic;
   }
-  .exec-prompt {
-    font-family: var(--font-mono);
-    font-size: 0.8rem;
-    color: var(--text);
-    line-height: 1.4;
-  }
   .exec-prompt-char {
     color: var(--ok);
     font-weight: 600;
@@ -866,54 +860,15 @@
     background: var(--raised-2);
   }
 
-  /* Tool calls: plain rows in one rounded container, a lone call being a
-     container of one row. */
-  .msg.exec-card.tool-card {
-    align-self: stretch;
-    padding: 0;
-    gap: 0;
-    width: 100%;
-    max-width: 100%;
-    min-width: 0;
-    background: var(--raised);
-    border: 1px solid var(--line);
-    border-radius: var(--corner-m);
-  }
-  .msg.exec-card.tool-card.exec-ok,
-  .msg.exec-card.tool-card.exec-err,
-  .msg.exec-card.tool-card.exec-retry {
-    border-color: var(--line);
-  }
-  .tool-card-head-row {
-    display: flex;
-    align-items: center;
-    min-width: 0;
-  }
-  .tool-card-head-row > .tool-card-header {
-    flex: 1;
-  }
-  .tool-card-menu-btn {
-    margin-right: 4px;
-    flex-shrink: 0;
-    opacity: 0;
-  }
-  .tool-card:hover .tool-card-menu-btn,
-  .tool-card-menu-btn:focus-visible,
-  .tool-card-menu-btn[aria-expanded="true"] {
-    opacity: 1;
-  }
-  @media (hover: none) {
-    .tool-card-menu-btn {
-      opacity: 1;
-    }
-  }
+  /* Tool calls: one-line rows in one rounded container, a lone call being a
+     container of one row. The card box itself is reset in chat.css. */
   .tool-card-header {
     display: flex;
     align-items: center;
     gap: 6px;
     width: 100%;
     min-width: 0;
-    padding: 7px 12px;
+    padding: 6px 12px;
     background: transparent;
     border: none;
     border-radius: inherit;
@@ -925,7 +880,10 @@
     cursor: pointer;
   }
   .tool-card-header:hover {
-    background: var(--ground-sunken);
+    color: var(--ink-strong);
+  }
+  .tool-card-header:hover .tool-card-chevron {
+    color: var(--ink-muted);
   }
   .tool-card-header:focus-visible,
   .tool-group-header:focus-visible {
@@ -934,6 +892,12 @@
   }
   .tool-card-verb {
     flex-shrink: 0;
+  }
+  .tool-card-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0;
   }
   .tool-card-target {
     font-family: var(--font-code);
@@ -954,7 +918,7 @@
     align-items: center;
     gap: 6px;
     flex-shrink: 0;
-    padding-left: 8px;
+    padding-left: 4px;
   }
   .tool-card-elapsed {
     font-size: 0.7rem;
@@ -967,10 +931,11 @@
   }
   .tool-card-chevron,
   .tool-group-chevron {
+    flex-shrink: 0;
     color: var(--ink-faint);
     transition: transform 0.15s;
   }
-  .expanded > .tool-card-head-row .tool-card-chevron {
+  .expanded > .tool-card-header .tool-card-chevron {
     transform: rotate(90deg);
   }
   .tool-group:not(.expanded) > .tool-group-header .tool-group-chevron {
@@ -980,7 +945,7 @@
     display: flex;
     flex-direction: column;
     gap: 6px;
-    padding: 2px 12px 10px;
+    padding: 0 12px 8px;
     min-width: 0;
   }
   .tool-card-body[hidden] {
@@ -1055,7 +1020,7 @@
     align-self: stretch;
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: 4px;
     min-width: 0;
   }
   .tool-group-header {

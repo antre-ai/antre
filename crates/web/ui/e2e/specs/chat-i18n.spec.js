@@ -98,8 +98,9 @@ test.describe("Chat strings follow the locale", () => {
 		await expect(page.locator(".tool-group-summary")).toHaveText("Exécuté 2 commandes");
 		await page.locator(".tool-group-header").click();
 		await expect(page.locator("#tool-run-fr-fr1 .tool-card-verb")).toHaveText("Exécuter");
+		await page.locator("#tool-run-fr-fr1 .tool-card-header").click();
 		await expect(
-			page.locator("#tool-run-fr-fr1").getByRole("button", { name: "Actions de l’appel d’outil", exact: true }),
+			page.locator("#tool-run-fr-fr1").getByRole("button", { name: "Copier la commande", exact: true }),
 		).toBeVisible();
 
 		await expect(page.getByRole("button", { name: "Actions de la session", exact: true })).toBeVisible();
