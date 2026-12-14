@@ -2,7 +2,7 @@ const { expect, test } = require("../base-test");
 const { navigateAndWait, watchPageErrors } = require("../helpers");
 
 test.describe("Theme", () => {
-	test("pages carry no theme toggle outside Settings", async ({ page }) => {
+	test("pages carry no separate theme toggle (it lives in the account menu)", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await navigateAndWait(page, "/chats/main");
 		await expect(page.locator("#themeToggle")).toHaveCount(0);

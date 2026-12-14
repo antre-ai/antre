@@ -4111,23 +4111,6 @@
   gap: var(--space-1);
   padding: 0 var(--space-1);
 }
-.app-sidebar-footer .theme-toggle {
-  border: 0;
-  background: transparent;
-  padding: 0;
-  gap: 0;
-}
-.app-sidebar-footer .theme-btn {
-  width: 26px;
-  height: 26px;
-  border-radius: var(--corner-s);
-  color: var(--ink-muted);
-}
-.app-sidebar-footer .theme-btn.active {
-  background: var(--raised);
-  color: var(--ink-strong);
-  box-shadow: var(--elev-1);
-}
 .app-memory-info {
   font-size: 10px;
   color: var(--ink-muted);
@@ -4163,8 +4146,7 @@
   body.sidebar-collapsed .app-sidebar-label,
   body.sidebar-collapsed .app-kbd,
   body.sidebar-collapsed .app-sidebar-body,
-  body.sidebar-collapsed #sidebarAccountMount,
-  body.sidebar-collapsed .theme-toggle,
+  body.sidebar-collapsed .sidebar-account-btn > :not(.sidebar-account-avatar),
   body.sidebar-collapsed .app-memory-info {
     display: none;
   }
@@ -4179,8 +4161,11 @@
     justify-content: center;
     padding: 0;
   }
-  body.sidebar-collapsed .app-sidebar-footer-row {
-    flex-direction: column;
+  body.sidebar-collapsed .sidebar-account {
+    justify-content: center;
+  }
+  body.sidebar-collapsed .sidebar-account-btn {
+    flex: none;
   }
   body.sidebar-collapsed .app-sidebar-collapse .icon {
     transform: scaleX(-1);
@@ -4259,11 +4244,6 @@
   }
   .app-kbd {
     display: none;
-  }
-  .app-sidebar-footer .theme-btn,
-  .app-sidebar-footer .app-icon-btn {
-    width: 40px;
-    height: 40px;
   }
 }
 

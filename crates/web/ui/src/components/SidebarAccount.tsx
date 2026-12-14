@@ -1,7 +1,7 @@
 // ── Settings and account entry at the bottom of the sidebar ─
 //
-// Settings, project links and sign-out, behind one menu opened from the
-// account row.
+// Settings, the theme, project links and sign-out, behind one menu opened
+// from the account row (the avatar alone on the collapsed rail).
 
 import { render } from "preact";
 import * as gon from "../gon";
@@ -11,6 +11,7 @@ import { navigate } from "../router";
 import { routes, settingsPath } from "../routes";
 import { canSignOut, signOut } from "../stores/auth-ui-store";
 import { learningPendingCount } from "../stores/learning-store";
+import { setThemeMode, type ThemeMode, themeMode } from "../theme";
 import { MenuButton, type MenuItem, type MenuSpec } from "./ContextMenu";
 
 const LINKS: Array<{ id: string; labelKey: string; href: string; icon: string }> = [
@@ -34,6 +35,12 @@ const LINKS: Array<{ id: string; labelKey: string; href: string; icon: string }>
 	},
 ];
 
+const THEMES: Array<{ mode: ThemeMode; labelKey: string; icon: string }> = [
+	{ mode: "light", labelKey: "common:header.themeLight", icon: "icon-sun" },
+	{ mode: "system", labelKey: "common:header.themeSystem", icon: "icon-monitor" },
+	{ mode: "dark", labelKey: "common:header.themeDark", icon: "icon-moon" },
+];
+
 /** Opens a page; on phones the drawer holding this menu closes first. */
 function go(path: string): void {
 	if (isMobile()) closeSessions();
@@ -41,6 +48,7 @@ function go(path: string): void {
 }
 
 function accountMenu(): MenuSpec {
+	const currentTheme = themeMode();
 	const items: MenuItem[] = [
 		{
 			id: "settings",
@@ -64,6 +72,14 @@ function accountMenu(): MenuSpec {
 					},
 				]
 			: []),
+		...THEMES.map(({ mode, labelKey, icon }, index) => ({
+			id: `theme-${mode}`,
+			label: t(labelKey),
+			icon,
+			checked: currentTheme === mode,
+			separatorBefore: index === 0,
+			onSelect: () => setThemeMode(mode),
+		})),
 		...LINKS.map((link, index) => ({
 			id: link.id,
 			label: t(link.labelKey),
