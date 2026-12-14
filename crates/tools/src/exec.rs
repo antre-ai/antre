@@ -589,6 +589,11 @@ impl AgentTool for ExecTool {
             "working_dir": {
                 "type": "string",
                 "description": "Working directory for the command"
+            },
+            "description": {
+                "type": "string",
+                "description": "What the command does, in 5 to 10 words (\"List changed files\"). \
+                    Shown to the user in place of the command."
             }
         });
 

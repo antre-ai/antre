@@ -1285,6 +1285,22 @@ fn test_with_max_output_bytes() {
 }
 
 #[test]
+fn test_schema_offers_an_optional_description() {
+    let schema = ExecTool::default().parameters_schema();
+    assert_eq!(schema["properties"]["description"]["type"], "string");
+    assert_eq!(schema["required"], serde_json::json!(["command"]));
+}
+
+#[tokio::test]
+async fn test_exec_accepts_a_description_argument() {
+    let result = ExecTool::default()
+        .execute(serde_json::json!({ "command": "echo ok", "description": "Print ok" }))
+        .await
+        .unwrap();
+    assert_eq!(result["exit_code"], 0);
+}
+
+#[test]
 fn test_schema_timeout_reflects_configured_default() {
     let tool = ExecTool::default().with_default_timeout(Duration::from_secs(300));
     let schema = tool.parameters_schema();
