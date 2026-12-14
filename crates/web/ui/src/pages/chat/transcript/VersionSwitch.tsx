@@ -2,7 +2,7 @@
 
 import { useTranslation } from "../../../i18n";
 import { sessionStore } from "../../../stores/session-store";
-import { showToast } from "../../../ui";
+import { choiceDialog, showToast } from "../../../ui";
 import { groupForUserItem, switchVersion, versionGroups } from "../versions";
 import type { UserItem } from "./model";
 
@@ -23,9 +23,17 @@ export function VersionSwitch({ item, sessionKey }: VersionSwitchProps) {
 	const go = (offset: number) => {
 		const position = group.positions[index + offset];
 		if (position === undefined) return;
-		switchVersion(sessionKey, group.anchor, position).catch((err: unknown) => {
-			showToast(err instanceof Error ? err.message : String(err), "error");
-		});
+		choiceDialog(t("versions.confirmFiles"), {
+			confirmLabel: t("versions.restoreFiles"),
+			altLabel: t("versions.keepFiles"),
+		})
+			.then((choice) => {
+				if (!choice) return;
+				return switchVersion(sessionKey, group.anchor, position, choice === "confirm" ? "restore" : "keep");
+			})
+			.catch((err: unknown) => {
+				showToast(err instanceof Error ? err.message : String(err), "error");
+			});
 	};
 	return (
 		<fieldset className="msg-version-switch" aria-label={t("versions.label")}>

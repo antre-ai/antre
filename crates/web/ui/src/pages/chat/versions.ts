@@ -47,11 +47,16 @@ export function groupForUserItem(item: UserItem, groups: VersionGroup[]): Versio
 	return groups.find((group) => group.userRankFromEnd === rankFromEnd) || null;
 }
 
-export async function switchVersion(sessionKey: string, anchor: number, position: number): Promise<void> {
+export async function switchVersion(
+	sessionKey: string,
+	anchor: number,
+	position: number,
+	fileMode: "keep" | "restore" = "restore",
+): Promise<void> {
 	if (sessionStore.getByKey(sessionKey)?.replying.value === true) throw new Error(t("chat:versions.stopFirst"));
 	const res = await sendRpc<{ files?: { restored: number; errors: string[]; missingSnapshot: boolean } | null }>(
 		"sessions.switch_version",
-		{ key: sessionKey, anchor, position, files: "restore" },
+		{ key: sessionKey, anchor, position, files: fileMode },
 	);
 	if (!res?.ok) throw new Error(res?.error?.message || t("chat:versions.failed"));
 	const files = res.payload?.files;

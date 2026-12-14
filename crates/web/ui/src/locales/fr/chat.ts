@@ -448,6 +448,10 @@ export default {
 		codeDone_other: "{{count}} points de restauration de fichiers annulés",
 	},
 	versions: {
+		confirmFiles:
+			"Changer de version peut remettre les fichiers modifiés par l'agent dans cette version. Vos autres modifications de ces fichiers seraient perdues.",
+		restoreFiles: "Changer et remettre les fichiers",
+		keepFiles: "Changer sans toucher aux fichiers",
 		label: "Versions de ce message",
 		previous: "Version précédente",
 		next: "Version suivante",
@@ -541,8 +545,8 @@ export default {
 	},
 	shortcuts: {
 		title: "Raccourcis clavier",
-		then: "puis",
-		or: "ou",
+		joinThen: "puis",
+		joinOr: "ou",
 		newChat: "Nouvelle conversation",
 		focusComposer: "Aller à la zone de saisie",
 		toggleSidebar: "Afficher ou masquer la liste des sessions",

@@ -111,10 +111,11 @@ test.describe("Versions of an edited message", () => {
 			"sessions.versions": versions(1),
 		});
 		await switcher.getByRole("button", { name: "Previous version", exact: true }).click();
+		await page.getByRole("button", { name: "Switch and put files back", exact: true }).click();
 
-		expect(await rpcCalls(page, "sessions.switch_version")).toEqual([
-			{ key: "main", anchor: 2, position: 1, files: "restore" },
-		]);
+		await expect
+			.poll(() => rpcCalls(page, "sessions.switch_version"))
+			.toEqual([{ key: "main", anchor: 2, position: 1, files: "restore" }]);
 		await expect(page.getByText("Switched version and put back 2 files", { exact: true })).toBeVisible();
 		await expect(page.getByText("original answer", { exact: true })).toBeVisible();
 		await expect(page.getByText("follow-up answer", { exact: true })).toBeVisible();
@@ -124,6 +125,33 @@ test.describe("Versions of an edited message", () => {
 		await expect(original.getByRole("button", { name: "Previous version", exact: true })).toBeDisabled();
 		await expect(original.getByRole("button", { name: "Next version", exact: true })).toBeEnabled();
 		await expect(switcherOf(page, "follow-up")).toHaveCount(0);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("switching asks first, and can keep the files or be cancelled", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await showHistory(page, EDITED, versions(2));
+		const previous = switcherOf(page, "second question, edited").getByRole("button", {
+			name: "Previous version",
+			exact: true,
+		});
+
+		await mockRpcs(page, {
+			"sessions.switch_version": { key: "main", messageCount: ORIGINAL.length, files: null },
+			"sessions.switch": switchPayload(ORIGINAL),
+			"sessions.versions": versions(1),
+		});
+		await previous.click();
+		await page.getByRole("button", { name: "Cancel", exact: true }).click();
+		expect(await rpcCalls(page, "sessions.switch_version")).toEqual([]);
+		await expect(page.getByText("answer to the edit", { exact: true })).toBeVisible();
+
+		await previous.click();
+		await page.getByRole("button", { name: "Switch, keep files", exact: true }).click();
+		await expect
+			.poll(() => rpcCalls(page, "sessions.switch_version"))
+			.toEqual([{ key: "main", anchor: 2, position: 1, files: "keep" }]);
+		await expect(page.getByText("original answer", { exact: true })).toBeVisible();
 		expect(pageErrors).toEqual([]);
 	});
 

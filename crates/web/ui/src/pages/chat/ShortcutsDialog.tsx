@@ -53,7 +53,7 @@ export function ShortcutsDialog() {
 										<Fragment key={index}>
 											{index > 0 ? (
 												<span className="text-ink-muted text-xs" aria-hidden={spec.join ? undefined : "true"}>
-													{spec.join ? t(`shortcuts.${spec.join}`) : "+"}
+													{spec.join ? t(spec.join === "then" ? "shortcuts.joinThen" : "shortcuts.joinOr") : "+"}
 												</span>
 											) : null}
 											<kbd className="shortcut-key">{key}</kbd>

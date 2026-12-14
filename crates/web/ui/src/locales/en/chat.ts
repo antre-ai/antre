@@ -446,6 +446,10 @@ export default {
 		codeDone_other: "Undid {{count}} file checkpoints",
 	},
 	versions: {
+		confirmFiles:
+			"Switching versions can put back the files the agent changed in that version. Your other changes to those files would be lost.",
+		restoreFiles: "Switch and put files back",
+		keepFiles: "Switch, keep files",
 		label: "Versions of this message",
 		previous: "Previous version",
 		next: "Next version",
@@ -539,8 +543,8 @@ export default {
 	},
 	shortcuts: {
 		title: "Keyboard shortcuts",
-		then: "then",
-		or: "or",
+		joinThen: "then",
+		joinOr: "or",
 		newChat: "New chat",
 		focusComposer: "Focus the message box",
 		toggleSidebar: "Show or hide the session list",

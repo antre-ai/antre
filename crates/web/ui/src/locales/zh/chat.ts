@@ -407,6 +407,9 @@ export default {
 		codeDone_other: "已撤销 {{count}} 个文件检查点",
 	},
 	versions: {
+		confirmFiles: "切换版本可以恢复代理在该版本中修改的文件。你对这些文件的其他修改将会丢失。",
+		restoreFiles: "切换并恢复文件",
+		keepFiles: "切换，保留文件",
 		label: "此消息的版本",
 		previous: "上一个版本",
 		next: "下一个版本",
@@ -500,8 +503,8 @@ export default {
 	},
 	shortcuts: {
 		title: "键盘快捷键",
-		then: "然后",
-		or: "或",
+		joinThen: "然后",
+		joinOr: "或",
 		newChat: "新对话",
 		focusComposer: "聚焦输入框",
 		toggleSidebar: "显示或隐藏会话列表",

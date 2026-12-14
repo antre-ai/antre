@@ -407,6 +407,9 @@ export default {
 		codeDone_other: "已復原 {{count}} 個檔案檢查點",
 	},
 	versions: {
+		confirmFiles: "切換版本可以還原代理在該版本中修改的檔案。你對這些檔案的其他修改將會遺失。",
+		restoreFiles: "切換並還原檔案",
+		keepFiles: "切換，保留檔案",
 		label: "此訊息的版本",
 		previous: "上一個版本",
 		next: "下一個版本",
@@ -500,8 +503,8 @@ export default {
 	},
 	shortcuts: {
 		title: "鍵盤快速鍵",
-		then: "然後",
-		or: "或",
+		joinThen: "然後",
+		joinOr: "或",
 		newChat: "新對話",
 		focusComposer: "移至輸入框",
 		toggleSidebar: "顯示或隱藏工作階段清單",

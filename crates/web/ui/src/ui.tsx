@@ -226,11 +226,15 @@ export function ConfirmDialog(): VNode | null {
 
 // ── Confirm dialog (signal-driven) ──────────────────────────
 
+export type ConfirmChoice = "confirm" | "alt" | null;
+
 interface VanillaConfirmState {
 	message: string;
 	/** Label of the confirming button; "Delete" when omitted. */
 	confirmLabel?: string;
-	resolve: (value: boolean) => void;
+	/** A second way to go ahead, shown between Cancel and the confirm button. */
+	altLabel?: string;
+	resolve: (value: ConfirmChoice) => void;
 }
 
 const vanillaConfirmState: Signal<VanillaConfirmState | null> = signal(null);
@@ -240,33 +244,46 @@ const vanillaConfirmState: Signal<VanillaConfirmState | null> = signal(null);
  * Returns a Promise<boolean> — true if confirmed, false if cancelled.
  */
 export function confirmDialog(message: string, confirmLabel?: string): Promise<boolean> {
+	return choiceDialog(message, { confirmLabel }).then((choice) => choice === "confirm");
+}
+
+/** Like `confirmDialog`, with an optional second way to go ahead; null when cancelled. */
+export function choiceDialog(
+	message: string,
+	labels: { confirmLabel?: string; altLabel?: string },
+): Promise<ConfirmChoice> {
 	return new Promise((resolve) => {
-		vanillaConfirmState.value = { message, confirmLabel, resolve };
+		vanillaConfirmState.value = { message, ...labels, resolve };
 	});
 }
 
 export function VanillaConfirmDialog(): VNode | null {
 	const s = vanillaConfirmState.value;
 	if (!s) return null;
-	function close(v: boolean): void {
-		s?.resolve(v);
+	function close(choice: ConfirmChoice): void {
+		s?.resolve(choice);
 		vanillaConfirmState.value = null;
 	}
 	return (
 		<div
 			class="provider-modal-backdrop"
 			onClick={(e: Event) => {
-				if (e.target === e.currentTarget) close(false);
+				if (e.target === e.currentTarget) close(null);
 			}}
 		>
-			<div class="provider-modal" style="width:360px">
+			<div class="provider-modal" style={s.altLabel ? "width:440px" : "width:360px"}>
 				<div class="provider-modal-body" style="gap:16px">
 					<p style="font-size:.85rem;color:var(--text);margin:0">{s.message}</p>
-					<div style="display:flex;gap:8px;justify-content:flex-end">
-						<button type="button" onClick={() => close(false)} class="provider-btn provider-btn-secondary">
+					<div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap">
+						<button type="button" onClick={() => close(null)} class="provider-btn provider-btn-secondary">
 							{t("common:actions.cancel")}
 						</button>
-						<button type="button" onClick={() => close(true)} class="provider-btn provider-btn-danger">
+						{s.altLabel ? (
+							<button type="button" onClick={() => close("alt")} class="provider-btn provider-btn-secondary">
+								{s.altLabel}
+							</button>
+						) : null}
+						<button type="button" onClick={() => close("confirm")} class="provider-btn provider-btn-danger">
 							{s.confirmLabel ?? t("common:actions.delete")}
 						</button>
 					</div>
