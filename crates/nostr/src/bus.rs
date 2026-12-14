@@ -11,7 +11,7 @@ use std::sync::{Arc, RwLock};
 
 use {
     nostr_sdk::prelude::{
-        Client, Event, Filter, Keys, Kind, PublicKey, RelayPoolNotification, Timestamp, ToBech32,
+        ClientNotification, Event, Filter, Keys, Kind, PublicKey, StreamExt, Timestamp, ToBech32,
         nip04, nip44,
     },
     tokio_util::sync::CancellationToken,
@@ -19,6 +19,7 @@ use {
 
 use crate::{
     access::{self, AccessDenied},
+    client::AccountClient,
     seen::SeenTracker,
     state::{SharedConfig, SharedOtp, SharedReplyContexts},
 };
@@ -39,7 +40,7 @@ const OTP_CHALLENGE_MSG: &str = "You are not on the allowlist. A PIN challenge h
 /// Runs until `cancel` is triggered or the relay pool shuts down (which
 /// triggers an auto-disable request).
 pub async fn run_subscription_loop(
-    client: Client,
+    client: AccountClient,
     keys: Keys,
     config: SharedConfig,
     cached_allowlist: Arc<RwLock<Vec<PublicKey>>>,
@@ -104,14 +105,16 @@ pub async fn run_subscription_loop(
         );
     }
 
+    // Taken before subscribing: the stream only carries what arrives after it
+    // is created, and a relay may answer the REQ immediately.
+    let mut notifications = client.notifications();
+
     for filter in filters {
-        if let Err(e) = client.subscribe(filter, None).await {
+        if let Err(e) = client.subscribe(filter).await {
             tracing::error!(account_id, "failed to subscribe: {e}");
             return;
         }
     }
-
-    let mut notifications = client.notifications();
 
     loop {
         tokio::select! {
@@ -119,9 +122,9 @@ pub async fn run_subscription_loop(
                 tracing::info!(account_id, "Nostr subscription cancelled");
                 break;
             }
-            notification = notifications.recv() => {
+            notification = notifications.next() => {
                 match notification {
-                    Ok(RelayPoolNotification::Event { event, .. }) => {
+                    Some(ClientNotification::Event { event, .. }) => {
                         handle_event(
                             &event,
                             &client,
@@ -137,17 +140,16 @@ pub async fn run_subscription_loop(
                             &event_sink,
                         ).await;
                     }
-                    Ok(RelayPoolNotification::Shutdown) => {
-                        tracing::warn!(account_id, "relay pool shutdown — requesting account disable");
+                    // The stream yields `Shutdown` and then ends; either one
+                    // means the client is gone and no message can arrive again.
+                    Some(ClientNotification::Shutdown) | None => {
+                        tracing::warn!(account_id, "relay client shutdown — requesting account disable");
                         event_sink
                             .request_disable_account("nostr", &account_id, "relay pool shutdown")
                             .await;
                         break;
                     }
-                    Ok(_) => {}
-                    Err(e) => {
-                        tracing::warn!(account_id, "notification channel error: {e}");
-                    }
+                    Some(ClientNotification::Message { .. }) => {}
                 }
             }
         }
@@ -160,7 +162,7 @@ pub async fn run_subscription_loop(
 #[allow(clippy::too_many_arguments)]
 async fn handle_event(
     event: &Event,
-    client: &Client,
+    client: &AccountClient,
     keys: &Keys,
     bot_pubkey: &PublicKey,
     since: Timestamp,
@@ -205,7 +207,7 @@ async fn handle_event(
     //    Gift wraps hide the real sender inside the sealed rumor; kind:4
     //    exposes it as event.pubkey.
     let (sender_pubkey, plaintext, event_time) = if is_gift_wrap {
-        match crate::gift_wrap::unwrap_gift_wrap(keys, event).await {
+        match crate::gift_wrap::unwrap_gift_wrap(keys, event) {
             Ok(result) => result,
             Err(e) => {
                 #[cfg(feature = "metrics")]
@@ -415,7 +417,7 @@ async fn handle_event(
 #[allow(clippy::too_many_arguments)]
 async fn handle_group_event(
     event: &Event,
-    client: &Client,
+    client: &AccountClient,
     bot_pubkey: &PublicKey,
     since: Timestamp,
     seen: &mut SeenTracker,
@@ -640,7 +642,7 @@ fn try_decrypt(keys: &Keys, sender: &PublicKey, content: &str) -> Option<String>
 #[allow(clippy::too_many_arguments)]
 async fn handle_otp_verification(
     otp: &SharedOtp,
-    client: &Client,
+    client: &AccountClient,
     keys: &Keys,
     sender_pubkey: &PublicKey,
     account_id: &str,
@@ -709,7 +711,7 @@ async fn handle_otp_verification(
 /// for the admin web UI.
 #[allow(clippy::too_many_arguments)]
 async fn handle_otp_challenge(
-    client: &Client,
+    client: &AccountClient,
     keys: &Keys,
     sender_pubkey: &PublicKey,
     otp: &SharedOtp,
@@ -787,7 +789,7 @@ mod tests {
             Result as ChannelResult,
         },
         async_trait::async_trait,
-        nostr_sdk::prelude::{EventBuilder, Keys},
+        nostr_sdk::prelude::{EventBuilder, FinalizeEvent, Keys},
     };
 
     use {
@@ -874,7 +876,7 @@ mod tests {
 
     /// Fixtures for driving `handle_group_event` without any network.
     struct Harness {
-        client: Client,
+        client: AccountClient,
         bot: Keys,
         seen: SeenTracker,
         config: SharedConfig,
@@ -888,7 +890,7 @@ mod tests {
         fn new(config: NostrAccountConfig) -> Self {
             let bot = Keys::generate();
             Self {
-                client: Client::new(bot.clone()),
+                client: AccountClient::new(bot.clone()),
                 bot,
                 seen: SeenTracker::new(),
                 config: Arc::new(tokio::sync::RwLock::new(config)),
@@ -913,7 +915,7 @@ mod tests {
             let mention = mention_bot.then(|| self.bot.public_key());
             EventBuilder::new(kind, text)
                 .tags(groups::build_group_message_tags(group, None, mention))
-                .sign_with_keys(&author)
+                .finalize(&author)
                 .expect("sign group event")
         }
 
@@ -1028,7 +1030,7 @@ mod tests {
         let mut h = Harness::with_groups(vec!["grp"], MentionModeAlias::Always);
         let author = Keys::generate();
         let event = EventBuilder::new(groups::group_chat_kind(), "no group")
-            .sign_with_keys(&author)
+            .finalize(&author)
             .expect("sign");
         h.handle(&event).await;
         assert!(h.sink.dispatched().is_empty());
@@ -1048,7 +1050,7 @@ mod tests {
         let mut h = Harness::with_groups(vec!["grp"], MentionModeAlias::Always);
         let own = EventBuilder::new(groups::group_chat_kind(), "my own reply")
             .tags(groups::build_group_message_tags("grp", None, None))
-            .sign_with_keys(&h.bot)
+            .finalize(&h.bot)
             .expect("sign");
         h.handle(&own).await;
         assert!(
@@ -1142,7 +1144,7 @@ mod tests {
         }
         let event = EventBuilder::new(groups::group_chat_kind(), "/sh on")
             .tags(groups::build_group_message_tags("grp", None, None))
-            .sign_with_keys(&author)
+            .finalize(&author)
             .expect("sign");
         h.handle(&event).await;
 

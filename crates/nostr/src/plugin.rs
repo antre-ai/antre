@@ -17,6 +17,7 @@ use {
 
 use crate::{
     bus,
+    client::AccountClient,
     config::NostrAccountConfig,
     keys,
     outbound::{AccountStateMap, NostrOutbound},
@@ -124,7 +125,7 @@ impl ChannelPlugin for NostrPlugin {
             "starting Nostr account"
         );
 
-        let client = crate::client::build_client(bot_keys.clone());
+        let client = AccountClient::new(bot_keys.clone());
 
         // Add relays
         for relay_url in &nostr_config.relays {
@@ -393,7 +394,7 @@ mod tests {
     /// the sync config accessors without touching the network.
     fn plugin_with_dummy_account() -> NostrPlugin {
         let keys = Keys::generate();
-        let client = Client::new(keys.clone());
+        let client = AccountClient::new(keys.clone());
         let config = NostrAccountConfig::default();
         let cached_allowlist = Arc::new(std::sync::RwLock::new(keys::normalize_pubkeys(
             &config.allowed_pubkeys,

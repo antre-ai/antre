@@ -3,10 +3,11 @@ use antre_channels::Error as ChannelError;
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     #[error("nostr SDK error: {0}")]
-    Sdk(#[from] nostr_sdk::client::Error),
+    Sdk(#[from] nostr_sdk::error::Error),
 
-    #[error("nostr key error: {0}")]
-    Key(#[from] nostr_sdk::prelude::key::Error),
+    /// Key parsing, signing or other protocol-level failure.
+    #[error("nostr protocol error: {0}")]
+    Protocol(#[from] nostr::error::Error),
 
     #[error("invalid config: {0}")]
     Config(String),

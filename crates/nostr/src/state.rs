@@ -4,11 +4,11 @@ use std::sync::{Arc, Mutex, RwLock};
 
 use {
     antre_channels::otp::OtpState,
-    nostr_sdk::prelude::{Client, Keys, PublicKey, ToBech32},
+    nostr_sdk::prelude::{Keys, PublicKey, ToBech32},
     tokio_util::sync::CancellationToken,
 };
 
-use crate::{config::NostrAccountConfig, reply_ctx::ReplyContexts};
+use crate::{client::AccountClient, config::NostrAccountConfig, reply_ctx::ReplyContexts};
 
 /// Shared config reference — the bus loop and plugin both read/write through
 /// this same `Arc` so runtime config updates (DM policy, allowlist) take
@@ -36,8 +36,8 @@ pub type SharedReplyContexts = Arc<Mutex<ReplyContexts>>;
 
 /// Runtime state for a single active Nostr account.
 pub struct AccountState {
-    /// The nostr-sdk client connected to relays.
-    pub client: Client,
+    /// The nostr-sdk client connected to relays, signing with [`Self::keys`].
+    pub client: AccountClient,
     /// Bot key pair (secret + public).
     pub keys: Keys,
     /// Shared account configuration — same Arc given to the bus loop.

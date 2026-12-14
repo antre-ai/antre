@@ -9,6 +9,7 @@ antre-common   = { workspace = true }
 antre-config   = { workspace = true }
 antre-metrics  = { optional = true, workspace = true }
 async-trait    = { workspace = true }
+nostr          = { workspace = true }
 nostr-sdk      = { workspace = true }
 secrecy        = { workspace = true }
 serde          = { workspace = true }
@@ -24,8 +25,8 @@ default = []
 metrics = ["dep:antre-metrics"]
 
 [dev-dependencies]
-nostr-relay-builder = { workspace = true }
-tokio               = { workspace = true }
+nostr-sdk = { features = ["local-relay"], workspace = true }
+tokio     = { workspace = true }
 
 [lints]
 workspace = true

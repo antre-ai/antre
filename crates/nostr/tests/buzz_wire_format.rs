@@ -8,7 +8,7 @@
 //! NIP-10 marker. A mistake in any of those is invisible in unit tests but makes
 //! the bot silently malformed in a Buzz channel.
 //!
-//! No network access is involved: `MockRelay` binds to loopback.
+//! No network access is involved: nostr-sdk's `MockRelay` binds to loopback.
 
 #![allow(clippy::expect_used)]
 
@@ -23,15 +23,16 @@ use {
         ChannelOutbound, ChannelStreamOutbound, StreamReceiver, otp::OtpState, plugin::StreamEvent,
     },
     antre_nostr::{
+        client::AccountClient,
         config::NostrAccountConfig,
         groups::{self, GroupMessageKind},
         outbound::{AccountStateMap, NostrOutbound},
         reply_ctx::ReplyContexts,
         state::AccountState,
     },
-    nostr_relay_builder::MockRelay,
     nostr_sdk::prelude::{
-        Client, Event, EventBuilder, EventId, Filter, Keys, Kind, PublicKey, Tag, TagKind,
+        Client, ClientNotification, Event, EventBuilder, EventId, Filter, FinalizeEvent, Keys,
+        Kind, MockRelay, PublicKey, StreamExt, Tag,
     },
     tokio::sync::mpsc,
     tokio_util::sync::CancellationToken,
@@ -40,10 +41,10 @@ use {
 const FETCH_TIMEOUT: Duration = Duration::from_secs(10);
 
 /// Connect a client to a fresh in-process relay.
-async fn connected_client() -> (MockRelay, Client, Keys) {
+async fn connected_client() -> (MockRelay, AccountClient, Keys) {
     let relay = MockRelay::run().await.expect("start mock relay");
     let keys = Keys::generate();
-    let client = Client::new(keys.clone());
+    let client = AccountClient::new(keys.clone());
     client
         .add_relay(relay.url().await)
         .await
@@ -55,7 +56,8 @@ async fn connected_client() -> (MockRelay, Client, Keys) {
 /// Read back every stored event of `kind`.
 async fn fetch_kind(client: &Client, kind: Kind) -> Vec<Event> {
     client
-        .fetch_events(Filter::new().kind(kind), FETCH_TIMEOUT)
+        .fetch_events(Filter::new().kind(kind))
+        .timeout(FETCH_TIMEOUT)
         .await
         .expect("fetch events")
         .into_iter()
@@ -63,8 +65,13 @@ async fn fetch_kind(client: &Client, kind: Kind) -> Vec<Event> {
 }
 
 /// All values of a single-letter tag, in document order.
-fn tag_values<'a>(event: &'a Event, kind: TagKind<'a>) -> Vec<&'a [String]> {
-    event.tags.filter(kind).map(Tag::as_slice).collect()
+fn tag_values<'a>(event: &'a Event, kind: &str) -> Vec<&'a [String]> {
+    event
+        .tags
+        .iter()
+        .filter(|tag| tag.kind() == kind)
+        .map(Tag::as_slice)
+        .collect()
 }
 
 /// A Buzz reply must land as kind:40002 carrying the channel `h` tag, an `e`
@@ -73,7 +80,7 @@ fn tag_values<'a>(event: &'a Event, kind: TagKind<'a>) -> Vec<&'a [String]> {
 async fn buzz_reply_round_trips_with_expected_kind_and_tags() {
     let (_relay, client, _keys) = connected_client().await;
 
-    let parent = EventId::all_zeros();
+    let parent = EventId::from_byte_array([0; 32]);
     let author = Keys::generate().public_key();
     let published = groups::send_group_message(
         &client,
@@ -96,12 +103,12 @@ async fn buzz_reply_round_trips_with_expected_kind_and_tags() {
     assert_eq!(event.content, "hello from antre");
 
     // Channel scoping: NIP-29 `h` tag, not an `e` tag.
-    let h = tag_values(event, TagKind::h());
+    let h = tag_values(event, "h");
     assert_eq!(h.len(), 1, "exactly one channel tag");
     assert_eq!(h[0], ["h".to_string(), "buzz-general".to_string()]);
 
     // Threading: NIP-10 marker, matching Buzz's build_message.
-    let e = tag_values(event, TagKind::e());
+    let e = tag_values(event, "e");
     assert_eq!(e.len(), 1);
     assert_eq!(
         e[0],
@@ -115,7 +122,7 @@ async fn buzz_reply_round_trips_with_expected_kind_and_tags() {
     );
 
     // Mention: the author being replied to is notified.
-    let p = tag_values(event, TagKind::p());
+    let p = tag_values(event, "p");
     assert_eq!(p.len(), 1);
     assert_eq!(p[0][1], author.to_hex());
 }
@@ -144,9 +151,9 @@ async fn nip29_reply_round_trips_as_kind_9() {
 
     assert_eq!(event.kind.as_u16(), 9);
     // Only the channel tag when there is nothing to thread or notify.
-    assert_eq!(tag_values(event, TagKind::h()).len(), 1);
-    assert!(tag_values(event, TagKind::e()).is_empty());
-    assert!(tag_values(event, TagKind::p()).is_empty());
+    assert_eq!(tag_values(event, "h").len(), 1);
+    assert!(tag_values(event, "e").is_empty());
+    assert!(tag_values(event, "p").is_empty());
 }
 
 /// Streaming edits publish kind:40003 with `["h", channel]` and `["e", target]`,
@@ -180,15 +187,12 @@ async fn edit_round_trips_as_kind_40003() {
 
     assert_eq!(edit.kind.as_u16(), 40_003);
     assert_eq!(edit.content, "partial answer, now complete");
-    assert_eq!(tag_values(edit, TagKind::h())[0], [
+    assert_eq!(tag_values(edit, "h")[0], [
         "h".to_string(),
         "buzz-general".to_string()
     ]);
     // Buzz's build_edit uses a bare `e` tag here — no NIP-10 marker.
-    assert_eq!(tag_values(edit, TagKind::e())[0], [
-        "e".to_string(),
-        target.to_hex()
-    ]);
+    assert_eq!(tag_values(edit, "e")[0], ["e".to_string(), target.to_hex()]);
 }
 
 /// Acknowledgement reactions are NIP-25 kind:7 with the emoji as content, an
@@ -226,12 +230,12 @@ async fn reaction_round_trips_as_nip25_kind_7() {
 
     assert_eq!(reaction.kind.as_u16(), 7);
     assert_eq!(reaction.content, "👀", "NIP-25 wants the glyph");
-    assert_eq!(tag_values(reaction, TagKind::e())[0], [
+    assert_eq!(tag_values(reaction, "e")[0], [
         "e".to_string(),
         target.to_hex()
     ]);
     // NIP-29 scopes group events by `h`; a strict relay refuses unscoped writes.
-    assert_eq!(tag_values(reaction, TagKind::h())[0], [
+    assert_eq!(tag_values(reaction, "h")[0], [
         "h".to_string(),
         "buzz-general".to_string()
     ]);
@@ -243,7 +247,7 @@ async fn reaction_round_trips_as_nip25_kind_7() {
 async fn retracting_a_reaction_publishes_nip09_deletion() {
     let (_relay, client, _keys) = connected_client().await;
 
-    let target = EventId::all_zeros();
+    let target = EventId::from_byte_array([0; 32]);
     let reaction_id = groups::send_reaction(&client, "grp", target, "👀")
         .await
         .expect("publish reaction");
@@ -257,11 +261,11 @@ async fn retracting_a_reaction_publishes_nip09_deletion() {
 
     assert_eq!(deletion.kind.as_u16(), 5);
     assert_eq!(
-        tag_values(deletion, TagKind::e())[0],
+        tag_values(deletion, "e")[0],
         ["e".to_string(), reaction_id.to_hex()],
         "deletion must reference the reaction, not the reacted-to message"
     );
-    assert_eq!(tag_values(deletion, TagKind::h())[0], [
+    assert_eq!(tag_values(deletion, "h")[0], [
         "h".to_string(),
         "grp".to_string()
     ]);
@@ -294,7 +298,8 @@ async fn group_filter_matches_both_dialects() {
         .kinds(groups::group_message_kinds())
         .custom_tags(groups::h_tag(), ["buzz-general".to_string()]);
     let events: Vec<Event> = client
-        .fetch_events(filter, FETCH_TIMEOUT)
+        .fetch_events(filter)
+        .timeout(FETCH_TIMEOUT)
         .await
         .expect("fetch")
         .into_iter()
@@ -318,7 +323,7 @@ async fn verified_subscription_still_delivers_both_group_dialects() {
     let relay = MockRelay::run().await.expect("start mock relay");
     let url = relay.url().await;
 
-    let bot = antre_nostr::client::build_client(Keys::generate());
+    let bot = AccountClient::new(Keys::generate());
     bot.add_relay(&url).await.expect("add relay");
     bot.connect().await;
 
@@ -327,12 +332,11 @@ async fn verified_subscription_still_delivers_both_group_dialects() {
         Filter::new()
             .kinds(groups::group_message_kinds())
             .custom_tags(groups::h_tag(), ["buzz-general".to_string()]),
-        None,
     )
     .await
     .expect("subscribe");
 
-    let author = Client::new(Keys::generate());
+    let author = AccountClient::new(Keys::generate());
     author.add_relay(&url).await.expect("add relay");
     author.connect().await;
     for kind in groups::group_message_kinds() {
@@ -355,9 +359,7 @@ async fn verified_subscription_still_delivers_both_group_dialects() {
     let mut received: Vec<u16> = Vec::new();
     let collect = async {
         while received.len() < 2 {
-            if let Ok(nostr_sdk::prelude::RelayPoolNotification::Event { event, .. }) =
-                notifications.recv().await
-            {
+            if let Some(ClientNotification::Event { event, .. }) = notifications.next().await {
                 assert_eq!(
                     groups::extract_group_id(&event).as_deref(),
                     Some("buzz-general")
@@ -439,7 +441,7 @@ async fn message_without_channel_tag_has_no_group_id() {
     let (_relay, client, keys) = connected_client().await;
 
     let builder = EventBuilder::new(groups::buzz_stream_message_kind(), "oops");
-    let event = builder.sign_with_keys(&keys).expect("sign");
+    let event = builder.finalize(&keys).expect("sign");
     client.send_event(&event).await.expect("publish");
 
     let events = fetch_kind(&client, groups::buzz_stream_message_kind()).await;
@@ -456,7 +458,7 @@ async fn message_without_channel_tag_has_no_group_id() {
 /// Build an outbound adapter whose single account talks to `relay`.
 async fn outbound_for(relay: &MockRelay, config: NostrAccountConfig) -> NostrOutbound {
     let keys = Keys::generate();
-    let client = Client::new(keys.clone());
+    let client = AccountClient::new(keys.clone());
     client
         .add_relay(relay.url().await)
         .await
@@ -538,7 +540,7 @@ async fn buzz_stream_publishes_then_edits_to_final_text() {
         "final edit must carry the complete answer"
     );
     assert_eq!(
-        tag_values(&edits[0], TagKind::e())[0],
+        tag_values(&edits[0], "e")[0],
         ["e".to_string(), messages[0].id.to_hex()],
         "edit must target the published message"
     );
@@ -655,7 +657,7 @@ async fn revoking_the_group_mid_stream_publishes_no_further_events() {
     let deletion = deletions
         .first()
         .expect("the truncated reply must be withdrawn");
-    assert_eq!(tag_values(deletion, TagKind::e())[0], [
+    assert_eq!(tag_values(deletion, "e")[0], [
         "e".to_string(),
         published.id.to_hex()
     ]);
@@ -753,7 +755,7 @@ async fn a_reaction_can_still_be_retracted_after_the_group_is_revoked() {
     )
     .await;
     let chat_id = groups::group_target("buzz-general");
-    let target = EventId::all_zeros();
+    let target = EventId::from_byte_array([0; 32]);
 
     let (client, config) = {
         let guard = outbound.accounts.read().expect("lock");
@@ -791,11 +793,11 @@ async fn a_reaction_can_still_be_retracted_after_the_group_is_revoked() {
     let deletion = deletions
         .first()
         .expect("the stale acknowledgement must be withdrawn after revocation");
-    assert_eq!(tag_values(deletion, TagKind::e())[0], [
+    assert_eq!(tag_values(deletion, "e")[0], [
         "e".to_string(),
         reaction.to_hex()
     ]);
-    assert_eq!(tag_values(deletion, TagKind::h())[0], [
+    assert_eq!(tag_values(deletion, "h")[0], [
         "h".to_string(),
         "buzz-general".to_string()
     ]);
@@ -876,7 +878,7 @@ async fn ack_reactions_use_the_bare_group_id_in_the_h_tag() {
         group_config("buzz-general", GroupMessageKind::BuzzV2),
     )
     .await;
-    let target = EventId::all_zeros();
+    let target = EventId::from_byte_array([0; 32]);
     let chat_id = groups::group_target("buzz-general");
 
     outbound
@@ -891,7 +893,7 @@ async fn ack_reactions_use_the_bare_group_id_in_the_h_tag() {
 
     let reactions = fetch_kind(&client, Kind::Reaction).await;
     let reaction = reactions.first().expect("reaction stored by relay");
-    assert_eq!(tag_values(reaction, TagKind::h())[0], [
+    assert_eq!(tag_values(reaction, "h")[0], [
         "h".to_string(),
         "buzz-general".to_string()
     ]);
@@ -904,11 +906,11 @@ async fn ack_reactions_use_the_bare_group_id_in_the_h_tag() {
 
     let deletions = fetch_kind(&client, Kind::EventDeletion).await;
     let deletion = deletions.first().expect("deletion stored by relay");
-    assert_eq!(tag_values(deletion, TagKind::h())[0], [
+    assert_eq!(tag_values(deletion, "h")[0], [
         "h".to_string(),
         "buzz-general".to_string()
     ]);
-    assert_eq!(tag_values(deletion, TagKind::e())[0], [
+    assert_eq!(tag_values(deletion, "e")[0], [
         "e".to_string(),
         reaction.id.to_hex()
     ]);

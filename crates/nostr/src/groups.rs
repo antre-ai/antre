@@ -16,12 +16,11 @@
 use {
     antre_channels::gating::MentionMode,
     nostr_sdk::prelude::{
-        Alphabet, Client, Event, EventBuilder, EventId, Kind, PublicKey, SingleLetterTag, Tag,
-        TagKind,
+        Event, EventBuilder, EventId, Kind, PublicKey, SendEventOutput, SingleLetterTag, Tag,
     },
 };
 
-use crate::{error::Error, state::SharedConfig};
+use crate::{client::AccountClient, error::Error, state::SharedConfig};
 
 /// Standard NIP-29 group chat message kind (`kind:9`).
 pub const GROUP_CHAT_KIND: u16 = 9;
@@ -85,7 +84,7 @@ impl From<GroupMessageKind> for Kind {
 /// The single-letter `h` tag NIP-29 uses to scope an event to a group.
 #[must_use]
 pub fn h_tag() -> SingleLetterTag {
-    SingleLetterTag::lowercase(Alphabet::H)
+    SingleLetterTag::LOWERCASE_H
 }
 
 /// Extract the NIP-29 group id (the `h` tag value) from an event.
@@ -93,7 +92,8 @@ pub fn h_tag() -> SingleLetterTag {
 pub fn extract_group_id(event: &Event) -> Option<String> {
     event
         .tags
-        .find(TagKind::h())
+        .iter()
+        .find(|t| t.kind() == "h")
         .and_then(|t| t.content())
         .map(str::to_owned)
 }
@@ -101,7 +101,7 @@ pub fn extract_group_id(event: &Event) -> Option<String> {
 /// Whether the bot's pubkey is tagged (`p` tag) in the event — a NIP-29 mention.
 #[must_use]
 pub fn is_bot_mentioned(event: &Event, bot: &PublicKey) -> bool {
-    event.tags.public_keys().any(|pk| pk == bot)
+    event.tags.public_keys().any(|pk| pk == *bot)
 }
 
 /// Decide whether the bot should respond to a group message under the
@@ -229,9 +229,9 @@ pub fn build_group_message_tags(
     reply_to: Option<EventId>,
     mention: Option<PublicKey>,
 ) -> Vec<Tag> {
-    let mut tags = vec![Tag::custom(TagKind::h(), [group_id.to_string()])];
+    let mut tags = vec![Tag::custom("h", [group_id.to_string()])];
     if let Some(event_id) = reply_to {
-        tags.push(Tag::custom(TagKind::e(), [
+        tags.push(Tag::custom("e", [
             event_id.to_hex(),
             String::new(),
             "reply".to_string(),
@@ -307,12 +307,11 @@ pub fn check_group_send(
 /// Publish a plaintext group chat message to the relay.
 ///
 /// `kind` selects the dialect — `kind:9` for standard NIP-29 or `kind:40002`
-/// for Buzz. The event is signed by the client's configured signer (the bot
-/// keys) and carries the `h` tag routing it to `group_id`. When `reply_to` is
+/// for Buzz. The event is signed with the account keys and carries the `h` tag routing it to `group_id`. When `reply_to` is
 /// set, a NIP-10 `e` tag threads the reply to the originating message, and
 /// `mention` `p`-tags its author so they are notified.
 pub async fn send_group_message(
-    client: &Client,
+    client: &AccountClient,
     kind: Kind,
     group_id: &str,
     text: &str,
@@ -321,20 +320,20 @@ pub async fn send_group_message(
 ) -> Result<EventId, Error> {
     let tags = build_group_message_tags(group_id, reply_to, mention);
     let builder = EventBuilder::new(kind, text).tags(tags);
-    let output = client.send_event_builder(builder).await?;
+    let output = client.publish(builder).await?;
     require_accepted(output)
 }
 
 /// Treat an event that no relay accepted as a failure.
 ///
-/// `RelayPool::send_event_to` returns `Ok` even when every relay answered
+/// `Client::send_event` returns `Ok` even when every relay answered
 /// `OK false` — the rejections are collected into `output.failed` and the call
 /// still succeeds. That default is dangerous for group chat, where rejection is
 /// the *expected* response to a routine misconfiguration: a NIP-29 relay
 /// refuses posts from a pubkey it has not admitted to the group
 /// (`"restricted: ..."`). Without this check the bot would report success,
 /// acknowledge the user with a ✅, and say nothing in the channel.
-fn require_accepted(output: nostr_sdk::prelude::Output<EventId>) -> Result<EventId, Error> {
+fn require_accepted(output: SendEventOutput) -> Result<EventId, Error> {
     if output.success.is_empty() {
         let reasons = output
             .failed
@@ -374,16 +373,16 @@ pub fn supports_edit(kind: Kind) -> bool {
 /// Tags mirror Buzz's own builder exactly: `["h", <group>]` and
 /// `["e", <target>]`, with the full replacement text as the content.
 pub async fn edit_group_message(
-    client: &Client,
+    client: &AccountClient,
     group_id: &str,
     target: EventId,
     text: &str,
 ) -> Result<(), Error> {
     let builder = EventBuilder::new(buzz_edit_kind(), text).tags([
-        Tag::custom(TagKind::h(), [group_id.to_string()]),
-        Tag::custom(TagKind::e(), [target.to_hex()]),
+        Tag::custom("h", [group_id.to_string()]),
+        Tag::custom("e", [target.to_hex()]),
     ]);
-    let output = client.send_event_builder(builder).await?;
+    let output = client.publish(builder).await?;
     require_accepted(output)?;
     Ok(())
 }
@@ -399,16 +398,16 @@ pub async fn edit_group_message(
 /// Returns the reaction's own event id, which is what a later NIP-09 deletion
 /// has to reference.
 pub async fn send_reaction(
-    client: &Client,
+    client: &AccountClient,
     group_id: &str,
     target: EventId,
     emoji: &str,
 ) -> Result<EventId, Error> {
     let builder = EventBuilder::new(Kind::Reaction, emoji).tags([
-        Tag::custom(TagKind::h(), [group_id.to_string()]),
-        Tag::custom(TagKind::e(), [target.to_hex()]),
+        Tag::custom("h", [group_id.to_string()]),
+        Tag::custom("e", [target.to_hex()]),
     ]);
-    let output = client.send_event_builder(builder).await?;
+    let output = client.publish(builder).await?;
     require_accepted(output)
 }
 
@@ -417,12 +416,16 @@ pub async fn send_reaction(
 /// Used to retract an acknowledgement reaction once the turn finishes. Nostr
 /// deletion is a *request* — relays honour it at their discretion. Carries the
 /// `h` tag for the same NIP-29 scoping reason as [`send_reaction`].
-pub async fn delete_event(client: &Client, group_id: &str, target: EventId) -> Result<(), Error> {
+pub async fn delete_event(
+    client: &AccountClient,
+    group_id: &str,
+    target: EventId,
+) -> Result<(), Error> {
     let builder = EventBuilder::new(Kind::EventDeletion, "").tags([
-        Tag::custom(TagKind::h(), [group_id.to_string()]),
-        Tag::custom(TagKind::e(), [target.to_hex()]),
+        Tag::custom("h", [group_id.to_string()]),
+        Tag::custom("e", [target.to_hex()]),
     ]);
-    let output = client.send_event_builder(builder).await?;
+    let output = client.publish(builder).await?;
     require_accepted(output)?;
     Ok(())
 }
@@ -458,7 +461,7 @@ pub fn ack_emoji_glyph(shortcode: &str) -> &str {
 #[cfg(test)]
 #[allow(clippy::expect_used)]
 mod tests {
-    use nostr_sdk::prelude::{EventBuilder, Keys};
+    use nostr_sdk::prelude::{EventBuilder, FinalizeEvent, Keys};
 
     use super::*;
 
@@ -469,7 +472,7 @@ mod tests {
         let tags = build_group_message_tags(group_id, None, mention);
         EventBuilder::new(group_chat_kind(), "hello")
             .tags(tags)
-            .sign_with_keys(&keys)
+            .finalize(&keys)
             .expect("sign group event")
     }
 
@@ -478,20 +481,20 @@ mod tests {
         assert_eq!(group_chat_kind().as_u16(), 9);
     }
 
-    /// `RelayPool::send_event_to` returns `Ok` even when every relay answered
+    /// `Client::send_event` returns `Ok` even when every relay answered
     /// `OK false`, so a NIP-29 relay refusing a post from a pubkey it has not
     /// admitted would otherwise look like a successful send — the bot would ✅
     /// the user and say nothing in the channel.
     #[test]
     fn rejection_by_every_relay_is_an_error() {
-        use std::collections::{HashMap, HashSet};
+        use std::collections::HashMap;
 
-        use nostr_sdk::prelude::{Output, RelayUrl};
+        use nostr_sdk::prelude::RelayUrl;
 
         let url = RelayUrl::parse("wss://relay.example").expect("parse relay url");
-        let rejected: Output<EventId> = Output {
-            val: EventId::all_zeros(),
-            success: HashSet::new(),
+        let rejected = SendEventOutput {
+            value: EventId::from_byte_array([0; 32]),
+            success: HashMap::new(),
             failed: HashMap::from([(url, "restricted: not a member of the group".to_string())]),
         };
 
@@ -505,16 +508,16 @@ mod tests {
     /// One accepting relay is enough — partial failure is normal on Nostr.
     #[test]
     fn acceptance_by_any_relay_succeeds() {
-        use std::collections::{HashMap, HashSet};
+        use std::collections::HashMap;
 
-        use nostr_sdk::prelude::{Output, RelayUrl};
+        use nostr_sdk::prelude::{EventSendStatus, RelayUrl};
 
         let good = RelayUrl::parse("wss://good.example").expect("parse");
         let bad = RelayUrl::parse("wss://bad.example").expect("parse");
-        let id = EventId::all_zeros();
-        let mixed: Output<EventId> = Output {
-            val: id,
-            success: HashSet::from([good]),
+        let id = EventId::from_byte_array([0; 32]);
+        let mixed = SendEventOutput {
+            value: id,
+            success: HashMap::from([(good, EventSendStatus::Sent)]),
             failed: HashMap::from([(bad, "rate-limited".to_string())]),
         };
 
@@ -570,7 +573,7 @@ mod tests {
     fn no_group_id_when_h_tag_absent() {
         let keys = Keys::generate();
         let event = EventBuilder::new(group_chat_kind(), "hi")
-            .sign_with_keys(&keys)
+            .finalize(&keys)
             .expect("sign");
         assert_eq!(extract_group_id(&event), None);
     }
@@ -645,24 +648,24 @@ mod tests {
     #[test]
     fn build_tags_includes_h_and_reply() {
         let author = Keys::generate().public_key();
-        let event_id = EventId::all_zeros();
+        let event_id = EventId::from_byte_array([0; 32]);
         let tags = build_group_message_tags("grp", Some(event_id), Some(author));
         // h tag is always first.
         assert_eq!(tags[0].content(), Some("grp"));
         // e tag and p tag present.
-        assert!(tags.iter().any(|t| t.kind() == TagKind::e()));
-        assert!(tags.iter().any(|t| t.kind() == TagKind::p()));
+        assert!(tags.iter().any(|t| t.kind() == "e"));
+        assert!(tags.iter().any(|t| t.kind() == "p"));
     }
 
     /// Buzz threads on the NIP-10 `"reply"` marker; a bare `["e", id]` is not
     /// recognised as a threaded reply.
     #[test]
     fn reply_tag_carries_nip10_reply_marker() {
-        let event_id = EventId::all_zeros();
+        let event_id = EventId::from_byte_array([0; 32]);
         let tags = build_group_message_tags("grp", Some(event_id), None);
         let reply = tags
             .iter()
-            .find(|t| t.kind() == TagKind::e())
+            .find(|t| t.kind() == "e")
             .expect("e tag present");
         assert_eq!(reply.as_slice(), &[
             "e".to_string(),

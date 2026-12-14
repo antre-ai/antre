@@ -23,7 +23,7 @@ use {
     nostr_sdk::prelude::*,
 };
 
-use crate::state::AccountState;
+use crate::{client::AccountClient, state::AccountState};
 
 #[cfg(feature = "metrics")]
 use antre_metrics::{counter, histogram, nostr as nostr_metrics};
@@ -220,7 +220,7 @@ impl NostrOutbound {
     async fn withdraw_partial_reply(
         &self,
         account_id: &str,
-        client: &Client,
+        client: &AccountClient,
         group_id: &str,
         published: EventId,
     ) {
@@ -255,7 +255,7 @@ impl NostrOutbound {
     async fn retract_event(
         &self,
         account_id: &str,
-        client: &Client,
+        client: &AccountClient,
         group_id: &str,
         event_id: EventId,
     ) -> ChannelResult<()> {
@@ -306,7 +306,7 @@ impl NostrOutbound {
         &self,
         account_id: &str,
         channel_id: &str,
-    ) -> Option<(Client, String)> {
+    ) -> Option<(AccountClient, String)> {
         let (client, config) = {
             let accounts = self.accounts.read().unwrap_or_else(|e| e.into_inner());
             let state = accounts.get(account_id)?;
@@ -327,7 +327,7 @@ impl NostrOutbound {
         &self,
         account_id: &str,
         to: &str,
-    ) -> ChannelResult<(Client, Keys, SendTarget)> {
+    ) -> ChannelResult<(AccountClient, Keys, SendTarget)> {
         // Clone the handles out before awaiting on the config: the accounts map
         // is a std lock and its guard must not cross an await.
         let (client, keys, config) = {
@@ -797,7 +797,7 @@ mod tests {
 
     fn outbound_with_config(config: NostrAccountConfig) -> NostrOutbound {
         let keys = Keys::generate();
-        let client = Client::new(keys.clone());
+        let client = AccountClient::new(keys.clone());
         let state = AccountState {
             client,
             keys,

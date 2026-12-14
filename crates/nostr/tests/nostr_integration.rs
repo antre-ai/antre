@@ -14,7 +14,7 @@
 
 use std::time::Duration;
 
-use {nostr_sdk::prelude::*, secrecy::SecretString};
+use {antre_nostr::client::AccountClient, nostr_sdk::prelude::*, secrecy::SecretString};
 
 const DEFAULT_RELAYS: &[&str] = &[
     "wss://relay.damus.io",
@@ -52,7 +52,7 @@ fn bot_key_parses_successfully() {
 #[ignore]
 async fn connects_to_default_relays() {
     let keys = antre_nostr::keys::derive_keys(&bot_secret()).unwrap();
-    let client = Client::new(keys);
+    let client = AccountClient::new(keys);
 
     for relay in DEFAULT_RELAYS {
         client.add_relay(*relay).await.expect("add relay");
@@ -79,7 +79,7 @@ async fn connects_to_default_relays() {
 #[ignore]
 async fn publish_profile_metadata() {
     let keys = antre_nostr::keys::derive_keys(&bot_secret()).unwrap();
-    let client = Client::new(keys);
+    let client = AccountClient::new(keys);
 
     for relay in DEFAULT_RELAYS {
         let _ = client.add_relay(*relay).await;
@@ -115,7 +115,7 @@ async fn send_and_receive_dm() {
     // Set up bot (receiver) — get notifications receiver BEFORE connect
     let bot_keys = antre_nostr::keys::derive_keys(&bot_secret()).unwrap();
     let bot_pubkey = bot_keys.public_key();
-    let bot_client = Client::new(bot_keys.clone());
+    let bot_client = AccountClient::new(bot_keys.clone());
     let mut notifications = bot_client.notifications();
     for relay in DEFAULT_RELAYS {
         let _ = bot_client.add_relay(*relay).await;
@@ -124,7 +124,7 @@ async fn send_and_receive_dm() {
 
     // Set up sender
     let sender_keys = antre_nostr::keys::derive_keys(&sender_key).unwrap();
-    let sender_client = Client::new(sender_keys.clone());
+    let sender_client = AccountClient::new(sender_keys.clone());
     for relay in DEFAULT_RELAYS {
         let _ = sender_client.add_relay(*relay).await;
     }
@@ -139,7 +139,7 @@ async fn send_and_receive_dm() {
         .kind(Kind::EncryptedDirectMessage)
         .pubkey(bot_pubkey)
         .since(since);
-    bot_client.subscribe(filter, None).await.expect("subscribe");
+    bot_client.subscribe(filter).await.expect("subscribe");
 
     // Wait for subscription to propagate across relays
     tokio::time::sleep(Duration::from_secs(3)).await;
@@ -150,10 +150,7 @@ async fn send_and_receive_dm() {
         nip04::encrypt(sender_keys.secret_key(), &bot_pubkey, &test_msg).expect("encrypt");
     let tag = Tag::public_key(bot_pubkey);
     let builder = EventBuilder::new(Kind::EncryptedDirectMessage, &encrypted).tag(tag);
-    sender_client
-        .send_event_builder(builder)
-        .await
-        .expect("send DM");
+    sender_client.publish(builder).await.expect("send DM");
 
     println!("Sent DM: {test_msg}");
 
@@ -163,9 +160,9 @@ async fn send_and_receive_dm() {
 
     while tokio::time::Instant::now() < deadline {
         tokio::select! {
-            Ok(notification) = notifications.recv() => {
+            Some(notification) = notifications.next() => {
                 match notification {
-                    RelayPoolNotification::Event { event, .. }
+                    ClientNotification::Event { event, .. }
                         if event.kind == Kind::EncryptedDirectMessage
                             && event.pubkey == sender_keys.public_key() =>
                     {
@@ -179,19 +176,21 @@ async fn send_and_receive_dm() {
                         received = true;
                         break;
                     },
-                    RelayPoolNotification::Message { message: RelayMessage::Event { event, .. }, .. }
-                        if event.kind == Kind::EncryptedDirectMessage
-                            && event.pubkey == sender_keys.public_key() =>
-                    {
-                        let decrypted = nip04::decrypt(
-                            bot_keys.secret_key(),
-                            &event.pubkey,
-                            &event.content,
-                        ).expect("decrypt via Message");
-                        println!("Received DM via Message: {decrypted}");
-                        assert_eq!(decrypted, test_msg);
-                        received = true;
-                        break;
+                    ClientNotification::Message { message, .. } => {
+                        if let RelayMessage::Event { event, .. } = *message
+                            && event.kind == Kind::EncryptedDirectMessage
+                            && event.pubkey == sender_keys.public_key()
+                        {
+                            let decrypted = nip04::decrypt(
+                                bot_keys.secret_key(),
+                                &event.pubkey,
+                                &event.content,
+                            ).expect("decrypt via Message");
+                            println!("Received DM via Message: {decrypted}");
+                            assert_eq!(decrypted, test_msg);
+                            received = true;
+                            break;
+                        }
                     },
                     _ => {},
                 }
@@ -234,21 +233,20 @@ fn nip44_encrypt_decrypt_round_trip() {
 
 // ── NIP-59 Gift Wrap round-trip (local, no relay) ──────────
 
-#[tokio::test]
-async fn nip59_gift_wrap_round_trip() {
+#[test]
+fn nip59_gift_wrap_round_trip() {
     let sender_keys = Keys::generate();
     let receiver_keys = Keys::generate();
 
     let text = "NIP-59 gift wrap test";
-    let event = EventBuilder::private_msg(&sender_keys, receiver_keys.public_key(), text, [])
-        .await
-        .expect("create gift wrap");
+    let event =
+        antre_nostr::gift_wrap::gift_wrap_dm(&sender_keys, &receiver_keys.public_key(), text)
+            .expect("create gift wrap");
 
     assert_eq!(event.kind, Kind::GiftWrap);
 
-    let unwrapped = antre_nostr::gift_wrap::unwrap_gift_wrap(&receiver_keys, &event)
-        .await
-        .expect("unwrap gift wrap");
+    let unwrapped =
+        antre_nostr::gift_wrap::unwrap_gift_wrap(&receiver_keys, &event).expect("unwrap gift wrap");
 
     assert_eq!(unwrapped.0, sender_keys.public_key());
     assert_eq!(unwrapped.1, text);
@@ -270,7 +268,7 @@ async fn send_and_receive_gift_wrapped_dm() {
     // Set up bot (receiver)
     let bot_keys = antre_nostr::keys::derive_keys(&bot_secret()).unwrap();
     let bot_pubkey = bot_keys.public_key();
-    let bot_client = Client::new(bot_keys.clone());
+    let bot_client = AccountClient::new(bot_keys.clone());
     let mut notifications = bot_client.notifications();
     for relay in DEFAULT_RELAYS {
         let _ = bot_client.add_relay(*relay).await;
@@ -279,7 +277,7 @@ async fn send_and_receive_gift_wrapped_dm() {
 
     // Set up sender
     let sender_keys = antre_nostr::keys::derive_keys(&sender_key).unwrap();
-    let sender_client = Client::new(sender_keys.clone());
+    let sender_client = AccountClient::new(sender_keys.clone());
     for relay in DEFAULT_RELAYS {
         let _ = sender_client.add_relay(*relay).await;
     }
@@ -297,14 +295,13 @@ async fn send_and_receive_gift_wrapped_dm() {
         .kind(Kind::GiftWrap)
         .pubkey(bot_pubkey)
         .since(since);
-    bot_client.subscribe(filter, None).await.expect("subscribe");
+    bot_client.subscribe(filter).await.expect("subscribe");
 
     tokio::time::sleep(Duration::from_secs(3)).await;
 
     // Send gift-wrapped DM
     let test_msg = format!("gift wrap test {}", Timestamp::now().as_secs());
-    let gift_event = EventBuilder::private_msg(&sender_keys, bot_pubkey, &test_msg, [])
-        .await
+    let gift_event = antre_nostr::gift_wrap::gift_wrap_dm(&sender_keys, &bot_pubkey, &test_msg)
         .expect("create gift wrap");
 
     sender_client
@@ -320,14 +317,12 @@ async fn send_and_receive_gift_wrapped_dm() {
 
     while tokio::time::Instant::now() < deadline {
         tokio::select! {
-            Ok(notification) = notifications.recv() => {
-                if let RelayPoolNotification::Event { event, .. } = notification
+            Some(notification) = notifications.next() => {
+                if let ClientNotification::Event { event, .. } = notification
                     && event.kind == Kind::GiftWrap
                 {
                     let (sender, content, _ts) =
-                        antre_nostr::gift_wrap::unwrap_gift_wrap(&bot_keys, &event)
-                            .await
-                            .expect("unwrap");
+                        antre_nostr::gift_wrap::unwrap_gift_wrap(&bot_keys, &event).expect("unwrap");
                     if sender == sender_keys.public_key() {
                         println!("Received gift-wrapped DM: {content}");
                         assert_eq!(content, test_msg);

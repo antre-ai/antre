@@ -1,11 +1,11 @@
 //! NIP-01 profile metadata publishing.
 
-use nostr_sdk::prelude::{Client, Metadata, Url};
+use nostr_sdk::prelude::{IntoEventBuilder, Metadata, Url};
 
-use crate::{config::NostrProfile, error::Error};
+use crate::{client::AccountClient, config::NostrProfile, error::Error};
 
 /// Publish NIP-01 profile metadata (kind:0) for the bot identity.
-pub async fn publish_profile(client: &Client, profile: &NostrProfile) -> Result<(), Error> {
+pub async fn publish_profile(client: &AccountClient, profile: &NostrProfile) -> Result<(), Error> {
     let mut metadata = Metadata::new();
 
     if let Some(name) = &profile.name {
@@ -26,7 +26,7 @@ pub async fn publish_profile(client: &Client, profile: &NostrProfile) -> Result<
         metadata = metadata.nip05(nip05);
     }
 
-    client.set_metadata(&metadata).await.map_err(Error::Sdk)?;
+    client.publish(metadata.into_event_builder()).await?;
 
     tracing::info!("published NIP-01 profile metadata");
     Ok(())
