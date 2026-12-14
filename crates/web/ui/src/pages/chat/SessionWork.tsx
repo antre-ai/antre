@@ -1,7 +1,7 @@
-// ── Work the session runs on its own: plan, goal, loop, background tasks ──
+// ── Work the session runs on its own: plan, loop, background tasks ──
+// (The goal sits in the composer's header: GoalBanner.)
 
 import { DelegationTray } from "./DelegationTray";
-import { GoalBanner } from "./GoalBanner";
 import { LoopBanner } from "./LoopBanner";
 import { PlanCard } from "./PlanCard";
 import { ShellTaskTray } from "./ShellTaskTray";
@@ -10,7 +10,6 @@ export function SessionWork() {
 	return (
 		<>
 			<PlanCard />
-			<GoalBanner />
 			<LoopBanner />
 			<DelegationTray />
 			<ShellTaskTray />

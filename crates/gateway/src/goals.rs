@@ -218,8 +218,7 @@ pub(crate) async fn resume(
         other => return Err(format!("the goal is {}", other.as_str())),
     }
     retry::reset(session_key);
-    goal.status = GoalStatus::Active;
-    goal.updated_at_ms = now_ms();
+    mark_resumed(&mut goal, now_ms());
     save(state, &goal).await?;
     start_turn(
         state,
@@ -227,6 +226,14 @@ pub(crate) async fn resume(
         check::continuation_message(&goal, None, None),
     );
     Ok(goal)
+}
+
+/// Back to active. The reason it stopped no longer holds, so it goes too:
+/// otherwise a running goal keeps showing "Paused after…".
+fn mark_resumed(goal: &mut SessionGoal, now: i64) {
+    goal.status = GoalStatus::Active;
+    goal.last_reason = None;
+    goal.updated_at_ms = now;
 }
 
 pub(crate) async fn stop(
@@ -873,6 +880,15 @@ mod tests {
         open.max_turns = None;
         assert!(describe(&open).contains("\nTurn 4."));
         assert!(notice_text(&open).1.contains("_4 turns used._"));
+    }
+
+    #[test]
+    fn a_resumed_goal_drops_the_reason_it_stopped() {
+        let mut resumed = goal(GoalStatus::Paused);
+        mark_resumed(&mut resumed, 42);
+        assert_eq!(resumed.status, GoalStatus::Active);
+        assert_eq!(resumed.last_reason, None);
+        assert_eq!(resumed.updated_at_ms, 42);
     }
 
     #[test]

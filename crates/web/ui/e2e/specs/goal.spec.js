@@ -19,7 +19,9 @@ test.describe("Session goals", () => {
 		expect(set.payload.goal.status).toBe("active");
 		expect(set.payload.goal.maxTurns).toBe(3);
 
-		const banner = page.getByTestId("goal-banner");
+		// The goal heads the composer, not a strip of its own above it.
+		const banner = page.locator("#chatComposer").getByTestId("goal-banner");
+		await expect(banner).toHaveAttribute("aria-label", "Goal");
 		await expect(banner.getByText("Make the e2e suite green", { exact: true })).toBeVisible();
 		await expect(banner.getByText("Working", { exact: true })).toBeVisible();
 		await expect(banner.getByText("Turn 0 of 3", { exact: true })).toBeVisible();

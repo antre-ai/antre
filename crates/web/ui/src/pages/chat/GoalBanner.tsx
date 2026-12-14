@@ -1,4 +1,4 @@
-// ── Session goal banner ─────────────────────────────────────
+// ── Session goal, in the composer's header ──────────────────
 
 import { useEffect, useState } from "preact/hooks";
 import { IconButton } from "../../components/IconButton";
@@ -25,15 +25,19 @@ export function GoalBanner() {
 		if (!ok) showToast(t("goal.actionFailed"), "error");
 	};
 	const finished = goal.status === "done" || goal.status === "blocked" || goal.status === "budget_exhausted";
+	const statusIcon = goal.status === "paused" ? "pause" : goal.status === "done" ? "check" : finished ? "warn" : null;
 	return (
-		<div className="goal-banner" data-testid="goal-banner" data-status={goal.status}>
-			<div className="goal-row">
-				<span className="goal-meta">{t("goal.label")}</span>
-				<span className={`goal-status goal-status-${goal.status}`}>{t(`goal.status.${goal.status}`)}</span>
-				<span className="goal-objective" title={goal.objective}>
+		<section className="composer-goal" data-testid="goal-banner" data-status={goal.status} aria-label={t("goal.label")}>
+			<div className="composer-goal-row">
+				<span className="an-i an-i-target composer-goal-icon" aria-hidden="true" />
+				<span className="composer-goal-objective" title={goal.objective}>
 					{goal.objective}
 				</span>
-				<span className="goal-meta">
+				<span className={`composer-goal-status composer-goal-status-${goal.status}`}>
+					{statusIcon ? <span className={`an-i an-i--sm an-i-${statusIcon}`} aria-hidden="true" /> : null}
+					{t(`goal.status.${goal.status}`)}
+				</span>
+				<span className="composer-goal-meta">
 					{goal.maxTurns === null
 						? t("goal.turnsUnlimited", { used: goal.turnsUsed })
 						: t("goal.turns", { used: goal.turnsUsed, max: goal.maxTurns })}
@@ -51,13 +55,17 @@ export function GoalBanner() {
 					<IconButton icon="x" label={t("goal.dismiss")} onClick={() => setDismissed(goal.updatedAtMs)} />
 				) : null}
 			</div>
-			{goal.criteria ? <div className="goal-meta">{t("goal.criteria", { criteria: goal.criteria })}</div> : null}
-			{goal.checkCommand ? (
-				<div className="goal-meta">
-					{t("goal.check")} <code>{goal.checkCommand}</code>
+			{goal.lastReason || goal.criteria || goal.checkCommand ? (
+				<div className="composer-goal-details">
+					{goal.lastReason ? <p>{t("goal.lastCheck", { reason: goal.lastReason })}</p> : null}
+					{goal.criteria ? <p>{t("goal.criteria", { criteria: goal.criteria })}</p> : null}
+					{goal.checkCommand ? (
+						<p>
+							{t("goal.check")} <code>{goal.checkCommand}</code>
+						</p>
+					) : null}
 				</div>
 			) : null}
-			{goal.lastReason ? <div className="goal-meta">{t("goal.lastCheck", { reason: goal.lastReason })}</div> : null}
-		</div>
+		</section>
 	);
 }
