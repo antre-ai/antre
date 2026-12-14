@@ -81,6 +81,31 @@ test.describe("Streaming markdown", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	test("a table streams in without its delimiter row flashing as text", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const runId = "run-md-table";
+		await stream(page, runId, ["Scores:\n\n| Name | Score |\n|--"]);
+		const reply = page.locator("#messages .msg.assistant");
+		await expect(reply).toContainText("| Name | Score |");
+		await expect(reply).not.toContainText("|--");
+		await stream(page, runId, ["---|------:|\n| Ada | **9"]);
+		const table = reply.locator("table.msg-table");
+		await expect(table.locator("th")).toHaveText(["Name", "Score"]);
+		await expect(table.locator("td strong")).toHaveText("9");
+		await expect(reply).not.toContainText("**");
+		await stream(page, runId, ["** |\n\nAbout ~5 min to ~10 min."]);
+		await expect(reply.locator("del")).toHaveCount(0);
+		await finish(
+			page,
+			runId,
+			"Scores:\n\n| Name | Score |\n|------|------:|\n| Ada | **9** |\n\nAbout ~5 min to ~10 min.",
+			994005,
+		);
+		await expect(table.locator("td").nth(1)).toHaveClass(/text-right/);
+		await expect(reply.locator("p").last()).toHaveText("About ~5 min to ~10 min.");
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("raw HTML shows as text and unsafe links are not clickable", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await page.evaluate(() => {

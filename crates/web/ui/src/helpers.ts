@@ -1,9 +1,9 @@
 // ── Helpers ──────────────────────────────────────────────────
 
-import { Marked, Renderer, type Token } from "marked";
 import * as gon from "./gon";
 import { hasTranslation, t } from "./i18n";
-import { mathBlockExtension, mathInlineExtension } from "./markdown-math";
+import { type HtmlOptions, markdownHtml } from "./markdown/html";
+import { parseMarkdown } from "./markdown/streaming";
 import * as S from "./state";
 import type { RpcResponse } from "./types";
 
@@ -13,11 +13,6 @@ declare global {
 		webkitAudioContext?: typeof AudioContext;
 		__antreTestRpcTimeoutMs?: number;
 	}
-}
-
-interface TableParseResult {
-	html: string;
-	next: number;
 }
 
 interface ParsedError {
@@ -146,135 +141,14 @@ export function esc(s: string): string {
 	return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
-function stripAnsi(text: string | null | undefined): string {
-	const input = String(text || "");
-	let out = "";
-	for (let i = 0; i < input.length; i++) {
-		if (input.charCodeAt(i) === 27 && input[i + 1] === "[") {
-			i += 2;
-			while (i < input.length) {
-				const ch = input[i];
-				if (ch >= "@" && ch <= "~") break;
-				i++;
-			}
-			continue;
-		}
-		out += input[i];
-	}
-	return out;
-}
-
-function splitPipeCells(line: string): string[] {
-	let plain = stripAnsi(line).trim();
-	if (plain.startsWith("|")) plain = plain.slice(1);
-	if (plain.endsWith("|")) plain = plain.slice(0, -1);
-	return plain.split("|").map((cell) => cell.trim());
-}
-
-function normalizeTableRow(cells: string[], columnCount: number): string[] {
-	const row = cells.slice(0, columnCount);
-	while (row.length < columnCount) row.push("");
-	return row;
-}
-
-function buildTableHtml(headerCells: string[], bodyRows: string[][]): string {
-	const columnCount = headerCells.length;
-	const headerRow = normalizeTableRow(headerCells, columnCount);
-	const bodyHtml = bodyRows
-		.map((row) => normalizeTableRow(row, columnCount))
-		.map((row) => `<tr>${row.map((cell) => `<td>${cell}</td>`).join("")}</tr>`)
-		.join("");
-	const thead = `<thead><tr>${headerRow.map((cell) => `<th>${cell}</th>`).join("")}</tr></thead>`;
-	const tbody = bodyRows.length > 0 ? `<tbody>${bodyHtml}</tbody>` : "";
-	return `<div class="msg-table-wrap"><table class="msg-table">${thead}${tbody}</table></div>`;
-}
-
-function isAsciiBorderRow(line: string): boolean {
-	return /^\+(?:[-=]+\+)+$/.test(stripAnsi(line).trim());
-}
-
-function isAsciiPipeRow(line: string): boolean {
-	return /^\|.*\|$/.test(stripAnsi(line).trim());
-}
-
-function parseAsciiTable(lines: string[], start: number): TableParseResult | null {
-	if (!isAsciiBorderRow(lines[start])) return null;
-	let next = start + 1;
-	const rows: string[][] = [];
-
-	while (next < lines.length) {
-		const line = lines[next];
-		if (isAsciiBorderRow(line)) {
-			next++;
-			continue;
-		}
-		if (!isAsciiPipeRow(line)) break;
-		rows.push(splitPipeCells(line));
-		next++;
-	}
-	if (rows.length === 0) return null;
-
-	return {
-		html: buildTableHtml(rows[0], rows.slice(1)),
-		next: next,
-	};
-}
-
-/** Convert ASCII-bordered tables (+---+---+ style) to HTML. Pipe tables are handled by marked. */
-/** Extract ASCII tables into placeholders, returning the modified text and table HTML map. */
-function extractAsciiTables(s: string): { text: string; tables: string[] } {
-	const lines = s.split("\n");
-	const out: string[] = [];
-	const tables: string[] = [];
-	for (let i = 0; i < lines.length; ) {
-		const asciiTable = parseAsciiTable(lines, i);
-		if (asciiTable) {
-			out.push(`@@ANTRE_ASCII_TABLE_${tables.length}@@`);
-			tables.push(asciiTable.html);
-			i = asciiTable.next;
-			continue;
-		}
-		out.push(lines[i]);
-		i++;
-	}
-	return { text: out.join("\n"), tables };
-}
-
-/** Only allow safe URL protocols for rendered links. */
-function sanitizeHref(href: string): string {
-	const trimmed = href.trim();
-	if (/^(https?:|mailto:|#)/i.test(trimmed)) return trimmed;
-	return "#";
-}
-
-/** Custom marked renderer that applies our CSS classes. */
-const mdRenderer = new Renderer();
-mdRenderer.code = ({ text, lang }) => {
-	const langAttr = lang ? ` data-lang="${esc(lang)}"` : "";
-	const badge = lang ? `<span class="code-lang-badge">${esc(lang)}</span>` : "";
-	const copyLabel = t("chat:media.copyCode");
-	const copy = `<button type="button" class="code-copy-btn" aria-label="${copyLabel}" title="${copyLabel}">${t("common:actions.copy")}</button>`;
-	return `<pre class="code-block"><div class="code-block-tools">${badge}${copy}</div><code${langAttr}>${esc(text)}</code></pre>\n`;
+const markdownHtmlOptions: HtmlOptions = {
+	codeTools(lang) {
+		const badge = lang ? `<span class="code-lang-badge">${esc(lang)}</span>` : "";
+		const copyLabel = t("chat:media.copyCode");
+		const copy = `<button type="button" class="code-copy-btn" aria-label="${copyLabel}" title="${copyLabel}">${t("common:actions.copy")}</button>`;
+		return `<div class="code-block-tools">${badge}${copy}</div>`;
+	},
 };
-mdRenderer.table = function (token) {
-	const renderCell = (cell: { tokens: Token[] }) => this.parser.parseInline(cell.tokens);
-	const header = token.header.map((cell: { tokens: Token[] }) => `<th>${renderCell(cell)}</th>`).join("");
-	const body = token.rows
-		.map(
-			(row: { tokens: Token[] }[]) =>
-				`<tr>${row.map((cell: { tokens: Token[] }) => `<td>${renderCell(cell)}</td>`).join("")}</tr>`,
-		)
-		.join("");
-	return `<div class="msg-table-wrap"><table class="msg-table"><thead><tr>${header}</tr></thead><tbody>${body}</tbody></table></div>\n`;
-};
-mdRenderer.link = ({ href, text }) => {
-	return `<a href="${sanitizeHref(href)}" target="_blank" rel="noopener noreferrer">${text}</a>`;
-};
-
-mdRenderer.html = ({ text }) => esc(text);
-
-const markedInstance = new Marked({ renderer: mdRenderer, breaks: true, gfm: true, async: false });
-markedInstance.use({ extensions: [mathBlockExtension, mathInlineExtension] });
 const RPC_TIMEOUT_MS = 5_000;
 
 function rpcTimeoutMs(requested?: number): number {
@@ -285,13 +159,9 @@ function rpcTimeoutMs(requested?: number): number {
 	return typeof configured === "number" && configured > 0 ? configured : RPC_TIMEOUT_MS;
 }
 
+/** Markdown as an escaped HTML string, for the pages that take one. The chat renders `<Markdown>`. */
 export function renderMarkdown(raw: string): string {
-	// Extract ASCII tables as placeholders before marked processes the text.
-	// Re-insert after marked is done so the HTML doesn't get escaped.
-	const { text, tables } = extractAsciiTables(raw);
-	let result = markedInstance.parse(text) as string;
-	result = result.replace(/@@ANTRE_ASCII_TABLE_(\d+)@@/g, (_: string, idx: string) => tables[Number(idx)] || "");
-	return result.trimEnd();
+	return markdownHtml(parseMarkdown(raw), markdownHtmlOptions);
 }
 
 export function sendRpc<T = unknown>(

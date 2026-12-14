@@ -155,29 +155,59 @@ Reusable components in `components/forms/`:
 ## Chat Markdown
 
 Replies in the chat are rendered by `src/markdown/`, as Preact components:
-no HTML string is built or assigned to `innerHTML`.
+no HTML string is built or assigned to `innerHTML`. The parser is Antre's own
+(no markdown library): CommonMark blocks and inlines, GFM tables, task lists,
+strikethrough and literal autolinks, TeX math and `+---+` ASCII tables.
 
-- `lexer.ts` runs marked's lexer (GFM, line breaks) with extensions for TeX
-  math and `+---+` ASCII tables. Marked's HTML renderer is not used.
-- `streaming.ts` (`BlockStream`) makes a streamed reply incremental. Once
-  the lexer starts a new top-level block, the blocks before it are final: their
-  token objects and keys are kept and never lexed again, so only the text
-  after them is lexed on each delta and their components never re-render
-  (text selection and DOM state survive the stream). The last, unfinished
-  block has its unclosed `**`, `*`, `~~` and backticks closed and a half-typed
-  link reduced to its text before it is lexed, so it renders as it will look.
-- `MarkdownView.tsx` renders tokens. Raw HTML in a reply is shown as text;
+- `model.ts` is the output: typed blocks (`paragraph`, `heading`, `code`,
+  `math`, `blockquote`, `list`, `table`, `hr`) and inlines. Outputs are plain
+  objects that are never mutated, so views memoize on identity.
+- `parser.ts` (`BlockParser`) is line-driven. Each complete line is read once:
+  it continues the open containers (quotes, list items), may start new blocks,
+  or extends the open paragraph. A top-level block is final once it closes;
+  its output is handed out and the parser forgets it. `nodes.ts` holds the
+  blocks under construction; a closed node computes its output once.
+- `inline.ts` parses emphasis with CommonMark's delimiter-run rules, links,
+  code spans, autolinks, entities and math, in linear time. Paragraphs are
+  parsed in segments: lines are frozen once the text before them leaves
+  nothing open (an unmatched `**`, `[`, or backtick), so only the end of a
+  paragraph is parsed again as it grows.
+- `streaming.ts` (`BlockStream`) feeds a streamed reply to the parser line by
+  line. The unfinished last line is previewed on a fork of the parser (a copy
+  of the open path only) that is then dropped. The open leaf is parsed in tail
+  mode: an unclosed `**bold` renders bold, an unclosed fence renders as code,
+  a half-typed link shows its text, and a partial line made only of markers
+  (`-`, `#`, `|--`, a fence) waits for more text instead of flashing as a
+  paragraph. Finished blocks keep their key and object, so their components
+  never re-render (text selection and DOM state survive the stream), and the
+  final result equals a one-shot parse of the same text.
+- Cost of a delta: the new text, plus re-parsing the open paragraph's
+  unfrozen lines or the table row being typed, plus copying the open block's
+  path (pointers to its finished children). Code blocks never go through the
+  inline parser.
+- `MarkdownView.tsx` renders blocks. Raw HTML in a reply is shown as text;
   `links.ts` lets only `http(s):`, `mailto:` and `#` links be clickable and only
-  web images load; `entities.ts` decodes the HTML entities marked leaves in text.
+  web images load. Nesting deeper than 24 quotes/lists or 32 inline spans
+  renders flat.
 - `CodeBlock.tsx` shows the language badge and copy button, colors the code
-  with Shiki tokens (`highlightToTokens`) once the block is complete, renders
+  with Shiki tokens (`highlightToTokens`) once its fence closes, renders
   mermaid fences as diagrams and offers a sandboxed preview for HTML and SVG.
   KaTeX builds its DOM nodes itself; Mermaid's SVG is parsed in a detached
   document and imported.
 
-`renderMarkdown` in `helpers.ts` still produces HTML strings for the pages
-outside the chat. Unit tests for the parsing modules live in `unit/` and run
-with `npm run test:unit` (esbuild bundles them for `node --test`).
+Deliberate differences from CommonMark/GFM, for chat replies: every newline in
+a paragraph is a line break; a single `~` is text (`~5 min`), only `~~`
+strikes; table rows need a `|`; `http://localhost` links without a dot are
+autolinked; reference-style links (`[a][1]` with `[1]: url` later) are not
+resolved, since a later definition would change a finished block; HTML blocks
+are not recognised (their text renders as paragraphs).
+
+`renderMarkdown` in `helpers.ts` serializes the same blocks to an escaped HTML
+string (`html.ts`) for the pages outside the chat. Unit tests live in `unit/`
+(`markdown.test.ts` for constructs, `markdown-stream.test.ts` for streaming:
+every pause position and random chunkings of a corpus must equal the one-shot
+parse, plus linear-cost and pathological-input checks) and run with
+`npm run test:unit` (esbuild bundles them for `node --test`).
 
 ## Asset Serving
 

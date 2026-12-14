@@ -1,22 +1,18 @@
 // ── Markdown as Preact components ───────────────────────────
 //
-// Tokens from the lexer render as elements; no HTML string is built or
+// The parser's blocks render as elements; no HTML string is built or
 // injected, so raw HTML in a reply shows as text and only filtered URLs
-// become links or images. See `streaming.ts` for how a streamed reply keeps
-// the nodes of its finished blocks.
+// become links or images. A finished block keeps its object, so its
+// component is skipped on every later delta (see `streaming.ts`).
 
-import type { Token, Tokens } from "marked";
 import type { ComponentChildren } from "preact";
 import { memo } from "preact/compat";
 import { useMemo, useRef } from "preact/hooks";
 import { CodeBlock } from "./CodeBlock";
-import { decodeEntities } from "./entities";
-import type { AsciiTableToken, MathToken } from "./lexer";
 import { safeHref, safeImageSrc } from "./links";
+import type { Align, Block, Inline, ListBlock, TableBlock } from "./model";
 import { MathView } from "./RichNodes";
-import { BlockStream, type MarkdownBlock } from "./streaming";
-
-type Align = "left" | "right" | "center" | null;
+import { BlockStream } from "./streaming";
 
 function alignClass(align: Align): string | undefined {
 	if (align === "right") return "text-right";
@@ -25,47 +21,47 @@ function alignClass(align: Align): string | undefined {
 	return undefined;
 }
 
-function Inline({ tokens, open }: { tokens: Token[] | undefined; open: boolean }) {
-	if (!tokens) return null;
-	return <>{tokens.map((token, index) => renderInline(token, index, open))}</>;
+interface InlineProps {
+	nodes: Inline[];
+	/** Still streaming: math is typeset once the text is final. */
+	open: boolean;
 }
 
-function renderInline(token: Token, key: number, open: boolean): ComponentChildren {
-	switch (token.type) {
-		case "text": {
-			const text = token as Tokens.Text;
-			return text.tokens ? <Inline key={key} tokens={text.tokens} open={open} /> : decodeEntities(text.text);
-		}
-		case "escape":
-			return (token as Tokens.Escape).text;
+function InlineView({ nodes, open }: InlineProps) {
+	return <>{nodes.map((node, index) => renderInline(node, index, open))}</>;
+}
+
+function renderInline(node: Inline, key: number, open: boolean): ComponentChildren {
+	switch (node.type) {
+		case "text":
+			return node.text;
 		case "strong":
 			return (
 				<strong key={key}>
-					<Inline tokens={(token as Tokens.Strong).tokens} open={open} />
+					<InlineView nodes={node.children} open={open} />
 				</strong>
 			);
 		case "em":
 			return (
 				<em key={key}>
-					<Inline tokens={(token as Tokens.Em).tokens} open={open} />
+					<InlineView nodes={node.children} open={open} />
 				</em>
 			);
 		case "del":
 			return (
 				<del key={key}>
-					<Inline tokens={(token as Tokens.Del).tokens} open={open} />
+					<InlineView nodes={node.children} open={open} />
 				</del>
 			);
-		case "codespan":
-			return <code key={key}>{decodeEntities((token as Tokens.Codespan).text)}</code>;
+		case "code":
+			return <code key={key}>{node.text}</code>;
 		case "br":
 			return <br key={key} />;
 		case "link": {
-			const link = token as Tokens.Link;
-			const href = safeHref(link.href);
-			const content = <Inline tokens={link.tokens} open={open} />;
+			const href = safeHref(node.href);
+			const content = <InlineView nodes={node.children} open={open} />;
 			return href ? (
-				<a key={key} href={href} title={link.title ?? undefined} target="_blank" rel="noopener noreferrer">
+				<a key={key} href={href} title={node.title ?? undefined} target="_blank" rel="noopener noreferrer">
 					{content}
 				</a>
 			) : (
@@ -73,60 +69,38 @@ function renderInline(token: Token, key: number, open: boolean): ComponentChildr
 			);
 		}
 		case "image": {
-			const image = token as Tokens.Image;
-			const src = safeImageSrc(image.href);
-			return src ? (
-				<img key={key} src={src} alt={image.text} title={image.title ?? undefined} loading="lazy" />
-			) : (
-				decodeEntities(image.text)
-			);
+			const src = safeImageSrc(node.src);
+			return src ? <img key={key} src={src} alt={node.alt} title={node.title ?? undefined} loading="lazy" /> : node.alt;
 		}
-		case "checkbox":
-			return <input key={key} type="checkbox" checked={(token as Tokens.Checkbox).checked} disabled />;
-		case "mathInline": {
-			const math = token as MathToken;
-			return <MathView key={key} tex={math.tex} display={math.display === true} ready={!open} inline />;
-		}
-		case "html":
-			return (token as Tokens.HTML).text;
-		default:
-			return "raw" in token ? token.raw : null;
+		case "math":
+			return <MathView key={key} tex={node.tex} display={node.display} ready={!open} inline />;
 	}
 }
 
-function TableView({
-	header,
-	rows,
-	aligns,
-	open,
-}: {
-	header: Token[][];
-	rows: Token[][][];
-	aligns: Align[];
-	open: boolean;
-}) {
+function TableView({ table }: { table: TableBlock }) {
+	const { align, open } = table;
 	return (
 		<div className="msg-table-wrap">
 			<table className="msg-table">
 				<thead>
 					<tr>
-						{header.map((cell, index) => (
+						{table.header.map((cell, index) => (
 							// biome-ignore lint/suspicious/noArrayIndexKey: columns never reorder.
-							<th key={index} className={alignClass(aligns[index] ?? null)}>
-								<Inline tokens={cell} open={open} />
+							<th key={index} className={alignClass(align[index] ?? null)}>
+								<InlineView nodes={cell} open={open} />
 							</th>
 						))}
 					</tr>
 				</thead>
-				{rows.length ? (
+				{table.rows.length ? (
 					<tbody>
-						{rows.map((row, rowIndex) => (
+						{table.rows.map((row, rowIndex) => (
 							// biome-ignore lint/suspicious/noArrayIndexKey: rows only grow at the end.
 							<tr key={rowIndex}>
 								{row.map((cell, index) => (
 									// biome-ignore lint/suspicious/noArrayIndexKey: columns never reorder.
-									<td key={index} className={alignClass(aligns[index] ?? null)}>
-										<Inline tokens={cell} open={open} />
+									<td key={index} className={alignClass(align[index] ?? null)}>
+										<InlineView nodes={cell} open={open} />
 									</td>
 								))}
 							</tr>
@@ -138,105 +112,98 @@ function TableView({
 	);
 }
 
-function textCells(cells: string[]): Token[][] {
-	return cells.map((text) => [{ type: "text", raw: text, text } as Tokens.Text]);
+function TaskBox({ checked }: { checked: boolean }) {
+	return <input type="checkbox" checked={checked} disabled />;
 }
 
-function ListView({ list, open }: { list: Tokens.List; open: boolean }) {
-	const items = list.items.map((item, index) => (
-		// biome-ignore lint/suspicious/noArrayIndexKey: items only grow at the end.
-		<li key={index} className={item.task ? "task-list-item" : undefined}>
-			<Blocks tokens={item.tokens} open={open} tight={!item.loose} />
-		</li>
-	));
+function ListView({ list }: { list: ListBlock }) {
+	const items = list.items.map((item, index) => {
+		const [first, ...others] = item.children;
+		const box = item.task === null ? null : <TaskBox checked={item.task} />;
+		// The task box sits inside the first paragraph, as GitHub renders it.
+		const lead =
+			box && first?.type === "paragraph" ? (
+				<>
+					{list.loose ? (
+						<p>
+							{box} <InlineView nodes={first.children} open={first.open} />
+						</p>
+					) : (
+						<>
+							{box} <InlineView nodes={first.children} open={first.open} />
+						</>
+					)}
+					<Blocks blocks={others} tight={!list.loose} />
+				</>
+			) : (
+				<>
+					{box}
+					<Blocks blocks={item.children} tight={!list.loose} />
+				</>
+			);
+		return (
+			// biome-ignore lint/suspicious/noArrayIndexKey: items only grow at the end.
+			<li key={index} className={item.task === null ? undefined : "task-list-item"}>
+				{lead}
+			</li>
+		);
+	});
 	if (!list.ordered) return <ul>{items}</ul>;
-	const start = typeof list.start === "number" && list.start !== 1 ? list.start : undefined;
-	return <ol start={start}>{items}</ol>;
+	return <ol start={list.start === 1 ? undefined : list.start}>{items}</ol>;
 }
 
-function BlockToken({ token, open, tight = false }: { token: Token; open: boolean; tight?: boolean }) {
-	switch (token.type) {
-		case "space":
-		case "def":
-			return null;
+interface BlockProps {
+	block: Block;
+	/** Inside a tight list item: paragraphs render without `<p>`. */
+	tight: boolean;
+}
+
+function BlockContent({ block, tight }: BlockProps) {
+	switch (block.type) {
 		case "paragraph": {
-			const content = <Inline tokens={(token as Tokens.Paragraph).tokens} open={open} />;
+			const content = <InlineView nodes={block.children} open={block.open} />;
 			return tight ? content : <p>{content}</p>;
 		}
-		case "text": {
-			const text = token as Tokens.Text;
-			return text.tokens ? <Inline tokens={text.tokens} open={open} /> : <>{decodeEntities(text.text)}</>;
-		}
 		case "heading": {
-			const heading = token as Tokens.Heading;
-			const Tag = `h${Math.min(Math.max(heading.depth, 1), 6)}` as "h1";
+			const Tag = `h${block.depth}` as "h1";
 			return (
 				<Tag>
-					<Inline tokens={heading.tokens} open={open} />
+					<InlineView nodes={block.children} open={block.open} />
 				</Tag>
 			);
 		}
-		case "code": {
-			const code = token as Tokens.Code;
-			return <CodeBlock text={code.text} lang={code.lang ?? ""} open={open} />;
-		}
+		case "code":
+			return <CodeBlock text={block.text} lang={block.lang} open={block.open} />;
+		case "math":
+			return <MathView tex={block.tex} display={true} ready={!block.open} />;
 		case "blockquote":
 			return (
 				<blockquote>
-					<Blocks tokens={(token as Tokens.Blockquote).tokens} open={open} />
+					<Blocks blocks={block.children} tight={false} />
 				</blockquote>
 			);
 		case "list":
-			return <ListView list={token as Tokens.List} open={open} />;
-		case "table": {
-			const table = token as Tokens.Table;
-			return (
-				<TableView
-					header={table.header.map((cell) => cell.tokens)}
-					rows={table.rows.map((row) => row.map((cell) => cell.tokens))}
-					aligns={table.align}
-					open={open}
-				/>
-			);
-		}
-		case "asciiTable": {
-			const table = token as AsciiTableToken;
-			return <TableView header={textCells(table.header)} rows={table.rows.map(textCells)} aligns={[]} open={open} />;
-		}
+			return <ListView list={block} />;
+		case "table":
+			return <TableView table={block} />;
 		case "hr":
 			return <hr />;
-		case "checkbox":
-			return <input type="checkbox" checked={(token as Tokens.Checkbox).checked} disabled />;
-		case "mathBlock": {
-			const math = token as MathToken;
-			return <MathView tex={math.tex} display={true} ready={!open} />;
-		}
-		case "html":
-			// Raw HTML from the model is shown, never interpreted.
-			return <p className="md-raw-html">{(token as Tokens.HTML).text.trimEnd()}</p>;
-		default:
-			return "raw" in token ? <p>{token.raw.trimEnd()}</p> : null;
 	}
 }
 
-function Blocks({ tokens, open, tight = false }: { tokens: Token[]; open: boolean; tight?: boolean }) {
+/** Finished blocks keep their objects, so this skips them on every delta. */
+const BlockView = memo(BlockContent, (prev, next) => prev.block === next.block && prev.tight === next.tight);
+
+function Blocks({ blocks, tight }: { blocks: Block[]; tight: boolean }) {
 	return (
 		<>
-			{tokens.map((token, index) => (
-				// biome-ignore lint/suspicious/noArrayIndexKey: nested tokens of one block never reorder.
-				<BlockToken key={index} token={token} open={open} tight={tight} />
+			{blocks.map((block, index) => (
+				// biome-ignore lint/suspicious/noArrayIndexKey: nested blocks only grow at the end.
+				<BlockView key={index} block={block} tight={tight} />
 			))}
 		</>
 	);
 }
-
-/** A finished block keeps its token object, so it never re-renders. */
-const TopBlock = memo(
-	function TopBlock({ block }: { block: MarkdownBlock }) {
-		return <BlockToken token={block.token} open={block.open} />;
-	},
-	(prev, next) => prev.block.token === next.block.token && prev.block.open === next.block.open,
-);
 
 interface MarkdownProps {
 	text: string;
@@ -250,7 +217,7 @@ export function Markdown({ text, streaming = false }: MarkdownProps) {
 	return (
 		<>
 			{blocks.map((block) => (
-				<TopBlock key={block.key} block={block} />
+				<BlockView key={block.key} block={block.token} tight={false} />
 			))}
 		</>
 	);

@@ -1,8 +1,7 @@
 // ── HTML entities in markdown text ──────────────────────────
 //
-// Marked keeps entities such as `&amp;` in its text tokens and lets its HTML
-// renderer pass them through. Components render text nodes, so the entities
-// are decoded here instead.
+// The inline parser decodes entities such as `&amp;` in text, link targets
+// and titles, since components render text nodes, not HTML.
 
 const NAMED: Record<string, string> = {
 	amp: "&",
