@@ -192,8 +192,11 @@ with a CSP `sandbox allow-scripts` and no `allow-same-origin`. The page gets
 an opaque origin, so it cannot read cookies or call the API. It also has no
 network: no `fetch`, WebSocket or remote assets. MCP App views can declare
 `https://` origins for their own view only. MCP Apps are advertised to
-servers only with `mcp.apps_enabled = true` (off by default). See
-[Canvas](canvas.md).
+servers only with `mcp.apps_enabled = true` (off by default). A view can
+ask the host for three things only: call a tool of its own server (always
+through the approval card), open an http(s) link after a confirmation that
+shows the full URL, and put text in the composer without sending it. See
+[Canvas](canvas.md#mcp-apps-host).
 
 ### Channels and webhooks
 

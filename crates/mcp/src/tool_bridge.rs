@@ -277,6 +277,7 @@ impl McpToolBridge {
             trust: self.trust,
             arguments,
             session_key,
+            origin: crate::host::ToolCallOrigin::Agent,
         };
         match approver.approve(request).await? {
             ToolApproval::Denied => Err(Error::message(format!(

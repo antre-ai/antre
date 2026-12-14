@@ -327,8 +327,10 @@ Protocol support only: tools that declare `_meta.ui.resourceUri` are listed
 with that metadata by `mcp.tools`, tools marked app-only are hidden from the
 model, and `mcp.apps.resource` (`server`, `uri`) returns a validated
 `ui://` document (`html`, `mimeType`, `uiMeta` with CSP and permissions).
-Set `mcp.apps_enabled = true` to advertise the extension; the web UI does not
-render apps yet.
+Set `mcp.apps_enabled = true` to advertise the extension. The web UI renders
+views in their tool card and lets them call tools of their own server
+(`mcp.apps.call`, always behind the approval card), open links after a
+confirmation and fill the composer; see [Design Canvas](canvas.md#mcp-apps-host).
 
 ### Transports
 

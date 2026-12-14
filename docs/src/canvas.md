@@ -461,6 +461,20 @@ locale), sends `ui/notifications/tool-input` and
 (60 to 2000 px). The result is rebuilt from what the gateway kept: one text
 item, plus `structuredContent` when the result is a JSON object.
 
-Requests that would act for the user (`tools/call`, `ui/open-link`,
-`ui/message`, `resources/read`, ...) are answered with a JSON-RPC "method
-not found" error for now.
+Three requests act for the user, each behind a guard:
+
+| Request | What happens |
+|---------|--------------|
+| `tools/call` | Only tools of the server that served the view, and only tools whose `_meta.ui.visibility` includes `app` (or that set none). The call shows the usual approval card, as if the server's tier were `ask`, whatever it is: the auto-mode reviewer is skipped and *Always allow* is not offered. The `CallToolResult` (or the refusal) goes back to the view. |
+| `ui/open-link` | `http`/`https` URLs only, without credentials. A dialog shows the full URL; *Open link* opens it in a new tab (`noopener`), *Cancel* answers the view with an error. |
+| `ui/message` | Text content only. The text is added to the composer, which gets the focus; nothing is sent, the user sends it themselves. |
+
+Anything else (`resources/read`, `ui/request-display-mode`, ...) is answered
+with a JSON-RPC "method not found" error. Bad parameters get "invalid
+params" (-32602); a refusal by the user or a limit gets -32000.
+
+Each view may have one request of each kind waiting (a second approval card
+or dialog is refused while the first is open), and at most five requests a
+minute. Every request is logged by the gateway: tool calls with their
+approval and outcome (metric `antre_mcp_app_tool_calls_total`), links (host
+only) and messages (never their text) through `mcp.apps.event`.

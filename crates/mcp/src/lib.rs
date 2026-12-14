@@ -22,6 +22,7 @@ pub mod host;
 pub mod incoming;
 pub mod legacy_sse_transport;
 pub mod manager;
+mod manager_apps;
 mod manager_features;
 mod manager_managed;
 pub mod protocol;
@@ -43,9 +44,11 @@ pub use {
     error::{Context, Error, Result},
     host::{
         ElicitationRequest, HostContext, McpHost, McpToolApprover, SamplingRequest,
-        SamplingResponse, ServerPolicy, ToolApproval, ToolApprovalRequest, TrustTier,
+        SamplingResponse, ServerPolicy, ToolApproval, ToolApprovalRequest, ToolCallOrigin,
+        TrustTier,
     },
     manager::McpManager,
+    manager_apps::{AppToolCall, AppViewAction, AppViewEvent, AppViewOutcome},
     manager_features::McpServerSummary,
     registry::{McpOAuthConfig, McpRegistry, McpServerConfig, TransportType},
     tool_bridge::{McpAgentTool, McpToolBridge},

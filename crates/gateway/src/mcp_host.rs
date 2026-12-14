@@ -17,7 +17,7 @@ use {
     antre_agents::model::{ChatMessage, ContentPart, LlmProvider, StreamEvent},
     antre_mcp::{
         ElicitationRequest, McpHost, McpToolApprover, PendingElicitations, SamplingRequest,
-        SamplingResponse, ToolApproval, ToolApprovalRequest,
+        SamplingResponse, ToolApproval, ToolApprovalRequest, ToolCallOrigin,
         protocol::{
             CreateMessageParams, CreateMessageResult, ElicitResult, Role, Root, ServerNotification,
         },
@@ -83,6 +83,7 @@ impl GatewayMcpHost {
         review: Option<ReviewKind>,
         description: &str,
         session_key: Option<&str>,
+        offer_always: bool,
     ) -> ToolApproval {
         let reason = match review {
             Some(kind) => match self
@@ -105,7 +106,11 @@ impl GatewayMcpHost {
             reason,
             session_key: session_key.map(str::to_string),
             expires_at_ms: 0,
-            always_options: vec![description.to_string()],
+            always_options: if offer_always {
+                vec![description.to_string()]
+            } else {
+                Vec::new()
+            },
         };
         if let Err(error) = self.broadcaster.broadcast_pending(&view).await {
             warn!(%error, "failed to broadcast MCP approval request");
@@ -292,7 +297,7 @@ impl McpHost for GatewayMcpHost {
         let session_key = request.session_key.as_deref();
         if request.requires_approval
             && self
-                .ask(None, &sampling_preview(&request), session_key)
+                .ask(None, &sampling_preview(&request), session_key, true)
                 .await
                 == ToolApproval::Denied
         {
@@ -451,22 +456,54 @@ impl McpHost for GatewayMcpHost {
     }
 }
 
+/// How a tool approval request is put to the user.
+struct ToolPrompt {
+    description: String,
+    review: Option<ReviewKind>,
+    offer_always: bool,
+}
+
+impl ToolPrompt {
+    /// A view's call is not part of the agent's turn: it skips the auto
+    /// reviewer and offers no "always allow".
+    fn for_request(request: &ToolApprovalRequest, preview: &str) -> Self {
+        let from_view = request.origin == ToolCallOrigin::AppView;
+        let requested_by = if from_view {
+            " requested by its app view"
+        } else {
+            ""
+        };
+        Self {
+            description: format!(
+                "MCP tool {}/{}{requested_by} ({} server) {preview}",
+                request.server, request.tool, request.trust
+            ),
+            review: (!from_view).then_some(ReviewKind::McpTool),
+            offer_always: !from_view,
+        }
+    }
+}
+
 #[async_trait]
 impl McpToolApprover for GatewayMcpHost {
     async fn approve(&self, request: ToolApprovalRequest) -> antre_mcp::Result<ToolApproval> {
         let arguments = request.arguments.to_string();
         let preview = truncate_command_preview(&arguments, MAX_COMMAND_PREVIEW_LEN);
-        let description = format!(
-            "MCP tool {}/{} ({} server) {preview}",
-            request.server, request.tool, request.trust
-        );
+        let prompt = ToolPrompt::for_request(&request, &preview);
         let answer = self
             .ask(
-                Some(ReviewKind::McpTool),
-                &description,
+                prompt.review,
+                &prompt.description,
                 request.session_key.as_deref(),
+                prompt.offer_always,
             )
             .await;
+        if request.origin == ToolCallOrigin::AppView {
+            return Ok(match answer {
+                ToolApproval::Denied => ToolApproval::Denied,
+                ToolApproval::Once | ToolApproval::Always => ToolApproval::Once,
+            });
+        }
         if answer == ToolApproval::Always
             && let Err(error) = self
                 .mcp
@@ -645,5 +682,30 @@ mod tests {
             name: Some("Shop".into()),
         }]);
         assert!(session_project_roots(&store, "missing").await.is_empty());
+    }
+
+    #[test]
+    fn tool_prompt_marks_app_view_calls_and_drops_review_and_always() {
+        let mut request = ToolApprovalRequest {
+            server: "charts".into(),
+            tool: "refresh".into(),
+            trust: antre_mcp::TrustTier::Ask,
+            arguments: json!({}),
+            session_key: None,
+            origin: ToolCallOrigin::Agent,
+        };
+        let agent = ToolPrompt::for_request(&request, "{}");
+        assert_eq!(agent.description, "MCP tool charts/refresh (ask server) {}");
+        assert!(agent.offer_always);
+        assert!(matches!(agent.review, Some(ReviewKind::McpTool)));
+
+        request.origin = ToolCallOrigin::AppView;
+        let view = ToolPrompt::for_request(&request, "{}");
+        assert_eq!(
+            view.description,
+            "MCP tool charts/refresh requested by its app view (ask server) {}"
+        );
+        assert!(!view.offer_always);
+        assert!(view.review.is_none());
     }
 }

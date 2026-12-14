@@ -519,6 +519,14 @@ impl McpToolDef {
             ui.visibility.is_empty() || ui.visibility.contains(&ToolVisibility::Model)
         })
     }
+
+    /// Whether an MCP App view of the same server may call this tool.
+    #[must_use]
+    pub fn is_app_visible(&self) -> bool {
+        self.ui().is_none_or(|ui| {
+            ui.visibility.is_empty() || ui.visibility.contains(&ToolVisibility::App)
+        })
+    }
 }
 
 /// A `ui://` resource read for an MCP App host.

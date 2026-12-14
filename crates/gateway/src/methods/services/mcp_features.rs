@@ -33,8 +33,12 @@ pub(crate) const MCP_FEATURE_READ_METHODS: &[&str] = &[
     "mcp.apps.resource",
 ];
 
-pub(crate) const MCP_FEATURE_WRITE_METHODS: &[&str] =
-    &["mcp.resources.subscribe", "mcp.resources.unsubscribe"];
+pub(crate) const MCP_FEATURE_WRITE_METHODS: &[&str] = &[
+    "mcp.resources.subscribe",
+    "mcp.resources.unsubscribe",
+    "mcp.apps.call",
+    "mcp.apps.event",
+];
 
 pub(super) fn register(reg: &mut MethodRegistry) {
     forward!(reg, "mcp.features", features);
@@ -47,4 +51,6 @@ pub(super) fn register(reg: &mut MethodRegistry) {
     forward!(reg, "mcp.elicitation.list", elicitation_list);
     forward!(reg, "mcp.elicitation.resolve", elicitation_resolve);
     forward!(reg, "mcp.apps.resource", ui_resource_read);
+    forward!(reg, "mcp.apps.call", app_tool_call);
+    forward!(reg, "mcp.apps.event", app_view_event);
 }

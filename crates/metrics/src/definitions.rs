@@ -153,6 +153,9 @@ pub mod mcp {
     pub const RESOURCE_READS_TOTAL: &str = "antre_mcp_resource_reads_total";
     /// Total number of MCP prompt fetches
     pub const PROMPT_FETCHES_TOTAL: &str = "antre_mcp_prompt_fetches_total";
+    /// Tool calls requested by MCP App views (labels: server, outcome:
+    /// denied, ran, failed)
+    pub const APP_TOOL_CALLS_TOTAL: &str = "antre_mcp_app_tool_calls_total";
 }
 
 /// Channel metrics (Telegram, etc.)

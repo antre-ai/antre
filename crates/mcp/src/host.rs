@@ -188,6 +188,19 @@ pub struct ToolApprovalRequest {
     /// Arguments as sent to the server (internal `_` keys removed).
     pub arguments: Value,
     pub session_key: Option<String>,
+    pub origin: ToolCallOrigin,
+}
+
+/// Who asked for a tool call.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum ToolCallOrigin {
+    /// The agent, during a turn.
+    #[default]
+    Agent,
+    /// An MCP App view of the same server (`tools/call` from the view). Always
+    /// asks the user; "always allow" is never remembered.
+    AppView,
 }
 
 /// The user's answer to a tool approval request.

@@ -508,6 +508,24 @@ impl McpService for LiveMcpService {
             .map_err(service_error)?;
         Ok(serde_json::to_value(resource)?)
     }
+
+    async fn app_tool_call(&self, params: Value) -> ServiceResult {
+        let call: antre_mcp::AppToolCall = serde_json::from_value(params)
+            .map_err(|error| ServiceError::from(format!("invalid app tool call: {error}")))?;
+        let result = self
+            .manager
+            .call_tool_for_app(call)
+            .await
+            .map_err(service_error)?;
+        Ok(serde_json::to_value(result)?)
+    }
+
+    async fn app_view_event(&self, params: Value) -> ServiceResult {
+        let event: antre_mcp::AppViewEvent = serde_json::from_value(params)
+            .map_err(|error| ServiceError::from(format!("invalid app view event: {error}")))?;
+        event.record();
+        Ok(serde_json::json!({ "ok": true }))
+    }
 }
 
 fn service_error(error: antre_mcp::Error) -> ServiceError {

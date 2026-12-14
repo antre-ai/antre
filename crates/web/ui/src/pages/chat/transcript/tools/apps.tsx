@@ -8,8 +8,10 @@ import { useCallback, useEffect, useRef, useState } from "preact/hooks";
 import { sendRpc } from "../../../../helpers";
 import { locale, useTranslation } from "../../../../i18n";
 import { activeSessionKey } from "../../../../stores/session-store";
+import { AppLinkDialog, type LinkPrompt } from "../../canvas/AppLinkDialog";
 import { stageFrame } from "../../canvas/api";
-import { type HostContext, handleViewMessage, parseJsonRpc } from "../../canvas/mcp-app-host";
+import { type AppViewSource, routeViewMessage } from "../../canvas/mcp-app-actions";
+import { ActionGate, type HostContext } from "../../canvas/mcp-app-host";
 import { SandboxFrame } from "../../canvas/SandboxFrame";
 import { frameSubject, openDesign, openFrame, paneOpen, paneView } from "../../canvas/store";
 import type { FrameNetwork } from "../../canvas/types";
@@ -90,6 +92,8 @@ export function McpAppView({ item, uri, fill = false }: McpAppViewProps) {
 	const [error, setError] = useState<string | null>(null);
 	const [height, setHeight] = useState(240);
 	const frameRef = useRef<HTMLIFrameElement | null>(null);
+	const gateRef = useRef(new ActionGate());
+	const [linkPrompt, setLinkPrompt] = useState<LinkPrompt | null>(null);
 
 	useEffect(() => {
 		if (!parts) return;
@@ -128,17 +132,25 @@ export function McpAppView({ item, uri, fill = false }: McpAppViewProps) {
 		arguments: Object.fromEntries(Object.entries(item.args).filter(([key]) => !key.startsWith("_"))),
 		result: item.result,
 	};
-	const onMessage = (event: MessageEvent) => {
-		const message = parseJsonRpc(event.data);
-		const target = frameRef.current?.contentWindow;
-		if (!(message && target)) return;
-		const action = handleViewMessage(message, context);
-		// Opaque-origin views can only be reached with "*"; the frame identity
-		// was checked on the incoming message.
-		if (action.kind === "reply") target.postMessage(action.message, "*");
-		else if (action.kind === "send-tool-data") for (const out of action.messages) target.postMessage(out, "*");
-		else if (action.kind === "resize") setHeight(action.height);
+	const source: AppViewSource = {
+		server: parts.server,
+		sessionKey: activeSessionKey.value || null,
+		confirmLink: (link) => new Promise<boolean>((resolve) => setLinkPrompt({ url: link, resolve })),
 	};
+	const onMessage = (event: MessageEvent) => {
+		const target = frameRef.current?.contentWindow;
+		if (!target) return;
+		routeViewMessage(event.data, {
+			context,
+			source,
+			gate: gateRef.current,
+			// Opaque-origin views can only be reached with "*"; the frame
+			// identity was checked on the incoming message.
+			post: (out) => target.postMessage(out, "*"),
+			resize: setHeight,
+		});
+	};
+	const dialog = <AppLinkDialog prompt={linkPrompt} server={parts.server} onDone={() => setLinkPrompt(null)} />;
 	const frame = (
 		<SandboxFrame
 			src={url}
@@ -151,7 +163,13 @@ export function McpAppView({ item, uri, fill = false }: McpAppViewProps) {
 			testId={fill ? "canvas-app-frame" : "mcp-app-frame"}
 		/>
 	);
-	if (fill) return frame;
+	if (fill)
+		return (
+			<>
+				{frame}
+				{dialog}
+			</>
+		);
 	const shown = paneOpen.value && paneView.value === "preview" && frameSubject.value?.key === item.id;
 	return (
 		<div className="flex flex-col gap-2">
@@ -167,6 +185,7 @@ export function McpAppView({ item, uri, fill = false }: McpAppViewProps) {
 				{t("openAppInPane")}
 			</button>
 			{frame}
+			{dialog}
 		</div>
 	);
 }

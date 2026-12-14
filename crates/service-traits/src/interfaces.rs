@@ -628,6 +628,17 @@ pub trait McpService: Send + Sync {
     async fn ui_resource_read(&self, _params: Value) -> ServiceResult {
         Err("MCP not configured".into())
     }
+
+    /// Run a tool for an MCP App view of the same server, after the user
+    /// approves it.
+    async fn app_tool_call(&self, _params: Value) -> ServiceResult {
+        Err("MCP not configured".into())
+    }
+
+    /// Log a request an MCP App view made that the browser handled or refused.
+    async fn app_view_event(&self, _params: Value) -> ServiceResult {
+        Ok(serde_json::json!({ "ok": true }))
+    }
 }
 
 pub struct NoopMcpService;
