@@ -2,7 +2,12 @@
 
 use std::path::PathBuf;
 
-use {anyhow::Context, url::Url};
+use {
+    antre_client::{Endpoint, TlsTrust},
+    anyhow::Context,
+    secrecy::SecretString,
+    url::Url,
+};
 
 use crate::{
     cli::{Mode, SidecarOptions},
@@ -15,6 +20,26 @@ pub struct Connection {
     pub url: Url,
     pub kind: &'static str,
     pub sidecar: Option<Sidecar>,
+    pub events: EventAccess,
+}
+
+/// How the shell itself can listen to the daemon's events (for native
+/// notifications), apart from the window.
+pub enum EventAccess {
+    /// A daemon on this machine: the shell mints its own scoped key with
+    /// `binary` (see `shell_key`).
+    Local {
+        endpoint: Endpoint,
+        binary: PathBuf,
+        dirs: Option<IsolatedDirs>,
+    },
+    /// A remote daemon, with the key from `ANTRE_API_KEY`.
+    Remote {
+        endpoint: Endpoint,
+        api_key: SecretString,
+    },
+    /// No credentials the shell can use; the reason is logged.
+    Unavailable(&'static str),
 }
 
 /// `app_data` is the shell's own data directory (isolated sidecars live
@@ -29,11 +54,20 @@ pub async fn connect(
         // already running on that config is reused: two daemons cannot share
         // one database.
         Mode::Auto => {
-            if let Some(url) = running_local_daemon().await {
+            if let Some(endpoint) = running_local_daemon().await {
+                let events = match locate_antre(None) {
+                    Some(binary) => EventAccess::Local {
+                        endpoint: endpoint.clone(),
+                        binary,
+                        dirs: None,
+                    },
+                    None => EventAccess::Unavailable("no `antre` binary to mint a key with"),
+                };
                 return Ok(Connection {
-                    url,
+                    url: endpoint.base_url().clone(),
                     kind: "local daemon",
                     sidecar: None,
+                    events,
                 });
             }
             spawn_sidecar(SidecarOptions::default(), &app_data, on_event).await
@@ -61,10 +95,18 @@ pub async fn connect(
                     },
                 },
             };
+            let events = match api_key {
+                Some(api_key) => EventAccess::Remote {
+                    endpoint: Endpoint::parse(url.as_str(), TlsTrust::System)?,
+                    api_key,
+                },
+                None => EventAccess::Unavailable("a paired remote window gives the shell no key"),
+            };
             Ok(Connection {
                 url: target,
                 kind: "remote daemon",
                 sidecar: None,
+                events,
             })
         },
         Mode::Embedded { port } => embedded(port, &app_data).await,
@@ -75,14 +117,29 @@ pub async fn connect(
 /// The daemon configured in `~/.antre/antre.toml`, when it answers over
 /// plain HTTP. A TLS daemon is skipped: its self-signed certificate is not
 /// trusted by the system WebView unless the local CA was installed.
-async fn running_local_daemon() -> Option<Url> {
+async fn running_local_daemon() -> Option<Endpoint> {
     let local = antre_client::local::local_daemon()?;
     if local.endpoint.is_tls() {
         tracing::info!("local daemon uses TLS; starting a sidecar instead");
         return None;
     }
-    let url = local.endpoint.base_url().clone();
-    probe::health(&url).await.ok().map(|_| url)
+    probe::health(local.endpoint.base_url())
+        .await
+        .ok()
+        .map(|_| local.endpoint)
+}
+
+/// The `antre` binary: `explicit`, next to the shell, `ANTRE_BIN`, `PATH`.
+fn locate_antre(explicit: Option<&std::path::Path>) -> Option<PathBuf> {
+    let beside_exe = std::env::current_exe()
+        .ok()
+        .and_then(|exe| exe.parent().map(std::path::Path::to_path_buf));
+    sidecar::find_antre(
+        explicit,
+        beside_exe.as_deref(),
+        std::env::var_os("ANTRE_BIN"),
+        std::env::var_os("PATH"),
+    )
 }
 
 async fn spawn_sidecar(
@@ -90,22 +147,20 @@ async fn spawn_sidecar(
     app_data: &std::path::Path,
     on_event: impl Fn(SidecarEvent) + Send + 'static,
 ) -> anyhow::Result<Connection> {
-    let beside_exe = std::env::current_exe()
-        .ok()
-        .and_then(|exe| exe.parent().map(std::path::Path::to_path_buf));
-    let binary = sidecar::find_antre(
-        options.binary.as_deref(),
-        beside_exe.as_deref(),
-        std::env::var_os("ANTRE_BIN"),
-        std::env::var_os("PATH"),
-    )
-    .context("no `antre` binary found (pass --antre PATH or set ANTRE_BIN)")?;
+    let binary = locate_antre(options.binary.as_deref())
+        .context("no `antre` binary found (pass --antre PATH or set ANTRE_BIN)")?;
     let dirs = options.isolated.then(|| isolated_dirs(app_data));
-    let sidecar = sidecar::start(binary, dirs, on_event).await?;
+    let sidecar = sidecar::start(binary.clone(), dirs.clone(), on_event).await?;
+    let events = EventAccess::Local {
+        endpoint: Endpoint::parse(sidecar.base.as_str(), TlsTrust::System)?,
+        binary,
+        dirs,
+    };
     Ok(Connection {
         url: sidecar.base.clone(),
         kind: "sidecar daemon",
         sidecar: Some(sidecar),
+        events,
     })
 }
 
@@ -123,6 +178,7 @@ async fn embedded(port: Option<u16>, app_data: &std::path::Path) -> anyhow::Resu
         url,
         kind: "embedded gateway",
         sidecar: None,
+        events: EventAccess::Unavailable("the embedded gateway has no notifications yet"),
     })
 }
 

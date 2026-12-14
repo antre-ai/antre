@@ -7,8 +7,9 @@ use tauri::{Manager, RunEvent, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 use crate::{
     bench::{self, BenchOutput},
     cli::Mode,
-    connect::{self, Connection},
+    connect::{self, Connection, EventAccess},
     desktop::{self, MAIN_WINDOW as WINDOW},
+    event_watch::{self, EventWatch},
     render_scheme,
     sidecar::SidecarEvent,
 };
@@ -65,6 +66,7 @@ pub fn run(mode: Mode) -> anyhow::Result<()> {
             )
             .setup(move |app| {
                 desktop::install_tray(app.handle())?;
+                event_watch::install(app.handle());
                 let mut builder =
                     WebviewWindowBuilder::new(app, WINDOW, WebviewUrl::App("index.html".into()))
                         .title("Antre")
@@ -79,17 +81,29 @@ pub fn run(mode: Mode) -> anyhow::Result<()> {
                 tauri::async_runtime::spawn(async move {
                     let reload = window.clone();
                     let notifier = handle.clone();
-                    let result = connect::connect(mode, app_data, move |event| {
-                        if event == SidecarEvent::Restarted
-                            && let Ok(url) = reload.url()
-                        {
-                            let _ = reload.navigate(url);
+                    let mut result = connect::connect(mode, app_data.clone(), move |event| {
+                        if event == SidecarEvent::Restarted {
+                            if let Ok(url) = reload.url() {
+                                let _ = reload.navigate(url);
+                            }
+                            if let Some(watch) = notifier.try_state::<EventWatch>() {
+                                watch.reconnect_now();
+                            }
                         }
                         let (title, body) = desktop::sidecar_notice(event);
                         desktop::notify(&notifier, title, body);
                     })
                     .await;
+                    let events = result.as_mut().ok().map(|connection| {
+                        std::mem::replace(
+                            &mut connection.events,
+                            EventAccess::Unavailable("taken by the event watcher"),
+                        )
+                    });
                     show(&window, result, &handle);
+                    if let Some(events) = events {
+                        event_watch::start(handle.clone(), events, &app_data);
+                    }
                 });
                 Ok(())
             }),

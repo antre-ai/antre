@@ -85,6 +85,7 @@
 - [Skill Self-Extension](skill-tools.md)
   - [Learning Loop](learning.md)
 - [Mobile PWA](mobile-pwa.md)
+- [Desktop App (preview)](desktop-app.md)
 - [Mobile App (preview)](mobile-app.md)
 - [Push Notifications](push-notifications.md)
 - [OpenClaw Import](openclaw-import.md)

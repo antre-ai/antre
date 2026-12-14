@@ -25,7 +25,11 @@ or `--antre PATH`.
 - **Tray**: closing the window hides it and the agent keeps running; "Quit
   Antre" in the tray (or Cmd+Q / SIGTERM) stops the window and the sidecar.
 - **Notifications**: a native notification when the sidecar crashes and
-  comes back, or keeps crashing.
+  comes back, or keeps crashing; and, while the window is not in front, when
+  a web chat's reply finishes or a command needs approval (short commands
+  can be approved from the notification). The shell listens to the daemon
+  itself, with its own `operator.read` + `operator.approvals` key minted by
+  `antre auth create-api-key`; see `docs/src/desktop-app.md`.
 - **Remote**: the window opens the daemon's pairing page
   (`/login?pair`). The user types the code shown by Settings → Devices on a
   signed-in device, or shows a code that a signed-in device approves; no
@@ -58,8 +62,8 @@ These are still missing:
 - **Credentials**: no password-to-scoped-API-key exchange and no keychain
   storage; a remote daemon needs an `operator.admin` key in `ANTRE_API_KEY`
   or a sign-in in the window.
-- **Chat notifications**: only daemon crashes are notified; the gpui app
-  notified approvals and could approve short commands from the notification.
+- **Chat notifications on a paired remote**: a remote window signed in by
+  pairing gives the shell no key, so only `ANTRE_API_KEY` enables them there.
 - **Mobile**: the same crate builds the iOS and Android apps (preview, not
   published): a thin client of a remote daemon, paired with a short code,
   with encrypted pushes through `apps/courier` (APNS on iOS, FCM on

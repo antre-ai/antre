@@ -24,7 +24,7 @@ const STARTUP_TIMEOUT: Duration = Duration::from_secs(120);
 const MAX_RESTARTS: u32 = 5;
 /// `CREATE_NO_WINDOW` process creation flag (winbase.h).
 #[cfg(windows)]
-const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+pub(crate) const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
 /// Directories for an isolated daemon (not the user's `~/.antre`).
 #[derive(Debug, Clone)]

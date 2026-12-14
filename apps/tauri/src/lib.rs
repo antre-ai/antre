@@ -13,6 +13,8 @@ mod app;
 #[cfg(desktop)]
 mod bench;
 #[cfg(desktop)]
+mod chat_alerts;
+#[cfg(desktop)]
 mod cli;
 #[cfg(desktop)]
 mod connect;
@@ -23,9 +25,13 @@ mod desktop_main;
 #[cfg(all(desktop, feature = "embedded"))]
 mod embedded;
 #[cfg(desktop)]
+mod event_watch;
+#[cfg(desktop)]
 mod probe;
 #[cfg(desktop)]
 mod render_scheme;
+#[cfg(desktop)]
+mod shell_key;
 #[cfg(desktop)]
 mod sidecar;
 
