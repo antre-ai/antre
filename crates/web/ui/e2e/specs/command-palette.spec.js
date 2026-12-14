@@ -328,8 +328,8 @@ test.describe("Command palette", () => {
 		await page.locator("#commandPaletteBtn").hover();
 		await expect(kbd).toBeVisible();
 		const text = await kbd.textContent();
-		// Should be either ⌘K or Ctrl+K
-		expect(text === "\u2318K" || text === "Ctrl+K").toBeTruthy();
+		// Should be either ⌘+K or Ctrl+K
+		expect(text === "\u2318+K" || text === "Ctrl+K").toBeTruthy();
 
 		expect(pageErrors).toEqual([]);
 	});

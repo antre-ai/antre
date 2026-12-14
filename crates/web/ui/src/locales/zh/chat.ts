@@ -500,6 +500,8 @@ export default {
 	},
 	shortcuts: {
 		title: "键盘快捷键",
+		then: "然后",
+		or: "或",
 		newChat: "新对话",
 		focusComposer: "聚焦输入框",
 		toggleSidebar: "显示或隐藏会话列表",

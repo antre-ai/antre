@@ -11,6 +11,8 @@ export interface ShortcutSpec {
 	/** Translation key under `chat:shortcuts`. */
 	labelKey: string;
 	keys: string[];
+	/** How the keys go together; default: pressed at once. */
+	join?: "then" | "or";
 }
 
 /** Every shortcut, in the order the help dialog lists them. */
@@ -25,8 +27,8 @@ export const SHORTCUTS: ShortcutSpec[] = [
 	{ id: "steerQueued", labelKey: "steerQueued", keys: ["Alt", "Enter"] },
 	{ id: "sendQueuedNow", labelKey: "sendQueuedNow", keys: [MOD, "Enter"] },
 	{ id: "stop", labelKey: "stop", keys: ["Esc"] },
-	{ id: "edit", labelKey: "editEarlier", keys: ["Esc", "Esc"] },
-	{ id: "history", labelKey: "promptHistory", keys: ["↑", "↓"] },
+	{ id: "edit", labelKey: "editEarlier", keys: ["Esc", "Esc"], join: "then" },
+	{ id: "history", labelKey: "promptHistory", keys: ["↑", "↓"], join: "or" },
 	{ id: "historySearch", labelKey: "searchPrompts", keys: ["Ctrl", "R"] },
 	{ id: "palette", labelKey: "palette", keys: [MOD, "K"] },
 	{ id: "pane-1", labelKey: "terminalPane", keys: [MOD, "Alt", "1"] },
@@ -43,7 +45,7 @@ export const SHORTCUTS: ShortcutSpec[] = [
 
 export function shortcutText(id: string): string {
 	const spec = SHORTCUTS.find((entry) => entry.id === id);
-	return spec ? spec.keys.join(isMac ? "" : "+") : "";
+	return spec ? spec.keys.join(spec.join ? " " : "+") : "";
 }
 
 export const shortcutsHelpOpen = signal(false);

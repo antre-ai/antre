@@ -500,6 +500,8 @@ export default {
 	},
 	shortcuts: {
 		title: "鍵盤快速鍵",
+		then: "然後",
+		or: "或",
 		newChat: "新對話",
 		focusComposer: "移至輸入框",
 		toggleSidebar: "顯示或隱藏工作階段清單",

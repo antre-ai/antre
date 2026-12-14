@@ -539,6 +539,8 @@ export default {
 	},
 	shortcuts: {
 		title: "Keyboard shortcuts",
+		then: "then",
+		or: "or",
 		newChat: "New chat",
 		focusComposer: "Focus the message box",
 		toggleSidebar: "Show or hide the session list",

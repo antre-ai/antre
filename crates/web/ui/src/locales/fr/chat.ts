@@ -541,6 +541,8 @@ export default {
 	},
 	shortcuts: {
 		title: "Raccourcis clavier",
+		then: "puis",
+		or: "ou",
 		newChat: "Nouvelle conversation",
 		focusComposer: "Aller à la zone de saisie",
 		toggleSidebar: "Afficher ou masquer la liste des sessions",

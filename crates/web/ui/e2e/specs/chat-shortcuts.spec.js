@@ -38,6 +38,10 @@ test.describe("Chat keyboard shortcuts", () => {
 		).toBeVisible();
 		await expect(dialog.getByText("Stop the reply and send now", { exact: true })).toBeVisible();
 		await expect(dialog.getByText("Edit an earlier message (empty message box)", { exact: true })).toBeVisible();
+		// Keys pressed together are joined with "+", a sequence says "then".
+		await expect(dialog.locator('[data-shortcut="copy"] dd')).toHaveText("Alt+Shift+C");
+		await expect(dialog.locator('[data-shortcut="edit"] dd')).toHaveText("EscthenEsc");
+		await expect(dialog.locator('[data-shortcut="history"] dd')).toHaveText("↑or↓");
 		await page.keyboard.press("Escape");
 		await expect(dialog).toHaveCount(0);
 		expect(pageErrors).toEqual([]);

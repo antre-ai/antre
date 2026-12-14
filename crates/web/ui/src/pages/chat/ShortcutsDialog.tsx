@@ -1,6 +1,6 @@
 // ── Keyboard shortcuts help ─────────────────────────────────
 
-import { render } from "preact";
+import { Fragment, render } from "preact";
 import { useEffect } from "preact/hooks";
 import { useTranslation } from "../../i18n";
 import { SHORTCUTS, shortcutsHelpOpen } from "./shortcut-keys";
@@ -47,12 +47,17 @@ export function ShortcutsDialog() {
 						{SHORTCUTS.map((spec) => (
 							<div key={spec.id} className="contents" data-shortcut={spec.id}>
 								<dt className="text-ink">{t(`shortcuts.${spec.labelKey}`)}</dt>
-								<dd className="m-0 flex gap-1 justify-end">
+								<dd className="m-0 flex items-center gap-1 justify-end">
 									{spec.keys.map((key, index) => (
 										// biome-ignore lint/suspicious/noArrayIndexKey: "Esc Esc" repeats a key.
-										<kbd key={index} className="shortcut-key">
-											{key}
-										</kbd>
+										<Fragment key={index}>
+											{index > 0 ? (
+												<span className="text-ink-muted text-xs" aria-hidden={spec.join ? undefined : "true"}>
+													{spec.join ? t(`shortcuts.${spec.join}`) : "+"}
+												</span>
+											) : null}
+											<kbd className="shortcut-key">{key}</kbd>
+										</Fragment>
 									))}
 								</dd>
 							</div>

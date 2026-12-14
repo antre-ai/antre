@@ -67,6 +67,8 @@ export function initAppShell(): void {
 
 	const newChatKbd = document.getElementById("newChatKbd");
 	if (newChatKbd) newChatKbd.textContent = shortcutText("new-chat");
+	const paletteKbd = document.getElementById("cmdPaletteKbd");
+	if (paletteKbd) paletteKbd.textContent = shortcutText("palette");
 
 	syncMobileTitle();
 	const name = document.getElementById("titleName");
