@@ -208,7 +208,9 @@ test.describe("Queued messages", () => {
 		await expect(bar).toHaveCount(0);
 		await page.locator("#chatInput").fill("from the bar");
 		await expect(bar).toBeVisible();
-		await expect(bar.getByRole("button")).toHaveText([/^Send after/, /^Steer/, /^Stop and send/]);
+		await expect(bar.getByRole("button")).toHaveText(["Send after", "Steer", "Stop and send"]);
+		await expect(bar.locator("kbd")).toHaveCount(0);
+		await expect(bar.getByRole("button", { name: "Steer", exact: true })).toHaveAttribute("title", /\(.+\)$/);
 		await bar.getByRole("button", { name: "Steer", exact: true }).click();
 		await expect(queuedItem(page, "from the bar").locator(".queued-label")).toHaveText("Steering the reply…");
 		await expect(bar).toHaveCount(0);
@@ -276,7 +278,6 @@ test.describe("Queued messages", () => {
 		for (const name of ["Send after", "Steer", "Stop and send"]) {
 			await expect(bar.getByRole("button", { name, exact: true })).toBeInViewport();
 		}
-		await expect(bar.locator("kbd").first()).toBeHidden();
 		expect(pageErrors).toEqual([]);
 	});
 });

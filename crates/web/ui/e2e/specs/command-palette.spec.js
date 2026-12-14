@@ -318,11 +318,14 @@ test.describe("Command palette", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
-	test("header button shows keyboard shortcut badge", async ({ page }) => {
+	test("the search button shows its shortcut on hover only", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await navigateAndWait(page, "/");
 
 		const kbd = page.locator("#cmdPaletteKbd");
+		await expect(kbd).toBeHidden();
+		await expect(page.locator("#newChatKbd")).toBeHidden();
+		await page.locator("#commandPaletteBtn").hover();
 		await expect(kbd).toBeVisible();
 		const text = await kbd.textContent();
 		// Should be either ⌘K or Ctrl+K

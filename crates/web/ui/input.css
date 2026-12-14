@@ -4072,7 +4072,9 @@
   background: var(--raised-2);
   color: var(--ink-strong);
 }
+/* Shortcuts show only on hover or keyboard focus: always-on badges are noise. */
 .app-kbd {
+  display: none;
   margin-left: auto;
   padding: 0 5px;
   border: 1px solid var(--line-strong);
@@ -4083,6 +4085,12 @@
   font-size: 11px;
   line-height: 16px;
   color: var(--ink-muted);
+}
+.app-new-chat:hover .app-kbd,
+.app-new-chat:focus-visible .app-kbd,
+.app-nav-item:hover .app-kbd,
+.app-nav-item:focus-visible .app-kbd {
+  display: inline-block;
 }
 .app-sidebar-body {
   flex: 1;

@@ -68,7 +68,6 @@ function ModeButton({ mode, label, title, keys, primary }: ModeButtonProps) {
 			onClick={() => submitComposer(mode)}
 		>
 			<span>{label}</span>
-			<kbd className="shortcut-key hidden md:inline-block">{keys}</kbd>
 		</button>
 	);
 }
