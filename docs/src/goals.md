@@ -39,6 +39,17 @@ happens next:
 `/goal` works in the web chat and, from operator direct messages, in every
 channel.
 
+## In the web chat
+
+The goal heads the composer: the objective, its status, the turn count, and
+buttons to pause, resume or stop it. The last check's reason, the completion
+criteria and the validation command sit under it.
+
+Each turn the goal starts shows in the transcript as a thin marker ("Goal
+continues · Turn 12") with the suggested next step or the validation command
+that failed. Click it to see why the check went on and the exact message the
+agent received.
+
 ## Managing a goal
 
 | Command | Effect |
@@ -113,8 +124,8 @@ back to other providers, and waits for a quota whose reset time is known
 (`chat.quota_wait`); a turn waiting for a quota reset leaves the goal alone.
 When the run still fails, the goal waits and tries the turn again:
 `goals.error_retry_initial_secs` the first time, twice as long each time after,
-at most `goals.error_retry_max_secs`. The goal banner shows the error and the
-retry. After `goals.error_retries` failed turns in a row the goal pauses and
+at most `goals.error_retry_max_secs`. The goal header in the composer shows the error
+and the retry. After `goals.error_retries` failed turns in a row the goal pauses and
 you are notified; `/goal resume` starts again. A turn that succeeds resets the
 count.
 

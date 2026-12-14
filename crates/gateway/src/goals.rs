@@ -152,7 +152,7 @@ pub(crate) async fn set(
     antre_metrics::counter!(antre_metrics::goals::STARTED_TOTAL).increment(1);
     info!(session = %session_key, max_turns = ?goal.max_turns, "goal set");
     if start {
-        start_turn(state, session_key, check::kickoff_message(&goal));
+        start_turn(state, session_key, check::kickoff(&goal));
     }
     Ok(goal)
 }
@@ -220,11 +220,7 @@ pub(crate) async fn resume(
     retry::reset(session_key);
     mark_resumed(&mut goal, now_ms());
     save(state, &goal).await?;
-    start_turn(
-        state,
-        session_key,
-        check::continuation_message(&goal, None, None),
-    );
+    start_turn(state, session_key, check::continuation(&goal, None, None));
     Ok(goal)
 }
 
@@ -280,7 +276,7 @@ pub(crate) async fn pause_after_stop(state: &Arc<GatewayState>, session_key: &st
 }
 
 /// Start a goal turn once the session is idle.
-fn start_turn(state: &Arc<GatewayState>, session_key: &str, text: String) {
+fn start_turn(state: &Arc<GatewayState>, session_key: &str, turn: check::GoalTurn) {
     let state = Arc::clone(state);
     let key = session_key.to_string();
     tokio::spawn(async move {
@@ -296,11 +292,9 @@ fn start_turn(state: &Arc<GatewayState>, session_key: &str, text: String) {
         if !matches!(get(&key).await, Ok(Some(goal)) if goal.status == GoalStatus::Active) {
             return;
         }
-        if let Err(error) = state
-            .chat()
-            .send(json!({ "sessionKey": key, "text": text }))
-            .await
-        {
+        let mut params = json!({ "sessionKey": key, "text": turn.text });
+        params[antre_chat::params::MESSAGE_ORIGIN] = json!(turn.origin);
+        if let Err(error) = state.chat().send(params).await {
             warn!(session = %key, %error, "could not start the goal turn");
         }
     });
@@ -394,7 +388,7 @@ async fn handle_failed_turn(
                 start_turn(
                     &state,
                     &key,
-                    check::continuation_message(&goal, next.as_deref(), None),
+                    check::continuation(&goal, next.as_deref(), None),
                 );
             });
         },
@@ -545,7 +539,7 @@ async fn check_turn(state: &Arc<GatewayState>, session_key: &str) -> Result<(), 
         start_turn(
             state,
             session_key,
-            check::continuation_message(
+            check::continuation(
                 &goal,
                 next.or(plan_step(session_key).await).as_deref(),
                 validation
@@ -695,7 +689,7 @@ pub(crate) async fn resume_after_restart(state: &Arc<GatewayState>) {
         start_turn(
             state,
             &goal.session_key,
-            check::continuation_message(&goal, None, None),
+            check::continuation(&goal, None, None),
         );
     }
 }

@@ -675,6 +675,14 @@ export default {
 		stop: "Stop",
 		dismiss: "Dismiss",
 		actionFailed: "Could not update the goal",
+		marker: {
+			started: "Goal started",
+			continued: "Goal continues",
+			next: "Next: {{step}}",
+			failedCheck: "{{command}} failed",
+			why: "Last check: {{reason}}",
+			sent: "Message sent to the agent",
+		},
 	},
 	width: {
 		full: "Use the full width",

@@ -1,7 +1,10 @@
 //! The progress check run after each goal turn: a short model call that
 //! reads the goal and the latest exchange and says whether to go on.
 
-use antre_sessions::goals::SessionGoal;
+use {
+    antre_protocol::{GoalTurnNotice, GoalTurnPhase, MessageOrigin},
+    antre_sessions::goals::SessionGoal,
+};
 
 use super::validation::Validation;
 
@@ -144,6 +147,53 @@ pub(crate) fn continuation_message(
     message
 }
 
+/// A goal turn: the text the agent reads, and the origin the web UI shows
+/// in its place.
+pub(crate) struct GoalTurn {
+    pub(crate) text: String,
+    pub(crate) origin: MessageOrigin,
+}
+
+/// The next goal turn, with its message and its origin.
+pub(crate) fn continuation(
+    goal: &SessionGoal,
+    next: Option<&str>,
+    failed: Option<&Validation>,
+) -> GoalTurn {
+    GoalTurn {
+        text: continuation_message(goal, next, failed),
+        origin: turn_origin(goal, GoalTurnPhase::Continue, next, failed),
+    }
+}
+
+/// The first goal turn, with its message and its origin.
+pub(crate) fn kickoff(goal: &SessionGoal) -> GoalTurn {
+    GoalTurn {
+        text: kickoff_message(goal),
+        origin: turn_origin(goal, GoalTurnPhase::Start, None, None),
+    }
+}
+
+fn turn_origin(
+    goal: &SessionGoal,
+    phase: GoalTurnPhase,
+    next: Option<&str>,
+    failed: Option<&Validation>,
+) -> MessageOrigin {
+    MessageOrigin::Goal(GoalTurnNotice {
+        phase,
+        objective: goal.objective.clone(),
+        turn: goal.turns_used + 1,
+        max_turns: goal.max_turns,
+        reason: match phase {
+            GoalTurnPhase::Start => None,
+            GoalTurnPhase::Continue => goal.last_reason.clone(),
+        },
+        next_step: next.map(String::from),
+        failed_check: failed.map(|run| run.command.clone()),
+    })
+}
+
 /// The message that starts a goal.
 pub(crate) fn kickoff_message(goal: &SessionGoal) -> String {
     let budget = goal
@@ -232,6 +282,29 @@ mod tests {
     }
 
     #[test]
+    fn goal_turns_carry_what_the_transcript_shows() {
+        let mut goal = goal();
+        goal.last_reason = Some("two checks still fail".into());
+        let turn = continuation(&goal, Some("rerun the tests"), None);
+        assert!(turn.text.starts_with("[Goal, turn 3 of 5]"));
+        let MessageOrigin::Goal(notice) = turn.origin else {
+            panic!("expected a goal origin");
+        };
+        assert_eq!(notice.phase, GoalTurnPhase::Continue);
+        assert_eq!(notice.objective, "make CI green");
+        assert_eq!((notice.turn, notice.max_turns), (3, Some(5)));
+        assert_eq!(notice.reason.as_deref(), Some("two checks still fail"));
+        assert_eq!(notice.next_step.as_deref(), Some("rerun the tests"));
+        assert_eq!(notice.failed_check, None);
+
+        let MessageOrigin::Goal(start) = kickoff(&goal).origin else {
+            panic!("expected a goal origin");
+        };
+        assert_eq!(start.phase, GoalTurnPhase::Start);
+        assert_eq!(start.reason, None);
+    }
+
+    #[test]
     fn goals_without_a_budget_name_no_limit() {
         let mut goal = goal();
         goal.max_turns = None;
@@ -266,6 +339,10 @@ mod tests {
         };
         let next = continuation_message(&goal, None, Some(&failed));
         assert!(next.contains("failed (exit 101)"));
+        let MessageOrigin::Goal(notice) = continuation(&goal, None, Some(&failed)).origin else {
+            panic!("expected a goal origin");
+        };
+        assert_eq!(notice.failed_check.as_deref(), Some("cargo test"));
         assert!(next.contains("```\n1 failed\n```"));
     }
 }

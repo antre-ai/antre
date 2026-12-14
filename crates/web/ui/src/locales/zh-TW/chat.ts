@@ -636,6 +636,14 @@ export default {
 		stop: "停止",
 		dismiss: "關閉",
 		actionFailed: "無法更新目標",
+		marker: {
+			started: "目標已開始",
+			continued: "目標繼續",
+			next: "下一步：{{step}}",
+			failedCheck: "{{command}} 失敗",
+			why: "上次檢查：{{reason}}",
+			sent: "傳送給代理的訊息",
+		},
 	},
 	width: {
 		full: "使用全部寬度",

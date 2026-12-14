@@ -677,6 +677,14 @@ export default {
 		stop: "Arrêter",
 		dismiss: "Masquer",
 		actionFailed: "Impossible de modifier l'objectif",
+		marker: {
+			started: "Objectif lancé",
+			continued: "L'objectif continue",
+			next: "Ensuite : {{step}}",
+			failedCheck: "{{command}} a échoué",
+			why: "Dernière vérification : {{reason}}",
+			sent: "Message envoyé à l'agent",
+		},
 	},
 	width: {
 		full: "Utiliser toute la largeur",

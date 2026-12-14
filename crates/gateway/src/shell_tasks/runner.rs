@@ -381,7 +381,9 @@ mod tests {
             finished_at: Some(4_500),
             output_bytes: 9,
         };
-        let MessageOrigin::BackgroundTask(notice) = ending_origin(&view, "1 failed\n\n");
+        let MessageOrigin::BackgroundTask(notice) = ending_origin(&view, "1 failed\n\n") else {
+            panic!("expected a background task origin");
+        };
         assert_eq!(notice.task_id, "sh-2");
         assert_eq!(notice.command, "npm test");
         assert_eq!(notice.status, TaskStatus::Exited);

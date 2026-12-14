@@ -25,6 +25,18 @@ export interface SessionGoal {
 	lastReason: string | null;
 }
 
+/** A goal turn the server sent in the user's place; mirrors `GoalTurnNotice`. */
+export interface GoalTurnNotice {
+	kind: "goal";
+	phase: "start" | "continue";
+	objective: string;
+	turn: number;
+	maxTurns?: number;
+	reason?: string;
+	nextStep?: string;
+	failedCheck?: string;
+}
+
 interface GoalPayload {
 	goal: SessionGoal | null;
 	message?: string;

@@ -15,6 +15,7 @@ import { sessionStore } from "../../../stores/session-store";
 import { DesignCard, type DesignCardRef, designCardAnchors } from "../canvas/ArtifactCard";
 import { sessionArtifacts } from "../canvas/artifacts";
 import { BackgroundTaskCard } from "./BackgroundTaskCard";
+import { GoalTurnMarker } from "./GoalTurnMarker";
 import { AssistantMessage, DomSlot, NoticeMessage, ThinkingIndicator, UserMessage } from "./Messages";
 import type { ToolItem, TranscriptItem } from "./model";
 import { transcriptItems } from "./store";
@@ -37,6 +38,9 @@ function renderItem(item: TranscriptItem, sessionKey: string, isLast: boolean) {
 				return (
 					<BackgroundTaskCard key={item.id} notice={item.origin} itemId={item.id} historyIndex={item.historyIndex} />
 				);
+			}
+			if (item.origin?.kind === "goal") {
+				return <GoalTurnMarker key={item.id} notice={item.origin} item={item} />;
 			}
 			return <UserMessage key={item.id} item={item} sessionKey={sessionKey} />;
 		case "assistant":

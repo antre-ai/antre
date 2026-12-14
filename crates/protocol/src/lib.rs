@@ -17,7 +17,9 @@ mod permission_mode;
 mod types;
 pub use {
     external_agent::ExternalAgentKind,
-    message_origin::{BackgroundTaskNotice, BackgroundTaskStatus, MessageOrigin},
+    message_origin::{
+        BackgroundTaskNotice, BackgroundTaskStatus, GoalTurnNotice, GoalTurnPhase, MessageOrigin,
+    },
     node_exec::*,
     permission_mode::PermissionMode,
     types::*,

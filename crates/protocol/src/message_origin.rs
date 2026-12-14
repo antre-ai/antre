@@ -9,6 +9,35 @@ use serde::{Deserialize, Serialize};
 pub enum MessageOrigin {
     /// A command the agent started in the background has ended.
     BackgroundTask(BackgroundTaskNotice),
+    /// A goal started or continued a turn.
+    Goal(GoalTurnNotice),
+}
+
+/// Whether a goal turn opens the goal or carries it on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum GoalTurnPhase {
+    Start,
+    Continue,
+}
+
+/// A goal turn, as the goal stood when the turn was sent.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GoalTurnNotice {
+    pub phase: GoalTurnPhase,
+    pub objective: String,
+    pub turn: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_turns: Option<u32>,
+    /// Why the progress check let the goal go on.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub next_step: Option<String>,
+    /// The validation command that failed after the previous turn.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub failed_check: Option<String>,
 }
 
 /// How a background command stands.
@@ -62,6 +91,28 @@ mod tests {
         assert_eq!(value["status"], "exited");
         assert_eq!(value["exitCode"], 101);
         assert!(value.get("error").is_none());
+        assert_eq!(
+            serde_json::from_value::<MessageOrigin>(value).unwrap(),
+            origin
+        );
+    }
+
+    #[test]
+    fn goal_origins_round_trip_with_a_kind_tag() {
+        let origin = MessageOrigin::Goal(GoalTurnNotice {
+            phase: GoalTurnPhase::Continue,
+            objective: "ship it".into(),
+            turn: 4,
+            max_turns: None,
+            reason: Some("tests still fail".into()),
+            next_step: Some("fix the parser".into()),
+            failed_check: None,
+        });
+        let value = serde_json::to_value(&origin).unwrap();
+        assert_eq!(value["kind"], "goal");
+        assert_eq!(value["phase"], "continue");
+        assert_eq!(value["nextStep"], "fix the parser");
+        assert!(value.get("maxTurns").is_none());
         assert_eq!(
             serde_json::from_value::<MessageOrigin>(value).unwrap(),
             origin

@@ -1,5 +1,15 @@
 const { expect, test } = require("../base-test");
-const { expectRpcOk, navigateAndWait, sendRpcFromPage, waitForWsConnected } = require("../helpers");
+const {
+	expectRpcOk,
+	navigateAndWait,
+	sendRpcFromPage,
+	waitForChatSessionReady,
+	waitForWsConnected,
+	watchPageErrors,
+} = require("../helpers");
+
+const TURN_TEXT =
+	"[Goal, turn 4859] Keep working toward the goal: Run the game on the VM\nIf you cannot go further without me, say what you need and stop.";
 
 test.describe("Session goals", () => {
 	test.afterEach(async ({ page }) => {
@@ -90,6 +100,48 @@ test.describe("Session goals", () => {
 		await input.fill("/goal status");
 		await input.press("Enter");
 		await expect(page.getByText(/^No goal\. Set one with \/goal/)).toBeVisible();
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("goal turns show as a thin marker that opens on the message", async ({ page }) => {
+		await navigateAndWait(page, "/chats/main");
+		await waitForWsConnected(page);
+		await waitForChatSessionReady(page);
+		await expectRpcOk(page, "chat.clear", {});
+		const pageErrors = watchPageErrors(page);
+		await expectRpcOk(page, "system-event", {
+			event: "chat",
+			payload: {
+				sessionKey: "main",
+				state: "user_message",
+				text: TURN_TEXT,
+				origin: {
+					kind: "goal",
+					phase: "continue",
+					objective: "Run the game on the VM",
+					turn: 4859,
+					reason: "the anti-cheat still refuses the VM",
+					nextStep: "trace the driver load",
+				},
+			},
+		});
+
+		const marker = page.getByTestId("goal-turn");
+		await expect(marker).toBeVisible();
+		await expect(marker.getByText("Goal continues", { exact: true })).toBeVisible();
+		await expect(marker.getByText("Turn 4859", { exact: true })).toBeVisible();
+		await expect(marker.getByText("Next: trace the driver load", { exact: true })).toBeVisible();
+		await expect(page.locator(".msg.user")).toHaveCount(0);
+		await expect(marker.getByText(/Keep working toward the goal/)).toHaveCount(0);
+
+		const head = marker.getByRole("button");
+		await expect(head).toHaveAttribute("aria-expanded", "false");
+		await head.click();
+		await expect(head).toHaveAttribute("aria-expanded", "true");
+		await expect(marker.getByText("Last check: the anti-cheat still refuses the VM", { exact: true })).toBeVisible();
+		await expect(marker.locator(".goal-turn-sent")).toHaveText(TURN_TEXT);
+		const height = await head.evaluate((el) => el.getBoundingClientRect().height);
+		expect(height).toBeLessThan(36);
 		expect(pageErrors).toEqual([]);
 	});
 

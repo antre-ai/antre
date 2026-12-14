@@ -636,6 +636,14 @@ export default {
 		stop: "停止",
 		dismiss: "关闭",
 		actionFailed: "无法更新目标",
+		marker: {
+			started: "目标已开始",
+			continued: "目标继续",
+			next: "下一步：{{step}}",
+			failedCheck: "{{command}} 失败",
+			why: "上次检查：{{reason}}",
+			sent: "发送给智能体的消息",
+		},
 	},
 	width: {
 		full: "使用全部宽度",
