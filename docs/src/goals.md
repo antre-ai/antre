@@ -87,6 +87,10 @@ counts as `continue`; set a turn budget (`--turns` or
 The model is `goals.check_model` when set, else the catalog's utility model for
 the session's provider, else the session's own model.
 
+When the check cannot run (no model available, or the call fails), the chat
+shows a *Goal check unavailable* notice with the reason, so the goal does not
+stall silently.
+
 ## Validation command
 
 A goal can carry a command that proves it, such as a test suite. When it is

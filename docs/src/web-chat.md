@@ -285,6 +285,13 @@ edited (it goes back to the composer, ahead of any draft) or removed until it
 is sent. With an empty composer, Alt+Enter and Cmd/Ctrl+Enter act on the next
 queued message.
 
+The tray says why the first message waits: the current reply, a provider
+quota, or a stuck session being freed. Stop and send works even when the
+session is stuck with no reply running: it frees the session and sends the
+message (see [Stuck lanes heal](delivery.md#stuck-lanes-heal)). When a
+provider refuses during a reply, the chat shows which one, why, and which
+provider is tried next (see [Rate limits and quotas](rate-limits.md)).
+
 ## Rich content
 
 Code blocks have a copy button. Mermaid code fences render as diagrams, and

@@ -26,6 +26,9 @@ status, headers and body:
 | Codex subscription | `x-codex-{primary,secondary}-reset-after-seconds` and window minutes, or `resets_at` / `resets_in_seconds` in the body |
 | Z.AI / GLM coding plan | error codes 1308 / 1310 with a time such as `2026-11-28 03:15:42` in the message |
 
+A 429 whose body says the balance is used up (Z.AI error 1113, "insufficient
+balance", "no resource package") is a billing error, not a rate limit.
+
 Times printed without an offset are read in the provider's timezone from the
 model catalog (`rate_limit_tz`; China Standard Time, UTC+8, for Z.AI), never
 in the server's local zone. Every instant is stored in UTC. A parsed reset in
@@ -50,6 +53,14 @@ the past or more than eight days ahead is treated as unknown.
    resumes with the same message, which is not stored twice.
 4. **Reset unknown or too far away**: the run fails with the provider's
    message and, when known, the reset time.
+
+Each move to another provider shows in the web chat: which provider refused
+and why (quota with its reset time, rate limit with the wait, billing,
+authentication, unavailable), which provider is tried next, and how many have
+refused so far. When none is left, the chat says so before the error. The
+event is a `chat` event with `state: "provider_failover"` and the fields
+`provider`, `model`, `reason`, `resetsAt` (ms), `retryAfterMs`, `detail`,
+`next`, `attempt` and `total`.
 
 Parked runs are saved in `data_dir()/chat/quota-waits.json` and rescheduled
 after a restart; a reset that passed while Antre was down resumes right away.

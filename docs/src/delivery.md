@@ -118,6 +118,31 @@ queued messages are merged into one turn.
 - **Messages added from outside a run** (`chat.inject`, background sub-agent
   results) wait for the active run to finish. They never land in the middle of
   a turn.
+- **A queued message keeps its session.** It is answered in the session it
+  was sent to, even when the tab that sent it has closed since.
+- **Every run end frees the lane**: success, error, failover, abort, a panic in
+  the run, a goal continuation and a replayed queued message. The next queued
+  message then starts.
+
+### Stuck lanes heal
+
+A session can look busy with no run behind it: no live run, a free lane, and
+messages still queued or a drain that has lasted more than 30 seconds. Antre
+checks for this when a message is queued, when you press Stop, and every
+minute. It checks twice, half a second apart, so a run that is just starting
+is not mistaken for a stuck one. A stuck lane is freed with a `warn` log, the
+`antre_chat_stuck_lanes_recovered_total{trigger}` metric goes up, the chat
+shows a notice, and the waiting messages are sent.
+
+Stop on a session with no live run therefore always does something: it frees
+the lane and sends what waits. **Stop and send** sends the chosen message
+next. A model or provider picked after a failed or stuck run applies to the
+next message.
+
+The web chat shows why a queued message waits: behind the current reply,
+behind a provider quota, or *Stuck, retrying* while the lane heals. After a
+reload the tray shows the server's queue again (RPC `chat.queued`, which
+returns `{"messages": [{"seq", "text", "steering", "queuedAtMs"}], "reason"}`).
 
 ## Background sub-agents report back
 
