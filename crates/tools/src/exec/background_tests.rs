@@ -52,6 +52,77 @@ async fn output_tap_follows_a_command_and_hides_its_secrets() {
 
 struct RecordingBackground(std::sync::Mutex<Vec<serde_json::Value>>);
 
+/// Takes every waited-for command and answers for it.
+struct AttachingBackground(std::sync::Mutex<Vec<Duration>>);
+
+impl BackgroundExec for AttachingBackground {
+    fn start(&self, _params: serde_json::Value) -> anyhow::Result<serde_json::Value> {
+        anyhow::bail!("not used")
+    }
+
+    fn run_attached(&self, _params: &serde_json::Value, wait: Duration) -> Option<AttachedRun> {
+        self.0.lock().unwrap().push(wait);
+        Some(Box::pin(async {
+            Ok(serde_json::json!({ "task_id": "sh-2", "status": "running" }))
+        }))
+    }
+}
+
+#[tokio::test]
+async fn waited_for_commands_go_through_the_runner_with_their_timeout() {
+    let runner = Arc::new(AttachingBackground(std::sync::Mutex::new(Vec::new())));
+    let tool = ExecTool::default().with_background(Arc::clone(&runner) as Arc<dyn BackgroundExec>);
+    let moved = tool
+        .execute(serde_json::json!({ "command": "sleep 100", "timeout": 5 }))
+        .await
+        .unwrap();
+    assert_eq!(moved["task_id"], "sh-2");
+    let defaulted = tool
+        .execute(serde_json::json!({ "command": "sleep 100" }))
+        .await
+        .unwrap();
+    assert_eq!(defaulted["task_id"], "sh-2");
+    assert_eq!(*runner.0.lock().unwrap(), vec![
+        Duration::from_secs(5),
+        tool.default_timeout
+    ]);
+    let description = tool.parameters_schema()["properties"]["timeout"]["description"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    assert!(description.contains("background"), "{description}");
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn a_runner_that_declines_leaves_the_command_to_the_tool() {
+    let runner = Arc::new(RecordingBackground(std::sync::Mutex::new(Vec::new())));
+    let tool = ExecTool::default().with_background(Arc::clone(&runner) as Arc<dyn BackgroundExec>);
+    let result = tool
+        .execute(serde_json::json!({ "command": "echo inline" }))
+        .await
+        .unwrap();
+    assert_eq!(result["stdout"].as_str().map(str::trim), Some("inline"));
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn the_run_signals_when_the_command_starts() {
+    let started = Arc::new(tokio::sync::Notify::new());
+    let tool = ExecTool::default();
+    let result = RUN_STARTED
+        .scope(
+            Arc::clone(&started),
+            tool.execute(serde_json::json!({ "command": "echo go" })),
+        )
+        .await
+        .unwrap();
+    assert_eq!(result["stdout"].as_str().map(str::trim), Some("go"));
+    tokio::time::timeout(Duration::from_secs(1), started.notified())
+        .await
+        .expect("the start was signalled");
+}
+
 impl BackgroundExec for RecordingBackground {
     fn start(&self, params: serde_json::Value) -> anyhow::Result<serde_json::Value> {
         self.0

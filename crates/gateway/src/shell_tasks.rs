@@ -8,7 +8,7 @@ mod store;
 mod tools;
 
 pub(crate) use {
-    rpc::{list, output, stop},
+    rpc::{background, list, output, stop},
     runner::{attach, background_exec},
     tools::{ShellOutputTool, ShellStopTool},
 };

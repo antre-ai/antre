@@ -1,5 +1,5 @@
-//! `shell_tasks.list`, `shell_tasks.output` and `shell_tasks.stop`, for the
-//! web UI's background commands tray.
+//! `shell_tasks.list`, `shell_tasks.output`, `shell_tasks.stop` and
+//! `shell_tasks.background`, for the web UI.
 
 use serde_json::{Value, json};
 
@@ -42,6 +42,22 @@ pub(crate) fn output(params: &Value) -> Result<Value, String> {
     }))
 }
 
+/// `shell_tasks.background`: send the command an `exec` call (`toolCallId`)
+/// is waiting for to the background, as when its wait runs out.
+pub(crate) fn background(params: &Value) -> Result<Value, String> {
+    let text = |key: &str| {
+        params
+            .get(key)
+            .and_then(Value::as_str)
+            .ok_or_else(|| format!("missing '{key}' parameter"))
+    };
+    let (session_key, tool_call_id) = (text("sessionKey")?, text("toolCallId")?);
+    if !tasks().request_background(session_key, tool_call_id) {
+        return Err("that command is not running in the foreground".into());
+    }
+    Ok(json!({ "ok": true }))
+}
+
 /// `shell_tasks.stop`: stop a running task and tell its session.
 pub(crate) fn stop(params: &Value) -> Result<Value, String> {
     let id = id_param(params)?;
@@ -77,5 +93,13 @@ mod tests {
         let again = stop(&json!({"id": task.id})).unwrap();
         assert_eq!(again["task"]["status"], "stopped");
         assert!(stop(&json!({})).is_err());
+    }
+
+    #[test]
+    fn only_a_running_foreground_command_can_be_sent_to_the_background() {
+        let (_, _asked) = tasks().register_attached("rpc-bg", "make", Some("call-bg"));
+        assert!(background(&json!({"sessionKey": "rpc-bg", "toolCallId": "call-bg"})).is_ok());
+        assert!(background(&json!({"sessionKey": "rpc-bg", "toolCallId": "call-x"})).is_err());
+        assert!(background(&json!({"sessionKey": "rpc-bg"})).is_err());
     }
 }

@@ -610,6 +610,8 @@ export default {
 		noOutput: "暂无输出。",
 		loading: "加载中…",
 		skipped: "较早的输出已不再保留。",
+		sendToBackground: "转到后台",
+		sendToBackgroundFailed: "无法将命令转到后台",
 		card: {
 			ended: "后台命令已结束",
 			lastOutput: "最后输出",

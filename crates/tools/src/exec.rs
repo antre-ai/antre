@@ -41,12 +41,32 @@ tokio::task_local! {
     /// Set by whoever runs `exec` for a background task, so its output can
     /// be followed while it runs.
     pub static OUTPUT_TAP: OutputTap;
+    /// Notified once the command is approved and about to run, so the time
+    /// spent waiting for an approval does not count toward moving it to the
+    /// background.
+    pub static RUN_STARTED: Arc<tokio::sync::Notify>;
 }
+
+/// A command the agent waits for, run by [`BackgroundExec::run_attached`].
+pub type AttachedRun =
+    std::pin::Pin<Box<dyn Future<Output = anyhow::Result<serde_json::Value>> + Send>>;
 
 /// Starts `exec` calls made with `background: true`.
 pub trait BackgroundExec: Send + Sync {
     /// Start the command and return at once with the task's id.
     fn start(&self, params: serde_json::Value) -> anyhow::Result<serde_json::Value>;
+
+    /// Run a command the agent waits for. If it is still running `wait` after
+    /// it started, it goes on as a background task and the run resolves to a
+    /// result naming that task. `None` when it cannot run this way; the caller
+    /// then runs it itself.
+    fn run_attached(&self, _params: &serde_json::Value, _wait: Duration) -> Option<AttachedRun> {
+        None
+    }
+}
+
+fn mark_run_started() {
+    let _ = RUN_STARTED.try_with(|started| started.notify_one());
 }
 
 /// Internal parameter marking the run of a background task.
@@ -584,7 +604,15 @@ impl AgentTool for ExecTool {
             },
             "timeout": {
                 "type": "integer",
-                "description": format!("Timeout in seconds (default {timeout_default}, max 1800)")
+                "description": if self.background.is_some() {
+                    format!(
+                        "Seconds to wait for the command (default {timeout_default}, max 1800). \
+                         One still running then goes on in the background instead of being \
+                         stopped, and you get its task id."
+                    )
+                } else {
+                    format!("Timeout in seconds (default {timeout_default}, max 1800)")
+                }
             },
             "working_dir": {
                 "type": "string",
@@ -672,6 +700,16 @@ impl AgentTool for ExecTool {
             .unwrap_or(self.default_timeout.as_secs())
             .min(max_timeout);
 
+        if !background_run
+            && let Some(attached) = self.background.as_ref().and_then(|background| {
+                background.run_attached(&params, Duration::from_secs(timeout_secs))
+            })
+        {
+            #[cfg(feature = "metrics")]
+            gauge!(tools_metrics::EXECUTIONS_IN_FLIGHT, labels::TOOL => "exec").decrement(1.0);
+            return attached.await;
+        }
+
         // Node execution: forward to a remote node if configured.
         // When a node is explicitly requested via param or a default is set, route
         // to that node. Otherwise fall through to local/sandbox execution.
@@ -719,6 +757,7 @@ impl AgentTool for ExecTool {
             let session_key = params.get("_session_key").and_then(|v| v.as_str());
 
             self.require_approval(command, session_key).await?;
+            mark_run_started();
 
             info!(
                 command_bytes = command.len(),
@@ -905,6 +944,7 @@ impl AgentTool for ExecTool {
         if needs_approval {
             self.require_approval(command, session_key).await?;
         }
+        mark_run_started();
 
         let secret_env = if let Some(ref provider) = self.env_provider {
             provider.get_env_vars().await

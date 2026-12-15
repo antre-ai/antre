@@ -7,7 +7,7 @@
 import type { ComponentChildren } from "preact";
 import { toolCallSummary } from "../../../../helpers";
 import { t } from "../../../../i18n";
-import { BackgroundTaskLive } from "../BackgroundTaskCard";
+import { BackgroundTaskLive, SendToBackgroundButton } from "../BackgroundTaskCard";
 import { Markdown } from "../Markdown";
 import type { ToolItem } from "../model";
 import { McpAppView, mcpAppUri, mcpToolParts, OpenDesignButton } from "./apps";
@@ -230,11 +230,13 @@ const renderExec: Renderer = (item) => {
 			: exit !== null && exit !== 0
 				? t("chat:tools.exit", { code: exit })
 				: undefined,
-		openByDefault: taskId ? true : undefined,
+		// Open while running too, for its send-to-background button.
+		openByDefault: taskId || item.status === "running" ? true : undefined,
 		body: (
 			<>
 				<InputBox text={command} prompt="$" copyLabel={t("chat:menu.copyCommand")} />
 				{taskId ? <BackgroundTaskLive taskId={taskId} /> : null}
+				{!taskId && item.status === "running" ? <SendToBackgroundButton toolCallId={item.toolCallId} /> : null}
 			</>
 		),
 	};

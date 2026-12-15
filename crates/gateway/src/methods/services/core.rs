@@ -97,6 +97,7 @@ pub(super) fn register(reg: &mut MethodRegistry) {
         ),
         ("shell_tasks.output", crate::shell_tasks::output),
         ("shell_tasks.stop", crate::shell_tasks::stop),
+        ("shell_tasks.background", crate::shell_tasks::background),
     ] {
         reg.register(
             method,

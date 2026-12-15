@@ -12,6 +12,7 @@ import { statusLabel } from "../ShellTaskTray";
 import {
 	type BackgroundTaskNotice,
 	type ShellTask,
+	sendToBackground,
 	shellStatusTone,
 	shellTasks,
 	showShellTask,
@@ -87,6 +88,27 @@ export function BackgroundTaskCard({ notice, itemId, historyIndex }: BackgroundT
 				<div className="bg-task-empty">{t("shellTasks.card.noOutput")}</div>
 			)}
 			<TaskActions taskId={notice.taskId} live={live} />
+		</div>
+	);
+}
+
+/** Lets the user stop waiting on a running exec call: the command goes on in the background. */
+export function SendToBackgroundButton({ toolCallId }: { toolCallId: string }) {
+	const { t } = useTranslation("chat");
+	const [busy, setBusy] = useState(false);
+	const send = async () => {
+		setBusy(true);
+		const ok = await sendToBackground(toolCallId);
+		setBusy(false);
+		if (!ok) showToast(t("shellTasks.sendToBackgroundFailed"), "error");
+	};
+	return (
+		<div className="bg-task-live">
+			<span className="bg-task-actions">
+				<button type="button" className="queued-action" disabled={busy} onClick={() => void send()}>
+					{t("shellTasks.sendToBackground")}
+				</button>
+			</span>
 		</div>
 	);
 }

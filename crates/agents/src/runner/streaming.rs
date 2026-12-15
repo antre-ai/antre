@@ -851,6 +851,7 @@ pub async fn run_agent_loop_streaming_with_limits(
                     for (k, v) in ctx_obj {
                         args_obj.insert(k.clone(), v.clone());
                     }
+                    args_obj.insert("_tool_call_id".into(), serde_json::Value::String(tc.id.clone()));
                 }
                 log_tool_argument_diagnostic(&tc_name, tc.argument_diagnostic.as_ref());
 

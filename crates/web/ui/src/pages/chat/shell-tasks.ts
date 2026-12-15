@@ -106,6 +106,13 @@ export async function fetchShellOutput(id: string, since: number): Promise<Shell
 	return res.ok && res.payload ? res.payload : null;
 }
 
+/** Let a command the agent is waiting for run on in the background. */
+export async function sendToBackground(toolCallId: string): Promise<boolean> {
+	if (!trackedSession) return false;
+	const res = await sendRpc("shell_tasks.background", { sessionKey: trackedSession, toolCallId });
+	return res.ok;
+}
+
 export async function stopShellTask(id: string): Promise<boolean> {
 	const res = await sendRpc("shell_tasks.stop", { id });
 	return res.ok;

@@ -10,6 +10,23 @@ prompt and the same secret masking. Its timeout defaults to one hour and may
 be set up to 24 hours (a normal `exec` stops at 30 minutes). A session can
 have 8 commands running at once.
 
+## Commands that run too long
+
+A command the agent waits for (`exec` without `background`) is not stopped
+when its `timeout` runs out (30 seconds by default, at most 1800). It goes on
+in the background instead, as if it had been started there, and the agent gets
+its task id, the output so far and a note telling it to carry on with other
+work. The time spent waiting for an approval does not count. Once in the
+background the command may run for up to one hour, or its `timeout` if that is
+longer, and the session gets the usual message when it ends.
+
+In the web UI, the card of a running `exec` call has **Send to background**,
+which does the same at once. If the reply is stopped while the agent still
+waits for a command, the command is stopped with it.
+
+Commands run outside a session (no session to tell when they end) still stop
+at their timeout.
+
 ## Following a command
 
 - **`shell_output`** reads a command's output. Pass the `next` offset of the
@@ -63,6 +80,7 @@ command ends, such as ``✅ Background command `cargo build` finished after
 | `shell_tasks.list` | `{ sessionKey }` | `{ tasks }`, newest first |
 | `shell_tasks.output` | `{ id, since? }` | `{ task, output, next, skipped }` |
 | `shell_tasks.stop` | `{ id }` | `{ task }` |
+| `shell_tasks.background` | `{ sessionKey, toolCallId }` | `{ ok }`; fails when that `exec` call is not waiting on a running command |
 
 The `shell_tasks.updated` event carries `{ task }` on every start and end.
 A task is `{ id, sessionKey, command, status, exitCode, error, startedAt,

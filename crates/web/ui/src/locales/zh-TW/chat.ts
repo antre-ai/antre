@@ -610,6 +610,8 @@ export default {
 		noOutput: "尚無輸出。",
 		loading: "載入中…",
 		skipped: "較早的輸出已不再保留。",
+		sendToBackground: "轉到背景",
+		sendToBackgroundFailed: "無法將命令轉到背景",
 		card: {
 			ended: "背景命令已結束",
 			lastOutput: "最後輸出",

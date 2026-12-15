@@ -650,6 +650,8 @@ export default {
 		noOutput: "No output yet.",
 		loading: "Loading…",
 		skipped: "Earlier output is no longer kept.",
+		sendToBackground: "Send to background",
+		sendToBackgroundFailed: "Could not send the command to the background",
 		card: {
 			ended: "Background command ended",
 			lastOutput: "Last output",

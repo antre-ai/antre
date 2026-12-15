@@ -9,9 +9,11 @@ use std::{
 use {
     antre_agents::tool_registry::ToolRegistry,
     antre_protocol::{BackgroundTaskNotice, MessageOrigin},
-    antre_tools::exec::{BACKGROUND_RUN_PARAM, BackgroundExec, OUTPUT_TAP, OutputTap},
+    antre_tools::exec::{
+        AttachedRun, BACKGROUND_RUN_PARAM, BackgroundExec, OUTPUT_TAP, OutputTap, RUN_STARTED,
+    },
     serde_json::{Value, json},
-    tokio::sync::RwLock,
+    tokio::sync::{Notify, RwLock, oneshot},
     tracing::{debug, info, warn},
 };
 
@@ -29,6 +31,8 @@ pub(crate) const UPDATED_EVENT: &str = "shell_tasks.updated";
 const DEFAULT_TIMEOUT_SECS: u64 = 60 * 60;
 /// Output quoted in the message that tells the agent a command ended.
 const ENDING_TAIL_BYTES: usize = 3_000;
+/// Output quoted when a command the agent waited for moves to the background.
+const MOVED_TAIL_BYTES: usize = 2_000;
 /// How long the ending message waits for the session to be free.
 const IDLE_WAIT: Duration = Duration::from_secs(30 * 60);
 const IDLE_POLL: Duration = Duration::from_secs(1);
@@ -112,6 +116,10 @@ fn ending_of(result: anyhow::Result<Value>) -> (Ending, String) {
 }
 
 impl BackgroundExec for Runner {
+    fn run_attached(&self, params: &Value, wait: Duration) -> Option<AttachedRun> {
+        self.attach_run(params, wait)
+    }
+
     fn start(&self, params: Value) -> anyhow::Result<Value> {
         let command = params
             .get("command")
@@ -134,25 +142,8 @@ impl BackgroundExec for Runner {
 
         let task_id = id.clone();
         let handle = tokio::spawn(async move {
-            let exec = registry.read().await.get("exec");
-            let Some(exec) = exec else {
-                finished(
-                    &task_id,
-                    Ending::Failed("the exec tool is turned off".into()),
-                );
-                return;
-            };
-            let sink = task_id.clone();
-            let tap: OutputTap = Arc::new(move |bytes: &[u8]| tasks().append(&sink, bytes));
-            let result = OUTPUT_TAP.scope(tap, exec.execute(run)).await;
-            let (ending, output) = ending_of(result);
-            let followed = tasks()
-                .get(&task_id)
-                .is_some_and(|task| task.output_bytes > 0);
-            if !followed && !output.is_empty() {
-                tasks().append(&task_id, output.as_bytes());
-            }
-            finished(&task_id, ending);
+            let result = run_exec(&registry, &task_id, run, None).await;
+            settle(&task_id, result);
         });
         tasks().set_abort(&id, handle.abort_handle());
         info!(task_id = %id, session = %session_key, "background command started");
@@ -168,6 +159,147 @@ impl BackgroundExec for Runner {
             ),
         }))
     }
+}
+
+impl Runner {
+    fn attach_run(&self, params: &Value, wait: Duration) -> Option<AttachedRun> {
+        let command = params.get("command")?.as_str()?.to_string();
+        let session_key = params.get("_session_key")?.as_str()?.to_string();
+        let registry = TOOLS.get().map(Arc::clone)?;
+        let tool_call_id = params.get("_tool_call_id").and_then(Value::as_str);
+        let (view, asked) = tasks().register_attached(&session_key, &command, tool_call_id);
+        let id = view.id;
+        let mut run = run_params(params);
+        if let Some(object) = run.as_object_mut() {
+            object.insert(
+                "timeout".into(),
+                Value::from(wait.as_secs().max(DEFAULT_TIMEOUT_SECS)),
+            );
+        }
+
+        let started = Arc::new(Notify::new());
+        let (done_tx, mut done_rx) = oneshot::channel();
+        let task_id = id.clone();
+        let run_started = Arc::clone(&started);
+        let handle = tokio::spawn(async move {
+            let result = run_exec(&registry, &task_id, run, Some(run_started)).await;
+            if tasks().remove_attached(&task_id).is_some() {
+                let _ = done_tx.send(result);
+            } else {
+                settle(&task_id, result);
+            }
+        });
+        tasks().set_abort(&id, handle.abort_handle());
+
+        Some(Box::pin(async move {
+            let _stop_with_caller = StopIfAttached(id.clone());
+            let countdown = async {
+                started.notified().await;
+                tokio::time::sleep(wait).await;
+            };
+            let by_user = tokio::select! {
+                result = &mut done_rx => return attached_result(result),
+                () = countdown => false,
+                () = asked.notified() => true,
+            };
+            let Some(view) = tasks().detach(&id) else {
+                return attached_result(done_rx.await);
+            };
+            info!(task_id = %id, session = %view.session_key, by_user, "command moved to the background");
+            #[cfg(feature = "metrics")]
+            antre_metrics::counter!(antre_metrics::tools::SHELL_TASKS_STARTED_TOTAL).increment(1);
+            let reason = if by_user {
+                MoveReason::User
+            } else {
+                MoveReason::Waited(wait)
+            };
+            Ok(moved_result(
+                &view,
+                reason,
+                &tasks().tail(&id, MOVED_TAIL_BYTES),
+            ))
+        }))
+    }
+}
+
+/// Ends a command the agent was still waiting for when the wait is dropped
+/// (the turn was stopped), so it does not run on unseen.
+struct StopIfAttached(String);
+
+impl Drop for StopIfAttached {
+    fn drop(&mut self) {
+        if let Some(Some(abort)) = tasks().remove_attached(&self.0) {
+            abort.abort();
+        }
+    }
+}
+
+fn attached_result(
+    result: Result<anyhow::Result<Value>, oneshot::error::RecvError>,
+) -> anyhow::Result<Value> {
+    result.unwrap_or_else(|_| Err(anyhow::anyhow!("the command was stopped")))
+}
+
+/// Why a command the agent waited for moved to the background.
+enum MoveReason {
+    /// Still running at the end of the wait.
+    Waited(Duration),
+    /// The user sent it there from the web UI.
+    User,
+}
+
+/// What the agent gets when a command it waited for moves to the background.
+fn moved_result(view: &TaskView, reason: MoveReason, tail: &str) -> Value {
+    let id = &view.id;
+    let why = match reason {
+        MoveReason::Waited(wait) => format!(
+            "Still running after {}s, so it was moved to the background as {id} instead of \
+             being stopped.",
+            wait.as_secs()
+        ),
+        MoveReason::User => format!("The user moved it to the background as {id}."),
+    };
+    json!({
+        "task_id": id,
+        "status": "running",
+        "output_so_far": tail,
+        "message": format!(
+            "{why} It is still running. Carry on with other work: you will get a message when \
+             it exits. Read or wait on its output with shell_output (task_id {id}), end it \
+             with shell_stop."
+        ),
+    })
+}
+
+/// Run `exec` for a task, following its output into the task.
+async fn run_exec(
+    registry: &RwLock<ToolRegistry>,
+    task_id: &str,
+    run: Value,
+    started: Option<Arc<Notify>>,
+) -> anyhow::Result<Value> {
+    let Some(exec) = registry.read().await.get("exec") else {
+        anyhow::bail!("the exec tool is turned off");
+    };
+    let sink = task_id.to_string();
+    let tap: OutputTap = Arc::new(move |bytes: &[u8]| tasks().append(&sink, bytes));
+    let execution = OUTPUT_TAP.scope(tap, exec.execute(run));
+    match started {
+        Some(started) => RUN_STARTED.scope(started, execution).await,
+        None => execution.await,
+    }
+}
+
+/// Record how a background task ended and tell its session.
+fn settle(task_id: &str, result: anyhow::Result<Value>) {
+    let (ending, output) = ending_of(result);
+    let followed = tasks()
+        .get(task_id)
+        .is_some_and(|task| task.output_bytes > 0);
+    if !followed && !output.is_empty() {
+        tasks().append(task_id, output.as_bytes());
+    }
+    finished(task_id, ending);
 }
 
 fn finished(id: &str, ending: Ending) {
@@ -301,6 +433,35 @@ mod tests {
         assert_eq!(run["_session_key"], "s");
         let explicit = run_params(&json!({"command": "make", "timeout": 5}));
         assert_eq!(explicit["timeout"], 5);
+    }
+
+    #[test]
+    fn a_moved_command_tells_the_agent_to_carry_on() {
+        let view = TaskView {
+            id: "sh-1".into(),
+            session_key: "s".into(),
+            command: "cargo build".into(),
+            status: TaskStatus::Running,
+            exit_code: None,
+            error: None,
+            started_at: 0,
+            finished_at: None,
+            output_bytes: 9,
+        };
+        let moved = moved_result(
+            &view,
+            MoveReason::Waited(Duration::from_secs(30)),
+            "Compiling",
+        );
+        assert_eq!(moved["task_id"], "sh-1");
+        assert_eq!(moved["status"], "running");
+        assert_eq!(moved["output_so_far"], "Compiling");
+        let message = moved["message"].as_str().unwrap();
+        assert!(message.contains("after 30s"), "{message}");
+        assert!(message.contains("shell_output"), "{message}");
+        let by_user = moved_result(&view, MoveReason::User, "");
+        let message = by_user["message"].as_str().unwrap();
+        assert!(message.contains("The user moved it"), "{message}");
     }
 
     #[test]

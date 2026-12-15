@@ -178,4 +178,34 @@ test.describe("Background command cards", () => {
 		await expect(live.getByRole("button", { name: "Stop", exact: true })).toHaveCount(0);
 		expect(pageErrors).toEqual([]);
 	});
+
+	test("a running exec call can be sent to the background", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await chatEvent(page, {
+			state: "tool_call_start",
+			runId: "run-fg",
+			toolCallId: "fg1",
+			toolName: "exec",
+			arguments: { command: "cargo build" },
+		});
+		const card = page.locator("#tool-run-fg-fg1");
+		const send = card.getByRole("button", { name: "Send to background", exact: true });
+		await expect(send).toBeVisible();
+		await mockRpcs(page, { "shell_tasks.background": { ok: true } });
+		await send.click();
+		expect(await rpcCalls(page, "shell_tasks.background")).toEqual([{ sessionKey: "main", toolCallId: "fg1" }]);
+
+		await emitTaskUpdate(page, task({ command: "cargo build" }));
+		await chatEvent(page, {
+			state: "tool_call_end",
+			runId: "run-fg",
+			toolCallId: "fg1",
+			toolName: "exec",
+			success: true,
+			result: { task_id: "sh-e2ecard", status: "running", message: "The user moved it to the background." },
+		});
+		await expect(card.getByTestId("bg-task-live")).toBeVisible();
+		await expect(send).toHaveCount(0);
+		expect(pageErrors).toEqual([]);
+	});
 });

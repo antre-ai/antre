@@ -9,7 +9,10 @@ use std::{
 
 use {
     serde::Serialize,
-    tokio::{sync::watch, task::AbortHandle},
+    tokio::{
+        sync::{Notify, watch},
+        task::AbortHandle,
+    },
 };
 
 /// Output kept per task; older output is dropped from the front.
@@ -62,6 +65,13 @@ struct Task {
     dropped: u64,
     changes: watch::Sender<u64>,
     abort: Option<AbortHandle>,
+    /// A command the agent is still waiting for: not listed, not counted, and
+    /// dropped without a trace if it ends before being detached.
+    attached: bool,
+    /// The `exec` call an attached command answers, for the user to send it
+    /// to the background.
+    tool_call_id: Option<String>,
+    send_to_background: Arc<Notify>,
 }
 
 impl Task {
@@ -126,7 +136,9 @@ impl ShellTasks {
             let running = tasks
                 .values()
                 .filter(|task| {
-                    task.view.session_key == session_key && task.view.status == TaskStatus::Running
+                    !task.attached
+                        && task.view.session_key == session_key
+                        && task.view.status == TaskStatus::Running
                 })
                 .count();
             if running >= MAX_RUNNING_PER_SESSION {
@@ -135,30 +147,69 @@ impl ShellTasks {
                      stop one with shell_stop first"
                 ));
             }
-            let id = format!("sh-{}", &uuid::Uuid::new_v4().simple().to_string()[..8]);
-            let view = TaskView {
-                id: id.clone(),
-                session_key: session_key.to_string(),
-                command: command.to_string(),
-                status: TaskStatus::Running,
-                exit_code: None,
-                error: None,
-                started_at: now_ms(),
-                finished_at: None,
-                output_bytes: 0,
-            };
-            tasks.insert(id, Task {
-                view: view.clone(),
-                retained: String::new(),
-                dropped: 0,
-                changes: watch::channel(0).0,
-                abort: None,
-            });
-            forget_old(&mut tasks);
-            view
+            insert(&mut tasks, session_key, command, None)
         };
         self.changed(&view);
         Ok(view)
+    }
+
+    /// Record a command the agent waits for, kept out of sight until
+    /// [`Self::detach`] makes it a background task. Returns what is notified
+    /// when the user asks to send it to the background.
+    pub(crate) fn register_attached(
+        &self,
+        session_key: &str,
+        command: &str,
+        tool_call_id: Option<&str>,
+    ) -> (TaskView, Arc<Notify>) {
+        let mut tasks = self.tasks.lock().unwrap_or_else(|e| e.into_inner());
+        let view = insert(&mut tasks, session_key, command, Some(tool_call_id));
+        let notify = tasks
+            .get(&view.id)
+            .map(|task| Arc::clone(&task.send_to_background))
+            .unwrap_or_default();
+        (view, notify)
+    }
+
+    /// Ask the attached command of `tool_call_id` to go to the background.
+    /// False when no such command is running.
+    pub(crate) fn request_background(&self, session_key: &str, tool_call_id: &str) -> bool {
+        let tasks = self.tasks.lock().unwrap_or_else(|e| e.into_inner());
+        let Some(task) = tasks.values().find(|task| {
+            task.attached
+                && task.view.session_key == session_key
+                && task.tool_call_id.as_deref() == Some(tool_call_id)
+        }) else {
+            return false;
+        };
+        task.send_to_background.notify_one();
+        true
+    }
+
+    /// Turn a still-running attached command into a background task. `None`
+    /// when it already ended or was dropped.
+    pub(crate) fn detach(&self, id: &str) -> Option<TaskView> {
+        let view = {
+            let mut tasks = self.tasks.lock().unwrap_or_else(|e| e.into_inner());
+            let task = tasks.get_mut(id)?;
+            if !task.attached || task.view.status != TaskStatus::Running {
+                return None;
+            }
+            task.attached = false;
+            task.view.clone()
+        };
+        self.changed(&view);
+        Some(view)
+    }
+
+    /// Drop a command that is still attached, handing back what aborts it.
+    /// `None` when it was detached (it now belongs to the background).
+    pub(crate) fn remove_attached(&self, id: &str) -> Option<Option<AbortHandle>> {
+        let mut tasks = self.tasks.lock().unwrap_or_else(|e| e.into_inner());
+        if !tasks.get(id).is_some_and(|task| task.attached) {
+            return None;
+        }
+        tasks.remove(id).map(|task| task.abort)
     }
 
     pub(crate) fn set_abort(&self, id: &str, abort: AbortHandle) {
@@ -236,7 +287,9 @@ impl ShellTasks {
         let tasks = self.tasks.lock().unwrap_or_else(|e| e.into_inner());
         let mut views: Vec<TaskView> = tasks
             .values()
-            .filter(|task| session_key.is_none_or(|key| task.view.session_key == key))
+            .filter(|task| {
+                !task.attached && session_key.is_none_or(|key| task.view.session_key == key)
+            })
             .map(|task| task.view.clone())
             .collect();
         views.sort_by_key(|view| std::cmp::Reverse(view.started_at));
@@ -304,6 +357,39 @@ impl ShellTasks {
     }
 }
 
+/// `attached` carries the tool call of a command the agent waits for.
+fn insert(
+    tasks: &mut HashMap<String, Task>,
+    session_key: &str,
+    command: &str,
+    attached: Option<Option<&str>>,
+) -> TaskView {
+    let id = format!("sh-{}", &uuid::Uuid::new_v4().simple().to_string()[..8]);
+    let view = TaskView {
+        id: id.clone(),
+        session_key: session_key.to_string(),
+        command: command.to_string(),
+        status: TaskStatus::Running,
+        exit_code: None,
+        error: None,
+        started_at: now_ms(),
+        finished_at: None,
+        output_bytes: 0,
+    };
+    tasks.insert(id, Task {
+        view: view.clone(),
+        retained: String::new(),
+        dropped: 0,
+        changes: watch::channel(0).0,
+        abort: None,
+        attached: attached.is_some(),
+        tool_call_id: attached.flatten().map(str::to_string),
+        send_to_background: Arc::default(),
+    });
+    forget_old(tasks);
+    view
+}
+
 /// Forget the oldest finished tasks beyond [`MAX_FINISHED`].
 fn forget_old(tasks: &mut HashMap<String, Task>) {
     let mut finished: Vec<(i64, String)> = tasks
@@ -324,6 +410,55 @@ fn forget_old(tasks: &mut HashMap<String, Task>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn attached_commands_stay_hidden_until_detached() {
+        let tasks = ShellTasks::default();
+        let changes = Arc::new(Mutex::new(Vec::new()));
+        let seen = Arc::clone(&changes);
+        tasks.set_on_change(Arc::new(move |view: &TaskView| {
+            seen.lock().unwrap().push(view.id.clone());
+        }));
+        let (waited, _) = tasks.register_attached("s", "cargo build", Some("call-1"));
+        for _ in 0..MAX_RUNNING_PER_SESSION {
+            tasks.register("s", "sleep 9").unwrap();
+        }
+        assert_eq!(tasks.list(Some("s")).len(), MAX_RUNNING_PER_SESSION);
+        assert!(!changes.lock().unwrap().contains(&waited.id));
+        tasks.append(&waited.id, b"compiling\n");
+
+        let detached = tasks.detach(&waited.id).unwrap();
+        assert_eq!(detached.output_bytes, 10);
+        assert!(changes.lock().unwrap().contains(&waited.id));
+        assert_eq!(tasks.list(Some("s")).len(), MAX_RUNNING_PER_SESSION + 1);
+        assert!(tasks.detach(&waited.id).is_none(), "detached once");
+        assert!(
+            tasks.remove_attached(&waited.id).is_none(),
+            "a detached command belongs to the background"
+        );
+    }
+
+    #[tokio::test]
+    async fn the_user_can_send_a_waited_for_command_to_the_background() {
+        let tasks = ShellTasks::default();
+        let (_, asked) = tasks.register_attached("s", "make", Some("call-7"));
+        assert!(!tasks.request_background("other", "call-7"));
+        assert!(!tasks.request_background("s", "call-8"));
+        assert!(tasks.request_background("s", "call-7"));
+        tokio::time::timeout(Duration::from_secs(1), asked.notified())
+            .await
+            .expect("the command was asked to move");
+    }
+
+    #[test]
+    fn an_attached_command_that_ends_leaves_no_trace() {
+        let tasks = ShellTasks::default();
+        let (waited, _) = tasks.register_attached("s", "ls", None);
+        assert!(tasks.remove_attached(&waited.id).is_some());
+        assert!(tasks.get(&waited.id).is_none());
+        assert!(tasks.detach(&waited.id).is_none());
+        assert!(tasks.remove_attached(&waited.id).is_none());
+    }
 
     #[test]
     fn output_is_read_from_an_offset() {

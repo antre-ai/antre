@@ -252,6 +252,7 @@ const WRITE_METHODS: &[&str] = &[
     "delegation.cancel",
     "delegation.rerun",
     "shell_tasks.stop",
+    "shell_tasks.background",
     "goal.set",
     "loop.command",
     "loop.stop",

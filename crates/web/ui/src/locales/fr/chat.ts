@@ -652,6 +652,8 @@ export default {
 		noOutput: "Pas encore de sortie.",
 		loading: "Chargement…",
 		skipped: "La sortie plus ancienne n’est plus conservée.",
+		sendToBackground: "Passer en arrière-plan",
+		sendToBackgroundFailed: "Impossible de passer la commande en arrière-plan",
 		card: {
 			ended: "Commande en arrière-plan terminée",
 			lastOutput: "Dernière sortie",
