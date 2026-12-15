@@ -43,6 +43,7 @@ antre-push-protocol          = { path = "../../crates/push-protocol" }
 antre-web                    = { path = "../../crates/web" }
 anyhow                       = "1"
 cookie                       = "0.18"
+open                         = "5.4"
 reqwest                      = { default-features = false, features = ["rustls"], version = "0.13" }
 secrecy                      = "0.10"
 serde                        = { features = ["derive"], version = "1" }
@@ -80,6 +81,7 @@ antre-client                 = { workspace = true }
 antre-config                 = { optional = true, workspace = true }
 antre-httpd                  = { optional = true, workspace = true }
 antre-web                    = { optional = true, workspace = true }
+open                         = { workspace = true }
 reqwest                      = { workspace = true }
 secrecy                      = { workspace = true }
 tauri-plugin-notification    = { workspace = true }

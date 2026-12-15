@@ -70,7 +70,8 @@ pub fn run(mode: Mode) -> anyhow::Result<()> {
                 let mut builder =
                     WebviewWindowBuilder::new(app, WINDOW, WebviewUrl::App("index.html".into()))
                         .title("Antre")
-                        .inner_size(1280.0, 860.0);
+                        .inner_size(1280.0, 860.0)
+                        .on_new_window(crate::external_links::on_new_window);
                 if render_scheme::applies(&mode) {
                     builder = builder.initialization_script(render_scheme::init_script());
                 }

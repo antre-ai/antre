@@ -27,6 +27,8 @@ mod embedded;
 #[cfg(desktop)]
 mod event_watch;
 #[cfg(desktop)]
+mod external_links;
+#[cfg(desktop)]
 mod probe;
 #[cfg(desktop)]
 mod render_scheme;
