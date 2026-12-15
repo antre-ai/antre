@@ -4,6 +4,7 @@ mod auto_compact_turn;
 mod channel_security;
 mod context_report;
 mod inject;
+mod lane_health;
 mod model_selection;
 mod public_context;
 mod queue_drain;
@@ -53,7 +54,9 @@ use crate::{
 };
 
 use super::{
-    queue::{cancel_one_queued_message, cancel_queued_messages, promote_queued_message},
+    queue::{
+        cancel_one_queued_message, cancel_queued_messages, promote_queued_message, queued_view,
+    },
     types::RunHandleDisposition,
     *,
 };
@@ -110,8 +113,19 @@ impl ChatService for LiveChatService {
             Self::resolve_session_key_for_run(&self.active_runs_by_session, run_id, session_key)
                 .await;
         let Some(resolved_session_key) = resolved_session_key else {
+            // Nothing runs, yet the session may still be marked busy: Stop
+            // must free it and answer what waits.
+            let recovered = match session_key {
+                Some(key) => {
+                    self.lane_doctor()
+                        .recover(key, lane_health::LaneCheck::Stop)
+                        .await
+                },
+                None => false,
+            };
             return Ok(serde_json::json!({
                 "aborted": false,
+                "recovered": recovered,
                 "runId": run_id,
                 "sessionKey": session_key,
             }));
@@ -1350,6 +1364,16 @@ impl ChatService for LiveChatService {
             .await
             .get(session_key)
             .is_some_and(|m| *m == ReplyMedium::Voice)
+    }
+
+    async fn queued(&self, params: Value) -> ServiceResult {
+        let session_key = params
+            .get("sessionKey")
+            .and_then(Value::as_str)
+            .ok_or_else(|| "missing 'sessionKey'".to_string())?;
+        let messages = queued_view(self.message_queue.read().await.get(session_key));
+        let reason = self.lane_doctor().snapshot(session_key).await.wait_reason();
+        Ok(serde_json::json!({ "messages": messages, "reason": reason.as_str() }))
     }
 
     async fn peek(&self, params: Value) -> ServiceResult {

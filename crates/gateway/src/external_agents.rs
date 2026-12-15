@@ -1272,6 +1272,10 @@ impl ChatService for ExternalAgentChatService {
     async fn peek(&self, params: Value) -> ServiceResult {
         self.inner.peek(params).await
     }
+
+    async fn queued(&self, params: Value) -> ServiceResult {
+        self.inner.queued(params).await
+    }
 }
 
 impl ExternalAgentChatService {

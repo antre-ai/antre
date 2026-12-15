@@ -1303,6 +1303,7 @@ pub(super) async fn complete_startup(
             let queued_turns = antre_sessions::queued_turns::QueuedTurnStore::new(db_pool.clone());
             tokio::spawn(async move {
                 live_chat.restore_queued_turns(queued_turns).await;
+                live_chat.spawn_lane_watchdog();
                 crate::delegation::recover(&state).await;
                 crate::goals::resume_after_restart(&state).await;
             });

@@ -39,7 +39,7 @@ use {
 };
 
 use super::{
-    queue_drain,
+    lane_health, queue_drain,
     send_params::{SendParams, parse, turn_result, user_message_event},
 };
 
@@ -138,8 +138,8 @@ impl LiveChatService {
                     // We cannot infer a gap yet because earlier messages may have
                     // come from another tab/process before we started tracking.
                     debug!(session = %session_key, seq, "client seq initialized");
-                } else if seq == 1 && *last > 1 {
-                    // Page reload — reset tracking.
+                } else if seq == 1 {
+                    // A new page (reload, second tab) numbers from 1 again.
                     debug!(
                         session = %session_key,
                         prev_seq = *last,
@@ -229,10 +229,13 @@ impl LiveChatService {
             },
             TurnAdmission::Queued(position) => {
                 let queue_mode = message_queue_mode;
+                let doctor = self.lane_doctor();
+                let reason = doctor.snapshot(&session_key).await.wait_reason();
                 info!(
                     session = %session_key,
                     mode = ?queue_mode,
                     position,
+                    reason = reason.as_str(),
                     client_seq = ?client_seq,
                     queued_replay,
                     "chat.send: queued because session is active"
@@ -245,14 +248,24 @@ impl LiveChatService {
                         "state": "queued",
                         "mode": format!("{queue_mode:?}").to_lowercase(),
                         "position": position,
+                        "reason": reason.as_str(),
+                        "seq": client_seq,
                     }),
                     BroadcastOpts::default(),
                 )
                 .await;
+                if reason == lane_health::WaitReason::Recovering {
+                    let key = session_key.clone();
+                    tokio::spawn(async move {
+                        doctor.recover(&key, lane_health::LaneCheck::Send).await;
+                    });
+                }
                 return Ok(serde_json::json!({
                     "ok": true,
                     "queued": true,
+                    "sessionKey": session_key,
                     "mode": format!("{queue_mode:?}").to_lowercase(),
+                    "reason": reason.as_str(),
                 }));
             },
         };
@@ -493,6 +506,7 @@ impl LiveChatService {
             )
             .await;
             let _ = start_run.send(());
+            self.supervise_run(handle, run_id.clone(), session_key.clone());
 
             info!(
                 run_id = %run_id,
@@ -501,7 +515,9 @@ impl LiveChatService {
                 mode = "explicit_shell",
                 "chat.send: returning run id"
             );
-            return Ok(serde_json::json!({ "ok": true, "runId": run_id }));
+            return Ok(
+                serde_json::json!({ "ok": true, "runId": run_id, "sessionKey": session_key }),
+            );
         }
 
         let model_id = self
@@ -1389,6 +1405,7 @@ impl LiveChatService {
         )
         .await;
         let _ = start_run.send(());
+        self.supervise_run(handle, run_id.clone(), session_key.clone());
 
         info!(
             run_id = %run_id,
@@ -1396,6 +1413,6 @@ impl LiveChatService {
             client_seq = ?client_seq,
             "chat.send: returning run id"
         );
-        Ok(serde_json::json!({ "ok": true, "runId": run_id }))
+        Ok(serde_json::json!({ "ok": true, "runId": run_id, "sessionKey": session_key }))
     }
 }

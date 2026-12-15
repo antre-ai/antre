@@ -1,4 +1,5 @@
-//! Per-session message queue edits: cancel all, cancel one, promote one.
+//! Per-session message queue edits (cancel all, cancel one, promote one)
+//! and the view of a queue the web UI restores after a reload.
 
 use std::collections::HashMap;
 
@@ -25,6 +26,8 @@ fn client_seq(message: &QueuedMessage) -> Option<u64> {
 }
 
 /// Remove the queued message the client sent with `seq` (its `_seq` param).
+/// A page reloaded before the client kept its numbering past the queue could
+/// reuse a `seq`; the newest message is the one the client shows.
 pub(in crate::service) fn cancel_one_queued_message(
     queues: &mut HashMap<String, SessionMessageQueue>,
     session_key: &str,
@@ -34,7 +37,7 @@ pub(in crate::service) fn cancel_one_queued_message(
     let position = queue
         .messages
         .iter()
-        .position(|message| client_seq(message) == Some(seq))?;
+        .rposition(|message| client_seq(message) == Some(seq))?;
     let removed = queue.messages.remove(position);
     if queue.is_idle() {
         queues.remove(session_key);
@@ -74,6 +77,48 @@ pub(in crate::service) fn start_steering(
     Some(message)
 }
 
+fn queued_text(params: &Value) -> String {
+    if let Some(text) = params
+        .get("text")
+        .or_else(|| params.get("message"))
+        .and_then(Value::as_str)
+    {
+        return text.to_string();
+    }
+    params
+        .get("content")
+        .and_then(Value::as_array)
+        .map(|blocks| {
+            blocks
+                .iter()
+                .filter_map(|block| block.get("text").and_then(Value::as_str))
+                .collect::<Vec<_>>()
+                .join("\n")
+        })
+        .unwrap_or_default()
+}
+
+/// The session's waiting messages, oldest first: those handed to the running
+/// reply, then the queue.
+pub(in crate::service) fn queued_view(queue: Option<&SessionMessageQueue>) -> Vec<Value> {
+    let Some(queue) = queue else {
+        return Vec::new();
+    };
+    let steering = queue.steering.iter().map(|message| (message, true));
+    let waiting = queue.messages.iter().map(|message| (message, false));
+    steering
+        .chain(waiting)
+        .map(|(message, steering)| {
+            serde_json::json!({
+                "seq": client_seq(message),
+                "text": queued_text(&message.params),
+                "steering": steering,
+                "queuedAtMs": message.queued_at_ms,
+            })
+        })
+        .collect()
+}
+
 /// The run ended: put the steering messages it did not inject back at the
 /// front of the queue, in their order, and return their sequence numbers.
 pub(in crate::service) fn return_unapplied_steering(
@@ -111,6 +156,7 @@ mod tests {
                 .collect(),
             draining: true,
             steering: Vec::new(),
+            ..Default::default()
         })]);
         let removed = cancel_queued_messages(&mut queues, "s");
         assert_eq!(removed.len(), 1);
@@ -127,6 +173,7 @@ mod tests {
                 .collect(),
             draining: false,
             steering: Vec::new(),
+            ..Default::default()
         })]);
         let removed = cancel_one_queued_message(&mut queues, "s", 2).unwrap();
         assert_eq!(removed.params["text"], "m2");
@@ -151,6 +198,7 @@ mod tests {
                 .collect(),
             draining: false,
             steering: Vec::new(),
+            ..Default::default()
         })]);
         assert!(promote_queued_message(&mut queues, "s", 3));
         let order: Vec<u64> = queues["s"]
@@ -170,6 +218,7 @@ mod tests {
                 .collect(),
             draining: false,
             steering: Vec::new(),
+            ..Default::default()
         })])
     }
 
@@ -209,5 +258,47 @@ mod tests {
         assert_eq!(order(&queues), vec![2, 4, 1]);
         assert!(queues["s"].steering.is_empty());
         assert!(return_unapplied_steering(&mut queues, "other", &[]).is_empty());
+    }
+
+    #[test]
+    fn the_newest_message_with_a_reused_seq_is_cancelled() {
+        let mut queues = HashMap::from([("s".to_string(), SessionMessageQueue {
+            messages: [
+                QueuedMessage::new(serde_json::json!({"text": "before reload", "_seq": 1})),
+                QueuedMessage::new(serde_json::json!({"text": "after reload", "_seq": 1})),
+            ]
+            .into_iter()
+            .collect(),
+            ..Default::default()
+        })]);
+        let removed = cancel_one_queued_message(&mut queues, "s", 1).unwrap();
+        assert_eq!(removed.params["text"], "after reload");
+        assert_eq!(queues["s"].messages[0].params["text"], "before reload");
+    }
+
+    #[test]
+    fn the_queue_view_lists_steering_then_waiting_messages() {
+        let queue = SessionMessageQueue {
+            messages: [
+                QueuedMessage::new(serde_json::json!({"text": "plain", "_seq": 3})),
+                QueuedMessage::new(serde_json::json!({"content": [
+                    {"type": "text", "text": "with image"},
+                    {"type": "image_url", "image_url": {"url": "data:"}}
+                ]})),
+            ]
+            .into_iter()
+            .collect(),
+            steering: vec![QueuedMessage::new(
+                serde_json::json!({"message": "steer", "_seq": 2}),
+            )],
+            ..Default::default()
+        };
+        let view = queued_view(Some(&queue));
+        let texts: Vec<&str> = view.iter().filter_map(|m| m["text"].as_str()).collect();
+        assert_eq!(texts, ["steer", "plain", "with image"]);
+        assert_eq!(view[0]["steering"], true);
+        assert_eq!(view[1]["seq"], 3);
+        assert!(view[2]["seq"].is_null());
+        assert!(queued_view(None).is_empty());
     }
 }

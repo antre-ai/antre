@@ -87,6 +87,7 @@ mod tests {
                     .collect(),
                 draining,
                 steering: Vec::new(),
+                ..Default::default()
             })]),
         ))
     }

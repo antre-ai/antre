@@ -123,6 +123,10 @@ impl ChatService for GraphqlChatServiceProxy {
     async fn peek(&self, params: Value) -> ServiceResult {
         self.state.chat().peek(params).await
     }
+
+    async fn queued(&self, params: Value) -> ServiceResult {
+        self.state.chat().queued(params).await
+    }
 }
 
 pub fn build_graphql_schema(state: Arc<GatewayState>) -> antre_graphql::AntreSchema {

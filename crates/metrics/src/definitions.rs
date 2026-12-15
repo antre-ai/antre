@@ -107,6 +107,8 @@ pub mod chat {
     pub const MESSAGES_RECEIVED_TOTAL: &str = "antre_chat_messages_received_total";
     /// Chat message processing duration in seconds
     pub const PROCESSING_DURATION_SECONDS: &str = "antre_chat_processing_duration_seconds";
+    /// Sessions found marked busy with no live run and released (label: `trigger`)
+    pub const STUCK_LANES_RECOVERED_TOTAL: &str = "antre_chat_stuck_lanes_recovered_total";
 }
 
 /// Tool execution metrics

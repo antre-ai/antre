@@ -38,7 +38,6 @@ impl From<Queues> for MessageQueues {
 }
 
 impl MessageQueues {
-    #[cfg(test)]
     pub(in crate::service) async fn read(&self) -> tokio::sync::RwLockReadGuard<'_, Queues> {
         self.queues.read().await
     }

@@ -455,6 +455,18 @@ pub(super) fn register(reg: &mut MethodRegistry) {
         }),
     );
     reg.register(
+        "chat.queued",
+        Box::new(|ctx| {
+            Box::pin(async move {
+                ctx.state
+                    .chat()
+                    .queued(ctx.params.clone())
+                    .await
+                    .map_err(ErrorShape::from)
+            })
+        }),
+    );
+    reg.register(
         "chat.cancel_queued",
         Box::new(|ctx| {
             Box::pin(async move {

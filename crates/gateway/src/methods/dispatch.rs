@@ -166,6 +166,7 @@ const READ_METHODS: &[&str] = &[
     "node.describe",
     "node.pairing.status",
     "chat.history",
+    "chat.queued",
     "questions.list",
     "chat.context",
     "chat.raw_prompt",

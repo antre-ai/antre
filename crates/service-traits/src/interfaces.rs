@@ -426,6 +426,12 @@ pub trait ChatService: Send + Sync {
     async fn peek(&self, _params: Value) -> ServiceResult {
         Ok(serde_json::json!({ "active": false }))
     }
+
+    /// The messages waiting in a session's queue, oldest first, and why
+    /// they wait.
+    async fn queued(&self, _params: Value) -> ServiceResult {
+        Ok(serde_json::json!({ "messages": [] }))
+    }
 }
 
 pub struct NoopChatService;

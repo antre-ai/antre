@@ -72,13 +72,16 @@ pub(super) async fn drain_and_replay(
             },
             MessageQueueMode::Collect => prepare_collected(state, session_key, queued).await,
         };
-        let Some(replay_params) = replay_params else {
+        let Some(mut replay_params) = replay_params else {
             continue;
         };
+        // The queue is keyed by session; the params may only name a
+        // connection, which can be gone (or on another session) by now.
+        replay_params["_session_key"] = Value::String(session_key.to_string());
 
         let result = chat.send(replay_params).await;
         settle_replay(state, session_key, keys, &result).await;
-        match replay_disposition(&result) {
+        match replay_disposition(&result, session_key) {
             ReplayDisposition::Terminal => continue,
             ReplayDisposition::Started | ReplayDisposition::Queued => {
                 finish_draining(message_queue, session_key).await;
@@ -129,6 +132,9 @@ async fn take_next(
     let Some(queue) = queues.get_mut(session_key) else {
         return Vec::new();
     };
+    if !queue.draining {
+        queue.draining_since = Some(std::time::Instant::now());
+    }
     queue.draining = true;
     match mode {
         MessageQueueMode::Followup => queue.messages.pop_front().into_iter().collect(),
@@ -147,6 +153,7 @@ async fn finish_draining(message_queue: &MessageQueues, session_key: &str) {
     let mut queues = message_queue.write().await;
     let remove = if let Some(queue) = queues.get_mut(session_key) {
         queue.draining = false;
+        queue.draining_since = None;
         queue.is_idle()
     } else {
         false
@@ -234,15 +241,27 @@ enum ReplayDisposition {
     Terminal,
 }
 
-fn replay_disposition(result: &antre_service_traits::ServiceResult) -> ReplayDisposition {
+/// A run only takes the drain over if it runs on this session: its end is
+/// what drains this queue next.
+fn replay_disposition(
+    result: &antre_service_traits::ServiceResult,
+    session_key: &str,
+) -> ReplayDisposition {
     let Ok(payload) = result else {
         return ReplayDisposition::Terminal;
     };
-    if payload.get("queued").and_then(Value::as_bool) == Some(true) {
+    let ran_here = payload
+        .get("sessionKey")
+        .and_then(Value::as_str)
+        .is_none_or(|key| key == session_key);
+    if payload.get("queued").and_then(Value::as_bool) == Some(true) && ran_here {
         ReplayDisposition::Queued
-    } else if payload.get("runId").and_then(Value::as_str).is_some() {
+    } else if payload.get("runId").and_then(Value::as_str).is_some() && ran_here {
         ReplayDisposition::Started
     } else {
+        if !ran_here {
+            warn!(session = %session_key, payload = %payload, "queued message replayed in another session");
+        }
         ReplayDisposition::Terminal
     }
 }
@@ -256,7 +275,7 @@ async fn settle_replay(
     if let Err(error) = result {
         warn!(session = %session_key, error = %error, "failed to replay queued message");
     }
-    if replay_disposition(result) == ReplayDisposition::Terminal && !keys.is_empty() {
+    if replay_disposition(result, session_key) == ReplayDisposition::Terminal && !keys.is_empty() {
         state
             .finalize_channel_acks(keys, antre_channels::ChannelAckOutcome::Failure)
             .await;
@@ -371,16 +390,39 @@ mod tests {
     #[test]
     fn terminal_results_require_same_drainer_to_continue() {
         assert_eq!(
-            replay_disposition(&Err("failed".into())),
+            replay_disposition(&Err("failed".into()), "s"),
             ReplayDisposition::Terminal
         );
         assert_eq!(
-            replay_disposition(&Ok(serde_json::json!({ "rejected": true }))),
+            replay_disposition(&Ok(serde_json::json!({ "rejected": true })), "s"),
             ReplayDisposition::Terminal
         );
         assert_eq!(
-            replay_disposition(&Ok(serde_json::json!({ "runId": "next" }))),
+            replay_disposition(&Ok(serde_json::json!({ "runId": "next" })), "s"),
             ReplayDisposition::Started
+        );
+        assert_eq!(
+            replay_disposition(
+                &Ok(serde_json::json!({ "runId": "next", "sessionKey": "s" })),
+                "s"
+            ),
+            ReplayDisposition::Started
+        );
+    }
+
+    /// A replay that ran under another session leaves this queue with no run
+    /// to drain it, so the drainer must keep going itself.
+    #[test]
+    fn a_run_started_in_another_session_does_not_take_the_drain_over() {
+        let elsewhere = Ok(serde_json::json!({ "runId": "next", "sessionKey": "main" }));
+        assert_eq!(
+            replay_disposition(&elsewhere, "oc:main:x"),
+            ReplayDisposition::Terminal
+        );
+        let queued_elsewhere = Ok(serde_json::json!({ "queued": true, "sessionKey": "main" }));
+        assert_eq!(
+            replay_disposition(&queued_elsewhere, "oc:main:x"),
+            ReplayDisposition::Terminal
         );
     }
 
@@ -397,12 +439,13 @@ mod tests {
                 .collect(),
                 draining: false,
                 steering: Vec::new(),
+                ..Default::default()
             },
         )])));
 
         let first = take_next(&queues, "s", MessageQueueMode::Followup).await;
         let terminal_result = Err("no run spawned".into());
-        let second = if replay_disposition(&terminal_result) == ReplayDisposition::Terminal {
+        let second = if replay_disposition(&terminal_result, "s") == ReplayDisposition::Terminal {
             take_next(&queues, "s", MessageQueueMode::Followup).await
         } else {
             Vec::new()
@@ -433,6 +476,7 @@ mod tests {
                 .collect(),
                 draining: false,
                 steering: Vec::new(),
+                ..Default::default()
             },
         )])));
 
@@ -490,6 +534,7 @@ mod tests {
                     .collect(),
                 draining: false,
                 steering: Vec::new(),
+                ..Default::default()
             },
         )])));
         let chat = Arc::new(ReplayChat {
@@ -505,10 +550,10 @@ mod tests {
         drop(active_permit);
         drain_and_replay(&queues, "s", MessageQueueMode::Followup, &runtime).await;
 
-        assert_eq!(
-            chat.sent.lock().unwrap_or_else(|error| error.into_inner())[0]["text"],
-            "queued"
-        );
+        let sent = chat.sent.lock().unwrap_or_else(|error| error.into_inner())[0].clone();
+        assert_eq!(sent["text"], "queued");
+        // Replays name their session: the params may only carry a connection.
+        assert_eq!(sent["_session_key"], "s");
         assert!(!queues.read().await.contains_key("s"));
         task.abort();
     }
@@ -522,6 +567,7 @@ mod tests {
                 messages: [steered(3)].into_iter().collect(),
                 draining: false,
                 steering: vec![steered(1), steered(2)],
+                ..Default::default()
             },
         )])));
         let board = Arc::new(crate::steering::SteerBoard::default());

@@ -60,6 +60,8 @@ impl QueuedMessage {
 pub(in crate::service) struct SessionMessageQueue {
     pub(in crate::service) messages: VecDeque<QueuedMessage>,
     pub(in crate::service) draining: bool,
+    /// When the current drain began; a drain that never finishes is stuck.
+    pub(in crate::service) draining_since: Option<std::time::Instant>,
     /// Handed to the running reply as guidance; returned to the front of the
     /// queue when the run ends without injecting them.
     pub(in crate::service) steering: Vec<QueuedMessage>,
@@ -182,7 +184,7 @@ pub(crate) struct ActiveAssistantDraft {
     model: String,
     provider: String,
     seq: Option<u64>,
-    run_id: String,
+    pub(in crate::service) run_id: String,
 }
 
 impl ActiveAssistantDraft {
