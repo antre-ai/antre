@@ -276,7 +276,14 @@ value in `flake.nix`.
 
 ## Build time
 
-The package overrides the release profile with 16 codegen units and no LTO,
-so a 4-core machine compiles Antre in parallel; the official release binaries
-keep LTO. A Nix build still compiles about 1,500 crates: expect tens of
-minutes on a small server.
+The package builds in two derivations with
+[crane](https://github.com/ipetkov/crane): `antre-deps` compiles the ~1,500
+dependencies and depends only on `Cargo.lock` and the `Cargo.toml` files, then
+`antre` compiles the workspace on top of it. The first build on a machine, and
+any build after a `Cargo.lock` change, compiles everything; an update that
+only touches Antre's own code reuses `antre-deps` from the store, as long as
+the garbage collector has not removed it (`nix.gc` with `--delete-older-than`
+can keep it from one update to the next).
+
+Both override the release profile with 16 codegen units and no LTO, so a
+4-core machine compiles in parallel; the official release binaries keep LTO.

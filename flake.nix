@@ -8,6 +8,7 @@
       url = "github:oxalica/rust-overlay";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    crane.url = "github:ipetkov/crane";
   };
 
   outputs =
@@ -16,6 +17,7 @@
       nixpkgs,
       flake-utils,
       rust-overlay,
+      crane,
     }:
     let
       nixosModule = import ./nix/modules/nixos.nix { inherit self; };
@@ -83,7 +85,12 @@
         # all packages below. Update `hash` whenever Cargo.lock changes
         # (docs/src/nix.md, "Updating the hashes").
         cargoDeps = rustPlatform.fetchCargoVendor {
-          inherit src;
+          # Cargo.lock alone, so a source edit leaves the vendored crates and
+          # the compiled dependencies below untouched.
+          src = pkgs.lib.fileset.toSource {
+            root = ./.;
+            fileset = ./Cargo.lock;
+          };
           name = "antre-cargo-deps";
           hash = "sha256-WFtFc2QgzUlNqTzgWje84uuhoTzSJ1OxZuWOlV9BlMQ=";
         };
@@ -188,53 +195,73 @@
             '';
           }
         );
-      in
-      {
-        packages.default = rustPlatform.buildRustPackage (
-          fastRelease
-          // {
-            pname = "antre";
-            version = "0.1.0";
-            inherit src;
-            doCheck = false;
+        craneLib = (crane.mkLib pkgs).overrideToolchain (_: rustToolchain);
 
-            buildNoDefaultFeatures = true;
-            # zvec-rust publishes no x86_64-darwin prebuilt; use portable there.
-            buildFeatures = [
+        # crane reads a top-level config.toml with absolute paths;
+        # fetchCargoVendor ships .cargo/config.toml with a @vendor@ placeholder.
+        craneVendorDir = pkgs.runCommand "antre-cargo-vendor-dir" { } ''
+          mkdir -p $out
+          substitute ${cargoDeps}/.cargo/config.toml $out/config.toml \
+            --subst-var-by vendor ${cargoDeps}
+        '';
+
+        # Shared by the dependency-only build and the package: any difference
+        # in features, flags or env makes cargo rebuild the dependencies.
+        antreArgs = fastRelease // {
+          pname = "antre";
+          version = "0.1.0";
+          inherit src;
+          strictDeps = true;
+          doCheck = false;
+          cargoVendorDir = craneVendorDir;
+          # zvec-rust publishes no x86_64-darwin prebuilt; use portable there.
+          cargoExtraArgs = "--locked -p antre --no-default-features --features ${
+            pkgs.lib.concatStringsSep "," [
               (if zvecPrebuilt == null then "portable" else "full")
               "embedded-assets"
               "embedded-wasm"
-            ];
-            preBuild = ''
-              # The crate expects prefixed symbols; nixpkgs' jemalloc is unprefixed.
-              unset JEMALLOC_OVERRIDE
+            ]
+          }";
+          # The dependency-only build only needs `cargo build`, not a check pass too.
+          cargoCheckCommand = ":";
+          preBuild = ''
+            # The crate expects prefixed symbols; nixpkgs' jemalloc is unprefixed.
+            unset JEMALLOC_OVERRIDE
+          '';
+          nativeBuildInputs = with pkgs; [
+            rustPlatform.bindgenHook
+            cmake
+            perl
+            pkg-config
+          ];
+          buildInputs =
+            with pkgs;
+            [
+              aws-lc
+              openssl
+              sqlite
+              zlib
+              zstd
+            ]
+            ++ pkgs.lib.optional (zvecPrebuilt != null) zvecPrebuilt;
+          AWS_LC_SYS_USE_SYSTEM = "1";
+          ZVEC_LIB_DIR = pkgs.lib.optionalString (zvecPrebuilt != null) "${zvecPrebuilt}/lib";
+        };
+
+        # The ~1,500 dependencies, compiled once per Cargo.lock: rebuilding
+        # antre after a source change reuses them from the store.
+        cargoArtifacts = craneLib.buildDepsOnly antreArgs;
+      in
+      {
+        packages.default = craneLib.buildPackage (
+          antreArgs
+          // {
+            inherit cargoArtifacts;
+            preBuild = antreArgs.preBuild + ''
               cp -r ${antre-web-assets}/. crates/web/src/assets/
               mkdir -p target/wasm32-wasip2/release/
               ln -s ${antre-wasm-tools}/lib/* target/wasm32-wasip2/release/
             '';
-            inherit cargoDeps;
-            nativeBuildInputs = with pkgs; [
-              rustPlatform.bindgenHook
-              cmake
-              perl
-              pkg-config
-            ];
-            buildInputs =
-              with pkgs;
-              [
-                aws-lc
-                openssl
-                sqlite
-                zlib
-                zstd
-              ]
-              ++ pkgs.lib.optional (zvecPrebuilt != null) zvecPrebuilt;
-            AWS_LC_SYS_USE_SYSTEM = "1";
-            ZVEC_LIB_DIR = pkgs.lib.optionalString (zvecPrebuilt != null) "${zvecPrebuilt}/lib";
-            cargoBuildFlags = [
-              "--bin"
-              "antre"
-            ];
 
             # rebrand:keep-start
             # Services and wrappers written for Moltis still run `moltis`.
@@ -255,7 +282,10 @@
             '';
 
             # Fixed-output inputs, built alone by CI to catch stale hashes.
-            passthru.npmDeps = antre-web-assets.npmDeps;
+            passthru = {
+              inherit cargoDeps cargoArtifacts;
+              npmDeps = antre-web-assets.npmDeps;
+            };
 
             meta = with pkgs.lib; {
               description = "Personal AI gateway inspired by OpenClaw";
