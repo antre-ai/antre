@@ -820,7 +820,7 @@ pub(crate) fn compress_summary_within(text: &str, budget: SummaryBudget) -> Stri
     let mut header_drop_count = 0usize;
     {
         // First pass: determine how many headers must be dropped.
-        let mut budget = budget
+        let mut remaining = budget
             .max_chars
             .saturating_sub(make_notice(base_dropped).len() + 1);
         let mut kept = 0usize;
@@ -831,10 +831,10 @@ pub(crate) fn compress_summary_within(text: &str, budget: SummaryBudget) -> Stri
                 } else {
                     1
                 };
-            if needed > budget || kept + 1 >= budget.max_lines {
+            if needed > remaining || kept + 1 >= budget.max_lines {
                 header_drop_count += 1;
             } else {
-                budget -= needed;
+                remaining -= needed;
                 kept += 1;
             }
         }

@@ -1862,6 +1862,7 @@ pre.mermaid-source {
   overflow-wrap: anywhere;
 }
 
+
 /* Where the model's context was compacted; earlier messages stay above. */
 .msg.compaction-divider {
   align-self: stretch;
