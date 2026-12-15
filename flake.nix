@@ -103,12 +103,55 @@
           CARGO_PROFILE_RELEASE_LTO = "false";
         };
 
-        # Create a clean source that includes necessary files and the wit directory
-        src = pkgs.lib.cleanSourceWith {
-          src = ./.;
-          filter =
-            path: type: (pkgs.lib.cleanSourceFilter path type) || (builtins.match ".*/wit.*" path != null);
+        craneLib = (crane.mkLib pkgs).overrideToolchain (_: rustToolchain);
+
+        crateSource = import ./nix/crate-source.nix {
+          inherit (pkgs) lib runCommand;
+          inherit craneLib;
+          root = ./.;
         };
+
+        # crane reads a top-level config.toml with absolute paths;
+        # fetchCargoVendor ships .cargo/config.toml with a @vendor@ placeholder.
+        craneVendorDir = pkgs.runCommand "antre-cargo-vendor-dir" { } ''
+          mkdir -p $out
+          substitute ${cargoDeps}/.cargo/config.toml $out/config.toml \
+            --subst-var-by vendor ${cargoDeps}
+        '';
+
+        # Every Rust package compiles its dependencies in a `-deps` derivation
+        # that depends only on the manifests, then itself on top. Everything
+        # but `package` goes to both: any difference in features, flags or env
+        # makes cargo rebuild the dependencies.
+        craneBuild =
+          args:
+          let
+            common =
+              fastRelease
+              // {
+                version = "0.1.0";
+                strictDeps = true;
+                doCheck = false;
+                cargoVendorDir = craneVendorDir;
+                inherit (crateSource) dummySrc;
+                # The dependency-only build only needs `cargo build`, not a check pass too.
+                cargoCheckCommand = ":";
+              }
+              // builtins.removeAttrs args [ "package" ];
+            cargoArtifacts = craneLib.buildDepsOnly (builtins.removeAttrs common [ "src" ]);
+            package = args.package or { };
+          in
+          craneLib.buildPackage (
+            common
+            // { inherit cargoArtifacts; }
+            // package
+            // {
+              passthru = {
+                inherit cargoDeps cargoArtifacts;
+              }
+              // (package.passthru or { });
+            }
+          );
 
         zvecPrebuilt =
           let
@@ -151,7 +194,13 @@
             };
 
         antre-web-assets = pkgs.buildNpmPackage {
-          inherit src;
+          src = pkgs.lib.fileset.toSource {
+            root = ./.;
+            fileset = pkgs.lib.fileset.unions [
+              ./crates/web/ui
+              ./crates/web/src/assets
+            ];
+          };
           pname = "antre-web-assets";
           version = "0.1.0";
           npmRoot = "crates/web/ui";
@@ -172,48 +221,34 @@
           '';
         };
 
-        antre-wasm-tools = pkgs.stdenv.mkDerivation (
-          fastRelease
-          // {
-            inherit src cargoDeps;
-            pname = "antre-wasm-tools";
-            version = "0.1.0";
-            nativeBuildInputs = [
-              rustPlatform.cargoSetupHook
-              rustToolchain
+        antre-wasm-tools = craneBuild {
+          pname = "antre-wasm-tools";
+          src = crateSource.mkSource {
+            crates = [
+              "crates/wasm-tools/calc"
+              "crates/wasm-tools/web-fetch"
+              "crates/wasm-tools/web-search"
             ];
-            buildPhase = ''
-              runHook preBuild
-              cargo build --release --frozen --target wasm32-wasip2 \
-                -p antre-wasm-calc -p antre-wasm-web-fetch -p antre-wasm-web-search
-              runHook postBuild
-            '';
-            installPhase = ''
-              runHook preInstall
-              install -Dm644 target/wasm32-wasip2/release/*.wasm -t $out/lib
-              runHook postInstall
-            '';
-          }
-        );
-        craneLib = (crane.mkLib pkgs).overrideToolchain (_: rustToolchain);
+            extra = [ "wit" ];
+          };
+          cargoExtraArgs = "--locked --target wasm32-wasip2 -p antre-wasm-calc -p antre-wasm-web-fetch -p antre-wasm-web-search";
+          package.cargoToml = ./crates/wasm-tools/calc/Cargo.toml;
+          package.installPhaseCommand = ''
+            install -Dm644 target/wasm32-wasip2/release/*.wasm -t $out/lib
+          '';
+        };
 
-        # crane reads a top-level config.toml with absolute paths;
-        # fetchCargoVendor ships .cargo/config.toml with a @vendor@ placeholder.
-        craneVendorDir = pkgs.runCommand "antre-cargo-vendor-dir" { } ''
-          mkdir -p $out
-          substitute ${cargoDeps}/.cargo/config.toml $out/config.toml \
-            --subst-var-by vendor ${cargoDeps}
-        '';
-
-        # Shared by the dependency-only build and the package: any difference
-        # in features, flags or env makes cargo rebuild the dependencies.
-        antreArgs = fastRelease // {
+        antreArgs = {
           pname = "antre";
-          version = "0.1.0";
-          inherit src;
-          strictDeps = true;
-          doCheck = false;
-          cargoVendorDir = craneVendorDir;
+          src = crateSource.mkSource {
+            crates = [ "crates/cli" ];
+            extra = [
+              "wit"
+              "docs/src"
+              # docs/src/changelog.md links to it.
+              "CHANGELOG.md"
+            ];
+          };
           # zvec-rust publishes no x86_64-darwin prebuilt; use portable there.
           cargoExtraArgs = "--locked -p antre --no-default-features --features ${
             pkgs.lib.concatStringsSep "," [
@@ -222,8 +257,6 @@
               "embedded-wasm"
             ]
           }";
-          # The dependency-only build only needs `cargo build`, not a check pass too.
-          cargoCheckCommand = ":";
           preBuild = ''
             # The crate expects prefixed symbols; nixpkgs' jemalloc is unprefixed.
             unset JEMALLOC_OVERRIDE
@@ -247,83 +280,73 @@
           AWS_LC_SYS_USE_SYSTEM = "1";
           ZVEC_LIB_DIR = pkgs.lib.optionalString (zvecPrebuilt != null) "${zvecPrebuilt}/lib";
         };
-
-        # The ~1,500 dependencies, compiled once per Cargo.lock: rebuilding
-        # antre after a source change reuses them from the store.
-        cargoArtifacts = craneLib.buildDepsOnly antreArgs;
       in
       {
-        packages.default = craneLib.buildPackage (
+        packages.default = craneBuild (
           antreArgs
           // {
-            inherit cargoArtifacts;
-            preBuild = antreArgs.preBuild + ''
-              cp -r ${antre-web-assets}/. crates/web/src/assets/
-              mkdir -p target/wasm32-wasip2/release/
-              ln -s ${antre-wasm-tools}/lib/* target/wasm32-wasip2/release/
-            '';
+            package = {
+              # crane reads the description here; `src` is a derivation.
+              cargoToml = ./crates/cli/Cargo.toml;
+              preBuild = antreArgs.preBuild + ''
+                cp -r ${antre-web-assets}/. crates/web/src/assets/
+                mkdir -p target/wasm32-wasip2/release/
+                ln -s ${antre-wasm-tools}/lib/* target/wasm32-wasip2/release/
+              '';
 
-            # rebrand:keep-start
-            # Services and wrappers written for Moltis still run `moltis`.
-            postInstall = ''
-              cat > $out/bin/moltis <<EOF
-              #!${pkgs.runtimeShell}
-              echo "warning: the moltis command is deprecated, run antre instead" >&2
-              exec "$out/bin/antre" "\$@"
-              EOF
-              chmod +x $out/bin/moltis
-            '';
-            # rebrand:keep-end
+              # rebrand:keep-start
+              # Services and wrappers written for Moltis still run `moltis`.
+              postInstall = ''
+                cat > $out/bin/moltis <<EOF
+                #!${pkgs.runtimeShell}
+                echo "warning: the moltis command is deprecated, run antre instead" >&2
+                exec "$out/bin/antre" "\$@"
+                EOF
+                chmod +x $out/bin/moltis
+              '';
+              # rebrand:keep-end
 
-            # The zvec dylib's install name is @rpath-relative and the Darwin
-            # linker wrapper adds no rpath, so the binary would not start.
-            postFixup = pkgs.lib.optionalString (zvecPrebuilt != null && pkgs.stdenv.hostPlatform.isDarwin) ''
-              install_name_tool -add_rpath ${zvecPrebuilt}/lib $out/bin/antre
-            '';
+              # The zvec dylib's install name is @rpath-relative and the Darwin
+              # linker wrapper adds no rpath, so the binary would not start.
+              postFixup = pkgs.lib.optionalString (zvecPrebuilt != null && pkgs.stdenv.hostPlatform.isDarwin) ''
+                install_name_tool -add_rpath ${zvecPrebuilt}/lib $out/bin/antre
+              '';
 
-            # Fixed-output inputs, built alone by CI to catch stale hashes.
-            passthru = {
-              inherit cargoDeps cargoArtifacts;
-              npmDeps = antre-web-assets.npmDeps;
-            };
+              # Fixed-output inputs, built alone by CI to catch stale hashes.
+              passthru.npmDeps = antre-web-assets.npmDeps;
 
-            meta = with pkgs.lib; {
-              description = "Personal AI gateway inspired by OpenClaw";
-              homepage = "https://www.moltis.org/";
-              license = licenses.mit;
-              mainProgram = "antre";
+              meta = with pkgs.lib; {
+                description = "Personal AI gateway inspired by OpenClaw";
+                homepage = "https://www.moltis.org/";
+                license = licenses.mit;
+                mainProgram = "antre";
+              };
             };
           }
         );
 
         packages.antre = self.packages.${system}.default;
 
-        packages.courier = rustPlatform.buildRustPackage (
-          fastRelease
-          // {
-            pname = "antre-courier";
-            version = "0.1.0";
-            inherit src;
-            doCheck = false;
-            inherit cargoDeps;
-            cargoBuildFlags = [
-              "-p"
-              "antre-courier"
-            ];
-            nativeBuildInputs = with pkgs; [
-              cmake
-              perl
-              pkg-config
-            ];
-            buildInputs = with pkgs; [ aws-lc ];
-            AWS_LC_SYS_USE_SYSTEM = "1";
-            meta = with pkgs.lib; {
-              description = "Push relay (APNS, FCM, UnifiedPush) for Antre daemons";
-              license = licenses.mit;
-              mainProgram = "antre-courier";
-            };
-          }
-        );
+        packages.courier = craneBuild {
+          pname = "antre-courier";
+          src = crateSource.mkSource {
+            crates = [ "apps/courier" ];
+          };
+          cargoExtraArgs = "--locked -p antre-courier";
+          nativeBuildInputs = with pkgs; [
+            cmake
+            perl
+            pkg-config
+          ];
+          buildInputs = with pkgs; [ aws-lc ];
+          AWS_LC_SYS_USE_SYSTEM = "1";
+          package.cargoToml = ./apps/courier/Cargo.toml;
+          package.meta = with pkgs.lib; {
+            description = "Push relay (APNS, FCM, UnifiedPush) for Antre daemons";
+            license = licenses.mit;
+            mainProgram = "antre-courier";
+          };
+        };
 
         apps.default = {
           type = "app";
