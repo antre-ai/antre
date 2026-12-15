@@ -1,0 +1,46 @@
+name: Nix hashes
+
+# flake.nix pins the hashes of the vendored crates and npm packages. Fetching
+# them alone takes a few minutes and fails as soon as a lockfile changes
+# without its hash, instead of at the next full Nix build.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "flake.nix"
+      - "flake.lock"
+      - "Cargo.lock"
+      - "crates/web/ui/package-lock.json"
+      - ".github/workflows/nix-hashes.yml"
+  pull_request:
+    paths:
+      - "flake.nix"
+      - "flake.lock"
+      - "Cargo.lock"
+      - "crates/web/ui/package-lock.json"
+      - ".github/workflows/nix-hashes.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  hashes:
+    name: Vendored dependency hashes
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
+
+      # On a mismatch the log prints the hash to put in flake.nix ("got:").
+      - name: Fetch crates and npm packages
+        run: nix build -L --no-link .#default.cargoDeps .#default.npmDeps

@@ -1,8 +1,8 @@
 name: Nix
 
 # The flake check builds Antre from scratch and boots a NixOS VM (~37 min).
-# It runs when the Nix packaging changes; lockfile changes, which only
-# affect the vendored dependency hashes, are caught by the nightly run.
+# It runs when the Nix packaging changes; stale vendored dependency hashes
+# after a lockfile change are caught sooner by nix-hashes.yml.
 on:
   push:
     branches: [main]

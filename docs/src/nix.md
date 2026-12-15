@@ -262,4 +262,21 @@ not created by the module: keep your `users.users.moltis` definition, with
 that boots the gateway and Courier with the modules and checks that they
 answer on their ports, that `antre.toml` is rendered and that the gateway
 picks the bubblewrap sandbox inside its hardened unit. The `Nix` GitHub
-workflow runs it when the flake, the modules or the lockfiles change.
+workflow runs it when the flake or the modules change, and every night.
+
+## Updating the hashes
+
+`flake.nix` pins two fixed-output hashes: `cargoDeps` (every crate in
+`Cargo.lock`, fetched once and shared by Antre, Courier and the WASM tools)
+and the `npmDeps` of `antre-web-assets` (`crates/web/ui/package-lock.json`).
+After a change to either lockfile, the `Nix hashes` workflow fails and prints
+the new value on its `got:` line; locally,
+`nix build .#default.cargoDeps .#default.npmDeps` does the same. Put the new
+value in `flake.nix`.
+
+## Build time
+
+The package overrides the release profile with 16 codegen units and no LTO,
+so a 4-core machine compiles Antre in parallel; the official release binaries
+keep LTO. A Nix build still compiles about 1,500 crates: expect tens of
+minutes on a small server.

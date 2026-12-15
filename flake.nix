@@ -8,7 +8,6 @@
       url = "github:oxalica/rust-overlay";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    crane.url = "github:ipetkov/crane";
   };
 
   outputs =
@@ -17,7 +16,6 @@
       nixpkgs,
       flake-utils,
       rust-overlay,
-      crane,
     }:
     let
       nixosModule = import ./nix/modules/nixos.nix { inherit self; };
@@ -72,18 +70,30 @@
         };
         toolchainConfig = builtins.fromTOML (builtins.readFile ./rust-toolchain.toml);
         nightly = pkgs.lib.removePrefix "nightly-" toolchainConfig.toolchain.channel;
-        wasmCraneLib = (crane.mkLib pkgs).overrideToolchain (
-          p:
-          p.rust-bin.nightly.${nightly}.default.override {
-            targets = [ "wasm32-wasip2" ];
-          }
-        );
-
-        rustToolchain = pkgs.rust-bin.nightly.${nightly}.default;
+        rustToolchain = pkgs.rust-bin.nightly.${nightly}.default.override {
+          targets = [ "wasm32-wasip2" ];
+        };
 
         rustPlatform = pkgs.makeRustPlatform {
           cargo = rustToolchain;
           rustc = rustToolchain;
+        };
+
+        # One fixed-output derivation for every crate in Cargo.lock, shared by
+        # all packages below. Update `hash` whenever Cargo.lock changes
+        # (docs/src/nix.md, "Updating the hashes").
+        cargoDeps = rustPlatform.fetchCargoVendor {
+          inherit src;
+          name = "antre-cargo-deps";
+          hash = "sha256-WFtFc2QgzUlNqTzgWje84uuhoTzSJ1OxZuWOlV9BlMQ=";
+        };
+
+        # Self-hosted builds favour build time over the last few percent of
+        # speed: the release profile's single codegen unit and LTO make a
+        # 4-core server compile the largest crates on one core.
+        fastRelease = {
+          CARGO_PROFILE_RELEASE_CODEGEN_UNITS = "16";
+          CARGO_PROFILE_RELEASE_LTO = "false";
         };
 
         # Create a clean source that includes necessary files and the wit directory
@@ -155,126 +165,135 @@
           '';
         };
 
-        antre-wasm-tools = wasmCraneLib.buildPackage {
-          inherit src;
-          pname = "antre-wasm-tools";
-          doCheck = false;
-          cargoExtraArgs = "--target wasm32-wasip2 -p antre-wasm-calc -p antre-wasm-web-fetch -p antre-wasm-web-search ";
-          nativeBuildInputs =
-            with pkgs;
-            [
+        antre-wasm-tools = pkgs.stdenv.mkDerivation (
+          fastRelease
+          // {
+            inherit src cargoDeps;
+            pname = "antre-wasm-tools";
+            version = "0.1.0";
+            nativeBuildInputs = [
+              rustPlatform.cargoSetupHook
+              rustToolchain
+            ];
+            buildPhase = ''
+              runHook preBuild
+              cargo build --release --frozen --target wasm32-wasip2 \
+                -p antre-wasm-calc -p antre-wasm-web-fetch -p antre-wasm-web-search
+              runHook postBuild
+            '';
+            installPhase = ''
+              runHook preInstall
+              install -Dm644 target/wasm32-wasip2/release/*.wasm -t $out/lib
+              runHook postInstall
+            '';
+          }
+        );
+      in
+      {
+        packages.default = rustPlatform.buildRustPackage (
+          fastRelease
+          // {
+            pname = "antre";
+            version = "0.1.0";
+            inherit src;
+            doCheck = false;
+
+            buildNoDefaultFeatures = true;
+            # zvec-rust publishes no x86_64-darwin prebuilt; use portable there.
+            buildFeatures = [
+              (if zvecPrebuilt == null then "portable" else "full")
+              "embedded-assets"
+              "embedded-wasm"
+            ];
+            preBuild = ''
+              # The crate expects prefixed symbols; nixpkgs' jemalloc is unprefixed.
+              unset JEMALLOC_OVERRIDE
+              cp -r ${antre-web-assets}/. crates/web/src/assets/
+              mkdir -p target/wasm32-wasip2/release/
+              ln -s ${antre-wasm-tools}/lib/* target/wasm32-wasip2/release/
+            '';
+            inherit cargoDeps;
+            nativeBuildInputs = with pkgs; [
               rustPlatform.bindgenHook
               cmake
               perl
               pkg-config
-            ]
-            ++ pkgs.lib.optionals pkgs.stdenv.hostPlatform.isDarwin [
-              pkgs.libiconv
             ];
-        };
-      in
-      {
-        packages.default = rustPlatform.buildRustPackage {
-          pname = "antre";
-          version = "0.1.0";
-          inherit src;
-          doCheck = false;
+            buildInputs =
+              with pkgs;
+              [
+                aws-lc
+                openssl
+                sqlite
+                zlib
+                zstd
+              ]
+              ++ pkgs.lib.optional (zvecPrebuilt != null) zvecPrebuilt;
+            AWS_LC_SYS_USE_SYSTEM = "1";
+            ZVEC_LIB_DIR = pkgs.lib.optionalString (zvecPrebuilt != null) "${zvecPrebuilt}/lib";
+            cargoBuildFlags = [
+              "--bin"
+              "antre"
+            ];
 
-          buildNoDefaultFeatures = true;
-          # zvec-rust publishes no x86_64-darwin prebuilt; use portable there.
-          buildFeatures = [
-            (if zvecPrebuilt == null then "portable" else "full")
-            "embedded-assets"
-            "embedded-wasm"
-          ];
-          preBuild = ''
-            # The crate expects prefixed symbols; nixpkgs' jemalloc is unprefixed.
-            unset JEMALLOC_OVERRIDE
-            cp -r ${antre-web-assets}/. crates/web/src/assets/
-            mkdir -p target/wasm32-wasip2/release/
-            ln -s ${antre-wasm-tools}/lib/* target/wasm32-wasip2/release/
-          '';
-          cargoDeps = rustPlatform.importCargoLock {
-            lockFile = ./Cargo.lock;
-            allowBuiltinFetchGit = true;
-          };
-          nativeBuildInputs = with pkgs; [
-            rustPlatform.bindgenHook
-            cmake
-            perl
-            pkg-config
-          ];
-          buildInputs =
-            with pkgs;
-            [
-              aws-lc
-              openssl
-              sqlite
-              zlib
-              zstd
-            ]
-            ++ pkgs.lib.optional (zvecPrebuilt != null) zvecPrebuilt;
-          AWS_LC_SYS_USE_SYSTEM = "1";
-          ZVEC_LIB_DIR = pkgs.lib.optionalString (zvecPrebuilt != null) "${zvecPrebuilt}/lib";
-          cargoBuildFlags = [
-            "--bin"
-            "antre"
-          ];
+            # rebrand:keep-start
+            # Services and wrappers written for Moltis still run `moltis`.
+            postInstall = ''
+              cat > $out/bin/moltis <<EOF
+              #!${pkgs.runtimeShell}
+              echo "warning: the moltis command is deprecated, run antre instead" >&2
+              exec "$out/bin/antre" "\$@"
+              EOF
+              chmod +x $out/bin/moltis
+            '';
+            # rebrand:keep-end
 
-          # rebrand:keep-start
-          # Services and wrappers written for Moltis still run `moltis`.
-          postInstall = ''
-            cat > $out/bin/moltis <<EOF
-            #!${pkgs.runtimeShell}
-            echo "warning: the moltis command is deprecated, run antre instead" >&2
-            exec "$out/bin/antre" "\$@"
-            EOF
-            chmod +x $out/bin/moltis
-          '';
-          # rebrand:keep-end
+            # The zvec dylib's install name is @rpath-relative and the Darwin
+            # linker wrapper adds no rpath, so the binary would not start.
+            postFixup = pkgs.lib.optionalString (zvecPrebuilt != null && pkgs.stdenv.hostPlatform.isDarwin) ''
+              install_name_tool -add_rpath ${zvecPrebuilt}/lib $out/bin/antre
+            '';
 
-          # The zvec dylib's install name is @rpath-relative and the Darwin
-          # linker wrapper adds no rpath, so the binary would not start.
-          postFixup = pkgs.lib.optionalString (zvecPrebuilt != null && pkgs.stdenv.hostPlatform.isDarwin) ''
-            install_name_tool -add_rpath ${zvecPrebuilt}/lib $out/bin/antre
-          '';
+            # Fixed-output inputs, built alone by CI to catch stale hashes.
+            passthru.npmDeps = antre-web-assets.npmDeps;
 
-          meta = with pkgs.lib; {
-            description = "Personal AI gateway inspired by OpenClaw";
-            homepage = "https://www.moltis.org/";
-            license = licenses.mit;
-            mainProgram = "antre";
-          };
-        };
+            meta = with pkgs.lib; {
+              description = "Personal AI gateway inspired by OpenClaw";
+              homepage = "https://www.moltis.org/";
+              license = licenses.mit;
+              mainProgram = "antre";
+            };
+          }
+        );
 
         packages.antre = self.packages.${system}.default;
 
-        packages.courier = rustPlatform.buildRustPackage {
-          pname = "antre-courier";
-          version = "0.1.0";
-          inherit src;
-          doCheck = false;
-          cargoDeps = rustPlatform.importCargoLock {
-            lockFile = ./Cargo.lock;
-            allowBuiltinFetchGit = true;
-          };
-          cargoBuildFlags = [
-            "-p"
-            "antre-courier"
-          ];
-          nativeBuildInputs = with pkgs; [
-            cmake
-            perl
-            pkg-config
-          ];
-          buildInputs = with pkgs; [ aws-lc ];
-          AWS_LC_SYS_USE_SYSTEM = "1";
-          meta = with pkgs.lib; {
-            description = "Push relay (APNS, FCM, UnifiedPush) for Antre daemons";
-            license = licenses.mit;
-            mainProgram = "antre-courier";
-          };
-        };
+        packages.courier = rustPlatform.buildRustPackage (
+          fastRelease
+          // {
+            pname = "antre-courier";
+            version = "0.1.0";
+            inherit src;
+            doCheck = false;
+            inherit cargoDeps;
+            cargoBuildFlags = [
+              "-p"
+              "antre-courier"
+            ];
+            nativeBuildInputs = with pkgs; [
+              cmake
+              perl
+              pkg-config
+            ];
+            buildInputs = with pkgs; [ aws-lc ];
+            AWS_LC_SYS_USE_SYSTEM = "1";
+            meta = with pkgs.lib; {
+              description = "Push relay (APNS, FCM, UnifiedPush) for Antre daemons";
+              license = licenses.mit;
+              mainProgram = "antre-courier";
+            };
+          }
+        );
 
         apps.default = {
           type = "app";
