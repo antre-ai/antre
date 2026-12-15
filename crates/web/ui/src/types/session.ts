@@ -52,6 +52,10 @@ export interface SessionMeta {
 	/** User-added ACP agent behind the generic `acp` kind. */
 	externalAgentId?: string | null;
 	externalSessionId?: string | null;
+	/** OpenAI-compatible API key that created the session (`/v1`). */
+	apiKeyId?: number | null;
+	/** That key's name; null once the key is gone. */
+	apiKeyName?: string | null;
 	version?: number;
 	/** Client-side flag: set transiently during setAll merges. */
 	_localUnread?: boolean;

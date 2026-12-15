@@ -76,6 +76,23 @@ pub fn session_key(key_id: i64, client_session: Option<&str>) -> Result<String, 
     Ok(format!("openai:{key_id}:{id}"))
 }
 
+/// Create the request's session, marked with the API key that made it so
+/// the web UI lists it under that key.
+pub async fn open_session(
+    state: &GatewayState,
+    session_key: &str,
+    key_id: i64,
+) -> Result<(), ApiError> {
+    let Some(metadata) = state.services.session_metadata.as_ref() else {
+        return Ok(());
+    };
+    metadata
+        .upsert_for_api_key(session_key, key_id)
+        .await
+        .map(|_| ())
+        .map_err(|error| ApiError::internal(format!("session setup failed: {error}")))
+}
+
 fn send_params(request: &AgentRequest) -> Value {
     let mut params = json!({
         "text": request.text,

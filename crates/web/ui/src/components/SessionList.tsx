@@ -45,6 +45,7 @@ import {
 import * as projectStore from "../stores/project-store";
 import { type Session, sessionStore } from "../stores/session-store";
 import { ChannelType } from "../types";
+import { ApiKeySections, groupByApiKey } from "./ApiKeySections";
 import { contextMenuTrigger, MenuButton } from "./ContextMenu";
 import { dropHandler, GroupNameInput, matchesFilters, SessionFilters, SessionSection } from "./SessionSections";
 import { SessionTree } from "./SessionTree";
@@ -474,21 +475,27 @@ function SessionAgentFilter(): VNode | null {
 interface OrganizedRootsProps {
 	roots: Session[];
 	pinned: Set<string>;
+	activeKey: string;
 	nowMs: number;
 	renderTree: (session: Session, depth: number) => VNode;
 }
 
-/** Pinned sessions, then each group, then the others by agent, project and date. */
-function OrganizedRoots({ roots, pinned, nowMs, renderTree }: OrganizedRootsProps): VNode {
+/**
+ * Pinned sessions, then each group, then the others by agent, project and
+ * date, then the sessions each API key created that were not put elsewhere.
+ */
+function OrganizedRoots({ roots, pinned, activeKey, nowMs, renderTree }: OrganizedRootsProps): VNode {
 	const { t: sessionsT } = useTranslation("sessions");
 	const groups = sessionGroups.value;
 	void sessionPlacements.value;
 	const pinnedRoots = roots.filter((s) => pinned.has(s.key));
 	const unpinned = roots.filter((s) => !pinned.has(s.key));
 	const inGroup = (id: string | null): Session[] => unpinned.filter((s) => groupOf(s.key) === id);
-	const ungrouped = inGroup(null);
+	const unplaced = inGroup(null);
+	const ungrouped = unplaced.filter((s) => s.apiKeyId === null);
+	const apiKeyGroups = groupByApiKey(unplaced);
 	const creating = editingGroupId.value === "new";
-	const plain = groups.length === 0 && pinnedRoots.length === 0 && !creating;
+	const plain = groups.length === 0 && pinnedRoots.length === 0 && apiKeyGroups.length === 0 && !creating;
 	const tree = <SessionTree sessions={ungrouped} pinned={pinned} nowMs={nowMs} renderTree={renderTree} />;
 	if (plain) return tree;
 	return (
@@ -531,6 +538,7 @@ function OrganizedRoots({ roots, pinned, nowMs, renderTree }: OrganizedRootsProp
 			>
 				{tree}
 			</SessionSection>
+			<ApiKeySections groups={apiKeyGroups} activeKey={activeKey} renderTree={renderTree} />
 		</>
 	);
 }
@@ -697,7 +705,7 @@ export function SessionList(): VNode {
 			<SessionFilters sessions={everyday}>
 				<SessionViewButtons sessions={visible} activeKey={activeKey} />
 			</SessionFilters>
-			<OrganizedRoots roots={roots} pinned={pinned} nowMs={nowMs} renderTree={renderTree} />
+			<OrganizedRoots roots={roots} pinned={pinned} activeKey={activeKey} nowMs={nowMs} renderTree={renderTree} />
 		</div>
 	);
 }

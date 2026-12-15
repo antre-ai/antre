@@ -449,6 +449,7 @@ impl SessionService for LiveSessionService {
                 "externalAgentKind": e.external_agent_kind.map(|kind| kind.as_str()),
                 "externalAgentId": e.external_agent_id,
                 "externalSessionId": e.external_session_id,
+                "apiKeyId": e.api_key_id,
                 "version": e.version,
             }));
         }
@@ -534,6 +535,7 @@ impl SessionService for LiveSessionService {
                     "externalAgentKind": entry.external_agent_kind.map(|kind| kind.as_str()),
                     "externalAgentId": entry.external_agent_id,
                     "externalSessionId": entry.external_session_id,
+                    "apiKeyId": entry.api_key_id,
                     "version": entry.version,
                 },
                 "history": [],

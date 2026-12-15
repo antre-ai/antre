@@ -48,9 +48,11 @@ pub async fn start_turn(
                 .get(agent::SESSION_HEADER)
                 .and_then(|value| value.to_str().ok());
             let config = state.config();
+            let session_key = agent::session_key(grant.key_id, client_session)?;
+            agent::open_session(state, &session_key, grant.key_id).await?;
             let request = AgentRequest {
                 agent_id: agent_id.clone(),
-                session_key: agent::session_key(grant.key_id, client_session)?,
+                session_key,
                 text,
                 tools: config.openai_api.agent_tools,
                 timeout: Duration::from_secs(config.openai_api.agent_timeout_secs.max(1)),

@@ -32,6 +32,7 @@ uuid            = { workspace = true }
 
 [dev-dependencies]
 antre-code-index = { workspace = true }
+antre-sessions   = { workspace = true }
 anyhow           = { workspace = true }
 async-openai     = { features = ["chat-completion", "model", "responses"], workspace = true }
 async-trait      = { workspace = true }

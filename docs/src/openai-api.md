@@ -37,6 +37,15 @@ folded into the prompt as a transcript. Streaming sends the text the agent
 writes between tool calls too; a non-streaming request returns only the final
 answer.
 
+**Where these sessions show.** Antre keeps every agent session as an audit
+trail; none is deleted automatically. In the web UI's session list they sit
+apart from your own sessions, in one collapsed section per API key, named after
+the key (or `API key #<id>` once the key is deleted), with a count. Open a
+section to read them; search, the command palette, pinning, groups and archiving
+work on them like on any other session. A session you pin or move to a group
+leaves the key's section. The session list returns the creating key as
+`apiKeyId` and its name as `apiKeyName`.
+
 **Ignored fields.** Sampling fields (`temperature`, `max_tokens`, `top_p`,
 ...) are accepted and ignored: providers use their Antre settings.
 

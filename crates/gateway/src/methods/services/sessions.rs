@@ -18,7 +18,7 @@ pub(super) fn register(reg: &mut MethodRegistry) {
                 // thinking indicator after a full page reload.
                 let active_keys = ctx.state.chat().active_session_keys().await;
                 if let Some(arr) = result.as_array_mut() {
-                    for entry in arr {
+                    for entry in arr.iter_mut() {
                         let key_str = entry.get("key").and_then(|v| v.as_str()).map(String::from);
                         if let (Some(key), Some(obj)) = (key_str, entry.as_object_mut()) {
                             obj.insert(
@@ -27,6 +27,7 @@ pub(super) fn register(reg: &mut MethodRegistry) {
                             );
                         }
                     }
+                    crate::session::api_key_names::annotate(&ctx.state, arr).await;
                 }
                 Ok(result)
             })

@@ -167,7 +167,10 @@ pub async fn api_sessions_handler(
     State(state): State<AppState>,
 ) -> impl IntoResponse {
     match state.gateway.services.session.list().await {
-        Ok(payload) => {
+        Ok(mut payload) => {
+            if let Some(entries) = payload.as_array_mut() {
+                antre_gateway::session::api_key_names::annotate(&state.gateway, entries).await;
+            }
             if query.cursor.is_none() && query.limit.is_none() {
                 return Json(payload).into_response();
             }

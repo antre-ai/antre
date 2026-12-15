@@ -176,6 +176,8 @@ export default {
 		delete: "刪除群組",
 		actionsFor: "{{name}} 的動作",
 		failed: "無法更新工作階段清單",
+		apiKey: "API 金鑰：{{name}}",
+		apiKeyFallback: "API 金鑰 #{{id}}",
 	},
 	filters: {
 		status: "依狀態篩選",

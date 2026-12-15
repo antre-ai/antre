@@ -307,9 +307,11 @@ async fn build_recent_sessions_snapshot(gw: &GatewayState, limit: usize) -> Vec<
             "agent_id": agent_id,
             "agentId": agent_id_camel,
             "node_id": entry.node_id,
+            "apiKeyId": entry.api_key_id,
             "version": entry.version,
         }));
     }
+    antre_gateway::session::api_key_names::annotate(gw, &mut recent).await;
 
     recent
 }

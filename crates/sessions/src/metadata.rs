@@ -69,6 +69,9 @@ pub struct SessionEntry {
     /// `external_agent_kind` is the generic `acp` kind.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub external_agent_id: Option<String>,
+    /// API key that created the session through the OpenAI-compatible API.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub api_key_id: Option<i64>,
     #[serde(default)]
     pub version: u64,
 }
@@ -166,6 +169,7 @@ impl SessionMetadata {
                 external_agent_kind: None,
                 external_session_id: None,
                 external_agent_id: None,
+                api_key_id: None,
                 version: 0,
             })
     }
@@ -385,6 +389,8 @@ struct SessionRow {
     external_agent_kind: Option<String>,
     external_session_id: Option<String>,
     external_agent_id: Option<String>,
+    #[sqlx(default)]
+    api_key_id: Option<i64>,
     version: i64,
 }
 
@@ -424,6 +430,7 @@ impl From<SessionRow> for SessionEntry {
                 .and_then(|kind| kind.parse().ok()),
             external_session_id: r.external_session_id,
             external_agent_id: r.external_agent_id,
+            api_key_id: r.api_key_id,
             version: r.version as u64,
         }
     }
@@ -495,6 +502,7 @@ impl SqliteSessionMetadata {
                 external_agent_kind TEXT,
                 external_session_id TEXT,
                 external_agent_id   TEXT,
+                api_key_id          INTEGER,
                 version             INTEGER NOT NULL DEFAULT 0
             )"#,
         )
@@ -642,6 +650,30 @@ impl SqliteSessionMetadata {
         self.emit(crate::session_events::SessionEvent::Patched {
             session_key: key.to_string(),
         });
+    }
+
+    /// Create the session for a request made with an OpenAI-compatible API
+    /// key, or record that key on an existing session that has none.
+    pub async fn upsert_for_api_key(
+        &self,
+        key: &str,
+        api_key_id: i64,
+    ) -> std::result::Result<SessionEntry, sqlx::Error> {
+        let entry = self.upsert(key, None).await?;
+        if entry.api_key_id.is_some() {
+            return Ok(entry);
+        }
+        sqlx::query(
+            "UPDATE sessions SET api_key_id = ?, version = version + 1 WHERE key = ? AND api_key_id IS NULL",
+        )
+        .bind(api_key_id)
+        .bind(key)
+        .execute(&self.pool)
+        .await?;
+        self.emit(crate::session_events::SessionEvent::Patched {
+            session_key: key.to_string(),
+        });
+        self.get(key).await.ok_or(sqlx::Error::RowNotFound)
     }
 
     pub async fn touch(&self, key: &str, message_count: u32) {

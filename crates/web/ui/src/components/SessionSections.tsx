@@ -8,10 +8,10 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { useTranslation } from "../i18n";
 import {
 	branchFilter,
-	collapsedSections,
 	createGroup,
 	deleteGroup,
 	editingGroupId,
+	isSectionCollapsed,
 	moveGroup,
 	moveSessionToGroup,
 	PINNED,
@@ -164,8 +164,12 @@ interface SectionProps {
 	id: string;
 	title: string;
 	count: number;
-	/** Called with the key of a session row dropped on the section. */
-	onDropSession: (key: string) => void;
+	/** Called with the key of a session row dropped on the section; without it the section takes no drops. */
+	onDropSession?: (key: string) => void;
+	/** Closed until opened in this browser. */
+	collapsedByDefault?: boolean;
+	/** Open whatever its collapsed state, e.g. while it holds the active session. */
+	forceOpen?: boolean;
 	group?: SessionGroup;
 	/** Menu of a section that is not a group. */
 	menu?: () => MenuSpec;
@@ -210,15 +214,26 @@ function groupMenu(group: SessionGroup, index: number, total: number, t: (key: s
 	};
 }
 
-export function SessionSection({ id, title, count, onDropSession, group, menu, level, children }: SectionProps): VNode {
+export function SessionSection({
+	id,
+	title,
+	count,
+	onDropSession,
+	collapsedByDefault = false,
+	forceOpen = false,
+	group,
+	menu,
+	level,
+	children,
+}: SectionProps): VNode {
 	const { t } = useTranslation("sessions");
 	const [dropping, setDropping] = useState(false);
-	const collapsed = collapsedSections.value.has(id);
+	const collapsed = !forceOpen && isSectionCollapsed(id, collapsedByDefault);
 	const groups = sessionGroups.value;
 	const index = group ? groups.findIndex((g) => g.id === group.id) : -1;
 	const renaming = !!group && editingGroupId.value === group.id;
 
-	const accepts = (e: DragEvent): boolean => !!e.dataTransfer?.types.includes(SESSION_DRAG_TYPE);
+	const accepts = (e: DragEvent): boolean => !!onDropSession && !!e.dataTransfer?.types.includes(SESSION_DRAG_TYPE);
 	return (
 		<section
 			className={`session-section${level ? ` session-section-${level}` : ""}${dropping ? " drop-target" : ""}`}
@@ -235,7 +250,7 @@ export function SessionSection({ id, title, count, onDropSession, group, menu, l
 			onDrop={(e) => {
 				setDropping(false);
 				const key = e.dataTransfer?.getData(SESSION_DRAG_TYPE);
-				if (!key) return;
+				if (!(key && onDropSession)) return;
 				e.preventDefault();
 				onDropSession(key);
 			}}
@@ -248,7 +263,7 @@ export function SessionSection({ id, title, count, onDropSession, group, menu, l
 						type="button"
 						className="session-section-toggle"
 						aria-expanded={!collapsed}
-						onClick={() => toggleSectionCollapsed(id)}
+						onClick={() => toggleSectionCollapsed(id, collapsedByDefault)}
 					>
 						<span className="session-section-chevron" aria-hidden="true">
 							{"›"}

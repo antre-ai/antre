@@ -180,6 +180,8 @@ export default {
 		delete: "Supprimer le groupe",
 		actionsFor: "Actions pour {{name}}",
 		failed: "Impossible de mettre à jour la liste des sessions",
+		apiKey: "Clé d’API : {{name}}",
+		apiKeyFallback: "Clé d’API n° {{id}}",
 	},
 	filters: {
 		status: "Filtrer par état",

@@ -20,6 +20,7 @@ use {
     },
     antre_openai_api::{ApiState, v1_router},
     antre_providers::{ModelCapabilities, ModelInfo, ProviderRegistry},
+    antre_sessions::metadata::SqliteSessionMetadata,
     async_openai::{
         Client,
         config::OpenAIConfig,
@@ -185,6 +186,8 @@ struct Harness {
     passthrough_key: String,
     passthrough_key_id: i64,
     agent_key: String,
+    agent_key_id: i64,
+    sessions: Arc<SqliteSessionMetadata>,
 }
 
 impl Harness {
@@ -197,7 +200,18 @@ impl Harness {
         let pool = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
         let store = Arc::new(CredentialStore::new(pool).await.unwrap());
         let chat = Arc::new(FakeChat::default());
-        let services = GatewayServices::noop().with_chat(Arc::clone(&chat) as Arc<dyn ChatService>);
+        let sessions_pool = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
+        sqlx::query("CREATE TABLE projects (id TEXT PRIMARY KEY)")
+            .execute(&sessions_pool)
+            .await
+            .unwrap();
+        antre_sessions::run_migrations(&sessions_pool)
+            .await
+            .unwrap();
+        let sessions = Arc::new(SqliteSessionMetadata::new(sessions_pool));
+        let services = GatewayServices::noop()
+            .with_chat(Arc::clone(&chat) as Arc<dyn ChatService>)
+            .with_session_metadata(Arc::clone(&sessions));
         let state = GatewayState::new(auth::resolve_auth(None, None), services);
         let _ = chat.state.set(Arc::clone(&state));
 
@@ -227,7 +241,7 @@ impl Harness {
             .await
             .unwrap();
         let agent_scopes = vec!["openai.agent:main".to_string()];
-        let (_, agent_key) = store
+        let (agent_key_id, agent_key) = store
             .create_api_key("bot", Some(&agent_scopes))
             .await
             .unwrap();
@@ -246,6 +260,8 @@ impl Harness {
             passthrough_key,
             passthrough_key_id,
             agent_key,
+            agent_key_id,
+            sessions,
         }
     }
 
@@ -532,12 +548,11 @@ async fn agent_session_header_continues_a_session() {
         .unwrap();
     assert_eq!(response.status(), 200);
     let calls = h.chat.calls.lock().unwrap().clone();
-    assert!(
-        calls[0]["_session_key"]
-            .as_str()
-            .unwrap()
-            .ends_with(":thread-42")
-    );
+    let session_key = calls[0]["_session_key"].as_str().unwrap();
+    assert!(session_key.ends_with(":thread-42"));
+    // The session records the key that made it, for the web UI's grouping.
+    let entry = h.sessions.get(session_key).await.unwrap();
+    assert_eq!(entry.api_key_id, Some(h.agent_key_id));
 }
 
 // ── Access control and errors ───────────────────────────────────────────────

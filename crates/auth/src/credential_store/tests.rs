@@ -132,6 +132,8 @@ async fn test_credential_store_api_keys() {
     store.revoke_api_key(id).await.unwrap();
     assert!(store.verify_api_key(&raw_key).await.unwrap().is_none());
     assert!(store.list_api_keys().await.unwrap().is_empty());
+    let labels = store.api_key_labels().await.unwrap();
+    assert_eq!(labels.get(&id).map(String::as_str), Some("test key"));
 }
 
 #[tokio::test]

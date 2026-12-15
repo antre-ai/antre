@@ -34,6 +34,9 @@ export class Session {
 	external_agent_kind: string | null;
 	external_agent_id: string | null;
 	externalSessionId: string | null;
+	/** OpenAI-compatible API key that created the session. */
+	apiKeyId: number | null;
+	apiKeyName: string | null;
 	mcpDisabled: boolean | undefined;
 	autoApprove: boolean | undefined;
 	permissionMode: PermissionMode | null;
@@ -80,6 +83,8 @@ export class Session {
 		this.external_agent_kind = serverData.external_agent_kind || serverData.externalAgentKind || null;
 		this.external_agent_id = serverData.externalAgentId || null;
 		this.externalSessionId = serverData.externalSessionId || null;
+		this.apiKeyId = serverData.apiKeyId ?? null;
+		this.apiKeyName = serverData.apiKeyName ?? null;
 		this.mcpDisabled = serverData.mcpDisabled;
 		this.autoApprove = serverData.autoApprove;
 		this.permissionMode = serverData.permissionMode ?? null;
@@ -146,6 +151,11 @@ export class Session {
 		this.external_agent_kind = serverData.external_agent_kind || serverData.externalAgentKind || null;
 		this.external_agent_id = serverData.externalAgentId || null;
 		this.externalSessionId = serverData.externalSessionId || null;
+		// Partial entries leave the creating key out: keep it.
+		if ("apiKeyId" in serverData) {
+			this.apiKeyId = serverData.apiKeyId ?? null;
+			this.apiKeyName = serverData.apiKeyName ?? null;
+		}
 		this.mcpDisabled = serverData.mcpDisabled;
 		this.autoApprove = serverData.autoApprove;
 		this.permissionMode = serverData.permissionMode ?? null;
@@ -211,6 +221,8 @@ export class Session {
 			external_agent_kind: this.external_agent_kind,
 			externalAgentId: this.external_agent_id,
 			externalSessionId: this.externalSessionId,
+			apiKeyId: this.apiKeyId,
+			apiKeyName: this.apiKeyName,
 			version: this.version,
 		};
 	}

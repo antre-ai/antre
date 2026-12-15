@@ -412,6 +412,7 @@ mod tests {
             external_agent_kind: None,
             external_session_id: None,
             external_agent_id: None,
+            api_key_id: None,
             version: 0,
         };
 
@@ -450,6 +451,7 @@ mod tests {
             external_agent_kind: None,
             external_session_id: None,
             external_agent_id: None,
+            api_key_id: None,
             version: 0,
         };
 

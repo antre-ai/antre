@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use crate::{
     Result,
     credential_store::{
@@ -59,6 +61,15 @@ impl CredentialStore {
                 }
             })
             .collect())
+    }
+
+    /// Labels of every API key, revoked ones included: sessions a key
+    /// created keep showing its name after the key is revoked.
+    pub async fn api_key_labels(&self) -> Result<HashMap<i64, String>> {
+        let rows: Vec<(i64, String)> = sqlx::query_as("SELECT id, label FROM api_keys")
+            .fetch_all(&self.pool)
+            .await?;
+        Ok(rows.into_iter().collect())
     }
 
     /// Revoke an API key by id.

@@ -176,6 +176,8 @@ export default {
 		delete: "Delete group",
 		actionsFor: "Actions for {{name}}",
 		failed: "Could not update the session list",
+		apiKey: "API key: {{name}}",
+		apiKeyFallback: "API key #{{id}}",
 	},
 	filters: {
 		status: "Filter by status",

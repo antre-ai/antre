@@ -1107,3 +1107,60 @@ async fn test_sqlite_import_entry_keeps_imported_state() {
     assert_eq!(stored.message_count, 12);
     assert_eq!(stored.last_seen_message_count, 12);
 }
+
+#[tokio::test]
+async fn test_sqlite_upsert_for_api_key_records_the_creating_key_once() {
+    let pool = sqlite_pool().await;
+    let meta = SqliteSessionMetadata::new(pool);
+
+    let entry = meta.upsert_for_api_key("openai:7:abc", 7).await.unwrap();
+    assert_eq!(entry.api_key_id, Some(7));
+    assert_eq!(meta.list().await[0].api_key_id, Some(7));
+
+    let again = meta.upsert_for_api_key("openai:7:abc", 9).await.unwrap();
+    assert_eq!(again.api_key_id, Some(7));
+
+    meta.upsert("session:mine", None).await.unwrap();
+    assert!(meta.get("session:mine").await.unwrap().api_key_id.is_none());
+}
+
+#[tokio::test]
+async fn test_api_key_migration_backfills_openai_sessions() {
+    const API_KEY_MIGRATION: i64 = 20261215100000;
+    let pool = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
+    sqlx::query("CREATE TABLE projects (id TEXT PRIMARY KEY)")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let all = sqlx::migrate!("./migrations");
+    let before = sqlx::migrate::Migrator {
+        migrations: std::borrow::Cow::Owned(
+            all.migrations
+                .iter()
+                .filter(|migration| migration.version < API_KEY_MIGRATION)
+                .cloned()
+                .collect(),
+        ),
+        ..sqlx::migrate!("./migrations")
+    };
+    before.run(&pool).await.unwrap();
+    for key in ["openai:12:abc", "openai:x:abc", "openai:3", "session:mine"] {
+        sqlx::query("INSERT INTO sessions (key, id, created_at, updated_at) VALUES (?, ?, 0, 0)")
+            .bind(key)
+            .bind(key)
+            .execute(&pool)
+            .await
+            .unwrap();
+    }
+    all.run(&pool).await.unwrap();
+
+    let meta = SqliteSessionMetadata::new(pool);
+    let key_of = |key: &'static str| {
+        let meta = &meta;
+        async move { meta.get(key).await.unwrap().api_key_id }
+    };
+    assert_eq!(key_of("openai:12:abc").await, Some(12));
+    assert_eq!(key_of("openai:x:abc").await, None);
+    assert_eq!(key_of("openai:3").await, None);
+    assert_eq!(key_of("session:mine").await, None);
+}

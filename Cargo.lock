@@ -1614,6 +1614,7 @@ dependencies = [
  "antre-metrics",
  "antre-protocol",
  "antre-providers",
+ "antre-sessions",
  "anyhow",
  "async-openai",
  "async-stream",

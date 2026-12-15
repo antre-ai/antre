@@ -30,11 +30,17 @@ export type StatusFilter = "all" | "running" | "unread";
 /** Pins kept in this browser before pins moved to the server. */
 const LEGACY_PINNED_KEY = "antre-pinned-sessions";
 const COLLAPSED_KEY = "antre-collapsed-session-groups";
+const EXPANDED_KEY = "antre-expanded-session-groups";
 
 /** Section id of the ungrouped sessions, for collapsing. */
 export const UNGROUPED = "ungrouped";
 /** Section id of the pinned sessions. */
 export const PINNED = "pinned";
+
+/** Section id of the sessions an OpenAI-compatible API key created. */
+export function apiKeySectionId(apiKeyId: number): string {
+	return `api-key:${apiKeyId}`;
+}
 
 export const sessionGroups = signal<SessionGroup[]>([]);
 export const sessionPlacements = signal<Record<string, Placement>>({});
@@ -51,28 +57,35 @@ export const pinnedSessionKeys = computed(
 export const editingGroupId = signal<string | null>(null);
 /** Session that goes into the group being created, when it was made from a session's menu. */
 export const pendingGroupSession = signal<string | null>(null);
-export const collapsedSections = signal<Set<string>>(loadCollapsed());
+export const collapsedSections = signal<Set<string>>(loadIds(COLLAPSED_KEY));
+/** Sections that start collapsed and were opened in this browser. */
+export const expandedSections = signal<Set<string>>(loadIds(EXPANDED_KEY));
 export const branchFilter = signal<string>("");
 export const statusFilter = signal<StatusFilter>("all");
 
-function loadCollapsed(): Set<string> {
+function loadIds(storageKey: string): Set<string> {
 	try {
-		const ids: unknown = JSON.parse(localStorage.getItem(COLLAPSED_KEY) || "[]");
+		const ids: unknown = JSON.parse(localStorage.getItem(storageKey) || "[]");
 		return new Set(Array.isArray(ids) ? ids.filter((id): id is string => typeof id === "string") : []);
 	} catch {
 		return new Set();
 	}
 }
 
-export function toggleSectionCollapsed(id: string): void {
-	const next = new Set(collapsedSections.value);
+export function isSectionCollapsed(id: string, collapsedByDefault = false): boolean {
+	return collapsedByDefault ? !expandedSections.value.has(id) : collapsedSections.value.has(id);
+}
+
+export function toggleSectionCollapsed(id: string, collapsedByDefault = false): void {
+	const ids = collapsedByDefault ? expandedSections : collapsedSections;
+	const next = new Set(ids.value);
 	if (next.has(id)) next.delete(id);
 	else next.add(id);
-	collapsedSections.value = next;
+	ids.value = next;
 	try {
-		localStorage.setItem(COLLAPSED_KEY, JSON.stringify([...next]));
+		localStorage.setItem(collapsedByDefault ? EXPANDED_KEY : COLLAPSED_KEY, JSON.stringify([...next]));
 	} catch {
-		// Private mode: the section stays collapsed for this page only.
+		// Private mode: the section keeps its state for this page only.
 	}
 }
 

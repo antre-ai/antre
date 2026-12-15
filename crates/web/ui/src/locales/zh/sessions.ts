@@ -176,6 +176,8 @@ export default {
 		delete: "删除分组",
 		actionsFor: "{{name}} 的操作",
 		failed: "无法更新会话列表",
+		apiKey: "API 密钥：{{name}}",
+		apiKeyFallback: "API 密钥 #{{id}}",
 	},
 	filters: {
 		status: "按状态筛选",
