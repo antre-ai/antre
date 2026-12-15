@@ -175,6 +175,8 @@ export interface ChatPayload {
 	/** `steer_applied`: queued messages the running reply read. */
 	messages?: { seq: number; text: string }[];
 	retryAfterMs?: number;
+	/** `queued`: why the message waits; `provider_failover`: why the provider refused. */
+	reason?: string;
 	partialMessage?: PartialMessage;
 	canContinue?: boolean;
 }

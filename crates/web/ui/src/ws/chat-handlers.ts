@@ -13,12 +13,16 @@ import { localizeStructuredError } from "../helpers";
 import { t } from "../i18n";
 import { maybeRefreshFullContext, renderCompactCard } from "../pages/ChatPage";
 import { noteReplyFinished } from "../pages/chat/background-notify";
+import { type FailoverPayload, failoverNoticeText, failoverThinkingText } from "../pages/chat/provider-status";
 import {
 	clearQueuedMessages,
 	handleQueueItemRemoved,
 	handleSteerApplied,
 	handleSteerPending,
 	handleSteerReturned,
+	isQueueWaitReason,
+	setQueueWaitReason,
+	showReplayedQueued,
 } from "../pages/chat/queue";
 import { isMessageOrigin } from "../pages/chat/shell-tasks";
 import {
@@ -200,6 +204,7 @@ function handleChatChannelUser(p: ChatPayload, isActive: boolean, isChatPage: bo
 // so we skip rendering when the broadcast's seq matches a seq this client
 // has already sent (seq <= S.chatSeq).
 function handleChatUserMessage(p: ChatPayload, isActive: boolean, isChatPage: boolean, eventSession: string): void {
+	if (typeof p.seq === "number" && showReplayedQueued(eventSession, p.seq)) return;
 	// Suppress the echo for the originating client.
 	if (p.seq !== undefined && p.seq !== null && p.seq <= S.chatSeq) return;
 
@@ -723,6 +728,33 @@ function handleChatSessionCleared(_p: ChatPayload, isActive: boolean, isChatPage
 	updateTokenBar();
 }
 
+// ── Provider refusals, queue state, stuck sessions ────────────
+
+function handleChatProviderFailover(
+	p: ChatPayload,
+	isActive: boolean,
+	isChatPage: boolean,
+	eventSession: string,
+): void {
+	updateSessionRunId(eventSession, p.runId);
+	if (!(isActive && isChatPage)) return;
+	const payload = p as FailoverPayload;
+	addNotice("system", failoverNoticeText(payload), { className: "provider-failover-notice" });
+	showThinking(failoverThinkingText(payload), "retry");
+}
+
+function handleChatQueued(p: ChatPayload, _isActive: boolean, _isChatPage: boolean, eventSession: string): void {
+	if (isQueueWaitReason(p.reason)) setQueueWaitReason(eventSession, p.reason);
+}
+
+function handleChatLaneRecovered(_p: ChatPayload, isActive: boolean, isChatPage: boolean, eventSession: string): void {
+	setSessionActiveRunId(eventSession, null);
+	setQueueWaitReason(eventSession, "active_run");
+	if (!(isActive && isChatPage)) return;
+	setComposerStopButton(false);
+	addNotice("system", t("chat:providerStatus.laneRecovered"), { className: "lane-recovered-notice" });
+}
+
 // ── Quota waits ───────────────────────────────────────────────
 
 function handleChatQuotaWaitCancelled(
@@ -770,6 +802,9 @@ export const chatHandlers: Record<string, ChatHandler> = {
 	steer_applied: handleChatSteerApplied,
 	steer_returned: handleChatSteerReturned,
 	session_cleared: handleChatSessionCleared,
+	provider_failover: handleChatProviderFailover,
+	queued: handleChatQueued,
+	lane_recovered: handleChatLaneRecovered,
 };
 
 export function handleChatEvent(p: ChatPayload): void {
@@ -789,7 +824,8 @@ export function handleChatEvent(p: ChatPayload): void {
 			p.state === "session_cleared" ||
 			p.state === "queue_cleared" ||
 			p.state === "queue_item_removed" ||
-			p.state === "steer_returned";
+			p.state === "steer_returned" ||
+			p.state === "lane_recovered";
 		if (!allowDuringSwitch) {
 			return;
 		}

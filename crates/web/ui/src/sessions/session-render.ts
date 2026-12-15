@@ -13,6 +13,7 @@ import {
 import * as gon from "../gon";
 import { parseAgentsListPayload, sendRpc } from "../helpers";
 import { t, translateStaticElements } from "../i18n";
+import { restoreQueuedFromServer } from "../pages/chat/queue";
 import { isMessageOrigin } from "../pages/chat/shell-tasks";
 import {
 	type ActiveToolCall,
@@ -612,6 +613,9 @@ export function renderHistory(
 		}
 	}
 	S.setChatSeq(maxSeq);
+	void restoreQueuedFromServer(key).then((queuedMax) => {
+		if (key === sessionStore.activeSessionKey.value && queuedMax > S.chatSeq) S.setChatSeq(queuedMax);
+	});
 	if (history.length === 0) showWelcomeCard();
 	// Elements exist once Preact has rendered the new items.
 	requestAnimationFrame(() => {

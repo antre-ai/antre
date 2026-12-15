@@ -16,13 +16,23 @@ function QueuedItem({ entry, first }: { entry: QueuedEntry; first: boolean }) {
 		setBusy(false);
 		if (!ok) showToast(failure, "error");
 	};
-	const label = entry.steering ? t("queue.steering") : first ? t("queue.next") : t("queue.queued");
+	const label = entry.steering
+		? t("queue.steering")
+		: entry.reason === "recovering"
+			? t("queue.reasonRecovering")
+			: entry.reason === "quota_wait"
+				? t("queue.reasonQuota")
+				: first
+					? t("queue.next")
+					: t("queue.queued");
 	const locked = busy || !!entry.steering;
 	return (
 		<div
 			className="an-queue__item queued"
 			data-queued-seq={entry.seq}
 			data-steering={entry.steering ? "true" : undefined}
+			data-wait-reason={entry.reason}
+			title={first && !entry.steering ? t("queue.reasonActiveRun") : undefined}
 		>
 			<span className="an-i an-i-clock an-i--sm queued-icon" aria-hidden="true" />
 			<div className="queued-text an-grow">{entry.text}</div>

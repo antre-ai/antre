@@ -29,7 +29,7 @@ import { withElementContext } from "./canvas/prompts";
 import { elementContexts, takeElementContexts } from "./canvas/store";
 import { syncComposerHasText } from "./composer-modes";
 import { expandCustomCommand, findCustomCommand, refreshCustomCommands } from "./custom-commands";
-import { applyQueueMode, enqueueMessage, type QueuedEntry, type QueueMode } from "./queue";
+import { applyQueueMode, enqueueMessage, isQueueWaitReason, type QueuedEntry, type QueueMode } from "./queue";
 import {
 	handleSlashCommand,
 	isBuiltinSlashCommand,
@@ -61,6 +61,7 @@ interface PendingImageAttachment extends PendingAttachment {
 export interface ChatSendPayload {
 	runId?: string;
 	queued?: boolean;
+	reason?: string;
 }
 
 function forActiveSession<T>(sessionKey: string, action: () => T): T | undefined {
@@ -225,7 +226,7 @@ export function handleChatSendRpcResponse(
 		});
 	}
 	if (res.payload?.queued) {
-		const entry = markMessageQueued(userItemId, sessionKey, queued.seq, queued.text);
+		const entry = markMessageQueued(userItemId, sessionKey, queued.seq, queued.text, res.payload.reason);
 		if (queueMode !== "wait") {
 			void applyQueueMode(entry, queueMode).then((ok) => {
 				if (!ok) showToast(t(queueMode === "now" ? "chat:queue.sendNowFailed" : "chat:queue.steerFailed"), "error");
@@ -264,9 +265,15 @@ async function attachPendingFiles(
 }
 
 /** The server queued the message behind the running reply: move it to the tray. */
-function markMessageQueued(userItemId: string | null, sessionKey: string, seq: number, text: string): QueuedEntry {
+function markMessageQueued(
+	userItemId: string | null,
+	sessionKey: string,
+	seq: number,
+	text: string,
+	reason?: string,
+): QueuedEntry {
 	if (userItemId) removeItem(userItemId);
-	const entry = { seq, sessionKey, text };
+	const entry: QueuedEntry = { seq, sessionKey, text, reason: isQueueWaitReason(reason) ? reason : undefined };
 	enqueueMessage(entry);
 	return entry;
 }

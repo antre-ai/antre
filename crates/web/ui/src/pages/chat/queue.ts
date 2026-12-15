@@ -17,12 +17,20 @@ import { sessionStore } from "../../stores/session-store";
 import { showToast } from "../../ui";
 import { addUserMessage, closeStream } from "./transcript/actions";
 
+/** Why the server holds a message: the reply that runs, a provider quota, or a stuck session it is freeing. */
+export type QueueWaitReason = "active_run" | "quota_wait" | "recovering";
+
 export interface QueuedEntry {
 	seq: number;
 	sessionKey: string;
 	text: string;
 	/** Handed to the running reply, waiting for it to read it. */
 	steering?: boolean;
+	reason?: QueueWaitReason;
+}
+
+export function isQueueWaitReason(value: unknown): value is QueueWaitReason {
+	return value === "active_run" || value === "quota_wait" || value === "recovering";
 }
 
 /** What to do with a message typed while a reply runs. */
@@ -62,6 +70,40 @@ function setSteering(sessionKey: string, seq: number, steering: boolean): void {
 	);
 }
 
+/** The server said why this session's messages wait. */
+export function setQueueWaitReason(sessionKey: string, reason: QueueWaitReason): void {
+	queuedMessages.value = queuedMessages.value.map((e) => (e.sessionKey === sessionKey ? { ...e, reason } : e));
+}
+
+interface ServerQueuedMessage {
+	seq: number | null;
+	text: string;
+	steering: boolean;
+}
+
+interface ServerQueue {
+	messages: ServerQueuedMessage[];
+	reason?: string;
+}
+
+/**
+ * After a reload the tray is empty while the server still holds the
+ * session's queue: show it again, and return the highest `seq` it uses so
+ * new messages are numbered past it (a reused `seq` would make Remove or
+ * Stop and send act on another message).
+ */
+export async function restoreQueuedFromServer(sessionKey: string): Promise<number> {
+	const res = await sendRpc<ServerQueue>("chat.queued", { sessionKey });
+	if (!(res?.ok && res.payload)) return 0;
+	const reason = isQueueWaitReason(res.payload.reason) ? res.payload.reason : undefined;
+	const restored: QueuedEntry[] = res.payload.messages
+		.filter((message): message is ServerQueuedMessage & { seq: number } => typeof message.seq === "number")
+		.map((message) => ({ seq: message.seq, sessionKey, text: message.text, steering: message.steering, reason }));
+	const others = queuedMessages.value.filter((e) => e.sessionKey !== sessionKey);
+	queuedMessages.value = [...others, ...restored];
+	return restored.reduce((max, entry) => Math.max(max, entry.seq), 0);
+}
+
 export function clearQueuedMessages(sessionKey: string): void {
 	queuedMessages.value = queuedMessages.value.filter((entry) => entry.sessionKey !== sessionKey || entry.steering);
 }
@@ -77,6 +119,18 @@ export function moveFirstQueuedToTranscript(sessionKey: string): void {
 	if (!first) return;
 	removeEntry(sessionKey, first.seq);
 	addUserMessage({ text: first.text });
+}
+
+/**
+ * The server replayed the queued message `seq` without a reply ending first
+ * (a stuck session it freed): move it from the tray to the transcript.
+ * Returns whether it was queued here.
+ */
+export function showReplayedQueued(sessionKey: string, seq: number): boolean {
+	const entry = removeEntry(sessionKey, seq);
+	if (!entry) return false;
+	if (sessionKey === sessionStore.activeSessionKey.value) addUserMessage({ text: entry.text });
+	return true;
 }
 
 /** A message was handed to the running reply (from any client). */
