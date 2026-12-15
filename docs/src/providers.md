@@ -235,7 +235,8 @@ a run waiting for its quota.
 ### Several accounts per provider
 
 A provider can hold several accounts — two Kimi Code plans, a personal and a
-work OpenAI key — so that one account's limit does not stop your work. Model
+work OpenAI key, two ChatGPT (Codex) or GitHub Copilot logins — so that one
+account's limit does not stop your work. Model
 ids stay `provider::model`; the account is picked at call time:
 
 1. Calls use the first account in the list that is not limited.
@@ -258,7 +259,47 @@ endpoint if it has its own, and an **Out of quota until …** (or rate limited,
 key refused, billing) badge while it is limited. Add an account with **Add
 account** (a name, an API key and an optional endpoint), rename it or replace
 its key with the pencil, change the order with the arrows, and remove it with
-the trash button. OAuth and local providers have no account list.
+the trash button. Local providers have no account list.
+
+#### Several OAuth logins
+
+OpenAI Codex, GitHub Copilot and Kimi Code also take several OAuth logins.
+On their row, **Log in another account** asks for a name and starts a new
+login: the provider's page opens in a new tab (Codex), or a code to enter on
+the provider's page is shown (Copilot, Kimi Code). If the browser tab cannot
+come back to Antre (a remote server), paste the URL it landed on into the
+**Callback URL** field. Once logged in, the account appears in the list with
+who it belongs to — the email from the login, or the GitHub user name — and
+rotates exactly like key accounts: same order, same limits, same failover.
+
+Each login has its own row: rename it with the pencil, log it in again with
+the refresh button (for example after it shows **Not logged in**), move it,
+or remove it, which deletes that login's tokens only. Kimi Code lists its API
+key accounts and its logins together.
+
+Tokens stay in `oauth_tokens.json`: the login made before accounts existed
+keeps its key (`openai-codex`) and is the `default` account, read as it is
+with no migration; every other login is stored under `<provider>#<account>`
+(`openai-codex#work`). Each login refreshes its own tokens. The account list
+in `provider_keys.json` gets the `default` login first the first time you add
+or change a login. Removing the provider removes all its logins.
+
+In `antre.toml`, an account with `oauth = true` uses the stored login of the
+same id:
+
+```toml
+[[providers.openai-codex.accounts]]
+id = "default"
+oauth = true
+
+[[providers.openai-codex.accounts]]
+id = "work"
+label = "Work"
+oauth = true
+```
+
+`antre auth login --provider <name>` logs in the `default` account; other
+logins are added from the web UI.
 
 UI accounts are stored in `provider_keys.json` under the provider's
 `accounts` list. A provider saved before accounts existed keeps its single
@@ -293,7 +334,9 @@ first as the `primary` account.
 
 The `providers.accounts.list`, `providers.accounts.save`,
 `providers.accounts.remove` and `providers.accounts.reorder` RPCs back the
-UI. Limits are counted by the `antre_llm_account_limits_total` and
+UI; `providers.oauth.start` takes `newAccount` and `label` (or `account` to
+log one in again) and returns a `flow` id that `providers.oauth.status`
+reports on. Limits are counted by the `antre_llm_account_limits_total` and
 `antre_llm_account_rotations_total` metrics.
 
 ### Via Configuration Files

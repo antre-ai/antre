@@ -130,3 +130,52 @@ fn disabled_provider_accounts_are_ignored() {
     );
     assert!(registry.get("deepseek::deepseek-chat").is_none());
 }
+
+fn oauth_account(id: &str) -> ProviderAccount {
+    ProviderAccount {
+        id: id.into(),
+        oauth: true,
+        ..Default::default()
+    }
+}
+
+#[test]
+fn oauth_logins_are_accounts_next_to_a_key() {
+    let entry = ProviderEntry {
+        api_key: Some(SecretString::from("sk-kimi".to_string())),
+        accounts: vec![oauth_account("default"), oauth_account("work")],
+        ..Default::default()
+    };
+    assert_eq!(ids(&effective_accounts(&entry)), vec![
+        PRIMARY_ACCOUNT_ID,
+        "default",
+        "work"
+    ]);
+    let oauth_only = ProviderEntry {
+        accounts: vec![oauth_account("default"), oauth_account("work")],
+        ..Default::default()
+    };
+    assert_eq!(ids(&effective_accounts(&oauth_only)), vec![
+        "default", "work"
+    ]);
+}
+
+#[test]
+fn an_oauth_account_copy_names_its_login_and_drops_keys() {
+    let entry = ProviderEntry {
+        api_key: Some(SecretString::from("sk-kimi".to_string())),
+        accounts: vec![oauth_account("work")],
+        ..Default::default()
+    };
+    let mut config = ProvidersConfig::default();
+    config.providers.insert("kimi-code".into(), entry.clone());
+
+    let overlay = account_config(&config, "kimi-code", &entry, &oauth_account("work"));
+    let only = &overlay.providers["kimi-code"];
+    assert_eq!(only.oauth_account.as_deref(), Some("work"));
+    assert!(only.api_key.is_none() && only.setup_token.is_none());
+
+    let key_account = account("k", Some("sk-k"));
+    let overlay = account_config(&config, "kimi-code", &entry, &key_account);
+    assert!(overlay.providers["kimi-code"].oauth_account.is_none());
+}

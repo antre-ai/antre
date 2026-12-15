@@ -416,6 +416,23 @@ pub async fn fetch_discoverable_models(
     }
 }
 
+/// The OAuth login a provider entry's models use (see
+/// [`antre_config::schema::ProviderEntry::oauth_account`]).
+#[cfg_attr(
+    not(any(
+        feature = "provider-openai-codex",
+        feature = "provider-github-copilot",
+        feature = "provider-kimi-code"
+    )),
+    allow(dead_code)
+)]
+pub(crate) fn oauth_account<'a>(config: &'a ProvidersConfig, provider: &str) -> Option<&'a str> {
+    config
+        .providers
+        .get(provider)
+        .and_then(|entry| entry.oauth_account.as_deref())
+}
+
 #[cfg(any(feature = "provider-openai-codex", feature = "provider-github-copilot"))]
 pub(crate) trait DynamicModelDiscovery {
     fn provider_name(&self) -> &'static str;
@@ -446,7 +463,8 @@ impl DynamicModelDiscovery for OpenAiCodexDiscovery {
 
     fn is_enabled_and_authenticated(&self, config: &ProvidersConfig) -> bool {
         use crate::openai_codex;
-        oauth_discovery_enabled(config, self.provider_name()) && openai_codex::has_stored_tokens()
+        oauth_discovery_enabled(config, self.provider_name())
+            && openai_codex::has_stored_tokens_for(oauth_account(config, self.provider_name()))
     }
 
     fn configured_models(&self, config: &ProvidersConfig) -> Vec<String> {
@@ -468,10 +486,10 @@ impl DynamicModelDiscovery for OpenAiCodexDiscovery {
             .get(self.provider_name())
             .map(|entry| entry.stream_transport)
             .unwrap_or(ProviderStreamTransport::Sse);
-        Arc::new(openai_codex::OpenAiCodexProvider::new_with_transport(
-            model_id,
-            stream_transport,
-        ))
+        Arc::new(
+            openai_codex::OpenAiCodexProvider::new_with_transport(model_id, stream_transport)
+                .with_oauth_account(oauth_account(config, self.provider_name())),
+        )
     }
 
     fn build_provider_with_capabilities(
@@ -485,11 +503,14 @@ impl DynamicModelDiscovery for OpenAiCodexDiscovery {
             .get(self.provider_name())
             .map(|entry| entry.stream_transport)
             .unwrap_or(ProviderStreamTransport::Sse);
-        Arc::new(openai_codex::OpenAiCodexProvider::new_with_capabilities(
-            model_id,
-            stream_transport,
-            capabilities,
-        ))
+        Arc::new(
+            openai_codex::OpenAiCodexProvider::new_with_capabilities(
+                model_id,
+                stream_transport,
+                capabilities,
+            )
+            .with_oauth_account(oauth_account(config, self.provider_name())),
+        )
     }
 
     fn display_name(&self, _model_id: &str, discovered: &str) -> String {
@@ -508,7 +529,8 @@ impl DynamicModelDiscovery for GitHubCopilotDiscovery {
 
     fn is_enabled_and_authenticated(&self, config: &ProvidersConfig) -> bool {
         use crate::github_copilot;
-        oauth_discovery_enabled(config, self.provider_name()) && github_copilot::has_stored_tokens()
+        oauth_discovery_enabled(config, self.provider_name())
+            && github_copilot::has_stored_tokens_for(oauth_account(config, self.provider_name()))
     }
 
     fn configured_models(&self, config: &ProvidersConfig) -> Vec<String> {
@@ -524,20 +546,24 @@ impl DynamicModelDiscovery for GitHubCopilotDiscovery {
         github_copilot::live_models()
     }
 
-    fn build_provider(&self, model_id: String, _config: &ProvidersConfig) -> Arc<dyn LlmProvider> {
+    fn build_provider(&self, model_id: String, config: &ProvidersConfig) -> Arc<dyn LlmProvider> {
         use crate::github_copilot;
-        Arc::new(github_copilot::GitHubCopilotProvider::new(model_id))
+        Arc::new(
+            github_copilot::GitHubCopilotProvider::new(model_id)
+                .with_oauth_account(oauth_account(config, self.provider_name())),
+        )
     }
 
     fn build_provider_with_capabilities(
         &self,
         model_id: String,
-        _config: &ProvidersConfig,
+        config: &ProvidersConfig,
         capabilities: ModelCapabilities,
     ) -> Arc<dyn LlmProvider> {
         use crate::github_copilot;
         Arc::new(
-            github_copilot::GitHubCopilotProvider::new_with_capabilities(model_id, capabilities),
+            github_copilot::GitHubCopilotProvider::new_with_capabilities(model_id, capabilities)
+                .with_oauth_account(oauth_account(config, self.provider_name())),
         )
     }
 

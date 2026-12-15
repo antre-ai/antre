@@ -395,6 +395,12 @@ pub struct ProviderEntry {
     /// in the web UI live in `provider_keys.json`, not here.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub accounts: Vec<ProviderAccount>,
+
+    /// The OAuth login whose tokens this entry's models use; the default
+    /// login when unset. Set at runtime on the single-account copies built
+    /// for rotation, never read from or written to a file.
+    #[serde(skip)]
+    pub oauth_account: Option<String>,
 }
 
 /// One credential of a provider (see [`ProviderEntry::accounts`]).
@@ -420,12 +426,20 @@ pub struct ProviderAccount {
     /// Endpoint for this account; the provider's `base_url` when unset.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub base_url: Option<String>,
+    /// An OAuth login (Codex, Copilot, Kimi Code): its tokens are in the
+    /// OAuth token store under this account's id, not in this file.
+    #[serde(skip_serializing_if = "is_false")]
+    pub oauth: bool,
 }
 
 impl ProviderAccount {
-    /// Whether the account carries an API key or a setup token.
+    /// Whether the account carries an API key or a setup token, or is an
+    /// OAuth login.
     #[must_use]
     pub fn has_credential(&self) -> bool {
+        if self.oauth {
+            return true;
+        }
         let filled = |secret: &Option<SecretString>| {
             secret
                 .as_ref()
@@ -456,6 +470,7 @@ impl std::fmt::Debug for ProviderAccount {
                 &self.setup_token.as_ref().map(|_| "[REDACTED]"),
             )
             .field("base_url", &self.base_url)
+            .field("oauth", &self.oauth)
             .finish()
     }
 }
@@ -478,6 +493,7 @@ impl std::fmt::Debug for ProviderEntry {
             .field("model_overrides", &self.model_overrides)
             .field("probe_timeout_secs", &self.probe_timeout_secs)
             .field("accounts", &self.accounts)
+            .field("oauth_account", &self.oauth_account)
             .finish()
     }
 }
@@ -506,6 +522,7 @@ impl Default for ProviderEntry {
             idle_timeout_secs: None,
             probe_timeout_secs: None,
             accounts: Vec::new(),
+            oauth_account: None,
         }
     }
 }
@@ -569,6 +586,10 @@ impl ProvidersConfig {
                 continue;
             }
             if let Some(first) = entry.accounts.iter().find(|a| a.has_credential()) {
+                if first.oauth {
+                    entry.oauth_account = Some(first.id.clone());
+                    continue;
+                }
                 entry.api_key = first.api_key.clone();
                 entry.setup_token = first.setup_token.clone();
                 if entry.base_url.is_none() {
@@ -614,5 +635,28 @@ mod external_credentials_tests {
         assert!(
             toml::from_str::<ProvidersConfig>(r#"external_credentials = ["claude-cli"]"#).is_err()
         );
+    }
+
+    #[test]
+    fn first_oauth_account_becomes_the_login_of_the_main_registration() {
+        let config: ProvidersConfig = toml::from_str(
+            r#"
+[[openai-codex.accounts]]
+id = "work"
+oauth = true
+"#,
+        )
+        .unwrap();
+        let account = &config.providers["openai-codex"].accounts[0];
+        assert!(account.oauth && account.has_credential());
+
+        let filled = config.with_account_credentials().unwrap();
+        let entry = &filled.providers["openai-codex"];
+        assert_eq!(entry.oauth_account.as_deref(), Some("work"));
+        assert!(entry.api_key.is_none());
+
+        let written = toml::to_string(&filled).unwrap();
+        assert!(!written.contains("oauth_account"), "{written}");
+        assert!(written.contains("oauth = true"), "{written}");
     }
 }

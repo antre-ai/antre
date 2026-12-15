@@ -10,6 +10,6 @@ pub use {
     catalog::default_model_catalog,
     provider::{
         DeviceCodeResponse, GitHubCopilotProvider, available_models, has_stored_tokens,
-        live_models, start_model_discovery,
+        has_stored_tokens_for, live_models, start_model_discovery,
     },
 };

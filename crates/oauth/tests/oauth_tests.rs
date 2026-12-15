@@ -211,3 +211,72 @@ fn token_store_roundtrip() {
 // NOTE: env var override test is omitted because env vars are process-global
 // and would interfere with parallel tests. The override logic is straightforward
 // (std::env::var check in defaults.rs) and covered by code review.
+
+fn plain_tokens(access: &str) -> antre_oauth::OAuthTokens {
+    antre_oauth::OAuthTokens {
+        access_token: SecretString::from(access.to_string()),
+        refresh_token: None,
+        id_token: None,
+        account_id: None,
+        expires_at: None,
+    }
+}
+
+#[test]
+fn token_store_keeps_accounts_apart_and_reads_legacy_tokens_as_default() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("tokens.json");
+    // A file written before accounts existed: one login under the bare name.
+    std::fs::write(
+        &path,
+        r#"{"openai-codex":{"access_token":"legacy","expires_at":null}}"#,
+    )
+    .unwrap();
+    let store = TokenStore::with_path(path);
+
+    let default = antre_oauth::TokenKey::default_for("openai-codex");
+    assert_eq!(
+        store
+            .load(&default.storage_key())
+            .unwrap()
+            .access_token
+            .expose_secret(),
+        "legacy"
+    );
+
+    let work = antre_oauth::TokenKey::new("openai-codex", Some("work"));
+    store
+        .save(&work.storage_key(), &plain_tokens("work-token"))
+        .unwrap();
+    store
+        .save("openai-codex-other", &plain_tokens("unrelated"))
+        .unwrap();
+
+    assert_eq!(store.accounts("openai-codex"), vec!["default", "work"]);
+    assert_eq!(
+        store
+            .load(&work.storage_key())
+            .unwrap()
+            .access_token
+            .expose_secret(),
+        "work-token"
+    );
+    assert_eq!(
+        store
+            .load("openai-codex")
+            .unwrap()
+            .access_token
+            .expose_secret(),
+        "legacy"
+    );
+
+    let (key, tokens) = store.load_any("openai-codex").unwrap();
+    assert!(key.is_default());
+    assert_eq!(tokens.access_token.expose_secret(), "legacy");
+
+    store.delete("openai-codex").unwrap();
+    let (key, tokens) = store.load_any("openai-codex").unwrap();
+    assert_eq!(key, work);
+    assert_eq!(tokens.access_token.expose_secret(), "work-token");
+    assert!(store.load_any("kimi-code").is_none());
+}

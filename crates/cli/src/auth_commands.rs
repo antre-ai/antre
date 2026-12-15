@@ -100,8 +100,12 @@ async fn prefetch_provider_api_metadata(
         if !is_github_copilot_provider(provider) {
             return;
         }
-        if let Err(error) =
-            antre_providers::github_copilot::prefetch_api_token_metadata(client, store).await
+        if let Err(error) = antre_providers::github_copilot::prefetch_api_token_metadata(
+            client,
+            store,
+            &antre_oauth::TokenKey::default_for(provider),
+        )
+        .await
         {
             eprintln!("Warning: failed to prefetch GitHub Copilot API endpoint metadata: {error}");
         }

@@ -9,6 +9,7 @@ mod custom_providers;
 mod key_store;
 mod known_providers;
 mod oauth;
+mod oauth_accounts;
 mod ollama;
 mod provider_base_url;
 mod service;
@@ -35,5 +36,6 @@ pub use {
     key_store::{KeyStore, ProviderConfig},
     known_providers::{AuthType, KnownProvider, known_providers},
     oauth::{import_codex_cli_tokens, report_external_credentials},
+    oauth_accounts::OAuthLogin,
     service::{ErrorParser, LiveProviderSetupService},
 };

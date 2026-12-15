@@ -35,6 +35,13 @@ pub struct StoredAccount {
     pub api_key: Option<SecretString>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub base_url: Option<String>,
+    /// An OAuth login: its tokens are in the OAuth token store under this
+    /// account's id (see [`antre_oauth::TokenKey`]).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub oauth: bool,
+    /// Who the OAuth login belongs to (email or user name), when known.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub login: Option<String>,
 }
 
 impl std::fmt::Debug for StoredAccount {
@@ -44,6 +51,8 @@ impl std::fmt::Debug for StoredAccount {
             .field("label", &self.label)
             .field("api_key", &self.api_key.as_ref().map(|_| "[REDACTED]"))
             .field("base_url", &self.base_url)
+            .field("oauth", &self.oauth)
+            .field("login", &self.login)
             .finish()
     }
 }
@@ -56,6 +65,7 @@ impl From<&StoredAccount> for ProviderAccount {
             api_key: account.api_key.clone(),
             setup_token: None,
             base_url: account.base_url.clone(),
+            oauth: account.oauth,
         }
     }
 }
@@ -85,13 +95,13 @@ impl ProviderConfig {
                 id: LEGACY_ACCOUNT_ID.into(),
                 label: None,
                 api_key: Some(SecretString::from(key.clone())),
-                base_url: None,
+                ..StoredAccount::default()
             })
             .into_iter()
             .collect()
     }
 
-    fn set_accounts(&mut self, accounts: Vec<StoredAccount>) {
+    pub(crate) fn set_accounts(&mut self, accounts: Vec<StoredAccount>) {
         self.api_key = accounts
             .first()
             .and_then(|account| account.api_key.as_ref())
@@ -100,7 +110,7 @@ impl ProviderConfig {
     }
 }
 
-fn slug(label: &str) -> String {
+pub(crate) fn slug(label: &str) -> String {
     let mut out = String::new();
     for ch in label.trim().chars().flat_map(char::to_lowercase) {
         if ch.is_ascii_alphanumeric() {
@@ -118,7 +128,13 @@ fn slug(label: &str) -> String {
 }
 
 fn unique_id(base: &str, accounts: &[StoredAccount]) -> String {
-    let taken = |id: &str| accounts.iter().any(|account| account.id == id);
+    let taken: Vec<&str> = accounts.iter().map(|account| account.id.as_str()).collect();
+    unique_id_among(base, &taken)
+}
+
+/// `base`, or `base-2`, `base-3`... the first one not in `taken`.
+pub(crate) fn unique_id_among(base: &str, taken: &[&str]) -> String {
+    let taken = |id: &str| taken.contains(&id);
     if !taken(base) {
         return base.to_string();
     }
@@ -143,7 +159,7 @@ impl KeyStore {
             .unwrap_or_default()
     }
 
-    fn mutate_accounts<T>(
+    pub(crate) fn mutate_accounts<T>(
         &self,
         provider: &str,
         change: impl FnOnce(&mut Vec<StoredAccount>) -> Result<T>,
@@ -183,6 +199,11 @@ impl KeyStore {
                 },
             };
             let account = &mut accounts[index];
+            if account.oauth && api_key.is_some() {
+                return Err(Error::message(
+                    "an OAuth login takes no API key: log in again instead",
+                ));
+            }
             if label.is_some() {
                 account.label = label;
             }

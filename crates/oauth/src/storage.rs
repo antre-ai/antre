@@ -2,7 +2,12 @@ use std::{collections::HashMap, path::PathBuf};
 
 use tracing::{debug, info, warn};
 
-use crate::{Result, config_dir::antre_config_dir, types::OAuthTokens};
+use crate::{
+    Result,
+    account::{DEFAULT_ACCOUNT_ID, TokenKey},
+    config_dir::antre_config_dir,
+    types::OAuthTokens,
+};
 
 /// File-based token storage at `~/.config/antre/oauth_tokens.json`.
 #[derive(Debug, Clone)]
@@ -117,6 +122,33 @@ impl TokenStore {
             .and_then(|d| serde_json::from_str::<HashMap<String, OAuthTokens>>(&d).ok())
             .map(|m| m.into_keys().collect())
             .unwrap_or_default()
+    }
+
+    /// Ids of the accounts of `provider` that have tokens, the default
+    /// login first, then the others sorted.
+    pub fn accounts(&self, provider: &str) -> Vec<String> {
+        let mut ids: Vec<String> = self
+            .list()
+            .iter()
+            .map(|key| TokenKey::parse(key))
+            .filter(|key| key.provider() == provider)
+            .map(|key| key.account_id().to_string())
+            .collect();
+        ids.sort_by(|a, b| {
+            (a != DEFAULT_ACCOUNT_ID)
+                .cmp(&(b != DEFAULT_ACCOUNT_ID))
+                .then_with(|| a.cmp(b))
+        });
+        ids
+    }
+
+    /// Tokens of the default login of `provider`, else of its first other
+    /// account. For calls that only need some login, like model discovery.
+    pub fn load_any(&self, provider: &str) -> Option<(TokenKey, OAuthTokens)> {
+        self.accounts(provider).into_iter().find_map(|id| {
+            let key = TokenKey::new(provider, Some(&id));
+            self.load(&key.storage_key()).map(|tokens| (key, tokens))
+        })
     }
 }
 

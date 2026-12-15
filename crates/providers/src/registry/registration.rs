@@ -577,8 +577,15 @@ impl ProviderRegistry {
             return;
         }
 
-        let api_key = resolve_api_key(config, "kimi-code", "KIMI_API_KEY", env_overrides);
-        let has_oauth_tokens = kimi_code::has_stored_tokens();
+        // An OAuth account's copy uses its own login, never a key from the
+        // environment.
+        let account = oauth_account(config, "kimi-code");
+        let api_key = if account.is_some() {
+            None
+        } else {
+            resolve_api_key(config, "kimi-code", "KIMI_API_KEY", env_overrides)
+        };
+        let has_oauth_tokens = kimi_code::has_stored_tokens_for(account);
         if api_key.is_none() && !has_oauth_tokens {
             return;
         }
@@ -597,7 +604,9 @@ impl ProviderRegistry {
                     base_url.clone(),
                 ))
             } else {
-                Arc::new(kimi_code::KimiCodeProvider::new(model_id.into()))
+                Arc::new(
+                    kimi_code::KimiCodeProvider::new(model_id.into()).with_oauth_account(account),
+                )
             }
         };
 

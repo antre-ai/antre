@@ -23,3 +23,7 @@ use {crate::known_providers::known_providers, secrecy::SecretString};
 #[cfg(test)]
 #[path = "../tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "../oauth_account_tests.rs"]
+mod oauth_account_tests;

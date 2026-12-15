@@ -39,6 +39,7 @@ pub(super) fn build_schema_map() -> KnownKeys {
             ("api_key", Leaf),
             ("setup_token", Leaf),
             ("base_url", Leaf),
+            ("oauth", Leaf),
         ]))
     };
 

@@ -387,3 +387,41 @@ id = "empty"
     assert!(find("providers.openai.accounts[3]", Severity::Warning));
     assert!(!find("providers.openai.accounts[0].id", Severity::Error));
 }
+
+#[test]
+fn oauth_accounts_need_no_key_and_ignore_one() {
+    let toml = r#"
+[[providers.openai-codex.accounts]]
+id = "work"
+oauth = true
+
+[[providers.openai-codex.accounts]]
+id = "mixed"
+oauth = true
+api_key = "sk-ignored"
+"#;
+    let result = validate_toml_str(toml);
+    let at = |path: &str| {
+        result
+            .diagnostics
+            .iter()
+            .filter(|d| d.path == path)
+            .collect::<Vec<_>>()
+    };
+    assert!(
+        at("providers.openai-codex.accounts[0]").is_empty(),
+        "{:?}",
+        result.diagnostics
+    );
+    assert!(
+        result
+            .diagnostics
+            .iter()
+            .all(|d| !d.path.ends_with(".oauth")),
+        "oauth must be a known field: {:?}",
+        result.diagnostics
+    );
+    let mixed = at("providers.openai-codex.accounts[1]");
+    assert_eq!(mixed.len(), 1);
+    assert_eq!(mixed[0].severity, Severity::Warning);
+}

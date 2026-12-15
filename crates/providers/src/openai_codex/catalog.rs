@@ -1,7 +1,7 @@
 use std::{collections::HashSet, sync::mpsc, time::Duration};
 
 use {
-    antre_oauth::TokenStore,
+    antre_oauth::{TokenKey, TokenStore},
     secrecy::{ExposeSecret, SecretString},
     tracing::{debug, info, warn},
 };
@@ -84,8 +84,22 @@ pub(super) fn load_codex_cli_tokens() -> Option<antre_oauth::OAuthTokens> {
     parse_codex_cli_tokens(&data)
 }
 
+/// Whether any openai-codex login is available.
 pub fn has_stored_tokens() -> bool {
-    TokenStore::new().load("openai-codex").is_some() || load_codex_cli_tokens().is_some()
+    has_stored_tokens_for(None)
+}
+
+/// Whether `account` has tokens; with `None`, whether any login does.
+pub fn has_stored_tokens_for(account: Option<&str>) -> bool {
+    let store = TokenStore::new();
+    match account {
+        Some(id) => {
+            let key = TokenKey::new("openai-codex", Some(id));
+            store.load(&key.storage_key()).is_some()
+                || (key.is_default() && load_codex_cli_tokens().is_some())
+        },
+        None => store.load_any("openai-codex").is_some() || load_codex_cli_tokens().is_some(),
+    }
 }
 
 pub fn default_model_catalog() -> Vec<crate::DiscoveredModel> {
@@ -314,7 +328,8 @@ fn fetch_models_blocking(
 
 fn load_access_token_and_account_id() -> anyhow::Result<(String, String)> {
     let tokens = TokenStore::new()
-        .load("openai-codex")
+        .load_any("openai-codex")
+        .map(|(_, tokens)| tokens)
         .or_else(load_codex_cli_tokens)
         .ok_or_else(|| {
             debug!("openai-codex tokens not found in token store or codex CLI auth");

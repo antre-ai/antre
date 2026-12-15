@@ -51,4 +51,24 @@ pub(crate) struct PendingOAuthFlow {
     pub(crate) provider_name: String,
     pub(crate) oauth_config: antre_oauth::OAuthConfig,
     pub(crate) verifier: String,
+    /// The account this login is for; the default login when `None`.
+    pub(crate) account: Option<PendingAccount>,
 }
+
+/// The account an OAuth flow logs in: a new one or one to log in again.
+#[derive(Debug, Clone)]
+pub(crate) struct PendingAccount {
+    pub(crate) id: String,
+    pub(crate) label: Option<String>,
+}
+
+/// How a login the UI waits for ended, keyed by the flow id `oauth_start`
+/// returned. Read once by `oauth_status`, then dropped.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum LoginOutcome {
+    Done,
+    Failed(String),
+}
+
+pub(crate) type LoginOutcomes =
+    std::sync::Arc<tokio::sync::RwLock<std::collections::HashMap<String, LoginOutcome>>>;

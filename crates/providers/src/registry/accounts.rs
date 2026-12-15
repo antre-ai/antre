@@ -51,13 +51,13 @@ pub fn effective_accounts(entry: &ProviderEntry) -> Vec<ProviderAccount> {
     }
     let primary = ProviderAccount {
         id: PRIMARY_ACCOUNT_ID.into(),
-        label: None,
         api_key: entry.api_key.clone(),
         setup_token: entry.setup_token.clone(),
-        base_url: None,
+        ..Default::default()
     };
     let repeated = accounts.iter().any(|account| {
-        same_secret(&account.api_key, &primary.api_key)
+        !account.oauth
+            && same_secret(&account.api_key, &primary.api_key)
             && same_secret(&account.setup_token, &primary.setup_token)
     });
     if primary.has_credential() && !repeated {
@@ -75,8 +75,15 @@ fn account_config(
     account: &ProviderAccount,
 ) -> ProvidersConfig {
     let mut overlay_entry = entry.clone();
-    overlay_entry.api_key = account.api_key.clone();
-    overlay_entry.setup_token = account.setup_token.clone();
+    if account.oauth {
+        overlay_entry.api_key = None;
+        overlay_entry.setup_token = None;
+        overlay_entry.oauth_account = Some(account.id.clone());
+    } else {
+        overlay_entry.api_key = account.api_key.clone();
+        overlay_entry.setup_token = account.setup_token.clone();
+        overlay_entry.oauth_account = None;
+    }
     if account.base_url.is_some() {
         overlay_entry.base_url = account.base_url.clone();
     }

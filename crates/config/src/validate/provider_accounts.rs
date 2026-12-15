@@ -44,7 +44,15 @@ pub(super) fn check_provider_accounts(
                     .as_ref()
                     .is_some_and(|value| !value.expose_secret().trim().is_empty())
             };
-            if !has_secret(&account.api_key) && !has_secret(&account.setup_token) {
+            let has_key = has_secret(&account.api_key) || has_secret(&account.setup_token);
+            if account.oauth && has_key {
+                push(
+                    diagnostics,
+                    Severity::Warning,
+                    path,
+                    "an OAuth account uses its stored login; its api_key/setup_token is ignored",
+                );
+            } else if !account.oauth && !has_key {
                 push(
                     diagnostics,
                     Severity::Warning,

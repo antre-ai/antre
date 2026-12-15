@@ -210,6 +210,10 @@ loopback_http = true                # Plain HTTP on loopback binds: http://local
 # [[providers.anthropic.accounts]]
 # id = "max"
 # setup_token = "${{ANTHROPIC_OAUTH_TOKEN}}"  # base_url = "..." per account too
+# Several OAuth logins (Codex, Copilot, Kimi Code), logged in from the web UI:
+# [[providers.openai-codex.accounts]]
+# id = "work"
+# oauth = true
 #
 # Additional Anthropic accounts as separately selectable providers:
 # [providers.custom-anthropic-backup]

@@ -3,7 +3,7 @@ use std::{pin::Pin, sync::mpsc, time::Duration};
 use super::catalog::default_model_catalog;
 
 use {
-    antre_oauth::{OAuthTokens, TokenStore},
+    antre_oauth::{OAuthTokens, TokenKey, TokenStore},
     async_trait::async_trait,
     futures::StreamExt,
     secrecy::{ExposeSecret, SecretString},
@@ -41,6 +41,9 @@ const COPILOT_API_BASE: &str = "https://api.individual.githubcopilot.com";
 
 const PROVIDER_NAME: &str = "github-copilot";
 
+/// Namespace of the short-lived Copilot API token cached per login.
+const API_TOKEN_NAMESPACE: &str = "github-copilot-api";
+
 pub(super) const EDITOR_VERSION: &str = "vscode/1.96.2";
 pub(super) const COPILOT_USER_AGENT: &str = "GitHubCopilotChat/0.26.7";
 
@@ -69,6 +72,8 @@ pub struct GitHubCopilotProvider {
     model_capabilities: super::super::ModelCapabilities,
     client: &'static reqwest::Client,
     token_store: TokenStore,
+    /// The GitHub login whose tokens this instance uses.
+    token_key: TokenKey,
 }
 
 impl GitHubCopilotProvider {
@@ -88,7 +93,15 @@ impl GitHubCopilotProvider {
             model_capabilities,
             client: crate::shared_http_client(),
             token_store: TokenStore::new(),
+            token_key: TokenKey::default_for(PROVIDER_NAME),
         }
+    }
+
+    /// Use the tokens of one OAuth account; `None` keeps the default login.
+    #[must_use]
+    pub fn with_oauth_account(mut self, account: Option<&str>) -> Self {
+        self.token_key = TokenKey::new(PROVIDER_NAME, account);
+        self
     }
 
     pub fn new_with_capabilities(
@@ -159,20 +172,22 @@ impl GitHubCopilotProvider {
     }
 
     async fn get_copilot_auth(&self) -> anyhow::Result<CopilotAuth> {
-        fetch_copilot_auth_with_fallback(self.client, &self.token_store).await
+        fetch_copilot_auth_with_fallback(self.client, &self.token_store, &self.token_key).await
     }
 
     async fn refresh_copilot_auth_after_misdirected(&self) -> anyhow::Result<Option<CopilotAuth>> {
-        let Some(token_store) = token_store_with_provider_tokens(&self.token_store) else {
+        let key = &self.token_key;
+        let Some(token_store) = token_store_with_provider_tokens(&self.token_store, key) else {
             return Ok(None);
         };
         warn!(
+            account = key.account_id(),
             "github-copilot individual endpoint returned 421; refreshing cached API token metadata"
         );
-        if let Err(error) = token_store.delete("github-copilot-api") {
+        if let Err(error) = token_store.delete(&key.sibling(API_TOKEN_NAMESPACE).storage_key()) {
             warn!(%error, "failed to delete cached github-copilot API token before refresh");
         }
-        let auth = fetch_copilot_auth(self.client, &token_store).await?;
+        let auth = fetch_copilot_auth(self.client, &token_store, key).await?;
         Ok(auth.is_enterprise.then_some(auth))
     }
 }
@@ -182,11 +197,19 @@ fn home_token_store_if_different() -> Option<TokenStore> {
     Some(TokenStore::with_path(home.join("oauth_tokens.json")))
 }
 
-fn token_store_with_provider_tokens(primary: &TokenStore) -> Option<TokenStore> {
-    debug!("checking primary token store for {PROVIDER_NAME}");
-    if primary.load(PROVIDER_NAME).is_some() {
+/// The store holding `key`'s tokens: the primary one, or for the default
+/// login the user-global one when the config dir is elsewhere.
+fn token_store_with_provider_tokens(primary: &TokenStore, key: &TokenKey) -> Option<TokenStore> {
+    debug!(
+        account = key.account_id(),
+        "checking primary token store for {PROVIDER_NAME}"
+    );
+    if primary.load(&key.storage_key()).is_some() {
         debug!("found {PROVIDER_NAME} tokens in primary store");
         return Some(primary.clone());
+    }
+    if !key.is_default() {
+        return None;
     }
     if let Some(home_store) = home_token_store_if_different() {
         debug!("checking home token store for {PROVIDER_NAME}");
@@ -199,9 +222,27 @@ fn token_store_with_provider_tokens(primary: &TokenStore) -> Option<TokenStore> 
     None
 }
 
+/// The login model discovery uses: the default one, else the first account.
+fn discovery_key(store: &TokenStore) -> TokenKey {
+    store
+        .load_any(PROVIDER_NAME)
+        .map(|(key, _)| key)
+        .unwrap_or_else(|| TokenKey::default_for(PROVIDER_NAME))
+}
+
 /// Check if we have stored GitHub tokens for Copilot.
 pub fn has_stored_tokens() -> bool {
-    let found = token_store_with_provider_tokens(&TokenStore::new()).is_some();
+    has_stored_tokens_for(None)
+}
+
+/// Whether `account` has tokens; with `None`, whether any login does.
+pub fn has_stored_tokens_for(account: Option<&str>) -> bool {
+    let store = TokenStore::new();
+    let key = match account {
+        Some(id) => TokenKey::new(PROVIDER_NAME, Some(id)),
+        None => discovery_key(&store),
+    };
+    let found = token_store_with_provider_tokens(&store, &key).is_some();
     if found {
         debug!("{PROVIDER_NAME} stored tokens found");
     } else {
@@ -229,15 +270,20 @@ fn copilot_auth_from_parts(token: SecretString, endpoint: Option<CopilotEndpoint
 pub(super) async fn fetch_copilot_auth(
     client: &reqwest::Client,
     token_store: &TokenStore,
+    key: &TokenKey,
 ) -> anyhow::Result<CopilotAuth> {
-    let tokens = token_store.load(PROVIDER_NAME).ok_or_else(|| {
-        anyhow::anyhow!("not logged in to github-copilot — run OAuth device flow first")
+    let tokens = token_store.load(&key.storage_key()).ok_or_else(|| {
+        anyhow::anyhow!(
+            "not logged in to github-copilot (account {}) — run OAuth device flow first",
+            key.account_id()
+        )
     })?;
+    let api_key = key.sibling(API_TOKEN_NAMESPACE);
 
     // The `access_token` stored is the GitHub user token.
     // We exchange it for a short-lived Copilot API token and cache it.
     // Endpoint metadata is persisted in the `account_id` field.
-    if let Some(copilot_tokens) = token_store.load("github-copilot-api")
+    if let Some(copilot_tokens) = token_store.load(&api_key.storage_key())
         && let Some(expires_at) = copilot_tokens.expires_at
     {
         let now = std::time::SystemTime::now()
@@ -338,7 +384,7 @@ pub(super) async fn fetch_copilot_auth(
         sku = ?copilot_resp.sku,
         "received github-copilot API token metadata"
     );
-    let _ = token_store.save("github-copilot-api", &OAuthTokens {
+    let _ = token_store.save(&api_key.storage_key(), &OAuthTokens {
         access_token: copilot_resp.token.clone(),
         refresh_token: None,
         id_token: None,
@@ -366,11 +412,15 @@ pub(super) async fn fetch_copilot_auth(
 async fn fetch_copilot_auth_with_fallback(
     client: &reqwest::Client,
     primary_store: &TokenStore,
+    key: &TokenKey,
 ) -> anyhow::Result<CopilotAuth> {
-    let Some(token_store) = token_store_with_provider_tokens(primary_store) else {
-        anyhow::bail!("not logged in to github-copilot — run OAuth device flow first");
+    let Some(token_store) = token_store_with_provider_tokens(primary_store, key) else {
+        anyhow::bail!(
+            "not logged in to github-copilot (account {}) — run OAuth device flow first",
+            key.account_id()
+        );
     };
-    fetch_copilot_auth(client, &token_store).await
+    fetch_copilot_auth(client, &token_store, key).await
 }
 
 async fn fetch_models_from_api(
@@ -432,7 +482,9 @@ pub fn start_model_discovery() -> mpsc::Receiver<anyhow::Result<Vec<super::super
                         .timeout(Duration::from_secs(8))
                         .build()?;
                     let token_store = TokenStore::new();
-                    let auth = fetch_copilot_auth_with_fallback(&client, &token_store).await?;
+                    let key = discovery_key(&token_store);
+                    let auth =
+                        fetch_copilot_auth_with_fallback(&client, &token_store, &key).await?;
                     fetch_models_from_api(&client, &auth).await
                 })
             });

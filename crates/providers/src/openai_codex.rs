@@ -2,7 +2,7 @@ use std::pin::Pin;
 
 use {
     antre_config::schema::ProviderStreamTransport,
-    antre_oauth::{OAuthFlow, TokenStore, load_oauth_config},
+    antre_oauth::{OAuthFlow, TokenKey, TokenStore, load_oauth_config},
     async_trait::async_trait,
     base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD},
     futures::StreamExt,
@@ -23,7 +23,8 @@ mod catalog;
 
 pub use catalog::{
     allow_codex_cli_tokens, available_models, codex_cli_tokens_allowed, default_model_catalog,
-    fetch_models_with_token, has_stored_tokens, live_models, start_model_discovery,
+    fetch_models_with_token, has_stored_tokens, has_stored_tokens_for, live_models,
+    start_model_discovery,
 };
 
 use catalog::load_codex_cli_tokens;
@@ -46,12 +47,16 @@ mod consent_tests {
     }
 }
 
+const PROVIDER_NAME: &str = "openai-codex";
+
 pub struct OpenAiCodexProvider {
     model: String,
     model_capabilities: crate::ModelCapabilities,
     base_url: String,
     client: &'static reqwest::Client,
     token_store: TokenStore,
+    /// The login whose tokens this instance uses.
+    token_key: TokenKey,
     stream_transport: ProviderStreamTransport,
     reasoning_effort: Option<ReasoningEffort>,
 }
@@ -98,9 +103,17 @@ impl OpenAiCodexProvider {
             base_url: "https://chatgpt.com/backend-api".to_string(),
             client: crate::shared_http_client(),
             token_store: TokenStore::new(),
+            token_key: TokenKey::default_for(PROVIDER_NAME),
             stream_transport,
             reasoning_effort: None,
         }
+    }
+
+    /// Use the tokens of one OAuth account; `None` keeps the default login.
+    #[must_use]
+    pub fn with_oauth_account(mut self, account: Option<&str>) -> Self {
+        self.token_key = TokenKey::new(PROVIDER_NAME, account);
+        self
     }
 
     pub fn new_with_capabilities(
@@ -139,13 +152,15 @@ impl OpenAiCodexProvider {
     }
 
     pub(crate) async fn get_valid_tokens(&self) -> anyhow::Result<antre_oauth::OAuthTokens> {
+        let key = &self.token_key;
         let tokens = self
             .token_store
-            .load("openai-codex")
-            .or_else(load_codex_cli_tokens)
+            .load(&key.storage_key())
+            .or_else(|| key.is_default().then(load_codex_cli_tokens).flatten())
             .ok_or_else(|| {
                 anyhow::anyhow!(
-                    "not logged in to openai-codex — run `antre auth login --provider openai-codex`"
+                    "not logged in to openai-codex (account {}) — log in again from the LLMs settings or run `antre auth login --provider openai-codex`",
+                    key.account_id()
                 )
             })?;
 
@@ -164,7 +179,7 @@ impl OpenAiCodexProvider {
             if now + 300 >= expires_at {
                 // Token expired or expiring — try refresh
                 if let Some(ref refresh_token) = tokens.refresh_token {
-                    debug!("refreshing openai-codex token");
+                    debug!(account = key.account_id(), "refreshing openai-codex token");
                     let oauth_config = load_oauth_config("openai-codex")
                         .ok_or_else(|| anyhow::anyhow!("missing oauth config for openai-codex"))?;
                     let flow = OAuthFlow::new(oauth_config);
@@ -182,7 +197,7 @@ impl OpenAiCodexProvider {
                         new_tokens.expires_at =
                             Self::expires_at_from_jwt(new_tokens.access_token.expose_secret());
                     }
-                    self.token_store.save("openai-codex", &new_tokens)?;
+                    self.token_store.save(&key.storage_key(), &new_tokens)?;
                     return Ok(new_tokens);
                 }
                 return Err(anyhow::anyhow!(
@@ -453,6 +468,7 @@ impl LlmProvider for OpenAiCodexProvider {
             base_url: self.base_url.clone(),
             client: self.client,
             token_store: self.token_store.clone(),
+            token_key: self.token_key.clone(),
             stream_transport: self.stream_transport,
             reasoning_effort: Some(effort),
         }))

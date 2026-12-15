@@ -142,9 +142,18 @@ impl LiveProviderSetupService {
                     .map_err(ServiceError::message)?;
             }
 
-            // Remove OAuth tokens
+            // Remove every OAuth login and the accounts listing them.
             if known.auth_type == AuthType::Oauth || provider_name == "kimi-code" {
-                let _ = self.token_store.delete(provider_name);
+                for account in self.token_store.accounts(provider_name) {
+                    crate::oauth_accounts::delete_login_tokens(
+                        &self.token_store,
+                        provider_name,
+                        &account,
+                    );
+                }
+                self.key_store
+                    .clear_accounts(provider_name)
+                    .map_err(ServiceError::message)?;
             }
 
             // Persist explicit disable so auto-detected/global credentials do not

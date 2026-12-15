@@ -26,7 +26,7 @@ use {
 
 pub use super::support::ErrorParser;
 use {
-    super::support::{PendingOAuthFlow, default_error_parser},
+    super::support::{LoginOutcomes, PendingOAuthFlow, default_error_parser},
     crate::{
         SetupBroadcaster,
         config_helpers::{
@@ -50,6 +50,8 @@ pub struct LiveProviderSetupService {
     pub(crate) token_store: TokenStore,
     pub(crate) key_store: KeyStore,
     pub(crate) pending_oauth: Arc<RwLock<HashMap<String, PendingOAuthFlow>>>,
+    /// Ends of the logins started by `oauth_start`, for `oauth_status`.
+    pub(crate) login_outcomes: LoginOutcomes,
     /// When set, local-only providers (local-llm, ollama) are hidden from
     /// the available list because they cannot run on cloud VMs.
     pub(crate) deploy_platform: Option<String>,
@@ -85,6 +87,7 @@ impl LiveProviderSetupService {
             token_store: TokenStore::new(),
             key_store: KeyStore::new(),
             pending_oauth: Arc::new(RwLock::new(HashMap::new())),
+            login_outcomes: Arc::new(RwLock::new(HashMap::new())),
             deploy_platform,
             priority_models: None,
             registry_rebuild_seq: Arc::new(AtomicU64::new(0)),
@@ -319,7 +322,7 @@ impl LiveProviderSetupService {
         }
         // For OAuth providers, check token store
         if provider.auth_type == AuthType::Oauth || provider.name == "kimi-code" {
-            if self.token_store.load(provider.name).is_some() {
+            if self.token_store.load_any(provider.name).is_some() {
                 return true;
             }
             if home_token_store()

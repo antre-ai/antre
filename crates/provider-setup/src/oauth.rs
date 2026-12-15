@@ -3,7 +3,11 @@
 
 use std::path::{Path, PathBuf};
 
-use {secrecy::SecretString, serde_json::Value, tracing::info};
+use {
+    secrecy::{ExposeSecret, SecretString},
+    serde_json::Value,
+    tracing::{debug, info},
+};
 
 use antre_oauth::{TokenStore, normalize_loopback_redirect};
 
@@ -176,13 +180,42 @@ pub(crate) fn has_oauth_tokens_for_provider(
     primary_store: &TokenStore,
     home_store: Option<&TokenStore>,
 ) -> bool {
-    primary_store.load(provider_name).is_some()
+    primary_store.load_any(provider_name).is_some()
         || home_store.is_some_and(|store| store.load(provider_name).is_some())
         || (provider_name == "openai-codex"
             && antre_providers::openai_codex::codex_cli_tokens_allowed()
             && codex_cli_auth_path()
                 .as_deref()
                 .is_some_and(codex_cli_auth_has_access_token))
+}
+
+/// The GitHub user name a Copilot login belongs to; its token is opaque, so
+/// only GitHub can say. Best effort: `None` on any failure.
+pub(crate) async fn github_login(client: &reqwest::Client, token: &SecretString) -> Option<String> {
+    #[derive(serde::Deserialize)]
+    struct GithubUser {
+        login: String,
+    }
+    let response = client
+        .get("https://api.github.com/user")
+        .header("Authorization", format!("token {}", token.expose_secret()))
+        .header("Accept", "application/vnd.github+json")
+        .header("User-Agent", "antre")
+        .timeout(std::time::Duration::from_secs(5))
+        .send()
+        .await
+        .inspect_err(|error| debug!(%error, "GitHub user lookup failed"))
+        .ok()?;
+    if !response.status().is_success() {
+        debug!(status = %response.status(), "GitHub user lookup refused");
+        return None;
+    }
+    response
+        .json::<GithubUser>()
+        .await
+        .ok()
+        .map(|user| user.login)
+        .filter(|login| !login.trim().is_empty())
 }
 
 /// Convenience wrapper used by `LiveProviderSetupService`.
