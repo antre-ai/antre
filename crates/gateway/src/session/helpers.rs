@@ -78,7 +78,9 @@ pub(super) struct TtsConvertPayload {
     provider: Option<String>,
 }
 
-/// Filter out empty assistant messages from history before sending to the UI.
+/// Filter out empty assistant messages from history before sending to the UI,
+/// and give compaction boundaries their display form (see
+/// [`antre_sessions::compaction::display_entry`]).
 ///
 /// Empty assistant messages are persisted in the session JSONL for LLM history
 /// coherence (so the model sees a complete user→assistant turn), but they
@@ -86,6 +88,7 @@ pub(super) struct TtsConvertPayload {
 pub(super) fn filter_ui_history(messages: Vec<Value>) -> Vec<Value> {
     messages
         .into_iter()
+        .map(antre_sessions::compaction::display_entry)
         .enumerate()
         .filter_map(|(idx, mut msg)| {
             if msg.get("role").and_then(|v| v.as_str()) == Some("assistant") {

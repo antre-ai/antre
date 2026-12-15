@@ -219,6 +219,7 @@ pub struct SessionHistoryQuery {
 fn filter_ui_history(messages: Vec<serde_json::Value>) -> Vec<serde_json::Value> {
     messages
         .into_iter()
+        .map(antre_protocol::compaction::display_entry)
         .enumerate()
         .filter_map(|(idx, mut msg)| {
             if msg.get("role").and_then(|v| v.as_str()) == Some("assistant") {

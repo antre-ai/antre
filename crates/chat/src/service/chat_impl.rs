@@ -356,6 +356,7 @@ impl ChatService for LiveChatService {
         let visible: Vec<Value> = messages
             .into_iter()
             .filter(assistant_message_is_visible)
+            .map(antre_sessions::compaction::display_entry)
             .collect();
         Ok(serde_json::json!(visible))
     }
@@ -412,11 +413,12 @@ impl ChatService for LiveChatService {
         let session_entry = self.session_metadata.get(&session_key).await;
         let session_agent_id = resolve_prompt_agent_id(session_entry.as_ref());
 
-        let history = self
+        let context = self
             .session_store
-            .read(&session_key)
+            .read_context(&session_key)
             .await
             .map_err(ServiceError::message)?;
+        let history = context.messages;
 
         if history.is_empty() {
             return Err("nothing to compact".into());
@@ -527,23 +529,33 @@ impl ChatService for LiveChatService {
             "chat.compact: strategy dispatched"
         );
 
-        // Enforce summary budget discipline: max 1,200 chars, 24 lines,
-        // 160 chars/line.  Mutate the compacted history in place so the
-        // compressed text is what gets persisted and broadcast.
-        let compacted = compress_summary_in_history(compacted);
+        let budget = SummaryBudget::for_context_window(
+            provider_arc
+                .as_deref()
+                .map(|provider| provider.context_window()),
+        );
+        let compacted = compress_summary_in_history(compacted, budget);
 
-        // Replace the session history BEFORE broadcasting or notifying
-        // channels. If we did it the other way around, a concurrent
-        // `send()` RPC that landed between the broadcast and the store
-        // update would see the stale history and the client UI would
-        // already believe compaction had finished — a narrow but real
-        // race window flagged by Greptile on commit 0714de07.
-        self.session_store
-            .replace_history(&session_key, compacted.clone())
+        // Append the boundary BEFORE broadcasting or notifying channels, so
+        // a concurrent `send()` that lands after the broadcast reads the
+        // compacted context.
+        let boundary = antre_sessions::compaction::CompactionBoundary::new(
+            compacted.clone(),
+            u32::try_from(context.transcript_len).unwrap_or(u32::MAX),
+            Some(now_ms()),
+        );
+        let boundary_summary = boundary.summary.clone();
+        let boundary_index = self
+            .session_store
+            .append_compaction(&session_key, boundary)
             .await
             .map_err(ServiceError::message)?;
-
-        self.session_metadata.touch(&session_key, 1).await;
+        self.session_metadata
+            .touch(
+                &session_key,
+                u32::try_from(boundary_index + 1).unwrap_or(u32::MAX),
+            )
+            .await;
 
         // Broadcast a chat.compact-scoped "done" event so UI consumers see
         // the effective mode and token usage even when compaction is
@@ -572,6 +584,11 @@ impl ChatService for LiveChatService {
             "phase": "done",
             "messageCount": history.len(),
             "totalTokens": pre_compact_total_tokens,
+            "boundary": {
+                "historyIndex": boundary_index,
+                "summary": boundary_summary,
+                "compactedMessages": boundary_index,
+            },
         });
         if let Some((window, known)) = context_window
             && let Some(obj) = compact_payload.as_object_mut()
@@ -957,8 +974,9 @@ impl ChatService for LiveChatService {
         // Resolve provider.
         let history = self
             .session_store
-            .read(&session_key)
+            .read_context(&session_key)
             .await
+            .map(|context| context.messages)
             .unwrap_or_default();
         let provider = self
             .resolve_provider(&session_key, &history)
@@ -1104,8 +1122,9 @@ impl ChatService for LiveChatService {
         // Resolve provider.
         let history = self
             .session_store
-            .read(&session_key)
+            .read_context(&session_key)
             .await
+            .map(|context| context.messages)
             .unwrap_or_default();
         let provider = self
             .resolve_provider(&session_key, &history)

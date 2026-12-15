@@ -1086,6 +1086,8 @@ pub(crate) async fn run_with_tools(
         await_with_agent_timeout(runtime_limits.timeout_secs, run_started, first_agent_future)
             .await;
 
+    // Boundaries appended during this run shift the final reply's index.
+    let mut boundaries_appended = 0usize;
     // On context-window overflow, compact the session and retry once.
     let result = match first_result {
         Err(AgentRunError::ContextWindowExceeded(ref msg)) if session_store.is_some() => {
@@ -1123,7 +1125,10 @@ pub(crate) async fn run_with_tools(
             )
             .await
             {
-                Ok(outcome) => {
+                Ok(compacted) => {
+                    boundaries_appended += 1;
+                    let boundary = compacted.boundary_payload();
+                    let outcome = compacted.outcome;
                     // Merge the compaction metadata (mode, tokens, settings
                     // hint) into the broadcast so the UI can show a toast
                     // like "Compacted via Structured mode (1,234 tokens)".
@@ -1147,6 +1152,7 @@ pub(crate) async fn run_with_tools(
                         "phase": "done",
                         "reason": "context_window_exceeded",
                         "compactBroadcastPath": "wrapper",
+                        "boundary": boundary,
                     });
                     if let (Some(obj), Some(meta)) = (
                         payload.as_object_mut(),
@@ -1162,10 +1168,8 @@ pub(crate) async fn run_with_tools(
                     // token info as the web UI.
                     notify_channels_of_compaction(state, session_key, &outcome, show_hint).await;
 
-                    // Reload compacted history and retry.
-                    let compacted_history_raw = store.read(session_key).await.unwrap_or_default();
                     let compacted_chat = values_to_chat_messages_with_tool_result_limit(
-                        &compacted_history_raw,
+                        &compacted.context,
                         persona.config.tools.max_tool_result_bytes,
                     );
                     let retry_hist = if compacted_chat.is_empty() {
@@ -1299,7 +1303,8 @@ pub(crate) async fn run_with_tools(
             )
             .await?;
             let is_silent = display_text.trim().is_empty();
-            let assistant_message_index = user_message_index + 1 + (tool_calls_made * 2);
+            let assistant_message_index =
+                user_message_index + 1 + (tool_calls_made * 2) + boundaries_appended;
 
             // Generate & persist TTS audio for voice-medium web UI replies.
             let mut audio_warning: Option<String> = None;

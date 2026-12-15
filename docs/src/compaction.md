@@ -1,8 +1,11 @@
 # Compaction
 
 When a chat session fills up the model's context window, Antre compacts the
-conversation so the agent can keep working. Compaction replaces (or rewrites)
-older messages with a summary so the retry fits inside the context budget.
+conversation so the agent can keep working. The model then continues from a
+summary of the older messages, so the next request fits inside the context
+budget. Nothing is deleted: the transcript keeps every message, and the chat
+shows where the context was compacted (see
+[Transcript and model context](#transcript-and-model-context)).
 
 The **compaction mode** you choose controls the cost/fidelity trade-off:
 faster and free, or slower and higher quality. Antre supports four modes
@@ -118,9 +121,9 @@ re-doing hours of work.
 
 ### `llm_replace`
 
-**Replace entire history with a single LLM-generated summary.** The
+**Replace the whole model context with a single LLM-generated summary.** The
 pre-PR-#653 behaviour: stream a plain-text summary from the session's
-provider, replace the history with one user message containing the
+provider; the model context becomes one user message containing the
 summary. No head/tail preservation.
 
 **Strengths**
@@ -136,6 +139,78 @@ summary. No head/tail preservation.
 **Pick this when** you need the smallest possible post-compaction history
 and `structured` isn't available yet (or you explicitly want the old
 behaviour).
+
+## Transcript and model context
+
+A session's history file (`history.jsonl`) is append-only. Compaction does
+not rewrite it: it appends one **boundary** entry,
+`{"role": "compaction", ...}`, that holds
+
+- `summary`: the summary text, shown when the divider is opened;
+- `context`: the strategy's output, which is what the model sees in place of
+  every entry before the boundary (the summary message, plus whatever head
+  and tail messages the mode keeps);
+- `compacted_messages`: how many transcript entries came before it.
+
+The **model context** of a session is the last boundary's `context` followed
+by every entry after it; a session without a boundary is its own context.
+Every path that sends history to a provider reads it this way
+(`SessionStore::read_context` in `crates/sessions/src/context_read.rs`, and
+the message converter applies the same rule to any whole transcript it is
+given). The rule itself lives in `crates/protocol/src/compaction.rs`.
+
+```mermaid
+flowchart LR
+    subgraph T[history.jsonl]
+        A[messages 0..n] --> B["compaction (summary, context)"] --> C[messages after]
+    end
+    B -- context --> M[model]
+    C --> M
+    T -- every entry --> UI[web UI]
+```
+
+The web UI receives every entry. A boundary arrives without its `context`
+and renders as a **Context compacted here** divider whose summary opens on
+click; older messages load page by page as you scroll up, as before. The
+`compact` and `auto_compact` `done` events carry a `boundary` field
+(`historyIndex`, `summary`, `compactedMessages`) so an open chat draws the
+divider without reloading.
+
+Because entries are only appended, a message index (`historyIndex`) names the
+same message before and after a compaction, so edit, rewind, fork, search and
+voice replies keep working on messages above the divider:
+
+- **Rewind / edit** to a message above a boundary truncates the transcript
+  there, boundary included, so the model again sees the full history up to
+  that point (and compacts again if it no longer fits).
+- **Fork** copies the entries up to the fork point, boundaries included, so
+  the fork's model context matches the parent's at that point.
+
+When a turn lands while a compaction is running, the entries it appended join
+the boundary's context, so the model does not lose them.
+
+### Sessions compacted before boundaries existed
+
+Older versions replaced the history with the compacted one. Those sessions
+keep working unchanged: they have no boundary, so the whole file is the
+model's context, exactly as before. For display, a user message that starts
+with `[Conversation Summary]` or `[Conversation Compacted]` and carries no
+sequence number, run id, channel or origin (so no person typed it) is shown
+as a divider marked as coming from an earlier version. The messages it
+summarised were deleted by that version and cannot be recovered.
+
+### Summary size
+
+The summary budget follows the model's context window instead of a fixed
+1,200 characters: a summary may fill **5 % of the window** (about four
+characters per token), between 1,200 and 48,000 characters, with at most one
+line per 50 characters of budget (never fewer than 24) and lines of up to an
+eighth of the budget (160 to 1,000 characters). A 200k-token model gets a
+40,000-character summary, an 8k-token model about 1,600 characters. When
+the window is unknown (deterministic mode without a provider), the previous
+1,200 characters / 24 lines / 160 characters per line apply. Over budget, the
+same rules as before drop lines: duplicates first, then plain lines, then
+bullets, keeping headers.
 
 ## Comparison at a glance
 

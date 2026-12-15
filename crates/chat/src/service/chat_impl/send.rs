@@ -286,20 +286,20 @@ impl LiveChatService {
             };
 
             let history = match self.load_turn_history(&session_key, history_limits).await {
-                Ok(history) => history,
+                Ok(context) => context,
                 Err(error) => {
                     self.finish_unstarted_turn(&run_id, &session_key, permit, queued_replay)
                         .await;
                     return Err(error);
                 },
             };
-            let user_message_index = history.len();
+            let user_message_index = history.transcript_len;
 
             // Ensure the session exists in metadata and counts are up to date.
             if !ephemeral {
                 let _ = self.session_metadata.upsert(&session_key, None).await;
                 self.session_metadata
-                    .touch(&session_key, history.len() as u32)
+                    .touch(&session_key, history.transcript_len as u32)
                     .await;
             }
 
@@ -564,18 +564,18 @@ impl LiveChatService {
 
         // Load conversation history (the current user message is NOT yet
         // persisted — run_streaming / run_agent_loop add it themselves).
-        let mut history = match self.load_turn_history(&session_key, history_limits).await {
-            Ok(history) => history,
-            Err(error) => {
-                self.finish_unstarted_turn(&run_id, &session_key, permit, queued_replay)
-                    .await;
-                return Err(error);
-            },
-        };
+        let (mut persisted_history_len, mut history) =
+            match self.load_turn_history(&session_key, history_limits).await {
+                Ok(context) => (context.transcript_len, context.messages),
+                Err(error) => {
+                    self.finish_unstarted_turn(&run_id, &session_key, permit, queued_replay)
+                        .await;
+                    return Err(error);
+                },
+            };
         if quota_resume {
             crate::quota_wait::drop_resumed_user_message(&mut history);
         }
-        let persisted_history_len = history.len();
         if !private_context {
             history = public_context::filter_public_history(history);
         }
@@ -906,7 +906,6 @@ impl LiveChatService {
 
         // Capture user message index (0-based) so we can include assistant
         // message index in the "final" broadcast for client-side deduplication.
-        let user_message_index = persisted_history_len; // user msg is at this index in the JSONL
 
         let provider_name = provider.name().to_string();
         let model_id = provider.id().to_string();
@@ -944,15 +943,24 @@ impl LiveChatService {
                 )
                 .await
         {
-            history = match self.load_turn_history(&session_key, history_limits).await {
-                Ok(history) => history,
-                Err(error) => {
-                    self.finish_unstarted_turn(&run_id, &session_key, permit, queued_replay)
-                        .await;
-                    return Err(error);
-                },
-            };
+            (persisted_history_len, history) =
+                match self.load_turn_history(&session_key, history_limits).await {
+                    Ok(context) => (context.transcript_len, context.messages),
+                    Err(error) => {
+                        self.finish_unstarted_turn(&run_id, &session_key, permit, queued_replay)
+                            .await;
+                        return Err(error);
+                    },
+                };
+            if quota_resume {
+                crate::quota_wait::drop_resumed_user_message(&mut history);
+            }
+            if !private_context {
+                history = public_context::filter_public_history(history);
+            }
         }
+        // The user message lands at this transcript index.
+        let user_message_index = persisted_history_len;
 
         // Persist the user message now that we know it won't be queued.
         // (Queued messages skip this; they are persisted when replayed.)

@@ -142,6 +142,10 @@ pub enum PersistedMessage {
         #[serde(skip_serializing_if = "Option::is_none")]
         run_id: Option<String>,
     },
+    /// Compaction boundary: the model reads its context and what follows it;
+    /// clients show it as a divider (see [`crate::compaction`]).
+    #[serde(rename = "compaction")]
+    Compaction(crate::compaction::CompactionBoundary),
 }
 
 /// User message content: plain text or multimodal array.

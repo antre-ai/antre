@@ -391,6 +391,16 @@ impl Fixture {
     async fn stored_messages(&self) -> usize {
         self.store.read(SESSION).await.unwrap().len()
     }
+
+    /// Entries the model sees: from the last compaction boundary on.
+    async fn context_messages(&self) -> usize {
+        self.store
+            .read_context(SESSION)
+            .await
+            .unwrap()
+            .messages
+            .len()
+    }
 }
 
 impl Drop for Fixture {
@@ -411,8 +421,11 @@ async fn cached_tokens_trigger_compaction_on_a_cached_conversation() {
     assert_eq!(fixture.runtime.auto_compact_phases().await, [
         "start", "done"
     ]);
-    // 24 seeded messages were compacted before the new turn was appended.
-    assert!(fixture.stored_messages().await < 24);
+    // 24 seeded messages were compacted before the new turn was appended:
+    // the model's context shrank, the transcript kept every message.
+    assert!(fixture.context_messages().await < 24);
+    // 24 seeded + boundary + user + assistant.
+    assert_eq!(fixture.stored_messages().await, 27);
 }
 
 #[tokio::test]
@@ -458,7 +471,7 @@ async fn public_channel_sessions_compact_too() {
     assert_eq!(fixture.runtime.auto_compact_phases().await, [
         "start", "done"
     ]);
-    assert!(fixture.stored_messages().await < 24);
+    assert!(fixture.context_messages().await < 24);
 }
 
 #[tokio::test]
@@ -486,7 +499,7 @@ async fn a_failing_summary_model_still_compacts_and_says_why() {
         .await
         .unwrap();
 
-    assert!(fixture.stored_messages().await < 24);
+    assert!(fixture.context_messages().await < 24);
     let events = fixture.runtime.events.read().await;
     let done = events
         .iter()

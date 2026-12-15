@@ -749,26 +749,65 @@ pub(crate) async fn compact_session(
     config: &antre_config::CompactionConfig,
     provider: Option<&dyn antre_agents::model::LlmProvider>,
     max_tool_result_bytes: usize,
-) -> error::Result<compaction_run::CompactionOutcome> {
-    let history = store
-        .read(session_key)
+) -> error::Result<CompactedSession> {
+    let context = store
+        .read_context(session_key)
         .await
         .map_err(|source| error::Error::external("failed to read session history", source))?;
 
     let mut outcome =
-        compaction_run::run_compaction(&history, config, provider, max_tool_result_bytes)
+        compaction_run::run_compaction(&context.messages, config, provider, max_tool_result_bytes)
             .await
             .map_err(|e| error::Error::message(e.to_string()))?;
 
-    // Enforce summary budget discipline on the compacted history.
-    outcome.history = compress_summary_in_history(outcome.history);
+    let budget = SummaryBudget::for_context_window(provider.map(|p| p.context_window()));
+    outcome.history = compress_summary_in_history(outcome.history, budget);
 
-    store
-        .replace_history(session_key, outcome.history.clone())
+    let boundary = antre_sessions::compaction::CompactionBoundary::new(
+        outcome.history.clone(),
+        u32::try_from(context.transcript_len).unwrap_or(u32::MAX),
+        Some(now_ms()),
+    );
+    let summary = boundary.summary.clone();
+    let history_index = store
+        .append_compaction(session_key, boundary)
         .await
-        .map_err(|source| error::Error::external("failed to replace compacted history", source))?;
+        .map_err(|source| error::Error::external("failed to append compaction boundary", source))?;
 
-    Ok(outcome)
+    let context = store
+        .read_context(session_key)
+        .await
+        .map_err(|source| error::Error::external("failed to read compacted context", source))?
+        .messages;
+
+    Ok(CompactedSession {
+        outcome,
+        history_index,
+        summary,
+        context,
+    })
+}
+
+/// A compaction that appended a boundary to the session transcript.
+pub(crate) struct CompactedSession {
+    pub outcome: compaction_run::CompactionOutcome,
+    /// Transcript index of the boundary.
+    pub history_index: usize,
+    pub summary: String,
+    /// What the model sees once the boundary is written.
+    pub context: Vec<Value>,
+}
+
+impl CompactedSession {
+    /// The `boundary` field of compact events, for clients to draw the divider.
+    #[must_use]
+    pub(crate) fn boundary_payload(&self) -> Value {
+        serde_json::json!({
+            "historyIndex": self.history_index,
+            "summary": self.summary,
+            "compactedMessages": self.history_index,
+        })
+    }
 }
 
 #[cfg(test)]

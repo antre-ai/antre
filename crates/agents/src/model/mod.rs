@@ -926,6 +926,28 @@ mod tests {
     }
 
     #[test]
+    fn convert_starts_at_the_last_compaction_boundary() {
+        let values = vec![
+            serde_json::json!({"role": "user", "content": "forgotten"}),
+            serde_json::json!({
+                "role": "compaction",
+                "summary": "s",
+                "context": [{"role": "user", "content": "[Conversation Summary]\n\ns"}],
+                "compacted_messages": 1,
+            }),
+            serde_json::json!({"role": "assistant", "content": "after"}),
+        ];
+        let msgs = values_to_chat_messages(&values);
+        assert_eq!(msgs.len(), 2);
+        assert!(matches!(
+            &msgs[0],
+            ChatMessage::User { content: UserContent::Text(text), .. }
+                if text.starts_with("[Conversation Summary]")
+        ));
+        assert!(matches!(&msgs[1], ChatMessage::Assistant { .. }));
+    }
+
+    #[test]
     fn convert_tool_result_to_tool_message() {
         let values = vec![
             serde_json::json!({

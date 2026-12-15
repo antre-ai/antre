@@ -332,11 +332,53 @@ pub(crate) fn session_token_usage_from_messages(messages: &[Value]) -> SessionTo
 mod tests {
     use {
         super::{
-            ReplyMedium, UsageSnapshot, assistant_message_is_visible, build_assistant_turn_output,
-            build_chat_final_broadcast, session_token_usage_from_messages,
+            ReplyMedium, SummaryBudget, UsageSnapshot, assistant_message_is_visible,
+            build_assistant_turn_output, build_chat_final_broadcast, compress_summary_in_history,
+            session_token_usage_from_messages,
         },
         antre_agents::model::Usage,
     };
+
+    #[test]
+    fn summary_budget_follows_the_context_window() {
+        assert_eq!(
+            SummaryBudget::for_context_window(None),
+            SummaryBudget::default()
+        );
+        assert_eq!(
+            SummaryBudget::for_context_window(Some(0)),
+            SummaryBudget::default()
+        );
+        let small = SummaryBudget::for_context_window(Some(8_000));
+        assert_eq!(small.max_chars, 1_600);
+        assert_eq!(small.max_lines, 32);
+        let large = SummaryBudget::for_context_window(Some(200_000));
+        assert_eq!(large.max_chars, 40_000);
+        assert_eq!(large.max_line_chars, 1_000);
+        let huge = SummaryBudget::for_context_window(Some(2_000_000));
+        assert_eq!(huge.max_chars, 48_000);
+        let tiny = SummaryBudget::for_context_window(Some(1_000));
+        assert_eq!(tiny.max_chars, 1_200);
+    }
+
+    #[test]
+    fn a_large_window_keeps_a_summary_the_default_budget_cuts() {
+        let body: String = (0..200)
+            .map(|line| format!("- fact number {line} worth keeping\n"))
+            .collect();
+        let history = vec![serde_json::json!({
+            "role": "user",
+            "content": format!("[Conversation Summary]\n\n{body}"),
+        })];
+        let cut = compress_summary_in_history(history.clone(), SummaryBudget::default());
+        let kept =
+            compress_summary_in_history(history, SummaryBudget::for_context_window(Some(200_000)));
+        let cut_len = cut[0]["content"].as_str().unwrap().len();
+        let kept_text = kept[0]["content"].as_str().unwrap();
+        assert!(cut_len <= 1_200 + "[Conversation Summary]\n\n".len());
+        assert!(kept_text.contains("fact number 199"));
+        assert!(!kept_text.contains("omitted"));
+    }
 
     #[test]
     fn assistant_message_with_tool_calls_is_visible() {
@@ -594,20 +636,67 @@ pub(crate) fn extract_preview_from_value(msg: &Value) -> Option<String> {
     message_text(msg).map(|t| truncate_preview(&t, 200))
 }
 
-/// Maximum total characters for a compaction summary.
+/// Maximum total characters for a compaction summary when the model's
+/// context window is unknown, and the floor otherwise.
 pub(crate) const SUMMARY_MAX_CHARS: usize = 1_200;
-/// Maximum number of lines in a compaction summary (excluding omission notice).
+/// Maximum number of lines in a compaction summary (excluding omission
+/// notice) when the context window is unknown, and the floor otherwise.
 pub(crate) const SUMMARY_MAX_LINES: usize = 24;
-/// Maximum characters per line in a compaction summary.
+/// Maximum characters per line when the context window is unknown.
 pub(crate) const SUMMARY_MAX_LINE_CHARS: usize = 160;
+/// Share of the context window a summary may fill: 1/20, so 5 %.
+const SUMMARY_WINDOW_DIVISOR: usize = 20;
+/// Ceiling on a summary whatever the window, in characters.
+const SUMMARY_CEILING_CHARS: usize = 48_000;
+/// Rough characters per token, matching `estimate_text_tokens`.
+const CHARS_PER_TOKEN: usize = 4;
 
-/// Compress a compaction summary to fit within budget constraints.
+/// How large a compaction summary may be.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct SummaryBudget {
+    pub max_chars: usize,
+    pub max_lines: usize,
+    pub max_line_chars: usize,
+}
+
+impl Default for SummaryBudget {
+    fn default() -> Self {
+        Self {
+            max_chars: SUMMARY_MAX_CHARS,
+            max_lines: SUMMARY_MAX_LINES,
+            max_line_chars: SUMMARY_MAX_LINE_CHARS,
+        }
+    }
+}
+
+impl SummaryBudget {
+    /// 5 % of the context window, between the fixed defaults and
+    /// [`SUMMARY_CEILING_CHARS`]. The summary replaces every message before
+    /// the boundary, so a large window affords a fuller one.
+    #[must_use]
+    pub(crate) fn for_context_window(window_tokens: Option<u32>) -> Self {
+        let Some(window_tokens) = window_tokens.filter(|tokens| *tokens > 0) else {
+            return Self::default();
+        };
+        let window_chars = usize::try_from(window_tokens)
+            .unwrap_or(usize::MAX)
+            .saturating_mul(CHARS_PER_TOKEN);
+        let max_chars =
+            (window_chars / SUMMARY_WINDOW_DIVISOR).clamp(SUMMARY_MAX_CHARS, SUMMARY_CEILING_CHARS);
+        Self {
+            max_chars,
+            max_lines: (max_chars / 50).max(SUMMARY_MAX_LINES),
+            max_line_chars: (max_chars / 8).clamp(SUMMARY_MAX_LINE_CHARS, 1_000),
+        }
+    }
+}
+
+/// Compress a compaction summary to fit within `budget`.
 ///
-/// Enforces: max 1,200 chars total, max 24 lines, max 160 chars per line.
 /// Deduplicates lines (case-insensitive), preserves headers and bullets,
 /// and appends an omission notice when lines are dropped.
 #[must_use]
-pub(crate) fn compress_summary(text: &str) -> String {
+pub(crate) fn compress_summary_within(text: &str, budget: SummaryBudget) -> String {
     let text = text.trim();
     if text.is_empty() {
         return String::new();
@@ -629,11 +718,11 @@ pub(crate) fn compress_summary(text: &str) -> String {
             continue;
         }
         if seen.insert(key) {
-            deduped.push(if line.len() <= SUMMARY_MAX_LINE_CHARS {
+            deduped.push(if line.len() <= budget.max_line_chars {
                 line.to_string()
             } else {
                 // Step 2: truncate individual lines exceeding 160 chars.
-                line[..line.floor_char_boundary(SUMMARY_MAX_LINE_CHARS)].to_string()
+                line[..line.floor_char_boundary(budget.max_line_chars)].to_string()
             });
         }
     }
@@ -641,7 +730,7 @@ pub(crate) fn compress_summary(text: &str) -> String {
 
     // Step 3: check if already within budget.
     let joined = deduped.join("\n");
-    if deduped.len() <= SUMMARY_MAX_LINES && joined.len() <= SUMMARY_MAX_CHARS {
+    if deduped.len() <= budget.max_lines && joined.len() <= budget.max_chars {
         return joined;
     }
 
@@ -678,13 +767,13 @@ pub(crate) fn compress_summary(text: &str) -> String {
     let header_count = headers.len();
 
     // Check if keeping all candidates fits.
-    if header_count + candidates.len() <= SUMMARY_MAX_LINES {
+    if header_count + candidates.len() <= budget.max_lines {
         let total_len = headers.iter().chain(candidates.iter()).fold(0, |acc, l| {
             acc + l.len() + 1 // +1 for newline
         })
         // fold overcounts by 1 (N newlines vs N-1 for join); subtract to correct.
         .saturating_sub(1);
-        if total_len <= SUMMARY_MAX_CHARS {
+        if total_len <= budget.max_chars {
             let mut result = headers;
             result.extend(candidates);
             return result.join("\n");
@@ -700,7 +789,7 @@ pub(crate) fn compress_summary(text: &str) -> String {
     for drop_count in 1..=candidates.len() {
         let keep_count = candidates.len() - drop_count;
         let line_count = header_count + keep_count + 1; // +1 for omission notice
-        if line_count > SUMMARY_MAX_LINES {
+        if line_count > budget.max_lines {
             continue;
         }
 
@@ -715,7 +804,7 @@ pub(crate) fn compress_summary(text: &str) -> String {
             + notice.len()
             + 1; // +1 for newline before notice
 
-        if total_len <= SUMMARY_MAX_CHARS {
+        if total_len <= budget.max_chars {
             let mut result = headers;
             result.extend(kept_candidates.iter().cloned());
             result.push(notice);
@@ -731,7 +820,9 @@ pub(crate) fn compress_summary(text: &str) -> String {
     let mut header_drop_count = 0usize;
     {
         // First pass: determine how many headers must be dropped.
-        let mut budget = SUMMARY_MAX_CHARS.saturating_sub(make_notice(base_dropped).len() + 1);
+        let mut budget = budget
+            .max_chars
+            .saturating_sub(make_notice(base_dropped).len() + 1);
         let mut kept = 0usize;
         for line in &headers {
             let needed = line.len()
@@ -740,7 +831,7 @@ pub(crate) fn compress_summary(text: &str) -> String {
                 } else {
                     1
                 };
-            if needed > budget || kept + 1 >= SUMMARY_MAX_LINES {
+            if needed > budget || kept + 1 >= budget.max_lines {
                 header_drop_count += 1;
             } else {
                 budget -= needed;
@@ -751,7 +842,7 @@ pub(crate) fn compress_summary(text: &str) -> String {
 
     let notice = make_notice(base_dropped + header_drop_count);
     // Second pass: rebuild with exact budget including final notice length.
-    let mut char_budget = SUMMARY_MAX_CHARS.saturating_sub(notice.len() + 1);
+    let mut char_budget = budget.max_chars.saturating_sub(notice.len() + 1);
     let mut result: Vec<String> = Vec::new();
     for line in &headers {
         let needed = line.len()
@@ -760,7 +851,7 @@ pub(crate) fn compress_summary(text: &str) -> String {
             } else {
                 1
             };
-        if needed > char_budget || result.len() + 1 >= SUMMARY_MAX_LINES {
+        if needed > char_budget || result.len() + 1 >= budget.max_lines {
             continue;
         }
         char_budget -= needed;
@@ -770,21 +861,24 @@ pub(crate) fn compress_summary(text: &str) -> String {
     result.join("\n")
 }
 
-/// Apply [`compress_summary`] to any `[Conversation Summary]` or
+/// Apply [`compress_summary_within`] to any `[Conversation Summary]` or
 /// `[Conversation Compacted]` message in a compacted history.
 ///
 /// Walks each message, detects the summary prefix, compresses the body, and
 /// replaces the content in place. Non-summary messages are passed through
 /// unchanged, preserving the head/tail structure of modes like
 /// `recency_preserving`.
-pub(crate) fn compress_summary_in_history(mut history: Vec<Value>) -> Vec<Value> {
+pub(crate) fn compress_summary_in_history(
+    mut history: Vec<Value>,
+    budget: SummaryBudget,
+) -> Vec<Value> {
     for msg in &mut history {
         let Some(content) = msg.get("content").and_then(Value::as_str).map(String::from) else {
             continue;
         };
         for prefix in ["[Conversation Summary]\n\n", "[Conversation Compacted]\n\n"] {
             if let Some(body) = content.strip_prefix(prefix) {
-                let compressed = compress_summary(body);
+                let compressed = compress_summary_within(body, budget);
                 if compressed.len() < body.len()
                     && let Some(obj) = msg.as_object_mut()
                 {

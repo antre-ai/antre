@@ -4,7 +4,7 @@
 //! `<data_dir>/sessions/v1/`, using a reversible filesystem-safe encoding of
 //! each session key. Legacy files are copied lazily when their key is accessed.
 
-pub mod compaction;
+pub mod context_read;
 pub mod delegation;
 pub mod error;
 pub mod goals;
@@ -22,8 +22,9 @@ pub mod versions;
 
 /// Persisted message types live in `antre-protocol` so clients can share them
 /// without depending on session storage.
-pub use antre_protocol::message;
+pub use antre_protocol::{compaction, message};
 pub use {
+    context_read::{ContextLimits, SessionContext},
     error::{Error, Result},
     key::SessionKey,
     message::{ContentBlock, MediaImage, MessageContent, PersistedMessage, UserDocument},

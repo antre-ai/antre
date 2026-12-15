@@ -189,3 +189,56 @@ async fn truncate_past_the_end_is_refused() {
     );
     assert!(versions.list(&history, "main").await.unwrap().is_empty());
 }
+
+fn boundary(summary: &str, compacted: u32) -> Value {
+    crate::compaction::CompactionBoundary::new(
+        vec![user(&format!("[Conversation Summary]\n\n{summary}"))],
+        compacted,
+        None,
+    )
+    .to_value()
+}
+
+#[test]
+fn editing_above_a_boundary_drops_it_and_restores_the_full_context() {
+    let history = vec![
+        user("a"),
+        reply("A"),
+        boundary("s", 2),
+        user("b"),
+        reply("B"),
+    ];
+    let (rows, edited) = edit(Vec::new(), &history, 0, &[user("a2")]);
+
+    assert_eq!(texts(&edited), ["a2"]);
+    assert_eq!(
+        crate::compaction::model_context(&edited).as_ref(),
+        &edited[..]
+    );
+
+    let (_, restored) = switch(rows, &edited, 0, 1).unwrap();
+    assert_eq!(restored, history);
+    assert_eq!(texts(&crate::compaction::model_context(&restored)), [
+        "[Conversation Summary]\n\ns",
+        "b",
+        "B"
+    ]);
+}
+
+#[test]
+fn editing_below_a_boundary_keeps_the_compacted_context() {
+    let history = vec![
+        user("a"),
+        reply("A"),
+        boundary("s", 2),
+        user("b"),
+        reply("B"),
+    ];
+    let (_, edited) = edit(Vec::new(), &history, 3, &[user("b2")]);
+
+    assert_eq!(edited[..3], history[..3]);
+    assert_eq!(texts(&crate::compaction::model_context(&edited)), [
+        "[Conversation Summary]\n\ns",
+        "b2"
+    ]);
+}

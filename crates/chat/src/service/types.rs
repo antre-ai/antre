@@ -29,7 +29,7 @@ use {
     antre_providers::ProviderRegistry,
     antre_service_traits::ServiceError,
     antre_sessions::{
-        PersistedMessage,
+        ContextLimits, PersistedMessage, SessionContext,
         message::{PersistedFunction, PersistedToolCall},
         metadata::SqliteSessionMetadata,
         state_store::SessionStateStore,
@@ -396,20 +396,25 @@ pub struct LiveChatService {
 }
 
 impl LiveChatService {
+    /// What the model sees of the session, read from the last compaction
+    /// boundary on, with the transcript length that indexes new entries.
     pub(in crate::service) async fn load_turn_history(
         &self,
         session_key: &str,
         limits: Option<(usize, usize)>,
-    ) -> Result<Vec<Value>, ServiceError> {
+    ) -> Result<SessionContext, ServiceError> {
         let Some((max_messages, max_bytes)) = limits else {
             return Ok(self
                 .session_store
-                .read(session_key)
+                .read_context(session_key)
                 .await
                 .unwrap_or_default());
         };
         self.session_store
-            .read_bounded(session_key, max_messages, max_bytes)
+            .read_context_bounded(session_key, ContextLimits {
+                max_messages,
+                max_bytes,
+            })
             .await
             .map_err(|error| {
                 ServiceError::message(format!("failed to read session history: {error}"))

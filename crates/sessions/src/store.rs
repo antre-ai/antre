@@ -49,7 +49,7 @@ impl SessionStore {
         storage_layout::history_path(&self.base_dir, key)
     }
 
-    fn path_for(&self, key: &str) -> PathBuf {
+    pub(crate) fn path_for(&self, key: &str) -> PathBuf {
         self.history_path_for(key)
     }
 
@@ -73,7 +73,7 @@ impl SessionStore {
         storage_layout::media_reference(key, filename)
     }
 
-    async fn ensure_migrated(&self, key: &str) -> Result<()> {
+    pub(crate) async fn ensure_migrated(&self, key: &str) -> Result<()> {
         let base_dir = self.base_dir.clone();
         let key = key.to_string();
         tokio::task::spawn_blocking(move || storage_layout::ensure_migrated(&base_dir, &key))

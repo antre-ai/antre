@@ -9,6 +9,7 @@
 
 pub mod chat_event;
 pub mod client_api;
+pub mod compaction;
 mod external_agent;
 pub mod message;
 mod message_origin;

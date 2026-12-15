@@ -91,6 +91,10 @@ fn values_to_chat_messages_inner(
     filter_orphan_tool_results: bool,
     max_tool_result_bytes: Option<usize>,
 ) -> Vec<ChatMessage> {
+    // A transcript that reaches here whole still yields only what the model
+    // may see: the last compaction boundary's context and what follows it.
+    let values = antre_sessions::compaction::model_context(values);
+    let values = values.as_ref();
     let mut messages = Vec::with_capacity(values.len());
     // Track tool_call IDs emitted by assistant messages so we only include
     // tool/tool_result messages that have a matching assistant tool_call.
@@ -308,6 +312,8 @@ fn values_to_chat_messages_inner(
             },
             // notice entries are UI-only informational messages.
             "notice" => continue,
+            // Only an earlier boundary nested in a context gets here.
+            antre_sessions::compaction::ROLE => continue,
             other => {
                 tracing::warn!(
                     index = i,
