@@ -66,6 +66,9 @@ pub mod model_catalog {
     pub const REFRESH_ERRORS_TOTAL: &str = "antre_model_catalog_refresh_errors_total";
     /// Live `/models` results written to the on-disk cache
     pub const LIVE_CACHE_WRITES_TOTAL: &str = "antre_model_catalog_live_cache_writes_total";
+    /// Built-in provider model lists, by provider and the source that won
+    /// (`config`, `live`, `catalog`, `hard_list`, `empty`)
+    pub const PROVIDER_LISTS_TOTAL: &str = "antre_model_catalog_provider_lists_total";
 }
 
 /// Native client (`antre-client`) metrics
@@ -705,6 +708,7 @@ pub mod labels {
     pub const REJECTION_REASON: &str = "rejection_reason";
     pub const TRANSPORT: &str = "transport";
     pub const VARIANT: &str = "variant";
+    pub const SOURCE: &str = "source";
 }
 
 /// Home Assistant integration metrics

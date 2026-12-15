@@ -134,6 +134,34 @@ provider    = "gemini"
 replacement = "gemini-3.8-flash-tts"
 retires_at  = "2026-12-18"
 
+# ── Kimi Code: ids older Antre versions sent to the coding plan. They are
+# Open Platform ids the plan does not list (it answers an unknown id with an
+# older model, without thinking), so sessions saved with them move to the
+# plan's own id.
+[[models]]
+id          = "kimi-k3"
+provider    = "kimi-code"
+replacement = "k3"
+status      = "retired"
+
+[[models]]
+id          = "kimi-k2.7-code-highspeed"
+provider    = "kimi-code"
+replacement = "kimi-for-coding-highspeed"
+status      = "retired"
+
+[[models]]
+id          = "kimi-k2.6"
+provider    = "kimi-code"
+replacement = "kimi-for-coding"
+status      = "retired"
+
+[[models]]
+id          = "kimi-k2.5"
+provider    = "kimi-code"
+replacement = "kimi-for-coding"
+status      = "retired"
+
 # ── Provider facts
 # Z.AI prints quota reset times in China Standard Time without an offset.
 [[provider_defaults]]

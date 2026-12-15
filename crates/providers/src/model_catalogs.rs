@@ -173,9 +173,6 @@ pub(crate) struct OpenAiCompatDef {
     /// Placeholders in `default_base_url` filled from the environment
     /// (Cloudflare account id, AWS region, Azure resource name).
     pub(crate) base_url_vars: &'static [BaseUrlVar],
-    /// Fall back to the catalog's chat models for this provider when `/models`
-    /// is unavailable, instead of registering nothing.
-    pub(crate) catalog_fallback: bool,
     /// The provider serves user-named deployments, so models must be listed
     /// in config (Azure).
     pub(crate) requires_model: bool,
@@ -212,7 +209,6 @@ impl OpenAiCompatDef {
         capabilities: OpenAiProviderCapabilities::DEFAULT,
         display_name: "",
         base_url_vars: &[],
-        catalog_fallback: false,
         requires_model: false,
     };
 
@@ -247,18 +243,7 @@ impl OpenAiCompatDef {
         }
         Some(url)
     }
-
-    /// Catalog chat models for this provider, curated picks first, used when
-    /// live discovery is unavailable.
-    pub(crate) fn catalog_models(&self) -> Vec<crate::discovered_model::DiscoveredModel> {
-        if !self.catalog_fallback {
-            return Vec::new();
-        }
-        catalog_chat_models(self.config_name, CATALOG_FALLBACK_LIMIT)
-    }
 }
-
-const CATALOG_FALLBACK_LIMIT: usize = 40;
 
 /// Active chat models the catalog knows for `provider`: the curated role
 /// picks first (marked recommended), then the newest others.
@@ -560,7 +545,6 @@ pub(crate) const OPENAI_COMPAT_PROVIDERS: &[OpenAiCompatDef] = &[
         env_base_url_key: "TOGETHER_BASE_URL",
         default_base_url: "https://api.together.ai/v1",
         capabilities: HOSTED_CAPABILITIES,
-        catalog_fallback: true,
         ..OpenAiCompatDef::DEFAULT
     },
     OpenAiCompatDef {
@@ -570,7 +554,6 @@ pub(crate) const OPENAI_COMPAT_PROVIDERS: &[OpenAiCompatDef] = &[
         env_base_url_key: "SAMBANOVA_BASE_URL",
         default_base_url: "https://api.sambanova.ai/v1",
         capabilities: HOSTED_CAPABILITIES,
-        catalog_fallback: true,
         ..OpenAiCompatDef::DEFAULT
     },
     OpenAiCompatDef {
@@ -580,7 +563,6 @@ pub(crate) const OPENAI_COMPAT_PROVIDERS: &[OpenAiCompatDef] = &[
         env_base_url_key: "HUGGINGFACE_BASE_URL",
         default_base_url: "https://router.huggingface.co/v1",
         capabilities: HOSTED_CAPABILITIES,
-        catalog_fallback: true,
         ..OpenAiCompatDef::DEFAULT
     },
     OpenAiCompatDef {
@@ -590,7 +572,6 @@ pub(crate) const OPENAI_COMPAT_PROVIDERS: &[OpenAiCompatDef] = &[
         env_base_url_key: "NVIDIA_BASE_URL",
         default_base_url: "https://integrate.api.nvidia.com/v1",
         capabilities: HOSTED_CAPABILITIES,
-        catalog_fallback: true,
         ..OpenAiCompatDef::DEFAULT
     },
     OpenAiCompatDef {
@@ -600,7 +581,6 @@ pub(crate) const OPENAI_COMPAT_PROVIDERS: &[OpenAiCompatDef] = &[
         env_base_url_key: "NOVITA_BASE_URL",
         default_base_url: "https://api.novita.ai/openai",
         capabilities: HOSTED_CAPABILITIES,
-        catalog_fallback: true,
         ..OpenAiCompatDef::DEFAULT
     },
     OpenAiCompatDef {
@@ -610,7 +590,6 @@ pub(crate) const OPENAI_COMPAT_PROVIDERS: &[OpenAiCompatDef] = &[
         env_base_url_key: "CHUTES_BASE_URL",
         default_base_url: "https://llm.chutes.ai/v1",
         capabilities: HOSTED_CAPABILITIES,
-        catalog_fallback: true,
         ..OpenAiCompatDef::DEFAULT
     },
     OpenAiCompatDef {
@@ -620,7 +599,6 @@ pub(crate) const OPENAI_COMPAT_PROVIDERS: &[OpenAiCompatDef] = &[
         env_base_url_key: "NEBIUS_BASE_URL",
         default_base_url: "https://api.tokenfactory.nebius.com/v1",
         capabilities: HOSTED_CAPABILITIES,
-        catalog_fallback: true,
         ..OpenAiCompatDef::DEFAULT
     },
     OpenAiCompatDef {
@@ -630,7 +608,6 @@ pub(crate) const OPENAI_COMPAT_PROVIDERS: &[OpenAiCompatDef] = &[
         env_base_url_key: "VERCEL_BASE_URL",
         default_base_url: "https://ai-gateway.vercel.sh/v1",
         capabilities: HOSTED_CAPABILITIES,
-        catalog_fallback: true,
         ..OpenAiCompatDef::DEFAULT
     },
     OpenAiCompatDef {
@@ -640,7 +617,6 @@ pub(crate) const OPENAI_COMPAT_PROVIDERS: &[OpenAiCompatDef] = &[
         env_base_url_key: "REQUESTY_BASE_URL",
         default_base_url: "https://router.requesty.ai/v1",
         capabilities: HOSTED_CAPABILITIES,
-        catalog_fallback: true,
         ..OpenAiCompatDef::DEFAULT
     },
     OpenAiCompatDef {
@@ -657,7 +633,6 @@ pub(crate) const OPENAI_COMPAT_PROVIDERS: &[OpenAiCompatDef] = &[
             default: None,
         }],
         capabilities: HOSTED_CAPABILITIES,
-        catalog_fallback: true,
         ..OpenAiCompatDef::DEFAULT
     },
     OpenAiCompatDef {
@@ -667,7 +642,6 @@ pub(crate) const OPENAI_COMPAT_PROVIDERS: &[OpenAiCompatDef] = &[
         env_base_url_key: "BASETEN_BASE_URL",
         default_base_url: "https://inference.baseten.co/v1",
         capabilities: HOSTED_CAPABILITIES,
-        catalog_fallback: true,
         ..OpenAiCompatDef::DEFAULT
     },
     OpenAiCompatDef {
@@ -677,7 +651,6 @@ pub(crate) const OPENAI_COMPAT_PROVIDERS: &[OpenAiCompatDef] = &[
         env_base_url_key: "STEPFUN_BASE_URL",
         default_base_url: "https://api.stepfun.ai/v1",
         capabilities: HOSTED_CAPABILITIES,
-        catalog_fallback: true,
         ..OpenAiCompatDef::DEFAULT
     },
     OpenAiCompatDef {
@@ -687,7 +660,6 @@ pub(crate) const OPENAI_COMPAT_PROVIDERS: &[OpenAiCompatDef] = &[
         env_base_url_key: "BYTEPLUS_BASE_URL",
         default_base_url: "https://ark.ap-southeast.bytepluses.com/api/v3",
         capabilities: HOSTED_CAPABILITIES,
-        catalog_fallback: true,
         ..OpenAiCompatDef::DEFAULT
     },
     OpenAiCompatDef {
@@ -697,7 +669,6 @@ pub(crate) const OPENAI_COMPAT_PROVIDERS: &[OpenAiCompatDef] = &[
         env_base_url_key: "TENCENT_BASE_URL",
         default_base_url: "https://tokenhub-intl.tencentcloudmaas.com/v1",
         capabilities: HOSTED_CAPABILITIES,
-        catalog_fallback: true,
         ..OpenAiCompatDef::DEFAULT
     },
     OpenAiCompatDef {
@@ -707,7 +678,6 @@ pub(crate) const OPENAI_COMPAT_PROVIDERS: &[OpenAiCompatDef] = &[
         env_base_url_key: "XIAOMI_BASE_URL",
         default_base_url: "https://api.xiaomimimo.com/v1",
         capabilities: HOSTED_CAPABILITIES,
-        catalog_fallback: true,
         ..OpenAiCompatDef::DEFAULT
     },
     OpenAiCompatDef {
@@ -717,7 +687,6 @@ pub(crate) const OPENAI_COMPAT_PROVIDERS: &[OpenAiCompatDef] = &[
         env_base_url_key: "LONGCAT_BASE_URL",
         default_base_url: "https://api.longcat.chat/openai",
         capabilities: HOSTED_CAPABILITIES,
-        catalog_fallback: true,
         ..OpenAiCompatDef::DEFAULT
     },
     OpenAiCompatDef {
@@ -730,7 +699,6 @@ pub(crate) const OPENAI_COMPAT_PROVIDERS: &[OpenAiCompatDef] = &[
             qwen_models_require_single_leading_system: true,
             ..HOSTED_CAPABILITIES
         },
-        catalog_fallback: true,
         ..OpenAiCompatDef::DEFAULT
     },
     OpenAiCompatDef {
@@ -740,7 +708,6 @@ pub(crate) const OPENAI_COMPAT_PROVIDERS: &[OpenAiCompatDef] = &[
         env_base_url_key: "COHERE_BASE_URL",
         default_base_url: "https://api.cohere.ai/compatibility/v1",
         capabilities: HOSTED_CAPABILITIES,
-        catalog_fallback: true,
         ..OpenAiCompatDef::DEFAULT
     },
     OpenAiCompatDef {
@@ -757,7 +724,6 @@ pub(crate) const OPENAI_COMPAT_PROVIDERS: &[OpenAiCompatDef] = &[
             default: Some("us-east-1"),
         }],
         capabilities: HOSTED_CAPABILITIES,
-        catalog_fallback: true,
         ..OpenAiCompatDef::DEFAULT
     },
     OpenAiCompatDef {
@@ -769,7 +735,6 @@ pub(crate) const OPENAI_COMPAT_PROVIDERS: &[OpenAiCompatDef] = &[
         // `model` is the deployment name, which neither `/models` nor the
         // catalog knows: models must be listed in config.
         supports_model_discovery: false,
-        catalog_fallback: false,
         requires_model: true,
         base_url_vars: &[BaseUrlVar {
             placeholder: "{resource}",
@@ -823,78 +788,6 @@ mod tests {
                 );
             }
         }
-    }
-
-    /// Every id a static fallback list ships must exist in the bundled
-    /// catalog for that provider and must not be deprecated there.
-    #[test]
-    fn fallback_ids_exist_in_catalog_and_are_active() {
-        let catalog = antre_model_catalog::ModelCatalog::bundled().expect("bundled catalog");
-        let mut lists: Vec<(&str, Vec<String>)> = OPENAI_COMPAT_PROVIDERS
-            .iter()
-            .map(|def| {
-                (
-                    def.config_name,
-                    def.models.iter().map(|(id, _)| (*id).to_string()).collect(),
-                )
-            })
-            .collect();
-        lists.push((
-            "anthropic",
-            ANTHROPIC_MODELS
-                .iter()
-                .map(|(id, _)| (*id).to_string())
-                .collect(),
-        ));
-        lists.push((
-            "openai",
-            crate::openai::default_model_catalog()
-                .into_iter()
-                .map(|m| m.id)
-                .collect(),
-        ));
-        #[cfg(feature = "provider-openai-codex")]
-        lists.push((
-            "openai-codex",
-            crate::openai_codex::default_model_catalog()
-                .into_iter()
-                .map(|m| m.id)
-                .collect(),
-        ));
-        #[cfg(feature = "provider-github-copilot")]
-        lists.push((
-            "github-copilot",
-            crate::github_copilot::default_model_catalog()
-                .into_iter()
-                .map(|m| m.id)
-                .collect(),
-        ));
-
-        let mut problems = Vec::new();
-        for (provider, ids) in lists {
-            if antre_model_catalog::providers::models_dev_ids(provider).is_empty() {
-                continue;
-            }
-            let known = catalog.known_ids(provider);
-            for id in ids {
-                if !known.contains(&id) {
-                    problems.push(format!("{provider}::{id} is not in the catalog"));
-                    continue;
-                }
-                if catalog
-                    .resolve(provider, &id, None)
-                    .status()
-                    .is_deprecated()
-                {
-                    problems.push(format!("{provider}::{id} is deprecated"));
-                }
-            }
-        }
-        assert!(
-            problems.is_empty(),
-            "stale fallback ids:\n{}",
-            problems.join("\n")
-        );
     }
 
     #[test]
@@ -1055,22 +948,6 @@ mod tests {
     }
 
     #[test]
-    fn catalog_fallback_lists_active_chat_models() {
-        let models = hosted("together").catalog_models();
-        assert!(!models.is_empty());
-        assert!(models.len() <= CATALOG_FALLBACK_LIMIT);
-        antre_model_catalog::global::read(|catalog| {
-            for model in &models {
-                let resolved = catalog.resolve("together", &model.id, None);
-                assert_eq!(resolved.kind(), antre_model_catalog::ModelKind::Chat);
-                assert!(!resolved.status().is_deprecated(), "{}", model.id);
-            }
-        });
-        assert!(hosted("azure").catalog_models().is_empty());
-        assert!(hosted("venice").catalog_models().is_empty());
-    }
-
-    #[test]
     fn every_hosted_provider_maps_to_models_dev_and_has_a_card() {
         let cards = hosted_provider_cards();
         for def in OPENAI_COMPAT_PROVIDERS
@@ -1088,23 +965,6 @@ mod tests {
                 template_vars,
                 def.base_url_vars.len(),
                 "{}",
-                def.config_name
-            );
-        }
-    }
-
-    #[test]
-    fn catalog_fallback_providers_have_catalog_models() {
-        let catalog = antre_model_catalog::ModelCatalog::bundled().expect("bundled catalog");
-        for def in OPENAI_COMPAT_PROVIDERS
-            .iter()
-            .filter(|def| def.catalog_fallback)
-        {
-            assert!(
-                !catalog
-                    .models_of_kind(def.config_name, antre_model_catalog::ModelKind::Chat)
-                    .is_empty(),
-                "{} has no chat models in the bundled catalog",
                 def.config_name
             );
         }

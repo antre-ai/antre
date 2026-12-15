@@ -107,6 +107,30 @@ impl KimiCodeProvider {
         self
     }
 
+    /// Send requests to `base_url` (a China-plan or proxy endpoint).
+    #[must_use]
+    pub fn with_base_url(mut self, base_url: String) -> Self {
+        self.base_url = base_url;
+        self
+    }
+
+    /// The plan's `/models`, with the credentials and headers chat requests
+    /// use (OAuth logins need the `X-Msh-*` device headers).
+    pub async fn fetch_models(&self) -> anyhow::Result<Vec<crate::DiscoveredModel>> {
+        let token = self.get_auth_token().await?;
+        let headers = if self.should_send_kimi_headers() {
+            kimi_headers()
+        } else {
+            reqwest::header::HeaderMap::new()
+        };
+        crate::openai::fetch_models_with_headers(
+            SecretString::from(token),
+            self.base_url.clone(),
+            headers,
+        )
+        .await
+    }
+
     /// Build a provider that authenticates via API key.
     pub fn new_with_api_key(api_key: SecretString, model: String, base_url: String) -> Self {
         Self {
@@ -293,17 +317,16 @@ pub fn has_stored_tokens_for(account: Option<&str>) -> bool {
     }
 }
 
-/// Known Kimi Code models. The coding plan uses its own ids (`k3.1-pro`), not
-/// the Open Platform's (`kimi-k3.1-pro`); an unknown id silently falls back to
-/// an older model without thinking.
+/// Last-resort Kimi Code list, used only when neither `/models` nor the
+/// model catalog answers. The coding plan uses its own ids (`k3.1-pro`), not
+/// the Open Platform's (`kimi-k3.1-pro`): an unknown id silently falls back to
+/// an older model without thinking. A test checks these ids against the
+/// plan's models.dev entry.
 pub const KIMI_CODE_MODELS: &[(&str, &str)] = &[
     ("k3.1-pro", "Kimi K3.1 Pro"),
     ("k3.1-pro-highspeed", "Kimi K3.1 Pro Highspeed"),
-    ("kimi-k3", "Kimi K3"),
-    ("kimi-k2.7-code-highspeed", "Kimi K2.7 Code Highspeed"),
+    ("k3", "Kimi K3"),
     ("kimi-for-coding", "Kimi For Coding"),
-    ("kimi-k2.6", "Kimi K2.6"),
-    ("kimi-k2.5", "Kimi K2.5"),
 ];
 
 // ── LlmProvider impl ────────────────────────────────────────────────────────

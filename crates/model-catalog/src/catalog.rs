@@ -17,7 +17,7 @@ use serde::Serialize;
 use crate::{
     models_dev::ModelsDevCatalog,
     names::{PrettyName, prettify_id},
-    providers::{FIRST_PARTY_MODELS_DEV_IDS, models_dev_ids},
+    providers::{FIRST_PARTY_MODELS_DEV_IDS, listing_ids, models_dev_ids},
     snapshot::Supplement,
     types::{ModelKind, ModelSpec, ModelStatus},
 };
@@ -304,8 +304,49 @@ impl ModelCatalog {
             .map(String::as_str)
             .into_iter()
             .collect();
-        ids.extend(models_dev_ids(provider).iter().copied());
+        ids.extend(models_dev_ids(provider));
         ids
+    }
+
+    fn has_models_dev_provider(&self, models_dev_provider: &str) -> bool {
+        self.bundled.providers.contains_key(models_dev_provider)
+            || self
+                .refreshed
+                .as_ref()
+                .is_some_and(|refreshed| refreshed.providers.contains_key(models_dev_provider))
+    }
+
+    /// The models.dev entry that says which models `provider` serves: its
+    /// alias (a custom provider's base URL match, or the regional endpoint
+    /// [`Self::select_listing_for_base_url`] picked), else the first listing
+    /// entry models.dev has. Metadata-only entries never list models.
+    #[must_use]
+    pub fn listing_provider(&self, provider: &str) -> Option<String> {
+        if let Some(alias) = self.provider_aliases.get(provider) {
+            return Some(alias.clone());
+        }
+        listing_ids(provider)
+            .iter()
+            .find(|md| self.has_models_dev_provider(md))
+            .map(|md| (*md).to_string())
+    }
+
+    /// Pick the regional listing entry (Kimi Code global or China plan)
+    /// whose published endpoint is `base_url`; any other URL keeps the
+    /// first entry. No effect on providers without listing entries.
+    pub fn select_listing_for_base_url(&mut self, provider: &str, base_url: &str) {
+        let listing = listing_ids(provider);
+        if listing.is_empty() {
+            return;
+        }
+        match self.models_dev_provider_for_base_url(base_url) {
+            Some(md) if listing.contains(&md.as_str()) => {
+                self.provider_aliases.insert(provider.to_string(), md);
+            },
+            _ => {
+                self.provider_aliases.remove(provider);
+            },
+        }
     }
 
     fn remote_allowed(&self, provider: &str) -> bool {
@@ -410,7 +451,8 @@ impl ModelCatalog {
     }
 
     /// Every model id any source knows for a provider (live rows, overrides,
-    /// the provider's own models.dev entries and the supplement).
+    /// its models.dev listing entry and the supplement). Metadata-only
+    /// entries are left out: Moonshot's `kimi-k3` is not a Kimi Code id.
     #[must_use]
     pub fn known_ids(&self, provider: &str) -> Vec<String> {
         let mut ids: HashSet<String> = HashSet::new();
@@ -423,15 +465,33 @@ impl ModelCatalog {
                 ids.extend(rows.keys().cloned());
             }
         }
-        let own_ids = self.own_ids(provider);
+        ids.extend(self.published_ids(provider));
+        if let Some(rows) = self.supplement.get(provider) {
+            ids.extend(rows.keys().cloned());
+        }
+        let mut ids: Vec<String> = ids.into_iter().collect();
+        ids.sort();
+        ids
+    }
+
+    /// Ids the provider's models.dev listing entry publishes (refreshed and
+    /// bundled), without runtime rows or the supplement: what a live
+    /// `/models` answer is compared with.
+    #[must_use]
+    pub fn published_ids(&self, provider: &str) -> Vec<String> {
+        let Some(listing) = self.listing_provider(provider) else {
+            return Vec::new();
+        };
+        let listing = [listing.as_str()];
+        let mut ids: HashSet<String> = self
+            .bundled
+            .provider_models(&listing)
+            .map(|m| m.id.clone())
+            .collect();
         if let Some(refreshed) = &self.refreshed
             && self.remote_allowed(provider)
         {
-            ids.extend(refreshed.provider_models(&own_ids).map(|m| m.id.clone()));
-        }
-        ids.extend(self.bundled.provider_models(&own_ids).map(|m| m.id.clone()));
-        if let Some(rows) = self.supplement.get(provider) {
-            ids.extend(rows.keys().cloned());
+            ids.extend(refreshed.provider_models(&listing).map(|m| m.id.clone()));
         }
         let mut ids: Vec<String> = ids.into_iter().collect();
         ids.sort();
@@ -566,6 +626,57 @@ mod tests {
         assert_eq!(catalog.known_ids("custom-greenpt"), ["deepseek-v4.1-flash"]);
         let resolved = catalog.resolve("custom-greenpt", "deepseek-v4.1-flash", None);
         assert_eq!(resolved.known_context_window(), Some(1_000_000));
+    }
+
+    #[test]
+    fn listing_uses_the_plan_entry_and_its_regional_endpoint() {
+        let mut models_dev = ModelsDevCatalog::default();
+        models_dev
+            .providers
+            .insert("kimi-code-plan-global".into(), vec![
+                spec("k3.1-pro"),
+                spec("k3"),
+            ]);
+        models_dev
+            .providers
+            .insert("kimi-code-plan-cn".into(), vec![spec("k3.1-pro")]);
+        models_dev
+            .providers
+            .insert("moonshotai".into(), vec![ModelSpec {
+                context_window: Some(1_000_000),
+                ..spec("kimi-k3")
+            }]);
+        models_dev.provider_api.insert(
+            "kimi-code-plan-global".into(),
+            "https://api.kimi.ai/coding/v1".into(),
+        );
+        models_dev.provider_api.insert(
+            "kimi-code-plan-cn".into(),
+            "https://api.kimi.com/coding/v1".into(),
+        );
+        let mut catalog = ModelCatalog::empty();
+        catalog.set_bundled(models_dev, Supplement::default());
+
+        assert_eq!(
+            catalog.listing_provider("kimi-code").as_deref(),
+            Some("kimi-code-plan-global")
+        );
+        assert_eq!(catalog.known_ids("kimi-code"), ["k3", "k3.1-pro"]);
+        // Metadata entries describe ids without listing them.
+        assert_eq!(
+            catalog
+                .resolve("kimi-code", "kimi-k3", None)
+                .spec
+                .context_window,
+            Some(1_000_000)
+        );
+
+        catalog.select_listing_for_base_url("kimi-code", "https://api.kimi.com/coding/v1/");
+        assert_eq!(catalog.known_ids("kimi-code"), ["k3.1-pro"]);
+        catalog.select_listing_for_base_url("kimi-code", "https://proxy.example/v1");
+        assert_eq!(catalog.known_ids("kimi-code"), ["k3", "k3.1-pro"]);
+        catalog.select_listing_for_base_url("openai-codex", "https://api.kimi.com/coding/v1");
+        assert!(catalog.listing_provider("openai-codex").is_none());
     }
 
     #[test]

@@ -1,6 +1,11 @@
 # Dynamic model catalog, context sizes and quota-aware retries
 
-Status: proposed (replaces roadmap phase 1 "refresh fallback lists").
+Status: implemented. 2026-12-15: every built-in provider now lists its
+models through one chain (`registry/model_list.rs`): providers with their own
+registration (Kimi Code first) had kept hard-coded lists, so new models never
+appeared. Guard tests and the per-provider table are in
+`docs/src/model-catalog.md` ("Which models a provider lists").
+(Replaced roadmap phase 1 "refresh fallback lists".)
 Background research: `plans/research/providers-inventory.md` §1 and §5.
 
 ## Problem

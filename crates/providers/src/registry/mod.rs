@@ -7,6 +7,9 @@ mod custom;
 mod genai;
 #[cfg(test)]
 mod hosted_tests;
+#[cfg(feature = "provider-kimi-code")]
+mod kimi_code;
+mod model_list;
 pub mod registration;
 #[cfg(test)]
 mod tests;

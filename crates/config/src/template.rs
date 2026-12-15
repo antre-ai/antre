@@ -326,7 +326,7 @@ loopback_http = true                # Plain HTTP on loopback binds: http://local
 # [providers.moonshot]
 # enabled = true
 # api_key = "..."                             # Or set MOONSHOT_API_KEY env var
-# models = ["kimi-k3", "kimi-k2.7-code-highspeed", "kimi-k2.6"]  # Preferred models shown first
+# models = ["kimi-k3.1-pro", "kimi-k3"]       # Preferred models shown first
 # base_url = "https://api.moonshot.ai/v1"
 # alias = "moonshot"
 

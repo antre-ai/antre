@@ -161,10 +161,6 @@ impl LlmProvider for RegistryModelProvider {
     }
 }
 
-fn anthropic_fallback_catalog() -> Vec<DiscoveredModel> {
-    catalog_to_discovered(ANTHROPIC_MODELS, 3)
-}
-
 /// Result of a runtime model rediscovery pass.
 ///
 /// Bundles the discovered model lists together with any Ollama `/api/show`
@@ -330,6 +326,17 @@ pub async fn fetch_discoverable_models(
             "opencode-zen".into(),
             Box::pin(openai::fetch_models_from_api(key, base_url)),
         ));
+    }
+
+    // ── Kimi Code ─────────────────────────────────────────────────────
+    #[cfg(feature = "provider-kimi-code")]
+    if filter_matches("kimi-code")
+        && !cfg!(test)
+        && should_fetch_models(config, "kimi-code")
+        && let Some(endpoint) =
+            super::kimi_code::KimiCodeEndpoint::from_config(config, env_overrides)
+    {
+        tasks.push(("kimi-code".into(), Box::pin(endpoint.fetch_models())));
     }
 
     // ── Custom providers ──────────────────────────────────────────────
@@ -576,6 +583,22 @@ impl DynamicModelDiscovery for GitHubCopilotDiscovery {
     }
 }
 
+fn warn_replaced_once(old: &str, new: &str) {
+    static WARNED: std::sync::OnceLock<std::sync::Mutex<HashSet<String>>> =
+        std::sync::OnceLock::new();
+    let mut warned = WARNED
+        .get_or_init(|| std::sync::Mutex::new(HashSet::new()))
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
+    if warned.insert(old.to_string()) {
+        tracing::warn!(
+            requested = old,
+            using = new,
+            "model is no longer offered by its provider; using its replacement"
+        );
+    }
+}
+
 /// Registry of available LLM providers, keyed by namespaced model ID.
 pub struct ProviderRegistry {
     pub(crate) providers: HashMap<String, Arc<dyn LlmProvider>>,
@@ -643,6 +666,26 @@ impl ProviderRegistry {
             .filter(|(_, m)| provider_hint.is_none_or(|hint| m.provider == hint))
             .min_by_key(|(idx, m)| (subscription_preference_rank(&m.provider), *idx))
             .map(|(_, m)| m.id.clone())
+    }
+
+    /// A saved `provider::id` the provider no longer lists, moved to the
+    /// model the catalog names as its replacement when that one is
+    /// registered. Sessions and configs saved with an old id keep working
+    /// instead of failing with "model not found".
+    pub(crate) fn replacement_model_id(&self, model_id: &str) -> Option<String> {
+        const MAX_HOPS: usize = 4;
+        let (provider, raw) = model_id.rsplit_once(crate::model_id::MODEL_ID_NAMESPACE_SEP)?;
+        let mut current = raw.to_string();
+        for _ in 0..MAX_HOPS {
+            let next = super::catalog_bridge::replacement(provider, &current)?;
+            let candidate = namespaced_model_id(provider, &next);
+            if self.providers.contains_key(&candidate) {
+                warn_replaced_once(model_id, &candidate);
+                return Some(candidate);
+            }
+            current = next;
+        }
+        None
     }
 
     #[cfg(any(feature = "provider-openai-codex", feature = "provider-github-copilot"))]
@@ -743,6 +786,7 @@ impl ProviderRegistry {
             },
         };
 
+        let live_catalog = Self::dynamic_source_list(source, config, Some(&live_catalog));
         let Some(next_models) =
             Self::desired_models_for_dynamic_source(source, config, live_catalog)
         else {
@@ -800,18 +844,28 @@ impl ProviderRegistry {
 
     pub(crate) fn desired_anthropic_models(
         config: &ProvidersConfig,
+        base_url: &str,
         prefetched: &HashMap<String, Vec<DiscoveredModel>>,
     ) -> Vec<DiscoveredModel> {
-        let preferred = configured_models_for_provider(config, "anthropic");
-        let discovered = if should_fetch_models(config, "anthropic") {
-            match prefetched.get("anthropic") {
-                Some(live) => live.clone(),
-                None => anthropic_fallback_catalog(),
-            }
-        } else {
-            Vec::new()
-        };
-        merge_preferred_and_discovered_models(preferred, discovered)
+        super::model_list::builtin_model_list("anthropic")
+            .map(|list| {
+                list.resolve(config, Some(base_url), prefetched.get("anthropic"))
+                    .models
+            })
+            .unwrap_or_default()
+    }
+
+    /// An OAuth source's list through the shared chain (live, catalog, hard
+    /// list).
+    #[cfg(any(feature = "provider-openai-codex", feature = "provider-github-copilot"))]
+    pub(crate) fn dynamic_source_list(
+        source: &dyn DynamicModelDiscovery,
+        config: &ProvidersConfig,
+        live: Option<&Vec<DiscoveredModel>>,
+    ) -> Vec<DiscoveredModel> {
+        super::model_list::builtin_model_list(source.provider_name())
+            .map(|list| list.resolve(config, None, live).models)
+            .unwrap_or_default()
     }
 
     pub(crate) fn register_anthropic_catalog(
@@ -1044,8 +1098,15 @@ impl ProviderRegistry {
         reg.global_cw_overrides = global_cw_overrides;
         super::catalog_bridge::record_custom_aliases(config);
 
-        let configured: Vec<String> = config.providers.keys().cloned().collect();
-        let cached = super::catalog_bridge::cached_discoveries(&configured, prefetched);
+        let mut cacheable: Vec<String> = config.providers.keys().cloned().collect();
+        cacheable.extend(
+            super::model_list::builtin_provider_names()
+                .into_iter()
+                .map(str::to_string),
+        );
+        cacheable.sort();
+        cacheable.dedup();
+        let cached = super::catalog_bridge::cached_discoveries(&cacheable, prefetched);
         for (provider, models) in prefetched {
             super::catalog_bridge::record_live_models(provider, models);
         }
@@ -1105,7 +1166,7 @@ impl ProviderRegistry {
 
         #[cfg(feature = "provider-kimi-code")]
         {
-            self.register_kimi_code_providers(config, env_overrides);
+            self.register_kimi_code_providers(config, env_overrides, prefetched);
         }
 
         self.register_opencode_zen_providers(config, env_overrides, prefetched);
@@ -1298,6 +1359,16 @@ impl ProviderRegistry {
             && let Some(rx) = crate::openai_codex::start_model_discovery()
         {
             pending.push(("openai-codex".into(), rx));
+        }
+
+        // ── Kimi Code ────────────────────────────────────────────────────
+        #[cfg(feature = "provider-kimi-code")]
+        if !cfg!(test)
+            && should_fetch_models(config, "kimi-code")
+            && let Some(endpoint) =
+                super::kimi_code::KimiCodeEndpoint::from_config(config, env_overrides)
+        {
+            pending.push(("kimi-code".into(), endpoint.start_discovery()));
         }
 
         // ── GitHub Copilot ───────────────────────────────────────────────

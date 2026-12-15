@@ -376,7 +376,7 @@ Each provider supports these options:
 | `api_key` | — | API key (overrides env var) |
 | `base_url` | — | Override API endpoint URL |
 | `models` | `[]` | Preferred models shown first in the picker |
-| `fetch_models` | `true` | Discover available models from the API |
+| `fetch_models` | `true` | List the provider's models (live `/models`, then the [model catalog](model-catalog.md#which-models-a-provider-lists)); `false` lists only `models` |
 | `stream_transport` | `"sse"` | `"sse"`, `"websocket"`, or `"auto"` |
 | `alias` | — | Custom label for metrics |
 | `tool_mode` | `"auto"` | `"auto"`, `"native"`, `"text"`, or `"off"` |

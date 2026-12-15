@@ -25,7 +25,9 @@ use crate::{anthropic::AnthropicProvider, openai::OpenAiProvider};
 
 pub const OPENCODE_ZEN_DEFAULT_BASE_URL: &str = "https://opencode.ai/zen/v1";
 
-/// Static fallback model catalog for when live discovery is unavailable.
+/// Last-resort list, used only when neither live discovery nor the model
+/// catalog answers. A test checks the ids against models.dev's `opencode`
+/// entry.
 ///
 /// Only lists the latest version of each model family; older versions are
 /// discovered via the live `/zen/v1/models` endpoint. Free-tier models are
@@ -41,12 +43,12 @@ pub(crate) const OPENCODE_ZEN_MODELS: &[(&str, &str)] = &[
     ("claude-haiku-4-5", "Claude Haiku 4.5 (OpenCode Zen)"),
     // Gemini — Zen docs show a dedicated /zen/v1/models/gemini-* endpoint,
     // but we lack a Google-native wire format. ChatCompletions works as a fallback.
-    ("gemini-3.1-pro", "Gemini 3.1 Pro (OpenCode Zen)"),
-    ("gemini-3-flash", "Gemini 3 Flash (OpenCode Zen)"),
+    ("gemini-4-carbon", "Gemini 4 Carbon (OpenCode Zen)"),
+    ("gemini-3.8-flash", "Gemini 3.8 Flash (OpenCode Zen)"),
     // ChatCompletions models
-    ("glm-5.1", "GLM 5.1 (OpenCode Zen)"),
+    ("glm-5.3", "GLM 5.3 (OpenCode Zen)"),
     ("minimax-m2.7", "MiniMax M2.7 (OpenCode Zen)"),
-    ("kimi-k2.6", "Kimi K2.6 (OpenCode Zen)"),
+    ("kimi-k3.1-pro", "Kimi K3.1 Pro (OpenCode Zen)"),
     ("qwen3.6-plus", "Qwen 3.6 Plus (OpenCode Zen)"),
 ];
 

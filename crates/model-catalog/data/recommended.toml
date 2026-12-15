@@ -107,8 +107,13 @@ provider = "zai-code"
 
 [[role]]
 kind     = "chat"
-models   = ["kimi-k3"]
+models   = ["kimi-k3.1-pro", "kimi-k3"]
 provider = "moonshot"
+
+[[role]]
+kind     = "chat"
+models   = ["k3.1-pro", "k3"]
+provider = "kimi-code"
 
 # Utility tier: cheap models for background side tasks (learning review,
 # curation). No newest-model fallback: a provider without an entry falls back

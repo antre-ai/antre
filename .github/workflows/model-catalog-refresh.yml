@@ -43,6 +43,24 @@ jobs:
       - name: Catalog tests
         run: cargo test -p antre-model-catalog
 
+      # A PR opened with GITHUB_TOKEN triggers no CI, so the provider guards
+      # (hard-coded ids still served, every listing entry still present) run
+      # here and their failures go into the PR body instead of hiding it.
+      - name: Provider model-list guards
+        run: |
+          if ! cargo test -p antre-providers --lib registry::model_list > "$RUNNER_TEMP/guards.log" 2>&1; then
+            {
+              echo
+              echo "## Provider model-list guards failed"
+              echo
+              echo "A provider's models.dev entry or hard-coded fallback ids no longer match. Fix before merging:"
+              echo
+              echo '```'
+              grep -E "panicked|not served|deprecated|no chat model|did not register|test result" "$RUNNER_TEMP/guards.log" | head -50
+              echo '```'
+            } >> "$RUNNER_TEMP/catalog-diff.md"
+          fi
+
       - name: Open or update pull request
         env:
           GH_TOKEN: ${{ github.token }}

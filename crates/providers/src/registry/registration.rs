@@ -1,6 +1,6 @@
 #![allow(unused_imports)]
 
-use super::*;
+use super::{model_list, *};
 
 use std::{
     collections::{HashMap, HashSet},
@@ -104,7 +104,7 @@ impl ProviderRegistry {
                 .get("anthropic")
                 .map(|e| e.cache_retention)
                 .unwrap_or(antre_config::CacheRetention::Short);
-            let models = Self::desired_anthropic_models(config, fetched);
+            let models = Self::desired_anthropic_models(config, &base_url, fetched);
             let provider_cw = config
                 .get("anthropic")
                 .map(|e| extract_cw_overrides(&e.model_overrides))
@@ -173,6 +173,11 @@ impl ProviderRegistry {
                 );
                 added += 1;
             }
+        }
+
+        #[cfg(feature = "provider-kimi-code")]
+        if fetched.contains_key("kimi-code") {
+            added += self.register_kimi_code_providers(config, env_overrides, fetched);
         }
 
         // ── OpenCode Zen builtin ──────────────────────────────────────
@@ -436,7 +441,13 @@ impl ProviderRegistry {
         let model_id = configured_models_for_provider(config, "openai")
             .into_iter()
             .next()
-            .unwrap_or_else(|| "gpt-4o".to_string());
+            .unwrap_or_else(|| {
+                antre_model_catalog::global::role_id_or(
+                    "openai",
+                    antre_model_catalog::ModelKind::Chat,
+                    "gpt-6.2-sol",
+                )
+            });
 
         // Get alias if configured (for metrics differentiation).
         let alias = config.get("openai").and_then(|e| e.alias.clone());
@@ -455,7 +466,7 @@ impl ProviderRegistry {
             ModelInfo {
                 id: model_id.clone(),
                 provider: provider_label,
-                display_name: "GPT-4o (async-openai)".into(),
+                display_name: format!("{model_id} (async-openai)"),
                 created_at: None,
                 recommended: false,
                 capabilities: ModelCapabilities::infer(&model_id),
@@ -472,23 +483,7 @@ impl ProviderRegistry {
     ) {
         use crate::openai_codex;
         let source = OpenAiCodexDiscovery;
-        let catalog = if source.should_fetch_models(config) {
-            // Use pre-fetched live models from parallel discovery.
-            let fallback = openai_codex::default_model_catalog();
-            match prefetched.get("openai-codex") {
-                Some(live) => {
-                    let merged = merge_discovered_with_fallback_catalog(live.clone(), fallback);
-                    tracing::info!(
-                        model_count = merged.len(),
-                        "loaded openai-codex models catalog"
-                    );
-                    merged
-                },
-                None => fallback,
-            }
-        } else {
-            Vec::new()
-        };
+        let catalog = Self::dynamic_source_list(&source, config, prefetched.get("openai-codex"));
         self.register_dynamic_source_models(&source, config, catalog);
     }
 
@@ -513,23 +508,7 @@ impl ProviderRegistry {
         prefetched: &HashMap<String, Vec<DiscoveredModel>>,
     ) {
         let source = GitHubCopilotDiscovery;
-        let catalog = if source.should_fetch_models(config) {
-            // Use pre-fetched live models from parallel discovery.
-            let fallback = crate::github_copilot::default_model_catalog();
-            match prefetched.get("github-copilot") {
-                Some(live) => {
-                    let merged = merge_discovered_with_fallback_catalog(live.clone(), fallback);
-                    tracing::debug!(
-                        model_count = merged.len(),
-                        "loaded github-copilot models catalog"
-                    );
-                    merged
-                },
-                None => fallback,
-            }
-        } else {
-            Vec::new()
-        };
+        let catalog = Self::dynamic_source_list(&source, config, prefetched.get("github-copilot"));
         self.register_dynamic_source_models(&source, config, catalog);
     }
 
@@ -562,86 +541,6 @@ impl ProviderRegistry {
         {
             let _ = config;
             Vec::new()
-        }
-    }
-
-    #[cfg(feature = "provider-kimi-code")]
-    pub(super) fn register_kimi_code_providers(
-        &mut self,
-        config: &ProvidersConfig,
-        env_overrides: &HashMap<String, String>,
-    ) {
-        use crate::kimi_code;
-
-        if !config.is_enabled("kimi-code") {
-            return;
-        }
-
-        // An OAuth account's copy uses its own login, never a key from the
-        // environment.
-        let account = oauth_account(config, "kimi-code");
-        let api_key = if account.is_some() {
-            None
-        } else {
-            resolve_api_key(config, "kimi-code", "KIMI_API_KEY", env_overrides)
-        };
-        let has_oauth_tokens = kimi_code::has_stored_tokens_for(account);
-        if api_key.is_none() && !has_oauth_tokens {
-            return;
-        }
-
-        let base_url = config
-            .get("kimi-code")
-            .and_then(|e| e.base_url.clone())
-            .or_else(|| env_value(env_overrides, "KIMI_BASE_URL"))
-            .unwrap_or_else(|| "https://api.kimi.com/coding/v1".into());
-
-        let build_provider = |model_id: &str| -> Arc<dyn LlmProvider> {
-            if let Some(api_key) = api_key.as_ref() {
-                Arc::new(kimi_code::KimiCodeProvider::new_with_api_key(
-                    api_key.clone(),
-                    model_id.into(),
-                    base_url.clone(),
-                ))
-            } else {
-                Arc::new(
-                    kimi_code::KimiCodeProvider::new(model_id.into()).with_oauth_account(account),
-                )
-            }
-        };
-
-        let preferred = configured_models_for_provider(config, "kimi-code");
-        let discovered = if should_fetch_models(config, "kimi-code") {
-            catalog_to_discovered(kimi_code::KIMI_CODE_MODELS, 1)
-        } else {
-            Vec::new()
-        };
-        let models = merge_preferred_and_discovered_models(preferred, discovered);
-        for model in models {
-            let caps = model
-                .capabilities
-                .unwrap_or_else(|| ModelCapabilities::infer(&model.id));
-            let (model_id, display_name, created_at, recommended) = (
-                model.id,
-                model.display_name,
-                model.created_at,
-                model.recommended,
-            );
-            if self.has_provider_model("kimi-code", &model_id) {
-                continue;
-            }
-            let provider = build_provider(&model_id);
-            self.register(
-                ModelInfo {
-                    id: model_id,
-                    provider: "kimi-code".into(),
-                    display_name,
-                    created_at,
-                    recommended,
-                    capabilities: caps,
-                },
-                provider,
-            );
         }
     }
 
@@ -751,7 +650,7 @@ impl ProviderRegistry {
                 .get("anthropic")
                 .map(|e| e.cache_retention)
                 .unwrap_or(antre_config::CacheRetention::Short);
-            let models = Self::desired_anthropic_models(config, prefetched);
+            let models = Self::desired_anthropic_models(config, &base_url, prefetched);
             let provider_cw = config
                 .get("anthropic")
                 .map(|e| extract_cw_overrides(&e.model_overrides))
@@ -781,22 +680,12 @@ impl ProviderRegistry {
                 .get("openai")
                 .map(|entry| entry.stream_transport)
                 .unwrap_or(ProviderStreamTransport::Sse);
-            let preferred = configured_models_for_provider(config, "openai");
-            let discovered = if should_fetch_models(config, "openai") {
-                // Use pre-fetched live models from parallel discovery.
-                let fallback = openai::default_model_catalog();
-                match prefetched.get("openai") {
-                    Some(live) => {
-                        let merged = merge_discovered_with_fallback_catalog(live.clone(), fallback);
-                        tracing::debug!(model_count = merged.len(), "loaded openai models catalog");
-                        merged
-                    },
-                    None => fallback,
-                }
-            } else {
-                Vec::new()
-            };
-            let models = merge_preferred_and_discovered_models(preferred, discovered);
+            let models = model_list::builtin_model_list("openai")
+                .map(|list| {
+                    list.resolve(config, Some(&base_url), prefetched.get("openai"))
+                        .models
+                })
+                .unwrap_or_default();
 
             for model in models {
                 let caps = model
@@ -896,43 +785,12 @@ impl ProviderRegistry {
                     continue;
                 }
             }
-            // Some providers need an explicit model before they can answer;
-            // keep discovery off there when no model is configured.
-            // OpenRouter supports `/models`, so we discover dynamically.
-            let skip_discovery = def.models.is_empty()
-                && preferred.is_empty()
-                && !def.local_only
-                && (def.config_name == "venice" || cfg!(test));
-            // Respect `supports_model_discovery`: providers whose API lacks a
-            // /models endpoint (e.g. MiniMax) skip live fetch unless the user
-            // explicitly opted in via `fetch_models = true` in config.
-            let user_opted_in = config
-                .get(def.config_name)
-                .is_some_and(|entry| entry.fetch_models);
-            let try_fetch = def.supports_model_discovery || user_opted_in;
-            let static_catalog = || -> Vec<DiscoveredModel> {
-                if def.models.is_empty() {
-                    def.catalog_models()
-                } else {
-                    catalog_to_discovered(def.models, 2)
-                }
+            let Some(list) = model_list::builtin_model_list(def.config_name) else {
+                continue;
             };
-            let discovered =
-                if !skip_discovery && try_fetch && should_fetch_models(config, def.config_name) {
-                    // Use pre-fetched results from parallel discovery.
-                    match prefetched.get(def.config_name) {
-                        Some(models) if !models.is_empty() => models.clone(),
-                        _ => static_catalog(),
-                    }
-                } else if !def.supports_model_discovery
-                    && (!def.models.is_empty() || def.catalog_fallback)
-                {
-                    // Provider has no /models endpoint — use the static catalog.
-                    static_catalog()
-                } else {
-                    Vec::new()
-                };
-            let models = merge_preferred_and_discovered_models(preferred, discovered);
+            let models = list
+                .resolve(config, Some(&base_url), prefetched.get(def.config_name))
+                .models;
 
             // Resolve per-provider tool_mode from config (defaults to Auto).
             let config_tool_mode = config
@@ -1161,21 +1019,12 @@ impl ProviderRegistry {
         let alias = config.get("opencode-zen").and_then(|e| e.alias.clone());
         let provider_label = alias.unwrap_or_else(|| "opencode-zen".into());
 
-        let preferred = configured_models_for_provider(config, "opencode-zen");
-        let discovered = if should_fetch_models(config, "opencode-zen") {
-            match prefetched.get("opencode-zen") {
-                Some(live) => live.clone(),
-                // Live fetch was requested but produced no result — fall back to
-                // the static catalog so the provider is still usable.
-                None => catalog_to_discovered(opencode_zen::OPENCODE_ZEN_MODELS, 2),
-            }
-        } else {
-            // Discovery explicitly disabled: only register models the user
-            // pinned in [providers.opencode-zen] models = [...]. Consistent with
-            // how other built-in providers behave when fetch_models = false.
-            Vec::new()
-        };
-        let models = merge_preferred_and_discovered_models(preferred, discovered);
+        let models = model_list::builtin_model_list("opencode-zen")
+            .map(|list| {
+                list.resolve(config, Some(&base_url), prefetched.get("opencode-zen"))
+                    .models
+            })
+            .unwrap_or_default();
 
         if models.is_empty() {
             tracing::debug!(
@@ -1227,6 +1076,7 @@ impl ProviderRegistry {
         let (base_id, reasoning) = split_reasoning_suffix(model_id);
         let provider = self
             .resolve_registry_model_id(base_id, None)
+            .or_else(|| self.replacement_model_id(base_id))
             .as_deref()
             .and_then(|id| self.providers.get(id))
             .cloned()?;

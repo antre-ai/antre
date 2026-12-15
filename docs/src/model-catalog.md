@@ -50,6 +50,77 @@ When no source knows a model's context window, the provider's default is used
 for budgeting and the context meter says the size is unknown instead of
 guessing.
 
+## Which models a provider lists
+
+Every built-in provider builds its model list through the same chain
+(`crates/providers/src/registry/model_list.rs`); the first step with models
+wins:
+
+1. **Config**: `models = [...]` in `[providers.<name>]` always come first.
+   With `fetch_models = false` (or `catalog = "static"`) they are the whole
+   list.
+2. **Live `/models`**, with the credentials and headers chat requests use
+   (an API key, or the OAuth login named by `oauth_account`). The answer is
+   cached under `data_dir()/model-catalog/live/`, so an offline start, a
+   timeout, a 401/403 or an empty answer reuses the last good list. A live
+   list is authoritative: ids models.dev does not know yet are kept, and
+   models.dev models the account does not get are not added (the difference
+   is logged at debug level).
+3. **The catalog**: the provider's models.dev listing entry, refreshed, then
+   bundled, plus the supplement; active chat models only, curated picks
+   first, at most 40.
+4. **The provider's hard-coded list**, last resort, only if the bundled
+   snapshot failed to load.
+
+Local servers (Ollama, LM Studio, local GGUF) list only what they report, and
+Azure lists only the deployments you name: a published list would offer models
+that are not installed or deployed.
+
+A provider maps to one or more models.dev **listing** entries (what it
+serves; one per regional endpoint) and **metadata** entries (consulted only to
+describe ids it lists). Kimi Code lists from `kimi-code-plan-global` or
+`kimi-code-plan-cn`, whichever publishes the configured `base_url`, and reads
+Moonshot's entry only for metadata: Moonshot ids such as `kimi-k3` are not
+plan ids, and the plan answers an unknown id with an older model without
+thinking. A session or config saved with an id the provider no longer lists
+moves to the catalog's `replacement` for it (`kimi-code::kimi-k3` becomes
+`kimi-code::k3`), with a warning in the logs.
+
+| Provider | Live `/models` | models.dev listing (metadata) | Hard-coded fallback |
+|---|---|---|---|
+| `anthropic` | yes | `anthropic` | `ANTHROPIC_MODELS` |
+| `openai` | yes | `openai` | `openai::default_model_catalog` |
+| `openai-codex` | yes, OAuth | none (`openai`): Codex serves a subset | `openai_codex::default_model_catalog` |
+| `github-copilot` | yes, OAuth | `github-copilot` | `github_copilot::default_model_catalog` |
+| `kimi-code` | yes, API key or OAuth (`X-Msh-*` device headers) | `kimi-code-plan-global`, `kimi-code-plan-cn` (`moonshotai`) | `KIMI_CODE_MODELS` |
+| `opencode-zen` | yes | `opencode` | `OPENCODE_ZEN_MODELS` |
+| `moonshot` | yes | `moonshotai`, `moonshotai-cn` | `MOONSHOT_MODELS` |
+| `zai-code` | yes | `zai-coding-plan` (`zai`) | `ZAI_CODE_MODELS` |
+| `stepfun` | yes | `stepfun-ai`, `stepfun` | none |
+| `minimax` | no (opt in with `fetch_models = true`) | `minimax` | `MINIMAX_MODELS` |
+| `cloudflare` | no | `cloudflare-workers-ai` | none |
+| `mistral`, `cerebras`, `groq`, `xai`, `zai`, `deepseek`, `deepinfra`, `fireworks`, `gemini`, `alibaba-coding` | yes | same-named entry (`google` for Gemini, `fireworks-ai`, `alibaba-coding-plan`) | `<NAME>_MODELS` |
+| `openrouter`, `venice`, `nearai`, `together`, `sambanova`, `huggingface`, `nvidia`, `novita`, `chutes`, `nebius`, `vercel`, `requesty`, `baseten`, `byteplus`, `tencent`, `xiaomi`, `longcat`, `alibaba`, `cohere`, `bedrock` | yes (Venice only with configured models) | same-named entry (`togetherai`, `novita-ai`, `tencent-tokenhub`, `amazon-bedrock`) | none |
+| `ollama`, `lmstudio`, `local-llm` | yes (Ollama `/api/tags`), none for GGUF | none (`lmstudio`) | none: local |
+| `azure` | no | none (`azure`) | none: deployments |
+
+Custom providers (`custom-*`) keep their `catalog` mode; one whose `base_url`
+is a published models.dev endpoint (a Kimi Code plan URL, for instance)
+lists and describes that provider's models.
+
+### Adding a provider
+
+Map it in `antre_model_catalog::providers::mapping` (a listing entry, or a
+reason in `UNLISTED_PROVIDERS`), add an entry in
+`registry/model_list.rs::builtin_model_list`, and register its models from
+`BuiltinModelList::resolve`, never from a list of its own. Tests in
+`registry/model_list_tests.rs` fail when a known provider has no entry, when a
+hosted provider has no listing entry and no reason, when a listing entry is
+missing from the snapshot, when a hard-coded id is not served by the
+provider's listing entries (or is deprecated), and when registering with an
+API key and no network lists anything but the catalog's models. The daily
+snapshot refresh runs these tests and reports failures in its pull request.
+
 ## Refresh
 
 ```toml
@@ -86,7 +157,7 @@ removed and newly deprecated models. To refresh it by hand:
 Features ask for a role, such as "OpenAI's image model", instead of naming an
 id. `crates/model-catalog/data/recommended.toml` ranks the picks per provider
 and kind; if none is available the newest active model of that kind is used.
-A test fails CI when a recommended id, or an id in a provider's offline
+A test fails CI when a recommended id, or an id in a provider's hard-coded
 fallback list, is missing from the catalog or deprecated.
 
 ## Usage and cost

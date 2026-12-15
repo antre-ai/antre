@@ -32,6 +32,13 @@ pub(crate) fn resolve(
     global::read(|catalog| catalog.resolve(provider, id, heuristic))
 }
 
+/// The id the catalog says a retired model of `provider` moved to
+/// (`kimi-code::kimi-k3` became `k3`).
+pub(crate) fn replacement(provider: &str, model_id: &str) -> Option<String> {
+    global::read(|catalog| catalog.resolve(provider, model_id, None).spec.replacement)
+        .filter(|next| next != model_id)
+}
+
 /// Feed `[models.<id>]` and `[providers.<name>.model_overrides.<id>]`
 /// context windows into the catalog's override layer.
 pub(crate) fn record_context_overrides(

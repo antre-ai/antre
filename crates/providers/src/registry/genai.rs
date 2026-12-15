@@ -54,7 +54,13 @@ impl ProviderRegistry {
             let model_id = configured_models_for_provider(config, provider_name)
                 .into_iter()
                 .next()
-                .unwrap_or_else(|| default_model_id.to_string());
+                .unwrap_or_else(|| {
+                    antre_model_catalog::global::role_id_or(
+                        provider_name,
+                        antre_model_catalog::ModelKind::Chat,
+                        default_model_id,
+                    )
+                });
 
             // Get alias if configured (for metrics differentiation).
             let alias = config.get(provider_name).and_then(|e| e.alias.clone());
