@@ -160,6 +160,13 @@ export default {
 	},
 
 	// ── Compact card ─────────────────────────────────────────
+	compactionDivider: {
+		label: "上下文在此處壓縮",
+		messages_other: "已摘要 {{count}} 則訊息",
+		note: "模型將從此摘要繼續。上方的訊息仍然可見，但不再傳送給模型。",
+		legacyNote: "由早期版本壓縮：被摘要的訊息已刪除。模型仍會讀取此摘要。",
+	},
+
 	compact: {
 		title: "對話已精簡",
 		beforeCompact: "精簡前",
@@ -168,9 +175,9 @@ export default {
 		contextUsage: "上下文用量",
 		usageFormat: "{{pct}}%，共 {{total}}",
 		afterCompact: "精簡後",
-		summaryMessage: "1（摘要）",
+		summaryMessage: "摘要 + 最近的訊息",
 		status: "狀態",
-		statusMessage: "對話紀錄已替換為摘要",
+		statusMessage: "模型從摘要繼續；先前的訊息仍然可見",
 	},
 
 	// ── Warnings ─────────────────────────────────────────────
@@ -1014,7 +1021,7 @@ export default {
 		before: "壓縮前",
 		contextUsage: "上下文用量",
 		after: "壓縮後",
-		oneSummary: "1（摘要）",
+		oneSummary: "摘要 + 最近的訊息",
 		replaced: "對話記錄已取代為摘要",
 		headTail: "開頭和結尾原樣保留，中間部分已摘要",
 		contextFailed: "載入上下文失敗",

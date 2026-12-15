@@ -197,6 +197,15 @@ export default {
 	},
 
 	// ── Compact card ─────────────────────────────────────────
+	compactionDivider: {
+		label: "Contexte compacté ici",
+		messages_one: "{{count}} message résumé",
+		messages_other: "{{count}} messages résumés",
+		note: "Le modèle repart de ce résumé. Les messages au-dessus restent visibles mais ne lui sont plus envoyés.",
+		legacyNote:
+			"Compacté par une version précédente : les messages résumés ont été supprimés. Le modèle lit toujours ce résumé.",
+	},
+
 	compact: {
 		title: "Conversation compactée",
 		beforeCompact: "Avant compactage",
@@ -205,9 +214,9 @@ export default {
 		contextUsage: "Utilisation du contexte",
 		usageFormat: "{{pct}} % de {{total}}",
 		afterCompact: "Après compactage",
-		summaryMessage: "1 (résumé)",
+		summaryMessage: "Résumé + messages récents",
 		status: "État",
-		statusMessage: "Historique de la conversation remplacé par un résumé",
+		statusMessage: "Le modèle repart d'un résumé ; les messages précédents restent visibles",
 	},
 
 	// ── Warnings ─────────────────────────────────────────────
@@ -1023,7 +1032,7 @@ export default {
 		before: "Avant compactage",
 		contextUsage: "Utilisation du contexte",
 		after: "Après compactage",
-		oneSummary: "1 (résumé)",
+		oneSummary: "Résumé + messages récents",
 		replaced: "Historique remplacé par un résumé",
 		headTail: "Début et fin conservés tels quels ; le milieu résumé",
 		contextFailed: "Échec du chargement du contexte",

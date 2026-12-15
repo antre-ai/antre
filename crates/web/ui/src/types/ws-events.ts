@@ -179,11 +179,19 @@ export interface ChatPayload {
 	canContinue?: boolean;
 }
 
+/** The boundary a compaction appended to the transcript. */
+export interface CompactionBoundaryPayload {
+	historyIndex: number;
+	summary: string;
+	compactedMessages: number;
+}
+
 export interface CompactPayload {
 	sessionKey?: string;
 	phase?: string;
 	error?: string;
 	mode?: string;
+	boundary?: CompactionBoundaryPayload;
 	[key: string]: unknown;
 }
 

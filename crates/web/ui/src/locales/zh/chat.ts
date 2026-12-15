@@ -160,6 +160,13 @@ export default {
 	},
 
 	// ── Compact card ─────────────────────────────────────────
+	compactionDivider: {
+		label: "上下文在此处压缩",
+		messages_other: "已摘要 {{count}} 条消息",
+		note: "模型将从此摘要继续。上方的消息仍然可见，但不再发送给模型。",
+		legacyNote: "由早期版本压缩：被摘要的消息已删除。模型仍会读取此摘要。",
+	},
+
 	compact: {
 		title: "对话已压缩",
 		beforeCompact: "压缩前",
@@ -168,9 +175,9 @@ export default {
 		contextUsage: "上下文用量",
 		usageFormat: "{{total}} 的 {{pct}}%",
 		afterCompact: "压缩后",
-		summaryMessage: "1（摘要）",
+		summaryMessage: "摘要 + 最近的消息",
 		status: "状态",
-		statusMessage: "对话历史已替换为摘要",
+		statusMessage: "模型从摘要继续；之前的消息仍然可见",
 	},
 
 	// ── Warnings ─────────────────────────────────────────────
@@ -1014,8 +1021,8 @@ export default {
 		before: "压缩前",
 		contextUsage: "上下文用量",
 		after: "压缩后",
-		oneSummary: "1（摘要）",
-		replaced: "对话历史已替换为摘要",
+		oneSummary: "摘要 + 最近的消息",
+		replaced: "模型从摘要继续；之前的消息仍然可见",
 		headTail: "开头和结尾原样保留，中间部分已摘要",
 		contextFailed: "加载上下文失败",
 		fullHeader: "{{messages}} 条消息 · 系统提示词 {{prompt}} 个字符 · 合计 {{total}} 个字符",

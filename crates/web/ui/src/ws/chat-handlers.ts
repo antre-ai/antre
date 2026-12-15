@@ -39,7 +39,7 @@ import {
 	takeThinking,
 	usageFromPayload,
 } from "../pages/chat/transcript/actions";
-import { clearTranscript, removeItem } from "../pages/chat/transcript/store";
+import { appendItem, clearTranscript, hasItem, removeItem } from "../pages/chat/transcript/store";
 import { currentPrefix } from "../router";
 import {
 	bumpSessionCount,
@@ -425,6 +425,23 @@ function resetTokensAfterCompaction(): void {
 	updateTokenBar();
 }
 
+/** Draw the divider of the boundary a compaction just appended. */
+function appendCompactionDivider(p: CompactPayload): void {
+	const boundary = p.boundary;
+	if (!boundary || typeof boundary.historyIndex !== "number") return;
+	const id = `h-compaction-${boundary.historyIndex}`;
+	if (hasItem(id)) return;
+	appendItem({
+		kind: "compaction",
+		id,
+		summary: typeof boundary.summary === "string" ? boundary.summary : "",
+		compactedMessages: typeof boundary.compactedMessages === "number" ? boundary.compactedMessages : 0,
+		legacy: false,
+		historyIndex: boundary.historyIndex,
+		createdAt: Date.now(),
+	});
+}
+
 function handleChatAutoCompact(p: ChatPayload, isActive: boolean, isChatPage: boolean): void {
 	if (!(isActive && isChatPage)) return;
 	if (p.phase === "start") {
@@ -434,6 +451,7 @@ function handleChatAutoCompact(p: ChatPayload, isActive: boolean, isChatPage: bo
 		// Always drop the status message -- even when the card was
 		// already rendered by an earlier `chat.compact done` event.
 		removeCompactingStatus(p as CompactPayload);
+		appendCompactionDivider(p as CompactPayload);
 		if (shouldRenderCompactCard(p as CompactPayload)) {
 			renderCompactCard(p);
 		}
@@ -460,6 +478,7 @@ function handleChatCompact(p: ChatPayload, isActive: boolean, isChatPage: boolea
 	// clear the status message here; the subsequent `auto_compact done`
 	// handler will find the slot already empty.
 	removeCompactingStatus(p as CompactPayload);
+	appendCompactionDivider(p as CompactPayload);
 	if (!shouldRenderCompactCard(p as CompactPayload)) return;
 	renderCompactCard(p);
 	resetTokensAfterCompaction();

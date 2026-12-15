@@ -196,6 +196,15 @@ export default {
 	},
 
 	// ── Compact card ─────────────────────────────────────────
+	compactionDivider: {
+		label: "Context compacted here",
+		messages_one: "{{count}} message summarised",
+		messages_other: "{{count}} messages summarised",
+		note: "The model continues from this summary. The messages above stay visible but are no longer sent to it.",
+		legacyNote:
+			"Compacted by an earlier version: the messages it summarised were removed. The model still reads this summary.",
+	},
+
 	compact: {
 		title: "Conversation compacted",
 		beforeCompact: "Before compact",
@@ -204,9 +213,9 @@ export default {
 		contextUsage: "Context usage",
 		usageFormat: "{{pct}}% of {{total}}",
 		afterCompact: "After compact",
-		summaryMessage: "1 (summary)",
+		summaryMessage: "Summary + recent messages",
 		status: "Status",
-		statusMessage: "Conversation history replaced with a summary",
+		statusMessage: "Model continues from a summary; earlier messages stay visible",
 	},
 
 	// ── Warnings ─────────────────────────────────────────────
@@ -1018,8 +1027,8 @@ export default {
 		before: "Before compact",
 		contextUsage: "Context usage",
 		after: "After compact",
-		oneSummary: "1 (summary)",
-		replaced: "Conversation history replaced with a summary",
+		oneSummary: "Summary + recent messages",
+		replaced: "Model continues from a summary; earlier messages stay visible",
 		headTail: "Start and end kept as is; the middle summarized",
 		contextFailed: "Failed to load the context",
 		fullHeader: "{{messages}} messages · system prompt {{prompt}} chars · total {{total}} chars",

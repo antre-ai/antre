@@ -16,6 +16,7 @@ import { DesignCard, type DesignCardRef, designCardAnchors } from "../canvas/Art
 import { sessionArtifacts } from "../canvas/artifacts";
 import { ShellTaskTray } from "../ShellTaskTray";
 import { BackgroundTaskCard } from "./BackgroundTaskCard";
+import { CompactionDivider } from "./CompactionDivider";
 import { GoalTurnMarker } from "./GoalTurnMarker";
 import { AssistantMessage, DomSlot, NoticeMessage, ThinkingIndicator, UserMessage } from "./Messages";
 import type { ToolItem, TranscriptItem } from "./model";
@@ -53,6 +54,8 @@ function renderItem(item: TranscriptItem, sessionKey: string, isLast: boolean) {
 			return <ToolCallCard key={item.id} item={item} sessionKey={sessionKey} />;
 		case "notice":
 			return <NoticeMessage key={item.id} item={item} />;
+		case "compaction":
+			return <CompactionDivider key={item.id} item={item} />;
 		case "thinking":
 			return <ThinkingIndicator key={item.id} item={item} />;
 		case "dom":

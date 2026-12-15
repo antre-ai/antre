@@ -99,6 +99,19 @@ export interface NoticeItem {
 	historyIndex?: number;
 }
 
+/** Where the model's context was compacted; everything above stays visible. */
+export interface CompactionItem {
+	kind: "compaction";
+	id: string;
+	summary: string;
+	/** Transcript entries the summary stands in for; 0 when unknown. */
+	compactedMessages: number;
+	/** Compacted before boundaries existed: the summary is still in the context. */
+	legacy: boolean;
+	historyIndex?: number;
+	createdAt?: number;
+}
+
 export interface ThinkingItem {
 	kind: "thinking";
 	id: string;
@@ -118,7 +131,7 @@ export interface DomItem {
 	node: HTMLElement;
 }
 
-export type TranscriptItem = UserItem | AssistantItem | ToolItem | NoticeItem | ThinkingItem | DomItem;
+export type TranscriptItem = UserItem | AssistantItem | ToolItem | NoticeItem | CompactionItem | ThinkingItem | DomItem;
 
 export const THINKING_ITEM_ID = "thinkingIndicator";
 

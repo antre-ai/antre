@@ -25,6 +25,7 @@ import {
 } from "../pages/chat/transcript/actions";
 import {
 	type AssistantItem,
+	type CompactionItem,
 	type ImageRef,
 	THINKING_ITEM_ID,
 	type ToolItem,
@@ -269,12 +270,25 @@ function toolItemFromHistory(msg: ToolResultMsg, position: number): ToolItem {
 	};
 }
 
+function compactionItemFromHistory(msg: HistoryMessage, position: number): CompactionItem {
+	return {
+		kind: "compaction",
+		id: historyItemId("compaction", msg, position),
+		summary: typeof msg.summary === "string" ? msg.summary : "",
+		compactedMessages: typeof msg.compacted_messages === "number" ? msg.compacted_messages : 0,
+		legacy: msg.legacy === true,
+		historyIndex: historyIndexFromMessage(msg) ?? undefined,
+		createdAt: typeof msg.created_at === "number" ? msg.created_at : undefined,
+	};
+}
+
 export function historyToItems(history: HistoryMessage[], sessionKey: string): TranscriptItem[] {
 	const items: TranscriptItem[] = [];
 	history.forEach((msg, position) => {
 		if (msg.role === "user") items.push(userItemFromHistory(msg as UserMsg, sessionKey, position));
 		else if (msg.role === "assistant") items.push(assistantItemFromHistory(msg as AssistantMsg, sessionKey, position));
 		else if (msg.role === "tool_result") items.push(toolItemFromHistory(msg as ToolResultMsg, position));
+		else if (msg.role === "compaction") items.push(compactionItemFromHistory(msg, position));
 		else if (msg.role === "notice") {
 			items.push({
 				kind: "notice",
