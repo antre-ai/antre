@@ -358,6 +358,11 @@ pub async fn run_agent_loop_streaming_with_limits(
                     );
                     selected_identity = Some(identity);
                 },
+                TrackedStreamEvent::Attempt(ProviderAttemptEvent::FailedOver(notice)) => {
+                    if let Some(cb) = on_event {
+                        cb(RunnerEvent::ProviderFailover(notice));
+                    }
+                },
                 TrackedStreamEvent::Attempt(ProviderAttemptEvent::Failed { error, .. }) => {
                     if let Some(mut step) = generation_step.take() {
                         step.fail(error);

@@ -338,6 +338,11 @@ pub async fn run_agent_loop_with_context_and_limits(
                         step.finish();
                     }
                 },
+                ProviderAttemptEvent::FailedOver(notice) => {
+                    if let Some(cb) = on_event {
+                        cb(RunnerEvent::ProviderFailover(notice));
+                    }
+                },
             };
 
             provider

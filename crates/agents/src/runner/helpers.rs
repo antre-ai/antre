@@ -177,6 +177,8 @@ pub enum RunnerEvent {
     SteerApplied {
         notes: Vec<super::SteerNote>,
     },
+    /// A provider refused the request and the failover chain tries the next.
+    ProviderFailover(crate::model::FailoverNotice),
 }
 
 // ── Shared helper functions ─────────────────────────────────────────────

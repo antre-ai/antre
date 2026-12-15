@@ -25,8 +25,8 @@ use antre_metrics::{counter, histogram, labels, llm as llm_metrics};
 
 use crate::{
     model::{
-        AgentToolControls, ChatMessage, CompletionResponse, LlmProvider, ProviderAttemptEvent,
-        ProviderIdentity, StreamEvent, TrackedStreamEvent,
+        AgentToolControls, ChatMessage, CompletionResponse, FailoverNotice, LlmProvider,
+        ProviderAttemptEvent, ProviderIdentity, StreamEvent, TrackedStreamEvent,
     },
     provider_error::{ProviderError, ProviderFailure},
 };
@@ -344,11 +344,25 @@ impl ProviderChain {
             let mut errors = Vec::new();
             let mut typed_failures: Vec<ProviderFailure> = Vec::new();
             let force_primary = self.chain.iter().all(|entry| entry.state.is_tripped());
-
-            for (index, entry) in self.chain.iter().enumerate() {
-                if entry.state.is_tripped() && !(force_primary && index == 0) {
-                    continue;
+            let candidates: Vec<usize> = (0..self.chain.len())
+                .filter(|&index| !self.chain[index].state.is_tripped() || (force_primary && index == 0))
+                .collect();
+            let notice = |position: usize, refused: &ProviderIdentity, cause, message: &str| {
+                FailoverNotice {
+                    refused: refused.clone(),
+                    cause,
+                    message: message.to_string(),
+                    next: candidates.get(position + 1).map(|&next| {
+                        let provider = &self.chain[next].provider;
+                        ProviderIdentity::new(provider.name(), provider.id())
+                    }),
+                    attempt: position + 1,
+                    total: candidates.len(),
                 }
+            };
+
+            for (position, &index) in candidates.iter().enumerate() {
+                let entry = &self.chain[index];
 
                 let identity = ProviderIdentity::new(entry.provider.name(), entry.provider.id());
                 yield TrackedStreamEvent::Attempt(ProviderAttemptEvent::Started(
@@ -382,6 +396,9 @@ impl ProviderChain {
                                     "provider stream failed, trying next in chain"
                                 );
                                 errors.push(format!("{}: {error}", entry.provider.id()));
+                                yield TrackedStreamEvent::Attempt(ProviderAttemptEvent::FailedOver(
+                                    notice(position, &identity, None, &error),
+                                ));
                                 retry_next = true;
                                 break;
                             }
@@ -404,6 +421,9 @@ impl ProviderChain {
                                     "provider stream failed, trying next in chain"
                                 );
                                 errors.push(format!("{}: {}", entry.provider.id(), failure.message));
+                                yield TrackedStreamEvent::Attempt(ProviderAttemptEvent::FailedOver(
+                                    notice(position, &identity, Some(failure.error.clone()), &failure.message),
+                                ));
                                 typed_failures.push(failure);
                                 retry_next = true;
                                 break;

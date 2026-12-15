@@ -513,11 +513,19 @@ async fn stream_error_fails_over_and_records_attempts() {
     ));
     assert!(matches!(
         &events[2],
+        TrackedStreamEvent::Attempt(ProviderAttemptEvent::FailedOver(notice))
+            if notice.refused == ProviderIdentity::new("failing", "primary")
+                && notice.cause.is_none()
+                && notice.next == Some(ProviderIdentity::new("success", "fallback"))
+                && (notice.attempt, notice.total) == (1, 2)
+    ));
+    assert!(matches!(
+        &events[3],
         TrackedStreamEvent::Attempt(ProviderAttemptEvent::Started(identity))
             if identity == &ProviderIdentity::new("success", "fallback")
     ));
     assert!(matches!(
-        events[3],
+        events[4],
         TrackedStreamEvent::Event(StreamEvent::Done(_))
     ));
     assert_eq!(
@@ -533,6 +541,63 @@ async fn stream_error_fails_over_and_records_attempts() {
             .consecutive_failures
             .load(Ordering::SeqCst),
         0
+    );
+}
+
+/// The production chain: two plans out of quota, then one that answers.
+/// Each refusal names its cause, its place in the chain and what comes next.
+#[tokio::test]
+async fn stream_failover_notices_count_refusals_and_name_the_next_provider() {
+    let rate_limited = ProviderFailure::new(
+        ProviderError::RateLimited {
+            retry_after: Some(Duration::from_secs(30)),
+            scope: crate::provider_error::LimitScope::Requests,
+        },
+        "kimi-code",
+        "slow down",
+    );
+    let chain = ProviderChain::new(vec![
+        Arc::new(TypedFailingProvider {
+            id: "notice-quota",
+            failure: quota_failure("zai-code", 2),
+        }),
+        Arc::new(TypedFailingProvider {
+            id: "notice-rate",
+            failure: rate_limited,
+        }),
+        Arc::new(SuccessProvider { id: "notice-ok" }),
+    ]);
+
+    let notices: Vec<FailoverNotice> = chain
+        .stream_with_tools_and_options_tracked(vec![], vec![], AgentToolControls::default())
+        .filter_map(|event| match event {
+            TrackedStreamEvent::Attempt(ProviderAttemptEvent::FailedOver(notice)) => Some(notice),
+            _ => None,
+        })
+        .collect()
+        .await;
+
+    assert_eq!(notices.len(), 2);
+    assert!(matches!(
+        notices[0].cause,
+        Some(ProviderError::QuotaExhausted {
+            resets_at: Some(_),
+            ..
+        })
+    ));
+    assert_eq!((notices[0].attempt, notices[0].total), (1, 3));
+    assert_eq!(
+        notices[0].next,
+        Some(ProviderIdentity::new("typed", "notice-rate"))
+    );
+    assert!(matches!(
+        notices[1].cause,
+        Some(ProviderError::RateLimited { .. })
+    ));
+    assert_eq!((notices[1].attempt, notices[1].total), (2, 3));
+    assert_eq!(
+        notices[1].next,
+        Some(ProviderIdentity::new("success", "notice-ok"))
     );
 }
 

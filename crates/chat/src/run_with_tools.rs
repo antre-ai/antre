@@ -68,6 +68,8 @@ mod channel_tasks;
 use channel_tasks::channel_task_update;
 #[path = "run_with_tools/memory_recall.rs"]
 mod memory_recall;
+#[path = "run_with_tools/notices.rs"]
+mod notices;
 #[path = "run_with_tools/steering.rs"]
 mod steering;
 #[cfg(feature = "metrics")]
@@ -981,20 +983,10 @@ pub(crate) async fn run_with_tools(
                     })
                 },
                 RunnerEvent::LoopInterventionFired { stage, tool_name } => {
-                    serde_json::json!({
-                        "runId": run_id,
-                        "sessionKey": sk,
-                        "state": "notice",
-                        "title": "Loop detected",
-                        "message": format!(
-                            "Detected repeated failed calls to `{}`. \
-                             Intervening (stage {}) to break the loop.",
-                            tool_name, stage
-                        ),
-                        "loopInterventionStage": stage,
-                        "stuckTool": tool_name,
-                        "seq": seq,
-                    })
+                    notices::loop_notice_payload(&run_id, &sk, stage, &tool_name, seq)
+                },
+                RunnerEvent::ProviderFailover(notice) => {
+                    notices::failover_payload(&run_id, &sk, &notice, seq)
                 },
             };
             broadcast(&state, "chat", payload, BroadcastOpts::default()).await;

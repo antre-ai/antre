@@ -25,6 +25,21 @@ impl ProviderIdentity {
     }
 }
 
+/// A provider in a failover chain refused the request and the chain moves
+/// on to the next one.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FailoverNotice {
+    pub refused: ProviderIdentity,
+    /// The typed cause, when the provider reported one.
+    pub cause: Option<crate::provider_error::ProviderError>,
+    pub message: String,
+    pub next: Option<ProviderIdentity>,
+    /// How many providers have refused this request so far.
+    pub attempt: usize,
+    /// How many providers the chain could try for this request.
+    pub total: usize,
+}
+
 /// Lifecycle events for attempts made by a provider wrapper.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ProviderAttemptEvent {
@@ -33,6 +48,7 @@ pub enum ProviderAttemptEvent {
         identity: ProviderIdentity,
         error: String,
     },
+    FailedOver(FailoverNotice),
 }
 
 /// Event returned by the runner-facing tracked streaming API.

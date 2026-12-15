@@ -54,6 +54,9 @@ const BILLING_PATTERNS: &[&str] = &[
     "credit balance",
     "payment required",
     "exceeded your current quota",
+    // Z.AI code 1113, sent as HTTP 429.
+    "insufficient balance",
+    "no resource package",
 ];
 
 /// Keep a parsed reset only when it is plausible.
@@ -700,6 +703,12 @@ mod tests {
         );
         assert_eq!(
             classify(402, &HeaderMap::new(), "", UtcOffset::UTC),
+            ProviderError::Billing
+        );
+        // Out of credit, not throttled: waiting would not help.
+        let zai_balance = r#"{"error":{"code":"1113","message":"Insufficient balance or no resource package. Please recharge."}}"#;
+        assert_eq!(
+            classify(429, &HeaderMap::new(), zai_balance, UtcOffset::UTC),
             ProviderError::Billing
         );
         assert_eq!(
