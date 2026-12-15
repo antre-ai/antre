@@ -49,7 +49,9 @@ async function callTool(
 		TOOL_CALL_TIMEOUT_MS,
 	);
 	if (res.ok && res.payload) return resultReply(action.id, res.payload);
-	return errorReply(action.id, REQUEST_REFUSED, res.error?.message || "the tool call failed");
+	// The server's own message, not the user-facing translation of its code.
+	const message = res.error?.serverMessage || res.error?.message || "the tool call failed";
+	return errorReply(action.id, REQUEST_REFUSED, message);
 }
 
 async function openLink(
