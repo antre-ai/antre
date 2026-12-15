@@ -100,6 +100,8 @@ const GENERIC_CONTEXT_WINDOW_FALLBACKS: &[ContextWindowFallback] = &[
     ContextWindowFallback::Prefix("gpt-5", 128_000),
     ContextWindowFallback::Prefix("mistral-large", 128_000),
     ContextWindowFallback::Exact("kimi-k3", 1_000_000),
+    ContextWindowFallback::Prefix("kimi-k3.1", 1_000_000),
+    ContextWindowFallback::Prefix("k3.1-pro", 1_000_000),
     ContextWindowFallback::Prefix("kimi-k2.7-code", 256_000),
     ContextWindowFallback::Exact("kimi-k2.6", 256_000),
     ContextWindowFallback::Prefix("kimi-", 128_000),
@@ -341,8 +343,12 @@ pub fn supports_reasoning_for_model(model_id: &str) -> bool {
     if id.starts_with("grok-3") || id.starts_with("grok-4") {
         return true;
     }
-    // Kimi K3 uses the top-level reasoning_effort field; K2.7 Code also has thinking mode.
-    if id == "kimi-k3" || id.starts_with("kimi-k2.7-code") {
+    // Kimi K3 and K3.1 use the top-level reasoning_effort field; K2.7 Code also has thinking mode.
+    if id == "kimi-k3"
+        || id.starts_with("kimi-k3.1")
+        || id.starts_with("k3.1-pro")
+        || id.starts_with("kimi-k2.7-code")
+    {
         return true;
     }
     false
@@ -464,6 +470,9 @@ mod tests {
         assert_eq!(context_window_for_model("codestral-latest"), 256_000);
         assert_eq!(context_window_for_model("gemini-2.0-flash"), 1_000_000);
         assert_eq!(context_window_for_model("kimi-k3"), 1_000_000);
+        assert_eq!(context_window_for_model("k3.1-pro"), 1_000_000);
+        assert_eq!(context_window_for_model("k3.1-pro-highspeed"), 1_000_000);
+        assert_eq!(context_window_for_model("kimi-k3.1-pro"), 1_000_000);
         assert_eq!(
             context_window_for_model("kimi-k2.7-code-highspeed"),
             256_000
@@ -744,6 +753,8 @@ mod tests {
         assert!(supports_reasoning_for_model("gpt-5-mini"));
         assert!(supports_reasoning_for_model("gpt-5.2"));
         assert!(supports_reasoning_for_model("kimi-k3"));
+        assert!(supports_reasoning_for_model("k3.1-pro"));
+        assert!(supports_reasoning_for_model("kimi-k3.1-pro-highspeed"));
         assert!(supports_reasoning_for_model("kimi-k2.7-code-highspeed"));
         // xAI Grok reasoning models
         assert!(supports_reasoning_for_model("grok-3"));

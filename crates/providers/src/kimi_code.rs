@@ -293,8 +293,12 @@ pub fn has_stored_tokens_for(account: Option<&str>) -> bool {
     }
 }
 
-/// Known Kimi Code models.
+/// Known Kimi Code models. The coding plan uses its own ids (`k3.1-pro`), not
+/// the Open Platform's (`kimi-k3.1-pro`); an unknown id silently falls back to
+/// an older model without thinking.
 pub const KIMI_CODE_MODELS: &[(&str, &str)] = &[
+    ("k3.1-pro", "Kimi K3.1 Pro"),
+    ("k3.1-pro-highspeed", "Kimi K3.1 Pro Highspeed"),
     ("kimi-k3", "Kimi K3"),
     ("kimi-k2.7-code-highspeed", "Kimi K2.7 Code Highspeed"),
     ("kimi-for-coding", "Kimi For Coding"),
