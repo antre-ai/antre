@@ -572,6 +572,13 @@ async fn judge(
         Ok(verdict) => (verdict.kind, verdict.reason, verdict.next),
         Err(error) => {
             warn!(session = %goal.session_key, %error, "goal check unreadable; continuing");
+            broadcast(
+                state,
+                "chat",
+                check_failed_notice(&goal.session_key, &error),
+                BroadcastOpts::default(),
+            )
+            .await;
             (
                 check::VerdictKind::Continue,
                 format!("check failed: {error}"),
@@ -579,6 +586,21 @@ async fn judge(
             )
         },
     }
+}
+
+/// Tells the chat that the goal goes on without a progress check, instead of
+/// continuing silently.
+fn check_failed_notice(session_key: &str, error: &str) -> Value {
+    json!({
+        "sessionKey": session_key,
+        "state": "notice",
+        "title": "Goal check unavailable",
+        "message": format!(
+            "The goal's progress could not be checked ({error}). \
+             The goal keeps going within its turn budget."
+        ),
+        "goalCheckFailed": true,
+    })
 }
 
 fn notice_text(goal: &SessionGoal) -> (String, String) {
@@ -836,6 +858,16 @@ mod tests {
             last_reason: Some("tests still fail".into()),
             check_command: Some("cargo test".into()),
         }
+    }
+
+    #[test]
+    fn a_failed_check_is_announced_in_the_chat() {
+        let notice = check_failed_notice("oc:main:x", "no model available for the goal check");
+        assert_eq!(notice["state"], "notice");
+        assert_eq!(notice["sessionKey"], "oc:main:x");
+        assert_eq!(notice["title"], "Goal check unavailable");
+        let message = notice["message"].as_str().unwrap_or_default();
+        assert!(message.contains("no model available"), "{message}");
     }
 
     #[test]
