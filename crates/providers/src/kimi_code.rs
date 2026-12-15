@@ -325,7 +325,6 @@ pub fn has_stored_tokens_for(account: Option<&str>) -> bool {
 pub const KIMI_CODE_MODELS: &[(&str, &str)] = &[
     ("k3.1-pro", "Kimi K3.1 Pro"),
     ("k3.1-pro-highspeed", "Kimi K3.1 Pro Highspeed"),
-    ("k3", "Kimi K3"),
     ("kimi-for-coding", "Kimi For Coding"),
 ];
 

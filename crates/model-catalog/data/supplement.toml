@@ -141,7 +141,7 @@ retires_at  = "2026-12-18"
 [[models]]
 id          = "kimi-k3"
 provider    = "kimi-code"
-replacement = "k3"
+replacement = "k3.1-pro"
 status      = "retired"
 
 [[models]]

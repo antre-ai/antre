@@ -16,16 +16,12 @@ pub(super) const COPILOT_MODELS: &[CopilotCatalogModel] = &[
     responses("gpt-5.3-codex", "GPT-5.3-Codex (Copilot)"),
     chat("claude-fable-5.2", "Claude Fable 5.2 (Copilot)"),
     chat("claude-fable-5.1", "Claude Fable 5.1 (Copilot)"),
-    chat("claude-fable-5", "Claude Fable 5 (Copilot)"),
     chat("claude-sonnet-5", "Claude Sonnet 5 (Copilot)"),
     chat("claude-haiku-5.5", "Claude Haiku 5.5 (Copilot)"),
     chat("claude-haiku-4.5", "Claude Haiku 4.5 (Copilot)"),
-    chat("gemini-3.8-flash", "Gemini 3.8 Flash (Copilot)"),
-    chat("gemini-4-argon", "Gemini 4 Argon (Copilot)"),
     chat("gemini-4-carbon", "Gemini 4 Carbon (Copilot)"),
     chat("gemini-4-hydrogen", "Gemini 4 Hydrogen (Copilot)"),
     chat("gemini-4-neon", "Gemini 4 Neon (Copilot)"),
-    chat("kimi-k3", "Kimi K3 (Copilot)"),
 ];
 
 pub(super) struct CopilotCatalogModel {
@@ -83,9 +79,7 @@ mod tests {
             "gpt-6-luna",
             "claude-opus-5.5",
             "claude-sonnet-5.5",
-            "gemini-3.8-flash",
-            "gemini-4-argon",
-            "kimi-k3",
+            "gemini-4-neon",
         ] {
             assert!(
                 COPILOT_MODELS.iter().any(|model| model.id == expected),
@@ -105,11 +99,11 @@ mod tests {
         };
         assert!(luna_capabilities.requires_responses_api);
 
-        let Some(flash) = catalog.iter().find(|model| model.id == "gemini-3.8-flash") else {
-            panic!("missing gemini-3.8-flash model");
+        let Some(flash) = catalog.iter().find(|model| model.id == "gemini-4-neon") else {
+            panic!("missing gemini-4-neon model");
         };
         let Some(flash_capabilities) = flash.capabilities else {
-            panic!("missing gemini-3.8-flash capabilities");
+            panic!("missing gemini-4-neon capabilities");
         };
         assert!(!flash_capabilities.requires_responses_api);
     }

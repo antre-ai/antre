@@ -268,7 +268,7 @@ fn kimi_code_lists_plan_ids_from_the_snapshot_offline() {
 
     // A session saved with the old Open Platform id moves to the plan's id.
     let provider = registry.get("kimi-code::kimi-k3").expect("replacement");
-    assert_eq!(provider.id(), "kimi-code::k3");
+    assert_eq!(provider.id(), "kimi-code::k3.1-pro");
     assert!(registry.get("kimi-code::kimi-k1").is_none());
 }
 
@@ -298,13 +298,20 @@ fn china_plan_endpoint_selects_its_models_dev_entry() {
     let resolved = list.resolve(&config, Some("https://api.kimi.com/coding/v1"), None);
     assert_eq!(resolved.origin, ListOrigin::Catalog);
     assert!(ids(&resolved.models).contains(&"k3.1-pro"));
+    // Other tests resolve kimi-code against the global endpoint in parallel,
+    // so select and read under one write lock.
+    let selected = |base_url: &str| {
+        antre_model_catalog::global::write(|catalog| {
+            catalog.select_listing_for_base_url("kimi-code", base_url);
+            catalog.listing_provider("kimi-code")
+        })
+    };
     assert_eq!(
-        antre_model_catalog::global::read(|catalog| catalog.listing_provider("kimi-code")),
+        selected("https://api.kimi.com/coding/v1"),
         Some("kimi-code-plan-cn".to_string())
     );
-    list.resolve(&config, Some("https://api.kimi.ai/coding/v1"), None);
     assert_eq!(
-        antre_model_catalog::global::read(|catalog| catalog.listing_provider("kimi-code")),
+        selected("https://api.kimi.ai/coding/v1"),
         Some("kimi-code-plan-global".to_string())
     );
 }
