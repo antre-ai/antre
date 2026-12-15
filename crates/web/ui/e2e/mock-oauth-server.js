@@ -17,6 +17,8 @@ var tokenShouldFail = false;
 var authorizeShouldNotRedirect = false;
 // Last generated callback URL from /authorize
 var lastRedirectUrl = null;
+// Numbers the users of successive logins (user-1@example.com, user-2@...).
+var loginCount = 0;
 
 function parseRequestUrl(req) {
 	return new URL(req.url, "http://127.0.0.1");
@@ -32,6 +34,12 @@ function queryObject(searchParams) {
 
 function base64UrlEncode(buffer) {
 	return buffer.toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+// Unsigned ID token: the gateway only reads its claims to name the login.
+function idToken(email) {
+	var encode = (value) => base64UrlEncode(Buffer.from(JSON.stringify(value)));
+	return `${encode({ alg: "none" })}.${encode({ email })}.sig`;
 }
 
 function verifyPkce(verifier, challenge) {
@@ -133,8 +141,10 @@ function handleTokenExchange(res, body) {
 
 	issuedCodes.delete(authCode);
 	pendingFlows.delete(codeEntry.state);
+	loginCount += 1;
 
 	return respond(res, 200, {
+		id_token: idToken(`user-${loginCount}@example.com`),
 		access_token: `mock-access-token-${crypto.randomBytes(8).toString("hex")}`,
 		refresh_token: `mock-refresh-token-${crypto.randomBytes(8).toString("hex")}`,
 		token_type: "Bearer",
@@ -200,6 +210,7 @@ function handleReset() {
 	tokenShouldFail = false;
 	authorizeShouldNotRedirect = false;
 	lastRedirectUrl = null;
+	loginCount = 0;
 }
 
 var server = http.createServer(async (req, res) => {

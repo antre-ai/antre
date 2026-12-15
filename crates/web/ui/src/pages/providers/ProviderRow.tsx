@@ -27,9 +27,9 @@ function authLabel(authType: string): string {
 	return t("providers:apiKey");
 }
 
-/** API-key providers can hold several accounts; OAuth and local ones cannot. */
+/** API-key and OAuth providers can hold several accounts; local ones cannot. */
 function supportsAccounts(group: ProviderGroup): boolean {
-	return group.authType !== "oauth" && group.authType !== "local";
+	return group.authType !== "local";
 }
 
 function resetTime(resetsAt: number): string {

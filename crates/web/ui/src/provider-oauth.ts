@@ -9,6 +9,8 @@ interface OAuthStartPayload {
 	verificationUriComplete?: string;
 	verificationUri?: string;
 	userCode?: string;
+	account?: string | null;
+	flow?: string;
 }
 
 export interface OAuthStartResult {
@@ -17,10 +19,18 @@ export interface OAuthStartResult {
 	verificationUrl?: string;
 	userCode?: string;
 	error?: string;
+	/** Account the flow logs in, when it is for one. */
+	account?: string;
+	/** Id to ask `providers.oauth.status` how the flow ended. */
+	flow?: string;
 }
+
+/** Log in a new account (`label`) or an existing one again (`account`). */
+export type OAuthAccountTarget = { newAccount: true; label: string } | { account: string };
 
 function normalizeOAuthStartResponse(res: RpcResponse<OAuthStartPayload> | null): OAuthStartResult {
 	const payload = res?.payload;
+	const ids = { account: payload?.account || undefined, flow: payload?.flow };
 
 	if (res?.ok && payload?.alreadyAuthenticated) {
 		return {
@@ -32,6 +42,7 @@ function normalizeOAuthStartResponse(res: RpcResponse<OAuthStartPayload> | null)
 		return {
 			status: "browser",
 			authUrl: payload.authUrl,
+			...ids,
 		};
 	}
 
@@ -47,6 +58,7 @@ function normalizeOAuthStartResponse(res: RpcResponse<OAuthStartPayload> | null)
 			status: "device",
 			verificationUrl,
 			userCode: payload.userCode,
+			...ids,
 		};
 	}
 
@@ -56,10 +68,11 @@ function normalizeOAuthStartResponse(res: RpcResponse<OAuthStartPayload> | null)
 	};
 }
 
-export function startProviderOAuth(providerName: string): Promise<OAuthStartResult> {
+export function startProviderOAuth(providerName: string, target?: OAuthAccountTarget): Promise<OAuthStartResult> {
 	return sendRpc("providers.oauth.start", {
 		provider: providerName,
 		redirectUri: `${window.location.origin}/auth/callback`,
+		...target,
 	}).then((res) => normalizeOAuthStartResponse(res as RpcResponse<OAuthStartPayload>));
 }
 

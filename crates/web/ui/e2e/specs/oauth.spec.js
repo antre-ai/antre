@@ -201,6 +201,59 @@ test.describe("OAuth provider connection", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	test("a second Codex account logs in next to the first one", async ({ page }) => {
+		var pageErrors = watchPageErrors(page);
+		await openProvidersSettingsPage(page);
+
+		var codexCard = await openProviderPicker(page);
+		await codexCard.click();
+		await page.getByRole("button", { name: "Connect", exact: true }).click();
+		await waitForOAuthConnectionComplete(page);
+		var modalClose = page.locator("#providerModalClose");
+		if (await modalClose.isVisible().catch(() => false)) {
+			await modalClose.click();
+		}
+
+		await openProvidersSettingsPage(page);
+		await expectPageContentMounted(page);
+		await page.getByRole("button", { name: "Show OpenAI Codex models", exact: true }).click();
+		var section = page.getByTestId("provider-accounts");
+		var rows = section.getByTestId("provider-account");
+		await expect(rows).toHaveCount(1);
+		await expect(rows.nth(0)).toHaveAttribute("data-account-id", "default");
+		await expect(rows.nth(0).getByTestId("provider-account-detail")).toHaveText("user-1@example.com");
+
+		await section.getByRole("button", { name: "Log in another account", exact: true }).click();
+		var form = section.getByTestId("provider-login-form");
+		await form.getByRole("textbox", { name: "Account name", exact: true }).fill("Work");
+		await form.getByRole("button", { name: "Log in", exact: true }).click();
+
+		// The popup goes through the mock /authorize back to the gateway's
+		// /auth/callback; the list updates once the flow is reported done.
+		await expect(rows).toHaveCount(2, { timeout: 15_000 });
+		await expect(rows.nth(0)).toHaveAttribute("data-account-id", "default");
+		await expect(rows.nth(1)).toHaveAttribute("data-account-id", "work");
+		await expect(rows.nth(1).getByText("Work", { exact: true })).toBeVisible();
+		await expect(rows.nth(1).getByTestId("provider-account-detail")).toHaveText("user-2@example.com");
+
+		var tokens = JSON.parse(fs.readFileSync(path.join(runtimeConfigDir, "oauth_tokens.json"), "utf8"));
+		expect(Object.keys(tokens).sort()).toEqual(["openai-codex", "openai-codex#work"]);
+		expect(tokens["openai-codex"].access_token).not.toBe(tokens["openai-codex#work"].access_token);
+		var keys = JSON.parse(fs.readFileSync(path.join(runtimeConfigDir, "provider_keys.json"), "utf8"));
+		expect(keys["openai-codex"].accounts.map((a) => [a.id, a.oauth])).toEqual([
+			["default", true],
+			["work", true],
+		]);
+
+		await page.getByRole("button", { name: "Remove Work", exact: true }).click();
+		await page.getByRole("button", { name: "Confirm", exact: true }).click();
+		await expect(rows).toHaveCount(1);
+		tokens = JSON.parse(fs.readFileSync(path.join(runtimeConfigDir, "oauth_tokens.json"), "utf8"));
+		expect(Object.keys(tokens)).toEqual(["openai-codex"]);
+
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("OAuth state mismatch is rejected", async ({ page }) => {
 		var _pageErrors = watchPageErrors(page);
 
