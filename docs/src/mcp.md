@@ -234,18 +234,21 @@ A server can ask the user a structured question while a tool runs
 (`elicitation/create`, form mode).
 
 1. The gateway broadcasts `mcp.elicitation.requested` with
-   `{ id, server, sessionKey, message, schema, timeoutSecs }`.
+   `{ id, server, sessionKey, message, schema, timeoutSecs }`, and the web
+   chat of the session shows the form above the composer (see
+   [Questions in the web chat](channel-questions.md#questions-in-the-web-chat)).
 2. If the session belongs to a channel (Telegram, Discord…), the question is
    also asked there: a single choice or yes/no field as buttons (or numbered
    options), other forms as typed `name: value` replies. See
    [Approvals and Questions](channel-questions.md).
-3. The UI answers with `mcp.elicitation.resolve`
+3. The web card answers with `questions.answer`; other clients can use
+   `mcp.elicitation.resolve`
    (`requestId`, `action`: `accept` | `decline` | `cancel`, `content`).
    Accepted answers are checked against the schema; an invalid answer is
    rejected and the request stays open.
 4. Without an answer within `mcp.elicitation_timeout_secs` (300 s) the request
-   is cancelled and the channel is told. `mcp.elicitation.resolved` is
-   broadcast in every case.
+   is cancelled and the channel is told. Stopping the run cancels it too.
+   `mcp.elicitation.resolved` is broadcast in every case.
 
 `mcp.elicitation.list` returns the pending requests. Both methods need the
 `operator.approvals` scope. URL-mode elicitation is not supported yet.

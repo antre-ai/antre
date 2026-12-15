@@ -1,5 +1,7 @@
 // ── WebSocket event types (discriminated union) ──────────────
 
+import type { QuestionResolvedPayload, WebQuestion } from "./questions";
+
 /** All WebSocket event names emitted by the antre gateway. */
 export enum WsEventName {
 	Chat = "chat",
@@ -34,6 +36,8 @@ export enum WsEventName {
 	NodeTelemetry = "node.telemetry",
 	Delivery = "delivery",
 	Git = "git",
+	QuestionsRequested = "questions.requested",
+	QuestionsResolved = "questions.resolved",
 }
 
 // ── Payload interfaces ───────────────────────────────────────
@@ -271,6 +275,8 @@ export interface WsEventPayloadMap {
 	[WsEventName.Error]: WsErrorPayload;
 	[WsEventName.AuthCredentialsChanged]: AuthCredentialsPayload;
 	[WsEventName.ExecApprovalRequested]: ApprovalPayload;
+	[WsEventName.QuestionsRequested]: WebQuestion;
+	[WsEventName.QuestionsResolved]: QuestionResolvedPayload;
 	[WsEventName.LogsEntry]: LogEntryPayload;
 	[WsEventName.SandboxPrepare]: SandboxPhasePayload;
 	[WsEventName.SandboxImageBuild]: SandboxPhasePayload;

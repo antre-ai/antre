@@ -15,6 +15,7 @@ import { defaultSessionSandbox, updateSandboxImageUI, updateSandboxUI } from "..
 import * as S from "../state";
 import { modelStore } from "../stores/model-store";
 import { projectStore } from "../stores/project-store";
+import { setSessionQuestions } from "../stores/question-store";
 import {
 	clearSessionHistory,
 	getHistoryRevision,
@@ -23,6 +24,7 @@ import {
 } from "../stores/session-history-cache";
 import { getSessionRunStateRevision, insertSessionInOrder, Session, sessionStore } from "../stores/session-store";
 import type { HistoryMessage, RpcResponse, SessionMeta } from "../types";
+import type { WebQuestion } from "../types/questions";
 import {
 	clearHistoryPaginationState,
 	fetchSessionHistoryViaHttp,
@@ -68,6 +70,8 @@ interface SwitchPayload {
 	/** Reply text the active run streamed before this client (re)connected. */
 	streamText?: string;
 	voicePending?: boolean;
+	/** Agent questions and MCP forms waiting in this session. */
+	pendingQuestions?: WebQuestion[];
 	hasMore?: boolean;
 	nextCursor?: number;
 	totalMessages?: number;
@@ -337,6 +341,7 @@ export function switchSession(key: string, searchContext?: SearchContext | null,
 				appliedServerHistory = true;
 			}
 			const resolvedHistory = getSessionHistory(key) || serverHistory;
+			setSessionQuestions(key, switchPayload.pendingQuestions);
 			if (stillActive) {
 				restoreSessionState(entry, projectId);
 				const runStateChanged = getSessionRunStateRevision(key) !== runStateRevisionAtRequest;

@@ -19,6 +19,7 @@ import { BackgroundTaskCard } from "./BackgroundTaskCard";
 import { GoalTurnMarker } from "./GoalTurnMarker";
 import { AssistantMessage, DomSlot, NoticeMessage, ThinkingIndicator, UserMessage } from "./Messages";
 import type { ToolItem, TranscriptItem } from "./model";
+import { isQuestionItem, QuestionAnswerEntry } from "./QuestionAnswerEntry";
 import { transcriptItems } from "./store";
 import { ChapterToc, currentWrapUp, FlowItem, isFlowItem, NextStepBox } from "./tools/session-flow";
 import { ToolCallCard, ToolGroup } from "./tools/ToolCallCard";
@@ -48,6 +49,7 @@ function renderItem(item: TranscriptItem, sessionKey: string, isLast: boolean) {
 			return <AssistantMessage key={item.id} item={item} sessionKey={sessionKey} isLast={isLast} />;
 		case "tool":
 			if (isFlowItem(item)) return <FlowItem key={item.id} item={item} sessionKey={sessionKey} />;
+			if (isQuestionItem(item)) return <QuestionAnswerEntry key={item.id} item={item} />;
 			return <ToolCallCard key={item.id} item={item} sessionKey={sessionKey} />;
 		case "notice":
 			return <NoticeMessage key={item.id} item={item} />;
@@ -70,7 +72,7 @@ function groupToolRuns(items: TranscriptItem[]): (TranscriptItem | ToolItem[])[]
 		run = [];
 	};
 	for (const item of items) {
-		if (item.kind === "tool" && !isFlowItem(item)) {
+		if (item.kind === "tool" && !isFlowItem(item) && !isQuestionItem(item)) {
 			run.push(item);
 			continue;
 		}

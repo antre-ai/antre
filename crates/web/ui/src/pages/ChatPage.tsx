@@ -70,6 +70,7 @@ import { mountPermissionModePicker } from "./chat/PermissionModePicker";
 import { closePromptSearch, PromptSearch, promptSearchHandleKeydown } from "./chat/PromptSearch";
 import { mountPanes, unmountPanes } from "./chat/panes/mount";
 import { QueueTray } from "./chat/QueueTray";
+import { handleQuestionShortcut, QuestionDock } from "./chat/questions/QuestionDock";
 import { editPickerOpen, fetchRewindPoints } from "./chat/rewind";
 import { SessionWork } from "./chat/SessionWork";
 import { mountStatusLine } from "./chat/StatusLine";
@@ -680,6 +681,8 @@ function mountApprovalControls(): void {
 	stopTrackingVersions = trackVersions();
 	const dockMount = S.$("approvalDockMount");
 	if (dockMount) render(<ApprovalDock />, dockMount);
+	const questionMount = S.$("questionDockMount");
+	if (questionMount) render(<QuestionDock />, questionMount);
 	const rewindMount = S.$("rewindDialogMount");
 	if (rewindMount) render(<EditDialog />, rewindMount);
 	const queueMount = S.$("queuedMessages");
@@ -722,6 +725,7 @@ function unmountApprovalControls(): void {
 	stopTrackingVersions = null;
 	for (const id of [
 		"approvalDockMount",
+		"questionDockMount",
 		"approvalsBadgeMount",
 		"rewindDialogMount",
 		"queuedMessages",
@@ -864,7 +868,7 @@ let escapeStopHandler: ((e: KeyboardEvent) => void) | null = null;
 function bindChatShortcuts(): void {
 	approvalShortcutHandler = (e: KeyboardEvent) => {
 		if (anyChatModalOpen()) return;
-		handleApprovalShortcut(e);
+		if (!handleApprovalShortcut(e)) handleQuestionShortcut(e);
 	};
 	escapeStopHandler = (e: KeyboardEvent) => {
 		if (e.key !== "Escape" || e.shiftKey || e.defaultPrevented || e.isComposing) return;
@@ -1046,7 +1050,7 @@ const chatPageHTML =
 	'<div id="debugModal" class="provider-modal-backdrop hidden"><div class="provider-modal" style="width:min(980px,96vw);max-width:96vw;max-height:88vh;"><div class="provider-modal-header"><div class="provider-item-name" data-i18n="chat:menu.debugContext">Debug context</div><button id="debugModalCloseBtn" type="button" class="provider-btn provider-btn-secondary provider-btn-sm" data-i18n="common:actions.close">Close</button></div><div class="provider-modal-body" style="padding:0;overflow:hidden;"><div id="debugPanel" class="px-4 py-3 overflow-y-auto" style="max-height:72vh;"></div></div></div></div>' +
 	'<div id="fullContextModal" class="provider-modal-backdrop hidden"><div class="provider-modal" style="width:min(1080px,96vw);max-width:96vw;max-height:88vh;"><div class="provider-modal-header"><div class="provider-item-name" data-i18n="chat:menu.fullContext">Full context</div><button id="fullContextModalCloseBtn" type="button" class="provider-btn provider-btn-secondary provider-btn-sm" data-i18n="common:actions.close">Close</button></div><div class="provider-modal-body" style="padding:0;overflow:hidden;"><div id="fullContextPanel" class="px-4 py-3 overflow-y-auto" style="max-height:72vh;"></div></div></div></div>' +
 	'<div class="p-4 flex flex-col gap-2" id="messages" role="log" aria-label="Chat messages" data-i18n-aria-label="chat:messagesLog" style="grid-row:3;overflow-y:auto;min-height:0;min-width:0"></div>' +
-	'<div style="grid-row:4;"><div id="sessionWorkMount" class="session-work"></div><div id="approvalDockMount"></div></div>' +
+	'<div style="grid-row:4;"><div id="sessionWorkMount" class="session-work"></div><div id="approvalDockMount"></div><div id="questionDockMount"></div></div>' +
 	'<div id="rewindDialogMount"></div>' +
 	'<div id="queuedMessages" class="queued-tray an-queue hidden" style="grid-row:5;"></div>' +
 	'<div class="chat-input-row bg-ground" style="grid-row:6;"><div id="chatComposer" class="chat-composer"><div id="composerGoalMount"></div><div id="canvasChipsMount"></div><div class="chat-composer-input-line"><span id="chatCommandPrompt" class="chat-command-prompt chat-command-prompt-hidden" title="Command prompt symbol" data-i18n-title="chat:commandPromptSymbol" aria-hidden="true">$</span><textarea id="chatInput" placeholder="Reply, or type / for commands and @ for files" rows="1" enterkeyhint="send" class="chat-composer-textarea"></textarea></div><div class="chat-composer-footer"><div class="chat-composer-tools"><input id="attachInput" class="hidden" type="file" accept="image/png,image/jpeg,image/gif,image/webp" multiple /><button id="attachBtn" type="button" title="Attach files" aria-label="Attach files" data-i18n-title="chat:attachFiles" data-i18n-aria-label="chat:attachFiles" class="chat-composer-icon-btn"><span class="icon icon-lg icon-paperclip"></span></button><button id="micBtn" type="button" disabled aria-label="Voice input" data-i18n-aria-label="chat:voiceInput" class="mic-btn chat-composer-icon-btn"><span class="icon icon-lg icon-microphone"></span></button><button id="vadBtn" type="button" disabled title="Conversation mode (VAD)" data-i18n-title="settings:voice.vad" class="vad-btn chat-composer-icon-btn hidden"><span class="icon icon-lg icon-waveform"></span></button><div id="modelCombo" class="model-combo"><button id="modelComboBtn" class="model-combo-btn" type="button"><span id="modelComboLabel">Loading models\u2026</span><span class="icon icon-sm icon-chevron-down model-combo-chevron"></span></button><div id="modelDropdown" class="model-dropdown hidden"><input id="modelSearchInput" type="text" placeholder="Search models\u2026" data-i18n-placeholder="common:labels.searchModels" class="model-search-input" autocomplete="off" /><div id="modelDropdownList" class="model-dropdown-list"></div></div></div><div id="reasoningCombo" class="model-combo hidden"><button id="reasoningComboBtn" class="model-combo-btn" type="button" title="Reasoning effort" data-i18n-title="chat:reasoningTooltip"><span class="icon icon-sm icon-brain" style="flex-shrink:0;"></span><span id="reasoningComboLabel">Off</span><span class="icon icon-sm icon-chevron-down model-combo-chevron"></span></button><div id="reasoningDropdown" class="model-dropdown hidden"><div id="reasoningDropdownList" class="model-dropdown-list"></div></div></div><button id="fastModeBtn" class="model-combo-btn hidden" type="button" aria-pressed="false"><span class="icon icon-sm icon-bolt shrink-0"></span><span data-i18n="chat:fastShort">Fast</span></button></div><div class="chat-composer-actions"><span id="tokenBar" class="token-bar an-meter"></span><button id="sendBtn" disabled aria-label="Send" title="Send" data-i18n-title="common:actions.send" data-i18n-aria-label="common:actions.send" class="chat-composer-send-btn"><span class="icon icon-lg icon-arrow-up"></span></button></div></div></div></div></div>' +

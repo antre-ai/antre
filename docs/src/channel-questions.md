@@ -1,8 +1,8 @@
-# Approvals and Questions in Channels
+# Approvals and Questions
 
-When a run needs an answer from the user, Antre asks in the chat the session is
-bound to (Telegram, Discord, Slack, Matrix, Microsoft Teams, WhatsApp, Signal,
-Nostr, phone calls), not only in the web UI. Three kinds of request do this:
+When a run needs an answer from the user, Antre asks in the web chat and in the
+chat the session is bound to (Telegram, Discord, Slack, Matrix, Microsoft
+Teams, WhatsApp, Signal, Nostr, phone calls). Three kinds of request do this:
 
 | Request | Asked when | Answer |
 |---------|-----------|--------|
@@ -10,8 +10,46 @@ Nostr, phone calls), not only in the web UI. Three kinds of request do this:
 | **Agent question** | the agent calls the `ask_user` tool | one of its options, or typed text |
 | **MCP elicitation** | an MCP server asks for input while a tool runs | the form's choice, typed values, or Decline |
 
-Web-only sessions keep using the web UI for approvals. `ask_user` in a session
-with no channel returns an error to the agent, which then asks in its reply.
+The first answer wins, wherever it comes from: the other places are closed
+and told. Scheduled (cron) sessions have nobody to ask, so `ask_user` returns an
+error there and the agent decides on its own.
+
+## Questions in the web chat
+
+Agent questions and MCP elicitation forms show as a card above the composer of
+their session, like approvals:
+
+- **Agent question**: the question, its options as buttons, and a text field
+  when it takes a free answer (no options, or `allow_free_text: true`). Keys
+  `1` to `9` pick an option when nothing is being typed; in the text field,
+  Enter sends.
+- **MCP elicitation**: the server's message and a form. Text, number, integer,
+  yes/no, single-choice and multi-choice fields get their own controls; a
+  form with any other field falls back to one JSON text field. **Decline**
+  refuses the request.
+- **Cancel** (or Esc when nothing is being typed) dismisses the question; the
+  agent gets `cancelled`.
+
+The card shows how long the question still waits. Stopping the run (the stop
+button, `/stop`) cancels its questions. After a reload or a session switch the
+card comes back as long as the question waits.
+
+Once answered, an agent question stays in the transcript as a compact
+"Question / Answer" entry; the answer reaches the agent as the tool's result,
+not as a message from you.
+
+Only a signed-in browser or app that has the session open can answer, never an
+API key. The gateway checks every answer against what was offered: an option
+that exists, free text only when the question accepts it, and a form that
+matches its schema. An answer that does not fit is refused and the question
+stays open.
+
+Clients answer with the `questions.answer` RPC
+(`{ id, sessionKey, reply }`, where `reply` is `{ type: "choice", index }`,
+`{ type: "text", text }`, `{ type: "form", content }`, `{ type: "decline" }` or
+`{ type: "cancel" }`) and list pending questions with `questions.list`. The
+`questions.requested` and `questions.resolved` events announce them; the
+`sessions.switch` result carries the session's `pendingQuestions`.
 
 ## How each channel shows them
 
@@ -97,7 +135,8 @@ who may answer. Only the chat the question was asked in can answer it.
 | MCP elicitation | `mcp.elicitation_timeout_secs` (300 s) | the server stopped waiting |
 
 When a question is answered somewhere else (the web UI, `/approve N`), the chat
-is told too, so nobody answers a question that is already closed.
+is told too, so nobody answers a question that is already closed. The web card
+of an unanswered agent question closes at the same timeout.
 
 ## Adding a channel
 

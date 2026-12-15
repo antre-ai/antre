@@ -92,6 +92,10 @@ export interface RpcMethodMap {
 	// ── Exec ────────────────────────────────────────────────────
 	"exec.approval.resolve": unknown;
 
+	// ── Questions ───────────────────────────────────────────────
+	"questions.answer": unknown;
+	"questions.list": unknown;
+
 	// ── Feedback ────────────────────────────────────────────────
 	"feedback.status": unknown;
 	"feedback.submit": unknown;

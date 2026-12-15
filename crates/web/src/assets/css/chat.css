@@ -816,6 +816,50 @@ pre.mermaid-source {
 .approval-resolved { opacity: 0.6; }
 .approval-expired { opacity: 0.4; }
 
+/* ── Web questions (ask_user, MCP elicitation) ── */
+
+.question-card {
+  border-color: var(--accent, var(--warn));
+  width: min(100%, 640px);
+}
+.question-card .approval-label { color: var(--accent, var(--warn)); }
+.question-option {
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+}
+.question-option:hover:not(:disabled) { border-color: var(--accent, var(--warn)); }
+.question-secondary {
+  background: transparent;
+  color: var(--muted);
+  border: 1px solid var(--border);
+}
+.question-field-label { color: var(--muted); font-size: 0.78rem; }
+
+.msg.question-entry {
+  align-self: stretch;
+  max-width: none;
+  margin: var(--space-2) 0;
+  padding: 4px var(--space-2);
+  border: 0;
+  border-left: 2px solid var(--line);
+  background: transparent;
+  font-size: 0.8125rem;
+  white-space: normal;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.question-entry-row { display: flex; gap: var(--space-2); min-width: 0; }
+.question-entry-label {
+  flex: none;
+  min-width: 5.5em;
+  color: var(--ink-muted);
+}
+.question-entry-text { min-width: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.question-entry-answer { color: var(--ink); font-weight: 500; }
+.question-entry-muted { color: var(--ink-muted); font-style: italic; }
+
 /* ── Context meter (composer) ── */
 
 .token-bar {

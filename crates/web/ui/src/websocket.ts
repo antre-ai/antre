@@ -13,6 +13,7 @@ import { fetchSessions } from "./sessions";
 import { loadOrganization } from "./sessions/organization";
 import * as S from "./state";
 import { handleApprovalRequested, handleApprovalResolved, refreshPendingApprovals } from "./stores/approval-store";
+import { handleQuestionRequested, handleQuestionResolved, refreshPendingQuestions } from "./stores/question-store";
 import { sessionStore } from "./stores/session-store";
 import type { ConnectOptions } from "./ws-connect";
 import { connectWs, forceReconnect, subscribeEvents } from "./ws-connect";
@@ -65,6 +66,8 @@ const eventHandlers: Record<string, (payload: Record<string, unknown>, streamMet
 	"auth.credentials_changed": handleAuthCredentialsChanged as (payload: Record<string, unknown>) => void,
 	"exec.approval.requested": handleApprovalRequested as unknown as (payload: Record<string, unknown>) => void,
 	"exec.approval.resolved": handleApprovalResolved as unknown as (payload: Record<string, unknown>) => void,
+	"questions.requested": handleQuestionRequested,
+	"questions.resolved": handleQuestionResolved as unknown as (payload: Record<string, unknown>) => void,
 	"logs.entry": handleLogEntry as (payload: Record<string, unknown>) => void,
 	"sandbox.prepare": handleSandboxPrepare as (payload: Record<string, unknown>) => void,
 	"sandbox.image.build": handleSandboxImageBuild as (payload: Record<string, unknown>) => void,
@@ -158,6 +161,7 @@ const connectOpts: ConnectOptions = {
 		);
 		S.setSubscribed(true);
 		void refreshPendingApprovals();
+		void refreshPendingQuestions();
 		startLearningNotifications();
 		void loadOrganization();
 		// Keep initial hydration authoritative via app bootstrap/gon.
