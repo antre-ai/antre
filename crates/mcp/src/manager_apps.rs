@@ -416,12 +416,14 @@ mod tests {
             .await
             .unwrap();
         assert!(!result.is_error);
-        let seen = fx.approver.seen.lock().unwrap();
-        assert_eq!(seen.len(), 1);
-        assert_eq!(seen[0].trust, McpTrustTier::Ask);
-        assert_eq!(seen[0].origin, ToolCallOrigin::AppView);
-        assert_eq!(seen[0].session_key.as_deref(), Some("main"));
-        assert_eq!(seen[0].arguments, json!({"q": 1}));
+        {
+            let seen = fx.approver.seen.lock().unwrap();
+            assert_eq!(seen.len(), 1);
+            assert_eq!(seen[0].trust, McpTrustTier::Ask);
+            assert_eq!(seen[0].origin, ToolCallOrigin::AppView);
+            assert_eq!(seen[0].session_key.as_deref(), Some("main"));
+            assert_eq!(seen[0].arguments, json!({"q": 1}));
+        }
         assert_eq!(*fx.calls.lock().await, vec![(
             "refresh".to_string(),
             json!({"q": 1})

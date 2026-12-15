@@ -162,6 +162,7 @@ export default {
 	// ── Compact card ─────────────────────────────────────────
 	compactionDivider: {
 		label: "上下文在此处压缩",
+		messages_one: "已摘要 {{count}} 条消息",
 		messages_other: "已摘要 {{count}} 条消息",
 		note: "模型将从此摘要继续。上方的消息仍然可见，但不再发送给模型。",
 		legacyNote: "由早期版本压缩：被摘要的消息已删除。模型仍会读取此摘要。",
