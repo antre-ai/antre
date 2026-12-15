@@ -111,6 +111,7 @@ pub mod voice;
 pub mod voice_agent_tools;
 #[cfg(feature = "voice")]
 pub mod voice_persona;
+pub mod web_questions;
 pub mod webhooks;
 
 #[cfg(test)]

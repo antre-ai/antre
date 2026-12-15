@@ -361,6 +361,12 @@ impl McpHost for GatewayMcpHost {
             BroadcastOpts::default(),
         )
         .await;
+        let web_question = crate::web_questions::open_elicitation(
+            &self.state,
+            &view,
+            Arc::clone(&self.elicitations),
+        )
+        .await;
         let (prompt, choices) = crate::channel_prompts::build::elicitation_prompt(&view);
         let handler = crate::channel_prompts::PromptHandler::Elicitation {
             store: Arc::clone(&self.elicitations),
@@ -378,6 +384,19 @@ impl McpHost for GatewayMcpHost {
             warn!(%error, server = %view.server, "failed to send elicitation to channel");
         }
         let result = self.elicitations.wait(&view.id, rx).await;
+        web_question
+            .close(match result.action {
+                antre_mcp::protocol::ElicitAction::Accept => {
+                    crate::web_questions::QuestionOutcome::Answered
+                },
+                antre_mcp::protocol::ElicitAction::Decline => {
+                    crate::web_questions::QuestionOutcome::Declined
+                },
+                antre_mcp::protocol::ElicitAction::Cancel => {
+                    crate::web_questions::QuestionOutcome::Cancelled
+                },
+            })
+            .await;
         broadcast(
             &self.state,
             "mcp.elicitation.resolved",

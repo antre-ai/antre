@@ -559,6 +559,9 @@ pub struct GatewayState {
 
     /// Approvals and questions waiting for an answer in a channel chat.
     pub channel_prompts: Arc<crate::channel_prompts::ChannelPromptBroker>,
+
+    /// Agent questions and MCP elicitation forms waiting in the web chat.
+    pub web_questions: crate::web_questions::WebQuestionBroker,
 }
 
 impl GatewayState {
@@ -695,6 +698,7 @@ impl GatewayState {
                 crate::channel_reactions::ReactionRegistry::default(),
             ),
             channel_prompts: Arc::default(),
+            web_questions: crate::web_questions::WebQuestionBroker::default(),
         })
     }
 

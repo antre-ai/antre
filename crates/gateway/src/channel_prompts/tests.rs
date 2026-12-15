@@ -754,10 +754,90 @@ async fn unanswered_questions_time_out_with_a_notice() {
 }
 
 #[tokio::test]
-async fn questions_in_web_sessions_error_out() {
+async fn questions_in_web_sessions_wait_for_the_web_card() {
     let harness = harness(ChannelType::Telegram, "42").await;
     let asker = GatewayUserAsker::new(Arc::clone(&harness.state));
     let question: UserQuestion = serde_json::from_value(json!({"question": "Name?"})).unwrap();
-    let error = asker.ask("web-session", &question).await.unwrap_err();
-    assert!(error.to_string().contains("not bound to a chat channel"));
+    let task = tokio::spawn(async move { asker.ask("web-session", &question).await });
+    let pending = loop {
+        if let Some(pending) = harness.state.web_questions.list(Some("web-session")).pop() {
+            break pending;
+        }
+        tokio::task::yield_now().await;
+    };
+    assert_eq!(harness.pending_count().await, 0);
+    crate::web_questions::cancel_session(&harness.state, "web-session").await;
+    assert_eq!(task.await.unwrap().unwrap(), UserAnswer::Cancelled);
+    assert!(harness.state.web_questions.list(None).is_empty());
+    assert!(harness.outbound.sent.lock().await.is_empty());
+    assert!(!pending.id.is_empty());
+}
+
+#[tokio::test]
+async fn channel_questions_also_show_on_the_web_and_close_the_chat_when_answered_there() {
+    let harness = harness(ChannelType::Telegram, "42").await;
+    let asker = GatewayUserAsker::new(Arc::clone(&harness.state));
+    let question: UserQuestion =
+        serde_json::from_value(json!({"question": "Which branch?", "options": ["main", "dev"]}))
+            .unwrap();
+    let task = tokio::spawn(async move { asker.ask("chat-session", &question).await });
+    while harness.pending_count().await == 0 {
+        tokio::task::yield_now().await;
+    }
+    let web = harness
+        .state
+        .web_questions
+        .list(Some("chat-session"))
+        .remove(0);
+    harness
+        .state
+        .client_registry
+        .write()
+        .await
+        .active_sessions
+        .insert("conn".into(), "chat-session".into());
+    let params: crate::web_questions::AnswerParams = serde_json::from_value(json!({
+        "id": web.id,
+        "sessionKey": "chat-session",
+        "reply": {"type": "choice", "index": 0}
+    }))
+    .unwrap();
+    crate::web_questions::answer(
+        &harness.state,
+        &crate::web_questions::Answerer {
+            caller: crate::methods::Caller::Interactive,
+            conn_id: "conn",
+        },
+        params,
+    )
+    .await
+    .unwrap();
+    assert_eq!(task.await.unwrap().unwrap(), UserAnswer::Chose {
+        option_index: 0,
+        answer: "main".into()
+    });
+    assert_eq!(harness.pending_count().await, 0);
+    assert_eq!(harness.outbound.texts().await, vec![
+        "Answered in the web UI."
+    ]);
+}
+
+#[tokio::test]
+async fn channel_answers_close_the_web_card() {
+    let harness = harness(ChannelType::Telegram, "42").await;
+    let asker = GatewayUserAsker::new(Arc::clone(&harness.state));
+    let question: UserQuestion = serde_json::from_value(json!({"question": "Name?"})).unwrap();
+    let task = tokio::spawn(async move { asker.ask("chat-session", &question).await });
+    while harness.pending_count().await == 0 {
+        tokio::task::yield_now().await;
+    }
+    assert_eq!(harness.state.web_questions.list(None).len(), 1);
+    assert_eq!(
+        harness.type_reply(FRIEND, "Ada").await,
+        TextAnswer::Handled("Answer sent: Ada".into())
+    );
+    assert_eq!(task.await.unwrap().unwrap(), UserAnswer::Answered {
+        answer: "Ada".into()
+    });
+    assert!(harness.state.web_questions.list(None).is_empty());
 }

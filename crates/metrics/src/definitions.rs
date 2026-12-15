@@ -642,6 +642,13 @@ pub mod spawn {
 }
 
 /// Session goal metrics (`/goal`)
+pub mod web_questions {
+    /// Questions shown in the web chat (label: kind=ask|elicitation)
+    pub const ASKED_TOTAL: &str = "antre_web_questions_asked_total";
+    /// Questions that ended (label: outcome=answered|declined|cancelled|timed_out)
+    pub const RESOLVED_TOTAL: &str = "antre_web_questions_resolved_total";
+}
+
 pub mod goals {
     /// Goals set on a session
     pub const STARTED_TOTAL: &str = "antre_goals_started_total";

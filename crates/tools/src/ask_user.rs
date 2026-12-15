@@ -1,9 +1,9 @@
 //! `ask_user` tool: the agent asks the user a question mid-run and waits for
 //! the answer, with optional choices.
 //!
-//! The gateway delivers the question where the session lives (the chat
-//! channel it is bound to, rendered natively when the channel can) and
-//! returns the answer, a cancellation or a timeout.
+//! The gateway delivers the question where the session lives (a card in the
+//! web chat, and the chat channel it is bound to, rendered natively when the
+//! channel can) and returns the answer, a cancellation or a timeout.
 
 use std::sync::Arc;
 
@@ -114,10 +114,11 @@ impl antre_agents::tool_registry::AgentTool for AskUserTool {
     fn description(&self) -> &str {
         "Ask the user a question and wait for the answer before continuing. Use it when \
          you are blocked on a decision only the user can make; otherwise ask in your reply. \
-         Offer up to 10 short options when the answer is a choice. Works in chat channel \
-         sessions (Telegram, Discord, Slack, ...); in other sessions it returns an error, so \
-         ask in your reply instead. The result is one of: chose (option_index, answer), \
-         answered (free text), cancelled, timed_out."
+         Offer up to 10 short options when the answer is a choice. The question shows in \
+         the web chat and in the chat channel the session is bound to (Telegram, Discord, \
+         Slack, ...); scheduled (cron) sessions return an error, so decide there without \
+         asking. The result is one of: chose (option_index, answer), answered (free text), \
+         cancelled, timed_out."
     }
 
     fn parameters_schema(&self) -> Value {
@@ -171,8 +172,8 @@ mod tests {
     #[async_trait]
     impl UserAsker for ScriptedAsker {
         async fn ask(&self, session_key: &str, question: &UserQuestion) -> Result<UserAnswer> {
-            if session_key.starts_with("web:") {
-                return Err(Error::message("no chat channel"));
+            if session_key.starts_with("cron:") {
+                return Err(Error::message("nobody watches this session"));
             }
             self.seen
                 .lock()
@@ -247,10 +248,10 @@ mod tests {
         }
         assert!(asker.seen.lock().await.is_empty());
         let error = tool
-            .execute(json!({"_session_key": "web:main", "question": "q"}))
+            .execute(json!({"_session_key": "cron:nightly", "question": "q"}))
             .await
             .unwrap_err();
-        assert!(error.to_string().contains("no chat channel"));
+        assert!(error.to_string().contains("nobody watches"));
     }
 
     #[test]

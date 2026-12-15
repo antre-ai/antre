@@ -339,6 +339,7 @@ pub(super) fn register(reg: &mut MethodRegistry) {
                     .and_then(serde_json::Value::as_str)
                 {
                     crate::goals::pause_after_stop(&ctx.state, key).await;
+                    crate::web_questions::cancel_session(&ctx.state, key).await;
                 }
                 ctx.state
                     .chat()
@@ -900,6 +901,10 @@ pub(super) fn register(reg: &mut MethodRegistry) {
                 let active_keys = chat.active_session_keys().await;
                 let replying = active_keys.iter().any(|k| k == key);
                 if let Some(obj) = result.as_object_mut() {
+                    obj.insert(
+                        "pendingQuestions".to_string(),
+                        crate::web_questions::pending_json(&ctx.state, key),
+                    );
                     obj.insert("replying".to_string(), serde_json::Value::Bool(replying));
                     if replying {
                         if let Some(text) = chat.active_thinking_text(key).await {

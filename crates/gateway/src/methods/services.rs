@@ -551,6 +551,7 @@ pub(crate) mod mcp_features;
 mod modes;
 #[cfg(feature = "mods")]
 mod mods;
+mod questions;
 mod session_organization;
 mod sessions;
 mod side_panes;
@@ -585,6 +586,7 @@ pub(super) fn register(reg: &mut MethodRegistry) {
     instrumentation::register(reg);
     learning::register(reg);
     mcp_features::register(reg);
+    questions::register(reg);
     #[cfg(feature = "voice")]
     voice_personas::register(reg);
     voicecall::register(reg);
