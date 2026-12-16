@@ -3,6 +3,7 @@
 import { useEffect, useState } from "preact/hooks";
 import { IconButton } from "../../components/IconButton";
 import { useTranslation } from "../../i18n";
+import { connected } from "../../signals";
 import { sessionStore } from "../../stores/session-store";
 import { completedSteps, type PlanStep, refreshPlan, sessionPlan, watchPlan } from "./plan";
 
@@ -26,9 +27,11 @@ export function PlanCard() {
 	const plan = sessionPlan.value;
 	const [collapsed, setCollapsed] = useState(false);
 	useEffect(() => watchPlan(), []);
+	const isConnected = connected.value;
+	// A direct page load mounts this before the socket is up; refetch on (re)connect.
 	useEffect(() => {
-		void refreshPlan(sessionKey);
-	}, [sessionKey]);
+		if (isConnected) void refreshPlan(sessionKey);
+	}, [sessionKey, isConnected]);
 	if (!plan || plan.steps.length === 0) return null;
 	const done = completedSteps(plan);
 	return (

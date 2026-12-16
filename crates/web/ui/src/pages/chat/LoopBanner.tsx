@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "preact/hooks";
 import { useTranslation } from "../../i18n";
+import { connected } from "../../signals";
 import { sessionStore } from "../../stores/session-store";
 import { showToast } from "../../ui";
 import { formatSeconds, refreshLoop, sessionLoop, stopLoop, watchLoop } from "./loop";
@@ -15,9 +16,11 @@ export function LoopBanner() {
 	const [busy, setBusy] = useState(false);
 	const [now, setNow] = useState(Date.now());
 	useEffect(() => watchLoop(), []);
+	const isConnected = connected.value;
+	// A direct page load mounts this before the socket is up; refetch on (re)connect.
 	useEffect(() => {
-		void refreshLoop(sessionKey);
-	}, [sessionKey]);
+		if (isConnected) void refreshLoop(sessionKey);
+	}, [sessionKey, isConnected]);
 	useEffect(() => {
 		if (!entry) return;
 		const timer = window.setInterval(() => setNow(Date.now()), CLOCK_TICK_MS);

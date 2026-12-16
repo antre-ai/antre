@@ -53,6 +53,23 @@ test.describe("Session goals", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	test("the banner shows the goal when the page opens on the session", async ({ page }) => {
+		await navigateAndWait(page, "/chats/main");
+		await waitForWsConnected(page);
+		await expectRpcOk(page, "goal.set", {
+			sessionKey: "main",
+			objective: "Keep the goal after a reload",
+			start: false,
+		});
+
+		// The banner mounts before the socket is up and must fetch once it is.
+		const pageErrors = await navigateAndWait(page, "/chats/main");
+		await waitForWsConnected(page);
+		const banner = page.locator("#chatComposer").getByTestId("goal-banner");
+		await expect(banner.getByText("Keep the goal after a reload", { exact: true })).toBeVisible();
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("a goal's validation command is saved and shown", async ({ page }) => {
 		const pageErrors = await navigateAndWait(page, "/chats/main");
 		await waitForWsConnected(page);

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "preact/hooks";
 import { useTranslation } from "../../i18n";
+import { connected } from "../../signals";
 import { sessionStore } from "../../stores/session-store";
 import { showToast } from "../../ui";
 import {
@@ -153,9 +154,11 @@ export function DelegationTray() {
 	const [expanded, setExpanded] = useState(false);
 	const [openTask, setOpenTask] = useState<string | null>(null);
 	useEffect(() => watchDelegatedTasks(), []);
+	const isConnected = connected.value;
+	// A direct page load mounts this before the socket is up; refetch on (re)connect.
 	useEffect(() => {
-		void refreshDelegatedTasks(sessionKey);
-	}, [sessionKey]);
+		if (isConnected) void refreshDelegatedTasks(sessionKey);
+	}, [sessionKey, isConnected]);
 	if (tasks.length === 0) return null;
 	const running = tasks.filter((task) => task.status === "running").length;
 	return (

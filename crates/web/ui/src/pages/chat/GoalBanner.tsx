@@ -3,6 +3,7 @@
 import { useEffect, useState } from "preact/hooks";
 import { IconButton } from "../../components/IconButton";
 import { useTranslation } from "../../i18n";
+import { connected } from "../../signals";
 import { sessionStore } from "../../stores/session-store";
 import { showToast } from "../../ui";
 import { changeGoal, refreshGoal, sessionGoal, watchGoal } from "./goal";
@@ -14,9 +15,11 @@ export function GoalBanner() {
 	const [busy, setBusy] = useState(false);
 	const [dismissed, setDismissed] = useState<number | null>(null);
 	useEffect(() => watchGoal(), []);
+	const isConnected = connected.value;
+	// A direct page load mounts this before the socket is up; refetch on (re)connect.
 	useEffect(() => {
-		void refreshGoal(sessionKey);
-	}, [sessionKey]);
+		if (isConnected) void refreshGoal(sessionKey);
+	}, [sessionKey, isConnected]);
 	if (!goal || goal.status === "stopped" || dismissed === goal.updatedAtMs) return null;
 	const act = async (action: "pause" | "resume" | "stop") => {
 		setBusy(true);
