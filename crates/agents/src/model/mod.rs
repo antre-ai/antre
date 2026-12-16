@@ -1168,6 +1168,25 @@ mod tests {
     }
 
     #[test]
+    fn values_to_chat_messages_skips_empty_assistant_messages() {
+        let values = vec![
+            serde_json::json!({"role": "user", "content": "hi"}),
+            serde_json::json!({"role": "assistant", "content": "  "}),
+            serde_json::json!({"role": "assistant"}),
+            serde_json::json!({"role": "user", "content": "again"}),
+            serde_json::json!({"role": "assistant", "content": "", "tool_calls": [
+                {"id": "c1", "type": "function", "function": {"name": "exec", "arguments": "{}"}}
+            ]}),
+        ];
+        let messages = values_to_chat_messages(&values);
+        assert_eq!(messages.len(), 3);
+        assert!(matches!(
+            &messages[2],
+            ChatMessage::Assistant { tool_calls, .. } if tool_calls.len() == 1
+        ));
+    }
+
+    #[test]
     fn values_to_chat_messages_replays_a_steered_user_message_as_a_system_note() {
         let values = vec![serde_json::json!({
             "role": "user",

@@ -253,6 +253,12 @@ fn values_to_chat_messages_inner(
                             .collect()
                     })
                     .unwrap_or_default();
+                let blank = content.as_deref().is_none_or(|text| text.trim().is_empty());
+                if blank && tool_calls.is_empty() {
+                    // Strict providers (Kimi) reject an empty assistant message.
+                    tracing::debug!(index = i, "skipping empty assistant message");
+                    continue;
+                }
                 for tc in &tool_calls {
                     pending_tool_call_ids.insert(tc.id.clone());
                 }

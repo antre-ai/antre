@@ -532,9 +532,10 @@ pub async fn run_agent_loop_with_context_and_limits(
                 empty_tool_name_retry_count += 1;
                 info!(tool_call_id = %tc.id, "detected structured tool call with empty name, requesting retry");
                 record_answer_text(&mut last_answer_text, &response.text);
-                messages.push(ChatMessage::assistant(
-                    response.text.as_deref().unwrap_or(""),
-                ));
+                // Strict providers (Kimi) reject an empty assistant message.
+                if let Some(text) = response.text.as_deref().filter(|text| !text.trim().is_empty()) {
+                    messages.push(ChatMessage::assistant(text));
+                }
                 messages.push(ChatMessage::user(empty_tool_name_retry_prompt(tc)));
                 continue;
             }

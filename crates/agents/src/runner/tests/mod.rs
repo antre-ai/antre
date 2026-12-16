@@ -5,6 +5,7 @@ mod basic;
 mod basic_tool_names;
 mod basic_tool_results;
 mod compaction;
+mod empty_assistant;
 mod helpers;
 mod image_edge_cases;
 mod iteration_cap;

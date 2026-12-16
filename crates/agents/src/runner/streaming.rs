@@ -703,7 +703,10 @@ pub async fn run_agent_loop_streaming_with_limits(
                     &accumulated_text,
                     &accumulated_reasoning,
                 );
-                messages.push(ChatMessage::assistant(retry_text.unwrap_or_default()));
+                // Strict providers (Kimi) reject an empty assistant message.
+                if let Some(text) = retry_text {
+                    messages.push(ChatMessage::assistant(text));
+                }
                 messages.push(ChatMessage::user(empty_tool_name_retry_prompt(tc)));
                 continue;
             }
