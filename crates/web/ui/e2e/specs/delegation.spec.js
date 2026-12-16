@@ -64,4 +64,20 @@ test.describe("Background tasks", () => {
 		await expect(row.getByRole("button", { name: "Run again", exact: true })).toBeVisible();
 		expect(pageErrors).toEqual([]);
 	});
+
+	test("a long task description does not push the chat off screen", async ({ page }) => {
+		const pageErrors = await navigateAndWait(page, "/chats/main");
+		await waitForWsConnected(page);
+		const messages = page.locator("#messages");
+		const widthBefore = (await messages.boundingBox()).width;
+
+		await emitTaskUpdate(page, task({ task: "Prove the next link of the chain. ".repeat(200) }));
+		await page.getByRole("button", { name: "1 background task, 1 running", exact: true }).click();
+		await expect(page.locator('[data-task-id="e2e-task-1"]')).toBeVisible();
+
+		expect((await messages.boundingBox()).width).toBe(widthBefore);
+		const tray = await page.getByTestId("delegation-tray").boundingBox();
+		expect(tray.x + tray.width).toBeLessThanOrEqual(page.viewportSize().width);
+		expect(pageErrors).toEqual([]);
+	});
 });

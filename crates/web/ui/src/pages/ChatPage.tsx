@@ -1027,7 +1027,7 @@ function initializeChatMediaDrop(): void {
 // This is a compile-time constant defined in the original JS source.
 const chatPageHTML =
 	'<div class="absolute inset-0 flex min-w-0">' +
-	'<div style="position:relative;flex:1;min-width:0;display:grid;grid-template-rows:auto auto 1fr auto auto auto;overflow:hidden">' +
+	'<div style="position:relative;flex:1;min-width:0;display:grid;grid-template-rows:auto auto 1fr auto auto auto;grid-template-columns:minmax(0,1fr);overflow:hidden">' +
 	'<div class="chat-toolbar h-12 px-4 border-b border-[var(--border)] bg-[var(--surface)] flex items-center gap-2" style="grid-row:1;">' +
 	// The session title and its menu lead; context pickers and status follow.
 	// overflow-hidden keeps a long session name inside its own box.
