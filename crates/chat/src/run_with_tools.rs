@@ -1036,6 +1036,8 @@ pub(crate) async fn run_with_tools(
         prompt_runtime_context,
     );
     stamp_run_id(&mut tool_context, run_id);
+    // spawn_agent runs sub-agents on this model when the call names none.
+    tool_context["_model"] = Value::String(provider.id().to_string());
     if let Some(controls) = tool_controls {
         if let Some(active_tools) = controls.active_tools {
             tool_context["active_tools"] = serde_json::json!(active_tools);

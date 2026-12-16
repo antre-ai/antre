@@ -1090,3 +1090,85 @@ fn preset_parameter_lists_described_presets() {
     );
     assert!(!description.contains("plain"), "{description}");
 }
+
+fn registry_with_model(
+    provider_name: &str,
+    model: &str,
+    provider: Arc<dyn LlmProvider>,
+) -> Arc<tokio::sync::RwLock<ProviderRegistry>> {
+    let mut registry = ProviderRegistry::empty();
+    registry.register(
+        antre_providers::ModelInfo {
+            id: model.into(),
+            provider: provider_name.into(),
+            display_name: model.into(),
+            created_at: None,
+            recommended: false,
+            capabilities: antre_providers::ModelCapabilities::infer(model),
+        },
+        provider,
+    );
+    Arc::new(tokio::sync::RwLock::new(registry))
+}
+
+#[tokio::test]
+async fn test_sub_agent_without_a_model_runs_on_the_parent_model() {
+    let (parent, _) = MockProvider::with_capture("from the parent model", "parent-model");
+    let (default, _) = MockProvider::with_capture("from the gateway default", "default-model");
+    let spawn_tool = SpawnAgentTool::new(
+        registry_with_model("kimi", "parent-model", parent),
+        default,
+        registry_with_tools(&["exec"]),
+    );
+
+    let result = spawn_tool
+        .execute(serde_json::json!({
+            "task": "analyze code",
+            PARENT_MODEL_KEY: "kimi::parent-model",
+        }))
+        .await
+        .unwrap();
+    assert_eq!(result["text"], "from the parent model");
+}
+
+#[tokio::test]
+async fn test_sub_agent_falls_back_to_the_default_for_an_unknown_parent_model() {
+    let (default, _) = MockProvider::with_capture("from the gateway default", "default-model");
+    let spawn_tool = SpawnAgentTool::new(
+        make_empty_provider_registry(),
+        default,
+        registry_with_tools(&["exec"]),
+    );
+
+    let result = spawn_tool
+        .execute(serde_json::json!({
+            "task": "analyze code",
+            PARENT_MODEL_KEY: "gone::model",
+        }))
+        .await
+        .unwrap();
+    assert_eq!(result["text"], "from the gateway default");
+}
+
+#[tokio::test]
+async fn test_sub_agent_tools_see_the_sub_agent_model() {
+    let (parent, _) = MockProvider::with_capture("done", "parent-model");
+    let (default, _) = MockProvider::with_capture("done", "default-model");
+    let spawn_tool = SpawnAgentTool::new(
+        registry_with_model("kimi", "parent-model", parent),
+        default,
+        registry_with_tools(&["exec"]),
+    );
+
+    let prepared = spawn_tool
+        .prepare(&serde_json::json!({
+            "task": "analyze code",
+            PARENT_MODEL_KEY: "kimi::parent-model",
+        }))
+        .await
+        .unwrap();
+    assert_eq!(
+        prepared.tool_context[PARENT_MODEL_KEY],
+        prepared.model_id.as_str()
+    );
+}

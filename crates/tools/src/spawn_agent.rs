@@ -93,6 +93,33 @@ pub struct SessionDeps {
 ///
 /// Sub-agents get a filtered copy of the parent's tool registry and a
 /// focused system prompt.
+/// Tool-context key carrying the calling run's model id.
+pub const PARENT_MODEL_KEY: &str = "_model";
+
+/// `primary` followed by the configured failover providers, as for a chat
+/// turn: unless failover is off, or pinned to a model chosen explicitly.
+fn with_failover(
+    registry: &ProviderRegistry,
+    failover: &antre_config::schema::FailoverConfig,
+    primary: Arc<dyn LlmProvider>,
+    explicitly_chosen: bool,
+) -> Arc<dyn LlmProvider> {
+    if !failover.enabled || (failover.exact_model && explicitly_chosen) {
+        return primary;
+    }
+    let fallbacks = if failover.fallback_models.is_empty() {
+        registry.fallback_providers_for(primary.id(), primary.name())
+    } else {
+        registry.providers_for_models(&failover.fallback_models)
+    };
+    if fallbacks.is_empty() {
+        return primary;
+    }
+    let mut chain = vec![primary];
+    chain.extend(fallbacks);
+    Arc::new(antre_agents::provider_chain::ProviderChain::new(chain))
+}
+
 #[derive(Clone)]
 pub struct SpawnAgentTool {
     provider_registry: Arc<tokio::sync::RwLock<ProviderRegistry>>,
@@ -688,7 +715,7 @@ impl SpawnAgentTool {
         let config = antre_config::discover_and_load();
         let runtime_limits =
             AgentRuntimeLimits::resolve_for_spawned_agent(&config.tools, preset.as_ref());
-        let model_id = str_param(params, "model")
+        let chosen_model = str_param(params, "model")
             .map(String::from)
             .or_else(|| preset.as_ref().and_then(|p| p.model.clone()));
 
@@ -742,15 +769,20 @@ impl SpawnAgentTool {
             )));
         }
 
-        let provider = if let Some(id) = model_id {
+        let provider = {
             let reg = self.provider_registry.read().await;
-            let base_provider = reg
-                .get(&id)
-                .ok_or_else(|| Error::message(format!("unknown model: {id}")))?;
-            Self::maybe_apply_reasoning_effort(base_provider, preset.as_ref())
-        } else {
-            let base = Arc::clone(&self.default_provider);
-            Self::maybe_apply_reasoning_effort(base, preset.as_ref())
+            let primary = match &chosen_model {
+                Some(id) => reg
+                    .get(id)
+                    .ok_or_else(|| Error::message(format!("unknown model: {id}")))?,
+                // Without a model of its own, a sub-agent runs on its parent's:
+                // the gateway default may be a provider the session never uses.
+                None => str_param(params, PARENT_MODEL_KEY)
+                    .and_then(|id| reg.get(id))
+                    .unwrap_or_else(|| Arc::clone(&self.default_provider)),
+            };
+            let primary = Self::maybe_apply_reasoning_effort(primary, preset.as_ref());
+            with_failover(&reg, &config.failover, primary, chosen_model.is_some())
         };
         let model_id = provider.id().to_string();
 
@@ -818,6 +850,7 @@ impl SpawnAgentTool {
             .map(String::from);
         let mut tool_context = serde_json::json!({
             SPAWN_DEPTH_KEY: depth + 1,
+            PARENT_MODEL_KEY: model_id,
         });
         if let Some(ref key) = session_key {
             tool_context["_session_key"] = serde_json::Value::String(key.clone());
