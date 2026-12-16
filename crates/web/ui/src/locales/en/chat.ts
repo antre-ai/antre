@@ -717,6 +717,13 @@ export default {
 		stepCall: "Called {{name}}",
 		stepOk: "{{name}} succeeded",
 		stepFailed: "{{name}} failed",
+		card: {
+			finished: "Sub-agent finished",
+			failed: "Sub-agent failed",
+			result: "Result",
+			toolCalls_one: "{{count}} tool call",
+			toolCalls_other: "{{count}} tool calls",
+		},
 	},
 	goal: {
 		label: "Goal",

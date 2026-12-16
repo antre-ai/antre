@@ -20,6 +20,7 @@ pub use {
     external_agent::ExternalAgentKind,
     message_origin::{
         BackgroundTaskNotice, BackgroundTaskStatus, GoalTurnNotice, GoalTurnPhase, MessageOrigin,
+        SubAgentNotice, SubAgentOutcome,
     },
     node_exec::*,
     permission_mode::PermissionMode,

@@ -29,6 +29,20 @@ export interface DelegatedTask {
 	text?: string | null;
 }
 
+/** A background sub-agent as it stood when it finished; mirrors `SubAgentNotice`. */
+export interface SubAgentNotice {
+	kind: "sub_agent";
+	taskId: string;
+	task: string;
+	outcome: "completed" | "failed";
+	model: string;
+	preset?: string;
+	durationMs: number;
+	toolCallsMade: number;
+	result: string;
+	error?: string;
+}
+
 export type TranscriptStep =
 	| { kind: "tool_call"; name: string; arguments: string }
 	| { kind: "tool_result"; name: string; success: boolean; summary: string }

@@ -11,6 +11,35 @@ pub enum MessageOrigin {
     BackgroundTask(BackgroundTaskNotice),
     /// A goal started or continued a turn.
     Goal(GoalTurnNotice),
+    /// A sub-agent started in the background has finished.
+    SubAgent(SubAgentNotice),
+}
+
+/// How a background sub-agent ended.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SubAgentOutcome {
+    Completed,
+    Failed,
+}
+
+/// A background sub-agent, as it stood when it finished.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SubAgentNotice {
+    pub task_id: String,
+    pub task: String,
+    pub outcome: SubAgentOutcome,
+    pub model: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub preset: Option<String>,
+    pub duration_ms: u64,
+    pub tool_calls_made: usize,
+    /// What the sub-agent answered, cut to the length the agent was sent.
+    #[serde(default)]
+    pub result: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
 }
 
 /// Whether a goal turn opens the goal or carries it on.
@@ -91,6 +120,30 @@ mod tests {
         assert_eq!(value["status"], "exited");
         assert_eq!(value["exitCode"], 101);
         assert!(value.get("error").is_none());
+        assert_eq!(
+            serde_json::from_value::<MessageOrigin>(value).unwrap(),
+            origin
+        );
+    }
+
+    #[test]
+    fn sub_agent_origins_round_trip_with_a_kind_tag() {
+        let origin = MessageOrigin::SubAgent(SubAgentNotice {
+            task_id: "t1".into(),
+            task: "summarize the logs".into(),
+            outcome: SubAgentOutcome::Failed,
+            model: "zai::glm-5".into(),
+            preset: None,
+            duration_ms: 1_500,
+            tool_calls_made: 0,
+            result: String::new(),
+            error: Some("HTTP 429".into()),
+        });
+        let value = serde_json::to_value(&origin).unwrap();
+        assert_eq!(value["kind"], "sub_agent");
+        assert_eq!(value["outcome"], "failed");
+        assert_eq!(value["toolCallsMade"], 0);
+        assert!(value.get("preset").is_none());
         assert_eq!(
             serde_json::from_value::<MessageOrigin>(value).unwrap(),
             origin

@@ -720,6 +720,13 @@ export default {
 		stepCall: "Appel de {{name}}",
 		stepOk: "{{name}} a réussi",
 		stepFailed: "{{name}} a échoué",
+		card: {
+			finished: "Sous-agent terminé",
+			failed: "Sous-agent en échec",
+			result: "Résultat",
+			toolCalls_one: "{{count}} appel d'outil",
+			toolCalls_other: "{{count}} appels d'outils",
+		},
 	},
 	goal: {
 		label: "Objectif",

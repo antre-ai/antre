@@ -622,6 +622,39 @@
     display: flex;
     gap: 6px;
   }
+  .sub-agent-task {
+    color: var(--text);
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+  }
+  .sub-agent-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    color: var(--muted);
+    font-size: 0.75rem;
+  }
+  .sub-agent-result {
+    margin-top: 6px;
+    max-height: 24rem;
+    overflow: auto;
+    font-size: 0.875rem;
+  }
+  .sub-agent-sent-toggle {
+    align-self: flex-start;
+    color: var(--muted);
+    font-size: 0.75rem;
+    background: none;
+    border: 0;
+    padding: 0;
+    cursor: pointer;
+  }
+  .sub-agent-sent-toggle:hover {
+    color: var(--text);
+  }
   .bg-task-live {
     margin-top: 6px;
     font-size: 0.8125rem;

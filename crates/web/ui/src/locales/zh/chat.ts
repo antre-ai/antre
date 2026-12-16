@@ -676,6 +676,13 @@ export default {
 		stepCall: "调用 {{name}}",
 		stepOk: "{{name}} 成功",
 		stepFailed: "{{name}} 失败",
+		card: {
+			finished: "子代理已完成",
+			failed: "子代理失败",
+			result: "结果",
+			toolCalls_one: "{{count}} 次工具调用",
+			toolCalls_other: "{{count}} 次工具调用",
+		},
 	},
 	goal: {
 		label: "目标",

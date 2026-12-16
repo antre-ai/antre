@@ -21,6 +21,7 @@ import { GoalTurnMarker } from "./GoalTurnMarker";
 import { AssistantMessage, DomSlot, NoticeMessage, ThinkingIndicator, UserMessage } from "./Messages";
 import type { ToolItem, TranscriptItem } from "./model";
 import { isQuestionItem, QuestionAnswerEntry } from "./QuestionAnswerEntry";
+import { SubAgentCard } from "./SubAgentCard";
 import { transcriptItems } from "./store";
 import { ChapterToc, currentWrapUp, FlowItem, isFlowItem, NextStepBox } from "./tools/session-flow";
 import { ToolCallCard, ToolGroup } from "./tools/ToolCallCard";
@@ -41,6 +42,9 @@ function renderItem(item: TranscriptItem, sessionKey: string, isLast: boolean) {
 				return (
 					<BackgroundTaskCard key={item.id} notice={item.origin} itemId={item.id} historyIndex={item.historyIndex} />
 				);
+			}
+			if (item.origin?.kind === "sub_agent") {
+				return <SubAgentCard key={item.id} notice={item.origin} item={item} />;
 			}
 			if (item.origin?.kind === "goal") {
 				return <GoalTurnMarker key={item.id} notice={item.origin} item={item} />;

@@ -50,25 +50,47 @@ fn assistant_message(text: &str) -> PersistedMessage {
     }
 }
 
+fn truncated(text: &str) -> String {
+    let mut body: String = text.chars().take(MAX_ANNOUNCED_CHARS).collect();
+    if text.chars().count() > MAX_ANNOUNCED_CHARS {
+        body.push_str("\n\n[truncated]");
+    }
+    body
+}
+
 /// The message posted for a finished background task.
 #[must_use]
 pub(crate) fn announcement(task: &SpawnTask) -> (String, String) {
     let (title, body) = match task.status {
-        SpawnTaskStatus::Failed => (
-            "Background task failed",
-            task.error.clone().unwrap_or_default(),
-        ),
-        _ => (
-            "Background task finished",
-            task.text.clone().unwrap_or_default(),
-        ),
+        SpawnTaskStatus::Failed => ("Background task failed", task.error.as_deref()),
+        _ => ("Background task finished", task.text.as_deref()),
     };
-    let mut body: String = body.chars().take(MAX_ANNOUNCED_CHARS).collect();
-    if task.text.as_deref().unwrap_or_default().chars().count() > MAX_ANNOUNCED_CHARS {
-        body.push_str("\n\n[truncated]");
-    }
+    let body = truncated(body.unwrap_or_default());
     let text = format!("**{title}:** {}\n\n{body}", task.task);
     (title.to_string(), text)
+}
+
+/// How the transcript shows the summary turn in place of its prompt.
+#[must_use]
+pub(crate) fn sub_agent_origin(task: &SpawnTask) -> antre_protocol::MessageOrigin {
+    let finished_at = task.finished_at.unwrap_or(task.started_at);
+    let duration_ms = (finished_at - task.started_at)
+        .whole_milliseconds()
+        .clamp(0, i128::from(u64::MAX));
+    antre_protocol::MessageOrigin::SubAgent(antre_protocol::SubAgentNotice {
+        task_id: task.id.clone(),
+        task: task.task.clone(),
+        outcome: match task.status {
+            SpawnTaskStatus::Failed => antre_protocol::SubAgentOutcome::Failed,
+            _ => antre_protocol::SubAgentOutcome::Completed,
+        },
+        model: task.model.clone(),
+        preset: task.preset.clone(),
+        duration_ms: u64::try_from(duration_ms).unwrap_or_default(),
+        tool_calls_made: task.tool_calls_made,
+        result: truncated(task.text.as_deref().unwrap_or_default()),
+        error: task.error.clone(),
+    })
 }
 
 /// The turn in which the parent agent tells the user what a background
@@ -85,6 +107,7 @@ pub(crate) fn summary_turn(session_key: &str, task: &SpawnTask) -> Value {
         "sessionKey": session_key,
         "text": prompt,
         "_tool_policy": { "deny": ["*"] },
+        crate::params::MESSAGE_ORIGIN: sub_agent_origin(task),
     })
 }
 
@@ -300,6 +323,23 @@ mod tests {
         let (_, text) = announcement(&task(SpawnTaskStatus::Completed, Some(&long), None));
         assert!(text.ends_with("[truncated]"));
         assert!(text.chars().count() < MAX_ANNOUNCED_CHARS + 100);
+    }
+
+    #[test]
+    fn the_summary_turn_is_shown_as_a_sub_agent_card() {
+        let params = summary_turn(
+            "main",
+            &task(SpawnTaskStatus::Failed, None, Some("HTTP 429")),
+        );
+        let origin = crate::message::message_origin_from_params(&params).unwrap();
+        let antre_protocol::MessageOrigin::SubAgent(notice) = origin else {
+            panic!("expected a sub-agent origin, got {origin:?}");
+        };
+        assert_eq!(notice.task_id, "t1");
+        assert_eq!(notice.task, "summarize the logs");
+        assert_eq!(notice.outcome, antre_protocol::SubAgentOutcome::Failed);
+        assert_eq!(notice.error.as_deref(), Some("HTTP 429"));
+        assert!(notice.result.is_empty());
     }
 
     #[test]
