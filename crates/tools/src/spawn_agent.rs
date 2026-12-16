@@ -721,10 +721,14 @@ impl SpawnAgentTool {
             .as_ref()
             .map(|p| p.tool_controls.clone())
             .unwrap_or_default();
-        if params.get("active_tools").is_some() {
+        // Models often send `null` for optional fields they leave unset.
+        if params
+            .get("active_tools")
+            .is_some_and(|value| !value.is_null())
+        {
             tool_controls.active_tools = Some(string_array_param(params, "active_tools")?);
         }
-        if let Some(value) = params.get("tool_choice") {
+        if let Some(value) = params.get("tool_choice").filter(|value| !value.is_null()) {
             tool_controls.tool_choice = Some(
                 serde_json::from_value(value.clone())
                     .map_err(|e| Error::message(format!("invalid tool_choice parameter: {e}")))?,

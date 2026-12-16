@@ -565,8 +565,8 @@ impl AgentTool for ReadTool {
             .get("file_path")
             .and_then(Value::as_str)
             .ok_or_else(|| Error::message("missing 'file_path' parameter"))?;
-        let explicit_offset = params.get("offset").is_some();
-        let explicit_limit = params.get("limit").is_some();
+        let explicit_offset = params.get("offset").is_some_and(|value| !value.is_null());
+        let explicit_limit = params.get("limit").is_some_and(|value| !value.is_null());
         let offset = params
             .get("offset")
             .and_then(Value::as_u64)
@@ -768,6 +768,27 @@ mod tests {
         assert!(content.contains("line 1"));
         assert!(content.contains("line 2001"));
         assert!(content.contains("line 3000"));
+    }
+
+    #[tokio::test]
+    async fn read_null_offset_and_limit_still_auto_page() {
+        let mut tmp = tempfile::NamedTempFile::new().unwrap();
+        for i in 1..=3_000 {
+            writeln!(tmp, "line {i}").unwrap();
+        }
+
+        let tool = ReadTool::new();
+        let value = tool
+            .execute(json!({
+                "file_path": tmp.path().to_str().unwrap(),
+                "offset": null,
+                "limit": null,
+            }))
+            .await
+            .unwrap();
+
+        assert_eq!(value["rendered_lines"], 3_000);
+        assert_eq!(value["truncated"], false);
     }
 
     #[tokio::test]

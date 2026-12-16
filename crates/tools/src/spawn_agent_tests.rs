@@ -543,6 +543,8 @@ async fn test_null_optional_array_params_are_treated_as_absent() {
         "model": null,
         "preset": null,
         "delegate_only": null,
+        "active_tools": null,
+        "tool_choice": null,
     });
     let result = spawn_tool.execute(params).await.unwrap();
     assert_eq!(result["text"], "done");
