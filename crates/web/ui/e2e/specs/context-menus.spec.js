@@ -143,7 +143,8 @@ test.describe("Context menus", () => {
 		await expect(menu.getByRole("menuitem", { name: "Regenerate", exact: true })).toBeEnabled();
 		await page.keyboard.press("Escape");
 
-		await page.locator("#tool-run-menus-m1").getByRole("button", { name: "Tool call actions", exact: true }).click();
+		// Tool rows have no menu button; the menu opens on right-click and long-press.
+		await page.locator("#tool-run-menus-m1").click({ button: "right" });
 		await expect(page.getByRole("menuitem", { name: "Copy command", exact: true })).toBeVisible();
 		await expect(page.getByRole("menuitem", { name: "Copy output", exact: true })).toBeEnabled();
 		await page.keyboard.press("Escape");

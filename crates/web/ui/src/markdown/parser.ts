@@ -401,7 +401,8 @@ export class BlockParser {
 			return true;
 		}
 		if (ch === "$" || ch === "\\") return this.startMath(path, rest);
-		if (ch === "+" && ASCII_BORDER.test(stripAnsi(rest).trim())) {
+		// Terminal output often colours the border, so it may start with an ANSI escape.
+		if ((ch === "+" || ch === "\u001b") && ASCII_BORDER.test(stripAnsi(rest).trim())) {
 			const table = new AsciiTableNode();
 			table.addLine(line.rest(), null);
 			this.add(path, table);

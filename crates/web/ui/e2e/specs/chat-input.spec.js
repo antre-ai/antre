@@ -1,5 +1,11 @@
 const { expect, test } = require("../base-test");
-const { navigateAndWait, sendRpcFromPage, waitForWsConnected, watchPageErrors } = require("../helpers");
+const {
+	navigateAndWait,
+	sendRpcFromPage,
+	waitForChatSessionReady,
+	waitForWsConnected,
+	watchPageErrors,
+} = require("../helpers");
 
 function isNoProvidersConfiguredResponse(response) {
 	// `localizeRpcError` in helpers.js replaces `error.message` with a locale
@@ -718,6 +724,8 @@ test.describe("Chat input and slash commands", () => {
 	test("context ring turns to warning near a full window", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		const bar = page.locator("#tokenBar");
+		// The session's own load resets the counters, so it must be done first.
+		await waitForChatSessionReady(page);
 		await page.evaluate(() => {
 			var S = window.__antre_modules.state;
 			S.setSessionCurrentContextTokens(110000);
