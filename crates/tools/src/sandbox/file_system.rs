@@ -1097,6 +1097,61 @@ pub fn remap_host_list_result_to_guest(
     })
 }
 
+/// Run a `<cli> cp <container>:<path> -` style command and pull the single
+/// file out of the tar stream it writes.
+fn read_file_from_copy_command(
+    mut command: std::process::Command,
+    cli: &str,
+    file_path: &str,
+    max_bytes: u64,
+) -> Result<SandboxReadResult> {
+    let mut child = command
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn()?;
+
+    let mut stdout = child
+        .stdout
+        .take()
+        .ok_or_else(|| Error::message("failed to open OCI copy stdout"))?;
+    let result = extract_single_file_from_tar_reader(&mut stdout, file_path, max_bytes);
+    let stop_child = matches!(
+        result,
+        Ok(SandboxReadResult::NotRegularFile | SandboxReadResult::TooLarge(_))
+    );
+
+    if stop_child {
+        let _ = child.kill();
+    } else {
+        // Read the tar padding and end blocks too: closing the pipe while
+        // the CLI still writes them kills it with SIGPIPE (no exit code).
+        let _ = io::copy(&mut stdout, &mut io::sink());
+    }
+    drop(stdout);
+
+    let mut stderr = String::new();
+    if let Some(mut stderr_pipe) = child.stderr.take() {
+        let _ = stderr_pipe.read_to_string(&mut stderr);
+    }
+    let status = child.wait()?;
+
+    if stop_child || status.success() {
+        return result;
+    }
+
+    if let Some(kind) = classify_container_copy_error(stderr.trim()) {
+        return Ok(match kind {
+            ContainerCopyErrorKind::NotFound => SandboxReadResult::NotFound,
+            ContainerCopyErrorKind::PermissionDenied => SandboxReadResult::PermissionDenied,
+        });
+    }
+
+    Err(Error::message(format!(
+        "{cli} cp failed for '{file_path}': {}",
+        container_copy_failure_detail(stderr.trim(), status.code())
+    )))
+}
+
 /// Copy-based read implementation for OCI-compatible container CLIs.
 pub async fn oci_container_read_file(
     cli: &str,
@@ -1112,53 +1167,9 @@ pub async fn oci_container_read_file(
             let container_name = container_name.to_string();
             let file_path = file_path.to_string();
             tokio::task::spawn_blocking(move || -> Result<SandboxReadResult> {
-                let mut child = std::process::Command::new(&cli)
-                    .args(["cp", &format!("{container_name}:{file_path}"), "-"])
-                    .stdout(std::process::Stdio::piped())
-                    .stderr(std::process::Stdio::piped())
-                    .spawn()?;
-
-                let stdout = child
-                    .stdout
-                    .take()
-                    .ok_or_else(|| Error::message("failed to open OCI copy stdout"))?;
-                let result = extract_single_file_from_tar_reader(stdout, &file_path, max_bytes);
-                let stop_child = matches!(
-                    result,
-                    Ok(SandboxReadResult::NotRegularFile | SandboxReadResult::TooLarge(_))
-                );
-
-                if stop_child {
-                    let _ = child.kill();
-                }
-
-                let mut stderr = String::new();
-                if let Some(mut stderr_pipe) = child.stderr.take() {
-                    let _ = stderr_pipe.read_to_string(&mut stderr);
-                }
-                let status = child.wait()?;
-
-                if stop_child {
-                    return result;
-                }
-
-                if status.success() {
-                    return result;
-                }
-
-                if let Some(kind) = classify_container_copy_error(stderr.trim()) {
-                    return Ok(match kind {
-                        ContainerCopyErrorKind::NotFound => SandboxReadResult::NotFound,
-                        ContainerCopyErrorKind::PermissionDenied => {
-                            SandboxReadResult::PermissionDenied
-                        },
-                    });
-                }
-
-                Err(Error::message(format!(
-                    "{cli} cp failed for '{file_path}': {}",
-                    container_copy_failure_detail(stderr.trim(), status.code())
-                )))
+                let mut command = std::process::Command::new(&cli);
+                command.args(["cp", &format!("{container_name}:{file_path}"), "-"]);
+                read_file_from_copy_command(command, &cli, &file_path, max_bytes)
             })
             .await
             .map_err(|error| Error::message(format!("blocking OCI read task failed: {error}")))?
@@ -1271,6 +1282,44 @@ mod tests {
             scope: SandboxScope::Session,
             key: "test".to_string(),
         }
+    }
+
+    /// The CLI keeps writing after the file (tar padding, end blocks): the
+    /// read must not close the pipe on it and turn a good read into a failure.
+    #[cfg(unix)]
+    #[test]
+    fn a_copy_command_that_writes_past_the_file_still_reads_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let tar_path = dir.path().join("readme.tar");
+        let content = b"# README\nhello from the sandbox\n";
+        std::fs::write(
+            &tar_path,
+            build_single_file_tar("/tmp/README.md", content).unwrap(),
+        )
+        .unwrap();
+        let mut command = std::process::Command::new("sh");
+        command.arg("-c").arg(format!(
+            "cat '{}'; head -c 4194304 /dev/zero",
+            tar_path.display()
+        ));
+
+        let result = read_file_from_copy_command(command, "podman", "/tmp/README.md", 1024);
+        match result {
+            Ok(SandboxReadResult::Ok(bytes)) => assert_eq!(bytes, content),
+            other => panic!("expected the file, got {other:?}"),
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_failing_copy_command_reports_its_stderr() {
+        let mut command = std::process::Command::new("sh");
+        command.arg("-c").arg("echo 'Error: boom' >&2; exit 3");
+        let error = read_file_from_copy_command(command, "podman", "/tmp/x", 1024)
+            .err()
+            .map(|error| error.to_string())
+            .unwrap_or_default();
+        assert!(error.contains("podman cp failed for '/tmp/x'"), "{error}");
     }
 
     #[tokio::test]
