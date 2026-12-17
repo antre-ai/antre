@@ -89,7 +89,8 @@ function rowGeometry(group) {
 			const chevron = header.querySelector(".tool-card-chevron");
 			if (!(text && chevron)) throw new Error("row parts missing");
 			return {
-				height: header.getBoundingClientRect().height,
+				// Fractional font metrics make a 36px row measure 36.00001.
+				height: Math.round(header.getBoundingClientRect().height),
 				chevronGap: chevron.getBoundingClientRect().left - text.getBoundingClientRect().right,
 			};
 		}),
