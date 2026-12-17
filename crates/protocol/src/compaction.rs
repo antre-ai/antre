@@ -81,7 +81,11 @@ pub fn model_context(entries: &[Value]) -> Cow<'_, [Value]> {
     let Some(index) = last_boundary(entries) else {
         return Cow::Borrowed(entries);
     };
-    let mut context = boundary_context(&entries[index]).to_vec();
+    let mut context: Vec<Value> = boundary_context(&entries[index])
+        .iter()
+        .cloned()
+        .map(without_usage)
+        .collect();
     context.extend_from_slice(&entries[index + 1..]);
     Cow::Owned(context)
 }
@@ -138,9 +142,32 @@ fn boundary_context(entry: &Value) -> &[Value] {
 
 fn take_context(mut entry: Value) -> Vec<Value> {
     match entry.get_mut("context").map(Value::take) {
-        Some(Value::Array(context)) => context,
+        Some(Value::Array(context)) => context.into_iter().map(without_usage).collect(),
         _ => Vec::new(),
     }
+}
+
+/// Token counts the provider reported for a message's request.
+const USAGE_KEYS: [&str; 8] = [
+    "inputTokens",
+    "outputTokens",
+    "cacheReadTokens",
+    "cacheWriteTokens",
+    "requestInputTokens",
+    "requestOutputTokens",
+    "requestCacheReadTokens",
+    "requestCacheWriteTokens",
+];
+
+/// A reply a boundary kept reports the request before compaction, far larger
+/// than the context now is; context size estimates must not see it.
+fn without_usage(mut entry: Value) -> Value {
+    if let Some(object) = entry.as_object_mut() {
+        for key in USAGE_KEYS {
+            object.remove(key);
+        }
+    }
+    entry
 }
 
 /// The body of the newest summary-shaped message in `messages`.
@@ -223,6 +250,24 @@ mod tests {
             crate::message::PersistedMessage::Compaction(CompactionBoundary { summary, .. })
                 if summary == "body"
         ));
+    }
+
+    #[test]
+    fn kept_replies_lose_their_pre_compaction_usage() {
+        let kept = json!({"role": "assistant", "content": "kept", "requestInputTokens": 180_000, "inputTokens": 900, "outputTokens": 40});
+        let after = json!({"role": "assistant", "content": "after", "requestInputTokens": 12_000});
+        let transcript = vec![
+            json!({"role": "user", "content": "old"}),
+            boundary(vec![json!({"role": "user", "content": "summary"}), kept], 1),
+            after.clone(),
+        ];
+        let expected = vec![
+            json!({"role": "user", "content": "summary"}),
+            json!({"role": "assistant", "content": "kept"}),
+            after,
+        ];
+        assert_eq!(model_context(&transcript).into_owned(), expected);
+        assert_eq!(into_model_context(transcript), expected);
     }
 
     #[test]

@@ -490,6 +490,36 @@ async fn chat_context_reports_the_trigger() {
 }
 
 #[tokio::test]
+async fn chat_context_estimates_from_what_the_model_sees_after_compaction() {
+    let fixture = Fixture::new(1_000_000, "").await;
+    fixture.seed_history(3_000, 200_000).await;
+    let before = fixture
+        .service
+        .context(json!({"_session_key": SESSION}))
+        .await
+        .unwrap()["tokenUsage"]
+        .clone();
+    assert_eq!(before["estimatedNextInputTokens"], 203_050);
+
+    fixture
+        .service
+        .compact(json!({"_session_key": SESSION}))
+        .await
+        .unwrap();
+
+    let after = fixture
+        .service
+        .context(json!({"_session_key": SESSION}))
+        .await
+        .unwrap()["tokenUsage"]
+        .clone();
+    let estimate = after["estimatedNextInputTokens"].as_u64().unwrap();
+    assert!(estimate < 10_000, "estimate after compaction: {estimate}");
+    // Session totals still count every request of the transcript.
+    assert_eq!(after["inputTokens"], before["inputTokens"]);
+}
+
+#[tokio::test]
 async fn a_failing_summary_model_still_compacts_and_says_why() {
     let fixture = Fixture::with_provider(128_000, "mode = \"llm_replace\"", Failing::All).await;
     fixture.seed_history(3_000, 20_000).await;

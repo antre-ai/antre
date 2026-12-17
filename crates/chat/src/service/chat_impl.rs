@@ -808,6 +808,14 @@ impl ChatService for LiveChatService {
             .await
             .unwrap_or_default();
         let usage = session_token_usage_from_messages(&messages);
+        // Session totals cover the whole transcript; the next request only
+        // what the model sees since the last compaction.
+        let model_context = antre_sessions::compaction::model_context(&messages);
+        let next_input_tokens = crate::auto_compact::estimate_next_input(
+            &session_token_usage_from_messages(&model_context),
+            &model_context,
+            "",
+        );
         let total_tokens = usage.session_input_tokens
             + usage.session_output_tokens
             + usage.session_cache_read_tokens
@@ -973,7 +981,7 @@ impl ChatService for LiveChatService {
                 "currentCacheReadTokens": usage.current_request_cache_read_tokens,
                 "currentCacheWriteTokens": usage.current_request_cache_write_tokens,
                 "currentTotal": current_total_tokens,
-                "estimatedNextInputTokens": crate::auto_compact::estimate_next_input(&usage, &messages, ""),
+                "estimatedNextInputTokens": next_input_tokens,
                 "contextWindow": context_window,
                 "contextWindowKnown": context_window_known,
                 "compactThreshold": trigger.threshold,
