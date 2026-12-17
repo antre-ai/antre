@@ -66,9 +66,18 @@ function auditControls() {
 			.map((node) => node.textContent.trim())
 			.join("")
 			.trim();
-	const looksLikeButton = (el) =>
-		el.matches("button, [role=button], input[type=submit], input[type=button]") ||
-		(el.tagName === "A" && /btn|button/i.test(el.className));
+	// A fill or a border makes it look like a button; a bare text button
+	// inside a sentence is a link and may be underlined.
+	const looksLikeButton = (el) => {
+		const style = getComputedStyle(el);
+		const fill = parse(style.backgroundColor);
+		const border = parse(style.borderTopColor);
+		return (
+			(fill !== null && fill.a > 0) ||
+			style.backgroundImage !== "none" ||
+			(Number.parseFloat(style.borderTopWidth) > 0 && border !== null && border.a > 0)
+		);
+	};
 
 	const failures = [];
 	const controls = document.querySelectorAll(
