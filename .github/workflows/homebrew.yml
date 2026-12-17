@@ -34,7 +34,6 @@ jobs:
     steps:
       - name: Wait for release assets
         env:
-          GH_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
           TAG: ${{ inputs.tag }}
         run: |
           set -euo pipefail
@@ -64,7 +63,6 @@ jobs:
 
       - name: Download release assets and compute SHAs
         env:
-          GH_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
           TAG: ${{ inputs.tag }}
         run: |
           set -euo pipefail
@@ -85,7 +83,8 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: antre-ai/homebrew-tap
-          token: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          # Private half of the write deploy key on antre-ai/homebrew-tap.
+          ssh-key: ${{ secrets.HOMEBREW_TAP_DEPLOY_KEY }}
           persist-credentials: true
 
       - name: Update formula
@@ -93,7 +92,7 @@ jobs:
           cat > Formula/antre.rb <<RUBY
           class Antre < Formula
             desc "Personal AI gateway — one binary, multiple LLM providers"
-            homepage "https://www.moltis.org/"
+            homepage "https://antre-ai.github.io/"
             license "MIT"
             version "${VERSION}"
 
