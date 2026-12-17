@@ -305,6 +305,54 @@ fn imports_plain_and_compressed_events() -> TestResult {
 }
 
 #[test]
+fn only_archives_made_by_the_user_carry_over() -> TestResult {
+    let tmp = tempfile::tempdir()?;
+    let home = tmp.path().join("openclaw");
+    let dest = tmp.path().join("sessions");
+    let mem = tmp.path().join("memory").join("sessions");
+
+    let main = Fixture::create(&home, "main")?;
+    for (id, reason) in [
+        ("s-manual", Some("manual")),
+        ("s-stale", Some("stale-dashboard")),
+        ("s-old", Some("age-retention")),
+        ("s-legacy", None),
+    ] {
+        let key = format!("agent:main:dashboard:{id}");
+        let mut entry = serde_json::json!({"sessionId": id});
+        if let Some(reason) = reason {
+            entry["archiveReason"] = reason.into();
+        }
+        main.node(&key, id, &entry)?;
+        main.window(&key, id, 1)?;
+        main.event(id, 1, &message("user", id))?;
+        main.conn.execute(
+            "UPDATE session_nodes SET archived_at = 5 WHERE session_key = ?1",
+            [&key],
+        )?;
+    }
+
+    let report = import_sessions(
+        &detection(&home, &["main"]),
+        &dest,
+        &mem,
+        &identity_mapping(&["main"]),
+    );
+    assert_eq!(report.status, ImportStatus::Success, "{:?}", report.errors);
+
+    let meta = metadata(&dest)?;
+    let archived = |id: &str| {
+        meta.get(&format!("oc:main:{id}"))
+            .map(|entry| entry.archived)
+    };
+    assert_eq!(archived("s-manual"), Some(true));
+    assert_eq!(archived("s-stale"), Some(false));
+    assert_eq!(archived("s-old"), Some(false));
+    assert_eq!(archived("s-legacy"), Some(true));
+    Ok(())
+}
+
+#[test]
 fn merges_windows_into_one_session_and_keeps_agent_ids() -> TestResult {
     let tmp = tempfile::tempdir()?;
     let home = tmp.path().join("openclaw");

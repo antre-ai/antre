@@ -394,6 +394,40 @@ pub struct OpenClawSessionIndexEntry {
     /// Explicit parent for child sessions created from the dashboard.
     #[serde(default, rename = "parentSessionKey")]
     pub parent_session_key: Option<String>,
+    /// Why `archived_at` is set: OpenClaw also archives sessions on its own.
+    #[serde(default, rename = "archiveReason")]
+    pub archive_reason: Option<OpenClawArchiveReason>,
+}
+
+/// `archiveReason` of an archived OpenClaw session.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum OpenClawArchiveReason {
+    Manual,
+    /// Over `maintenance.maxEntries`.
+    ActiveSessionCap,
+    /// Inactive longer than `maintenance.pruneAfter` (30 days by default).
+    AgeRetention,
+    /// Dashboard session inactive longer than `maintenance.archiveDashboardAfter`
+    /// (7 days by default).
+    StaleDashboard,
+    RestartRecovery,
+    #[serde(other)]
+    Unknown,
+}
+
+impl OpenClawArchiveReason {
+    /// Archived by OpenClaw's storage maintenance, not by the user.
+    #[must_use]
+    pub fn is_automatic(self) -> bool {
+        matches!(
+            self,
+            Self::ActiveSessionCap
+                | Self::AgeRetention
+                | Self::StaleDashboard
+                | Self::RestartRecovery
+        )
+    }
 }
 
 impl OpenClawSessionIndexEntry {

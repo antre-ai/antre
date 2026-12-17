@@ -21,7 +21,7 @@ use {
     },
     crate::{
         error::{Error, Result},
-        types::{OpenClawSessionIndexEntry, OpenClawSessionOrigin},
+        types::{OpenClawArchiveReason, OpenClawSessionIndexEntry, OpenClawSessionOrigin},
     },
 };
 
@@ -431,6 +431,13 @@ impl AgentDb {
                 .as_ref()
                 .and_then(|entry| entry.parent_key())
                 .map(str::to_string);
+            // Only the user's own archives carry over; a session OpenClaw
+            // archived for inactivity stays visible in Antre.
+            let archived = archived_at.is_some()
+                && !entry
+                    .as_ref()
+                    .and_then(|entry| entry.archive_reason)
+                    .is_some_and(OpenClawArchiveReason::is_automatic);
             let origin = entry.and_then(|entry| entry.origin);
             windows.push(Window {
                 session_id,
@@ -438,7 +445,7 @@ impl AgentDb {
                 origin,
                 display_name: display_name.filter(|s| !s.trim().is_empty()),
                 node_label: node_label.filter(|s| !s.trim().is_empty()),
-                archived: archived_at.is_some(),
+                archived,
                 parent_key,
                 source_size: u32::try_from(max_seq.saturating_add(1)).unwrap_or(0),
             });
