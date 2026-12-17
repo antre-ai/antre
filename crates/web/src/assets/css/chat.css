@@ -917,11 +917,14 @@ pre.mermaid-source {
   color: var(--ink);
   border-color: var(--line-strong);
 }
-.shell-task-chip[data-running="true"] .an-i-terminal {
+.shell-task-chip[data-running="true"] .an-i-terminal,
+.shell-task-chip[data-running="true"] .an-i-agent {
   color: var(--lantern);
 }
 .shell-task-list {
   flex-basis: 100%;
+  min-width: 0;
+  max-width: 100%;
   display: flex;
   flex-direction: column;
   gap: 4px;

@@ -1,7 +1,7 @@
-// ── Work the session runs on its own: plan, loop, delegations ──
-// (The goal heads the composer; background commands sit by the run status.)
+// ── Work the session runs on its own: plan, loop ────────────
+// (The goal heads the composer; background commands and tasks sit by the
+// run status in the thread.)
 
-import { DelegationTray } from "./DelegationTray";
 import { LoopBanner } from "./LoopBanner";
 import { PlanCard } from "./PlanCard";
 
@@ -10,7 +10,6 @@ export function SessionWork() {
 		<>
 			<PlanCard />
 			<LoopBanner />
-			<DelegationTray />
 		</>
 	);
 }

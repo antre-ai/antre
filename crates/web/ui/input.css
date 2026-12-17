@@ -155,15 +155,6 @@
   .session-work:empty {
     display: none;
   }
-  .delegation-tray {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    padding: 6px 16px;
-    border-top: 1px dashed var(--border);
-    background: var(--surface);
-    font-size: 0.75rem;
-  }
   .plan-card {
     display: flex;
     flex-direction: column;
@@ -215,18 +206,6 @@
   .plan-step-completed .plan-step-text {
     color: var(--muted);
     text-decoration: line-through;
-  }
-  .delegation-summary {
-    align-self: flex-start;
-    background: none;
-    border: none;
-    color: var(--muted);
-    cursor: pointer;
-    padding: 0;
-    font-size: 0.75rem;
-  }
-  .delegation-summary:hover {
-    color: var(--text);
   }
   .delegation-row {
     display: flex;

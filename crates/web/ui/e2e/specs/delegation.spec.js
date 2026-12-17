@@ -65,6 +65,15 @@ test.describe("Background tasks", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	test("the tray sits beside the run status, not above the composer", async ({ page }) => {
+		const pageErrors = await navigateAndWait(page, "/chats/main");
+		await waitForWsConnected(page);
+		await emitTaskUpdate(page, task({}));
+		await expect(page.locator("#messages .thread-status").getByTestId("delegation-tray")).toHaveCount(1);
+		await expect(page.locator("#sessionWorkMount").getByTestId("delegation-tray")).toHaveCount(0);
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("a long task description does not push the chat off screen", async ({ page }) => {
 		const pageErrors = await navigateAndWait(page, "/chats/main");
 		await waitForWsConnected(page);
@@ -76,7 +85,7 @@ test.describe("Background tasks", () => {
 		await expect(page.locator('[data-task-id="e2e-task-1"]')).toBeVisible();
 
 		expect((await messages.boundingBox()).width).toBe(widthBefore);
-		const tray = await page.getByTestId("delegation-tray").boundingBox();
+		const tray = await page.locator(".delegation-list").boundingBox();
 		expect(tray.x + tray.width).toBeLessThanOrEqual(page.viewportSize().width);
 		expect(pageErrors).toEqual([]);
 	});

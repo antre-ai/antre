@@ -1,4 +1,4 @@
-// ── Background tasks tray ───────────────────────────────────
+// ── Background tasks: a chip beside the run status ──────────
 
 import { useEffect, useState } from "preact/hooks";
 import { useTranslation } from "../../i18n";
@@ -162,18 +162,28 @@ export function DelegationTray() {
 	if (tasks.length === 0) return null;
 	const running = tasks.filter((task) => task.status === "running").length;
 	return (
-		<div className="delegation-tray" data-testid="delegation-tray">
+		<div className="shell-task-chip" data-testid="delegation-tray" data-running={running > 0}>
 			<button
 				type="button"
-				className="delegation-summary"
+				className="shell-task-chip-btn"
 				aria-expanded={expanded}
 				onClick={() => setExpanded(!expanded)}
 			>
-				{running > 0
-					? t("delegation.summaryRunning", { count: tasks.length, running })
-					: t("delegation.summary", { count: tasks.length })}
+				<span className="an-i an-i--sm an-i-agent" aria-hidden="true" />
+				<span>
+					{running > 0
+						? t("delegation.summaryRunning", { count: tasks.length, running })
+						: t("delegation.summary", { count: tasks.length })}
+				</span>
+				<span className={`an-i an-i--sm ${expanded ? "an-i-chevron-down" : "an-i-chevron-right"}`} aria-hidden="true" />
 			</button>
-			{expanded ? tasks.map((task) => <TaskRow key={task.task_id} task={task} onOpen={setOpenTask} />) : null}
+			{expanded ? (
+				<div className="shell-task-list delegation-list">
+					{tasks.map((task) => (
+						<TaskRow key={task.task_id} task={task} onOpen={setOpenTask} />
+					))}
+				</div>
+			) : null}
 			{openTask ? <TranscriptDialog taskId={openTask} onClose={() => setOpenTask(null)} /> : null}
 		</div>
 	);
