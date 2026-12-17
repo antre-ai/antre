@@ -46,6 +46,7 @@ import {
 } from "./chat/chat-send";
 import { mcpToolsEnabled } from "./chat/chat-toggles";
 import { mountChatWidthToggle, unmountChatWidthToggle } from "./chat/chat-width";
+import { bindComposerDrafts } from "./chat/composer-drafts";
 import { mountComposerQueueBar, queueModeForKey, submitComposer } from "./chat/composer-modes";
 import {
 	buildPromptMemorySummary,
@@ -746,6 +747,7 @@ function unmountApprovalControls(): void {
 }
 
 let sessionHeaderHost: HTMLElement | null = null;
+let unbindComposerDrafts: (() => void) | null = null;
 
 /** One SessionHeader instance renders into the three toolbar regions. */
 function mountSessionHeaderControls(): void {
@@ -786,6 +788,8 @@ function bindChatComposer(): void {
 		slashHandleInput();
 		mentionHandleInput();
 	});
+	unbindComposerDrafts?.();
+	unbindComposerDrafts = bindComposerDrafts(chatInput);
 	chatInput.addEventListener("keydown", (e: KeyboardEvent) => {
 		if (promptSearchHandleKeydown(e)) return;
 		if (mentionHandleKeydown(e)) return;
@@ -1117,6 +1121,8 @@ registerPrefix(
 		S.chatInput?.focus();
 	},
 	function teardownChat() {
+		unbindComposerDrafts?.();
+		unbindComposerDrafts = null;
 		pageSessionKey = null;
 		pageSessionStarted = false;
 		if (chatScrollHandler) {

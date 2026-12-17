@@ -27,6 +27,7 @@ import type { RpcResponse } from "../../types/rpc";
 import { showToast } from "../../ui";
 import { withElementContext } from "./canvas/prompts";
 import { elementContexts, takeElementContexts } from "./canvas/store";
+import { clearActiveDraft } from "./composer-drafts";
 import { syncComposerHasText } from "./composer-modes";
 import { expandCustomCommand, findCustomCommand, refreshCustomCommands } from "./custom-commands";
 import { applyQueueMode, enqueueMessage, isQueueWaitReason, type QueuedEntry, type QueueMode } from "./queue";
@@ -93,6 +94,7 @@ export function tryHandleLocalSlashCommand(text: string, hasAttachments: boolean
 	const slash = parseSlashCommand(text);
 	if (!(slash && shouldHandleSlashLocally(slash.name, slash.args))) return false;
 	(S.chatInput as HTMLTextAreaElement).value = "";
+	clearActiveDraft();
 	chatAutoResize();
 	slashHideMenu();
 	handleSlashCommand(slash.name, slash.args);
@@ -193,6 +195,7 @@ export function resetComposerAfterSend(): void {
 	S.setChatHistoryIdx(-1);
 	S.setChatHistoryDraft("");
 	(S.chatInput as HTMLTextAreaElement).value = "";
+	clearActiveDraft();
 	chatAutoResize();
 	if (window.innerWidth < 768) S.chatInput?.blur();
 }
