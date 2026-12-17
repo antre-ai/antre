@@ -935,6 +935,32 @@ pre.mermaid-source {
   background: var(--raised);
   font-size: 0.75rem;
 }
+.shell-task-finished {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: 4px;
+  border-top: 1px solid var(--line);
+}
+.shell-task-finished:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+.shell-task-finished-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink-muted);
+  font: inherit;
+  cursor: pointer;
+}
+.shell-task-finished-btn:hover {
+  color: var(--ink);
+}
 
 .chat-command-prompt {
   min-width: 20px;

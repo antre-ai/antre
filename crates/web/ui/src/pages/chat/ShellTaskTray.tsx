@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { useTranslation } from "../../i18n";
 import { sessionStore } from "../../stores/session-store";
 import { copyToClipboard, showToast } from "../../ui";
+import { FinishedFold } from "./FinishedFold";
 import {
 	fetchShellOutput,
 	refreshShellTasks,
@@ -174,7 +175,10 @@ export function ShellTaskTray() {
 		setOpenTask(request.taskId);
 	}, [request]);
 	if (tasks.length === 0) return null;
-	const running = tasks.filter((task) => task.status === "running").length;
+	const active = tasks.filter((task) => task.status === "running");
+	const finished = tasks.filter((task) => task.status !== "running");
+	const running = active.length;
+	const row = (task: (typeof tasks)[number]) => <TaskRow key={task.id} task={task} onOpen={setOpenTask} />;
 	return (
 		<div className="shell-task-chip" data-testid="shell-task-tray" data-running={running > 0}>
 			<button
@@ -186,16 +190,19 @@ export function ShellTaskTray() {
 				<span className="an-i an-i--sm an-i-terminal" aria-hidden="true" />
 				<span>
 					{running > 0
-						? t("shellTasks.summaryRunning", { count: tasks.length, running })
+						? t("shellTasks.summaryRunning", { count: running })
 						: t("shellTasks.summary", { count: tasks.length })}
 				</span>
 				<span className={`an-i an-i--sm ${expanded ? "an-i-chevron-down" : "an-i-chevron-right"}`} aria-hidden="true" />
 			</button>
 			{expanded ? (
 				<div className="shell-task-list">
-					{tasks.map((task) => (
-						<TaskRow key={task.id} task={task} onOpen={setOpenTask} />
-					))}
+					{(running > 0 ? active : tasks).map(row)}
+					{running > 0 ? (
+						<FinishedFold count={finished.length} label={t("shellTasks.finished", { count: finished.length })}>
+							{finished.map(row)}
+						</FinishedFold>
+					) : null}
 				</div>
 			) : null}
 			{openTask ? <OutputDialog taskId={openTask} onClose={() => setOpenTask(null)} /> : null}

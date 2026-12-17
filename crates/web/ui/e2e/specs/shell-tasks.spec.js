@@ -86,7 +86,7 @@ test.describe("Background commands", () => {
 		await expect(page.getByTestId("shell-task-tray")).toHaveCount(0);
 
 		await emitTaskUpdate(page, task({}));
-		const summary = page.getByRole("button", { name: "1 background command, 1 running", exact: true });
+		const summary = page.getByRole("button", { name: "1 background command running", exact: true });
 		await expect(summary).toBeVisible();
 		await summary.click();
 		const row = page.locator('[data-task-id="sh-e2e0001"]');
@@ -119,9 +119,35 @@ test.describe("Background commands", () => {
 		await row.getByRole("button", { name: "Stop", exact: true }).click();
 		expect(await rpcCalls(page, "shell_tasks.stop")).toEqual([{ id: "sh-e2e0001" }]);
 		await emitTaskUpdate(page, task({ status: "stopped", finishedAt: 1_780_000_010_000 }));
-		await expect(page.getByRole("button", { name: "1 background command", exact: true })).toBeVisible();
+		await expect(page.getByRole("button", { name: "1 finished background command", exact: true })).toBeVisible();
 		await expect(row.getByText("Stopped", { exact: true })).toBeVisible();
 		await expect(row.getByRole("button", { name: "Stop", exact: true })).toHaveCount(0);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("the count shows running commands and finished ones fold away", async ({ page }) => {
+		const pageErrors = await navigateAndWait(page, "/chats/main");
+		await waitForWsConnected(page);
+		await emitTaskUpdate(page, task({}));
+		await emitTaskUpdate(
+			page,
+			task({ id: "sh-e2e0002", command: "npm test", status: "exited", exitCode: 0, finishedAt: 1_780_000_020_000 }),
+		);
+		await page.getByRole("button", { name: "1 background command running", exact: true }).click();
+		await expect(page.locator('[data-task-id="sh-e2e0001"]')).toBeVisible();
+		const finishedRow = page.locator('[data-task-id="sh-e2e0002"]');
+		await expect(finishedRow).toHaveCount(0);
+
+		const fold = page.getByRole("button", { name: "Finished (1)", exact: true });
+		await expect(fold).toHaveAttribute("aria-expanded", "false");
+		await fold.click();
+		await expect(finishedRow.getByText("npm test", { exact: true })).toBeVisible();
+
+		await emitTaskUpdate(page, task({ status: "exited", exitCode: 0, finishedAt: 1_780_000_030_000 }));
+		await expect(page.getByRole("button", { name: "2 finished background commands", exact: true })).toBeVisible();
+		await expect(page.getByRole("button", { name: "Finished (2)", exact: true })).toHaveCount(0);
+		await expect(page.locator('[data-task-id="sh-e2e0001"]')).toBeVisible();
+		await expect(finishedRow).toBeVisible();
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -129,7 +155,7 @@ test.describe("Background commands", () => {
 		const pageErrors = await navigateAndWait(page, "/chats/main");
 		await waitForWsConnected(page);
 		await emitTaskUpdate(page, task({ id: "sh-e2e0002", status: "exited", exitCode: 101, command: "cargo test" }));
-		await page.getByRole("button", { name: "1 background command", exact: true }).click();
+		await page.getByRole("button", { name: "1 finished background command", exact: true }).click();
 		const row = page.locator('[data-task-id="sh-e2e0002"]');
 		await expect(row.getByText("Exited 101", { exact: true })).toBeVisible();
 		await expect(row.locator(".delegation-status-failed")).toHaveCount(1);
@@ -143,7 +169,7 @@ test.describe("Background commands", () => {
 		const widthBefore = (await messages.boundingBox()).width;
 		const command = `ANTRE_DUMP_DECODER_LL=${"out/decompiled/retdec/_intermediates/".repeat(20)} python3 run.py`;
 		await emitTaskUpdate(page, task({ id: "sh-e2e0003", status: "exited", exitCode: 0, command }));
-		await page.getByRole("button", { name: "1 background command", exact: true }).click();
+		await page.getByRole("button", { name: "1 finished background command", exact: true }).click();
 		await expect(page.locator('[data-task-id="sh-e2e0003"]')).toBeVisible();
 
 		expect((await messages.boundingBox()).width).toBe(widthBefore);
@@ -175,7 +201,7 @@ test.describe("Background commands", () => {
 		await expect(status.getByTestId("shell-task-tray")).toBeVisible();
 		const [timer, chip] = await Promise.all([
 			status.locator(".thread-working").boundingBox(),
-			status.getByRole("button", { name: "1 background command, 1 running", exact: true }).boundingBox(),
+			status.getByRole("button", { name: "1 background command running", exact: true }).boundingBox(),
 		]);
 		expect(Math.abs(timer.y + timer.height / 2 - (chip.y + chip.height / 2))).toBeLessThan(6);
 		expect(chip.x).toBeGreaterThan(timer.x + timer.width);

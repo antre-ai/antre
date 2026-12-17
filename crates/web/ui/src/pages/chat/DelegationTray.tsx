@@ -16,6 +16,7 @@ import {
 	type TranscriptEvent,
 	watchDelegatedTasks,
 } from "./delegation";
+import { FinishedFold } from "./FinishedFold";
 
 const TRANSCRIPT_REFRESH_MS = 3000;
 
@@ -160,7 +161,10 @@ export function DelegationTray() {
 		if (isConnected) void refreshDelegatedTasks(sessionKey);
 	}, [sessionKey, isConnected]);
 	if (tasks.length === 0) return null;
-	const running = tasks.filter((task) => task.status === "running").length;
+	const active = tasks.filter((task) => task.status === "running");
+	const finished = tasks.filter((task) => task.status !== "running");
+	const running = active.length;
+	const row = (task: (typeof tasks)[number]) => <TaskRow key={task.task_id} task={task} onOpen={setOpenTask} />;
 	return (
 		<div className="shell-task-chip" data-testid="delegation-tray" data-running={running > 0}>
 			<button
@@ -172,16 +176,19 @@ export function DelegationTray() {
 				<span className="an-i an-i--sm an-i-agent" aria-hidden="true" />
 				<span>
 					{running > 0
-						? t("delegation.summaryRunning", { count: tasks.length, running })
+						? t("delegation.summaryRunning", { count: running })
 						: t("delegation.summary", { count: tasks.length })}
 				</span>
 				<span className={`an-i an-i--sm ${expanded ? "an-i-chevron-down" : "an-i-chevron-right"}`} aria-hidden="true" />
 			</button>
 			{expanded ? (
 				<div className="shell-task-list delegation-list">
-					{tasks.map((task) => (
-						<TaskRow key={task.task_id} task={task} onOpen={setOpenTask} />
-					))}
+					{(running > 0 ? active : tasks).map(row)}
+					{running > 0 ? (
+						<FinishedFold count={finished.length} label={t("delegation.finished", { count: finished.length })}>
+							{finished.map(row)}
+						</FinishedFold>
+					) : null}
 				</div>
 			) : null}
 			{openTask ? <TranscriptDialog taskId={openTask} onClose={() => setOpenTask(null)} /> : null}

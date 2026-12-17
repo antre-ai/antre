@@ -49,7 +49,7 @@ test.describe("Background tasks", () => {
 		await expect(page.getByTestId("delegation-tray")).toHaveCount(0);
 
 		await emitTaskUpdate(page, task({}));
-		const summary = page.getByRole("button", { name: "1 background task, 1 running", exact: true });
+		const summary = page.getByRole("button", { name: "1 background task running", exact: true });
 		await expect(summary).toBeVisible();
 		await summary.click();
 		const row = page.locator('[data-task-id="e2e-task-1"]');
@@ -58,7 +58,7 @@ test.describe("Background tasks", () => {
 		await expect(row.getByRole("button", { name: "Cancel", exact: true })).toBeVisible();
 
 		await emitTaskUpdate(page, task({ status: "failed", error: "interrupted by a restart" }));
-		await expect(page.getByRole("button", { name: "1 background task", exact: true })).toBeVisible();
+		await expect(page.getByRole("button", { name: "1 finished background task", exact: true })).toBeVisible();
 		await expect(row.getByText("Failed", { exact: true })).toBeVisible();
 		await expect(row.getByRole("button", { name: "Cancel", exact: true })).toHaveCount(0);
 		await expect(row.getByRole("button", { name: "Run again", exact: true })).toBeVisible();
@@ -81,7 +81,7 @@ test.describe("Background tasks", () => {
 		const widthBefore = (await messages.boundingBox()).width;
 
 		await emitTaskUpdate(page, task({ task: "Prove the next link of the chain. ".repeat(200) }));
-		await page.getByRole("button", { name: "1 background task, 1 running", exact: true }).click();
+		await page.getByRole("button", { name: "1 background task running", exact: true }).click();
 		await expect(page.locator('[data-task-id="e2e-task-1"]')).toBeVisible();
 
 		expect((await messages.boundingBox()).width).toBe(widthBefore);
