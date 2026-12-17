@@ -1399,21 +1399,32 @@ pre.mermaid-source {
 
 /* ── Message action bar (copy, retry, fork) ── */
 
+/* The bubble and, under it, its actions. */
+.msg-user-group {
+  align-self: flex-end;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  max-width: 82%;
+  min-width: 0;
+}
+
+.msg-user-group > .msg.user {
+  max-width: 100%;
+}
+
 .msg-user-footer {
   display: flex;
   justify-content: flex-end;
   align-items: center;
   gap: 4px;
-  margin-top: 4px;
+  margin-top: 2px;
 }
 
-/* Edit / rewind on user messages: shown on hover or keyboard focus. */
 .msg-user-actions {
   display: flex;
   justify-content: flex-end;
   gap: 2px;
-  opacity: 0;
-  transition: opacity 0.15s;
 }
 
 /* Always visible, like the message itself. */
@@ -1433,17 +1444,6 @@ pre.mermaid-source {
   min-width: 2.5em;
   text-align: center;
   font-variant-numeric: tabular-nums;
-}
-
-.msg.user:hover .msg-user-actions,
-.msg-user-actions:focus-within {
-  opacity: 1;
-}
-
-@media (hover: none) {
-  .msg-user-actions {
-    opacity: 1;
-  }
 }
 
 .msg-action-btn:disabled {
@@ -1467,16 +1467,17 @@ pre.mermaid-source {
   height: 28px;
   border: none;
   background: transparent;
-  color: var(--muted);
+  color: var(--ink-muted);
   border-radius: var(--radius-sm);
   cursor: pointer;
   padding: 0;
   transition: color 0.15s, background 0.15s;
 }
 
-.msg-action-btn:hover {
-  color: var(--text);
-  background: var(--bg-hover);
+.msg-action-btn:hover,
+.msg-action-btn:focus-visible {
+  color: var(--ink-strong);
+  background: var(--raised-2);
 }
 
 .msg-action-btn-active {
@@ -1919,4 +1920,23 @@ pre.mermaid-source {
   margin: 0;
   color: var(--ink-muted);
   font-size: 0.75rem;
+}
+
+/* Rewind and version dialogs: one row of choices (the design system grid wraps them). */
+.an-choices.rewind-modes {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.an-choices.rewind-modes--two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@media (max-width: 640px) {
+  .an-choices.rewind-modes {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.an-choices.rewind-modes .an-choice {
+  padding-right: 32px;
 }

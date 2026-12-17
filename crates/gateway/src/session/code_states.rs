@@ -147,6 +147,24 @@ impl CodeStates {
         paths
     }
 
+    /// Runs of the session that changed at least one file.
+    pub(crate) fn runs_with_file_changes(
+        &self,
+        session_key: &str,
+    ) -> std::collections::HashSet<String> {
+        self.turns(session_key)
+            .into_iter()
+            .filter(|turn| !turn.source_paths.is_empty())
+            .map(|turn| turn.run_id)
+            .collect()
+    }
+
+    /// Whether the session's agent has changed any file, so a version switch
+    /// has files to swap.
+    pub(crate) fn has_file_changes(&self, session_key: &str) -> bool {
+        !self.touched_paths(session_key).is_empty()
+    }
+
     /// Snapshot the session's files as the files of `branch`, the messages
     /// from `anchor` on. Nothing is saved when the agent never changed a file.
     pub(crate) async fn save(&self, session_key: &str, anchor: usize, branch: &[Value]) {
@@ -420,6 +438,18 @@ mod tests {
         let outcome = fx.states.switch_files("s", 0, &current, &old).await;
         assert!(!outcome.missing_snapshot);
         assert!(outcome.restored > 0);
+    }
+
+    #[tokio::test]
+    async fn only_sessions_whose_agent_wrote_a_file_have_file_changes() {
+        let fx = fixture();
+        assert!(!fx.states.has_file_changes("s"));
+        fx.agent_writes("r1", "a.txt", "v1").await;
+        assert!(fx.states.has_file_changes("s"));
+        assert!(!fx.states.has_file_changes("other"));
+        let runs = fx.states.runs_with_file_changes("s");
+        assert!(runs.contains("r1"));
+        assert_eq!(runs.len(), 1);
     }
 
     #[tokio::test]

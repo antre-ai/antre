@@ -59,8 +59,8 @@ function switchPayload(history) {
 	return { entry: { key: "main", label: "main", messageCount: history.length }, history, replying: false };
 }
 
-function versions(active) {
-	return { key: "main", groups: [{ anchor: 2, positions: [1, 2], active, userRankFromEnd: 0 }] };
+function versions(active, filesChanged = true) {
+	return { key: "main", groups: [{ anchor: 2, positions: [1, 2], active, userRankFromEnd: 0 }], filesChanged };
 }
 
 async function showHistory(page, history, versionPayloads) {
@@ -72,8 +72,8 @@ async function showHistory(page, history, versionPayloads) {
 
 function switcherOf(page, text) {
 	return page
-		.locator("#messages .msg.user")
-		.filter({ hasText: text })
+		.locator("#messages .msg-user-group")
+		.filter({ has: page.locator(".msg.user", { hasText: text }) })
 		.getByRole("group", { name: "Versions of this message", exact: true });
 }
 
@@ -111,7 +111,9 @@ test.describe("Versions of an edited message", () => {
 			"sessions.versions": versions(1),
 		});
 		await switcher.getByRole("button", { name: "Previous version", exact: true }).click();
-		await page.getByRole("button", { name: "Switch and put files back", exact: true }).click();
+		const dialog = page.getByRole("dialog", { name: "Switch version", exact: true });
+		await expect(dialog.getByRole("radio", { name: /^Put the files back/ })).toBeChecked();
+		await dialog.getByRole("button", { name: "Switch", exact: true }).click();
 
 		await expect
 			.poll(() => rpcCalls(page, "sessions.switch_version"))
@@ -147,11 +149,32 @@ test.describe("Versions of an edited message", () => {
 		await expect(page.getByText("answer to the edit", { exact: true })).toBeVisible();
 
 		await previous.click();
-		await page.getByRole("button", { name: "Switch, keep files", exact: true }).click();
+		const dialog = page.getByRole("dialog", { name: "Switch version", exact: true });
+		await dialog.getByRole("radio", { name: /^Keep the files as they are/ }).click();
+		await dialog.getByRole("button", { name: "Switch", exact: true }).click();
 		await expect
 			.poll(() => rpcCalls(page, "sessions.switch_version"))
 			.toEqual([{ key: "main", anchor: 2, position: 1, files: "keep" }]);
 		await expect(page.getByText("original answer", { exact: true })).toBeVisible();
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("switching does not ask when the agent changed no file", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await showHistory(page, EDITED, versions(2, false));
+		await mockRpcs(page, {
+			"sessions.switch_version": { key: "main", messageCount: ORIGINAL.length, files: null },
+			"sessions.switch": switchPayload(ORIGINAL),
+			"sessions.versions": versions(1, false),
+		});
+		await switcherOf(page, "second question, edited")
+			.getByRole("button", { name: "Previous version", exact: true })
+			.click();
+		await expect
+			.poll(() => rpcCalls(page, "sessions.switch_version"))
+			.toEqual([{ key: "main", anchor: 2, position: 1, files: "keep" }]);
+		await expect(page.getByText("original answer", { exact: true })).toBeVisible();
+		await expect(page.getByRole("dialog")).toHaveCount(0);
 		expect(pageErrors).toEqual([]);
 	});
 

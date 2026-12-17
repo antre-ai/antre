@@ -98,13 +98,39 @@ fn queued_text(params: &Value) -> String {
         .unwrap_or_default()
 }
 
+/// Take back the message `seq` handed to the running reply.
+pub(in crate::service) fn withdraw_steering(
+    queues: &mut HashMap<String, SessionMessageQueue>,
+    session_key: &str,
+    seq: u64,
+) -> Option<QueuedMessage> {
+    let queue = queues.get_mut(session_key)?;
+    let position = queue
+        .steering
+        .iter()
+        .rposition(|message| client_seq(message) == Some(seq))?;
+    let removed = queue.steering.remove(position);
+    if queue.is_idle() {
+        queues.remove(session_key);
+    }
+    Some(removed)
+}
+
 /// The session's waiting messages, oldest first: those handed to the running
-/// reply, then the queue.
-pub(in crate::service) fn queued_view(queue: Option<&SessionMessageQueue>) -> Vec<Value> {
+/// reply, then the queue. Messages the reply already read (`applied`) are in
+/// the conversation, so they are left out.
+pub(in crate::service) fn queued_view(
+    queue: Option<&SessionMessageQueue>,
+    applied: &[u64],
+) -> Vec<Value> {
     let Some(queue) = queue else {
         return Vec::new();
     };
-    let steering = queue.steering.iter().map(|message| (message, true));
+    let steering = queue
+        .steering
+        .iter()
+        .filter(|message| client_seq(message).is_none_or(|seq| !applied.contains(&seq)))
+        .map(|message| (message, true));
     let waiting = queue.messages.iter().map(|message| (message, false));
     steering
         .chain(waiting)
@@ -293,12 +319,34 @@ mod tests {
             )],
             ..Default::default()
         };
-        let view = queued_view(Some(&queue));
+        let view = queued_view(Some(&queue), &[]);
         let texts: Vec<&str> = view.iter().filter_map(|m| m["text"].as_str()).collect();
         assert_eq!(texts, ["steer", "plain", "with image"]);
         assert_eq!(view[0]["steering"], true);
         assert_eq!(view[1]["seq"], 3);
         assert!(view[2]["seq"].is_null());
-        assert!(queued_view(None).is_empty());
+        assert!(queued_view(None, &[]).is_empty());
+
+        let view = queued_view(Some(&queue), &[2]);
+        let texts: Vec<&str> = view.iter().filter_map(|m| m["text"].as_str()).collect();
+        assert_eq!(texts, ["plain", "with image"]);
+    }
+
+    #[test]
+    fn a_steering_message_can_be_withdrawn() {
+        let mut queues = queue_of(&[1, 2]);
+        start_steering(&mut queues, "s", 1).unwrap();
+        assert!(withdraw_steering(&mut queues, "s", 2).is_none());
+        assert_eq!(
+            withdraw_steering(&mut queues, "s", 1).unwrap().params["text"],
+            "m1"
+        );
+        assert!(queues["s"].steering.is_empty());
+        assert_eq!(queues["s"].messages.len(), 1);
+
+        start_steering(&mut queues, "s", 2).unwrap();
+        withdraw_steering(&mut queues, "s", 2).unwrap();
+        assert!(!queues.contains_key("s"));
+        assert!(withdraw_steering(&mut queues, "other", 1).is_none());
     }
 }

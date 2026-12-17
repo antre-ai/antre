@@ -49,6 +49,31 @@ impl SteerBoard {
         })
     }
 
+    /// Take back the queued message `seq` before the loop picks it up.
+    /// `false` once the loop has it.
+    #[must_use]
+    pub fn withdraw(&self, session_key: &str, seq: u64) -> bool {
+        self.with_sessions(|sessions| {
+            let Some(session) = sessions.get_mut(session_key) else {
+                return false;
+            };
+            let before = session.pending.len();
+            session.pending.retain(|note| note.seq != Some(seq));
+            session.pending.len() != before
+        })
+    }
+
+    /// Queued messages the running reply has already read.
+    #[must_use]
+    pub fn applied(&self, session_key: &str) -> Vec<u64> {
+        self.with_sessions(|sessions| {
+            sessions
+                .get(session_key)
+                .map(|session| session.applied.clone())
+                .unwrap_or_default()
+        })
+    }
+
     /// The loop injected these notes into the conversation.
     pub fn mark_applied(&self, session_key: &str, notes: &[SteerNote]) {
         let seqs: Vec<u64> = notes.iter().filter_map(|note| note.seq).collect();
@@ -108,6 +133,29 @@ mod tests {
         assert_eq!(board.finish_run("s"), vec![2]);
         assert!(board.take_pending("s").is_empty());
         assert!(board.finish_run("s").is_empty());
+    }
+
+    #[test]
+    fn a_note_can_be_withdrawn_only_before_the_loop_takes_it() {
+        let board = SteerBoard::default();
+        board.push("s", SteerNote::from_queued("first", 1));
+        board.push("s", SteerNote::from_queued("second", 2));
+        assert!(board.withdraw("s", 1));
+        assert!(!board.withdraw("s", 1));
+        assert!(!board.withdraw("other", 2));
+        assert_eq!(board.take_pending("s"), vec![SteerNote::from_queued(
+            "second", 2
+        )]);
+        assert!(!board.withdraw("s", 2));
+    }
+
+    #[test]
+    fn applied_lists_what_the_running_reply_read() {
+        let board = SteerBoard::default();
+        assert!(board.applied("s").is_empty());
+        board.mark_applied("s", &[SteerNote::from_queued("a", 2)]);
+        assert_eq!(board.applied("s"), vec![2]);
+        assert!(board.applied("other").is_empty());
     }
 
     #[test]

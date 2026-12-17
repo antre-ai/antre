@@ -26,13 +26,31 @@ export interface VersionGroup {
 	userRankFromEnd: number | null;
 }
 
-export const versionGroups = signal<{ sessionKey: string; groups: VersionGroup[] } | null>(null);
+/** Pending question of the version dialog: swap the files too, or not. */
+export const versionFilesPrompt = signal<{ resolve: (mode: "restore" | "keep" | null) => void } | null>(null);
+
+/** Ask whether a version switch also swaps the agent's files; null when cancelled. */
+export function askVersionFiles(): Promise<"restore" | "keep" | null> {
+	return new Promise((resolve) => {
+		versionFilesPrompt.value?.resolve(null);
+		versionFilesPrompt.value = { resolve };
+	});
+}
+
+/** `filesChanged`: the session's agent has written files, so a switch can swap them. */
+export const versionGroups = signal<{ sessionKey: string; groups: VersionGroup[]; filesChanged: boolean } | null>(null);
 
 export async function refreshVersions(sessionKey: string): Promise<void> {
-	const res = await sendRpc<{ groups?: VersionGroup[] }>("sessions.versions", { key: sessionKey });
+	const res = await sendRpc<{ groups?: VersionGroup[]; filesChanged?: boolean }>("sessions.versions", {
+		key: sessionKey,
+	});
 	if (!res?.ok) return;
 	if (sessionStore.activeSessionKey.value !== sessionKey) return;
-	versionGroups.value = { sessionKey, groups: res.payload?.groups || [] };
+	versionGroups.value = {
+		sessionKey,
+		groups: res.payload?.groups || [],
+		filesChanged: res.payload?.filesChanged === true,
+	};
 }
 
 /** The version group that starts at this user message, if any. */

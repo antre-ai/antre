@@ -172,14 +172,14 @@ test.describe("Assistant message footer", () => {
 		await expect(reply.locator(".msg-footer")).toHaveCount(1);
 		const footer = reply.locator(".msg-footer");
 		await expect(footer.getByRole("button", { name: "Copy as Markdown", exact: true })).toBeVisible();
-		await expect(footer.getByRole("button", { name: "More actions", exact: true })).toBeVisible();
+		await expect(footer.getByRole("button", { name: "More actions", exact: true })).toHaveCount(0);
 		await expect(footer.locator(".msg-model-footer")).toContainText("test-provider / test-model");
 		await expect(reply.locator(".msg-model-footer")).toHaveCount(1);
 		await expect(reply.locator(".msg-action-bar")).toHaveCount(1);
 		const order = await footer
-			.locator(".msg-action-bar, .menu-trigger-btn, .msg-model-footer")
+			.locator(".msg-action-bar, .msg-model-footer")
 			.evaluateAll((elements) => elements.map((element) => element.className.split(" ")[0]));
-		expect(order).toEqual(["msg-action-bar", "menu-trigger-btn", "msg-model-footer"]);
+		expect(order).toEqual(["msg-action-bar", "msg-model-footer"]);
 		expect(pageErrors).toEqual([]);
 	});
 });

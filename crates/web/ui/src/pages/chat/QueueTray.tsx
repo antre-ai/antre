@@ -14,7 +14,8 @@ function QueuedItem({ entry, first }: { entry: QueuedEntry; first: boolean }) {
 		setBusy(true);
 		const ok = await action();
 		setBusy(false);
-		if (!ok) showToast(failure, "error");
+		// A message handed to the reply can only be taken back until the agent reads it.
+		if (!ok) showToast(entry.steering ? t("queue.alreadyRead") : failure, "error");
 	};
 	const label = entry.steering
 		? t("queue.steering")
@@ -26,6 +27,7 @@ function QueuedItem({ entry, first }: { entry: QueuedEntry; first: boolean }) {
 					? t("queue.next")
 					: t("queue.queued");
 	const locked = busy || !!entry.steering;
+	const withdrawLocked = busy;
 	return (
 		<div
 			className="an-queue__item queued"
@@ -58,7 +60,7 @@ function QueuedItem({ entry, first }: { entry: QueuedEntry; first: boolean }) {
 			<button
 				type="button"
 				className="an-btn an-btn--ghost an-btn--sm an-btn--icon queued-action"
-				disabled={locked}
+				disabled={withdrawLocked}
 				title={t("queue.editTitle")}
 				aria-label={t("queue.edit")}
 				onClick={() => void act(() => editQueued(entry), t("queue.editFailed"))}
@@ -68,7 +70,7 @@ function QueuedItem({ entry, first }: { entry: QueuedEntry; first: boolean }) {
 			<button
 				type="button"
 				className="an-btn an-btn--ghost an-btn--sm an-btn--icon an-icon-btn--danger queued-cancel"
-				disabled={locked}
+				disabled={withdrawLocked}
 				title={t("queue.remove")}
 				aria-label={t("queue.remove")}
 				onClick={() => void act(() => removeQueued(entry), t("queue.removeFailed"))}

@@ -46,8 +46,13 @@ const HISTORY = [
 ];
 
 const POINTS = [
-	{ index: 0, text: "first question", hasAttachments: false, runIds: ["r1"] },
-	{ index: 2, text: "second question", hasAttachments: false, runIds: ["r2"] },
+	{ index: 0, text: "first question", hasAttachments: false, runIds: ["r1"], filesChanged: true },
+	{ index: 2, text: "second question", hasAttachments: false, runIds: ["r2"], filesChanged: true },
+];
+
+const POINTS_WITHOUT_FILES = [
+	{ index: 0, text: "first question", hasAttachments: false, runIds: ["r1"], filesChanged: false },
+	{ index: 2, text: "second question", hasAttachments: true, runIds: ["r2"], filesChanged: false },
 ];
 
 function switchPayload(key, history) {
@@ -76,10 +81,16 @@ test.describe("Edit an earlier message, regenerate", () => {
 		});
 	});
 
+	function messageGroup(page, text) {
+		return page.locator("#messages .msg-user-group").filter({ hasText: text });
+	}
+
+	function editButton(page, text) {
+		return messageGroup(page, text).getByRole("button", { name: "Edit message", exact: true });
+	}
+
 	async function openEdit(page, text) {
-		const message = page.locator("#messages .msg.user").filter({ hasText: text });
-		await message.hover();
-		await message.getByRole("button", { name: "Edit message", exact: true }).click();
+		await editButton(page, text).click();
 		const dialog = page.getByRole("dialog", { name: "Edit message", exact: true });
 		await expect(dialog).toBeVisible();
 		return dialog;
@@ -94,7 +105,7 @@ test.describe("Edit an earlier message, regenerate", () => {
 			"sessions.switch": switchPayload("main", HISTORY.slice(0, 2)),
 		});
 		const dialog = await openEdit(page, "second question");
-		await expect(dialog.locator(".edit-quote")).toHaveText("second question");
+		await expect(dialog.locator(".rewind-quote")).toHaveText("“second question”");
 		await expect(dialog.getByRole("radio", { name: /^Conversation and code/ })).toBeChecked();
 		await dialog.getByRole("radio", { name: /^Conversation only/ }).check();
 		await dialog.getByRole("button", { name: "Edit message", exact: true }).click();
@@ -175,39 +186,67 @@ test.describe("Edit an earlier message, regenerate", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
-	test("a message without later file changes offers no file undo", async ({ page }) => {
+	test("without file changes since, editing goes straight to the composer", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await loadHistory(page);
 		await mockRpcs(page, {
-			"sessions.rewind_points": {
-				points: [
-					{ index: 0, text: "first question", hasAttachments: false, runIds: [] },
-					{ index: 2, text: "second question", hasAttachments: true, runIds: [] },
-				],
-			},
+			"sessions.rewind_points": { points: POINTS_WITHOUT_FILES },
+			"sessions.truncate": { messageCount: 2, removed: 2 },
+			"sessions.switch": switchPayload("main", HISTORY.slice(0, 2)),
 		});
-		const dialog = await openEdit(page, "second question");
+		await editButton(page, "second question").click();
+		await expect(page.locator("#chatInput")).toHaveValue("second question");
+		await expect(page.getByRole("dialog")).toHaveCount(0);
+		expect(await rpcCalls(page, "sessions.truncate")).toEqual([{ key: "main", keep: 2, files: "keep" }]);
+		await expect(page.getByText("The message's attachments were not put back", { exact: true })).toBeVisible();
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("the picker offers no file undo for a turn without file changes", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await loadHistory(page);
+		await mockRpcs(page, { "sessions.rewind_points": { points: POINTS_WITHOUT_FILES } });
+		await page.locator("#chatInput").evaluate((input) => {
+			for (let i = 0; i < 2; i++) {
+				input.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+			}
+		});
+		const picker = page.getByRole("dialog", { name: "Edit an earlier message", exact: true });
+		await expect(picker.getByText("No file changed since", { exact: true })).toHaveCount(2);
+		await picker.locator(".rewind-turn").first().click();
+		const dialog = page.getByRole("dialog", { name: "Edit message", exact: true });
 		await expect(dialog.getByRole("radio", { name: /^Conversation only/ })).toBeChecked();
 		await expect(dialog.getByRole("radio", { name: /^Conversation and code/ })).toBeDisabled();
 		await expect(dialog.getByRole("radio", { name: /^Code only/ })).toBeDisabled();
 		await expect(dialog.getByText("No file changes after this message", { exact: true })).toBeVisible();
 		await expect(dialog.getByText("Its attachments are not put back.", { exact: true })).toBeVisible();
-		await dialog.getByRole("button", { name: "Close", exact: true }).click();
+		await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
 		await expect(dialog).toHaveCount(0);
 		expect(pageErrors).toEqual([]);
 	});
 
-	test("the message menu has one Edit action and no separate rewind", async ({ page }) => {
+	test("message actions are icon buttons under the bubble, always visible, with no menu", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await loadHistory(page);
 		await mockRpcs(page, { "sessions.rewind_points": { points: POINTS } });
-		const message = page.locator("#messages .msg.user").filter({ hasText: "first question" });
-		await message.hover();
-		await expect(message.getByRole("button", { name: "Rewind", exact: true })).toHaveCount(0);
-		await message.getByRole("button", { name: "More actions", exact: true }).click();
-		const menu = page.getByRole("menu");
-		await expect(menu.getByRole("menuitem")).toHaveText(["Copy", "Edit message", "Fork from here"]);
-		await menu.getByRole("menuitem", { name: "Edit message" }).click();
+		await page.mouse.move(0, 0);
+		const group = messageGroup(page, "first question");
+		const actions = group.locator(".msg-user-actions").getByRole("button");
+		await expect(actions).toHaveCount(3);
+		for (const [index, name] of ["Copy", "Edit message", "Fork from here"].entries()) {
+			await expect(actions.nth(index)).toHaveAttribute("aria-label", name);
+			await expect(actions.nth(index)).toHaveAttribute("title", name);
+			await expect(actions.nth(index)).toBeVisible();
+			expect(await actions.nth(index).evaluate((el) => getComputedStyle(el.parentElement).opacity)).toBe("1");
+		}
+		const bubble = await group.locator(".msg.user").boundingBox();
+		const bar = await group.locator(".msg-user-actions").boundingBox();
+		expect(bar.y).toBeGreaterThanOrEqual(bubble.y + bubble.height - 1);
+		await expect(group.getByRole("button", { name: "More actions", exact: true })).toHaveCount(0);
+		const reply = page.locator("#messages .msg.assistant").filter({ hasText: "second answer" });
+		await expect(reply.locator(".msg-action-btn").first()).toBeVisible();
+		await expect(reply.getByRole("button", { name: "More actions", exact: true })).toHaveCount(0);
+		await actions.nth(1).click();
 		await expect(page.getByRole("dialog", { name: "Edit message", exact: true })).toBeVisible();
 		expect(pageErrors).toEqual([]);
 	});
@@ -247,9 +286,9 @@ test.describe("Edit an earlier message, regenerate", () => {
 		});
 		const picker = page.getByRole("dialog", { name: "Edit an earlier message", exact: true });
 		await expect(picker).toBeVisible();
-		await expect(picker.locator(".edit-turn")).toHaveCount(2);
-		await expect(picker.locator(".edit-turn").first()).toContainText("second question");
-		await picker.locator(".edit-turn").first().click();
+		await expect(picker.locator(".rewind-turn")).toHaveCount(2);
+		await expect(picker.locator(".rewind-turn").first()).toContainText("second question");
+		await picker.locator(".rewind-turn").first().click();
 		const dialog = page.getByRole("dialog", { name: "Edit message", exact: true });
 		await expect(dialog.getByRole("button", { name: "Edit message", exact: true })).toBeVisible();
 		await page.keyboard.press("Escape");

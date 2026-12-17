@@ -1,10 +1,9 @@
 // ── Actions on a user message ───────────────────────────────
 
-import { MenuButton } from "../../../components/ContextMenu";
 import { t, useTranslation } from "../../../i18n";
 import { sessionStore } from "../../../stores/session-store";
 import { reportEditError } from "../EditDialog";
-import { editTarget, fetchRewindPoints, pointForUserItem } from "../rewind";
+import { editFrom, editTarget, fetchRewindPoints, filesChangedFrom, pointForUserItem } from "../rewind";
 import { userMessageMenu } from "./message-menu";
 import type { UserItem } from "./model";
 
@@ -20,32 +19,44 @@ export async function resolvePoint(item: UserItem, sessionKey: string) {
 	return { point, points };
 }
 
-/** Open the edit dialog for this user message. */
+/**
+ * Edit this user message. With no file changed since, there is nothing to
+ * choose: its text goes straight back to the composer. Otherwise the edit
+ * dialog asks what to rewind.
+ */
 export async function openEditFor(item: UserItem, sessionKey: string): Promise<void> {
 	try {
 		const { point, points } = await resolvePoint(item, sessionKey);
-		editTarget.value = { sessionKey, point, points };
+		if (filesChangedFrom(point, points)) editTarget.value = { sessionKey, point, points };
+		else await editFrom(sessionKey, point, points, "conversation");
 	} catch (err) {
 		reportEditError(err);
 	}
 }
 
+/** The message's menu items as icon buttons, always visible under the bubble. */
 export function UserActions({ item, sessionKey }: UserActionsProps) {
-	const { t: chatT } = useTranslation("chat");
+	useTranslation("chat");
 	const replying = sessionStore.getByKey(sessionKey)?.replying.value === true;
+	const { items } = userMessageMenu(item, sessionKey);
 	return (
 		<div className="msg-user-actions">
-			<MenuButton label={chatT("a11y.moreActions")} getMenu={() => userMessageMenu(item, sessionKey)} />
-			<button
-				type="button"
-				className="msg-action-btn"
-				title={replying ? chatT("edit.stopFirst") : chatT("edit.buttonTitle")}
-				aria-label={chatT("edit.title")}
-				disabled={replying}
-				onClick={() => void openEditFor(item, sessionKey)}
-			>
-				<span className="icon icon-sm icon-pencil" aria-hidden="true" />
-			</button>
+			{items.map((entry) => {
+				const title = entry.id === "edit" && replying ? t("chat:edit.stopFirst") : entry.label;
+				return (
+					<button
+						key={entry.id}
+						type="button"
+						className="msg-action-btn"
+						title={title}
+						aria-label={entry.label}
+						disabled={entry.disabled}
+						onClick={() => entry.onSelect?.()}
+					>
+						<span className={`icon icon-sm ${entry.icon}`} aria-hidden="true" />
+					</button>
+				);
+			})}
 		</div>
 	);
 }

@@ -22,6 +22,8 @@ export interface RewindPoint {
 	text: string;
 	hasAttachments: boolean;
 	runIds: string[];
+	/** One of `runIds` changed a file. */
+	filesChanged?: boolean;
 }
 
 /** The user message the edit dialog is open for; `null` when closed. */
@@ -59,6 +61,11 @@ function sessionIsReplying(sessionKey: string): boolean {
 /** Runs at or after `point`: their file changes come after that message. */
 export function runIdsFrom(point: RewindPoint, points: RewindPoint[]): string[] {
 	return points.filter((entry) => entry.index >= point.index).flatMap((entry) => entry.runIds);
+}
+
+/** Whether a file changed at or after `point`, so there is code to rewind. */
+export function filesChangedFrom(point: RewindPoint, points: RewindPoint[]): boolean {
+	return points.some((entry) => entry.index >= point.index && entry.filesChanged === true);
 }
 
 export type RewindMode = "both" | "conversation" | "code";

@@ -2,8 +2,8 @@
 
 import { useTranslation } from "../../../i18n";
 import { sessionStore } from "../../../stores/session-store";
-import { choiceDialog, showToast } from "../../../ui";
-import { groupForUserItem, switchVersion, versionGroups } from "../versions";
+import { showToast } from "../../../ui";
+import { askVersionFiles, groupForUserItem, switchVersion, versionGroups } from "../versions";
 import type { UserItem } from "./model";
 
 interface VersionSwitchProps {
@@ -23,13 +23,14 @@ export function VersionSwitch({ item, sessionKey }: VersionSwitchProps) {
 	const go = (offset: number) => {
 		const position = group.positions[index + offset];
 		if (position === undefined) return;
-		choiceDialog(t("versions.confirmFiles"), {
-			confirmLabel: t("versions.restoreFiles"),
-			altLabel: t("versions.keepFiles"),
-		})
-			.then((choice) => {
-				if (!choice) return;
-				return switchVersion(sessionKey, group.anchor, position, choice === "confirm" ? "restore" : "keep");
+		// Without a file written by the agent there is nothing to choose.
+		const fileMode: Promise<"restore" | "keep" | null> = state.filesChanged
+			? askVersionFiles()
+			: Promise.resolve("keep");
+		fileMode
+			.then((mode) => {
+				if (!mode) return;
+				return switchVersion(sessionKey, group.anchor, position, mode);
 			})
 			.catch((err: unknown) => {
 				showToast(err instanceof Error ? err.message : String(err), "error");

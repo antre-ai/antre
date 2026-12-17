@@ -147,9 +147,10 @@ test.describe("Queued messages", () => {
 		const item = queuedItem(page, "use tabs, not spaces");
 		await item.getByRole("button", { name: "Steer", exact: true }).click();
 		expect(await rpcCalls(page, "chat.inject_queued")).toEqual([{ sessionKey: "main", seq }]);
-		await expect(item.locator(".queued-label")).toHaveText("Steering the reply…");
-		await expect(item.getByRole("button", { name: "Edit", exact: true })).toBeDisabled();
-		await expect(item.getByRole("button", { name: "Remove from the queue", exact: true })).toBeDisabled();
+		await expect(item.locator(".queued-label")).toHaveText("Read at the agent's next step…");
+		await expect(item.getByRole("button", { name: "Steer", exact: true })).toBeDisabled();
+		await expect(item.getByRole("button", { name: "Edit", exact: true })).toBeEnabled();
+		await expect(item.getByRole("button", { name: "Remove from the queue", exact: true })).toBeEnabled();
 		await chatEvent(page, {
 			state: "steer_applied",
 			runId: "run-steer",
@@ -163,12 +164,42 @@ test.describe("Queued messages", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	test("a steered message can be taken back until the agent reads it", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await queueMessages(page, ["actually, never mind", "too late"]);
+		const seq = await seqOf(page, "actually, never mind");
+		await queuedItem(page, "actually, never mind").getByRole("button", { name: "Steer", exact: true }).click();
+		await queuedItem(page, "actually, never mind")
+			.getByRole("button", { name: "Remove from the queue", exact: true })
+			.click();
+		await expect(queuedItem(page, "actually, never mind")).toHaveCount(0);
+		expect(await rpcCalls(page, "chat.cancel_queued")).toEqual([{ sessionKey: "main", seq }]);
+
+		await queuedItem(page, "too late").getByRole("button", { name: "Steer", exact: true }).click();
+		// The agent picked it up meanwhile: the server no longer has it.
+		await page.evaluate(() => {
+			const state = window.__antre_modules.state;
+			const send = state.ws.send;
+			state.ws.send = (raw) => {
+				const parsed = JSON.parse(raw);
+				if (parsed?.method !== "chat.cancel_queued") return send(raw);
+				const resolve = state.pending?.[parsed.id];
+				delete state.pending[parsed.id];
+				resolve({ ok: false, error: { message: "no queued message" } });
+			};
+		});
+		await queuedItem(page, "too late").getByRole("button", { name: "Remove from the queue", exact: true }).click();
+		await expect(page.getByText("The agent already read it", { exact: true })).toBeVisible();
+		await expect(queuedItem(page, "too late")).toHaveCount(1);
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("a steered message the reply never read goes back to the front of the queue", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await queueMessages(page, ["queued first", "steer me"]);
 		const seq = await seqOf(page, "steer me");
 		await queuedItem(page, "steer me").getByRole("button", { name: "Steer", exact: true }).click();
-		await expect(queuedItem(page, "steer me").locator(".queued-label")).toHaveText("Steering the reply…");
+		await expect(queuedItem(page, "steer me").locator(".queued-label")).toHaveText("Read at the agent's next step…");
 		await chatEvent(page, { state: "steer_returned", seqs: [seq] });
 		const items = page.locator("#queuedMessages [data-queued-seq]");
 		await expect(items.first()).toContainText("steer me");
@@ -183,7 +214,9 @@ test.describe("Queued messages", () => {
 		const input = page.locator("#chatInput");
 		await input.fill("steer with keys");
 		await input.press("Alt+Enter");
-		await expect(queuedItem(page, "steer with keys").locator(".queued-label")).toHaveText("Steering the reply…");
+		await expect(queuedItem(page, "steer with keys").locator(".queued-label")).toHaveText(
+			"Read at the agent's next step…",
+		);
 		const steerSeq = await seqOf(page, "steer with keys");
 		expect(await rpcCalls(page, "chat.inject_queued")).toEqual([{ sessionKey: "main", seq: steerSeq }]);
 
@@ -212,7 +245,9 @@ test.describe("Queued messages", () => {
 		await expect(bar.locator("kbd")).toHaveCount(0);
 		await expect(bar.getByRole("button", { name: "Steer", exact: true })).toHaveAttribute("title", /\(.+\)$/);
 		await bar.getByRole("button", { name: "Steer", exact: true }).click();
-		await expect(queuedItem(page, "from the bar").locator(".queued-label")).toHaveText("Steering the reply…");
+		await expect(queuedItem(page, "from the bar").locator(".queued-label")).toHaveText(
+			"Read at the agent's next step…",
+		);
 		await expect(bar).toHaveCount(0);
 		await page.locator("#chatInput").fill("wait from the bar");
 		await bar.getByRole("button", { name: "Send after", exact: true }).click();
@@ -240,7 +275,9 @@ test.describe("Queued messages", () => {
 		const steerSeq = await seqOf(page, "from another tab");
 		const removedSeq = await seqOf(page, "removed elsewhere");
 		await chatEvent(page, { state: "steer_pending", seq: steerSeq });
-		await expect(queuedItem(page, "from another tab").locator(".queued-label")).toHaveText("Steering the reply…");
+		await expect(queuedItem(page, "from another tab").locator(".queued-label")).toHaveText(
+			"Read at the agent's next step…",
+		);
 		await chatEvent(page, { state: "queue_item_removed", seq: removedSeq });
 		await expect(page.locator("#queuedMessages [data-queued-seq]")).toHaveCount(1);
 		expect(pageErrors).toEqual([]);

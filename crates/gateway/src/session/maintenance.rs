@@ -11,6 +11,8 @@ pub(crate) struct RewindPoint {
     /// The message carries images or documents, so it cannot be resent as text.
     pub has_attachments: bool,
     pub run_ids: Vec<String>,
+    /// One of `run_ids` changed a file the agent checkpointed.
+    pub files_changed: bool,
 }
 
 fn user_message_text(message: &Value) -> (String, bool) {
@@ -78,6 +80,7 @@ pub(crate) fn rewind_points(messages: &[Value]) -> Vec<RewindPoint> {
                 text,
                 has_attachments,
                 run_ids: run_id.map(str::to_string).into_iter().collect(),
+                files_changed: false,
             });
             continue;
         }
@@ -186,10 +189,17 @@ impl LiveSessionService {
             .and_then(|v| v.as_str())
             .ok_or_else(|| "missing 'key' parameter".to_string())?;
         let messages = self.store.read(key).await.map_err(ServiceError::message)?;
+        let mut points = rewind_points(&messages);
+        if let Some(states) = &self.code_states {
+            let changed = states.runs_with_file_changes(key);
+            for point in &mut points {
+                point.files_changed = point.run_ids.iter().any(|id| changed.contains(id));
+            }
+        }
         Ok(serde_json::json!({
             "key": key,
             "messageCount": messages.len(),
-            "points": rewind_points(&messages),
+            "points": points,
         }))
     }
 
@@ -243,7 +253,11 @@ impl LiveSessionService {
             .list(&self.store, key)
             .await
             .map_err(ServiceError::message)?;
-        Ok(serde_json::json!({ "key": key, "groups": groups }))
+        let files_changed = self
+            .code_states
+            .as_ref()
+            .is_some_and(|states| states.has_file_changes(key));
+        Ok(serde_json::json!({ "key": key, "groups": groups, "filesChanged": files_changed }))
     }
 
     /// The caller must make sure no run is writing to the session.

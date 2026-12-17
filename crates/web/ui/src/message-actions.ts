@@ -185,6 +185,7 @@ function actionButton(iconClass: string, title: string): HTMLButtonElement {
 	btn.type = "button";
 	btn.className = "msg-action-btn";
 	btn.title = title;
+	btn.setAttribute("aria-label", title);
 	btn.appendChild(iconSpan(iconClass));
 	return btn;
 }

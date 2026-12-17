@@ -8,7 +8,7 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef } from "preact/hooks";
 import { appendChannelFooter } from "../../../chat-ui";
-import { contextMenuTrigger, MenuButton } from "../../../components/ContextMenu";
+import { contextMenuTrigger } from "../../../components/ContextMenu";
 import {
 	formatAssistantTokenUsage,
 	formatTokenSpeed,
@@ -53,45 +53,47 @@ interface UserMessageProps {
 export function UserMessage({ item, sessionKey }: UserMessageProps) {
 	const hasText = item.text.trim().length > 0;
 	return (
-		<div
-			className="msg user"
-			data-item-id={item.id}
-			data-history-index={item.historyIndex}
-			{...contextMenuTrigger(() => userMessageMenu(item, sessionKey))}
-		>
-			{item.audioSrc ? (
-				<ImperativeSlot mount={(el) => renderAudioPlayer(el, item.audioSrc as string)} deps={[item.audioSrc]} />
-			) : null}
-			{hasText ? (
-				<div className={item.audioSrc ? "mt-2" : "contents"}>
-					<Markdown text={item.text} />
-				</div>
-			) : null}
-			{item.images.length > 0 ? (
-				<div className="msg-image-row">
-					{item.images.map((img) => (
-						<img key={img.dataUrl} className="msg-image-thumb" src={img.dataUrl} alt={img.name} />
-					))}
-				</div>
-			) : null}
-			{item.documents.length > 0 ? (
-				<ImperativeSlot
-					mount={(el) => {
-						for (const doc of item.documents) {
-							const src = documentMediaSrc(sessionKey, doc.stored_filename, doc.url);
-							renderDocument(el, src, doc.display_name || doc.stored_filename, doc.mime_type, doc.size_bytes);
-						}
-					}}
-					deps={[item.documents, sessionKey]}
-				/>
-			) : null}
-			{item.channel ? (
-				<ImperativeSlot
-					mount={(el) => appendChannelFooter(el, item.channel as NonNullable<UserItem["channel"]>)}
-					deps={[item.channel]}
-				/>
-			) : null}
-			{item.footnote ? <div className="msg-model-footer">{item.footnote}</div> : null}
+		<div className="msg-user-group">
+			<div
+				className="msg user"
+				data-item-id={item.id}
+				data-history-index={item.historyIndex}
+				{...contextMenuTrigger(() => userMessageMenu(item, sessionKey))}
+			>
+				{item.audioSrc ? (
+					<ImperativeSlot mount={(el) => renderAudioPlayer(el, item.audioSrc as string)} deps={[item.audioSrc]} />
+				) : null}
+				{hasText ? (
+					<div className={item.audioSrc ? "mt-2" : "contents"}>
+						<Markdown text={item.text} />
+					</div>
+				) : null}
+				{item.images.length > 0 ? (
+					<div className="msg-image-row">
+						{item.images.map((img) => (
+							<img key={img.dataUrl} className="msg-image-thumb" src={img.dataUrl} alt={img.name} />
+						))}
+					</div>
+				) : null}
+				{item.documents.length > 0 ? (
+					<ImperativeSlot
+						mount={(el) => {
+							for (const doc of item.documents) {
+								const src = documentMediaSrc(sessionKey, doc.stored_filename, doc.url);
+								renderDocument(el, src, doc.display_name || doc.stored_filename, doc.mime_type, doc.size_bytes);
+							}
+						}}
+						deps={[item.documents, sessionKey]}
+					/>
+				) : null}
+				{item.channel ? (
+					<ImperativeSlot
+						mount={(el) => appendChannelFooter(el, item.channel as NonNullable<UserItem["channel"]>)}
+						deps={[item.channel]}
+					/>
+				) : null}
+				{item.footnote ? <div className="msg-model-footer">{item.footnote}</div> : null}
+			</div>
 			<div className="msg-user-footer">
 				<VersionSwitch item={item} sessionKey={sessionKey} />
 				<UserActions item={item} sessionKey={sessionKey} />
@@ -220,7 +222,6 @@ export function AssistantMessage({ item, sessionKey, isLast, children }: Assista
 				{item.final ? (
 					<div className="msg-footer">
 						<div ref={actionsRef} className="contents" />
-						<MenuButton label={t("chat:a11y.moreActions")} getMenu={() => assistantMessageMenu(item, sessionKey)} />
 						<UsageFooter
 							usage={item.usage}
 							replyMedium={item.replyMedium}

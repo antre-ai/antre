@@ -1,17 +1,108 @@
 // ── Edit dialog ─────────────────────────────────────────────
 //
-// Opened from a user message's Edit action (one turn) or with Esc Esc (pick
-// a turn first). It rewinds the conversation, the code the agent changed
-// since that message, or both.
+// Opened from a user message's Edit action when files changed since that
+// message (one turn), or with Esc Esc (pick a turn first). It rewinds the
+// conversation, the code the agent changed since that message, or both.
+// Laid out like the "Rewind picker" screen of the Antre mockups.
 
+import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { t, useTranslation } from "../../i18n";
 import { showToast } from "../../ui";
-import { editFrom, editPickerOpen, editTarget, type RewindMode, type RewindPoint, runIdsFrom } from "./rewind";
+import { editFrom, editPickerOpen, editTarget, filesChangedFrom, type RewindMode, type RewindPoint } from "./rewind";
+import { versionFilesPrompt } from "./versions";
 
 function preview(text: string): string {
 	const line = text.trim().split("\n")[0] || t("chat:edit.attachment");
 	return line.length > 120 ? `${line.slice(0, 120)}…` : line;
+}
+
+interface RewindModalProps {
+	title: string;
+	shortcut?: string;
+	onClose: () => void;
+	children: ComponentChildren;
+}
+
+/** The scrim and frame shared by the edit and version dialogs. */
+function RewindModal({ title, shortcut, onClose, children }: RewindModalProps) {
+	useEffect(() => {
+		const onKey = (e: KeyboardEvent) => {
+			if (e.key !== "Escape") return;
+			e.preventDefault();
+			e.stopPropagation();
+			onClose();
+		};
+		document.addEventListener("keydown", onKey, true);
+		return () => document.removeEventListener("keydown", onKey, true);
+	}, [onClose]);
+	return (
+		<div
+			className="an-scrim rewind-scrim"
+			onClick={(e) => {
+				if (e.target === e.currentTarget) onClose();
+			}}
+		>
+			<div className="an-modal rewind-dialog" role="dialog" aria-modal="true" aria-label={title}>
+				<div className="an-modal__head">
+					<span className="an-i an-i-rewind an-i--lg" aria-hidden="true" />
+					<span className="an-modal__title">{title}</span>
+					{shortcut ? <span className="an-kbd">{shortcut}</span> : null}
+				</div>
+				{children}
+			</div>
+		</div>
+	);
+}
+
+interface ChoiceCardProps {
+	name: string;
+	title: string;
+	meta: string;
+	selected: boolean;
+	disabled?: boolean;
+	onSelect: () => void;
+}
+
+function ChoiceCard({ name, title, meta, selected, disabled = false, onSelect }: ChoiceCardProps) {
+	return (
+		<label className={`an-choice${selected ? " is-selected" : ""}${disabled ? " is-disabled" : ""}`}>
+			<input type="radio" className="rewind-choice-input" name={name} checked={selected} disabled={disabled} onChange={onSelect} />
+			<span className="an-choice__tick" aria-hidden="true">
+				<span className="an-i an-i-check an-i--sm" />
+			</span>
+			<span className="an-choice__title">{title}</span>
+			<span className="an-choice__meta">{meta}</span>
+		</label>
+	);
+}
+
+interface ModalFootProps {
+	hint: string;
+	busy: boolean;
+	confirmLabel: string;
+	onCancel: () => void;
+	onConfirm: () => void;
+	confirmRef?: { current: HTMLButtonElement | null };
+}
+
+function ModalFoot({ hint, busy, confirmLabel, onCancel, onConfirm, confirmRef }: ModalFootProps) {
+	const { t: chatT } = useTranslation("chat");
+	return (
+		<div className="an-modal__foot">
+			<span className="an-hint an-grow">{hint}</span>
+			<button type="button" className="an-btn" onClick={onCancel}>
+				{chatT("edit.cancel")}
+			</button>
+			<button ref={confirmRef} type="button" className="an-btn an-btn--primary" disabled={busy} onClick={onConfirm}>
+				<span className="an-i an-i-rewind an-i--sm" aria-hidden="true" />
+				{confirmLabel}
+				<span className="an-kbd" aria-hidden="true">
+					↵
+				</span>
+			</button>
+		</div>
+	);
 }
 
 interface EditChoiceProps {
@@ -23,7 +114,7 @@ interface EditChoiceProps {
 
 function EditChoice({ sessionKey, point, points, onDone }: EditChoiceProps) {
 	const { t: chatT } = useTranslation("chat");
-	const hasFileChanges = runIdsFrom(point, points).length > 0;
+	const hasFileChanges = filesChangedFrom(point, points);
 	const [mode, setMode] = useState<RewindMode>(hasFileChanges ? "both" : "conversation");
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState<string | null>(null);
@@ -40,57 +131,72 @@ function EditChoice({ sessionKey, point, points, onDone }: EditChoiceProps) {
 			setBusy(false);
 		}
 	};
-	const choices: { value: RewindMode; label: string; hint: string; needsFiles: boolean }[] = [
-		{ value: "both", label: chatT("edit.modeBoth"), hint: chatT("edit.modeBothHint"), needsFiles: true },
+	const choices: { value: RewindMode; label: string; meta: string; needsFiles: boolean }[] = [
+		{ value: "both", label: chatT("edit.modeBoth"), meta: chatT("edit.modeBothMeta"), needsFiles: true },
 		{
 			value: "conversation",
 			label: chatT("edit.modeConversation"),
-			hint: chatT("edit.modeConversationHint"),
+			meta: chatT("edit.modeConversationMeta"),
 			needsFiles: false,
 		},
-		{ value: "code", label: chatT("edit.modeCode"), hint: chatT("edit.modeCodeHint"), needsFiles: true },
+		{ value: "code", label: chatT("edit.modeCode"), meta: chatT("edit.modeCodeMeta"), needsFiles: true },
 	];
+	const hint = point.hasAttachments ? chatT("edit.attachmentsNote") : chatT("edit.keptHint");
 	return (
-		<div className="flex flex-col gap-3">
-			<blockquote className="edit-quote m-0 text-sm border-l-2 border-line pl-2">{preview(point.text)}</blockquote>
-			<fieldset className="flex flex-col gap-2 m-0 p-0 border-0">
-				<legend className="text-xs text-ink-muted mb-1">{chatT("edit.modeLabel")}</legend>
-				{choices.map((choice) => {
-					const disabled = busy || (choice.needsFiles && !hasFileChanges);
-					return (
-						<label
+		<>
+			<div className="rewind-dialog-body">
+				<blockquote className="rewind-quote">“{preview(point.text)}”</blockquote>
+				<span className="an-label">{chatT("edit.modeLabel")}</span>
+				<div className="an-choices rewind-modes" role="radiogroup" aria-label={chatT("edit.modeLabel")}>
+					{choices.map((choice) => (
+						<ChoiceCard
 							key={choice.value}
-							className={`flex items-start gap-2 text-sm ${disabled ? "text-ink-muted" : "cursor-pointer"}`}
-						>
-							<input
-								type="radio"
-								name="rewind-mode"
-								className="mt-0.5"
-								value={choice.value}
-								checked={mode === choice.value}
-								disabled={disabled}
-								onChange={() => setMode(choice.value)}
-							/>
-							<span>
-								{choice.label}
-								<span className="block text-xs text-ink-muted">{choice.hint}</span>
-							</span>
-						</label>
-					);
-				})}
-				{hasFileChanges ? null : <div className="text-xs text-ink-muted">{chatT("edit.noFiles")}</div>}
-			</fieldset>
-			{point.hasAttachments ? <div className="text-xs text-ink-muted">{chatT("edit.attachmentsNote")}</div> : null}
-			{error ? (
-				<div className="text-xs text-state-error" role="alert">
-					{error}
+							name="rewind-mode"
+							title={choice.label}
+							meta={choice.meta}
+							selected={mode === choice.value}
+							disabled={busy || (choice.needsFiles && !hasFileChanges)}
+							onSelect={() => setMode(choice.value)}
+						/>
+					))}
 				</div>
-			) : null}
-			<div className="flex justify-end">
-				<button ref={confirmRef} type="button" className="provider-btn" disabled={busy} onClick={() => void confirm()}>
-					{mode === "code" ? chatT("edit.confirmCode") : chatT("edit.confirm")}
-				</button>
+				{hasFileChanges ? null : <span className="an-hint">{chatT("edit.noFiles")}</span>}
+				{error ? (
+					<span className="an-hint is-error" role="alert">
+						{error}
+					</span>
+				) : null}
 			</div>
+			<ModalFoot
+				hint={hint}
+				busy={busy}
+				confirmLabel={mode === "code" ? chatT("edit.confirmCode") : chatT("edit.confirm")}
+				onCancel={onDone}
+				onConfirm={() => void confirm()}
+				confirmRef={confirmRef}
+			/>
+		</>
+	);
+}
+
+interface TurnPickerProps {
+	points: RewindPoint[];
+	onPick: (point: RewindPoint) => void;
+}
+
+function TurnPicker({ points, onPick }: TurnPickerProps) {
+	const { t: chatT } = useTranslation("chat");
+	if (points.length === 0) return <div className="rewind-dialog-body an-muted">{chatT("edit.empty")}</div>;
+	return (
+		<div className="rewind-dialog-body rewind-turns">
+			{[...points].reverse().map((entry) => (
+				<button key={entry.index} type="button" className="an-choice rewind-turn" onClick={() => onPick(entry)}>
+					<span className="an-choice__title">“{preview(entry.text)}”</span>
+					<span className="an-choice__meta">
+						{filesChangedFrom(entry, points) ? chatT("edit.filesChangedSince") : chatT("edit.noFilesSince")}
+					</span>
+				</button>
+			))}
 		</div>
 	);
 }
@@ -100,73 +206,76 @@ export function EditDialog() {
 	const target = editTarget.value;
 	const picker = editPickerOpen.value;
 	const [picked, setPicked] = useState<RewindPoint | null>(null);
-	const open = !!(target || picker);
+	if (!(target || picker)) return <VersionFilesDialog />;
 	const close = () => {
 		editTarget.value = null;
 		editPickerOpen.value = null;
 		setPicked(null);
 	};
-	useEffect(() => {
-		if (!open) return;
-		const onKey = (e: KeyboardEvent) => {
-			if (e.key !== "Escape") return;
-			e.preventDefault();
-			e.stopPropagation();
-			close();
-		};
-		document.addEventListener("keydown", onKey, true);
-		return () => document.removeEventListener("keydown", onKey, true);
-	}, [open]);
-	if (!open) return null;
 	const sessionKey = (target || picker)?.sessionKey as string;
 	const points = (target?.points || picker?.points || []) as RewindPoint[];
 	const point = target?.point || picked;
-	const title = point ? chatT("edit.title") : chatT("edit.pickTitle");
 	return (
-		<div
-			className="provider-modal-backdrop"
-			onClick={(e) => {
-				if (e.target === e.currentTarget) close();
-			}}
+		<RewindModal
+			title={point ? chatT("edit.title") : chatT("edit.pickTitle")}
+			shortcut={picker ? "Esc Esc" : undefined}
+			onClose={close}
 		>
-			<div
-				className="provider-modal edit-dialog w-[min(520px,94vw)]"
-				role="dialog"
-				aria-modal="true"
-				aria-label={title}
-			>
-				<div className="provider-modal-header">
-					<div className="provider-item-name">{title}</div>
-					<button type="button" className="provider-btn provider-btn-secondary provider-btn-sm" onClick={close}>
-						{chatT("edit.close")}
-					</button>
-				</div>
-				<div className="provider-modal-body">
-					{point ? (
-						<EditChoice sessionKey={sessionKey} point={point} points={points} onDone={close} />
-					) : points.length === 0 ? (
-						<div className="text-sm text-ink-muted">{chatT("edit.empty")}</div>
-					) : (
-						<ul className="edit-turns m-0 p-0 list-none flex flex-col gap-1 max-h-[50vh] overflow-y-auto">
-							{[...points].reverse().map((entry) => (
-								<li key={entry.index}>
-									<button
-										type="button"
-										className="edit-turn w-full text-left text-sm px-2 py-1.5 rounded-md border border-line bg-transparent cursor-pointer hover:bg-raised-2"
-										onClick={() => setPicked(entry)}
-									>
-										{preview(entry.text)}
-										{entry.runIds.length ? (
-											<span className="text-xs text-ink-muted">{chatT("edit.hasChanges")}</span>
-										) : null}
-									</button>
-								</li>
-							))}
-						</ul>
-					)}
+			{point ? (
+				<EditChoice sessionKey={sessionKey} point={point} points={points} onDone={close} />
+			) : (
+				<TurnPicker points={points} onPick={setPicked} />
+			)}
+		</RewindModal>
+	);
+}
+
+/** Asked before switching versions when the agent has written files. */
+function VersionFilesDialog() {
+	const { t: chatT } = useTranslation("chat");
+	const prompt = versionFilesPrompt.value;
+	const [restore, setRestore] = useState(true);
+	const confirmRef = useRef<HTMLButtonElement>(null);
+	useEffect(() => {
+		if (!prompt) return;
+		setRestore(true);
+		confirmRef.current?.focus();
+	}, [prompt]);
+	if (!prompt) return null;
+	const answer = (mode: "restore" | "keep" | null) => {
+		versionFilesPrompt.value = null;
+		prompt.resolve(mode);
+	};
+	return (
+		<RewindModal title={chatT("versions.title")} onClose={() => answer(null)}>
+			<div className="rewind-dialog-body">
+				<span className="an-label">{chatT("versions.filesLabel")}</span>
+				<div className="an-choices rewind-modes rewind-modes--two" role="radiogroup">
+					<ChoiceCard
+						name="version-files"
+						title={chatT("versions.restoreFiles")}
+						meta={chatT("versions.restoreFilesMeta")}
+						selected={restore}
+						onSelect={() => setRestore(true)}
+					/>
+					<ChoiceCard
+						name="version-files"
+						title={chatT("versions.keepFiles")}
+						meta={chatT("versions.keepFilesMeta")}
+						selected={!restore}
+						onSelect={() => setRestore(false)}
+					/>
 				</div>
 			</div>
-		</div>
+			<ModalFoot
+				hint={chatT("versions.confirmFiles")}
+				busy={false}
+				confirmLabel={chatT("versions.switch")}
+				onCancel={() => answer(null)}
+				onConfirm={() => answer(restore ? "restore" : "keep")}
+				confirmRef={confirmRef}
+			/>
+		</RewindModal>
 	);
 }
 

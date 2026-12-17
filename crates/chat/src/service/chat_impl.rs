@@ -56,6 +56,7 @@ use crate::{
 use super::{
     queue::{
         cancel_one_queued_message, cancel_queued_messages, promote_queued_message, queued_view,
+        withdraw_steering,
     },
     types::RunHandleDisposition,
     *,
@@ -262,6 +263,15 @@ impl ChatService for LiveChatService {
             let mut queues = self.message_queue.write().await;
             match seq {
                 Some(seq) => cancel_one_queued_message(&mut queues, session_key, seq)
+                    .or_else(|| {
+                        // Handed to the running reply: still removable until
+                        // the agent loop picks it up.
+                        let board = self.state.steer_board()?;
+                        if !board.withdraw(session_key, seq) {
+                            return None;
+                        }
+                        withdraw_steering(&mut queues, session_key, seq)
+                    })
                     .into_iter()
                     .collect(),
                 None => cancel_queued_messages(&mut queues, session_key),
@@ -1371,7 +1381,12 @@ impl ChatService for LiveChatService {
             .get("sessionKey")
             .and_then(Value::as_str)
             .ok_or_else(|| "missing 'sessionKey'".to_string())?;
-        let messages = queued_view(self.message_queue.read().await.get(session_key));
+        let applied = self
+            .state
+            .steer_board()
+            .map(|board| board.applied(session_key))
+            .unwrap_or_default();
+        let messages = queued_view(self.message_queue.read().await.get(session_key), &applied);
         let reason = self.lane_doctor().snapshot(session_key).await.wait_reason();
         Ok(serde_json::json!({ "messages": messages, "reason": reason.as_str() }))
     }
