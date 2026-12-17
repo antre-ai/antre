@@ -432,6 +432,7 @@ impl DockerSandbox {
     /// already have packages baked in so the root FS can be read-only, while
     /// non-prebuilt images need a writable root for `apt-get` provisioning.
     /// Command that keeps a sandbox container up between execs.
+    #[cfg(test)]
     pub(crate) fn keepalive_command() -> [&'static str; 3] {
         KEEPALIVE_COMMAND
     }
