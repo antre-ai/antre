@@ -2552,12 +2552,12 @@
     border-color: var(--border-strong);
   }
   .chat-session-btn-danger {
-    color: #fff;
+    color: var(--ground);
     background: var(--error);
     border-color: var(--error);
   }
   .chat-session-btn-danger:hover {
-    color: #fff;
+    color: var(--ground);
     opacity: 0.85;
   }
 

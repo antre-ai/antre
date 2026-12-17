@@ -93,7 +93,7 @@ export function Toasts(): VNode {
 							borderRadius: "6px",
 							fontSize: ".8rem",
 							fontWeight: 500,
-							color: "#fff",
+							color: "var(--ground)",
 							background: bg,
 							boxShadow: "var(--elev-2)",
 						}}

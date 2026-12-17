@@ -612,8 +612,7 @@ function DeleteAllSessionsCard(): VNode {
 			</p>
 			<button
 				type="button"
-				className="provider-btn provider-btn-sm inline-flex items-center gap-1.5"
-				style={{ background: "var(--error)", borderColor: "var(--error)", color: "#fff" }}
+				className="provider-btn provider-btn-danger provider-btn-sm inline-flex items-center gap-1.5"
 				onClick={onDelete}
 				disabled={deleting}
 			>

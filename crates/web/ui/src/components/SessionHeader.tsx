@@ -698,7 +698,6 @@ export function SessionHeader({
 					className={`${actionButtonClass} chat-session-btn-danger inline-flex items-center gap-1.5`}
 					onClick={onDelete}
 					title={sessionT("header.deleteTooltip")}
-					style={{ background: "var(--error)", borderColor: "var(--error)", color: "#fff" }}
 				>
 					<span className="icon icon-sm icon-x-circle shrink-0" />
 					{sessionT("header.delete")}

@@ -135,13 +135,14 @@
   opacity: 0.7;
 }
 
-.msg a {
+/* Only prose links: this unlayered rule would beat layered button classes. */
+.msg a:not([class]) {
   color: var(--accent);
   text-decoration: underline;
   text-underline-offset: 2px;
 }
 
-.msg a:hover {
+.msg a:not([class]):hover {
   color: var(--accent-hover);
 }
 
