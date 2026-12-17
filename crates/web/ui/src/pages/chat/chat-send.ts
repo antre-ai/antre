@@ -28,7 +28,6 @@ import { showToast } from "../../ui";
 import { withElementContext } from "./canvas/prompts";
 import { elementContexts, takeElementContexts } from "./canvas/store";
 import { clearActiveDraft } from "./composer-drafts";
-import { syncComposerHasText } from "./composer-modes";
 import { expandCustomCommand, findCustomCommand, refreshCustomCommands } from "./custom-commands";
 import { applyQueueMode, enqueueMessage, isQueueWaitReason, type QueuedEntry, type QueueMode } from "./queue";
 import {
@@ -82,7 +81,6 @@ function handleChatSendFailure(sessionKey: string, message: string): void {
 
 function chatAutoResize(): void {
 	if (!S.chatInput) return;
-	syncComposerHasText();
 	S.chatInput.style.height = "auto";
 	S.chatInput.style.height = `${Math.min(S.chatInput.scrollHeight, 120)}px`;
 }

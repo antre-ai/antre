@@ -234,25 +234,16 @@ test.describe("Queued messages", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
-	test("the queue bar offers the three modes while a reply runs", async ({ page }) => {
+	test("typing while a reply runs shows no mode bar above the composer", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await queueMessages(page, ["first"]);
-		const bar = page.getByRole("group", { name: "Send while the reply runs", exact: true });
-		await expect(bar).toHaveCount(0);
-		await page.locator("#chatInput").fill("from the bar");
-		await expect(bar).toBeVisible();
-		await expect(bar.getByRole("button")).toHaveText(["Send after", "Steer", "Stop and send"]);
-		await expect(bar.locator("kbd")).toHaveCount(0);
-		await expect(bar.getByRole("button", { name: "Steer", exact: true })).toHaveAttribute("title", /\(.+\)$/);
-		await bar.getByRole("button", { name: "Steer", exact: true }).click();
-		await expect(queuedItem(page, "from the bar").locator(".queued-label")).toHaveText(
-			"Read at the agent's next step…",
+		await page.locator("#chatInput").fill("typed during the reply");
+		await expect(page.locator("#chatComposer").getByRole("button", { name: "Steer", exact: true })).toHaveCount(0);
+		await expect(page.locator("#chatComposer").getByRole("button", { name: "Stop and send", exact: true })).toHaveCount(
+			0,
 		);
-		await expect(bar).toHaveCount(0);
-		await page.locator("#chatInput").fill("wait from the bar");
-		await bar.getByRole("button", { name: "Send after", exact: true }).click();
-		await expect(queuedItem(page, "wait from the bar").locator(".queued-label")).toHaveText("Queued");
-		expect(await rpcCalls(page, "chat.inject_queued")).toHaveLength(1);
+		await page.locator("#chatInput").press("Enter");
+		await expect(queuedItem(page, "typed during the reply").locator(".queued-label")).toHaveText("Queued");
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -309,11 +300,6 @@ test.describe("Queued messages", () => {
 		const item = queuedItem(page, "on a phone");
 		for (const name of ["Steer", "Stop and send", "Edit", "Remove from the queue"]) {
 			await expect(item.getByRole("button", { name, exact: true })).toBeInViewport();
-		}
-		await page.locator("#chatInput").fill("typed on a phone");
-		const bar = page.getByRole("group", { name: "Send while the reply runs", exact: true });
-		for (const name of ["Send after", "Steer", "Stop and send"]) {
-			await expect(bar.getByRole("button", { name, exact: true })).toBeInViewport();
 		}
 		expect(pageErrors).toEqual([]);
 	});

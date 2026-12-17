@@ -47,7 +47,7 @@ import {
 import { mcpToolsEnabled } from "./chat/chat-toggles";
 import { mountChatWidthToggle, unmountChatWidthToggle } from "./chat/chat-width";
 import { bindComposerDrafts } from "./chat/composer-drafts";
-import { mountComposerQueueBar, queueModeForKey, submitComposer } from "./chat/composer-modes";
+import { queueModeForKey, submitComposer } from "./chat/composer-modes";
 import {
 	buildPromptMemorySummary,
 	ctxEl,
@@ -711,7 +711,6 @@ function mountApprovalControls(): void {
 		inputRow.parentElement.insertBefore(voiceNoteMount, inputRow);
 		render(<VoiceNoteBar />, voiceNoteMount);
 	}
-	mountComposerQueueBar();
 	mountPermissionModePicker();
 	mountStatusLine();
 	const badgeMount = S.$("approvalsBadgeMount");

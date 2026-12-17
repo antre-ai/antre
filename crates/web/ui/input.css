@@ -281,44 +281,6 @@
     color: var(--muted);
     font-style: italic;
   }
-  .composer-queue-bar {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    padding: 6px 8px 0;
-    font-size: 0.75rem;
-  }
-  .composer-queue-hint {
-    margin-right: auto;
-    color: var(--ink-muted);
-  }
-  .composer-queue-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    min-height: 28px;
-    padding: 2px 8px;
-    border: 1px solid var(--line);
-    border-radius: var(--corner-s);
-    background: none;
-    color: var(--ink-muted);
-    cursor: pointer;
-    font-size: 0.75rem;
-  }
-  .composer-queue-btn:hover {
-    color: var(--ink);
-    border-color: var(--ink);
-  }
-  .composer-queue-btn.is-primary {
-    color: var(--ink-strong);
-    background: var(--raised-2);
-  }
-  @media (max-width: 767px) {
-    .composer-queue-btn {
-      min-height: 36px;
-    }
-  }
   .msg.assistant {
     align-self: flex-start;
     background: var(--assistant-bg);
