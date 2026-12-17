@@ -91,6 +91,21 @@ for (const theme of ["light", "dark"]) {
 			expect(pageErrors).toEqual([]);
 		});
 
+		test("notifications", async ({ page }) => {
+			const pageErrors = watchPageErrors(page);
+			await navigateAndWait(page, "/chats/main");
+			await page.evaluate(() => {
+				const { showToast } = window.__antre_modules.ui;
+				const action = { label: "Undo", onClick: () => undefined };
+				for (const type of ["info", "success", "error"]) {
+					showToast(`A ${type} notification`, type, { action, durationMs: 60_000 });
+				}
+			});
+			await expect(page.getByRole("status").filter({ hasText: "A error notification" })).toBeVisible();
+			await expectReadableControls(page, `notifications (${theme})`);
+			expect(pageErrors).toEqual([]);
+		});
+
 		test("chat session menu", async ({ page }) => {
 			const pageErrors = watchPageErrors(page);
 			await navigateAndWait(page, "/chats/main");

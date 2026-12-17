@@ -60,6 +60,7 @@ import { insertSessionInOrder, sessionStore } from "./stores/session-store";
 import { initTheme, injectMarkdownStyles } from "./theme";
 import type { VaultStatus } from "./types/gon";
 import type { DeliveryPayload } from "./types/ws-events";
+import * as _ui from "./ui";
 import { GlobalDialogs, Toasts } from "./ui";
 import { connect } from "./websocket";
 import * as _wsConnect from "./ws-connect";
@@ -86,6 +87,7 @@ window.__antre_modules = {
 	"stores/node-store": _nodeStore,
 	"stores/session-history-cache": _sessionHistoryCache,
 	"delivery-events": _deliveryEvents,
+	ui: _ui,
 };
 
 // Import page modules to register their routes

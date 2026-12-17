@@ -81,7 +81,7 @@ function auditControls() {
 
 	const failures = [];
 	const controls = document.querySelectorAll(
-		"button, a[href], [role=button], [role=tab], [role=menuitem], input[type=submit], input[type=button]",
+		"button, a[href], [role=button], [role=tab], [role=menuitem], input[type=submit], input[type=button], [role=status], [role=alert]",
 	);
 	for (const control of controls) {
 		if (control.matches(":disabled, [aria-disabled=true]") || !visible(control)) continue;

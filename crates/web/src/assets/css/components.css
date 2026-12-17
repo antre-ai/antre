@@ -1652,7 +1652,7 @@
 .mic-btn.recording {
   background: var(--error) !important;
   border-color: var(--error) !important;
-  color: #fff !important;
+  color: var(--ground) !important;
   animation: mic-pulse 1s infinite;
 }
 
@@ -1686,7 +1686,7 @@
 .vad-btn.vad-speech {
   background: var(--error) !important;
   border-color: var(--error) !important;
-  color: #fff !important;
+  color: var(--ground) !important;
   animation: mic-pulse 1s infinite;
 }
 

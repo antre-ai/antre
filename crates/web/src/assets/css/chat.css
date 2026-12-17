@@ -799,8 +799,8 @@ pre.mermaid-source {
   cursor: default;
 }
 
-.approval-allow { background: var(--ok); color: #fff; }
-.approval-deny { background: var(--error); color: #fff; }
+.approval-allow { background: var(--ok); color: var(--ground); }
+.approval-deny { background: var(--error); color: var(--ground); }
 
 .approval-countdown {
   color: var(--muted);

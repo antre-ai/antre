@@ -1438,11 +1438,11 @@
   }
   .approval-allow {
     background: var(--ok);
-    color: #fff;
+    color: var(--ground);
   }
   .approval-deny {
     background: var(--error);
-    color: #fff;
+    color: var(--ground);
   }
   .approval-always {
     background: transparent;
