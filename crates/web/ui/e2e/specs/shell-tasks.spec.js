@@ -135,6 +135,23 @@ test.describe("Background commands", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	test("a long command does not make the thread scroll sideways", async ({ page }) => {
+		const pageErrors = await navigateAndWait(page, "/chats/main");
+		await waitForWsConnected(page);
+		const messages = page.locator("#messages");
+		const widthBefore = (await messages.boundingBox()).width;
+		const command = `ANTRE_DUMP_DECODER_LL=${"out/decompiled/retdec/_intermediates/".repeat(20)} python3 run.py`;
+		await emitTaskUpdate(page, task({ id: "sh-e2e0003", status: "exited", exitCode: 0, command }));
+		await page.getByRole("button", { name: "1 background command", exact: true }).click();
+		await expect(page.locator('[data-task-id="sh-e2e0003"]')).toBeVisible();
+
+		expect((await messages.boundingBox()).width).toBe(widthBefore);
+		expect(await messages.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+		const list = await page.locator(".shell-task-list").boundingBox();
+		expect(list.x + list.width).toBeLessThanOrEqual((await messages.boundingBox()).x + widthBefore);
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("the commands sit next to the run status at the end of the thread", async ({ page }) => {
 		const pageErrors = await navigateAndWait(page, "/chats/main");
 		await waitForWsConnected(page);
