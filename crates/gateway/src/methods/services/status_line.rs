@@ -72,17 +72,15 @@ async fn session_facts(ctx: &MethodContext, session_key: &str) -> SessionFacts {
             .unwrap_or(0)
     };
     let model = entry.as_ref().and_then(|entry| entry.model.clone());
-    let context_window = match (
-        model.as_deref(),
-        state.inner.read().await.llm_providers.clone(),
-    ) {
-        (Some(model), Some(registry)) => registry
+    let context_window = match model.as_deref() {
+        Some(model) => state
+            .llm_providers()
             .read()
             .await
             .get(model)
             .filter(|provider| provider.context_limits().window.is_some())
             .map(|provider| u64::from(provider.context_window())),
-        _ => None,
+        None => None,
     };
     let now_ms = u64::try_from(time::OffsetDateTime::now_utc().unix_timestamp_nanos() / 1_000_000)
         .unwrap_or_default();

@@ -44,8 +44,7 @@ impl AutoApprovalJudge {
     }
 
     async fn reviewer_model(&self, session_model: Option<&str>) -> Option<Arc<dyn LlmProvider>> {
-        let inner = self.state.inner.read().await;
-        let registry = inner.llm_providers.as_ref()?.read().await;
+        let registry = self.state.llm_providers().read().await;
         let utility =
             session_model.and_then(|model| utility_model_id(registry.list_models(), model));
         utility

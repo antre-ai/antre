@@ -1064,10 +1064,7 @@ pub(super) fn register(reg: &mut MethodRegistry) {
                         let bot = identity.name;
 
                         // Try LLM generation with a 3-second timeout.
-                        // Clone the Arc out so we don't hold the outer RwLock across awaits.
-                        let providers = ctx.state.inner.read().await.llm_providers.clone();
-                        if let Some(providers) = providers {
-                            let provider = providers.read().await.first();
+                        let provider = ctx.state.llm_providers().read().await.first();
                             if let Some(provider) = provider {
                                 let system_prompt = format!(
                                     "You generate short, funny TTS test phrases for a voice assistant.\n\
@@ -1099,7 +1096,6 @@ pub(super) fn register(reg: &mut MethodRegistry) {
                                     }
                                 }
                             }
-                        }
 
                         // Fall back to static phrases with sequential picking.
                         let phrases =

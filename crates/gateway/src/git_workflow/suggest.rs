@@ -157,8 +157,7 @@ async fn provider(state: &GatewayState, session_key: &str) -> Option<Arc<dyn Llm
             .and_then(|entry| entry.model),
         None => None,
     };
-    let inner = state.inner.read().await;
-    let registry = inner.llm_providers.as_ref()?.read().await;
+    let registry = state.llm_providers().read().await;
     model
         .as_deref()
         .and_then(|id| registry.get(id))

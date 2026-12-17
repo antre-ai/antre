@@ -678,6 +678,7 @@ mod tests {
             },
             GatewayServices::noop(),
             antre_config::AntreConfig::default(),
+            crate::state::empty_provider_registry(),
             None,
             None,
             None,

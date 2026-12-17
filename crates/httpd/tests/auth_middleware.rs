@@ -128,6 +128,7 @@ async fn start_auth_server_impl(
         resolved_auth,
         services,
         antre_config::AntreConfig::default(),
+        antre_gateway::state::empty_provider_registry(),
         None,
         Some(Arc::clone(&cred_store)),
         None, // pairing_store
@@ -203,6 +204,7 @@ async fn start_localhost_server_with_vault() -> (
         resolved_auth,
         services,
         antre_config::AntreConfig::default(),
+        antre_gateway::state::empty_provider_registry(),
         None,
         Some(Arc::clone(&cred_store)),
         None, // pairing_store
@@ -281,6 +283,7 @@ async fn start_localhost_server_with_vault_and_session_store() -> (
         resolved_auth,
         services,
         antre_config::AntreConfig::default(),
+        antre_gateway::state::empty_provider_registry(),
         None,
         Some(Arc::clone(&cred_store)),
         None, // pairing_store

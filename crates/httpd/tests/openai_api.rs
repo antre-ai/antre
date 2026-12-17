@@ -49,6 +49,7 @@ impl Server {
             auth::resolve_auth(None, None),
             GatewayServices::noop(),
             config,
+            antre_gateway::state::empty_provider_registry(),
             None,
             Some(Arc::clone(&store)),
             None,

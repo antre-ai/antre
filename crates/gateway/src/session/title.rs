@@ -87,12 +87,7 @@ pub(crate) async fn generate_title_for_session(
         .await
         .and_then(|e| e.model);
     let provider: Arc<dyn antre_agents::model::LlmProvider> = {
-        let inner = state.inner.read().await;
-        let Some(ref registry) = inner.llm_providers else {
-            debug!("auto-title: no provider registry available");
-            return Ok(None);
-        };
-        let reg = registry.read().await;
+        let reg = state.llm_providers().read().await;
 
         // Try auxiliary title_generation model first.
         let snapshot = state.config();
@@ -113,7 +108,7 @@ pub(crate) async fn generate_title_for_session(
         match from_auxiliary.or(from_session).or_else(|| reg.first()) {
             Some(p) => p,
             None => {
-                debug!("auto-title: no provider available, skipping");
+                warn!(session = %session_key, "auto-title: no model available, skipping");
                 return Ok(None);
             },
         }
@@ -160,7 +155,6 @@ mod tests {
         antre_providers::{ModelCapabilities, ModelInfo, ProviderRegistry},
         antre_sessions::{metadata::SqliteSessionMetadata, store::SessionStore},
         async_trait::async_trait,
-        tokio::sync::RwLock,
         tokio_stream::Stream,
     };
 
@@ -236,7 +230,7 @@ mod tests {
             },
             provider,
         );
-        state.inner.write().await.llm_providers = Some(Arc::new(RwLock::new(registry)));
+        *state.llm_providers().write().await = registry;
 
         session_metadata.upsert("session:test", None).await.unwrap();
         session_store

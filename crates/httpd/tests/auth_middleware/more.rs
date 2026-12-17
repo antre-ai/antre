@@ -755,6 +755,7 @@ pub(super) async fn start_server_with_onboarding(
         resolved_auth,
         services,
         antre_config::AntreConfig::default(),
+        antre_gateway::state::empty_provider_registry(),
         None,
         Some(Arc::clone(&cred_store)),
         None, // pairing_store

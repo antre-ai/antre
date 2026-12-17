@@ -232,8 +232,7 @@ impl Harness {
             },
             Arc::new(EchoProvider),
         );
-        state.inner.write().await.llm_providers =
-            Some(Arc::new(tokio::sync::RwLock::new(registry)));
+        *state.llm_providers().write().await = registry;
 
         let passthrough_scopes = vec!["openai.passthrough".to_string()];
         let (passthrough_key_id, passthrough_key) = store

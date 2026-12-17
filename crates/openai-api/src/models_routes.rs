@@ -13,7 +13,6 @@ use {
 use crate::{
     access::{AGENT_MODEL_PREFIX, KeyGrant, authenticate},
     error::ApiError,
-    passthrough,
     routes::ensure_enabled,
     state::ApiState,
     wire::models::{ModelEntry, ModelList},
@@ -53,10 +52,8 @@ async fn visible_models(
     grant: &KeyGrant,
 ) -> Result<Vec<ModelEntry>, ApiError> {
     let mut entries = Vec::new();
-    if grant.allows_passthrough()
-        && let Some(registry) = passthrough::registry(state).await
-    {
-        let registry = registry.read().await;
+    if grant.allows_passthrough() {
+        let registry = state.llm_providers().read().await;
         entries.extend(registry.list_models().iter().map(|info| ModelEntry {
             id: info.id.clone(),
             object: "model",

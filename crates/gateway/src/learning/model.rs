@@ -80,8 +80,7 @@ pub(crate) async fn resolve_side_model(
     configured: Option<&str>,
     session_model: Option<&str>,
 ) -> Option<ProviderModel> {
-    let inner = state.inner.read().await;
-    let registry = inner.llm_providers.as_ref()?.read().await;
+    let registry = state.llm_providers().read().await;
     let configured = configured.filter(|id| !id.trim().is_empty());
     if let Some(id) = configured {
         if let Some(provider) = registry.get(id) {

@@ -52,11 +52,7 @@ pub(crate) async fn run_session_summary_if_enabled(state: &Arc<GatewayState>, se
 
     // Resolve a provider for the summary LLM call.
     let provider: Arc<dyn antre_agents::model::LlmProvider> = {
-        let inner = state.inner.read().await;
-        let Some(ref registry) = inner.llm_providers else {
-            return;
-        };
-        let reg = registry.read().await;
+        let reg = state.llm_providers().read().await;
         let session_model = session_entry.as_ref().and_then(|e| e.model.clone());
         let resolved = session_model
             .and_then(|id| reg.get(&id))

@@ -19,21 +19,13 @@ use crate::{
     turn::{FinishReason, Prompt, TurnEvent, TurnStream, TurnSummary, TurnUsage},
 };
 
-/// The registry shared with the chat service, when providers are set up.
-pub async fn registry(state: &GatewayState) -> Option<Arc<tokio::sync::RwLock<ProviderRegistry>>> {
-    state.inner.read().await.llm_providers.clone()
-}
-
 /// Provider for `model`, wrapped in the failover chain unless failover is
 /// off or pinned to the requested model.
 pub async fn resolve_provider(
     state: &GatewayState,
     model: &str,
 ) -> Result<Arc<dyn LlmProvider>, ApiError> {
-    let registry = registry(state)
-        .await
-        .ok_or_else(|| ApiError::model_not_found(model))?;
-    let registry = registry.read().await;
+    let registry = state.llm_providers().read().await;
     let failover = state.config().failover.clone();
     provider_with_failover(&registry, model, &failover)
 }

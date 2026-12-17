@@ -345,8 +345,6 @@ pub struct GatewayInner {
     /// Push notification service for sending notifications to subscribed devices.
     #[cfg(feature = "push-notifications")]
     pub push_service: Option<Arc<crate::push::PushService>>,
-    /// LLM provider registry for lightweight generation (e.g. TTS phrases).
-    pub llm_providers: Option<Arc<RwLock<antre_providers::ProviderRegistry>>>,
     /// Cached user geolocation from browser Geolocation API, persisted to `USER.md`.
     pub cached_location: Option<antre_config::GeoLocation>,
     /// Per-session buffer for channel status messages (tool use, model selection).
@@ -363,6 +361,15 @@ pub struct GatewayInner {
     pub passkey_host_update_pending: HashSet<String>,
     /// Shiki CDN URL override from config (`server.shiki_cdn_url`), or `None` for default.
     pub shiki_cdn_url: Option<String>,
+}
+
+/// Provider registry shared between the chat service and the gateway.
+pub type SharedProviderRegistry = Arc<RwLock<antre_providers::ProviderRegistry>>;
+
+/// A registry with no providers, for gateways built without model setup.
+#[must_use]
+pub fn empty_provider_registry() -> SharedProviderRegistry {
+    Arc::new(RwLock::new(antre_providers::ProviderRegistry::empty()))
 }
 
 impl GatewayInner {
@@ -387,7 +394,6 @@ impl GatewayInner {
             metrics_history: MetricsHistory::default(),
             #[cfg(feature = "push-notifications")]
             push_service: None,
-            llm_providers: None,
             cached_location: antre_config::resolve_user_profile().location,
             channel_status_log: HashMap::new(),
             channel_command_mode_sessions: HashSet::new(),
@@ -552,6 +558,9 @@ pub struct GatewayState {
     /// All mutable runtime state, behind a single lock.
     pub inner: RwLock<GatewayInner>,
 
+    /// The provider registry the chat service uses, shared with side tasks.
+    llm_providers: SharedProviderRegistry,
+
     /// Active per-turn channel acknowledgment reaction controllers, keyed by
     /// session key. Created when a channel message is received (adds 👀),
     /// driven by the agent run, and removed when the turn finalizes.
@@ -580,11 +589,18 @@ impl GatewayState {
         std::mem::replace(&mut *guard, Arc::new(config))
     }
 
+    /// The provider registry shared with the chat service.
+    #[must_use]
+    pub fn llm_providers(&self) -> &SharedProviderRegistry {
+        &self.llm_providers
+    }
+
     pub fn new(auth: ResolvedAuth, services: GatewayServices) -> Arc<Self> {
         Self::with_options(
             auth,
             services,
             antre_config::AntreConfig::default(),
+            empty_provider_registry(),
             None,
             None,
             None,
@@ -615,6 +631,7 @@ impl GatewayState {
         auth: ResolvedAuth,
         services: GatewayServices,
         config: antre_config::schema::AntreConfig,
+        llm_providers: SharedProviderRegistry,
         sandbox_router: Option<Arc<SandboxRouter>>,
         credential_store: Option<Arc<CredentialStore>>,
         pairing_store: Option<Arc<PairingStore>>,
@@ -694,6 +711,7 @@ impl GatewayState {
             broadcaster: Arc::new(Broadcaster::new()),
             client_registry: RwLock::new(ClientRegistryInner::new()),
             inner: RwLock::new(GatewayInner::new(hook_registry)),
+            llm_providers,
             channel_reaction_controllers: Arc::new(
                 crate::channel_reactions::ReactionRegistry::default(),
             ),

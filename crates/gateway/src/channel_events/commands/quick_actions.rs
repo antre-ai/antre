@@ -26,16 +26,6 @@ pub(in crate::channel_events) async fn handle_btw(
         ));
     }
 
-    // Resolve a provider. Clone the registry Arc out of the inner lock
-    // first, then drop `inner` before acquiring the registry read lock
-    // to avoid nested lock contention.
-    let registry = {
-        let inner = state.inner.read().await;
-        inner.llm_providers.clone()
-    };
-    let Some(registry) = registry else {
-        return Err(ChannelError::unavailable("no LLM providers available"));
-    };
     // Resolve session model via async DB lookup *before* acquiring the
     // registry read lock to avoid holding the lock across an await point.
     let session_model = if let Some(ref meta) = state.services.session_metadata {
@@ -44,7 +34,7 @@ pub(in crate::channel_events) async fn handle_btw(
         None
     };
     let provider: Arc<dyn antre_agents::model::LlmProvider> = {
-        let reg = registry.read().await;
+        let reg = state.llm_providers().read().await;
         let resolved = session_model
             .as_deref()
             .and_then(|id| reg.get(id))

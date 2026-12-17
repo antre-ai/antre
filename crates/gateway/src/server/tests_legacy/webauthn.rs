@@ -17,6 +17,7 @@ async fn sync_runtime_webauthn_host_registers_new_origin() {
         },
         crate::services::GatewayServices::noop(),
         antre_config::AntreConfig::default(),
+        crate::state::empty_provider_registry(),
         None,
         Some(Arc::clone(&credential_store)),
         None,

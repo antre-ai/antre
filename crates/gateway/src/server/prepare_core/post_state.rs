@@ -295,6 +295,7 @@ pub(super) async fn complete_startup(
         resolved_auth,
         services,
         config.clone(),
+        Arc::clone(&registry),
         Some(Arc::clone(&sandbox_router)),
         Some(Arc::clone(&credential_store)),
         Some(pairing_store),
