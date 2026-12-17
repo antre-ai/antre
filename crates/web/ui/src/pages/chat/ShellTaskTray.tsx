@@ -6,7 +6,7 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { useTranslation } from "../../i18n";
 import { sessionStore } from "../../stores/session-store";
-import { showToast } from "../../ui";
+import { copyToClipboard, showToast } from "../../ui";
 import {
 	fetchShellOutput,
 	refreshShellTasks,
@@ -41,7 +41,9 @@ interface OutputDialogProps {
 
 function OutputDialog({ taskId, onClose }: OutputDialogProps) {
 	const { t } = useTranslation("chat");
-	const [task, setTask] = useState<ShellTask | null>(null);
+	const [task, setTask] = useState<ShellTask | null>(
+		() => shellTasks.value.find((entry) => entry.id === taskId) ?? null,
+	);
 	const [text, setText] = useState("");
 	const [skipped, setSkipped] = useState(0);
 	const next = useRef(0);
@@ -73,16 +75,41 @@ function OutputDialog({ taskId, onClose }: OutputDialogProps) {
 		if (body) body.scrollTop = body.scrollHeight;
 	}, [text]);
 	return (
-		<div className="provider-modal-backdrop" role="dialog" aria-modal="true" aria-label={t("shellTasks.output")}>
+		<div className="provider-modal-backdrop" role="dialog" aria-modal="true" aria-label={t("shellTasks.dialogTitle")}>
 			<div className="provider-modal delegation-dialog">
 				<div className="provider-modal-header">
-					<code className="provider-item-name truncate">{task?.command ?? t("shellTasks.output")}</code>
+					<div className="provider-item-name flex items-center gap-2">
+						<span className="an-i an-i--sm an-i-terminal" aria-hidden="true" />
+						{t("shellTasks.dialogTitle")}
+						{task ? (
+							<span className={`delegation-status delegation-status-${statusClass(task)}`}>{statusLabel(task, t)}</span>
+						) : null}
+					</div>
 					<button type="button" className="provider-btn provider-btn-secondary provider-btn-sm" onClick={onClose}>
 						{t("shellTasks.close")}
 					</button>
 				</div>
 				<div className="provider-modal-body delegation-dialog-body">
-					{task ? <div className="text-xs text-[var(--muted)]">{statusLabel(task, t)}</div> : null}
+					{task ? (
+						<section className="shell-task-section" aria-label={t("shellTasks.command")}>
+							<div className="shell-task-section-head">
+								<span className="an-label">{t("shellTasks.command")}</span>
+								<button
+									type="button"
+									className="msg-action-btn"
+									title={t("shellTasks.copyCommand")}
+									aria-label={t("shellTasks.copyCommand")}
+									onClick={() => void copyToClipboard(task.command, t("shellTasks.copied"))}
+								>
+									<span className="icon icon-sm icon-copy" aria-hidden="true" />
+								</button>
+							</div>
+							<pre className="shell-task-command-full" data-testid="shell-task-command">
+								{task.command}
+							</pre>
+						</section>
+					) : null}
+					<span className="an-label">{t("shellTasks.output")}</span>
 					{skipped > 0 ? <div className="text-xs text-[var(--muted)]">{t("shellTasks.skipped")}</div> : null}
 					<pre
 						ref={bodyRef}
@@ -110,9 +137,14 @@ function TaskRow({ task, onOpen }: { task: ShellTask; onOpen: (id: string) => vo
 	return (
 		<div className="delegation-row" data-task-id={task.id} data-status={task.status}>
 			<span className={`delegation-status delegation-status-${statusClass(task)}`}>{statusLabel(task, t)}</span>
-			<code className="delegation-task" title={task.command}>
+			<button
+				type="button"
+				className="delegation-task shell-task-command"
+				title={task.command}
+				onClick={() => onOpen(task.id)}
+			>
 				{task.command}
-			</code>
+			</button>
 			<button type="button" className="queued-action" onClick={() => onOpen(task.id)}>
 				{t("shellTasks.output")}
 			</button>

@@ -634,6 +634,10 @@ export default {
 		reason: "等待：{{reason}}",
 	},
 	shellTasks: {
+		dialogTitle: "后台命令",
+		command: "命令",
+		copyCommand: "复制命令",
+		copied: "命令已复制",
 		summary_one: "{{count}} 个后台命令",
 		summary_other: "{{count}} 个后台命令",
 		summaryRunning_one: "{{count}} 个后台命令，{{running}} 个运行中",

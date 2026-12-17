@@ -141,7 +141,7 @@ test.describe("Background command cards", () => {
 		});
 		const card = page.getByTestId("bg-task-card");
 		await card.getByRole("button", { name: "Show in tasks", exact: true }).click();
-		const dialog = page.getByRole("dialog", { name: "Output", exact: true });
+		const dialog = page.getByRole("dialog", { name: "Background command", exact: true });
 		await expect(dialog.getByTestId("shell-task-output")).toContainText("running 4 tests");
 		expect(await rpcCalls(page, "shell_tasks.output")).toEqual([{ id: "sh-e2ecard", since: 0 }]);
 		expect(pageErrors).toEqual([]);

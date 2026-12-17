@@ -678,6 +678,10 @@ export default {
 		reason: "En attente : {{reason}}",
 	},
 	shellTasks: {
+		dialogTitle: "Commande en arrière-plan",
+		command: "Commande",
+		copyCommand: "Copier la commande",
+		copied: "Commande copiée",
 		summary_one: "{{count}} commande en arrière-plan",
 		summary_other: "{{count}} commandes en arrière-plan",
 		summaryRunning_one: "{{count}} commande en arrière-plan, {{running}} en cours",

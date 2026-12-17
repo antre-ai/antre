@@ -675,6 +675,10 @@ export default {
 		reason: "Waiting: {{reason}}",
 	},
 	shellTasks: {
+		dialogTitle: "Background command",
+		command: "Command",
+		copyCommand: "Copy the command",
+		copied: "Command copied",
 		summary_one: "{{count}} background command",
 		summary_other: "{{count}} background commands",
 		summaryRunning_one: "{{count}} background command, {{running}} running",

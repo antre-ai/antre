@@ -634,6 +634,10 @@ export default {
 		reason: "等待：{{reason}}",
 	},
 	shellTasks: {
+		dialogTitle: "背景命令",
+		command: "命令",
+		copyCommand: "複製命令",
+		copied: "命令已複製",
 		summary_one: "{{count}} 個背景命令",
 		summary_other: "{{count}} 個背景命令",
 		summaryRunning_one: "{{count}} 個背景命令，{{running}} 個執行中",

@@ -106,7 +106,8 @@ test.describe("Background commands", () => {
 			"shell_tasks.stop": { task: task({ status: "stopped" }) },
 		});
 		await row.getByRole("button", { name: "Output", exact: true }).click();
-		const dialog = page.getByRole("dialog", { name: "Output", exact: true });
+		const dialog = page.getByRole("dialog", { name: "Background command", exact: true });
+		await expect(dialog.getByTestId("shell-task-command")).toHaveText("cargo build --release");
 		const output = dialog.getByTestId("shell-task-output");
 		await expect(output).toContainText("Compiling antre v0.1");
 		await expect(output).toContainText("Finished release");
@@ -149,6 +150,13 @@ test.describe("Background commands", () => {
 		expect(await messages.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
 		const list = await page.locator(".shell-task-list").boundingBox();
 		expect(list.x + list.width).toBeLessThanOrEqual((await messages.boundingBox()).x + widthBefore);
+
+		// The whole command is one click away, in the output dialog.
+		await page.locator('[data-task-id="sh-e2e0003"]').getByRole("button", { name: command, exact: true }).click();
+		const dialog = page.getByRole("dialog", { name: "Background command", exact: true });
+		await expect(dialog.getByTestId("shell-task-command")).toHaveText(command);
+		const shown = dialog.getByTestId("shell-task-command");
+		expect(await shown.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
 		expect(pageErrors).toEqual([]);
 	});
 

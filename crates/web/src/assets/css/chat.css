@@ -1943,3 +1943,37 @@ pre.mermaid-source {
 .an-choices.rewind-modes .an-choice {
   padding-right: 32px;
 }
+
+.shell-task-command {
+  border: 0;
+  padding: 0;
+  background: none;
+  font-family: var(--font-code);
+  font-size: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.shell-task-command:hover {
+  text-decoration: underline;
+}
+
+.shell-task-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.shell-task-command-full {
+  margin: 0;
+  max-height: 30vh;
+  overflow: auto;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--corner-m);
+  background: var(--ground-sunken);
+  font-family: var(--font-code);
+  font-size: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
