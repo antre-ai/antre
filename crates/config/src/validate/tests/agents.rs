@@ -479,6 +479,15 @@ model = "openai/gpt-5.2"
 }
 
 #[test]
+fn built_in_presets_have_no_iteration_cap() {
+    let config = AntreConfig::default();
+    for (name, preset) in &config.agents.presets {
+        let spawned = AgentRuntimeLimits::resolve_for_spawned_agent(&config.tools, Some(preset));
+        assert_eq!(spawned.max_iterations, None, "{name}");
+    }
+}
+
+#[test]
 fn a_zero_global_cap_is_no_cap() {
     let config: AntreConfig = toml::from_str("[tools]\nagent_max_iterations = 0\n").unwrap();
     assert_eq!(config.agent_runtime_limits("main").max_iterations, None);

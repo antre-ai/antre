@@ -132,7 +132,6 @@ pub fn default_agent_presets() -> HashMap<String, AgentPreset> {
                  facts. Do not edit files unless the task explicitly asks for changes. \
                  Return a concise synthesis with source paths, URLs, commands, and open \
                  questions.",
-                Some(16),
                 false,
             ),
         ),
@@ -145,7 +144,6 @@ pub fn default_agent_presets() -> HashMap<String, AgentPreset> {
                  existing patterns, keep edits small, and remove dead code you directly \
                  replace. Run the smallest relevant verification and report changed files, \
                  validation, and any remaining risk.",
-                Some(25),
                 false,
             ),
         ),
@@ -157,7 +155,6 @@ pub fn default_agent_presets() -> HashMap<String, AgentPreset> {
                 "Review for correctness, regressions, security issues, data loss, and missing \
                  tests. Findings come first, ordered by severity, with concrete file and line \
                  references when available. Do not make edits unless explicitly asked.",
-                Some(14),
                 false,
             ),
         ),
@@ -170,7 +167,6 @@ pub fn default_agent_presets() -> HashMap<String, AgentPreset> {
                  workflow, use browser automation when available, capture useful evidence, \
                  and report exact steps, expected behavior, actual behavior, and pass/fail \
                  status.",
-                Some(16),
                 false,
             ),
         ),
@@ -183,7 +179,6 @@ pub fn default_agent_presets() -> HashMap<String, AgentPreset> {
                  copy, responsive behavior, and edge states. Propose concrete changes that \
                  fit the existing design system and call out usability risks without hand-wavy \
                  vibes.",
-                Some(14),
                 false,
             ),
         ),
@@ -195,7 +190,6 @@ pub fn default_agent_presets() -> HashMap<String, AgentPreset> {
                 "Update or draft user-facing documentation. Keep docs aligned with behavior, \
                  include runnable examples when useful, verify command names and config keys, \
                  and flag any product behavior that is unclear or undocumented.",
-                Some(14),
                 false,
             ),
         ),
@@ -207,7 +201,6 @@ pub fn default_agent_presets() -> HashMap<String, AgentPreset> {
                 "Break broad work into independent subtasks, delegate only when useful, track \
                  dependencies, and integrate results into a single answer. Avoid doing \
                  implementation work directly unless coordination is not enough.",
-                Some(18),
                 true,
             ),
         ),
@@ -238,7 +231,6 @@ fn builtin_agent_preset(
     display_name: &str,
     theme: &str,
     system_prompt_suffix: &str,
-    max_iterations: Option<u64>,
     delegate_only: bool,
 ) -> AgentPreset {
     AgentPreset {
@@ -248,7 +240,6 @@ fn builtin_agent_preset(
             theme: Some(theme.to_string()),
         },
         system_prompt_suffix: Some(system_prompt_suffix.to_string()),
-        max_iterations,
         delegate_only,
         ..Default::default()
     }
