@@ -320,17 +320,39 @@ impl<'a> SessionImporter<'a> {
                 self.skipped += 1;
                 return;
             }
+            // Each line the previous import wrote is one message: more lines
+            // now means the conversation went on in Antre, and rewriting the
+            // file from OpenClaw would delete those messages.
+            let current = transcript_lines(&dest_file);
+            if current > u64::from(prev.message_count) {
+                warn!(key = %dest_key, current, imported = prev.message_count, "session continued in Antre, not overwriting");
+                self.warn(format!(
+                    "{dest_key}: continued in Antre since the last import; its newer OpenClaw messages were not imported"
+                ));
+                self.skipped += 1;
+                return;
+            }
             true
         } else {
             false
         };
 
-        let stats = match SessionSink::create(&dest_file).and_then(|mut sink| {
-            feed(&mut sink)?;
-            Ok(sink.finish())
-        }) {
+        // Written next to the transcript and renamed over it only once the
+        // whole session converted, so a failure leaves the old file intact.
+        let staging = dest_file.with_extension("jsonl.importing");
+        let converted = SessionSink::create(&staging)
+            .and_then(|mut sink| {
+                feed(&mut sink)?;
+                sink.finish()
+            })
+            .and_then(|stats| {
+                std::fs::rename(&staging, &dest_file)?;
+                Ok(stats)
+            });
+        let stats = match converted {
             Ok(stats) => stats,
             Err(e) => {
+                let _ = std::fs::remove_file(&staging);
                 warn!(source = %source.description, error = %e, "failed to convert session");
                 self.errors
                     .push(format!("failed to convert {}: {e}", source.description));
@@ -618,12 +640,10 @@ impl SessionSink {
         Ok(())
     }
 
-    fn finish(mut self) -> ConvertStats {
-        if let Err(error) = self.dest_file.flush() {
-            warn!(%error, "failed to flush converted session");
-        }
+    fn finish(mut self) -> crate::error::Result<ConvertStats> {
+        self.dest_file.flush()?;
         self.stats.preview = build_preview(&self.stats.transcript);
-        self.stats
+        Ok(self.stats)
     }
 }
 
@@ -714,6 +734,18 @@ fn merge_session_metadata(
     let json = serde_json::to_string_pretty(&existing)?;
     std::fs::write(path, json)?;
     Ok(())
+}
+
+/// Non-empty lines of a transcript file; 0 when it does not exist.
+fn transcript_lines(path: &Path) -> u64 {
+    let Ok(file) = std::fs::File::open(path) else {
+        return 0;
+    };
+    BufReader::new(file)
+        .lines()
+        .map_while(Result::ok)
+        .filter(|line| !line.trim().is_empty())
+        .count() as u64
 }
 
 fn build_preview(transcript: &[TranscriptEntry]) -> Option<String> {

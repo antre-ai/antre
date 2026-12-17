@@ -354,6 +354,43 @@ fn incremental_import_detects_growth() {
 }
 
 #[test]
+fn reimport_never_overwrites_a_session_continued_in_antre() {
+    let tmp = tempfile::tempdir().unwrap();
+    let home = tmp.path();
+    let dest = tmp.path().join("sessions");
+    let mem = tmp.path().join("memory").join("sessions");
+    setup_session(home, "main", "continued", &[
+        r#"{"type":"message","message":{"role":"user","content":"Hello"}}"#,
+    ]);
+    let detection = make_detection(home);
+    import_sessions(&detection, &dest, &mem, &default_mapping());
+
+    // The user goes on in Antre, then OpenClaw's copy grows too.
+    let history = imported_history_path(&dest, "oc:main:continued");
+    let mut antre = std::fs::read_to_string(&history).unwrap();
+    antre.push_str("{\"role\":\"user\",\"content\":\"written in Antre\",\"created_at\":1}\n");
+    std::fs::write(&history, &antre).unwrap();
+    setup_session(home, "main", "continued", &[
+        r#"{"type":"message","message":{"role":"user","content":"Hello"}}"#,
+        r#"{"type":"message","message":{"role":"assistant","content":"from OpenClaw"}}"#,
+    ]);
+
+    let report = import_sessions(&detection, &dest, &mem, &default_mapping());
+    assert_eq!(report.items_updated, 0);
+    assert_eq!(report.items_skipped, 1);
+    assert!(
+        report
+            .warnings
+            .iter()
+            .any(|warning| warning.contains("oc:main:continued")
+                && warning.contains("continued in Antre")),
+        "{:?}",
+        report.warnings
+    );
+    assert_eq!(std::fs::read_to_string(&history).unwrap(), antre);
+}
+
+#[test]
 fn incremental_import_noop_when_unchanged() {
     let tmp = tempfile::tempdir().unwrap();
     let home = tmp.path();
