@@ -67,7 +67,14 @@ interface ChoiceCardProps {
 function ChoiceCard({ name, title, meta, selected, disabled = false, onSelect }: ChoiceCardProps) {
 	return (
 		<label className={`an-choice${selected ? " is-selected" : ""}${disabled ? " is-disabled" : ""}`}>
-			<input type="radio" className="rewind-choice-input" name={name} checked={selected} disabled={disabled} onChange={onSelect} />
+			<input
+				type="radio"
+				className="rewind-choice-input"
+				name={name}
+				checked={selected}
+				disabled={disabled}
+				onChange={onSelect}
+			/>
 			<span className="an-choice__tick" aria-hidden="true">
 				<span className="an-i an-i-check an-i--sm" />
 			</span>
