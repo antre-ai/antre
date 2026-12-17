@@ -562,6 +562,34 @@ fn test_docker_hardening_args_enable_init_reaper() {
     );
 }
 
+#[cfg(unix)]
+#[test]
+fn keepalive_command_ends_on_sigterm() {
+    let [shell, flag, script] = DockerSandbox::keepalive_command();
+    let mut child = std::process::Command::new(shell)
+        .args([flag, script])
+        .spawn()
+        .expect("spawn keepalive");
+    std::thread::sleep(std::time::Duration::from_millis(200));
+    let sent = std::process::Command::new("kill")
+        .args(["-TERM", &child.id().to_string()])
+        .status()
+        .expect("run kill");
+    assert!(sent.success());
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    let status = loop {
+        if let Some(status) = child.try_wait().expect("wait keepalive") {
+            break status;
+        }
+        assert!(
+            std::time::Instant::now() < deadline,
+            "keepalive ignored SIGTERM"
+        );
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    };
+    assert!(status.success(), "{status:?}");
+}
+
 #[test]
 fn test_podman_hardening_args_do_not_require_host_init_binary() {
     let args = DockerSandbox::hardening_args(true, BackendKind::Podman, false);

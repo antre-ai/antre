@@ -83,6 +83,17 @@ pub struct DockerSandbox {
     startup_gates: Mutex<HashMap<String, Arc<Semaphore>>>,
 }
 
+/// Keeps a sandbox container up between execs. It runs as PID 1, which the
+/// kernel shields from signals it has no handler for: a bare `sleep` ignores
+/// SIGTERM, so stopping the gateway's systemd unit waited for SIGKILL. The
+/// trap makes SIGTERM end the container; `--init` would need `catatonit` on
+/// Podman hosts.
+const KEEPALIVE_COMMAND: [&str; 3] = [
+    "sh",
+    "-c",
+    "trap 'kill $! 2>/dev/null; exit 0' TERM INT; while :; do sleep 3600 & wait $!; done",
+];
+
 impl DockerSandbox {
     pub fn new(config: SandboxConfig) -> Self {
         Self {
@@ -420,6 +431,11 @@ impl DockerSandbox {
     /// `is_prebuilt` controls whether `--read-only` is applied: prebuilt images
     /// already have packages baked in so the root FS can be read-only, while
     /// non-prebuilt images need a writable root for `apt-get` provisioning.
+    /// Command that keeps a sandbox container up between execs.
+    pub(crate) fn keepalive_command() -> [&'static str; 3] {
+        KEEPALIVE_COMMAND
+    }
+
     pub(crate) fn hardening_args(
         is_prebuilt: bool,
         kind: BackendKind,
@@ -825,7 +841,7 @@ impl DockerSandbox {
         args.extend(Self::antre_ctl_mount_args());
 
         args.push(image);
-        args.extend(["sleep".to_string(), "infinity".to_string()]);
+        args.extend(KEEPALIVE_COMMAND.map(String::from));
 
         let output = tokio::process::Command::new(self.cli)
             .args(&args)
