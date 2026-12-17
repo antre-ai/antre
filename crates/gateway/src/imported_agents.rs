@@ -49,6 +49,18 @@ pub async fn adopt_imported_agents(
     let sessions = metadata.list().await;
     let mut created = Vec::new();
     for (agent, sessions) in missing_agents(&sessions, &known) {
+        let fell_back: Vec<&SessionEntry> = sessions
+            .into_iter()
+            .filter(|session| match session.agent_id.as_deref() {
+                None => true,
+                Some(current) => current == default_id || current == agent,
+            })
+            .collect();
+        // Every session already belongs to another agent, e.g. after the
+        // user merged an OpenClaw agent into the Antre one that replaced it.
+        if fell_back.is_empty() {
+            continue;
+        }
         personas
             .create(CreateAgentParams {
                 id: agent.to_string(),
@@ -59,20 +71,14 @@ pub async fn adopt_imported_agents(
                 voice_persona_id: None,
             })
             .await?;
-        for session in &sessions {
-            let fell_back = match session.agent_id.as_deref() {
-                None => true,
-                Some(current) => current == default_id || current == agent,
-            };
-            if fell_back {
-                metadata
-                    .set_agent_id_preserving_activity(&session.key, Some(agent))
-                    .await?;
-            }
+        for session in &fell_back {
+            metadata
+                .set_agent_id_preserving_activity(&session.key, Some(agent))
+                .await?;
         }
         tracing::info!(
             agent,
-            sessions = sessions.len(),
+            sessions = fell_back.len(),
             "created the agent persona of imported OpenClaw sessions"
         );
         created.push(agent.to_string());
@@ -141,5 +147,51 @@ mod tests {
 
         let again = adopt_imported_agents(&personas, &metadata).await.unwrap();
         assert!(again.is_empty());
+    }
+
+    #[tokio::test]
+    async fn an_agent_merged_into_another_is_not_recreated() {
+        let pool = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
+        sqlx::query("CREATE TABLE IF NOT EXISTS projects (id TEXT PRIMARY KEY)")
+            .execute(&pool)
+            .await
+            .unwrap();
+        SqliteSessionMetadata::init(&pool).await.unwrap();
+        sqlx::query(
+            r#"CREATE TABLE agents (
+                id TEXT PRIMARY KEY, name TEXT NOT NULL,
+                is_default INTEGER NOT NULL DEFAULT 0, emoji TEXT, theme TEXT,
+                description TEXT, voice_persona_id TEXT,
+                created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL
+            )"#,
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        let personas = AgentPersonaStore::new(pool.clone());
+        personas.ensure_main_row().await.unwrap();
+        personas
+            .create(CreateAgentParams {
+                id: "cyberantre".into(),
+                name: "CyberAntre".into(),
+                emoji: None,
+                theme: None,
+                description: None,
+                voice_persona_id: None,
+            })
+            .await
+            .unwrap();
+        let metadata = SqliteSessionMetadata::new(pool);
+        metadata.upsert("oc:cyberclaw:one", None).await.unwrap();
+        metadata
+            .set_agent_id("oc:cyberclaw:one", Some("cyberantre"))
+            .await
+            .unwrap();
+
+        let created = adopt_imported_agents(&personas, &metadata).await.unwrap();
+        assert!(created.is_empty());
+        assert!(personas.get("cyberclaw").await.unwrap().is_none());
+        let entry = metadata.get("oc:cyberclaw:one").await.unwrap();
+        assert_eq!(entry.agent_id.as_deref(), Some("cyberantre"));
     }
 }
