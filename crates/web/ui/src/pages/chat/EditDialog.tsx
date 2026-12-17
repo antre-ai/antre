@@ -189,22 +189,41 @@ function EditChoice({ sessionKey, point, points, onDone }: EditChoiceProps) {
 interface TurnPickerProps {
 	points: RewindPoint[];
 	onPick: (point: RewindPoint) => void;
+	onCancel: () => void;
 }
 
-function TurnPicker({ points, onPick }: TurnPickerProps) {
+function TurnPicker({ points, onPick, onCancel }: TurnPickerProps) {
 	const { t: chatT } = useTranslation("chat");
-	if (points.length === 0) return <div className="rewind-dialog-body an-muted">{chatT("edit.empty")}</div>;
-	return (
-		<div className="rewind-dialog-body rewind-turns">
-			{[...points].reverse().map((entry) => (
-				<button key={entry.index} type="button" className="an-choice rewind-turn" onClick={() => onPick(entry)}>
-					<span className="an-choice__title">“{preview(entry.text)}”</span>
-					<span className="an-choice__meta">
-						{filesChangedFrom(entry, points) ? chatT("edit.filesChangedSince") : chatT("edit.noFilesSince")}
-					</span>
-				</button>
-			))}
+	const cancel = (
+		<div className="an-modal__foot">
+			<span className="an-grow" />
+			<button type="button" className="an-btn" onClick={onCancel}>
+				{chatT("edit.cancel")}
+			</button>
 		</div>
+	);
+	if (points.length === 0) {
+		return (
+			<>
+				<div className="rewind-dialog-body an-muted">{chatT("edit.empty")}</div>
+				{cancel}
+			</>
+		);
+	}
+	return (
+		<>
+			<div className="rewind-dialog-body rewind-turns">
+				{[...points].reverse().map((entry) => (
+					<button key={entry.index} type="button" className="an-choice rewind-turn" onClick={() => onPick(entry)}>
+						<span className="an-choice__title">“{preview(entry.text)}”</span>
+						<span className="an-choice__meta">
+							{filesChangedFrom(entry, points) ? chatT("edit.filesChangedSince") : chatT("edit.noFilesSince")}
+						</span>
+					</button>
+				))}
+			</div>
+			{cancel}
+		</>
 	);
 }
 
@@ -231,7 +250,7 @@ export function EditDialog() {
 			{point ? (
 				<EditChoice sessionKey={sessionKey} point={point} points={points} onDone={close} />
 			) : (
-				<TurnPicker points={points} onPick={setPicked} />
+				<TurnPicker points={points} onPick={setPicked} onCancel={close} />
 			)}
 		</RewindModal>
 	);

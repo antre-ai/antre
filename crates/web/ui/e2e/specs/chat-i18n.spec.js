@@ -112,7 +112,7 @@ test.describe("Chat strings follow the locale", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
-	test("queue tray, queue bar and edit dialog in French", async ({ page }) => {
+	test("queue tray and edit dialog in French", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await setLocale(page, "fr");
 		await mockRpcs(page, { "sessions.rewind_points": { points: [] }, "chat.send": { queued: true } });
@@ -124,8 +124,8 @@ test.describe("Chat strings follow the locale", () => {
 		});
 		const dialog = page.getByRole("dialog", { name: "Modifier un message précédent", exact: true });
 		await expect(dialog).toBeVisible();
-		await expect(dialog.getByRole("button", { name: "Fermer", exact: true })).toBeVisible();
-		await dialog.getByRole("button", { name: "Fermer", exact: true }).click();
+		await expect(dialog.getByRole("button", { name: "Annuler", exact: true })).toBeVisible();
+		await dialog.getByRole("button", { name: "Annuler", exact: true }).click();
 		await expect(dialog).toHaveCount(0);
 		await page.locator("#chatInput").fill("en attente");
 		await page.locator("#chatInput").press("Enter");
@@ -135,8 +135,7 @@ test.describe("Chat strings follow the locale", () => {
 		await expect(queued.getByRole("button", { name: "Arrêter et envoyer", exact: true })).toBeVisible();
 		await expect(queued.getByRole("button", { name: "Retirer de la file", exact: true })).toBeVisible();
 		await page.locator("#chatInput").fill("encore un");
-		const bar = page.getByRole("group", { name: "Envoyer pendant la réponse", exact: true });
-		await expect(bar.getByRole("button", { name: "Envoyer après", exact: true })).toBeVisible();
+		await expect(page.getByRole("group", { name: "Envoyer pendant la réponse", exact: true })).toHaveCount(0);
 
 		expect(pageErrors).toEqual([]);
 	});
