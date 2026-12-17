@@ -107,11 +107,23 @@ impl GatewayOnboardingService {
         let legacy_metadata = antre_sessions::metadata::SessionMetadata::load(metadata_path)
             .map_err(|e| format!("failed to load imported metadata.json: {e}"))?;
 
+        // metadata.json keeps every session of every past import: only new
+        // sessions take its archive state and label, so a re-import does not
+        // undo what the user changed in Antre.
         for entry in legacy_metadata.list() {
-            self.session_metadata
-                .import_entry(&entry)
-                .await
-                .map_err(|e| format!("failed to import session '{}': {e}", entry.key))?;
+            match self.session_metadata.get(&entry.key).await {
+                None => self
+                    .session_metadata
+                    .import_entry(&entry)
+                    .await
+                    .map_err(|e| format!("failed to import session '{}': {e}", entry.key))?,
+                Some(existing) if entry.updated_at > existing.updated_at => {
+                    self.session_metadata
+                        .refresh_imported_entry(&entry, existing.created_at)
+                        .await;
+                },
+                Some(_) => {},
+            }
         }
 
         Ok(())
@@ -730,5 +742,105 @@ mod tests {
             Some("hello from imported session")
         );
         assert!(entry.archived);
+    }
+
+    #[cfg(feature = "openclaw-import")]
+    #[tokio::test]
+    async fn reimport_keeps_what_the_user_changed_in_antre() {
+        let dir = tempfile::tempdir().unwrap();
+        let data_dir = dir.path();
+        let sessions_dir = data_dir.join("sessions");
+        std::fs::create_dir_all(&sessions_dir).unwrap();
+
+        std::fs::write(
+            sessions_dir.join("metadata.json"),
+            r#"{
+              "oc:main:demo": {
+                "id": "test-id",
+                "key": "oc:main:demo",
+                "label": "Imported demo",
+                "model": "gpt-4o",
+                "preview": "hello from imported session",
+                "created_at": 1769582795764,
+                "updated_at": 1769582801626,
+                "message_count": 2,
+                "last_seen_message_count": 2,
+                "archived": true,
+                "version": 1
+              }
+            }"#,
+        )
+        .unwrap();
+
+        let pool = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
+        sqlx::query("CREATE TABLE IF NOT EXISTS projects (id TEXT PRIMARY KEY)")
+            .execute(&pool)
+            .await
+            .unwrap();
+        antre_sessions::metadata::SqliteSessionMetadata::init(&pool)
+            .await
+            .unwrap();
+        sqlx::query(
+            r#"CREATE TABLE IF NOT EXISTS agents (
+                id          TEXT PRIMARY KEY,
+                name        TEXT NOT NULL,
+                is_default  INTEGER NOT NULL DEFAULT 0,
+                emoji       TEXT,
+                theme       TEXT,
+                description TEXT,
+                created_at  INTEGER NOT NULL,
+                updated_at  INTEGER NOT NULL
+            )"#,
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+
+        let service = GatewayOnboardingService::new(
+            antre_onboarding::service::LiveOnboardingService::new(dir.path().join("antre.toml")),
+            Arc::new(antre_sessions::metadata::SqliteSessionMetadata::new(
+                pool.clone(),
+            )),
+            Arc::new(crate::agent_persona::AgentPersonaStore::new(pool)),
+            Arc::new(tokio::sync::OnceCell::new()),
+        );
+
+        service
+            .sync_imported_sessions_to_sqlite(data_dir)
+            .await
+            .unwrap();
+        let meta = &service.session_metadata;
+        meta.set_archived("oc:main:demo", false).await;
+        meta.upsert("oc:main:demo", Some("Renamed in Antre".into()))
+            .await
+            .unwrap();
+
+        // Same metadata.json again: a later import of other sessions.
+        service
+            .sync_imported_sessions_to_sqlite(data_dir)
+            .await
+            .unwrap();
+        let entry = meta.get("oc:main:demo").await.unwrap();
+        assert!(!entry.archived);
+        assert_eq!(entry.label.as_deref(), Some("Renamed in Antre"));
+
+        // OpenClaw had newer activity: content follows, user state stays.
+        let newer = std::fs::read_to_string(sessions_dir.join("metadata.json"))
+            .unwrap()
+            .replace("1769582801626", "4102444800000")
+            .replace("hello from imported session", "newer message")
+            .replace("\"message_count\": 2", "\"message_count\": 4");
+        std::fs::write(sessions_dir.join("metadata.json"), newer).unwrap();
+        service
+            .sync_imported_sessions_to_sqlite(data_dir)
+            .await
+            .unwrap();
+        let entry = meta.get("oc:main:demo").await.unwrap();
+        assert_eq!(entry.preview.as_deref(), Some("newer message"));
+        assert_eq!(entry.message_count, 4);
+        assert_eq!(entry.updated_at, 4102444800000);
+        assert_eq!(entry.created_at, 1769582795764);
+        assert!(!entry.archived);
+        assert_eq!(entry.label.as_deref(), Some("Renamed in Antre"));
     }
 }

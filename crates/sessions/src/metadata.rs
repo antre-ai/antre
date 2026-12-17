@@ -1239,6 +1239,23 @@ impl SqliteSessionMetadata {
         Ok(())
     }
 
+    /// Refresh what a repeated import owns (model, preview, last activity,
+    /// counts) on a session that already exists, keeping what the user may
+    /// have changed in Antre since: label, archive state, project, agent.
+    pub async fn refresh_imported_entry(&self, entry: &SessionEntry, created_at: u64) {
+        let key = entry.key.as_str();
+        self.set_model(key, entry.model.clone()).await;
+        self.set_preview(key, entry.preview.as_deref()).await;
+        self.set_timestamps_and_counts(
+            key,
+            created_at,
+            entry.updated_at,
+            entry.message_count,
+            entry.last_seen_message_count,
+        )
+        .await;
+    }
+
     /// No-op — SQLite auto-persists.
     pub fn save(&self) -> Result<()> {
         Ok(())
