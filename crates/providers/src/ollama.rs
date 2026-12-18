@@ -4,7 +4,10 @@ use std::collections::HashMap;
 
 use crate::DiscoveredModel;
 
-pub(crate) fn normalize_ollama_api_base_url(base_url: &str) -> String {
+/// Root of the native Ollama API (`/api/...`) for a base URL that may be the
+/// OpenAI-compatible `/v1` one.
+#[must_use]
+pub fn normalize_ollama_api_base_url(base_url: &str) -> String {
     let trimmed = base_url.trim_end_matches('/');
     trimmed.strip_suffix("/v1").unwrap_or(trimmed).to_string()
 }

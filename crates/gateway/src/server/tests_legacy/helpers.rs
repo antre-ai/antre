@@ -184,3 +184,20 @@ fn env_value_with_overrides_uses_override_when_process_env_missing() {
         Some("override-value")
     );
 }
+
+#[tokio::test]
+async fn ollama_model_is_found_behind_an_openai_style_base_url() {
+    let server = wiremock::MockServer::start().await;
+    wiremock::Mock::given(wiremock::matchers::path("/api/tags"))
+        .respond_with(
+            wiremock::ResponseTemplate::new(200)
+                .set_body_json(serde_json::json!({ "models": [{ "name": "bge-m3:latest" }] })),
+        )
+        .mount(&server)
+        .await;
+
+    for base_url in [server.uri(), format!("{}/v1", server.uri())] {
+        assert!(crate::server::helpers::ollama_has_model(&base_url, "bge-m3").await);
+        assert!(!crate::server::helpers::ollama_has_model(&base_url, "other").await);
+    }
+}

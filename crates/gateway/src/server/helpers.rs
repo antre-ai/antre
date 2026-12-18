@@ -8,7 +8,7 @@ use std::{
 
 use tracing::{debug, info, warn};
 
-use antre_providers::ProviderRegistry;
+use antre_providers::{ProviderRegistry, normalize_ollama_api_base_url};
 
 use antre_tools::approval::{ApprovalManager, ApprovalMode, SecurityLevel};
 
@@ -258,7 +258,7 @@ pub(crate) fn log_startup_model_inventory(reg: &ProviderRegistry) {
 // ── Ollama helpers ───────────────────────────────────────────────────────────
 
 pub(crate) async fn ollama_has_model(base_url: &str, model: &str) -> bool {
-    let url = format!("{}/api/tags", base_url.trim_end_matches('/'));
+    let url = format!("{}/api/tags", normalize_ollama_api_base_url(base_url));
     let response = match reqwest::Client::new().get(url).send().await {
         Ok(resp) => resp,
         Err(_) => return false,
@@ -293,7 +293,7 @@ pub(crate) async fn ensure_ollama_model(base_url: &str, model: &str) {
         "memory: missing Ollama embedding model, attempting auto-pull"
     );
 
-    let url = format!("{}/api/pull", base_url.trim_end_matches('/'));
+    let url = format!("{}/api/pull", normalize_ollama_api_base_url(base_url));
     let pull = reqwest::Client::new()
         .post(url)
         .json(&serde_json::json!({ "name": model, "stream": false }))

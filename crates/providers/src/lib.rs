@@ -60,7 +60,7 @@ pub(crate) use model_id::{
     raw_model_id, split_reasoning_suffix,
 };
 #[allow(unused_imports)]
-pub(crate) use ollama::normalize_ollama_api_base_url;
+pub use ollama::normalize_ollama_api_base_url;
 pub use {
     discovered_model::{DiscoveredModel, catalog_to_discovered},
     model_capabilities::{
