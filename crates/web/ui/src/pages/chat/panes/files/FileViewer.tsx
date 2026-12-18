@@ -4,7 +4,7 @@ import { useEffect, useState } from "preact/hooks";
 import { type CodeToken, highlightToTokens } from "../../../../code-highlight";
 import { useTranslation } from "../../../../i18n";
 import { Markdown } from "../../../../markdown/MarkdownView";
-import { rawUrl } from "../../../../model-viewer/formats";
+import { rawDownloadUrl, rawUrl } from "../../../../model-viewer/formats";
 import { ModelViewer } from "../../../../model-viewer/ModelViewer";
 import { type FileContent, readFile } from "./api";
 import { isMediaKind, type PreviewKind, previewKind } from "./preview";
@@ -134,17 +134,17 @@ export function FileViewer({ source, language, onClose, onOpenDiff, model }: Fil
 						{t("openDiff")}
 					</button>
 				) : null}
-				{source.kind === "url" ? (
+				{
 					<a
 						className="an-btn an-btn--ghost an-btn--sm an-btn--icon"
-						href={source.url}
-						download={source.name}
+						href={source.kind === "url" ? source.url : rawDownloadUrl(source.sessionKey, source.path)}
+						download={name}
 						title={t("downloadFile")}
 					>
 						<span className="an-i an-i-download an-i--sm" aria-hidden="true" />
 						<span className="sr-only">{t("downloadFile")}</span>
 					</a>
-				) : null}
+				}
 				<button
 					type="button"
 					className="an-btn an-btn--ghost an-btn--sm an-btn--icon"

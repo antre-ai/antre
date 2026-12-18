@@ -1,8 +1,9 @@
-//! `GET /api/workspace/raw?session=<key>&path=<path>`: bytes of a 3D model
-//! (or a buffer or texture it refers to) for the model viewer.
+//! `GET /api/workspace/raw?session=<key>&path=<path>[&download=true]`: bytes
+//! of a workspace file for the Files pane previews and the model viewer, or
+//! of any workspace file as a download.
 
 use {
-    antre_gateway::side_panes::raw::{self, RawError},
+    antre_gateway::side_panes::raw::{self, RawError, RawUse},
     antre_httpd::AppState,
     axum::{
         extract::{Query, State},
@@ -16,6 +17,8 @@ use {
 pub struct RawQuery {
     session: String,
     path: String,
+    #[serde(default)]
+    download: bool,
 }
 
 fn status(error: &RawError) -> StatusCode {
@@ -50,7 +53,12 @@ pub async fn api_workspace_raw_handler(
     Query(query): Query<RawQuery>,
     State(state): State<AppState>,
 ) -> Response {
-    match raw::read_session_file(&state.gateway, &query.session, &query.path).await {
+    let purpose = if query.download {
+        RawUse::Download
+    } else {
+        RawUse::Preview
+    };
+    match raw::read_session_file(&state.gateway, &query.session, &query.path, purpose).await {
         Ok(file) => response(file),
         Err(error) => (status(&error), error.to_string()).into_response(),
     }

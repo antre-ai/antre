@@ -82,6 +82,21 @@ test.describe("Files pane", () => {
 		await tree.getByRole("button", { name: "report.pdf", exact: true }).click();
 		await expect(viewer.locator("iframe")).toHaveAttribute("src", /^blob:/);
 		await expect(viewer.locator(".side-code")).toHaveCount(0);
+
+		// Any file downloads, a page included, as opaque bytes.
+		await tree.getByRole("button", { name: "page.html", exact: true }).click();
+		const download = viewer.getByRole("link", { name: "Download", exact: true });
+		await expect(download).toHaveAttribute("download", "page.html");
+		const href = await download.getAttribute("href");
+		const served = await page.evaluate(async (url) => {
+			const response = await fetch(url);
+			return {
+				status: response.status,
+				type: response.headers.get("content-type"),
+				disposition: response.headers.get("content-disposition"),
+			};
+		}, href);
+		expect(served).toEqual({ status: 200, type: "application/octet-stream", disposition: "attachment" });
 		expect(pageErrors).toEqual([]);
 	});
 

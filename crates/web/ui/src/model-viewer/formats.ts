@@ -41,6 +41,11 @@ export function rawUrl(sessionKey: string, path: string): string {
 	return `/api/workspace/raw?${params.toString()}`;
 }
 
+/** Any workspace file as an attachment, whatever its type. */
+export function rawDownloadUrl(sessionKey: string, path: string): string {
+	return `${rawUrl(sessionKey, path)}&download=true`;
+}
+
 /** Directory part of a path, with its trailing slash ("" at the root). */
 export function directoryOf(path: string): string {
 	const slash = path.lastIndexOf("/");

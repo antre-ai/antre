@@ -55,6 +55,14 @@ const RAW_TYPES: &[(&str, &str)] = &[
     ("flac", "audio/flac"),
 ];
 
+/// What the bytes are for: a preview reads only the allowlisted types, a
+/// download takes any file and always comes back as opaque bytes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RawUse {
+    Preview,
+    Download,
+}
+
 #[derive(Debug, PartialEq, Eq)]
 pub struct RawFile {
     pub bytes: Vec<u8>,
@@ -102,8 +110,17 @@ pub fn logical_path(root: &Path, requested: &str) -> Result<String, RawError> {
         .ok_or(RawError::Outside)
 }
 
-pub fn read_raw(root: &Path, policy: &FsPathPolicy, requested: &str) -> Result<RawFile, RawError> {
-    let content_type = content_type(requested).ok_or(RawError::Unsupported)?;
+pub fn read_raw(
+    root: &Path,
+    policy: &FsPathPolicy,
+    requested: &str,
+    purpose: RawUse,
+) -> Result<RawFile, RawError> {
+    let content_type = match (purpose, content_type(requested)) {
+        (RawUse::Download, _) => "application/octet-stream",
+        (RawUse::Preview, Some(media)) => media,
+        (RawUse::Preview, None) => return Err(RawError::Unsupported),
+    };
     let path = logical_path(root, requested)?;
     if let Some(reason) = policy.check(&root.join(&path)) {
         return Err(PaneFilesError::Denied(reason).into());
@@ -135,12 +152,13 @@ async fn canonical_root(state: &GatewayState, session_key: &str) -> Option<PathB
         .flatten()
 }
 
-/// Read a model file of a session's workspace.
+/// Read a file of a session's workspace, for a preview or a download.
 #[tracing::instrument(skip(state))]
 pub async fn read_session_file(
     state: &GatewayState,
     session_key: &str,
     path: &str,
+    purpose: RawUse,
 ) -> Result<RawFile, RawError> {
     let root = canonical_root(state, session_key)
         .await
@@ -149,7 +167,7 @@ pub async fn read_session_file(
     let policy = FsPathPolicy::new(&config.tools.fs.allow_paths, &config.tools.fs.deny_paths)
         .map_err(|_| PaneFilesError::Denied("invalid [tools.fs] path lists"))?;
     let path = path.to_string();
-    let result = tokio::task::spawn_blocking(move || read_raw(&root, &policy, &path))
+    let result = tokio::task::spawn_blocking(move || read_raw(&root, &policy, &path, purpose))
         .await
         .map_err(|error| PaneFilesError::Io(std::io::Error::other(error)))?;
     #[cfg(feature = "metrics")]
@@ -190,6 +208,20 @@ mod tests {
     }
 
     #[test]
+    fn downloads_take_any_file_as_opaque_bytes_within_the_same_rules() {
+        let (_dir, root) = workspace();
+        let policy = FsPathPolicy::default();
+        let page = read_raw(&root, &policy, "index.html", RawUse::Download).unwrap();
+        assert_eq!(page.content_type, "application/octet-stream");
+        assert_eq!(page.bytes, b"<script>alert(1)</script>");
+        assert!(read_raw(&root, &policy, "../x.txt", RawUse::Download).is_err());
+        assert!(matches!(
+            read_raw(&root, &policy, "/etc/passwd", RawUse::Download),
+            Err(RawError::Outside)
+        ));
+    }
+
+    #[test]
     fn previewed_media_have_media_types_and_pages_still_do_not() {
         assert_eq!(content_type("report.PDF"), Some("application/pdf"));
         assert_eq!(content_type("clip.webm"), Some("video/webm"));
@@ -204,12 +236,14 @@ mod tests {
     fn reads_a_model_by_relative_or_absolute_path() {
         let (_dir, root) = workspace();
         let policy = FsPathPolicy::default();
-        let relative = read_raw(&root, &policy, "out/cube.glb").unwrap();
+        let relative = read_raw(&root, &policy, "out/cube.glb", RawUse::Preview).unwrap();
         assert_eq!(relative.content_type, "model/gltf-binary");
         assert_eq!(&relative.bytes[..4], b"glTF");
         let absolute = format!("{}/out/cube.STL", root.display());
         assert_eq!(
-            read_raw(&root, &policy, &absolute).unwrap().bytes,
+            read_raw(&root, &policy, &absolute, RawUse::Preview)
+                .unwrap()
+                .bytes,
             b"solid cube"
         );
     }
@@ -219,18 +253,18 @@ mod tests {
         let (_dir, root) = workspace();
         let policy = FsPathPolicy::default();
         assert!(matches!(
-            read_raw(&root, &policy, "index.html"),
+            read_raw(&root, &policy, "index.html", RawUse::Preview),
             Err(RawError::Unsupported)
         ));
         assert!(matches!(
-            read_raw(&root, &policy, "/etc/model.glb"),
+            read_raw(&root, &policy, "/etc/model.glb", RawUse::Preview),
             Err(RawError::Outside)
         ));
-        assert!(read_raw(&root, &policy, "../x.glb").is_err());
-        assert!(read_raw(&root, &policy, "out/../out/cube.glb").is_err());
+        assert!(read_raw(&root, &policy, "../x.glb", RawUse::Preview).is_err());
+        assert!(read_raw(&root, &policy, "out/../out/cube.glb", RawUse::Preview).is_err());
         let deny = FsPathPolicy::new(&[], &[format!("{}/secret.obj", root.display())]).unwrap();
         assert!(matches!(
-            read_raw(&root, &deny, "secret.obj"),
+            read_raw(&root, &deny, "secret.obj", RawUse::Preview),
             Err(RawError::Files(PaneFilesError::Denied(_)))
         ));
     }
@@ -242,14 +276,19 @@ mod tests {
         let outside = tempfile::tempdir().unwrap();
         std::fs::write(outside.path().join("m.glb"), b"glTF").unwrap();
         std::os::unix::fs::symlink(outside.path().join("m.glb"), root.join("link.glb")).unwrap();
-        assert!(read_raw(&root, &FsPathPolicy::default(), "link.glb").is_err());
+        assert!(read_raw(&root, &FsPathPolicy::default(), "link.glb", RawUse::Preview).is_err());
     }
 
     #[test]
     fn missing_files_are_errors() {
         let (_dir, root) = workspace();
         assert!(matches!(
-            read_raw(&root, &FsPathPolicy::default(), "out/none.glb"),
+            read_raw(
+                &root,
+                &FsPathPolicy::default(),
+                "out/none.glb",
+                RawUse::Preview
+            ),
             Err(RawError::Files(_))
         ));
     }

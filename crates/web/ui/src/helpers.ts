@@ -4,7 +4,7 @@ import * as gon from "./gon";
 import { hasTranslation, t } from "./i18n";
 import { type HtmlOptions, markdownHtml } from "./markdown/html";
 import { parseMarkdown } from "./markdown/streaming";
-import { openDocumentInDock, previewKind } from "./pages/chat/panes/files/preview";
+import { openDocumentInDock } from "./pages/chat/panes/files/preview";
 import * as S from "./state";
 import type { RpcResponse } from "./types";
 
@@ -710,15 +710,13 @@ export function renderDocument(
 	wrap.appendChild(icon);
 	wrap.appendChild(info);
 	const sessionKey = S.activeSessionKey;
-	if (sessionKey && previewKind(name, mimeType)) {
+	if (sessionKey) {
 		const openBtn = document.createElement("button");
 		openBtn.type = "button";
 		openBtn.className = "document-download-btn";
 		openBtn.textContent = t("chat:media.open");
 		openBtn.addEventListener("click", () => {
-			if (!openDocumentInDock({ sessionKey, url: mediaSrc, name, mimeType: mimeType || undefined })) {
-				window.open(mediaSrc, "_blank", "noopener,noreferrer");
-			}
+			if (!openDocumentInDock({ sessionKey, url: mediaSrc, name, mimeType: mimeType || undefined })) dlBtn.click();
 		});
 		wrap.appendChild(openBtn);
 	}

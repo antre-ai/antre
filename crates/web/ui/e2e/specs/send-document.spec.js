@@ -145,12 +145,18 @@ test.describe("send_document rendering", () => {
 		const filenameEl = docContainer.locator(".document-filename");
 		await expect(filenameEl).toHaveText("archive.zip");
 
-		// Nothing to preview in an archive: only the download link.
 		await expect(docContainer.getByRole("link", { name: "\u2B07 Download", exact: true })).toHaveAttribute(
 			"download",
 			"archive.zip",
 		);
-		await expect(docContainer.getByRole("button", { name: "Open", exact: true })).toHaveCount(0);
+		// Nothing to preview in an archive: the pane says so and offers the download.
+		await docContainer.getByRole("button", { name: "Open", exact: true }).click();
+		const viewer = page.getByTestId("file-viewer");
+		await expect(viewer.getByText("This file cannot be previewed.", { exact: true })).toBeVisible();
+		await expect(viewer.getByRole("link", { name: "Download", exact: true })).toHaveAttribute(
+			"download",
+			"archive.zip",
+		);
 
 		expect(pageErrors).toEqual([]);
 	});
