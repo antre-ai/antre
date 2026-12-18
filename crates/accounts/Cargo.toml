@@ -1,0 +1,33 @@
+[package]
+edition.workspace = true
+name              = "antre-accounts"
+version.workspace = true
+
+[dependencies]
+antre-common  = { workspace = true }
+antre-config  = { workspace = true }
+antre-metrics = { optional = true, workspace = true }
+antre-oauth   = { workspace = true }
+antre-vault   = { optional = true, workspace = true }
+async-trait   = { workspace = true }
+secrecy       = { workspace = true }
+serde         = { workspace = true }
+serde_json    = { workspace = true }
+sqlx          = { workspace = true }
+thiserror     = { workspace = true }
+time          = { workspace = true }
+tokio         = { workspace = true }
+tracing       = { workspace = true }
+uuid          = { workspace = true }
+
+[features]
+default = []
+metrics = ["dep:antre-metrics"]
+vault   = ["dep:antre-vault"]
+
+[dev-dependencies]
+antre-vault = { workspace = true }
+tempfile    = { workspace = true }
+
+[lints]
+workspace = true

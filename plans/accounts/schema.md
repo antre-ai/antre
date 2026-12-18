@@ -53,7 +53,7 @@ Times are Unix milliseconds.
 ```sql
 CREATE TABLE IF NOT EXISTS providers (
     id             TEXT    NOT NULL PRIMARY KEY
-                   CHECK (id <> '' AND id NOT GLOB '*[^a-z0-9-]*'),
+                   CHECK (id <> '' AND id NOT GLOB '*[^a-zA-Z0-9._-]*'),
     kind           TEXT    NOT NULL CHECK (kind IN ('builtin', 'custom')),
     origin         TEXT    NOT NULL CHECK (origin IN ('builtin', 'config', 'ui')),
     display_name   TEXT    CHECK (display_name <> ''),
@@ -147,7 +147,7 @@ CREATE INDEX IF NOT EXISTS idx_provider_account_limits_retry
 
 CREATE TABLE IF NOT EXISTS provider_aliases (
     old_provider TEXT NOT NULL PRIMARY KEY
-                 CHECK (old_provider <> '' AND old_provider NOT GLOB '*[^a-z0-9-]*'),
+                 CHECK (old_provider <> '' AND old_provider NOT GLOB '*[^a-zA-Z0-9._-]*'),
     provider_id  TEXT NOT NULL REFERENCES providers(id) ON DELETE CASCADE,
     account_id   TEXT,
     origin       TEXT NOT NULL CHECK (origin IN ('config', 'ui')),

@@ -328,6 +328,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "antre-accounts"
+version = "0.1.0"
+dependencies = [
+ "antre-common",
+ "antre-config",
+ "antre-metrics",
+ "antre-oauth",
+ "antre-vault",
+ "async-trait",
+ "secrecy 0.10.3",
+ "serde",
+ "serde_json",
+ "sqlx",
+ "tempfile",
+ "thiserror 2.0.21",
+ "time",
+ "tokio",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
 name = "antre-acp"
 version = "0.1.0"
 dependencies = [
