@@ -8,12 +8,9 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { agentDisplayName } from "../helpers";
 import { t, useTranslation } from "../i18n";
 import {
-	makeBranchIcon,
-	makeChatIcon,
 	makeCronIcon,
 	makeDiscordIcon,
 	makeMatrixIcon,
-	makeProjectIcon,
 	makeSlackIcon,
 	makeTeamsIcon,
 	makeTelegramIcon,
@@ -30,10 +27,11 @@ import {
 	sessionPlacements,
 	UNGROUPED,
 } from "../sessions/organization";
+import { type ChildCounts, rowSlot } from "../sessions/row-status";
 import { pendingDeleteKeys, renameSession, renamingSessionKey } from "../sessions/session-actions";
 import { sessionDisplayName } from "../sessions/session-label";
 import { sessionMenu } from "../sessions/session-menu";
-import { sessionHasPendingApproval } from "../stores/approval-store";
+import { pendingApprovals } from "../stores/approval-store";
 import {
 	ALL_AGENTS,
 	ANTRE_ONLY,
@@ -43,11 +41,12 @@ import {
 	sessionAgentName,
 	setSessionAgentFilter,
 } from "../stores/external-agents-store";
-import * as projectStore from "../stores/project-store";
+import { rowOf } from "../stores/session-row-store";
 import { type Session, sessionStore } from "../stores/session-store";
 import { ChannelType } from "../types";
 import { ApiKeySections, groupByApiKey } from "./ApiKeySections";
 import { contextMenuTrigger, MenuButton } from "./ContextMenu";
+import { SessionSecondLine, SessionStateSlot, SessionUnreadCount } from "./SessionRow";
 import { dropHandler, GroupNameInput, matchesFilters, SessionFilters, SessionSection } from "./SessionSections";
 import { SessionTree } from "./SessionTree";
 import {
@@ -58,20 +57,6 @@ import {
 	SessionViewEmpty,
 	SessionViewHeader,
 } from "./SessionViews";
-
-// ── Braille spinner ───────────��─────────────────────────────
-const spinnerFrames: string[] = [
-	"\u280B",
-	"\u2819",
-	"\u2839",
-	"\u2838",
-	"\u283C",
-	"\u2834",
-	"\u2826",
-	"\u2827",
-	"\u2807",
-	"\u280F",
-];
 
 // ── Helpers ─────────���────────────────────────────────────────
 
@@ -127,122 +112,56 @@ export function formatSessionTimestamp(epochMs: number, nowMs = Date.now()): str
 	});
 }
 
-// ── Icon component (renders SVG icon into a ref) ────────────
+// ── Origin icon (cron, channel) ─────────────────────────────
 
-interface SessionIconProps {
-	session: Session;
-	isBranch: boolean;
-	unread: boolean;
-}
+const CHANNEL_LABELS: Partial<Record<ChannelType, string>> = {
+	[ChannelType.Telegram]: "Telegram",
+	[ChannelType.MsTeams]: "Microsoft Teams",
+	[ChannelType.Discord]: "Discord",
+	[ChannelType.Slack]: "Slack",
+	[ChannelType.Matrix]: "Matrix",
+};
 
-function SessionIcon({ session, isBranch, unread }: SessionIconProps): VNode {
-	const { t: chatT } = useTranslation("chat");
+const CHANNEL_ICONS: Partial<Record<ChannelType, () => SVGElement | HTMLElement>> = {
+	[ChannelType.Telegram]: makeTelegramIcon,
+	[ChannelType.MsTeams]: makeTeamsIcon,
+	[ChannelType.Discord]: makeDiscordIcon,
+	[ChannelType.Slack]: makeSlackIcon,
+	[ChannelType.Matrix]: makeMatrixIcon,
+};
+
+/**
+ * Only an icon that says where the session comes from: a cron job or a
+ * channel. Plain chats and sub-sessions have none, their place says it.
+ */
+function SessionOriginIcon({ session }: { session: Session }): VNode | null {
 	const iconRef = useRef<HTMLSpanElement>(null);
+	const cron = (session.key || "").startsWith("cron:");
+	const channelType = cron ? null : channelSessionType(session);
+	const make = cron ? makeCronIcon : channelType ? CHANNEL_ICONS[channelType] : undefined;
 	useEffect(() => {
-		if (!iconRef.current) return;
+		if (!(iconRef.current && make)) return;
 		iconRef.current.textContent = "";
-		const key = session.key || "";
-		let icon: SVGElement | HTMLElement;
-		const channelType = channelSessionType(session);
-		if (isBranch) icon = makeBranchIcon();
-		else if (key.startsWith("cron:")) icon = makeCronIcon();
-		else if (channelType === ChannelType.Telegram) icon = makeTelegramIcon();
-		else if (channelType === ChannelType.MsTeams) icon = makeTeamsIcon();
-		else if (channelType === ChannelType.Discord) icon = makeDiscordIcon();
-		else if (channelType === ChannelType.Slack) icon = makeSlackIcon();
-		else if (channelType === ChannelType.Matrix) icon = makeMatrixIcon();
-		else icon = makeChatIcon();
-		iconRef.current.appendChild(icon);
-	}, [session.key, isBranch]);
+		iconRef.current.appendChild(make());
+	}, [session.key, make]);
+	if (!make) return null;
 
-	const channelType = channelSessionType(session);
-	const channelBound = Boolean(channelType);
-	const iconStyle: Record<string, string> = {};
-	if (channelBound) {
-		iconStyle.color = session.activeChannel ? "var(--accent)" : "var(--muted)";
-		iconStyle.opacity = session.activeChannel ? "1" : "0.5";
-	} else {
-		iconStyle.color = "var(--muted)";
-	}
-	const channelLabel =
-		channelType === ChannelType.MsTeams
-			? "Microsoft Teams"
-			: channelType === ChannelType.Discord
-				? "Discord"
-				: channelType === ChannelType.Slack
-					? "Slack"
-					: channelType === ChannelType.Matrix
-						? "Matrix"
-						: "Telegram";
-	const title = channelBound
-		? session.activeChannel
+	const channelLabel = channelType ? CHANNEL_LABELS[channelType] || "Telegram" : "";
+	const label = cron
+		? t("sessions:row.cron")
+		: session.activeChannel
 			? t("sessions:list.channelActive", { channel: channelLabel })
-			: t("sessions:list.channelInactive", { channel: channelLabel })
-		: "";
-
-	const awaitingApproval = sessionHasPendingApproval(session.key);
-
+			: t("sessions:list.channelInactive", { channel: channelLabel });
+	const active = cron || Boolean(session.activeChannel);
 	return (
-		<span className="session-icon relative" style={iconStyle} title={title}>
-			<span ref={iconRef} />
-			<span className="session-spinner" />
-			{awaitingApproval && (
-				<span
-					className="session-approval-dot absolute -top-0.5 -left-0.5 w-2 h-2 rounded-full bg-[var(--warn)]"
-					data-session-approval={session.key}
-					title={t("sessions:list.waitingApproval")}
-				/>
-			)}
-			{unread && (
-				<span
-					className="session-unread-dot"
-					data-session-key={session.key}
-					role="img"
-					aria-label={chatT("a11y.unread")}
-					title={chatT("a11y.unread")}
-				/>
-			)}
-		</span>
+		<span
+			className={`session-icon${channelType ? " session-icon--channel" : ""}${active ? "" : " session-icon--inactive"}`}
+			role="img"
+			aria-label={label}
+			title={label}
+			ref={iconRef}
+		/>
 	);
-}
-
-// ── Session meta (fork, worktree, project) ──────────────────
-
-interface SessionMetaProps {
-	session: Session;
-}
-
-function SessionMeta({ session }: SessionMetaProps): VNode {
-	const ref = useRef<HTMLDivElement>(null);
-
-	useEffect(() => {
-		if (!ref.current) return;
-		ref.current.textContent = "";
-
-		const parts: string[] = [];
-		if (session.forkPoint != null) parts.push(`fork@${session.forkPoint}`);
-		const branch = session.worktree_branch || "";
-		if (branch) parts.push(`\u2387 ${branch}`);
-
-		const projId = session.projectId || "";
-		const proj = projId ? projectStore.getById(projId) : null;
-
-		if (parts.length === 0 && !proj) return;
-
-		ref.current.textContent = parts.join(" \u00b7 ");
-		if (proj) {
-			if (parts.length > 0) ref.current.appendChild(document.createTextNode(" \u00b7 "));
-			const icon = makeProjectIcon();
-			icon.style.display = "inline";
-			icon.style.verticalAlign = "-1px";
-			icon.style.marginRight = "2px";
-			icon.style.opacity = "0.7";
-			ref.current.appendChild(icon);
-			ref.current.appendChild(document.createTextNode((proj.label as string) || proj.id));
-		}
-	}, [session.projectId, session.forkPoint, session.worktree_branch]);
-
-	return <div className="session-meta" data-session-key={session.key} ref={ref} />;
 }
 
 // ── SessionItem component ───────────���───────────────────────
@@ -258,8 +177,8 @@ interface SessionItemProps {
 	keyMap: KeyMap;
 	nowMs: number;
 	refreshing: boolean;
-	/** Number of sessions nested under this one, at any depth. */
-	descendantCount: number;
+	/** Sessions nested under this one, at any depth, and how many run. */
+	descendants: ChildCounts;
 	expanded: boolean;
 	/** Shown only because a session under it matches the filters. */
 	context?: boolean;
@@ -305,7 +224,7 @@ function SessionItem({
 	keyMap,
 	nowMs,
 	refreshing,
-	descendantCount,
+	descendants,
 	expanded,
 	context = false,
 	inAgentSection = false,
@@ -315,28 +234,34 @@ function SessionItem({
 	const isBranch = depth > 0;
 	const active = session.key === activeKey;
 	// Read per-session signals — auto-subscribes for re-render.
-	// dataVersion triggers re-render when plain properties (preview,
-	// updatedAt, label) change.
+	// dataVersion triggers re-render when plain properties (updatedAt, label)
+	// change.
 	const replying = session.replying.value;
 	void session.dataVersion.value;
-	// Unread tint: true when not viewing this session and there are messages
-	// beyond what we last saw (badgeCount is reactive, triggers re-render).
+	const row = rowOf(session.key);
+	// badgeCount is reactive: messages beyond what we last saw are unread.
 	const badge = session.badgeCount.value;
-	const unread = session.localUnread.value || (!active && badge > (session.lastSeenMessageCount || 0));
+	const unreadReplies = active ? 0 : row.unreadReplies;
+	const unread =
+		session.localUnread.value || (!active && (badge > (session.lastSeenMessageCount || 0) || unreadReplies > 0));
+	const approval = pendingApprovals.value.find((a) => a.sessionKey === session.key) || null;
+	const running = replying || refreshing || row.activity.running;
+	const slot = rowSlot({
+		awaitingApproval: approval !== null,
+		running,
+		error: row.activity.error,
+		unread,
+	});
 
 	let className = "session-item";
 	if (active) className += " active";
 	if (unread) className += " unread";
-	if (replying) className += " replying";
+	if (running) className += " replying";
 	if (refreshing) className += " loading";
 	if (context) className += " filtered-context";
 
-	const style = isBranch ? { paddingLeft: `${12 + depth * 16}px` } : {};
+	const style = isBranch ? { paddingLeft: `${10 + depth * 18}px` } : {};
 
-	const rawPreview = session.preview || "";
-	const parentPreview =
-		session.parentSessionKey && keyMap[session.parentSessionKey] ? keyMap[session.parentSessionKey].preview || "" : "";
-	const preview = rawPreview && rawPreview === parentPreview ? "" : rawPreview;
 	const ts = session.updatedAt || 0;
 	const agentId = session.agent_id || "main";
 	// The badge only says something the row's place does not: under a parent
@@ -369,12 +294,26 @@ function SessionItem({
 
 	const renaming = renamingSessionKey.value === session.key;
 	const trigger = contextMenuTrigger(() => sessionMenu(session));
+	const toggle =
+		descendants.total > 0 ? (
+			<button
+				type="button"
+				className="session-toggle"
+				aria-expanded={expanded}
+				aria-label={expanded ? t("sessions:list.collapse") : t("sessions:list.expand")}
+				title={t("sessions:list.subSessions", { count: descendants.total })}
+				onClick={onToggle}
+			>
+				<span className="icon icon-sm icon-chevron-right session-toggle-chevron" aria-hidden="true" />
+			</button>
+		) : null;
 
 	return (
 		<a
 			href={href}
 			className={className}
 			data-session-key={session.key}
+			data-row-slot={slot || undefined}
 			style={style}
 			onClick={onClick}
 			draggable={!(isBranch || renaming)}
@@ -386,19 +325,8 @@ function SessionItem({
 		>
 			<div className="session-info">
 				<div className="session-label">
-					{descendantCount > 0 && (
-						<button
-							type="button"
-							className="session-toggle"
-							aria-expanded={expanded}
-							aria-label={expanded ? t("sessions:list.collapse") : t("sessions:list.expand")}
-							title={t("sessions:list.subSessions", { count: descendantCount })}
-							onClick={onToggle}
-						>
-							<span className="icon icon-sm icon-chevron-right session-toggle-chevron" aria-hidden="true" />
-						</button>
-					)}
-					<SessionIcon session={session} isBranch={isBranch} unread={unread} />
+					<SessionStateSlot kind={slot} sessionKey={session.key} />
+					<SessionOriginIcon session={session} />
 					{pinnedSessionKeys.value.has(session.key) ? (
 						<span
 							className="icon icon-xs icon-list-plus text-ink-muted"
@@ -424,16 +352,14 @@ function SessionItem({
 							{codingAgent}
 						</span>
 					)}
-					{descendantCount > 0 && (
-						<span className="session-subcount" title={t("sessions:list.subSessions", { count: descendantCount })}>
-							<span className="icon icon-xs icon-git-fork" aria-hidden="true" />
-							{descendantCount}
-						</span>
-					)}
-					{ts > 0 && (
-						<span className="session-time" title={new Date(ts).toLocaleString()}>
-							{formatSessionTimestamp(ts, nowMs)}
-						</span>
+					{unreadReplies > 0 ? (
+						<SessionUnreadCount count={unreadReplies} />
+					) : (
+						ts > 0 && (
+							<span className="session-time" title={new Date(ts).toLocaleString()}>
+								{formatSessionTimestamp(ts, nowMs)}
+							</span>
+						)
 					)}
 					<MenuButton
 						className="session-menu-btn"
@@ -441,8 +367,16 @@ function SessionItem({
 						getMenu={() => sessionMenu(session)}
 					/>
 				</div>
-				{preview && <div className="session-preview">{preview}</div>}
-				<SessionMeta session={session} />
+				<SessionSecondLine
+					slot={slot}
+					row={row}
+					approvalCommand={approval?.command || null}
+					worktreeBranch={session.worktree_branch || ""}
+					children={descendants.total > 0 ? descendants : null}
+					toggle={toggle}
+					nextRunAtMs={row.nextRunAtMs}
+					nowMs={nowMs}
+				/>
 			</div>
 		</a>
 	);
@@ -584,21 +518,6 @@ export function SessionList(): VNode {
 	const expandedKeys = sessionStore.expandedSessionKeys.value;
 	const [nowMs, setNowMs] = useState(Date.now);
 
-	// Spinner animation via setInterval
-	const spinnersRef = useRef<HTMLDivElement>(null);
-	useEffect(() => {
-		let idx = 0;
-		const timer = setInterval(() => {
-			idx = (idx + 1) % spinnerFrames.length;
-			if (!spinnersRef.current) return;
-			const els = spinnersRef.current.querySelectorAll(
-				".session-item.replying .session-spinner, .session-item.loading .session-spinner",
-			);
-			for (const el of els) el.textContent = spinnerFrames[idx];
-		}, 80);
-		return () => clearInterval(timer);
-	}, []);
-
 	// Session date buckets change at local midnight even when no session data
 	// changes. Schedule the next boundary exactly and repeat after each rollover.
 	useEffect(() => {
@@ -661,22 +580,25 @@ export function SessionList(): VNode {
 		parent = keyMap[parent].parentSessionKey;
 	}
 
-	const descendantCounts: Record<string, number> = {};
-	function countDescendants(key: string, seen: Set<string>): number {
+	const descendantCounts: Record<string, ChildCounts> = {};
+	const isRunning = (child: Session): boolean => child.replying.value || rowOf(child.key).activity.running;
+	function countDescendants(key: string, seen: Set<string>): ChildCounts {
 		if (descendantCounts[key] !== undefined) return descendantCounts[key];
-		let count = 0;
+		const counts: ChildCounts = { total: 0, running: 0 };
 		for (const child of childrenMap[key] || []) {
 			if (seen.has(child.key)) continue;
 			seen.add(child.key);
-			count += 1 + countDescendants(child.key, seen);
+			const below = countDescendants(child.key, seen);
+			counts.total += 1 + below.total;
+			counts.running += (isRunning(child) ? 1 : 0) + below.running;
 		}
-		descendantCounts[key] = count;
-		return count;
+		descendantCounts[key] = counts;
+		return counts;
 	}
 
 	function renderTree(session: Session, depth: number, inAgentSection = false): VNode {
 		const children = childrenMap[session.key] || [];
-		const descendantCount = countDescendants(session.key, new Set([session.key]));
+		const descendants = countDescendants(session.key, new Set([session.key]));
 		const expanded = expandedKeys.has(session.key) || activeAncestors.has(session.key) || contextKeys.has(session.key);
 		return (
 			<>
@@ -688,7 +610,7 @@ export function SessionList(): VNode {
 					keyMap={keyMap}
 					nowMs={nowMs}
 					refreshing={session.key === refreshingKey}
-					descendantCount={descendantCount}
+					descendants={descendants}
 					expanded={expanded}
 					context={contextKeys.has(session.key)}
 					inAgentSection={inAgentSection}
@@ -700,7 +622,7 @@ export function SessionList(): VNode {
 
 	if (view !== "sessions") {
 		return (
-			<div ref={spinnersRef}>
+			<div>
 				<SessionViewHeader view={view} count={filtered.length} />
 				{roots.length > 0 ? roots.map((s) => renderTree(s, 0)) : <SessionViewEmpty view={view} />}
 			</div>
@@ -709,7 +631,7 @@ export function SessionList(): VNode {
 	const visible = allSessions.filter((s) => !pendingDelete.has(s.key));
 	const everyday = visible.filter((s) => !(isCronSession(s) || s.archived));
 	return (
-		<div ref={spinnersRef}>
+		<div>
 			<SessionAgentFilter />
 			<SessionFilters sessions={everyday}>
 				<SessionViewButtons sessions={visible} activeKey={activeKey} />

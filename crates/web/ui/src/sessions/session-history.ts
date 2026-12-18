@@ -10,6 +10,7 @@ import {
 	replaceSessionHistory,
 	upsertSessionHistoryMessage,
 } from "../stores/session-history-cache";
+import { clearUnreadReplies } from "../stores/session-row-store";
 import { sessionStore } from "../stores/session-store";
 import type { HistoryMessage } from "../types";
 
@@ -348,6 +349,7 @@ export function syncHistoryState(
 	if (sessionEntry) {
 		sessionEntry.syncCounts(count, count);
 		sessionEntry.localUnread.value = false;
+		clearUnreadReplies(key);
 		sessionEntry.lastHistoryIndex.value = historyTailIndex;
 	}
 	if (legacy) {

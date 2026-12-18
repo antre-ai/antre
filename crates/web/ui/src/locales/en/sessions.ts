@@ -46,6 +46,36 @@ export default {
 		bulkDeleteConfirm_other: "Delete {{count}} sessions? Main, channel-bound and cron sessions are kept.",
 	},
 
+	// Session list row: state slot and second line
+	row: {
+		running: "Replying",
+		awaitingApproval: "Waiting for your approval",
+		failedSlot: "Failed",
+		failed: "Failed: {{reason}}",
+		unread: "Unread",
+		unreadReplies_one: "{{count}} unread reply",
+		unreadReplies_other: "{{count}} unread replies",
+		tool: "Tool: {{tool}}",
+		pr: "PR #{{number}}",
+		draft: "Draft pull request",
+		merged: "Merged #{{number}}",
+		closed: "Closed #{{number}}",
+		ci: "CI",
+		ciRunning: "CI running",
+		ciPassed: "CI passed",
+		ciFailed: "CI failed",
+		approved: "Approved",
+		changesRequested: "Changes requested",
+		comments_one: "{{count}} comment",
+		comments_other: "{{count}} comments",
+		unpushed_one: "{{count}} unpushed commit",
+		unpushed_other: "{{count}} unpushed commits",
+		childrenRunning_one: "{{count}} running",
+		childrenRunning_other: "{{count}} running",
+		cron: "Scheduled task",
+		nextRun: "Next: {{when}}",
+	},
+
 	// Session header
 	header: {
 		fork: "Fork",

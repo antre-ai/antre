@@ -839,10 +839,10 @@
   .session-menu-btn[aria-expanded="true"] {
     opacity: 1;
   }
-  .session-item:hover :is(.session-time, .session-subcount),
-  .session-item:focus-visible :is(.session-time, .session-subcount),
-  .session-item:has(:focus-visible) :is(.session-time, .session-subcount),
-  .session-item:has(.session-menu-btn[aria-expanded="true"]) :is(.session-time, .session-subcount) {
+  .session-item:hover :is(.session-time, .session-unread-count),
+  .session-item:focus-visible :is(.session-time, .session-unread-count),
+  .session-item:has(:focus-visible) :is(.session-time, .session-unread-count),
+  .session-item:has(.session-menu-btn[aria-expanded="true"]) :is(.session-time, .session-unread-count) {
     visibility: hidden;
   }
   /* Touch has no hover: the menu opens on long press, and a tap on the row's
@@ -1924,7 +1924,7 @@
   .session-label {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 6px;
     font-size: 0.82rem;
     color: var(--text);
     white-space: nowrap;
@@ -1957,36 +1957,130 @@
   .session-toggle-chevron {
     transition: transform var(--dur-instant, 0.15s) var(--ease-out, ease);
   }
-  .session-subcount {
-    display: inline-flex;
-    align-items: center;
-    gap: 2px;
-    flex-shrink: 0;
-    margin-left: auto;
-    font-size: 0.7rem;
-    color: var(--muted);
-  }
-  .session-subcount + .session-time {
-    margin-left: 0;
-  }
   .session-toggle[aria-expanded="true"] .session-toggle-chevron {
     transform: rotate(90deg);
   }
-  .session-preview {
-    font-size: 0.7rem;
-    color: var(--muted);
-    margin-top: 2px;
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-    white-space: normal;
-    line-height: 1.4;
+  .session-item.unread [data-label-text] {
+    font-weight: 600;
+    color: var(--ink-strong);
   }
-  .session-meta {
+  /* State slot: always 12px wide so titles line up whatever the state. */
+  .session-slot {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 12px;
+    flex-shrink: 0;
+  }
+  .session-slot-mark {
+    width: 8px;
+    height: 8px;
+    border-radius: 9999px;
+  }
+  .session-slot--approval {
+    background: var(--lantern);
+  }
+  .session-slot--error {
+    background: var(--state-error);
+  }
+  .session-slot--unread {
+    background: var(--lake);
+  }
+  .session-slot--running {
+    width: 12px;
+    height: 12px;
+    box-sizing: border-box;
+    border: 2px solid var(--line);
+    border-top-color: var(--lake);
+    animation: session-slot-spin 0.9s linear infinite;
+  }
+  @keyframes session-slot-spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .session-slot--running {
+      animation: none;
+      border-color: var(--lake);
+      border-top-color: var(--line);
+    }
+  }
+  .session-unread-count {
+    flex-shrink: 0;
+    margin-left: auto;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    box-sizing: border-box;
+    border-radius: 9px;
+    background: var(--lake);
+    color: var(--on-lake);
     font-size: 0.7rem;
-    color: var(--muted);
-    margin-top: 2px;
+    font-weight: 600;
+    line-height: 18px;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+  }
+  /* Second line: only drawn when there is something to say. */
+  .session-line2 {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    margin-top: 4px;
+    padding-left: 18px;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+  .session-fact {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 0.72rem;
+    color: var(--ink-muted);
+  }
+  .session-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+    height: 18px;
+    padding: 0 6px;
+    border: 1px solid color-mix(in srgb, currentColor 35%, transparent);
+    border-radius: 9px;
+    font-size: 0.68rem;
+    line-height: 1;
+  }
+  .session-chip--running,
+  .session-chip--approval {
+    color: var(--lantern);
+  }
+  .session-chip--ready {
+    color: var(--state-ok);
+  }
+  .session-chip--blocked,
+  .session-chip--error {
+    color: var(--state-error);
+  }
+  .session-chip--error {
+    flex-shrink: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .session-chip--merged {
+    color: var(--state-info);
+  }
+  .session-chip--closed,
+  .session-chip--neutral {
+    color: var(--ink-muted);
+  }
+  .session-children {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    min-width: 0;
   }
   .session-agent-badge {
     font-size: 0.65rem;
@@ -2236,24 +2330,20 @@
     margin-left: auto;
   }
   .session-icon {
-    position: relative;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 16px;
-    height: 16px;
+    width: 14px;
+    height: 14px;
     flex-shrink: 0;
-    margin-right: 4px;
+    color: var(--ink-muted);
   }
-  .session-unread-dot {
-    position: absolute;
-    top: -2px;
-    right: -3px;
-    width: 7px;
-    height: 7px;
-    border-radius: 9999px;
-    background: var(--accent);
-    pointer-events: none;
+  .session-icon--channel {
+    color: var(--lake);
+  }
+  .session-icon--inactive {
+    color: var(--ink-muted);
+    opacity: 0.5;
   }
   .sidebar-account-dot {
     position: absolute;
@@ -2495,21 +2585,6 @@
     .learning-row-toggles {
       flex-direction: column;
     }
-  }
-  .session-spinner {
-    display: none;
-    color: var(--warn);
-    font-family: monospace;
-    font-size: 0.85rem;
-    line-height: 16px;
-    user-select: none;
-  }
-  .session-item.replying .session-icon svg,
-  .session-item.replying .session-icon .icon {
-    display: none;
-  }
-  .session-item.replying .session-spinner {
-    display: inline;
   }
 
   /* Session header (Preact component in chat page header) */

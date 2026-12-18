@@ -46,6 +46,36 @@ export default {
 		bulkDeleteConfirm_other: "刪除 {{count}} 個工作階段？主要、頻道綁定和排程工作階段將保留。",
 	},
 
+	// Session list row: state slot and second line
+	row: {
+		running: "回覆中",
+		awaitingApproval: "等待你的核准",
+		failedSlot: "發生錯誤",
+		failed: "失敗：{{reason}}",
+		unread: "未讀",
+		unreadReplies_one: "{{count}} 則未讀回覆",
+		unreadReplies_other: "{{count}} 則未讀回覆",
+		tool: "工具：{{tool}}",
+		pr: "PR #{{number}}",
+		draft: "草稿拉取請求",
+		merged: "已合併 #{{number}}",
+		closed: "已關閉 #{{number}}",
+		ci: "CI",
+		ciRunning: "CI 執行中",
+		ciPassed: "CI 通過",
+		ciFailed: "CI 失敗",
+		approved: "已核准",
+		changesRequested: "要求修改",
+		comments_one: "{{count}} 則留言",
+		comments_other: "{{count}} 則留言",
+		unpushed_one: "{{count}} 個未推送的提交",
+		unpushed_other: "{{count}} 個未推送的提交",
+		childrenRunning_one: "{{count}} 個執行中",
+		childrenRunning_other: "{{count}} 個執行中",
+		cron: "排程工作",
+		nextRun: "下次：{{when}}",
+	},
+
 	// Session header
 	header: {
 		fork: "分叉",

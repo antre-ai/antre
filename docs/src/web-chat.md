@@ -99,11 +99,41 @@ and date headings, which then go under a **Sessions** section. A group's **…**
 deletes it, which puts its sessions back with the ungrouped ones. Sub-sessions
 (forks, proposed sessions) follow their parent.
 
-A session row shows its name on the left and, on the right, the number of
-sub-sessions (if any) and the time of the last activity. Hovering the row, or
-reaching it with the keyboard, replaces those with its **…** menu, the same
-menu as a right-click or a long press on touch screens. The chevron before a
-parent's name folds or unfolds its sub-sessions.
+A session row shows, left of its name, a state mark: a spinner while the
+agent replies, an amber dot while a command waits for your approval, a red dot
+when the last turn failed, an accent-colored dot when it has replies you have
+not read.
+On the right is the time of the last activity, or the number of unread
+replies, with the name in bold. Cron sessions keep a clock icon and channel
+sessions their channel's icon; sub-sessions are shown by their indentation.
+Hovering the row, or reaching it with the keyboard, replaces the time with its
+**…** menu, the same menu as a right-click or a long press on touch screens.
+
+A second line appears only when there is something to say:
+
+- the command awaiting approval, why the last turn failed, or the tool
+  running now with its main argument;
+- the session's pull request: orange while it is a draft or CI runs, green
+  once CI passed and it is approved, red when CI failed or changes were
+  requested (with the number of comments since the agent's last reply),
+  purple once merged;
+- without a pull request, its worktree branch with the lines added and
+  removed against the base branch and the commits not pushed yet;
+- a cron session's next run;
+- on a parent, **N sub-sessions · M running**, after the chevron that folds or
+  unfolds them.
+
+A reply counts as unread when no open browser was showing that session as it
+arrived; opening the session resets the count, in every browser. A failure
+stays on the row until a later turn of that session starts. Running and
+failure states live in the gateway's memory and are gone after a restart.
+
+The pull request line follows the PR watcher (polled every minute) and, for a
+pushed worktree branch without a watch, a lookup on GitHub at most every ten
+minutes; the branch line is refreshed when the list loads and after git
+events, never on each render. RPC: `sessions.rows` returns `{ rows: { <key>:
+{ activity, unreadReplies, git, nextRunAtMs } } }` for the sessions that have
+something to show; changes arrive as `sessions.row` events.
 
 **Nest under…** in a session's menu picks a new parent among the 20 most
 recently active sessions; the session itself, its own sub-sessions and cron

@@ -898,9 +898,11 @@ test.describe("Session management", () => {
 		await chatInput.fill(firstMessage);
 		await chatInput.press("Enter");
 
-		await expect(page.locator('#sessionList .session-item[data-session-key="main"] .session-preview')).toContainText(
-			firstMessage,
-		);
+		await expect
+			.poll(() => page.evaluate(() => window.__antre_stores?.sessionStore?.getByKey?.("main")?.preview || ""), {
+				timeout: 10_000,
+			})
+			.toContain(firstMessage);
 
 		expect(pageErrors).toEqual([]);
 	});
@@ -1004,8 +1006,7 @@ test.describe("Session management", () => {
 		// The active fork keeps its parent open even though nothing was expanded.
 		await expect(childRow).toBeVisible();
 		await expect(toggle).toHaveAttribute("aria-expanded", "true");
-		await expect(parentRow.locator(".session-subcount")).toHaveText("1");
-		await expect(parentRow.locator(".session-subcount")).toHaveAttribute("title", "1 sub-session");
+		await expect(parentRow.locator(".session-children")).toHaveText("1 sub-session");
 		const box = await toggle.boundingBox();
 		expect(box?.width).toBeGreaterThanOrEqual(24);
 		expect(box?.height).toBeGreaterThanOrEqual(24);

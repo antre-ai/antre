@@ -48,6 +48,36 @@ export default {
 			"Supprimer {{count}} sessions ? Les sessions principales, liées à un canal ou aux crons sont conservées.",
 	},
 
+	// Session list row: state slot and second line
+	row: {
+		running: "En cours",
+		awaitingApproval: "Attend votre accord",
+		failedSlot: "En erreur",
+		failed: "Échec : {{reason}}",
+		unread: "Non lu",
+		unreadReplies_one: "{{count}} réponse non lue",
+		unreadReplies_other: "{{count}} réponses non lues",
+		tool: "Outil : {{tool}}",
+		pr: "PR #{{number}}",
+		draft: "Pull request en brouillon",
+		merged: "Fusionnée #{{number}}",
+		closed: "Fermée #{{number}}",
+		ci: "CI",
+		ciRunning: "CI en cours",
+		ciPassed: "CI réussie",
+		ciFailed: "CI en échec",
+		approved: "Approuvée",
+		changesRequested: "Modifications demandées",
+		comments_one: "{{count}} commentaire",
+		comments_other: "{{count}} commentaires",
+		unpushed_one: "{{count}} commit non poussé",
+		unpushed_other: "{{count}} commits non poussés",
+		childrenRunning_one: "{{count}} en cours",
+		childrenRunning_other: "{{count}} en cours",
+		cron: "Tâche planifiée",
+		nextRun: "Prochaine : {{when}}",
+	},
+
 	// Session header
 	header: {
 		fork: "Bifurquer",

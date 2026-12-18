@@ -30,9 +30,8 @@ There are three ways to fork a session:
 All three create a new session that copies all messages from the current one and
 immediately switch you to it.
 
-Forked sessions appear **indented** under their parent in the sidebar, with a
-branch icon to distinguish them from top-level sessions. The metadata line
-shows `fork@N` where N is the message index at which the fork occurred.
+Forked sessions appear **indented** under their parent in the sidebar. The
+parent's row counts its sub-sessions and how many of them are running.
 
 ## Agent Tool
 

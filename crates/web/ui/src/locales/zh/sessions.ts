@@ -46,6 +46,36 @@ export default {
 		bulkDeleteConfirm_other: "删除 {{count}} 个会话？主会话、渠道绑定会话和定时任务会话将保留。",
 	},
 
+	// Session list row: state slot and second line
+	row: {
+		running: "回复中",
+		awaitingApproval: "等待你的批准",
+		failedSlot: "出错",
+		failed: "失败：{{reason}}",
+		unread: "未读",
+		unreadReplies_one: "{{count}} 条未读回复",
+		unreadReplies_other: "{{count}} 条未读回复",
+		tool: "工具：{{tool}}",
+		pr: "PR #{{number}}",
+		draft: "草稿拉取请求",
+		merged: "已合并 #{{number}}",
+		closed: "已关闭 #{{number}}",
+		ci: "CI",
+		ciRunning: "CI 运行中",
+		ciPassed: "CI 通过",
+		ciFailed: "CI 失败",
+		approved: "已批准",
+		changesRequested: "要求修改",
+		comments_one: "{{count}} 条评论",
+		comments_other: "{{count}} 条评论",
+		unpushed_one: "{{count}} 个未推送的提交",
+		unpushed_other: "{{count}} 个未推送的提交",
+		childrenRunning_one: "{{count}} 个运行中",
+		childrenRunning_other: "{{count}} 个运行中",
+		cron: "定时任务",
+		nextRun: "下次：{{when}}",
+	},
+
 	// Session header
 	header: {
 		fork: "分叉",
