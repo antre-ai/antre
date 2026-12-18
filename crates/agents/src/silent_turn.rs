@@ -22,9 +22,12 @@ use antre_metrics::{counter, histogram, labels, memory as mem_metrics};
 use crate::{
     memory_writer::{MemoryWriteResult, MemoryWriter},
     model::{ChatMessage, LlmProvider},
-    runner::run_agent_loop,
+    runner::{AgentLoopLimits, run_agent_loop_with_context_and_limits},
     tool_registry::{AgentTool, ToolRegistry},
 };
+
+/// Nobody sees these turns, so nobody would stop one that keeps writing.
+const MAX_ITERATIONS: usize = 8;
 
 const MEMORY_FLUSH_SYSTEM_PROMPT: &str = r#"You are a memory management agent. Your job is to review the conversation below and save any important information to memory files using the write_file tool.
 
@@ -41,7 +44,8 @@ Write to these paths:
 - `memory/YYYY-MM-DD.md` — Daily session log with what was done and decided today
 
 Format files as clean Markdown. Be concise but preserve important context.
-Do NOT respond to the user. Only use the write_file tool to save memories."#;
+Do NOT respond to the user: only use the write_file tool to save memories.
+As soon as everything is saved, or if there is nothing to save, stop calling tools and reply with just NO_REPLY."#;
 
 #[must_use]
 fn truncate_at_char_boundary(content: &str, max_bytes: usize) -> &str {
@@ -139,7 +143,8 @@ Focus on:
 
 Write to `memory/YYYY-MM-DD.md` (append, don't overwrite).
 Be concise — 5-15 bullet points maximum.
-Do NOT respond to the user. Only use the write_file tool to save the summary."#;
+Do NOT respond to the user: only use the write_file tool to save the summary.
+As soon as everything is saved, or if there is nothing to save, stop calling tools and reply with just NO_REPLY."#;
 
 const PERIODIC_EXTRACT_SYSTEM_PROMPT: &str = r#"You are a memory extraction agent. Review the recent conversation turns below and save any important new information to memory using the write_file tool.
 
@@ -151,7 +156,8 @@ Save information that would be useful in future conversations:
 
 Write to `memory/YYYY-MM-DD.md` (append, don't overwrite).
 Be concise — only save genuinely new information not already in memory.
-Do NOT respond to the user. Only use the write_file tool to save memories."#;
+Do NOT respond to the user: only use the write_file tool to save memories.
+As soon as everything is saved, or if there is nothing to save, stop calling tools and reply with just NO_REPLY."#;
 
 /// Normalize the date portion of a `memory/YYYY-MM-DD.md` path to today's date.
 ///
@@ -307,13 +313,20 @@ pub async fn run_silent_memory_turn_with_prompt(
     let start = Instant::now();
 
     let user_content = crate::model::UserContent::Text(conversation_text);
-    let result = run_agent_loop(
+    let result = run_agent_loop_with_context_and_limits(
         provider,
         &tools,
         &system_prompt,
         &user_content,
         None, // no event callbacks — silent
         None, // no history
+        None,
+        None,
+        None,
+        AgentLoopLimits {
+            max_iterations: Some(MAX_ITERATIONS),
+            ..Default::default()
+        },
     )
     .await;
 
@@ -362,7 +375,7 @@ pub async fn run_silent_memory_turn_with_prompt(
                 .record(duration);
             }
             warn!(error = %e, variant = label, "silent memory turn failed");
-            Ok(Vec::new())
+            Ok(write_tool.take_written_paths())
         },
     }
 }
@@ -380,6 +393,59 @@ mod tests {
     /// Mock provider that makes one write_file call then returns.
     struct MemoryWritingProvider {
         call_count: std::sync::atomic::AtomicUsize,
+    }
+
+    /// Provider that never stops calling write_file.
+    struct EndlessProvider {
+        call_count: std::sync::atomic::AtomicUsize,
+    }
+
+    #[async_trait::async_trait]
+    impl LlmProvider for EndlessProvider {
+        fn name(&self) -> &str {
+            "mock"
+        }
+
+        fn id(&self) -> &str {
+            "mock-model"
+        }
+
+        fn supports_tools(&self) -> bool {
+            true
+        }
+
+        async fn complete(
+            &self,
+            _messages: &[ChatMessage],
+            _tools: &[serde_json::Value],
+        ) -> Result<CompletionResponse> {
+            let count = self
+                .call_count
+                .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            Ok(CompletionResponse {
+                reasoning: None,
+                text: None,
+                tool_calls: vec![ToolCall {
+                    id: format!("call_{count}"),
+                    name: "write_file".into(),
+                    arguments: serde_json::json!({
+                        "path": "MEMORY.md",
+                        "content": "- End.",
+                        "append": true
+                    }),
+                    argument_diagnostic: None,
+                    metadata: None,
+                }],
+                usage: Usage::default(),
+            })
+        }
+
+        fn stream(
+            &self,
+            _messages: Vec<ChatMessage>,
+        ) -> Pin<Box<dyn Stream<Item = StreamEvent> + Send + '_>> {
+            Box::pin(tokio_stream::empty())
+        }
     }
 
     #[async_trait::async_trait]
@@ -504,6 +570,31 @@ mod tests {
         let content = std::fs::read_to_string(&paths[0]).unwrap();
         assert!(content.contains("Rust"));
         assert!(content.contains("Python"));
+    }
+
+    #[tokio::test]
+    async fn silent_turn_stops_a_model_that_keeps_writing() {
+        let tmp = tempfile::TempDir::new().unwrap();
+        let provider = Arc::new(EndlessProvider {
+            call_count: std::sync::atomic::AtomicUsize::new(0),
+        });
+        let writer: Arc<dyn MemoryWriter> = Arc::new(MockMemoryWriter {
+            dir: tmp.path().to_path_buf(),
+        });
+
+        let paths = run_silent_memory_turn(
+            Arc::clone(&provider) as Arc<dyn LlmProvider>,
+            &[ChatMessage::user("hi")],
+            writer,
+        )
+        .await
+        .unwrap();
+
+        let calls = provider
+            .call_count
+            .load(std::sync::atomic::Ordering::SeqCst);
+        assert!((1..=3 * MAX_ITERATIONS).contains(&calls), "{calls} calls");
+        assert_eq!(paths.len(), calls);
     }
 
     #[tokio::test]
