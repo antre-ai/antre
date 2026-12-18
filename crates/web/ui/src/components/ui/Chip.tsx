@@ -3,6 +3,7 @@ import { t } from "../../i18n";
 import { type BlockedProps, blockedAttributes } from "./blocked";
 import { classNames } from "./class-names";
 import { Icon, type IconName } from "./Icon";
+import { PathText } from "./PathText";
 import { Spinner } from "./Spinner";
 import { tipAttributes } from "./Tooltip";
 
@@ -43,11 +44,12 @@ function chipClass(look: ChipLook | undefined, className?: string): string {
 /** A small thing picked or attached: a file, a tag. */
 export function Chip({ icon, look, onRemove, removeLabel, className, children, ...rest }: ChipProps): VNode {
 	const remove = t("common:actions.remove");
+	const isPath = look === "mono" && typeof children === "string" && /[\\/]/.test(children);
 	const removeName = removeLabel ?? (typeof children === "string" ? `${remove} ${children}` : remove);
 	return (
 		<span {...rest} className={chipClass(look, className)}>
 			{icon ? <Icon name={icon} size="sm" /> : null}
-			<span className="an-chip__label">{children}</span>
+			<span className="an-chip__label">{isPath ? <PathText path={children} /> : children}</span>
 			{onRemove ? (
 				<button type="button" className="an-chip__remove" aria-label={removeName} onClick={onRemove}>
 					<Icon name="x" size="sm" />

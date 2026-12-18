@@ -276,6 +276,42 @@ test.describe("fields", () => {
 		await expect(model).toContainText("Claude Opus 5.5");
 	});
 
+	test("an emoji: says which, moves in the grid, picks, takes any other", async ({ page }) => {
+		const emoji = page.getByRole("button", { name: "Emoji 🦊" });
+		await emoji.focus();
+		await page.keyboard.press("Enter");
+		const grid = page.getByRole("radiogroup", { name: "Emoji" });
+		await expect(grid.getByRole("radio", { name: "🦊" })).toBeFocused();
+		await page.keyboard.press("ArrowDown");
+		await page.keyboard.press("ArrowRight");
+		await expect(grid.getByRole("radio", { name: "🦜" })).toBeFocused();
+		await page.keyboard.press("Enter");
+		await expect(grid).toBeHidden();
+		const picked = page.getByRole("button", { name: "Emoji 🦜" });
+		await expect(picked).toBeFocused();
+		await picked.press("Enter");
+		const other = page.getByRole("textbox", { name: "Another emoji" });
+		await page.keyboard.press("Tab");
+		await expect(other).toBeFocused();
+		await page.keyboard.press("Shift+Tab");
+		await expect(grid.getByRole("radio", { name: "🦜" })).toBeFocused();
+		await page.keyboard.press("Tab");
+		await page.keyboard.insertText("🫎");
+		await page.keyboard.press("Enter");
+		const typed = page.getByRole("button", { name: "Emoji 🫎" });
+		await expect(typed).toBeFocused();
+		await typed.press("Enter");
+		await page.keyboard.press("Tab");
+		await page.keyboard.insertText("🦌");
+		await page.keyboard.press("Tab");
+		await expect(page.getByRole("button", { name: "Emoji 🦌" })).toBeFocused();
+		await expect(grid).toBeHidden();
+	});
+
+	test("an emoji that is not picked yet is not read as one", async ({ page }) => {
+		await expect(page.getByRole("button", { name: "Mascot None", exact: true })).toBeVisible();
+	});
+
 	test("a slider says its value in words", async ({ page }) => {
 		const slider = page.getByRole("slider", { name: "Sensitivity" });
 		await expect(slider).toHaveAccessibleDescription("Higher hears a quiet voice.");
@@ -404,7 +440,7 @@ test("what opens under a row can be used", async ({ page }) => {
 
 test("a table sorts from its header and says in which order", async ({ page }) => {
 	await openGallery(page, "content");
-	const table = page.getByRole("table").first();
+	const table = page.getByRole("region", { name: "Runs", exact: true });
 	const tokens = table.getByRole("columnheader", { name: "Tokens" });
 	await tokens.getByRole("button").press("Enter");
 	await expect(tokens).toHaveAttribute("aria-sort", "ascending");
@@ -413,3 +449,71 @@ test("a table sorts from its header and says in which order", async ({ page }) =
 	await expect(tokens).toHaveAttribute("aria-sort", "descending");
 	await expect(table.getByRole("row").nth(1)).toContainText("Morning brief");
 });
+
+test("a wizard says which step is the current one", async ({ page }) => {
+	await openGallery(page, "content");
+	const steps = page.getByRole("list", { name: "Setup, step 3" });
+	await expect(steps.getByRole("listitem")).toHaveCount(9);
+	await expect(steps.locator('[aria-current="step"]')).toHaveText(/Add models/);
+	await expect(page.getByText("Step 3 of 9")).toBeVisible();
+});
+
+test("a path keeps its end in view", async ({ page }) => {
+	await page.setViewportSize({ width: 390, height: 800 });
+	await openGallery(page, "content");
+	const path = page.getByTestId("path").locator(".an-path");
+	const seen = await path.evaluate((box) => {
+		const range = document.createRange();
+		const place = (index) => {
+			range.setStart(box.firstChild, index);
+			range.setEnd(box.firstChild, index + 1);
+			return range.getBoundingClientRect();
+		};
+		const { left, right } = box.getBoundingClientRect();
+		return [place(0).left < left, place(box.textContent.length - 1).right <= right + 1];
+	});
+	expect(seen).toEqual([true, true]);
+	// Copied in one piece, without the marks that hold its direction.
+	await path.click({ clickCount: 3 });
+	const copied = await page.evaluate(() => getSelection().toString().trim());
+	expect(copied).toBe(await path.textContent());
+});
+
+test("the blocks of a text keep their distance", async ({ page }) => {
+	for (const legacy of [false, true]) {
+		await openGallery(page, "content", "dark", { legacy });
+		const gaps = await page.getByTestId("prose").evaluate((prose) =>
+			[...prose.children].slice(1).map((block) => {
+				const before = block.previousElementSibling;
+				const gap = block.getBoundingClientRect().top - before.getBoundingClientRect().bottom;
+				return `${before.localName} ${block.localName} ${Math.round(gap)}`;
+			}),
+		);
+		expect(gaps.filter((gap) => !/ (8|12|20)$/.test(gap))).toEqual([]);
+		const code = page.getByTestId("prose").locator("> pre code");
+		expect(await code.evaluate((element) => [element.offsetLeft, getComputedStyle(element).padding])).toEqual([
+			await code.evaluate((element) => element.parentElement.offsetLeft + 13),
+			"0px",
+		]);
+	}
+});
+
+for (const [platform, locale, shortcuts] of [
+	["MacIntel", "fr", ["⌘⇧O", "⇧esc", "⌥↩"]],
+	["Linux x86_64", "en", ["Ctrl+Shift+O", "Shift+Esc", "Alt+Enter"]],
+	["Linux x86_64", "fr", ["Ctrl+Maj+O", "Maj+Échap", "Alt+Entrée"]],
+]) {
+	test(`shortcuts are written as on the keyboard: ${platform}, ${locale}`, async ({ page }) => {
+		await page.addInitScript(
+			([name, language]) => {
+				Object.defineProperty(navigator, "platform", { get: () => name });
+				localStorage.setItem("antre-locale", language);
+			},
+			[platform, locale],
+		);
+		await openGallery(page, "actions");
+		for (const shortcut of shortcuts) {
+			await expect(page.locator("kbd").getByText(shortcut, { exact: true })).toBeVisible();
+		}
+	});
+}

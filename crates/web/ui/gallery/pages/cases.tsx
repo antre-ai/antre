@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { Button } from "../../src/components/ui/Button";
 import { Combobox, ComboboxField, type ComboboxOption } from "../../src/components/ui/Combobox";
 import { Dialog } from "../../src/components/ui/Dialog";
+import { EmojiField } from "../../src/components/ui/EmojiField";
 import { IconButton } from "../../src/components/ui/IconButton";
 import { InlineEdit } from "../../src/components/ui/InlineEdit";
 import { TextField } from "../../src/components/ui/Input";
@@ -151,6 +152,26 @@ function Nested(): VNode {
 	);
 }
 
+/** Enter in what hangs from a field must not send the form around it. */
+function EmojiForm(): VNode {
+	const [open, setOpen] = useState(false);
+	const [emoji, setEmoji] = useState("🦊");
+	return (
+		<>
+			<Button onClick={() => setOpen(true)}>Edit the mascot</Button>
+			<Dialog
+				open={open}
+				onClose={() => setOpen(false)}
+				onSubmit={() => setOpen(false)}
+				title="Mascot"
+				footer={<Button type="submit">Save</Button>}
+			>
+				<EmojiField label="Emoji" value={emoji} onChange={setEmoji} data-testid="mascot" />
+			</Dialog>
+		</>
+	);
+}
+
 function Redrawn(): VNode {
 	useTicks();
 	const [volume, setVolume] = useState(40);
@@ -198,6 +219,7 @@ export function CasesPage(): VNode {
 			</Show>
 			<Show title="Dialogs">
 				<Nested />
+				<EmojiForm />
 			</Show>
 			<Show title="Redrawn all the time">
 				<Redrawn />

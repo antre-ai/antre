@@ -6,39 +6,14 @@ import { useLayoutEffect, useRef } from "preact/hooks";
 import { t } from "../../i18n";
 import { Button } from "./Button";
 import { classNames } from "./class-names";
+import { hasNextStop, tabStops } from "./focus-stops";
 import { useUniqueId } from "./hooks";
 import { IconButton } from "./IconButton";
 import { useLayer } from "./layers";
 import type { RootProps } from "./root-props";
 import { isTouch } from "./viewport";
 
-const FOCUSABLE =
-	"a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), summary, [tabindex]";
 const TEXT_ENTRY = 'input:not([type="checkbox"], [type="radio"]), textarea';
-
-function isSameRadioGroup(one: Element, other: Element): boolean {
-	const both = [one, other].every((element) => element instanceof HTMLInputElement && element.type === "radio");
-	return both && (one as HTMLInputElement).name === (other as HTMLInputElement).name;
-}
-
-/** Radios of one group are a single stop: the checked one. */
-function isSkippedRadio(element: HTMLElement, root: HTMLElement): boolean {
-	return [...root.querySelectorAll('input[type="radio"]:checked')].some(
-		(checked) => checked !== element && isSameRadioGroup(checked, element),
-	);
-}
-
-/** What Tab stops on, in order. */
-function tabStops(root: HTMLElement): HTMLElement[] {
-	return [...root.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
-		(element) =>
-			element.tabIndex >= 0 &&
-			element.getClientRects().length > 0 &&
-			// Content of a closed <details> still has a box in Chromium.
-			!element.closest("details:not([open]) > :not(summary)") &&
-			!isSkippedRadio(element, root),
-	);
-}
 
 /** The marked element, else the first control after the close button, else the dialog itself. */
 function initialFocus(dialog: HTMLElement): HTMLElement {
@@ -51,19 +26,10 @@ function initialFocus(dialog: HTMLElement): HTMLElement {
 }
 
 function trapTab(event: KeyboardEvent, dialog: HTMLElement): void {
-	const stops = tabStops(dialog);
-	const first = stops[0] ?? dialog;
-	const last = stops[stops.length - 1] ?? dialog;
-	const focused = document.activeElement;
-	const side = event.shiftKey ? Node.DOCUMENT_POSITION_PRECEDING : Node.DOCUMENT_POSITION_FOLLOWING;
-	// The focus may be on something that is not a stop, such as a list that a click reached.
-	const hasNext =
-		focused !== dialog &&
-		dialog.contains(focused) &&
-		stops.some((stop) => focused && focused.compareDocumentPosition(stop) & side && !isSameRadioGroup(focused, stop));
-	if (hasNext) return;
+	if (hasNextStop(dialog, event.shiftKey)) return;
 	event.preventDefault();
-	(event.shiftKey ? last : first).focus();
+	const stops = tabStops(dialog);
+	(stops[event.shiftKey ? stops.length - 1 : 0] ?? dialog).focus();
 }
 
 export interface DialogProps extends RootProps {

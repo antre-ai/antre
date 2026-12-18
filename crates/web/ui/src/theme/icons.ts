@@ -101,6 +101,15 @@ export const iconNames = [
 	"thumbs-up",
 	"thumbs-down",
 	"fork",
+	"lock-open",
+	"smartphone",
+	"tablet",
+	"minus",
+	"speaker",
+	"eraser",
+	"indent",
+	"outdent",
+	"pull-request",
 ] as const;
 
 export type IconName = (typeof iconNames)[number];

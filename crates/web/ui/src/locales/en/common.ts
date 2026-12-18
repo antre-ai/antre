@@ -239,5 +239,16 @@ export default {
 	emoji: {
 		close: "Close",
 		pick: "Pick",
+		none: "None",
+		other: "Another emoji",
+	},
+	keys: {
+		enter: "Enter",
+		escape: "Esc",
+		shift: "Shift",
+		ctrl: "Ctrl",
+	},
+	stepper: {
+		position: "Step {{current}} of {{total}}",
 	},
 };

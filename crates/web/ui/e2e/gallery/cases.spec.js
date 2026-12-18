@@ -1,7 +1,7 @@
 // What broke once: see gallery/pages/cases.tsx.
 
 const { expect, test } = require("@playwright/test");
-const { openGallery, SCREENS } = require("./helpers");
+const { openGallery, SCREENS, settled } = require("./helpers");
 
 test.beforeEach(({ page }) => openGallery(page, "cases"));
 
@@ -221,3 +221,45 @@ test("nothing is squashed in a full column", async ({ page }) => {
 		);
 	expect(cut).toEqual([]);
 });
+
+test.describe("an emoji in a dialog", () => {
+	test.beforeEach(async ({ page }) => {
+		await page.getByRole("button", { name: "Edit the mascot" }).click();
+		await settled(page);
+		await page.getByTestId("mascot").click();
+		await expect(page.getByRole("dialog", { name: "Emoji" })).toBeVisible();
+	});
+
+	test("typed, then Enter, does not send the form", async ({ page }) => {
+		await page.keyboard.press("Tab");
+		await page.keyboard.insertText("🫎");
+		await page.keyboard.press("Enter");
+		await expect(page.getByRole("dialog", { name: "Emoji" })).toBeHidden();
+		await expect(page.getByRole("dialog", { name: "Mascot" })).toBeVisible();
+		await expect(page.getByTestId("mascot")).toBeFocused();
+	});
+
+	test("a press beside it gives the focus back to its field", async ({ page }) => {
+		await page.mouse.click(5, 5);
+		await expect(page.getByRole("dialog", { name: "Emoji" })).toBeHidden();
+		await expect(page.getByTestId("mascot")).toBeFocused();
+	});
+});
+
+for (const [name, viewport] of [
+	["tablet", { width: 1024, height: 768 }],
+	["phone", { width: 390, height: 844 }],
+]) {
+	test(`the emoji grid fits a ${name}, with room for a finger`, async ({ browser }) => {
+		const context = await browser.newContext({ viewport, hasTouch: true, isMobile: true });
+		const page = await context.newPage();
+		await openGallery(page, "fields");
+		await page.getByRole("button", { name: "Emoji 🦊" }).click();
+		const popup = page.getByRole("dialog", { name: "Emoji" });
+		await expect(popup.getByRole("textbox", { name: "Another emoji" })).toBeInViewport({ ratio: 1 });
+		const cell = await popup.getByRole("radio").first().boundingBox();
+		expect(Math.round(cell.height)).toBe(44);
+		expect(cell.width).toBeGreaterThan(40);
+		await context.close();
+	});
+}

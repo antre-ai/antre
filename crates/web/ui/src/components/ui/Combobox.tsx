@@ -1,5 +1,5 @@
 import type { VNode } from "preact";
-import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { t } from "../../i18n";
 import type { ButtonSize } from "./button-class";
 import { ChipButton, type ChipLook } from "./Chip";
@@ -8,11 +8,9 @@ import type { ComboboxOption } from "./combobox-options";
 import { type ControlProps, Field, type FieldTextProps, splitFieldProps, useFieldControl } from "./Field";
 import { useRedraw, useUniqueId } from "./hooks";
 import { Icon, type IconName } from "./Icon";
-import { useLayer } from "./layers";
 import { OptionList, type OptionListProps } from "./OptionList";
-import { type HangingPlace, hangPopover } from "./place";
+import { Popover } from "./Popover";
 import type { RootProps } from "./root-props";
-import { isPhone } from "./viewport";
 
 export type { ComboboxOption };
 
@@ -67,7 +65,7 @@ interface PopupProps<Value extends string> extends Omit<OptionListProps<Value>, 
 /** The height the box would have with all its options in view. */
 function wantedHeight(box: HTMLElement): number {
 	const list = box.querySelector(".an-combo__list");
-	return Math.min(LIST_HEIGHT, box.offsetHeight + (list ? list.scrollHeight - list.clientHeight : 0));
+	return box.offsetHeight + (list ? list.scrollHeight - list.clientHeight : 0);
 }
 
 function Popup<Value extends string>({
@@ -80,10 +78,6 @@ function Popup<Value extends string>({
 	onClose,
 	...list
 }: PopupProps<Value | "">): VNode {
-	const [sheet] = useState(isPhone);
-	const [place, setPlace] = useState<HangingPlace | null>(null);
-	const boxRef = useRef<HTMLDivElement>(null);
-	const pressedOutside = useRef(false);
 	// Once there, the search stays: its results may be few.
 	const hasSearch = useRef(false);
 	hasSearch.current ||= !!search;
@@ -91,82 +85,24 @@ function Popup<Value extends string>({
 	// What comes from somewhere else is not filtered here: "Default" is no result for what was typed.
 	const rows = emptyLabel && !(onSearch && query) ? [{ value: "" as const, label: emptyLabel }, ...options] : options;
 
-	const close = (): void => {
-		const focused = document.activeElement;
-		// A click on something else has already put the focus where the user wanted.
-		if (focused === document.body || boxRef.current?.contains(focused)) anchor.focus({ preventScroll: true });
-		onClose();
-	};
-	const latest = useRef({ close, query, onSearch });
-	latest.current = { close, query, onSearch };
-
-	useLayer(true, {
-		onEscape: close,
-		onTab: (event) => {
-			event.preventDefault();
-			close();
-		},
-	});
-
-	const hang = (): void => {
-		const box = boxRef.current;
-		if (sheet || !box) return;
-		const size = { width: box.offsetWidth, height: wantedHeight(box) };
-		setPlace((current) => hangPopover(anchor.getBoundingClientRect(), size, current?.side));
-	};
-	useLayoutEffect(hang, [options, list.status]);
-
+	const latest = useRef({ query, onSearch });
+	latest.current = { query, onSearch };
 	useLayoutEffect(
 		() => () => {
-			// Closed by its owner, or because the control was blocked meanwhile.
-			if (boxRef.current?.contains(document.activeElement)) anchor.focus({ preventScroll: true });
 			if (latest.current.query) latest.current.onSearch?.("");
 		},
 		[],
 	);
 
-	useEffect(() => {
-		if (sheet) return;
-		const openedAt = anchor.getBoundingClientRect();
-		// A scroll that ends just after the click must not close the list: only one that moves the field away.
-		const onScroll = (event: Event): void => {
-			if (boxRef.current?.contains(event.target as Node)) return;
-			if (Math.abs(anchor.getBoundingClientRect().top - openedAt.top) > 2) latest.current.close();
-		};
-		window.addEventListener("scroll", onScroll, true);
-		// Not a reason to close: on a tablet, the keyboard of the search resizes the window.
-		window.addEventListener("resize", hang);
-		return () => {
-			window.removeEventListener("scroll", onScroll, true);
-			window.removeEventListener("resize", hang);
-		};
-	}, []);
-
-	const hanging = {
-		minWidth: `${anchor.offsetWidth}px`,
-		maxHeight: `${Math.min(LIST_HEIGHT, place?.maxHeight ?? LIST_HEIGHT)}px`,
-		left: `${place?.left ?? 0}px`,
-		[place?.side === "above" ? "bottom" : "top"]: `${place?.offset ?? 0}px`,
-		// Not `visibility`: the search field takes the focus before the list has its place.
-		opacity: place ? undefined : 0,
-	};
 	return (
-		<div
-			className={classNames("an-menu-layer", sheet && "an-menu-layer--sheet")}
-			onMouseDown={(event) => {
-				pressedOutside.current = event.target === event.currentTarget;
-			}}
-			onClick={(event) => {
-				// Selecting the text of the search may end outside, but did not start there.
-				if (pressedOutside.current && event.target === event.currentTarget) close();
-			}}
+		<Popover
+			{...{ anchor, onClose, wantedHeight }}
+			label={list.label}
+			matchWidth
+			maxHeight={LIST_HEIGHT}
+			className="an-combo__popup"
 		>
-			<div
-				ref={boxRef}
-				className={sheet ? "an-sheet an-combo__popup" : "an-menu an-combo__popup"}
-				style={sheet ? undefined : hanging}
-			>
-				{sheet && list.label ? <div className="an-sheet__title">{list.label}</div> : null}
+			{(close) => (
 				<OptionList
 					{...list}
 					options={rows}
@@ -186,8 +122,8 @@ function Popup<Value extends string>({
 						onPick(picked);
 					}}
 				/>
-			</div>
-		</div>
+			)}
+		</Popover>
 	);
 }
 

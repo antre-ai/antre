@@ -241,5 +241,16 @@ export default {
 	emoji: {
 		close: "Fermer",
 		pick: "Choisir",
+		none: "Aucun",
+		other: "Un autre emoji",
+	},
+	keys: {
+		enter: "Entrée",
+		escape: "Échap",
+		shift: "Maj",
+		ctrl: "Ctrl",
+	},
+	stepper: {
+		position: "Étape {{current}} sur {{total}}",
 	},
 };

@@ -156,7 +156,9 @@ export function ActionsPage(): VNode {
 				</Show>
 				<Show title="Kbd">
 					<Kbd>Esc</Kbd>
-					<Kbd>⌘K</Kbd>
+					<Kbd keys={["Mod", "Shift", "O"]} />
+					<Kbd keys={["Shift", "Esc"]} />
+					<Kbd keys={["Alt", "Enter"]} />
 				</Show>
 			</Section>
 		</>

@@ -21,3 +21,7 @@ body { margin: 0; min-height: 100dvh; overflow: auto; background: var(--ground);
 .g-short { width: 160px; }
 .g-scroller { width: 120px; height: 60px; overflow-y: scroll; border: 1px solid var(--line); }
 .g-scroller > div { height: 400px; }
+.g-frame { border: 1px dashed var(--line); border-radius: var(--corner-m); }
+.g-top { align-items: flex-start; }
+.g-full { display: flex; flex-direction: column; width: 240px; height: 120px; overflow: auto; }
+.g-full > :last-child { flex: none; height: 300px; }

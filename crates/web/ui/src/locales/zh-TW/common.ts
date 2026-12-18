@@ -239,5 +239,16 @@ export default {
 	emoji: {
 		close: "關閉",
 		pick: "選擇",
+		none: "無",
+		other: "其他表情符號",
+	},
+	keys: {
+		enter: "Enter",
+		escape: "Esc",
+		shift: "Shift",
+		ctrl: "Ctrl",
+	},
+	stepper: {
+		position: "第 {{current}} 步，共 {{total}} 步",
 	},
 };

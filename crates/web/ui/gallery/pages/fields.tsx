@@ -4,6 +4,7 @@ import { Badge } from "../../src/components/ui/Badge";
 import { Button, ButtonLink } from "../../src/components/ui/Button";
 import { Actions } from "../../src/components/ui/Card";
 import { Combobox, ComboboxField, type ComboboxOption } from "../../src/components/ui/Combobox";
+import { EmojiField } from "../../src/components/ui/EmojiField";
 import { Field, Fieldset } from "../../src/components/ui/Field";
 import { InlineEdit } from "../../src/components/ui/InlineEdit";
 import { Input, SearchInput, TextField } from "../../src/components/ui/Input";
@@ -268,6 +269,20 @@ function Forms(): VNode {
 	);
 }
 
+function Identity(): VNode {
+	const [emoji, setEmoji] = useState("🦊");
+	const [other, setOther] = useState("");
+	return (
+		<Show title="EmojiField, on the line of the name; nothing picked yet" as="stack">
+			<div className="an-row g-top">
+				<EmojiField label="Emoji" value={emoji} onChange={setEmoji} />
+				<TextField label="Name" defaultValue="Renard" />
+			</div>
+			<EmojiField label="Mascot" value={other} onChange={setOther} placeholder="🐾" hint="Shown beside the name." />
+		</Show>
+	);
+}
+
 /** What code that builds DOM by hand does: one `render()` root per component. */
 function HandMade(): VNode {
 	const ref = useRef<HTMLDivElement>(null);
@@ -299,6 +314,7 @@ export function FieldsPage(): VNode {
 			</Section>
 			<Section name="Forms">
 				<Forms />
+				<Identity />
 				<HandMade />
 			</Section>
 		</>

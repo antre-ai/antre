@@ -70,6 +70,10 @@ sense, dark and light, touch. All names below are exported by
 go to the root element, or to the control itself for a field and a choice. The
 small marks (`Icon`, `Spinner`, `Kbd`, `Avatar`) take none.
 
+`<Kbd keys={["Mod", "Shift", "O"]} />` writes a shortcut as on the user's
+keyboard: symbols on a Mac, translated names elsewhere. `keyCombination` gives
+the same as a text.
+
 `busy` keeps a control in place and focused while it works, and ignores clicks:
 buttons, chips, `Switch`, `Checkbox`, `RadioGroup`, `Segmented`, one option of
 the choice cards.
@@ -95,6 +99,7 @@ Tab order and says why; prefer it to `disabled` when the reason is not obvious.
 |-----------|------|
 | `TextField`, `TextAreaField`, `SelectField`, `ComboboxField`, `TagField` | A control with its `label`, `hint`, `error`, `required`. This is what a form uses |
 | `Input`, `Textarea`, `Select`, `Combobox`, `TagInput` | The control alone, with an `aria-label`: a toolbar, a table cell. `sm` or `md`, except `Textarea` and `TagInput` |
+| `EmojiField` | The emoji of an agent or a person, on the line of its name |
 | `SliderField`, `Slider` | A number where about right is enough: a volume, a sensitivity |
 | `SearchInput`, `PasswordInput` | Filters what is on screen; a secret, with a button to show it (`TextField type="password"` uses it) |
 | `Field`, `Fieldset` | A label around something else; several controls under one question |
@@ -133,13 +138,18 @@ choosing has a cost (a network call, a restart): the arrows then only move.
 
 | Component | When |
 |-----------|------|
+| `Page` | The frame of every page: margins, width, space between its parts. `width="narrow"` for a form, `full` for logs or a terminal. Nothing inside sets a width of its own |
 | `PageHeader` | Title, one line under it, the page's main action |
+| `Section` | A titled part of a page, with a `hint` and `actions` |
 | `Card` | One thing with its content. `active` for the one in use, `tone="danger"` for a danger zone, `flush` for a list or a table inside. No card in a card |
 | `List` + `ListRow` | Things of one kind. `onSelect` or `href` makes the whole row clickable, and the `actions` stay separate |
 | `Table` | Figures to compare across rows. On phones it scrolls; `stackOnPhone` turns rows into cards |
 | `KeyValue`, `Stat` | Facts about one thing; one figure |
 | `Badge`, `StatusDot` | A state or a kind, in one or two words. Not clickable |
 | `Chip`, `ChipButton` | A thing attached to another (file, branch); a filter that is on or off, or a `popup` in a toolbar |
+| `PathText` | A file path or an address on one line: the beginning is cut, and a copy takes it whole. Its full text is in a tooltip only, so put a `CopyField` beside one that has to be read on a phone |
+| `Prose` | Text from Markdown: a reply, a help text, a skill |
+| `Steps`, `Stepper` | Instructions to follow in order, without typing the numbers; the place in a wizard, which names the current step only: say the next one in the page when it matters |
 | `Disclosure` | What most people never need |
 
 ### Feedback
@@ -153,6 +163,7 @@ choosing has a cost (a network call, a restart): the arrows then only move.
 | `Dialog` | A task that leaves the page in place. Names the task, ends with its verb |
 | `ConfirmDialog` | Before what cannot be undone. Asks with the name of the thing, says what is lost, repeats the verb: "Delete the key". Prefer an "Undo" toast when it can be undone |
 | Menu: `MenuButton`, `contextMenuTrigger` | Actions on one thing. The right click always has a button that does the same |
+| `Popover` | A small panel that hangs from a control, when it is neither a menu nor a list of options. A sheet on phones |
 | Tooltip: the `label` or `title` of a button | The name of an icon button. Never the only place for an information |
 
 ## Phone and touch

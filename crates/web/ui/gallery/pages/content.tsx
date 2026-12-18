@@ -9,12 +9,97 @@ import { IconButton } from "../../src/components/ui/IconButton";
 import { TextField } from "../../src/components/ui/Input";
 import { KeyValue, Stat } from "../../src/components/ui/KeyValue";
 import { Avatar, List, ListRow } from "../../src/components/ui/List";
+import { Page, Section as PageSection } from "../../src/components/ui/Page";
+import { PathText } from "../../src/components/ui/PathText";
+import { Prose } from "../../src/components/ui/Prose";
 import { EmptyState } from "../../src/components/ui/States";
+import { Stepper, Steps } from "../../src/components/ui/Steps";
 import { type Column, type Sort, Table } from "../../src/components/ui/Table";
 import { Section, Show } from "../show";
 
 const TONES: Tone[] = ["neutral", "ok", "warn", "error", "info", "accent", "agent"];
 const noop = (): void => undefined;
+
+const WIZARD = [
+	"Security",
+	"Import",
+	"Add models",
+	"Voice",
+	"Skills",
+	"Remote access",
+	"Channel",
+	"Identity",
+	"Summary",
+];
+
+/** The elements `src/markdown/` draws. */
+function Reply(): VNode {
+	return (
+		<Prose data-testid="prose">
+			<p>
+				The build fails because <strong>two crates</strong> ask for different versions of <code>serde</code>.
+			</p>
+			<p>It started with the last update. Nothing else changed, and the tests of each crate pass on their own.</p>
+			<h2>What to do</h2>
+			<ol>
+				<li>Pin the version in the workspace.</li>
+				<li>
+					Run the checks again:
+					<ul>
+						<li>the unit tests</li>
+						<li>
+							the <a href="https://example.com">type check</a>
+						</li>
+					</ul>
+				</li>
+				<li>
+					Commit the lockfile:
+					<pre>
+						<code>git add Cargo.lock</code>
+					</pre>
+					then push.
+				</li>
+			</ol>
+			<p>In the manifest:</p>
+			<pre>
+				<code>{'serde = { version = "1.0.219", features = ["derive"] }\nserde_json = "1.0.140"'}</code>
+			</pre>
+			<p>Then, for each crate:</p>
+			<ul>
+				<li>
+					<p>Read what changed.</p>
+					<p>The notes say if the default features moved.</p>
+				</li>
+				<li>
+					<p>Remove its own version.</p>
+				</li>
+			</ul>
+			<p>About the lockfile:</p>
+			<blockquote>
+				<p>The lockfile must be committed with it.</p>
+				<p>The check compares the two.</p>
+			</blockquote>
+			<p>The crates to change:</p>
+			<table>
+				<thead>
+					<tr>
+						<th>Crate</th>
+						<th className="text-right">Version</th>
+					</tr>
+				</thead>
+				<tbody>
+					<tr>
+						<td>antre-config</td>
+						<td className="text-right">1.0.219</td>
+					</tr>
+				</tbody>
+			</table>
+			<p>The others follow the workspace.</p>
+			<hr />
+			<p>Nothing is committed yet.</p>
+		</Prose>
+	);
+}
 
 interface Run {
 	id: string;
@@ -210,6 +295,61 @@ export function ContentPage(): VNode {
 		<>
 			<Section name="Badge, StatusDot, Chip">
 				<Labels />
+			</Section>
+			<Section name="Page, Section">
+				<Show title="A settings page: header, sections, a card" as="stack">
+					<div className="g-frame">
+						<Page width="narrow" data-testid="page">
+							<PageHeader
+								title="Files"
+								subtitle="The folders the agent may read."
+								actions={<Button>Add a folder</Button>}
+							/>
+							<PageSection title="Shared folder" hint="Kept when the sandbox is deleted.">
+								<TextField label="Location" defaultValue="/home/sandbox" />
+							</PageSection>
+							<PageSection
+								title="A title that is long enough to need a second line on a phone, with an action"
+								actions={<Button size="sm">Refresh</Button>}
+							>
+								<Card>One thing among others.</Card>
+							</PageSection>
+						</Page>
+					</div>
+				</Show>
+			</Section>
+			<Section name="Steps, Stepper">
+				<Show title="Instructions in order" as="stack">
+					<Steps
+						steps={[
+							"Open BotFather in Telegram.",
+							<>
+								Send <code className="an-mono">/newbot</code> and choose a name.
+							</>,
+							"Copy the token it answers with, then paste it in the field under this guide.",
+						]}
+					/>
+				</Show>
+				<Show title="The place in a wizard: first, in the middle, last" as="stack">
+					{[0, 2, 8].map((current) => (
+						<Stepper key={current} label={`Setup, step ${current + 1}`} steps={WIZARD} current={current} />
+					))}
+				</Show>
+			</Section>
+			<Section name="Prose">
+				<Show title="A reply of the agent" as="stack">
+					<Reply />
+				</Show>
+			</Section>
+			<Section name="PathText">
+				<Show title="The end stays readable" as="stack">
+					<div data-testid="path">
+						<PathText path="/home/sam/projects/antre/crates/web/ui/src/components/a-folder/with-a-long-path/settings.tsx" />
+					</div>
+					<PathText path="http://127.0.0.1:4391/api/webhooks/ingest/wh_a4c4cbce4691cc9be636e09dda3b75a53482" />
+					<PathText path="C:\Users\sam\projects\antre\a-really-long-file-name-that-is-longer-than-the-column.test.tsx" />
+					<PathText path="settings.tsx" />
+				</Show>
 			</Section>
 			<Section name="PageHeader">
 				<Show title="Title of a page; onBack for a page opened from a list" as="stack">

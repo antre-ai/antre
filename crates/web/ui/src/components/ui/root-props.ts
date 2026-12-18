@@ -24,7 +24,6 @@ type Own =
  * itself for a field. A new component takes them: TypeScript does not check
  * `data-*` and `aria-*` in JSX, so one that drops a test id gives no error.
  */
-export type RootProps<Tag extends "div" | "dl" | "fieldset" | "details" | "section" | "button" = "div"> = Omit<
-	ComponentProps<Tag>,
-	Own
->;
+export type RootProps<
+	Tag extends "div" | "dl" | "fieldset" | "details" | "section" | "button" | "span" | "ol" = "div",
+> = Omit<ComponentProps<Tag>, Own>;
