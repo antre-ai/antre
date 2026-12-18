@@ -16,8 +16,20 @@ use {
 #[derive(Debug, Default)]
 pub struct DiscoveryReport {
     pub models: HashMap<String, Vec<DiscoveredModel>>,
-    /// Configured providers whose model list could not be read.
-    pub failed: Vec<String>,
+    /// Providers the network did not let us ask. A provider that answered
+    /// with a refusal (a bad key, a server error) is not one of them.
+    pub unreachable: Vec<String>,
+}
+
+/// Whether the request got no complete answer: no DNS, no route, a closed
+/// connection or a timeout.
+fn is_network_error(error: &anyhow::Error) -> bool {
+    error
+        .chain()
+        .filter_map(|cause| cause.downcast_ref::<reqwest::Error>())
+        .any(|error| {
+            error.is_connect() || error.is_timeout() || error.is_request() || error.is_body()
+        })
 }
 
 impl DiscoveryReport {
@@ -53,7 +65,9 @@ impl DiscoveryReport {
                         error = %error,
                         "parallel model discovery failed"
                     );
-                    report.failed.push(provider);
+                    if is_network_error(&error) {
+                        report.unreachable.push(provider);
+                    }
                 },
                 Err(error) => {
                     tracing::warn!(
@@ -61,17 +75,16 @@ impl DiscoveryReport {
                         error = %error,
                         "parallel model discovery worker crashed"
                     );
-                    report.failed.push(provider);
                 },
             }
         }
         report
     }
 
-    /// Add a later round: its models win, and its failures are what is left.
+    /// Add a later round: its models win, and only what it could not reach is left.
     pub fn absorb(&mut self, later: Self) {
         self.models.extend(later.models);
-        self.failed = later.failed;
+        self.unreachable = later.unreachable;
     }
 }
 
@@ -101,7 +114,7 @@ fn retry_config(config: &ProvidersConfig, providers: &[String], round: usize) ->
 }
 
 impl ProviderRegistry {
-    /// Ask again only the `providers` whose discovery failed. `round` is 1
+    /// Ask again only the `providers` that could not be reached. `round` is 1
     /// for the first retry.
     #[must_use]
     pub fn retry_discoveries(
@@ -145,30 +158,46 @@ mod tests {
         (provider.to_string(), receiver)
     }
 
+    /// What discovery returns when nothing listens on the provider's port.
+    fn refused_connection() -> anyhow::Error {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}/v1/models", listener.local_addr().unwrap());
+        drop(listener);
+        let runtime = tokio::runtime::Runtime::new().unwrap();
+        runtime
+            .block_on(reqwest::Client::new().get(url).send())
+            .unwrap_err()
+            .into()
+    }
+
     #[test]
-    fn report_lists_the_configured_providers_that_failed() {
+    fn only_network_failures_are_left_to_retry() {
         let report = DiscoveryReport::collect(vec![
             pending("up", Some(Ok(vec![DiscoveredModel::new("m", "M")]))),
-            pending("down", Some(Err(anyhow::anyhow!("dns error")))),
-            pending("crashed", None),
+            pending("down", Some(Err(refused_connection().context("models")))),
+            pending(
+                "refused",
+                Some(Err(anyhow::anyhow!("models API error HTTP 401"))),
+            ),
             pending("absent", Some(Err(anyhow::anyhow!("not logged in")))),
+            pending("crashed", None),
         ]);
         assert!(report.models.contains_key("up"));
-        assert_eq!(report.failed, ["down", "crashed"]);
+        assert_eq!(report.unreachable, ["down"]);
     }
 
     #[test]
     fn absorbing_a_retry_keeps_earlier_models() {
         let mut report = DiscoveryReport {
             models: HashMap::from([("up".to_string(), Vec::new())]),
-            failed: vec!["a".into(), "b".into()],
+            unreachable: vec!["a".into(), "b".into()],
         };
         report.absorb(DiscoveryReport {
             models: HashMap::from([("a".to_string(), Vec::new())]),
-            failed: vec!["b".into()],
+            unreachable: vec!["b".into()],
         });
         assert!(report.models.contains_key("up") && report.models.contains_key("a"));
-        assert_eq!(report.failed, ["b"]);
+        assert_eq!(report.unreachable, ["b"]);
     }
 
     #[test]

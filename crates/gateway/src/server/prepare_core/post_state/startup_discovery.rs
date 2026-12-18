@@ -15,7 +15,7 @@ use crate::{
     state::GatewayState,
 };
 
-/// Waits before asking again the providers that did not answer: the network
+/// Waits before asking again the providers out of reach: the network
 /// is often not up yet when the gateway starts with the machine.
 const RETRY_DELAYS: &[Duration] = &[
     Duration::from_secs(5),
@@ -128,15 +128,20 @@ impl StartupDiscovery {
         Some(build)
     }
 
-    async fn retry_failed(&self, mut report: DiscoveryReport, mut build: u64, delays: &[Duration]) {
+    async fn retry_unreachable(
+        &self,
+        mut report: DiscoveryReport,
+        mut build: u64,
+        delays: &[Duration],
+    ) {
         for (index, delay) in delays.iter().enumerate() {
-            if report.failed.is_empty() {
+            if report.unreachable.is_empty() {
                 return;
             }
             info!(
-                providers = ?report.failed,
+                providers = ?report.unreachable,
                 delay_secs = delay.as_secs(),
-                "model discovery failed for some providers, trying again later"
+                "some providers could not be reached for model discovery, trying again later"
             );
             tokio::time::sleep(*delay).await;
             if self.registry.read().await.build_id() != build {
@@ -146,7 +151,7 @@ impl StartupDiscovery {
             let pending = ProviderRegistry::retry_discoveries(
                 &self.providers,
                 &self.env_overrides,
-                &report.failed,
+                &report.unreachable,
                 index + 1,
             );
             let Some(retried) = collect(pending).await else {
@@ -161,10 +166,10 @@ impl StartupDiscovery {
                 build = installed;
             }
         }
-        if !report.failed.is_empty() {
+        if !report.unreachable.is_empty() {
             warn!(
-                providers = ?report.failed,
-                "model discovery still fails for some providers; refresh their models from the settings once they answer"
+                providers = ?report.unreachable,
+                "some providers are still unreachable; refresh their models from the settings once they answer"
             );
         }
     }
@@ -211,7 +216,9 @@ pub(super) async fn run(
     };
     let retries = |outcome: Option<(StartupDiscovery, DiscoveryReport, u64)>| async move {
         if let Some((discovery, report, build)) = outcome {
-            discovery.retry_failed(report, build, RETRY_DELAYS).await;
+            discovery
+                .retry_unreachable(report, build, RETRY_DELAYS)
+                .await;
         }
     };
     if profile.is_headless() {

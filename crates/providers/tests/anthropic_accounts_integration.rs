@@ -53,7 +53,7 @@ fn setup_token_accounts_discover_models_and_answer() {
     let config = config(&server.url(), true);
     let env = HashMap::new();
     let report = discover(&config, &env);
-    assert!(report.failed.is_empty(), "{report:?}");
+    assert!(report.unreachable.is_empty(), "{report:?}");
 
     let registry = ProviderRegistry::from_config_with_prefetched(
         &config,
@@ -93,14 +93,17 @@ fn a_retry_asks_with_the_next_account() {
     let config = config(&server.url(), true);
     let env = HashMap::new();
     let report = discover(&config, &env);
-    assert_eq!(report.failed, ["anthropic"]);
+    assert!(
+        report.unreachable.is_empty(),
+        "a refused key is not asked again"
+    );
 
     let retried = DiscoveryReport::collect(ProviderRegistry::retry_discoveries(
         &config,
         &env,
-        &report.failed,
+        &["anthropic".to_string()],
         1,
     ));
-    assert!(retried.failed.is_empty());
+    assert!(retried.unreachable.is_empty());
     assert_eq!(retried.models["anthropic"].len(), 1);
 }
