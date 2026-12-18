@@ -5,6 +5,7 @@ import type { Terminal } from "@xterm/xterm";
 import { useEffect, useRef } from "preact/hooks";
 import { contextMenuTrigger } from "../../../../components/ui/Menu";
 import { useTranslation } from "../../../../i18n";
+import { followTheme, terminalColours } from "../../../../terminal-theme";
 import { copyToClipboard } from "../../../../ui";
 import { fenced, insertIntoComposer, wsUrl } from "../composer";
 
@@ -18,20 +19,6 @@ interface TerminalViewProps {
 }
 
 const SEND_LINES = 80;
-
-function cssVar(name: string, fallback: string): string {
-	return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
-}
-
-function theme(): Record<string, string> {
-	return {
-		background: cssVar("--code-bg", "#0a0f11"),
-		foreground: cssVar("--code-ink", "#cfd8db"),
-		cursor: cssVar("--lake", "#52c3ce"),
-		cursorAccent: cssVar("--code-bg", "#0a0f11"),
-		selectionBackground: cssVar("--accent-subtle", "#4ade801f"),
-	};
-}
 
 function decode(data: string): Uint8Array {
 	const binary = atob(data);
@@ -63,6 +50,7 @@ export function TerminalView({ sessionKey, tabId, title, canWrite, visible, onEx
 	useEffect(() => {
 		let disposed = false;
 		let observer: ResizeObserver | null = null;
+		let stopFollowing: (() => void) | undefined;
 		const sendResize = () => {
 			const term = termRef.current;
 			const socket = socketRef.current;
@@ -78,11 +66,12 @@ export function TerminalView({ sessionKey, tabId, title, canWrite, visible, onEx
 				fontFamily: "JetBrains Mono, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace",
 				fontSize: 12,
 				lineHeight: 1.3,
-				theme: theme(),
+				...terminalColours(),
 			});
 			const fit = new fitModule.FitAddon();
 			term.loadAddon(fit);
 			term.open(hostRef.current);
+			stopFollowing = followTheme(term);
 			termRef.current = term;
 			fitRef.current = fit;
 			fit.fit();
@@ -111,6 +100,7 @@ export function TerminalView({ sessionKey, tabId, title, canWrite, visible, onEx
 		return () => {
 			disposed = true;
 			observer?.disconnect();
+			stopFollowing?.();
 			socketRef.current?.close();
 			socketRef.current = null;
 			termRef.current?.dispose();

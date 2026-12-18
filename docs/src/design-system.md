@@ -224,6 +224,10 @@ stays in its feature, built from the library.
 5. Look at the screenshots in `gallery-shots/` (dark and light, 1280 and 390 px).
 6. Add its line in this page.
 
+The colours of both terminals come from `src/terminal-theme.ts`. xterm corrects
+what a program writes under 4.5:1, which also greys inverse text (the status
+line of `vim`) to 4.8:1.
+
 An icon is an SVG mask in `theme/icons.css` on a 24 px grid with a 1.75 px
 stroke; `npm run build:theme` makes its name a type.
 

@@ -12,6 +12,32 @@ async function closeTerminals(page) {
 	});
 }
 
+/** Coloured words of the terminal under 4.5:1 on its ground, or drawn on the ground of the other theme. */
+function faintInks() {
+	const canvas = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+	const luminance = (colour) => {
+		canvas.fillStyle = colour;
+		canvas.fillRect(0, 0, 1, 1);
+		const [red, green, blue] = [...canvas.getImageData(0, 0, 1, 1).data].map((channel) => {
+			const share = channel / 255;
+			return share <= 0.04045 ? share / 12.92 : ((share + 0.055) / 1.055) ** 2.4;
+		});
+		return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+	};
+	const ground = getComputedStyle(document.documentElement).getPropertyValue("--code-bg").trim();
+	const viewport = document.querySelector("[data-testid=session-terminal] .xterm-scrollable-element");
+	const drawn = getComputedStyle(viewport).backgroundColor;
+	const found = luminance(drawn) === luminance(ground) ? [] : [`ground ${drawn}, not ${ground}`];
+	for (const span of document.querySelectorAll("[data-testid=session-terminal] .xterm-rows span")) {
+		if (!/^ink-\d+/.test(span.textContent)) continue;
+		const colour = getComputedStyle(span).color;
+		const [high, low] = [luminance(colour), luminance(ground)].sort((one, other) => other - one);
+		const ratio = (high + 0.05) / (low + 0.05);
+		if (ratio < 4.45) found.push(`${span.textContent.trim()}: ${colour}, ${ratio.toFixed(2)}`);
+	}
+	return found;
+}
+
 test.describe("Terminal pane", () => {
 	let project = null;
 
@@ -43,6 +69,22 @@ test.describe("Terminal pane", () => {
 		await openPaneFromMenu(page, "Terminal");
 		await expect(page.getByTestId("session-terminal").locator(".xterm-rows")).toContainText("done-42");
 		expect(pageErrors).toEqual([]);
+	});
+
+	test("keeps the colours of programs readable, and follows the theme", async ({ page }) => {
+		await openPaneFromMenu(page, "Terminal");
+		const rows = page.getByTestId("session-terminal").locator(".xterm-rows");
+		await expect(rows).toBeVisible();
+		await page.getByTestId("session-terminal").click();
+		const codes = [30, 31, 32, 33, 34, 35, 36, 37, 90, 91, 92, 93, 94, 95, 96, 97];
+		await page.keyboard.type(
+			`clear; printf '${codes.map((code) => `\\033[${code}mink-${code} `).join("")}\\033[0m\\n'\n`,
+		);
+		await expect(rows.locator("span", { hasText: /^ink-97/ })).toBeVisible();
+		for (const theme of ["light", "dark"]) {
+			await page.evaluate((name) => document.documentElement.setAttribute("data-theme", name), theme);
+			await expect.poll(() => page.evaluate(faintInks), { message: theme }).toEqual([]);
+		}
 	});
 
 	test("sends recent output to the composer", async ({ page }) => {

@@ -6,8 +6,10 @@
 // Note: container.innerHTML is set with a static template string containing
 // only hard-coded markup -- no user input is interpolated.
 
+import type { ITerminalOptions } from "@xterm/xterm";
 import { localizedApiErrorMessage } from "../helpers";
 import { t } from "../i18n";
+import { followTheme, terminalColours } from "../terminal-theme";
 import { copyToClipboard } from "../ui";
 
 // ── Types ────────────────────────────────────────────────────
@@ -58,24 +60,13 @@ interface WindowsPayload {
 	windowId?: string;
 }
 
-interface XtermOptions {
-	convertEol?: boolean;
-	disableStdin?: boolean;
-	cursorBlink?: boolean;
-	scrollback?: number;
-	fontFamily?: string;
-	fontSize?: number;
-	lineHeight?: number;
-	theme?: Record<string, string>;
-}
-
-type TerminalCtorType = new (opts: XtermOptions) => XtermInstance;
+type TerminalCtorType = new (opts: ITerminalOptions) => XtermInstance;
 type FitAddonCtorType = new () => FitAddonInstance;
 
 interface XtermInstance {
 	cols: number;
 	rows: number;
-	options: { theme?: Record<string, string>; [key: string]: unknown };
+	options: ITerminalOptions;
 	buffer: { active: { baseY: number; viewportY: number } };
 	parser: { registerOscHandler: (code: number, handler: () => boolean) => { dispose: () => void } };
 	loadAddon: (addon: FitAddonInstance) => void;
@@ -97,7 +88,7 @@ interface FitAddonInstance {
 
 let _container: HTMLElement | null = null;
 let resizeObserver: ResizeObserver | null = null;
-let themeObserver: MutationObserver | null = null;
+let stopFollowingTheme: (() => void) | null = null;
 let fitRaf = 0;
 let windowResizeListener: (() => void) | null = null;
 let fontsReadyListener: (() => void) | null = null;
@@ -176,10 +167,8 @@ function clearObservers(): void {
 		resizeObserver.disconnect();
 		resizeObserver = null;
 	}
-	if (themeObserver) {
-		themeObserver.disconnect();
-		themeObserver = null;
-	}
+	stopFollowingTheme?.();
+	stopFollowingTheme = null;
 	if (windowResizeListener) {
 		window.removeEventListener("resize", windowResizeListener);
 		windowResizeListener = null;
@@ -488,25 +477,6 @@ function updateSizeIndicator(cols: number, rows: number): void {
 	sizeEl.textContent = cols > 0 && rows > 0 ? `${cols}\u00d7${rows}` : "\u2014\u00d7\u2014";
 }
 
-function getCssVar(name: string, fallback: string): string {
-	if (typeof document === "undefined") return fallback;
-	return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
-}
-
-function buildXtermTheme(): Record<string, string> {
-	return {
-		background: getCssVar("--code-bg", "#0a0f11"),
-		foreground: getCssVar("--code-ink", "#cfd8db"),
-		cursor: getCssVar("--lake", "#52c3ce"),
-		cursorAccent: getCssVar("--code-bg", "#0a0f11"),
-		selectionBackground: getCssVar("--accent-subtle", "#4ade801f"),
-	};
-}
-
-function applyTheme(): void {
-	if (xterm) xterm.options.theme = buildXtermTheme();
-}
-
 function registerOscStabilityGuards(): void {
 	if (!(xterm?.parser && typeof xterm.parser.registerOscHandler === "function")) return;
 	const swallow = () => true;
@@ -570,7 +540,7 @@ async function initXterm(): Promise<void> {
 		fontFamily: "JetBrains Mono, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace",
 		fontSize: 12,
 		lineHeight: 1.35,
-		theme: buildXtermTheme(),
+		...terminalColours(),
 	});
 	registerOscStabilityGuards();
 	fitAddon = new FitAddonCtorRef();
@@ -599,8 +569,7 @@ async function initXterm(): Promise<void> {
 		fontsReadyListener = () => scheduleFit();
 		document.fonts.addEventListener("loadingdone", fontsReadyListener);
 	}
-	themeObserver = new MutationObserver(() => applyTheme());
-	themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+	stopFollowingTheme = followTheme(xterm);
 }
 
 function disposeXterm(): void {
