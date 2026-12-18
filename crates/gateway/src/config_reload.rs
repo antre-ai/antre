@@ -64,6 +64,12 @@ pub async fn apply(state: &Arc<GatewayState>, new: AntreConfig) -> ReloadPlan {
         warn!(%error, "config reload: could not apply mcp.request_timeout_secs");
     }
 
+    if (plan.touches("providers") || plan.touches("env"))
+        && let Some(accounts) = &state.services.provider_accounts
+    {
+        accounts.sources_changed().await;
+    }
+
     if plan.needs_restart() {
         warn!(
             applied = ?plan.applied,

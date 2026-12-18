@@ -9,11 +9,11 @@ use antre_service_traits::ServiceResult;
 use {
     super::LiveProviderSetupService,
     crate::{
+        account_payload::AccountInUse,
         config_helpers::{
             normalize_provider_name, ui_offered_provider_order, ui_offered_provider_set,
         },
         custom_providers::is_custom_provider,
-        key_store::normalize_model_list,
         known_providers::known_providers,
     },
 };
@@ -21,7 +21,15 @@ use {
 impl LiveProviderSetupService {
     pub(super) async fn available_inner(&self) -> ServiceResult {
         let is_cloud = self.deploy_platform.is_some();
-        let active_config = self.config_snapshot();
+        let active_config = self.accounts.config();
+        let view = self.accounts.store().view();
+        let account_in_use = |provider: &str| {
+            let automatic = active_config
+                .get(provider)
+                .and_then(|entry| entry.automatic)
+                .unwrap_or_default();
+            AccountInUse::of(&view, provider, automatic)
+        };
         let offered_order = ui_offered_provider_order(&active_config);
         let offered = ui_offered_provider_set(&offered_order);
         let offered_rank: HashMap<String, usize> = offered_order
@@ -48,11 +56,12 @@ impl LiveProviderSetupService {
                     return None;
                 }
 
-                // Get saved config for this provider (baseUrl, preferred models)
-                let saved_config = self.key_store.load_config(provider.name);
-                let base_url = saved_config.as_ref().and_then(|c| c.base_url.clone());
-                let models = saved_config
-                    .map(|c| normalize_model_list(c.models))
+                let base_url = active_config
+                    .get(provider.name)
+                    .and_then(|entry| entry.base_url.clone());
+                let models = view
+                    .provider(provider.name)
+                    .map(|settings| settings.models.clone())
                     .unwrap_or_default();
                 let model = models.first().cloned();
 
@@ -70,23 +79,27 @@ impl LiveProviderSetupService {
                         "model": model,
                         "requiresModel": provider.requires_model,
                         "keyOptional": provider.key_optional,
+                        "account": account_in_use(provider.name),
                     }),
                 ))
             })
             .collect();
 
-        // Append custom providers from the key store.
+        // Custom providers, whether added here or declared in the file.
         let known_count = providers.len();
-        for (name, config) in self.key_store.load_all_configs() {
-            if !is_custom_provider(&name) {
+        for (name, entry) in &active_config.providers {
+            if !is_custom_provider(name) || !entry.enabled {
                 continue;
             }
-            if active_config.get(&name).is_some_and(|entry| !entry.enabled) {
-                continue;
-            }
-            let display_name = config.display_name.clone().unwrap_or_else(|| name.clone());
-            let base_url = config.base_url.clone();
-            let models = normalize_model_list(config.models.clone());
+            let settings = view.provider(name);
+            let display_name = settings
+                .and_then(|settings| settings.display_name.as_deref())
+                .or(entry.alias.as_deref())
+                .unwrap_or(name);
+            let base_url = entry.base_url.as_deref();
+            let models = settings
+                .map(|settings| settings.models.clone())
+                .unwrap_or_default();
             let model = models.first().cloned();
 
             providers.push((
@@ -104,6 +117,7 @@ impl LiveProviderSetupService {
                     "requiresModel": true,
                     "keyOptional": false,
                     "isCustom": true,
+                    "account": account_in_use(name),
                 }),
             ));
         }

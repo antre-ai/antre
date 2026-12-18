@@ -1,118 +1,60 @@
-//! `providers.accounts.*`: list, add, change, reorder and remove the
-//! accounts of a provider. API-key accounts are added here; OAuth logins
-//! are added through `providers.oauth.start` with `newAccount`.
+//! `providers.accounts.*`: the accounts of a provider. API-key accounts are
+//! added here; OAuth logins through `providers.oauth.start`.
+
+use std::collections::BTreeMap;
 
 use {
+    antre_accounts::{Account, AccountChange, NewAccount, Origin, ProviderChange},
+    antre_agents::provider_accounts::clear_account_limits,
+    antre_config::schema::AutomaticAccount,
+    antre_oauth::load_oauth_config,
+    antre_service_traits::{ServiceError, ServiceResult},
     secrecy::{ExposeSecret, SecretString},
     serde::Serialize,
     serde_json::Value,
-    tracing::info,
 };
 
 use {
-    antre_agents::provider_accounts::{AccountLimitReason, account_limit, clear_account_limit},
-    antre_config::schema::ProviderAccount,
-    antre_oauth::{TokenKey, load_oauth_config, login_hint},
-    antre_providers::registry::accounts::effective_accounts,
-    antre_service_traits::{ServiceError, ServiceResult},
-};
-
-use {
-    super::LiveProviderSetupService,
+    super::{LiveProviderSetupService, support::account_error},
     crate::{
-        accounts::{AccountChange, StoredAccount},
-        config_helpers::set_provider_enabled_in_config,
+        account_payload::{AccountChoicePayload, AccountPayload},
+        backups,
         custom_providers::is_custom_provider,
         known_providers::{AuthType, known_providers},
-        oauth_accounts::{delete_login_tokens, listed_accounts},
         provider_base_url::validate_provider_base_url,
     },
 };
 
-/// Where an account is defined; only `store` accounts can be edited.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "snake_case")]
-enum AccountSource {
-    Store,
-    Config,
-}
+/// Below this many, there is nothing to choose for a conversation.
+const MIN_CHOICES: usize = 2;
 
-#[derive(Debug, Serialize)]
+#[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-struct AccountLimitView {
-    reason: AccountLimitReason,
-    /// Milliseconds since the Unix epoch.
-    until: i64,
-    /// `false` when `until` is only when the account is tried again.
-    reset_known: bool,
-    message: String,
+struct ProviderAccountsPayload {
+    provider: String,
+    automatic: AutomaticAccount,
+    /// Set in `antre.toml`, so not changeable here.
+    automatic_read_only: bool,
+    api_keys: bool,
+    logins: bool,
+    accounts: Vec<AccountPayload>,
 }
 
-#[derive(Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
-struct AccountView {
-    id: String,
-    label: String,
-    /// Last characters of the key, never the key itself.
-    key_hint: Option<String>,
-    base_url: Option<String>,
-    source: AccountSource,
-    limit: Option<AccountLimitView>,
-    /// An OAuth login rather than an API key.
-    oauth: bool,
-    /// Who the OAuth login belongs to, when known.
-    login: Option<String>,
-    /// Whether the OAuth login has tokens; always true for key accounts.
-    logged_in: bool,
+#[derive(Serialize)]
+struct ProviderChoices {
+    automatic: AutomaticAccount,
+    accounts: Vec<AccountChoicePayload>,
 }
 
-/// What an OAuth account adds to its view.
-#[derive(Default)]
-struct LoginState {
-    login: Option<String>,
-    logged_in: bool,
-}
-
-fn key_hint(account: &ProviderAccount) -> Option<String> {
-    let secret = account.api_key.as_ref().or(account.setup_token.as_ref())?;
-    let chars: Vec<char> = secret.expose_secret().trim().chars().collect();
-    if chars.len() < 8 {
-        return Some("…".into());
-    }
-    let tail: String = chars[chars.len() - 4..].iter().collect();
-    Some(format!("…{tail}"))
-}
-
-fn view(
-    provider: &str,
-    account: &ProviderAccount,
-    source: AccountSource,
-    login: LoginState,
-) -> AccountView {
-    AccountView {
-        oauth: account.oauth,
-        login: login.login,
-        logged_in: !account.oauth || login.logged_in,
-        id: account.id.clone(),
-        label: account.display_label().to_string(),
-        key_hint: if account.oauth {
-            None
-        } else {
-            key_hint(account)
-        },
-        base_url: account.base_url.clone(),
-        source,
-        limit: account_limit(provider, &account.id).map(|limit| AccountLimitView {
-            reason: limit.reason,
-            until: (limit.until.unix_timestamp_nanos() / 1_000_000) as i64,
-            reset_known: limit.reset_known,
-            message: limit.message,
-        }),
-    }
-}
-
-fn param_str<'a>(params: &'a Value, name: &str) -> Option<&'a str> {
+fn text_param<'a>(params: &'a Value, name: &str) -> Option<&'a str> {
     params.get(name).and_then(Value::as_str)
+}
+
+fn required_param<'a>(params: &'a Value, name: &str) -> Result<&'a str, ServiceError> {
+    text_param(params, name)
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .ok_or_else(|| ServiceError::message(format!("missing '{name}' parameter")))
 }
 
 /// Which kinds of accounts a provider takes.
@@ -123,23 +65,21 @@ struct AccountKinds {
 }
 
 fn account_kinds(provider: &str) -> AccountKinds {
+    let custom = is_custom_provider(provider);
     let auth_type = known_providers()
         .iter()
         .find(|known| known.name == provider)
         .map(|known| known.auth_type);
     AccountKinds {
-        api_keys: is_custom_provider(provider) || auth_type == Some(AuthType::ApiKey),
-        logins: !is_custom_provider(provider)
+        api_keys: custom || auth_type == Some(AuthType::ApiKey),
+        logins: !custom
             && matches!(auth_type, Some(AuthType::ApiKey | AuthType::Oauth))
             && load_oauth_config(provider).is_some(),
     }
 }
 
 fn provider_param(params: &Value) -> Result<(String, AccountKinds), ServiceError> {
-    let provider = param_str(params, "provider")
-        .map(str::trim)
-        .filter(|p| !p.is_empty())
-        .ok_or_else(|| ServiceError::message("missing 'provider' parameter"))?;
+    let provider = required_param(params, "provider")?;
     let kinds = account_kinds(provider);
     if !(kinds.api_keys || kinds.logins) {
         return Err(ServiceError::message(format!(
@@ -150,170 +90,282 @@ fn provider_param(params: &Value) -> Result<(String, AccountKinds), ServiceError
 }
 
 impl LiveProviderSetupService {
-    async fn rebuild_after_account_change(&self, provider: &str, action: &'static str) {
-        let effective = self.effective_config();
-        let new_registry = self.build_registry(&effective);
-        let model_count = new_registry.list_models().len();
-        *self.registry.write().await = new_registry;
-        info!(
-            provider,
-            action,
-            models = model_count,
-            "provider accounts changed, registry rebuilt"
-        );
+    /// Use the accounts as they are now, and tell the clients.
+    pub(super) async fn accounts_changed(&self, reason: &'static str) {
+        self.accounts.rebuild(reason).await;
+        self.accounts.announce_change().await;
     }
 
-    fn login_state(
-        &self,
-        provider: &str,
-        account: &ProviderAccount,
-        stored: &[StoredAccount],
-    ) -> LoginState {
-        if !account.oauth {
-            return LoginState::default();
-        }
-        let key = TokenKey::new(provider, Some(&account.id));
-        let tokens = self.token_store.load(&key.storage_key());
-        let recorded = stored
-            .iter()
-            .find(|s| s.id == account.id)
-            .and_then(|s| s.login.clone());
-        LoginState {
-            login: recorded.or_else(|| tokens.as_ref().and_then(login_hint)),
-            logged_in: tokens.is_some(),
-        }
-    }
-
-    /// Before the stored list changes, write the default login into it.
-    fn list_default_login(&self, provider: &str, kinds: AccountKinds) -> Result<(), ServiceError> {
-        if !kinds.logins {
-            return Ok(());
-        }
-        self.key_store
-            .list_default_login(provider, &self.token_store)
-            .map_err(ServiceError::message)
+    fn account_payload(&self, account: &Account) -> Option<AccountPayload> {
+        let view = self.accounts.store().view();
+        view.by_id(&account.id)
+            .map(|resolved| AccountPayload::new(&view, resolved))
     }
 
     pub(super) async fn accounts_list_inner(&self, params: Value) -> ServiceResult {
         let (provider, kinds) = provider_param(&params)?;
-        let stored = if kinds.logins {
-            listed_accounts(&self.key_store, &self.token_store, &provider)
-        } else {
-            self.key_store.accounts(&provider)
-        };
-        let effective = self.effective_config();
-        let mut accounts: Vec<AccountView> = effective
-            .get(&provider)
-            .map(effective_accounts)
-            .unwrap_or_default()
-            .iter()
-            .map(|account| {
-                let source = if stored.iter().any(|s| s.id == account.id) {
-                    AccountSource::Store
-                } else {
-                    AccountSource::Config
-                };
-                let login = self.login_state(&provider, account, &stored);
-                view(&provider, account, source, login)
-            })
-            .collect();
-        if accounts.is_empty() {
-            accounts = stored
+        let view = self.accounts.store().view();
+        let in_file = self.automatic_in_file(&provider);
+        let automatic = in_file
+            .or_else(|| view.provider(&provider).map(|settings| settings.automatic))
+            .unwrap_or_default();
+        Ok(serde_json::to_value(ProviderAccountsPayload {
+            automatic,
+            automatic_read_only: in_file.is_some(),
+            api_keys: kinds.api_keys,
+            logins: kinds.logins,
+            accounts: view
+                .of(&provider)
                 .iter()
-                .map(|account| {
-                    let account = ProviderAccount::from(account);
-                    let login = self.login_state(&provider, &account, &stored);
-                    view(&provider, &account, AccountSource::Store, login)
-                })
-                .collect();
-        }
-        Ok(serde_json::json!({
-            "provider": provider,
-            "accounts": accounts,
-            "apiKeys": kinds.api_keys,
-            "logins": kinds.logins,
-        }))
+                .map(|resolved| AccountPayload::new(&view, resolved))
+                .collect(),
+            provider,
+        })?)
+    }
+
+    fn automatic_in_file(&self, provider: &str) -> Option<AutomaticAccount> {
+        self.accounts.file_config().get(provider)?.automatic
     }
 
     pub(super) async fn accounts_save_inner(&self, params: Value) -> ServiceResult {
         let (provider, kinds) = provider_param(&params)?;
-        if !kinds.api_keys && param_str(&params, "id").is_none() {
+        let flag = |name: &str| params.get(name).and_then(Value::as_bool);
+        let reference = text_param(&params, "id").filter(|id| !id.trim().is_empty());
+        if !kinds.api_keys && reference.is_none() {
             return Err(ServiceError::message(format!(
                 "log in to add a {provider} account"
             )));
         }
-        self.list_default_login(&provider, kinds)?;
-        let base_url = param_str(&params, "baseUrl");
-        validate_provider_base_url(base_url.filter(|url| !url.trim().is_empty()))
+        let endpoint = text_param(&params, "baseUrl").map(str::to_string);
+        validate_provider_base_url(endpoint.as_deref().filter(|url| !url.trim().is_empty()))
             .map_err(ServiceError::message)?;
-        let api_key = param_str(&params, "apiKey").map(|key| SecretString::from(key.to_string()));
-        let key_changed = api_key
-            .as_ref()
-            .is_some_and(|key| !key.expose_secret().trim().is_empty());
-        let change = AccountChange {
-            id: param_str(&params, "id").map(str::to_string),
-            label: param_str(&params, "label").map(str::to_string),
-            api_key,
-            base_url: base_url.map(str::to_string),
-        };
-        let saved = self
-            .key_store
-            .save_account(&provider, change)
-            .map_err(ServiceError::message)?;
-        if key_changed {
-            clear_account_limit(&provider, &saved.id);
+        let label = text_param(&params, "label").map(str::to_string);
+        let key = text_param(&params, "apiKey")
+            .filter(|key| !key.trim().is_empty())
+            .map(|key| SecretString::from(key.to_string()));
+        let has_new_key = key.is_some();
+        let store = self.accounts.store();
+        let account = match reference {
+            Some(reference) => {
+                store
+                    .change_account(&provider, reference, AccountChange {
+                        label,
+                        key,
+                        endpoint,
+                        enabled: flag("enabled"),
+                        standby: flag("standby"),
+                    })
+                    .await
+            },
+            None => {
+                store
+                    .add_account(&provider, NewAccount {
+                        label,
+                        slug: None,
+                        key,
+                        endpoint,
+                        standby: flag("standby").unwrap_or(false),
+                    })
+                    .await
+            },
         }
-        set_provider_enabled_in_config(&provider, true)?;
-        self.set_provider_enabled_in_memory(&provider, true);
-        self.rebuild_after_account_change(&provider, "save").await;
-        let account = ProviderAccount::from(&saved);
-        let login = self.login_state(&provider, &account, std::slice::from_ref(&saved));
+        .map_err(account_error)?;
+        if has_new_key {
+            clear_account_limits(&account.id);
+        }
+        // Renaming an account of a provider turned off does not turn it on.
+        if has_new_key || reference.is_none() {
+            self.accounts
+                .set_enabled(&provider, true)
+                .await
+                .map_err(ServiceError::message)?;
+        }
+        self.accounts_changed("account saved").await;
         Ok(serde_json::json!({
             "ok": true,
-            "account": view(&provider, &account, AccountSource::Store, login),
+            "account": self.account_payload(&account),
         }))
     }
 
     pub(super) async fn accounts_remove_inner(&self, params: Value) -> ServiceResult {
-        let (provider, kinds) = provider_param(&params)?;
-        let id = param_str(&params, "id").ok_or_else(|| "missing 'id' parameter".to_string())?;
-        let oauth = kinds.logins
-            && listed_accounts(&self.key_store, &self.token_store, &provider)
-                .iter()
-                .any(|account| account.id == id && account.oauth);
+        let (provider, _) = provider_param(&params)?;
+        let reference = required_param(&params, "id")?;
         let removed = self
-            .key_store
-            .remove_account(&provider, id)
-            .map_err(ServiceError::message)?;
-        if !(removed || oauth) {
-            return Err(format!("unknown account: {id}").into());
-        }
-        if oauth {
-            delete_login_tokens(&self.token_store, &provider, id);
-        }
-        clear_account_limit(&provider, id);
-        self.rebuild_after_account_change(&provider, "remove").await;
+            .accounts
+            .store()
+            .remove_account(&provider, reference)
+            .await
+            .map_err(account_error)?;
+        clear_account_limits(&removed.id);
+        self.accounts_changed("account removed").await;
         Ok(serde_json::json!({ "ok": true }))
     }
 
     pub(super) async fn accounts_reorder_inner(&self, params: Value) -> ServiceResult {
-        let (provider, kinds) = provider_param(&params)?;
-        self.list_default_login(&provider, kinds)?;
-        let ids: Vec<String> = params
+        let (provider, _) = provider_param(&params)?;
+        let references: Vec<String> = params
             .get("ids")
             .and_then(Value::as_array)
-            .ok_or_else(|| "missing 'ids' parameter".to_string())?
+            .ok_or_else(|| ServiceError::message("missing 'ids' parameter"))?
             .iter()
             .filter_map(Value::as_str)
             .map(str::to_string)
             .collect();
-        self.key_store
-            .reorder_accounts(&provider, &ids)
-            .map_err(ServiceError::message)?;
-        self.rebuild_after_account_change(&provider, "reorder")
-            .await;
+        self.accounts
+            .store()
+            .reorder_accounts(&provider, &references)
+            .await
+            .map_err(account_error)?;
+        self.accounts_changed("accounts reordered").await;
         Ok(serde_json::json!({ "ok": true }))
     }
+
+    pub(super) async fn accounts_automatic_inner(&self, params: Value) -> ServiceResult {
+        let (provider, _) = provider_param(&params)?;
+        let automatic: AutomaticAccount = params
+            .get("automatic")
+            .cloned()
+            .and_then(|value| serde_json::from_value(value).ok())
+            .ok_or_else(|| ServiceError::message("'automatic' must be \"rotate\" or \"first\""))?;
+        if self.automatic_in_file(&provider).is_some() {
+            return Err(ServiceError::message(format!(
+                "automatic is set by providers.{provider}.automatic in antre.toml; change it there"
+            )));
+        }
+        self.accounts
+            .store()
+            .change_provider(&provider, ProviderChange {
+                automatic: Some(automatic),
+                ..ProviderChange::default()
+            })
+            .await
+            .map_err(account_error)?;
+        self.accounts_changed("automatic changed").await;
+        Ok(serde_json::json!({ "ok": true }))
+    }
+
+    pub(super) async fn accounts_choices_inner(&self) -> ServiceResult {
+        let view = self.accounts.store().view();
+        let providers: BTreeMap<String, ProviderChoices> = self
+            .accounts
+            .config()
+            .providers
+            .into_iter()
+            .filter(|(provider, entry)| entry.enabled && view.of(provider).len() >= MIN_CHOICES)
+            .map(|(provider, entry)| {
+                let accounts = view
+                    .of(&provider)
+                    .iter()
+                    .map(|resolved| AccountChoicePayload::new(&view, resolved))
+                    .collect();
+                (provider, ProviderChoices {
+                    automatic: entry.automatic.unwrap_or_default(),
+                    accounts,
+                })
+            })
+            .collect();
+        Ok(serde_json::json!({ "providers": providers }))
+    }
+
+    pub(super) async fn accounts_backups_inner(&self) -> ServiceResult {
+        let paths: Vec<String> = backups::credential_backups(&self.accounts.dirs().own)
+            .map_err(ServiceError::message)?
+            .into_iter()
+            .map(|path| path.display().to_string())
+            .collect();
+        Ok(serde_json::json!({
+            "paths": paths,
+            "pendingImport": self.accounts.pending_import(),
+        }))
+    }
+
+    pub(super) async fn accounts_delete_backups_inner(&self) -> ServiceResult {
+        let deleted = backups::delete(&self.accounts.dirs().own).map_err(ServiceError::message)?;
+        self.accounts.announce_change().await;
+        Ok(serde_json::json!({ "ok": true, "deleted": deleted }))
+    }
+
+    /// Give the provider's key a new value: the first key added in the UI,
+    /// or a new account when there is none.
+    pub(super) async fn save_default_key(
+        &self,
+        provider: &str,
+        key: SecretString,
+    ) -> Result<Account, ServiceError> {
+        let store = self.accounts.store();
+        let view = store.view();
+        let known = view.of(provider).iter().find(|resolved| {
+            let account = &resolved.account;
+            account.origin == Origin::Ui && account.credential != antre_accounts::Credential::Oauth
+        });
+        let account = match known {
+            Some(known) => {
+                store
+                    .change_account(provider, &known.account.id, AccountChange {
+                        key: Some(key),
+                        ..AccountChange::default()
+                    })
+                    .await
+            },
+            None => {
+                store
+                    .add_account(provider, NewAccount {
+                        key: Some(key),
+                        ..NewAccount::default()
+                    })
+                    .await
+            },
+        }
+        .map_err(account_error)?;
+        clear_account_limits(&account.id);
+        Ok(account)
+    }
+
+    /// A server that asks for no key still needs an account to be called
+    /// with: the one the UI made, at `endpoint`.
+    pub(super) async fn save_keyless_account(
+        &self,
+        provider: &str,
+        endpoint: &str,
+    ) -> Result<(), ServiceError> {
+        let store = self.accounts.store();
+        let view = store.view();
+        let usable = |origin_is_ui: bool| {
+            view.of(provider)
+                .iter()
+                .find(|resolved| (resolved.account.origin == Origin::Ui) == origin_is_ui)
+        };
+        match usable(true) {
+            Some(known) if known.account.credential == antre_accounts::Credential::None => {
+                store
+                    .change_account(provider, &known.account.id, AccountChange {
+                        endpoint: Some(endpoint.to_string()),
+                        ..AccountChange::default()
+                    })
+                    .await
+                    .map_err(account_error)?;
+            },
+            Some(_) => {},
+            None if usable(false).is_some() => {},
+            None => {
+                store
+                    .add_account(provider, NewAccount {
+                        endpoint: Some(endpoint.to_string()),
+                        ..NewAccount::default()
+                    })
+                    .await
+                    .map_err(account_error)?;
+            },
+        }
+        Ok(())
+    }
+}
+
+/// An empty key is the same as none.
+pub(super) fn key_param(params: &Value) -> Option<SecretString> {
+    text_param(params, "apiKey")
+        .map(|key| SecretString::from(key.to_string()))
+        .filter(|key| !key.expose_secret().trim().is_empty())
 }
 
 #[allow(clippy::unwrap_used, clippy::expect_used)]
@@ -322,45 +374,16 @@ mod tests {
     use super::*;
 
     #[test]
-    fn key_hint_shows_only_the_tail() {
-        let account = |key: &str| ProviderAccount {
-            id: "a".into(),
-            api_key: Some(SecretString::from(key.to_string())),
-            ..Default::default()
-        };
-        assert_eq!(
-            key_hint(&account("sk-1234567890")).as_deref(),
-            Some("…7890")
-        );
-        assert_eq!(key_hint(&account("short")).as_deref(), Some("…"));
-        assert!(key_hint(&ProviderAccount::default()).is_none());
-    }
-
-    #[test]
     fn account_kinds_follow_the_provider_auth() {
         let kinds = |provider: &str| {
-            provider_param(&serde_json::json!({ "provider": provider })).map(|(_, kinds)| kinds)
+            provider_param(&serde_json::json!({ "provider": provider }))
+                .map(|(_, kinds)| (kinds.api_keys, kinds.logins))
         };
-        assert_eq!(kinds("openai").unwrap(), AccountKinds {
-            api_keys: true,
-            logins: false
-        });
-        assert_eq!(kinds("custom-box").unwrap(), AccountKinds {
-            api_keys: true,
-            logins: false
-        });
-        assert_eq!(kinds("openai-codex").unwrap(), AccountKinds {
-            api_keys: false,
-            logins: true
-        });
-        assert_eq!(kinds("github-copilot").unwrap(), AccountKinds {
-            api_keys: false,
-            logins: true
-        });
-        assert_eq!(kinds("kimi-code").unwrap(), AccountKinds {
-            api_keys: true,
-            logins: true
-        });
+        assert_eq!(kinds("openai").unwrap(), (true, false));
+        assert_eq!(kinds("custom-box").unwrap(), (true, false));
+        assert_eq!(kinds("openai-codex").unwrap(), (false, true));
+        assert_eq!(kinds("github-copilot").unwrap(), (false, true));
+        assert_eq!(kinds("kimi-code").unwrap(), (true, true));
         assert!(kinds("local-llm").is_err());
         assert!(provider_param(&serde_json::json!({})).is_err());
     }

@@ -2,7 +2,10 @@
 
 use {secrecy::SecretString, serde_json::Value, tracing::info};
 
-use antre_service_traits::{ServiceError, ServiceResult};
+use {
+    antre_config::schema::ProviderAccount,
+    antre_service_traits::{ServiceError, ServiceResult},
+};
 
 use {
     super::{
@@ -22,6 +25,9 @@ use {
     },
 };
 
+/// Names the key being checked, which no account has yet.
+const CHECKED_ACCOUNT: &str = "checked-key";
+
 impl LiveProviderSetupService {
     pub(super) async fn validate_key_inner(&self, params: Value) -> ServiceResult {
         let provider_name = params
@@ -38,14 +44,15 @@ impl LiveProviderSetupService {
             .map(str::trim)
             .filter(|id| !id.is_empty())
             .map(ToString::to_string);
-        let saved_config = self.key_store.load_config(provider_name);
-        let saved_base_url = saved_config
-            .as_ref()
-            .and_then(|config| config.base_url.as_deref())
+        let saved_base_url = self
+            .accounts
+            .config()
+            .get(provider_name)
+            .and_then(|entry| entry.base_url.clone())
             .filter(|url| !url.trim().is_empty());
         let effective_base_url = base_url
             .filter(|url| !url.trim().is_empty())
-            .or(saved_base_url);
+            .or(saved_base_url.as_deref());
 
         // Custom providers bypass known_providers() validation.
         let is_custom = is_custom_provider(provider_name);
@@ -132,13 +139,44 @@ impl LiveProviderSetupService {
             effective_base_url.map(String::from)
         };
 
-        // Build a temporary ProvidersConfig with just this provider.
-        let mut temp_config = antre_config::schema::ProvidersConfig::default();
+        let subscription_token = api_key.is_some_and(antre_accounts::is_subscription_token);
+        let allow_subscription_tokens =
+            self.accounts.file_config().allow_claude_subscription_tokens;
+        if subscription_token && !allow_subscription_tokens {
+            return Ok(serde_json::json!({
+                "valid": false,
+                "error": "Claude subscription tokens are ignored; set \
+                          providers.allow_claude_subscription_tokens to use them.",
+            }));
+        }
+        let secret = api_key
+            .filter(|key| !key.trim().is_empty())
+            .map(|key| SecretString::from(key.to_string()));
+        let (api_key, setup_token) = if subscription_token {
+            (None, secret)
+        } else {
+            (secret, None)
+        };
+
+        // A configuration with just this provider and this key, so that no
+        // saved account answers in its place.
+        let mut temp_config = antre_config::schema::ProvidersConfig {
+            accounts_resolved: true,
+            allow_claude_subscription_tokens: allow_subscription_tokens,
+            ..Default::default()
+        };
         temp_config.providers.insert(
             validation_provider_name.clone(),
             antre_config::schema::ProviderEntry {
                 enabled: true,
-                api_key: api_key.map(|k| SecretString::from(k.to_string())),
+                accounts: vec![ProviderAccount {
+                    id: CHECKED_ACCOUNT.into(),
+                    uid: Some(CHECKED_ACCOUNT.into()),
+                    api_key,
+                    setup_token,
+                    base_url: normalized_base_url.clone(),
+                    ..ProviderAccount::default()
+                }],
                 base_url: normalized_base_url,
                 models: preferred_models.into_iter().map(Into::into).collect(),
                 ..Default::default()
@@ -360,7 +398,11 @@ impl LiveProviderSetupService {
                 }))
             },
             Err(err) => {
-                let error = format!("Failed to discover models from endpoint: {err}");
+                let mut error = format!("Failed to discover models from endpoint: {err}");
+                // Some servers quote the key they refuse.
+                if !api_key.is_empty() {
+                    error = error.replace(api_key, "[REDACTED]");
+                }
                 self.emit_validation_progress(
                     validation_provider_name,
                     request_id,

@@ -1,9 +1,10 @@
 //! Helpers for custom OpenAI-compatible providers (name derivation,
 //! URL normalization, deduplication).
 
-use std::collections::HashMap;
+use std::collections::BTreeMap;
 
-use crate::key_store::ProviderConfig;
+/// Custom providers by id, with their endpoint.
+pub(crate) type Endpoints = BTreeMap<String, Option<String>>;
 
 pub(crate) const CUSTOM_PROVIDER_PREFIX: &str = "custom-";
 
@@ -22,10 +23,7 @@ pub(crate) fn derive_provider_name_from_url(raw: &str) -> Option<String> {
 
 /// Return a unique provider name by appending `-2`, `-3`, etc. if the base
 /// name is already taken.
-pub(crate) fn make_unique_provider_name(
-    base: &str,
-    existing: &HashMap<String, ProviderConfig>,
-) -> String {
+pub(crate) fn make_unique_provider_name(base: &str, existing: &Endpoints) -> String {
     if !existing.contains_key(base) {
         return base.to_string();
     }
@@ -72,7 +70,7 @@ pub(crate) fn normalize_base_url_for_compare(raw: &str) -> String {
 
 pub(crate) fn existing_custom_provider_for_base_url(
     base_url: &str,
-    existing: &HashMap<String, ProviderConfig>,
+    existing: &Endpoints,
 ) -> Option<String> {
     let target = normalize_base_url_for_compare(base_url);
     if target.is_empty() {
@@ -81,11 +79,11 @@ pub(crate) fn existing_custom_provider_for_base_url(
 
     existing
         .iter()
-        .filter_map(|(name, cfg)| {
+        .filter_map(|(name, endpoint)| {
             if !is_custom_provider(name) {
                 return None;
             }
-            let existing_url = cfg.base_url.as_deref()?;
+            let existing_url = endpoint.as_deref()?;
             (normalize_base_url_for_compare(existing_url) == target).then_some(name.clone())
         })
         .min_by(|a, b| a.len().cmp(&b.len()).then(a.cmp(b)))
@@ -155,19 +153,19 @@ mod tests {
 
     #[test]
     fn make_unique_provider_name_appends_suffix() {
-        let mut existing = HashMap::new();
+        let mut existing = Endpoints::new();
         assert_eq!(
             make_unique_provider_name("custom-foo", &existing),
             "custom-foo"
         );
 
-        existing.insert("custom-foo".into(), ProviderConfig::default());
+        existing.insert("custom-foo".into(), None);
         assert_eq!(
             make_unique_provider_name("custom-foo", &existing),
             "custom-foo-2"
         );
 
-        existing.insert("custom-foo-2".into(), ProviderConfig::default());
+        existing.insert("custom-foo-2".into(), None);
         assert_eq!(
             make_unique_provider_name("custom-foo", &existing),
             "custom-foo-3"
@@ -244,19 +242,19 @@ mod tests {
 
     #[test]
     fn existing_custom_provider_for_base_url_prefers_canonical_name() {
-        let mut existing = HashMap::new();
-        existing.insert("custom-openrouter-ai".into(), ProviderConfig {
-            base_url: Some("https://openrouter.ai/api/v1".into()),
-            ..Default::default()
-        });
-        existing.insert("custom-openrouter-ai-2".into(), ProviderConfig {
-            base_url: Some("https://OPENROUTER.ai/api/v1/".into()),
-            ..Default::default()
-        });
-        existing.insert("custom-together-ai".into(), ProviderConfig {
-            base_url: Some("https://api.together.ai/v1".into()),
-            ..Default::default()
-        });
+        let mut existing = Endpoints::new();
+        existing.insert(
+            "custom-openrouter-ai".into(),
+            Some("https://openrouter.ai/api/v1".into()),
+        );
+        existing.insert(
+            "custom-openrouter-ai-2".into(),
+            Some("https://OPENROUTER.ai/api/v1/".into()),
+        );
+        existing.insert(
+            "custom-together-ai".into(),
+            Some("https://api.together.ai/v1".into()),
+        );
 
         assert_eq!(
             existing_custom_provider_for_base_url("https://openrouter.ai/api/v1", &existing),

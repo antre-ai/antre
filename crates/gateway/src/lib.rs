@@ -10,11 +10,13 @@
 //! All domain logic (agents, channels, etc.) lives in other crates and is
 //! invoked through method handlers registered in `methods.rs`.
 
+pub(crate) mod account_choice;
 pub mod agent_persona;
 pub mod approval;
 pub mod auth;
 pub mod auth_webauthn;
 pub(crate) mod auto_approval;
+pub(crate) mod automatic_account;
 pub mod broadcast;
 #[cfg(feature = "canvas")]
 pub mod canvas;

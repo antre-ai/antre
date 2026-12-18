@@ -1159,6 +1159,22 @@ pub trait ProviderSetupService: Send + Sync {
     async fn accounts_reorder(&self, _params: Value) -> ServiceResult {
         Err("provider setup not configured".into())
     }
+    /// Set what Automatic does on a provider (`{"provider", "automatic"}`).
+    async fn accounts_automatic(&self, _params: Value) -> ServiceResult {
+        Err("provider setup not configured".into())
+    }
+    /// Accounts to choose from, for the providers that have several.
+    async fn accounts_choices(&self) -> ServiceResult {
+        Ok(serde_json::json!({ "providers": {} }))
+    }
+    /// Copies of the credential files made before they moved to the
+    /// database.
+    async fn accounts_backups(&self) -> ServiceResult {
+        Ok(serde_json::json!({ "paths": [] }))
+    }
+    async fn accounts_delete_backups(&self) -> ServiceResult {
+        Err("provider setup not configured".into())
+    }
 }
 
 pub struct NoopProviderSetupService;

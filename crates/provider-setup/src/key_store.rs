@@ -1,12 +1,21 @@
+//! `provider_keys.json`: the keys of voice and phone services. LLM
+//! providers have their accounts in the database; entries of theirs still
+//! waiting to be imported are left as they are.
+
 use std::{
     collections::HashMap,
-    path::PathBuf,
+    path::{Path, PathBuf},
     sync::{Arc, Mutex},
 };
 
-use {serde_json::Value, tracing::warn};
+use {
+    serde_json::{Map, Value},
+    tracing::warn,
+};
 
 use antre_providers::model_id::raw_model_id;
+
+use crate::error::{Error, Result};
 
 // ── Model normalization helpers ────────────────────────────────────────────
 
@@ -86,31 +95,33 @@ pub(crate) fn parse_models_param(params: &Value) -> Vec<String> {
 
 // ── ProviderConfig ─────────────────────────────────────────────────────────
 
-/// Per-provider stored configuration (API key, base URL, preferred models).
-#[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
+/// What is stored for one service.
+#[derive(Clone, Default, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ProviderConfig {
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub api_key: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub base_url: Option<String>,
     #[serde(
         default,
         alias = "model",
-        deserialize_with = "deserialize_provider_models",
-        skip_serializing_if = "Vec::is_empty"
+        deserialize_with = "deserialize_provider_models"
     )]
     pub models: Vec<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub display_name: Option<String>,
-    /// Several credentials for this provider, in the order calls try them.
-    /// When set, `api_key` mirrors the first account's key so readers that
-    /// only know the single key keep working.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub accounts: Vec<crate::accounts::StoredAccount>,
 }
 
-fn deserialize_provider_models<'de, D>(deserializer: D) -> Result<Vec<String>, D::Error>
+impl std::fmt::Debug for ProviderConfig {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ProviderConfig")
+            .field("api_key", &self.api_key.as_ref().map(|_| "[REDACTED]"))
+            .field("base_url", &self.base_url)
+            .field("models", &self.models)
+            .finish()
+    }
+}
+
+fn deserialize_provider_models<'de, D>(
+    deserializer: D,
+) -> std::result::Result<Vec<String>, D::Error>
 where
     D: serde::Deserializer<'de>,
 {
@@ -134,16 +145,11 @@ where
 
 // ── KeyStore ───────────────────────────────────────────────────────────────
 
-/// File-based provider config storage at `~/.config/antre/provider_keys.json`.
-/// Stores per-provider configuration including API keys, base URLs, and models.
+type Entries = Map<String, Value>;
+
 #[derive(Debug, Clone)]
 pub struct KeyStore {
-    inner: Arc<Mutex<KeyStoreInner>>,
-}
-
-#[derive(Debug)]
-pub(crate) struct KeyStoreInner {
-    pub(crate) path: PathBuf,
+    path: Arc<Mutex<PathBuf>>,
 }
 
 impl Default for KeyStore {
@@ -152,321 +158,152 @@ impl Default for KeyStore {
     }
 }
 
+/// An entry as stored now, or a bare key as older versions wrote it.
+fn parse_entry(value: &Value) -> Option<ProviderConfig> {
+    match value {
+        Value::String(key) => Some(ProviderConfig {
+            api_key: Some(key.clone()),
+            ..ProviderConfig::default()
+        }),
+        other => serde_json::from_value(other.clone()).ok(),
+    }
+}
+
+fn read_entries(path: &Path) -> Result<Entries> {
+    let content = match std::fs::read_to_string(path) {
+        Ok(content) => content,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Entries::new()),
+        Err(error) => {
+            return Err(Error::external(
+                format!("cannot read {}", path.display()),
+                error,
+            ));
+        },
+    };
+    // The parser's own message may quote a key.
+    serde_json::from_str(&content)
+        .map_err(|_| Error::message(format!("{} is not valid JSON", path.display())))
+}
+
+fn write_entries(path: &Path, entries: &Entries) -> Result<()> {
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent).map_err(|error| {
+            Error::external(format!("cannot create {}", parent.display()), error)
+        })?;
+    }
+    let data = serde_json::to_string_pretty(entries)?;
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|elapsed| elapsed.as_nanos())
+        .unwrap_or(0);
+    // Renamed into place, so readers never see half a file.
+    let temp_path = path.with_extension(format!("json.tmp.{nanos}"));
+    write_private(&temp_path, &data)
+        .and_then(|()| std::fs::rename(&temp_path, path))
+        .map_err(|error| {
+            let _ = std::fs::remove_file(&temp_path);
+            Error::external(format!("cannot write {}", path.display()), error)
+        })
+}
+
+fn write_private(path: &Path, data: &str) -> std::io::Result<()> {
+    use std::io::Write;
+    let mut options = std::fs::OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
+    }
+    options.open(path)?.write_all(data.as_bytes())
+}
+
 impl KeyStore {
     pub fn new() -> Self {
-        let path = antre_config::config_dir()
-            .unwrap_or_else(|| PathBuf::from(".config/antre"))
-            .join("provider_keys.json");
-        Self {
-            inner: Arc::new(Mutex::new(KeyStoreInner { path })),
-        }
+        Self::with_path(
+            antre_config::config_dir()
+                .unwrap_or_else(|| PathBuf::from(".config/antre"))
+                .join("provider_keys.json"),
+        )
     }
 
     pub(crate) fn with_path(path: PathBuf) -> Self {
         Self {
-            inner: Arc::new(Mutex::new(KeyStoreInner { path })),
+            path: Arc::new(Mutex::new(path)),
         }
     }
 
-    pub(crate) fn lock(&self) -> std::sync::MutexGuard<'_, KeyStoreInner> {
-        self.inner.lock().unwrap_or_else(|e| e.into_inner())
-    }
-
-    pub(crate) fn path(&self) -> PathBuf {
-        self.lock().path.clone()
-    }
-
-    /// Load all provider configs. Handles migration from old format (string values).
-    pub(crate) fn load_all_configs_from_path(path: &PathBuf) -> HashMap<String, ProviderConfig> {
-        let content = match std::fs::read_to_string(path) {
-            Ok(c) => c,
-            Err(error) => {
-                if error.kind() != std::io::ErrorKind::NotFound {
-                    warn!(
-                        path = %path.display(),
-                        error = %error,
-                        "failed to read provider key store"
-                    );
-                }
-                return HashMap::new();
-            },
-        };
-
-        // Try parsing as new format first
-        if let Ok(configs) = serde_json::from_str::<HashMap<String, ProviderConfig>>(&content) {
-            return configs;
-        }
-
-        // Fall back to old format migration: { "provider": "api-key-string" }
-        if let Ok(old_format) = serde_json::from_str::<HashMap<String, String>>(&content) {
-            return old_format
-                .into_iter()
-                .map(|(k, v)| {
-                    (k, ProviderConfig {
-                        api_key: Some(v),
-                        base_url: None,
-                        models: Vec::new(),
-                        display_name: None,
-                        accounts: Vec::new(),
-                    })
-                })
-                .collect();
-        }
-
-        warn!(
-            path = %path.display(),
-            "provider key store is invalid JSON and will be ignored"
-        );
-        HashMap::new()
+    fn lock(&self) -> std::sync::MutexGuard<'_, PathBuf> {
+        self.path.lock().unwrap_or_else(|e| e.into_inner())
     }
 
     pub fn load_all_configs(&self) -> HashMap<String, ProviderConfig> {
-        let guard = self.lock();
-        Self::load_all_configs_from_path(&guard.path)
-    }
-
-    /// Save all provider configs to disk.
-    pub(crate) fn save_all_configs_to_path(
-        path: &PathBuf,
-        configs: &HashMap<String, ProviderConfig>,
-    ) -> crate::error::Result<()> {
-        if let Some(parent) = path.parent() {
-            std::fs::create_dir_all(parent).map_err(|error| {
-                warn!(
-                    path = %parent.display(),
-                    error = %error,
-                    "failed to create provider key store directory"
-                );
-                crate::error::Error::external(
-                    "failed to create provider key store directory",
-                    error,
-                )
-            })?;
-        }
-        let data = serde_json::to_string_pretty(configs).map_err(|error| {
-            warn!(error = %error, "failed to serialize provider key store");
-            error
-        })?;
-
-        // Write atomically via temp file + rename so readers never observe
-        // partially-written JSON.
-        let nanos = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map(|d| d.as_nanos())
-            .unwrap_or(0);
-        let temp_path = path.with_extension(format!("json.tmp.{nanos}"));
-        std::fs::write(&temp_path, &data).map_err(|error| {
-            warn!(
-                path = %temp_path.display(),
-                error = %error,
-                "failed to write provider key store temp file"
-            );
-            crate::error::Error::external("failed to write provider key store temp file", error)
-        })?;
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            let _ = std::fs::set_permissions(&temp_path, std::fs::Permissions::from_mode(0o600));
-        }
-
-        std::fs::rename(&temp_path, path).map_err(|error| {
-            warn!(
-                temp_path = %temp_path.display(),
-                path = %path.display(),
-                error = %error,
-                "failed to atomically replace provider key store"
-            );
-            crate::error::Error::external("failed to atomically replace provider key store", error)
-        })?;
-
-        Ok(())
-    }
-
-    /// Load all API keys (used in tests).
-    #[cfg_attr(not(test), allow(dead_code))]
-    pub(crate) fn load_all(&self) -> HashMap<String, String> {
-        self.load_all_configs()
-            .into_iter()
-            .filter_map(|(k, v)| v.api_key.map(|key| (k, key)))
+        let path = self.lock();
+        let entries = read_entries(&path).unwrap_or_else(|error| {
+            warn!(%error, "key store ignored");
+            Entries::new()
+        });
+        entries
+            .iter()
+            .filter_map(|(name, value)| Some((name.clone(), parse_entry(value)?)))
             .collect()
     }
 
-    /// Load a provider's API key.
+    /// Load a service's API key.
     pub fn load(&self, provider: &str) -> Option<String> {
-        self.load_all_configs()
-            .get(provider)
-            .and_then(|c| c.api_key.clone())
+        self.load_config(provider)?.api_key
     }
 
-    /// Load a provider's full config.
+    /// Load everything stored for a service.
     pub fn load_config(&self, provider: &str) -> Option<ProviderConfig> {
-        self.load_all_configs().get(provider).cloned()
+        self.load_all_configs().remove(provider)
     }
 
-    /// Remove a provider's configuration.
-    pub fn remove(&self, provider: &str) -> crate::error::Result<()> {
-        let guard = self.lock();
-        let mut configs = Self::load_all_configs_from_path(&guard.path);
-        configs.remove(provider);
-        Self::save_all_configs_to_path(&guard.path, &configs)
+    /// Forget a service.
+    pub fn remove(&self, provider: &str) -> Result<()> {
+        let path = self.lock();
+        let mut entries = read_entries(&path)?;
+        if entries.remove(provider).is_none() {
+            return Ok(());
+        }
+        write_entries(&path, &entries)
     }
 
-    /// Save a provider's API key (simple interface, used in tests).
-    #[cfg_attr(not(test), allow(dead_code))]
-    pub(crate) fn save(&self, provider: &str, api_key: &str) -> crate::error::Result<()> {
-        self.save_config(
-            provider,
-            Some(api_key.to_string()),
-            None, // preserve existing base_url
-            None, // preserve existing models
-        )
-    }
-
-    /// Save a provider's full configuration.
+    /// Change what is stored for a service; `None` keeps the current value.
+    /// Fails without writing when the file is not readable, as its other
+    /// entries would be lost.
     pub fn save_config(
         &self,
         provider: &str,
         api_key: Option<String>,
         base_url: Option<String>,
         models: Option<Vec<String>>,
-    ) -> crate::error::Result<()> {
-        self.save_config_with_display_name(provider, api_key, base_url, models, None)
-    }
-
-    /// Load all provider configs from vault-encrypted storage, falling back to
-    /// plaintext when the vault is unavailable or when the plaintext file is
-    /// newer than the encrypted copy (indicating a sync write occurred since
-    /// the last vault-unseal encryption).
-    #[cfg(feature = "vault")]
-    pub async fn load_all_configs_encrypted<C: antre_vault::Cipher>(
-        &self,
-        vault: Option<&antre_vault::Vault<C>>,
-    ) -> HashMap<String, ProviderConfig> {
-        let path = self.path();
-
-        // If the plaintext is newer than the .enc file, a sync write happened
-        // after the last vault-unseal encryption.  Prefer the fresher plaintext
-        // so we don't silently return stale data.
-        let enc_path = path.with_extension("json.enc");
-        if path.exists() && enc_path.exists() {
-            let json_mod = std::fs::metadata(&path).and_then(|m| m.modified()).ok();
-            let enc_mod = std::fs::metadata(&enc_path).and_then(|m| m.modified()).ok();
-            if let (Some(j), Some(e)) = (json_mod, enc_mod)
-                && j > e
-            {
-                return Self::load_all_configs_from_path(&path);
-            }
-        }
-
-        match antre_vault::migration::load_encrypted_or_plaintext(vault, &path, "provider_keys")
-            .await
-        {
-            Ok(Some(content)) => {
-                if let Ok(configs) =
-                    serde_json::from_str::<HashMap<String, ProviderConfig>>(&content)
-                {
-                    return configs;
-                }
-                // Fall back to old format migration
-                if let Ok(old_format) = serde_json::from_str::<HashMap<String, String>>(&content) {
-                    return old_format
-                        .into_iter()
-                        .map(|(k, v)| {
-                            (k, ProviderConfig {
-                                api_key: Some(v),
-                                base_url: None,
-                                models: Vec::new(),
-                                display_name: None,
-                                accounts: Vec::new(),
-                            })
-                        })
-                        .collect();
-                }
-                warn!("encrypted provider key store is invalid JSON");
-                HashMap::new()
-            },
-            Ok(None) => HashMap::new(),
-            Err(antre_vault::VaultError::Sealed) => {
-                warn!("vault sealed, falling back to plaintext provider key store");
-                Self::load_all_configs_from_path(&path)
-            },
-            Err(e) => {
-                warn!(error = %e, "failed to decrypt provider key store, falling back to plaintext");
-                Self::load_all_configs_from_path(&path)
-            },
-        }
-    }
-
-    /// Save all provider configs with vault encryption when available,
-    /// falling back to plaintext.
-    ///
-    /// Always writes the plaintext `.json` too so sync callers continue to
-    /// work until the full async migration is complete.
-    #[cfg(feature = "vault")]
-    pub async fn save_all_configs_encrypted<C: antre_vault::Cipher>(
-        &self,
-        vault: Option<&antre_vault::Vault<C>>,
-        configs: &HashMap<String, ProviderConfig>,
-    ) -> crate::error::Result<()> {
-        let path = self.path();
-        // Always write the plaintext file for sync consumers.
-        Self::save_all_configs_to_path(&path, configs)?;
-
-        // Write encrypted copy when vault is available.
-        if let Some(vault) = vault {
-            let data = serde_json::to_string_pretty(configs).map_err(|error| {
-                warn!(error = %error, "failed to serialize provider key store");
-                error
-            })?;
-            if let Err(e) = antre_vault::migration::save_encrypted_or_plaintext(
-                Some(vault),
-                &path,
-                "provider_keys",
-                &data,
-            )
-            .await
-            {
-                warn!(error = %e, "failed to write encrypted provider key store");
-            }
-        }
-        Ok(())
-    }
-
-    /// Save a provider's full configuration, including an optional display name.
-    pub(crate) fn save_config_with_display_name(
-        &self,
-        provider: &str,
-        api_key: Option<String>,
-        base_url: Option<String>,
-        models: Option<Vec<String>>,
-        display_name: Option<String>,
-    ) -> crate::error::Result<()> {
-        let guard = self.lock();
-        let mut configs = Self::load_all_configs_from_path(&guard.path);
-        let entry = configs.entry(provider.to_string()).or_default();
-
-        // Only update fields that are provided (Some), preserve existing for None
+    ) -> Result<()> {
+        let path = self.lock();
+        let mut entries = read_entries(&path)?;
+        let mut entry = match entries.remove(provider) {
+            Some(Value::Object(entry)) => entry,
+            Some(Value::String(key)) => Map::from_iter([("apiKey".into(), Value::String(key))]),
+            _ => Map::new(),
+        };
         if let Some(key) = api_key {
-            if let Some(first) = entry.accounts.first_mut() {
-                first.api_key = Some(secrecy::SecretString::from(key.clone()));
-            }
-            entry.api_key = Some(key);
+            entry.insert("apiKey".into(), key.into());
         }
-        if let Some(url) = base_url {
-            entry.base_url = if url.is_empty() {
-                None
-            } else {
-                Some(url)
-            };
+        match base_url {
+            Some(url) if url.is_empty() => {
+                entry.remove("baseUrl");
+            },
+            Some(url) => {
+                entry.insert("baseUrl".into(), url.into());
+            },
+            None => {},
         }
         if let Some(models) = models {
-            entry.models = normalize_model_list(models);
+            entry.remove("model");
+            entry.insert("models".into(), normalize_model_list(models).into());
         }
-        if let Some(name) = display_name {
-            entry.display_name = Some(name);
-        }
-
-        Self::save_all_configs_to_path(&guard.path, &configs)
+        entries.insert(provider.to_string(), Value::Object(entry));
+        write_entries(&path, &entries)
     }
 }
 
@@ -480,25 +317,23 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let store = KeyStore::with_path(dir.path().join("keys.json"));
         assert!(store.load("anthropic").is_none());
-        store.save("anthropic", "sk-test-123").unwrap();
+        store
+            .save_config("anthropic", Some("sk-test-123".into()), None, None)
+            .unwrap();
         assert_eq!(store.load("anthropic").unwrap(), "sk-test-123");
         // Overwrite
-        store.save("anthropic", "sk-new").unwrap();
+        store
+            .save_config("anthropic", Some("sk-new".into()), None, None)
+            .unwrap();
         assert_eq!(store.load("anthropic").unwrap(), "sk-new");
         // Multiple providers
-        store.save("openai", "sk-openai").unwrap();
+        store
+            .save_config("openai", Some("sk-openai".into()), None, None)
+            .unwrap();
         assert_eq!(store.load("openai").unwrap(), "sk-openai");
         assert_eq!(store.load("anthropic").unwrap(), "sk-new");
-        let all = store.load_all();
+        let all = store.load_all_configs();
         assert_eq!(all.len(), 2);
-    }
-
-    #[test]
-    fn key_store_path_reports_backing_file() {
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("keys.json");
-        let store = KeyStore::with_path(path.clone());
-        assert_eq!(store.path(), path);
     }
 
     #[test]
@@ -507,16 +342,53 @@ mod tests {
         let path = dir.path().join("keys.json");
         std::fs::write(&path, "{ invalid json").unwrap();
 
-        let store = KeyStore::with_path(path);
+        let store = KeyStore::with_path(path.clone());
         assert!(store.load_all_configs().is_empty());
+        // Writing would drop whatever the file still holds.
+        assert!(
+            store
+                .save_config("voice-x", Some("key".into()), None, None)
+                .is_err()
+        );
+        assert!(store.remove("voice-x").is_err());
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "{ invalid json");
+    }
+
+    #[test]
+    fn entries_waiting_for_the_import_are_left_as_they_are() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("keys.json");
+        let waiting = serde_json::json!({
+            "apiKey": "sk-first",
+            "accounts": [{ "id": "a", "apiKey": "sk-first" }, { "id": "b", "apiKey": "sk-b" }],
+        });
+        let file = serde_json::json!({ "openai": waiting, "groq": "gsk-old" });
+        std::fs::write(&path, file.to_string()).unwrap();
+
+        let store = KeyStore::with_path(path.clone());
+        store
+            .save_config("voice-x", Some("key".into()), None, None)
+            .unwrap();
+        store.remove("voice-none").unwrap();
+
+        let written: Value =
+            serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        assert_eq!(written["openai"], waiting);
+        assert_eq!(written["groq"], "gsk-old");
+        assert_eq!(store.load("voice-x").as_deref(), Some("key"));
+        assert!(!format!("{:?}", store.load_config("openai")).contains("sk-first"));
     }
 
     #[test]
     fn key_store_remove() {
         let dir = tempfile::tempdir().unwrap();
         let store = KeyStore::with_path(dir.path().join("keys.json"));
-        store.save("anthropic", "sk-test").unwrap();
-        store.save("openai", "sk-openai").unwrap();
+        store
+            .save_config("anthropic", Some("sk-test".into()), None, None)
+            .unwrap();
+        store
+            .save_config("openai", Some("sk-openai".into()), None, None)
+            .unwrap();
         assert!(store.load("anthropic").is_some());
         store.remove("anthropic").unwrap();
         assert!(store.load("anthropic").is_none());
@@ -703,30 +575,6 @@ mod tests {
 
         // load() should still work
         assert_eq!(store.load("openai").unwrap(), "sk-openai-old");
-    }
-
-    #[test]
-    fn key_store_save_config_with_display_name() {
-        let dir = tempfile::tempdir().unwrap();
-        let store = KeyStore::with_path(dir.path().join("keys.json"));
-
-        store
-            .save_config_with_display_name(
-                "custom-together-ai",
-                Some("sk-test".into()),
-                Some("https://api.together.ai/v1".into()),
-                Some(vec!["meta-llama/Llama-3-70b".into()]),
-                Some("together.ai".into()),
-            )
-            .unwrap();
-
-        let config = store.load_config("custom-together-ai").unwrap();
-        assert_eq!(config.api_key.as_deref(), Some("sk-test"));
-        assert_eq!(
-            config.base_url.as_deref(),
-            Some("https://api.together.ai/v1")
-        );
-        assert_eq!(config.display_name.as_deref(), Some("together.ai"));
     }
 
     #[test]

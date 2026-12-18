@@ -2,14 +2,37 @@
 
 use {
     super::*,
-    crate::{KeyStore, known_providers::AuthType},
+    crate::{
+        AccountSources,
+        known_providers::AuthType,
+        test_support::{pool, sources, start},
+    },
+    antre_accounts::LoginRecord,
     antre_config::schema::{ProviderEntry, ProvidersConfig},
-    antre_oauth::{OAuthTokens, TokenStore},
-    antre_providers::ProviderRegistry,
+    antre_oauth::OAuthTokens,
     antre_service_traits::{NoopProviderSetupService, ProviderSetupService},
-    std::{collections::HashMap, sync::Arc},
-    tokio::sync::RwLock,
+    std::sync::Arc,
 };
+
+pub(super) async fn service_from(
+    sources: AccountSources,
+    deploy_platform: Option<String>,
+) -> LiveProviderSetupService {
+    let dir = tempfile::tempdir().unwrap();
+    let accounts = start(&pool().await, dir.path(), None, false, sources).await;
+    LiveProviderSetupService::new(accounts, deploy_platform)
+}
+
+async fn service_with(
+    config: ProvidersConfig,
+    deploy_platform: Option<String>,
+) -> LiveProviderSetupService {
+    service_from(sources(config, &[]), deploy_platform).await
+}
+
+pub(super) async fn service() -> LiveProviderSetupService {
+    service_with(ProvidersConfig::default(), None).await
+}
 
 #[tokio::test]
 async fn noop_service_returns_empty() {
@@ -20,11 +43,7 @@ async fn noop_service_returns_empty() {
 
 #[tokio::test]
 async fn remove_key_rejects_unknown_provider() {
-    let registry = Arc::new(RwLock::new(ProviderRegistry::from_env_with_config(
-        &ProvidersConfig::default(),
-        HashMap::new(),
-    )));
-    let svc = LiveProviderSetupService::new(registry, ProvidersConfig::default(), None);
+    let svc = service().await;
     let result = svc
         .remove_key(serde_json::json!({"provider": "nonexistent"}))
         .await;
@@ -33,21 +52,13 @@ async fn remove_key_rejects_unknown_provider() {
 
 #[tokio::test]
 async fn remove_key_rejects_missing_params() {
-    let registry = Arc::new(RwLock::new(ProviderRegistry::from_env_with_config(
-        &ProvidersConfig::default(),
-        HashMap::new(),
-    )));
-    let svc = LiveProviderSetupService::new(registry, ProvidersConfig::default(), None);
+    let svc = service().await;
     assert!(svc.remove_key(serde_json::json!({})).await.is_err());
 }
 
 #[tokio::test]
 async fn disabled_provider_is_not_reported_configured() {
-    let registry = Arc::new(RwLock::new(ProviderRegistry::from_env_with_config(
-        &ProvidersConfig::default(),
-        HashMap::new(),
-    )));
-    let svc = LiveProviderSetupService::new(registry, ProvidersConfig::default(), None);
+    let svc = service().await;
     let provider = known_providers()
         .into_iter()
         .find(|p| p.name == "openai-codex")
@@ -66,11 +77,7 @@ async fn disabled_provider_is_not_reported_configured() {
 
 #[tokio::test]
 async fn live_service_lists_providers() {
-    let registry = Arc::new(RwLock::new(ProviderRegistry::from_env_with_config(
-        &ProvidersConfig::default(),
-        HashMap::new(),
-    )));
-    let svc = LiveProviderSetupService::new(registry, ProvidersConfig::default(), None);
+    let svc = service().await;
     let result = svc.available().await.unwrap();
     let arr = result.as_array().unwrap();
     assert!(!arr.is_empty());
@@ -88,18 +95,11 @@ async fn live_service_lists_providers() {
 
 #[tokio::test]
 async fn available_marks_provider_configured_from_generic_provider_env() {
-    let registry = Arc::new(RwLock::new(ProviderRegistry::from_env_with_config(
-        &ProvidersConfig::default(),
-        HashMap::new(),
-    )));
-    let svc = LiveProviderSetupService::new(registry, ProvidersConfig::default(), None)
-        .with_env_overrides(HashMap::from([
-            ("ANTRE_PROVIDER".to_string(), "openai".to_string()),
-            (
-                "ANTRE_API_KEY".to_string(),
-                "sk-test-openai-generic".to_string(),
-            ),
-        ]));
+    let variables = [
+        ("ANTRE_PROVIDER", "openai"),
+        ("ANTRE_API_KEY", "sk-test-openai-generic"),
+    ];
+    let svc = service_from(sources(ProvidersConfig::default(), &variables), None).await;
 
     let result = svc.available().await.unwrap();
     let arr = result
@@ -118,15 +118,11 @@ async fn available_marks_provider_configured_from_generic_provider_env() {
 
 #[tokio::test]
 async fn available_hides_unconfigured_providers_not_in_offered_list() {
-    let registry = Arc::new(RwLock::new(ProviderRegistry::from_env_with_config(
-        &ProvidersConfig::default(),
-        HashMap::new(),
-    )));
     let config = ProvidersConfig {
         offered: vec!["openai".into()],
         ..ProvidersConfig::default()
     };
-    let svc = LiveProviderSetupService::new(registry, config, None);
+    let svc = service_with(config, None).await;
 
     let result = svc.available().await.unwrap();
     let arr = result.as_array().unwrap();
@@ -147,15 +143,11 @@ async fn available_hides_unconfigured_providers_not_in_offered_list() {
 
 #[tokio::test]
 async fn available_respects_offered_order() {
-    let registry = Arc::new(RwLock::new(ProviderRegistry::from_env_with_config(
-        &ProvidersConfig::default(),
-        HashMap::new(),
-    )));
     let config = ProvidersConfig {
         offered: vec!["github-copilot".into(), "openai".into(), "anthropic".into()],
         ..ProvidersConfig::default()
     };
-    let svc = LiveProviderSetupService::new(registry, config, None);
+    let svc = service_with(config, None).await;
     let result = svc.available().await.unwrap();
     let arr = result
         .as_array()
@@ -186,15 +178,11 @@ async fn available_respects_offered_order() {
 
 #[tokio::test]
 async fn available_accepts_offered_provider_aliases() {
-    let registry = Arc::new(RwLock::new(ProviderRegistry::from_env_with_config(
-        &ProvidersConfig::default(),
-        HashMap::new(),
-    )));
     let config = ProvidersConfig {
         offered: vec!["claude".into()],
         ..ProvidersConfig::default()
     };
-    let svc = LiveProviderSetupService::new(registry, config, None);
+    let svc = service_with(config, None).await;
     let result = svc.available().await.unwrap();
     let arr = result
         .as_array()
@@ -212,10 +200,6 @@ async fn available_accepts_offered_provider_aliases() {
 
 #[tokio::test]
 async fn available_hides_configured_provider_outside_offered() {
-    let registry = Arc::new(RwLock::new(ProviderRegistry::from_env_with_config(
-        &ProvidersConfig::default(),
-        HashMap::new(),
-    )));
     let mut config = ProvidersConfig {
         offered: vec!["openai".into()],
         ..ProvidersConfig::default()
@@ -224,7 +208,7 @@ async fn available_hides_configured_provider_outside_offered() {
         api_key: Some(SecretString::from("sk-test")),
         ..Default::default()
     });
-    let svc = LiveProviderSetupService::new(registry, config, None);
+    let svc = service_with(config, None).await;
     let result = svc.available().await.unwrap();
     let arr = result
         .as_array()
@@ -248,31 +232,22 @@ async fn available_hides_configured_provider_outside_offered() {
 
 #[tokio::test]
 async fn available_includes_subscription_provider_with_oauth_token_outside_offered() {
-    let dir = tempfile::tempdir().expect("temp dir");
-    let token_store = TokenStore::with_path(dir.path().join("oauth_tokens.json"));
-    token_store
-        .save("openai-codex", &OAuthTokens {
+    let config = ProvidersConfig {
+        offered: vec!["openai".into()],
+        ..ProvidersConfig::default()
+    };
+    let svc = service_with(config, None).await;
+    svc.accounts
+        .store()
+        .record_login("openai-codex", LoginRecord::default(), &OAuthTokens {
             access_token: SecretString::from("token".to_string()),
             refresh_token: None,
             id_token: None,
             account_id: None,
             expires_at: None,
         })
-        .expect("save oauth token");
-
-    let key_store = KeyStore::with_path(dir.path().join("provider_keys.json"));
-    let config = ProvidersConfig {
-        offered: vec!["openai".into()],
-        ..ProvidersConfig::default()
-    };
-
-    let registry = Arc::new(RwLock::new(ProviderRegistry::from_env_with_config(
-        &ProvidersConfig::default(),
-        HashMap::new(),
-    )));
-    let mut svc = LiveProviderSetupService::new(registry, config, None);
-    svc.token_store = token_store;
-    svc.key_store = key_store;
+        .await
+        .unwrap();
 
     let result = svc.available().await.unwrap();
     let arr = result
@@ -290,18 +265,6 @@ async fn available_includes_subscription_provider_with_oauth_token_outside_offer
 
 #[tokio::test]
 async fn available_includes_configured_custom_provider_outside_offered() {
-    let dir = tempfile::tempdir().expect("temp dir");
-    let key_store = KeyStore::with_path(dir.path().join("provider_keys.json"));
-    key_store
-        .save_config_with_display_name(
-            "custom-openrouter-ai",
-            Some("sk-test".into()),
-            Some("https://openrouter.ai/api/v1".into()),
-            Some(vec!["openai::gpt-5.2".into()]),
-            Some("openrouter.ai".into()),
-        )
-        .expect("save custom provider");
-
     let mut config = ProvidersConfig {
         offered: vec!["openai".into()],
         ..ProvidersConfig::default()
@@ -312,13 +275,17 @@ async fn available_includes_configured_custom_provider_outside_offered() {
             enabled: true,
             ..Default::default()
         });
-
-    let registry = Arc::new(RwLock::new(ProviderRegistry::from_env_with_config(
-        &ProvidersConfig::default(),
-        HashMap::new(),
-    )));
-    let mut svc = LiveProviderSetupService::new(registry, config, None);
-    svc.key_store = key_store;
+    let svc = service_with(config, None).await;
+    let store = svc.accounts.store();
+    store
+        .add_custom_provider(
+            "custom-openrouter-ai",
+            "openrouter.ai",
+            "https://openrouter.ai/api/v1",
+            None,
+        )
+        .await
+        .unwrap();
 
     let result = svc.available().await.expect("providers.available");
     let arr = result
@@ -342,11 +309,7 @@ async fn available_includes_configured_custom_provider_outside_offered() {
 
 #[tokio::test]
 async fn available_includes_default_base_urls() {
-    let registry = Arc::new(RwLock::new(ProviderRegistry::from_env_with_config(
-        &ProvidersConfig::default(),
-        HashMap::new(),
-    )));
-    let svc = LiveProviderSetupService::new(registry, ProvidersConfig::default(), None);
+    let svc = service().await;
     let result = svc.available().await.unwrap();
     let arr = result.as_array().unwrap();
 
@@ -394,11 +357,7 @@ async fn available_includes_default_base_urls() {
 
 #[tokio::test]
 async fn save_key_rejects_unknown_provider() {
-    let registry = Arc::new(RwLock::new(ProviderRegistry::from_env_with_config(
-        &ProvidersConfig::default(),
-        HashMap::new(),
-    )));
-    let svc = LiveProviderSetupService::new(registry, ProvidersConfig::default(), None);
+    let svc = service().await;
     let result = svc
         .save_key(serde_json::json!({"provider": "nonexistent", "apiKey": "test"}))
         .await;
@@ -407,11 +366,7 @@ async fn save_key_rejects_unknown_provider() {
 
 #[tokio::test]
 async fn save_key_rejects_missing_params() {
-    let registry = Arc::new(RwLock::new(ProviderRegistry::from_env_with_config(
-        &ProvidersConfig::default(),
-        HashMap::new(),
-    )));
-    let svc = LiveProviderSetupService::new(registry, ProvidersConfig::default(), None);
+    let svc = service().await;
     assert!(svc.save_key(serde_json::json!({})).await.is_err());
     assert!(
         svc.save_key(serde_json::json!({"provider": "anthropic"}))
@@ -422,11 +377,7 @@ async fn save_key_rejects_missing_params() {
 
 #[tokio::test]
 async fn save_key_rejects_completion_endpoint_base_url_for_any_provider() {
-    let registry = Arc::new(RwLock::new(ProviderRegistry::from_env_with_config(
-        &ProvidersConfig::default(),
-        HashMap::new(),
-    )));
-    let svc = LiveProviderSetupService::new(registry, ProvidersConfig::default(), None);
+    let svc = service().await;
 
     let error = svc
         .save_key(serde_json::json!({
@@ -444,11 +395,7 @@ async fn save_key_rejects_completion_endpoint_base_url_for_any_provider() {
 
 #[tokio::test]
 async fn save_key_rejects_invalid_base_url_for_any_provider() {
-    let registry = Arc::new(RwLock::new(ProviderRegistry::from_env_with_config(
-        &ProvidersConfig::default(),
-        HashMap::new(),
-    )));
-    let svc = LiveProviderSetupService::new(registry, ProvidersConfig::default(), None);
+    let svc = service().await;
 
     let error = svc
         .save_key(serde_json::json!({
@@ -465,11 +412,7 @@ async fn save_key_rejects_invalid_base_url_for_any_provider() {
 
 #[tokio::test]
 async fn add_custom_rejects_completion_endpoint_base_url() {
-    let registry = Arc::new(RwLock::new(ProviderRegistry::from_env_with_config(
-        &ProvidersConfig::default(),
-        HashMap::new(),
-    )));
-    let svc = LiveProviderSetupService::new(registry, ProvidersConfig::default(), None);
+    let svc = service().await;
 
     let error = svc
         .add_custom(serde_json::json!({
@@ -487,11 +430,7 @@ async fn add_custom_rejects_completion_endpoint_base_url() {
 
 #[tokio::test]
 async fn validate_key_rejects_custom_completion_endpoint_base_url() {
-    let registry = Arc::new(RwLock::new(ProviderRegistry::from_env_with_config(
-        &ProvidersConfig::default(),
-        HashMap::new(),
-    )));
-    let svc = LiveProviderSetupService::new(registry, ProvidersConfig::default(), None);
+    let svc = service().await;
 
     let error = svc
         .validate_key(serde_json::json!({
@@ -510,11 +449,7 @@ async fn validate_key_rejects_custom_completion_endpoint_base_url() {
 
 #[tokio::test]
 async fn oauth_start_rejects_unknown_provider() {
-    let registry = Arc::new(RwLock::new(ProviderRegistry::from_env_with_config(
-        &ProvidersConfig::default(),
-        HashMap::new(),
-    )));
-    let svc = LiveProviderSetupService::new(registry, ProvidersConfig::default(), None);
+    let svc = service().await;
     let result = svc
         .oauth_start(serde_json::json!({"provider": "nonexistent"}))
         .await;
@@ -523,11 +458,7 @@ async fn oauth_start_rejects_unknown_provider() {
 
 #[tokio::test]
 async fn oauth_start_ignores_redirect_uri_override_for_registered_provider() {
-    let registry = Arc::new(RwLock::new(ProviderRegistry::from_env_with_config(
-        &ProvidersConfig::default(),
-        HashMap::new(),
-    )));
-    let svc = LiveProviderSetupService::new(registry, ProvidersConfig::default(), None);
+    let svc = service().await;
 
     let result = svc
         .oauth_start(serde_json::json!({
@@ -563,11 +494,7 @@ async fn oauth_start_ignores_redirect_uri_override_for_registered_provider() {
 
 #[tokio::test]
 async fn oauth_start_stores_pending_state_for_registered_redirect_provider() {
-    let registry = Arc::new(RwLock::new(ProviderRegistry::from_env_with_config(
-        &ProvidersConfig::default(),
-        HashMap::new(),
-    )));
-    let svc = LiveProviderSetupService::new(registry, ProvidersConfig::default(), None);
+    let svc = service().await;
 
     let result = svc
         .oauth_start(serde_json::json!({
@@ -603,11 +530,7 @@ async fn oauth_start_stores_pending_state_for_registered_redirect_provider() {
 
 #[tokio::test]
 async fn oauth_complete_accepts_callback_input_parameter() {
-    let registry = Arc::new(RwLock::new(ProviderRegistry::from_env_with_config(
-        &ProvidersConfig::default(),
-        HashMap::new(),
-    )));
-    let svc = LiveProviderSetupService::new(registry, ProvidersConfig::default(), None);
+    let svc = service().await;
 
     let result = svc
         .oauth_complete(serde_json::json!({
@@ -624,11 +547,7 @@ async fn oauth_complete_accepts_callback_input_parameter() {
 
 #[tokio::test]
 async fn oauth_complete_rejects_provider_mismatch_without_consuming_state() {
-    let registry = Arc::new(RwLock::new(ProviderRegistry::from_env_with_config(
-        &ProvidersConfig::default(),
-        HashMap::new(),
-    )));
-    let svc = LiveProviderSetupService::new(registry, ProvidersConfig::default(), None);
+    let svc = service().await;
 
     let start_result = match svc
         .oauth_start(serde_json::json!({
@@ -690,26 +609,17 @@ async fn oauth_complete_rejects_provider_mismatch_without_consuming_state() {
 
 #[tokio::test]
 async fn oauth_status_returns_not_authenticated() {
-    let registry = Arc::new(RwLock::new(ProviderRegistry::from_env_with_config(
-        &ProvidersConfig::default(),
-        HashMap::new(),
-    )));
-    let svc = LiveProviderSetupService::new(registry, ProvidersConfig::default(), None);
+    let svc = service().await;
     let result = svc
         .oauth_status(serde_json::json!({"provider": "openai-codex"}))
         .await
         .unwrap();
-    // Might or might not have tokens depending on environment
-    assert!(result.get("authenticated").is_some());
+    assert_eq!(result["authenticated"], false);
 }
 
 #[tokio::test]
 async fn save_key_accepts_new_providers() {
-    let registry = Arc::new(RwLock::new(ProviderRegistry::from_env_with_config(
-        &ProvidersConfig::default(),
-        HashMap::new(),
-    )));
-    let _svc = LiveProviderSetupService::new(registry, ProvidersConfig::default(), None);
+    let _svc = service().await;
 
     let providers = known_providers();
     for name in [
@@ -738,11 +648,7 @@ async fn save_key_accepts_new_providers() {
 
 #[tokio::test]
 async fn available_includes_new_providers() {
-    let registry = Arc::new(RwLock::new(ProviderRegistry::from_env_with_config(
-        &ProvidersConfig::default(),
-        HashMap::new(),
-    )));
-    let svc = LiveProviderSetupService::new(registry, ProvidersConfig::default(), None);
+    let svc = service().await;
     let result = svc.available().await.unwrap();
     let arr = result.as_array().unwrap();
 
@@ -775,15 +681,7 @@ async fn available_includes_new_providers() {
 
 #[tokio::test]
 async fn available_hides_local_providers_on_cloud() {
-    let registry = Arc::new(RwLock::new(ProviderRegistry::from_env_with_config(
-        &ProvidersConfig::default(),
-        HashMap::new(),
-    )));
-    let svc = LiveProviderSetupService::new(
-        registry,
-        ProvidersConfig::default(),
-        Some("flyio".to_string()),
-    );
+    let svc = service_with(ProvidersConfig::default(), Some("flyio".to_string())).await;
     let result = svc.available().await.unwrap();
     let arr = result.as_array().unwrap();
 
@@ -816,11 +714,7 @@ async fn available_hides_local_providers_on_cloud() {
 
 #[tokio::test]
 async fn available_shows_all_providers_locally() {
-    let registry = Arc::new(RwLock::new(ProviderRegistry::from_env_with_config(
-        &ProvidersConfig::default(),
-        HashMap::new(),
-    )));
-    let svc = LiveProviderSetupService::new(registry, ProvidersConfig::default(), None);
+    let svc = service().await;
     let result = svc.available().await.unwrap();
     let arr = result.as_array().unwrap();
 
@@ -845,11 +739,7 @@ async fn available_shows_all_providers_locally() {
 
 #[tokio::test]
 async fn validate_key_rejects_unknown_provider() {
-    let registry = Arc::new(RwLock::new(ProviderRegistry::from_env_with_config(
-        &ProvidersConfig::default(),
-        HashMap::new(),
-    )));
-    let svc = LiveProviderSetupService::new(registry, ProvidersConfig::default(), None);
+    let svc = service().await;
     let result = svc
         .validate_key(serde_json::json!({"provider": "nonexistent", "apiKey": "sk-test"}))
         .await;
@@ -859,11 +749,7 @@ async fn validate_key_rejects_unknown_provider() {
 
 #[tokio::test]
 async fn validate_key_rejects_missing_provider_param() {
-    let registry = Arc::new(RwLock::new(ProviderRegistry::from_env_with_config(
-        &ProvidersConfig::default(),
-        HashMap::new(),
-    )));
-    let svc = LiveProviderSetupService::new(registry, ProvidersConfig::default(), None);
+    let svc = service().await;
     let result = svc.validate_key(serde_json::json!({})).await;
     assert!(result.is_err());
     assert!(
@@ -876,11 +762,7 @@ async fn validate_key_rejects_missing_provider_param() {
 
 #[tokio::test]
 async fn validate_key_rejects_missing_api_key_for_api_key_provider() {
-    let registry = Arc::new(RwLock::new(ProviderRegistry::from_env_with_config(
-        &ProvidersConfig::default(),
-        HashMap::new(),
-    )));
-    let svc = LiveProviderSetupService::new(registry, ProvidersConfig::default(), None);
+    let svc = service().await;
     let result = svc
         .validate_key(serde_json::json!({"provider": "anthropic"}))
         .await;
@@ -890,11 +772,7 @@ async fn validate_key_rejects_missing_api_key_for_api_key_provider() {
 
 #[tokio::test]
 async fn validate_key_allows_missing_api_key_for_ollama() {
-    let registry = Arc::new(RwLock::new(ProviderRegistry::from_env_with_config(
-        &ProvidersConfig::default(),
-        HashMap::new(),
-    )));
-    let svc = LiveProviderSetupService::new(registry, ProvidersConfig::default(), None);
+    let svc = service().await;
     let result = svc
         .validate_key(serde_json::json!({"provider": "ollama"}))
         .await;
@@ -924,11 +802,7 @@ async fn validate_key_ollama_without_model_returns_discovered_models() {
         let _ = axum::serve(listener, app).await;
     });
 
-    let registry = Arc::new(RwLock::new(ProviderRegistry::from_env_with_config(
-        &ProvidersConfig::default(),
-        HashMap::new(),
-    )));
-    let svc = LiveProviderSetupService::new(registry, ProvidersConfig::default(), None);
+    let svc = service().await;
     let result = svc
         .validate_key(serde_json::json!({
             "provider": "ollama",
@@ -977,11 +851,7 @@ async fn validate_key_ollama_reports_uninstalled_model() {
         let _ = axum::serve(listener, app).await;
     });
 
-    let registry = Arc::new(RwLock::new(ProviderRegistry::from_env_with_config(
-        &ProvidersConfig::default(),
-        HashMap::new(),
-    )));
-    let svc = LiveProviderSetupService::new(registry, ProvidersConfig::default(), None);
+    let svc = service().await;
     let result = svc
         .validate_key(serde_json::json!({
             "provider": "ollama",
@@ -1039,11 +909,7 @@ async fn validate_key_ollama_with_model_returns_model_list() {
         let _ = axum::serve(listener, app).await;
     });
 
-    let registry = Arc::new(RwLock::new(ProviderRegistry::from_env_with_config(
-        &ProvidersConfig::default(),
-        HashMap::new(),
-    )));
-    let svc = LiveProviderSetupService::new(registry, ProvidersConfig::default(), None);
+    let svc = service().await;
     let result = svc
         .validate_key(serde_json::json!({
             "provider": "ollama",
@@ -1090,11 +956,7 @@ async fn validate_key_custom_provider_without_model_returns_discovered_models() 
         let _ = axum::serve(listener, app).await;
     });
 
-    let registry = Arc::new(RwLock::new(ProviderRegistry::from_env_with_config(
-        &ProvidersConfig::default(),
-        HashMap::new(),
-    )));
-    let svc = LiveProviderSetupService::new(registry, ProvidersConfig::default(), None);
+    let svc = service().await;
     let result = svc
         .validate_key(serde_json::json!({
             "provider": "custom-test-server",
@@ -1149,19 +1011,17 @@ async fn validate_key_custom_provider_uses_saved_base_url_when_request_omits_it(
         let _ = axum::serve(listener, app).await;
     });
 
-    let registry = Arc::new(RwLock::new(ProviderRegistry::from_env_with_config(
-        &ProvidersConfig::default(),
-        HashMap::new(),
-    )));
-    let svc = LiveProviderSetupService::new(registry, ProvidersConfig::default(), None);
-    svc.key_store
-        .save_config(
+    let svc = service().await;
+    svc.accounts
+        .store()
+        .add_custom_provider(
             "custom-test-server",
-            Some("sk-saved".into()),
-            Some(format!("http://{addr}")),
+            "Test server",
+            &format!("http://{addr}"),
             None,
         )
-        .expect("save custom provider config");
+        .await
+        .expect("save custom provider");
 
     let result = svc
         .validate_key(serde_json::json!({
@@ -1201,11 +1061,7 @@ async fn validate_key_custom_provider_discovery_error_returns_invalid() {
         let _ = axum::serve(listener, app).await;
     });
 
-    let registry = Arc::new(RwLock::new(ProviderRegistry::from_env_with_config(
-        &ProvidersConfig::default(),
-        HashMap::new(),
-    )));
-    let svc = LiveProviderSetupService::new(registry, ProvidersConfig::default(), None);
+    let svc = service().await;
     let result = svc
         .validate_key(serde_json::json!({
             "provider": "custom-test-server",
@@ -1273,11 +1129,7 @@ async fn validate_key_custom_provider_returns_discovered_models_without_probing(
         let _ = axum::serve(listener, app).await;
     });
 
-    let registry = Arc::new(RwLock::new(ProviderRegistry::from_env_with_config(
-        &ProvidersConfig::default(),
-        HashMap::new(),
-    )));
-    let svc = LiveProviderSetupService::new(registry, ProvidersConfig::default(), None);
+    let svc = service().await;
     let result = svc
         .validate_key(serde_json::json!({
             "provider": "custom-test-server",
@@ -1308,11 +1160,7 @@ async fn validate_key_custom_provider_connection_refused_returns_error() {
     let addr = listener.local_addr().expect("local addr");
     drop(listener);
 
-    let registry = Arc::new(RwLock::new(ProviderRegistry::from_env_with_config(
-        &ProvidersConfig::default(),
-        HashMap::new(),
-    )));
-    let svc = LiveProviderSetupService::new(registry, ProvidersConfig::default(), None);
+    let svc = service().await;
     let result = svc
         .validate_key(serde_json::json!({
             "provider": "custom-test-server",
@@ -1327,109 +1175,5 @@ async fn validate_key_custom_provider_connection_refused_returns_error() {
     assert!(
         error.contains("Failed to discover models"),
         "should report discovery failure, got: {error}"
-    );
-}
-
-fn accounts_service() -> (tempfile::TempDir, LiveProviderSetupService) {
-    let registry = Arc::new(RwLock::new(ProviderRegistry::empty()));
-    let mut svc = LiveProviderSetupService::new(registry, ProvidersConfig::default(), None);
-    let dir = tempfile::tempdir().unwrap();
-    svc.key_store = KeyStore::with_path(dir.path().join("provider_keys.json"));
-    (dir, svc)
-}
-
-fn account_ids(result: &serde_json::Value) -> Vec<String> {
-    result["accounts"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|a| a["id"].as_str().unwrap().to_string())
-        .collect()
-}
-
-#[tokio::test]
-async fn accounts_list_reorder_and_remove() {
-    let (_dir, svc) = accounts_service();
-    svc.key_store.save("deepseek", "sk-legacy-key").unwrap();
-    let listed = svc
-        .accounts_list(serde_json::json!({"provider": "deepseek"}))
-        .await
-        .unwrap();
-    assert_eq!(account_ids(&listed), vec!["default"]);
-    assert_eq!(listed["accounts"][0]["keyHint"], "…-key");
-    assert_eq!(listed["accounts"][0]["source"], "store");
-    assert!(listed["accounts"][0]["limit"].is_null());
-    assert!(!listed.to_string().contains("sk-legacy-key"));
-
-    svc.key_store
-        .save_account("deepseek", crate::AccountChange {
-            label: Some("Work".into()),
-            api_key: Some(SecretString::from("sk-work-key")),
-            ..Default::default()
-        })
-        .unwrap();
-    let listed = svc
-        .accounts_list(serde_json::json!({"provider": "deepseek"}))
-        .await
-        .unwrap();
-    assert_eq!(account_ids(&listed), vec!["default", "work"]);
-    assert_eq!(listed["accounts"][1]["label"], "Work");
-
-    svc.accounts_reorder(serde_json::json!({"provider": "deepseek", "ids": ["work", "default"]}))
-        .await
-        .unwrap();
-    assert!(
-        svc.accounts_reorder(serde_json::json!({"provider": "deepseek", "ids": ["work"]}))
-            .await
-            .is_err()
-    );
-    assert!(
-        svc.accounts_reorder(serde_json::json!({"provider": "deepseek"}))
-            .await
-            .is_err()
-    );
-    let listed = svc
-        .accounts_list(serde_json::json!({"provider": "deepseek"}))
-        .await
-        .unwrap();
-    assert_eq!(account_ids(&listed), vec!["work", "default"]);
-
-    svc.accounts_remove(serde_json::json!({"provider": "deepseek", "id": "default"}))
-        .await
-        .unwrap();
-    assert!(
-        svc.accounts_remove(serde_json::json!({"provider": "deepseek", "id": "default"}))
-            .await
-            .is_err()
-    );
-    assert!(
-        svc.accounts_remove(serde_json::json!({"provider": "deepseek"}))
-            .await
-            .is_err()
-    );
-    assert_eq!(
-        svc.key_store.load("deepseek").as_deref(),
-        Some("sk-work-key")
-    );
-}
-
-#[tokio::test]
-async fn accounts_save_rejects_bad_input_before_writing() {
-    let (_dir, svc) = accounts_service();
-    for params in [
-        serde_json::json!({"apiKey": "sk"}),
-        serde_json::json!({"provider": "openai-codex", "apiKey": "sk"}),
-        serde_json::json!({"provider": "openai", "apiKey": "sk", "baseUrl": "not a url"}),
-        serde_json::json!({"provider": "openai", "label": "no key"}),
-        serde_json::json!({"provider": "openai", "id": "missing", "label": "x"}),
-    ] {
-        assert!(svc.accounts_save(params.clone()).await.is_err(), "{params}");
-    }
-    assert!(svc.key_store.accounts("openai").is_empty());
-    assert!(
-        NoopProviderSetupService
-            .accounts_list(serde_json::json!({}))
-            .await
-            .is_err()
     );
 }

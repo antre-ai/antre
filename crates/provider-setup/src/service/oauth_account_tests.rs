@@ -3,26 +3,18 @@
 //! Several OAuth logins of one provider through the setup service.
 
 use {
-    super::{LiveProviderSetupService, support::PendingAccount},
-    crate::KeyStore,
-    antre_config::schema::ProvidersConfig,
-    antre_oauth::{OAuthTokens, TokenKey, TokenStore},
-    antre_providers::ProviderRegistry,
+    super::{
+        LiveProviderSetupService,
+        support::{LoginOutcome, PendingAccount},
+        tests::service,
+    },
+    antre_oauth::OAuthTokens,
     antre_service_traits::ProviderSetupService,
     base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD},
     secrecy::{ExposeSecret, SecretString},
-    std::sync::Arc,
-    tokio::sync::RwLock,
 };
 
-fn service() -> (tempfile::TempDir, LiveProviderSetupService) {
-    let registry = Arc::new(RwLock::new(ProviderRegistry::empty()));
-    let mut svc = LiveProviderSetupService::new(registry, ProvidersConfig::default(), None);
-    let dir = tempfile::tempdir().unwrap();
-    svc.key_store = KeyStore::with_path(dir.path().join("provider_keys.json"));
-    svc.token_store = TokenStore::with_path(dir.path().join("oauth_tokens.json"));
-    (dir, svc)
-}
+const PROVIDER: &str = "openai-codex";
 
 fn tokens(access: &str, email: Option<&str>) -> OAuthTokens {
     let id_token = email.map(|email| {
@@ -38,223 +30,189 @@ fn tokens(access: &str, email: Option<&str>) -> OAuthTokens {
     }
 }
 
-fn listed(result: &serde_json::Value) -> Vec<(String, Option<String>, bool)> {
-    result["accounts"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|a| {
-            (
-                a["id"].as_str().unwrap().to_string(),
-                a["login"].as_str().map(str::to_string),
-                a["loggedIn"].as_bool().unwrap(),
-            )
-        })
-        .collect()
-}
-
-#[tokio::test]
-async fn a_new_account_gets_an_id_of_its_own() {
-    let (_dir, svc) = service();
-    svc.token_store
-        .save("openai-codex", &tokens("legacy", None))
-        .unwrap();
-
-    let none = svc
-        .requested_account("openai-codex", &serde_json::json!({}))
-        .await
-        .unwrap();
-    assert!(none.is_none(), "no account parameter logs the default in");
-
-    let new = svc
-        .requested_account(
-            "openai-codex",
-            &serde_json::json!({ "newAccount": true, "label": "Work" }),
-        )
-        .await
-        .unwrap()
-        .unwrap();
-    assert_eq!(new.id, "work");
-    assert_eq!(new.label.as_deref(), Some("Work"));
-
-    let again = svc
-        .requested_account("openai-codex", &serde_json::json!({ "account": "default" }))
-        .await
-        .unwrap()
-        .unwrap();
-    assert_eq!(again.id, "default");
-    assert!(again.label.is_none());
-
-    // Logging in again only targets a listed login.
-    assert!(
-        svc.requested_account("openai-codex", &serde_json::json!({ "account": "work" }))
-            .await
-            .is_err()
-    );
-}
-
-#[tokio::test]
-async fn a_finished_login_is_stored_under_its_account_and_listed() {
-    let (_dir, svc) = service();
-    svc.token_store
-        .save("openai-codex", &tokens("legacy", Some("ada@example.com")))
-        .unwrap();
-
-    let before = svc
-        .accounts_list(serde_json::json!({ "provider": "openai-codex" }))
-        .await
-        .unwrap();
-    assert_eq!(before["logins"], true);
-    assert_eq!(before["apiKeys"], false);
-    assert_eq!(listed(&before), vec![(
-        "default".to_string(),
-        Some("ada@example.com".to_string()),
-        true
-    )]);
-
-    let account = PendingAccount {
-        id: "work".into(),
-        label: Some("Work".into()),
-    };
+/// Finish a login; returns the account's id.
+async fn log_in(
+    svc: &LiveProviderSetupService,
+    account: PendingAccount,
+    tokens: OAuthTokens,
+) -> String {
     svc.login_sink()
-        .finish(
-            "openai-codex",
-            Some(&account),
-            tokens("work-token", Some("bob@example.com")),
-            &reqwest::Client::new(),
-        )
+        .finish(PROVIDER, &account, tokens, &reqwest::Client::new())
         .await
-        .unwrap();
+        .unwrap()
+}
 
-    let work = TokenKey::new("openai-codex", Some("work"));
-    let saved = svc.token_store.load(&work.storage_key()).unwrap();
-    assert_eq!(saved.access_token.expose_secret(), "work-token");
+fn labelled(label: &str) -> PendingAccount {
+    PendingAccount {
+        id: None,
+        label: Some(label.into()),
+    }
+}
+
+async fn list(svc: &LiveProviderSetupService) -> serde_json::Value {
+    svc.accounts_list(serde_json::json!({ "provider": PROVIDER }))
+        .await
+        .unwrap()
+}
+
+fn access_token(svc: &LiveProviderSetupService, id: &str) -> Option<String> {
+    let (tokens, _) = svc.accounts.store().view().login_tokens(id)?;
+    Some(tokens.access_token.expose_secret().to_string())
+}
+
+#[tokio::test]
+async fn a_start_request_names_the_account_to_log_in() {
+    let svc = service().await;
+    let requested = |params: serde_json::Value| svc.requested_account(PROVIDER, &params);
+
+    let first = requested(serde_json::json!({})).unwrap();
+    assert_eq!(first, Some(PendingAccount::default()));
+
+    let id = log_in(&svc, PendingAccount::default(), tokens("first", None)).await;
+    let already = requested(serde_json::json!({})).unwrap();
+    assert!(already.is_none(), "a provider with a login needs no other");
+
+    let new = requested(serde_json::json!({ "newAccount": true, "label": "Work" })).unwrap();
+    assert_eq!(new, Some(labelled("Work")));
+    for reference in [id.as_str(), "default"] {
+        let again = requested(serde_json::json!({ "account": reference })).unwrap();
+        assert_eq!(again.unwrap().id.as_deref(), Some(id.as_str()));
+    }
+    // Logging in again only targets a listed login.
+    assert!(requested(serde_json::json!({ "account": "work" })).is_err());
+
+    // A login that lost its tokens is the one logged in again.
+    svc.accounts.store().log_out(&id).await.unwrap();
+    let lost = requested(serde_json::json!({})).unwrap().unwrap();
+    assert_eq!(lost.id, Some(id));
+}
+
+#[tokio::test]
+async fn finished_logins_are_listed_with_who_they_belong_to() {
+    let svc = service().await;
+    let first = log_in(
+        &svc,
+        PendingAccount::default(),
+        tokens("ada-token", Some("ada@example.com")),
+    )
+    .await;
+    let work = log_in(
+        &svc,
+        labelled("Work"),
+        tokens("bob-token", Some("bob@example.com")),
+    )
+    .await;
+
+    let listed = list(&svc).await;
+    assert_eq!(listed["logins"], true);
+    assert_eq!(listed["apiKeys"], false);
+    let accounts = listed["accounts"].as_array().unwrap();
+    assert_eq!(accounts.len(), 2);
+    assert_eq!(accounts[0]["id"], first);
+    assert_eq!(accounts[0]["login"], "ada@example.com");
+    assert_eq!(accounts[1]["id"], work);
+    assert_eq!(accounts[1]["slug"], "work");
+    assert_eq!(accounts[1]["label"], "Work");
+    assert_eq!(accounts[1]["login"], "bob@example.com");
+    assert_eq!(accounts[1]["credential"], "oauth");
+    assert_eq!(accounts[1]["status"], "ready");
+    assert!(accounts[1]["keyHint"].is_null());
+    assert!(!listed.to_string().contains("-token"));
+
+    let again = PendingAccount {
+        id: Some(work.clone()),
+        label: None,
+    };
     assert_eq!(
-        svc.token_store
-            .load("openai-codex")
-            .unwrap()
-            .access_token
-            .expose_secret(),
-        "legacy"
+        log_in(&svc, again, tokens("bob-newer", None)).await,
+        work,
+        "the same account is logged in again"
     );
-
-    let after = svc
-        .accounts_list(serde_json::json!({ "provider": "openai-codex" }))
-        .await
-        .unwrap();
-    assert_eq!(listed(&after), vec![
-        (
-            "default".to_string(),
-            Some("ada@example.com".to_string()),
-            true
-        ),
-        (
-            "work".to_string(),
-            Some("bob@example.com".to_string()),
-            true
-        ),
-    ]);
-    assert_eq!(after["accounts"][1]["label"], "Work");
-    assert_eq!(after["accounts"][1]["oauth"], true);
-    assert!(after["accounts"][1]["keyHint"].is_null());
+    assert_eq!(access_token(&svc, &work).as_deref(), Some("bob-newer"));
+    assert_eq!(access_token(&svc, &first).as_deref(), Some("ada-token"));
+    assert_eq!(list(&svc).await["accounts"].as_array().unwrap().len(), 2);
 }
 
 #[tokio::test]
 async fn removing_a_login_deletes_its_tokens_only() {
-    let (_dir, svc) = service();
-    svc.token_store
-        .save("openai-codex", &tokens("legacy", None))
-        .unwrap();
-    svc.login_sink()
-        .finish(
-            "openai-codex",
-            Some(&PendingAccount {
-                id: "work".into(),
-                label: None,
-            }),
-            tokens("work-token", None),
-            &reqwest::Client::new(),
+    let svc = service().await;
+    let first = log_in(&svc, PendingAccount::default(), tokens("first", None)).await;
+    let work = log_in(&svc, labelled("Work"), tokens("work", None)).await;
+    let remove =
+        |id: &str| svc.accounts_remove(serde_json::json!({ "provider": PROVIDER, "id": id }));
+
+    remove("work").await.unwrap();
+    assert!(access_token(&svc, &work).is_none());
+    assert!(access_token(&svc, &first).is_some());
+    assert!(remove("work").await.is_err());
+    remove(&first).await.unwrap();
+    assert!(list(&svc).await["accounts"].as_array().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn a_login_imported_twice_is_one_account() {
+    let svc = service().await;
+    for access in ["old", "new"] {
+        svc.import_login(
+            PROVIDER,
+            "Codex CLI",
+            &tokens(access, Some("ada@example.com")),
         )
         .await
         .unwrap();
-
-    svc.accounts_remove(serde_json::json!({ "provider": "openai-codex", "id": "work" }))
-        .await
-        .unwrap();
-    assert_eq!(svc.token_store.accounts("openai-codex"), vec!["default"]);
-    let ids: Vec<String> = svc
-        .key_store
-        .accounts("openai-codex")
-        .into_iter()
-        .map(|a| a.id)
-        .collect();
-    assert_eq!(ids, vec!["default"]);
-
-    // The default login alone, never written into the list, can go too.
-    let (_dir2, legacy) = service();
-    legacy
-        .token_store
-        .save("github-copilot", &tokens("gho", None))
-        .unwrap();
-    legacy
-        .accounts_remove(serde_json::json!({ "provider": "github-copilot", "id": "default" }))
-        .await
-        .unwrap();
-    assert!(legacy.token_store.accounts("github-copilot").is_empty());
-    assert!(
-        legacy
-            .accounts_remove(serde_json::json!({ "provider": "github-copilot", "id": "nope" }))
-            .await
-            .is_err()
-    );
+    }
+    let listed = list(&svc).await;
+    assert_eq!(listed["accounts"].as_array().unwrap().len(), 1);
+    assert_eq!(listed["accounts"][0]["label"], "Codex CLI");
+    let id = listed["accounts"][0]["id"].as_str().unwrap();
+    assert_eq!(access_token(&svc, id).as_deref(), Some("new"));
 }
 
 #[tokio::test]
 async fn an_oauth_only_provider_adds_accounts_by_logging_in() {
-    let (_dir, svc) = service();
+    let svc = service().await;
     let error = svc
         .accounts_save(serde_json::json!({
-            "provider": "openai-codex",
+            "provider": PROVIDER,
             "label": "Work",
             "apiKey": "sk-nope",
         }))
         .await
         .unwrap_err();
     assert!(error.to_string().contains("log in"), "{error}");
+    assert!(!error.to_string().contains("sk-nope"));
 }
 
 #[tokio::test]
 async fn status_reports_one_account() {
-    let (_dir, svc) = service();
-    svc.token_store
-        .save("kimi-code#work", &tokens("w", None))
-        .unwrap();
+    let svc = service().await;
+    let id = log_in(&svc, labelled("Work"), tokens("w", None)).await;
     let status = |account: &str| {
-        svc.oauth_status(serde_json::json!({ "provider": "kimi-code", "account": account }))
+        svc.oauth_status(serde_json::json!({ "provider": PROVIDER, "account": account }))
     };
     assert_eq!(status("work").await.unwrap()["authenticated"], true);
+    assert_eq!(status(&id).await.unwrap()["authenticated"], true);
     assert_eq!(status("perso").await.unwrap()["authenticated"], false);
 }
 
 #[tokio::test]
 async fn status_reports_how_a_flow_ended_once() {
-    use super::support::LoginOutcome;
-    let (_dir, svc) = service();
+    let svc = service().await;
     {
         let mut outcomes = svc.login_outcomes.write().await;
-        outcomes.insert("state-ok".into(), LoginOutcome::Done);
+        outcomes.insert("state-ok".into(), LoginOutcome::Done("acc_1".into()));
         outcomes.insert(
             "state-bad".into(),
             LoginOutcome::Failed("invalid_grant".into()),
         );
     }
-    let status = |flow: &str| {
-        svc.oauth_status(serde_json::json!({ "provider": "openai-codex", "flow": flow }))
-    };
+    let status =
+        |flow: &str| svc.oauth_status(serde_json::json!({ "provider": PROVIDER, "flow": flow }));
 
     let ok = status("state-ok").await.unwrap();
     assert_eq!(ok["done"], true);
     assert_eq!(ok["authenticated"], true);
+    assert_eq!(ok["account"], "acc_1");
     let bad = status("state-bad").await.unwrap();
     assert_eq!(bad["done"], true);
     assert_eq!(bad["authenticated"], false);

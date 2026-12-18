@@ -122,12 +122,6 @@ impl ProviderRegistry {
         }
         Self::fire_discoveries(&retry_config(config, providers, round), env_overrides)
     }
-
-    /// Identifies this build of the registry: a rebuild gets another id.
-    #[must_use]
-    pub fn build_id(&self) -> u64 {
-        self.build_id
-    }
 }
 
 #[allow(clippy::unwrap_used, clippy::expect_used)]

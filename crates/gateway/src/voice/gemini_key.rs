@@ -3,27 +3,20 @@ use secrecy::SecretString;
 const ENV_VARS: [&str; 2] = ["GEMINI_API_KEY", "GOOGLE_API_KEY"];
 
 /// Resolve the Gemini STT key: voice-specific config (or credential store) ->
-/// `GEMINI_API_KEY` / `GOOGLE_API_KEY` -> the Gemini LLM provider key, from
-/// `providers.gemini.api_key` or the key saved on the LLM settings page.
+/// `GEMINI_API_KEY` / `GOOGLE_API_KEY` -> the Automatic account of the Gemini
+/// LLM provider.
 pub(crate) fn resolve_gemini_key(cfg: &antre_config::AntreConfig) -> Option<SecretString> {
     resolve_with(
         cfg,
         |name| std::env::var(name).ok(),
-        || crate::provider_setup::KeyStore::new().load("gemini"),
+        || super::llm_key("gemini"),
     )
-}
-
-/// The Gemini key configured for the LLM provider, if any.
-pub(crate) fn gemini_llm_key(cfg: &antre_config::AntreConfig) -> Option<SecretString> {
-    llm_key_with(cfg, || {
-        crate::provider_setup::KeyStore::new().load("gemini")
-    })
 }
 
 fn resolve_with(
     cfg: &antre_config::AntreConfig,
     env: impl Fn(&str) -> Option<String>,
-    stored_llm_key: impl FnOnce() -> Option<String>,
+    llm_key: impl FnOnce() -> Option<SecretString>,
 ) -> Option<SecretString> {
     cfg.voice
         .stt
@@ -37,21 +30,7 @@ fn resolve_with(
                 .find(|value| !value.trim().is_empty())
                 .map(SecretString::from)
         })
-        .or_else(|| llm_key_with(cfg, stored_llm_key))
-}
-
-fn llm_key_with(
-    cfg: &antre_config::AntreConfig,
-    stored_llm_key: impl FnOnce() -> Option<String>,
-) -> Option<SecretString> {
-    cfg.providers
-        .get("gemini")
-        .and_then(|provider| provider.api_key.clone())
-        .or_else(|| {
-            stored_llm_key()
-                .filter(|value| !value.trim().is_empty())
-                .map(SecretString::from)
-        })
+        .or_else(llm_key)
 }
 
 #[allow(clippy::unwrap_used, clippy::expect_used)]
@@ -63,59 +42,37 @@ mod tests {
         None
     }
 
-    fn no_store() -> Option<String> {
-        None
-    }
-
-    fn with_llm_provider_key(cfg: &mut antre_config::AntreConfig, key: &str) {
-        cfg.providers
-            .providers
-            .insert("gemini".to_string(), antre_config::schema::ProviderEntry {
-                api_key: Some(SecretString::from(key.to_string())),
-                ..antre_config::schema::ProviderEntry::default()
-            });
+    fn llm_key() -> Option<SecretString> {
+        Some(SecretString::from("llm-key".to_string()))
     }
 
     fn resolved(
         cfg: &antre_config::AntreConfig,
         env: impl Fn(&str) -> Option<String>,
-        store: impl FnOnce() -> Option<String>,
+        llm_key: impl FnOnce() -> Option<SecretString>,
     ) -> Option<String> {
-        resolve_with(cfg, env, store).map(|key| key.expose_secret().to_owned())
+        resolve_with(cfg, env, llm_key).map(|key| key.expose_secret().to_owned())
     }
 
     #[test]
     fn no_key_anywhere_resolves_to_none() {
         let cfg = antre_config::AntreConfig::default();
-        assert!(resolved(&cfg, no_env, no_store).is_none());
+        assert!(resolved(&cfg, no_env, || None).is_none());
     }
 
     #[test]
-    fn saved_llm_key_is_the_last_fallback() {
-        let mut cfg = antre_config::AntreConfig::default();
-        let store = || Some("saved-llm-key".to_string());
-        assert_eq!(
-            resolved(&cfg, no_env, store).as_deref(),
-            Some("saved-llm-key")
-        );
-        assert!(resolved(&cfg, no_env, || Some("  ".to_string())).is_none());
-
-        with_llm_provider_key(&mut cfg, "toml-llm-key");
-        assert_eq!(
-            resolved(&cfg, no_env, store).as_deref(),
-            Some("toml-llm-key")
-        );
+    fn the_llm_account_is_the_last_fallback() {
+        let cfg = antre_config::AntreConfig::default();
+        assert_eq!(resolved(&cfg, no_env, llm_key).as_deref(), Some("llm-key"));
     }
 
     #[test]
     fn env_vars_win_over_llm_keys_and_skip_blank_values() {
-        let mut cfg = antre_config::AntreConfig::default();
-        with_llm_provider_key(&mut cfg, "llm-key");
-        let store = || Some("saved-llm-key".to_string());
+        let cfg = antre_config::AntreConfig::default();
 
         let google_env = |name: &str| (name == "GOOGLE_API_KEY").then(|| "google-env".to_string());
         assert_eq!(
-            resolved(&cfg, google_env, store).as_deref(),
+            resolved(&cfg, google_env, llm_key).as_deref(),
             Some("google-env")
         );
 
@@ -125,7 +82,7 @@ mod tests {
             _ => None,
         };
         assert_eq!(
-            resolved(&cfg, blank_gemini_env, store).as_deref(),
+            resolved(&cfg, blank_gemini_env, llm_key).as_deref(),
             Some("google-env")
         );
 
@@ -135,7 +92,7 @@ mod tests {
             _ => None,
         };
         assert_eq!(
-            resolved(&cfg, both_env, store).as_deref(),
+            resolved(&cfg, both_env, llm_key).as_deref(),
             Some("gemini-env")
         );
     }
@@ -143,31 +100,8 @@ mod tests {
     #[test]
     fn voice_key_wins_over_everything() {
         let mut cfg = antre_config::AntreConfig::default();
-        with_llm_provider_key(&mut cfg, "llm-key");
         cfg.voice.stt.gemini.api_key = Some(SecretString::from("voice-key".to_string()));
         let env = |_: &str| Some("env-key".to_string());
-        assert_eq!(
-            resolved(&cfg, env, || Some("saved-llm-key".to_string())).as_deref(),
-            Some("voice-key")
-        );
-    }
-
-    #[test]
-    fn resolve_reads_the_llm_key_saved_in_the_key_store() {
-        let _lock = crate::config_override_test_lock();
-        let config_dir = tempfile::tempdir().unwrap();
-        let data_dir = tempfile::tempdir().unwrap();
-        antre_config::set_config_dir(config_dir.path().to_path_buf());
-        antre_config::set_data_dir(data_dir.path().to_path_buf());
-
-        crate::provider_setup::KeyStore::new()
-            .save_config("gemini", Some("saved-llm-key".into()), None, None)
-            .unwrap();
-        let cfg = antre_config::AntreConfig::default();
-        let from_store = gemini_llm_key(&cfg).map(|key| key.expose_secret().to_owned());
-
-        antre_config::clear_config_dir();
-        antre_config::clear_data_dir();
-        assert_eq!(from_store.as_deref(), Some("saved-llm-key"));
+        assert_eq!(resolved(&cfg, env, llm_key).as_deref(), Some("voice-key"));
     }
 }

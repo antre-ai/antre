@@ -20,7 +20,7 @@ use credential_env::{
 };
 
 use {
-    antre_providers::{PendingDiscoveries, ProviderRegistry},
+    antre_providers::ProviderRegistry,
     antre_sessions::{
         metadata::SqliteSessionMetadata, session_events::SessionEventBus, store::SessionStore,
     },
@@ -35,7 +35,7 @@ use crate::{
         ExternalAgentChatService, ExternalAgentSessionService, GatewayExternalAgentService,
     },
     methods::MethodRegistry,
-    provider_setup::LiveProviderSetupService,
+    provider_setup::ProviderAccounts,
     services::GatewayServices,
     state::{DiscoveredHookInfo, GatewayState},
 };
@@ -73,15 +73,13 @@ pub(super) struct PostStateInputs {
     pub session_event_bus: SessionEventBus,
     pub services: GatewayServices,
     pub registry: Arc<tokio::sync::RwLock<ProviderRegistry>>,
-    pub effective_providers: antre_config::schema::ProvidersConfig,
-    pub config_env_overrides: std::collections::HashMap<String, String>,
     pub runtime_env_overrides: std::collections::HashMap<String, String>,
     pub provider_summary: String,
     pub mcp_configured_count: usize,
-    pub startup_discovery_pending: PendingDiscoveries,
+    pub startup_discovery: crate::server::provider_accounts::FirstDiscovery,
     pub model_store: Arc<tokio::sync::RwLock<crate::chat::DisabledModelsStore>>,
     pub live_model_service: Arc<LiveModelService>,
-    pub provider_setup_service: Arc<LiveProviderSetupService>,
+    pub provider_accounts: ProviderAccounts,
     pub live_mcp: Arc<crate::mcp_service::LiveMcpService>,
     pub memory_manager: Option<antre_memory::runtime::DynMemoryRuntime>,
     pub code_index: Arc<antre_code_index::CodeIndex>,
@@ -139,15 +137,13 @@ pub(super) async fn complete_startup(
         session_event_bus,
         mut services,
         registry,
-        effective_providers,
-        config_env_overrides,
         runtime_env_overrides,
         provider_summary,
         mcp_configured_count,
-        startup_discovery_pending,
+        startup_discovery,
         model_store,
         live_model_service,
-        provider_setup_service,
+        provider_accounts,
         live_mcp,
         memory_manager,
         credential_store,
@@ -422,6 +418,10 @@ pub(super) async fn complete_startup(
                     if let Some(ref model) = req.model {
                         params["model"] = serde_json::Value::String(model.clone());
                     }
+                    if req.model.is_some() || req.account_id.is_some() {
+                        params[antre_chat::params::SETTLED_ACCOUNT] =
+                            serde_json::json!(req.account_id);
+                    }
                     if let Some(ref agent_id) = req.agent_id {
                         params["agent_id"] = serde_json::Value::String(agent_id.clone());
                     }
@@ -467,7 +467,7 @@ pub(super) async fn complete_startup(
         }
     }
 
-    provider_setup_service.set_broadcaster(Arc::new(crate::provider_setup::GatewayBroadcaster {
+    provider_accounts.set_broadcaster(Arc::new(crate::provider_setup::GatewayBroadcaster {
         state: Arc::clone(&state),
     }));
     live_model_service.set_state(crate::chat::GatewayChatRuntime::from_state(Arc::clone(
@@ -523,12 +523,10 @@ pub(super) async fn complete_startup(
 
     startup_discovery::run(
         profile,
-        startup_discovery_pending,
-        &registry,
+        startup_discovery,
+        &provider_accounts,
         &state,
-        &effective_providers,
         &config,
-        &config_env_overrides,
         #[cfg(feature = "local-llm")]
         local_llm_service.as_ref(),
     )
@@ -788,25 +786,20 @@ pub(super) async fn complete_startup(
             antre_tools::send_image::SendImageTool::new()
                 .with_sandbox_router(Arc::clone(&sandbox_router)),
         ));
-        super::tool_registration::register_image_generation_tool(
-            &mut tool_registry,
-            &effective_providers,
-            &runtime_env_overrides,
-        );
+        let account_tools = super::tool_registration::AccountTools {
+            accounts: provider_accounts.clone(),
+            web_search: config.tools.web.search.clone(),
+            #[cfg(feature = "firecrawl")]
+            firecrawl: config.tools.web.firecrawl.clone(),
+            env_overrides: runtime_env_overrides.clone(),
+            env_provider: Arc::clone(&env_provider),
+        };
+        account_tools.register(&mut tool_registry);
         tool_registry.register(Box::new(
             antre_tools::send_document::SendDocumentTool::new()
                 .with_sandbox_router(Arc::clone(&sandbox_router))
                 .with_session_store(Arc::clone(&session_store)),
         ));
-        if let Some(t) = antre_tools::web_search::WebSearchTool::from_config_with_providers(
-            &config.tools.web.search,
-            &effective_providers,
-            &runtime_env_overrides,
-        ) {
-            #[cfg(feature = "firecrawl")]
-            let t = t.with_firecrawl_config(&config.tools.web.firecrawl);
-            tool_registry.register_public(Box::new(t.with_env_provider(Arc::clone(&env_provider))));
-        }
         if let Some(t) = antre_tools::web_fetch::WebFetchTool::from_config(&config.tools.web.fetch)
         {
             #[cfg(feature = "firecrawl")]
@@ -960,6 +953,9 @@ pub(super) async fn complete_startup(
                     if let Some(model) = req.model {
                         patch.insert("model".to_string(), serde_json::json!(model));
                     }
+                    if let Some(account) = req.account {
+                        patch.insert("accountId".to_string(), serde_json::json!(account));
+                    }
                     if let Some(project_id) = req.project_id {
                         patch.insert("projectId".to_string(), serde_json::json!(project_id));
                     }
@@ -983,6 +979,7 @@ pub(super) async fn complete_startup(
                             "key": entry.key,
                             "label": entry.label,
                             "model": entry.model,
+                            "accountId": entry.account_id,
                             "createdAt": entry.created_at,
                             "updatedAt": entry.updated_at,
                             "messageCount": entry.message_count,
@@ -1055,6 +1052,9 @@ pub(super) async fn complete_startup(
                     });
                     if let Some(model) = req.model {
                         params["model"] = serde_json::json!(model);
+                    }
+                    if let Some(account) = req.account {
+                        params["accountId"] = serde_json::json!(account);
                     }
                     let chat = state.chat();
                     if req.wait_for_reply {
@@ -1265,6 +1265,7 @@ pub(super) async fn complete_startup(
         }
 
         let shared_tool_registry = Arc::new(tokio::sync::RwLock::new(tool_registry));
+        account_tools.follow_accounts(Arc::clone(&shared_tool_registry));
         let mut chat_service = LiveChatService::new(
             Arc::clone(&registry),
             Arc::clone(&model_store),

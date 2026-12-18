@@ -174,6 +174,8 @@ const READ_METHODS: &[&str] = &[
     "chat.full_context",
     "providers.available",
     "providers.accounts.list",
+    "providers.accounts.choices",
+    "providers.accounts.backups",
     "providers.status",
     "providers.oauth.status",
     "providers.local.system_info",
@@ -328,6 +330,8 @@ const WRITE_METHODS: &[&str] = &[
     "providers.accounts.save",
     "providers.accounts.remove",
     "providers.accounts.reorder",
+    "providers.accounts.automatic",
+    "providers.accounts.delete_backups",
     "providers.oauth.start",
     "providers.oauth.complete",
     "providers.local.configure",
@@ -699,6 +703,35 @@ mod tests {
             "canvas.comments.add",
             "canvas.comments.resolve",
             "canvas.comments.delete",
+        ] {
+            assert_error_code(
+                authorize_method(method, "operator", &scopes(&["operator.read"])),
+                "UNAUTHORIZED",
+            );
+            assert!(
+                authorize_method(method, "operator", &scopes(&["operator.write"])).is_none(),
+                "{method}"
+            );
+        }
+    }
+
+    #[test]
+    fn provider_accounts_are_changed_with_the_write_scope() {
+        for method in [
+            "providers.accounts.list",
+            "providers.accounts.choices",
+            "providers.accounts.backups",
+        ] {
+            assert!(
+                authorize_method(method, "operator", &scopes(&["operator.read"])).is_none(),
+                "{method}"
+            );
+        }
+        for method in [
+            "providers.save_key",
+            "providers.accounts.save",
+            "providers.accounts.automatic",
+            "providers.accounts.delete_backups",
         ] {
             assert_error_code(
                 authorize_method(method, "operator", &scopes(&["operator.read"])),

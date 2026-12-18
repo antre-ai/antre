@@ -1,88 +1,88 @@
-//! Custom provider management — `add_custom` implementation.
-
-use {serde_json::Value, tracing::info};
-
-use antre_service_traits::{ServiceError, ServiceResult};
+//! `add_custom`: an OpenAI-compatible server of the user's.
 
 use {
-    super::{LiveProviderSetupService, support::ProviderSetupTiming},
+    antre_accounts::ProviderChange,
+    antre_service_traits::{ServiceError, ServiceResult},
+    serde_json::Value,
+    tracing::info,
+};
+
+use {
+    super::{
+        LiveProviderSetupService,
+        accounts::key_param,
+        support::{ProviderSetupTiming, account_error},
+    },
     crate::{
-        config_helpers::set_provider_enabled_in_config,
         custom_providers::{
-            base_url_to_display_name, derive_provider_name_from_url,
-            existing_custom_provider_for_base_url, make_unique_provider_name,
+            Endpoints, base_url_to_display_name, derive_provider_name_from_url,
+            existing_custom_provider_for_base_url, is_custom_provider, make_unique_provider_name,
         },
+        provider_base_url::validate_provider_base_url,
     },
 };
 
 impl LiveProviderSetupService {
+    fn custom_endpoints(&self) -> Endpoints {
+        self.accounts
+            .config()
+            .providers
+            .into_iter()
+            .filter(|(name, _)| is_custom_provider(name))
+            .map(|(name, entry)| (name, entry.base_url))
+            .collect()
+    }
+
     pub(super) async fn add_custom_inner(&self, params: Value) -> ServiceResult {
         let _timing = ProviderSetupTiming::start("providers.add_custom", None);
-
-        let base_url = params
-            .get("baseUrl")
-            .and_then(|v| v.as_str())
-            .filter(|s| !s.trim().is_empty())
-            .ok_or_else(|| "missing 'baseUrl' parameter".to_string())?;
-
-        let api_key = params
-            .get("apiKey")
-            .and_then(|v| v.as_str())
-            .filter(|s| !s.trim().is_empty())
-            .ok_or_else(|| "missing 'apiKey' parameter".to_string())?;
-
-        let model = params
-            .get("model")
-            .and_then(|v| v.as_str())
-            .filter(|s| !s.trim().is_empty());
-
+        let filled = |name: &str| {
+            params
+                .get(name)
+                .and_then(Value::as_str)
+                .filter(|text| !text.trim().is_empty())
+        };
+        let base_url = filled("baseUrl")
+            .ok_or_else(|| ServiceError::message("missing 'baseUrl' parameter"))?;
+        let key = key_param(&params)
+            .ok_or_else(|| ServiceError::message("missing 'apiKey' parameter"))?;
         let base_name = derive_provider_name_from_url(base_url)
-            .ok_or_else(|| "could not parse endpoint URL".to_string())?;
-        crate::provider_base_url::validate_provider_base_url(Some(base_url))
-            .map_err(ServiceError::message)?;
+            .ok_or_else(|| ServiceError::message("could not parse endpoint URL"))?;
+        validate_provider_base_url(Some(base_url)).map_err(ServiceError::message)?;
 
-        let existing = self.key_store.load_all_configs();
-        let provider_name = existing_custom_provider_for_base_url(base_url, &existing)
-            .unwrap_or_else(|| make_unique_provider_name(&base_name, &existing));
-        let reused_existing_provider = existing.contains_key(&provider_name);
+        let existing = self.custom_endpoints();
+        let reused = existing_custom_provider_for_base_url(base_url, &existing);
         let display_name = base_url_to_display_name(base_url);
-
-        let models = model.map(|m| vec![m.to_string()]);
-
-        self.key_store
-            .save_config_with_display_name(
-                &provider_name,
-                Some(api_key.to_string()),
-                Some(base_url.to_string()),
-                models,
-                Some(display_name.clone()),
-            )
+        let store = self.accounts.store();
+        let provider = match reused {
+            Some(provider) => provider,
+            None => {
+                let provider = make_unique_provider_name(&base_name, &existing);
+                store
+                    .add_custom_provider(&provider, &display_name, base_url, None)
+                    .await
+                    .map_err(account_error)?;
+                provider
+            },
+        };
+        self.save_default_key(&provider, key).await?;
+        store
+            .change_provider(&provider, ProviderChange {
+                models: filled("model").map(|model| vec![model.to_string()]),
+                ..ProviderChange::default()
+            })
+            .await
+            .map_err(account_error)?;
+        self.accounts
+            .set_enabled(&provider, true)
+            .await
             .map_err(ServiceError::message)?;
 
-        set_provider_enabled_in_config(&provider_name, true)?;
-        self.set_provider_enabled_in_memory(&provider_name, true);
-
-        // Rebuild synchronously so the just-added custom provider is immediately
-        // available for model probing in the same UI flow.
-        let effective = self.effective_config();
-        let new_registry = self.build_registry(&effective);
-        let provider_summary = new_registry.provider_summary();
-        let model_count = new_registry.list_models().len();
-        let mut reg = self.registry.write().await;
-        *reg = new_registry;
-
-        info!(
-            provider = %provider_name,
-            display_name = %display_name,
-            reused = reused_existing_provider,
-            provider_summary = %provider_summary,
-            models = model_count,
-            "saved custom OpenAI-compatible provider and rebuilt provider registry"
-        );
-
+        // Awaited: the UI probes the new models right after.
+        self.accounts_changed("custom provider added").await;
+        info!(provider = %provider, display_name = %display_name, "custom provider saved");
         Ok(serde_json::json!({
             "ok": true,
-            "providerName": provider_name,
+            "providerName": provider,
             "displayName": display_name,
         }))
     }

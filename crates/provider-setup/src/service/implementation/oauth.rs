@@ -1,60 +1,49 @@
 //! OAuth flow management — `oauth_start`, `oauth_complete`, `oauth_status`,
-//! and device-flow implementations. A flow logs in the provider's default
-//! login, a new account (`newAccount`) or an existing one again (`account`).
+//! and device-flow implementations. A flow logs in a new account or an
+//! existing one again.
 
-use std::{collections::HashMap, sync::Arc};
-
-use {
-    antre_oauth::{OAuthTokens, TokenKey, TokenStore},
-    serde_json::Value,
-    tokio::sync::RwLock,
-    tracing::info,
-};
+use std::sync::Arc;
 
 use {
-    antre_agents::provider_accounts::clear_account_limit,
-    antre_config::schema::ProvidersConfig,
+    antre_accounts::{Credential, LoginRecord, Origin},
+    antre_agents::provider_accounts::clear_account_limits,
+    antre_config::schema::AccountUnavailable,
     antre_oauth::{
-        CallbackServer, OAuthFlow, callback_port, device_flow, load_oauth_config, login_hint,
-        normalize_loopback_redirect,
+        CallbackServer, OAuthFlow, OAuthTokens, callback_port, device_flow, load_oauth_config,
+        login_hint, normalize_loopback_redirect,
     },
-    antre_providers::ProviderRegistry,
     antre_service_traits::{ServiceError, ServiceResult},
+    serde_json::Value,
+    tracing::info,
 };
 
 use {
     super::{
         LiveProviderSetupService,
-        support::{LoginOutcome, LoginOutcomes, PendingAccount, PendingOAuthFlow},
+        support::{LoginOutcome, LoginOutcomes, PendingAccount, PendingOAuthFlow, account_error},
     },
     crate::{
-        config_helpers::{config_with_saved_keys, set_provider_enabled_in_config},
-        key_store::KeyStore,
+        ProviderAccounts,
         oauth::{
             build_provider_headers, build_verification_uri_complete, github_login,
-            has_oauth_tokens, normalize_loaded_redirect_uri,
+            normalize_loaded_redirect_uri,
         },
-        oauth_accounts::{OAuthLogin, listed_accounts, new_login_id},
+        provider_accounts::describe_error,
     },
 };
 
 /// What a finished login needs, cloned into the task that waits for it.
 #[derive(Clone)]
 pub(super) struct LoginSink {
-    token_store: TokenStore,
-    key_store: KeyStore,
-    registry: Arc<RwLock<ProviderRegistry>>,
-    base_config: ProvidersConfig,
-    env_overrides: HashMap<String, String>,
-    cw_overrides: HashMap<String, u32>,
+    accounts: ProviderAccounts,
     outcomes: LoginOutcomes,
 }
 
 impl LoginSink {
     /// Remember how flow `flow_id` ended, for the UI polling it.
-    async fn record(&self, flow_id: &str, result: &Result<(), String>) {
+    async fn record(&self, flow_id: &str, result: &Result<String, String>) {
         let outcome = match result {
-            Ok(()) => LoginOutcome::Done,
+            Ok(account) => LoginOutcome::Done(account.clone()),
             Err(error) => LoginOutcome::Failed(error.clone()),
         };
         self.outcomes
@@ -63,56 +52,47 @@ impl LoginSink {
             .insert(flow_id.to_string(), outcome);
     }
 
-    /// Store the tokens under the account's key, record the account, and
-    /// rebuild the registry so its models use the new login.
+    /// Store the login and rebuild the registry so that its models can be
+    /// called. Returns the account's id.
     pub(super) async fn finish(
         &self,
         provider: &str,
-        account: Option<&PendingAccount>,
+        pending: &PendingAccount,
         tokens: OAuthTokens,
         client: &reqwest::Client,
-    ) -> Result<(), String> {
-        let key = TokenKey::new(provider, account.map(|a| a.id.as_str()));
-        self.token_store
-            .save(&key.storage_key(), &tokens)
-            .map_err(|error| format!("cannot save {provider} tokens: {error}"))?;
-        prefetch_provider_api_metadata(provider, client, &self.token_store, &key).await;
-        if let Some(account) = account {
-            let login = match login_hint(&tokens) {
-                Some(login) => Some(login),
-                None if provider == "github-copilot" => {
-                    github_login(client, &tokens.access_token).await
-                },
-                None => None,
-            };
-            self.key_store
-                .record_oauth_login(provider, &self.token_store, OAuthLogin {
-                    id: account.id.clone(),
-                    label: account.label.clone(),
+    ) -> Result<String, String> {
+        let login = match login_hint(&tokens) {
+            Some(login) => Some(login),
+            None if provider == "github-copilot" => {
+                github_login(client, &tokens.access_token).await
+            },
+            None => None,
+        };
+        let account = self
+            .accounts
+            .store()
+            .record_login(
+                provider,
+                LoginRecord {
+                    account: pending.id.clone(),
+                    label: pending.label.clone(),
                     login,
-                })
-                .map_err(|error| error.to_string())?;
-            clear_account_limit(provider, &account.id);
-        }
-
-        let mut config = config_with_saved_keys(&self.base_config, &self.key_store, &[]);
-        ensure_provider_enabled(&mut config, provider);
-        let new_registry = ProviderRegistry::from_env_with_config_and_overrides(
-            &config,
-            &self.env_overrides,
-            self.cw_overrides.clone(),
-        );
-        let provider_summary = new_registry.provider_summary();
-        let model_count = new_registry.list_models().len();
-        *self.registry.write().await = new_registry;
-        info!(
-            provider,
-            account = key.account_id(),
-            provider_summary = %provider_summary,
-            models = model_count,
-            "OAuth login complete, rebuilt provider registry"
-        );
-        Ok(())
+                    standby: false,
+                },
+                &tokens,
+            )
+            .await
+            .map_err(|error| describe_error(&error))?;
+        clear_account_limits(&account.id);
+        prefetch_provider_api_metadata(provider, client, &account.id).await;
+        self.accounts
+            .set_enabled(provider, true)
+            .await
+            .map_err(|error| error.to_string())?;
+        self.accounts.rebuild("login finished").await;
+        self.accounts.announce_change().await;
+        info!(provider, account = %account.slug, "OAuth login complete");
+        Ok(account.id)
     }
 }
 
@@ -127,61 +107,65 @@ fn str_param<'a>(params: &'a Value, name: &str) -> Option<&'a str> {
 impl LiveProviderSetupService {
     pub(super) fn login_sink(&self) -> LoginSink {
         LoginSink {
-            token_store: self.token_store.clone(),
-            key_store: self.key_store.clone(),
-            registry: Arc::clone(&self.registry),
-            base_config: self.config_snapshot(),
-            env_overrides: self.env_overrides.clone(),
-            cw_overrides: self.global_cw_overrides.clone(),
+            accounts: self.accounts.clone(),
             outcomes: Arc::clone(&self.login_outcomes),
         }
     }
 
-    /// The account a start request names: `account` logs an existing one in
-    /// again, `newAccount` makes a new one labelled `label`.
-    pub(super) async fn requested_account(
+    /// The account a start request is for: `account` logs one in again,
+    /// `newAccount` makes one labelled `label`. With neither, `None` when
+    /// the provider has a working login already, else the login that lost
+    /// its tokens, or a new one.
+    pub(super) fn requested_account(
         &self,
         provider: &str,
         params: &Value,
     ) -> Result<Option<PendingAccount>, ServiceError> {
-        if let Some(id) = str_param(params, "account") {
-            let listed = listed_accounts(&self.key_store, &self.token_store, provider)
+        let view = self.accounts.store().view();
+        let logins = || {
+            view.of(provider)
                 .iter()
-                .any(|account| account.id == id && account.oauth);
-            if !listed {
+                .filter(|resolved| resolved.account.credential == Credential::Oauth)
+        };
+        if let Some(reference) = str_param(params, "account") {
+            let account = logins()
+                .map(|resolved| &resolved.account)
+                .find(|account| account.id == reference || account.slug == reference)
+                .ok_or_else(|| {
+                    ServiceError::message(format!("unknown {provider} login: {reference}"))
+                })?;
+            if account.origin == Origin::External {
                 return Err(ServiceError::message(format!(
-                    "unknown {provider} login: {id}"
+                    "this login is read from {}; log in with the tool that made it",
+                    account.reference.as_deref().unwrap_or("another tool")
                 )));
             }
             return Ok(Some(PendingAccount {
-                id: id.to_string(),
+                id: Some(account.id.clone()),
                 label: None,
             }));
         }
-        if !params
+        let wants_new = params
             .get("newAccount")
             .and_then(Value::as_bool)
-            .unwrap_or(false)
-        {
+            .unwrap_or(false);
+        if wants_new {
+            return Ok(Some(PendingAccount {
+                id: None,
+                label: str_param(params, "label").map(str::to_string),
+            }));
+        }
+        if logins().any(|resolved| resolved.unavailable.is_none()) {
             return Ok(None);
         }
-        let label = str_param(params, "label").map(str::to_string);
-        let in_progress: Vec<String> = self
-            .pending_oauth
-            .read()
-            .await
-            .values()
-            .filter(|flow| flow.provider_name == provider)
-            .filter_map(|flow| flow.account.as_ref().map(|a| a.id.clone()))
-            .collect();
-        let id = new_login_id(
-            &self.key_store,
-            &self.token_store,
-            provider,
-            label.as_deref(),
-            &in_progress,
-        );
-        Ok(Some(PendingAccount { id, label }))
+        let lost = logins().find(|resolved| {
+            resolved.account.origin != Origin::External
+                && resolved.unavailable == Some(AccountUnavailable::Missing)
+        });
+        Ok(Some(PendingAccount {
+            id: lost.map(|resolved| resolved.account.id.clone()),
+            label: None,
+        }))
     }
 
     /// Start a device-flow OAuth for providers like GitHub Copilot.
@@ -190,7 +174,7 @@ impl LiveProviderSetupService {
         &self,
         provider_name: String,
         oauth_config: antre_oauth::OAuthConfig,
-        account: Option<PendingAccount>,
+        account: PendingAccount,
     ) -> ServiceResult {
         let client = reqwest::Client::new();
         let extra_headers = build_provider_headers(&provider_name);
@@ -212,7 +196,7 @@ impl LiveProviderSetupService {
         );
         let device_code = device_resp.device_code.clone();
         let interval = device_resp.interval;
-        let account_id = account.as_ref().map(|a| a.id.clone());
+        let account_id = account.id.clone();
         let flow_id = format!("device:{user_code}");
 
         let sink = self.login_sink();
@@ -227,10 +211,7 @@ impl LiveProviderSetupService {
             )
             .await
             {
-                Ok(tokens) => {
-                    sink.finish(&provider_name, account.as_ref(), tokens, &client)
-                        .await
-                },
+                Ok(tokens) => sink.finish(&provider_name, &account, tokens, &client).await,
                 Err(e) => Err(e.to_string()),
             };
             if let Err(error) = &result {
@@ -261,40 +242,26 @@ impl LiveProviderSetupService {
             .ok_or_else(|| format!("no OAuth config for provider: {provider_name}"))?;
 
         normalize_loaded_redirect_uri(&mut oauth_config);
-        let account = self.requested_account(&provider_name, &params).await?;
+        let requested = self.requested_account(&provider_name, &params)?;
 
-        // User explicitly initiated OAuth for this provider; ensure it is enabled.
-        set_provider_enabled_in_config(&provider_name, true)?;
-        self.set_provider_enabled_in_memory(&provider_name, true);
+        // The user asked for this provider, so it is turned on.
+        self.accounts
+            .set_enabled(&provider_name, true)
+            .await
+            .map_err(ServiceError::message)?;
 
-        // A provider that already has a login skips a fresh flow, unless the
-        // request is for an account.
-        if account.is_none() && has_oauth_tokens(&provider_name, &self.token_store) {
-            let client = reqwest::Client::new();
-            prefetch_provider_api_metadata(
-                &provider_name,
-                &client,
-                &self.token_store,
-                &TokenKey::default_for(provider_name.as_str()),
-            )
-            .await;
-            let mut effective = self.effective_config();
-            ensure_provider_enabled(&mut effective, &provider_name);
-            let new_registry = self.build_registry(&effective);
-            let provider_summary = new_registry.provider_summary();
-            let model_count = new_registry.list_models().len();
-            let mut reg = self.registry.write().await;
-            *reg = new_registry;
-            info!(
-                provider = %provider_name,
-                provider_summary = %provider_summary,
-                models = model_count,
-                "oauth start skipped because provider already has tokens; rebuilt provider registry"
-            );
+        // Checked before the user logs in: the tokens could not be kept.
+        if requested.is_some() && !self.accounts.store().can_write_secrets().await {
+            return Err(account_error(antre_accounts::Error::VaultLocked));
+        }
+
+        let Some(account) = requested else {
+            self.accounts_changed("already logged in").await;
+            info!(provider = %provider_name, "login skipped, the provider has one already");
             return Ok(serde_json::json!({
                 "alreadyAuthenticated": true,
             }));
-        }
+        };
 
         if oauth_config.device_flow {
             return self
@@ -316,7 +283,7 @@ impl LiveProviderSetupService {
         let auth_url = auth_req.url.clone();
         let verifier = auth_req.pkce.verifier.clone();
         let expected_state = auth_req.state.clone();
-        let account_id = account.as_ref().map(|a| a.id.clone());
+        let account_id = account.id.clone();
 
         let pending = PendingOAuthFlow {
             provider_name: provider_name.clone(),
@@ -362,8 +329,7 @@ impl LiveProviderSetupService {
                     let result = match flow.exchange(&code, &verifier).await {
                         Ok(tokens) => {
                             let client = reqwest::Client::new();
-                            sink.finish(&provider_name, account.as_ref(), tokens, &client)
-                                .await
+                            sink.finish(&provider_name, &account, tokens, &client).await
                         },
                         Err(e) => Err(e.to_string()),
                     };
@@ -446,24 +412,17 @@ impl LiveProviderSetupService {
             },
         };
 
-        set_provider_enabled_in_config(&pending.provider_name, true)?;
-        self.set_provider_enabled_in_memory(&pending.provider_name, true);
         let client = reqwest::Client::new();
         let result = sink
-            .finish(
-                &pending.provider_name,
-                pending.account.as_ref(),
-                tokens,
-                &client,
-            )
+            .finish(&pending.provider_name, &pending.account, tokens, &client)
             .await;
         sink.record(&state, &result).await;
-        result.map_err(ServiceError::message)?;
+        let account = result.map_err(ServiceError::message)?;
 
         Ok(serde_json::json!({
             "ok": true,
             "provider": pending.provider_name,
-            "account": pending.account.map(|account| account.id),
+            "account": account,
         }))
     }
 
@@ -473,67 +432,49 @@ impl LiveProviderSetupService {
 
         if let Some(flow) = str_param(&params, "flow") {
             let outcome = self.login_outcomes.write().await.remove(flow);
+            let done = outcome.is_some();
+            let (account, error) = match outcome {
+                Some(LoginOutcome::Done(account)) => (Some(account), None),
+                Some(LoginOutcome::Failed(error)) => (None, Some(error)),
+                None => (None, None),
+            };
             return Ok(serde_json::json!({
                 "provider": provider_name,
-                "authenticated": outcome == Some(LoginOutcome::Done),
-                "done": outcome.is_some(),
-                "error": match outcome {
-                    Some(LoginOutcome::Failed(error)) => Some(error),
-                    _ => None,
-                },
+                "authenticated": account.is_some(),
+                "done": done,
+                "account": account,
+                "error": error,
             }));
         }
-        let has_tokens = match str_param(&params, "account") {
-            Some(account) => self
-                .token_store
-                .load(&TokenKey::new(provider_name, Some(account)).storage_key())
-                .is_some(),
-            None => has_oauth_tokens(provider_name, &self.token_store),
-        };
+        let view = self.accounts.store().view();
+        let wanted = str_param(&params, "account");
+        let authenticated = view.of(provider_name).iter().any(|resolved| {
+            let account = &resolved.account;
+            account.credential == Credential::Oauth
+                && resolved.unavailable.is_none()
+                && wanted.is_none_or(|wanted| account.id == wanted || account.slug == wanted)
+        });
         Ok(serde_json::json!({
             "provider": provider_name,
-            "authenticated": has_tokens,
+            "authenticated": authenticated,
         }))
     }
 }
 
+/// Fetch what the provider needs besides the login, so that the first call
+/// does not wait for it.
 async fn prefetch_provider_api_metadata(
-    provider_name: &str,
+    provider: &str,
     client: &reqwest::Client,
-    token_store: &TokenStore,
-    key: &TokenKey,
+    account_id: &str,
 ) {
     #[cfg(feature = "provider-github-copilot")]
+    if provider == "github-copilot"
+        && let Err(error) =
+            antre_providers::github_copilot::prefetch_api_token_metadata(client, account_id).await
     {
-        if !is_github_copilot_provider(provider_name) {
-            return;
-        }
-        if let Err(error) =
-            antre_providers::github_copilot::prefetch_api_token_metadata(client, token_store, key)
-                .await
-        {
-            tracing::warn!(
-                provider = %provider_name,
-                error = %error,
-                "failed to prefetch provider API token metadata after OAuth"
-            );
-        }
+        tracing::warn!(provider, %error, "failed to prefetch provider API token metadata");
     }
     #[cfg(not(feature = "provider-github-copilot"))]
-    {
-        let _ = (provider_name, client, token_store, key);
-    }
-}
-
-#[cfg(feature = "provider-github-copilot")]
-fn is_github_copilot_provider(provider_name: &str) -> bool {
-    provider_name == "github-copilot"
-}
-
-pub(super) fn ensure_provider_enabled(config: &mut ProvidersConfig, provider: &str) {
-    config
-        .providers
-        .entry(provider.to_string())
-        .or_default()
-        .enabled = true;
+    let _ = (provider, client, account_id);
 }

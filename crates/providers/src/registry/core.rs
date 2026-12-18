@@ -537,8 +537,6 @@ fn warn_replaced_once(old: &str, new: &str) {
 
 /// Registry of available LLM providers, keyed by namespaced model ID.
 pub struct ProviderRegistry {
-    /// Tells this registry from the ones built before and after it.
-    pub(crate) build_id: u64,
     pub(crate) providers: HashMap<String, Arc<dyn LlmProvider>>,
     pub(crate) models: Vec<ModelInfo>,
     /// Global per-model context window overrides from `[models.<id>]` config.
@@ -570,9 +568,7 @@ fn start_nearai_discovery(
 impl ProviderRegistry {
     #[must_use]
     pub fn empty() -> Self {
-        static NEXT_BUILD: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
         Self {
-            build_id: NEXT_BUILD.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
             providers: HashMap::new(),
             models: Vec::new(),
             global_cw_overrides: HashMap::new(),

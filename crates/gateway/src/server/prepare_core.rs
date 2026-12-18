@@ -3,8 +3,7 @@ use {
         helpers::{
             CronDeliveryHistory, StartupMemProbe, approval_manager_from_config, env_flag_enabled,
             log_startup_config_storage_diagnostics, log_startup_model_inventory,
-            maybe_deliver_cron_output, restore_saved_local_llm_models,
-            validate_proxy_tls_configuration,
+            maybe_deliver_cron_output, validate_proxy_tls_configuration,
         },
         init_channels, init_code_index, init_memory,
         prepared::{CoreStartupProfile, PreparedGatewayCore},
@@ -24,7 +23,6 @@ use {
         state::GatewayState,
     },
     antre_projects::ProjectStore,
-    antre_providers::ProviderRegistry,
     antre_sessions::{
         metadata::{SessionMetadata, SqliteSessionMetadata},
         session_events::SessionEventBus,
@@ -173,260 +171,6 @@ pub async fn prepare_gateway_core_with_profile(
     #[cfg(feature = "telephony")]
     crate::methods::phone::merge_phone_keys(&mut config);
 
-    // Merge any previously saved API keys into the provider config so they
-    // survive gateway restarts without requiring env vars.
-    let key_store = crate::provider_setup::KeyStore::new();
-    #[cfg(feature = "local-llm")]
-    let local_model_ids: Vec<String> = crate::local_llm_setup::LocalLlmConfig::load()
-        .map(|c| c.models.iter().map(|m| m.model_id.clone()).collect())
-        .unwrap_or_default();
-    #[cfg(not(feature = "local-llm"))]
-    let local_model_ids: Vec<String> = Vec::new();
-
-    let effective_providers = crate::provider_setup::config_with_saved_keys(
-        &base_provider_config,
-        &key_store,
-        &local_model_ids,
-    );
-
-    // Another tool's credentials are read only with the user's consent.
-    antre_providers::openai_codex::allow_codex_cli_tokens(
-        config
-            .providers
-            .external_credentials
-            .contains(&antre_config::schema::ExternalCredentialSource::CodexCli),
-    );
-    let has_explicit_provider_settings =
-        crate::provider_setup::has_explicit_provider_settings(&config.providers);
-    let auto_detected_provider_sources = if has_explicit_provider_settings {
-        Vec::new()
-    } else {
-        crate::provider_setup::detect_auto_provider_sources_with_overrides(
-            &config.providers,
-            deploy_platform.as_deref(),
-            &config_env_overrides,
-        )
-    };
-
-    let catalog_data_dir = antre_config::data_dir();
-    super::model_catalog::init_model_catalog(&catalog_data_dir).await;
-    super::model_catalog::spawn_catalog_refresh(&config.catalog, &catalog_data_dir);
-
-    // Kick off discovery workers immediately, but build a static startup
-    // registry first so gateway startup does not block on network I/O.
-    let startup_discovery_pending =
-        ProviderRegistry::fire_discoveries(&effective_providers, &config_env_overrides);
-    let registry = Arc::new(tokio::sync::RwLock::new(
-        ProviderRegistry::from_config_with_static_catalogs(
-            &effective_providers,
-            &config_env_overrides,
-            antre_providers::extract_cw_overrides(&config.models),
-        ),
-    ));
-    {
-        let mut reg = registry.write().await;
-        restore_saved_local_llm_models(&mut reg, &effective_providers);
-    }
-    let (provider_summary, providers_available_at_startup) = {
-        let reg = registry.read().await;
-        tokio::spawn(antre_providers::registry::run_context_probes(
-            effective_providers.clone(),
-            reg.list_models()
-                .iter()
-                .map(|model| {
-                    let raw = antre_providers::model_id::raw_model_id(&model.id).to_string();
-                    (model.provider.clone(), raw)
-                })
-                .collect(),
-        ));
-        super::model_catalog::restrict_remote_catalog(
-            reg.list_models()
-                .iter()
-                .map(|model| model.provider.clone())
-                .chain(effective_providers.providers.keys().cloned()),
-        );
-        log_startup_model_inventory(&reg);
-        (reg.provider_summary(), !reg.is_empty())
-    };
-    if !providers_available_at_startup {
-        let config_path = antre_config::find_or_default_config_path();
-        let provider_keys_path = antre_config::config_dir()
-            .unwrap_or_else(|| PathBuf::from(".antre"))
-            .join("provider_keys.json");
-        warn!(
-            provider_summary = %provider_summary,
-            config_path = %config_path.display(),
-            provider_keys_path = %provider_keys_path.display(),
-            "no LLM providers in static startup catalog; model/chat services remain active and will pick up providers after credentials are saved or background discovery completes"
-        );
-    }
-
-    if !has_explicit_provider_settings {
-        if auto_detected_provider_sources.is_empty() {
-            info!("llm auto-detect: no providers detected from env/files");
-        } else {
-            for detected in &auto_detected_provider_sources {
-                info!(
-                    provider = %detected.provider,
-                    source = %detected.source,
-                    "llm auto-detected provider source"
-                );
-            }
-            crate::provider_setup::report_external_credentials(
-                &auto_detected_provider_sources,
-                &antre_oauth::TokenStore::new(),
-            );
-        }
-    }
-    startup_mem_probe.checkpoint("providers.registry.initialized");
-
-    // Refresh dynamic provider model discovery daily.
-    const DYNAMIC_PROVIDER_MODEL_REFRESH_INTERVAL: std::time::Duration =
-        std::time::Duration::from_secs(24 * 60 * 60);
-    if !profile.is_headless() {
-        let registry_for_refresh = Arc::clone(&registry);
-        let provider_config_for_refresh = base_provider_config.clone();
-        tokio::spawn(async move {
-            let mut interval = tokio::time::interval(DYNAMIC_PROVIDER_MODEL_REFRESH_INTERVAL);
-            interval.tick().await;
-            loop {
-                interval.tick().await;
-                let mut reg = registry_for_refresh.write().await;
-                let refresh_results = reg.refresh_dynamic_models(&provider_config_for_refresh);
-                for (provider_name, refreshed) in refresh_results {
-                    if !refreshed {
-                        continue;
-                    }
-                    let model_count = reg
-                        .list_models()
-                        .iter()
-                        .filter(|m| m.provider == provider_name)
-                        .count();
-                    info!(
-                        provider = %provider_name,
-                        models = model_count,
-                        "daily dynamic provider model refresh complete"
-                    );
-                }
-            }
-        });
-    }
-
-    // Create shared approval manager from config.
-    let approval_manager = Arc::new(
-        approval_manager_from_config(&config)
-            .with_allowlist_store(Arc::new(crate::exec_allowlist::ConfigAllowlistStore)),
-    );
-    crate::exec_allowlist::migrate_legacy_approvals(
-        &data_dir.clone().unwrap_or_else(antre_config::data_dir),
-        &approval_manager,
-    )
-    .await;
-
-    let mut services = GatewayServices::noop();
-
-    // Wire live logs service if a log buffer is available.
-    if let Some(ref buf) = log_buffer {
-        services.logs = Arc::new(crate::logs::LiveLogsService::new(buf.clone()));
-    }
-
-    services.exec_approval = Arc::new(LiveExecApprovalService::new(Arc::clone(&approval_manager)));
-
-    // Wire browser service if enabled.
-    if let Some(browser_svc) =
-        crate::services::RealBrowserService::from_config(&config, browser_container_prefix)
-    {
-        services.browser = Arc::new(browser_svc);
-    }
-
-    // Wire live onboarding service.
-    let onboarding_config_path = antre_config::find_or_default_config_path();
-    let live_onboarding =
-        antre_onboarding::service::LiveOnboardingService::new(onboarding_config_path);
-    #[cfg(feature = "local-llm")]
-    let local_llm_service: Option<Arc<crate::local_llm_setup::LiveLocalLlmService>> = {
-        let svc = Arc::new(crate::local_llm_setup::LiveLocalLlmService::new(
-            Arc::clone(&registry),
-        ));
-        services =
-            services.with_local_llm(Arc::clone(&svc) as Arc<dyn crate::services::LocalLlmService>);
-        Some(svc)
-    };
-
-    // Wire live voice services when the feature is enabled.
-    #[cfg(feature = "voice")]
-    {
-        use crate::voice::{LiveSttService, LiveTtsService, SttServiceConfig};
-        services.tts = Arc::new(LiveTtsService::new(antre_voice::TtsConfig::default()));
-        services.stt = Arc::new(LiveSttService::new(SttServiceConfig::default()));
-    }
-
-    let model_store = Arc::new(tokio::sync::RwLock::new(
-        crate::chat::DisabledModelsStore::load(),
-    ));
-
-    let live_model_service = Arc::new(
-        LiveModelService::new(
-            Arc::clone(&registry),
-            Arc::clone(&model_store),
-            config.chat.priority_models.clone(),
-        )
-        .with_show_legacy_models(config.providers.show_legacy_models)
-        .with_discovery_config(effective_providers.clone(), config_env_overrides.clone()),
-    );
-    services = services
-        .with_model(Arc::clone(&live_model_service) as Arc<dyn crate::services::ModelService>);
-
-    let mut provider_setup = LiveProviderSetupService::new(
-        Arc::clone(&registry),
-        config.providers.clone(),
-        deploy_platform.clone(),
-    )
-    .with_env_overrides(config_env_overrides.clone())
-    .with_global_cw_overrides(antre_providers::extract_cw_overrides(&config.models))
-    .with_error_parser(crate::chat_error::parse_chat_error)
-    .with_callback_bind_addr(bind.to_string());
-    provider_setup.set_priority_models(live_model_service.priority_models_handle());
-    let provider_setup_service = Arc::new(provider_setup);
-    services.provider_setup =
-        Arc::clone(&provider_setup_service) as Arc<dyn crate::services::ProviderSetupService>;
-
-    // Wire live MCP service.
-    let mcp_configured_count;
-    let live_mcp: Arc<crate::mcp_service::LiveMcpService>;
-    {
-        let mcp_registry_path =
-            antre_config::human_file::mcp_servers_path(&antre_config::data_dir());
-        let mcp_reg = antre_mcp::McpRegistry::load(&mcp_registry_path).unwrap_or_default();
-        let mut merged = mcp_reg;
-        for (name, entry) in &config.mcp.servers {
-            if !merged.servers.contains_key(name.as_str()) {
-                merged
-                    .servers
-                    .insert(name.to_string(), antre_mcp::McpServerConfig::from(entry));
-            }
-        }
-        mcp_configured_count = merged.servers.values().filter(|s| s.enabled).count();
-        let mcp_manager = Arc::new(antre_mcp::McpManager::new_with_env_overrides(
-            merged,
-            config_env_overrides.clone(),
-            std::time::Duration::from_secs(config.mcp.request_timeout_secs.max(1)),
-        ));
-        mcp_manager.set_apps_enabled(config.mcp.apps_enabled);
-        live_mcp = Arc::new(
-            crate::mcp_service::LiveMcpService::new(
-                Arc::clone(&mcp_manager),
-                config_env_overrides.clone(),
-                None,
-            )
-            .with_elicitation_timeout(std::time::Duration::from_secs(
-                config.mcp.elicitation_timeout_secs.max(1),
-            )),
-        );
-        services.mcp = live_mcp.clone() as Arc<dyn crate::services::McpService>;
-    }
-    startup_mem_probe.checkpoint("services.core_wired");
-
     // Initialize data directory and SQLite database.
     let data_dir = data_dir.unwrap_or_else(antre_config::data_dir);
     std::fs::create_dir_all(&data_dir).unwrap_or_else(|e| {
@@ -435,10 +179,6 @@ pub async fn prepare_gateway_core_with_profile(
             data_dir.display()
         )
     });
-    services.files = Some(Arc::new(crate::files::LocalFilesService::new(
-        antre_config::managed_files_dir(),
-    )?));
-
     let config_dir_resolved = antre_config::config_dir().unwrap_or_else(|| PathBuf::from(".antre"));
     std::fs::create_dir_all(&config_dir_resolved).unwrap_or_else(|e| {
         panic!(
@@ -449,37 +189,8 @@ pub async fn prepare_gateway_core_with_profile(
     log_startup_config_storage_diagnostics();
 
     log_persistence::spawn_startup_log_persistence(log_buffer.as_ref(), &data_dir);
-    let db_path = data_dir.join("antre.db");
-    let db_pool = {
-        use {
-            sqlx::sqlite::{SqliteConnectOptions, SqliteJournalMode, SqliteSynchronous},
-            std::str::FromStr,
-        };
-        let db_exists = db_path.exists();
-        let mut options = SqliteConnectOptions::from_str(&format!("sqlite:{}", db_path.display()))
-            .expect("invalid database path")
-            .create_if_missing(true)
-            .foreign_keys(true)
-            .synchronous(SqliteSynchronous::Normal)
-            .busy_timeout(std::time::Duration::from_secs(5));
-        if !db_exists {
-            options = options.journal_mode(SqliteJournalMode::Wal);
-        }
-
-        let started = std::time::Instant::now();
-        let pool = sqlx::pool::PoolOptions::new()
-            .max_connections(config.server.db_pool_max_connections)
-            .connect_with(options)
-            .await
-            .expect("failed to open antre.db");
-        debug!(
-            path = %db_path.display(),
-            db_exists,
-            elapsed_ms = started.elapsed().as_millis(),
-            "startup sqlite pool connected"
-        );
-        pool
-    };
+    let db_pool =
+        super::storage::open_database(&data_dir, config.server.db_pool_max_connections).await?;
 
     crate::db_migrations::run_main_db_migrations(&db_pool)
         .await
@@ -533,6 +244,206 @@ pub async fn prepare_gateway_core_with_profile(
             .await
             .expect("failed to init credential store"),
     );
+
+    // Another tool's credentials are read only with the user's consent.
+    antre_providers::openai_codex::allow_codex_cli_tokens(
+        config
+            .providers
+            .external_credentials
+            .contains(&antre_config::schema::ExternalCredentialSource::CodexCli),
+    );
+    #[cfg(feature = "vault")]
+    let (account_vault, auto_unsealed) = (
+        vault
+            .clone()
+            .map(|vault| vault as Arc<dyn antre_accounts::SecretVault>),
+        auto_unsealed_vault,
+    );
+    #[cfg(not(feature = "vault"))]
+    let (account_vault, auto_unsealed) = (None, false);
+    let running_accounts = Arc::new(
+        super::provider_accounts::open(super::provider_accounts::StartupInput {
+            config: &config,
+            providers: base_provider_config,
+            vault: account_vault,
+            auto_unsealed,
+            credential_store: Arc::clone(&credential_store),
+            dirs: super::provider_accounts::credential_dirs(),
+        })
+        .await?,
+    );
+    let provider_accounts = running_accounts.accounts().clone();
+
+    let catalog_data_dir = antre_config::data_dir();
+    super::model_catalog::init_model_catalog(&catalog_data_dir).await;
+    super::model_catalog::spawn_catalog_refresh(&config.catalog, &catalog_data_dir);
+
+    // Discovery runs in the background, so that startup does not wait for
+    // the network.
+    let startup_discovery = running_accounts.start_registry().await;
+    let registry = Arc::clone(provider_accounts.registry());
+    let effective_providers = provider_accounts.config();
+    let (provider_summary, providers_available_at_startup) = {
+        let reg = registry.read().await;
+        tokio::spawn(antre_providers::registry::run_context_probes(
+            effective_providers.clone(),
+            reg.list_models()
+                .iter()
+                .map(|model| {
+                    let raw = antre_providers::model_id::raw_model_id(&model.id).to_string();
+                    (model.provider.clone(), raw)
+                })
+                .collect(),
+        ));
+        super::model_catalog::restrict_remote_catalog(
+            reg.list_models()
+                .iter()
+                .map(|model| model.provider.clone())
+                .chain(effective_providers.providers.keys().cloned()),
+        );
+        log_startup_model_inventory(&reg);
+        (reg.provider_summary(), !reg.is_empty())
+    };
+    if !providers_available_at_startup {
+        let config_path = antre_config::find_or_default_config_path();
+        warn!(
+            provider_summary = %provider_summary,
+            config_path = %config_path.display(),
+            "no LLM providers in static startup catalog; model/chat services remain active and will pick up providers after credentials are saved or background discovery completes"
+        );
+    }
+
+    startup_mem_probe.checkpoint("providers.registry.initialized");
+
+    // Refresh dynamic provider model discovery daily.
+    const DYNAMIC_PROVIDER_MODEL_REFRESH_INTERVAL: std::time::Duration =
+        std::time::Duration::from_secs(24 * 60 * 60);
+    if !profile.is_headless() {
+        let accounts = Arc::clone(&running_accounts);
+        tokio::spawn(async move {
+            let mut interval = tokio::time::interval(DYNAMIC_PROVIDER_MODEL_REFRESH_INTERVAL);
+            interval.tick().await;
+            loop {
+                interval.tick().await;
+                accounts.refresh_models().await;
+            }
+        });
+    }
+
+    // Create shared approval manager from config.
+    let approval_manager = Arc::new(
+        approval_manager_from_config(&config)
+            .with_allowlist_store(Arc::new(crate::exec_allowlist::ConfigAllowlistStore)),
+    );
+    crate::exec_allowlist::migrate_legacy_approvals(&data_dir, &approval_manager).await;
+
+    let mut services = GatewayServices::noop();
+    services.files = Some(Arc::new(crate::files::LocalFilesService::new(
+        antre_config::managed_files_dir(),
+    )?));
+
+    // Wire live logs service if a log buffer is available.
+    if let Some(ref buf) = log_buffer {
+        services.logs = Arc::new(crate::logs::LiveLogsService::new(buf.clone()));
+    }
+
+    services.exec_approval = Arc::new(LiveExecApprovalService::new(Arc::clone(&approval_manager)));
+
+    // Wire browser service if enabled.
+    if let Some(browser_svc) =
+        crate::services::RealBrowserService::from_config(&config, browser_container_prefix)
+    {
+        services.browser = Arc::new(browser_svc);
+    }
+
+    // Wire live onboarding service.
+    let onboarding_config_path = antre_config::find_or_default_config_path();
+    let live_onboarding =
+        antre_onboarding::service::LiveOnboardingService::new(onboarding_config_path);
+    #[cfg(feature = "local-llm")]
+    let local_llm_service: Option<Arc<crate::local_llm_setup::LiveLocalLlmService>> = {
+        let svc = Arc::new(crate::local_llm_setup::LiveLocalLlmService::new(
+            Arc::clone(&registry),
+        ));
+        services =
+            services.with_local_llm(Arc::clone(&svc) as Arc<dyn crate::services::LocalLlmService>);
+        Some(svc)
+    };
+
+    // Wire live voice services when the feature is enabled.
+    #[cfg(feature = "voice")]
+    {
+        use crate::voice::{LiveSttService, LiveTtsService, SttServiceConfig};
+        services.tts = Arc::new(LiveTtsService::new(antre_voice::TtsConfig::default()));
+        services.stt = Arc::new(LiveSttService::new(SttServiceConfig::default()));
+    }
+
+    let model_store = Arc::new(tokio::sync::RwLock::new(
+        crate::chat::DisabledModelsStore::load(),
+    ));
+
+    let live_model_service = Arc::new(
+        LiveModelService::new(
+            Arc::clone(&registry),
+            Arc::clone(&model_store),
+            config.chat.priority_models.clone(),
+        )
+        .with_show_legacy_models(config.providers.show_legacy_models)
+        .with_discovery_config(
+            Arc::new({
+                let accounts = provider_accounts.clone();
+                move || accounts.config()
+            }),
+            config_env_overrides.clone(),
+        ),
+    );
+    services = services
+        .with_model(Arc::clone(&live_model_service) as Arc<dyn crate::services::ModelService>);
+
+    let mut provider_setup =
+        LiveProviderSetupService::new(provider_accounts.clone(), deploy_platform.clone())
+            .with_error_parser(crate::chat_error::parse_chat_error)
+            .with_callback_bind_addr(bind.to_string());
+    provider_setup.set_priority_models(live_model_service.priority_models_handle());
+    services.provider_setup =
+        Arc::new(provider_setup) as Arc<dyn crate::services::ProviderSetupService>;
+    services.provider_accounts = Some(running_accounts);
+
+    // Wire live MCP service.
+    let mcp_configured_count;
+    let live_mcp: Arc<crate::mcp_service::LiveMcpService>;
+    {
+        let mcp_registry_path =
+            antre_config::human_file::mcp_servers_path(&antre_config::data_dir());
+        let mcp_reg = antre_mcp::McpRegistry::load(&mcp_registry_path).unwrap_or_default();
+        let mut merged = mcp_reg;
+        for (name, entry) in &config.mcp.servers {
+            if !merged.servers.contains_key(name.as_str()) {
+                merged
+                    .servers
+                    .insert(name.to_string(), antre_mcp::McpServerConfig::from(entry));
+            }
+        }
+        mcp_configured_count = merged.servers.values().filter(|s| s.enabled).count();
+        let mcp_manager = Arc::new(antre_mcp::McpManager::new_with_env_overrides(
+            merged,
+            config_env_overrides.clone(),
+            std::time::Duration::from_secs(config.mcp.request_timeout_secs.max(1)),
+        ));
+        mcp_manager.set_apps_enabled(config.mcp.apps_enabled);
+        live_mcp = Arc::new(
+            crate::mcp_service::LiveMcpService::new(
+                Arc::clone(&mcp_manager),
+                config_env_overrides.clone(),
+                None,
+            )
+            .with_elicitation_timeout(std::time::Duration::from_secs(
+                config.mcp.elicitation_timeout_secs.max(1),
+            )),
+        );
+        services.mcp = live_mcp.clone() as Arc<dyn crate::services::McpService>;
+    }
+    startup_mem_probe.checkpoint("services.core_wired");
 
     let runtime_env_overrides = match credential_store.get_all_env_values().await {
         Ok(db_env_vars) => {
@@ -811,6 +722,9 @@ pub async fn prepare_gateway_core_with_profile(
             if let Some(ref model) = req.model {
                 params["model"] = serde_json::Value::String(model.clone());
             }
+            if req.model.is_some() || req.account_id.is_some() {
+                params[antre_chat::params::SETTLED_ACCOUNT] = serde_json::json!(req.account_id);
+            }
             if let Some(active_tools) = req.tool_controls.active_tools.clone() {
                 params["active_tools"] = serde_json::json!(active_tools);
             }
@@ -962,7 +876,10 @@ pub async fn prepare_gateway_core_with_profile(
         Some(config.heartbeat.active_hours.clone()),
     );
 
-    let live_cron = Arc::new(crate::cron::LiveCronService::new(Arc::clone(&cron_service)));
+    let live_cron = Arc::new(
+        crate::cron::LiveCronService::new(Arc::clone(&cron_service))
+            .with_providers(Arc::clone(&registry)),
+    );
     services = services.with_cron(live_cron);
 
     // Webhooks
@@ -975,9 +892,10 @@ pub async fn prepare_gateway_core_with_profile(
     );
     #[cfg(not(feature = "vault"))]
     let webhook_store = webhook_store_inner;
-    let live_webhooks = Arc::new(crate::webhooks::LiveWebhooksService::new(Arc::clone(
-        &webhook_store,
-    )));
+    let live_webhooks = Arc::new(
+        crate::webhooks::LiveWebhooksService::new(Arc::clone(&webhook_store))
+            .with_providers(Arc::clone(&registry)),
+    );
     services = services.with_webhooks(live_webhooks);
 
     // Build sandbox router from config.
@@ -1256,6 +1174,7 @@ pub async fn prepare_gateway_core_with_profile(
         vault.clone(),
         Arc::clone(&message_log),
         Arc::clone(&session_metadata),
+        Arc::clone(&registry),
         Arc::clone(&deferred_state),
         &data_dir,
         !profile.is_headless(),
@@ -1274,6 +1193,7 @@ pub async fn prepare_gateway_core_with_profile(
     services = services.with_usage(Arc::new(crate::usage::LiveUsageService::new(
         Arc::clone(&session_metadata),
         Arc::clone(&session_store),
+        Arc::clone(&registry),
     )));
     services = services.with_session_share_store(Arc::clone(&session_share_store));
     #[cfg(feature = "canvas")]
@@ -1351,6 +1271,7 @@ pub async fn prepare_gateway_core_with_profile(
     {
         let mut session_svc =
             LiveSessionService::new(Arc::clone(&session_store), Arc::clone(&session_metadata))
+                .with_providers(Arc::clone(&registry))
                 .with_share_store(Arc::clone(&session_share_store))
                 .with_sandbox_router(Arc::clone(&sandbox_router))
                 .with_agent_persona_store(Arc::clone(&agent_persona_store))
@@ -1404,15 +1325,13 @@ pub async fn prepare_gateway_core_with_profile(
         session_event_bus,
         services,
         registry,
-        effective_providers,
-        config_env_overrides,
         runtime_env_overrides,
         provider_summary,
         mcp_configured_count,
-        startup_discovery_pending,
+        startup_discovery,
         model_store,
         live_model_service,
-        provider_setup_service,
+        provider_accounts,
         live_mcp,
         memory_manager,
         credential_store,

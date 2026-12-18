@@ -153,6 +153,7 @@ pub async fn env_set(
         .set_env_var(key, &value)
         .await
         .map_err(|err| ApiError::internal(ENV_SET_FAILED, err))?;
+    match_provider_accounts(&state).await;
 
     Ok(OkResponse::success())
 }
@@ -170,8 +171,16 @@ pub async fn env_delete(
         .delete_env_var(id)
         .await
         .map_err(|err| ApiError::internal(ENV_DELETE_FAILED, err))?;
+    match_provider_accounts(&state).await;
 
     Ok(OkResponse::success())
+}
+
+/// A saved variable can be a provider's key.
+async fn match_provider_accounts(state: &crate::server::AppState) {
+    if let Some(accounts) = &state.gateway.services.provider_accounts {
+        accounts.sources_changed().await;
+    }
 }
 
 #[cfg(test)]

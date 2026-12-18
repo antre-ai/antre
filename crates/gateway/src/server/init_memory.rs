@@ -8,7 +8,10 @@ use {
     tracing::{info, warn},
 };
 
-use super::helpers::{ensure_ollama_model, env_value_with_overrides};
+use {
+    super::helpers::{ensure_ollama_model, env_value_with_overrides},
+    crate::automatic_account::automatic_key,
+};
 
 /// Initialize the memory system (embedding providers, sync, watchers).
 ///
@@ -88,6 +91,12 @@ pub(crate) async fn init_memory_system(
                         .as_ref()
                         .map(|k| k.expose_secret().to_owned())
                         .or_else(|| {
+                            (provider == antre_config::MemoryProvider::OpenAi)
+                                .then(|| automatic_key("openai"))
+                                .flatten()
+                                .map(|found| found.key.expose_secret().to_owned())
+                        })
+                        .or_else(|| {
                             env_value_with_overrides(runtime_env_overrides, "OPENAI_API_KEY")
                         })
                         .unwrap_or_default();
@@ -148,15 +157,20 @@ pub(crate) async fn init_memory_system(
         ];
 
         for (config_name, env_key, default_base) in EMBEDDING_CANDIDATES {
-            let key = effective_providers
-                .get(config_name)
-                .and_then(|e| e.api_key.as_ref().map(|k| k.expose_secret().to_owned()))
+            let account = automatic_key(config_name);
+            let key = account
+                .as_ref()
+                .map(|found| found.key.expose_secret().to_owned())
                 .or_else(|| env_value_with_overrides(runtime_env_overrides, env_key))
                 .filter(|k| !k.is_empty());
             if let Some(api_key) = key {
-                let base = effective_providers
-                    .get(config_name)
-                    .and_then(|e| e.base_url.clone())
+                let base = account
+                    .and_then(|found| found.endpoint)
+                    .or_else(|| {
+                        effective_providers
+                            .get(config_name)
+                            .and_then(|e| e.base_url.clone())
+                    })
                     .unwrap_or_else(|| default_base.to_string());
                 let mut e = antre_memory::embeddings_openai::OpenAiEmbeddingProvider::new(api_key);
                 if base != "https://api.openai.com" {

@@ -1,63 +1,18 @@
 //! Configuration merging, auto-detection, and directory helpers.
 
-use std::{
-    collections::{BTreeSet, HashMap},
-    path::PathBuf,
+use std::collections::BTreeSet;
+
+use {
+    antre_config::schema::ProvidersConfig,
+    secrecy::{ExposeSecret, SecretString},
 };
 
-use secrecy::{ExposeSecret, SecretString};
-
-use {antre_config::schema::ProvidersConfig, antre_oauth::TokenStore};
-
-use crate::{
-    key_store::{KeyStore, ProviderConfig, normalize_model_entries, normalize_model_list},
-    known_providers::{AuthType, known_providers},
-    oauth::{codex_cli_auth_has_access_token, codex_cli_auth_path},
-};
-
-// ── Config directory helpers ───────────────────────────────────────────────
-
-pub(crate) fn current_config_dir() -> PathBuf {
-    antre_config::config_dir().unwrap_or_else(|| PathBuf::from(".config/antre"))
-}
-
-pub(crate) fn home_config_dir_if_different() -> Option<PathBuf> {
-    antre_config::user_global_config_dir_if_different()
-}
-
-pub(crate) fn home_key_store() -> Option<(KeyStore, PathBuf)> {
-    let dir = home_config_dir_if_different()?;
-    let path = dir.join("provider_keys.json");
-    Some((KeyStore::with_path(path.clone()), path))
-}
-
-pub(crate) fn home_token_store() -> Option<(TokenStore, PathBuf)> {
-    let dir = home_config_dir_if_different()?;
-    let path = dir.join("oauth_tokens.json");
-    Some((TokenStore::with_path(path.clone()), path))
-}
-
-pub(crate) fn home_provider_config() -> Option<(ProvidersConfig, PathBuf)> {
-    let path = antre_config::find_user_global_config_file()?;
-    let home_dir = home_config_dir_if_different()?;
-    if !path.starts_with(&home_dir) {
-        return None;
-    }
-    let loaded = antre_config::loader::load_config(&path).ok()?;
-    Some((loaded.providers, path))
-}
+use crate::key_store::normalize_model_entries;
 
 // ── Provider name helpers ──────────────────────────────────────────────────
 
 pub(crate) fn normalize_provider_name(value: &str) -> String {
     antre_config::normalize_provider_name(value).unwrap_or_default()
-}
-
-pub(crate) fn env_value_with_overrides(
-    env_overrides: &HashMap<String, String>,
-    key: &str,
-) -> Option<String> {
-    antre_config::env_value_with_overrides(env_overrides, key)
 }
 
 pub(crate) fn set_provider_enabled_in_config(
@@ -99,264 +54,47 @@ pub(crate) fn ui_offered_provider_set(offered_order: &[String]) -> Option<BTreeS
     (!offered.is_empty()).then_some(offered)
 }
 
-// ── Merge saved keys into config ───────────────────────────────────────────
+// ── Shared configuration ───────────────────────────────────────────────────
 
-/// Merge persisted provider configs into a ProvidersConfig so the registry rebuild
-/// picks them up without needing env vars.
-pub fn config_with_saved_keys(
-    base: &ProvidersConfig,
-    key_store: &KeyStore,
-    local_model_ids: &[String],
-) -> ProvidersConfig {
-    let mut config = base.clone();
-    if let Some((home_config, _)) = home_provider_config() {
-        for (name, entry) in home_config.providers {
-            let dst = config.providers.entry(name).or_default();
-            if dst
-                .api_key
-                .as_ref()
-                .is_none_or(|k| k.expose_secret().is_empty())
-                && let Some(api_key) = entry.api_key
-                && !api_key.expose_secret().is_empty()
-            {
-                dst.api_key = Some(api_key);
-            }
-            if dst.base_url.is_none()
-                && let Some(base_url) = entry.base_url
-                && !base_url.trim().is_empty()
-            {
-                dst.base_url = Some(base_url);
-            }
-            if dst.models.is_empty() && !entry.models.is_empty() {
-                dst.models = normalize_model_entries(entry.models);
-            }
-        }
+/// `base` with the keys, endpoints and models of the user's own
+/// `antre.toml`, when this server has another configuration directory.
+#[must_use]
+pub fn with_shared_config(base: ProvidersConfig) -> ProvidersConfig {
+    match shared_config() {
+        Some(shared) => merge_shared(base, shared),
+        None => base,
     }
-
-    // Merge home key store first, then current key store so current instance
-    // values win when both have values.
-    let mut saved_configs = HashMap::new();
-    if let Some((home_store, _)) = home_key_store() {
-        saved_configs.extend(home_store.load_all_configs());
-    }
-    for (name, saved) in key_store.load_all_configs() {
-        let entry = saved_configs
-            .entry(name)
-            .or_insert_with(ProviderConfig::default);
-        if saved.api_key.is_some() {
-            entry.api_key = saved.api_key;
-        }
-        if saved.base_url.is_some() {
-            entry.base_url = saved.base_url;
-        }
-        if !saved.models.is_empty() {
-            entry.models = saved.models;
-        }
-        if !saved.accounts.is_empty() {
-            entry.accounts = saved.accounts;
-        }
-    }
-
-    for (name, saved) in saved_configs {
-        let entry = config.providers.entry(name).or_default();
-
-        // Accounts in antre.toml win over the ones added in the UI.
-        if entry.accounts.is_empty() && !saved.accounts.is_empty() {
-            entry.accounts = saved
-                .accounts
-                .iter()
-                .map(antre_config::schema::ProviderAccount::from)
-                .collect();
-        }
-
-        // Only override API key if config doesn't already have one.
-        if let Some(key) = saved.api_key
-            && entry
-                .api_key
-                .as_ref()
-                .is_none_or(|k| k.expose_secret().is_empty())
-        {
-            entry.api_key = Some(SecretString::from(key));
-        }
-
-        // Only override base_url if config doesn't already have one.
-        if let Some(url) = saved.base_url
-            && entry.base_url.is_none()
-        {
-            entry.base_url = Some(url);
-        }
-
-        if !saved.models.is_empty() {
-            // Merge: saved models (from "Choose model" UI) go first, then
-            // config models. normalize_model_list deduplicates.
-            let mut merged: Vec<antre_model_catalog::ModelEntry> =
-                saved.models.into_iter().map(Into::into).collect();
-            merged.append(&mut entry.models);
-            entry.models = normalize_model_entries(merged);
-        }
-    }
-
-    // Merge local-llm model IDs (injected by the caller).
-    if !local_model_ids.is_empty() {
-        config.local_models = local_model_ids.to_vec();
-
-        // Keep provider models in sync so model pickers can prioritize these.
-        let entry = config.providers.entry("local".into()).or_default();
-        if entry.models.is_empty() {
-            entry.models = normalize_model_list(config.local_models.clone())
-                .into_iter()
-                .map(Into::into)
-                .collect();
-        }
-    }
-
-    config
 }
 
-// ── Explicit settings detection ────────────────────────────────────────────
-
-pub fn has_explicit_provider_settings(config: &ProvidersConfig) -> bool {
-    config.providers.values().any(|entry| {
-        entry
-            .api_key
-            .as_ref()
-            .is_some_and(|k| !k.expose_secret().trim().is_empty())
-            || entry
-                .models
-                .iter()
-                .any(|model| !model.id().trim().is_empty())
-            || entry
-                .base_url
-                .as_deref()
-                .is_some_and(|url| !url.trim().is_empty())
-            || entry
-                .accounts
-                .iter()
-                .any(antre_config::schema::ProviderAccount::has_credential)
-    })
+fn shared_config() -> Option<ProvidersConfig> {
+    let dir = antre_config::user_global_config_dir_if_different()?;
+    let path = antre_config::find_user_global_config_file()?;
+    if !path.starts_with(&dir) {
+        return None;
+    }
+    antre_config::loader::load_config(&path)
+        .ok()
+        .map(|config| config.providers)
 }
 
-// ── Auto-detected provider source ──────────────────────────────────────────
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct AutoDetectedProviderSource {
-    pub provider: String,
-    pub source: String,
-}
-
-pub fn detect_auto_provider_sources_with_overrides(
-    config: &ProvidersConfig,
-    deploy_platform: Option<&str>,
-    env_overrides: &HashMap<String, String>,
-) -> Vec<AutoDetectedProviderSource> {
-    let is_cloud = deploy_platform.is_some();
-    let key_store = KeyStore::new();
-    let token_store = TokenStore::new();
-    let home_key_store = home_key_store();
-    let home_token_store = home_token_store();
-    let home_provider_config = home_provider_config();
-    let config_dir = current_config_dir();
-    let provider_keys_path = config_dir.join("provider_keys.json");
-    let oauth_tokens_path = config_dir.join("oauth_tokens.json");
-    #[cfg(feature = "local-llm")]
-    let local_llm_config_path = config_dir.join("local-llm.json");
-    let codex_path = codex_cli_auth_path();
-
-    let mut seen = BTreeSet::new();
-    let mut detected = Vec::new();
-
-    for provider in known_providers().into_iter().filter(|p| {
-        if is_cloud {
-            return !p.is_local_only();
+fn merge_shared(mut base: ProvidersConfig, shared: ProvidersConfig) -> ProvidersConfig {
+    let filled = |key: &Option<SecretString>| {
+        key.as_ref()
+            .is_some_and(|key| !key.expose_secret().is_empty())
+    };
+    for (name, entry) in shared.providers {
+        let own = base.providers.entry(name).or_default();
+        if !filled(&own.api_key) && filled(&entry.api_key) {
+            own.api_key = entry.api_key;
         }
-        true
-    }) {
-        let mut sources = Vec::new();
-
-        if let Some(env_key) = provider.env_key
-            && env_value_with_overrides(env_overrides, env_key).is_some()
-        {
-            sources.push(format!("env:{env_key}"));
+        if own.base_url.is_none() {
+            own.base_url = entry.base_url.filter(|url| !url.trim().is_empty());
         }
-        if provider.auth_type == AuthType::ApiKey
-            && let Some(source) =
-                antre_config::generic_provider_env_source_for_provider(provider.name, env_overrides)
-        {
-            sources.push(source);
-        }
-
-        if config
-            .get(provider.name)
-            .and_then(|entry| entry.api_key.as_ref())
-            .is_some_and(|k| !k.expose_secret().trim().is_empty())
-        {
-            sources.push(format!("config:[providers.{}].api_key", provider.name));
-        }
-
-        if home_provider_config
-            .as_ref()
-            .and_then(|(cfg, _)| cfg.get(provider.name))
-            .and_then(|entry| entry.api_key.as_ref())
-            .is_some_and(|k| !k.expose_secret().trim().is_empty())
-            && let Some((_, path)) = home_provider_config.as_ref()
-        {
-            sources.push(format!(
-                "file:{}:[providers.{}].api_key",
-                path.display(),
-                provider.name
-            ));
-        }
-
-        if key_store.load(provider.name).is_some() {
-            sources.push(format!("file:{}", provider_keys_path.display()));
-        }
-        if home_key_store
-            .as_ref()
-            .is_some_and(|(store, _)| store.load(provider.name).is_some())
-            && let Some((_, path)) = home_key_store.as_ref()
-        {
-            sources.push(format!("file:{}", path.display()));
-        }
-
-        if (provider.auth_type == AuthType::Oauth || provider.name == "kimi-code")
-            && token_store.load(provider.name).is_some()
-        {
-            sources.push(format!("file:{}", oauth_tokens_path.display()));
-        }
-        if (provider.auth_type == AuthType::Oauth || provider.name == "kimi-code")
-            && home_token_store
-                .as_ref()
-                .is_some_and(|(store, _)| store.load(provider.name).is_some())
-            && let Some((_, path)) = home_token_store.as_ref()
-        {
-            sources.push(format!("file:{}", path.display()));
-        }
-
-        if provider.name == "openai-codex"
-            && codex_path
-                .as_deref()
-                .is_some_and(codex_cli_auth_has_access_token)
-            && let Some(path) = codex_path.as_ref()
-        {
-            sources.push(format!("file:{}", path.display()));
-        }
-
-        #[cfg(feature = "local-llm")]
-        if provider.name == "local-llm" && local_llm_config_path.exists() {
-            sources.push(format!("file:{}", local_llm_config_path.display()));
-        }
-
-        for source in sources {
-            if seen.insert((provider.name.to_string(), source.clone())) {
-                detected.push(AutoDetectedProviderSource {
-                    provider: provider.name.to_string(),
-                    source,
-                });
-            }
+        if own.models.is_empty() && !entry.models.is_empty() {
+            own.models = normalize_model_entries(entry.models);
         }
     }
-
-    detected
+    base
 }
 
 #[allow(clippy::unwrap_used, clippy::expect_used)]
@@ -364,150 +102,46 @@ pub fn detect_auto_provider_sources_with_overrides(
 mod tests {
     use {super::*, antre_config::schema::ProviderEntry};
 
-    #[test]
-    fn config_with_saved_keys_merges_base_url_and_models() {
-        let dir = tempfile::tempdir().unwrap();
-        let store = KeyStore::with_path(dir.path().join("keys.json"));
-        store
-            .save_config(
-                "openai",
-                Some("sk-saved".into()),
-                Some("https://custom.api.com/v1".into()),
-                Some(vec!["gpt-4o".into()]),
-            )
-            .unwrap();
-
-        let base = ProvidersConfig::default();
-        let merged = config_with_saved_keys(&base, &store, &[]);
-        let entry = merged.get("openai").unwrap();
-        assert_eq!(
-            entry.api_key.as_ref().map(|s| s.expose_secret()),
-            Some("sk-saved")
-        );
-        assert_eq!(entry.base_url.as_deref(), Some("https://custom.api.com/v1"));
-        assert_eq!(entry.models, vec!["gpt-4o"]);
-    }
-
-    #[test]
-    fn config_with_saved_keys_merges_accounts_unless_config_has_some() {
-        let dir = tempfile::tempdir().unwrap();
-        let store = KeyStore::with_path(dir.path().join("keys.json"));
-        // A legacy single key stays a plain key, not a one-account pool.
-        store.save("anthropic", "sk-legacy").unwrap();
-        for (label, key) in [("A", "sk-a"), ("B", "sk-b")] {
-            store
-                .save_account("openai", crate::accounts::AccountChange {
-                    label: Some(label.into()),
-                    api_key: Some(SecretString::from(key)),
-                    ..Default::default()
-                })
-                .unwrap();
+    fn config(entries: Vec<(&str, ProviderEntry)>) -> ProvidersConfig {
+        ProvidersConfig {
+            providers: entries
+                .into_iter()
+                .map(|(name, entry)| (name.to_string(), entry))
+                .collect(),
+            ..ProvidersConfig::default()
         }
+    }
 
-        let merged = config_with_saved_keys(&ProvidersConfig::default(), &store, &[]);
-        assert!(merged.get("anthropic").unwrap().accounts.is_empty());
+    #[test]
+    fn the_servers_own_values_win_over_the_shared_ones() {
+        let base = config(vec![("openai", ProviderEntry {
+            api_key: Some(SecretString::from("sk-own")),
+            ..ProviderEntry::default()
+        })]);
+        let shared = config(vec![
+            ("openai", ProviderEntry {
+                api_key: Some(SecretString::from("sk-shared")),
+                base_url: Some("https://shared.example/v1".into()),
+                models: vec!["gpt-5".into()],
+                ..ProviderEntry::default()
+            }),
+            ("zai", ProviderEntry {
+                api_key: Some(SecretString::from("sk-zai")),
+                ..ProviderEntry::default()
+            }),
+        ]);
+        let merged = merge_shared(base, shared);
+        let key = |name: &str| {
+            let entry = merged.get(name).unwrap();
+            entry.api_key.as_ref().unwrap().expose_secret().to_string()
+        };
+        assert_eq!(key("openai"), "sk-own");
+        assert_eq!(key("zai"), "sk-zai");
         let openai = merged.get("openai").unwrap();
-        let ids: Vec<&str> = openai.accounts.iter().map(|a| a.id.as_str()).collect();
-        assert_eq!(ids, vec!["a", "b"]);
         assert_eq!(
-            openai.api_key.as_ref().map(|s| s.expose_secret()),
-            Some("sk-a")
+            openai.base_url.as_deref(),
+            Some("https://shared.example/v1")
         );
-        assert!(has_explicit_provider_settings(&ProvidersConfig {
-            providers: HashMap::from([("openai".into(), ProviderEntry {
-                accounts: openai.accounts.clone(),
-                ..Default::default()
-            })]),
-            ..Default::default()
-        }));
-
-        let mut base = ProvidersConfig::default();
-        base.providers.insert("openai".into(), ProviderEntry {
-            accounts: vec![antre_config::schema::ProviderAccount {
-                id: "toml".into(),
-                api_key: Some(SecretString::from("sk-toml")),
-                ..Default::default()
-            }],
-            ..Default::default()
-        });
-        let merged = config_with_saved_keys(&base, &store, &[]);
-        let ids: Vec<&str> = merged
-            .get("openai")
-            .unwrap()
-            .accounts
-            .iter()
-            .map(|a| a.id.as_str())
-            .collect();
-        assert_eq!(ids, vec!["toml"]);
-    }
-
-    #[test]
-    fn config_with_saved_keys_merges() {
-        let dir = tempfile::tempdir().unwrap();
-        let store = KeyStore::with_path(dir.path().join("keys.json"));
-        store.save("anthropic", "sk-saved").unwrap();
-
-        let base = ProvidersConfig::default();
-        let merged = config_with_saved_keys(&base, &store, &[]);
-        let entry = merged.get("anthropic").unwrap();
-        assert_eq!(
-            entry.api_key.as_ref().map(|s| s.expose_secret()),
-            Some("sk-saved")
-        );
-    }
-
-    #[test]
-    fn config_with_saved_keys_does_not_override_existing() {
-        let dir = tempfile::tempdir().unwrap();
-        let store = KeyStore::with_path(dir.path().join("keys.json"));
-        store.save("anthropic", "sk-saved").unwrap();
-
-        let mut base = ProvidersConfig::default();
-        base.providers.insert("anthropic".into(), ProviderEntry {
-            api_key: Some(SecretString::from("sk-config")),
-            ..Default::default()
-        });
-        let merged = config_with_saved_keys(&base, &store, &[]);
-        let entry = merged.get("anthropic").unwrap();
-        // Config key takes precedence over saved key.
-        assert_eq!(
-            entry.api_key.as_ref().map(|s| s.expose_secret()),
-            Some("sk-config")
-        );
-    }
-
-    #[test]
-    fn has_explicit_provider_settings_detects_populated_provider_entries() {
-        let mut empty = ProvidersConfig::default();
-        assert!(!has_explicit_provider_settings(&empty));
-
-        empty.providers.insert("openai".into(), ProviderEntry {
-            api_key: Some(SecretString::from("sk-test")),
-            ..Default::default()
-        });
-        assert!(has_explicit_provider_settings(&empty));
-
-        let mut model_only = ProvidersConfig::default();
-        model_only.providers.insert("ollama".into(), ProviderEntry {
-            models: vec!["llama3".into()],
-            ..Default::default()
-        });
-        assert!(has_explicit_provider_settings(&model_only));
-    }
-
-    #[test]
-    fn detect_auto_provider_sources_includes_generic_provider_env() {
-        let detected = detect_auto_provider_sources_with_overrides(
-            &ProvidersConfig::default(),
-            None,
-            &HashMap::from([
-                ("PROVIDER".to_string(), "openai".to_string()),
-                ("API_KEY".to_string(), "sk-test-openai-generic".to_string()),
-            ]),
-        );
-
-        assert!(detected.iter().any(|source| {
-            source.provider == "openai" && source.source == "env:PROVIDER+API_KEY"
-        }));
+        assert_eq!(openai.models, vec!["gpt-5"]);
     }
 }

@@ -29,6 +29,7 @@ pub(crate) async fn init_channels(
     #[cfg(feature = "vault")] vault: Option<Arc<antre_vault::Vault>>,
     message_log: Arc<dyn antre_channels::message_log::MessageLog>,
     session_metadata: Arc<antre_sessions::metadata::SqliteSessionMetadata>,
+    providers: crate::state::SharedProviderRegistry,
     deferred_state: Arc<tokio::sync::OnceCell<Arc<crate::state::GatewayState>>>,
     data_dir: &std::path::Path,
     start_accounts: bool,
@@ -301,6 +302,7 @@ pub(crate) async fn init_channels(
         channel_store,
         Arc::clone(&message_log),
         Arc::clone(&session_metadata),
+        providers,
     ));
 
     ChannelInitResult {

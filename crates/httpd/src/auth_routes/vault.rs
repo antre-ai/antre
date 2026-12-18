@@ -65,7 +65,7 @@ pub(super) async fn vault_initialize_handler(
             };
             if outcome.unsealed {
                 run_vault_env_migration(&state).await;
-                start_stored_channels_on_vault_unseal(&state).await;
+                resume_after_unseal(&state).await;
             }
             Json(serde_json::json!({
                 "ok": true,
@@ -112,7 +112,7 @@ pub(super) async fn vault_unlock_handler(
     match vault.unseal(&body.password).await {
         Ok(()) => {
             run_vault_env_migration(&state).await;
-            start_stored_channels_on_vault_unseal(&state).await;
+            resume_after_unseal(&state).await;
             Json(serde_json::json!({ "ok": true })).into_response()
         },
         Err(antre_vault::VaultError::BadCredential) => {
@@ -148,7 +148,7 @@ pub(super) async fn vault_recovery_handler(
     match vault.unseal_with_recovery(&body.recovery_key).await {
         Ok(()) => {
             run_vault_env_migration(&state).await;
-            start_stored_channels_on_vault_unseal(&state).await;
+            resume_after_unseal(&state).await;
             Json(serde_json::json!({ "ok": true })).into_response()
         },
         Err(antre_vault::VaultError::BadCredential) => {
@@ -195,11 +195,13 @@ pub(super) async fn vault_disable_handler(
         }
     }
 
+    let provider_accounts = state.gateway_state.services.provider_accounts.as_deref();
     #[cfg(feature = "connectors")]
     let connector_manager = state.gateway_state.connector_manager();
     match antre_gateway::vault_lifecycle::disable_vault_and_decrypt_all(
         vault,
         state.credential_store.db_pool(),
+        provider_accounts.map(|running| running.accounts()),
         #[cfg(feature = "connectors")]
         connector_manager.as_deref(),
     )
@@ -208,12 +210,16 @@ pub(super) async fn vault_disable_handler(
         Ok(report) => {
             vault.seal().await;
             state.credential_store.disable_vault_encryption();
+            if let Some(accounts) = provider_accounts {
+                accounts.vault_sealed().await;
+            }
             let mut report_payload = serde_json::json!({
                 "env_vars": report.env_vars,
                 "ssh_keys": report.ssh_keys,
                 "channels": report.channels,
                 "webhooks": report.webhooks,
                 "provider_keys": report.provider_keys,
+                "provider_accounts": report.provider_accounts,
             });
             #[cfg(feature = "connectors")]
             {
@@ -244,9 +250,8 @@ pub(super) async fn run_vault_env_migration(state: &AuthState) {
 /// the vault was sealed at startup and channels couldn't be started then.
 #[cfg(feature = "vault")]
 #[tracing::instrument(skip(state))]
-pub(super) async fn start_stored_channels_on_vault_unseal(state: &AuthState) {
-    antre_gateway::vault_lifecycle::start_stored_channels_on_vault_unseal(&state.gateway_state)
-        .await;
+pub(super) async fn resume_after_unseal(state: &AuthState) {
+    antre_gateway::vault_lifecycle::resume_after_unseal(&state.gateway_state).await;
 }
 
 #[cfg(test)]
@@ -745,7 +750,7 @@ mod vault_unseal_tests {
         let services = antre_gateway::services::GatewayServices::noop();
         let state = build_auth_state(services).await;
         // noop() has no channel_registry — should return without panicking
-        start_stored_channels_on_vault_unseal(&state).await;
+        resume_after_unseal(&state).await;
     }
 
     #[tokio::test]
@@ -755,7 +760,7 @@ mod vault_unseal_tests {
             antre_gateway::services::GatewayServices::noop().with_channel_registry(registry);
         // No channel_store set — should return without panicking
         let state = build_auth_state(services).await;
-        start_stored_channels_on_vault_unseal(&state).await;
+        resume_after_unseal(&state).await;
     }
 
     #[tokio::test]
@@ -767,7 +772,7 @@ mod vault_unseal_tests {
             .with_channel_store(store);
         let state = build_auth_state(services).await;
         // Should log a warning but not panic
-        start_stored_channels_on_vault_unseal(&state).await;
+        resume_after_unseal(&state).await;
     }
 
     #[tokio::test]
@@ -778,7 +783,7 @@ mod vault_unseal_tests {
             .with_channel_registry(registry)
             .with_channel_store(store);
         let state = build_auth_state(services).await;
-        start_stored_channels_on_vault_unseal(&state).await;
+        resume_after_unseal(&state).await;
     }
 
     #[tokio::test]
@@ -796,7 +801,7 @@ mod vault_unseal_tests {
             .with_channel_store(store);
         let state = build_auth_state(services).await;
         // Should not panic — logs a warning about unsupported type
-        start_stored_channels_on_vault_unseal(&state).await;
+        resume_after_unseal(&state).await;
     }
 
     #[tokio::test]
@@ -833,7 +838,7 @@ mod vault_unseal_tests {
             .with_channel_store(store);
         let state = build_auth_state(services).await;
 
-        start_stored_channels_on_vault_unseal(&state).await;
+        resume_after_unseal(&state).await;
 
         // The account was already running, so start_account should NOT have been
         // called again (resolve_channel_type returned Some, so it was skipped).
@@ -877,7 +882,7 @@ mod vault_unseal_tests {
             .with_channel_store(store);
         let state = build_auth_state(services).await;
 
-        start_stored_channels_on_vault_unseal(&state).await;
+        resume_after_unseal(&state).await;
 
         let calls = started_accounts.lock().unwrap();
         assert_eq!(calls.len(), 2);
@@ -909,7 +914,7 @@ mod vault_unseal_tests {
         let state = build_auth_state(services).await;
 
         // Should not panic — logs a warning about failed start
-        start_stored_channels_on_vault_unseal(&state).await;
+        resume_after_unseal(&state).await;
 
         // The plugin should have attempted the start (and recorded it before failing)
         let calls = started_accounts.lock().unwrap();
@@ -950,7 +955,7 @@ mod vault_unseal_tests {
             .with_channel_store(store);
         let state = build_auth_state(services).await;
 
-        start_stored_channels_on_vault_unseal(&state).await;
+        resume_after_unseal(&state).await;
 
         let calls = started_accounts.lock().unwrap();
         assert_eq!(calls.len(), 1);

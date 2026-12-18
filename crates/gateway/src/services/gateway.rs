@@ -52,6 +52,8 @@ pub struct GatewayServices {
     /// Typed telephony plugin for RPC call initiation/hangup.
     #[cfg(feature = "telephony")]
     pub telephony_plugin: Option<Arc<tokio::sync::RwLock<antre_telephony::TelephonyPlugin>>>,
+    /// Provider accounts, to follow the vault and the configuration.
+    pub provider_accounts: Option<Arc<crate::server::RunningAccounts>>,
     /// Design canvas (designs, versions, render origin).
     #[cfg(feature = "canvas")]
     pub canvas: Option<Arc<antre_canvas::CanvasService>>,
@@ -175,6 +177,7 @@ impl GatewayServices {
             agents_config: None,
             #[cfg(feature = "telephony")]
             telephony_plugin: None,
+            provider_accounts: None,
             #[cfg(feature = "canvas")]
             canvas: None,
         }

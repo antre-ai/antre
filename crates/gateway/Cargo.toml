@@ -5,6 +5,7 @@ repository.workspace = true
 version.workspace    = true
 
 [dependencies]
+antre-accounts           = { workspace = true }
 antre-agents             = { workspace = true }
 antre-auth               = { workspace = true }
 antre-browser            = { workspace = true }

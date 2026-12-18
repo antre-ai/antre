@@ -2,17 +2,21 @@ use {async_trait::async_trait, serde_json::Value};
 
 pub mod error;
 
-mod accounts;
-
+mod account_payload;
+mod backups;
 mod config_helpers;
 mod custom_providers;
+mod environment;
 mod key_store;
 mod known_providers;
+mod limits;
 mod oauth;
-mod oauth_accounts;
 mod ollama;
+mod provider_accounts;
 mod provider_base_url;
 mod service;
+#[cfg(test)]
+mod test_support;
 
 /// Callback for publishing events to connected clients.
 ///
@@ -28,14 +32,16 @@ pub trait SetupBroadcaster: Send + Sync {
 // `antre_provider_setup::Foo` remain accessible at the crate root.
 
 pub use {
-    accounts::{AccountChange, LEGACY_ACCOUNT_ID, StoredAccount},
-    config_helpers::{
-        AutoDetectedProviderSource, config_with_saved_keys,
-        detect_auto_provider_sources_with_overrides, has_explicit_provider_settings,
-    },
+    backups::credential_backups,
+    config_helpers::with_shared_config,
+    environment::{provider_variable_names, provider_variables},
     key_store::{KeyStore, ProviderConfig},
     known_providers::{AuthType, KnownProvider, known_providers},
-    oauth::{import_codex_cli_tokens, report_external_credentials},
-    oauth_accounts::OAuthLogin,
+    limits::keep_account_limits,
+    oauth::report_external_credentials,
+    provider_accounts::{
+        AccountSources, CredentialDirs, LocalModels, NoLocalModels, PendingImport,
+        ProviderAccounts, ProviderAccountsSetup, RegistryTurn,
+    },
     service::{ErrorParser, LiveProviderSetupService},
 };

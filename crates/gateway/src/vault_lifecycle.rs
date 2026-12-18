@@ -1,5 +1,5 @@
 use {
-    crate::{auth::CredentialStore, state::GatewayState},
+    crate::{auth::CredentialStore, provider_setup::ProviderAccounts, state::GatewayState},
     anyhow::Context,
     secrecy::{ExposeSecret, SecretString},
     std::{
@@ -164,25 +164,6 @@ pub async fn run_vault_env_migration(credential_store: &CredentialStore) {
                 tracing::warn!(%error, "ssh key migration failed");
             },
         }
-
-        if let Some(config_dir) = antre_config::config_dir() {
-            let provider_keys_path = config_dir.join("provider_keys.json");
-            match antre_vault::migration::encrypt_json_file(
-                vault,
-                &provider_keys_path,
-                "provider_keys",
-            )
-            .await
-            {
-                Ok(true) => {
-                    tracing::info!("encrypted provider_keys.json to vault storage");
-                },
-                Ok(false) => {},
-                Err(error) => {
-                    tracing::warn!(%error, "provider_keys.json encryption failed");
-                },
-            }
-        }
     }
 }
 
@@ -192,7 +173,9 @@ pub struct VaultDisableReport {
     pub ssh_keys: usize,
     pub channels: usize,
     pub webhooks: usize,
+    /// The credential file of an earlier version, not imported yet.
     pub provider_keys: bool,
+    pub provider_accounts: usize,
     #[cfg(feature = "connectors")]
     pub connectors: usize,
 }
@@ -205,6 +188,7 @@ pub struct VaultDisableReport {
 pub async fn disable_vault_and_decrypt_all(
     vault: &antre_vault::Vault,
     pool: &sqlx::SqlitePool,
+    provider_accounts: Option<&ProviderAccounts>,
     #[cfg(feature = "connectors")] connector_manager: Option<&crate::connectors::ConnectorManager>,
 ) -> anyhow::Result<VaultDisableReport> {
     if !vault.is_unsealed().await {
@@ -217,6 +201,13 @@ pub async fn disable_vault_and_decrypt_all(
         channels: decrypt_channels(vault, pool).await?,
         webhooks: decrypt_webhooks(vault, pool).await?,
         provider_keys: decrypt_provider_keys(vault).await?,
+        provider_accounts: match provider_accounts {
+            Some(accounts) => accounts
+                .leave_vault()
+                .await
+                .context("failed to decrypt provider accounts")?,
+            None => 0,
+        },
         #[cfg(feature = "connectors")]
         connectors: decrypt_connector_credentials(vault, pool, connector_manager).await?,
     };
@@ -537,6 +528,21 @@ fn unix_now_i64() -> i64 {
     time::OffsetDateTime::now_utc().unix_timestamp()
 }
 
+/// Use what the vault protects, now that someone unlocked it: provider
+/// accounts first, for the messages the channels receive.
+#[tracing::instrument(skip(state))]
+pub async fn resume_after_unseal(state: &Arc<GatewayState>) {
+    if !is_vault_encryption_runtime_enabled() {
+        return;
+    }
+    if let Some(accounts) = &state.services.provider_accounts {
+        accounts
+            .vault_unsealed(state.config().auth.vault_provider_keys)
+            .await;
+    }
+    start_stored_channels_on_vault_unseal(state).await;
+}
+
 /// Resume vault-backed integrations after vault unseal.
 ///
 /// When the vault is unsealed, previously encrypted channel configs become
@@ -639,10 +645,16 @@ mod tests {
     #![allow(clippy::unwrap_used, clippy::expect_used)]
 
     use {
-        crate::vault_lifecycle::{
-            AutoUnsealResult, AutoUnsealSecret, AutoUnsealSourceKind, auto_unseal_with_secret,
-            disable_vault_and_decrypt_all, is_vault_encryption_runtime_enabled,
-            set_vault_encryption_runtime_enabled,
+        crate::{
+            provider_setup::{
+                AccountSources, CredentialDirs, NoLocalModels, ProviderAccounts,
+                ProviderAccountsSetup,
+            },
+            vault_lifecycle::{
+                AutoUnsealResult, AutoUnsealSecret, AutoUnsealSourceKind, auto_unseal_with_secret,
+                disable_vault_and_decrypt_all, is_vault_encryption_runtime_enabled,
+                set_vault_encryption_runtime_enabled,
+            },
         },
         secrecy::SecretString,
         sqlx::SqlitePool,
@@ -653,6 +665,28 @@ mod tests {
         let pool = SqlitePool::connect("sqlite::memory:").await.unwrap();
         antre_vault::run_migrations(&pool).await.unwrap();
         Arc::new(antre_vault::Vault::new(pool).await.unwrap())
+    }
+
+    /// Accounts whose secrets are encrypted with `vault`.
+    async fn provider_accounts(
+        pool: &SqlitePool,
+        vault: &Arc<antre_vault::Vault>,
+    ) -> ProviderAccounts {
+        let vault = Arc::clone(vault) as Arc<dyn antre_accounts::SecretVault>;
+        let store = antre_accounts::AccountStore::open(pool.clone(), Some(vault), true)
+            .await
+            .unwrap();
+        ProviderAccounts::new(ProviderAccountsSetup {
+            store,
+            registry: Arc::new(tokio::sync::RwLock::new(
+                antre_providers::ProviderRegistry::empty(),
+            )),
+            sources: AccountSources::default(),
+            dirs: CredentialDirs::default(),
+            context_windows: std::collections::HashMap::new(),
+            local_models: Arc::new(NoLocalModels),
+            discover_models: false,
+        })
     }
 
     struct VaultRuntimeFlagGuard;
@@ -816,6 +850,17 @@ mod tests {
             .await
             .unwrap();
 
+        antre_accounts::run_migrations(&pool).await.unwrap();
+        let provider_accounts = provider_accounts(&pool, &vault).await;
+        provider_accounts
+            .store()
+            .add_account("deepseek", antre_accounts::NewAccount {
+                key: Some(SecretString::from("sk-deepseek")),
+                ..antre_accounts::NewAccount::default()
+            })
+            .await
+            .unwrap();
+
         set_vault_encryption_runtime_enabled(true);
         #[cfg(feature = "connectors")]
         let connector_manager = {
@@ -849,6 +894,7 @@ mod tests {
         let report = disable_vault_and_decrypt_all(
             &vault,
             &pool,
+            Some(&provider_accounts),
             #[cfg(feature = "connectors")]
             Some(&connector_manager),
         )
@@ -858,6 +904,12 @@ mod tests {
         assert_eq!(report.ssh_keys, 1);
         assert_eq!(report.channels, 1);
         assert_eq!(report.webhooks, 1);
+        assert_eq!(report.provider_accounts, 1);
+        let view = provider_accounts.store().view();
+        assert_eq!(
+            view.of("deepseek")[0].account.protection,
+            Some(antre_accounts::Protection::Plain)
+        );
         #[cfg(feature = "connectors")]
         assert_eq!(report.connectors, 1);
 
@@ -919,6 +971,7 @@ mod tests {
         let error = disable_vault_and_decrypt_all(
             &vault,
             &pool,
+            None,
             #[cfg(feature = "connectors")]
             None,
         )

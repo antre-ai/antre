@@ -9,9 +9,12 @@ use {
     tracing::{debug, info},
 };
 
-use antre_oauth::{TokenStore, normalize_loopback_redirect};
+use {
+    antre_config::schema::{ExternalCredentialSource, ProvidersConfig},
+    antre_oauth::normalize_loopback_redirect,
+};
 
-use crate::config_helpers::home_token_store;
+use crate::error::{Error, Result};
 
 // ── Redirect URI normalization ─────────────────────────────────────────────
 
@@ -46,19 +49,6 @@ pub(crate) fn codex_cli_auth_path() -> Option<PathBuf> {
     Some(PathBuf::from(home).join(".codex").join("auth.json"))
 }
 
-pub(crate) fn codex_cli_auth_has_access_token(path: &Path) -> bool {
-    let Ok(raw) = std::fs::read_to_string(path) else {
-        return false;
-    };
-    let Ok(json) = serde_json::from_str::<Value>(&raw) else {
-        return false;
-    };
-    json.get("tokens")
-        .and_then(|t| t.get("access_token"))
-        .and_then(|v| v.as_str())
-        .is_some_and(|token| !token.trim().is_empty())
-}
-
 /// Parse Codex CLI `auth.json` content into `OAuthTokens`.
 fn parse_codex_cli_tokens(data: &str) -> Option<antre_oauth::OAuthTokens> {
     let json: Value = serde_json::from_str(data).ok()?;
@@ -88,52 +78,28 @@ fn parse_codex_cli_tokens(data: &str) -> Option<antre_oauth::OAuthTokens> {
     })
 }
 
-// ── Token import ───────────────────────────────────────────────────────────
+/// The Codex CLI's tokens in `path`. Read only with the user's consent: an
+/// explicit import, or `[providers] external_credentials`.
+pub(crate) fn read_codex_cli_tokens(path: &Path) -> Result<antre_oauth::OAuthTokens> {
+    let data = std::fs::read_to_string(path)
+        .map_err(|error| Error::external(format!("cannot read {}", path.display()), error))?;
+    parse_codex_cli_tokens(&data)
+        .ok_or_else(|| Error::message(format!("{} holds no Codex access token", path.display())))
+}
 
-/// Report detected external OAuth credentials without touching them. Another
-/// tool's tokens (Codex CLI `~/.codex/auth.json`) are read live only with
-/// consent (`[providers] external_credentials`) or copied by an explicit
-/// [`import_codex_cli_tokens`]; startup never copies them.
-pub fn report_external_credentials(
-    detected: &[crate::AutoDetectedProviderSource],
-    token_store: &TokenStore,
-) {
-    let codex_detected = detected.iter().any(|source| {
-        source.provider == "openai-codex" && source.source.contains(".codex/auth.json")
-    });
-    if !codex_detected || token_store.load("openai-codex").is_some() {
+/// Say once at startup that a Codex CLI login was found and is not used.
+pub fn report_external_credentials(config: &ProvidersConfig) {
+    let allowed = config
+        .external_credentials
+        .contains(&ExternalCredentialSource::CodexCli);
+    if allowed || !codex_cli_auth_path().is_some_and(|path| path.exists()) {
         return;
     }
-    if antre_providers::openai_codex::codex_cli_tokens_allowed() {
-        info!("openai-codex uses Codex CLI auth (allowed by providers.external_credentials)");
-    } else {
-        info!(
-            "Codex CLI credentials found in ~/.codex/auth.json; not used without consent. \
-             Import them from the providers settings, or allow live use with \
-             [providers] external_credentials = [\"codex-cli\"]"
-        );
-    }
-}
-
-/// Copy the Codex CLI's tokens into `token_store` as `openai-codex`. For an
-/// explicit user action only; returns the file it read.
-pub fn import_codex_cli_tokens(token_store: &TokenStore) -> Result<PathBuf, String> {
-    let path = codex_cli_auth_path().ok_or_else(|| "home directory not found".to_string())?;
-    import_codex_cli_tokens_from(&path, token_store)?;
-    Ok(path)
-}
-
-pub(crate) fn import_codex_cli_tokens_from(
-    path: &Path,
-    token_store: &TokenStore,
-) -> Result<(), String> {
-    let data = std::fs::read_to_string(path)
-        .map_err(|error| format!("cannot read {}: {error}", path.display()))?;
-    let tokens = parse_codex_cli_tokens(&data)
-        .ok_or_else(|| format!("{} holds no Codex access token", path.display()))?;
-    token_store
-        .save("openai-codex", &tokens)
-        .map_err(|error| format!("cannot save openai-codex tokens: {error}"))
+    info!(
+        "Codex CLI credentials found in ~/.codex/auth.json; not used without consent. \
+         Import them from the providers settings, or allow live use with \
+         [providers] external_credentials = [\"codex-cli\"]"
+    );
 }
 
 // ── Provider-specific OAuth helpers ────────────────────────────────────────
@@ -173,22 +139,6 @@ pub(crate) fn build_verification_uri_complete(
     None
 }
 
-// ── Token presence check ───────────────────────────────────────────────────
-
-pub(crate) fn has_oauth_tokens_for_provider(
-    provider_name: &str,
-    primary_store: &TokenStore,
-    home_store: Option<&TokenStore>,
-) -> bool {
-    primary_store.load_any(provider_name).is_some()
-        || home_store.is_some_and(|store| store.load(provider_name).is_some())
-        || (provider_name == "openai-codex"
-            && antre_providers::openai_codex::codex_cli_tokens_allowed()
-            && codex_cli_auth_path()
-                .as_deref()
-                .is_some_and(codex_cli_auth_has_access_token))
-}
-
 /// The GitHub user name a Copilot login belongs to; its token is opaque, so
 /// only GitHub can say. Best effort: `None` on any failure.
 pub(crate) async fn github_login(client: &reqwest::Client, token: &SecretString) -> Option<String> {
@@ -218,19 +168,10 @@ pub(crate) async fn github_login(client: &reqwest::Client, token: &SecretString)
         .filter(|login| !login.trim().is_empty())
 }
 
-/// Convenience wrapper used by `LiveProviderSetupService`.
-pub(crate) fn has_oauth_tokens(provider_name: &str, token_store: &TokenStore) -> bool {
-    has_oauth_tokens_for_provider(
-        provider_name,
-        token_store,
-        home_token_store().as_ref().map(|(store, _)| store),
-    )
-}
-
 #[allow(clippy::unwrap_used, clippy::expect_used)]
 #[cfg(test)]
 mod tests {
-    use {super::*, antre_oauth::OAuthTokens, secrecy::ExposeSecret};
+    use super::*;
 
     fn make_oauth_config(redirect_uri: &str) -> antre_oauth::OAuthConfig {
         antre_oauth::OAuthConfig {
@@ -354,91 +295,32 @@ mod tests {
     }
 
     #[test]
-    fn codex_cli_auth_has_access_token_requires_tokens_access_token() {
+    fn codex_cli_tokens_are_read_from_its_file() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("auth.json");
-
-        std::fs::write(&path, r#"{"tokens":{"access_token":"abc123"}}"#).unwrap();
-        assert!(codex_cli_auth_has_access_token(&path));
-
-        std::fs::write(&path, r#"{"tokens":{"access_token":""}}"#).unwrap();
-        assert!(!codex_cli_auth_has_access_token(&path));
-
-        std::fs::write(&path, r#"{"not_tokens":true}"#).unwrap();
-        assert!(!codex_cli_auth_has_access_token(&path));
-    }
-
-    #[test]
-    fn explicit_codex_import_copies_tokens_into_the_store() {
-        let dir = tempfile::tempdir().unwrap();
-        let auth = dir.path().join("auth.json");
         std::fs::write(
-            &auth,
+            &path,
             r#"{"tokens":{"access_token":"at","refresh_token":"rt","account_id":"acc"}}"#,
         )
         .unwrap();
-        let store = TokenStore::with_path(dir.path().join("oauth_tokens.json"));
-
-        import_codex_cli_tokens_from(&auth, &store).unwrap();
-
-        let saved = store.load("openai-codex").unwrap();
-        assert_eq!(saved.access_token.expose_secret(), "at");
-        assert_eq!(saved.account_id.as_deref(), Some("acc"));
+        let tokens = read_codex_cli_tokens(&path).unwrap();
+        assert_eq!(tokens.access_token.expose_secret(), "at");
+        assert_eq!(tokens.account_id.as_deref(), Some("acc"));
     }
 
     #[test]
-    fn explicit_codex_import_reports_unusable_files() {
+    fn unusable_codex_cli_files_are_reported() {
         let dir = tempfile::tempdir().unwrap();
-        let store = TokenStore::with_path(dir.path().join("oauth_tokens.json"));
-        let missing = dir.path().join("missing.json");
-        assert!(import_codex_cli_tokens_from(&missing, &store).is_err());
-
-        let empty = dir.path().join("auth.json");
-        std::fs::write(&empty, r#"{"tokens":{"access_token":""}}"#).unwrap();
-        let error = import_codex_cli_tokens_from(&empty, &store).unwrap_err();
-        assert!(error.contains("no Codex access token"), "{error}");
-        assert!(store.load("openai-codex").is_none());
-    }
-
-    /// Reporting detected external credentials must never copy them.
-    #[test]
-    fn reporting_external_credentials_copies_nothing() {
-        let dir = tempfile::tempdir().unwrap();
-        let store = TokenStore::with_path(dir.path().join("oauth_tokens.json"));
-        let detected = [crate::AutoDetectedProviderSource {
-            provider: "openai-codex".into(),
-            source: "file:/home/u/.codex/auth.json".into(),
-        }];
-        report_external_credentials(&detected, &store);
-        assert!(store.load("openai-codex").is_none());
-        assert!(!dir.path().join("oauth_tokens.json").exists());
-    }
-
-    #[test]
-    fn oauth_token_presence_checks_primary_and_home_store() {
-        let temp = tempfile::tempdir().expect("temp dir");
-        let primary = TokenStore::with_path(temp.path().join("primary-oauth.json"));
-        let home = TokenStore::with_path(temp.path().join("home-oauth.json"));
-
-        assert!(!has_oauth_tokens_for_provider(
-            "github-copilot",
-            &primary,
-            Some(&home)
-        ));
-
-        home.save("github-copilot", &OAuthTokens {
-            access_token: SecretString::from("home-token".to_string()),
-            refresh_token: None,
-            id_token: None,
-            account_id: None,
-            expires_at: None,
-        })
-        .expect("save home token");
-
-        assert!(has_oauth_tokens_for_provider(
-            "github-copilot",
-            &primary,
-            Some(&home)
-        ));
+        assert!(read_codex_cli_tokens(&dir.path().join("missing.json")).is_err());
+        let path = dir.path().join("auth.json");
+        for content in [
+            r#"{"tokens":{"access_token":""}}"#,
+            r#"{"not_tokens":true}"#,
+            "{",
+        ] {
+            std::fs::write(&path, content).unwrap();
+            let error = read_codex_cli_tokens(&path).unwrap_err().to_string();
+            assert!(error.contains("no Codex access token"), "{error}");
+        }
     }
 }

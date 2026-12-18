@@ -25,7 +25,7 @@ use crate::{
 };
 
 #[cfg(feature = "vault")]
-use crate::auth_routes::vault::{run_vault_env_migration, start_stored_channels_on_vault_unseal};
+use crate::auth_routes::vault::{resume_after_unseal, run_vault_env_migration};
 
 /// Auth-related application state.
 #[derive(Clone)]
@@ -296,7 +296,7 @@ async fn setup_handler(
                 Ok(recovery_key) => {
                     vault_recovery_key = recovery_key.map(|key| key.phrase().to_owned());
                     run_vault_env_migration(&state).await;
-                    start_stored_channels_on_vault_unseal(&state).await;
+                    resume_after_unseal(&state).await;
                 },
                 Err(antre_gateway::auth::PasswordVaultChangeError::VaultBadCredential) => {
                     return (
@@ -414,7 +414,7 @@ async fn login_handler(
                     Ok(()) => {
                         tracing::info!("vault unsealed on login");
                         run_vault_env_migration(&state).await;
-                        start_stored_channels_on_vault_unseal(&state).await;
+                        resume_after_unseal(&state).await;
                     },
                     Err(e) => {
                         tracing::debug!(error = %e, "vault unseal on login skipped");
@@ -530,7 +530,7 @@ async fn change_password_handler(
             {
                 Ok(recovery_key) => {
                     run_vault_env_migration(&state).await;
-                    start_stored_channels_on_vault_unseal(&state).await;
+                    resume_after_unseal(&state).await;
                     state
                         .gateway_state
                         .disconnect_all_clients("password_changed")
@@ -602,7 +602,7 @@ async fn change_password_handler(
             Ok(()) => {
                 state.login_guard.record_success(client_ip);
                 run_vault_env_migration(&state).await;
-                start_stored_channels_on_vault_unseal(&state).await;
+                resume_after_unseal(&state).await;
                 state
                     .gateway_state
                     .disconnect_all_clients("password_changed")

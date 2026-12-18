@@ -67,6 +67,7 @@ pub(crate) fn cron_delivery_request() -> antre_cron::service::AgentTurnRequest {
     antre_cron::service::AgentTurnRequest {
         message: "Run background summary".to_string(),
         model: None,
+        account_id: None,
         agent_id: None,
         timeout_secs: None,
         tool_controls: Default::default(),

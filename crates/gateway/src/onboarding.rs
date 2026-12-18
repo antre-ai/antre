@@ -294,7 +294,16 @@ impl OnboardingService for GatewayOnboardingService {
             .ok_or_else(|| "could not determine config directory".to_string())?;
         let data_dir = antre_config::data_dir();
 
-        let report = antre_openclaw_import::import(&detection, &selection, &config_dir, &data_dir);
+        let accounts = antre_providers::account_store()
+            .ok_or_else(|| "the provider accounts are not open yet".to_string())?;
+        let report = antre_openclaw_import::import(
+            &detection,
+            &selection,
+            &config_dir,
+            &data_dir,
+            &accounts,
+        )
+        .await;
 
         // Create imported agent personas (non-default agents)
         if let Some(ref agents) = report.imported_agents
@@ -567,8 +576,6 @@ impl OnboardingService for GatewayOnboardingService {
         let detection = antre_hermes_import::detect::detect()
             .ok_or_else(|| "no Hermes installation found".to_string())?;
 
-        let config_dir = antre_config::config_dir()
-            .ok_or_else(|| "could not determine config directory".to_string())?;
         let data_dir = antre_config::data_dir();
         let skills_dir = data_dir.join("skills");
 
@@ -588,10 +595,11 @@ impl OnboardingService for GatewayOnboardingService {
         let mut categories = Vec::new();
 
         if import_credentials {
-            categories.push(antre_hermes_import::credentials::import_credentials(
-                &detection,
-                &config_dir,
-            ));
+            let accounts = antre_providers::account_store()
+                .ok_or_else(|| "the provider accounts are not open yet".to_string())?;
+            categories.push(
+                antre_hermes_import::credentials::import_credentials(&detection, &accounts).await,
+            );
         }
         if import_skills {
             categories.push(antre_hermes_import::skills::import_skills(

@@ -363,8 +363,6 @@ fn whisper_base_url(config: &antre_config::AntreConfig) -> Option<&str> {
 pub(super) async fn detect_voice_providers(
     config: &antre_config::AntreConfig,
 ) -> serde_json::Value {
-    use secrecy::ExposeSecret;
-
     // Check for API keys from environment variables
     let env_openai_key = std::env::var("OPENAI_API_KEY").ok();
     let env_elevenlabs_key = std::env::var("ELEVENLABS_API_KEY").ok();
@@ -378,24 +376,12 @@ pub(super) async fn detect_voice_providers(
         .or_else(|_| std::env::var("GOOGLE_API_KEY"))
         .ok();
 
-    // Check for API keys from LLM providers config
-    let llm_openai_key = config
-        .providers
-        .get("openai")
-        .and_then(|p| p.api_key.as_ref())
-        .map(|k| k.expose_secret().to_string());
+    // Keys shared with the LLM providers' accounts
+    let llm_openai_key = crate::voice::llm_key("openai");
     let llm_openai_base_url = openai_provider_base_url(config);
-    let llm_groq_key = config
-        .providers
-        .get("groq")
-        .and_then(|p| p.api_key.as_ref())
-        .map(|k| k.expose_secret().to_string());
-    let llm_gemini_key = crate::voice::gemini_llm_key(config).is_some();
-    let _llm_deepseek_key = config
-        .providers
-        .get("deepseek")
-        .and_then(|p| p.api_key.as_ref())
-        .map(|k| k.expose_secret().to_string());
+    let llm_groq_key = crate::voice::llm_key("groq");
+    let llm_mistral_key = crate::voice::llm_key("mistral");
+    let llm_gemini_key = crate::voice::llm_key("gemini").is_some();
 
     // Check for local binaries
     let whisper_cli_available = check_binary_available("whisper-cpp")
@@ -594,13 +580,15 @@ pub(super) async fn detect_voice_providers(
             "Mistral (Voxtral)",
             "stt",
             "cloud",
-            config.voice.stt.mistral.api_key.is_some() || env_mistral_key.is_some(),
+            config.voice.stt.mistral.api_key.is_some()
+                || env_mistral_key.is_some()
+                || llm_mistral_key.is_some(),
             config.voice.stt.mistral.enabled && config.voice.stt.enabled,
             false,
             key_source(
                 config.voice.stt.mistral.api_key.is_some(),
                 env_mistral_key.is_some(),
-                false,
+                llm_mistral_key.is_some(),
             ),
             None,
             None,

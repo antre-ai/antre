@@ -6,6 +6,8 @@
 // - startup:        OpenClaw, warmup, WebAuthn sync, Tailscale, feature stubs
 // - prepared:       PreparedGatewayCore struct definition
 // - prepare_core:   prepare_gateway_core entry point
+// - provider_accounts: LLM provider accounts, vault and config changes
+// - storage:        opening antre.db
 // - hooks:          hook discovery, DCG guard, seeding
 // - seed_content:   large const strings for seed files
 // - workspace:      workspace file seeding, persona sync
@@ -27,8 +29,10 @@ pub(crate) mod plugin_components;
 pub(crate) mod plugin_hooks;
 mod prepare_core;
 mod prepared;
+mod provider_accounts;
 mod seed_content;
 mod startup;
+mod storage;
 mod workspace;
 
 #[cfg(test)]
@@ -45,6 +49,7 @@ pub use {
     helpers::{approval_manager_from_config, sandbox_container_prefix_for_config},
     prepare_core::{prepare_gateway_core, prepare_gateway_core_with_profile},
     prepared::{CoreStartupProfile, PreparedGatewayCore},
+    provider_accounts::RunningAccounts,
     startup::{
         claude_detected_for_ui, codex_detected_for_ui, hermes_detected_for_ui,
         openclaw_detected_for_ui, start_browser_warmup_after_listener,

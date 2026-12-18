@@ -1,7 +1,10 @@
 use {
+    antre_service_traits::ServiceError,
     serde_json::{Map, Value},
     tracing::info,
 };
+
+use crate::provider_accounts::describe_error;
 
 pub(crate) fn progress_payload(value: Value) -> Map<String, Value> {
     value.as_object().cloned().unwrap_or_default()
@@ -40,6 +43,11 @@ impl Drop for ProviderSetupTiming {
     }
 }
 
+/// A refusal of the account store, as the UI shows it.
+pub(crate) fn account_error(error: antre_accounts::Error) -> ServiceError {
+    ServiceError::message(describe_error(&error))
+}
+
 pub type ErrorParser = fn(&str, Option<&str>) -> Value;
 
 pub(crate) fn default_error_parser(raw: &str, _provider: Option<&str>) -> Value {
@@ -51,14 +59,14 @@ pub(crate) struct PendingOAuthFlow {
     pub(crate) provider_name: String,
     pub(crate) oauth_config: antre_oauth::OAuthConfig,
     pub(crate) verifier: String,
-    /// The account this login is for; the default login when `None`.
-    pub(crate) account: Option<PendingAccount>,
+    pub(crate) account: PendingAccount,
 }
 
-/// The account an OAuth flow logs in: a new one or one to log in again.
-#[derive(Debug, Clone)]
+/// The account an OAuth flow logs in.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct PendingAccount {
-    pub(crate) id: String,
+    /// The one to log in again; a new one when `None`.
+    pub(crate) id: Option<String>,
     pub(crate) label: Option<String>,
 }
 
@@ -66,7 +74,8 @@ pub(crate) struct PendingAccount {
 /// returned. Read once by `oauth_status`, then dropped.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum LoginOutcome {
-    Done,
+    /// With the id of the account logged in.
+    Done(String),
     Failed(String),
 }
 

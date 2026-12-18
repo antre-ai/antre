@@ -27,3 +27,11 @@ mod tests;
 #[cfg(test)]
 #[path = "../oauth_account_tests.rs"]
 mod oauth_account_tests;
+
+#[cfg(test)]
+#[path = "../account_tests.rs"]
+mod account_tests;
+
+#[cfg(test)]
+#[path = "../secrecy_tests.rs"]
+mod secrecy_tests;

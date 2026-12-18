@@ -17,7 +17,7 @@ mod tts_fallback;
 mod tts_service;
 
 #[cfg(feature = "voice")]
-pub(crate) use gemini_key::{gemini_llm_key, resolve_gemini_key};
+pub(crate) use gemini_key::resolve_gemini_key;
 #[cfg(feature = "voice")]
 pub use stt_service::{LiveSttService, SttServiceConfig};
 #[cfg(feature = "voice")]
@@ -245,22 +245,55 @@ pub(crate) fn migrate_voice_keys_to_key_store(config: &antre_config::AntreConfig
     }
 }
 
-/// Resolve an OpenAI API key with fallback: voice-specific config -> `OPENAI_API_KEY`
-/// env var -> LLM provider config (`providers.openai.api_key`).
+/// A key shared with an LLM provider: voice-specific config -> the variable
+/// `env_var` -> the provider's Automatic account.
 #[cfg(feature = "voice")]
-pub(crate) fn resolve_openai_key(
+fn shared_key(
     voice_key: Option<&SecretString>,
-    cfg: &antre_config::AntreConfig,
+    env_var: &str,
+    provider: &str,
 ) -> Option<SecretString> {
     voice_key
         .cloned()
-        .or_else(|| std::env::var("OPENAI_API_KEY").ok().map(SecretString::from))
-        .or_else(|| cfg.providers.get("openai").and_then(|p| p.api_key.clone()))
+        .or_else(|| {
+            std::env::var(env_var)
+                .ok()
+                .filter(|value| !value.trim().is_empty())
+                .map(SecretString::from)
+        })
+        .or_else(|| llm_key(provider))
+}
+
+/// The key of the LLM provider's Automatic account, if any.
+#[cfg(feature = "voice")]
+pub(crate) fn llm_key(provider: &str) -> Option<SecretString> {
+    crate::automatic_account::automatic_key(provider).map(|found| found.key)
+}
+
+#[cfg(feature = "voice")]
+pub(crate) fn resolve_openai_key(voice_key: Option<&SecretString>) -> Option<SecretString> {
+    shared_key(voice_key, "OPENAI_API_KEY", "openai")
+}
+
+#[cfg(feature = "voice")]
+pub(crate) fn resolve_groq_key(cfg: &antre_config::AntreConfig) -> Option<SecretString> {
+    shared_key(cfg.voice.stt.groq.api_key.as_ref(), "GROQ_API_KEY", "groq")
+}
+
+#[cfg(feature = "voice")]
+pub(crate) fn resolve_mistral_key(cfg: &antre_config::AntreConfig) -> Option<SecretString> {
+    shared_key(
+        cfg.voice.stt.mistral.api_key.as_ref(),
+        "MISTRAL_API_KEY",
+        "mistral",
+    )
 }
 
 #[cfg(feature = "voice")]
 pub(crate) fn resolve_openai_provider_base_url(cfg: &antre_config::AntreConfig) -> Option<String> {
-    cfg.providers.get("openai").and_then(|p| p.base_url.clone())
+    crate::automatic_account::automatic_key("openai")
+        .and_then(|found| found.endpoint)
+        .or_else(|| cfg.providers.get("openai").and_then(|p| p.base_url.clone()))
 }
 
 #[cfg(feature = "voice")]
@@ -321,40 +354,11 @@ mod tests {
     }
 
     #[test]
-    fn test_resolve_openai_key_prefers_voice_key_over_llm_provider_key() {
-        let mut cfg = antre_config::AntreConfig::default();
-        cfg.providers
-            .providers
-            .insert("openai".to_string(), antre_config::schema::ProviderEntry {
-                api_key: Some(SecretString::from("llm-openai-key".to_string())),
-                ..antre_config::schema::ProviderEntry::default()
-            });
-
-        let resolved = resolve_openai_key(
-            Some(&SecretString::from("voice-openai-key".to_string())),
-            &cfg,
-        )
-        .map(|value| value.expose_secret().to_string());
-        assert_eq!(resolved.as_deref(), Some("voice-openai-key"));
-    }
-
-    #[test]
-    fn test_resolve_openai_key_uses_llm_provider_key_when_voice_key_missing() {
-        if std::env::var("OPENAI_API_KEY").is_ok() {
-            return;
-        }
-
-        let mut cfg = antre_config::AntreConfig::default();
-        cfg.providers
-            .providers
-            .insert("openai".to_string(), antre_config::schema::ProviderEntry {
-                api_key: Some(SecretString::from("llm-openai-key".to_string())),
-                ..antre_config::schema::ProviderEntry::default()
-            });
-
+    fn test_resolve_openai_key_prefers_voice_key() {
         let resolved =
-            resolve_openai_key(None, &cfg).map(|value| value.expose_secret().to_string());
-        assert_eq!(resolved.as_deref(), Some("llm-openai-key"));
+            resolve_openai_key(Some(&SecretString::from("voice-openai-key".to_string())))
+                .map(|value| value.expose_secret().to_string());
+        assert_eq!(resolved.as_deref(), Some("voice-openai-key"));
     }
 
     #[test]

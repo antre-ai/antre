@@ -15,6 +15,10 @@ pub async fn run_main_db_migrations(pool: &SqlitePool) -> anyhow::Result<()> {
         tracing::info!("moved the canvas comments migration off a version sessions also uses");
     }
 
+    // First: rows of other crates name an account.
+    antre_accounts::run_migrations(pool)
+        .await
+        .context("provider accounts migrations failed")?;
     antre_projects::run_migrations(pool)
         .await
         .context("projects migrations failed")?;
@@ -58,7 +62,13 @@ mod tests {
         let pool = SqlitePool::connect("sqlite::memory:").await.unwrap();
         run_main_db_migrations(&pool).await.unwrap();
         run_main_db_migrations(&pool).await.unwrap();
-        for table in ["projects", "sessions", "cron_jobs", "channels"] {
+        for table in [
+            "provider_accounts",
+            "projects",
+            "sessions",
+            "cron_jobs",
+            "channels",
+        ] {
             let _: i64 = sqlx::query_scalar(&format!("SELECT COUNT(*) FROM {table}"))
                 .fetch_one(&pool)
                 .await

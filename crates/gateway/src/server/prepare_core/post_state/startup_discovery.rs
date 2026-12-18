@@ -4,14 +4,18 @@
 use std::{collections::HashMap, sync::Arc, time::Duration};
 
 use {
-    antre_config::{AntreConfig, schema::ProvidersConfig},
+    antre_config::AntreConfig,
     antre_providers::{DiscoveryReport, PendingDiscoveries, ProviderRegistry},
     tracing::{debug, info, warn},
 };
 
 use crate::{
     broadcast::{BroadcastOpts, broadcast},
-    server::{CoreStartupProfile, helpers::restore_saved_local_llm_models},
+    provider_setup::{ProviderAccounts, RegistryTurn},
+    server::{
+        CoreStartupProfile, helpers::restore_saved_local_llm_models,
+        provider_accounts::FirstDiscovery,
+    },
     state::GatewayState,
 };
 
@@ -26,11 +30,11 @@ const RETRY_DELAYS: &[Duration] = &[
 ];
 
 struct StartupDiscovery {
-    registry: Arc<tokio::sync::RwLock<ProviderRegistry>>,
+    accounts: ProviderAccounts,
+    /// Every round installs under the turn of the first one, so that a
+    /// rebuild started meanwhile (a key saved in the UI) always wins.
+    turn: RegistryTurn,
     state: Arc<GatewayState>,
-    providers: ProvidersConfig,
-    env_overrides: HashMap<String, String>,
-    global_cw_overrides: HashMap<String, u32>,
     #[cfg(feature = "local-llm")]
     local_llm: Option<Arc<crate::local_llm_setup::LiveLocalLlmService>>,
     #[cfg(feature = "local-llm")]
@@ -51,27 +55,26 @@ async fn collect(pending: PendingDiscoveries) -> Option<DiscoveryReport> {
 }
 
 impl StartupDiscovery {
-    /// Rebuild the registry from `models`. With `expected`, only when the
-    /// registry is still that build: a rebuild made meanwhile (a key saved in
-    /// the UI) is newer than this configuration. Returns the new build.
+    /// Rebuild the registry from `models`. `false` when a newer one is in use.
     async fn install(
         &self,
         models: &HashMap<String, Vec<antre_providers::DiscoveredModel>>,
-        expected: Option<u64>,
-    ) -> Option<u64> {
+    ) -> bool {
         let started = std::time::Instant::now();
         let prefetched_models: usize = models.values().map(Vec::len).sum();
-        let providers = self.providers.clone();
-        let env_overrides = self.env_overrides.clone();
-        let global_cw_overrides = self.global_cw_overrides.clone();
+        let providers = self.accounts.config();
+        let env = self.accounts.env();
+        let context_windows = self.accounts.context_windows().clone();
         let models = models.clone();
-        let mut rebuilt = match tokio::task::spawn_blocking(move || {
-            ProviderRegistry::from_config_with_prefetched(
+        let rebuilt = match tokio::task::spawn_blocking(move || {
+            let mut registry = ProviderRegistry::from_config_with_prefetched(
                 &providers,
-                &env_overrides,
+                &env,
                 &models,
-                global_cw_overrides,
-            )
+                context_windows,
+            );
+            restore_saved_local_llm_models(&mut registry, &providers);
+            registry
         })
         .await
         {
@@ -81,21 +84,15 @@ impl StartupDiscovery {
                     error = %error,
                     "startup background model discovery worker failed while rebuilding registry"
                 );
-                return None;
+                return false;
             },
         };
 
-        restore_saved_local_llm_models(&mut rebuilt, &self.providers);
-        let build = rebuilt.build_id();
         let provider_summary = rebuilt.provider_summary();
         let model_count = rebuilt.list_models().len();
-        {
-            let mut registry = self.registry.write().await;
-            if expected.is_some_and(|expected| registry.build_id() != expected) {
-                debug!("provider registry was rebuilt meanwhile, dropping the startup discovery");
-                return None;
-            }
-            *registry = rebuilt;
+        if !self.accounts.install(self.turn, rebuilt).await {
+            debug!("startup model discovery dropped, the accounts changed meanwhile");
+            return false;
         }
 
         // Re-populate the lifecycle manager so it tracks the same
@@ -125,15 +122,10 @@ impl StartupDiscovery {
             BroadcastOpts::default(),
         )
         .await;
-        Some(build)
+        true
     }
 
-    async fn retry_unreachable(
-        &self,
-        mut report: DiscoveryReport,
-        mut build: u64,
-        delays: &[Duration],
-    ) {
+    async fn retry_unreachable(&self, mut report: DiscoveryReport, delays: &[Duration]) {
         for (index, delay) in delays.iter().enumerate() {
             if report.unreachable.is_empty() {
                 return;
@@ -144,13 +136,13 @@ impl StartupDiscovery {
                 "some providers could not be reached for model discovery, trying again later"
             );
             tokio::time::sleep(*delay).await;
-            if self.registry.read().await.build_id() != build {
-                debug!("provider registry was rebuilt, stopping startup discovery retries");
+            if !self.accounts.is_latest(self.turn) {
+                debug!("the accounts changed, stopping startup discovery retries");
                 return;
             }
             let pending = ProviderRegistry::retry_discoveries(
-                &self.providers,
-                &self.env_overrides,
+                &self.accounts.config(),
+                &self.accounts.env(),
                 &report.unreachable,
                 index + 1,
             );
@@ -159,11 +151,8 @@ impl StartupDiscovery {
             };
             let found = !retried.models.is_empty();
             report.absorb(retried);
-            if found {
-                let Some(installed) = self.install(&report.models, Some(build)).await else {
-                    return;
-                };
-                build = installed;
+            if found && !self.install(&report.models).await {
+                return;
             }
         }
         if !report.unreachable.is_empty() {
@@ -177,29 +166,25 @@ impl StartupDiscovery {
 
 /// Headless profiles wait for the first round; others run it in the
 /// background. Retries never hold the startup.
-#[allow(clippy::too_many_arguments)]
 pub(super) async fn run(
     profile: CoreStartupProfile,
-    startup_discovery_pending: PendingDiscoveries,
-    registry: &Arc<tokio::sync::RwLock<ProviderRegistry>>,
+    discovery: FirstDiscovery,
+    accounts: &ProviderAccounts,
     state: &Arc<GatewayState>,
-    effective_providers: &ProvidersConfig,
-    config: &AntreConfig,
-    config_env_overrides: &HashMap<String, String>,
+    #[cfg_attr(not(feature = "local-llm"), allow(unused_variables))] config: &AntreConfig,
     #[cfg(feature = "local-llm")] local_llm_service: Option<
         &Arc<crate::local_llm_setup::LiveLocalLlmService>,
     >,
 ) {
-    if startup_discovery_pending.is_empty() {
+    let FirstDiscovery { turn, pending } = discovery;
+    if pending.is_empty() {
         debug!("startup model discovery skipped, no pending provider discoveries");
         return;
     }
     let discovery = StartupDiscovery {
-        registry: Arc::clone(registry),
+        accounts: accounts.clone(),
+        turn,
         state: Arc::clone(state),
-        providers: effective_providers.clone(),
-        env_overrides: config_env_overrides.clone(),
-        global_cw_overrides: antre_providers::extract_cw_overrides(&config.models),
         #[cfg(feature = "local-llm")]
         local_llm: local_llm_service.cloned(),
         #[cfg(feature = "local-llm")]
@@ -210,15 +195,15 @@ pub(super) async fn run(
             .and_then(|entry| entry.idle_timeout_secs),
     };
     let first_round = async move {
-        let report = collect(startup_discovery_pending).await?;
-        let build = discovery.install(&report.models, None).await?;
-        Some((discovery, report, build))
+        let report = collect(pending).await?;
+        discovery
+            .install(&report.models)
+            .await
+            .then_some((discovery, report))
     };
-    let retries = |outcome: Option<(StartupDiscovery, DiscoveryReport, u64)>| async move {
-        if let Some((discovery, report, build)) = outcome {
-            discovery
-                .retry_unreachable(report, build, RETRY_DELAYS)
-                .await;
+    let retries = |outcome: Option<(StartupDiscovery, DiscoveryReport)>| async move {
+        if let Some((discovery, report)) = outcome {
+            discovery.retry_unreachable(report, RETRY_DELAYS).await;
         }
     };
     if profile.is_headless() {

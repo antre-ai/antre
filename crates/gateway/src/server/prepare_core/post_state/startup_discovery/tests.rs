@@ -2,6 +2,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use {
     super::*,
+    crate::provider_setup::{AccountSources, CredentialDirs, NoLocalModels, ProviderAccountsSetup},
     tokio::io::{AsyncReadExt, AsyncWriteExt},
 };
 
@@ -53,7 +54,7 @@ base_url = "{}/v1""#,
 }
 
 async fn discovery_with(custom_box: &str) -> StartupDiscovery {
-    let providers: ProvidersConfig = toml::from_str(&format!(
+    let providers = toml::from_str(&format!(
         r#"
 offered = ["custom-box"]
 [custom-box]
@@ -61,8 +62,31 @@ offered = ["custom-box"]
 "#
     ))
     .unwrap();
-    StartupDiscovery {
+    let pool = sqlx::sqlite::SqlitePoolOptions::new()
+        .max_connections(1)
+        .connect("sqlite::memory:")
+        .await
+        .unwrap();
+    antre_accounts::run_migrations(&pool).await.unwrap();
+    let accounts = ProviderAccounts::new(ProviderAccountsSetup {
+        store: antre_accounts::AccountStore::open(pool, None, false)
+            .await
+            .unwrap(),
         registry: Arc::new(tokio::sync::RwLock::new(ProviderRegistry::empty())),
+        sources: AccountSources {
+            providers,
+            env: HashMap::new(),
+            complete: true,
+        },
+        dirs: CredentialDirs::default(),
+        context_windows: HashMap::new(),
+        local_models: Arc::new(NoLocalModels),
+        discover_models: false,
+    });
+    accounts.refresh().await;
+    StartupDiscovery {
+        turn: accounts.begin_rebuild(),
+        accounts,
         state: GatewayState::new(
             crate::auth::ResolvedAuth {
                 mode: crate::auth::AuthMode::Token,
@@ -71,9 +95,6 @@ offered = ["custom-box"]
             },
             crate::services::GatewayServices::noop(),
         ),
-        providers,
-        env_overrides: HashMap::new(),
-        global_cw_overrides: HashMap::new(),
         #[cfg(feature = "local-llm")]
         local_llm: None,
         #[cfg(feature = "local-llm")]
@@ -81,55 +102,55 @@ offered = ["custom-box"]
     }
 }
 
-async fn first_round(discovery: &StartupDiscovery) -> (DiscoveryReport, u64) {
+async fn first_round(discovery: &StartupDiscovery) -> DiscoveryReport {
     let pending =
-        ProviderRegistry::fire_discoveries(&discovery.providers, &discovery.env_overrides);
+        ProviderRegistry::fire_discoveries(&discovery.accounts.config(), &discovery.accounts.env());
     let report = collect(pending).await.unwrap();
-    let build = discovery.install(&report.models, None).await.unwrap();
-    (report, build)
+    assert!(discovery.install(&report.models).await);
+    report
 }
 
 #[tokio::test]
 async fn a_provider_down_at_startup_gets_its_models_from_a_retry() {
     let server = FlakyServer::start(2, OK).await;
     let discovery = discovery(&server).await;
-    let (report, build) = first_round(&discovery).await;
+    let report = first_round(&discovery).await;
     assert_eq!(report.unreachable, ["custom-box"]);
-    assert!(discovery.registry.read().await.is_empty());
+    assert!(discovery.accounts.registry().read().await.is_empty());
 
     discovery
-        .retry_unreachable(report, build, &[Duration::ZERO; 4])
+        .retry_unreachable(report, &[Duration::ZERO; 4])
         .await;
 
-    let registry = discovery.registry.read().await;
+    let registry = discovery.accounts.registry().read().await;
     assert!(registry.get("custom-box::box-chat").is_some());
     let calls = server.calls();
     assert_eq!(calls, 3, "retries stop once the provider answered");
 }
 
 #[tokio::test]
-async fn retries_stop_when_the_registry_was_rebuilt() {
+async fn retries_stop_when_the_accounts_change() {
     let server = FlakyServer::start(1, OK).await;
     let discovery = discovery(&server).await;
-    let (report, build) = first_round(&discovery).await;
-    *discovery.registry.write().await = ProviderRegistry::empty();
+    let report = first_round(&discovery).await;
+    let _newer = discovery.accounts.begin_rebuild();
 
     discovery
-        .retry_unreachable(report, build, &[Duration::ZERO; 2])
+        .retry_unreachable(report, &[Duration::ZERO; 2])
         .await;
 
     assert_eq!(server.calls(), 1);
-    assert!(discovery.registry.read().await.is_empty());
+    assert!(discovery.accounts.registry().read().await.is_empty());
 }
 
 #[tokio::test]
 async fn retries_are_bounded() {
     let server = FlakyServer::start(50, OK).await;
     let discovery = discovery(&server).await;
-    let (report, build) = first_round(&discovery).await;
+    let report = first_round(&discovery).await;
 
     discovery
-        .retry_unreachable(report, build, &[Duration::ZERO; 2])
+        .retry_unreachable(report, &[Duration::ZERO; 2])
         .await;
 
     assert_eq!(server.calls(), 3);
@@ -139,11 +160,11 @@ async fn retries_are_bounded() {
 async fn a_refused_key_is_not_retried() {
     let server = FlakyServer::start(0, "401 Unauthorized").await;
     let discovery = discovery(&server).await;
-    let (report, build) = first_round(&discovery).await;
+    let report = first_round(&discovery).await;
     assert!(report.unreachable.is_empty());
 
     discovery
-        .retry_unreachable(report, build, &[Duration::ZERO; 2])
+        .retry_unreachable(report, &[Duration::ZERO; 2])
         .await;
 
     assert_eq!(server.calls(), 1);
@@ -153,14 +174,14 @@ async fn a_refused_key_is_not_retried() {
 async fn the_registry_stays_usable_during_a_retry() {
     let server = FlakyServer::start(50, OK).await;
     let discovery = discovery(&server).await;
-    let (report, build) = first_round(&discovery).await;
-    let registry = Arc::clone(&discovery.registry);
+    let report = first_round(&discovery).await;
+    let registry = Arc::clone(discovery.accounts.registry());
     // A write lock held by the retry would wait for this read lock for good.
     let _reading = registry.read().await;
 
     tokio::time::timeout(
         Duration::from_secs(10),
-        discovery.retry_unreachable(report, build, &[Duration::ZERO; 2]),
+        discovery.retry_unreachable(report, &[Duration::ZERO; 2]),
     )
     .await
     .unwrap();
@@ -177,13 +198,13 @@ wire_api = "anthropic""#,
         server.url
     ))
     .await;
-    let (report, build) = first_round(&discovery).await;
+    let report = first_round(&discovery).await;
     assert_eq!(report.unreachable, ["custom-box"]);
 
     discovery
-        .retry_unreachable(report, build, &[Duration::ZERO; 2])
+        .retry_unreachable(report, &[Duration::ZERO; 2])
         .await;
 
-    let registry = discovery.registry.read().await;
+    let registry = discovery.accounts.registry().read().await;
     assert!(registry.get("custom-box::box-chat").is_some());
 }

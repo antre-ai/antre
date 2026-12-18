@@ -170,7 +170,7 @@ pub fn create_streaming_provider(
                 return None;
             }
             let provider = OpenAiRealtimeStt::new(
-                resolve_openai_key(whisper.api_key.as_ref(), cfg),
+                resolve_openai_key(whisper.api_key.as_ref()),
                 resolve_openai_whisper_base_url(cfg),
                 whisper.realtime_model.clone(),
                 whisper.language.clone(),

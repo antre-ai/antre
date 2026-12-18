@@ -540,38 +540,28 @@ pub(crate) fn log_startup_config_storage_diagnostics() {
         );
     }
 
+    // Voice and phone keys; provider accounts are in the database.
     if provider_keys_path.exists() {
-        log_path_diagnostics("provider-keys", &provider_keys_path);
+        log_path_diagnostics("voice-and-phone-keys", &provider_keys_path);
         match std::fs::read_to_string(&provider_keys_path) {
-            Ok(content) => match serde_json::from_str::<serde_json::Value>(&content) {
-                Ok(_) => {
-                    info!(
-                        path = %provider_keys_path.display(),
-                        bytes = content.len(),
-                        "provider key store file is readable JSON"
-                    );
-                },
-                Err(error) => {
+            Ok(content) => {
+                if let Err(error) = serde_json::from_str::<serde::de::IgnoredAny>(&content) {
                     warn!(
                         path = %provider_keys_path.display(),
-                        error = %error,
-                        "provider key store file contains invalid JSON"
+                        line = error.line(),
+                        column = error.column(),
+                        "voice and phone key file contains invalid JSON"
                     );
-                },
+                }
             },
             Err(error) => {
                 warn!(
                     path = %provider_keys_path.display(),
                     error = %error,
-                    "provider key store file exists but is not readable"
+                    "voice and phone key file exists but is not readable"
                 );
             },
         }
-    } else {
-        info!(
-            path = %provider_keys_path.display(),
-            "provider key store file not found yet; it will be created after the first providers.save_key"
-        );
     }
 }
 

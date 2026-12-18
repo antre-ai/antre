@@ -62,7 +62,7 @@ impl LiveTtsService {
                 similarity_boost: None,
             },
             openai: antre_voice::OpenAiTtsConfig {
-                api_key: resolve_openai_key(cfg.voice.tts.openai.api_key.as_ref(), &cfg),
+                api_key: resolve_openai_key(cfg.voice.tts.openai.api_key.as_ref()),
                 base_url: resolve_openai_tts_base_url(&cfg),
                 voice: cfg.voice.tts.openai.voice.clone(),
                 model: cfg.voice.tts.openai.model.clone(),

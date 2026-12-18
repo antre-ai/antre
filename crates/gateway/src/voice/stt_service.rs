@@ -17,7 +17,8 @@ use antre_voice::{
 use crate::services::{ServiceResult, SttService};
 
 use super::{
-    load_voice_config, resolve_gemini_key, resolve_openai_key, resolve_openai_whisper_base_url,
+    load_voice_config, resolve_gemini_key, resolve_groq_key, resolve_mistral_key,
+    resolve_openai_key, resolve_openai_whisper_base_url,
     stt_fallback::{build_chain, transcribe_with_fallback},
 };
 
@@ -120,7 +121,7 @@ impl LiveSttService {
         let cfg = load_voice_config();
         match provider_id {
             SttProviderId::Whisper => {
-                let key = resolve_openai_key(cfg.voice.stt.whisper.api_key.as_ref(), &cfg);
+                let key = resolve_openai_key(cfg.voice.stt.whisper.api_key.as_ref());
                 let provider = WhisperStt::with_options(
                     key,
                     resolve_openai_whisper_base_url(&cfg),
@@ -133,21 +134,13 @@ impl LiveSttService {
                     None
                 }
             },
-            SttProviderId::Groq => cfg
-                .voice
-                .stt
-                .groq
-                .api_key
-                .clone()
-                .or_else(|| Self::env_secret("GROQ_API_KEY"))
-                .or_else(|| cfg.providers.get("groq").and_then(|p| p.api_key.clone()))
-                .map(|key| {
-                    Box::new(GroqStt::with_options(
-                        Some(key),
-                        cfg.voice.stt.groq.model.clone(),
-                        cfg.voice.stt.groq.language.clone(),
-                    )) as Box<dyn SttProvider + Send + Sync>
-                }),
+            SttProviderId::Groq => resolve_groq_key(&cfg).map(|key| {
+                Box::new(GroqStt::with_options(
+                    Some(key),
+                    cfg.voice.stt.groq.model.clone(),
+                    cfg.voice.stt.groq.language.clone(),
+                )) as Box<dyn SttProvider + Send + Sync>
+            }),
             SttProviderId::Deepgram => cfg
                 .voice
                 .stt
@@ -178,20 +171,13 @@ impl LiveSttService {
                         cfg.voice.stt.google.model.clone(),
                     )) as Box<dyn SttProvider + Send + Sync>
                 }),
-            SttProviderId::Mistral => cfg
-                .voice
-                .stt
-                .mistral
-                .api_key
-                .clone()
-                .or_else(|| Self::env_secret("MISTRAL_API_KEY"))
-                .map(|key| {
-                    Box::new(MistralStt::with_options(
-                        Some(key),
-                        cfg.voice.stt.mistral.model.clone(),
-                        cfg.voice.stt.mistral.language.clone(),
-                    )) as Box<dyn SttProvider + Send + Sync>
-                }),
+            SttProviderId::Mistral => resolve_mistral_key(&cfg).map(|key| {
+                Box::new(MistralStt::with_options(
+                    Some(key),
+                    cfg.voice.stt.mistral.model.clone(),
+                    cfg.voice.stt.mistral.language.clone(),
+                )) as Box<dyn SttProvider + Send + Sync>
+            }),
             SttProviderId::Gemini => resolve_gemini_key(&cfg).map(|key| {
                 Box::new(GeminiStt::with_options(
                     Some(key),
@@ -279,19 +265,10 @@ impl LiveSttService {
         vec![
             (
                 SttProviderId::Whisper,
-                resolve_openai_key(cfg.voice.stt.whisper.api_key.as_ref(), &cfg).is_some()
+                resolve_openai_key(cfg.voice.stt.whisper.api_key.as_ref()).is_some()
                     || resolve_openai_whisper_base_url(&cfg).is_some(),
             ),
-            (
-                SttProviderId::Groq,
-                cfg.voice.stt.groq.api_key.is_some()
-                    || Self::env_secret("GROQ_API_KEY").is_some()
-                    || cfg
-                        .providers
-                        .get("groq")
-                        .and_then(|p| p.api_key.as_ref())
-                        .is_some(),
-            ),
+            (SttProviderId::Groq, resolve_groq_key(&cfg).is_some()),
             (
                 SttProviderId::Deepgram,
                 cfg.voice.stt.deepgram.api_key.is_some()
@@ -303,11 +280,7 @@ impl LiveSttService {
                     || Self::env_secret("GOOGLE_API_KEY").is_some()
                     || Self::env_secret("GOOGLE_CLOUD_API_KEY").is_some(),
             ),
-            (
-                SttProviderId::Mistral,
-                cfg.voice.stt.mistral.api_key.is_some()
-                    || Self::env_secret("MISTRAL_API_KEY").is_some(),
-            ),
+            (SttProviderId::Mistral, resolve_mistral_key(&cfg).is_some()),
             (SttProviderId::Gemini, resolve_gemini_key(&cfg).is_some()),
             (
                 SttProviderId::VoxtralLocal,
