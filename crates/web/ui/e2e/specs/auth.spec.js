@@ -518,30 +518,14 @@ test.describe("Authentication", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
-	test("page title omits identity emoji and favicon uses it", async ({ page }) => {
+	test("settings tab title and favicon are the app's, not an agent's", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
-		await page.goto("/");
-		await page.waitForLoadState("networkidle");
+		await page.goto("/settings/profile");
+		await expect(page.locator(".settings-nav-item").first()).toBeVisible();
 
-		const expected = await page.evaluate(() => {
-			var id = window.__ANTRE__?.identity;
-			var name = (id?.name ? String(id.name).trim() : "") || "antre";
-			var emoji = (id?.emoji ? String(id.emoji) : "").trim();
-			return {
-				title: name,
-				branch: window.__ANTRE__?.git_branch || "",
-				hasEmoji: !!emoji,
-				firstIconHref: document.querySelector('link[rel="icon"]')?.href || "",
-			};
-		});
-		var expectedTitle = expected.branch ? `[${expected.branch}] ${expected.title}` : expected.title;
-		await expect.poll(() => page.title()).toBe(expectedTitle);
-
-		if (expected.hasEmoji) {
-			expect(expected.firstIconHref.startsWith("data:image/png")).toBeTruthy();
-		} else {
-			expect(expected.firstIconHref).toContain("/assets/");
-		}
+		const branch = await page.evaluate(() => window.__ANTRE__?.git_branch || "");
+		await expect.poll(() => page.title()).toBe(branch ? `[${branch}] Antre` : "Antre");
+		await expect(page.locator('link[rel="icon"]').first()).toHaveAttribute("href", /\/icons\/icon-96\.png$/);
 
 		expect(pageErrors).toEqual([]);
 	});
@@ -617,30 +601,14 @@ test.describe("Login page", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
-	test("login page title omits emoji and favicon uses it from gon data", async ({ page }) => {
+	test("login page is branded Antre, not after an agent", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await mockAuthStatus(page);
 
 		await page.goto("/login");
-		await expect(page.locator(".auth-card")).toBeVisible();
-
-		const expected = await page.evaluate(() => {
-			var id = window.__ANTRE__?.identity;
-			var name = (id?.name ? String(id.name).trim() : "") || "antre";
-			var emoji = (id?.emoji ? String(id.emoji) : "").trim();
-			return {
-				title: name,
-				hasEmoji: !!emoji,
-				firstIconHref: document.querySelector('link[rel="icon"]')?.href || "",
-			};
-		});
-		await expect.poll(() => page.title()).toBe(expected.title);
-		await expect(page.locator(".auth-title")).toContainText(expected.title);
-		if (expected.hasEmoji) {
-			expect(expected.firstIconHref.startsWith("data:image/png")).toBeTruthy();
-		} else {
-			expect(expected.firstIconHref).toContain("/assets/");
-		}
+		await expect(page.getByRole("heading", { name: "Antre", exact: true })).toBeVisible();
+		await expect(page).toHaveTitle("Antre");
+		await expect(page.locator('link[rel="icon"]').first()).toHaveAttribute("href", /\/icons\/icon-96\.png$/);
 
 		expect(pageErrors).toEqual([]);
 	});

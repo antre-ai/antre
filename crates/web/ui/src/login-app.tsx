@@ -1,7 +1,7 @@
 import type { VNode } from "preact";
 import { render } from "preact";
 import { useEffect, useState } from "preact/hooks";
-import { applyIdentityFavicon, formatLoginTitle } from "./branding";
+import { APP_NAME } from "./branding";
 import { init as initI18n, t } from "./i18n";
 import { type DeviceView, guessDevice, parseDeviceKind } from "./pairing/api";
 import { PairThisDevice } from "./pairing/PairThisDevice";
@@ -16,12 +16,6 @@ window.__antre_modules = { ...(window.__antre_modules || {}), "ws-connect": _wsC
 
 // ── Types ────────────────────────────────────────────────────
 
-interface IdentityInfo {
-	emoji?: string;
-	name?: string;
-	[key: string]: unknown;
-}
-
 interface AuthStatus {
 	authenticated?: boolean;
 	has_passkeys?: boolean;
@@ -35,7 +29,6 @@ interface LoginFailure {
 }
 
 interface LoginCardProps {
-	title: string;
 	showPassword: boolean;
 	showPasskeys: boolean;
 	showDivider: boolean;
@@ -56,13 +49,7 @@ const i18nReady = initI18n().catch((err: unknown) => {
 	console.warn("[i18n] login init failed", err);
 });
 
-// Read identity from server-injected gon data (name for title).
 const gonData = (window as unknown as { __ANTRE__?: Record<string, unknown> }).__ANTRE__ || {};
-const identity = (gonData.identity as IdentityInfo) || null;
-
-// Set page branding from identity.
-document.title = formatLoginTitle(identity);
-applyIdentityFavicon(identity);
 showVaultBanner((gonData.vault_status as VaultStatus) || null);
 
 function showVaultBanner(status: VaultStatus | null): void {
@@ -191,7 +178,6 @@ function startPasskeyLogin(setError: (v: string | null) => void, setLoading: (v:
 // ── Login card renderer ──────────────────────────────────────
 
 function renderLoginCard({
-	title,
 	showPassword,
 	showPasskeys,
 	showDivider,
@@ -206,7 +192,7 @@ function renderLoginCard({
 }: LoginCardProps): VNode {
 	return (
 		<div className="auth-card">
-			<h1 className="auth-title">{title}</h1>
+			<h1 className="auth-title">{APP_NAME}</h1>
 			<p className="auth-subtitle">{t("login:signInToContinue")}</p>
 			{showPassword ? (
 				<form onSubmit={onPasswordLogin} className="flex flex-col gap-3">
@@ -348,13 +334,11 @@ function LoginApp(): VNode {
 		);
 	}
 
-	const title = formatLoginTitle(identity);
 	const showPassword = hasPassword || !hasPasskeys;
 	const showPasskeys = hasPasskeys;
 	const showDivider = showPassword && showPasskeys;
 
 	return renderLoginCard({
-		title,
 		showPassword,
 		showPasskeys,
 		showDivider,

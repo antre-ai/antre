@@ -718,9 +718,14 @@ pub(crate) struct ShareMeta {
     pub(crate) image_alt: String,
 }
 
+/// Product name shown in page titles. Agents have their own names.
+const APP_NAME: &str = "Antre";
+
 #[derive(Template)]
 #[template(path = "index.html", escape = "html")]
 struct IndexHtmlTemplate<'a> {
+    /// Not in the gon data: `/api/gon` and the login page are public.
+    instance_name: &'a str,
     build_ts: &'a str,
     asset_prefix: &'a str,
     nonce: &'a str,
@@ -825,6 +830,18 @@ pub(crate) fn share_image_url(request_origin: Option<&str>) -> String {
         Some(origin) => format!("{origin}{SHARE_IMAGE_PATH}"),
         None => SHARE_IMAGE_PATH.to_owned(),
     }
+}
+
+/// Short name of this host, or an empty string when it is not known.
+fn instance_name(hostname: &str) -> &str {
+    let hostname = hostname.trim();
+    if hostname == "unknown" {
+        return "";
+    }
+    if hostname.parse::<std::net::IpAddr>().is_ok() {
+        return hostname;
+    }
+    hostname.split('.').next().unwrap_or_default()
 }
 
 pub(crate) fn identity_name(identity: &antre_config::ResolvedIdentity) -> &str {
@@ -973,6 +990,7 @@ pub(crate) async fn render_spa_template(
             let share_image_url = share_image_url(request_origin);
             let gon_json = script_safe_json(&gon);
             let template = IndexHtmlTemplate {
+                instance_name: instance_name(&gateway.hostname),
                 build_ts: &build_ts,
                 asset_prefix: &asset_prefix,
                 nonce: &nonce,
@@ -998,12 +1016,11 @@ pub(crate) async fn render_spa_template(
         },
         SpaTemplate::Login => {
             let gon_json = script_safe_json(&gon);
-            let page_title = identity_name(&gon.identity).to_owned();
             let template = LoginHtmlTemplate {
                 build_ts: &build_ts,
                 asset_prefix: &asset_prefix,
                 nonce: &nonce,
-                page_title: &page_title,
+                page_title: APP_NAME,
                 gon_json: &gon_json,
             };
             match template.render() {
@@ -1020,12 +1037,11 @@ pub(crate) async fn render_spa_template(
         },
         SpaTemplate::Onboarding => {
             let gon_json = script_safe_json(&gon);
-            let page_title = format!("{} onboarding", identity_name(&gon.identity));
             let template = OnboardingHtmlTemplate {
                 build_ts: &build_ts,
                 asset_prefix: &asset_prefix,
                 nonce: &nonce,
-                page_title: &page_title,
+                page_title: APP_NAME,
                 gon_json: &gon_json,
             };
             match template.render() {
@@ -1151,6 +1167,37 @@ mod tests {
             "https://antre.example/assets/icons/og-social.png"
         );
         assert_eq!(share_image_url(None), "/assets/icons/og-social.png");
+    }
+
+    #[test]
+    fn instance_name_is_the_short_host_name() {
+        assert_eq!(instance_name("optilab"), "optilab");
+        assert_eq!(instance_name(" optilab.home.lan "), "optilab");
+        assert_eq!(instance_name("192.168.1.20"), "192.168.1.20");
+        assert_eq!(instance_name("unknown"), "");
+        assert_eq!(instance_name(""), "");
+    }
+
+    #[test]
+    fn index_template_brands_the_app_not_the_agent() {
+        let template = IndexHtmlTemplate {
+            instance_name: "opti<lab",
+            build_ts: "1",
+            asset_prefix: "/assets/",
+            nonce: "n",
+            gon_json: "{}",
+            share_title: "OptiAntre: AI assistant",
+            share_description: "",
+            share_site_name: "OptiAntre",
+            share_image_url: "",
+            share_image_alt: "",
+            routes: &SPA_ROUTES,
+        };
+        let html = template.render().unwrap();
+        assert!(html.contains("<title>Antre</title>"));
+        assert!(html.contains(r#"<span id="titleName">Antre</span>"#));
+        assert!(html.contains(r#"class="app-brand-instance">opti"#));
+        assert!(!html.contains("opti<lab"), "the host name must be escaped");
     }
 
     #[test]

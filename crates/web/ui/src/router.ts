@@ -1,5 +1,6 @@
 // ── Router ──────────────────────────────────────────────────
 
+import { signal } from "@preact/signals";
 import { clearLogsAlert } from "./logs-alert";
 import { routes } from "./routes";
 import * as S from "./state";
@@ -25,6 +26,8 @@ const pages: Record<string, PageEntry> = {};
 const prefixRoutes: PrefixRoute[] = [];
 export let currentPage: string | null = null;
 export let currentPrefix: string | null = null;
+/** True while a chat session is the page on screen. */
+export const chatPageOpen = signal(false);
 
 export function sessionPath(key: string): string {
 	return `/chats/${key.replace(/:/g, "/")}`;
@@ -119,6 +122,7 @@ export function mount(path: string): void {
 
 	// Show sessions panel on chat pages
 	const onChatPage = route.matchedPrefix === routes.chats || path === routes.chats;
+	chatPageOpen.value = onChatPage;
 	sessionsPanel.classList.toggle("hidden", !onChatPage);
 	document.body.classList.toggle("on-chat-page", onChatPage);
 

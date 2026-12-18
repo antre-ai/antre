@@ -2,7 +2,6 @@
 
 import { render } from "preact";
 import prettyBytes from "pretty-bytes";
-import { applyIdentityFavicon, formatPageTitle } from "./branding";
 import * as _chatUi from "./chat-ui";
 import { installCodeCopyHandler } from "./code-copy";
 import * as _codeHighlight from "./code-highlight";
@@ -14,7 +13,6 @@ import * as _deliveryEvents from "./delivery-events";
 import * as _events from "./events";
 import { onEvent } from "./events";
 import * as gon from "./gon";
-import { installBackgroundNotify } from "./pages/chat/background-notify";
 import { mountShortcutsDialog } from "./pages/chat/ShortcutsDialog";
 import { installChatShortcuts } from "./pages/chat/shortcuts";
 import { loadOrganization } from "./sessions/organization";
@@ -57,6 +55,7 @@ import * as projectStore from "./stores/project-store";
 import * as _sessionHistoryCache from "./stores/session-history-cache";
 import * as _sessionStoreModule from "./stores/session-store";
 import { insertSessionInOrder, sessionStore } from "./stores/session-store";
+import { installTabStatus } from "./tab-status";
 import { initTheme, injectMarkdownStyles } from "./theme";
 import type { VaultStatus } from "./types/gon";
 import type { DeliveryPayload } from "./types/ws-events";
@@ -110,13 +109,6 @@ interface MemInfo {
 	total: number;
 	localLlamaCpp?: number;
 	local_llama_cpp?: number;
-}
-
-interface IdentityInfo {
-	emoji?: string;
-	name?: string;
-	user_name?: string;
-	[key: string]: unknown;
 }
 
 interface AuthStatus {
@@ -192,15 +184,6 @@ function startAppAfterI18n(): void {
 
 const UPDATE_DISMISS_KEY = "antre-update-dismissed-version";
 let currentUpdateVersion: string | null = null;
-
-// Apply server-injected identity immediately (no async wait), and
-// keep the header in sync whenever gon.identity is refreshed.
-try {
-	applyIdentity(gon.get("identity") as IdentityInfo | null);
-} catch (_) {
-	// Non-fatal — page still works without identity in the header.
-}
-gon.onChange("identity", applyIdentity as (v: unknown) => void);
 
 // Show git branch banner when running on a non-main branch.
 try {
@@ -308,15 +291,15 @@ if (new URLSearchParams(location.search).has("embed")) document.body.classList.a
 initAppShell();
 installCodeCopyHandler();
 mountContextMenuHost();
-// Both render translated labels, so wait for the locale bundles.
+// These render translated labels, so wait for the locale bundles.
 void i18nReady.then(() => {
 	applyMemory(gon.get("mem") as MemInfo | null);
 	mountSidebarAccount();
 	mountShortcutsDialog();
 	initSidebarResize();
+	installTabStatus();
 });
 installChatShortcuts();
-installBackgroundNotify();
 document.addEventListener("keydown", (e) => {
 	if (e.key === "k" && (e.metaKey || e.ctrlKey)) {
 		e.preventDefault();
@@ -378,7 +361,7 @@ function clearSensitiveData(): void {
 	projectStore.setAll([]);
 	S.setProjects([]);
 
-	// Clear identity from gon so sidebar/header no longer shows it
+	// Clear identity from gon so the sidebar no longer shows it
 	gon.set("identity", null);
 	gon.set("sessions_recent", null);
 	// Signal vault sealed so SessionList shows the correct placeholder
@@ -508,31 +491,8 @@ function showBranchBanner(branch: string | null): void {
 		const branchNameEl = document.getElementById("branchName");
 		if (branchNameEl) branchNameEl.textContent = branch;
 		el.style.display = "";
-
-		// Prefix page title with branch name.
-		document.title = `[${branch}] ${formatPageTitle(gon.get("identity") as IdentityInfo | null)}`;
 	} else {
 		el.style.display = "none";
-
-		// Restore original title
-		document.title = formatPageTitle(gon.get("identity") as IdentityInfo | null);
-	}
-}
-
-function applyIdentity(identity: IdentityInfo | null): void {
-	const emojiEl = document.getElementById("titleEmoji");
-	const nameEl = document.getElementById("titleName");
-	if (emojiEl) emojiEl.textContent = identity?.emoji ? `${identity.emoji} ` : "";
-	if (nameEl) nameEl.textContent = identity?.name || "antre";
-	applyIdentityFavicon(identity);
-	const branch = gon.get("git_branch") as string | null;
-
-	// Keep page title in sync with identity and branch.
-	const title = formatPageTitle(identity);
-	if (branch) {
-		document.title = `[${branch}] ${title}`;
-	} else {
-		document.title = title;
 	}
 }
 

@@ -74,7 +74,7 @@ async fn root_redirects_to_onboarding_when_not_onboarded() {
         .unwrap();
     assert_eq!(resp.status(), 200);
     let body = resp.text().await.unwrap();
-    assert!(body.contains("<title>antre onboarding</title>"));
+    assert!(body.contains("<title>Antre</title>"));
     assert!(body.contains("id=\"onboardingRoot\""));
 }
 

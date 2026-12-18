@@ -73,12 +73,16 @@ from the bottom of the screen.
 
 The left sidebar holds everything outside the conversation:
 
-- the agent name and connection status, **New chat** and **Search** (the
-  command palette, Cmd/Ctrl+K);
+- the Antre logo, the host name of the machine it runs on and the connection
+  status, **New chat** and **Search** (the command palette, Cmd/Ctrl+K);
 - the session filters, the cron and archived buttons, then the session list;
 - at the bottom, your account (its menu has settings, theme, links and
   sign-out), a settings button, the light / system / dark switch and, when a
   password or passkey is set, sign-out.
+
+The chat header starts with the session's agent, then its title. Click the
+agent to give the session another one, and the title for the session menu. On
+a phone only the agent's avatar is shown.
 
 ### Organizing the session list
 
@@ -330,10 +334,22 @@ libraries load only when a reply contains a diagram or a formula.
 
 ## Background sessions
 
-The tab title starts with the number of sessions holding replies you have
-not read, for example `(2) antre`. When a reply you started in another
-session finishes, a toast offers to open it. Channel and cron sessions
-count in the title but do not raise a toast.
+When a reply you started in another session finishes, a toast offers to open
+it. Channel and cron sessions do not raise a toast.
+
+## Browser tab
+
+The tab title names the open session and its agent, for example
+`Trip plan · Writer — Antre`. Pages without a session (settings, sign-in,
+onboarding) are titled `Antre`.
+
+While the tab is in the background, the title starts with the number of
+replies that arrived in any session, for example `(3) Trip plan · Writer —
+Antre`. The count resets when you come back to the tab.
+
+The icon is always the Antre logo. It gets a turquoise dot while the open
+session's agent is replying, and an amber one while it waits for your
+approval.
 
 ## Reconnecting
 

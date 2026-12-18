@@ -432,32 +432,20 @@ test.describe("Agents settings page", () => {
 			await waitForWsConnected(page);
 			await createSession(page);
 
-			const agentCombo = page.locator("#sessionHeaderToolbarMount .model-combo").first();
-			await expect(agentCombo).toBeVisible({ timeout: 10_000 });
-			const agentComboBtn = agentCombo.locator(".model-combo-btn");
-			await expect(agentComboBtn).toBeEnabled({ timeout: 10_000 });
-			await agentComboBtn.click();
-			const agentDropdown = agentCombo.locator(".model-dropdown");
-			await expect(agentDropdown).toBeVisible({ timeout: 10_000 });
-			const selectorOption = agentDropdown.locator(".model-dropdown-item", { hasText: "Selector Test Agent" }).first();
-			await expect(selectorOption).toBeVisible({ timeout: 10_000 });
+			await page
+				.locator(".chat-toolbar")
+				.getByRole("button", { name: /Change agent$/ })
+				.click();
+			const selectorOption = page.getByRole("menuitemradio", { name: "Selector Test Agent", exact: true });
+			await expect(selectorOption).toHaveAttribute("aria-checked", "false");
 			await selectorOption.click();
 			await expect
 				.poll(async () => page.evaluate(() => window.__antre_stores?.sessionStore?.activeSession?.value?.agent_id), {
 					timeout: 15_000,
 				})
 				.toBe("selector-test");
-			await expect
-				.poll(async () => {
-					return (
-						(await page
-							.locator("#sessionList .session-item.active")
-							.first()
-							.textContent()
-							.catch(() => "")) || ""
-					);
-				})
-				.toContain("@selector-test");
+			const section = page.locator("#sessionList").getByRole("region", { name: "Selector Test Agent", exact: true });
+			await expect(section.locator(".session-item.active")).toBeVisible();
 		} finally {
 			if (agentCreated) await deleteAgentByName(page, "Selector Test Agent");
 		}

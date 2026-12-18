@@ -121,6 +121,7 @@ export default {
 		switching: "切換中\u2026",
 		local: "本機",
 		sshTarget: "SSH：{{target}}",
+		changeAgent: "助理：{{agent}}。切換助理",
 		sessionAgent: "工作階段助理",
 		sessionNode: "工作階段節點",
 	},

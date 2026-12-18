@@ -125,6 +125,7 @@ export default {
 		switching: "Changement en cours\u2026",
 		local: "Local",
 		sshTarget: "SSH : {{target}}",
+		changeAgent: "Agent : {{agent}}. Changer d'agent",
 		sessionAgent: "Agent de la session",
 		sessionNode: "Nœud de la session",
 	},

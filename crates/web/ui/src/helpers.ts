@@ -1141,11 +1141,12 @@ export function parseAgentsListPayload(payload: AgentEntry[] | AgentsListPayload
 	};
 }
 
-/** An agent's display name from the page's agent list, or its id. */
+/** An agent's display name from the page's agent list, or its id when it is not listed. */
 export function agentDisplayName(id: string): string {
 	const { agents } = parseAgentsListPayload(gon.get("agents") as never);
 	const name = agents.find((agent) => agent?.id === id)?.name;
-	return typeof name === "string" && name ? name : id;
+	if (typeof name === "string" && name) return name;
+	return (id === "main" && gon.get("identity")?.name) || id;
 }
 
 export function createEl(tag: string, attrs?: CreateElAttrs | null, children?: (HTMLElement | null)[]): HTMLElement {

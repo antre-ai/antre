@@ -36,14 +36,6 @@ export function setSidebarCollapsed(collapsed: boolean): void {
 	writeCollapsed(collapsed);
 }
 
-function syncMobileTitle(): void {
-	const title = document.getElementById("mobileTitle");
-	const name = document.getElementById("titleName");
-	const emoji = document.getElementById("titleEmoji");
-	if (!(title && name)) return;
-	title.textContent = `${emoji?.textContent || ""}${name.textContent || ""}`.trim();
-}
-
 export function initAppShell(): void {
 	setSidebarCollapsed(readCollapsed());
 
@@ -69,11 +61,6 @@ export function initAppShell(): void {
 	if (newChatKbd) newChatKbd.textContent = shortcutText("new-chat");
 	const paletteKbd = document.getElementById("cmdPaletteKbd");
 	if (paletteKbd) paletteKbd.textContent = shortcutText("palette");
-
-	syncMobileTitle();
-	const name = document.getElementById("titleName");
-	if (name)
-		new MutationObserver(syncMobileTitle).observe(name, { childList: true, characterData: true, subtree: true });
 
 	document.addEventListener("keydown", (e) => {
 		if (e.key === "b" && (e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && !isMobile()) {

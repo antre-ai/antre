@@ -490,6 +490,24 @@
     font-weight: 600;
     color: var(--ink-strong);
   }
+  .session-agent {
+    display: inline-flex;
+    align-items: center;
+    flex-shrink: 0;
+    gap: 6px;
+    height: 32px;
+    padding: 0 var(--space-2);
+    font-family: var(--font-display);
+    font-size: 13px;
+    font-weight: 400;
+    color: var(--ink);
+  }
+  .session-agent.menu-trigger-btn:not(.an-btn) {
+    width: auto;
+    height: 32px;
+    padding: 0 var(--space-2);
+    color: var(--ink);
+  }
   .permission-mode-btn.menu-trigger-btn:not(.an-btn) {
     width: auto;
     height: auto;
@@ -4039,7 +4057,19 @@
   color: var(--ink-strong);
   text-decoration: none;
 }
+.app-brand-instance {
+  min-width: 0;
+  font-family: var(--font-text);
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: normal;
+  color: var(--ink-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .app-brand #titleName {
+  flex-shrink: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -4210,7 +4240,7 @@
     padding: var(--space-3) var(--space-2) var(--space-2);
   }
   body.sidebar-collapsed #titleName,
-  body.sidebar-collapsed #titleEmoji,
+  body.sidebar-collapsed .app-brand-instance,
   body.sidebar-collapsed .app-status-text,
   body.sidebar-collapsed .app-sidebar-label,
   body.sidebar-collapsed .app-kbd,

@@ -1,7 +1,6 @@
 // ── Sessions by agent, project and date ─────────────────────
 
 import { Fragment, type VNode } from "preact";
-import * as gon from "../gon";
 import { agentDisplayName } from "../helpers";
 import { useTranslation } from "../i18n";
 import { startNewSession } from "../sessions";
@@ -38,11 +37,7 @@ function agentName(id: string, sessions: Session[]): string {
 		const sample = sessions.find((session) => agentOf(session) === id);
 		return (sample && sessionAgentName(sample)) || id.slice(4);
 	}
-	const agentId = id.slice("agent:".length);
-	const named = agentDisplayName(agentId);
-	if (named !== agentId || agentId !== "main") return named;
-	const identity = gon.get("identity") as { name?: string } | null;
-	return identity?.name || "antre";
+	return agentDisplayName(id.slice("agent:".length));
 }
 
 /** Dropping a row outside pins and groups takes it out of them. */

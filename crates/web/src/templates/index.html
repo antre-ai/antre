@@ -14,10 +14,10 @@
 <!-- iOS PWA Meta Tags -->
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="antre">
+<meta name="apple-mobile-web-app-title" content="Antre">
 <link rel="apple-touch-icon" href="{{ asset_prefix }}icons/apple-touch-icon.png">
 <script nonce="{{ nonce }}">/* rebrand:keep: copies pre-rename keys once */!function(){for(var s=localStorage,a=[],i=0;i<s.length;i++)a.push(s.key(i));a.forEach(function(k){var n=k.replace(/^moltis(?=[-_])/,"antre").replace(/^\/__moltis__\//,"/__antre__/");if(n!==k&&s.getItem(n)===null)s.setItem(n,s.getItem(k))});var t=localStorage.getItem("antre-theme")||"system";if(t==="system")t=matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light";document.documentElement.setAttribute("data-theme",t);document.documentElement.style.background=t==="dark"?"#0d1214":"#f5f7f7";document.documentElement.style.color=t==="dark"?"#d3dcdf":"#27343a"}()</script>
-<title>{{ share_site_name }}</title>
+<title>Antre</title>
 <meta name="description" content="{{ share_description }}">
 <meta property="og:title" content="{{ share_title }}">
 <meta property="og:description" content="{{ share_description }}">
@@ -101,8 +101,7 @@
   <!-- Sidebar: brand, new chat, search, sessions, account. A drawer on phones. -->
   <aside class="app-sidebar hidden" id="sessionsPanel" aria-label="Sessions">
     <div class="app-sidebar-brand">
-      <a href="{{ routes.chats }}" id="titleLink" class="app-brand"><svg class="app-brand-mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M7 25.5V16a9 9 0 0 1 18 0v9.5" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/><path d="M4 25.5h24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/><circle class="app-brand-dot" cx="16" cy="20" r="2.6"/></svg><span id="titleEmoji"></span><span id="titleName">antre</span></a>
-      <script nonce="{{ nonce }}">!function(){var g=window.__ANTRE__;if(!g||!g.identity)return;var i=g.identity;var e=document.getElementById("titleEmoji");var n=document.getElementById("titleName");if(e&&i.emoji)e.textContent=i.emoji+" ";if(n&&i.name)n.textContent=i.name;var a=(i&&i.name&&String(i.name).trim())||"antre";document.title=a}()</script>
+      <a href="{{ routes.chats }}" id="titleLink" class="app-brand"><svg class="app-brand-mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M7 25.5V16a9 9 0 0 1 18 0v9.5" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/><path d="M4 25.5h24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/><circle class="app-brand-dot" cx="16" cy="20" r="2.6"/></svg><span id="titleName">Antre</span>{% if !instance_name.is_empty() %}<span id="instanceName" class="app-brand-instance">{{ instance_name }}</span>{% endif %}</a>
       <span class="status-dot" id="statusDot" title="Connection"></span>
       <span class="app-status-text" id="statusText">disconnected</span>
       <span class="flex-1"></span>
@@ -155,7 +154,7 @@
       <button id="mobileMenuBtn" type="button" class="app-icon-btn" title="Menu" aria-label="Open sidebar" data-i18n-title="common:labels.menu" data-i18n-aria-label="common:labels.openSidebar" aria-controls="sessionsPanel">
         <span class="icon icon-md icon-burger-mobile"></span>
       </button>
-      <span class="app-topbar-title" id="mobileTitle"></span>
+      <span class="app-topbar-title" id="mobileTitle">Antre</span>
     </header>
     <!-- Page content (swapped by router) -->
     <div id="pageContent" class="flex-1 flex flex-col min-w-0 overflow-hidden"></div>

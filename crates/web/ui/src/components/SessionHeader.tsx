@@ -8,7 +8,7 @@ import { createPortal } from "preact/compat";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { onEvent } from "../events";
 import * as gon from "../gon";
-import { parseAgentsListPayload, sendRpc } from "../helpers";
+import { agentDisplayName, parseAgentsListPayload, sendRpc } from "../helpers";
 import { t, useTranslation } from "../i18n";
 import {
 	channelBindingLabel,
@@ -27,6 +27,7 @@ import { saveSessionAsMarkdown } from "../sessions/session-markdown";
 import { sessionStore } from "../stores/session-store";
 import { ComboSelect, confirmDialog, shareLinkDialog, shareVisibilityDialog, showToast } from "../ui";
 import { MenuButton, type MenuItem, type MenuSpec } from "./ContextMenu";
+import { type AgentOption, SessionAgent } from "./SessionAgent";
 
 // ── Types ────────────────────────────────────────────────────
 
@@ -34,14 +35,6 @@ interface NodeInfo {
 	nodeId: string;
 	displayName?: string;
 	platform?: string;
-	[key: string]: unknown;
-}
-
-interface AgentOption {
-	id: string;
-	name: string;
-	emoji?: string;
-	is_default?: boolean;
 	[key: string]: unknown;
 }
 
@@ -72,7 +65,7 @@ export interface SessionHeaderProps {
 	onBeforeArchive?: (() => void) | null;
 	onBeforeDelete?: (() => void) | null;
 	/**
-	 * Render the name, the agent/node selectors and the action buttons into
+	 * Render the agent and name, the node selector and the action buttons into
 	 * three separate elements from one instance (one set of RPCs and
 	 * subscriptions instead of one per toolbar region).
 	 */
@@ -204,6 +197,8 @@ export function SessionHeader({
 			const parsed = parseAgentsListPayload(res.payload as never);
 			setDefaultAgentId(parsed.defaultId);
 			setAgentOptions(parsed.agents as AgentOption[]);
+			// The sidebar and the tab title read agent names from the gon data.
+			gon.set("agents", parsed.agents);
 			setAgentOptionsLoaded(true);
 		});
 		return () => {
@@ -513,27 +508,9 @@ export function SessionHeader({
 		[currentKey, session, switchingNode],
 	);
 
-	const agentSelectValue = currentAgentId;
-	const hasCurrentAgentOption = agentOptions.some((agent) => agent.id === agentSelectValue);
-	let agentSelectOptions: SelectOption[] = agentOptions.map((agent) => {
-		const prefix = agent.emoji ? `${agent.emoji} ` : "";
-		const suffix = agent.id === defaultAgentId ? sessionT("header.defaultAgentSuffix") : "";
-		return {
-			value: agent.id,
-			label: `${prefix}${agent.name}${suffix}`,
-		};
-	});
-	if (!hasCurrentAgentOption && agentSelectValue && (switchingAgent || agentOptionsLoaded)) {
-		agentSelectOptions = [
-			{
-				value: agentSelectValue,
-				label: switchingAgent ? sessionT("header.switching") : `agent:${agentSelectValue}`,
-			},
-			...agentSelectOptions,
-		];
-	}
-	const agentSelectDisabled = switchingAgent || agentSelectOptions.length === 0;
-	const shouldShowAgentPicker = !isCron && agentOptionsLoaded && (agentOptions.length > 1 || !hasCurrentAgentOption);
+	const hasCurrentAgentOption = agentOptions.some((agent) => agent.id === currentAgentId);
+	const canSwitchAgent =
+		!isCron && agentOptionsLoaded && (agentOptions.length > 1 || (agentOptions.length > 0 && !hasCurrentAgentOption));
 
 	const shouldShowNodePicker = !isCron && (nodeOptions.length > 0 || Boolean(currentNodeId));
 	const hasCurrentNodeOption = currentNodeId === "" || nodeOptions.some((node) => node.nodeId === currentNodeId);
@@ -605,20 +582,20 @@ export function SessionHeader({
 		</div>
 	);
 
+	const agentControl = showSelectors && (
+		<SessionAgent
+			agentId={currentAgentId}
+			name={agentDisplayName(currentAgentId)}
+			agents={agentOptions}
+			defaultAgentId={defaultAgentId}
+			canSwitch={canSwitchAgent}
+			switching={switchingAgent}
+			onSelect={onAgentChange}
+		/>
+	);
+
 	const selectors = (
 		<>
-			{showSelectors && shouldShowAgentPicker && (
-				<ComboSelect
-					options={agentSelectOptions}
-					value={agentSelectValue}
-					onChange={onAgentChange}
-					placeholder={sessionT("header.sessionAgent")}
-					searchable={false}
-					allowEmpty={false}
-					fullWidth={false}
-					disabled={agentSelectDisabled}
-				/>
-			)}
 			{showSelectors && shouldShowNodePicker && (
 				<ComboSelect
 					options={nodeSelectOptions}
@@ -806,6 +783,12 @@ export function SessionHeader({
 				{slots.name
 					? createPortal(
 							<div className="flex items-center gap-1 min-w-0">
+								{agentControl}
+								{agentControl && showName ? (
+									<span className="shrink-0 text-ink-faint" aria-hidden="true">
+										/
+									</span>
+								) : null}
 								{slots.actionsAsMenu && showName && !renaming ? (
 									<div className="session-title-stack">
 										<MenuButton
@@ -848,6 +831,7 @@ export function SessionHeader({
 				</div>
 			)}
 			<div className={nameOwnLine ? "flex flex-wrap items-center gap-2" : "flex items-center gap-2"}>
+				{agentControl}
 				{selectors}
 				{!nameOwnLine && showName && nameControl}
 				{!nameOwnLine && renameCta}

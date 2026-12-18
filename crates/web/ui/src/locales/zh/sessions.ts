@@ -121,6 +121,7 @@ export default {
 		switching: "切换中\u2026",
 		local: "本地",
 		sshTarget: "SSH：{{target}}",
+		changeAgent: "代理：{{agent}}。切换代理",
 		sessionAgent: "会话代理",
 		sessionNode: "会话节点",
 	},
