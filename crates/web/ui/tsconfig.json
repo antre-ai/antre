@@ -23,6 +23,6 @@
     "declaration": false,
     "sourceMap": true
   },
-  "include": ["src/**/*.ts", "src/**/*.tsx"],
+  "include": ["src/**/*.ts", "src/**/*.tsx", "gallery/**/*.ts", "gallery/**/*.tsx"],
   "exclude": ["node_modules", "dist", "e2e"]
 }

@@ -1,0 +1,212 @@
+// What broke once: see gallery/pages/cases.tsx.
+
+const { expect, test } = require("@playwright/test");
+const { openGallery, SCREENS } = require("./helpers");
+
+test.beforeEach(({ page }) => openGallery(page, "cases"));
+
+test.describe("a list", () => {
+	test("searched somewhere else keeps its search, picks a result and forgets the query", async ({ page }) => {
+		const model = page.getByRole("combobox", { name: "Remote model" });
+		const list = page.getByRole("listbox");
+		const search = page.getByRole("combobox", { name: "Search" });
+		await model.click();
+		await expect(search).toBeFocused();
+		await page.keyboard.type("model 21");
+		await expect(list.getByRole("option")).toHaveText(["Model 21"]);
+		await expect(search).toBeFocused();
+		await page.keyboard.press("Escape");
+		await expect(model).toHaveText("Model 3");
+		await model.click();
+		await expect(list.getByRole("option")).toHaveCount(25);
+		await expect(list.getByRole("option", { name: "Model 3", exact: true })).toHaveClass(/is-active/);
+		await page.keyboard.type("model 21");
+		await expect(list.getByRole("option")).toHaveText(["Model 21"]);
+		await page.keyboard.press("Enter");
+		await expect(page.getByText("Holds “m21”")).toBeVisible();
+		await expect(model).toHaveText("Model 21");
+		await model.click();
+		await page.keyboard.type("nothing like it");
+		await expect(page.getByText("No matches")).toBeVisible();
+	});
+
+	test("keeps the typing after a press on an option that cannot be picked", async ({ page }) => {
+		await page.getByRole("combobox", { name: "Remote model" }).click();
+		// Forced: Playwright waits for a disabled option to be enabled.
+		await page.getByRole("option", { name: "Model 5", exact: true }).click({ force: true });
+		await page.keyboard.type("model 7");
+		await expect(page.getByRole("option")).toHaveText(["Model 7"]);
+	});
+
+	test("does not close when the selected text ends outside", async ({ page }) => {
+		await page.getByRole("combobox", { name: "Remote model" }).click();
+		await page.keyboard.type("model");
+		const box = await page.getByRole("combobox", { name: "Search" }).boundingBox();
+		await page.mouse.move(box.x + 5, box.y + box.height / 2);
+		await page.mouse.down();
+		await page.mouse.move(box.x + 900, box.y + box.height / 2);
+		await page.mouse.up();
+		await expect(page.getByRole("listbox")).toBeVisible();
+	});
+
+	test("gives the focus back when a scroll closes it", async ({ page }) => {
+		await page.setViewportSize({ width: 1280, height: 400 });
+		const model = page.getByRole("combobox", { name: "Remote model" });
+		await model.click();
+		await page.mouse.move(1200, 300);
+		await page.mouse.wheel(0, 150);
+		await expect(page.getByRole("listbox")).toBeHidden();
+		await expect(model).toBeFocused();
+	});
+
+	test("shows when its owner starts it open", async ({ page }) => {
+		await page.getByRole("button", { name: "Show an open list" }).click();
+		await expect(page.getByRole("listbox")).toBeVisible();
+		await page.keyboard.press("ArrowDown");
+		await page.keyboard.press("Enter");
+		await expect(page.getByRole("combobox", { name: "Effort" })).toHaveText("High");
+	});
+
+	test("stays in the window when its options arrive, on the one in use", async ({ page }) => {
+		const model = page.getByRole("combobox", { name: "Late model" });
+		await model.evaluate((button) => button.scrollIntoView({ block: "end" }));
+		await model.click();
+		await expect(page.getByText("Loading…")).toBeVisible();
+		await expect(page.getByRole("option")).toHaveCount(24);
+		await expect(page.getByRole("option", { name: "Model 20" })).toHaveClass(/is-active/);
+		await expect(page.getByRole("combobox", { name: "Search" })).toBeFocused();
+		const box = await page.locator(".an-combo__popup").boundingBox();
+		expect(box.y).toBeGreaterThanOrEqual(0);
+		expect(box.y + box.height).toBeLessThanOrEqual(page.viewportSize().height);
+		expect(box.height).toBeGreaterThan(200);
+	});
+});
+
+test("a chip that is blocked does not open from the keyboard", async ({ page }) => {
+	await openGallery(page, "fields");
+	const effort = page.getByRole("combobox", { name: "Effort" });
+	await effort.focus();
+	await page.keyboard.press("ArrowDown");
+	await expect(page.getByRole("listbox")).toHaveCount(0);
+	await expect(effort).toHaveAttribute("aria-expanded", "false");
+});
+
+test("a refused name can be tried again or given up", async ({ page }) => {
+	await page.getByRole("button", { name: "Rename, refused" }).click();
+	const name = page.getByRole("textbox", { name: "Name", exact: true });
+	await name.fill("One");
+	await name.press("Enter");
+	await expect(page.getByTestId("commits")).toHaveText("One");
+	await name.fill("Two");
+	await name.press("Enter");
+	await expect(page.getByTestId("commits")).toHaveText("One Two");
+	await name.press("Escape");
+	await expect(name).toBeHidden();
+	await expect(page.getByRole("button", { name: "Atlas" })).toBeFocused();
+	await expect(page.getByTestId("commits")).toHaveText("One Two");
+});
+
+test("a question raised by a name keeps the focus", async ({ page }) => {
+	await page.getByRole("button", { name: "Rename, asks" }).click();
+	await page.getByRole("textbox", { name: "Name", exact: true }).fill("Taken");
+	await page.keyboard.press("Enter");
+	const question = page.getByRole("dialog", { name: "Replace the other one?" });
+	await expect(question).toBeVisible();
+	await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 20)));
+	await expect(question.getByRole("button", { name: "Replace" })).toBeFocused();
+	await expect(page.getByTestId("commits")).toHaveText("Taken");
+});
+
+test("two dialogs opened at once: the inner one is on top, and saves nothing of the outer one", async ({ page }) => {
+	await page.getByRole("button", { name: "Two dialogs" }).click();
+	const inner = page.getByRole("dialog", { name: "Inner" });
+	await expect(inner).toHaveAccessibleDescription(/must not save/);
+	const name = inner.getByRole("textbox", { name: "Inner name" });
+	await name.press("Enter");
+	await expect(page.getByTestId("submits")).toHaveText("0");
+	for (let step = 0; step < 3; step++) {
+		await page.keyboard.press("Tab");
+		await expect(inner.locator(":focus")).toHaveCount(1);
+	}
+	await page.keyboard.press("Escape");
+	await expect(inner).toBeHidden();
+	const outer = page.getByRole("dialog", { name: "Outer" });
+	await outer.getByRole("textbox", { name: "Outer name" }).press("Enter");
+	await expect(page.getByTestId("submits")).toHaveText("1");
+	await page.keyboard.press("Escape");
+	await expect(outer).toBeHidden();
+});
+
+test("a slider follows the handle while its owner draws, then saves once", async ({ page }) => {
+	const slider = page.getByRole("slider", { name: "Volume" });
+	const box = await slider.boundingBox();
+	const middle = box.y + box.height / 2;
+	await page.mouse.move(box.x + box.width * 0.4, middle);
+	await page.mouse.down();
+	await page.mouse.move(box.x + box.width * 0.9, middle, { steps: 5 });
+	await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 120)));
+	const dragged = Number(await slider.inputValue());
+	expect(dragged).toBeGreaterThan(80);
+	await expect(slider).toHaveAttribute("aria-valuetext", `${dragged} %`);
+	await page.mouse.up();
+	await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 120)));
+	await expect(slider).toHaveValue(String(dragged));
+});
+
+test("a tooltip shows beside something that scrolls", async ({ page }) => {
+	await page.getByRole("button", { name: "Refresh the list" }).hover();
+	await expect(page.getByRole("tooltip")).toHaveText("Refresh the list");
+});
+
+test("tags come apart in a pasted text, and an empty field adds none", async ({ page }) => {
+	const names = page.getByRole("textbox", { name: "Names" });
+	await names.focus();
+	await page.evaluate(() => document.execCommand("insertText", false, "leo,@ana, zoe"));
+	await expect(page.getByRole("button", { name: /^Remove/ })).toHaveCount(2);
+	await expect(names).toHaveValue("zoe");
+	await names.press("Enter");
+	await names.press("Tab");
+	await expect(page.locator(".an-input--tags .an-chip")).toHaveText(["@leo", "@ana", "@zoe"]);
+	await names.evaluate((field) => {
+		const clipboardData = new DataTransfer();
+		clipboardData.setData("text", "max\nida\n");
+		field.dispatchEvent(new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }));
+	});
+	await expect(page.locator(".an-input--tags .an-chip")).toHaveText(["@leo", "@ana", "@zoe", "@max", "@ida"]);
+});
+
+test("a letter refused by the owner goes away after a composition too", async ({ page, context }) => {
+	await openGallery(page, "fields");
+	const code = page.getByRole("textbox", { name: "Code" });
+	await code.fill("12");
+	const devtools = await context.newCDPSession(page);
+	await devtools.send("Input.imeSetComposition", { text: "ab", selectionStart: 2, selectionEnd: 2 });
+	await expect(code).toHaveValue("12ab");
+	await devtools.send("Input.insertText", { text: "ab" });
+	await expect(code).toHaveValue("12");
+});
+
+test.describe("on a phone", () => {
+	test.use(SCREENS[390]);
+
+	/** Touches the row, waits, and lets go. */
+	async function press(page, holdMs) {
+		await page.getByRole("button", { name: "Long press me" }).evaluate(async (row, hold) => {
+			const { x, y } = row.getBoundingClientRect();
+			const touch = new Touch({ identifier: 1, target: row, clientX: x + 5, clientY: y + 5 });
+			const send = (type, touches) =>
+				row.dispatchEvent(new TouchEvent(type, { touches, changedTouches: [touch], bubbles: true, cancelable: true }));
+			send("touchstart", [touch]);
+			await new Promise((resolve) => setTimeout(resolve, hold));
+			send("touchend", []);
+		}, holdMs);
+	}
+
+	test("a tap on a row that is drawn again opens no menu, a long press does", async ({ page }) => {
+		await press(page, 100);
+		await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 600)));
+		await expect(page.getByRole("menu")).toHaveCount(0);
+		await press(page, 600);
+		await expect(page.getByRole("menu", { name: "Row" })).toBeVisible();
+	});
+});

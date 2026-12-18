@@ -1,0 +1,23 @@
+/* Layout of the gallery page only: the look of the components is in src/theme/ui.css. */
+body { margin: 0; min-height: 100dvh; overflow: auto; background: var(--ground); color: var(--ink); font-family: var(--font-text); font-size: 14px; line-height: 21px; -webkit-font-smoothing: antialiased; }
+.g-page { display: flex; flex-direction: column; gap: var(--space-8); max-width: 1120px; margin: 0 auto; padding: var(--space-6) var(--space-6) var(--space-12); }
+.g-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.g-section { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
+.g-section > h2 { margin: 0; padding-bottom: var(--space-2); border-bottom: 1px solid var(--line); font-family: var(--font-display); font-size: 17px; line-height: 24px; font-weight: 600; color: var(--ink-strong); }
+.g-show { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
+.g-show > h3 { margin: 0; font-family: var(--font-text); font-size: 12px; line-height: 16px; font-weight: 400; color: var(--ink-muted); }
+.g-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-width: 0; }
+.g-stack { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
+.g-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); align-items: start; gap: var(--space-4); min-width: 0; }
+.g-narrow { max-width: 420px; }
+@media (max-width: 767px) { .g-page { padding: var(--space-4); } }
+.g-page-body { display: flex; flex-direction: column; gap: var(--space-10, 40px); min-width: 0; }
+.g-tokens, .g-icons { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--space-2) var(--space-3); }
+.g-tokens .an-mono, .g-icons .an-mono { min-width: 0; overflow-wrap: anywhere; }
+.g-swatch { flex: none; width: 28px; height: 28px; border: 1px solid var(--line); border-radius: var(--corner-s); }
+.g-measure { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 4px; margin-right: var(--space-3); }
+.g-bar { height: 12px; background: var(--lake); }
+.g-corner { width: 34px; height: 34px; border: 1px solid var(--lake); background: var(--lake-wash); }
+.g-short { width: 160px; }
+.g-scroller { width: 120px; height: 60px; overflow-y: scroll; border: 1px solid var(--line); }
+.g-scroller > div { height: 400px; }

@@ -1,0 +1,215 @@
+// What broke once: owners that redraw, refuse, answer late or open things on
+// top of each other. No screenshots; e2e/gallery/cases.spec.js drives them.
+
+import type { VNode } from "preact";
+import { useEffect, useRef, useState } from "preact/hooks";
+import { Button } from "../../src/components/ui/Button";
+import { Combobox, ComboboxField, type ComboboxOption } from "../../src/components/ui/Combobox";
+import { Dialog } from "../../src/components/ui/Dialog";
+import { IconButton } from "../../src/components/ui/IconButton";
+import { InlineEdit } from "../../src/components/ui/InlineEdit";
+import { TextField } from "../../src/components/ui/Input";
+import { contextMenuTrigger, mountContextMenuHost } from "../../src/components/ui/Menu";
+import { SliderField } from "../../src/components/ui/Slider";
+import { TagField } from "../../src/components/ui/TagInput";
+import { Section, Show } from "../show";
+
+const MODELS: ComboboxOption[] = Array.from({ length: 24 }, (_, index) => ({
+	value: `m${index + 1}`,
+	label: `Model ${index + 1}`,
+	disabled: index === 4,
+}));
+const EFFORTS = [
+	{ value: "low", label: "Low" },
+	{ value: "high", label: "High" },
+] as const;
+
+/** Draws again all the time, as a list of working chats does. */
+function useTicks(): void {
+	const [, tick] = useState(0);
+	useEffect(() => {
+		const timer = setInterval(() => tick((count) => count + 1), 40);
+		return () => clearInterval(timer);
+	}, []);
+}
+
+function Remote(): VNode {
+	const [value, setValue] = useState("m3");
+	const [found, setFound] = useState(MODELS);
+	const search = (query: string): void => {
+		setTimeout(() => setFound(MODELS.filter(({ label }) => label.toLowerCase().includes(query.toLowerCase()))), 30);
+	};
+	return (
+		<ComboboxField
+			label="Remote model"
+			value={value}
+			onChange={setValue}
+			emptyLabel="Default"
+			options={found}
+			onSearch={search}
+			hint={`Holds “${value}”`}
+		/>
+	);
+}
+
+function Late(): VNode {
+	const [options, setOptions] = useState<ComboboxOption[]>([]);
+	return (
+		<ComboboxField
+			label="Late model"
+			value="m20"
+			onChange={() => undefined}
+			options={options}
+			status={options.length === 0 && "Loading…"}
+			onOpenChange={(open) => {
+				if (open) setTimeout(() => setOptions(MODELS), 400);
+			}}
+		/>
+	);
+}
+
+function StartsOpen(): VNode {
+	const [shown, setShown] = useState(false);
+	const [effort, setEffort] = useState<(typeof EFFORTS)[number]["value"]>("low");
+	const [open, setOpen] = useState(true);
+	if (!shown) return <Button onClick={() => setShown(true)}>Show an open list</Button>;
+	return (
+		<Combobox
+			chip="default"
+			aria-label="Effort"
+			value={effort}
+			onChange={setEffort}
+			options={EFFORTS}
+			open={open}
+			onOpenChange={setOpen}
+		/>
+	);
+}
+
+/** A name its server refuses, then one that raises a question. */
+function Renames(): VNode {
+	const [editing, setEditing] = useState<"refused" | "asks" | null>(null);
+	const [asking, setAsking] = useState(false);
+	const [commits, setCommits] = useState<string[]>([]);
+	const nameRef = useRef<HTMLButtonElement>(null);
+	const close = (): void => setEditing(null);
+	return (
+		<>
+			{editing ? (
+				<InlineEdit
+					label="Name"
+					value="Atlas"
+					returnFocus={nameRef}
+					onCancel={close}
+					onCommit={(name) => {
+						setCommits([...commits, name]);
+						if (editing === "refused") return;
+						close();
+						setAsking(true);
+					}}
+				/>
+			) : (
+				<Button ref={nameRef}>Atlas</Button>
+			)}
+			<Button onClick={() => setEditing("refused")}>Rename, refused</Button>
+			<Button onClick={() => setEditing("asks")}>Rename, asks</Button>
+			<output data-testid="commits">{commits.join(" ")}</output>
+			<Dialog open={asking} onClose={() => setAsking(false)} title="Replace the other one?">
+				<Button onClick={() => setAsking(false)}>Replace</Button>
+			</Dialog>
+		</>
+	);
+}
+
+/** Opened by the same click, so that their effects run from the inside out. */
+function Nested(): VNode {
+	const [open, setOpen] = useState<"none" | "outer" | "both">("none");
+	const [submits, setSubmits] = useState(0);
+	return (
+		<>
+			<Button onClick={() => setOpen("both")}>Two dialogs</Button>
+			<output data-testid="submits">{submits}</output>
+			<Dialog
+				open={open !== "none"}
+				onClose={() => setOpen("none")}
+				title="Outer"
+				onSubmit={() => setSubmits((count) => count + 1)}
+			>
+				<TextField label="Outer name" />
+				<Dialog open={open === "both"} onClose={() => setOpen("outer")} title="Inner" aria-describedby="submits-hint">
+					<p id="submits-hint">Enter here must not save the outer one.</p>
+					<TextField label="Inner name" />
+				</Dialog>
+			</Dialog>
+		</>
+	);
+}
+
+function Redrawn(): VNode {
+	useTicks();
+	const [volume, setVolume] = useState(40);
+	const menu = () => ({ label: "Row", items: [{ id: "pin", label: "Pin" }] });
+	return (
+		<>
+			<SliderField label="Volume" value={volume} onChange={setVolume} valueText={(percent) => `${percent} %`} />
+			<Button {...contextMenuTrigger(menu)}>Long press me</Button>
+		</>
+	);
+}
+
+function Scrolling(): VNode {
+	const ref = useRef<HTMLDivElement>(null);
+	useEffect(() => {
+		const timer = setInterval(() => {
+			const { current: box } = ref;
+			if (box) box.scrollTop = box.scrollTop > 100 ? 0 : box.scrollTop + 5;
+		}, 40);
+		return () => clearInterval(timer);
+	}, []);
+	return (
+		<>
+			<IconButton icon="refresh" label="Refresh the list" size="md" />
+			<div ref={ref} className="g-scroller">
+				<div />
+			</div>
+		</>
+	);
+}
+
+export function CasesPage(): VNode {
+	const [senders, setSenders] = useState<string[]>([]);
+	if (!document.getElementById("contextMenuHost")) mountContextMenuHost();
+	return (
+		<Section name="Hard cases">
+			<Show title="A list that is searched somewhere else">
+				<Remote />
+			</Show>
+			<Show title="A list that starts open">
+				<StartsOpen />
+			</Show>
+			<Show title="Names">
+				<Renames />
+			</Show>
+			<Show title="Dialogs">
+				<Nested />
+			</Show>
+			<Show title="Redrawn all the time">
+				<Redrawn />
+			</Show>
+			<Show title="Beside something that scrolls">
+				<Scrolling />
+			</Show>
+			<Show title="Tags with a prefix">
+				<TagField
+					label="Names"
+					values={senders}
+					onChange={setSenders}
+					normalize={(name) => (name.startsWith("@") ? name : `@${name}`)}
+				/>
+			</Show>
+			<Show title="Options that arrive once the list is open">
+				<Late />
+			</Show>
+		</Section>
+	);
+}

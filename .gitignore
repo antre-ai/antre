@@ -19,6 +19,7 @@ docs/node_modules/
 crates/web/ui/node_modules/
 crates/web/ui/playwright-report/
 crates/web/ui/test-results/
+crates/web/ui/gallery-shots/
 test-results/
 
 # Generated web assets (run `just build-web-assets` to regenerate)
