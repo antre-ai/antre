@@ -198,10 +198,10 @@ pub fn all_commands() -> &'static [CommandDef] {
         },
         CommandDef {
             name: "model",
-            description: "Switch provider/model",
+            description: "Switch model or account",
             arg: Some(CommandArg {
                 name: "model",
-                description: "Model name or provider:model",
+                description: "Model, then the account when its provider has several",
                 choices: &[],
                 required: false,
             }),

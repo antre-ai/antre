@@ -22,7 +22,7 @@ use std::{
 };
 
 use {
-    antre_agents::provider_error::ProviderFailure,
+    antre_agents::{model::AccountRef, provider_error::ProviderFailure},
     antre_config::schema::QuotaWaitConfig,
     serde::{Deserialize, Serialize},
     serde_json::Value,
@@ -57,6 +57,8 @@ pub const PROBING: &str = "_quota_probing";
 pub struct QuotaWait {
     pub session_key: String,
     pub provider: String,
+    /// The account out of quota, when the provider has stored ones.
+    pub account: Option<AccountRef>,
     /// When the run is sent again.
     #[serde(with = "time::serde::rfc3339")]
     pub resume_at: OffsetDateTime,
@@ -74,6 +76,8 @@ pub struct QuotaWait {
 struct StoredWait {
     session_key: String,
     provider: String,
+    #[serde(default)]
+    account: Option<AccountRef>,
     #[serde(default, with = "time::serde::rfc3339::option")]
     resume_at: Option<OffsetDateTime>,
     #[serde(default, with = "time::serde::rfc3339::option")]
@@ -88,6 +92,7 @@ impl From<StoredWait> for QuotaWait {
         Self {
             session_key: stored.session_key,
             provider: stored.provider,
+            account: stored.account,
             resume_at: stored
                 .resume_at
                 .or(stored.resets_at)
@@ -196,7 +201,11 @@ pub(crate) fn error_obj_for_run(
         return waiting_error(failure, next, timezone.as_deref());
     }
     let Some(mut error) = refused_error(failure, timezone.as_deref()) else {
-        return fallback();
+        let mut error = fallback();
+        if let (Some(account), Some(fields)) = (&failure.account, error.as_object_mut()) {
+            fields.insert("account".into(), serde_json::json!(account));
+        }
+        return error;
     };
     // The model picker greys out a model its provider says it does not have.
     let parsed = fallback();
@@ -281,12 +290,13 @@ fn is_current(registry: &Registry, wait: &QuotaWait) -> bool {
         .is_some_and(|(current, _)| current == wait)
 }
 
-/// `{provider, resetsAt, nextAttemptAt, reasons}` as session payloads carry
+/// `{provider, account, resetsAt, nextAttemptAt, reasons}` as session payloads carry
 /// it: epoch milliseconds, and `resetsAt` is `null` when unknown.
 #[must_use]
 pub fn summary_json(wait: &QuotaWait) -> Value {
     serde_json::json!({
         "provider": wait.provider,
+        "account": wait.account,
         "resetsAt": wait.resets_at.map(|at| at.unix_timestamp() * 1000),
         "nextAttemptAt": wait.resume_at.unix_timestamp() * 1000,
         "reasons": wait.to_fix,
@@ -341,6 +351,7 @@ pub(crate) async fn park_noted_run(
         session_key: session_key.to_string(),
         to_fix: to_fix(&failure),
         provider: failure.provider,
+        account: failure.account,
         resume_at: next.at,
         resets_at: next.resets_at,
         params,
@@ -385,22 +396,37 @@ pub fn pending(session_key: &str) -> Option<QuotaWait> {
     })
 }
 
-/// Providers out of quota, with the earliest reset among their parked runs.
-/// A provider whose reset is unknown is left out.
+/// A provider, or one of its accounts, out of quota until `resets_at`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ProviderReset {
+    pub provider: String,
+    pub account: Option<AccountRef>,
+    pub resets_at: OffsetDateTime,
+}
+
+/// Provider accounts out of quota, with the earliest reset among their parked
+/// runs. One whose reset is unknown is left out.
 #[must_use]
-pub fn provider_resets() -> BTreeMap<String, OffsetDateTime> {
+pub fn provider_resets() -> Vec<ProviderReset> {
     with_registry(|registry| {
-        let mut resets = BTreeMap::new();
+        let mut resets: BTreeMap<_, ProviderReset> = BTreeMap::new();
         for (wait, _) in registry.waits.values() {
             let Some(reset) = wait.resets_at else {
                 continue;
             };
             resets
-                .entry(wait.provider.clone())
-                .and_modify(|at: &mut OffsetDateTime| *at = (*at).min(reset))
-                .or_insert(reset);
+                .entry((
+                    wait.provider.clone(),
+                    wait.account.as_ref().map(|account| account.id.clone()),
+                ))
+                .and_modify(|known| known.resets_at = known.resets_at.min(reset))
+                .or_insert_with(|| ProviderReset {
+                    provider: wait.provider.clone(),
+                    account: wait.account.clone(),
+                    resets_at: reset,
+                });
         }
-        resets
+        resets.into_values().collect()
     })
 }
 
@@ -472,6 +498,7 @@ mod tests {
         let wait = |session: &str, resets_at| QuotaWait {
             session_key: session.into(),
             provider: "resets-test-provider".into(),
+            account: None,
             resume_at: resets_at,
             resets_at: Some(resets_at),
             to_fix: Vec::new(),
@@ -490,12 +517,19 @@ mod tests {
                     .insert(wait.session_key.clone(), (wait, None));
             }
         });
-        let resets = provider_resets();
+        let mine = || {
+            provider_resets()
+                .into_iter()
+                .filter(|reset| reset.provider == "resets-test-provider")
+                .map(|reset| reset.resets_at)
+                .collect::<Vec<_>>()
+        };
+        let resets = mine();
         assert!(cancel("resets-a"));
         assert!(cancel("resets-b"));
         assert!(cancel("resets-c"));
-        assert_eq!(resets.get("resets-test-provider"), Some(&sooner));
-        assert!(!provider_resets().contains_key("resets-test-provider"));
+        assert_eq!(resets, vec![sooner]);
+        assert!(mine().is_empty());
     }
 
     #[test]
@@ -506,6 +540,7 @@ mod tests {
         .unwrap();
         assert_eq!(wait.resume_at, datetime!(2026-11-27 15:00 UTC));
         assert_eq!(wait.resets_at, Some(wait.resume_at));
+        assert_eq!(wait.account, None);
         let guess = QuotaWait {
             resets_at: None,
             ..wait
@@ -547,10 +582,16 @@ mod tests {
         let wait = QuotaWait {
             session_key: "s9".into(),
             provider: "kimi-code".into(),
+            account: Some(AccountRef {
+                id: "acc_work".into(),
+                slug: "work".into(),
+                label: "Work".into(),
+            }),
             resume_at: OffsetDateTime::from_unix_timestamp(1_800_000_000).unwrap(),
             resets_at: Some(OffsetDateTime::from_unix_timestamp(1_800_000_000).unwrap()),
             to_fix: vec![ProviderReason {
                 provider: "openai".into(),
+                account: None,
                 reason: RefusalReason::Auth,
             }],
             params: Value::Null,
@@ -559,9 +600,10 @@ mod tests {
             summary_json(&wait),
             serde_json::json!({
                 "provider": "kimi-code",
+                "account": { "id": "acc_work", "slug": "work", "label": "Work" },
                 "resetsAt": 1_800_000_000_000_i64,
                 "nextAttemptAt": 1_800_000_000_000_i64,
-                "reasons": [{ "provider": "openai", "reason": "auth" }],
+                "reasons": [{ "provider": "openai", "account": null, "reason": "auth" }],
             })
         );
         let guess = QuotaWait {
@@ -766,6 +808,11 @@ mod tests {
         let leftover = QuotaWait {
             session_key: "s3".into(),
             provider: "kimi-code".into(),
+            account: Some(AccountRef {
+                id: "acc_work".into(),
+                slug: "work".into(),
+                label: "Work".into(),
+            }),
             resume_at: OffsetDateTime::now_utc() - time::Duration::minutes(1),
             resets_at: None,
             to_fix: Vec::new(),

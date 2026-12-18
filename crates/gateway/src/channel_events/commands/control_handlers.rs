@@ -22,6 +22,7 @@ use super::{
         operator_denied_message, parse_numbered_selection,
     },
     formatting::{format_model_list, unique_providers},
+    model_accounts,
 };
 
 const EXTERNAL_AGENT_PROVIDER: &str = "external-agent";
@@ -370,6 +371,21 @@ pub(in crate::channel_events) async fn handle_model(
             entry.and_then(|e| e.external_agent_kind),
         )
     };
+    if let Some(answer) =
+        model_accounts::handle(state, session_key, current_model.as_deref(), args).await?
+    {
+        return Ok(answer);
+    }
+    let current_account = crate::account_choice::of_session(state, session_key).await;
+    let with_account = |list: String, provider: Option<String>| async move {
+        let registry = state.llm_providers().read().await;
+        match provider.and_then(|provider| {
+            model_accounts::account_line(&registry, &provider, current_account.as_deref())
+        }) {
+            Some(line) => format!("{list}\n{line}"),
+            None => list,
+        }
+    };
     let current_choice = if let Some(kind) = current_external_agent {
         current_model
             .as_deref()
@@ -388,7 +404,8 @@ pub(in crate::channel_events) async fn handle_model(
 
         if providers.len() <= 1 {
             // Single provider -- list models directly.
-            return Ok(format_model_list(&choices, current_choice.as_deref(), None));
+            let list = format_model_list(&choices, current_choice.as_deref(), None);
+            return Ok(with_account(list, providers.first().cloned()).await);
         }
 
         // Multiple providers -- list them for selection.
@@ -416,7 +433,7 @@ pub(in crate::channel_events) async fn handle_model(
             };
             lines.push(format!("{}. {} ({} models){}", i + 1, p, count, marker));
         }
-        Ok(lines.join("\n"))
+        Ok(with_account(lines.join("\n"), current_provider).await)
     } else if let Some(provider) = args.strip_prefix("provider:") {
         // List models for a specific provider.
         Ok(format_model_list(
@@ -426,6 +443,7 @@ pub(in crate::channel_events) async fn handle_model(
         ))
     } else {
         // Switch mode -- a 1-based global index, or a model name or alias.
+        let mut account = None;
         let chosen = match args.parse::<usize>() {
             Ok(n) if n == 0 || n > choices.len() => {
                 return Err(ChannelError::invalid_input(format!(
@@ -434,13 +452,27 @@ pub(in crate::channel_events) async fn handle_model(
                 )));
             },
             Ok(n) => choices[n - 1].clone(),
-            Err(_) => antre_chat::model_query::resolve(&choices, args)
-                .model
-                .ok_or_else(|| {
-                    ChannelError::invalid_input(format!(
-                        "no model matches \"{args}\". Send /model to list them."
-                    ))
-                })?,
+            Err(_) => {
+                let registry = state.llm_providers().read().await;
+                let named =
+                    model_accounts::match_query(&registry, &choices, args).ok_or_else(|| {
+                        ChannelError::invalid_input(format!(
+                            "no model matches \"{args}\". Send /model to list them."
+                        ))
+                    })?;
+                let provider = named.model.get("provider").and_then(|v| v.as_str());
+                account = named
+                    .account
+                    .map(|name| {
+                        model_accounts::account_param(
+                            &registry,
+                            provider.unwrap_or_default(),
+                            &name,
+                        )
+                    })
+                    .transpose()?;
+                named.model
+            },
         };
         let chosen = &chosen;
         let model_id = chosen
@@ -494,13 +526,14 @@ pub(in crate::channel_events) async fn handle_model(
             return Ok(format!("Backend switched to: {display}"));
         }
 
+        let mut patch = serde_json::json!({ "key": session_key, "model": model_id });
+        if let Some(account) = account {
+            patch["accountId"] = serde_json::json!(account);
+        }
         let patch_res = state
             .services
             .session
-            .patch(serde_json::json!({
-                "key": session_key,
-                "model": model_id,
-            }))
+            .patch(patch)
             .await
             .map_err(ChannelError::unavailable)?;
         let version = patch_res
@@ -524,7 +557,16 @@ pub(in crate::channel_events) async fn handle_model(
         )
         .await;
 
-        Ok(format!("Model switched to: {display}"))
+        let registry = state.llm_providers().read().await;
+        let account = patch_res.get("accountId").and_then(|v| v.as_str());
+        let account = chosen
+            .get("provider")
+            .and_then(|v| v.as_str())
+            .and_then(|provider| model_accounts::account_line(&registry, provider, account));
+        Ok(match account {
+            Some(account) => format!("Model switched to: {display}\n{account}"),
+            None => format!("Model switched to: {display}"),
+        })
     }
 }
 

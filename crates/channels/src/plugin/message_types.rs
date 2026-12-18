@@ -16,6 +16,9 @@ pub struct ChannelMessageMeta {
     /// Default model configured for this channel account.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub model: Option<String>,
+    /// Account (id or slug) of that model's provider; unset is Automatic.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub model_account: Option<String>,
     /// Default agent configured for this channel account or chat override.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub agent_id: Option<String>,

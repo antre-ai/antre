@@ -82,17 +82,19 @@ pub(crate) async fn generate_title_for_session(
     };
 
     // Resolve a provider — prefer auxiliary.title_generation, fall back to session model.
-    let session_model = session_metadata
+    let session = session_metadata
         .get(session_key)
         .await
-        .and_then(|e| e.model);
+        .map(|session| crate::account_choice::model_of_session(&session))
+        .unwrap_or_default();
     let provider: Arc<dyn antre_agents::model::LlmProvider> = {
         let reg = state.llm_providers().read().await;
 
         // Try auxiliary title_generation model first.
         let snapshot = state.config();
         let auxiliary_model = snapshot.auxiliary.title_generation.as_deref();
-        let from_auxiliary = auxiliary_model.and_then(|id| reg.get(id));
+        let from_auxiliary =
+            auxiliary_model.and_then(|id| reg.get_with_account(id, session.account.as_deref()));
         if auxiliary_model.is_some() && from_auxiliary.is_none() {
             let available: Vec<_> = reg.list_models().iter().map(|m| m.id.as_str()).collect();
             warn!(
@@ -103,7 +105,10 @@ pub(crate) async fn generate_title_for_session(
         }
 
         // Fall back to the session's own model.
-        let from_session = session_model.as_deref().and_then(|id| reg.get(id));
+        let from_session = session
+            .model
+            .as_deref()
+            .and_then(|id| reg.get_with_account(id, session.account.as_deref()));
 
         match from_auxiliary.or(from_session).or_else(|| reg.first()) {
             Some(p) => p,

@@ -20,6 +20,9 @@ pub struct SessionEntry {
     pub label: Option<String>,
     #[serde(default)]
     pub model: Option<String>,
+    /// Provider account chosen next to `model`; `None` is Automatic.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub account_id: Option<String>,
     pub created_at: u64,
     pub updated_at: u64,
     pub message_count: u32,
@@ -146,6 +149,7 @@ impl SessionMetadata {
                 key: key.to_string(),
                 label,
                 model: None,
+                account_id: None,
                 created_at: now,
                 updated_at: now,
                 message_count: 0,
@@ -174,10 +178,26 @@ impl SessionMetadata {
             })
     }
 
-    /// Update the model associated with a session.
+    /// Update the model associated with a session. Moving to another provider
+    /// puts the account back on Automatic.
     pub fn set_model(&mut self, key: &str, model: Option<String>) {
         if let Some(entry) = self.entries.get_mut(key) {
+            if antre_common::model_provider::leaves_provider(
+                entry.model.as_deref(),
+                model.as_deref(),
+            ) {
+                entry.account_id = None;
+            }
             entry.model = model;
+            entry.updated_at = now_ms();
+            entry.version += 1;
+        }
+    }
+
+    /// Choose the provider account the session's model is called with.
+    pub fn set_account_id(&mut self, key: &str, account_id: Option<String>) {
+        if let Some(entry) = self.entries.get_mut(key) {
+            entry.account_id = account_id;
             entry.updated_at = now_ms();
             entry.version += 1;
         }
@@ -365,6 +385,8 @@ struct SessionRow {
     id: String,
     label: Option<String>,
     model: Option<String>,
+    #[sqlx(default)]
+    account_id: Option<String>,
     created_at: i64,
     updated_at: i64,
     message_count: i32,
@@ -401,6 +423,7 @@ impl From<SessionRow> for SessionEntry {
             id: r.id,
             label: r.label,
             model: r.model,
+            account_id: r.account_id,
             created_at: r.created_at as u64,
             updated_at: r.updated_at as u64,
             message_count: r.message_count as u32,
@@ -479,6 +502,7 @@ impl SqliteSessionMetadata {
                 id              TEXT    NOT NULL,
                 label           TEXT,
                 model           TEXT,
+                account_id      TEXT,
                 created_at      INTEGER NOT NULL,
                 updated_at      INTEGER NOT NULL,
                 message_count   INTEGER NOT NULL DEFAULT 0,
@@ -597,20 +621,60 @@ impl SqliteSessionMetadata {
         Ok(entry)
     }
 
+    /// Change the session's model. Moving to another provider puts the
+    /// account back on Automatic.
     pub async fn set_model(&self, key: &str, model: Option<String>) {
+        let current = self.get(key).await;
+        let moved = current.as_ref().is_some_and(|entry| {
+            antre_common::model_provider::leaves_provider(entry.model.as_deref(), model.as_deref())
+        });
+        let account_id = current
+            .and_then(|entry| entry.account_id)
+            .filter(|_| !moved);
+        if let Err(error) = self.set_model_and_account(key, model, account_id).await {
+            tracing::warn!(session = %key, %error, "failed to change the session's model");
+        }
+    }
+
+    /// Change the session's model and the account it is called with.
+    pub async fn set_model_and_account(
+        &self,
+        key: &str,
+        model: Option<String>,
+        account_id: Option<String>,
+    ) -> Result<()> {
         let now = now_ms() as i64;
         sqlx::query(
-            "UPDATE sessions SET model = ?, updated_at = ?, version = version + 1 WHERE key = ?",
+            "UPDATE sessions SET model = ?, account_id = ?, updated_at = ?, version = version + 1 WHERE key = ?",
         )
         .bind(&model)
+        .bind(&account_id)
         .bind(now)
         .bind(key)
         .execute(&self.pool)
-        .await
-        .ok();
+        .await?;
         self.emit(crate::session_events::SessionEvent::Patched {
             session_key: key.to_string(),
         });
+        Ok(())
+    }
+
+    /// Choose the account the session's model is called with; `None` is
+    /// Automatic. Fails on an id the accounts table does not know.
+    pub async fn set_account_id(&self, key: &str, account_id: Option<&str>) -> Result<()> {
+        let now = now_ms() as i64;
+        sqlx::query(
+            "UPDATE sessions SET account_id = ?, updated_at = ?, version = version + 1 WHERE key = ?",
+        )
+        .bind(account_id)
+        .bind(now)
+        .bind(key)
+        .execute(&self.pool)
+        .await?;
+        self.emit(crate::session_events::SessionEvent::Patched {
+            session_key: key.to_string(),
+        });
+        Ok(())
     }
 
     pub async fn set_external_agent(
@@ -1289,6 +1353,30 @@ impl SqliteSessionMetadata {
         Ok(())
     }
 }
+
+/// A `kimi-code` account, written as the accounts crate stores it.
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+pub(crate) async fn insert_test_account(pool: &sqlx::SqlitePool, id: &str) {
+    sqlx::query(
+        "INSERT OR IGNORE INTO providers (id, kind, origin, created_at, updated_at) \
+         VALUES ('kimi-code', 'builtin', 'builtin', 0, 0)",
+    )
+    .execute(pool)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO provider_accounts (id, provider_id, slug, credential, origin, position, \
+         created_at, updated_at) VALUES (?, 'kimi-code', 'work', 'api_key', 'ui', 0, 0, 0)",
+    )
+    .bind(id)
+    .execute(pool)
+    .await
+    .unwrap();
+}
+
+#[cfg(test)]
+mod account_tests;
 
 #[cfg(test)]
 mod tests;

@@ -69,11 +69,14 @@ impl LiveChatService {
             ephemeral,
             stream_only,
         } = parse(&params, self.has_tools_sync())?;
-        let (quota_resume, resume_params) = (crate::quota_wait::is_resume(&params), params.clone());
+        let quota_resume = crate::quota_wait::is_resume(&params);
         let sync_waiter = sync_waiters::waiter_id(&params);
 
         // Resolve session key from explicit overrides, public request params, or connection context.
         let session_key = self.resolve_session_key_from_params(&params).await;
+        self.settle_requested_account(&session_key, explicit_model.as_deref(), &mut params)
+            .await?;
+        let resume_params = params.clone();
         // Use exactly the gateway/runner predicate so authorized `/sh` forms
         // cannot fall through into a less restricted agent turn.
         let explicit_shell_command = match &message_content {
@@ -522,16 +525,19 @@ impl LiveChatService {
             );
         }
 
-        let model_id = self
-            .resolve_send_model_id(&session_key, explicit_model.as_deref())
+        let choice = self
+            .choose_for_send(&session_key, explicit_model.as_deref(), &params)
             .await;
-        let model_id = model_id.as_deref();
         let provider_result = {
             let reg = self.providers.read().await;
-            self.build_send_provider(&reg, model_id, stream_only)
+            self.build_send_provider(&reg, &choice, stream_only)
         };
-        let provider = match provider_result {
-            Ok(provider) => self.apply_fast_mode(&session_key, provider).await,
+        let (provider, account_id, removed_account) = match provider_result {
+            Ok(selected) => (
+                self.apply_fast_mode(&session_key, selected.provider).await,
+                selected.account_id,
+                selected.removed_account,
+            ),
             Err(error) => {
                 self.finish_unstarted_turn(&run_id, &session_key, permit, queued_replay)
                     .await;
@@ -542,6 +548,7 @@ impl LiveChatService {
             session = %session_key,
             provider = provider.name(),
             model = provider.id(),
+            account = account_id.as_deref(),
             stream_only,
             client_seq = ?client_seq,
             "chat.send: provider resolved"
@@ -551,7 +558,9 @@ impl LiveChatService {
         // Only do this check for local-llm providers.
         #[cfg(feature = "local-llm")]
         if provider.name() == "local-llm" {
-            let model_to_check = model_id
+            let model_to_check = choice
+                .model
+                .as_deref()
                 .map(raw_model_id)
                 .unwrap_or_else(|| raw_model_id(provider.id()))
                 .to_string();
@@ -927,19 +936,16 @@ impl LiveChatService {
 
         let provider_name = provider.name().to_string();
         let model_id = provider.id().to_string();
-        if !ephemeral
-            && self
-                .session_metadata
-                .get(&session_key)
-                .await
-                .and_then(|entry| entry.model)
-                .as_deref()
-                != Some(model_id.as_str())
-        {
-            self.session_metadata
-                .set_model(&session_key, Some(model_id.clone()))
-                .await;
+        if !ephemeral {
+            self.save_choice(
+                &session_key,
+                &model_id,
+                account_id.as_deref(),
+                removed_account.as_ref(),
+            )
+            .await;
         }
+        let lost_account = self.unannounced_loss(&session_key, removed_account).await;
         let model_store = Arc::clone(&self.model_store);
         let session_store = Arc::clone(&self.session_store);
         let session_metadata = Arc::clone(&self.session_metadata);
@@ -1021,6 +1027,10 @@ impl LiveChatService {
                 // session permit, so queued messages keep per-message routing.
                 state.push_channel_reply(&session_key_clone, target).await;
             }
+            if let Some(label) = lost_account {
+                crate::account::announce_removed(&state, &run_id_clone, &session_key_clone, &label)
+                    .await;
+            }
             active_reply_medium
                 .write()
                 .await
@@ -1028,7 +1038,8 @@ impl LiveChatService {
             if !ephemeral {
                 active_partial_assistant.write().await.insert(
                     session_key_clone.clone(),
-                    ActiveAssistantDraft::new(&run_id_clone, &model_id, &provider_name, client_seq),
+                    ActiveAssistantDraft::new(&run_id_clone, &model_id, &provider_name, client_seq)
+                        .with_account(provider.account()),
                 );
             }
             if desired_reply_medium == ReplyMedium::Voice {
@@ -1100,6 +1111,7 @@ impl LiveChatService {
                         &model_store,
                         &run_id_clone,
                         provider,
+                        account_id.as_deref(),
                         &model_id,
                         &tool_registry,
                         &user_content,

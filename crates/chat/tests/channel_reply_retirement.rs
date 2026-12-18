@@ -801,6 +801,7 @@ async fn queued_turn_store() -> QueuedTurnStore {
         .execute(&pool)
         .await
         .unwrap();
+    antre_accounts::run_migrations(&pool).await.unwrap();
     antre_sessions::run_migrations(&pool).await.unwrap();
     QueuedTurnStore::new(pool)
 }

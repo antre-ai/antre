@@ -5,7 +5,17 @@ use {
     antre_providers::ProviderRegistry,
 };
 
-use {crate::service::LiveChatService, tracing::debug};
+use {
+    antre_service_traits::ServiceError,
+    serde_json::Value,
+    tracing::{debug, warn},
+};
+
+use crate::{
+    account::{self, Choice},
+    params::SETTLED_ACCOUNT,
+    service::LiveChatService,
+};
 
 impl LiveChatService {
     /// The session's fast mode applied to `provider` where the provider has
@@ -22,70 +32,141 @@ impl LiveChatService {
         Arc::clone(&provider).with_fast_mode().unwrap_or(provider)
     }
 
-    /// Model for a chat turn: explicit → session → agent preset → `None`
-    /// (registry default).
-    pub(super) async fn resolve_send_model_id(
+    /// Model and account for a chat turn: what the request says, else the
+    /// session's, else its agent's.
+    pub(super) async fn choose_for_send(
         &self,
         session_key: &str,
         explicit_model: Option<&str>,
-    ) -> Option<String> {
-        if let Some(model) = explicit_model {
-            return Some(model.to_string());
-        }
+        params: &Value,
+    ) -> Choice {
         let session_entry = self.session_metadata.get(session_key).await;
-        let session_model = session_entry.as_ref().and_then(|e| e.model.clone());
-        let preset_model = crate::prompt::resolve_preset_model_for_session(session_entry.as_ref());
-        crate::prompt::resolve_chat_model_id(
-            None,
-            session_model.as_deref(),
-            preset_model.as_deref(),
+        let preset = crate::prompt::resolve_preset_model_for_session(session_entry.as_ref());
+        Choice::resolve(
+            explicit_model,
+            account::from_params(params, SETTLED_ACCOUNT),
+            session_entry.as_ref(),
+            preset,
         )
-        .map(str::to_string)
     }
 
-    /// Primary provider for `model_id`, wrapped in a failover chain unless
-    /// failover is off or pinned to the model the user selected.
+    /// Check the account a request names, before it is queued or run.
+    pub(super) async fn settle_requested_account(
+        &self,
+        session_key: &str,
+        explicit_model: Option<&str>,
+        params: &mut Value,
+    ) -> Result<(), ServiceError> {
+        if params.get(account::REQUESTED).is_none() {
+            return Ok(());
+        }
+        let choice = self
+            .choose_for_send(session_key, explicit_model, params)
+            .await;
+        let registry = self.providers.read().await;
+        account::settle(params, &registry, choice.model.as_deref()).map_err(ServiceError::message)
+    }
+
+    /// The provider for `choice`, wrapped in a failover chain unless failover
+    /// is off or pinned to the model the user selected.
     pub(super) fn build_send_provider(
         &self,
         registry: &ProviderRegistry,
-        model_id: Option<&str>,
+        choice: &Choice,
         stream_only: bool,
-    ) -> Result<Arc<dyn LlmProvider>, String> {
+    ) -> Result<SendProvider, String> {
         let primary = resolve_primary(
             registry,
-            model_id,
+            choice,
             stream_only,
             self.config.chat.reasoning_default,
         )?;
-        let user_selected = model_id.is_some();
-        if !self.failover_config.enabled || (self.failover_config.exact_model && user_selected) {
-            return Ok(primary);
-        }
-        let fallbacks = if self.failover_config.fallback_models.is_empty() {
-            registry.fallback_providers_for(primary.id(), primary.name())
+        let model = primary.id().to_string();
+        let resolved = registry.resolve_choice(&model, choice.account.as_deref());
+        let account_id = resolved.account.map(|account| account.id);
+        let user_selected = choice.model.is_some();
+        let provider = if self.failover_config.exact_model && user_selected {
+            primary
         } else {
-            registry.providers_for_models(&self.failover_config.fallback_models)
+            registry.failover_chain(
+                primary,
+                &model,
+                account_id.as_deref(),
+                &self.failover_config,
+            )
         };
-        if fallbacks.is_empty() {
-            return Ok(primary);
-        }
-        let mut chain = vec![primary];
-        chain.extend(fallbacks);
-        Ok(Arc::new(antre_agents::provider_chain::ProviderChain::new(
-            chain,
-        )))
+        Ok(SendProvider {
+            provider,
+            account_id,
+            removed_account: resolved.removed_label.zip(choice.account.clone()),
+        })
     }
+
+    /// Save what the turn runs on as the session's choice. The session keeps
+    /// its own deleted account, so it can still say which one it lost.
+    pub(super) async fn save_choice(
+        &self,
+        session_key: &str,
+        model: &str,
+        account_id: Option<&str>,
+        removed_account: Option<&(String, String)>,
+    ) {
+        let entry = self.session_metadata.get(session_key).await;
+        let (saved_model, saved_account) =
+            entry.map_or((None, None), |entry| (entry.model, entry.account_id));
+        let lost = removed_account
+            .map(|(_, reference)| reference.as_str())
+            .filter(|reference| saved_account.as_deref() == Some(*reference));
+        let account = account_id.or(lost);
+        if saved_model.as_deref() == Some(model) && saved_account.as_deref() == account {
+            return;
+        }
+        if let Err(error) = self
+            .session_metadata
+            .set_model_and_account(
+                session_key,
+                Some(model.to_string()),
+                account.map(str::to_string),
+            )
+            .await
+        {
+            warn!(session = %session_key, %error, "could not save the session's model");
+        }
+    }
+
+    /// The label to announce when the chosen account was deleted and this
+    /// session was not told yet.
+    pub(super) async fn unannounced_loss(
+        &self,
+        session_key: &str,
+        removed_account: Option<(String, String)>,
+    ) -> Option<String> {
+        let (label, reference) = removed_account?;
+        account::first_loss(self.session_state_store.as_deref(), session_key, &reference)
+            .await
+            .then_some(label)
+    }
+}
+
+/// What a turn runs on.
+pub(super) struct SendProvider {
+    pub(super) provider: Arc<dyn LlmProvider>,
+    /// The account it is pinned to; `None` is Automatic.
+    pub(super) account_id: Option<String>,
+    /// Name and reference of the chosen account, when it was deleted.
+    pub(super) removed_account: Option<(String, String)>,
 }
 
 pub(super) fn resolve_primary(
     registry: &ProviderRegistry,
-    model_id: Option<&str>,
+    choice: &Choice,
     stream_only: bool,
     reasoning_default: Option<ReasoningEffort>,
 ) -> Result<Arc<dyn LlmProvider>, String> {
     // A bare explicit or saved model is an intentional Off selection.
-    if let Some(id) = model_id {
-        return registry.get(id).ok_or_else(|| {
+    let account = choice.account.as_deref();
+    if let Some(id) = &choice.model {
+        return registry.get_with_account(id, account).ok_or_else(|| {
             let available: Vec<_> = registry
                 .list_models()
                 .iter()
@@ -100,6 +181,12 @@ pub(super) fn resolve_primary(
         registry.first_with_tools()
     }
     .ok_or_else(|| "no LLM providers configured".to_string())?;
+    let provider = match account {
+        Some(_) => registry
+            .get_with_account(provider.id(), account)
+            .unwrap_or(provider),
+        None => provider,
+    };
     Ok(reasoning_default
         .and_then(|effort| Arc::clone(&provider).with_reasoning_effort(effort))
         .unwrap_or(provider))
@@ -155,7 +242,7 @@ mod tests {
         async fn complete(
             &self,
             _: &[ChatMessage],
-            _: &[serde_json::Value],
+            _: &[Value],
         ) -> anyhow::Result<CompletionResponse> {
             anyhow::bail!("selection tests must not call the provider")
         }
@@ -165,6 +252,13 @@ mod tests {
             _: Vec<ChatMessage>,
         ) -> Pin<Box<dyn Stream<Item = StreamEvent> + Send + '_>> {
             panic!("selection tests must not stream")
+        }
+    }
+
+    fn model(id: &str) -> Choice {
+        Choice {
+            model: Some(id.into()),
+            account: None,
         }
     }
 
@@ -196,7 +290,8 @@ mod tests {
             for supported in [false, true] {
                 let registry = registry(supported);
                 for default in [None, Some(ReasoningEffort::High)] {
-                    let provider = resolve_primary(&registry, None, stream_only, default)?;
+                    let provider =
+                        resolve_primary(&registry, &Choice::default(), stream_only, default)?;
                     assert_eq!(provider.supports_tools(), !stream_only);
                     assert_eq!(provider.reasoning_effort(), default.filter(|_| supported));
                     let restored = registry
@@ -207,7 +302,7 @@ mod tests {
                     // Explicit and session selections share this path, including bare Off IDs.
                     for selected in ["test::plain", "test::plain@reasoning-low"] {
                         let provider =
-                            resolve_primary(&registry, Some(selected), stream_only, default)?;
+                            resolve_primary(&registry, &model(selected), stream_only, default)?;
                         let expected =
                             (supported && selected.contains('@')).then_some(ReasoningEffort::Low);
                         assert_eq!(provider.reasoning_effort(), expected);
@@ -217,7 +312,7 @@ mod tests {
                 assert!(
                     resolve_primary(
                         &registry,
-                        Some("missing"),
+                        &model("missing"),
                         stream_only,
                         Some(ReasoningEffort::High)
                     )
@@ -228,7 +323,7 @@ mod tests {
         assert!(
             resolve_primary(
                 &ProviderRegistry::empty(),
-                None,
+                &Choice::default(),
                 false,
                 Some(ReasoningEffort::High)
             )

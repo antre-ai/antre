@@ -87,6 +87,18 @@ impl AgentTool for SendMessageTool {
     }
 }
 
+/// Where a channel's settings keep the account of the model's provider. The
+/// tool calls it `provider_account`: its `account_id` is the bot's.
+const PROVIDER_ACCOUNT_KEY: &str = "account_id";
+
+/// Tells an explicit `null` from a missing field.
+fn null_or_text<'de, D>(deserializer: D) -> std::result::Result<Option<Option<String>>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    Option::<String>::deserialize(deserializer).map(Some)
+}
+
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
 struct ChannelSettingsPatch {
@@ -95,6 +107,8 @@ struct ChannelSettingsPatch {
     mention_mode: Option<MentionMode>,
     model: Option<Option<String>>,
     model_provider: Option<Option<String>>,
+    #[serde(default, deserialize_with = "null_or_text")]
+    provider_account: Option<Option<String>>,
     agent_id: Option<Option<String>>,
     otp_self_approval: Option<bool>,
     otp_cooldown_secs: Option<u64>,
@@ -117,6 +131,8 @@ struct ModelOverridePatch {
     model: Option<Option<String>>,
     #[serde(default)]
     model_provider: Option<Option<String>>,
+    #[serde(default, deserialize_with = "null_or_text")]
+    provider_account: Option<Option<String>>,
     #[serde(default)]
     agent_id: Option<Option<String>>,
     #[serde(default)]
@@ -173,6 +189,14 @@ impl AgentTool for UpdateChannelSettingsTool {
     }
 
     fn parameters_schema(&self) -> Value {
+        let override_properties = json!({
+            "target_id": { "type": "string" },
+            "model": { "type": ["string", "null"] },
+            "model_provider": { "type": ["string", "null"] },
+            "provider_account": { "type": ["string", "null"] },
+            "agent_id": { "type": ["string", "null"] },
+            "clear": { "type": "boolean", "default": false }
+        });
         json!({
             "type": "object",
             "required": ["account_id", "settings"],
@@ -210,6 +234,10 @@ impl AgentTool for UpdateChannelSettingsTool {
                         "model_provider": {
                             "type": ["string", "null"],
                             "description": "Set the provider name paired with `model`, or null to clear it."
+                        },
+                        "provider_account": {
+                            "type": ["string", "null"],
+                            "description": "Set the account (id or slug) of the model's provider when it has several, or null for Automatic."
                         },
                         "agent_id": {
                             "type": ["string", "null"],
@@ -265,25 +293,13 @@ impl AgentTool for UpdateChannelSettingsTool {
                             "type": "object",
                             "description": "Set or clear model, provider, or agent overrides for a specific Telegram/Discord/Slack/WhatsApp channel or chat id.",
                             "required": ["target_id"],
-                            "properties": {
-                                "target_id": { "type": "string" },
-                                "model": { "type": ["string", "null"] },
-                                "model_provider": { "type": ["string", "null"] },
-                                "agent_id": { "type": ["string", "null"] },
-                                "clear": { "type": "boolean", "default": false }
-                            }
+                            "properties": override_properties
                         },
                         "user_override": {
                             "type": "object",
                             "description": "Set or clear model, provider, or agent overrides for a specific Telegram/Discord/Slack/WhatsApp user id.",
                             "required": ["target_id"],
-                            "properties": {
-                                "target_id": { "type": "string" },
-                                "model": { "type": ["string", "null"] },
-                                "model_provider": { "type": ["string", "null"] },
-                                "agent_id": { "type": ["string", "null"] },
-                                "clear": { "type": "boolean", "default": false }
-                            }
+                            "properties": override_properties
                         }
                     }
                 }
@@ -418,6 +434,10 @@ fn apply_channel_settings_patch(
     if let Some(model_provider) = &patch.model_provider {
         set_optional_string(config, "model_provider", model_provider);
         changes.push("model_provider".to_string());
+    }
+    if let Some(account) = &patch.provider_account {
+        config.insert(PROVIDER_ACCOUNT_KEY.into(), json!(account));
+        changes.push("provider_account".to_string());
     }
     if let Some(agent_id) = &patch.agent_id {
         set_optional_string(config, "agent_id", agent_id);
@@ -683,9 +703,13 @@ fn apply_model_override_patch(
         return Ok(());
     }
 
-    if patch.model.is_none() && patch.model_provider.is_none() && patch.agent_id.is_none() {
+    if patch.model.is_none()
+        && patch.model_provider.is_none()
+        && patch.provider_account.is_none()
+        && patch.agent_id.is_none()
+    {
         return Err(anyhow!(
-            "'{key}' for '{}' must set 'model', 'model_provider', or 'agent_id', or use clear=true",
+            "'{key}' for '{}' must set 'model', 'model_provider', 'provider_account', or 'agent_id', or use clear=true",
             patch.target_id
         ));
     }
@@ -703,6 +727,9 @@ fn apply_model_override_patch(
     }
     if let Some(model_provider) = &patch.model_provider {
         set_optional_string(&mut override_value, "model_provider", model_provider);
+    }
+    if let Some(account) = &patch.provider_account {
+        override_value.insert(PROVIDER_ACCOUNT_KEY.into(), json!(account));
     }
     if let Some(agent_id) = &patch.agent_id {
         set_optional_string(&mut override_value, "agent_id", agent_id);
@@ -984,6 +1011,34 @@ mod tests {
         assert_eq!(updated["config"]["model"], "new-model");
         assert_eq!(updated["config"]["reply_to_message"], true);
         assert_eq!(updated["config"]["allowlist"], json!(["bob"]));
+    }
+
+    #[tokio::test]
+    async fn the_provider_account_is_told_apart_from_the_bot_account() {
+        let service = Arc::new(RecordingChannelService::new());
+        let store = Arc::new(MemoryChannelStore::new(vec![stored_channel(
+            "bot-alpha",
+            "telegram",
+            json!({ "token": "secret-token", "model": "kimi::k3" }),
+        )]));
+        let tool = UpdateChannelSettingsTool::new(
+            service.clone() as Arc<dyn ChannelService>,
+            Some(store as Arc<dyn ChannelStore>),
+        );
+        tool.execute(json!({
+            "account_id": "bot-alpha",
+            "settings": {
+                "provider_account": "work",
+                "user_override": { "target_id": "u1", "provider_account": null }
+            }
+        }))
+        .await
+        .unwrap();
+        let updated = service.updated.lock().await.clone().unwrap();
+        assert_eq!(updated["account_id"], "bot-alpha");
+        assert_eq!(updated["config"]["account_id"], "work");
+        let user = &updated["config"]["user_overrides"]["u1"];
+        assert_eq!(user, &json!({ "account_id": null }));
     }
 
     #[tokio::test]

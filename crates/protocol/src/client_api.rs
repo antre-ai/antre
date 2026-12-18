@@ -44,6 +44,10 @@ pub struct SessionEntry {
     pub key: String,
     pub label: Option<String>,
     pub model: Option<String>,
+    /// The chosen account of the model's provider; `None` is Automatic.
+    pub account_id: Option<String>,
+    /// Name of the chosen account when it was deleted.
+    pub account_removed_label: Option<String>,
     pub created_at: u64,
     pub updated_at: u64,
     pub message_count: u32,
@@ -109,6 +113,10 @@ pub struct ChatSendParams {
     pub session_key: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub model: Option<String>,
+    /// Account (id or slug) of the model's provider. Absent keeps the
+    /// session's; an empty string is Automatic.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub account_id: Option<String>,
     /// Client sequence number, echoed back on events of this turn.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub seq: Option<u64>,
@@ -227,7 +235,7 @@ mod tests {
             "id": "abc", "key": "main", "label": null, "model": "gpt",
             "createdAt": 1, "updatedAt": 2, "messageCount": 4, "lastSeenMessageCount": 2,
             "preview": "hi there", "archived": false, "agent_id": "a", "agentId": "a",
-            "replying": true, "version": 7, "sandbox_enabled": null
+            "replying": true, "version": 7, "sandbox_enabled": null, "accountId": "acc_work"
         }))
         .unwrap();
         assert_eq!(entry.key, "main");
@@ -235,6 +243,7 @@ mod tests {
         assert!(entry.has_unread());
         assert!(entry.replying);
         assert_eq!(entry.agent_id.as_deref(), Some("a"));
+        assert_eq!(entry.account_id.as_deref(), Some("acc_work"));
     }
 
     #[test]

@@ -523,6 +523,9 @@ pub(crate) async fn handle_inbound(
             sender_id: Some(user_id.to_string()),
             message_kind: Some(ChannelMessageKind::Text),
             model: config.resolve_model(channel_id, user_id).map(String::from),
+            model_account: config
+                .resolve_model_account(channel_id, user_id)
+                .map(String::from),
             agent_id: config
                 .resolve_agent_id(channel_id, user_id)
                 .map(String::from),
@@ -717,6 +720,9 @@ pub(crate) async fn dispatch_reaction(
         message_kind: Some(ChannelMessageKind::Text),
         model: config
             .resolve_model(&reply_to.chat_id, user_id)
+            .map(String::from),
+        model_account: config
+            .resolve_model_account(&reply_to.chat_id, user_id)
             .map(String::from),
         agent_id: config
             .resolve_agent_id(&reply_to.chat_id, user_id)

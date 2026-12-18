@@ -110,6 +110,7 @@ impl TelephonyPlugin {
             sender_id: Some(caller.to_string()),
             message_kind: Some(antre_channels::ChannelMessageKind::Voice),
             model: config.and_then(|c| c.model.clone()),
+            model_account: config.and_then(|c| c.account_id.clone()),
             agent_id: config.and_then(|c| c.agent_id.clone()),
             audio_filename: None,
             documents: None,

@@ -144,12 +144,21 @@ pub(in crate::channel_events) async fn handle_new(
         };
 
     if let Some(ref mid) = model_id {
+        // An account deleted since gives way to Automatic.
+        let account = crate::account_choice::id_to_store(
+            state.llm_providers(),
+            Some(mid),
+            channel_defaults.account.as_deref(),
+        )
+        .await
+        .unwrap_or_default();
         let _ = state
             .services
             .session
             .patch(serde_json::json!({
                 "key": &new_key,
                 "model": mid,
+                "accountId": account,
             }))
             .await;
     }
@@ -294,6 +303,10 @@ pub(in crate::channel_events) async fn handle_context(
         .get("provider")
         .and_then(|v| v.as_str())
         .unwrap_or("unknown");
+    let provider = match session_info.get("accountLabel").and_then(|v| v.as_str()) {
+        Some(account) => format!("{provider} ({account})"),
+        None => provider.to_string(),
+    };
     let model = session_info
         .get("model")
         .and_then(|v| v.as_str())

@@ -1,4 +1,4 @@
-//! Channel notices for session compaction.
+//! Silent notices to a session's channels, such as a compaction.
 //!
 //! Split from the main channel delivery module to keep both inside the
 //! file-size limit; the compaction notice is a self-contained concern.
@@ -72,6 +72,17 @@ pub(crate) async fn notify_channels_of_compaction(
     outcome: &compaction_run::CompactionOutcome,
     include_settings_hint: bool,
 ) {
+    let message = format_channel_compaction_notice(outcome, include_settings_hint);
+    notify_channels(state, session_key, message).await;
+}
+
+/// Send `message` silently to a session's pending channel targets, without
+/// draining them.
+pub(crate) async fn notify_channels(
+    state: &Arc<dyn ChatRuntime>,
+    session_key: &str,
+    message: String,
+) {
     let targets = state.peek_channel_replies(session_key).await;
     if targets.is_empty() {
         return;
@@ -81,7 +92,6 @@ pub(crate) async fn notify_channels_of_compaction(
         return;
     };
 
-    let message = format_channel_compaction_notice(outcome, include_settings_hint);
     let mut tasks = Vec::with_capacity(targets.len());
     for target in targets {
         let outbound = Arc::clone(&outbound);
@@ -97,7 +107,7 @@ pub(crate) async fn notify_channels_of_compaction(
                     account_id = target.account_id,
                     chat_id = target.chat_id,
                     thread_id = target.thread_id.as_deref().unwrap_or("-"),
-                    "failed to send compaction notice to channel: {e}"
+                    "failed to send a notice to channel: {e}"
                 );
             }
         }));
@@ -105,7 +115,7 @@ pub(crate) async fn notify_channels_of_compaction(
 
     for task in tasks {
         if let Err(e) = task.await {
-            warn!(error = %e, "channel compaction notice task join failed");
+            warn!(error = %e, "channel notice task join failed");
         }
     }
 }

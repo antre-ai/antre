@@ -50,6 +50,8 @@ pub struct DelegatedTaskRecord {
     pub parent_session_key: Option<String>,
     pub task: String,
     pub model: String,
+    /// Provider account the task was told to use; `None` is Automatic.
+    pub account_id: Option<String>,
     pub preset: Option<String>,
     pub status: DelegationStatus,
     /// The `spawn_agent` parameters, enough to run the task again.
@@ -114,11 +116,12 @@ impl DelegationStore {
     #[tracing::instrument(skip(self, record), fields(id = %record.id))]
     pub async fn save(&self, record: &DelegatedTaskRecord) -> Result<()> {
         sqlx::query(
-            "INSERT INTO delegated_tasks (id, parent_session_key, task, model, preset, status, \
+            "INSERT INTO delegated_tasks (id, parent_session_key, task, model, account_id, preset, status, \
              spec, attempts, started_at, finished_at, result_text, iterations, tool_calls_made, \
-             error, delivered) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) \
+             error, delivered) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) \
              ON CONFLICT(id) DO UPDATE SET parent_session_key = excluded.parent_session_key, \
-             task = excluded.task, model = excluded.model, preset = excluded.preset, \
+             task = excluded.task, model = excluded.model, \
+             account_id = excluded.account_id, preset = excluded.preset, \
              status = excluded.status, spec = excluded.spec, attempts = excluded.attempts, \
              started_at = excluded.started_at, finished_at = excluded.finished_at, \
              result_text = excluded.result_text, iterations = excluded.iterations, \
@@ -129,6 +132,7 @@ impl DelegationStore {
         .bind(&record.parent_session_key)
         .bind(&record.task)
         .bind(&record.model)
+        .bind(&record.account_id)
         .bind(&record.preset)
         .bind(record.status.as_str())
         .bind(&record.spec)
@@ -234,6 +238,7 @@ fn record_from_row(row: &SqliteRow) -> DelegatedTaskRecord {
         parent_session_key: row.get("parent_session_key"),
         task: row.get("task"),
         model: row.get("model"),
+        account_id: row.get("account_id"),
         preset: row.get("preset"),
         status: DelegationStatus::parse(row.get::<&str, _>("status")),
         spec: row.get("spec"),
@@ -259,6 +264,7 @@ mod tests {
             .connect("sqlite::memory:")
             .await
             .unwrap();
+        antre_accounts::run_migrations(&pool).await.unwrap();
         crate::run_migrations(&pool).await.unwrap();
         DelegationStore::new(pool)
     }
@@ -269,6 +275,7 @@ mod tests {
             parent_session_key: Some("main".into()),
             task: "summarize the logs".into(),
             model: "mock".into(),
+            account_id: None,
             preset: None,
             status: DelegationStatus::Running,
             spec: Some(r#"{"task":"summarize the logs"}"#.into()),
@@ -298,6 +305,23 @@ mod tests {
         assert_eq!(store.get("t1").await.unwrap(), Some(task.clone()));
         assert_eq!(store.load_all().await.unwrap(), vec![task]);
         assert_eq!(store.get("missing").await.unwrap(), None);
+    }
+
+    #[tokio::test]
+    async fn tasks_remember_their_account_until_it_is_physically_deleted() {
+        let store = store().await;
+        crate::metadata::insert_test_account(&store.pool, "acc_work").await;
+        let task = DelegatedTaskRecord {
+            account_id: Some("acc_work".into()),
+            ..record("t1")
+        };
+        store.save(&task).await.unwrap();
+        assert_eq!(store.get("t1").await.unwrap(), Some(task));
+        sqlx::query("DELETE FROM provider_accounts")
+            .execute(&store.pool)
+            .await
+            .unwrap();
+        assert_eq!(store.get("t1").await.unwrap(), Some(record("t1")));
     }
 
     #[tokio::test]

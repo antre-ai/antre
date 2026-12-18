@@ -31,6 +31,7 @@ pub mod image_cache;
 pub mod image_generation;
 pub mod location;
 pub mod map;
+pub mod model_account;
 pub mod nodes;
 pub mod params;
 pub mod policy;

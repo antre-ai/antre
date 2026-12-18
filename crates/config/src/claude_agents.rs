@@ -28,10 +28,12 @@ struct ClaudeAgentFrontmatter {
     tools: Option<NameList>,
     disallowed_tools: Option<NameList>,
     model: Option<String>,
+    account: Option<String>,
     effort: Option<String>,
     max_turns: Option<u64>,
     skills: Option<NameList>,
     compaction_model: Option<String>,
+    compaction_account: Option<String>,
     compaction_instructions: Option<String>,
 }
 
@@ -148,6 +150,7 @@ pub fn parse_claude_agent_md(
         },
         description: Some(description),
         model: fm.model.as_deref().and_then(resolve_model_alias),
+        account: fm.account,
         tools: PresetToolPolicy {
             allow: map_tool_names(fm.tools.map(NameList::into_vec).unwrap_or_default()),
             deny: map_tool_names(
@@ -160,6 +163,7 @@ pub fn parse_claude_agent_md(
         max_iterations: fm.max_turns,
         reasoning_effort,
         compaction_model: fm.compaction_model.as_deref().and_then(resolve_model_alias),
+        compaction_account: fm.compaction_account,
         compaction_instructions: fm.compaction_instructions,
         skills: crate::schema::PresetSkillPolicy {
             allow: fm.skills.map(NameList::into_vec),
@@ -308,6 +312,15 @@ mod tests {
             preset.compaction_instructions.as_deref(),
             Some("Keep the API decisions")
         );
+    }
+
+    #[test]
+    fn accounts_of_both_models_parse() {
+        let (_, preset) = parse(
+            "---\nname: a\ndescription: d\nmodel: sonnet\naccount: work\ncompactionModel: haiku\ncompactionAccount: home\n---\n",
+        );
+        assert_eq!(preset.account.as_deref(), Some("work"));
+        assert_eq!(preset.compaction_account.as_deref(), Some("home"));
     }
 
     #[test]

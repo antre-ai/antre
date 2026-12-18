@@ -82,6 +82,11 @@ pub trait ChannelConfigView: Send + Sync + std::fmt::Debug {
     /// Provider name associated with the model.
     fn model_provider(&self) -> Option<&str>;
 
+    /// Account of the model's provider; `None` is Automatic.
+    fn model_account(&self) -> Option<&str> {
+        None
+    }
+
     /// Default agent id for this channel account.
     fn agent_id(&self) -> Option<&str> {
         None
@@ -115,6 +120,11 @@ pub trait ChannelConfigView: Send + Sync + std::fmt::Debug {
         None
     }
 
+    /// Provider account override for a specific channel/chat ID.
+    fn channel_model_account(&self, _channel_id: &str) -> Option<&str> {
+        None
+    }
+
     /// Model override for a specific user.
     fn user_model(&self, _user_id: &str) -> Option<&str> {
         None
@@ -122,6 +132,11 @@ pub trait ChannelConfigView: Send + Sync + std::fmt::Debug {
 
     /// Provider override for a specific user.
     fn user_model_provider(&self, _user_id: &str) -> Option<&str> {
+        None
+    }
+
+    /// Provider account override for a specific user.
+    fn user_model_account(&self, _user_id: &str) -> Option<&str> {
         None
     }
 
@@ -149,10 +164,54 @@ pub trait ChannelConfigView: Send + Sync + std::fmt::Debug {
             .or_else(|| self.model_provider())
     }
 
+    /// Account to use with the model [`Self::resolve_model`] gives: the one set
+    /// where that model is, or closer to the user. An account set next to a
+    /// model that is overridden is not used with the other model.
+    fn resolve_model_account(&self, channel_id: &str, user_id: &str) -> Option<&str> {
+        closest_account([
+            (self.user_model(user_id), self.user_model_account(user_id)),
+            (
+                self.channel_model(channel_id),
+                self.channel_model_account(channel_id),
+            ),
+            (self.model(), self.model_account()),
+        ])
+    }
+
     /// Resolve effective agent id: user > channel > account default.
     fn resolve_agent_id(&self, channel_id: &str, user_id: &str) -> Option<&str> {
         self.user_agent_id(user_id)
             .or_else(|| self.channel_agent_id(channel_id))
             .or_else(|| self.agent_id())
+    }
+}
+
+/// The account to use among `(model, account)` settings, closest first. The
+/// first level that sets either decides: an account next to a model that is
+/// overridden is not used with the other model.
+#[must_use]
+pub fn closest_account<'a>(
+    levels: impl IntoIterator<Item = (Option<&'a str>, Option<&'a str>)>,
+) -> Option<&'a str> {
+    levels
+        .into_iter()
+        .find(|(model, account)| model.is_some() || account.is_some())
+        .and_then(|(_, account)| account)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_account_goes_with_the_model_next_to_it() {
+        let default = (Some("kimi::k3"), Some("work"));
+        assert_eq!(closest_account([(None, None), default]), Some("work"));
+        assert_eq!(closest_account([(Some("zai::glm"), None), default]), None);
+        assert_eq!(
+            closest_account([(None, Some("home")), default]),
+            Some("home")
+        );
+        assert_eq!(closest_account([(None, None)]), None);
     }
 }

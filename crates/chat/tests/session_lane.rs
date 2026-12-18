@@ -5,8 +5,12 @@
 
 use {
     antre_agents::{
-        model::{ChatMessage, CompletionResponse, LlmProvider, StreamEvent, Usage, UserContent},
-        provider_error::{ProviderError, ProviderFailure, QuotaWindow, Refusal},
+        model::{
+            AccountRef, ChatMessage, CompletionResponse, LlmProvider, StreamEvent, Usage,
+            UserContent,
+        },
+        provider_accounts::{AccountPool, PoolAccount},
+        provider_error::{LimitScope, ProviderError, ProviderFailure, QuotaWindow, Refusal},
     },
     antre_channels::{ChannelOutbound, ChannelReplyTarget},
     antre_chat::{ChatRuntime, DisabledModelsStore, LiveChatService, runtime::RunOutcome},
@@ -229,7 +233,7 @@ impl LlmProvider for TestProvider {
                 return;
             }
             if text.contains("BROKEN") {
-                let refusal = |provider: &str, error| Refusal { provider: provider.into(), error };
+                let refusal = |provider: &str, error| Refusal { provider: provider.into(), account: None, error };
                 let mut refusals = vec![
                     refusal("openai", ProviderError::Auth),
                     refusal("zai-code", ProviderError::Server { status: 503 }),
@@ -260,6 +264,56 @@ impl LlmProvider for TestProvider {
     }
 }
 
+/// The account `slug` of a pool, answering with `provider`.
+fn pooled(slug: &str, provider: Arc<dyn LlmProvider>) -> PoolAccount {
+    PoolAccount {
+        account: AccountRef {
+            id: format!("acc_{slug}"),
+            slug: slug.into(),
+            label: format!("My {slug}"),
+        },
+        provider,
+    }
+}
+
+/// An account that is always at its rate limit.
+struct LimitedProvider;
+
+#[async_trait]
+impl LlmProvider for LimitedProvider {
+    fn name(&self) -> &str {
+        "test"
+    }
+
+    fn id(&self) -> &str {
+        "limited"
+    }
+
+    async fn complete(
+        &self,
+        _messages: &[ChatMessage],
+        _tools: &[Value],
+    ) -> anyhow::Result<CompletionResponse> {
+        anyhow::bail!("session lane tests use streaming")
+    }
+
+    fn stream(
+        &self,
+        _messages: Vec<ChatMessage>,
+    ) -> Pin<Box<dyn Stream<Item = StreamEvent> + Send + '_>> {
+        Box::pin(tokio_stream::once(StreamEvent::Failure(
+            ProviderFailure::new(
+                ProviderError::RateLimited {
+                    retry_after: None,
+                    scope: LimitScope::Requests,
+                },
+                "test",
+                "slow down",
+            ),
+        )))
+    }
+}
+
 struct Fixture {
     _directory: MutexGuard<'static, Option<tempfile::TempDir>>,
     service: Arc<LiveChatService>,
@@ -270,6 +324,55 @@ struct Fixture {
 
 impl Fixture {
     async fn new() -> Self {
+        let started = Arc::new(Semaphore::new(0));
+        let release = Arc::new(Semaphore::new(0));
+        let mut registry = ProviderRegistry::empty();
+        let info = |id: &str| ModelInfo {
+            id: id.into(),
+            provider: "test".into(),
+            display_name: id.into(),
+            created_at: None,
+            recommended: false,
+            capabilities: ModelCapabilities::infer(id),
+        };
+        let provider = |id, answer| {
+            Arc::new(TestProvider {
+                id,
+                answer,
+                started: Arc::clone(&started),
+                release: Arc::clone(&release),
+            })
+        };
+        for (id, answer) in [
+            ("lane", "ANSWER"),
+            ("other", "OTHER"),
+            ("no-reset", "ANSWER"),
+            ("far-reset", "ANSWER"),
+        ] {
+            registry.register(info(id), provider(id, answer));
+        }
+        let pools = [
+            ("steady", vec![
+                pooled("steady_first", provider("steady", "FROM FIRST")),
+                pooled("steady_second", provider("steady", "FROM SECOND")),
+            ]),
+            ("rotating", vec![
+                pooled("rotating_first", Arc::new(LimitedProvider)),
+                pooled("rotating_second", provider("rotating", "FROM SECOND")),
+            ]),
+        ];
+        for (id, accounts) in pools {
+            let pool = AccountPool::new("test", accounts).unwrap();
+            registry.register(info(id), Arc::new(pool));
+        }
+        Self::with_registry(registry, started, release).await
+    }
+
+    async fn with_registry(
+        registry: ProviderRegistry,
+        started: Arc<Semaphore>,
+        release: Arc<Semaphore>,
+    ) -> Self {
         let mut directory = TEST_DIRECTORY.lock().await;
         let temporary = tempfile::tempdir().unwrap();
         let session_path = temporary.path().join("sessions");
@@ -286,32 +389,6 @@ impl Fixture {
             .await
             .unwrap();
         SqliteSessionMetadata::init(&pool).await.unwrap();
-        let started = Arc::new(Semaphore::new(0));
-        let release = Arc::new(Semaphore::new(0));
-        let mut registry = ProviderRegistry::empty();
-        for (id, answer) in [
-            ("lane", "ANSWER"),
-            ("other", "OTHER"),
-            ("no-reset", "ANSWER"),
-            ("far-reset", "ANSWER"),
-        ] {
-            registry.register(
-                ModelInfo {
-                    id: id.into(),
-                    provider: "test".into(),
-                    display_name: id.into(),
-                    created_at: None,
-                    recommended: false,
-                    capabilities: ModelCapabilities::infer(id),
-                },
-                Arc::new(TestProvider {
-                    id,
-                    answer,
-                    started: Arc::clone(&started),
-                    release: Arc::clone(&release),
-                }),
-            );
-        }
         let runtime = Arc::new(TestRuntime::default());
         // Providers out of quota are skipped process-wide: without failover a
         // refused model stays the business of its own test.
@@ -545,6 +622,145 @@ async fn a_new_model_applies_to_the_next_message_after_a_failure() {
         json!("ANSWER"),
         json!("OTHER")
     ]);
+}
+
+/// What each reply says and which account it names.
+async fn replies(fixture: &Fixture) -> Vec<(String, String, String)> {
+    let text = |value: &Value| value.as_str().unwrap_or_default().to_string();
+    fixture
+        .messages(SESSION, "assistant")
+        .await
+        .iter()
+        .map(|message| {
+            (
+                text(&message["content"]),
+                text(&message["accountId"]),
+                text(&message["accountLabel"]),
+            )
+        })
+        .collect()
+}
+
+fn reply(answer: &str, slug: &str) -> (String, String, String) {
+    (answer.into(), format!("acc_{slug}"), format!("My {slug}"))
+}
+
+#[tokio::test]
+async fn a_reply_names_the_account_that_answered_with_and_without_a_rotation() {
+    let fixture = Fixture::new().await;
+    for model in ["test::steady", "test::rotating"] {
+        fixture
+            .service
+            .send_sync(Fixture::session_params("hello", model))
+            .await
+            .unwrap();
+    }
+    assert_eq!(replies(&fixture).await, [
+        reply("FROM FIRST", "steady_first"),
+        reply("FROM SECOND", "rotating_second"),
+    ]);
+    let finals: Vec<Value> = fixture
+        .runtime
+        .broadcasts
+        .read()
+        .await
+        .iter()
+        .filter(|payload| payload["state"] == "final")
+        .map(|payload| payload["accountLabel"].clone())
+        .collect();
+    assert_eq!(finals, ["My steady_first", "My rotating_second"]);
+}
+
+/// Answers "FROM <key>", and refuses the key `lane_work` over its rate limit
+/// when the conversation says LIMIT.
+async fn completions(headers: axum::http::HeaderMap, body: String) -> axum::response::Response {
+    use axum::response::IntoResponse;
+
+    let key = headers["authorization"].to_str().unwrap();
+    let key = key.trim_start_matches("Bearer ");
+    if key == "lane_work" && body.contains("LIMIT") {
+        return (axum::http::StatusCode::TOO_MANY_REQUESTS, "slow down").into_response();
+    }
+    let chunk = json!({ "choices": [{
+        "index": 0, "delta": { "content": format!("FROM {key}") }, "finish_reason": "stop",
+    }]});
+    (
+        [("content-type", "text/event-stream")],
+        format!("data: {chunk}\n\ndata: [DONE]\n\n"),
+    )
+        .into_response()
+}
+
+/// A session keeps the account it was given until told otherwise, and one that
+/// was deleted gives way to Automatic with a single notice.
+#[tokio::test]
+async fn the_chosen_account_answers() {
+    use antre_config::schema::{
+        ProviderAccount, ProviderEntry, ProvidersConfig, RemovedProviderAccount,
+    };
+
+    const MODEL: &str = "deepseek::deepseek-chat";
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    let app = axum::Router::new().fallback(completions);
+    let server = tokio::spawn(async move { axum::serve(listener, app).await });
+    let account = |slug: &str| ProviderAccount {
+        id: slug.into(),
+        uid: Some(format!("acc_{slug}")),
+        label: Some(format!("My {slug}")),
+        api_key: Some(secrecy::SecretString::from(slug.to_string())),
+        ..Default::default()
+    };
+    let config = ProvidersConfig {
+        offered: vec!["deepseek".into()],
+        accounts_resolved: true,
+        providers: HashMap::from([("deepseek".into(), ProviderEntry {
+            models: vec!["deepseek-chat".into()],
+            fetch_models: false,
+            base_url: Some(format!("http://{address}")),
+            accounts: vec![account("lane_work"), account("lane_home")],
+            ..Default::default()
+        })]),
+        removed_accounts: HashMap::from([("acc_lane_old".into(), RemovedProviderAccount {
+            provider: "deepseek".into(),
+            label: "Old".into(),
+        })]),
+        ..Default::default()
+    };
+    let registry = ProviderRegistry::from_config_with_static_catalogs(
+        &config,
+        &HashMap::new(),
+        HashMap::new(),
+    );
+    let fixture = Fixture::with_registry(
+        registry,
+        Arc::new(Semaphore::new(0)),
+        Arc::new(Semaphore::new(0)),
+    )
+    .await;
+    let send = async |text: &str, account: Option<Value>| {
+        let mut params = Fixture::session_params(text, MODEL);
+        if let Some(account) = account {
+            params["accountId"] = account;
+        }
+        fixture.service.send_sync(params).await
+    };
+    send("chosen", Some(json!("lane_home"))).await.unwrap();
+    send("kept", None).await.unwrap();
+    send("automatic", Some(Value::Null)).await.unwrap();
+    let unknown = send("unknown", Some(json!("nobody"))).await.unwrap_err();
+    assert!(
+        unknown.to_string().contains("unknown account 'nobody'"),
+        "{unknown}"
+    );
+    send("rotated LIMIT", None).await.unwrap();
+    assert_eq!(replies(&fixture).await, [
+        reply("FROM lane_home", "lane_home"),
+        reply("FROM lane_home", "lane_home"),
+        reply("FROM lane_work", "lane_work"),
+        reply("FROM lane_home", "lane_home"),
+    ]);
+    server.abort();
 }
 
 /// A goal turn refused over a quota whose reset nobody knows is parked: the

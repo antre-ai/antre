@@ -14,6 +14,9 @@ pub struct ChatOverride {
     pub model: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub model_provider: Option<String>,
+    /// Account (id or slug) of the model's provider; unset is Automatic.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub account_id: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub agent_id: Option<String>,
 }
@@ -49,6 +52,9 @@ pub struct WhatsAppAccountConfig {
     /// Provider name associated with `model`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub model_provider: Option<String>,
+    /// Account (id or slug) of the model's provider; unset is Automatic.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub account_id: Option<String>,
 
     /// Default agent ID for this account's sessions.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -156,6 +162,10 @@ impl ChannelConfigView for WhatsAppAccountConfig {
         self.model_provider.as_deref()
     }
 
+    fn model_account(&self) -> Option<&str> {
+        self.account_id.as_deref()
+    }
+
     fn agent_id(&self) -> Option<&str> {
         self.agent_id.as_deref()
     }
@@ -170,6 +180,12 @@ impl ChannelConfigView for WhatsAppAccountConfig {
         self.channel_overrides
             .get(channel_id)
             .and_then(|o| o.model_provider.as_deref())
+    }
+
+    fn channel_model_account(&self, channel_id: &str) -> Option<&str> {
+        self.channel_overrides
+            .get(channel_id)
+            .and_then(|o| o.account_id.as_deref())
     }
 
     fn channel_agent_id(&self, channel_id: &str) -> Option<&str> {
@@ -190,6 +206,12 @@ impl ChannelConfigView for WhatsAppAccountConfig {
             .and_then(|o| o.model_provider.as_deref())
     }
 
+    fn user_model_account(&self, user_id: &str) -> Option<&str> {
+        self.user_overrides
+            .get(user_id)
+            .and_then(|o| o.account_id.as_deref())
+    }
+
     fn user_agent_id(&self, user_id: &str) -> Option<&str> {
         self.user_overrides
             .get(user_id)
@@ -206,6 +228,7 @@ impl Default for WhatsAppAccountConfig {
             paired: false,
             model: None,
             model_provider: None,
+            account_id: None,
             agent_id: None,
             dm_policy: DmPolicy::default(),
             group_policy: GroupPolicy::default(),

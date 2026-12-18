@@ -313,6 +313,7 @@ fn normalize_payload_value(payload: &mut Value, session_target_hint: Option<&str
             take_alias(obj, "kind", &["payloadKind", "type"]);
             take_alias(obj, "text", &["event", "instruction"]);
             take_alias(obj, "message", &["prompt", "content"]);
+            take_alias(obj, "accountId", &["account", "account_id"]);
             take_alias(obj, "timeout_secs", &[
                 "timeoutSecs",
                 "timeout",
@@ -703,6 +704,7 @@ impl AgentTool for CronTool {
          \n\
          Optional execution controls for agent turns:\n\
          - payload.model: model id for this job\n\
+         - payload.account: account of that model's provider, when it has several\n\
          - sandbox.enabled: true for sandbox execution, false for host\n\
          - sandbox.image: optional sandbox image override"
     }

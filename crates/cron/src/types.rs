@@ -44,6 +44,14 @@ pub enum CronPayload {
         message: String,
         #[serde(skip_serializing_if = "Option::is_none")]
         model: Option<String>,
+        /// Provider account the model is called with; unset is Automatic.
+        #[serde(
+            default,
+            rename = "accountId",
+            alias = "account_id",
+            skip_serializing_if = "Option::is_none"
+        )]
+        account_id: Option<String>,
         #[serde(skip_serializing_if = "Option::is_none")]
         agent_id: Option<String>,
         #[serde(skip_serializing_if = "Option::is_none")]
@@ -301,6 +309,7 @@ mod tests {
         let p = CronPayload::AgentTurn {
             message: "check emails".into(),
             model: None,
+            account_id: Some("acc_work".into()),
             agent_id: None,
             timeout_secs: Some(120),
             tool_controls: antre_config::schema::AgentToolControls {
@@ -319,6 +328,21 @@ mod tests {
         assert!(json.contains("tool_choice"));
         let back: CronPayload = serde_json::from_str(&json).unwrap();
         assert_eq!(p, back);
+    }
+
+    #[test]
+    fn agent_turns_read_both_account_spellings_and_older_jobs() {
+        let account = |payload: serde_json::Value| match serde_json::from_value(payload).unwrap() {
+            CronPayload::AgentTurn { account_id, .. } => account_id,
+            CronPayload::SystemEvent { .. } => None,
+        };
+        for field in ["accountId", "account_id"] {
+            let payload =
+                serde_json::json!({ "kind": "agentTurn", "message": "hi", field: "acc_work" });
+            assert_eq!(account(payload).as_deref(), Some("acc_work"));
+        }
+        let older = serde_json::json!({ "kind": "agentTurn", "message": "hi" });
+        assert_eq!(account(older), None);
     }
 
     #[test]
@@ -493,6 +517,7 @@ mod tests {
             payload: CronPayload::AgentTurn {
                 message: "go".into(),
                 model: None,
+                account_id: None,
                 agent_id: None,
                 timeout_secs: None,
                 tool_controls: Default::default(),

@@ -28,16 +28,16 @@ pub(in crate::channel_events) async fn handle_btw(
 
     // Resolve session model via async DB lookup *before* acquiring the
     // registry read lock to avoid holding the lock across an await point.
-    let session_model = if let Some(ref meta) = state.services.session_metadata {
-        meta.get(session_key).await.and_then(|e| e.model.clone())
+    let session_entry = if let Some(ref meta) = state.services.session_metadata {
+        meta.get(session_key).await
     } else {
         None
     };
     let provider: Arc<dyn antre_agents::model::LlmProvider> = {
         let reg = state.llm_providers().read().await;
-        let resolved = session_model
-            .as_deref()
-            .and_then(|id| reg.get(id))
+        let resolved = session_entry
+            .as_ref()
+            .and_then(|entry| crate::account_choice::provider_of_session(&reg, entry))
             .or_else(|| reg.first());
         match resolved {
             Some(p) => p,

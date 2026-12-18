@@ -45,7 +45,7 @@ const PUBLIC_SUMMARY_RUN: &str = "compaction";
 /// One compaction to run.
 pub(crate) struct CompactionOrder<'a> {
     pub session_key: &'a str,
-    /// May name a `model` and `instructions`.
+    /// May name a `model`, its `accountId` and `instructions`.
     pub params: &'a Value,
     /// Private contexts save memory notes first; public ones never write to
     /// the owner's memory.
@@ -293,7 +293,7 @@ impl Compactor {
     ) -> Result<(CompactionOutcome, bool), compaction_run::CompactionRunError> {
         if settings.config.mode != CompactionMode::Structured {
             let provider = self
-                .summary_provider(session_key, history, settings.request.model.as_deref())
+                .summary_provider(session_key, history, &settings.request)
                 .await;
             if private_context {
                 self.save_notes(session_key, settings, provider.clone(), history)
@@ -322,7 +322,7 @@ impl Compactor {
         let draft = pending.wait().await;
         if private_context && !draft.as_ref().is_some_and(|draft| draft.notes_saved) {
             let provider = self
-                .summary_provider(session_key, history, settings.request.model.as_deref())
+                .summary_provider(session_key, history, &settings.request)
                 .await;
             self.save_notes(session_key, settings, provider, history)
                 .await;
@@ -358,11 +358,7 @@ impl Compactor {
                 let session_key = session_key.to_string();
                 async move {
                     let provider = compactor
-                        .summary_provider(
-                            &session_key,
-                            &messages,
-                            settings.request.model.as_deref(),
-                        )
+                        .summary_provider(&session_key, &messages, &settings.request)
                         .await;
                     let save_notes = private_context && !notes_saved;
                     let notes = async {
@@ -393,7 +389,11 @@ impl Compactor {
         let entry = self.session_metadata.get(session_key).await;
         let agent_id = resolve_prompt_agent_id(entry.as_ref());
         let persona = load_prompt_persona_for_agent(&agent_id);
-        let request = CompactionRequest::resolve(params, &persona.config, &agent_id);
+        let mut request = CompactionRequest::resolve(params, &persona.config, &agent_id);
+        // Follows the session's account; another provider ignores it.
+        if request.model.is_some() && request.account.is_none() {
+            request.account = entry.and_then(|entry| entry.account_id);
+        }
         Settings {
             config: request.apply(&persona.config.chat.compaction),
             max_tool_result_bytes: persona.config.tools.max_tool_result_bytes,
@@ -417,21 +417,25 @@ impl Compactor {
         .ok()
     }
 
-    /// Provider for the summary and the memory turn: `model` when the registry
-    /// has it, else the session's model, followed by the failover chain so a
-    /// rate-limited or out-of-credit provider does not stop compaction.
+    /// Provider for the summary and the memory turn: the model asked for when
+    /// the registry has it, else the session's, followed by the failover chain
+    /// so a rate-limited or out-of-credit provider does not stop compaction.
     async fn summary_provider(
         &self,
         session_key: &str,
         history: &[Value],
-        model: Option<&str>,
+        request: &CompactionRequest,
     ) -> Option<Arc<dyn LlmProvider>> {
-        let chosen = match model {
-            Some(id) => {
-                let found = self.providers.read().await.get(id);
+        let chosen = match &request.model {
+            Some(model) => {
+                let found = self
+                    .providers
+                    .read()
+                    .await
+                    .get_with_account(model, request.account.as_deref());
                 if found.is_none() {
                     warn!(
-                        model = id,
+                        model,
                         "compaction model is not available, using the session model"
                     );
                 }
@@ -439,27 +443,17 @@ impl Compactor {
             },
             None => None,
         };
-        let primary = match chosen {
-            Some(provider) => provider,
-            None => self.session_provider(session_key, history).await?,
+        let (primary, account) = match chosen {
+            Some(provider) => (provider, request.account.clone()),
+            None => {
+                let provider = self.session_provider(session_key, history).await?;
+                let account = provider.account().map(|account| account.id);
+                (provider, account)
+            },
         };
-        if !self.failover_config.enabled {
-            return Some(primary);
-        }
+        let model = primary.id().to_string();
         let registry = self.providers.read().await;
-        let fallbacks = if self.failover_config.fallback_models.is_empty() {
-            registry.fallback_providers_for(primary.id(), primary.name())
-        } else {
-            registry.providers_for_models(&self.failover_config.fallback_models)
-        };
-        if fallbacks.is_empty() {
-            return Some(primary);
-        }
-        let mut chain = vec![primary];
-        chain.extend(fallbacks);
-        Some(Arc::new(antre_agents::provider_chain::ProviderChain::new(
-            chain,
-        )))
+        Some(registry.failover_chain(primary, &model, account.as_deref(), &self.failover_config))
     }
 
     /// Silent turn that saves what matters to the owner's memory. Callers
@@ -484,7 +478,7 @@ impl Compactor {
         let provider = if memory_turn_tokens(history) < u64::from(provider.context_window()) {
             provider
         } else {
-            self.summary_provider(session_key, history, None)
+            self.summary_provider(session_key, history, &CompactionRequest::default())
                 .await
                 .unwrap_or(provider)
         };

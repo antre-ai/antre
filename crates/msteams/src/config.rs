@@ -67,6 +67,9 @@ pub struct ChannelOverride {
     /// Override model provider for this channel.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub model_provider: Option<String>,
+    /// Account (id or slug) of the model's provider; unset is Automatic.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub account_id: Option<String>,
 }
 
 /// Configuration for a single Microsoft Teams bot account.
@@ -131,6 +134,9 @@ pub struct MsTeamsAccountConfig {
     /// Provider name associated with `model`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub model_provider: Option<String>,
+    /// Account (id or slug) of the model's provider; unset is Automatic.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub account_id: Option<String>,
 
     /// Agent ID override for this account.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -212,6 +218,7 @@ impl std::fmt::Debug for MsTeamsAccountConfig {
             )
             .field("model", &self.model)
             .field("model_provider", &self.model_provider)
+            .field("account_id", &self.account_id)
             .field("agent_id", &self.agent_id)
             .field("stream_mode", &self.stream_mode)
             .field("reply_style", &self.reply_style)
@@ -231,6 +238,7 @@ impl Serialize for RedactedConfig<'_> {
         count += c.webhook_secret.is_some() as usize;
         count += c.model.is_some() as usize;
         count += c.model_provider.is_some() as usize;
+        count += c.account_id.is_some() as usize;
         count += c.agent_id.is_some() as usize;
         count += c.bot_name.is_some() as usize;
         count += c.graph_tenant_id.is_some() as usize;
@@ -258,6 +266,9 @@ impl Serialize for RedactedConfig<'_> {
         }
         if c.model_provider.is_some() {
             s.serialize_field("model_provider", &c.model_provider)?;
+        }
+        if c.account_id.is_some() {
+            s.serialize_field("account_id", &c.account_id)?;
         }
         if c.agent_id.is_some() {
             s.serialize_field("agent_id", &c.agent_id)?;
@@ -311,6 +322,10 @@ impl ChannelConfigView for MsTeamsAccountConfig {
         self.model_provider.as_deref()
     }
 
+    fn model_account(&self) -> Option<&str> {
+        self.account_id.as_deref()
+    }
+
     fn agent_id(&self) -> Option<&str> {
         self.agent_id.as_deref()
     }
@@ -337,6 +352,17 @@ impl ChannelConfigView for MsTeamsAccountConfig {
         }
         None
     }
+
+    fn channel_model_account(&self, channel_id: &str) -> Option<&str> {
+        for team_config in self.teams.values() {
+            if let Some(ch_config) = team_config.channels.get(channel_id)
+                && ch_config.account_id.is_some()
+            {
+                return ch_config.account_id.as_deref();
+            }
+        }
+        None
+    }
 }
 
 impl Default for MsTeamsAccountConfig {
@@ -358,6 +384,7 @@ impl Default for MsTeamsAccountConfig {
             webhook_secret: None,
             model: None,
             model_provider: None,
+            account_id: None,
             agent_id: None,
             max_retries: 3,
             retry_base_delay_ms: 250,

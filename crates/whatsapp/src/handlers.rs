@@ -456,6 +456,9 @@ async fn handle_message(
         model: effective_config
             .resolve_model(&chat_id, &peer_id)
             .map(String::from),
+        model_account: effective_config
+            .resolve_model_account(&chat_id, &peer_id)
+            .map(String::from),
         agent_id: effective_config
             .resolve_agent_id(&chat_id, &peer_id)
             .map(String::from),

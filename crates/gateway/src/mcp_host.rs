@@ -129,14 +129,18 @@ impl GatewayMcpHost {
         model: Option<&str>,
         session_key: Option<&str>,
     ) -> antre_mcp::Result<Arc<dyn LlmProvider>> {
-        let session_model = match (session_key, self.state.services.session_metadata.as_ref()) {
-            (Some(key), Some(metadata)) => metadata.get(key).await.and_then(|entry| entry.model),
+        let saved = match (session_key, self.state.services.session_metadata.as_ref()) {
+            (Some(key), Some(metadata)) => metadata
+                .get(key)
+                .await
+                .map(|session| crate::account_choice::model_of_session(&session)),
             _ => None,
         };
+        let session = saved.unwrap_or_default();
         let registry = self.providers.read().await;
         if let Some(provider) = model
-            .or(session_model.as_deref())
-            .and_then(|id| registry.get(id))
+            .or(session.model.as_deref())
+            .and_then(|id| registry.get_with_account(id, session.account.as_deref()))
         {
             return Ok(provider);
         }

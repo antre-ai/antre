@@ -58,10 +58,13 @@ web-ui             = []
 default = ["llm-compaction"]
 
 [dev-dependencies]
+antre-accounts      = { workspace = true }
 antre-channels      = { workspace = true }
 antre-model-catalog = { workspace = true }
 async-stream   = { workspace = true }
+axum           = { workspace = true }
 image          = { workspace = true }
+secrecy        = { workspace = true }
 sqlx           = { workspace = true }
 tempfile       = { workspace = true }
 tokio          = { workspace = true }

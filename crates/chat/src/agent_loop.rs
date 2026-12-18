@@ -17,7 +17,11 @@ use {
 };
 
 use {
-    antre_agents::{runner::RunnerEvent, tool_registry::ToolRegistry},
+    antre_agents::{
+        model::{AccountRef, ProviderIdentity},
+        runner::RunnerEvent,
+        tool_registry::ToolRegistry,
+    },
     antre_providers::model_id::split_reasoning_suffix,
     antre_sessions::{PersistedMessage, store::SessionStore},
 };
@@ -25,7 +29,7 @@ use {
 use crate::{
     channels::{deliver_channel_replies, send_tool_status_to_channels},
     chat_error::parse_chat_error,
-    models::DisabledModelsStore,
+    disabled_models::DisabledModelsStore,
     runtime::ChatRuntime,
     service::{build_tool_call_assistant_message, commit_terminal_run, persist_tool_history_pair},
     types::*,
@@ -51,10 +55,14 @@ pub(crate) async fn mark_unsupported_model(
         .and_then(|v| v.as_str())
         .unwrap_or(provider_name);
 
+    let account_id = error_obj
+        .get("account")
+        .and_then(|account| account.get("id"))
+        .and_then(Value::as_str);
+
     let model_id = split_reasoning_suffix(model_id).0;
     let mut store = model_store.write().await;
-    if store.mark_unsupported(model_id, detail, Some(provider)) {
-        let unsupported = store.unsupported_info(model_id).cloned();
+    if store.mark_unsupported(model_id, account_id, detail, Some(provider)) {
         if let Err(err) = store.save() {
             warn!(
                 model = model_id,
@@ -76,12 +84,10 @@ pub(crate) async fn mark_unsupported_model(
             serde_json::json!({
                 "modelId": model_id,
                 "unsupported": true,
-                "unsupportedReason": unsupported.as_ref().map(|u| u.detail.as_str()).unwrap_or(detail),
-                "unsupportedProvider": unsupported
-                    .as_ref()
-                    .and_then(|u| u.provider.as_deref())
-                    .unwrap_or(provider),
-                "unsupportedUpdatedAt": unsupported.map(|u| u.updated_at_ms).unwrap_or_else(now_ms),
+                "unsupportedReason": detail,
+                "unsupportedProvider": provider,
+                "unsupportedUpdatedAt": now_ms(),
+                "accountId": account_id,
             }),
             BroadcastOpts::default(),
         )
@@ -93,10 +99,12 @@ pub(crate) async fn clear_unsupported_model(
     state: &Arc<dyn ChatRuntime>,
     model_store: &Arc<RwLock<DisabledModelsStore>>,
     model_id: &str,
+    account: Option<&AccountRef>,
 ) {
+    let account_id = account.map(|account| account.id.as_str());
     let model_id = split_reasoning_suffix(model_id).0;
     let mut store = model_store.write().await;
-    if store.clear_unsupported(model_id) {
+    if store.clear_unsupported(model_id, account_id) {
         if let Err(err) = store.save() {
             warn!(
                 model = model_id,
@@ -113,6 +121,7 @@ pub(crate) async fn clear_unsupported_model(
             serde_json::json!({
                 "modelId": model_id,
                 "unsupported": false,
+                "accountId": account_id,
             }),
             BroadcastOpts::default(),
         )
@@ -686,8 +695,7 @@ pub(crate) async fn run_explicit_shell_command(
         run_id,
         session_key,
         final_text.clone(),
-        String::new(),
-        String::new(),
+        ProviderIdentity::new("", ""),
         UsageSnapshot::new(
             antre_agents::model::Usage::default(),
             Some(antre_agents::model::Usage::default()),

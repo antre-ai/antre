@@ -350,8 +350,11 @@ impl LiveSessionService {
         // Inherit model, project, mode, mcp_disabled, and agent_id from parent.
         if let Some(parent) = self.metadata.get(parent_key).await {
             let parent_agent = self.resolve_agent_id_for_entry(&parent, false).await;
-            if parent.model.is_some() {
-                self.metadata.set_model(&new_key, parent.model).await;
+            if parent.model.is_some() || parent.account_id.is_some() {
+                self.metadata
+                    .set_model_and_account(&new_key, parent.model, parent.account_id)
+                    .await
+                    .map_err(ServiceError::message)?;
             }
             if parent.project_id.is_some() {
                 self.metadata

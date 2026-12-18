@@ -9,7 +9,8 @@ use {async_trait::async_trait, tracing::info};
 
 use crate::{
     error::Error,
-    params::{bool_param, str_param, string_array_param, u64_param},
+    model_account::{self, ACCOUNT_PARAMS},
+    params::{bool_param, str_param, str_param_any, string_array_param, u64_param},
     spawn_agent_tasks::SpawnTaskStore,
 };
 
@@ -96,29 +97,8 @@ pub struct SessionDeps {
 /// Tool-context key carrying the calling run's model id.
 pub const PARENT_MODEL_KEY: &str = "_model";
 
-/// `primary` followed by the configured failover providers, as for a chat
-/// turn: unless failover is off, or pinned to a model chosen explicitly.
-fn with_failover(
-    registry: &ProviderRegistry,
-    failover: &antre_config::schema::FailoverConfig,
-    primary: Arc<dyn LlmProvider>,
-    explicitly_chosen: bool,
-) -> Arc<dyn LlmProvider> {
-    if !failover.enabled || (failover.exact_model && explicitly_chosen) {
-        return primary;
-    }
-    let fallbacks = if failover.fallback_models.is_empty() {
-        registry.fallback_providers_for(primary.id(), primary.name())
-    } else {
-        registry.providers_for_models(&failover.fallback_models)
-    };
-    if fallbacks.is_empty() {
-        return primary;
-    }
-    let mut chain = vec![primary];
-    chain.extend(fallbacks);
-    Arc::new(antre_agents::provider_chain::ProviderChain::new(chain))
-}
+/// Tool-context key carrying the account the calling run is pinned to.
+pub const PARENT_ACCOUNT_KEY: &str = "_account_id";
 
 #[derive(Clone)]
 pub struct SpawnAgentTool {
@@ -543,6 +523,10 @@ impl AgentTool for SpawnAgentTool {
                     "type": "string",
                     "description": "Model ID to use (e.g. a cheaper model). If not specified, uses preset model or parent's model."
                 },
+                "account": {
+                    "type": "string",
+                    "description": model_account::ACCOUNT_PARAM_DESCRIPTION
+                },
                 "allow_tools": {
                     "type": "array",
                     "items": { "type": "string" },
@@ -597,8 +581,9 @@ impl AgentTool for SpawnAgentTool {
                     prepared.task.clone(),
                     prepared.session_key.clone(),
                     prepared.model_id.clone(),
+                    prepared.account_id.clone(),
                     prepared.preset_name.clone(),
-                    Some(params.clone()),
+                    Some(spec_of(&params, prepared.account_id.as_deref())),
                     abort_handle,
                 )
                 .await;
@@ -607,6 +592,7 @@ impl AgentTool for SpawnAgentTool {
                 "status": "running",
                 "started_at": task_entry.started_at,
                 "model": prepared.model_id,
+                "account_id": prepared.account_id,
                 "preset": prepared.preset_name,
             });
             self.launch_background(prepared, task_entry, abort_registration, None);
@@ -623,6 +609,7 @@ impl AgentTool for SpawnAgentTool {
             task,
             depth,
             model_id,
+            account_id,
             preset_name,
             provider,
             sub_tools,
@@ -685,6 +672,7 @@ impl AgentTool for SpawnAgentTool {
             "iterations": result.iterations,
             "tool_calls_made": result.tool_calls_made,
             "model": model_id,
+            "account_id": account_id,
             "preset": preset_name,
         }))
     }
@@ -698,6 +686,10 @@ pub(crate) struct PreparedSpawn {
     pub(crate) session_key: Option<String>,
     pub(crate) depth: u64,
     pub(crate) model_id: String,
+    /// The account the sub-agent is pinned to; `None` is Automatic.
+    pub(crate) account_id: Option<String>,
+    /// Set when the account it was told to use was deleted.
+    pub(crate) account_notice: Option<String>,
     pub(crate) preset_name: Option<String>,
     pub(crate) provider: Arc<dyn LlmProvider>,
     pub(crate) sub_tools: ToolRegistry,
@@ -706,8 +698,49 @@ pub(crate) struct PreparedSpawn {
     pub(crate) runtime_limits: AgentRuntimeLimits,
 }
 
+/// The parameters to run a task again with: its account by id, because the
+/// slug of a deleted account can be given to another one.
+fn spec_of(params: &serde_json::Value, account_id: Option<&str>) -> serde_json::Value {
+    let mut spec = params.clone();
+    if let Some(object) = spec.as_object_mut() {
+        for key in ACCOUNT_PARAMS {
+            object.remove(*key);
+        }
+        if let Some(id) = account_id {
+            object.insert("account".into(), id.into());
+        }
+    }
+    spec
+}
+
+/// How to treat an account nobody knows.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum UnknownAccount {
+    /// The caller is there to fix it.
+    Refuse,
+    /// It was deleted since the task was created.
+    UseAutomatic,
+}
+
 impl SpawnAgentTool {
     pub(crate) async fn prepare(&self, params: &serde_json::Value) -> crate::Result<PreparedSpawn> {
+        self.prepare_with(params, UnknownAccount::Refuse).await
+    }
+
+    /// Prepare a task that already ran once.
+    pub(crate) async fn prepare_again(
+        &self,
+        params: &serde_json::Value,
+    ) -> crate::Result<PreparedSpawn> {
+        self.prepare_with(params, UnknownAccount::UseAutomatic)
+            .await
+    }
+
+    async fn prepare_with(
+        &self,
+        params: &serde_json::Value,
+        unknown_account: UnknownAccount,
+    ) -> crate::Result<PreparedSpawn> {
         let task = str_param(params, "task")
             .ok_or_else(|| Error::message("missing required parameter: task"))?;
         let context = str_param(params, "context").unwrap_or("");
@@ -769,20 +802,51 @@ impl SpawnAgentTool {
             )));
         }
 
-        let provider = {
+        let asked_account = str_param_any(params, ACCOUNT_PARAMS);
+        let preset_account = preset
+            .as_ref()
+            .filter(|_| str_param(params, "model").is_none())
+            .and_then(|preset| preset.account.as_deref());
+        let parent_account = str_param(params, PARENT_ACCOUNT_KEY);
+        let (provider, account_id, account_notice) = {
             let reg = self.provider_registry.read().await;
-            let primary = match &chosen_model {
-                Some(id) => reg
-                    .get(id)
-                    .ok_or_else(|| Error::message(format!("unknown model: {id}")))?,
-                // Without a model of its own, a sub-agent runs on its parent's:
-                // the gateway default may be a provider the session never uses.
-                None => str_param(params, PARENT_MODEL_KEY)
-                    .and_then(|id| reg.get(id))
-                    .unwrap_or_else(|| Arc::clone(&self.default_provider)),
+            // Without a model of its own, a sub-agent runs on its parent's:
+            // the gateway default may be a provider the session never uses.
+            let model = match &chosen_model {
+                Some(id) => {
+                    if reg.get(id).is_none() {
+                        return Err(Error::message(format!("unknown model: {id}")));
+                    }
+                    Some(id.as_str())
+                },
+                None => str_param(params, PARENT_MODEL_KEY).filter(|id| reg.get(id).is_some()),
             };
+            let model = model
+                .unwrap_or_else(|| self.default_provider.id())
+                .to_string();
+            if let Some(account) = asked_account
+                && unknown_account == UnknownAccount::Refuse
+            {
+                model_account::check(&reg, Some(&model), account)?;
+            }
+            // The resolver ignores an account of another provider, so a model
+            // elsewhere does not inherit the parent's.
+            let wanted = asked_account.or(preset_account).or(parent_account);
+            let resolved = reg.resolve_choice(&model, wanted);
+            let notice = resolved.removed_label.map(|label| {
+                format!("the account '{label}' was deleted: running on the automatic one")
+            });
+            let account_id = resolved.account.map(|account| account.id);
+            let primary = reg
+                .get_with_account(&model, account_id.as_deref())
+                .unwrap_or_else(|| Arc::clone(&self.default_provider));
             let primary = Self::maybe_apply_reasoning_effort(primary, preset.as_ref());
-            with_failover(&reg, &config.failover, primary, chosen_model.is_some())
+            let provider = if config.failover.exact_model && chosen_model.is_some() {
+                primary
+            } else {
+                reg.failover_chain(primary, &model, account_id.as_deref(), &config.failover)
+            };
+            (provider, account_id, notice)
         };
         let model_id = provider.id().to_string();
 
@@ -852,6 +916,9 @@ impl SpawnAgentTool {
             SPAWN_DEPTH_KEY: depth + 1,
             PARENT_MODEL_KEY: model_id,
         });
+        if let Some(id) = &account_id {
+            tool_context[PARENT_ACCOUNT_KEY] = id.as_str().into();
+        }
         if let Some(ref key) = session_key {
             tool_context["_session_key"] = serde_json::Value::String(key.clone());
         }
@@ -867,6 +934,8 @@ impl SpawnAgentTool {
             session_key,
             depth,
             model_id,
+            account_id,
+            account_notice,
             preset_name,
             provider,
             sub_tools,

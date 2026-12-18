@@ -5,7 +5,7 @@ use std::{
     future::Future,
     pin::Pin,
     sync::{
-        Arc,
+        Arc, OnceLock,
         atomic::{AtomicBool, Ordering},
     },
     time::{Duration, SystemTime, UNIX_EPOCH},
@@ -26,6 +26,7 @@ use antre_config::schema::ActiveHoursConfig;
 
 use crate::{
     Error, Result,
+    account::AccountCheckFn,
     heartbeat::{is_within_active_hours, ms_until_active_hours},
     schedule::compute_next_run,
     store::CronStore,
@@ -119,6 +120,8 @@ impl RateLimiter {
 pub struct AgentTurnRequest {
     pub message: String,
     pub model: Option<String>,
+    /// Provider account the model is called with; `None` is Automatic.
+    pub account_id: Option<String>,
     pub agent_id: Option<String>,
     pub timeout_secs: Option<u64>,
     pub tool_controls: antre_config::schema::AgentToolControls,
@@ -153,6 +156,7 @@ pub struct CronService {
     /// `process_due_jobs` sees them -- both are just a due `next_run_at_ms` --
     /// so the distinction has to be carried separately.
     heartbeat_wake_pending: AtomicBool,
+    account_check: OnceLock<AccountCheckFn>,
 }
 
 /// Max time a job can be in "running" state before we consider it stuck (2 hours).
@@ -264,7 +268,26 @@ impl CronService {
             wake_cooldown_ms,
             heartbeat_active_hours,
             heartbeat_wake_pending: AtomicBool::new(false),
+            account_check: OnceLock::new(),
         })
+    }
+
+    /// Check the accounts of new and edited jobs with `check`. The first one
+    /// set stays.
+    pub fn set_account_check(&self, check: AccountCheckFn) {
+        let _ = self.account_check.set(check);
+    }
+
+    /// The account to store with `payload`. A system job repeats what the
+    /// configuration says, which is only resolved when it runs.
+    async fn settle_account(
+        &self,
+        payload: &mut CronPayload,
+        before: Option<&CronPayload>,
+        system: bool,
+    ) -> Result<()> {
+        let check = self.account_check.get().filter(|_| !system);
+        crate::account::settle(check, payload, before).await
     }
 
     /// Whether a *scheduled* heartbeat firing may run right now.
@@ -373,7 +396,10 @@ impl CronService {
     }
 
     /// Add a new job.
-    pub async fn add(&self, create: CronJobCreate) -> Result<CronJob> {
+    pub async fn add(&self, mut create: CronJobCreate) -> Result<CronJob> {
+        self.settle_account(&mut create.payload, None, create.system)
+            .await?;
+
         // Check rate limit (skip for system jobs like heartbeat).
         if !create.system {
             self.rate_limiter.lock().await.check()?;
@@ -420,7 +446,20 @@ impl CronService {
     }
 
     /// Update an existing job.
-    pub async fn update(&self, id: &str, patch: CronJobPatch) -> Result<CronJob> {
+    pub async fn update(&self, id: &str, mut patch: CronJobPatch) -> Result<CronJob> {
+        if let Some(payload) = patch.payload.as_mut() {
+            let existing = self
+                .jobs
+                .read()
+                .await
+                .iter()
+                .find(|job| job.id == id)
+                .map(|job| (job.payload.clone(), job.system));
+            let (before, system) = existing.unzip();
+            self.settle_account(payload, before.as_ref(), system.unwrap_or_default())
+                .await?;
+        }
+
         let now = now_ms();
         let mut jobs = self.jobs.write().await;
         let job = jobs
@@ -667,6 +706,7 @@ impl CronService {
             CronPayload::AgentTurn {
                 message,
                 model,
+                account_id,
                 agent_id,
                 timeout_secs,
                 tool_controls,
@@ -677,6 +717,7 @@ impl CronService {
                 let req = AgentTurnRequest {
                     message: message.clone(),
                     model: model.clone(),
+                    account_id: account_id.clone(),
                     agent_id: agent_id.clone(),
                     timeout_secs: *timeout_secs,
                     tool_controls: tool_controls.clone(),

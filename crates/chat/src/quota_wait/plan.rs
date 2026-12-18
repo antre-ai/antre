@@ -169,6 +169,7 @@ pub(super) mod tests {
             .iter()
             .map(|(provider, error)| Refusal {
                 provider: (*provider).into(),
+                account: None,
                 error: error.clone(),
             })
             .collect();

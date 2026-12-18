@@ -25,7 +25,7 @@ use {
 };
 
 use {
-    antre_agents::tool_registry::ToolRegistry,
+    antre_agents::{model::AccountRef, tool_registry::ToolRegistry},
     antre_providers::ProviderRegistry,
     antre_service_traits::ServiceError,
     antre_sessions::{
@@ -38,8 +38,8 @@ use {
 };
 
 use crate::{
+    disabled_models::DisabledModelsStore,
     error,
-    models::DisabledModelsStore,
     runtime::ChatRuntime,
     session_compaction::{Compactor, DraftSlots},
     types::*,
@@ -189,6 +189,7 @@ pub(crate) struct ActiveAssistantDraft {
     reasoning: String,
     model: String,
     provider: String,
+    account: Option<AccountRef>,
     seq: Option<u64>,
     pub(in crate::service) run_id: String,
 }
@@ -200,9 +201,15 @@ impl ActiveAssistantDraft {
             reasoning: String::new(),
             model: model.to_string(),
             provider: provider.to_string(),
+            account: None,
             seq,
             run_id: run_id.to_string(),
         }
+    }
+
+    /// The account the run is pinned to, if any.
+    pub(crate) fn with_account(self, account: Option<AccountRef>) -> Self {
+        Self { account, ..self }
     }
 
     pub(crate) fn append_text(&mut self, delta: &str) {
@@ -226,11 +233,14 @@ impl ActiveAssistantDraft {
 
     pub(crate) fn to_persisted_message(&self) -> PersistedMessage {
         let reasoning = self.reasoning.trim();
+        let (account_id, account_label) = crate::account::account_fields(self.account.clone());
         PersistedMessage::Assistant {
             content: self.content.clone(),
             created_at: Some(now_ms()),
             model: Some(self.model.clone()),
             provider: Some(self.provider.clone()),
+            account_id,
+            account_label,
             input_tokens: None,
             output_tokens: None,
             cache_read_tokens: None,
@@ -282,6 +292,8 @@ pub(crate) fn build_tool_call_assistant_message(
         created_at: Some(now_ms()),
         model: None,
         provider: None,
+        account_id: None,
+        account_label: None,
         input_tokens: None,
         output_tokens: None,
         cache_read_tokens: None,
@@ -312,11 +324,22 @@ pub(crate) fn build_persisted_assistant_message(
     seq: Option<u64>,
     run_id: Option<String>,
 ) -> PersistedMessage {
+    let (model, provider, account) = match assistant_output.answered_by {
+        Some(answered_by) => (
+            Some(answered_by.model),
+            Some(answered_by.provider),
+            answered_by.account,
+        ),
+        None => (model, provider, None),
+    };
+    let (account_id, account_label) = crate::account::account_fields(account);
     PersistedMessage::Assistant {
         content: assistant_output.text,
         created_at: Some(now_ms()),
         model,
         provider,
+        account_id,
+        account_label,
         input_tokens: Some(assistant_output.input_tokens),
         output_tokens: Some(assistant_output.output_tokens),
         cache_read_tokens: Some(assistant_output.cache_read_tokens),
@@ -960,6 +983,7 @@ mod tests {
             commit_successful_turn, merge_context_sections,
         },
         crate::types::AssistantTurnOutput,
+        antre_agents::model::{AccountRef, ProviderIdentity},
         antre_sessions::PersistedMessage,
         std::{
             collections::{HashMap, HashSet},
@@ -1354,6 +1378,15 @@ mod tests {
         let message = build_persisted_assistant_message(
             AssistantTurnOutput {
                 text: "hello".to_string(),
+                answered_by: Some(
+                    ProviderIdentity::new("kimi-code", "kimi-code::kimi-k3").with_account(Some(
+                        AccountRef {
+                            id: "acc_work".into(),
+                            slug: "work".into(),
+                            label: "Work".into(),
+                        },
+                    )),
+                ),
                 input_tokens: 1200,
                 output_tokens: 80,
                 cache_read_tokens: 1050,
@@ -1380,8 +1413,16 @@ mod tests {
                 cache_write_tokens,
                 request_cache_read_tokens,
                 request_cache_write_tokens,
+                model,
+                provider,
+                account_id,
+                account_label,
                 ..
             } => {
+                assert_eq!(model.as_deref(), Some("kimi-code::kimi-k3"));
+                assert_eq!(provider.as_deref(), Some("kimi-code"));
+                assert_eq!(account_id.as_deref(), Some("acc_work"));
+                assert_eq!(account_label.as_deref(), Some("Work"));
                 assert_eq!(cache_read_tokens, Some(1050));
                 assert_eq!(cache_write_tokens, Some(4));
                 assert_eq!(request_cache_read_tokens, Some(850));

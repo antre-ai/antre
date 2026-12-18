@@ -53,9 +53,9 @@ pub(crate) async fn run_session_summary_if_enabled(state: &Arc<GatewayState>, se
     // Resolve a provider for the summary LLM call.
     let provider: Arc<dyn antre_agents::model::LlmProvider> = {
         let reg = state.llm_providers().read().await;
-        let session_model = session_entry.as_ref().and_then(|e| e.model.clone());
-        let resolved = session_model
-            .and_then(|id| reg.get(&id))
+        let resolved = session_entry
+            .as_ref()
+            .and_then(|entry| crate::account_choice::provider_of_session(&reg, entry))
             .or_else(|| reg.first());
         match resolved {
             Some(p) => p,

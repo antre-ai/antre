@@ -32,7 +32,7 @@ impl AgentTool for BranchSessionTool {
     fn description(&self) -> &str {
         "Fork the current session into a new branch at a given message index. \
          Messages up to fork_point are copied to the new session. \
-         The new session inherits the parent's model and project."
+         The new session inherits the parent's model, its account and the project."
     }
 
     fn parameters_schema(&self) -> Value {
@@ -95,10 +95,12 @@ impl AgentTool for BranchSessionTool {
 
         self.metadata.touch(&new_key, fork_point as u32).await;
 
-        // Inherit model and project from parent.
+        // Inherit model, account and project from parent.
         if let Some(parent) = self.metadata.get(parent_key).await {
-            if parent.model.is_some() {
-                self.metadata.set_model(&new_key, parent.model).await;
+            if parent.model.is_some() || parent.account_id.is_some() {
+                self.metadata
+                    .set_model_and_account(&new_key, parent.model, parent.account_id)
+                    .await?;
             }
             if parent.project_id.is_some() {
                 self.metadata
@@ -195,7 +197,10 @@ mod tests {
                 .unwrap();
         }
         metadata.touch(parent_key, 4).await;
-        metadata.set_model(parent_key, Some("gpt-4".into())).await;
+        metadata
+            .set_model_and_account(parent_key, Some("gpt-4".into()), Some("acc_work".into()))
+            .await
+            .unwrap();
 
         let result = tool
             .execute(json!({
@@ -221,6 +226,7 @@ mod tests {
         // Child inherits model.
         let child_entry = metadata.get(new_key).await.unwrap();
         assert_eq!(child_entry.model.as_deref(), Some("gpt-4"));
+        assert_eq!(child_entry.account_id.as_deref(), Some("acc_work"));
     }
 
     #[tokio::test]

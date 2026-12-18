@@ -92,6 +92,12 @@ pub struct SessionEntry {
     pub label: Option<String>,
     #[serde(default)]
     pub model: Option<String>,
+    /// Chosen account of the model's provider; null is Automatic.
+    #[serde(default)]
+    pub account_id: Option<String>,
+    /// Name of the chosen account when it was deleted.
+    #[serde(default)]
+    pub account_removed_label: Option<String>,
     #[serde(default)]
     pub created_at: Option<u64>,
     #[serde(default)]
@@ -205,6 +211,9 @@ pub struct CronJob {
     #[graphql(name = "payload")]
     #[serde(default)]
     pub payload: Option<Json>,
+    /// Name of the account in `payload` when it was deleted.
+    #[serde(default)]
+    pub account_removed_label: Option<String>,
     #[serde(default)]
     pub session_target: Option<String>,
     #[graphql(name = "state")]
@@ -275,6 +284,9 @@ pub struct HeartbeatConfig {
     pub every: Option<String>,
     #[serde(default)]
     pub model: Option<String>,
+    /// Account (id or slug) of the model's provider.
+    #[serde(default)]
+    pub account: Option<String>,
     #[serde(default)]
     pub prompt: Option<String>,
     #[serde(default)]

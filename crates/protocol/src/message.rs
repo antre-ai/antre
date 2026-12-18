@@ -59,6 +59,12 @@ pub enum PersistedMessage {
         model: Option<String>,
         #[serde(skip_serializing_if = "Option::is_none")]
         provider: Option<String>,
+        /// The provider account that answered, when it has a stored one.
+        #[serde(rename = "accountId", skip_serializing_if = "Option::is_none")]
+        account_id: Option<String>,
+        /// Its name at the time, kept because accounts can be deleted.
+        #[serde(rename = "accountLabel", skip_serializing_if = "Option::is_none")]
+        account_label: Option<String>,
         /// Total input tokens spent during this assistant turn.
         #[serde(rename = "inputTokens", skip_serializing_if = "Option::is_none")]
         input_tokens: Option<u32>,
@@ -297,6 +303,8 @@ impl PersistedMessage {
             created_at: Some(now_ms()),
             model: Some(model.into()),
             provider: Some(provider.into()),
+            account_id: None,
+            account_label: None,
             input_tokens: Some(input_tokens),
             output_tokens: Some(output_tokens),
             cache_read_tokens: None,
@@ -563,6 +571,8 @@ mod tests {
             created_at: Some(12345),
             model: Some("gpt-4o".to_string()),
             provider: Some("openai".to_string()),
+            account_id: None,
+            account_label: None,
             input_tokens: Some(100),
             output_tokens: Some(50),
             cache_read_tokens: Some(90),
@@ -848,6 +858,8 @@ mod tests {
             created_at: Some(12345),
             model: Some("gpt-4.1".to_string()),
             provider: Some("openai".to_string()),
+            account_id: Some("acc_work".to_string()),
+            account_label: Some("Work".to_string()),
             input_tokens: Some(1_200),
             output_tokens: Some(80),
             cache_read_tokens: Some(1_050),
@@ -866,6 +878,8 @@ mod tests {
         };
         let json = original.to_value();
         assert_eq!(json["cacheReadTokens"], 1_050);
+        assert_eq!(json["accountId"], "acc_work");
+        assert_eq!(json["accountLabel"], "Work");
         assert_eq!(json["requestCacheReadTokens"], 1_050);
         let parsed: PersistedMessage = serde_json::from_value(json).unwrap();
         match parsed {

@@ -97,6 +97,7 @@ windows-sys = { features = [
 ], workspace = true }
 
 [dev-dependencies]
+antre-accounts = { workspace = true }
 mockito      = { workspace = true }
 rstest       = { workspace = true }
 tokio        = { features = ["macros", "rt-multi-thread"], workspace = true }

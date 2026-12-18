@@ -12,6 +12,8 @@ use {
     serde_json::Value,
 };
 
+use crate::state::SharedProviderRegistry;
+
 /// Spend for one model.
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -148,12 +150,21 @@ fn catalog_price(provider: &str, model: &str) -> Option<Cost> {
 pub struct LiveUsageService {
     metadata: Arc<SqliteSessionMetadata>,
     store: Arc<SessionStore>,
+    providers: SharedProviderRegistry,
 }
 
 impl LiveUsageService {
     #[must_use]
-    pub fn new(metadata: Arc<SqliteSessionMetadata>, store: Arc<SessionStore>) -> Self {
-        Self { metadata, store }
+    pub fn new(
+        metadata: Arc<SqliteSessionMetadata>,
+        store: Arc<SessionStore>,
+        providers: SharedProviderRegistry,
+    ) -> Self {
+        Self {
+            metadata,
+            store,
+            providers,
+        }
     }
 
     async fn session(&self, key: &str) -> Result<UsageSummary, String> {
@@ -204,11 +215,12 @@ impl UsageService for LiveUsageService {
             Some(key) => self.session(key).await?,
             None => self.all_sessions().await.0,
         };
+        let limits = antre_chat::plan_limits::current_with_accounts(&*self.providers.read().await);
         with_fields(
             &summary,
             serde_json::json!({
                 "cost": summary.total_cost,
-                "limits": antre_chat::plan_limits::current(),
+                "limits": limits,
             }),
         )
     }
@@ -295,7 +307,8 @@ mod tests {
             .append("main", &serde_json::json!({"role": "assistant", "provider": "x", "model": "y", "inputTokens": 7}))
             .await
             .unwrap();
-        let service = LiveUsageService::new(metadata, store);
+        let service =
+            LiveUsageService::new(metadata, store, crate::state::empty_provider_registry());
         let status = service.status().await.unwrap();
         assert_eq!(status["requests"], 1);
         assert_eq!(status["sessions"], 1);

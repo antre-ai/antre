@@ -103,6 +103,9 @@ pub struct TelephonyAccountConfig {
     /// Model provider override.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub model_provider: Option<String>,
+    /// Account (id or slug) of the model's provider; unset is Automatic.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub account_id: Option<String>,
 
     /// Agent ID to use for call conversations.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -138,6 +141,7 @@ impl Default for TelephonyAccountConfig {
             tts_provider: None,
             model: None,
             model_provider: None,
+            account_id: None,
             agent_id: None,
         }
     }
@@ -174,6 +178,10 @@ impl ChannelConfigView for TelephonyAccountConfig {
 
     fn model_provider(&self) -> Option<&str> {
         self.model_provider.as_deref()
+    }
+
+    fn model_account(&self) -> Option<&str> {
+        self.account_id.as_deref()
     }
 
     fn agent_id(&self) -> Option<&str> {

@@ -1087,18 +1087,18 @@ impl MemoryForgetTool {
         &self,
         session_key: Option<&str>,
     ) -> anyhow::Result<Arc<dyn LlmProvider>> {
-        let session_model = if let Some(session_key) = session_key {
-            self.session_metadata
+        let (session_model, session_account) = match session_key {
+            Some(session_key) => self
+                .session_metadata
                 .get(session_key)
                 .await
-                .and_then(|entry| entry.model)
-        } else {
-            None
+                .map_or((None, None), |entry| (entry.model, entry.account_id)),
+            None => (None, None),
         };
 
         let registry = self.providers.read().await;
         if let Some(model) = session_model {
-            if let Some(provider) = registry.get(&model) {
+            if let Some(provider) = registry.get_with_account(&model, session_account.as_deref()) {
                 return Ok(provider);
             }
             warn!(

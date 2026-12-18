@@ -19,6 +19,11 @@
 /// an unrelated inbound channel message.
 pub const ACK_KEYS: &str = "_ack_keys";
 
+/// The provider account a turn runs on, chosen earlier: by a job, a channel
+/// setting, or the request this one replays. `null` is Automatic. Unlike
+/// `accountId`, one deleted since does not fail the turn.
+pub const SETTLED_ACCOUNT: &str = "_account_id";
+
 /// Channel destination a reply should be echoed to.
 ///
 /// Derived server-side in `chat_impl::send` from the session's persisted

@@ -456,10 +456,18 @@ async fn run_check(
         ));
     }
     let configured = state.config().goals.check_model.clone();
+    let account = match state.services.session_metadata.as_ref() {
+        Some(metadata) => metadata
+            .get(&goal.session_key)
+            .await
+            .and_then(|session| crate::account_choice::model_of_session(&session).account),
+        None => None,
+    };
     let model = crate::learning::model::resolve_side_model(
         state,
         configured.as_deref(),
         session_model.as_deref(),
+        account.as_deref(),
     )
     .await
     .ok_or("no model available for the goal check")?;

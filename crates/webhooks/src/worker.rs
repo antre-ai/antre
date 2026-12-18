@@ -48,6 +48,7 @@ pub struct ExecuteRequest {
     pub session_key: String,
     pub agent_id: Option<String>,
     pub model: Option<String>,
+    pub account_id: Option<String>,
     pub tool_policy: Option<crate::types::ToolPolicy>,
     pub message: String,
 }
@@ -269,6 +270,7 @@ impl WebhookWorker {
             session_key: session_key.clone(),
             agent_id: webhook.agent_id.clone(),
             model: webhook.model.clone(),
+            account_id: webhook.account_id.clone(),
             tool_policy: webhook.tool_policy.clone(),
             message,
         })
@@ -353,6 +355,7 @@ mod tests {
             public_id: "wh_public".into(),
             agent_id: Some("code-reviewer".into()),
             model: None,
+            account_id: None,
             system_prompt_suffix: None,
             tool_policy: None,
             auth_mode: AuthMode::StaticHeader,

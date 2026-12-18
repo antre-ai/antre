@@ -254,6 +254,7 @@ pub async fn handle_event(
         sender_id: Some(sender.clone()),
         message_kind: Some(message_kind),
         model: cfg.model.clone(),
+        model_account: cfg.account_id.clone(),
         agent_id: cfg.agent_id.clone(),
         audio_filename,
         documents: (!media.documents.is_empty()).then_some(media.documents),

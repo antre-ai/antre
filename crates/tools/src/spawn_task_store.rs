@@ -85,6 +85,8 @@ pub struct SpawnTask {
     pub session_key: Option<String>,
     pub status: SpawnTaskStatus,
     pub model: String,
+    /// Provider account the task was told to use; `None` is Automatic.
+    pub account_id: Option<String>,
     pub preset: Option<String>,
     pub started_at: OffsetDateTime,
     pub finished_at: Option<OffsetDateTime>,
@@ -145,6 +147,7 @@ impl SpawnTask {
             "status": self.status.as_str(),
             "task": self.task,
             "model": self.model,
+            "account_id": self.account_id,
             "preset": self.preset,
             "started_at": self.started_at,
             "finished_at": self.finished_at,
@@ -171,6 +174,7 @@ impl SpawnTask {
             parent_session_key: self.session_key.clone(),
             task: self.task.clone(),
             model: self.model.clone(),
+            account_id: self.account_id.clone(),
             preset: self.preset.clone(),
             status: self.status,
             spec: self.spec.as_ref().map(Value::to_string),
@@ -192,6 +196,7 @@ impl SpawnTask {
             session_key: record.parent_session_key,
             status: record.status,
             model: record.model,
+            account_id: record.account_id,
             preset: record.preset,
             started_at: from_unix_ms(record.started_at_ms),
             finished_at: record.finished_at_ms.map(from_unix_ms),
@@ -365,7 +370,7 @@ impl SpawnTaskStore {
         preset: Option<String>,
         abort_handle: futures::future::AbortHandle,
     ) -> SpawnTask {
-        self.insert_running_with_spec(task, session_key, model, preset, None, abort_handle)
+        self.insert_running_with_spec(task, session_key, model, None, preset, None, abort_handle)
             .await
     }
 
@@ -376,6 +381,7 @@ impl SpawnTaskStore {
         task: String,
         session_key: Option<String>,
         model: String,
+        account_id: Option<String>,
         preset: Option<String>,
         spec: Option<Value>,
         abort_handle: futures::future::AbortHandle,
@@ -386,6 +392,7 @@ impl SpawnTaskStore {
             session_key,
             status: SpawnTaskStatus::Running,
             model,
+            account_id,
             preset,
             started_at: OffsetDateTime::now_utc(),
             finished_at: None,
@@ -710,6 +717,22 @@ mod tests {
             .connect("sqlite::memory:")
             .await
             .unwrap();
+        antre_accounts::run_migrations(&pool).await.unwrap();
+        sqlx::query(
+            "INSERT INTO providers (id, kind, origin, created_at, updated_at) \
+             VALUES ('kimi-code', 'builtin', 'builtin', 0, 0)",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        sqlx::query(
+            "INSERT INTO provider_accounts (id, provider_id, slug, credential, origin, position, \
+             created_at, updated_at) \
+             VALUES ('acc_work', 'kimi-code', 'work', 'api_key', 'ui', 0, 0, 0)",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
         antre_sessions::run_migrations(&pool).await.unwrap();
         let db = DelegationStore::new(pool);
         (SpawnTaskStore::default().with_persistence(db.clone()), db)
@@ -721,6 +744,7 @@ mod tests {
                 "summarize".into(),
                 Some("main".into()),
                 "mock".into(),
+                Some("acc_work".into()),
                 None,
                 Some(serde_json::json!({"task": "summarize"})),
                 abort_handle(),
@@ -745,6 +769,7 @@ mod tests {
         assert_eq!(interrupted[0].id, task.id);
         assert_eq!(interrupted[0].iterations, 2);
         assert_eq!(interrupted[0].spec, task.spec);
+        assert_eq!(interrupted[0].account_id.as_deref(), Some("acc_work"));
         assert_eq!(restarted.transcript(&task.id, 10).await.len(), 1);
 
         let resumed = restarted.restart(&task.id, abort_handle()).await.unwrap();

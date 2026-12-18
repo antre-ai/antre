@@ -639,26 +639,33 @@ pub(crate) fn append_preset_system_prompt_suffix(
     out
 }
 
-/// Resolve chat model: explicit → session → preset → none (caller picks default).
-#[must_use]
-pub(crate) fn resolve_chat_model_id<'a>(
-    explicit: Option<&'a str>,
-    session_model: Option<&'a str>,
-    preset_model: Option<&'a str>,
-) -> Option<&'a str> {
-    explicit.or(session_model).or(preset_model)
+/// The model an agent preset names, and the account to use it with.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct PresetModel {
+    pub model: Option<String>,
+    pub account: Option<String>,
 }
 
 /// Preset model for the same agent id used when building the chat prompt (`main` fallback).
 #[must_use]
 pub(crate) fn resolve_preset_model_for_session(
     session_entry: Option<&SessionEntry>,
-) -> Option<String> {
+) -> Option<PresetModel> {
     let agent_id = resolve_prompt_agent_id(session_entry);
     antre_config::discover_and_load()
         .agents
         .get_preset(&agent_id)
-        .and_then(|p| p.model.clone())
+        .map(|preset| PresetModel {
+            model: preset.model.clone(),
+            account: preset.account.clone(),
+        })
+}
+
+/// The model and account the agent of `entry` names, used while the session
+/// has none of its own.
+#[must_use]
+pub fn preset_model(entry: &SessionEntry) -> Option<PresetModel> {
+    resolve_preset_model_for_session(Some(entry))
 }
 
 pub(crate) fn apply_runtime_tool_filters(
@@ -903,23 +910,6 @@ mod tests {
     }
 
     #[test]
-    fn resolve_chat_model_id_prefers_explicit_then_session_then_preset() {
-        assert_eq!(
-            resolve_chat_model_id(Some("explicit"), Some("session"), Some("preset")),
-            Some("explicit")
-        );
-        assert_eq!(
-            resolve_chat_model_id(None, Some("session"), Some("preset")),
-            Some("session")
-        );
-        assert_eq!(
-            resolve_chat_model_id(None, None, Some("preset")),
-            Some("preset")
-        );
-        assert_eq!(resolve_chat_model_id(None, None, None), None);
-    }
-
-    #[test]
     fn skill_policy_allows_then_denies_by_name_or_category() {
         let skills = vec![
             antre_skills::types::SkillMetadata {
@@ -997,37 +987,7 @@ mod tests {
         assert_eq!(runtime_default_agent_id(), "content-writer");
         assert_eq!(resolve_prompt_agent_id(None), "content-writer");
 
-        let entry = SessionEntry {
-            id: "1".into(),
-            key: "agent:main:dashboard:new".into(),
-            label: None,
-            model: None,
-            created_at: 0,
-            updated_at: 0,
-            message_count: 0,
-            last_seen_message_count: 0,
-            project_id: None,
-            archived: false,
-            worktree_branch: None,
-            sandbox_enabled: None,
-            sandbox_image: None,
-            sandbox_backend: None,
-            channel_binding: None,
-            parent_session_key: None,
-            fork_point: None,
-            mcp_disabled: None,
-            auto_approve: None,
-            permission_mode: None,
-            preview: None,
-            agent_id: None,
-            mode_id: None,
-            node_id: None,
-            external_agent_kind: None,
-            external_session_id: None,
-            external_agent_id: None,
-            api_key_id: None,
-            version: 0,
-        };
+        let entry = crate::test_support::session_entry("agent:main:dashboard:new");
         assert_eq!(
             resolve_prompt_agent_id(Some(&entry)),
             "content-writer",

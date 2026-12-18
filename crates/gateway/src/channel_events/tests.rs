@@ -418,16 +418,19 @@ fn each_axis_is_lifted_on_its_own() {
 
 #[test]
 fn public_audience_tools_require_explicit_registration() {
-    const REGISTRATION: &str = include_str!("../server/prepare_core/post_state.rs");
+    let registration = concat!(
+        include_str!("../server/prepare_core/post_state.rs"),
+        include_str!("../server/prepare_core/tool_registration.rs"),
+    );
 
     assert_eq!(
-        REGISTRATION.matches("register_public(").count(),
+        registration.matches("register_public(").count(),
         3,
         "only reviewed tools should enter the public audience"
     );
     for tool in ["CalcTool", "WebSearchTool", "WebFetchTool"] {
         assert!(
-            REGISTRATION.contains(tool),
+            registration.contains(tool),
             "{tool} must have an explicit public registration"
         );
     }
@@ -563,6 +566,7 @@ fn attachable_session_filter_skips_archived_and_cron_sessions() {
         agent_id: None,
         mode_id: None,
         model: None,
+        account_id: None,
         node_id: None,
         external_agent_kind: None,
         external_session_id: None,
@@ -613,6 +617,7 @@ fn format_attachable_sessions_shows_session_keys_when_labels_are_present() {
             agent_id: None,
             mode_id: None,
             model: None,
+            account_id: None,
             node_id: None,
             external_agent_kind: None,
             external_session_id: None,
@@ -644,6 +649,7 @@ fn format_attachable_sessions_shows_session_keys_when_labels_are_present() {
             agent_id: None,
             mode_id: None,
             model: None,
+            account_id: None,
             node_id: None,
             external_agent_kind: None,
             external_session_id: None,
@@ -690,6 +696,7 @@ fn format_pending_approvals_renders_numbered_commands() {
 fn channel_session_defaults_use_sender_override_for_group_commands() {
     let config = serde_json::json!({
         "model": "default-model",
+        "account_id": "acc_default",
         "agent_id": "default-agent",
         "channel_overrides": {
             "group-1": {
@@ -700,6 +707,7 @@ fn channel_session_defaults_use_sender_override_for_group_commands() {
         "user_overrides": {
             "user-42": {
                 "model": "user-model",
+                "account_id": "acc_user",
                 "agent_id": "user-agent"
             }
         }
@@ -708,7 +716,13 @@ fn channel_session_defaults_use_sender_override_for_group_commands() {
     let defaults =
         resolve_channel_session_defaults_from_config(&config, "group-1", Some("user-42"));
     assert_eq!(defaults.model.as_deref(), Some("user-model"));
+    assert_eq!(defaults.account.as_deref(), Some("acc_user"));
     assert_eq!(defaults.agent_id.as_deref(), Some("user-agent"));
+    let defaults = resolve_channel_session_defaults_from_config(&config, "group-1", None);
+    assert_eq!(defaults.model.as_deref(), Some("channel-model"));
+    assert_eq!(defaults.account, None, "it belongs to another model");
+    let defaults = resolve_channel_session_defaults_from_config(&config, "group-2", None);
+    assert_eq!(defaults.account.as_deref(), Some("acc_default"));
 }
 
 #[test]

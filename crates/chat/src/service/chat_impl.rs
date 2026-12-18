@@ -451,6 +451,9 @@ impl ChatService for LiveChatService {
             self.session_state_store.as_deref(),
         )
         .await;
+        let account_id = session_entry
+            .as_ref()
+            .and_then(|entry| entry.account_id.as_deref());
         let (provider_name, supports_tools) = {
             let reg = self.providers.read().await;
             let session_model = session_entry.as_ref().and_then(|e| e.model.as_deref());
@@ -468,11 +471,27 @@ impl ChatService for LiveChatService {
                 )
             }
         };
+        // Only worth telling when the provider has several accounts.
+        let account_label = {
+            let reg = self.providers.read().await;
+            provider_name
+                .as_deref()
+                .map(|provider| reg.accounts_of(provider))
+                .filter(|accounts| accounts.len() > 1)
+                .map(|accounts| {
+                    accounts
+                        .into_iter()
+                        .find(|account| Some(account.id.as_str()) == account_id)
+                        .map_or_else(|| "automatic account".into(), |account| account.label)
+                })
+        };
         let session_info = serde_json::json!({
             "key": session_key,
             "messageCount": message_count,
             "model": session_entry.as_ref().and_then(|e| e.model.as_deref()),
             "provider": provider_name,
+            "accountId": account_id,
+            "accountLabel": account_label,
             "label": session_entry.as_ref().and_then(|e| e.label.as_deref()),
             "projectId": session_entry.as_ref().and_then(|e| e.project_id.as_deref()),
         });

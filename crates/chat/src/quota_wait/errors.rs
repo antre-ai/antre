@@ -2,7 +2,10 @@
 //! are shown: the providers' own answers stay in the logs.
 
 use {
-    antre_agents::provider_error::{ProviderError, ProviderFailure, QuotaWindow, Refusal},
+    antre_agents::{
+        model::AccountRef,
+        provider_error::{ProviderError, ProviderFailure, QuotaWindow, Refusal},
+    },
     serde::{Deserialize, Serialize},
     serde_json::Value,
     time::OffsetDateTime,
@@ -55,19 +58,30 @@ impl RefusalReason {
     }
 }
 
-/// One provider's short reason.
+/// One provider's, or account's, short reason.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ProviderReason {
     pub provider: String,
+    #[serde(default)]
+    pub account: Option<AccountRef>,
     pub reason: RefusalReason,
 }
 
-/// One reason per provider and cause, in chain order.
+/// `kimi-code (Work)`: a provider, and the account when it has one.
+fn provider_name(provider: &str, account: Option<&AccountRef>) -> String {
+    match account {
+        Some(account) => format!("{provider} ({})", account.label),
+        None => provider.to_string(),
+    }
+}
+
+/// One reason per provider, account and cause, in chain order.
 fn reasons(refusals: &[Refusal]) -> Vec<ProviderReason> {
     let mut reasons: Vec<ProviderReason> = Vec::new();
     for refusal in refusals {
         let reason = ProviderReason {
             provider: refusal.provider.clone(),
+            account: refusal.account.clone(),
             reason: RefusalReason::from(&refusal.error),
         };
         if !reasons.contains(&reason) {
@@ -89,7 +103,10 @@ pub(super) fn to_fix(failure: &ProviderFailure) -> Vec<ProviderReason> {
 fn list(reasons: &[ProviderReason]) -> String {
     reasons
         .iter()
-        .map(|reason| format!("{}: {}", reason.provider, reason.reason.text()))
+        .map(|reason| {
+            let name = provider_name(&reason.provider, reason.account.as_ref());
+            format!("{name}: {}", reason.reason.text())
+        })
         .collect::<Vec<_>>()
         .join("; ")
 }
@@ -180,7 +197,8 @@ pub(crate) fn waiting_error(
         ),
     };
     let reasons = to_fix(failure);
-    let sentence = format!("The {words}{} quota is used up. {plan}", failure.provider);
+    let name = provider_name(&failure.provider, failure.account.as_ref());
+    let sentence = format!("The {words}{name} quota is used up. {plan}");
     serde_json::json!({
         "type": "quota_wait",
         "icon": "\u{23F3}",
@@ -190,11 +208,12 @@ pub(crate) fn waiting_error(
         "detail_key": detail_key,
         "detail_params": {
             "window": window,
-            "provider": failure.provider,
+            "provider": name,
             "time": time,
             "reset": reset,
         },
         "provider": failure.provider,
+        "account": failure.account,
         "reasons": reasons,
         "resetsAt": next.resets_at.map(millis),
         "nextAttemptAt": millis(next.at),
@@ -244,9 +263,12 @@ fn exhausted_error(
     };
     let mut others = reasons(&failure.chain);
     others.retain(|reason| {
-        reason.provider != failure.provider || reason.reason != RefusalReason::QuotaExhausted
+        reason.provider != failure.provider
+            || reason.account != failure.account
+            || reason.reason != RefusalReason::QuotaExhausted
     });
-    let sentence = format!("The {words}{} quota is used up. {reset}", failure.provider);
+    let name = provider_name(&failure.provider, failure.account.as_ref());
+    let sentence = format!("The {words}{name} quota is used up. {reset}");
     serde_json::json!({
         "type": "quota_exhausted",
         "icon": "\u{26A0}\u{FE0F}",
@@ -256,10 +278,11 @@ fn exhausted_error(
         "detail_key": detail_key,
         "detail_params": {
             "window": window,
-            "provider": failure.provider,
+            "provider": name,
             "time": time,
         },
         "provider": failure.provider,
+        "account": failure.account,
         "reasons": others,
         "resetsAt": resets_at.map(millis),
     })
@@ -372,8 +395,8 @@ mod tests {
         assert_eq!(
             error["reasons"],
             serde_json::json!([
-                { "provider": "openai", "reason": "auth" },
-                { "provider": "anthropic", "reason": "billing" },
+                { "provider": "openai", "account": null, "reason": "auth" },
+                { "provider": "anthropic", "account": null, "reason": "billing" },
             ])
         );
         assert!(
@@ -423,6 +446,32 @@ mod tests {
             refused_error(&unknown, None).unwrap()["detail"],
             "The monthly kimi-code quota is used up. The provider did not say when it resets."
         );
+    }
+
+    #[test]
+    fn accounts_of_one_provider_are_told_apart() {
+        let account = |slug: &str, label: &str| AccountRef {
+            id: format!("acc_{slug}"),
+            slug: slug.into(),
+            label: label.into(),
+        };
+        let mut failure = chain(0, &[
+            ("kimi-code", quota(Some(AT), QuotaWindow::Rolling5h)),
+            ("kimi-code", ProviderError::Auth),
+        ]);
+        failure.account = Some(account("work", "Work"));
+        failure.chain[0].account = failure.account.clone();
+        failure.chain[1].account = Some(account("home", "Home"));
+        let error = waiting_error(&failure, at_reset(), None);
+        assert_eq!(error["provider"], "kimi-code");
+        assert_eq!(error["account"]["id"], "acc_work");
+        assert_eq!(
+            error["detail"],
+            "The 5-hour kimi-code (Work) quota is used up. Resuming automatically at \
+             12:15 UTC. To fix: kimi-code (Home): key refused."
+        );
+        let error = refused_error(&failure, None).unwrap();
+        assert_eq!(error["reasons"][0]["account"]["slug"], "home");
     }
 
     #[test]

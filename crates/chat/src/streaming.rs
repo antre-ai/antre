@@ -17,8 +17,8 @@ use {
     antre_agents::{
         ChatMessage, UserContent,
         model::{
-            StreamEvent, push_capped_provider_raw_event,
-            values_to_chat_messages_with_tool_result_limit,
+            ProviderAttemptEvent, ProviderIdentity, StreamEvent, TrackedStreamEvent,
+            push_capped_provider_raw_event, values_to_chat_messages_with_tool_result_limit,
         },
         prompt::{PromptRuntimeContext, build_system_prompt_minimal_runtime_details},
     },
@@ -35,8 +35,8 @@ use crate::{
         send_retry_status_to_channels,
     },
     chat_error::parse_chat_error,
+    disabled_models::DisabledModelsStore,
     message::apply_voice_reply_suffix,
-    models::DisabledModelsStore,
     prompt::{append_preset_system_prompt_suffix, prompt_build_limits_from_config},
     runtime::ChatRuntime,
     service::ActiveAssistantDraft,
@@ -278,12 +278,25 @@ pub(crate) async fn run_streaming(
         #[cfg(feature = "metrics")]
         let stream_start = Instant::now();
 
-        let mut stream = provider.stream(messages.clone());
+        let mut stream = provider.stream_with_tools_and_options_tracked(
+            messages.clone(),
+            Vec::new(),
+            Default::default(),
+        );
+        let mut answered_by = ProviderIdentity::of(&*provider);
         let mut accumulated = String::new();
         let mut accumulated_reasoning = String::new();
         let mut raw_llm_responses: Vec<Value> = Vec::new();
 
         while let Some(event) = stream.next().await {
+            let event = match event {
+                TrackedStreamEvent::Event(event) => event,
+                TrackedStreamEvent::Attempt(ProviderAttemptEvent::Started(identity)) => {
+                    answered_by = identity;
+                    continue;
+                },
+                TrackedStreamEvent::Attempt(_) => continue,
+            };
             match event {
                 StreamEvent::Delta(delta) => {
                     accumulated.push_str(&delta);
@@ -338,7 +351,13 @@ pub(crate) async fn run_streaming(
                     push_capped_provider_raw_event(&mut raw_llm_responses, raw);
                 },
                 StreamEvent::Done(usage) => {
-                    clear_unsupported_model(state, model_store, model_id).await;
+                    clear_unsupported_model(
+                        state,
+                        model_store,
+                        model_id,
+                        answered_by.account.as_ref(),
+                    )
+                    .await;
 
                     // Record streaming completion metrics (mirroring provider_chain.rs)
                     #[cfg(feature = "metrics")]
@@ -493,8 +512,7 @@ pub(crate) async fn run_streaming(
                         run_id,
                         session_key,
                         accumulated.clone(),
-                        provider.id().to_string(),
-                        provider_name.to_string(),
+                        answered_by.clone(),
                         UsageSnapshot::new(usage.clone(), Some(usage.clone())),
                         run_started.elapsed().as_millis() as u64,
                         assistant_message_index,
@@ -557,6 +575,7 @@ pub(crate) async fn run_streaming(
                         llm_api_response,
                     );
                     output.final_broadcast = Some(payload_val);
+                    output.answered_by = Some(answered_by);
                     return Some(output);
                 },
                 StreamEvent::Error(_) | StreamEvent::Failure(_) => {

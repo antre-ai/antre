@@ -12,6 +12,7 @@ use {antre_agents::tool_registry::AgentTool, antre_sessions::metadata::SqliteSes
 
 use crate::{
     Error,
+    model_account::ACCOUNT_PARAMS,
     params::{bool_param, owned_str_param, require_str, str_param},
 };
 
@@ -21,6 +22,8 @@ pub struct CreateSessionRequest {
     pub key: String,
     pub label: Option<String>,
     pub model: Option<String>,
+    /// Account (id or slug) of the model's provider.
+    pub account: Option<String>,
     pub project_id: Option<String>,
     pub inherit_agent_from: Option<String>,
 }
@@ -97,6 +100,10 @@ impl AgentTool for SessionsCreateTool {
                     "type": "string",
                     "description": "Optional model override for the session."
                 },
+                "account": {
+                    "type": "string",
+                    "description": crate::model_account::ACCOUNT_PARAM_DESCRIPTION
+                },
                 "project_id": {
                     "type": "string",
                     "description": "Optional project ID to associate with the session."
@@ -116,6 +123,7 @@ impl AgentTool for SessionsCreateTool {
 
         let label = owned_str_param(&params, &["label"]);
         let model = owned_str_param(&params, &["model"]);
+        let account = owned_str_param(&params, ACCOUNT_PARAMS);
         let project_id = owned_str_param(&params, &["project_id", "projectId"]);
         let inherit_agent_from =
             owned_str_param(&params, &["inherit_agent_from", "inheritAgentFrom"]);
@@ -126,6 +134,7 @@ impl AgentTool for SessionsCreateTool {
             key: key.clone(),
             label,
             model,
+            account,
             project_id,
             inherit_agent_from,
         };

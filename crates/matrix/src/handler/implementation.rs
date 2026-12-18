@@ -320,6 +320,9 @@ pub async fn handle_room_message(
         sender_id: Some(sender_id.clone()),
         message_kind: Some(kind),
         model: config.resolve_model(&room_id, &sender_id).map(String::from),
+        model_account: config
+            .resolve_model_account(&room_id, &sender_id)
+            .map(String::from),
         agent_id: config
             .resolve_agent_id(&room_id, &sender_id)
             .map(String::from),

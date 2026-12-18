@@ -51,7 +51,7 @@ pub(super) async fn search(
         return Ok(serde_json::json!({
             "error": format!("{provider} API key not configured"),
             "hint": format!(
-                "Add an API key under [providers.{provider}], set {env}, or set tools.web.search.api_key"
+                "Add an account to {provider} in Settings > Models & providers or in antre.toml, set {env}, or set tools.web.search.api_key"
             ),
         }));
     }

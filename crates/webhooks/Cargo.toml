@@ -30,9 +30,10 @@ metrics = ["dep:antre-metrics"]
 tracing = []
 
 [dev-dependencies]
-ipnet    = { workspace = true }
-rstest   = { workspace = true }
-tempfile = { workspace = true }
+antre-accounts = { workspace = true }
+ipnet          = { workspace = true }
+rstest         = { workspace = true }
+tempfile       = { workspace = true }
 
 [lints]
 workspace = true

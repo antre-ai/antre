@@ -17,7 +17,11 @@ use {
     antre_sessions::metadata::SqliteSessionMetadata,
 };
 
-use crate::services::{ChannelService, ServiceError, ServiceResult};
+use crate::{
+    account_choice::{removed_from_channel, settle_channel_config},
+    services::{ChannelService, ServiceError, ServiceResult},
+    state::SharedProviderRegistry,
+};
 
 fn unix_now() -> i64 {
     std::time::SystemTime::now()
@@ -126,6 +130,7 @@ pub struct LiveChannelService {
     store: Arc<dyn ChannelStore>,
     message_log: Arc<dyn MessageLog>,
     session_metadata: Arc<SqliteSessionMetadata>,
+    providers: SharedProviderRegistry,
 }
 
 impl LiveChannelService {
@@ -135,6 +140,7 @@ impl LiveChannelService {
         store: Arc<dyn ChannelStore>,
         message_log: Arc<dyn MessageLog>,
         session_metadata: Arc<SqliteSessionMetadata>,
+        providers: SharedProviderRegistry,
     ) -> Self {
         Self {
             registry,
@@ -142,6 +148,7 @@ impl LiveChannelService {
             store,
             message_log,
             session_metadata,
+            providers,
         }
     }
 
@@ -200,6 +207,17 @@ impl LiveChannelService {
             "capabilities": channel_type.descriptor().capabilities,
         });
         if let Some(cfg) = config {
+            let removed = removed_from_channel(&self.providers, &cfg).await;
+            if !removed.is_empty() {
+                let names = removed.join(", ");
+                let notice = format!("Account {names} was deleted: Automatic is used.");
+                let details = match entry["details"].as_str().filter(|text| !text.is_empty()) {
+                    Some(details) => format!("{details} · {notice}"),
+                    None => notice,
+                };
+                entry["details"] = details.into();
+                entry["accountRemovedLabel"] = names.into();
+            }
             entry["config"] = cfg;
         }
         if let Some(extra) = snap.extra {
@@ -296,10 +314,13 @@ impl ChannelService for LiveChannelService {
         let channel_type = self
             .resolve_channel_type(&params, account_id, ChannelType::Telegram)
             .await?;
-        let config = params
+        let mut config = params
             .get("config")
             .cloned()
             .unwrap_or(Value::Object(Default::default()));
+        settle_channel_config(&self.providers, None, &mut config)
+            .await
+            .map_err(ServiceError::message)?;
 
         info!(
             account_id,
@@ -395,7 +416,11 @@ impl ChannelService for LiveChannelService {
             .as_ref()
             .map(|stored| stored.created_at)
             .unwrap_or_else(unix_now);
-        let config = merge_channel_config(existing.map(|stored| stored.config), config);
+        let before = existing.map(|stored| stored.config);
+        let mut config = merge_channel_config(before.clone(), config);
+        settle_channel_config(&self.providers, before.as_ref(), &mut config)
+            .await
+            .map_err(ServiceError::message)?;
 
         info!(
             account_id,

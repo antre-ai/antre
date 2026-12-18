@@ -10,6 +10,7 @@ use std::{
 };
 
 use {
+    antre_chat::PresetModel,
     antre_learning::{
         LearningService,
         curator::{SkillActivity, activity_from_usage},
@@ -163,7 +164,7 @@ async fn session_turns(
     (
         Vec<antre_learning::review_digest::Turn>,
         HashSet<String>,
-        Option<String>,
+        PresetModel,
     ),
     String,
 > {
@@ -185,8 +186,9 @@ async fn session_turns(
         Some(metadata) => metadata
             .get(session_key)
             .await
-            .and_then(|entry| entry.model),
-        None => None,
+            .map(|session| crate::account_choice::model_of_session(&session))
+            .unwrap_or_default(),
+        None => PresetModel::default(),
     };
     Ok((turns, loaded, session_model))
 }
@@ -213,9 +215,13 @@ pub(crate) async fn review_now(
     if turns.is_empty() {
         return Err("the session has no messages".into());
     }
-    let model = resolve_model(state, session_model.as_deref())
-        .await
-        .ok_or("no model available for the learning review")?;
+    let model = resolve_model(
+        state,
+        session_model.model.as_deref(),
+        session_model.account.as_deref(),
+    )
+    .await
+    .ok_or("no model available for the learning review")?;
     let window = usize::try_from(model.context_window()).unwrap_or(usize::MAX);
     let budget = (window / 4).min(MAX_DIGEST_TOKENS) * CHARS_PER_TOKEN;
     let reserved = reserved_skill_names(service.paths().data_dir()).await;
@@ -279,7 +285,7 @@ async fn curator_tick(state: &Arc<GatewayState>, service: &LearningService) -> R
     )
     .await;
     if service.config().curator.consolidate {
-        let model = resolve_model(state, None)
+        let model = resolve_model(state, None, None)
             .await
             .ok_or("no model available for consolidation")?;
         let outcomes = service

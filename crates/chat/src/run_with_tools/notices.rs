@@ -64,6 +64,7 @@ pub(super) fn failover_payload(
         "sessionKey": session_key,
         "state": "provider_failover",
         "provider": notice.refused.provider,
+        "account": notice.refused.account,
         "model": notice.refused.model,
         "reason": reason,
         "resetsAt": resets_at,
@@ -71,6 +72,7 @@ pub(super) fn failover_payload(
         "detail": detail(&notice.message),
         "next": notice.next.as_ref().map(|next| json!({
             "provider": next.provider,
+            "account": next.account,
             "model": next.model,
         })),
         "attempt": notice.attempt,
@@ -108,7 +110,7 @@ mod tests {
     use {
         super::*,
         antre_agents::{
-            model::ProviderIdentity,
+            model::{AccountRef, ProviderIdentity},
             provider_error::{LimitScope, QuotaWindow},
         },
         std::time::Duration,
@@ -117,7 +119,13 @@ mod tests {
 
     fn notice(cause: Option<ProviderError>, message: &str, next: bool) -> FailoverNotice {
         FailoverNotice {
-            refused: ProviderIdentity::new("kimi-code", "kimi-code::kimi-k3"),
+            refused: ProviderIdentity::new("kimi-code", "kimi-code::kimi-k3").with_account(Some(
+                AccountRef {
+                    id: "acc_work".into(),
+                    slug: "work".into(),
+                    label: "Work".into(),
+                },
+            )),
             cause,
             message: message.into(),
             next: next.then(|| ProviderIdentity::new("custom", "custom::glm-5.3-fast")),
@@ -146,6 +154,11 @@ mod tests {
         assert_eq!(payload["reason"], "quota_exhausted");
         assert_eq!(payload["resetsAt"], 1_800_000_000_000_i64);
         assert_eq!(payload["provider"], "kimi-code");
+        assert_eq!(
+            payload["account"],
+            json!({ "id": "acc_work", "slug": "work", "label": "Work" })
+        );
+        assert!(payload["next"]["account"].is_null());
         assert_eq!(payload["next"]["model"], "custom::glm-5.3-fast");
         assert_eq!(payload["attempt"], 2);
         assert_eq!(payload["total"], 3);

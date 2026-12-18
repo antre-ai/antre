@@ -19,6 +19,9 @@ pub struct ChannelOverride {
     pub model: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub model_provider: Option<String>,
+    /// Account (id or slug) of the model's provider; unset is Automatic.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub account_id: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub agent_id: Option<String>,
 }
@@ -30,6 +33,9 @@ pub struct UserOverride {
     pub model: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub model_provider: Option<String>,
+    /// Account (id or slug) of the model's provider; unset is Automatic.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub account_id: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub agent_id: Option<String>,
 }
@@ -107,6 +113,9 @@ pub struct TelegramAccountConfig {
     /// resolves the provider from the model ID at runtime.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub model_provider: Option<String>,
+    /// Account (id or slug) of the model's provider; unset is Automatic.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub account_id: Option<String>,
 
     /// Default agent ID for this bot's sessions.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -152,6 +161,7 @@ impl Serialize for RedactedConfig<'_> {
         let mut count = 17; // always-present fields
         count += c.model.is_some() as usize;
         count += c.model_provider.is_some() as usize;
+        count += c.account_id.is_some() as usize;
         count += c.agent_id.is_some() as usize;
         count += !c.channel_overrides.is_empty() as usize;
         count += !c.user_overrides.is_empty() as usize;
@@ -175,6 +185,9 @@ impl Serialize for RedactedConfig<'_> {
         }
         if c.model_provider.is_some() {
             s.serialize_field("model_provider", &c.model_provider)?;
+        }
+        if c.account_id.is_some() {
+            s.serialize_field("account_id", &c.account_id)?;
         }
         if c.agent_id.is_some() {
             s.serialize_field("agent_id", &c.agent_id)?;
@@ -229,6 +242,10 @@ impl ChannelConfigView for TelegramAccountConfig {
         self.model_provider.as_deref()
     }
 
+    fn model_account(&self) -> Option<&str> {
+        self.account_id.as_deref()
+    }
+
     fn agent_id(&self) -> Option<&str> {
         self.agent_id.as_deref()
     }
@@ -243,6 +260,12 @@ impl ChannelConfigView for TelegramAccountConfig {
         self.channel_overrides
             .get(channel_id)
             .and_then(|o| o.model_provider.as_deref())
+    }
+
+    fn channel_model_account(&self, channel_id: &str) -> Option<&str> {
+        self.channel_overrides
+            .get(channel_id)
+            .and_then(|o| o.account_id.as_deref())
     }
 
     fn channel_agent_id(&self, channel_id: &str) -> Option<&str> {
@@ -261,6 +284,12 @@ impl ChannelConfigView for TelegramAccountConfig {
         self.user_overrides
             .get(user_id)
             .and_then(|o| o.model_provider.as_deref())
+    }
+
+    fn user_model_account(&self, user_id: &str) -> Option<&str> {
+        self.user_overrides
+            .get(user_id)
+            .and_then(|o| o.account_id.as_deref())
     }
 
     fn user_agent_id(&self, user_id: &str) -> Option<&str> {
@@ -289,6 +318,7 @@ impl Default for TelegramAccountConfig {
             stream_progress_max_chars: DEFAULT_STREAM_PROGRESS_MAX_CHARS,
             model: None,
             model_provider: None,
+            account_id: None,
             agent_id: None,
             otp_self_approval: true,
             otp_cooldown_secs: 300,

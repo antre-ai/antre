@@ -1153,6 +1153,58 @@ pub(super) fn register(reg: &mut MethodRegistry) {
         }),
     );
     reg.register(
+        "providers.accounts.automatic",
+        Box::new(|ctx| {
+            Box::pin(async move {
+                ctx.state
+                    .services
+                    .provider_setup
+                    .accounts_automatic(ctx.params.clone())
+                    .await
+                    .map_err(ErrorShape::from)
+            })
+        }),
+    );
+    reg.register(
+        "providers.accounts.choices",
+        Box::new(|ctx| {
+            Box::pin(async move {
+                ctx.state
+                    .services
+                    .provider_setup
+                    .accounts_choices()
+                    .await
+                    .map_err(ErrorShape::from)
+            })
+        }),
+    );
+    reg.register(
+        "providers.accounts.backups",
+        Box::new(|ctx| {
+            Box::pin(async move {
+                ctx.state
+                    .services
+                    .provider_setup
+                    .accounts_backups()
+                    .await
+                    .map_err(ErrorShape::from)
+            })
+        }),
+    );
+    reg.register(
+        "providers.accounts.delete_backups",
+        Box::new(|ctx| {
+            Box::pin(async move {
+                ctx.state
+                    .services
+                    .provider_setup
+                    .accounts_delete_backups()
+                    .await
+                    .map_err(ErrorShape::from)
+            })
+        }),
+    );
+    reg.register(
         "providers.add_custom",
         Box::new(|ctx| {
             Box::pin(async move {
@@ -1306,10 +1358,11 @@ pub(super) fn register(reg: &mut MethodRegistry) {
 fn provider_status() -> serde_json::Value {
     antre_chat::quota_wait::provider_resets()
         .into_iter()
-        .map(|(provider, resets_at)| {
+        .map(|reset| {
             serde_json::json!({
-                "provider": provider,
-                "quotaResetsAt": i64::try_from(resets_at.unix_timestamp_nanos() / 1_000_000)
+                "provider": reset.provider,
+                "account": reset.account,
+                "quotaResetsAt": i64::try_from(reset.resets_at.unix_timestamp_nanos() / 1_000_000)
                     .unwrap_or(i64::MAX),
             })
         })

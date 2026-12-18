@@ -19,7 +19,9 @@ use {
 use {
     antre_agents::{
         AgentRunError, UserContent,
-        model::{AgentToolControls, values_to_chat_messages_with_tool_result_limit},
+        model::{
+            AgentToolControls, ProviderIdentity, values_to_chat_messages_with_tool_result_limit,
+        },
         prompt::{
             PromptRuntimeContext, build_system_prompt_minimal_runtime_details,
             build_system_prompt_with_session_runtime_details,
@@ -47,9 +49,9 @@ use crate::{
         send_tool_result_to_channels, send_tool_status_to_channels,
     },
     chat_error::parse_chat_error,
+    disabled_models::DisabledModelsStore,
     memory_tools::{effective_tool_mode, install_agent_scoped_memory_tools},
     message::apply_voice_reply_suffix,
-    models::DisabledModelsStore,
     prompt::{
         append_preset_system_prompt_suffix, apply_runtime_tool_filters, build_policy_context,
         build_tool_context, prompt_build_limits_from_config, stamp_run_id,
@@ -99,6 +101,7 @@ pub(crate) async fn run_with_tools(
     model_store: &Arc<RwLock<DisabledModelsStore>>,
     run_id: &str,
     provider: Arc<dyn antre_agents::model::LlmProvider>,
+    account_id: Option<&str>,
     model_id: &str,
     tool_registry: &Arc<RwLock<ToolRegistry>>,
     user_content: &UserContent,
@@ -992,6 +995,7 @@ pub(crate) async fn run_with_tools(
                     notices::loop_notice_payload(&run_id, &sk, stage, &tool_name, seq)
                 },
                 RunnerEvent::ProviderFailover(notice) => {
+                    crate::plan_limits::record_refusal(&notice);
                     notices::failover_payload(&run_id, &sk, &notice, seq)
                 },
             };
@@ -1044,6 +1048,9 @@ pub(crate) async fn run_with_tools(
     stamp_run_id(&mut tool_context, run_id);
     // spawn_agent runs sub-agents on this model when the call names none.
     tool_context["_model"] = Value::String(provider.id().to_string());
+    if let Some(account_id) = account_id {
+        tool_context[antre_tools::spawn_agent::PARENT_ACCOUNT_KEY] = account_id.into();
+    }
     if let Some(controls) = tool_controls {
         if let Some(active_tools) = controls.active_tools {
             tool_context["active_tools"] = serde_json::json!(active_tools);
@@ -1154,8 +1161,6 @@ pub(crate) async fn run_with_tools(
     };
     match result {
         Ok(result) => {
-            clear_unsupported_model(state, model_store, model_id).await;
-
             let iterations = result.iterations;
             let tool_calls_made = result.tool_calls_made;
             let usage = result.usage;
@@ -1163,6 +1168,11 @@ pub(crate) async fn run_with_tools(
             let llm_api_response = (!result.raw_llm_responses.is_empty())
                 .then_some(Value::Array(result.raw_llm_responses));
             let display_text = result.text;
+            let answered_by = result
+                .answered_by
+                .unwrap_or_else(|| ProviderIdentity::of(&*provider_ref));
+            clear_unsupported_model(state, model_store, model_id, answered_by.account.as_ref())
+                .await;
             let is_silent = display_text.trim().is_empty();
 
             info!(
@@ -1263,8 +1273,7 @@ pub(crate) async fn run_with_tools(
                 run_id,
                 session_key,
                 display_text.clone(),
-                provider_ref.id().to_string(),
-                provider_name.to_string(),
+                answered_by.clone(),
                 UsageSnapshot::new(usage.clone(), Some(request_usage.clone())),
                 run_started.elapsed().as_millis() as u64,
                 assistant_message_index,
@@ -1330,6 +1339,7 @@ pub(crate) async fn run_with_tools(
                 llm_api_response,
             );
             output.final_broadcast = Some(payload_val);
+            output.answered_by = Some(answered_by);
             Some(output)
         },
         Err(e) => {

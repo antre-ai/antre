@@ -646,7 +646,9 @@ pub(super) fn register(reg: &mut MethodRegistry) {
                         };
                         serde_json::json!({
                             "model": p.model,
+                            "account": p.account,
                             "compaction_model": p.compaction_model,
+                            "compaction_account": p.compaction_account,
                             "compaction_instructions": p.compaction_instructions,
                             "mcp": mcp,
                             "sandbox": {
@@ -681,8 +683,9 @@ pub(super) fn register(reg: &mut MethodRegistry) {
                     validate_preset_id(&id)?;
                     reject_toml_backed_preset_update(&id)?;
                     let config = antre_config::discover_and_load_readonly();
-                    let preset =
-                        preset_from_rpc_params(&id, &ctx.params, config.agents.presets.get(&id))?;
+                    let before = config.agents.presets.get(&id);
+                    let mut preset = preset_from_rpc_params(&id, &ctx.params, before)?;
+                    settle_preset_accounts(ctx.state.llm_providers(), before, &mut preset).await?;
                     let path = antre_config::agent_defs::write_user_agent_def(&id, &preset)
                         .map_err(|e| ErrorShape::new(error_codes::UNAVAILABLE, e.to_string()))?;
                     refresh_agents_config(&ctx).await;
@@ -714,7 +717,8 @@ pub(super) fn register(reg: &mut MethodRegistry) {
                             format!("preset '{id}' already exists"),
                         ));
                     }
-                    let preset = preset_from_rpc_params(&id, &ctx.params, None)?;
+                    let mut preset = preset_from_rpc_params(&id, &ctx.params, None)?;
+                    settle_preset_accounts(ctx.state.llm_providers(), None, &mut preset).await?;
                     let path = antre_config::agent_defs::write_user_agent_def(&id, &preset)
                         .map_err(|e| ErrorShape::new(error_codes::UNAVAILABLE, e.to_string()))?;
                     refresh_agents_config(&ctx).await;
@@ -773,9 +777,19 @@ pub(super) fn register(reg: &mut MethodRegistry) {
                         })?
                     };
 
+                    set_account_param(&mut partial, &ctx.params);
                     set_compaction_params(&mut partial, &ctx.params);
+                    let config = antre_config::discover_and_load_readonly();
+                    settle_preset_accounts(
+                        ctx.state.llm_providers(),
+                        config.agents.presets.get(&id),
+                        &mut partial,
+                    )
+                    .await?;
                     let clears_preset = toml_str.trim().is_empty()
+                        && partial.account.is_none()
                         && partial.compaction_model.is_none()
+                        && partial.compaction_account.is_none()
                         && partial.compaction_instructions.is_none();
 
                     // Write to antre.toml using update_config
@@ -864,7 +878,9 @@ pub(super) fn register(reg: &mut MethodRegistry) {
                                 "theme": preset.identity.theme,
                                 "description": preset.description,
                                 "model": preset.model,
+                                "account": preset.account,
                                 "compaction_model": preset.compaction_model,
+                                "compaction_account": preset.compaction_account,
                                 "compaction_instructions": preset.compaction_instructions,
                                 "system_prompt_suffix": preset.system_prompt_suffix,
                                 "tools_allow": preset.tools.allow,
@@ -935,6 +951,7 @@ fn preset_from_rpc_params(
     if params.get("model").is_some() {
         preset.model = optional_string(params, "model");
     }
+    set_account_param(&mut preset, params);
     set_compaction_params(&mut preset, params);
     if params.get("system_prompt_suffix").is_some() || params.get("soul").is_some() {
         preset.system_prompt_suffix = optional_string(params, "system_prompt_suffix")
@@ -991,9 +1008,58 @@ fn set_compaction_params(preset: &mut antre_config::AgentPreset, params: &serde_
     if params.get("compaction_model").is_some() {
         preset.compaction_model = optional_string(params, "compaction_model");
     }
+    if params.get("compaction_account").is_some() {
+        preset.compaction_account = optional_string(params, "compaction_account");
+    }
     if params.get("compaction_instructions").is_some() {
         preset.compaction_instructions = optional_string(params, "compaction_instructions");
     }
+}
+
+/// Set or clear the account of the agent's model named in `params`.
+#[cfg(feature = "agent")]
+fn set_account_param(preset: &mut antre_config::AgentPreset, params: &serde_json::Value) {
+    if params.get("account").is_some() {
+        preset.account = optional_string(params, "account");
+    }
+}
+
+/// Check the accounts of `preset` and make them the slugs to write.
+#[cfg(feature = "agent")]
+async fn settle_preset_accounts(
+    registry: &crate::state::SharedProviderRegistry,
+    before: Option<&antre_config::AgentPreset>,
+    preset: &mut antre_config::AgentPreset,
+) -> Result<(), ErrorShape> {
+    use crate::account_choice::{FileChoice, slug_to_write};
+
+    fn answering(preset: &antre_config::AgentPreset) -> FileChoice<'_> {
+        FileChoice {
+            model: preset.model.as_deref(),
+            account: preset.account.as_deref(),
+        }
+    }
+    fn compacting(preset: &antre_config::AgentPreset) -> FileChoice<'_> {
+        FileChoice {
+            model: preset.compaction_model.as_deref(),
+            account: preset.compaction_account.as_deref(),
+        }
+    }
+
+    let none = antre_config::AgentPreset::default();
+    let before = before.unwrap_or(&none);
+    let refused = |error: antre_tools::Error| {
+        ErrorShape::new(error_codes::INVALID_REQUEST, error.to_string())
+    };
+    let account = slug_to_write(registry, answering(before), answering(preset))
+        .await
+        .map_err(refused)?;
+    let compaction_account = slug_to_write(registry, compacting(before), compacting(preset))
+        .await
+        .map_err(refused)?;
+    preset.account = account;
+    preset.compaction_account = compaction_account;
+    Ok(())
 }
 
 #[cfg(feature = "agent")]
@@ -1082,6 +1148,38 @@ async fn refresh_agents_config(ctx: &MethodContext) {
 #[allow(clippy::unwrap_used)]
 mod tests {
     use {super::*, serde_json::json};
+
+    #[tokio::test]
+    async fn accounts_are_written_as_slugs_and_leave_with_their_provider() {
+        use crate::account_choice::test_support::{MODEL, OTHER_MODEL, registry};
+
+        let registry = registry();
+        let settled = async |params: serde_json::Value,
+                             before: Option<&antre_config::AgentPreset>| {
+            let mut preset = preset_from_rpc_params("coder", &params, before)?;
+            settle_preset_accounts(&registry, before, &mut preset).await?;
+            Ok::<_, ErrorShape>(preset)
+        };
+        let params = json!({
+            "model": MODEL, "account": "acc_work",
+            "compaction_model": MODEL, "compaction_account": "home",
+        });
+        let preset = settled(params, None).await.unwrap();
+        assert_eq!(preset.account.as_deref(), Some("work"));
+        assert_eq!(preset.compaction_account.as_deref(), Some("home"));
+
+        let moved = settled(json!({ "model": OTHER_MODEL }), Some(&preset))
+            .await
+            .unwrap();
+        assert_eq!(moved.account, None);
+        assert_eq!(moved.compaction_account.as_deref(), Some("home"));
+        let automatic = settled(json!({ "account": "" }), Some(&preset))
+            .await
+            .unwrap();
+        assert_eq!(automatic.account, None);
+        let unknown = settled(json!({ "account": "nope" }), Some(&preset)).await;
+        assert!(unknown.unwrap_err().message.contains("unknown account"));
+    }
 
     #[test]
     fn compaction_fields_are_set_cleared_or_kept() {

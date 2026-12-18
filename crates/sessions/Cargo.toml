@@ -24,7 +24,8 @@ tracing        = { workspace = true }
 uuid           = { workspace = true }
 
 [dev-dependencies]
-tempfile = { workspace = true }
+antre-accounts = { workspace = true }
+tempfile       = { workspace = true }
 
 [lints]
 workspace = true

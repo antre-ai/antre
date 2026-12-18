@@ -236,7 +236,8 @@ async fn test_add_accepts_execution_target_and_image() {
                 "payload": {
                     "kind": "agentTurn",
                     "message": "run diagnostics",
-                    "model": "gpt-5.2"
+                    "model": "gpt-5.2",
+                    "account": "work"
                 },
                 "execution": {
                     "target": "sandbox",
@@ -248,6 +249,7 @@ async fn test_add_accepts_execution_target_and_image() {
         .unwrap();
 
     assert_eq!(add_result["payload"]["model"], "gpt-5.2");
+    assert_eq!(add_result["payload"]["accountId"], "work");
     assert_eq!(add_result["sandbox"]["enabled"], true);
     assert_eq!(add_result["sandbox"]["image"], "ubuntu:25.10");
 }

@@ -1,3 +1,4 @@
+mod account;
 mod agent_loop;
 mod auto_compact;
 pub(crate) mod channel_acks;
@@ -12,6 +13,7 @@ mod compaction;
 mod compaction_request;
 mod compaction_run;
 mod context_breakdown;
+mod disabled_models;
 mod media_images;
 mod memory_tools;
 mod mentions;
@@ -40,8 +42,10 @@ pub mod runtime;
 pub mod steering;
 
 pub use {
+    disabled_models::{DisabledModelsStore, UnsupportedModelInfo},
     memory_tools::{AgentScopedMemoryWriter, MemoryForgetTool},
-    models::{DisabledModelsStore, LiveModelService, UnsupportedModelInfo},
+    models::{LiveModelService, ProvidersSource},
+    prompt::{PresetModel, preset_model},
     runtime::{ChatRuntime, TtsOverride},
     service::{ActiveToolCall, LiveChatService},
     types::{

@@ -320,6 +320,7 @@ async fn execute_mode(
             &Arc::new(RwLock::new(Default::default())),
             "run",
             provider,
+            None,
             "test",
             &Arc::new(RwLock::new(registry)),
             &antre_agents::UserContent::Text("hello".into()),

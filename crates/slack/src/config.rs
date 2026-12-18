@@ -19,6 +19,9 @@ pub struct ChannelOverride {
     pub model: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub model_provider: Option<String>,
+    /// Account (id or slug) of the model's provider; unset is Automatic.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub account_id: Option<String>,
 }
 
 /// Per-user model/provider override.
@@ -28,6 +31,9 @@ pub struct UserOverride {
     pub model: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub model_provider: Option<String>,
+    /// Account (id or slug) of the model's provider; unset is Automatic.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub account_id: Option<String>,
 }
 
 /// How this Slack account connects to Slack.
@@ -121,6 +127,9 @@ pub struct SlackAccountConfig {
     /// Provider for the model.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub model_provider: Option<String>,
+    /// Account (id or slug) of the model's provider; unset is Automatic.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub account_id: Option<String>,
 
     /// Agent ID override for this account.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -192,6 +201,7 @@ impl std::fmt::Debug for SlackAccountConfig {
             .field("untrusted_tools", &self.untrusted_tools)
             .field("model", &self.model)
             .field("model_provider", &self.model_provider)
+            .field("account_id", &self.account_id)
             .field("agent_id", &self.agent_id)
             .field("stream_mode", &self.stream_mode)
             .field("edit_throttle_ms", &self.edit_throttle_ms)
@@ -226,6 +236,7 @@ impl Default for SlackAccountConfig {
             untrusted_tools: UntrustedTools::default(),
             model: None,
             model_provider: None,
+            account_id: None,
             agent_id: None,
             stream_mode: StreamMode::EditInPlace,
             edit_throttle_ms: 500,
@@ -279,6 +290,10 @@ impl ChannelConfigView for SlackAccountConfig {
         self.model_provider.as_deref()
     }
 
+    fn model_account(&self) -> Option<&str> {
+        self.account_id.as_deref()
+    }
+
     fn agent_id(&self) -> Option<&str> {
         self.agent_id.as_deref()
     }
@@ -295,6 +310,12 @@ impl ChannelConfigView for SlackAccountConfig {
             .and_then(|o| o.model_provider.as_deref())
     }
 
+    fn channel_model_account(&self, channel_id: &str) -> Option<&str> {
+        self.channel_overrides
+            .get(channel_id)
+            .and_then(|o| o.account_id.as_deref())
+    }
+
     fn user_model(&self, user_id: &str) -> Option<&str> {
         self.user_overrides
             .get(user_id)
@@ -305,6 +326,12 @@ impl ChannelConfigView for SlackAccountConfig {
         self.user_overrides
             .get(user_id)
             .and_then(|o| o.model_provider.as_deref())
+    }
+
+    fn user_model_account(&self, user_id: &str) -> Option<&str> {
+        self.user_overrides
+            .get(user_id)
+            .and_then(|o| o.account_id.as_deref())
     }
 }
 
@@ -319,6 +346,7 @@ impl Serialize for RedactedConfig<'_> {
         count += !c.reaction_trigger_emojis.is_empty() as usize;
         count += c.model.is_some() as usize;
         count += c.model_provider.is_some() as usize;
+        count += c.account_id.is_some() as usize;
         count += c.agent_id.is_some() as usize;
         count += !c.channel_overrides.is_empty() as usize;
         count += !c.user_overrides.is_empty() as usize;
@@ -343,6 +371,9 @@ impl Serialize for RedactedConfig<'_> {
         }
         if c.model_provider.is_some() {
             s.serialize_field("model_provider", &c.model_provider)?;
+        }
+        if c.account_id.is_some() {
+            s.serialize_field("account_id", &c.account_id)?;
         }
         if c.agent_id.is_some() {
             s.serialize_field("agent_id", &c.agent_id)?;

@@ -236,70 +236,7 @@ pub(in crate::channel_events) async fn dispatch_to_chat_with_attachments(
         apply_untrusted_channel_context(&mut params);
     }
 
-    // Forward the channel's default model if configured
-    if let Some(ref model) = meta.model {
-        params["model"] = serde_json::json!(model);
-
-        let session_has_model = if let Some(ref sm) = state.services.session_metadata {
-            sm.get(&session_key).await.and_then(|e| e.model).is_some()
-        } else {
-            false
-        };
-        if !session_has_model {
-            let _ = state
-                .services
-                .session
-                .patch(serde_json::json!({
-                    "key": &session_key,
-                    "model": model,
-                }))
-                .await;
-
-            let display: String = if let Ok(models_val) = state.services.model.list().await
-                && let Some(models) = models_val.as_array()
-            {
-                models
-                    .iter()
-                    .find(|m| m.get("id").and_then(|v| v.as_str()) == Some(model))
-                    .and_then(|m| m.get("displayName").and_then(|v| v.as_str()))
-                    .unwrap_or(model)
-                    .to_string()
-            } else {
-                model.clone()
-            };
-            let msg = format!("Using {display}. Use /model to change.");
-            state.push_channel_status_log(&session_key, msg).await;
-        }
-    } else {
-        let session_has_model = if let Some(ref sm) = state.services.session_metadata {
-            sm.get(&session_key).await.and_then(|e| e.model).is_some()
-        } else {
-            false
-        };
-        if !session_has_model
-            && let Ok(models_val) = state.services.model.list().await
-            && let Some(models) = models_val.as_array()
-            && let Some(first) = models.first()
-            && let Some(id) = first.get("id").and_then(|v| v.as_str())
-        {
-            params["model"] = serde_json::json!(id);
-            let _ = state
-                .services
-                .session
-                .patch(serde_json::json!({
-                    "key": &session_key,
-                    "model": id,
-                }))
-                .await;
-
-            let display = first
-                .get("displayName")
-                .and_then(|v| v.as_str())
-                .unwrap_or(id);
-            let msg = format!("Using {display}. Use /model to change.");
-            state.push_channel_status_log(&session_key, msg).await;
-        }
-    }
+    super::super::session_model::apply(state, &session_key, &meta, &mut params).await;
 
     let send_result = chat.send(params).await;
     if let Some(done_tx) = typing_done {

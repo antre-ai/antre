@@ -106,7 +106,9 @@ mod tests {
         );
         // /model has a free-form arg, so usage_hint should show description.
         assert!(
-            snippet.contains("usage_hint: \"[Model name or provider:model]\""),
+            snippet.contains(
+                "usage_hint: \"[Model, then the account when its provider has several]\""
+            ),
             "manifest should include /model arg description in usage_hint"
         );
         // /new has no arg, so usage_hint should be empty.

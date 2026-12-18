@@ -906,6 +906,14 @@ impl EventHandler for Handler {
                     category_id.as_deref(),
                 )
                 .map(String::from),
+            model_account: config
+                .resolve_account_with_pattern(
+                    &chat_id,
+                    &peer_id,
+                    channel_name.as_deref(),
+                    category_id.as_deref(),
+                )
+                .map(String::from),
             agent_id: config
                 .resolve_agent_with_pattern(
                     &chat_id,

@@ -35,6 +35,10 @@ fn job_schema() -> Value {
                     "text": { "type": "string" },
                     "message": { "type": "string" },
                     "model": { "type": "string" },
+                    "account": {
+                        "type": "string",
+                        "description": crate::model_account::ACCOUNT_PARAM_DESCRIPTION
+                    },
                     "timeout_secs": {
                         "type": ["integer", "string"],
                         "description": "Optional timeout in seconds or duration such as '2m'."

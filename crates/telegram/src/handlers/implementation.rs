@@ -735,6 +735,9 @@ pub async fn handle_message_direct(
             model: config
                 .resolve_model(&msg.chat.id.0.to_string(), &peer_id)
                 .map(String::from),
+            model_account: config
+                .resolve_model_account(&msg.chat.id.0.to_string(), &peer_id)
+                .map(String::from),
             agent_id: config
                 .resolve_agent_id(&msg.chat.id.0.to_string(), &peer_id)
                 .map(String::from),
@@ -855,6 +858,8 @@ pub async fn handle_callback_query(
         Some(format!("sandbox {val}"))
     } else if let Some(n_str) = data.strip_prefix("sandbox_image:") {
         Some(format!("sandbox image {n_str}"))
+    } else if let Some(account) = data.strip_prefix(MODEL_ACCOUNT_CALLBACK) {
+        Some(format!("model account:{account}"))
     } else if data.starts_with("model_provider:")
         || data.starts_with(antre_channels::prompt::PROMPT_CALLBACK_PREFIX)
     {
@@ -962,10 +967,12 @@ pub async fn handle_callback_query(
     };
 
     if let Some(ref sink) = event_sink {
-        let response = match sink
-            .dispatch_command(&cmd_text, reply_target, Some(&sender_id))
-            .await
-        {
+        let switched_model = data.starts_with("model_switch:");
+        let result = sink
+            .dispatch_command(&cmd_text, reply_target.clone(), Some(&sender_id))
+            .await;
+        let switched_model = switched_model && result.is_ok();
+        let response = match result {
             Ok(msg) => msg,
             Err(e) => format!("Error: {e}"),
         };
@@ -984,6 +991,16 @@ pub async fn handle_callback_query(
             .await
         {
             warn!(account_id, "failed to send callback response: {e}");
+        }
+
+        // The accounts, when the provider of the new model has several.
+        if switched_model
+            && let Some(ref bot) = bot
+            && let Ok(accounts) = sink
+                .dispatch_command("model accounts", reply_target, Some(&sender_id))
+                .await
+        {
+            send_account_keyboard(bot, &outbound_to, &accounts).await;
         }
     } else if let Some(ref bot) = bot {
         let _ = bot.answer_callback_query(query.id.clone()).await;

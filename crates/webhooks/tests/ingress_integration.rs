@@ -23,6 +23,7 @@ type HmacSha256 = Hmac<Sha256>;
 
 async fn setup() -> SqliteWebhookStore {
     let pool = SqlitePool::connect("sqlite::memory:").await.unwrap();
+    antre_accounts::run_migrations(&pool).await.unwrap();
     antre_webhooks::run_migrations(&pool).await.unwrap();
     SqliteWebhookStore::with_pool(pool)
 }
@@ -59,6 +60,7 @@ async fn test_github_pr_ingress_full_flow() {
             description: Some("Reviews pull requests".into()),
             agent_id: Some("code-reviewer".into()),
             model: None,
+            account_id: None,
             system_prompt_suffix: Some("Focus on security issues.".into()),
             tool_policy: None,
             auth_mode: AuthMode::GithubHmacSha256,
@@ -255,6 +257,7 @@ async fn test_static_header_auth_flow() {
             description: None,
             agent_id: None,
             model: None,
+            account_id: None,
             system_prompt_suffix: None,
             tool_policy: None,
             auth_mode: AuthMode::StaticHeader,
@@ -415,6 +418,7 @@ async fn test_disabled_webhook_lookup() {
             description: None,
             agent_id: None,
             model: None,
+            account_id: None,
             system_prompt_suffix: None,
             tool_policy: None,
             auth_mode: AuthMode::None,
@@ -597,6 +601,7 @@ async fn test_crash_recovery_includes_processing_deliveries() {
             description: None,
             agent_id: None,
             model: None,
+            account_id: None,
             system_prompt_suffix: None,
             tool_policy: None,
             auth_mode: AuthMode::None,
@@ -715,6 +720,7 @@ fn test_webhook_redacted_hides_secrets() {
         public_id: "wh_test".into(),
         agent_id: None,
         model: None,
+        account_id: None,
         system_prompt_suffix: None,
         tool_policy: None,
         auth_mode: AuthMode::GithubHmacSha256,
@@ -761,6 +767,7 @@ fn test_webhook_redacted_none_stays_none() {
         public_id: "wh_test".into(),
         agent_id: None,
         model: None,
+        account_id: None,
         system_prompt_suffix: None,
         tool_policy: None,
         auth_mode: AuthMode::None,
@@ -863,6 +870,7 @@ async fn test_source_profile_not_in_patch() {
             description: None,
             agent_id: None,
             model: None,
+            account_id: None,
             system_prompt_suffix: None,
             tool_policy: None,
             auth_mode: AuthMode::None,

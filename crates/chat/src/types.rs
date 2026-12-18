@@ -8,7 +8,7 @@ use {
 };
 
 use {
-    antre_agents::model::Usage,
+    antre_agents::model::{ProviderIdentity, Usage},
     antre_config::{AgentMemoryWriteMode, MemoryStyle, PromptMemoryMode},
 };
 
@@ -115,6 +115,10 @@ pub(crate) struct ChatFinalBroadcast {
     pub text: String,
     pub model: String,
     pub provider: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub account_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub account_label: Option<String>,
     pub input_tokens: u32,
     pub output_tokens: u32,
     pub cache_read_tokens: u32,
@@ -159,6 +163,9 @@ pub(crate) struct ChatErrorBroadcast {
 #[derive(Clone)]
 pub(crate) struct AssistantTurnOutput {
     pub text: String,
+    /// The provider, model and account that answered, after any failover.
+    /// `None` when no model ran.
+    pub answered_by: Option<ProviderIdentity>,
     pub input_tokens: u32,
     pub output_tokens: u32,
     pub cache_read_tokens: u32,
@@ -181,8 +188,7 @@ pub(crate) fn build_chat_final_broadcast(
     run_id: &str,
     session_key: &str,
     text: String,
-    model: String,
-    provider: String,
+    answered_by: ProviderIdentity,
     usage: UsageSnapshot,
     duration_ms: u64,
     message_index: usize,
@@ -196,13 +202,16 @@ pub(crate) fn build_chat_final_broadcast(
 ) -> ChatFinalBroadcast {
     let total = usage.total_fields();
     let request = usage.request_fields();
+    let (account_id, account_label) = crate::account::account_fields(answered_by.account);
     ChatFinalBroadcast {
         run_id: run_id.to_string(),
         session_key: session_key.to_string(),
         state: "final",
         text,
-        model,
-        provider,
+        model: answered_by.model,
+        provider: answered_by.provider,
+        account_id,
+        account_label,
         input_tokens: total.input_tokens,
         output_tokens: total.output_tokens,
         cache_read_tokens: total.cache_read_tokens,
@@ -235,6 +244,7 @@ pub(crate) fn build_assistant_turn_output(
     let request = usage.request_or_total_fields();
     AssistantTurnOutput {
         text,
+        answered_by: None,
         input_tokens: total.input_tokens,
         output_tokens: total.output_tokens,
         cache_read_tokens: total.cache_read_tokens,
@@ -336,7 +346,7 @@ mod tests {
             build_assistant_turn_output, build_chat_final_broadcast, compress_summary_in_history,
             session_token_usage_from_messages,
         },
-        antre_agents::model::Usage,
+        antre_agents::model::{ProviderIdentity, Usage},
     };
 
     #[test]
@@ -457,8 +467,7 @@ mod tests {
             "run-1",
             "main",
             "hello".to_string(),
-            "gpt-4.1".to_string(),
-            "openai".to_string(),
+            ProviderIdentity::new("openai", "gpt-4.1"),
             UsageSnapshot::new(usage, Some(request_usage)),
             250,
             7,
@@ -495,8 +504,7 @@ mod tests {
             "run-1",
             "main",
             "hello".to_string(),
-            "gpt-4.1".to_string(),
-            "openai".to_string(),
+            ProviderIdentity::new("openai", "gpt-4.1"),
             UsageSnapshot::new(usage, None),
             250,
             7,

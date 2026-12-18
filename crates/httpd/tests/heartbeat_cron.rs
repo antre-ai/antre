@@ -386,6 +386,7 @@ async fn heartbeat_update_updates_existing_job() {
         payload: antre_cron::types::CronPayload::AgentTurn {
             message: "Old prompt".into(),
             model: None,
+            account_id: None,
             agent_id: None,
             timeout_secs: None,
             tool_controls: Default::default(),

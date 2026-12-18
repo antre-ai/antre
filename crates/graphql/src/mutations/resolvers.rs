@@ -232,13 +232,18 @@ impl ChatMutation {
         message: String,
         session_key: String,
         model: Option<String>,
+        #[graphql(
+            desc = "Account of the model's provider; absent keeps the session's, empty is Automatic"
+        )]
+        account_id: Option<String>,
     ) -> Result<BoolResult> {
         let s = services!(ctx);
-        from_service(
-            s.chat
-                .send(serde_json::json!({ "message": message, "sessionKey": session_key, "model": model }))
-                .await,
-        )
+        let mut params =
+            serde_json::json!({ "message": message, "sessionKey": session_key, "model": model });
+        if let Some(account_id) = account_id {
+            params["accountId"] = account_id.into();
+        }
+        from_service(s.chat.send(params).await)
     }
 
     /// Abort active chat response.

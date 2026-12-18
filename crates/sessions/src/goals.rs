@@ -193,6 +193,7 @@ mod tests {
             .connect("sqlite::memory:")
             .await
             .unwrap();
+        antre_accounts::run_migrations(&pool).await.unwrap();
         crate::run_migrations(&pool).await.unwrap();
         GoalStore::new(pool)
     }

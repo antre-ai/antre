@@ -1059,6 +1059,8 @@ impl ExternalAgentChatService {
             created_at: Some(now_ms()),
             model: Some(message_model.to_string()),
             provider: Some("external-agent".to_string()),
+            account_id: None,
+            account_label: None,
             input_tokens: token_usage.as_ref().map(|usage| usage.input_tokens),
             output_tokens: token_usage.as_ref().map(|usage| usage.output_tokens),
             cache_read_tokens: None,

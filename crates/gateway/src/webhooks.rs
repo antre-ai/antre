@@ -21,7 +21,13 @@ use antre_webhooks::{
     },
 };
 
-use crate::services::{ServiceError, ServiceResult, WebhooksService as WebhooksServiceTrait};
+use antre_common::model_provider::leaves_provider;
+
+use crate::{
+    account_choice,
+    services::{ServiceError, ServiceResult, WebhooksService as WebhooksServiceTrait},
+    state::SharedProviderRegistry,
+};
 
 const WEBHOOK_SECRET_AAD_SCOPE: &str = "webhook:config";
 
@@ -316,6 +322,7 @@ impl WebhookStore for VaultWebhookStore {
 pub struct LiveWebhooksService {
     store: Arc<dyn WebhookStore>,
     profiles: ProfileRegistry,
+    providers: Option<SharedProviderRegistry>,
 }
 
 impl LiveWebhooksService {
@@ -323,7 +330,57 @@ impl LiveWebhooksService {
         Self {
             store,
             profiles: ProfileRegistry::new(),
+            providers: None,
         }
+    }
+
+    /// Check the accounts of webhooks with `providers`, and name deleted ones.
+    #[must_use]
+    pub fn with_providers(mut self, providers: SharedProviderRegistry) -> Self {
+        self.providers = Some(providers);
+        self
+    }
+
+    /// `webhook` as JSON without its secrets, with `accountRemovedLabel` when
+    /// its account was deleted.
+    async fn webhook_json(&self, webhook: Webhook) -> ServiceResult {
+        let webhook = webhook.redacted();
+        let mut value = serde_json::to_value(&webhook)?;
+        if let Some(providers) = &self.providers {
+            let label = account_choice::removed_label(
+                providers,
+                webhook.model.as_deref(),
+                webhook.account_id.as_deref(),
+            )
+            .await;
+            if let (Some(label), Some(fields)) = (label, value.as_object_mut()) {
+                fields.insert("accountRemovedLabel".into(), label.into());
+            }
+        }
+        Ok(value)
+    }
+
+    /// Make the account `patch` names the id to store. Naming the one
+    /// `webhook` already has is no change, even when it was deleted.
+    async fn settle_patch(&self, webhook: &Webhook, patch: &mut WebhookPatch) -> ServiceResult<()> {
+        let Some(providers) = &self.providers else {
+            return Ok(());
+        };
+        let model = match &patch.model {
+            Some(model) => model.as_deref(),
+            None => webhook.model.as_deref(),
+        };
+        let moved = leaves_provider(webhook.model.as_deref(), model);
+        if patch.account_id == Some(webhook.account_id.clone()) && !moved {
+            return Ok(());
+        }
+        if let Some(account) = &patch.account_id {
+            let account = account_choice::id_to_store(providers, model, account.as_deref())
+                .await
+                .map_err(ServiceError::message)?;
+            patch.account_id = Some(account);
+        }
+        Ok(())
     }
 
     pub fn store(&self) -> &Arc<dyn WebhookStore> {
@@ -334,18 +391,15 @@ impl LiveWebhooksService {
 #[async_trait]
 impl WebhooksServiceTrait for LiveWebhooksService {
     async fn list(&self) -> ServiceResult {
-        let webhooks: Vec<_> = self
-            .store
-            .list_webhooks()
-            .await
-            .map_err(|e| {
-                error!(error = %e, "webhooks list failed");
-                ServiceError::message(e)
-            })?
-            .into_iter()
-            .map(|w| w.redacted())
-            .collect();
-        Ok(serde_json::to_value(webhooks)?)
+        let webhooks = self.store.list_webhooks().await.map_err(|e| {
+            error!(error = %e, "webhooks list failed");
+            ServiceError::message(e)
+        })?;
+        let mut listed = Vec::with_capacity(webhooks.len());
+        for webhook in webhooks {
+            listed.push(self.webhook_json(webhook).await?);
+        }
+        Ok(Value::Array(listed))
     }
 
     async fn get(&self, params: Value) -> ServiceResult {
@@ -353,31 +407,30 @@ impl WebhooksServiceTrait for LiveWebhooksService {
             .get("id")
             .and_then(|v| v.as_i64())
             .ok_or_else(|| ServiceError::message("missing 'id'"))?;
-        let webhook = self
-            .store
-            .get_webhook(id)
-            .await
-            .map_err(|e| {
-                error!(error = %e, "webhooks get failed");
-                ServiceError::message(e)
-            })?
-            .redacted();
-        Ok(serde_json::to_value(webhook)?)
+        let webhook = self.store.get_webhook(id).await.map_err(|e| {
+            error!(error = %e, "webhooks get failed");
+            ServiceError::message(e)
+        })?;
+        self.webhook_json(webhook).await
     }
 
     async fn create(&self, params: Value) -> ServiceResult {
-        let create: WebhookCreate = serde_json::from_value(params)
+        let mut create: WebhookCreate = serde_json::from_value(params)
             .map_err(|e| ServiceError::message(format!("invalid webhook spec: {e}")))?;
-        let webhook = self
-            .store
-            .create_webhook(create)
+        if let Some(providers) = &self.providers {
+            create.account_id = account_choice::id_to_store(
+                providers,
+                create.model.as_deref(),
+                create.account_id.as_deref(),
+            )
             .await
-            .map_err(|e| {
-                error!(error = %e, "webhooks create failed");
-                ServiceError::message(e)
-            })?
-            .redacted();
-        Ok(serde_json::to_value(webhook)?)
+            .map_err(ServiceError::message)?;
+        }
+        let webhook = self.store.create_webhook(create).await.map_err(|e| {
+            error!(error = %e, "webhooks create failed");
+            ServiceError::message(e)
+        })?;
+        self.webhook_json(webhook).await
     }
 
     async fn update(&self, params: Value) -> ServiceResult {
@@ -385,23 +438,24 @@ impl WebhooksServiceTrait for LiveWebhooksService {
             .get("id")
             .and_then(|v| v.as_i64())
             .ok_or_else(|| ServiceError::message("missing 'id'"))?;
-        let patch: WebhookPatch = serde_json::from_value(
+        let mut patch: WebhookPatch = serde_json::from_value(
             params
                 .get("patch")
                 .cloned()
                 .unwrap_or(Value::Object(Default::default())),
         )
         .map_err(|e| ServiceError::message(format!("invalid patch: {e}")))?;
-        let webhook = self
+        let before = self
             .store
-            .update_webhook(id, patch)
+            .get_webhook(id)
             .await
-            .map_err(|e| {
-                error!(error = %e, "webhooks update failed");
-                ServiceError::message(e)
-            })?
-            .redacted();
-        Ok(serde_json::to_value(webhook)?)
+            .map_err(ServiceError::message)?;
+        self.settle_patch(&before, &mut patch).await?;
+        let webhook = self.store.update_webhook(id, patch).await.map_err(|e| {
+            error!(error = %e, "webhooks update failed");
+            ServiceError::message(e)
+        })?;
+        self.webhook_json(webhook).await
     }
 
     async fn delete(&self, params: Value) -> ServiceResult {
@@ -530,6 +584,7 @@ mod tests {
     ) {
         crate::vault_lifecycle::set_vault_encryption_runtime_enabled(true);
         let pool = SqlitePool::connect("sqlite::memory:").await.unwrap();
+        antre_accounts::run_migrations(&pool).await.unwrap();
         antre_webhooks::run_migrations(&pool).await.unwrap();
         let raw = Arc::new(antre_webhooks::store::SqliteWebhookStore::with_pool(
             pool.clone(),
@@ -551,6 +606,7 @@ mod tests {
                 description: None,
                 agent_id: None,
                 model: None,
+                account_id: None,
                 system_prompt_suffix: None,
                 tool_policy: Some(antre_webhooks::types::ToolPolicy {
                     allow: vec!["web_fetch".into()],
@@ -600,6 +656,61 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn the_account_of_a_webhook_is_checked_and_its_deletion_told() {
+        use crate::account_choice::test_support::{MODEL, OTHER_MODEL, registry};
+
+        let pool = SqlitePool::connect("sqlite::memory:").await.unwrap();
+        antre_accounts::run_migrations(&pool).await.unwrap();
+        antre_webhooks::run_migrations(&pool).await.unwrap();
+        sqlx::raw_sql(
+            "INSERT INTO providers (id, kind, origin, created_at, updated_at)
+             VALUES ('deepseek', 'builtin', 'builtin', 1, 1);
+             INSERT INTO provider_accounts
+                 (id, provider_id, slug, credential, origin, position, created_at, updated_at)
+             VALUES ('acc_home', 'deepseek', 'home', 'none', 'ui', 0, 1, 1),
+                    ('acc_old', 'deepseek', 'old', 'none', 'ui', 1, 1, 1);",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        let store = antre_webhooks::store::SqliteWebhookStore::with_pool(pool.clone());
+        let webhooks = LiveWebhooksService::new(Arc::new(store)).with_providers(registry());
+        let hook = |account: &str| {
+            serde_json::json!({
+                "name": "hook", "model": MODEL, "accountId": account,
+                "authMode": "none", "sourceProfile": "generic",
+            })
+        };
+        assert!(webhooks.create(hook("nope")).await.is_err());
+        let created = webhooks.create(hook("home")).await.unwrap();
+        assert_eq!(created["accountId"], "acc_home");
+        assert!(created.get("accountRemovedLabel").is_none());
+
+        let id = created["id"].as_i64().unwrap();
+        sqlx::query("UPDATE webhooks SET account_id = 'acc_old' WHERE id = ?")
+            .bind(id)
+            .execute(&pool)
+            .await
+            .unwrap();
+        let listed = webhooks.list().await.unwrap();
+        assert_eq!(listed[0]["accountRemovedLabel"], "Old");
+        let update = async |patch: Value| {
+            webhooks
+                .update(serde_json::json!({ "id": id, "patch": patch }))
+                .await
+        };
+        // The form sends the deleted account back when nobody touched it.
+        let same = update(serde_json::json!({ "name": "renamed", "accountId": "acc_old" }))
+            .await
+            .unwrap();
+        assert_eq!(same["accountId"], "acc_old");
+        let moved = update(serde_json::json!({ "model": OTHER_MODEL }))
+            .await
+            .unwrap();
+        assert_eq!(moved["accountId"], Value::Null);
+    }
+
+    #[tokio::test]
     #[serial_test::serial(vault_runtime)]
     async fn sealed_vault_rejects_plaintext_secret_updates() {
         let (store, _raw, vault) = make_store().await;
@@ -609,6 +720,7 @@ mod tests {
                 description: None,
                 agent_id: None,
                 model: None,
+                account_id: None,
                 system_prompt_suffix: None,
                 tool_policy: None,
                 auth_mode: AuthMode::Bearer,

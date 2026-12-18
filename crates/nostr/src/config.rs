@@ -95,6 +95,9 @@ pub struct NostrAccountConfig {
     /// Provider name associated with the model.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub model_provider: Option<String>,
+    /// Account (id or slug) of the model's provider; unset is Automatic.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub account_id: Option<String>,
 
     /// Agent ID override for this account.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -123,6 +126,7 @@ impl Default for NostrAccountConfig {
             profile: None,
             model: None,
             model_provider: None,
+            account_id: None,
             agent_id: None,
             otp_self_approval: true,
             otp_cooldown_secs: 300,
@@ -154,6 +158,7 @@ impl std::fmt::Debug for NostrAccountConfig {
             .field("profile", &self.profile)
             .field("model", &self.model)
             .field("model_provider", &self.model_provider)
+            .field("account_id", &self.account_id)
             .field("agent_id", &self.agent_id)
             .field("otp_self_approval", &self.otp_self_approval)
             .field("otp_cooldown_secs", &self.otp_cooldown_secs)
@@ -169,7 +174,7 @@ impl Serialize for RedactedConfig<'_> {
         let c = self.0;
         // Must equal the number of unconditional `serialize_field` calls below;
         // self-describing formats emit the declared length verbatim.
-        let mut count = 15;
+        let mut count = 16;
         count += c.agent_id.is_some() as usize;
         let mut s = serializer.serialize_struct("NostrAccountConfig", count)?;
         s.serialize_field("secret_key", "[REDACTED]")?;
@@ -185,6 +190,7 @@ impl Serialize for RedactedConfig<'_> {
         s.serialize_field("profile", &c.profile)?;
         s.serialize_field("model", &c.model)?;
         s.serialize_field("model_provider", &c.model_provider)?;
+        s.serialize_field("account_id", &c.account_id)?;
         if c.agent_id.is_some() {
             s.serialize_field("agent_id", &c.agent_id)?;
         }
@@ -228,6 +234,10 @@ impl ChannelConfigView for NostrAccountConfig {
 
     fn model_provider(&self) -> Option<&str> {
         self.model_provider.as_deref()
+    }
+
+    fn model_account(&self) -> Option<&str> {
+        self.account_id.as_deref()
     }
 
     fn agent_id(&self) -> Option<&str> {
@@ -353,6 +363,7 @@ mod tests {
         let cfg = NostrAccountConfig {
             model: Some("test-model".into()),
             model_provider: Some("test-provider".into()),
+            account_id: None,
             ..Default::default()
         };
         assert_eq!(cfg.group_policy(), GroupPolicy::Disabled);
@@ -405,7 +416,7 @@ mod tests {
             .unwrap_or_default();
         assert_eq!(
             base.as_object().map(serde_json::Map::len),
-            Some(15),
+            Some(16),
             "keep `count` in RedactedConfig::serialize in sync"
         );
 
@@ -414,7 +425,7 @@ mod tests {
             ..Default::default()
         };
         let json = serde_json::to_value(RedactedConfig(&with_agent)).unwrap_or_default();
-        assert_eq!(json.as_object().map(serde_json::Map::len), Some(16));
+        assert_eq!(json.as_object().map(serde_json::Map::len), Some(17));
     }
 
     #[test]

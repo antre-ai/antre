@@ -1,4 +1,7 @@
-use super::{heartbeat_patch::apply_heartbeat_patch, *};
+use {
+    super::{heartbeat_patch::apply_heartbeat_patch, *},
+    crate::account_choice::{FileChoice, slug_to_write},
+};
 
 /// Cron, webhook and heartbeat methods.
 pub(super) fn register(reg: &mut MethodRegistry) {
@@ -270,13 +273,29 @@ pub(super) fn register(reg: &mut MethodRegistry) {
                 Box::pin(async move {
                     let patch = {
                         let mut state = ctx.state.inner.write().await;
-                        let patch = apply_heartbeat_patch(&state.heartbeat_config, &ctx.params)
-                            .map_err(|e| {
+                        let current = &state.heartbeat_config;
+                        let mut patch =
+                            apply_heartbeat_patch(current, &ctx.params).map_err(|e| {
                                 ErrorShape::new(
                                     error_codes::INVALID_REQUEST,
                                     format!("invalid heartbeat config: {e}"),
                                 )
                             })?;
+                        patch.account = slug_to_write(
+                            ctx.state.llm_providers(),
+                            FileChoice {
+                                model: current.model.as_deref(),
+                                account: current.account.as_deref(),
+                            },
+                            FileChoice {
+                                model: patch.model.as_deref(),
+                                account: patch.account.as_deref(),
+                            },
+                        )
+                        .await
+                        .map_err(|e| {
+                            ErrorShape::new(error_codes::INVALID_REQUEST, e.to_string())
+                        })?;
                         state.heartbeat_config = patch.clone();
                         patch
                     };
@@ -335,6 +354,7 @@ pub(super) fn register(reg: &mut MethodRegistry) {
                             payload: Some(antre_cron::types::CronPayload::AgentTurn {
                                 message: prompt,
                                 model: patch.model.clone(),
+                                account_id: patch.account.clone(),
                                 agent_id: patch.agent_id.clone(),
                                 timeout_secs: None,
                                 tool_controls: Default::default(),
@@ -371,6 +391,7 @@ pub(super) fn register(reg: &mut MethodRegistry) {
                             payload: antre_cron::types::CronPayload::AgentTurn {
                                 message: prompt,
                                 model: patch.model.clone(),
+                                account_id: patch.account.clone(),
                                 agent_id: patch.agent_id.clone(),
                                 timeout_secs: None,
                                 tool_controls: Default::default(),

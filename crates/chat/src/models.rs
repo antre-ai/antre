@@ -2,15 +2,13 @@
 
 use std::{
     cmp::Ordering,
-    collections::{BTreeMap, HashMap, HashSet},
-    path::PathBuf,
+    collections::{BTreeMap, HashMap},
     sync::Arc,
     time::{Duration, Instant},
 };
 
 use {
     async_trait::async_trait,
-    serde::{Deserialize, Serialize},
     serde_json::Value,
     tokio::sync::{Mutex, OnceCell, OwnedSemaphorePermit, RwLock, Semaphore},
     tokio_util::sync::CancellationToken,
@@ -18,16 +16,15 @@ use {
 };
 
 use {
-    antre_providers::{
-        ProviderRegistry,
-        model_id::{raw_model_id, split_reasoning_suffix},
-    },
+    antre_providers::{ProviderRegistry, model_id::raw_model_id},
     antre_service_traits::{ModelService, ServiceError, ServiceResult},
     antre_sessions::metadata::SqliteSessionMetadata,
 };
 
 use crate::{
+    account::Choice,
     chat_error::parse_chat_error,
+    disabled_models::DisabledModelsStore,
     error,
     runtime::ChatRuntime,
     types::{
@@ -47,22 +44,20 @@ pub(crate) async fn resolve_session_provider(
 ) -> error::Result<Arc<dyn antre_agents::model::LlmProvider>> {
     let reg = providers.read().await;
     let session_entry = metadata.get(session_key).await;
-    let session_model = session_entry.as_ref().and_then(|e| e.model.clone());
-    let preset_model = crate::prompt::resolve_preset_model_for_session(session_entry.as_ref());
-    let history_model = history
-        .iter()
-        .rev()
-        .find_map(|m| m.get("model").and_then(|v| v.as_str()).map(String::from));
-    let model_id = crate::prompt::resolve_chat_model_id(
-        None,
-        session_model.as_deref(),
-        preset_model.as_deref(),
-    )
-    .map(str::to_owned)
-    .or(history_model);
-
-    model_id
-        .and_then(|id| reg.get(&id))
+    let preset = crate::prompt::resolve_preset_model_for_session(session_entry.as_ref());
+    let choice = Choice::resolve(None, None, session_entry.as_ref(), preset);
+    let history_model = || {
+        history
+            .iter()
+            .rev()
+            .find_map(|message| message.get("model").and_then(Value::as_str))
+            .map(String::from)
+    };
+    choice
+        .model
+        .or_else(history_model)
+        .or_else(|| reg.first().map(|provider| provider.id().to_string()))
+        .and_then(|model| reg.get_with_account(&model, choice.account.as_deref()))
         .or_else(|| reg.first())
         .ok_or_else(|| error::Error::message("no LLM providers configured"))
 }
@@ -321,103 +316,10 @@ async fn run_single_probe(
     }
 }
 
-// ── Disabled Models Store ────────────────────────────────────────────────────
-
-/// Persistent store for disabled model IDs.
-#[derive(Debug, Clone, Serialize, Deserialize, Default)]
-pub struct DisabledModelsStore {
-    #[serde(default)]
-    pub disabled: HashSet<String>,
-    #[serde(default)]
-    pub unsupported: HashMap<String, UnsupportedModelInfo>,
-}
-
-/// Metadata for a model that failed at runtime due to provider support/account limits.
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct UnsupportedModelInfo {
-    pub detail: String,
-    pub provider: Option<String>,
-    pub updated_at_ms: u64,
-}
-
-impl DisabledModelsStore {
-    fn config_path() -> Option<PathBuf> {
-        antre_config::config_dir().map(|d| d.join("disabled-models.json"))
-    }
-
-    /// Load disabled models from config file.
-    pub fn load() -> Self {
-        Self::config_path()
-            .and_then(|p| std::fs::read_to_string(p).ok())
-            .and_then(|content| serde_json::from_str(&content).ok())
-            .unwrap_or_default()
-    }
-
-    /// Save disabled models to config file.
-    pub fn save(&self) -> error::Result<()> {
-        let path = Self::config_path().ok_or(error::Error::NoConfigDirectory)?;
-        let content = serde_json::to_string_pretty(self)?;
-        std::fs::write(path, content)?;
-        Ok(())
-    }
-
-    /// Disable a model by ID.
-    pub fn disable(&mut self, model_id: &str) -> bool {
-        self.disabled.insert(model_id.to_string())
-    }
-
-    /// Enable a model by ID (remove from disabled set).
-    pub fn enable(&mut self, model_id: &str) -> bool {
-        self.disabled.remove(model_id)
-    }
-
-    /// Check if a model is disabled.
-    pub fn is_disabled(&self, model_id: &str) -> bool {
-        self.disabled.contains(model_id)
-    }
-
-    /// Mark a model as unsupported with a human-readable reason.
-    pub fn mark_unsupported(
-        &mut self,
-        model_id: &str,
-        detail: &str,
-        provider: Option<&str>,
-    ) -> bool {
-        // Account/provider support applies to the base model, not a reasoning level.
-        let model_id = split_reasoning_suffix(model_id).0;
-        let next = UnsupportedModelInfo {
-            detail: detail.to_string(),
-            provider: provider.map(ToString::to_string),
-            updated_at_ms: now_ms(),
-        };
-        let should_update = self
-            .unsupported
-            .get(model_id)
-            .map(|existing| existing.detail != next.detail || existing.provider != next.provider)
-            .unwrap_or(true);
-
-        if should_update {
-            self.unsupported.insert(model_id.to_string(), next);
-            true
-        } else {
-            false
-        }
-    }
-
-    /// Clear unsupported status when a model succeeds again.
-    pub fn clear_unsupported(&mut self, model_id: &str) -> bool {
-        self.unsupported
-            .remove(split_reasoning_suffix(model_id).0)
-            .is_some()
-    }
-
-    /// Get unsupported metadata for a model.
-    pub fn unsupported_info(&self, model_id: &str) -> Option<&UnsupportedModelInfo> {
-        self.unsupported.get(split_reasoning_suffix(model_id).0)
-    }
-}
-
 // ── LiveModelService ────────────────────────────────────────────────────────
+
+/// Gives the providers as they are now: accounts change while the server runs.
+pub type ProvidersSource = Arc<dyn Fn() -> antre_config::schema::ProvidersConfig + Send + Sync>;
 
 pub struct LiveModelService {
     providers: Arc<RwLock<ProviderRegistry>>,
@@ -429,7 +331,7 @@ pub struct LiveModelService {
     priority_models: Arc<RwLock<Vec<String>>>,
     show_legacy_models: bool,
     /// Provider config for runtime model rediscovery.
-    providers_config: antre_config::schema::ProvidersConfig,
+    providers_config: ProvidersSource,
     /// Environment variable overrides for runtime model rediscovery.
     /// Shared so the gateway can update it after loading UI-stored keys.
     env_overrides: Arc<RwLock<HashMap<String, String>>>,
@@ -449,7 +351,7 @@ impl LiveModelService {
             detect_cancel: Arc::new(RwLock::new(None)),
             priority_models: Arc::new(RwLock::new(priority_models)),
             show_legacy_models: false,
-            providers_config: antre_config::schema::ProvidersConfig::default(),
+            providers_config: Arc::new(antre_config::schema::ProvidersConfig::default),
             env_overrides: Arc::new(RwLock::new(HashMap::new())),
         }
     }
@@ -463,7 +365,7 @@ impl LiveModelService {
     /// model rediscovery when "Detect All Models" is triggered.
     pub fn with_discovery_config(
         mut self,
-        providers_config: antre_config::schema::ProvidersConfig,
+        providers_config: ProvidersSource,
         env_overrides: HashMap<String, String>,
     ) -> Self {
         self.providers_config = providers_config;
@@ -602,7 +504,11 @@ impl ModelService for LiveModelService {
                 .iter()
                 .filter(|m| antre_providers::is_chat_capable_model(&m.id))
                 .filter(|m| !disabled.is_disabled(&m.id))
-                .filter(|m| disabled.unsupported_info(&m.id).is_none()),
+                .filter(|m| {
+                    disabled
+                        .unsupported_info(&m.id, &reg.accounts_of(&m.provider))
+                        .is_none()
+                }),
         );
         debug!(model_count = prioritized.len(), "models.list response");
         let models: Vec<_> = prioritized
@@ -656,7 +562,7 @@ impl ModelService for LiveModelService {
             .copied()
             .map(|m| {
                 let preferred = Self::priority_rank(&order, m) != usize::MAX;
-                let unsupported = disabled.unsupported_info(&m.id);
+                let unsupported = disabled.unsupported_info(&m.id, &reg.accounts_of(&m.provider));
                 serde_json::json!({
                     "id": m.id,
                     "provider": m.provider,
@@ -778,19 +684,17 @@ impl ModelService for LiveModelService {
         // are found before probing.
         {
             let env_snapshot = self.env_overrides.read().await.clone();
+            let providers_config = (self.providers_config)();
             let result = antre_providers::fetch_discoverable_models(
-                &self.providers_config,
+                &providers_config,
                 &env_snapshot,
                 provider_filter.as_deref(),
             )
             .await;
             if !result.is_empty() {
                 let mut reg = self.providers.write().await;
-                let new_count = reg.register_rediscovered_models(
-                    &self.providers_config,
-                    &env_snapshot,
-                    &result,
-                );
+                let new_count =
+                    reg.register_rediscovered_models(&providers_config, &env_snapshot, &result);
                 if new_count > 0 {
                     tracing::info!(
                         new_models = new_count,
@@ -949,7 +853,7 @@ impl ModelService for LiveModelService {
                     let mut changed = false;
                     {
                         let mut store = self.disabled.write().await;
-                        if store.clear_unsupported(&outcome.model_id) {
+                        if store.clear_unsupported(&outcome.model_id, None) {
                             changed = true;
                             if let Err(err) = store.save() {
                                 warn!(
@@ -995,9 +899,10 @@ impl ModelService for LiveModelService {
                     let mut updated_at_ms = now_ms();
                     {
                         let mut store = self.disabled.write().await;
-                        if store.mark_unsupported(&outcome.model_id, &detail, Some(&provider)) {
+                        if store.mark_unsupported(&outcome.model_id, None, &detail, Some(&provider))
+                        {
                             changed = true;
-                            if let Some(info) = store.unsupported_info(&outcome.model_id) {
+                            if let Some(info) = store.unsupported_info(&outcome.model_id, &[]) {
                                 updated_at_ms = info.updated_at_ms;
                             }
                             if let Err(save_err) = store.save() {
@@ -1215,46 +1120,6 @@ impl ModelService for LiveModelService {
                 Err(detail.into())
             },
         }
-    }
-}
-
-#[cfg(test)]
-mod unsupported_tests {
-    use super::DisabledModelsStore;
-
-    #[test]
-    fn reasoning_variant_unsupported_tracks_and_clears_namespaced_base() -> anyhow::Result<()> {
-        let mut store = DisabledModelsStore::default();
-        let base = "openai::o3";
-        let high = "openai::o3@reasoning-high";
-        let low = "openai::o3@reasoning-low";
-        let other = "other-provider::o3";
-        assert!(store.mark_unsupported(high, "not available", Some("openai")));
-        assert!(store.unsupported.contains_key(base));
-        assert!(!store.unsupported.contains_key(high));
-        for id in [base, high, low] {
-            let info = store
-                .unsupported_info(id)
-                .ok_or_else(|| anyhow::anyhow!("missing flag for {id}"))?;
-            assert_eq!(info.detail, "not available");
-            assert_eq!(info.provider.as_deref(), Some("openai"));
-        }
-        assert!(store.unsupported_info(other).is_none());
-        assert!(!store.mark_unsupported(low, "not available", Some("openai")));
-
-        // Persist only the base key; a success at any reasoning level clears it.
-        let mut restored: DisabledModelsStore =
-            serde_json::from_str(&serde_json::to_string(&store)?)?;
-        assert!(restored.mark_unsupported(other, "unrelated", Some("other-provider")));
-        assert!(restored.clear_unsupported(low));
-        for id in [base, high, low] {
-            assert!(restored.unsupported_info(id).is_none());
-        }
-        assert!(restored.unsupported_info(other).is_some());
-        assert!(!restored.clear_unsupported(high));
-        assert!(restored.mark_unsupported(high, "not available", Some("openai")));
-        assert!(restored.clear_unsupported(base));
-        Ok(())
     }
 }
 

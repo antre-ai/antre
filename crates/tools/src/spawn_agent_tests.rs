@@ -1172,3 +1172,127 @@ async fn test_sub_agent_tools_see_the_sub_agent_model() {
         prepared.model_id.as_str()
     );
 }
+
+/// `deepseek` with the accounts `acc_work` and `acc_home`, `mistral` with
+/// `acc_solo`. `acc_old` ("Old") was deleted from `deepseek`.
+fn registry_with_accounts() -> Arc<tokio::sync::RwLock<ProviderRegistry>> {
+    use {
+        antre_config::schema::{
+            ProviderAccount, ProviderEntry, ProvidersConfig, RemovedProviderAccount,
+        },
+        std::collections::HashMap,
+    };
+
+    let entry = |model: &str, slugs: &[&str]| ProviderEntry {
+        models: vec![model.into()],
+        fetch_models: false,
+        base_url: Some("http://127.0.0.1:9".into()),
+        accounts: slugs
+            .iter()
+            .map(|slug| ProviderAccount {
+                id: (*slug).into(),
+                uid: Some(format!("acc_{slug}")),
+                label: Some(format!("My {slug}")),
+                api_key: Some(format!("test-{slug}").into()),
+                ..Default::default()
+            })
+            .collect(),
+        ..Default::default()
+    };
+    let config = ProvidersConfig {
+        offered: vec!["deepseek".into(), "mistral".into()],
+        accounts_resolved: true,
+        providers: HashMap::from([
+            ("deepseek".into(), entry("deepseek-chat", &["work", "home"])),
+            ("mistral".into(), entry("mistral-large-latest", &["solo"])),
+        ]),
+        removed_accounts: HashMap::from([("acc_old".into(), RemovedProviderAccount {
+            provider: "deepseek".into(),
+            label: "Old".into(),
+        })]),
+        ..Default::default()
+    };
+    Arc::new(tokio::sync::RwLock::new(
+        ProviderRegistry::from_config_with_static_catalogs(
+            &config,
+            &HashMap::new(),
+            HashMap::new(),
+        ),
+    ))
+}
+
+fn tool_with_accounts(presets: &[(&str, AgentPreset)]) -> SpawnAgentTool {
+    let provider: Arc<dyn LlmProvider> = Arc::new(MockProvider {
+        response: "unused".into(),
+        model_id: "mock-model".into(),
+        seen_tool_names: Arc::default(),
+    });
+    SpawnAgentTool::new(
+        registry_with_accounts(),
+        provider,
+        Arc::new(ToolRegistry::new()),
+    )
+    .with_agents_config(agents_config_with_presets(None, presets))
+}
+
+const TWO_ACCOUNTS: &str = "deepseek::deepseek-chat";
+const ONE_ACCOUNT: &str = "mistral::mistral-large-latest";
+
+#[tokio::test]
+async fn a_sub_agent_keeps_the_account_of_its_parent_on_the_same_provider() {
+    let tool = tool_with_accounts(&[]);
+    let account = async |params: serde_json::Value| {
+        let prepared = tool.prepare(&params).await?;
+        crate::Result::Ok(prepared.account_id)
+    };
+    let mut params = serde_json::json!({
+        "task": "x", "_model": TWO_ACCOUNTS, "_account_id": "acc_work",
+    });
+    params[PARENT_MODEL_KEY] = TWO_ACCOUNTS.into();
+    assert_eq!(
+        account(params.clone()).await.unwrap().as_deref(),
+        Some("acc_work")
+    );
+    params["account"] = "home".into();
+    assert_eq!(
+        account(params.clone()).await.unwrap().as_deref(),
+        Some("acc_home")
+    );
+    params["account"] = "nope".into();
+    let error = account(params.clone()).await.unwrap_err();
+    assert!(
+        error.to_string().contains("unknown account 'nope'"),
+        "{error}"
+    );
+    params["account"] = serde_json::Value::Null;
+    params["model"] = ONE_ACCOUNT.into();
+    assert_eq!(account(params).await.unwrap(), None);
+}
+
+#[tokio::test]
+async fn a_preset_names_the_account_of_its_model() {
+    let preset = AgentPreset {
+        model: Some(TWO_ACCOUNTS.into()),
+        account: Some("home".into()),
+        ..Default::default()
+    };
+    let tool = tool_with_accounts(&[("coder", preset)]);
+    let params = serde_json::json!({ "task": "x", "preset": "coder" });
+    let prepared = tool.prepare(&params).await.unwrap();
+    assert_eq!(prepared.account_id.as_deref(), Some("acc_home"));
+    let params = serde_json::json!({ "task": "x", "preset": "coder", "model": ONE_ACCOUNT });
+    let prepared = tool.prepare(&params).await.unwrap();
+    assert_eq!(prepared.account_id, None);
+}
+
+#[tokio::test]
+async fn a_task_rerun_after_its_account_was_deleted_uses_automatic_and_says_so() {
+    let tool = tool_with_accounts(&[]);
+    let params = serde_json::json!({
+        "task": "x", "model": TWO_ACCOUNTS, "account": "acc_old",
+    });
+    assert!(tool.prepare(&params).await.is_err());
+    let again = tool.prepare_again(&params).await.unwrap();
+    assert_eq!(again.account_id, None);
+    assert!(again.account_notice.unwrap().contains("'Old' was deleted"));
+}

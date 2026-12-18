@@ -166,6 +166,7 @@ mod tests {
             text: "yo".into(),
             session_key: Some("s".into()),
             model: Some("m".into()),
+            account_id: None,
             seq: None,
         })
         .await

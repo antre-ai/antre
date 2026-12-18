@@ -4,6 +4,7 @@ use super::*;
 
 async fn store() -> SessionGroupStore {
     let pool = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
+    antre_accounts::run_migrations(&pool).await.unwrap();
     crate::run_migrations(&pool).await.unwrap();
     SessionGroupStore::new(pool)
 }

@@ -357,6 +357,7 @@ struct ApprovalListResponse {
 #[derive(Debug, Default)]
 struct ChannelSessionDefaults {
     model: Option<String>,
+    account: Option<String>,
     agent_id: Option<String>,
 }
 
@@ -425,7 +426,20 @@ fn resolve_channel_session_defaults_from_config(
     );
     let channel_override = override_map(config, "channel_overrides", chat_id);
 
+    // Closest first, as `ChannelConfigView::resolve_model_account` does.
+    let levels = [user_override, channel_override, config.as_object()];
+    let model_and_account = |level: Option<&'_ serde_json::Map<String, serde_json::Value>>| {
+        let field = |key: &str| config_string(level.and_then(|level| level.get(key)));
+        (field("model"), field("account_id"))
+    };
+    let account = levels
+        .into_iter()
+        .map(model_and_account)
+        .find(|(model, account)| model.is_some() || account.is_some())
+        .and_then(|(_, account)| account);
+
     ChannelSessionDefaults {
+        account,
         model: user_override
             .and_then(|override_value| config_string(override_value.get("model")))
             .or_else(|| {
@@ -599,6 +613,7 @@ async fn resolve_channel_agent_id(
 mod commands;
 mod control;
 mod dispatch;
+mod session_model;
 mod sink;
 #[cfg(test)]
 mod tests;

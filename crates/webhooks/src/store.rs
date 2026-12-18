@@ -139,6 +139,7 @@ fn row_to_webhook(row: &sqlx::sqlite::SqliteRow) -> Result<Webhook> {
         public_id: row.get("public_id"),
         agent_id: row.get("agent_id"),
         model: row.get("model"),
+        account_id: row.get("account_id"),
         system_prompt_suffix: row.get("system_prompt_suffix"),
         tool_policy,
         auth_mode,
@@ -255,18 +256,19 @@ impl WebhookStore for SqliteWebhookStore {
             .transpose()?;
 
         let result = sqlx::query(
-            "INSERT INTO webhooks (name, description, public_id, agent_id, model, system_prompt_suffix, \
+            "INSERT INTO webhooks (name, description, public_id, agent_id, model, account_id, system_prompt_suffix, \
              tool_policy_json, auth_mode, auth_config_json, source_profile, source_config_json, \
              event_filter_json, session_mode, named_session_key, allowed_cidrs_json, \
              max_body_bytes, rate_limit_per_minute, deliver_only, prompt_template, deliver_to, \
              deliver_extra_json, created_at, updated_at) \
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         )
         .bind(&create.name)
         .bind(&create.description)
         .bind(&public_id)
         .bind(&create.agent_id)
         .bind(&create.model)
+        .bind(create.account_id.as_ref().filter(|id| !id.is_empty()))
         .bind(&create.system_prompt_suffix)
         .bind(&tool_policy_json)
         .bind(&auth_mode_str)
@@ -308,7 +310,16 @@ impl WebhookStore for SqliteWebhookStore {
             webhook.agent_id = agent_id;
         }
         if let Some(model) = patch.model {
+            if antre_common::model_provider::leaves_provider(
+                webhook.model.as_deref(),
+                model.as_deref(),
+            ) {
+                webhook.account_id = None;
+            }
             webhook.model = model;
+        }
+        if let Some(account_id) = patch.account_id {
+            webhook.account_id = account_id;
         }
         if let Some(suffix) = patch.system_prompt_suffix {
             webhook.system_prompt_suffix = suffix;
@@ -388,7 +399,7 @@ impl WebhookStore for SqliteWebhookStore {
             .transpose()?;
 
         sqlx::query(
-            "UPDATE webhooks SET name = ?, description = ?, enabled = ?, agent_id = ?, model = ?, \
+            "UPDATE webhooks SET name = ?, description = ?, enabled = ?, agent_id = ?, model = ?, account_id = ?, \
              system_prompt_suffix = ?, tool_policy_json = ?, auth_mode = ?, auth_config_json = ?, \
              source_config_json = ?, event_filter_json = ?, session_mode = ?, named_session_key = ?, \
              allowed_cidrs_json = ?, max_body_bytes = ?, rate_limit_per_minute = ?, \
@@ -401,6 +412,7 @@ impl WebhookStore for SqliteWebhookStore {
         .bind(webhook.enabled as i32)
         .bind(&webhook.agent_id)
         .bind(&webhook.model)
+        .bind(&webhook.account_id)
         .bind(&webhook.system_prompt_suffix)
         .bind(&tool_policy_json)
         .bind(&auth_mode_str)
@@ -641,6 +653,7 @@ mod tests {
 
     async fn make_store() -> SqliteWebhookStore {
         let pool = SqlitePool::connect("sqlite::memory:").await.unwrap();
+        antre_accounts::run_migrations(&pool).await.unwrap();
         crate::run_migrations(&pool).await.unwrap();
         SqliteWebhookStore::with_pool(pool)
     }
@@ -651,6 +664,7 @@ mod tests {
             description: None,
             agent_id: None,
             model: None,
+            account_id: None,
             system_prompt_suffix: None,
             tool_policy: None,
             auth_mode: AuthMode::StaticHeader,
@@ -864,5 +878,82 @@ mod tests {
         // Deleting webhook should cascade to deliveries and actions
         store.delete_webhook(wh.id).await.unwrap();
         assert!(store.get_delivery(delivery_id).await.is_err());
+    }
+
+    /// Two providers with one account each, written as the accounts crate
+    /// stores them.
+    async fn with_accounts(store: &SqliteWebhookStore) {
+        for sql in [
+            "INSERT INTO providers (id, kind, origin, created_at, updated_at) \
+             VALUES ('kimi-code', 'builtin', 'builtin', 0, 0)",
+            "INSERT INTO provider_accounts (id, provider_id, slug, credential, origin, position, \
+             created_at, updated_at) VALUES ('acc_work', 'kimi-code', 'work', 'api_key', 'ui', 0, 0, 0)",
+        ] {
+            sqlx::query(sql).execute(&store.pool).await.unwrap();
+        }
+    }
+
+    #[tokio::test]
+    async fn the_account_is_stored_and_follows_its_provider() {
+        let store = make_store().await;
+        with_accounts(&store).await;
+        let create = WebhookCreate {
+            model: Some("kimi-code::k3".into()),
+            account_id: Some("acc_work".into()),
+            ..make_create("hook")
+        };
+        let hook = store.create_webhook(create).await.unwrap();
+        assert_eq!(hook.account_id.as_deref(), Some("acc_work"));
+
+        let patch =
+            |value: serde_json::Value| -> WebhookPatch { serde_json::from_value(value).unwrap() };
+        let same = store
+            .update_webhook(
+                hook.id,
+                patch(serde_json::json!({ "model": "kimi-code::k2" })),
+            )
+            .await
+            .unwrap();
+        assert_eq!(same.account_id.as_deref(), Some("acc_work"));
+        let moved = store
+            .update_webhook(
+                hook.id,
+                patch(serde_json::json!({ "model": "zai::glm-5.3" })),
+            )
+            .await
+            .unwrap();
+        assert_eq!(moved.account_id, None);
+
+        store
+            .update_webhook(
+                hook.id,
+                patch(serde_json::json!({ "accountId": "acc_work" })),
+            )
+            .await
+            .unwrap();
+        for automatic in [serde_json::json!(null), serde_json::json!("")] {
+            let patch = patch(serde_json::json!({ "accountId": automatic }));
+            assert_eq!(patch.account_id, Some(None));
+            let hook = store.update_webhook(hook.id, patch).await.unwrap();
+            assert_eq!(hook.account_id, None);
+        }
+        let unknown = patch(serde_json::json!({ "accountId": "acc_nope" }));
+        assert!(store.update_webhook(hook.id, unknown).await.is_err());
+    }
+
+    #[tokio::test]
+    async fn a_physically_deleted_account_leaves_automatic() {
+        let store = make_store().await;
+        with_accounts(&store).await;
+        let create = WebhookCreate {
+            account_id: Some("acc_work".into()),
+            ..make_create("hook")
+        };
+        let hook = store.create_webhook(create).await.unwrap();
+        sqlx::query("DELETE FROM provider_accounts")
+            .execute(&store.pool)
+            .await
+            .unwrap();
+        assert_eq!(store.get_webhook(hook.id).await.unwrap().account_id, None);
     }
 }

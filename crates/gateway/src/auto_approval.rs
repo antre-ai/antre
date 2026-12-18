@@ -7,13 +7,16 @@ use std::{sync::Arc, time::Duration};
 
 use {
     antre_agents::model::{ChatMessage, LlmProvider},
+    antre_sessions::metadata::SessionEntry,
     antre_tools::approval::{AutoReviewer, ReviewKind, ReviewRequest, ReviewVerdict},
     async_trait::async_trait,
     serde::Deserialize,
     tracing::{debug, info, warn},
 };
 
-use crate::{learning::model::utility_model_id, state::GatewayState};
+use crate::{
+    account_choice::model_of_session, learning::model::utility_or_own, state::GatewayState,
+};
 
 const REVIEW_TIMEOUT: Duration = Duration::from_secs(20);
 
@@ -43,14 +46,11 @@ impl AutoApprovalJudge {
         Self { state }
     }
 
-    async fn reviewer_model(&self, session_model: Option<&str>) -> Option<Arc<dyn LlmProvider>> {
+    async fn reviewer_model(&self, session: &SessionEntry) -> Option<Arc<dyn LlmProvider>> {
         let registry = self.state.llm_providers().read().await;
-        let utility =
-            session_model.and_then(|model| utility_model_id(registry.list_models(), model));
-        utility
-            .into_iter()
-            .chain(session_model.map(str::to_string))
-            .find_map(|id| registry.get(&id))
+        let choice = model_of_session(session);
+        utility_or_own(&registry, &choice.model?, choice.account.as_deref())
+            .map(|model| model.provider)
     }
 }
 
@@ -107,7 +107,7 @@ impl AutoReviewer for AutoApprovalJudge {
         }
         let metadata = self.state.services.session_metadata.as_ref()?;
         let entry = metadata.get(session_key).await?;
-        let Some(model) = self.reviewer_model(entry.model.as_deref()).await else {
+        let Some(model) = self.reviewer_model(&entry).await else {
             return Some(ask("no model is available to review it"));
         };
         let messages = [

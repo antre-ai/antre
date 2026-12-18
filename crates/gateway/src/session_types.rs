@@ -24,6 +24,10 @@ pub struct PatchParams {
     pub label: Option<String>,
     #[serde(default)]
     pub model: Option<String>,
+    /// Account (id or slug) of the model's provider; `null` or empty is
+    /// Automatic.
+    #[serde(default, deserialize_with = "double_option", alias = "account_id")]
+    pub account_id: Option<Option<String>>,
     #[serde(default)]
     pub archived: Option<bool>,
     #[serde(default, deserialize_with = "double_option", alias = "project_id")]

@@ -9,6 +9,8 @@ use {
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct CompactionRequest {
     pub model: Option<String>,
+    /// Account (id or slug) of that model's provider.
+    pub account: Option<String>,
     pub instructions: Option<String>,
 }
 
@@ -32,14 +34,33 @@ impl CompactionRequest {
     /// First set wins: this run's `model` / `instructions` params, the
     /// agent's `compaction_model` / `compaction_instructions`, then
     /// `[auxiliary] compaction` (or `chat.compaction.summary_model`) and
-    /// `chat.compaction.instructions`. No model means the session's.
+    /// `chat.compaction.instructions`. No model means the session's. The
+    /// account comes from where the model does.
     #[must_use]
     pub(crate) fn resolve(params: &Value, config: &AntreConfig, agent_id: &str) -> Self {
         let preset = config.agents.get_preset(agent_id);
-        let model = param(params, "model")
-            .or_else(|| non_empty(preset.and_then(|preset| preset.compaction_model.as_ref())))
-            .or_else(|| non_empty(config.auxiliary.compaction.as_ref()))
-            .or_else(|| non_empty(config.chat.compaction.summary_model.as_ref()));
+        let with_account =
+            |model: Option<String>, account: Option<String>| model.map(|model| (model, account));
+        let (model, account) = with_account(
+            param(params, "model"),
+            param(params, "accountId").or_else(|| param(params, "account")),
+        )
+        .or_else(|| {
+            let preset = preset?;
+            with_account(
+                non_empty(preset.compaction_model.as_ref()),
+                non_empty(preset.compaction_account.as_ref()),
+            )
+        })
+        .or_else(|| {
+            with_account(
+                non_empty(config.auxiliary.compaction.as_ref())
+                    .or_else(|| non_empty(config.chat.compaction.summary_model.as_ref())),
+                non_empty(config.auxiliary.compaction_account.as_ref()),
+            )
+        })
+        .unzip();
+        let account = account.flatten();
         let instructions = param(params, "instructions")
             .or_else(|| {
                 non_empty(preset.and_then(|preset| preset.compaction_instructions.as_ref()))
@@ -47,6 +68,7 @@ impl CompactionRequest {
             .or_else(|| non_empty(config.chat.compaction.instructions.as_ref()));
         Self {
             model,
+            account,
             instructions,
         }
     }
@@ -87,9 +109,11 @@ mod tests {
     fn config() -> AntreConfig {
         let mut config = AntreConfig::default();
         config.auxiliary.compaction = Some("zai::glm-flash".into());
+        config.auxiliary.compaction_account = Some("perso".into());
         config.chat.compaction.instructions = Some("Keep decisions".into());
         let preset = config.agents.presets.entry("coder".into()).or_default();
         preset.compaction_model = Some("anthropic::claude-haiku-5-5".into());
+        preset.compaction_account = Some("work".into());
         preset.compaction_instructions = Some("Keep file paths".into());
         config
     }
@@ -102,6 +126,7 @@ mod tests {
             "coder",
         );
         assert_eq!(request.model.as_deref(), Some("openai::gpt-5-mini"));
+        assert_eq!(request.account, None, "an account goes with its own model");
         assert_eq!(request.instructions.as_deref(), Some("Keep test names"));
     }
 
@@ -112,6 +137,7 @@ mod tests {
             request.model.as_deref(),
             Some("anthropic::claude-haiku-5-5")
         );
+        assert_eq!(request.account.as_deref(), Some("work"));
         assert_eq!(request.instructions.as_deref(), Some("Keep file paths"));
     }
 
@@ -119,6 +145,7 @@ mod tests {
     fn global_settings_apply_to_other_agents() {
         let request = CompactionRequest::resolve(&json!({"model": "  "}), &config(), "main");
         assert_eq!(request.model.as_deref(), Some("zai::glm-flash"));
+        assert_eq!(request.account.as_deref(), Some("perso"));
         assert_eq!(request.instructions.as_deref(), Some("Keep decisions"));
         let none = CompactionRequest::resolve(&json!({}), &AntreConfig::default(), "main");
         assert_eq!(none, CompactionRequest::default());
@@ -129,6 +156,7 @@ mod tests {
     fn instructions_need_a_model_strategy() {
         let request = CompactionRequest {
             model: None,
+            account: None,
             instructions: Some("Keep test names".into()),
         };
         let config = request.apply(&CompactionConfig::default());

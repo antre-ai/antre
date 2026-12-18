@@ -20,6 +20,9 @@ pub struct Webhook {
     /// Optional model override.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub model: Option<String>,
+    /// Provider account the model is called with; unset is Automatic.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub account_id: Option<String>,
     /// Extra text appended to the agent system prompt.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub system_prompt_suffix: Option<String>,
@@ -111,6 +114,8 @@ pub struct WebhookCreate {
     pub agent_id: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub model: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub account_id: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub system_prompt_suffix: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -159,6 +164,13 @@ pub struct WebhookPatch {
     pub agent_id: Option<Option<String>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub model: Option<Option<String>>,
+    /// `null` or an empty text goes back to Automatic.
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub account_id: Option<Option<String>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub system_prompt_suffix: Option<Option<String>>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -189,6 +201,16 @@ pub struct WebhookPatch {
     pub deliver_to: Option<Option<String>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub deliver_extra: Option<Option<serde_json::Value>>,
+}
+
+/// Tells an explicit `null` from a missing field.
+fn present<'de, D>(deserializer: D) -> Result<Option<Option<String>>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    Ok(Some(
+        Option::<String>::deserialize(deserializer)?.filter(|value| !value.is_empty()),
+    ))
 }
 
 // ── Enums ──────────────────────────────────────────────────────────────
@@ -462,6 +484,7 @@ mod tests {
             description: Some("Reviews PRs".into()),
             agent_id: Some("code-reviewer".into()),
             model: None,
+            account_id: None,
             system_prompt_suffix: None,
             tool_policy: None,
             auth_mode: AuthMode::GithubHmacSha256,

@@ -17,6 +17,9 @@ pub struct ChannelOverride {
     pub model: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub model_provider: Option<String>,
+    /// Account (id or slug) of the model's provider; unset is Automatic.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub account_id: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub agent_id: Option<String>,
 }
@@ -28,6 +31,9 @@ pub struct UserOverride {
     pub model: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub model_provider: Option<String>,
+    /// Account (id or slug) of the model's provider; unset is Automatic.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub account_id: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub agent_id: Option<String>,
 }
@@ -53,6 +59,9 @@ pub struct PatternOverride {
     pub model: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub model_provider: Option<String>,
+    /// Account (id or slug) of the model's provider; unset is Automatic.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub account_id: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub agent_id: Option<String>,
 }
@@ -115,6 +124,9 @@ pub struct DiscordAccountConfig {
     /// Provider name associated with `model`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub model_provider: Option<String>,
+    /// Account (id or slug) of the model's provider; unset is Automatic.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub account_id: Option<String>,
 
     /// Default agent ID for this channel account.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -189,6 +201,7 @@ impl std::fmt::Debug for DiscordAccountConfig {
             .field("guild_allowlist", &self.guild_allowlist)
             .field("model", &self.model)
             .field("model_provider", &self.model_provider)
+            .field("account_id", &self.account_id)
             .field("agent_id", &self.agent_id)
             .field("reply_to_message", &self.reply_to_message)
             .field("ack_reaction", &self.ack_reaction)
@@ -250,6 +263,31 @@ impl DiscordAccountConfig {
             .or_else(|| self.model())
     }
 
+    /// The account to use with the model [`Self::resolve_model_with_pattern`]
+    /// gives; see [`ChannelConfigView::resolve_model_account`].
+    pub fn resolve_account_with_pattern(
+        &self,
+        channel_id: &str,
+        user_id: &str,
+        channel_name: Option<&str>,
+        category_id: Option<&str>,
+    ) -> Option<&str> {
+        let pattern = self.find_pattern_override(channel_name, category_id);
+        let levels = [
+            (self.user_model(user_id), self.user_model_account(user_id)),
+            (
+                self.channel_model(channel_id),
+                self.channel_model_account(channel_id),
+            ),
+            (
+                pattern.and_then(|found| found.model.as_deref()),
+                pattern.and_then(|found| found.account_id.as_deref()),
+            ),
+            (self.model(), self.model_account()),
+        ];
+        antre_channels::config_view::closest_account(levels)
+    }
+
     /// Resolve effective agent ID with pattern override support.
     pub fn resolve_agent_with_pattern(
         &self,
@@ -297,6 +335,10 @@ impl ChannelConfigView for DiscordAccountConfig {
         self.model_provider.as_deref()
     }
 
+    fn model_account(&self) -> Option<&str> {
+        self.account_id.as_deref()
+    }
+
     fn agent_id(&self) -> Option<&str> {
         self.agent_id.as_deref()
     }
@@ -311,6 +353,12 @@ impl ChannelConfigView for DiscordAccountConfig {
         self.channel_overrides
             .get(channel_id)
             .and_then(|o| o.model_provider.as_deref())
+    }
+
+    fn channel_model_account(&self, channel_id: &str) -> Option<&str> {
+        self.channel_overrides
+            .get(channel_id)
+            .and_then(|o| o.account_id.as_deref())
     }
 
     fn channel_agent_id(&self, channel_id: &str) -> Option<&str> {
@@ -329,6 +377,12 @@ impl ChannelConfigView for DiscordAccountConfig {
         self.user_overrides
             .get(user_id)
             .and_then(|o| o.model_provider.as_deref())
+    }
+
+    fn user_model_account(&self, user_id: &str) -> Option<&str> {
+        self.user_overrides
+            .get(user_id)
+            .and_then(|o| o.account_id.as_deref())
     }
 
     fn user_agent_id(&self, user_id: &str) -> Option<&str> {
@@ -350,6 +404,7 @@ impl Default for DiscordAccountConfig {
             guild_allowlist: Vec::new(),
             model: None,
             model_provider: None,
+            account_id: None,
             agent_id: None,
             reply_to_message: false,
             ack_reaction: None,
@@ -376,6 +431,7 @@ impl Serialize for RedactedConfig<'_> {
         let mut count = 10; // always-present fields
         count += c.model.is_some() as usize;
         count += c.model_provider.is_some() as usize;
+        count += c.account_id.is_some() as usize;
         count += c.agent_id.is_some() as usize;
         count += c.ack_reaction.is_some() as usize;
         count += c.activity.is_some() as usize;
@@ -399,6 +455,9 @@ impl Serialize for RedactedConfig<'_> {
         }
         if c.model_provider.is_some() {
             s.serialize_field("model_provider", &c.model_provider)?;
+        }
+        if c.account_id.is_some() {
+            s.serialize_field("account_id", &c.account_id)?;
         }
         if c.agent_id.is_some() {
             s.serialize_field("agent_id", &c.agent_id)?;
@@ -948,9 +1007,11 @@ mod tests {
     fn resolve_model_with_pattern_override() {
         let cfg = DiscordAccountConfig {
             model: Some("default-model".into()),
+            account_id: Some("home".into()),
             pattern_overrides: vec![PatternOverride {
                 channel_name: Some("ticket-*".into()),
                 model: Some("ticket-model".into()),
+                account_id: Some("work".into()),
                 ..Default::default()
             }],
             channel_overrides: {
@@ -969,15 +1030,28 @@ mod tests {
             cfg.resolve_model_with_pattern("C123", "U1", Some("ticket-42"), None),
             Some("ticket-model")
         );
+        assert_eq!(
+            cfg.resolve_account_with_pattern("C123", "U1", Some("ticket-42"), None),
+            Some("work")
+        );
         // Exact channel override wins over pattern
         assert_eq!(
             cfg.resolve_model_with_pattern("C999", "U1", Some("ticket-42"), None),
             Some("exact-model")
         );
+        assert_eq!(
+            cfg.resolve_account_with_pattern("C999", "U1", Some("ticket-42"), None),
+            None,
+            "the account of another model is not used"
+        );
         // No match falls to default
         assert_eq!(
             cfg.resolve_model_with_pattern("C123", "U1", Some("general"), None),
             Some("default-model")
+        );
+        assert_eq!(
+            cfg.resolve_account_with_pattern("C123", "U1", Some("general"), None),
+            Some("home")
         );
     }
 

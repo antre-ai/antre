@@ -76,6 +76,7 @@ pub struct LiveSessionService {
     #[cfg(feature = "fs-tools")]
     pub(super) fs_state: Option<FsState>,
     pub(super) code_states: Option<Arc<code_states::CodeStates>>,
+    pub(super) providers: Option<crate::state::SharedProviderRegistry>,
 }
 
 impl LiveSessionService {
@@ -97,12 +98,19 @@ impl LiveSessionService {
             #[cfg(feature = "fs-tools")]
             fs_state: None,
             code_states: None,
+            providers: None,
         }
     }
 
     /// Save and restore the agent's file changes with message versions.
     pub fn with_code_states(mut self, data_dir: &std::path::Path) -> Self {
         self.code_states = Some(Arc::new(code_states::CodeStates::new(data_dir)));
+        self
+    }
+
+    /// Registry the accounts of sessions are checked and named with.
+    pub fn with_providers(mut self, providers: crate::state::SharedProviderRegistry) -> Self {
+        self.providers = Some(providers);
         self
     }
 
@@ -417,12 +425,15 @@ impl SessionService for LiveSessionService {
                 .preview
                 .as_deref()
                 .map(|p| truncate_preview(p, SESSION_PREVIEW_MAX_CHARS));
+            let account_removed_label = self.account_removed_label(&e).await;
 
             entries.push(serde_json::json!({
                 "id": e.id,
                 "key": e.key,
                 "label": e.label,
                 "model": e.model,
+                "accountId": e.account_id,
+                "accountRemovedLabel": account_removed_label,
                 "createdAt": e.created_at,
                 "updatedAt": e.updated_at,
                 "messageCount": e.message_count,
@@ -513,6 +524,8 @@ impl SessionService for LiveSessionService {
                     "key": entry.key,
                     "label": entry.label,
                     "model": entry.model,
+                    "accountId": entry.account_id,
+                    "accountRemovedLabel": self.account_removed_label(&entry).await,
                     "createdAt": entry.created_at,
                     "updatedAt": entry.updated_at,
                     "messageCount": entry.message_count,
@@ -577,6 +590,8 @@ impl SessionService for LiveSessionService {
                 "key": entry.key,
                 "label": entry.label,
                 "model": entry.model,
+                "accountId": entry.account_id,
+                "accountRemovedLabel": self.account_removed_label(&entry).await,
                 "createdAt": entry.created_at,
                 "updatedAt": entry.updated_at,
                 "messageCount": entry.message_count,
@@ -617,6 +632,9 @@ impl SessionService for LiveSessionService {
                 "session '{key}' cannot be archived"
             )));
         }
+        let choice = self
+            .model_choice(&entry, p.model.as_deref(), p.account_id.as_ref())
+            .await?;
         if let Some(parent) = &p.parent_session_key {
             let parent = parent.as_deref().filter(|s| !s.is_empty());
             self.metadata
@@ -627,8 +645,11 @@ impl SessionService for LiveSessionService {
         if p.label.is_some() {
             let _ = self.metadata.upsert(key, p.label).await;
         }
-        if p.model.is_some() {
-            self.metadata.set_model(key, p.model).await;
+        if let Some((model, account_id)) = choice {
+            self.metadata
+                .set_model_and_account(key, model, account_id)
+                .await
+                .map_err(ServiceError::message)?;
         }
         if let Some(archived) = p.archived {
             self.metadata.set_archived(key, archived).await;
@@ -761,6 +782,8 @@ impl SessionService for LiveSessionService {
             "key": entry.key,
             "label": entry.label,
             "model": entry.model,
+            "accountId": entry.account_id,
+            "accountRemovedLabel": self.account_removed_label(&entry).await,
             "archived": entry.archived,
             "sandbox_enabled": entry.sandbox_enabled,
             "sandbox_image": entry.sandbox_image,

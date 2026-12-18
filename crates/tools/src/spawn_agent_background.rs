@@ -182,6 +182,8 @@ impl SpawnAgentTool {
             system_prompt,
             tool_context,
             runtime_limits,
+            account_notice,
+            ..
         } = prepared;
         let user_text = match &resume_steps {
             Some(steps) => resume_prompt(&task, entry.attempts, steps),
@@ -201,6 +203,11 @@ impl SpawnAgentTool {
             store
                 .record_event(&task_id, TranscriptEntry::Note { text: note })
                 .await;
+            if let Some(text) = account_notice {
+                store
+                    .record_event(&task_id, TranscriptEntry::Note { text })
+                    .await;
+            }
             let (recorder, recorder_done) = spawn_recorder(Arc::clone(&store), task_id.clone());
             let result = Abortable::new(
                 std::panic::AssertUnwindSafe(run_spawned_agent(
@@ -360,7 +367,7 @@ impl SpawnAgentTool {
             .spec
             .clone()
             .ok_or_else(|| Error::message("this task cannot be run again"))?;
-        let prepared = self.prepare(&spec).await?;
+        let prepared = self.prepare_again(&spec).await?;
         let steps: Vec<TranscriptEntry> = self
             .task_store
             .transcript(&task.id, RESUME_CONTEXT_STEPS)

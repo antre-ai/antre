@@ -42,6 +42,8 @@ pub(in crate::channel_events) async fn dispatch_interaction(
         format!("sandbox image {n}")
     } else if let Some(provider) = callback_data.strip_prefix("model_provider:") {
         format!("model provider:{provider}")
+    } else if let Some(account) = callback_data.strip_prefix("model_account:") {
+        format!("model account:{account}")
     } else {
         return Err(ChannelError::invalid_input(format!(
             "unknown interaction callback: {callback_data}"

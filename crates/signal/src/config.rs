@@ -53,6 +53,9 @@ pub struct SignalAccountConfig {
     /// Provider name associated with the model.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub model_provider: Option<String>,
+    /// Account (id or slug) of the model's provider; unset is Automatic.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub account_id: Option<String>,
     /// Default agent id for this channel account.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub agent_id: Option<String>,
@@ -77,6 +80,7 @@ impl Default for SignalAccountConfig {
             text_chunk_limit: DEFAULT_TEXT_CHUNK_LIMIT,
             model: None,
             model_provider: None,
+            account_id: None,
             agent_id: None,
         }
     }
@@ -141,6 +145,10 @@ impl ChannelConfigView for SignalAccountConfig {
 
     fn model_provider(&self) -> Option<&str> {
         self.model_provider.as_deref()
+    }
+
+    fn model_account(&self) -> Option<&str> {
+        self.account_id.as_deref()
     }
 
     fn agent_id(&self) -> Option<&str> {

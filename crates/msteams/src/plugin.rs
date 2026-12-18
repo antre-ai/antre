@@ -579,6 +579,9 @@ impl MsTeamsPlugin {
                 ChannelMessageKind::Text
             }),
             model: config.resolve_model(&chat_id, &peer_id).map(String::from),
+            model_account: config
+                .resolve_model_account(&chat_id, &peer_id)
+                .map(String::from),
             agent_id: config
                 .resolve_agent_id(&chat_id, &peer_id)
                 .map(String::from),

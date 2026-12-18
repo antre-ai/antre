@@ -2,6 +2,7 @@
 //! Persistent storage at `<data_dir>/cron/jobs.json`.
 //! Isolated agent execution (no session), optional delivery to a channel.
 
+pub mod account;
 pub mod error;
 pub mod heartbeat;
 pub mod parse;

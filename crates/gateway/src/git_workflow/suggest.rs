@@ -9,7 +9,7 @@ use {
     serde::{Deserialize, Serialize},
 };
 
-use crate::state::GatewayState;
+use crate::{account_choice::provider_of_session, state::GatewayState};
 
 /// Diff bytes sent to the model.
 pub const MAX_DIFF_BYTES: usize = 48 * 1024;
@@ -150,17 +150,13 @@ pub async fn recent_requests(state: &GatewayState, session_key: &str) -> Vec<Str
 
 /// The session's own model, else the first available one.
 async fn provider(state: &GatewayState, session_key: &str) -> Option<Arc<dyn LlmProvider>> {
-    let model = match state.services.session_metadata.as_ref() {
-        Some(metadata) => metadata
-            .get(session_key)
-            .await
-            .and_then(|entry| entry.model),
+    let session = match state.services.session_metadata.as_ref() {
+        Some(metadata) => metadata.get(session_key).await,
         None => None,
     };
     let registry = state.llm_providers().read().await;
-    model
-        .as_deref()
-        .and_then(|id| registry.get(id))
+    session
+        .and_then(|session| provider_of_session(&registry, &session))
         .or_else(|| registry.first())
 }
 

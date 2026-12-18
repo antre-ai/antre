@@ -17,6 +17,7 @@ use {
 
 use crate::{
     Error,
+    model_account::ACCOUNT_PARAMS,
     params::{bool_param, owned_str_param, require_str, str_param, u64_param},
 };
 
@@ -27,6 +28,8 @@ pub struct SendToSessionRequest {
     pub message: String,
     pub wait_for_reply: bool,
     pub model: Option<String>,
+    /// Account (id or slug) of the model's provider.
+    pub account: Option<String>,
 }
 
 /// Callback used by `sessions_send`.
@@ -224,6 +227,7 @@ impl AgentTool for SessionsListTool {
                     "key": entry.key,
                     "label": entry.label,
                     "model": entry.model,
+                    "accountId": entry.account_id,
                     "messageCount": entry.message_count,
                     "createdAt": entry.created_at,
                     "updatedAt": entry.updated_at,
@@ -324,6 +328,7 @@ impl AgentTool for SessionsSearchTool {
                 "key": hit.session_key,
                 "label": entry.and_then(|value| value.label.clone()),
                 "model": entry.and_then(|value| value.model.clone()),
+                "accountId": entry.and_then(|value| value.account_id.clone()),
                 "projectId": entry.and_then(|value| value.project_id.clone()),
                 "agentId": entry.and_then(|value| value.agent_id.clone()),
                 "nodeId": entry.and_then(|value| value.node_id.clone()),
@@ -449,6 +454,10 @@ impl AgentTool for SessionsSendTool {
                 "model": {
                     "type": "string",
                     "description": "Optional model override for the target session turn."
+                },
+                "account": {
+                    "type": "string",
+                    "description": crate::model_account::ACCOUNT_PARAM_DESCRIPTION
                 }
             },
             "required": ["key", "message"]
@@ -462,6 +471,7 @@ impl AgentTool for SessionsSendTool {
             || bool_param(&params, "waitForReply", false);
         let context = owned_str_param(&params, &["context"]);
         let model = owned_str_param(&params, &["model"]);
+        let account = owned_str_param(&params, ACCOUNT_PARAMS);
 
         // Enforce session access policy.
         if let Some(ref policy) = self.policy {
@@ -492,6 +502,7 @@ impl AgentTool for SessionsSendTool {
             message,
             wait_for_reply,
             model,
+            account,
         })
         .await?;
 

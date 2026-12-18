@@ -147,6 +147,7 @@ async fn stores() -> (tempfile::TempDir, SessionStore, SessionVersionStore) {
     let dir = tempfile::tempdir().unwrap();
     let history = SessionStore::new(dir.path().to_path_buf());
     let pool = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
+    antre_accounts::run_migrations(&pool).await.unwrap();
     crate::run_migrations(&pool).await.unwrap();
     (dir, history, SessionVersionStore::new(pool))
 }

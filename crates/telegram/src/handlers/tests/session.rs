@@ -57,3 +57,21 @@ fn security_otp_challenge_message_does_not_contain_code() {
         "OTP challenge message must tell the user where to find the code"
     );
 }
+
+#[test]
+fn account_buttons_send_the_name_in_brackets() {
+    let text = "accounts: kimi-code\n- Automatic [auto-account] *\n- Work (Paris) [work]\n\
+                Choose one with /model account:<name>.";
+    assert_eq!(account_buttons(text), vec![
+        (
+            "● Automatic".to_string(),
+            "model_account:auto-account".to_string()
+        ),
+        (
+            "○ Work (Paris)".to_string(),
+            "model_account:work".to_string()
+        ),
+    ]);
+    let long = format!("- Long [{}]", "a".repeat(64));
+    assert!(account_buttons(&long).is_empty());
+}

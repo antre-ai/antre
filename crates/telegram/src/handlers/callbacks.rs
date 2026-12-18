@@ -231,6 +231,48 @@ pub(super) async fn send_model_keyboard(bot: &Bot, to: &str, text: &str) {
     let _ = req.await;
 }
 
+/// Prefix of the buttons of [`send_account_keyboard`].
+pub(super) const MODEL_ACCOUNT_CALLBACK: &str = "model_account:";
+
+/// Telegram refuses a keyboard with a longer `callback_data`.
+const MAX_CALLBACK_DATA: usize = 64;
+
+/// One button per `- Label [name]` line of `/model accounts`: what it shows
+/// and the data it sends.
+pub(super) fn account_buttons(text: &str) -> Vec<(String, String)> {
+    text.lines()
+        .filter_map(|line| {
+            let line = line.trim().strip_prefix("- ")?;
+            let (line, mark) = match line.strip_suffix(" *") {
+                Some(line) => (line, '●'),
+                None => (line, '○'),
+            };
+            let (label, name) = line.strip_suffix(']')?.rsplit_once(" [")?;
+            let data = format!("{MODEL_ACCOUNT_CALLBACK}{name}");
+            (data.len() <= MAX_CALLBACK_DATA).then(|| (format!("{mark} {label}"), data))
+        })
+        .collect()
+}
+
+/// The accounts of the provider of the model just chosen.
+pub(super) async fn send_account_keyboard(bot: &Bot, to: &str, text: &str) {
+    let buttons: Vec<_> = account_buttons(text)
+        .into_iter()
+        .map(|(label, data)| vec![InlineKeyboardButton::callback(label, data)])
+        .collect();
+    if buttons.is_empty() {
+        return;
+    }
+    let (chat, thread_id) = parse_chat_target_lossy(to);
+    let mut req = bot
+        .send_message(chat, "🔑 Select an account:")
+        .reply_markup(InlineKeyboardMarkup::new(buttons));
+    if let Some(tid) = thread_id {
+        req = req.message_thread_id(tid);
+    }
+    let _ = req.await;
+}
+
 pub(super) async fn send_sandbox_keyboard(bot: &Bot, to: &str, text: &str) {
     let (chat, thread_id) = parse_chat_target_lossy(to);
 
