@@ -60,13 +60,24 @@ pub async fn request_device_code_with_headers(
     let resp = req.send().await?;
 
     if !resp.status().is_success() {
-        let body = resp.text().await.unwrap_or_default();
+        // The body can repeat the client secret: only its error code is kept.
+        let status = resp.status();
+        let code = resp
+            .json::<DeviceCodeError>()
+            .await
+            .map(|refused| format!(": {}", refused.error))
+            .unwrap_or_default();
         return Err(Error::message(format!(
-            "device code request failed: {body}"
+            "device code request failed (HTTP {status}{code})"
         )));
     }
 
     Ok(resp.json().await?)
+}
+
+#[derive(Debug, serde::Deserialize)]
+struct DeviceCodeError {
+    error: String,
 }
 
 #[derive(Debug, serde::Deserialize)]
@@ -339,6 +350,32 @@ mod tests {
         let client = reqwest::Client::new();
         let err = request_device_code(&client, &config).await.unwrap_err();
         assert!(err.to_string().contains("device code request failed"));
+    }
+
+    #[tokio::test]
+    async fn a_refused_request_does_not_repeat_the_secret() {
+        let app = Router::new().route(
+            "/device/code",
+            post(|| async {
+                (
+                    axum::http::StatusCode::BAD_REQUEST,
+                    r#"{"error":"invalid_client","error_description":"bad secret s3cret-value"}"#,
+                )
+            }),
+        );
+        let base = start_mock(app).await;
+        let mut config = test_config(format!("{base}/device/code"), String::new());
+        config.client_secret = Some(SecretString::from("s3cret-value"));
+
+        let error = request_device_code(&reqwest::Client::new(), &config)
+            .await
+            .unwrap_err()
+            .to_string();
+        assert!(
+            error.contains("400") && error.contains("invalid_client"),
+            "{error}"
+        );
+        assert!(!error.contains("s3cret"), "{error}");
     }
 
     #[tokio::test]
