@@ -174,6 +174,10 @@ rotation, or arbitrary config mutation. `provider_account` in `settings` is the
 [account](provider-accounts.md) of the model's provider; the top-level
 `account_id` is the bot.
 
+Omitted settings keep their stored value. Pass `null` for `model`,
+`model_provider`, or `agent_id` to clear it and go back to the default, for the
+account or inside `channel_override` / `user_override`.
+
 ## Access Control
 
 All channels share the same access control model with three settings:

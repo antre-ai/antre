@@ -12,7 +12,7 @@ use {
     std::sync::Arc,
 };
 
-use crate::services::ChannelService;
+use crate::{services::ChannelService, session_types::double_option};
 
 /// Agent tool that sends proactive outbound messages to configured channels.
 ///
@@ -91,24 +91,19 @@ impl AgentTool for SendMessageTool {
 /// tool calls it `provider_account`: its `account_id` is the bot's.
 const PROVIDER_ACCOUNT_KEY: &str = "account_id";
 
-/// Tells an explicit `null` from a missing field.
-fn null_or_text<'de, D>(deserializer: D) -> std::result::Result<Option<Option<String>>, D::Error>
-where
-    D: serde::Deserializer<'de>,
-{
-    Option::<String>::deserialize(deserializer).map(Some)
-}
-
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
 struct ChannelSettingsPatch {
     dm_policy: Option<DmPolicy>,
     group_policy: Option<GroupPolicy>,
     mention_mode: Option<MentionMode>,
+    #[serde(default, deserialize_with = "double_option")]
     model: Option<Option<String>>,
+    #[serde(default, deserialize_with = "double_option")]
     model_provider: Option<Option<String>>,
-    #[serde(default, deserialize_with = "null_or_text")]
+    #[serde(default, deserialize_with = "double_option")]
     provider_account: Option<Option<String>>,
+    #[serde(default, deserialize_with = "double_option")]
     agent_id: Option<Option<String>>,
     otp_self_approval: Option<bool>,
     otp_cooldown_secs: Option<u64>,
@@ -127,13 +122,13 @@ struct ChannelSettingsPatch {
 #[derive(Debug, Deserialize)]
 struct ModelOverridePatch {
     target_id: String,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "double_option")]
     model: Option<Option<String>>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "double_option")]
     model_provider: Option<Option<String>>,
-    #[serde(default, deserialize_with = "null_or_text")]
+    #[serde(default, deserialize_with = "double_option")]
     provider_account: Option<Option<String>>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "double_option")]
     agent_id: Option<Option<String>>,
     #[serde(default)]
     clear: bool,
@@ -185,7 +180,7 @@ impl AgentTool for UpdateChannelSettingsTool {
     }
 
     fn description(&self) -> &str {
-        "Safely update non-secret settings for a configured channel account after the user explicitly asks for a channel config change. Supports access policies, allowlists, default model and agent routing, and selected per-channel overrides. Do not use this for tokens, secrets, or arbitrary config edits."
+        "Safely update non-secret settings for a configured channel account after the user explicitly asks for a channel config change. Supports access policies, allowlists, default model and agent routing, and selected per-channel overrides. Do not use this for tokens, secrets, or arbitrary config edits. Omitted settings are left unchanged; pass null for model, model_provider or agent_id to clear it and go back to the default."
     }
 
     fn parameters_schema(&self) -> Value {
@@ -212,7 +207,7 @@ impl AgentTool for UpdateChannelSettingsTool {
                 },
                 "settings": {
                     "type": "object",
-                    "description": "Safe channel settings patch. Only include fields you want to change.",
+                    "description": "Safe channel settings patch. Only include fields you want to change: an omitted field keeps its stored value, and null clears `model`, `model_provider` or `agent_id`.",
                     "properties": {
                         "dm_policy": {
                             "type": "string",
@@ -229,11 +224,11 @@ impl AgentTool for UpdateChannelSettingsTool {
                         },
                         "model": {
                             "type": ["string", "null"],
-                            "description": "Set the default model id for this account, or null to clear it."
+                            "description": "Set the default model id for this account, or null to clear it and go back to the default. Omit to leave it unchanged."
                         },
                         "model_provider": {
                             "type": ["string", "null"],
-                            "description": "Set the provider name paired with `model`, or null to clear it."
+                            "description": "Set the provider name paired with `model`, or null to clear it and go back to the default. Omit to leave it unchanged."
                         },
                         "provider_account": {
                             "type": ["string", "null"],
@@ -241,7 +236,7 @@ impl AgentTool for UpdateChannelSettingsTool {
                         },
                         "agent_id": {
                             "type": ["string", "null"],
-                            "description": "Set the default agent id for this account, or null to clear it."
+                            "description": "Set the default agent id for this account, or null to clear it and go back to the default. Omit to leave it unchanged."
                         },
                         "allowlist_add": {
                             "type": "array",
@@ -291,13 +286,13 @@ impl AgentTool for UpdateChannelSettingsTool {
                         },
                         "channel_override": {
                             "type": "object",
-                            "description": "Set or clear model, provider, or agent overrides for a specific Telegram/Discord/Slack/WhatsApp channel or chat id.",
+                            "description": "Set or clear model, provider, or agent overrides for a specific Telegram/Discord/Slack/WhatsApp channel or chat id. An omitted field is left unchanged, null clears it.",
                             "required": ["target_id"],
                             "properties": override_properties
                         },
                         "user_override": {
                             "type": "object",
-                            "description": "Set or clear model, provider, or agent overrides for a specific Telegram/Discord/Slack/WhatsApp user id.",
+                            "description": "Set or clear model, provider, or agent overrides for a specific Telegram/Discord/Slack/WhatsApp user id. An omitted field is left unchanged, null clears it.",
                             "required": ["target_id"],
                             "properties": override_properties
                         }
@@ -626,15 +621,10 @@ fn group_allowlist_key(channel_type: ChannelType) -> &'static str {
     }
 }
 
+/// Clears with an explicit `null`: `ChannelService::update` merges into the
+/// stored config, so a removed key would keep its old value.
 fn set_optional_string(config: &mut Map<String, Value>, key: &str, value: &Option<String>) {
-    match value {
-        Some(value) => {
-            config.insert(key.to_string(), Value::String(value.clone()));
-        },
-        None => {
-            config.remove(key);
-        },
-    }
+    config.insert(key.to_string(), json!(value));
 }
 
 fn update_string_array(
@@ -735,11 +725,7 @@ fn apply_model_override_patch(
         set_optional_string(&mut override_value, "agent_id", agent_id);
     }
 
-    if override_value.is_empty() {
-        overrides.remove(&patch.target_id);
-    } else {
-        overrides.insert(patch.target_id.clone(), Value::Object(override_value));
-    }
+    overrides.insert(patch.target_id.clone(), Value::Object(override_value));
 
     Ok(())
 }
@@ -749,7 +735,10 @@ fn apply_model_override_patch(
 mod tests {
     use {
         super::*,
-        crate::services::{ServiceError, ServiceResult},
+        crate::{
+            channel::merge_channel_config,
+            services::{ServiceError, ServiceResult},
+        },
         async_trait::async_trait,
         std::collections::HashMap,
         tokio::sync::Mutex,
@@ -1011,6 +1000,116 @@ mod tests {
         assert_eq!(updated["config"]["model"], "new-model");
         assert_eq!(updated["config"]["reply_to_message"], true);
         assert_eq!(updated["config"]["allowlist"], json!(["bob"]));
+    }
+
+    /// Runs the tool, then merges its update into the stored config as
+    /// `LiveChannelService` does: a key the tool drops would come back there.
+    async fn config_after_update(config: Value, settings: Value) -> Value {
+        let service = Arc::new(RecordingChannelService::new());
+        let store = Arc::new(MemoryChannelStore::new(vec![stored_channel(
+            "bot-alpha",
+            "telegram",
+            config.clone(),
+        )]));
+        let tool = UpdateChannelSettingsTool::new(
+            service.clone() as Arc<dyn ChannelService>,
+            Some(store as Arc<dyn ChannelStore>),
+        );
+        tool.execute(json!({ "account_id": "bot-alpha", "settings": settings }))
+            .await
+            .expect("update_channel_settings execute");
+        let updated = service
+            .updated
+            .lock()
+            .await
+            .clone()
+            .expect("captured update payload");
+        merge_channel_config(Some(config), updated["config"].clone())
+    }
+
+    const ROUTING_FIELDS: [&str; 3] = ["model", "model_provider", "agent_id"];
+
+    fn stored_routing() -> Value {
+        json!({ "model": "old", "model_provider": "old", "agent_id": "old" })
+    }
+
+    fn assert_routing(config: &Value, changed: &str, expected: Option<&str>) {
+        for field in ROUTING_FIELDS {
+            let expected = if field == changed {
+                expected
+            } else {
+                Some("old")
+            };
+            assert_eq!(config[field].as_str(), expected, "{field} in {config}");
+        }
+    }
+
+    #[tokio::test]
+    async fn update_channel_settings_tells_absent_null_and_set_apart() {
+        for field in ROUTING_FIELDS {
+            let absent =
+                config_after_update(stored_routing(), json!({ "reply_to_message": true })).await;
+            assert_routing(&absent, field, Some("old"));
+
+            let cleared = config_after_update(stored_routing(), json!({ field: null })).await;
+            assert_routing(&cleared, field, None);
+
+            let set = config_after_update(stored_routing(), json!({ field: "new" })).await;
+            assert_routing(&set, field, Some("new"));
+        }
+    }
+
+    #[tokio::test]
+    async fn update_channel_settings_overrides_tell_absent_null_and_set_apart() {
+        for (patch_key, config_key) in [
+            ("channel_override", "channel_overrides"),
+            ("user_override", "user_overrides"),
+        ] {
+            for field in ROUTING_FIELDS {
+                for (value, expected) in [(Value::Null, None), (json!("new"), Some("new"))] {
+                    let config = config_after_update(
+                        json!({ config_key: { "peer-1": stored_routing() } }),
+                        json!({ patch_key: { "target_id": "peer-1", field: value } }),
+                    )
+                    .await;
+                    assert_routing(&config[config_key]["peer-1"], field, expected);
+                }
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn update_channel_settings_clears_the_last_field_of_an_override() {
+        let config = config_after_update(
+            json!({ "user_overrides": { "peer-1": { "model": "old" } } }),
+            json!({ "user_override": { "target_id": "peer-1", "model": null } }),
+        )
+        .await;
+        assert!(config["user_overrides"]["peer-1"]["model"].is_null());
+    }
+
+    #[test]
+    fn update_channel_settings_schema_documents_null() {
+        let tool = UpdateChannelSettingsTool::new(Arc::new(RecordingChannelService::new()), None);
+        assert!(tool.description().contains("pass null"));
+
+        let schema = tool.parameters_schema();
+        let settings = &schema["properties"]["settings"]["properties"];
+        for field in ROUTING_FIELDS {
+            let description = settings[field]["description"].as_str().unwrap_or_default();
+            assert!(description.contains("null to clear it"), "{field}");
+            assert!(
+                description.contains("Omit to leave it unchanged"),
+                "{field}"
+            );
+            for properties in [
+                settings,
+                &settings["channel_override"]["properties"],
+                &settings["user_override"]["properties"],
+            ] {
+                assert_eq!(properties[field]["type"], json!(["string", "null"]));
+            }
+        }
     }
 
     #[tokio::test]

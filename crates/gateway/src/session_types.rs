@@ -64,7 +64,7 @@ pub struct PatchParams {
 
 /// Deserialize a field as `Some(inner)` when present (even if null),
 /// vs `None` when absent (via `#[serde(default)]`).
-fn double_option<'de, T, D>(deserializer: D) -> Result<Option<Option<T>>, D::Error>
+pub(crate) fn double_option<'de, T, D>(deserializer: D) -> Result<Option<Option<T>>, D::Error>
 where
     T: Deserialize<'de>,
     D: serde::Deserializer<'de>,

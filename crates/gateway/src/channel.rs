@@ -58,7 +58,7 @@ fn merge_channel_config_value(existing: &mut Value, patch: Value) {
     }
 }
 
-fn merge_channel_config(existing: Option<Value>, patch: Value) -> Value {
+pub(crate) fn merge_channel_config(existing: Option<Value>, patch: Value) -> Value {
     match existing {
         Some(mut existing_value) => {
             merge_channel_config_value(&mut existing_value, patch);
