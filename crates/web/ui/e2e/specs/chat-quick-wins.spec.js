@@ -39,7 +39,7 @@ test.describe("Chat quick wins", () => {
 		await expect(card.getByRole("button", { name: "Always allow", exact: true })).toBeVisible();
 		await expect(card.locator(".approval-countdown")).toHaveText(/^(4[0-5])s$/);
 
-		await page.locator("#chatInput").focus();
+		await page.locator("#chatInput").blur();
 		await page.keyboard.press("Enter");
 		await expect(card).toHaveCount(0);
 		expect(pageErrors).toEqual([]);

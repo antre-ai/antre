@@ -162,25 +162,36 @@ test.describe("Exec allowlist", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
-	test("Enter allows once from the empty composer and from the page itself", async ({ page }) => {
+	test("Enter allows once from the page itself", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await openChat(page);
+		const card = await requestApproval(page, "req-enter-page");
 
-		const fromComposer = await requestApproval(page, "req-enter-composer");
-		await page.locator("#chatInput").focus();
-		await page.keyboard.press("Enter");
-		await expect(fromComposer).toHaveCount(0);
-
-		const fromPage = await requestApproval(page, "req-enter-page");
 		await page.locator("#chatInput").blur();
 		await page.locator("#messages").click({ position: { x: 5, y: 5 } });
 		await page.keyboard.press("Enter");
-		await expect(fromPage).toHaveCount(0);
+		await expect(card).toHaveCount(0);
+		expect(await decisions(page)).toEqual([{ requestId: "req-enter-page", decision: "approved" }]);
+		expect(pageErrors).toEqual([]);
+	});
 
-		expect(await decisions(page)).toEqual([
-			{ requestId: "req-enter-composer", decision: "approved" },
-			{ requestId: "req-enter-page", decision: "approved" },
-		]);
+	test("writing the next message never allows the command, and Escape still denies it", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await openChat(page);
+		const card = await requestApproval(page, "req-composer");
+
+		const composer = page.locator("#chatInput");
+		await composer.focus();
+		await page.keyboard.press("Enter");
+		await composer.pressSequentially("also show me the diff");
+		await expect(composer).toHaveValue("also show me the diff");
+		await expect(card).toBeVisible();
+		expect(await decisions(page)).toEqual([]);
+
+		await composer.fill("");
+		await page.keyboard.press("Escape");
+		await expect(card).toHaveCount(0);
+		expect(await decisions(page)).toEqual([{ requestId: "req-composer", decision: "denied" }]);
 		expect(pageErrors).toEqual([]);
 	});
 

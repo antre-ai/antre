@@ -3,12 +3,12 @@
 // Pinned above the composer so a request stays visible however far the
 // transcript scrolls. Enter allows once, A always allows (adding the chosen
 // entry to tools.exec.allowlist), Esc denies the first request (when the
-// composer holds no text). Enter on a focused control is that control's own.
+// composer holds no text). Nothing typed in the composer or any other field
+// allows a command, and Enter on a focused control is that control's own.
 
 import { useEffect, useState } from "preact/hooks";
 import { useTranslation } from "../../i18n";
 import { switchSession } from "../../sessions";
-import * as S from "../../state";
 import {
 	type ApprovalChoice,
 	approvalsForSession,
@@ -149,16 +149,15 @@ const CLICK_CONTROLS = "a, button, summary";
 const KEY_FORWARDERS = ".xterm, .side-browser__frame.is-controlled, .side-screen__frame.is-controlled";
 
 function choiceForKey(e: KeyboardEvent, approval: PendingApproval): ApprovalChoice | null {
-	if (e.shiftKey || isTypingTarget(e.target)) return null;
+	if (e.shiftKey) return null;
 	const focused = e.target instanceof Element ? e.target : null;
-	if (e.key === "Escape") return focused?.closest(KEY_FORWARDERS) ? null : "deny";
+	if (e.key === "Escape") return isTypingTarget(focused) || focused?.closest(KEY_FORWARDERS) ? null : "deny";
 	// A held key outlives the request it answered and would allow the next one.
 	if (e.repeat) return null;
 	const control = focused?.closest(CONTROLS);
-	const onPage = !control || control === S.chatInput;
-	if (e.key === "Enter") return onPage ? "once" : null;
+	if (e.key === "Enter") return control ? null : "once";
 	if (e.key !== "a" && e.key !== "A") return null;
-	return approval.alwaysEntry && (onPage || control.matches(CLICK_CONTROLS)) ? "always" : null;
+	return approval.alwaysEntry && (!control || control.matches(CLICK_CONTROLS)) ? "always" : null;
 }
 
 /** Keyboard shortcut handling for the first pending approval. Returns true when handled. */

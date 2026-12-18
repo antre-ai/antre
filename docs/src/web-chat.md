@@ -14,7 +14,8 @@ messages while a reply runs.
 | Esc | Recording or transcribing a voice note | Discard the note and restore the message box ([Voice](voice.md#voice-notes-in-the-web-chat)) |
 | Esc | While a reply runs | Stop the reply |
 | Esc Esc | Idle, empty composer | Pick an earlier message to edit |
-| Enter / A / Esc | A command approval is pending, composer empty | Allow once / always allow / deny. Enter on a focused button or link, and any of the three in an open menu or dialog, keep their usual effect |
+| Enter / A | A command approval is pending, focus outside text fields | Allow once / always allow. Enter on a focused button or link, and both in an open menu or dialog, keep their usual effect |
+| Esc | A command approval is pending, composer empty | Deny |
 | `/` | Composer | Slash command menu, with your [custom commands](commands.md#custom-commands): Enter runs a command without arguments, Tab inserts it |
 | `@` | Composer, session bound to a project | File and folder picker; inserts `@relative/path` (see [Mentions](#mentions)) |
 | ↑ / ↓ | Composer, caret at the start / end | Previous / next message you sent (per browser, last 200) |
@@ -193,6 +194,9 @@ and marked in the session list.
   Settings → Security → **Always-allowed commands** lists the entries and
   revokes them.
 - **Deny** refuses it; the agent gets an error.
+
+You can write and send your next message while a request waits: nothing typed
+in the composer allows a command.
 
 A request answered elsewhere (another tab, a channel `/approve`) or timed out
 disappears from every open page.
