@@ -1164,3 +1164,22 @@ async fn test_api_key_migration_backfills_openai_sessions() {
     assert_eq!(key_of("openai:3").await, None);
     assert_eq!(key_of("session:mine").await, None);
 }
+
+#[tokio::test]
+async fn unread_replies_count_up_and_reset_when_seen() {
+    let pool = sqlite_pool().await;
+    let meta = SqliteSessionMetadata::new(pool);
+    meta.upsert("main", None).await.unwrap();
+    meta.upsert("other", None).await.unwrap();
+    assert!(meta.unread_replies().await.is_empty());
+
+    assert_eq!(meta.add_unread_reply("main").await, 1);
+    assert_eq!(meta.add_unread_reply("main").await, 2);
+    assert_eq!(meta.add_unread_reply("missing").await, 0);
+    let counts = meta.unread_replies().await;
+    assert_eq!(counts.get("main"), Some(&2));
+    assert!(!counts.contains_key("other"));
+
+    meta.mark_seen("main").await;
+    assert!(meta.unread_replies().await.is_empty());
+}

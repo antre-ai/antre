@@ -503,6 +503,7 @@ impl SqliteSessionMetadata {
                 external_session_id TEXT,
                 external_agent_id   TEXT,
                 api_key_id          INTEGER,
+                unread_replies      INTEGER NOT NULL DEFAULT 0,
                 version             INTEGER NOT NULL DEFAULT 0
             )"#,
         )
@@ -731,7 +732,7 @@ impl SqliteSessionMetadata {
     /// current `message_count`.
     pub async fn mark_seen(&self, key: &str) {
         sqlx::query(
-            "UPDATE sessions SET last_seen_message_count = message_count, version = version + 1 WHERE key = ?",
+            "UPDATE sessions SET last_seen_message_count = message_count, unread_replies = 0, version = version + 1 WHERE key = ?",
         )
         .bind(key)
             .execute(&self.pool)
@@ -740,6 +741,33 @@ impl SqliteSessionMetadata {
         self.emit(crate::session_events::SessionEvent::Patched {
             session_key: key.to_string(),
         });
+    }
+
+    /// Count one more agent reply nobody has seen; returns the new count.
+    pub async fn add_unread_reply(&self, key: &str) -> u32 {
+        sqlx::query_scalar::<_, i64>(
+            "UPDATE sessions SET unread_replies = unread_replies + 1 WHERE key = ? RETURNING unread_replies",
+        )
+        .bind(key)
+        .fetch_optional(&self.pool)
+        .await
+        .ok()
+        .flatten()
+        .and_then(|count| u32::try_from(count).ok())
+        .unwrap_or_default()
+    }
+
+    /// Unread agent replies of every session that has some.
+    pub async fn unread_replies(&self) -> HashMap<String, u32> {
+        sqlx::query_as::<_, (String, i64)>(
+            "SELECT key, unread_replies FROM sessions WHERE unread_replies > 0",
+        )
+        .fetch_all(&self.pool)
+        .await
+        .unwrap_or_default()
+        .into_iter()
+        .filter_map(|(key, count)| u32::try_from(count).ok().map(|count| (key, count)))
+        .collect()
     }
 
     pub async fn set_project_id(&self, key: &str, project_id: Option<String>) {
