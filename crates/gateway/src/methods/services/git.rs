@@ -17,11 +17,16 @@ use {
         side_panes::{invalid, session_key},
         *,
     },
-    crate::git_workflow::{
-        github::{GithubClient, NewPullRequest},
-        repo::{SessionRepo, origin, origin_url, push_session_branch, session_repo},
-        suggest::{self, DraftInput, DraftKind},
-        token, watcher,
+    crate::{
+        git_workflow::{
+            github::{GithubClient, NewPullRequest},
+            repo::{SessionRepo, origin, origin_url, push_session_branch, session_repo},
+            suggest::{self, DraftInput, DraftKind},
+            token,
+            watch::Snapshot,
+            watcher,
+        },
+        session_rows::PrRow,
     },
 };
 
@@ -329,15 +334,28 @@ async fn pull_request(ctx: MethodContext) -> Result<serde_json::Value, ErrorShap
     };
     let (checks, comments, watch) = tokio::join!(
         client.checks(&remote.owner, &remote.repo, &pull.head_sha),
-        client.comments(&remote.owner, &remote.repo, pull.number),
+        client.comments_and_review(&remote.owner, &remote.repo, pull.number),
         watcher::ensure_watch(&client, &key, &remote, &pull),
     );
-    let mut comments = comments.map_err(internal)?;
+    let (comments, review) = comments.map_err(internal)?;
+    let snapshot = Snapshot {
+        pull,
+        checks: checks.map_err(internal)?,
+        comments,
+        review,
+    };
+    crate::session_rows::record_pull(&ctx.state, &key, PrRow::from_snapshot(&snapshot)).await;
+    let Snapshot {
+        pull,
+        checks,
+        mut comments,
+        ..
+    } = snapshot;
     let keep = comments.len().saturating_sub(SHOWN_COMMENTS);
     comments.drain(..keep);
     Ok(serde_json::json!({
         "pr": pull,
-        "checks": checks.map_err(internal)?,
+        "checks": checks,
         "comments": comments,
         "watch": watch.map_err(internal)?,
         "unavailable": null,

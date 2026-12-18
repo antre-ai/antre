@@ -526,6 +526,8 @@ pub struct GatewayState {
 
     /// Terminal output and agent browsers shown by the panes next to the chat.
     pub side_panes: crate::side_panes::SidePanes,
+    /// What each session-list row shows besides its title.
+    pub session_rows: crate::session_rows::SessionRows,
 
     // ── Skill usage telemetry ─────────────────────────────────────────────
     /// Late-bound skill usage store for per-skill read/write telemetry.
@@ -704,6 +706,7 @@ impl GatewayState {
             webhook_worker_tx: std::sync::OnceLock::new(),
             skill_usage_store: std::sync::OnceLock::new(),
             side_panes: crate::side_panes::SidePanes::default(),
+            session_rows: crate::session_rows::SessionRows::default(),
             chat_override: std::sync::RwLock::new(None),
             tts_phrase_counter: AtomicUsize::new(0),
             node_count: Arc::new(AtomicUsize::new(0)),

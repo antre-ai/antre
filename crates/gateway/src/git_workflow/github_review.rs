@@ -72,7 +72,7 @@ struct ApiIssueComment {
     created_at: String,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 enum ReviewState {
     ChangesRequested,
@@ -130,6 +130,41 @@ impl From<ApiIssueComment> for PrComment {
     }
 }
 
+/// Where the reviewers stand, from each one's latest approving or
+/// blocking review.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ReviewDecision {
+    Approved,
+    ChangesRequested,
+}
+
+fn review_decision(reviews: &[ApiReview]) -> Option<ReviewDecision> {
+    let mut latest: std::collections::HashMap<&str, ReviewState> = std::collections::HashMap::new();
+    for review in reviews {
+        if matches!(
+            review.state,
+            ReviewState::Approved | ReviewState::ChangesRequested
+        ) {
+            let reviewer = review
+                .user
+                .as_ref()
+                .map_or("ghost", |user| user.login.as_str());
+            latest.insert(reviewer, review.state);
+        }
+    }
+    if latest
+        .values()
+        .any(|state| *state == ReviewState::ChangesRequested)
+    {
+        Some(ReviewDecision::ChangesRequested)
+    } else if latest.values().any(|state| *state == ReviewState::Approved) {
+        Some(ReviewDecision::Approved)
+    } else {
+        None
+    }
+}
+
 /// A review counts as a comment when it says something or asks for
 /// changes; a bare approval does not.
 fn review_comment(review: ApiReview) -> Option<PrComment> {
@@ -165,6 +200,16 @@ pub fn agent_body(body: &str) -> String {
 impl GithubClient {
     /// Inline comments, conversation comments and reviews, oldest first.
     pub async fn comments(&self, owner: &str, repo: &str, number: u64) -> Result<Vec<PrComment>> {
+        Ok(self.comments_and_review(owner, repo, number).await?.0)
+    }
+
+    /// [`Self::comments`], with where the reviewers stand.
+    pub async fn comments_and_review(
+        &self,
+        owner: &str,
+        repo: &str,
+        number: u64,
+    ) -> Result<(Vec<PrComment>, Option<ReviewDecision>)> {
         let page = [("per_page", "100")];
         let inline = self.send::<Vec<ApiInlineComment>>(
             self.request(
@@ -190,9 +235,11 @@ impl GithubClient {
         let (inline, conversation, reviews) = tokio::join!(inline, conversation, reviews);
         let mut all: Vec<PrComment> = inline?.into_iter().map(PrComment::from).collect();
         all.extend(conversation?.into_iter().map(PrComment::from));
-        all.extend(reviews?.into_iter().filter_map(review_comment));
+        let reviews = reviews?;
+        let decision = review_decision(&reviews);
+        all.extend(reviews.into_iter().filter_map(review_comment));
         all.sort_by(|left, right| left.created_at.cmp(&right.created_at));
-        Ok(all)
+        Ok((all, decision))
     }
 
     /// Answer an inline comment in its thread, or the conversation when
@@ -265,6 +312,31 @@ mod tests {
         assert!(review("APPROVED", "").is_none());
         assert!(review("COMMENTED", "  ").is_none());
         assert!(review("DISMISSED", "old").is_none());
+    }
+
+    #[test]
+    fn each_reviewer_counts_by_their_latest_decision() {
+        let review = |login: &str, state: &str| -> ApiReview {
+            serde_json::from_value(json!({
+                "id": 1, "user": { "login": login }, "body": "", "state": state,
+                "html_url": "u", "submitted_at": "t"
+            }))
+            .unwrap()
+        };
+        assert_eq!(review_decision(&[]), None);
+        assert_eq!(review_decision(&[review("a", "COMMENTED")]), None);
+        assert_eq!(
+            review_decision(&[review("a", "CHANGES_REQUESTED"), review("a", "APPROVED")]),
+            Some(ReviewDecision::Approved)
+        );
+        assert_eq!(
+            review_decision(&[
+                review("a", "APPROVED"),
+                review("b", "CHANGES_REQUESTED"),
+                review("b", "COMMENTED"),
+            ]),
+            Some(ReviewDecision::ChangesRequested)
+        );
     }
 
     #[test]

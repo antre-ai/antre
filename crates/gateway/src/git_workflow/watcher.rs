@@ -23,6 +23,7 @@ use {
     },
     crate::{
         broadcast::{BroadcastOpts, broadcast},
+        session_rows::PrRow,
         state::GatewayState,
     },
 };
@@ -83,12 +84,14 @@ async fn snapshot(client: &GithubClient, watch: &PrWatch) -> Result<Snapshot> {
     let pull = client.pull(&watch.owner, &watch.repo, watch.number).await?;
     let (checks, comments) = tokio::join!(
         client.checks(&watch.owner, &watch.repo, &pull.head_sha),
-        client.comments(&watch.owner, &watch.repo, watch.number),
+        client.comments_and_review(&watch.owner, &watch.repo, watch.number),
     );
+    let (comments, review) = comments?;
     Ok(Snapshot {
         pull,
         checks: checks?,
-        comments: comments?,
+        comments,
+        review,
     })
 }
 
@@ -115,6 +118,8 @@ async fn post(state: &Arc<GatewayState>, session_key: &str, (title, text): (Stri
 async fn poll_one(state: &Arc<GatewayState>, store: &PrWatchStore, watch: PrWatch) -> Result<()> {
     let client = client(state, &watch.host).await?;
     let snapshot = snapshot(&client, &watch).await?;
+    crate::session_rows::record_pull(state, &watch.session_key, PrRow::from_snapshot(&snapshot))
+        .await;
     let mut next = watch.clone();
     let events = watch::evaluate(&mut next, &snapshot);
     if events.is_empty() {

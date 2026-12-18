@@ -6,7 +6,7 @@ use std::fmt::Write as _;
 
 use super::{
     github::{CheckState, Checks, PrState, PullRequest},
-    github_review::{CommentKind, PrComment},
+    github_review::{CommentKind, PrComment, ReviewDecision},
     watch_store::{PrWatch, WatchStatus},
 };
 
@@ -21,6 +21,7 @@ pub struct Snapshot {
     pub pull: PullRequest,
     pub checks: Checks,
     pub comments: Vec<PrComment>,
+    pub review: Option<ReviewDecision>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -313,6 +314,7 @@ mod tests {
             pull,
             checks,
             comments,
+            review: None,
         }
     }
 

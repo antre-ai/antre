@@ -781,6 +781,7 @@ pub(super) fn register(reg: &mut MethodRegistry) {
 
                 // Mark the session as seen so unread state clears.
                 ctx.state.services.session.mark_seen(key).await;
+                crate::session_rows::mark_seen(&ctx.state, key).await;
 
                 // Export the previous session when the user creates a brand-new
                 // session (e.g. "+" button or /new).  Switching between two

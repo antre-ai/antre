@@ -141,6 +141,14 @@ impl PrWatchStore {
         Ok(rows.into_iter().map(PrWatch::from).collect())
     }
 
+    /// Every watch, ended ones too.
+    pub async fn all(&self) -> sqlx::Result<Vec<PrWatch>> {
+        let rows: Vec<Row> = sqlx::query_as(&format!("SELECT {COLUMNS} FROM pr_watches"))
+            .fetch_all(&self.pool)
+            .await?;
+        Ok(rows.into_iter().map(PrWatch::from).collect())
+    }
+
     /// Insert or replace the whole watch.
     pub async fn save(&self, watch: &PrWatch) -> sqlx::Result<()> {
         sqlx::query(&format!(
@@ -229,6 +237,7 @@ mod tests {
         let open = store.open().await.unwrap();
         assert_eq!(open.len(), 1);
         assert_eq!(open[0].session_key, "s2");
+        assert_eq!(store.all().await.unwrap().len(), 2);
         assert_eq!(
             store.get("s1").await.unwrap().unwrap().status,
             WatchStatus::Merged

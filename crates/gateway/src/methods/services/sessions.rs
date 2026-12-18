@@ -34,6 +34,10 @@ pub(super) fn register(reg: &mut MethodRegistry) {
         }),
     );
     reg.register(
+        "sessions.rows",
+        Box::new(|ctx| Box::pin(async move { Ok(crate::session_rows::rows(&ctx.state).await) })),
+    );
+    reg.register(
         "sessions.preview",
         Box::new(|ctx| {
             Box::pin(async move {

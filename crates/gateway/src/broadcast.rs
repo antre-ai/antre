@@ -86,6 +86,28 @@ pub async fn broadcast(
     payload: serde_json::Value,
     opts: BroadcastOpts,
 ) {
+    // Session rows follow chat and git events; they go out after the event.
+    // Text deltas only ever come inside a turn already marked running.
+    let followed = match event {
+        "chat" => (payload.get("state").and_then(serde_json::Value::as_str) != Some("delta"))
+            .then(|| payload.clone()),
+        "git" => Some(payload.clone()),
+        _ => None,
+    };
+    send_event(state, event, payload, opts).await;
+    if let Some(payload) = followed {
+        crate::session_rows::observe(state, event, &payload).await;
+    }
+}
+
+/// [`broadcast`] without the session rows following it, for the events the
+/// rows send themselves.
+pub(crate) async fn send_event(
+    state: &Arc<GatewayState>,
+    event: &str,
+    payload: serde_json::Value,
+    opts: BroadcastOpts,
+) {
     let seq = state.broadcaster.next_seq();
     let stream = opts.stream.clone();
     let done = opts.done.then_some(true);

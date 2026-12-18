@@ -118,6 +118,7 @@ const READ_METHODS: &[&str] = &[
     "skills.clawhub.scan",
     "skills.bundled.categories",
     "sessions.list",
+    "sessions.rows",
     "sessions.preview",
     "sessions.search",
     "sessions.branches",
