@@ -1,7 +1,7 @@
 // ── Design pane next to the chat: preview and artifact list ─
 
 import { useEffect } from "preact/hooks";
-import { MenuButton, type MenuItem } from "../../../components/ContextMenu";
+import { MenuButton, type MenuItem } from "../../../components/ui/Menu";
 import { useTranslation } from "../../../i18n";
 import { ArtifactsList } from "./ArtifactsList";
 import { sessionArtifacts, transcriptArtifacts } from "./artifacts";
@@ -138,6 +138,7 @@ export function CanvasPane() {
 				</button>
 				{view === "preview" && !subject && designs.value.length > 1 ? (
 					<MenuButton
+						bare
 						getMenu={designMenu}
 						label={t("switchDesign")}
 						className="an-btn an-btn--ghost an-btn--sm an-btn--icon"

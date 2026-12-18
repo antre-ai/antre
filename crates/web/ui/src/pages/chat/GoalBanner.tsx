@@ -1,7 +1,7 @@
 // ── Session goal, in the composer's header ──────────────────
 
 import { useEffect, useState } from "preact/hooks";
-import { IconButton } from "../../components/IconButton";
+import { IconButton } from "../../components/ui/IconButton";
 import { useTranslation } from "../../i18n";
 import { connected } from "../../signals";
 import { sessionStore } from "../../stores/session-store";

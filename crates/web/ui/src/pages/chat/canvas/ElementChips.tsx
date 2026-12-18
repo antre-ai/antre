@@ -22,7 +22,7 @@ export function ElementChips() {
 						<span className="truncate">{label}</span>
 						<button
 							type="button"
-							className="ml-1 inline-flex cursor-pointer border-0 bg-transparent p-0 text-ink-muted"
+							className="an-chip__remove"
 							aria-label={t("removeElement", { element: label })}
 							onClick={() => removeElementContext(context.id)}
 						>

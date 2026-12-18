@@ -36,7 +36,7 @@ body {
   }
 
   .nav-panel.open {
-    transform: translateX(0);
+    transform: none;
     pointer-events: auto;
   }
 
@@ -73,7 +73,7 @@ body {
 @media (min-width: 768px) {
   /* Desktop: nav panel visible by default */
   .nav-panel {
-    transform: translateX(0);
+    transform: none;
     position: relative;
   }
 
@@ -98,7 +98,7 @@ body {
     position: fixed;
     inset: 0;
     background: rgba(0, 0, 0, 0.4);
-    z-index: 89;
+    z-index: calc(var(--layer-modal) - 2);
     opacity: 0;
     visibility: hidden;
     pointer-events: none;

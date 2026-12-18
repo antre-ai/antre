@@ -8,7 +8,7 @@
 
 import { Fragment, type TargetedDragEvent, type TargetedKeyboardEvent } from "preact";
 import { useRef, useState } from "preact/hooks";
-import { contextMenuTrigger, MenuButton, type MenuItem, type MenuSpec } from "../../../components/ContextMenu";
+import { contextMenuTrigger, MenuButton, type MenuItem, type MenuSpec } from "../../../components/ui/Menu";
 import { findPane, type PaneContribution } from "../../../contrib/panes";
 import { useTranslation } from "../../../i18n";
 import { activeSessionKey } from "../../../stores/session-store";
@@ -267,6 +267,7 @@ function TabStrip({ openPanes, active }: { openPanes: PaneContribution[]; active
 				{dropBar(openPanes.length)}
 			</div>
 			<MenuButton
+				bare
 				getMenu={() => ({ label: t("addPane"), items: paneMenuItems(t("openBadge")) })}
 				label={t("addPane")}
 				className="an-btn an-btn--ghost an-btn--sm an-btn--icon side-dock-add"

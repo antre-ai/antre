@@ -2,7 +2,7 @@
 
 import type { VNode } from "preact";
 import { useTranslation } from "../i18n";
-import { MenuButton, type MenuSpec } from "./ContextMenu";
+import { MenuButton, type MenuSpec } from "./ui/Menu";
 
 export interface AgentOption {
 	id: string;
@@ -73,7 +73,7 @@ export function SessionAgent({
 		})),
 	});
 	return (
-		<MenuButton className="session-agent" label={t("header.changeAgent", { agent: name })} getMenu={menu}>
+		<MenuButton bare className="session-agent" label={t("header.changeAgent", { agent: name })} getMenu={menu}>
 			{content}
 		</MenuButton>
 	);

@@ -2,7 +2,7 @@
 
 import type { VNode } from "preact";
 import { useState } from "preact/hooks";
-import { IconButton } from "../../components/IconButton";
+import { IconButton } from "../../components/ui/IconButton";
 import { t } from "../../i18n";
 import { targetValue } from "../../typed-events";
 import { copyToClipboard } from "../../ui";

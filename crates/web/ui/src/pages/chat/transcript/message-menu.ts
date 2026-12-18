@@ -1,6 +1,6 @@
 // ── Context menus for transcript items ──────────────────────
 
-import type { MenuItem, MenuSpec } from "../../../components/ContextMenu";
+import type { MenuItem, MenuSpec } from "../../../components/ui/Menu";
 import { sendRpc } from "../../../helpers";
 import { t } from "../../../i18n";
 import { fetchSessions, switchSession } from "../../../sessions";

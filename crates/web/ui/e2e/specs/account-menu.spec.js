@@ -170,7 +170,7 @@ test.describe("Account menu on a phone", () => {
 		await expect(page.locator("#sessionsPanel")).toHaveClass(/open/);
 
 		await accountButton(page).click();
-		const sheet = page.locator(".context-menu.context-sheet");
+		const sheet = page.locator(".an-sheet");
 		await expect(sheet).toBeVisible();
 		await sheet.getByRole("menuitemradio", { name: "Dark theme", exact: true }).click();
 		await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");

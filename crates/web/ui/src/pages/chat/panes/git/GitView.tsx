@@ -5,7 +5,7 @@
 // worktree removal only ever run from a click here.
 
 import { useEffect, useState } from "preact/hooks";
-import { MenuButton, type MenuSpec } from "../../../../components/ContextMenu";
+import { MenuButton, type MenuSpec } from "../../../../components/ui/Menu";
 import { useTranslation } from "../../../../i18n";
 import { targetValue } from "../../../../typed-events";
 import { confirmDialog, showToast } from "../../../../ui";
@@ -310,7 +310,12 @@ function BranchBar({ sessionKey, repo }: { sessionKey: string; repo: GitRepo }) 
 			>
 				{force ? t("forcePush") : t("push")}
 			</button>
-			<MenuButton getMenu={menu} label={t("branchMenu")} className="an-btn an-btn--ghost an-btn--sm an-btn--icon" />
+			<MenuButton
+				bare
+				getMenu={menu}
+				label={t("branchMenu")}
+				className="an-btn an-btn--ghost an-btn--sm an-btn--icon"
+			/>
 		</div>
 	);
 }

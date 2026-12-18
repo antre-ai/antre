@@ -10,8 +10,8 @@ import { useTranslation } from "../i18n";
 import { choicesFor, fetchAccountChoices, keepAccount, providerOfModel } from "../stores/account-store";
 import type { AccountChoice, ProviderAccountChoices } from "../types/account";
 import { ModelSelect } from "../ui";
-import { MenuButton, type MenuSpec } from "./ContextMenu";
 import { SelectField } from "./forms";
+import { MenuButton, type MenuSpec } from "./ui/Menu";
 
 type Translate = (key: string, opts?: Record<string, unknown>) => string;
 
@@ -98,6 +98,7 @@ export function AccountSelect({
 	if (look === "chip") {
 		return (
 			<MenuButton
+				bare
 				label={`${title}: ${current.name}`}
 				className="model-combo-btn account-chip"
 				disabled={disabled}

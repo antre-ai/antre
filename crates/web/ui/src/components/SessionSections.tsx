@@ -27,8 +27,8 @@ import {
 	UNGROUPED,
 } from "../sessions/organization";
 import type { Session } from "../stores/session-store";
-import type { MenuSpec } from "./ContextMenu";
-import { MenuButton } from "./ContextMenu";
+import type { MenuSpec } from "./ui/Menu";
+import { MenuButton } from "./ui/Menu";
 
 // ── Filters ─────────────────────────────────────────────────
 
@@ -274,13 +274,19 @@ export function SessionSection({
 				)}
 				{group && !renaming && (
 					<MenuButton
+						bare
 						className="session-menu-btn"
 						label={t("groups.actionsFor", { name: group.name })}
 						getMenu={() => groupMenu(group, index, groups.length, t)}
 					/>
 				)}
 				{!group && menu && (
-					<MenuButton className="session-menu-btn" label={t("groups.actionsFor", { name: title })} getMenu={menu} />
+					<MenuButton
+						bare
+						className="session-menu-btn"
+						label={t("groups.actionsFor", { name: title })}
+						getMenu={menu}
+					/>
 				)}
 			</div>
 			{!collapsed && children}

@@ -1,7 +1,7 @@
 // ── Collapsible tool call card and groups ───────────────────
 
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { contextMenuTrigger } from "../../../../components/ContextMenu";
+import { contextMenuTrigger } from "../../../../components/ui/Menu";
 import { t } from "../../../../i18n";
 import { navigate } from "../../../../router";
 import type { ToolResult } from "../../../../types/ws-events";

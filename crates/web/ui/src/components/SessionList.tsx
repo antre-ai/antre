@@ -46,7 +46,6 @@ import { rowOf } from "../stores/session-row-store";
 import { type Session, sessionStore } from "../stores/session-store";
 import { ChannelType } from "../types";
 import { ApiKeySections, groupByApiKey } from "./ApiKeySections";
-import { contextMenuTrigger, MenuButton } from "./ContextMenu";
 import { SessionSecondLine, SessionStateSlot, SessionUnreadCount } from "./SessionRow";
 import { dropHandler, GroupNameInput, matchesFilters, SessionFilters, SessionSection } from "./SessionSections";
 import { SessionTree } from "./SessionTree";
@@ -58,6 +57,7 @@ import {
 	SessionViewEmpty,
 	SessionViewHeader,
 } from "./SessionViews";
+import { contextMenuTrigger, MenuButton } from "./ui/Menu";
 
 // ── Helpers ─────────���────────────────────────────────────────
 
@@ -371,6 +371,7 @@ function SessionItem({
 						)
 					)}
 					<MenuButton
+						bare
 						className="session-menu-btn"
 						label={chatT("a11y.actionsFor", { name: sessionDisplayName(session) })}
 						getMenu={() => sessionMenu(session)}

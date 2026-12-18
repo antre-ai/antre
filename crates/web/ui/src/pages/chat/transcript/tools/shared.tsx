@@ -2,7 +2,7 @@
 
 import type { ComponentChildren } from "preact";
 import { useEffect, useState } from "preact/hooks";
-import { IconButton } from "../../../../components/IconButton";
+import { IconButton } from "../../../../components/ui/IconButton";
 import { t } from "../../../../i18n";
 import { copyToClipboard } from "../../../../ui";
 import type { ToolItem } from "../model";

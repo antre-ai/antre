@@ -12,7 +12,7 @@ import {
 	SubHeading,
 	useSaveState,
 } from "../../components/forms";
-import { IconButton } from "../../components/IconButton";
+import { IconButton } from "../../components/ui/IconButton";
 import * as gon from "../../gon";
 import { localizedApiErrorMessage } from "../../helpers";
 import { t } from "../../i18n";

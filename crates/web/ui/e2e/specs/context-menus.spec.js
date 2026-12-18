@@ -198,7 +198,7 @@ test.describe("Context menus on touch", () => {
 			});
 			el.dispatchEvent(new TouchEvent("touchstart", { touches: [touch], changedTouches: [touch], bubbles: true }));
 		});
-		const sheet = page.locator(".context-menu.context-sheet");
+		const sheet = page.locator(".an-sheet");
 		await expect(sheet).toBeVisible();
 		await reply.evaluate((el) => {
 			el.dispatchEvent(

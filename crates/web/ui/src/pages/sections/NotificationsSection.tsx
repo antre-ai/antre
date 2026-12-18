@@ -3,8 +3,8 @@
 import type { VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { SectionHeading, StatusMessage, SubHeading } from "../../components/forms";
-import { IconButton } from "../../components/IconButton";
 import { RichText } from "../../components/RichText";
+import { IconButton } from "../../components/ui/IconButton";
 import { onEvent } from "../../events";
 import { t } from "../../i18n";
 import * as push from "../../push";

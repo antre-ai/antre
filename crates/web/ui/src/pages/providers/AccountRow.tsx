@@ -3,7 +3,7 @@
 import type { VNode } from "preact";
 import { accountLabel, currentStatus, runningLimits } from "../../account-choices";
 import { keyHintText, limitText, originText } from "../../account-format";
-import { IconButton } from "../../components/IconButton";
+import { IconButton } from "../../components/ui/IconButton";
 import { t } from "../../i18n";
 import type { AccountStatus, ProviderAccount } from "../../types/account";
 import { requestConfirm } from "../../ui";

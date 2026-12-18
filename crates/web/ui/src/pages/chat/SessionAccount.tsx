@@ -3,7 +3,7 @@
 import { render } from "preact";
 import { findAccount } from "../../account-choices";
 import { AccountSelect } from "../../components/AccountSelect";
-import { IconButton } from "../../components/IconButton";
+import { IconButton } from "../../components/ui/IconButton";
 import { useTranslation } from "../../i18n";
 import { setSessionAccount } from "../../models";
 import { choicesFor, providerOfModel } from "../../stores/account-store";

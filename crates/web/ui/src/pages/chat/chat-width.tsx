@@ -5,7 +5,7 @@
 
 import { signal } from "@preact/signals";
 import { render } from "preact";
-import { IconButton } from "../../components/IconButton";
+import { IconButton } from "../../components/ui/IconButton";
 import { useTranslation } from "../../i18n";
 import * as S from "../../state";
 

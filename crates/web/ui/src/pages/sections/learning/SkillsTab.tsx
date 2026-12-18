@@ -2,8 +2,8 @@
 
 import type { VNode } from "preact";
 import { useCallback, useEffect, useState } from "preact/hooks";
-import { contextMenuTrigger, MenuButton, type MenuSpec } from "../../../components/ContextMenu";
 import { Badge, EmptyState, Loading } from "../../../components/forms";
+import { contextMenuTrigger, MenuButton, type MenuSpec } from "../../../components/ui/Menu";
 import { useTranslation } from "../../../i18n";
 import { type LearningStatus, learningApi, learningRevision } from "../../../stores/learning-store";
 import { SkillSource } from "../../../types/skill-source";

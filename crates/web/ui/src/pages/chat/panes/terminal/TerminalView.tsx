@@ -3,7 +3,7 @@
 import type { FitAddon } from "@xterm/addon-fit";
 import type { Terminal } from "@xterm/xterm";
 import { useEffect, useRef } from "preact/hooks";
-import { contextMenuTrigger } from "../../../../components/ContextMenu";
+import { contextMenuTrigger } from "../../../../components/ui/Menu";
 import { useTranslation } from "../../../../i18n";
 import { copyToClipboard } from "../../../../ui";
 import { fenced, insertIntoComposer, wsUrl } from "../composer";

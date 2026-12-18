@@ -7,7 +7,7 @@
 import type { VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { Badge, TextAreaField, TextField } from "../../components/forms";
-import { IconButton } from "../../components/IconButton";
+import { IconButton } from "../../components/ui/IconButton";
 import { useTranslation } from "../../i18n";
 import { navigate, sessionPath } from "../../router";
 import {

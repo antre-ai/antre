@@ -99,7 +99,7 @@ function FrameErrors() {
 	return (
 		<div className="an-banner an-banner--warn flex-col items-stretch gap-1" role="status">
 			<div className="flex items-center gap-2">
-				<span className="an-i an-i-warn an-i--sm" aria-hidden="true" />
+				<span className="an-i an-i-warn an-i--sm text-state-warn" aria-hidden="true" />
 				<span className="an-strong flex-1">{t("frameErrors", { count: errors.length })}</span>
 				<button type="button" className="an-btn an-btn--sm" onClick={sendErrors}>
 					{t("sendErrors")}

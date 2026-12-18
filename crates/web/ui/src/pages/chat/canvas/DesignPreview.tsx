@@ -1,7 +1,7 @@
 // ── Design preview: version picker, tools, frame and comments ──
 
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
-import { MenuButton, type MenuItem } from "../../../components/ContextMenu";
+import { MenuButton, type MenuItem } from "../../../components/ui/Menu";
 import { useTranslation } from "../../../i18n";
 import { copyToClipboard } from "../../../ui";
 import { exportUrl, publishDesign } from "./api";
@@ -55,7 +55,7 @@ function PublishResult({ published, onClose }: { published: PublishedLink; onClo
 	return (
 		<div className="an-banner flex-col items-stretch gap-2" role="status" data-testid="canvas-published">
 			<div className="flex items-center gap-2">
-				<span className="an-i an-i-link an-i--sm" aria-hidden="true" />
+				<span className="an-i an-i-link an-i--sm text-state-info" aria-hidden="true" />
 				<span className="an-strong flex-1">
 					{t(published.visibility === "public" ? "publishedPublic" : "publishedPrivate", {
 						version: published.version,
@@ -287,11 +287,11 @@ export function DesignPreview() {
 						{t("comment")}
 					</button>
 				</fieldset>
-				<MenuButton getMenu={exportMenu} label={t("export")} className="an-btn an-btn--sm">
+				<MenuButton bare getMenu={exportMenu} label={t("export")} className="an-btn an-btn--sm">
 					<span className="an-i an-i-download an-i--sm" aria-hidden="true" />
 					{t("export")}
 				</MenuButton>
-				<MenuButton getMenu={publishMenu} label={t("publish")} className="an-btn an-btn--primary an-btn--sm">
+				<MenuButton bare getMenu={publishMenu} label={t("publish")} className="an-btn an-btn--primary an-btn--sm">
 					<span className="an-i an-i-upload an-i--sm" aria-hidden="true" />
 					{busy ? t("publishing") : t("publish")}
 				</MenuButton>

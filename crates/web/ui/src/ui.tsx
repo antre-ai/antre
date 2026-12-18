@@ -4,6 +4,7 @@ import type { Signal } from "@preact/signals";
 import { signal } from "@preact/signals";
 import type { ComponentChildren, VNode } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
+import { writeClipboard } from "./clipboard";
 import { CommandPalette } from "./components/CommandPalette";
 import { t } from "./i18n";
 
@@ -44,38 +45,10 @@ export async function copyToClipboard(
 	successMessage = t("settings:nodes.copied"),
 	failMessage = t("common:errors.copyFailed"),
 ): Promise<boolean> {
-	const onSuccess = () => {
-		if (successMessage) showToast(successMessage, "success");
-		return true;
-	};
-	const onFail = () => {
-		if (failMessage) showToast(failMessage, "error");
-		return false;
-	};
-	if (navigator.clipboard) {
-		try {
-			await navigator.clipboard.writeText(text);
-			return onSuccess();
-		} catch {
-			// fall through to execCommand fallback
-		}
-	}
-	try {
-		const el = document.createElement("textarea");
-		el.value = text;
-		el.style.position = "fixed";
-		el.style.opacity = "0";
-		document.body.appendChild(el);
-		try {
-			el.select();
-			const ok = document.execCommand("copy");
-			return ok ? onSuccess() : onFail();
-		} finally {
-			document.body.removeChild(el);
-		}
-	} catch {
-		return onFail();
-	}
+	const ok = await writeClipboard(text);
+	const message = ok ? successMessage : failMessage;
+	if (message) showToast(message, ok ? "success" : "error");
+	return ok;
 }
 
 export function Toasts(): VNode {

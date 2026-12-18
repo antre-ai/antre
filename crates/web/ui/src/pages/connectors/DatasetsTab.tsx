@@ -11,7 +11,7 @@ import {
 	TextAreaField,
 	TextField,
 } from "../../components/forms";
-import { IconButton } from "../../components/IconButton";
+import { IconButton } from "../../components/ui/IconButton";
 import { useTranslation } from "../../i18n";
 import type {
 	CalDavConnectorDataset,

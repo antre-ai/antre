@@ -13,8 +13,8 @@ import {
 	normalizeMatrixOwnershipMode,
 } from "../channel-utils";
 import { TabBar } from "../components/forms/Tabs";
-import { IconButton } from "../components/IconButton";
 import { RichText } from "../components/RichText";
+import { IconButton } from "../components/ui/IconButton";
 import { onEvent } from "../events";
 import { get as getGon } from "../gon";
 import { sendRpc } from "../helpers";

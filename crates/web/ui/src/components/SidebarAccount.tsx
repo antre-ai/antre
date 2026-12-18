@@ -12,7 +12,7 @@ import { routes, settingsPath } from "../routes";
 import { canSignOut, signOut } from "../stores/auth-ui-store";
 import { learningPendingCount } from "../stores/learning-store";
 import { setThemeMode, type ThemeMode, themeMode } from "../theme";
-import { MenuButton, type MenuItem, type MenuSpec } from "./ContextMenu";
+import { MenuButton, type MenuItem, type MenuSpec } from "./ui/Menu";
 
 const LINKS: Array<{ id: string; labelKey: string; href: string; icon: string }> = [
 	{
@@ -116,6 +116,7 @@ export function SidebarAccount() {
 	return (
 		<div className="sidebar-account flex items-center px-1 py-1.5">
 			<MenuButton
+				bare
 				className="sidebar-account-btn flex-1 min-w-0 flex items-center gap-2 bg-transparent border-0 cursor-pointer text-left p-1 rounded-corner-m"
 				label={
 					pending

@@ -3,7 +3,7 @@
 import type { VNode } from "preact";
 import { useState } from "preact/hooks";
 import { accountSummary } from "../../account-format";
-import { IconButton } from "../../components/IconButton";
+import { IconButton } from "../../components/ui/IconButton";
 import { t } from "../../i18n";
 import { openProviderSetup } from "../../providers";
 import { requestConfirm } from "../../ui";

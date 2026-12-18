@@ -1,7 +1,7 @@
 // ── Files pane: the session workspace tree and a file viewer ─
 
 import { useEffect, useState } from "preact/hooks";
-import { contextMenuTrigger, type MenuSpec } from "../../../../components/ContextMenu";
+import { contextMenuTrigger, type MenuSpec } from "../../../../components/ui/Menu";
 import type { PaneContext } from "../../../../contrib/panes";
 import { useTranslation } from "../../../../i18n";
 import { isModelPath } from "../../../../model-viewer/formats";

@@ -1,6 +1,6 @@
 // ── Session context menu ────────────────────────────────────
 
-import { type MenuItem, type MenuSpec, openContextMenu } from "../components/ContextMenu";
+import { type MenuItem, type MenuSpec, openContextMenu } from "../components/ui/Menu";
 import { t } from "../i18n";
 import { openSessionInPane } from "../pages/chat/panes/session/session-panes";
 import { projectStore } from "../stores/project-store";

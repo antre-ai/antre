@@ -10,8 +10,9 @@
 
 import { render } from "preact";
 import { chatAddMsg, hideNewContentIndicator, isChatAtBottom, setComposerStopButton } from "../chat-ui";
-import type { MenuItem } from "../components/ContextMenu";
 import { SessionHeader } from "../components/SessionHeader";
+import { hasOpenLayer } from "../components/ui/layers";
+import type { MenuItem } from "../components/ui/Menu";
 import { bindFastModeToggle, unbindFastModeToggle } from "../fast-mode-toggle";
 import { formatTokens, sendRpc } from "../helpers";
 import { t, translateStaticElements } from "../i18n";
@@ -848,6 +849,7 @@ function handleComposerSendClick(e: MouseEvent): void {
 }
 
 function anyChatModalOpen(): boolean {
+	if (hasOpenLayer()) return true;
 	for (const id of ["debugModal", "fullContextModal"]) {
 		const modal = S.$(id);
 		if (modal && !modal.classList.contains("hidden")) return true;

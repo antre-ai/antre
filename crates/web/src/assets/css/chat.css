@@ -432,6 +432,7 @@
 .an-btn--sm.an-btn--icon.tool-copy-btn {
   width: 24px;
   height: 24px;
+  min-height: 0;
   flex-shrink: 0;
   color: var(--ink-faint);
 }
@@ -2023,10 +2024,6 @@ pre.mermaid-source {
   .an-choices.rewind-modes {
     grid-template-columns: minmax(0, 1fr);
   }
-}
-
-.an-choices.rewind-modes .an-choice {
-  padding-right: 32px;
 }
 
 .shell-task-command {

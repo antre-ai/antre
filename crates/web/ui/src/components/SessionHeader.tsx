@@ -26,8 +26,8 @@ import { sessionDisplayName } from "../sessions/session-label";
 import { saveSessionAsMarkdown } from "../sessions/session-markdown";
 import { sessionStore } from "../stores/session-store";
 import { ComboSelect, confirmDialog, shareLinkDialog, shareVisibilityDialog, showToast } from "../ui";
-import { MenuButton, type MenuItem, type MenuSpec } from "./ContextMenu";
 import { type AgentOption, SessionAgent } from "./SessionAgent";
+import { MenuButton, type MenuItem, type MenuSpec } from "./ui/Menu";
 
 // ── Types ────────────────────────────────────────────────────
 
@@ -792,6 +792,7 @@ export function SessionHeader({
 								{slots.actionsAsMenu && showName && !renaming ? (
 									<div className="session-title-stack">
 										<MenuButton
+											bare
 											className="session-title-btn"
 											label={t("chat:a11y.sessionActions")}
 											getMenu={sessionMenu}

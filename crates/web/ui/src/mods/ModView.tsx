@@ -264,13 +264,15 @@ function Node({ node, ctx }: { node: ViewNode; ctx: Ctx }): VNode | null {
 			);
 		case "list":
 			return (
-				<ul className="an-list flex flex-col gap-1 m-0 pl-4">
-					{node.items.map((item, index) => (
-						<li key={("key" in item && item.key) || index}>
-							<Node node={item} ctx={ctx} />
-						</li>
-					))}
-				</ul>
+				<div className="an-list">
+					<ul className="flex flex-col gap-1 m-0 pl-4 list-none">
+						{node.items.map((item, index) => (
+							<li key={("key" in item && item.key) || index}>
+								<Node node={item} ctx={ctx} />
+							</li>
+						))}
+					</ul>
+				</div>
 			);
 		case "table":
 			return (

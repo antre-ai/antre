@@ -10,8 +10,8 @@ import { moveSessionToProject } from "../sessions/session-actions";
 import { sessionAgentIdentity, sessionAgentName } from "../stores/external-agents-store";
 import { projectStore } from "../stores/project-store";
 import type { Session } from "../stores/session-store";
-import type { MenuSpec } from "./ContextMenu";
 import { SessionSection } from "./SessionSections";
+import type { MenuSpec } from "./ui/Menu";
 
 const MAIN_AGENT = "agent:main";
 

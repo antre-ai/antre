@@ -11,7 +11,7 @@ import {
 	StatusMessage,
 	TextField,
 } from "../../components/forms";
-import { IconButton } from "../../components/IconButton";
+import { IconButton } from "../../components/ui/IconButton";
 import { t, useTranslation } from "../../i18n";
 import type {
 	CalDavConnectorAccount,

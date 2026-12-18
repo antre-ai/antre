@@ -34,6 +34,9 @@ export default {
 		newValue: "新值",
 		install: "安裝",
 		notNow: "暫不",
+		showValue: "顯示內容",
+		hideValue: "隱藏內容",
+		clearSearch: "清除搜尋",
 	},
 	status: {
 		loading: "載入中\u2026",
@@ -130,6 +133,7 @@ export default {
 		menu: "選單",
 		openSidebar: "開啟側邊欄",
 		closeSidebar: "關閉側邊欄",
+		details: "詳細資訊",
 	},
 	modals: {
 		addProvider: "新增供應商",

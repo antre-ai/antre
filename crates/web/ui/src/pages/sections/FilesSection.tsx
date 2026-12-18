@@ -1,8 +1,8 @@
 import type { VNode } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { SectionHeading } from "../../components/forms";
-import { IconButton } from "../../components/IconButton";
 import { RichText } from "../../components/RichText";
+import { IconButton } from "../../components/ui/IconButton";
 import { t } from "../../i18n";
 import { targetValue } from "../../typed-events";
 import {

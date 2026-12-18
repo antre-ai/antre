@@ -3,8 +3,8 @@
 import type { VNode } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { TabBar } from "../../components/forms/Tabs";
-import { IconButton } from "../../components/IconButton";
 import { RichText } from "../../components/RichText";
+import { IconButton } from "../../components/ui/IconButton";
 import * as gon from "../../gon";
 import { sendRpc } from "../../helpers";
 import { t } from "../../i18n";

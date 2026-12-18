@@ -34,6 +34,9 @@ export default {
 		newValue: "Nouvelle valeur",
 		install: "Installer",
 		notNow: "Plus tard",
+		showValue: "Afficher la valeur",
+		hideValue: "Masquer la valeur",
+		clearSearch: "Effacer la recherche",
 	},
 	status: {
 		loading: "Chargement…",
@@ -137,6 +140,7 @@ export default {
 		menu: "Menu",
 		openSidebar: "Ouvrir la barre latérale",
 		closeSidebar: "Fermer la barre latérale",
+		details: "Détails",
 	},
 	modals: {
 		addProvider: "Ajouter un fournisseur",

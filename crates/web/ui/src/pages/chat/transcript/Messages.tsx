@@ -8,7 +8,7 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef } from "preact/hooks";
 import { appendChannelFooter } from "../../../chat-ui";
-import { contextMenuTrigger } from "../../../components/ContextMenu";
+import { contextMenuTrigger } from "../../../components/ui/Menu";
 import {
 	formatAssistantTokenUsage,
 	formatTokenSpeed,

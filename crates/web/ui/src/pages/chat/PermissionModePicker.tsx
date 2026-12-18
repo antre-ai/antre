@@ -6,7 +6,7 @@
 // `autoApprove` on count as auto.
 
 import { render } from "preact";
-import { MenuButton, type MenuSpec } from "../../components/ContextMenu";
+import { MenuButton, type MenuSpec } from "../../components/ui/Menu";
 import * as gon from "../../gon";
 import { sendRpc } from "../../helpers";
 import { t, useTranslation } from "../../i18n";
@@ -62,6 +62,7 @@ export function PermissionModePicker() {
 	const label = chatT(`permissions.${mode}`);
 	return (
 		<MenuButton
+			bare
 			label={`${chatT("permissions.label")}: ${label}`}
 			className={`model-combo-btn permission-mode-btn is-${mode.replace("_", "-")}`}
 			getMenu={() => permissionMenu(session.key, mode)}

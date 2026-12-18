@@ -34,6 +34,9 @@ export default {
 		newValue: "New value",
 		install: "Install",
 		notNow: "Not now",
+		showValue: "Show the value",
+		hideValue: "Hide the value",
+		clearSearch: "Clear the search",
 	},
 	status: {
 		loading: "Loading\u2026",
@@ -135,6 +138,7 @@ export default {
 		menu: "Menu",
 		openSidebar: "Open sidebar",
 		closeSidebar: "Close sidebar",
+		details: "Details",
 	},
 	modals: {
 		addProvider: "Add Provider",

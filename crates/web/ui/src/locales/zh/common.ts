@@ -34,6 +34,9 @@ export default {
 		newValue: "新值",
 		install: "安装",
 		notNow: "暂不",
+		showValue: "显示内容",
+		hideValue: "隐藏内容",
+		clearSearch: "清除搜索",
 	},
 	status: {
 		loading: "加载中\u2026",
@@ -130,6 +133,7 @@ export default {
 		menu: "菜单",
 		openSidebar: "打开侧边栏",
 		closeSidebar: "关闭侧边栏",
+		details: "详细信息",
 	},
 	modals: {
 		addProvider: "添加供应商",

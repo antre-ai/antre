@@ -3,7 +3,7 @@
 import type { VNode } from "preact";
 import { render } from "preact";
 import { useEffect } from "preact/hooks";
-import { IconButton } from "../components/IconButton";
+import { IconButton } from "../components/ui/IconButton";
 import { onEvent } from "../events";
 import { t } from "../i18n";
 import { openProviderModal } from "../providers";
