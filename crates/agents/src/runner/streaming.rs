@@ -346,6 +346,9 @@ pub async fn run_agent_loop_streaming_with_limits(
                             "model",
                             serde_json::Value::String(identity.model.clone()),
                         );
+                        if let Some(account) = &identity.account {
+                            recorder.set_metadata("account", serde_json::json!(account.slug));
+                        }
                     }
                     generation_step = instrumentation::begin_generation_step(
                         turn_recorder.as_ref().as_ref(),
@@ -458,41 +461,52 @@ pub async fn run_agent_loop_streaming_with_limits(
                         let model_id = selected_identity
                             .as_ref()
                             .map_or_else(|| provider.id().to_string(), |id| id.model.clone());
+                        let account_slug = selected_identity
+                            .as_ref()
+                            .and_then(|id| id.account.as_ref())
+                            .map(|account| account.slug.clone())
+                            .unwrap_or_default();
                         let duration = iter_start.elapsed().as_secs_f64();
                         counter!(
                             llm_metrics::COMPLETIONS_TOTAL,
                             labels::PROVIDER => provider_name.clone(),
-                            labels::MODEL => model_id.clone()
+                            labels::MODEL => model_id.clone(),
+                            "account" => account_slug.clone()
                         )
                         .increment(1);
                         counter!(
                             llm_metrics::INPUT_TOKENS_TOTAL,
                             labels::PROVIDER => provider_name.clone(),
-                            labels::MODEL => model_id.clone()
+                            labels::MODEL => model_id.clone(),
+                            "account" => account_slug.clone()
                         )
                         .increment(u64::from(usage.input_tokens));
                         counter!(
                             llm_metrics::OUTPUT_TOKENS_TOTAL,
                             labels::PROVIDER => provider_name.clone(),
-                            labels::MODEL => model_id.clone()
+                            labels::MODEL => model_id.clone(),
+                            "account" => account_slug.clone()
                         )
                         .increment(u64::from(usage.output_tokens));
                         counter!(
                             llm_metrics::CACHE_READ_TOKENS_TOTAL,
                             labels::PROVIDER => provider_name.clone(),
-                            labels::MODEL => model_id.clone()
+                            labels::MODEL => model_id.clone(),
+                            "account" => account_slug.clone()
                         )
                         .increment(u64::from(usage.cache_read_tokens));
                         counter!(
                             llm_metrics::CACHE_WRITE_TOKENS_TOTAL,
                             labels::PROVIDER => provider_name.clone(),
-                            labels::MODEL => model_id.clone()
+                            labels::MODEL => model_id.clone(),
+                            "account" => account_slug.clone()
                         )
                         .increment(u64::from(usage.cache_write_tokens));
                         histogram!(
                             llm_metrics::COMPLETION_DURATION_SECONDS,
                             labels::PROVIDER => provider_name,
-                            labels::MODEL => model_id
+                            labels::MODEL => model_id,
+                            "account" => account_slug
                         )
                         .record(duration);
                     }
@@ -784,6 +798,7 @@ pub async fn run_agent_loop_streaming_with_limits(
                 total_tool_calls,
                 &usage_accumulator,
                 raw_llm_responses,
+                selected_identity,
                 hook_registry.as_ref(),
                 &session_key_for_hooks,
             ).await);

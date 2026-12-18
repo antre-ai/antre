@@ -20,6 +20,21 @@ use super::super::{
     OpenAiProvider, OpenAiProviderCapabilities, RateLimitPolicy, ReasoningEffortPolicy,
 };
 
+type RateLimitSlot = std::sync::Arc<tokio::sync::Mutex<Option<tokio::time::Instant>>>;
+
+/// When an API key was last used: providers count requests per account.
+fn rate_limit_slot(api_key: &secrecy::SecretString) -> RateLimitSlot {
+    static SLOTS: std::sync::OnceLock<
+        std::sync::Mutex<std::collections::HashMap<u64, RateLimitSlot>>,
+    > = std::sync::OnceLock::new();
+    let mut slots = SLOTS
+        .get_or_init(Default::default)
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
+    let slot = slots.entry(crate::ws_pool::key_hash(api_key)).or_default();
+    std::sync::Arc::clone(slot)
+}
+
 impl OpenAiProvider {
     pub fn new(api_key: secrecy::SecretString, model: String, base_url: String) -> Self {
         Self::new_with_name(api_key, model, base_url, "openai".into()).with_capabilities(
@@ -37,6 +52,7 @@ impl OpenAiProvider {
         base_url: String,
         provider_name: String,
     ) -> Self {
+        crate::redact::remember_key(api_key.expose_secret());
         let model_capabilities = ModelCapabilities::infer(&model);
         let capabilities = default_capabilities_for_provider(&provider_name);
         Self {
@@ -188,15 +204,10 @@ impl OpenAiProvider {
             RateLimitPolicy::Mistral => {},
         }
 
-        static LAST_RATE_LIMITED_REQUEST: std::sync::OnceLock<
-            tokio::sync::Mutex<Option<tokio::time::Instant>>,
-        > = std::sync::OnceLock::new();
         const MIN_INTERVAL: Duration = Duration::from_millis(1_250);
 
-        let mut last_request = LAST_RATE_LIMITED_REQUEST
-            .get_or_init(|| tokio::sync::Mutex::new(None))
-            .lock()
-            .await;
+        let slot = rate_limit_slot(&self.api_key);
+        let mut last_request = slot.lock().await;
 
         if let Some(last) = *last_request {
             let next_allowed = last + MIN_INTERVAL;
@@ -705,6 +716,15 @@ mod tests {
             max_output_tokens: Some(cap),
             ..AgentToolControls::default()
         }
+    }
+
+    #[tokio::test]
+    async fn one_key_does_not_wait_for_another() {
+        let key = |text: &str| secrecy::SecretString::from(text.to_string());
+        let busy = rate_limit_slot(&key("slot-one"));
+        let _held = busy.lock().await;
+        assert!(rate_limit_slot(&key("slot-one")).try_lock().is_err());
+        assert!(rate_limit_slot(&key("slot-two")).try_lock().is_ok());
     }
 
     #[test]

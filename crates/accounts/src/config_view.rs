@@ -1,7 +1,9 @@
 //! The provider configuration with every credential filled in.
 
 use {
-    antre_config::schema::{AutomaticAccount, ProviderAccount, ProvidersConfig, WireApi},
+    antre_config::schema::{
+        AutomaticAccount, ProviderAccount, ProvidersConfig, RemovedProviderAccount, WireApi,
+    },
     std::collections::HashMap,
 };
 
@@ -78,6 +80,16 @@ impl AccountView {
             entry.accounts = self.of(name).iter().map(ProviderAccount::from).collect();
         }
         config.aliases.clone_from(&self.aliases);
+        config.removed_accounts = self
+            .removed
+            .values()
+            .map(|removed| {
+                (removed.id.clone(), RemovedProviderAccount {
+                    provider: removed.provider.clone(),
+                    label: removed.label.clone(),
+                })
+            })
+            .collect();
         config.accounts_resolved = true;
         config
     }

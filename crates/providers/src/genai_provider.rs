@@ -26,6 +26,7 @@ impl GenaiProvider {
         api_key: secrecy::SecretString,
     ) -> Result<Self, genai::Error> {
         use secrecy::ExposeSecret;
+        crate::redact::remember_key(api_key.expose_secret());
         // Expose the secret once to hand it to genai's auth resolver.
         let key = api_key.expose_secret().to_owned();
         let client = genai::Client::builder()

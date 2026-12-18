@@ -33,6 +33,14 @@ const MAX_LIFETIME: std::time::Duration = std::time::Duration::from_secs(300);
 pub type WsStream = WebSocketStream<MaybeTlsStream<TcpStream>>;
 
 /// Key used to bucket pooled connections.
+/// Tells API keys apart in process-wide state without storing them.
+pub(crate) fn key_hash(api_key: &secrecy::SecretString) -> u64 {
+    use secrecy::ExposeSecret;
+    let mut hasher = DefaultHasher::new();
+    api_key.expose_secret().hash(&mut hasher);
+    hasher.finish()
+}
+
 #[derive(Clone, Hash, Eq, PartialEq)]
 pub struct PoolKey {
     ws_url: String,
@@ -44,12 +52,9 @@ impl PoolKey {
     ///
     /// The API key is hashed immediately — we never store the secret.
     pub fn new(ws_url: &str, api_key: &secrecy::SecretString) -> Self {
-        use secrecy::ExposeSecret;
-        let mut hasher = DefaultHasher::new();
-        api_key.expose_secret().hash(&mut hasher);
         Self {
             ws_url: ws_url.to_string(),
-            key_hash: hasher.finish(),
+            key_hash: key_hash(api_key),
         }
     }
 }

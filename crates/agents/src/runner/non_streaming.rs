@@ -11,8 +11,8 @@ use antre_common::hooks::{HookAction, HookPayload, HookRegistry};
 
 use crate::{
     model::{
-        AgentToolControls, ChatMessage, LlmProvider, ProviderAttemptEvent, ToolCall, ToolChoice,
-        UserContent,
+        AgentToolControls, ChatMessage, LlmProvider, ProviderAttemptEvent, ProviderIdentity,
+        ToolCall, ToolChoice, UserContent,
     },
     response_sanitizer::recover_tool_calls_from_content,
     tool_arg_validator::{coerce_scalar_args, validate_tool_args},
@@ -309,6 +309,7 @@ pub async fn run_agent_loop_with_context_and_limits(
         }
 
         let mut generation_step = None;
+        let mut answered_by: Option<ProviderIdentity> = None;
         let completion_result = {
             let mut on_attempt = |event| match event {
                 ProviderAttemptEvent::Started(identity) => {
@@ -321,6 +322,9 @@ pub async fn run_agent_loop_with_context_and_limits(
                             "model",
                             serde_json::Value::String(identity.model.clone()),
                         );
+                        if let Some(account) = &identity.account {
+                            recorder.set_metadata("account", serde_json::json!(account.slug));
+                        }
                     }
                     generation_step = instrumentation::begin_generation_step(
                         turn_recorder.as_ref().as_ref(),
@@ -331,6 +335,7 @@ pub async fn run_agent_loop_with_context_and_limits(
                         schemas_for_api.len(),
                         &messages,
                     );
+                    answered_by = Some(identity);
                 },
                 ProviderAttemptEvent::Failed { error, .. } => {
                     if let Some(mut step) = generation_step.take() {
@@ -619,6 +624,7 @@ pub async fn run_agent_loop_with_context_and_limits(
                 total_tool_calls,
                 &usage_accumulator,
                 Vec::new(),
+                answered_by,
                 hook_registry.as_ref(),
                 &session_key_for_hooks,
             ).await);

@@ -3,7 +3,10 @@
 use std::{
     collections::{BTreeMap, HashMap},
     str::FromStr,
-    sync::{Arc, RwLock},
+    sync::{
+        Arc, RwLock,
+        atomic::{AtomicBool, Ordering},
+    },
 };
 
 use {
@@ -42,7 +45,7 @@ pub(crate) struct Inner {
     pub pool: SqlitePool,
     pub vault: Option<Arc<dyn SecretVault>>,
     /// Whether secrets are written encrypted.
-    pub encrypt: bool,
+    pub encrypt: AtomicBool,
     pub sources: Mutex<Sources>,
     pub view: RwLock<Arc<AccountView>>,
     pub refreshing: Mutex<HashMap<String, Arc<Mutex<Option<i64>>>>>,
@@ -55,7 +58,7 @@ pub(crate) fn now_ms() -> i64 {
 impl std::fmt::Debug for AccountStore {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("AccountStore")
-            .field("encrypt", &self.inner.encrypt)
+            .field("encrypt", &self.encrypts())
             .finish_non_exhaustive()
     }
 }
@@ -71,7 +74,7 @@ impl AccountStore {
         let store = Self {
             inner: Arc::new(Inner {
                 pool,
-                encrypt: encrypt && vault.is_some(),
+                encrypt: AtomicBool::new(encrypt && vault.is_some()),
                 vault,
                 sources: Mutex::default(),
                 view: RwLock::default(),
@@ -97,7 +100,9 @@ impl AccountStore {
 
     /// `sources` is borrowed from its lock, which orders the reloads.
     pub(crate) async fn reload_with(&self, sources: &Sources) -> Result<()> {
-        let view = Arc::new(self.read_view(sources).await?);
+        let mut tx = self.inner.pool.begin().await?;
+        let view = Arc::new(self.read_view(&mut tx, sources).await?);
+        tx.commit().await?;
         *self.inner.view.write().unwrap_or_else(|e| e.into_inner()) = view;
         Ok(())
     }
@@ -106,10 +111,25 @@ impl AccountStore {
         self.inner.vault.as_deref()
     }
 
+    /// Whether secrets are written encrypted.
+    #[must_use]
+    pub fn encrypts(&self) -> bool {
+        self.inner.encrypt.load(Ordering::Acquire)
+    }
+
+    /// Change how the next secrets are written: the vault was set up or
+    /// turned off while running. The stored ones are rewritten by
+    /// [`Self::protect_secrets`] and [`Self::decrypt_secrets`].
+    pub fn set_encryption(&self, encrypt: bool) {
+        self.inner
+            .encrypt
+            .store(encrypt && self.inner.vault.is_some(), Ordering::Release);
+    }
+
     /// Whether new secrets can be written now.
-    pub(crate) async fn can_write_secrets(&self) -> bool {
+    pub async fn can_write_secrets(&self) -> bool {
         match self.vault() {
-            Some(vault) if self.inner.encrypt => vault.is_unsealed().await,
+            Some(vault) if self.encrypts() => vault.is_unsealed().await,
             _ => true,
         }
     }
@@ -125,13 +145,15 @@ impl AccountStore {
         Ok(tx)
     }
 
-    async fn read_view(&self, sources: &Sources) -> Result<AccountView> {
+    pub(crate) async fn read_view(
+        &self,
+        conn: &mut SqliteConnection,
+        sources: &Sources,
+    ) -> Result<AccountView> {
         let mut view = AccountView::default();
-        let mut tx = self.inner.pool.begin().await?;
-        let accounts = read_accounts(&mut tx).await?;
-        view.providers = read_providers(&mut tx).await?;
-        view.aliases = read_aliases(&mut tx).await?;
-        tx.commit().await?;
+        let accounts = read_accounts(conn).await?;
+        view.providers = read_providers(conn).await?;
+        view.aliases = read_aliases(conn).await?;
 
         for row in accounts {
             let account = row.account;

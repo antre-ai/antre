@@ -3,12 +3,17 @@
 
 use std::{collections::HashMap, path::PathBuf, sync::OnceLock};
 
-use antre_model_catalog::{
-    ModelKind, ModelSpec, ResolvedModel, Source,
-    catalog::ANY_PROVIDER,
-    global,
-    live_cache::{LiveCache, LiveSnapshot},
+use {
+    antre_config::schema::ProvidersConfig,
+    antre_model_catalog::{
+        ModelKind, ModelSpec, ResolvedModel, Source,
+        catalog::ANY_PROVIDER,
+        global,
+        live_cache::{LiveCache, LiveSnapshot},
+    },
 };
+
+use super::accounts::{account_ref, lead_account, lead_config};
 
 use crate::{
     discovered_model::DiscoveredModel, model_capabilities::ModelInfo, model_id::capability_model_id,
@@ -76,7 +81,7 @@ fn write_context_overrides(
 /// rows) into the override layer, replacing the provider's previous rows.
 /// Call before [`record_context_overrides`] so explicit context-window
 /// overrides win.
-pub(crate) fn record_static_models(config: &antre_config::schema::ProvidersConfig) {
+pub(crate) fn record_static_models(config: &ProvidersConfig) {
     global::write(|catalog| {
         for (provider, entry) in &config.providers {
             let rows: Vec<ModelSpec> = crate::config_helpers::static_model_specs(entry)
@@ -133,7 +138,7 @@ pub fn catalog_mismatch(provider: &str) -> Option<CatalogMismatch> {
 /// Let `custom-*` providers inherit metadata from the models.dev provider
 /// that publishes exactly their base URL (GreenPT, CompactifAI and the like
 /// list ids only on `/models`).
-pub(crate) fn record_custom_aliases(config: &antre_config::schema::ProvidersConfig) {
+pub(crate) fn record_custom_aliases(config: &ProvidersConfig) {
     global::write(|catalog| {
         for (name, entry) in &config.providers {
             if !name.starts_with("custom-") {
@@ -150,8 +155,42 @@ pub(crate) fn record_custom_aliases(config: &antre_config::schema::ProvidersConf
     });
 }
 
+/// What a provider's answers are cached under. They are those of the account
+/// that was asked: another one may have other models or another endpoint.
+fn cache_key(config: &ProvidersConfig, provider: &str) -> String {
+    match lead_account(config, provider) {
+        Some(account) => format!("{provider}@{}", account_ref(provider, account).id),
+        None => provider.to_string(),
+    }
+}
+
+/// Forget the rows of a provider that came from another account than the one
+/// `config` uses now.
+pub(crate) fn forget_other_accounts(config: &ProvidersConfig, providers: &[String]) {
+    static RECORDED: OnceLock<std::sync::Mutex<HashMap<String, String>>> = OnceLock::new();
+    let mut recorded = RECORDED
+        .get_or_init(|| std::sync::Mutex::new(HashMap::new()))
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
+    for provider in providers {
+        let key = cache_key(config, provider);
+        let previous = recorded.insert(provider.clone(), key.clone());
+        if previous.is_some_and(|previous| previous != key) {
+            global::write(|catalog| {
+                catalog.set_provider_rows(Source::Live, provider, Vec::new());
+                catalog.set_provider_rows(Source::Probe, provider, Vec::new());
+            });
+        }
+    }
+}
+
 /// Record a provider's live discovery result in the catalog and on disk.
-pub(crate) fn record_live_models(provider: &str, models: &[DiscoveredModel]) {
+/// `config` holds the credential of the account that was asked.
+pub(crate) fn record_live_models(
+    config: &ProvidersConfig,
+    provider: &str,
+    models: &[DiscoveredModel],
+) {
     if models.is_empty() {
         return;
     }
@@ -161,7 +200,7 @@ pub(crate) fn record_live_models(provider: &str, models: &[DiscoveredModel]) {
             fetched_at: time::OffsetDateTime::now_utc(),
             models: rows.clone(),
         };
-        if let Err(error) = cache.save(provider, &snapshot) {
+        if let Err(error) = cache.save(&cache_key(config, provider), &snapshot) {
             tracing::debug!(provider, %error, "failed to persist live model list");
         }
     }
@@ -172,15 +211,13 @@ pub(crate) fn record_live_models(provider: &str, models: &[DiscoveredModel]) {
 /// `probe_context_window = true`, record the results in the catalog's probe
 /// layer and persist them next to the live cache. Earlier results are
 /// loaded first, so a restart does not wait for the probe.
-pub async fn run_context_probes(
-    config: antre_config::schema::ProvidersConfig,
-    models: Vec<(String, String)>,
-) {
+pub async fn run_context_probes(config: ProvidersConfig, models: Vec<(String, String)>) {
+    let config = lead_config(&config);
     for (provider, entry) in &config.providers {
         if !entry.probe_context_window || !provider.starts_with("custom-") {
             continue;
         }
-        let cache_key = format!("probe-{provider}");
+        let cache_key = format!("probe-{}", cache_key(&config, provider));
         if let Some(snapshot) = LIVE_CACHE
             .get()
             .and_then(|cache| cache.load(&cache_key).ok().flatten())
@@ -230,6 +267,7 @@ pub async fn run_context_probes(
 /// Last good live results for providers whose discovery did not answer this
 /// time, so they keep their real model list instead of the fallback.
 pub(crate) fn cached_discoveries(
+    config: &ProvidersConfig,
     providers: &[String],
     fresh: &HashMap<String, Vec<DiscoveredModel>>,
 ) -> HashMap<String, Vec<DiscoveredModel>> {
@@ -240,7 +278,7 @@ pub(crate) fn cached_discoveries(
         .iter()
         .filter(|provider| !fresh.contains_key(*provider))
         .filter_map(|provider| {
-            let snapshot = cache.load(provider).ok().flatten()?;
+            let snapshot = cache.load(&cache_key(config, provider)).ok().flatten()?;
             let models = snapshot
                 .models
                 .into_iter()
@@ -426,7 +464,7 @@ mod tests {
 
     #[test]
     fn static_models_feed_overrides_and_context_overrides_win() {
-        let mut config = antre_config::schema::ProvidersConfig::default();
+        let mut config = ProvidersConfig::default();
         config.providers.insert(
             "custom-static-test".into(),
             antre_config::schema::ProviderEntry {
@@ -493,14 +531,53 @@ mod tests {
                 ..ModelSpec::default()
             }),
         ];
-        record_live_models("live-test-provider", &models);
+        record_live_models(&ProvidersConfig::default(), "live-test-provider", &models);
         let resolved = resolve("live-test-provider", "live-only-model", None);
         assert_eq!(resolved.known_context_window(), Some(77_000));
         assert_eq!(resolved.context_source, Some(Source::Live));
-        record_live_models("live-test-provider", &[]);
+        record_live_models(&ProvidersConfig::default(), "live-test-provider", &[]);
         assert_eq!(
             resolve("live-test-provider", "live-only-model", None).known_context_window(),
             Some(77_000)
         );
+    }
+
+    fn config_on_account(uid: &str) -> ProvidersConfig {
+        let account = antre_config::schema::ProviderAccount {
+            id: "main".into(),
+            uid: Some(uid.into()),
+            ..Default::default()
+        };
+        let entry = antre_config::schema::ProviderEntry {
+            accounts: vec![account],
+            ..Default::default()
+        };
+        ProvidersConfig {
+            providers: HashMap::from([("account-rows-provider".to_string(), entry)]),
+            accounts_resolved: true,
+            ..ProvidersConfig::default()
+        }
+    }
+
+    #[test]
+    fn live_rows_belong_to_the_account_that_was_asked() {
+        let provider = "account-rows-provider";
+        let (one, two) = (config_on_account("acc_1"), config_on_account("acc_2"));
+        assert_eq!(cache_key(&one, provider), "account-rows-provider@acc_1");
+        assert_ne!(cache_key(&one, provider), cache_key(&two, provider));
+        assert_eq!(cache_key(&ProvidersConfig::default(), provider), provider);
+
+        let providers = [provider.to_string()];
+        let window = || resolve(provider, "rows-model", None).known_context_window();
+        let model = DiscoveredModel::new("rows-model", "Rows").with_metadata(ModelSpec {
+            context_window: Some(12_345),
+            ..ModelSpec::new("rows-model")
+        });
+        forget_other_accounts(&one, &providers);
+        record_live_models(&one, provider, &[model]);
+        forget_other_accounts(&one, &providers);
+        assert_eq!(window(), Some(12_345));
+        forget_other_accounts(&two, &providers);
+        assert_eq!(window(), None);
     }
 }

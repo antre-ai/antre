@@ -42,7 +42,8 @@ pub async fn probe_context_window(
         let response = match request.send().await {
             Ok(response) => response,
             Err(error) => {
-                tracing::debug!(model, %error, "context probe request failed");
+                let error = crate::redact::redact(&error.to_string());
+                tracing::debug!(model, error, "context probe request failed");
                 continue;
             },
         };

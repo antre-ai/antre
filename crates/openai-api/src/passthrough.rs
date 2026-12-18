@@ -4,10 +4,7 @@
 use std::sync::Arc;
 
 use {
-    antre_agents::{
-        model::{AgentToolControls, LlmProvider, StreamEvent},
-        provider_chain::ProviderChain,
-    },
+    antre_agents::model::{AgentToolControls, LlmProvider, StreamEvent},
     antre_config::schema::FailoverConfig,
     antre_gateway::state::GatewayState,
     antre_providers::ProviderRegistry,
@@ -41,17 +38,7 @@ fn provider_with_failover(
     if !failover.enabled || failover.exact_model {
         return Ok(primary);
     }
-    let fallbacks = if failover.fallback_models.is_empty() {
-        registry.fallback_providers_for(primary.id(), primary.name())
-    } else {
-        registry.providers_for_models(&failover.fallback_models)
-    };
-    if fallbacks.is_empty() {
-        return Ok(primary);
-    }
-    let mut chain = vec![primary];
-    chain.extend(fallbacks);
-    Ok(Arc::new(ProviderChain::new(chain)))
+    Ok(registry.failover_chain(primary, model, None, failover))
 }
 
 /// Stream one completion of `prompt` from `provider`.

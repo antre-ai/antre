@@ -2,29 +2,90 @@
 
 use std::collections::{HashMap, HashSet};
 
-use {antre_config::schema::ProvidersConfig, secrecy::ExposeSecret};
+use {
+    antre_config::schema::ProvidersConfig,
+    secrecy::{ExposeSecret, SecretString},
+};
 
-use crate::model_id::configured_model_for_provider;
+use crate::{model_id::configured_model_for_provider, registry::lead_account};
 
 /// Resolve an env value from overrides or process environment.
 pub(crate) fn env_value(env_overrides: &HashMap<String, String>, key: &str) -> Option<String> {
     antre_config::env_value_with_overrides(env_overrides, key)
 }
 
+/// The key of the account `provider` uses, with resolved accounts: empty for
+/// a server that asks for none, `None` when the account is a login or a
+/// setup-token, or when there is no account.
+fn account_key(config: &ProvidersConfig, provider: &str) -> Option<SecretString> {
+    let account = lead_account(config, provider)?;
+    if account.oauth || account.setup_token.is_some() {
+        return None;
+    }
+    Some(
+        account
+            .api_key
+            .clone()
+            .unwrap_or_else(|| SecretString::from(String::new())),
+    )
+}
+
 /// Resolve an API key from config (Secret) or environment variable,
-/// keeping the value wrapped in `SecretString` to avoid leaking it.
+/// keeping the value wrapped in `SecretString` to avoid leaking it. With
+/// resolved accounts the account's key is the only one used: the variables
+/// are accounts too, and one the user disabled must not come back here.
 pub(crate) fn resolve_api_key(
     config: &ProvidersConfig,
     provider: &str,
     env_key: &str,
     env_overrides: &HashMap<String, String>,
-) -> Option<secrecy::SecretString> {
+) -> Option<SecretString> {
+    if config.accounts_resolved {
+        return account_key(config, provider);
+    }
     config
         .get(provider)
         .and_then(|e| e.api_key.clone())
-        .or_else(|| env_value(env_overrides, env_key).map(secrecy::SecretString::from))
+        .or_else(|| env_value(env_overrides, env_key).map(SecretString::from))
         .or_else(|| antre_config::generic_provider_api_key_from_env(provider, env_overrides))
         .filter(|s| !s.expose_secret().is_empty())
+}
+
+/// Resolve the key of an OpenAI-compatible provider. Local ones don't need a
+/// key and get a dummy value; Gemini accepts both `GEMINI_API_KEY` and
+/// `GOOGLE_API_KEY`.
+pub(crate) fn resolve_compat_api_key(
+    config: &ProvidersConfig,
+    provider: &str,
+    env_key: &str,
+    requires_api_key: bool,
+    env_overrides: &HashMap<String, String>,
+) -> Option<SecretString> {
+    let key = resolve_api_key(config, provider, env_key, env_overrides);
+    if key.is_some() {
+        return key;
+    }
+    if !requires_api_key {
+        return Some(SecretString::from(provider));
+    }
+    if provider == "gemini" && !config.accounts_resolved {
+        return env_value(env_overrides, "GOOGLE_API_KEY").map(SecretString::from);
+    }
+    None
+}
+
+/// The Anthropic credential of the account `name` uses. A
+/// setup-token that is not allowed leaves nothing: no other credential may
+/// stand in for it.
+fn account_anthropic_auth(
+    config: &ProvidersConfig,
+    name: &str,
+) -> Option<crate::anthropic::AnthropicAuth> {
+    let auth = match lead_account(config, name)?.setup_token.clone() {
+        Some(token) => crate::anthropic::AnthropicAuth::setup_token(token),
+        None => crate::anthropic::AnthropicAuth::from_single(account_key(config, name)?),
+    };
+    gate_subscription_token(auth, config.allow_claude_subscription_tokens, name)
 }
 
 /// Drop a subscription setup-token unless the user opted in with
@@ -67,6 +128,9 @@ pub(crate) fn resolve_custom_anthropic_auth(
     name: &str,
     entry: &antre_config::schema::ProviderEntry,
 ) -> Option<crate::anthropic::AnthropicAuth> {
+    if config.accounts_resolved {
+        return account_anthropic_auth(config, name);
+    }
     let allowed = config.allow_claude_subscription_tokens;
     if let Some(token) = entry
         .setup_token
@@ -98,10 +162,15 @@ pub(crate) fn resolve_custom_anthropic_auth(
 /// 3. `ANTHROPIC_OAUTH_TOKEN`: a single setup-token (OpenClaw's env name).
 /// 4. The `anthropic` entry of `oauth_tokens.json`, e.g. written by
 ///    `antre import` from an OpenClaw installation.
+///
+/// With resolved accounts only the account's own credential counts.
 pub(crate) fn resolve_anthropic_auth(
     config: &ProvidersConfig,
     env_overrides: &HashMap<String, String>,
 ) -> Option<crate::anthropic::AnthropicAuth> {
+    if config.accounts_resolved {
+        return account_anthropic_auth(config, "anthropic");
+    }
     if let Some(entry) = config.get("anthropic").filter(|entry| entry.account_scoped) {
         return resolve_custom_anthropic_auth(config, "anthropic", entry);
     }
@@ -127,7 +196,7 @@ pub(crate) fn resolve_anthropic_auth(
         .filter(|token| !token.is_empty())
         .and_then(|token| {
             gate(crate::anthropic::AnthropicAuth::setup_token(
-                secrecy::SecretString::from(token),
+                SecretString::from(token),
             ))
         })
     {
@@ -197,6 +266,15 @@ pub(crate) fn provider_headers(
             reqwest::header::HeaderValue::from_str(value),
         ) {
             (Ok(name), Ok(value)) => {
+                let secret = ["auth", "cookie", "key", "secret", "token"];
+                if secret.iter().any(|word| name.as_str().contains(word))
+                    && let Some(credential) = value
+                        .to_str()
+                        .ok()
+                        .and_then(|text| text.split(' ').next_back())
+                {
+                    crate::redact::remember_key(credential);
+                }
                 headers.insert(name, value);
             },
             _ => tracing::warn!(header = %name, "ignoring invalid provider header"),
@@ -210,7 +288,7 @@ pub(crate) fn provider_headers(
 /// `Authorization` header is sent.
 pub(crate) fn custom_openai_endpoint(
     entry: &antre_config::schema::ProviderEntry,
-) -> Option<(secrecy::SecretString, String)> {
+) -> Option<(SecretString, String)> {
     let base_url = entry
         .base_url
         .as_ref()
@@ -219,7 +297,7 @@ pub(crate) fn custom_openai_endpoint(
     let key = entry
         .api_key
         .clone()
-        .unwrap_or_else(|| secrecy::SecretString::from(String::new()));
+        .unwrap_or_else(|| SecretString::from(String::new()));
     Some((key, base_url))
 }
 
@@ -321,8 +399,8 @@ mod tests {
         setup_token: Option<&str>,
     ) -> antre_config::schema::ProviderEntry {
         antre_config::schema::ProviderEntry {
-            api_key: api_key.map(|key| secrecy::SecretString::from(key.to_string())),
-            setup_token: setup_token.map(|token| secrecy::SecretString::from(token.to_string())),
+            api_key: api_key.map(|key| SecretString::from(key.to_string())),
+            setup_token: setup_token.map(|token| SecretString::from(token.to_string())),
             ..Default::default()
         }
     }
@@ -378,6 +456,73 @@ mod tests {
             .expect("allowed setup-token");
         assert!(auth.is_subscription_token());
         let _ = config;
+    }
+
+    fn with_account(
+        provider: &str,
+        account: antre_config::schema::ProviderAccount,
+    ) -> ProvidersConfig {
+        let entry = antre_config::schema::ProviderEntry {
+            accounts: vec![account],
+            ..Default::default()
+        };
+        ProvidersConfig {
+            providers: HashMap::from([(provider.to_string(), entry)]),
+            accounts_resolved: true,
+            ..ProvidersConfig::default()
+        }
+    }
+
+    #[test]
+    fn a_resolved_account_is_the_only_credential() {
+        use antre_config::schema::ProviderAccount;
+        let env = HashMap::from([
+            ("ANTHROPIC_API_KEY".to_string(), "sk-env".to_string()),
+            (
+                "ANTHROPIC_OAUTH_TOKEN".to_string(),
+                "sk-ant-oat01-env".to_string(),
+            ),
+            ("GEMINI_API_KEY".to_string(), "sk-env".to_string()),
+            ("GOOGLE_API_KEY".to_string(), "sk-env".to_string()),
+        ]);
+        let key = |config: &ProvidersConfig| {
+            resolve_compat_api_key(config, "gemini", "GEMINI_API_KEY", true, &env)
+                .map(|key| key.expose_secret().to_string())
+        };
+        let keyed = ProviderAccount {
+            api_key: Some(SecretString::from("sk-account".to_string())),
+            ..Default::default()
+        };
+        assert_eq!(
+            key(&with_account("gemini", keyed)).as_deref(),
+            Some("sk-account")
+        );
+        // A keyless server, and a login.
+        let keyless = with_account("gemini", ProviderAccount::default());
+        assert_eq!(key(&keyless).as_deref(), Some(""));
+        let login = ProviderAccount {
+            oauth: true,
+            ..Default::default()
+        };
+        assert_eq!(key(&with_account("gemini", login)), None);
+        let no_account = ProvidersConfig {
+            accounts_resolved: true,
+            ..ProvidersConfig::default()
+        };
+        assert_eq!(key(&no_account), None);
+        assert!(resolve_anthropic_auth(&no_account, &env).is_none());
+
+        // A setup-token that is not allowed is not replaced by anything.
+        let token = ProviderAccount {
+            api_key: Some(SecretString::from("sk-ant-api03-key".to_string())),
+            setup_token: Some(SecretString::from("sk-ant-oat01-x".to_string())),
+            ..Default::default()
+        };
+        let mut config = with_account("anthropic", token);
+        assert!(resolve_anthropic_auth(&config, &env).is_none());
+        config.allow_claude_subscription_tokens = true;
+        let auth = resolve_anthropic_auth(&config, &env).expect("allowed setup-token");
+        assert!(auth.is_subscription_token());
     }
 
     #[test]

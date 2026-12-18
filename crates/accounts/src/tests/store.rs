@@ -396,6 +396,11 @@ async fn the_configuration_lists_every_credential() {
     store.remove_provider("custom-box").await.unwrap();
     let full = store.view().providers_config(&file);
     assert!(!full.providers.contains_key("custom-box"));
+    assert!(
+        full.removed_accounts
+            .values()
+            .any(|removed| removed.provider == "custom-box" && removed.label == "Box")
+    );
 }
 
 #[tokio::test]
@@ -475,7 +480,12 @@ async fn vault_accounts_are_locked_until_it_opens() {
     let view = store.view();
     let key = view.find("zai", "old").unwrap().key().unwrap();
     assert_eq!(key.expose_secret(), KEY);
+    store.set_encryption(false);
     assert_eq!(store.decrypt_secrets().await.unwrap(), 2);
+    vault.seal().await;
+    let later = store.add_account("zai", new("Later", "sk-later")).await;
+    assert_eq!(later.unwrap().protection, Some(Protection::Plain));
+    store.remove_account("zai", "later").await.unwrap();
     assert!(plain.reload().await.is_ok());
     assert_eq!(automatic(&plain, "zai").len(), 2);
 }
@@ -613,7 +623,10 @@ async fn json_files_move_to_the_database_once() {
     let left = |name: &str| -> Vec<String> {
         let text = std::fs::read_to_string(dir.path().join(name)).unwrap();
         let map: serde_json::Map<String, serde_json::Value> = serde_json::from_str(&text).unwrap();
-        map.keys().cloned().collect()
+        // Their order depends on a feature other crates turn on.
+        let mut names: Vec<String> = map.keys().cloned().collect();
+        names.sort();
+        names
     };
     assert_eq!(left("provider_keys.json"), ["phone_twilio", "voice-openai"]);
     assert_eq!(left("oauth_tokens.json"), ["mcp:notes"]);
@@ -635,6 +648,39 @@ async fn json_files_move_to_the_database_once() {
         .unwrap();
     assert_eq!(again.accounts, 0);
     assert_eq!(again.backups[0], report.backups[0]);
+}
+
+/// Old versions repeated the first account's key as the provider's own.
+#[tokio::test]
+async fn the_repeated_key_of_the_first_account_is_not_an_account() {
+    let dir = tempfile::tempdir().unwrap();
+    let keys = serde_json::json!({
+        "openai": { "apiKey": KEY, "accounts": [
+            { "id": "work", "apiKey": KEY },
+            { "id": "default", "apiKey": "sk-second" },
+        ]},
+        "groq": { "apiKey": "sk-alone", "accounts": [{ "id": "default", "apiKey": "sk-listed" }] },
+    });
+    write(dir.path(), "provider_keys.json", &keys);
+    let store = store().await;
+    let none = ProvidersConfig::default();
+    store
+        .import_files(dir.path(), ImportSource::Own, &none)
+        .await
+        .unwrap();
+    let env = variable("openai", "OPENAI_API_KEY", "sk-env");
+    sync(&store, &none, vec![env]).await;
+
+    assert_eq!(slugs(&store, "openai"), [
+        "work",
+        "default",
+        "openai_api_key"
+    ]);
+    assert_eq!(automatic(&store, "openai"), ["work", "default"]);
+    let view = store.view();
+    let variable = view.find("openai", "openai_api_key").unwrap();
+    assert!(variable.account.standby && variable.account.enabled);
+    assert_eq!(slugs(&store, "groq"), ["default", "default-2"]);
 }
 
 #[tokio::test]

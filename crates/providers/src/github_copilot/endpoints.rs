@@ -9,7 +9,6 @@ const ALLOWED_API_HOST_SUFFIX: &str = ".githubcopilot.com";
 pub(super) struct CopilotEndpoint {
     pub(super) base_url: String,
     pub(super) is_enterprise: bool,
-    pub(super) cache_value: String,
 }
 
 pub(super) fn endpoint_from_metadata(
@@ -19,14 +18,6 @@ pub(super) fn endpoint_from_metadata(
     api_base
         .and_then(endpoint_from_api_base)
         .or_else(|| proxy_ep.and_then(endpoint_from_proxy_ep))
-}
-
-pub(super) fn endpoint_from_cached_metadata(value: Option<&str>) -> Option<CopilotEndpoint> {
-    let value = value.map(str::trim).filter(|value| !value.is_empty())?;
-    if value.contains("://") {
-        return endpoint_from_api_base(value);
-    }
-    endpoint_from_proxy_ep(value)
 }
 
 fn endpoint_from_api_base(value: &str) -> Option<CopilotEndpoint> {
@@ -65,7 +56,6 @@ fn endpoint_from_api_base(value: &str) -> Option<CopilotEndpoint> {
     debug!(api_base = %base_url, "using github-copilot API endpoint from token metadata");
     Some(CopilotEndpoint {
         is_enterprise: !INDIVIDUAL_API_HOSTS.contains(&host.as_str()),
-        cache_value: base_url.clone(),
         base_url,
     })
 }
@@ -96,7 +86,6 @@ fn endpoint_from_proxy_ep(proxy_ep: &str) -> Option<CopilotEndpoint> {
     Some(CopilotEndpoint {
         base_url: format!("https://{host}"),
         is_enterprise: true,
-        cache_value: host,
     })
 }
 
@@ -119,7 +108,6 @@ mod tests {
             "https://api.enterprise.githubcopilot.com"
         );
         assert!(endpoint.is_enterprise);
-        assert_eq!(endpoint.cache_value, endpoint.base_url);
     }
 
     #[test]
@@ -153,36 +141,5 @@ mod tests {
     #[test]
     fn untrusted_proxy_ep_is_rejected() {
         assert!(endpoint_from_metadata(None, Some("proxy.example.com")).is_none());
-    }
-
-    #[test]
-    fn cached_metadata_supports_api_base_and_legacy_proxy_ep() {
-        let api_endpoint =
-            endpoint_from_cached_metadata(Some("https://api.enterprise.githubcopilot.com"));
-        let Some(api_endpoint) = api_endpoint else {
-            panic!("api endpoint should parse");
-        };
-        let proxy_endpoint =
-            endpoint_from_cached_metadata(Some("proxy.enterprise.githubcopilot.com"));
-        let Some(proxy_endpoint) = proxy_endpoint else {
-            panic!("proxy endpoint should parse");
-        };
-
-        assert_eq!(
-            api_endpoint.base_url,
-            "https://api.enterprise.githubcopilot.com"
-        );
-        assert_eq!(
-            proxy_endpoint.base_url,
-            "https://proxy.enterprise.githubcopilot.com"
-        );
-        assert!(api_endpoint.is_enterprise);
-        assert!(proxy_endpoint.is_enterprise);
-    }
-
-    #[test]
-    fn missing_cached_metadata_is_invalid() {
-        assert!(endpoint_from_cached_metadata(None).is_none());
-        assert!(endpoint_from_cached_metadata(Some("   ")).is_none());
     }
 }

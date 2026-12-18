@@ -154,6 +154,18 @@ pub struct ProvidersConfig {
     /// Filled in by the account store.
     #[serde(skip)]
     pub aliases: HashMap<String, ProviderAlias>,
+
+    /// Deleted accounts by id, to tell the user which one a saved choice
+    /// named. Filled in by the account store.
+    #[serde(skip)]
+    pub removed_accounts: HashMap<String, RemovedProviderAccount>,
+}
+
+/// What is left of a deleted account.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RemovedProviderAccount {
+    pub provider: String,
+    pub label: String,
 }
 
 /// What an old provider id stands for.

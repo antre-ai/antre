@@ -5,8 +5,8 @@ use std::sync::Arc;
 
 use {
     antre_agents::{
-        model::{ChatMessage, LlmProvider, StreamEvent},
-        provider_accounts::{AccountLimitReason, AccountPool, PoolAccount, account_limit},
+        model::{AccountRef, ChatMessage, LlmProvider, StreamEvent},
+        provider_accounts::{AccountPool, PoolAccount, account_limits_of},
         provider_error::{ProviderError, ProviderFailure, QuotaWindow},
     },
     antre_oauth::{OAuthTokens, TokenKey, TokenStore},
@@ -15,7 +15,7 @@ use {
     secrecy::{ExposeSecret, SecretString},
 };
 
-use super::KimiCodeProvider;
+use {super::KimiCodeProvider, crate::account_logins::tests::logins};
 
 fn tokens(access: &str, refresh: &str, expires_at: u64) -> OAuthTokens {
     OAuthTokens {
@@ -202,18 +202,19 @@ async fn a_pool_of_oauth_logins_moves_past_a_rate_limited_one() {
             "",
         ))
     };
-    // Limits are process-wide per provider name; a name of its own keeps
-    // this test apart from the others.
-    let pool_name = "kimi-code-oauth-pool-test";
-    let pool = AccountPool::new(pool_name, vec![
+    // Limits are process-wide per account id: these are only used here.
+    let account = |slug: &str| AccountRef {
+        id: format!("acc_kimi-pool-{slug}"),
+        slug: slug.into(),
+        label: slug.into(),
+    };
+    let pool = AccountPool::new("kimi-code", vec![
         PoolAccount {
-            id: "default".into(),
-            label: "default".into(),
+            account: account("default"),
             provider: login(None),
         },
         PoolAccount {
-            id: "work".into(),
-            label: "Work".into(),
+            account: account("work"),
             provider: login(Some("work")),
         },
     ])
@@ -224,9 +225,9 @@ async fn a_pool_of_oauth_logins_moves_past_a_rate_limited_one() {
         .await
         .unwrap();
     assert_eq!(reply.text.as_deref(), Some("ok"));
-    let limit = account_limit(pool_name, "default").expect("the first login is blocked");
-    assert_eq!(limit.reason, AccountLimitReason::RateLimit);
-    assert!(account_limit(pool_name, "work").is_none());
+    let limits = account_limits_of("acc_kimi-pool-default");
+    assert_eq!(limits.len(), 1, "the first login is blocked");
+    assert!(account_limits_of("acc_kimi-pool-work").is_empty());
 
     // The blocked login is skipped until its limit ends.
     pool.complete(&[ChatMessage::user("again")], &[])
@@ -234,4 +235,79 @@ async fn a_pool_of_oauth_logins_moves_past_a_rate_limited_one() {
         .unwrap();
     limited.assert_async().await;
     served.assert_async().await;
+}
+
+#[tokio::test]
+async fn an_account_renews_its_login_in_the_account_store() {
+    let mut server = mockito::Server::new_async().await;
+    let refresh = server
+        .mock("POST", "/token")
+        .match_body(Matcher::UrlEncoded(
+            "refresh_token".into(),
+            "refresh-old".into(),
+        ))
+        .with_header("content-type", "application/json")
+        .with_body(r#"{"access_token":"new","refresh_token":"refresh-new","expires_in":3600}"#)
+        .expect(1)
+        .create_async()
+        .await;
+    let chat = server
+        .mock("POST", "/chat/completions")
+        .match_header("authorization", "Bearer new")
+        .with_header("content-type", "application/json")
+        .with_body(completion_body())
+        .expect(2)
+        .create_async()
+        .await;
+    let (store, ids) = logins("kimi-code", &[
+        ("one", "untouched", Some(now() + 7200)),
+        ("two", "old", Some(now() - 10)),
+    ])
+    .await;
+    let mut provider = KimiCodeProvider::new("kimi-k3".into())
+        .with_oauth_account(Some(&ids[1]))
+        .with_account_store(store.clone())
+        .with_base_url(server.url());
+    if let super::AuthMode::Login { refresh_url, .. } = &mut provider.auth_mode {
+        *refresh_url = format!("{}/token", server.url());
+    }
+    for _ in 0..2 {
+        provider
+            .complete(&[ChatMessage::user("hi")], &[])
+            .await
+            .unwrap();
+    }
+    refresh.assert_async().await;
+    chat.assert_async().await;
+    let stored = |id: &str| {
+        let (tokens, _) = store.view().login_tokens(id).unwrap();
+        tokens.access_token.expose_secret().to_string()
+    };
+    assert_eq!([stored(&ids[0]), stored(&ids[1])], ["untouched", "new"]);
+}
+
+#[tokio::test]
+async fn a_refused_refresh_is_an_auth_failure() {
+    let mut server = mockito::Server::new_async().await;
+    server
+        .mock("POST", "/token")
+        .with_status(400)
+        .with_body(r#"{"error":"invalid_grant"}"#)
+        .create_async()
+        .await;
+    let (store, ids) = logins("kimi-code", &[("one", "old", Some(now() - 10))]).await;
+    let mut provider = KimiCodeProvider::new("kimi-k3".into())
+        .with_oauth_account(Some(&ids[0]))
+        .with_account_store(store);
+    if let super::AuthMode::Login { refresh_url, .. } = &mut provider.auth_mode {
+        *refresh_url = format!("{}/token", server.url());
+    }
+    let events: Vec<StreamEvent> = provider
+        .stream(vec![ChatMessage::user("hi")])
+        .collect()
+        .await;
+    assert!(
+        matches!(events.last(), Some(StreamEvent::Failure(failure)) if failure.error == ProviderError::Auth),
+        "{events:?}"
+    );
 }

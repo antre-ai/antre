@@ -33,6 +33,7 @@ pub struct AsyncOpenAiProvider {
 impl AsyncOpenAiProvider {
     pub fn new(api_key: secrecy::SecretString, model: String, base_url: String) -> Self {
         use secrecy::ExposeSecret;
+        crate::redact::remember_key(api_key.expose_secret());
         let config = OpenAIConfig::new()
             .with_api_key(api_key.expose_secret())
             .with_api_base(&base_url);
@@ -51,6 +52,7 @@ impl AsyncOpenAiProvider {
         alias: Option<String>,
     ) -> Self {
         use secrecy::ExposeSecret;
+        crate::redact::remember_key(api_key.expose_secret());
         let config = OpenAIConfig::new()
             .with_api_key(api_key.expose_secret())
             .with_api_base(&base_url);

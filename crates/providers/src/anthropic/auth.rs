@@ -64,6 +64,12 @@ impl AnthropicAuth {
         Self::SetupToken(token)
     }
 
+    /// Keep the credential out of what the API repeats.
+    pub(super) fn remember(&self) {
+        let (Self::ApiKey(secret) | Self::SetupToken(secret)) = self;
+        crate::redact::remember_key(secret.expose_secret());
+    }
+
     /// `true` for a `claude setup-token` subscription credential.
     #[must_use]
     pub fn is_subscription_token(&self) -> bool {

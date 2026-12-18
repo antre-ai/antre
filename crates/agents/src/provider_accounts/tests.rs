@@ -1,8 +1,28 @@
 use {
     super::*,
-    crate::model::Usage,
-    std::sync::atomic::{AtomicUsize, Ordering},
+    crate::{model::Usage, provider_chain::ProviderChain, provider_error::UNKNOWN_QUOTA_RECHECK},
+    antre_common::AccountLimitKind,
+    std::sync::{
+        Mutex,
+        atomic::{AtomicUsize, Ordering},
+    },
 };
+
+/// Limits are process-wide, so each test has its own accounts.
+fn account_ref(id: &str) -> AccountRef {
+    AccountRef {
+        id: format!("acc_{id}"),
+        slug: id.into(),
+        label: format!("label-{id}"),
+    }
+}
+
+fn kinds(id: &str) -> Vec<AccountLimitKind> {
+    account_limits_of(&account_ref(id).id)
+        .into_iter()
+        .map(|limit| limit.kind)
+        .collect()
+}
 
 #[derive(Clone)]
 enum Script {
@@ -29,8 +49,7 @@ impl Scripted {
         });
         (
             PoolAccount {
-                id: id.into(),
-                label: format!("label-{id}"),
+                account: account_ref(id),
                 provider,
             },
             calls,
@@ -132,32 +151,39 @@ fn empty_pool_is_refused() {
 #[tokio::test]
 async fn quota_moves_the_call_to_the_next_account_and_blocks_the_first() {
     let provider = "p-rotate";
-    let (first, first_calls) = Scripted::account("a", Script::Fail(quota(5)));
-    let (second, second_calls) = Scripted::account("b", Script::Ok);
+    let (first, first_calls) = Scripted::account("rotate-a", Script::Fail(quota(5)));
+    let (second, second_calls) = Scripted::account("rotate-b", Script::Ok);
     let pool = AccountPool::new(provider, vec![first, second]).unwrap();
-    assert_eq!(pool.account_ids(), vec!["a", "b"]);
+    assert_eq!(pool.accounts(), vec![
+        &account_ref("rotate-a"),
+        &account_ref("rotate-b")
+    ]);
+    assert_eq!(pool.account(), None);
 
     let response = pool.complete(&messages(), &[]).await.unwrap();
     assert_eq!(response.text.as_deref(), Some("ok"));
-    let limit = account_limit(provider, "a").unwrap();
-    assert_eq!(limit.reason, AccountLimitReason::Quota);
-    assert!(account_limit(provider, "b").is_none());
+    assert_eq!(kinds("rotate-a"), vec![AccountLimitKind::Quota5h]);
+    assert!(kinds("rotate-b").is_empty());
 
     // The blocked account is skipped on the next call.
     pool.complete(&messages(), &[]).await.unwrap();
     assert_eq!(first_calls.load(Ordering::SeqCst), 1);
     assert_eq!(second_calls.load(Ordering::SeqCst), 2);
-    assert!(account_limits().iter().any(|l| l.provider == provider));
+    let first = account_ref("rotate-a").id;
+    assert!(account_limits().iter().any(|l| l.account_id == first));
 
-    clear_account_limit(provider, "a");
-    assert!(account_limit(provider, "a").is_none());
+    clear_account_limits(&first);
+    assert!(kinds("rotate-a").is_empty());
 }
 
 #[tokio::test]
 async fn non_account_errors_are_not_rotated() {
     let provider = "p-server";
-    let (first, _) = Scripted::account("a", Script::Fail(ProviderError::Server { status: 503 }));
-    let (second, second_calls) = Scripted::account("b", Script::Ok);
+    let (first, _) = Scripted::account(
+        "server-a",
+        Script::Fail(ProviderError::Server { status: 503 }),
+    );
+    let (second, second_calls) = Scripted::account("server-b", Script::Ok);
     let pool = AccountPool::new(provider, vec![first, second]).unwrap();
     let error = pool.complete(&messages(), &[]).await.unwrap_err();
     assert_eq!(
@@ -165,45 +191,36 @@ async fn non_account_errors_are_not_rotated() {
         Some(ProviderError::Server { status: 503 })
     );
     assert_eq!(second_calls.load(Ordering::SeqCst), 0);
-    assert!(account_limit(provider, "a").is_none());
+    assert!(kinds("server-a").is_empty());
 }
 
 #[tokio::test]
 async fn untyped_errors_are_classified_from_the_message() {
     let provider = "p-plain";
-    let (first, _) = Scripted::account("a", Script::Plain("HTTP 401 unauthorized"));
-    let (second, _) = Scripted::account("b", Script::Plain("429 Too Many Requests"));
-    let (third, _) = Scripted::account("c", Script::Plain("insufficient_quota"));
-    let (fourth, _) = Scripted::account("d", Script::Plain("something odd"));
+    let (first, _) = Scripted::account("plain-a", Script::Plain("HTTP 401 unauthorized"));
+    let (second, _) = Scripted::account("plain-b", Script::Plain("429 Too Many Requests"));
+    let (third, _) = Scripted::account("plain-c", Script::Plain("insufficient_quota"));
+    let (fourth, _) = Scripted::account("plain-d", Script::Plain("something odd"));
     let pool = AccountPool::new(provider, vec![first, second, third, fourth]).unwrap();
     let error = pool.complete(&messages(), &[]).await.unwrap_err();
     assert_eq!(error.to_string(), "something odd");
-    assert_eq!(
-        account_limit(provider, "a").map(|l| l.reason),
-        Some(AccountLimitReason::Auth)
-    );
-    assert_eq!(
-        account_limit(provider, "b").map(|l| l.reason),
-        Some(AccountLimitReason::RateLimit)
-    );
-    assert_eq!(
-        account_limit(provider, "c").map(|l| l.reason),
-        Some(AccountLimitReason::Quota)
-    );
-    assert!(account_limit(provider, "d").is_none());
+    assert_eq!(kinds("plain-a"), vec![AccountLimitKind::Auth]);
+    assert_eq!(kinds("plain-b"), vec![AccountLimitKind::RateLimit]);
+    assert_eq!(kinds("plain-c"), vec![AccountLimitKind::QuotaUnknown]);
+    assert!(kinds("plain-d").is_empty());
 }
 
 #[tokio::test]
 async fn exhausted_pool_reports_the_soonest_temporary_limit() {
     let provider = "p-exhausted";
-    let (first, _) = Scripted::account("a", Script::Fail(quota(5)));
-    let (second, _) = Scripted::account("b", Script::Fail(ProviderError::Auth));
-    let (third, _) = Scripted::account("c", Script::Fail(quota(2)));
+    let (first, _) = Scripted::account("exhausted-a", Script::Fail(quota(5)));
+    let (second, _) = Scripted::account("exhausted-b", Script::Fail(ProviderError::Auth));
+    let (third, _) = Scripted::account("exhausted-c", Script::Fail(quota(2)));
     let pool = AccountPool::new(provider, vec![first, second, third]).unwrap();
 
     let error = pool.complete(&messages(), &[]).await.unwrap_err();
     let failure = ProviderFailure::find(&error).unwrap();
-    let soonest = account_limit(provider, "c").unwrap().until;
+    let soonest = account_limits_of(&account_ref("exhausted-c").id)[0].until;
     assert_eq!(failure.error, ProviderError::QuotaExhausted {
         resets_at: Some(soonest),
         window: QuotaWindow::Rolling5h,
@@ -227,7 +244,7 @@ async fn exhausted_pool_reports_the_soonest_temporary_limit() {
 #[tokio::test]
 async fn only_permanent_refusals_report_the_refusal() {
     let provider = "p-billing";
-    let (first, _) = Scripted::account("a", Script::Fail(ProviderError::Billing));
+    let (first, _) = Scripted::account("billing-a", Script::Fail(ProviderError::Billing));
     let pool = AccountPool::new(provider, vec![first]).unwrap();
     let error = pool.complete(&messages(), &[]).await.unwrap_err();
     assert_eq!(
@@ -240,15 +257,16 @@ async fn only_permanent_refusals_report_the_refusal() {
 async fn rate_limit_without_retry_after_blocks_briefly() {
     let provider = "p-rate";
     let (first, _) = Scripted::account(
-        "a",
+        "rate-a",
         Script::Fail(ProviderError::RateLimited {
             retry_after: None,
             scope: LimitScope::Requests,
         }),
     );
-    let pool = AccountPool::new(provider, vec![first]).unwrap();
+    let (second, _) = Scripted::account("rate-b", Script::Fail(ProviderError::Auth));
+    let pool = AccountPool::new(provider, vec![first, second]).unwrap();
     let error = pool.complete(&messages(), &[]).await.unwrap_err();
-    let limit = account_limit(provider, "a").unwrap();
+    let limit = account_limits_of(&account_ref("rate-a").id).remove(0);
     let remaining = limit.until - OffsetDateTime::now_utc();
     assert!(remaining <= time::Duration::seconds(60));
     assert!(remaining > time::Duration::seconds(50));
@@ -263,15 +281,15 @@ async fn rate_limit_without_retry_after_blocks_briefly() {
 #[tokio::test]
 async fn stream_rotates_before_output_and_reports_exhaustion() {
     let provider = "p-stream";
-    let (first, _) = Scripted::account("a", Script::Fail(quota(1)));
-    let (second, _) = Scripted::account("b", Script::Ok);
+    let (first, _) = Scripted::account("stream-a", Script::Fail(quota(1)));
+    let (second, _) = Scripted::account("stream-b", Script::Ok);
     let pool = AccountPool::new(provider, vec![first, second]).unwrap();
     let events: Vec<StreamEvent> = pool.stream(messages()).collect().await;
     assert!(matches!(events.first(), Some(StreamEvent::Delta(text)) if text == "ok"));
     assert!(matches!(events.last(), Some(StreamEvent::Done(_))));
 
     let provider = "p-stream-exhausted";
-    let (first, _) = Scripted::account("a", Script::Fail(quota(1)));
+    let (first, _) = Scripted::account("stream-a", Script::Fail(quota(1)));
     let pool = AccountPool::new(provider, vec![first]).unwrap();
     let events: Vec<StreamEvent> = pool.stream(messages()).collect().await;
     assert!(matches!(
@@ -285,8 +303,8 @@ async fn stream_rotates_before_output_and_reports_exhaustion() {
 async fn a_server_error_keeps_the_limits_of_the_other_accounts() {
     let provider = "p-mixed";
     let server = ProviderError::Server { status: 503 };
-    let (first, _) = Scripted::account("a", Script::Fail(quota(1)));
-    let (second, _) = Scripted::account("b", Script::Fail(server.clone()));
+    let (first, _) = Scripted::account("mixed-a", Script::Fail(quota(1)));
+    let (second, _) = Scripted::account("mixed-b", Script::Fail(server.clone()));
     let pool = AccountPool::new(provider, vec![first, second]).unwrap();
     let error = pool.complete(&messages(), &[]).await.unwrap_err();
     let events: Vec<StreamEvent> = pool.stream(messages()).collect().await;
@@ -304,8 +322,8 @@ async fn a_server_error_keeps_the_limits_of_the_other_accounts() {
 #[tokio::test]
 async fn stream_does_not_rotate_after_output() {
     let provider = "p-stream-partial";
-    let (first, _) = Scripted::account("a", Script::PartialThenFail);
-    let (second, second_calls) = Scripted::account("b", Script::Ok);
+    let (first, _) = Scripted::account("stream-partial-a", Script::PartialThenFail);
+    let (second, second_calls) = Scripted::account("stream-partial-b", Script::Ok);
     let pool = AccountPool::new(provider, vec![first, second]).unwrap();
     let events: Vec<StreamEvent> = pool.stream(messages()).collect().await;
     assert!(matches!(events.as_slice(), [
@@ -313,14 +331,17 @@ async fn stream_does_not_rotate_after_output() {
         StreamEvent::Failure(_)
     ]));
     assert_eq!(second_calls.load(Ordering::SeqCst), 0);
-    assert!(account_limit(provider, "a").is_none());
+    assert!(kinds("stream-partial-a").is_empty());
 }
 
 #[tokio::test]
 async fn stream_propagates_non_account_errors() {
     let provider = "p-stream-server";
-    let (first, _) = Scripted::account("a", Script::Plain("500 internal server error"));
-    let (second, second_calls) = Scripted::account("b", Script::Ok);
+    let (first, _) = Scripted::account(
+        "stream-server-a",
+        Script::Plain("500 internal server error"),
+    );
+    let (second, second_calls) = Scripted::account("stream-server-b", Script::Ok);
     let pool = AccountPool::new(provider, vec![first, second]).unwrap();
     let events: Vec<TrackedStreamEvent> = pool
         .stream_with_tools_and_options_tracked(messages(), vec![], AgentToolControls::default())
@@ -342,8 +363,8 @@ async fn stream_propagates_non_account_errors() {
 #[tokio::test]
 async fn fast_mode_applies_to_every_account() {
     let provider = "p-fast";
-    let (first, _) = Scripted::account("a", Script::Fail(quota(1)));
-    let (second, _) = Scripted::account("b", Script::Ok);
+    let (first, _) = Scripted::account("fast-a", Script::Fail(quota(1)));
+    let (second, _) = Scripted::account("fast-b", Script::Ok);
     let pool = Arc::new(AccountPool::new(provider, vec![first, second]).unwrap());
     assert!(pool.supports_fast_mode());
     assert_eq!(pool.name(), "mock");
@@ -364,8 +385,14 @@ async fn a_pool_never_reports_its_own_recheck_as_the_reset() {
         resets_at: None,
         window,
     };
-    let (monthly, _) = Scripted::account("a", Script::Fail(unknown(QuotaWindow::Monthly)));
-    let (rolling, _) = Scripted::account("b", Script::Fail(unknown(QuotaWindow::Rolling5h)));
+    let (monthly, _) = Scripted::account(
+        "unknown-reset-a",
+        Script::Fail(unknown(QuotaWindow::Monthly)),
+    );
+    let (rolling, _) = Scripted::account(
+        "unknown-reset-b",
+        Script::Fail(unknown(QuotaWindow::Rolling5h)),
+    );
     let pool = AccountPool::new("p-unknown-reset", vec![monthly, rolling]).unwrap();
     let error = pool.complete(&messages(), &[]).await.unwrap_err();
     assert_eq!(
@@ -373,8 +400,9 @@ async fn a_pool_never_reports_its_own_recheck_as_the_reset() {
         unknown(QuotaWindow::Rolling5h)
     );
 
-    let (monthly, _) = Scripted::account("a", Script::Fail(unknown(QuotaWindow::Monthly)));
-    let (known, _) = Scripted::account("b", Script::Fail(quota(3)));
+    let (monthly, _) =
+        Scripted::account("known-reset-a", Script::Fail(unknown(QuotaWindow::Monthly)));
+    let (known, _) = Scripted::account("known-reset-b", Script::Fail(quota(3)));
     let pool = AccountPool::new("p-known-reset", vec![monthly, known]).unwrap();
     let error = pool.complete(&messages(), &[]).await.unwrap_err();
     assert!(matches!(
@@ -389,7 +417,7 @@ async fn a_pool_never_reports_its_own_recheck_as_the_reset() {
 #[test]
 fn limits_from_failures() {
     let now = OffsetDateTime::now_utc();
-    let limit = |error: ProviderError| AccountLimit::from_failure("p", "a", &error, "m", now);
+    let limit = |error: ProviderError| AccountLimit::from_failure("a", &error, "m", now);
     assert!(limit(ProviderError::Network).is_none());
     assert!(limit(ProviderError::InvalidRequest).is_none());
     let quota_unknown = limit(ProviderError::QuotaExhausted {
@@ -410,4 +438,238 @@ fn limits_from_failures() {
         retry_after: Some(Duration::from_secs(30)),
         scope: LimitScope::Unknown,
     });
+}
+
+fn named(id: &str) -> Option<AccountRef> {
+    Some(account_ref(id))
+}
+
+async fn started_accounts(provider: &dyn LlmProvider) -> Vec<Option<AccountRef>> {
+    provider
+        .stream_with_tools_and_options_tracked(messages(), vec![], AgentToolControls::default())
+        .filter_map(|event| match event {
+            TrackedStreamEvent::Attempt(ProviderAttemptEvent::Started(identity)) => {
+                Some(identity.account)
+            },
+            _ => None,
+        })
+        .collect()
+        .await
+}
+
+#[tokio::test]
+async fn attempts_name_the_account_after_a_rotation() {
+    let (first, _) = Scripted::account("named-a", Script::Fail(quota(1)));
+    let (second, _) = Scripted::account("named-b", Script::Ok);
+    let pool = AccountPool::new("p-named", vec![first, second]).unwrap();
+    assert_eq!(started_accounts(&pool).await, vec![
+        named("named-a"),
+        named("named-b")
+    ]);
+
+    let mut attempts = Vec::new();
+    let mut on_attempt = |event| attempts.push(event);
+    pool.complete_with_options_tracked(
+        &messages(),
+        &[],
+        &AgentToolControls::default(),
+        &mut on_attempt,
+    )
+    .await
+    .unwrap();
+    assert!(matches!(
+        attempts.as_slice(),
+        [ProviderAttemptEvent::Started(identity)] if identity.account == named("named-b")
+    ));
+}
+
+#[tokio::test]
+async fn a_weekly_quota_does_not_hide_a_five_hour_one() {
+    let week = ProviderError::QuotaExhausted {
+        resets_at: Some(OffsetDateTime::now_utc() + time::Duration::days(3)),
+        window: QuotaWindow::Weekly,
+    };
+    let (other, _) = Scripted::account("two-kinds-b", Script::Fail(ProviderError::Auth));
+    let now = OffsetDateTime::now_utc();
+    let id = account_ref("two-kinds-a").id;
+    for error in [&week, &quota(2)] {
+        record_limit(AccountLimit::from_failure(&id, error, "limited", now).unwrap());
+    }
+    assert_eq!(kinds("two-kinds-a"), vec![
+        AccountLimitKind::Quota5h,
+        AccountLimitKind::QuotaWeekly
+    ]);
+
+    // The account comes back when the last of its limits lifts.
+    let (first, first_calls) = Scripted::account("two-kinds-a", Script::Ok);
+    let pool = AccountPool::new("p-two-kinds", vec![first, other]).unwrap();
+    let error = pool.complete(&messages(), &[]).await.unwrap_err();
+    let failure = ProviderFailure::find(&error).unwrap();
+    assert_eq!(failure.error, week);
+    assert_eq!(failure.account, named("two-kinds-a"));
+    assert_eq!(first_calls.load(Ordering::SeqCst), 0);
+}
+
+#[tokio::test]
+async fn failures_name_accounts_by_label() {
+    let (first, _) = Scripted::account("label-a", Script::Fail(quota(1)));
+    let (second, _) = Scripted::account("label-b", Script::Fail(ProviderError::Billing));
+    let pool = AccountPool::new("p-label", vec![first, second]).unwrap();
+    for _ in 0..2 {
+        let error = pool.complete(&messages(), &[]).await.unwrap_err();
+        let message = error.to_string();
+        assert!(message.contains("label-label-a: limited"), "{message}");
+        assert!(!message.contains("acc_"), "{message}");
+        let failure = ProviderFailure::find(&error).unwrap();
+        let accounts: Vec<_> = failure.chain.iter().map(|r| r.account.clone()).collect();
+        assert_eq!(accounts, vec![named("label-a"), named("label-b")]);
+    }
+}
+
+#[tokio::test]
+async fn an_account_alone_fails_as_itself_and_stays_limited() {
+    let (only, calls) = Scripted::account("alone", Script::Fail(quota(1)));
+    let pool = AccountPool::new("p-alone", vec![only]).unwrap();
+    assert_eq!(pool.account(), named("alone"));
+
+    let error = pool.complete(&messages(), &[]).await.unwrap_err();
+    assert_eq!(error.to_string(), "limited");
+    let error = pool.complete(&messages(), &[]).await.unwrap_err();
+    assert_eq!(
+        error.to_string(),
+        "p-alone account \"label-alone\" is limited: limited"
+    );
+    let failure = ProviderFailure::find(&error).unwrap();
+    assert!(failure.error.is_temporary_limit());
+    assert_eq!(failure.account, named("alone"));
+    assert_eq!(calls.load(Ordering::SeqCst), 1);
+}
+
+/// Nobody said when a refused key works again, and there is no other account
+/// to use meanwhile.
+#[tokio::test]
+async fn an_account_alone_is_tried_again_after_a_guessed_limit() {
+    let (only, calls) = Scripted::account("guess", Script::Fail(ProviderError::Auth));
+    let pool = AccountPool::new("p-guess", vec![only]).unwrap();
+    for _ in 0..2 {
+        pool.complete(&messages(), &[]).await.unwrap_err();
+    }
+    assert_eq!(calls.load(Ordering::SeqCst), 2);
+    assert_eq!(kinds("guess"), vec![AccountLimitKind::Auth]);
+
+    let (fixed, _) = Scripted::account("guess", Script::Ok);
+    let pool = AccountPool::new("p-guess", vec![fixed]).unwrap();
+    pool.complete(&messages(), &[]).await.unwrap();
+    assert!(kinds("guess").is_empty());
+}
+
+#[tokio::test]
+async fn new_limits_are_observed_and_stored_ones_come_back() {
+    let seen = Arc::new(Mutex::new(Vec::new()));
+    let sink = Arc::clone(&seen);
+    set_account_limit_observer(Box::new(move |limit| {
+        sink.lock().unwrap().push(limit.clone());
+    }));
+    let (first, _) = Scripted::account("observed-a", Script::Fail(quota(1)));
+    let (second, _) = Scripted::account("observed-b", Script::Ok);
+    let pool = AccountPool::new("p-observed", vec![first, second]).unwrap();
+    pool.complete(&messages(), &[]).await.unwrap();
+
+    let id = account_ref("observed-a").id;
+    let mine = |limits: &[AccountLimit]| {
+        limits
+            .iter()
+            .filter(|limit| limit.account_id == id)
+            .cloned()
+            .collect::<Vec<_>>()
+    };
+    let stored = mine(&seen.lock().unwrap());
+    assert_eq!(stored, account_limits_of(&id));
+    clear_account_limits(&id);
+    assert!(account_limits_of(&id).is_empty());
+
+    let expired = AccountLimit {
+        kind: AccountLimitKind::Billing,
+        until: OffsetDateTime::now_utc() - time::Duration::hours(1),
+        ..stored[0].clone()
+    };
+    restore_account_limits(vec![stored[0].clone(), expired]);
+    assert_eq!(account_limits_of(&id), stored);
+    assert_eq!(mine(&seen.lock().unwrap()).len(), 1);
+}
+
+/// One account's quota must not stop the same model on another account.
+#[tokio::test]
+async fn chain_blocks_are_kept_per_account() {
+    let alone = |id: &str, script| {
+        let (member, calls) = Scripted::account(id, script);
+        let pool = AccountPool::new("p-chain", vec![member]).unwrap();
+        (Arc::new(pool) as Arc<dyn LlmProvider>, calls)
+    };
+    let (limited, _) = alone("chain-a", Script::Fail(quota(1)));
+    let (backup, _) = alone("chain-backup", Script::Ok);
+    let chain = ProviderChain::new(vec![limited, backup]);
+    assert_eq!(started_accounts(&chain).await, vec![
+        named("chain-a"),
+        named("chain-backup")
+    ]);
+    assert_eq!(started_accounts(&chain).await, vec![named("chain-backup")]);
+
+    let (other, other_calls) = alone("chain-b", Script::Ok);
+    let (backup, _) = alone("chain-backup", Script::Ok);
+    let chain = ProviderChain::new(vec![other, backup]);
+    assert_eq!(started_accounts(&chain).await, vec![named("chain-b")]);
+    assert_eq!(other_calls.load(Ordering::SeqCst), 1);
+
+    // A new key for the account makes the chain try it again.
+    clear_account_limits(&account_ref("chain-a").id);
+    let (renewed, _) = alone("chain-a", Script::Ok);
+    let chain = ProviderChain::new(vec![renewed]);
+    assert_eq!(started_accounts(&chain).await, vec![named("chain-a")]);
+}
+
+/// Who answered, from the streaming and the non-streaming runner.
+async fn answered_by(provider: Arc<dyn LlmProvider>) -> [Option<AccountRef>; 2] {
+    let tools = crate::tool_registry::ToolRegistry::new();
+    let content = crate::model::UserContent::text("hi");
+    let streamed = crate::runner::run_agent_loop_streaming(
+        Arc::clone(&provider),
+        &tools,
+        "system",
+        &content,
+        None,
+        None,
+        None,
+        None,
+        None,
+        None,
+    )
+    .await
+    .unwrap();
+    let completed = crate::runner::run_agent_loop(provider, &tools, "system", &content, None, None)
+        .await
+        .unwrap();
+    [streamed, completed].map(|result| result.answered_by.unwrap().account)
+}
+
+#[tokio::test]
+async fn a_run_reports_the_account_that_answered() {
+    let pool =
+        |accounts| Arc::new(AccountPool::new("p-run", accounts).unwrap()) as Arc<dyn LlmProvider>;
+    let (first, _) = Scripted::account("run-a", Script::Fail(quota(1)));
+    let (second, _) = Scripted::account("run-b", Script::Ok);
+    let rotated = answered_by(pool(vec![first, second])).await;
+    assert_eq!(rotated, [named("run-b"), named("run-b")]);
+
+    let (limited, _) = Scripted::account("run-c", Script::Fail(quota(1)));
+    let (backup, _) = Scripted::account("run-d", Script::Ok);
+    let chain = ProviderChain::new(vec![pool(vec![limited]), pool(vec![backup])]);
+    let failed_over = answered_by(Arc::new(chain)).await;
+    assert_eq!(failed_over, [named("run-d"), named("run-d")]);
+
+    let (alone, _) = Scripted::account("run-e", Script::Ok);
+    assert_eq!(answered_by(pool(vec![alone])).await, [
+        named("run-e"),
+        named("run-e")
+    ]);
 }

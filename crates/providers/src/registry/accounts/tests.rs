@@ -203,3 +203,61 @@ fn an_account_never_borrows_a_credential_from_the_environment() {
     assert!(auth(true).is_some_and(|auth| auth.is_subscription_token()));
     assert!(auth(false).is_none());
 }
+
+#[test]
+fn the_next_account_asks_for_models_with_its_own_credential() {
+    let resolved = |id: &str, key: &str| ProviderAccount {
+        uid: Some(format!("acc_{id}")),
+        ..account(id, Some(key))
+    };
+    let mut locked = resolved("locked", "sk-locked");
+    locked.unavailable = Some(AccountUnavailable::Locked);
+    let mut config = deepseek_config(ProviderEntry {
+        accounts: vec![locked, resolved("a", "sk-a"), resolved("b", "sk-b")],
+        ..Default::default()
+    });
+    config.accounts_resolved = true;
+    let env = HashMap::from([("DEEPSEEK_API_KEY".to_string(), "sk-env".to_string())]);
+    let entry = &config.providers["deepseek"];
+    let keys: Vec<String> = discovery_accounts(&config, entry)
+        .iter()
+        .map(|account| {
+            // What a discovery started from the account's copy would send.
+            let copy = lead_config(&account_config(&config, "deepseek", entry, account));
+            crate::config_helpers::resolve_api_key(&copy, "deepseek", "DEEPSEEK_API_KEY", &env)
+                .map(|key| key.expose_secret().to_string())
+                .unwrap_or_default()
+        })
+        .collect();
+    assert_eq!(keys, ["sk-a", "sk-b"]);
+}
+
+#[test]
+fn each_retry_starts_with_the_next_account_and_keeps_the_others() {
+    let mut config = deepseek_config(ProviderEntry {
+        accounts: vec![account("a", Some("sk-a")), account("b", Some("sk-b"))],
+        automatic: Some(AutomaticAccount::First),
+        ..Default::default()
+    });
+    for resolved in [false, true] {
+        config.accounts_resolved = resolved;
+        for (round, order) in [(0, ["a", "b"]), (1, ["b", "a"]), (2, ["a", "b"])] {
+            let turned = discovery_round(&config, &config.providers["deepseek"], round);
+            let mut retry = config.clone();
+            retry.providers.insert("deepseek".into(), turned);
+            let asked: Vec<String> = discovery_accounts(&retry, &retry.providers["deepseek"])
+                .into_iter()
+                .map(|account| account.id)
+                .collect();
+            assert_eq!(asked, order, "resolved: {resolved}, round {round}");
+            let lead = lead_config(&retry);
+            assert_eq!(
+                lead.providers["deepseek"]
+                    .api_key
+                    .as_ref()
+                    .map(|key| key.expose_secret().to_string()),
+                Some(format!("sk-{}", order[0]))
+            );
+        }
+    }
+}

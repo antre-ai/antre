@@ -6,9 +6,10 @@
 //! their circuit breaker tripped.
 
 use std::{
+    collections::HashMap,
     pin::Pin,
     sync::{
-        Arc, Mutex,
+        Arc, Mutex, OnceLock,
         atomic::{AtomicUsize, Ordering},
     },
     time::{Duration, Instant},
@@ -25,8 +26,9 @@ use antre_metrics::{counter, histogram, labels, llm as llm_metrics};
 
 use crate::{
     model::{
-        AgentToolControls, ChatMessage, CompletionResponse, FailoverNotice, LlmProvider,
-        ProviderAttemptEvent, ProviderIdentity, StreamEvent, TrackedStreamEvent,
+        AccountRef, AgentToolControls, ChatMessage, CompletionResponse, FailoverNotice,
+        LlmProvider, ModelMetadata, ProviderAttemptEvent, ProviderIdentity, ReasoningEffort,
+        StreamEvent, TrackedStreamEvent,
     },
     provider_error::{
         LimitScope, ProviderError, ProviderFailure, QuotaWindow, UNKNOWN_QUOTA_RECHECK,
@@ -178,9 +180,9 @@ const NO_CREDIT_PATTERNS: &[&str] = &["billing", "credit", "insufficient_quota"]
 
 /// The typed failure behind an error, read from its text when the provider
 /// does not build one.
-fn typed_failure(provider: &str, error: &anyhow::Error) -> ProviderFailure {
+fn typed_failure(provider: &dyn LlmProvider, error: &anyhow::Error) -> ProviderFailure {
     if let Some(failure) = ProviderFailure::find(error) {
-        return failure.clone();
+        return failure.clone().or_account(provider.account());
     }
     let message = error.to_string();
     let lower = message.to_lowercase();
@@ -209,7 +211,7 @@ fn typed_failure(provider: &str, error: &anyhow::Error) -> ProviderFailure {
         ProviderErrorKind::Unknown if mentions(NETWORK_PATTERNS) => ProviderError::Network,
         ProviderErrorKind::Unknown => ProviderError::Other,
     };
-    ProviderFailure::new(cause, provider, message)
+    ProviderFailure::new(cause, provider.name(), message).or_account(provider.account())
 }
 
 /// The failure of a whole chain, from each provider's by position.
@@ -231,9 +233,25 @@ fn exhausted_chain_failure(
 struct ProviderState {
     consecutive_failures: AtomicUsize,
     last_failure: Mutex<Option<(Instant, ProviderFailure)>>,
-    /// Provider model id, the key of [`blocked_until`] (chains are built per
-    /// request, so the quota block must outlive them).
-    key: String,
+    key: BlockKey,
+}
+
+/// What a quota block holds for: one account's quota says nothing about the
+/// same model on another account.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+struct BlockKey {
+    model: String,
+    /// Account id; `None` for a provider that has none or can rotate.
+    account: Option<String>,
+}
+
+impl BlockKey {
+    fn of(provider: &dyn LlmProvider) -> Self {
+        Self {
+            model: provider.id().to_string(),
+            account: provider.account().map(|account| account.id),
+        }
+    }
 }
 
 /// Why and until when a provider is skipped.
@@ -257,19 +275,43 @@ impl Block {
     }
 }
 
-/// Providers out of quota, skipped until their reset, process-wide.
-fn blocked_until() -> &'static Mutex<std::collections::HashMap<String, Block>> {
-    static BLOCKED: std::sync::OnceLock<Mutex<std::collections::HashMap<String, Block>>> =
-        std::sync::OnceLock::new();
-    BLOCKED.get_or_init(|| Mutex::new(std::collections::HashMap::new()))
+/// Providers out of quota, skipped until their reset. Process-wide: chains
+/// are built per request, so the blocks must outlive them.
+fn blocked_until() -> &'static Mutex<HashMap<BlockKey, Block>> {
+    static BLOCKED: OnceLock<Mutex<HashMap<BlockKey, Block>>> = OnceLock::new();
+    BLOCKED.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+/// Forget the blocks due to an account whose limits no longer hold.
+pub(crate) fn forget_account_blocks(account_id: &str) {
+    blocked_until()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .retain(|_, block| {
+            !block.failure.refusals().iter().any(|refusal| {
+                refusal
+                    .account
+                    .as_ref()
+                    .is_some_and(|account| account.id == account_id)
+            })
+        });
+}
+
+/// Forget the block of a model whose accounts changed: a new account may
+/// answer where the former ones were limited.
+pub fn forget_automatic_block(model_id: &str) {
+    blocked_until()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .retain(|key, _| key.account.is_some() || key.model != model_id);
 }
 
 impl ProviderState {
-    fn new(key: &str) -> Self {
+    fn new(provider: &dyn LlmProvider) -> Self {
         Self {
             consecutive_failures: AtomicUsize::new(0),
             last_failure: Mutex::new(None),
-            key: key.to_string(),
+            key: BlockKey::of(provider),
         }
     }
 
@@ -380,7 +422,7 @@ impl ProviderChain {
         let chain = providers
             .into_iter()
             .map(|provider| ChainEntry {
-                state: ProviderState::new(provider.id()),
+                state: ProviderState::new(provider.as_ref()),
                 provider,
             })
             .collect();
@@ -426,8 +468,7 @@ impl ProviderChain {
                     cause,
                     message: message.to_string(),
                     next: candidates.get(position + 1).map(|&next| {
-                        let provider = &self.chain[next].provider;
-                        ProviderIdentity::new(provider.name(), provider.id())
+                        ProviderIdentity::of(self.chain[next].provider.as_ref())
                     }),
                     attempt: position + 1,
                     total: candidates.len(),
@@ -437,12 +478,12 @@ impl ProviderChain {
             for (position, &index) in candidates.iter().enumerate() {
                 let entry = &self.chain[index];
 
-                let identity = ProviderIdentity::new(entry.provider.name(), entry.provider.id());
-                yield TrackedStreamEvent::Attempt(ProviderAttemptEvent::Started(
-                    identity.clone(),
-                ));
+                // The account is known once the provider starts: a pool
+                // chooses it, and may change it on the way.
+                let mut identity = ProviderIdentity::of(entry.provider.as_ref());
+                let mut attempt_open = false;
 
-                let mut stream = entry.provider.stream_with_tools_and_options(
+                let mut stream = entry.provider.stream_with_tools_and_options_tracked(
                     messages.clone(),
                     tools.clone(),
                     options.clone(),
@@ -451,16 +492,33 @@ impl ProviderChain {
                 let mut retry_next = false;
 
                 while let Some(event) = stream.next().await {
+                    let event = match event {
+                        TrackedStreamEvent::Event(event) => event,
+                        TrackedStreamEvent::Attempt(attempt) => {
+                            match &attempt {
+                                ProviderAttemptEvent::Started(started) => {
+                                    identity = started.clone();
+                                    attempt_open = true;
+                                },
+                                ProviderAttemptEvent::Failed { .. } => attempt_open = false,
+                                ProviderAttemptEvent::FailedOver(_) => {},
+                            }
+                            yield TrackedStreamEvent::Attempt(attempt);
+                            continue;
+                        },
+                    };
                     match event {
                         StreamEvent::Error(error) => {
                             let anyhow_error = anyhow::anyhow!(error.clone());
                             let kind = classify_error(&anyhow_error);
-                            let failure = typed_failure(entry.provider.name(), &anyhow_error);
+                            let failure = typed_failure(entry.provider.as_ref(), &anyhow_error);
                             entry.state.record_failure(&failure);
-                            yield TrackedStreamEvent::Attempt(ProviderAttemptEvent::Failed {
-                                identity: identity.clone(),
-                                error: error.clone(),
-                            });
+                            if attempt_open {
+                                yield TrackedStreamEvent::Attempt(ProviderAttemptEvent::Failed {
+                                    identity: identity.clone(),
+                                    error: error.clone(),
+                                });
+                            }
 
                             if kind.should_failover() && !emitted_output {
                                 warn!(
@@ -484,10 +542,12 @@ impl ProviderChain {
                         StreamEvent::Failure(failure) => {
                             let kind = ProviderErrorKind::from(&failure.error);
                             entry.state.record_typed_failure(&failure);
-                            yield TrackedStreamEvent::Attempt(ProviderAttemptEvent::Failed {
-                                identity: identity.clone(),
-                                error: failure.message.clone(),
-                            });
+                            if attempt_open {
+                                yield TrackedStreamEvent::Attempt(ProviderAttemptEvent::Failed {
+                                    identity: identity.clone(),
+                                    error: failure.message.clone(),
+                                });
+                            }
                             if kind.should_failover() && !emitted_output {
                                 warn!(
                                     provider = entry.provider.id(),
@@ -527,12 +587,15 @@ impl ProviderChain {
 
                 let error = "provider stream ended without a terminal event".to_string();
                 let failure =
-                    ProviderFailure::new(ProviderError::Network, entry.provider.name(), error.clone());
+                    ProviderFailure::new(ProviderError::Network, entry.provider.name(), error.clone())
+                        .or_account(identity.account.clone());
                 entry.state.record_failure(&failure);
-                yield TrackedStreamEvent::Attempt(ProviderAttemptEvent::Failed {
-                    identity: identity.clone(),
-                    error: error.clone(),
-                });
+                if attempt_open {
+                    yield TrackedStreamEvent::Attempt(ProviderAttemptEvent::Failed {
+                        identity: identity.clone(),
+                        error: error.clone(),
+                    });
+                }
                 if emitted_output {
                     yield TrackedStreamEvent::Event(StreamEvent::Error(error));
                     return;
@@ -558,6 +621,10 @@ impl LlmProvider for ProviderChain {
 
     fn id(&self) -> &str {
         self.primary().provider.id()
+    }
+
+    fn account(&self) -> Option<AccountRef> {
+        self.primary().provider.account()
     }
 
     fn supports_tools(&self) -> bool {
@@ -587,6 +654,54 @@ impl LlmProvider for ProviderChain {
             })
             .collect();
         Some(Arc::new(Self::new(providers)))
+    }
+
+    fn supports_vision(&self) -> bool {
+        self.primary().provider.supports_vision()
+    }
+
+    fn tool_mode(&self) -> Option<antre_config::ToolMode> {
+        self.primary().provider.tool_mode()
+    }
+
+    fn reasoning_effort(&self) -> Option<ReasoningEffort> {
+        self.primary().provider.reasoning_effort()
+    }
+
+    /// The effort for the primary, and for the fallbacks that have none of
+    /// their own; those without the option run as they are.
+    fn with_reasoning_effort(
+        self: Arc<Self>,
+        effort: ReasoningEffort,
+    ) -> Option<Arc<dyn LlmProvider>> {
+        let primary = Arc::clone(&self.primary().provider).with_reasoning_effort(effort)?;
+        let mut providers = vec![primary];
+        providers.extend(self.chain.iter().skip(1).map(|entry| {
+            let provider = Arc::clone(&entry.provider);
+            if provider.reasoning_effort().is_some() {
+                return provider;
+            }
+            Arc::clone(&provider)
+                .with_reasoning_effort(effort)
+                .unwrap_or(provider)
+        }));
+        Some(Arc::new(Self::new(providers)))
+    }
+
+    async fn probe(&self) -> anyhow::Result<()> {
+        self.primary().provider.probe().await
+    }
+
+    fn probe_timeout(&self) -> Duration {
+        self.primary().provider.probe_timeout()
+    }
+
+    async fn check_availability(&self) -> anyhow::Result<()> {
+        self.primary().provider.check_availability().await
+    }
+
+    async fn model_metadata(&self) -> anyhow::Result<ModelMetadata> {
+        self.primary().provider.model_metadata().await
     }
 
     fn context_window(&self) -> u32 {
@@ -639,10 +754,17 @@ impl LlmProvider for ProviderChain {
 
             let provider_name = entry.provider.name().to_string();
             let model_id = entry.provider.id().to_string();
+            let mut account = entry.provider.account();
+            let mut on_entry_attempt = |event: ProviderAttemptEvent| {
+                if let ProviderAttemptEvent::Started(identity) = &event {
+                    account.clone_from(&identity.account);
+                }
+                on_attempt(event);
+            };
 
             match entry
                 .provider
-                .complete_with_options_tracked(messages, tools, options, on_attempt)
+                .complete_with_options_tracked(messages, tools, options, &mut on_entry_attempt)
                 .await
             {
                 Ok(resp) => {
@@ -651,47 +773,54 @@ impl LlmProvider for ProviderChain {
                     // Record metrics on successful completion
                     #[cfg(feature = "metrics")]
                     {
+                        let account_slug = account.map(|account| account.slug).unwrap_or_default();
                         let duration = start.elapsed().as_secs_f64();
 
                         counter!(
                             llm_metrics::COMPLETIONS_TOTAL,
                             labels::PROVIDER => provider_name.clone(),
-                            labels::MODEL => model_id.clone()
+                            labels::MODEL => model_id.clone(),
+                            "account" => account_slug.clone()
                         )
                         .increment(1);
 
                         counter!(
                             llm_metrics::INPUT_TOKENS_TOTAL,
                             labels::PROVIDER => provider_name.clone(),
-                            labels::MODEL => model_id.clone()
+                            labels::MODEL => model_id.clone(),
+                            "account" => account_slug.clone()
                         )
                         .increment(u64::from(resp.usage.input_tokens));
 
                         counter!(
                             llm_metrics::OUTPUT_TOKENS_TOTAL,
                             labels::PROVIDER => provider_name.clone(),
-                            labels::MODEL => model_id.clone()
+                            labels::MODEL => model_id.clone(),
+                            "account" => account_slug.clone()
                         )
                         .increment(u64::from(resp.usage.output_tokens));
 
                         counter!(
                             llm_metrics::CACHE_READ_TOKENS_TOTAL,
                             labels::PROVIDER => provider_name.clone(),
-                            labels::MODEL => model_id.clone()
+                            labels::MODEL => model_id.clone(),
+                            "account" => account_slug.clone()
                         )
                         .increment(u64::from(resp.usage.cache_read_tokens));
 
                         counter!(
                             llm_metrics::CACHE_WRITE_TOKENS_TOTAL,
                             labels::PROVIDER => provider_name.clone(),
-                            labels::MODEL => model_id.clone()
+                            labels::MODEL => model_id.clone(),
+                            "account" => account_slug.clone()
                         )
                         .increment(u64::from(resp.usage.cache_write_tokens));
 
                         histogram!(
                             llm_metrics::COMPLETION_DURATION_SECONDS,
                             labels::PROVIDER => provider_name,
-                            labels::MODEL => model_id
+                            labels::MODEL => model_id,
+                            "account" => account_slug
                         )
                         .record(duration);
                     }
@@ -700,7 +829,7 @@ impl LlmProvider for ProviderChain {
                 },
                 Err(e) => {
                     let kind = classify_error(&e);
-                    let failure = typed_failure(entry.provider.name(), &e);
+                    let failure = typed_failure(entry.provider.as_ref(), &e);
                     if ProviderFailure::find(&e).is_some() {
                         entry.state.record_typed_failure(&failure);
                     } else {
@@ -715,6 +844,7 @@ impl LlmProvider for ProviderChain {
                             llm_metrics::COMPLETION_ERRORS_TOTAL,
                             labels::PROVIDER => provider_name.clone(),
                             labels::MODEL => model_id.clone(),
+                            "account" => account.map(|account| account.slug).unwrap_or_default(),
                             labels::ERROR_TYPE => format!("{kind:?}")
                         )
                         .increment(1);

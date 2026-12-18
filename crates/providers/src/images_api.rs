@@ -198,6 +198,7 @@ struct ImageData {
 impl ImagesApiProvider {
     #[must_use]
     pub fn new(api: ImagesApi, base_url: impl Into<String>, api_key: SecretString) -> Self {
+        crate::redact::remember_key(api_key.expose_secret());
         Self {
             api,
             base_url: base_url.into(),
@@ -206,28 +207,27 @@ impl ImagesApiProvider {
         }
     }
 
-    /// The first of OpenAI, Gemini and xAI that has an API key (config or
-    /// environment) and is enabled.
+    /// The first of OpenAI, Gemini and xAI that is enabled and has an API key:
+    /// the one of the account Automatic starts with, or from the config or
+    /// the environment without resolved accounts.
     #[must_use]
     pub fn from_config(
         config: &ProvidersConfig,
         env_overrides: &HashMap<String, String>,
     ) -> Option<Self> {
+        let config = &crate::registry::lead_config(config);
         ImagesApi::ALL.into_iter().find_map(|api| {
             let name = api.provider();
             if !config.is_enabled(name) {
                 return None;
             }
-            let key =
-                crate::config_helpers::resolve_api_key(config, name, api.env_key(), env_overrides)
-                    .or_else(|| {
-                        (api == ImagesApi::Gemini)
-                            .then(|| {
-                                crate::config_helpers::env_value(env_overrides, "GOOGLE_API_KEY")
-                            })
-                            .flatten()
-                            .map(SecretString::from)
-                    })?;
+            let key = crate::config_helpers::resolve_compat_api_key(
+                config,
+                name,
+                api.env_key(),
+                true,
+                env_overrides,
+            )?;
             let base_url = config
                 .get(name)
                 .and_then(|entry| entry.base_url.clone())
@@ -246,6 +246,12 @@ impl ImagesApiProvider {
         &self,
         request: ImageGenerationRequest,
     ) -> anyhow::Result<ImageGenerationResult> {
+        self.send(request)
+            .await
+            .map_err(crate::redact::redact_error)
+    }
+
+    async fn send(&self, request: ImageGenerationRequest) -> anyhow::Result<ImageGenerationResult> {
         if request.prompt.trim().is_empty() {
             anyhow::bail!("image prompt is required");
         }
@@ -263,7 +269,8 @@ impl ImagesApiProvider {
         let retry_after_ms = crate::http::retry_after_ms_from_headers(response.headers());
         let body = read_limited(response).await?;
         if !status.is_success() {
-            let snippet: String = String::from_utf8_lossy(&body).chars().take(500).collect();
+            let body = crate::redact::redact(&String::from_utf8_lossy(&body));
+            let snippet: String = body.chars().take(500).collect();
             anyhow::bail!(
                 "{}",
                 crate::http::with_retry_after_marker(
@@ -444,6 +451,23 @@ mod tests {
                 .await
                 .is_err()
         );
+    }
+
+    #[tokio::test]
+    async fn an_echoed_key_is_hidden_even_where_the_body_is_cut() {
+        let key = "Opaque-image-credential";
+        let mut server = mockito::Server::new_async().await;
+        // The first 500 characters end inside the key.
+        let _error = server
+            .mock("POST", "/images/generations")
+            .with_status(401)
+            .with_body(format!("{}{key}", "x".repeat(490)))
+            .create_async()
+            .await;
+        let provider =
+            ImagesApiProvider::new(ImagesApi::Xai, server.url(), SecretString::from(key));
+        let error = provider.generate_image(request("m")).await.unwrap_err();
+        assert!(!format!("{error:?}").contains("Opaque"), "{error}");
     }
 
     #[test]

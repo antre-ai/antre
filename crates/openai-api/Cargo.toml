@@ -31,6 +31,7 @@ tracing         = { workspace = true }
 uuid            = { workspace = true }
 
 [dev-dependencies]
+antre-accounts   = { workspace = true }
 antre-code-index = { workspace = true }
 antre-sessions   = { workspace = true }
 anyhow           = { workspace = true }

@@ -1,5 +1,6 @@
 //! LLM provider implementations and registry.
 
+pub mod account_logins;
 pub mod anthropic;
 pub mod async_openai_provider;
 mod client;
@@ -36,13 +37,17 @@ pub mod openai_codex;
 pub mod openai_codex_image;
 pub mod openai_compat;
 pub mod opencode_zen;
+mod redact;
 pub mod registry;
 pub mod ws_pool;
 
 #[cfg(test)]
 pub mod contract;
 
-pub use client::{init_shared_http_client, shared_http_client};
+pub use {
+    account_logins::{account_store, set_account_store},
+    client::{init_shared_http_client, shared_http_client},
+};
 
 #[allow(unused_imports)]
 pub(crate) use config_helpers::{
@@ -54,7 +59,9 @@ pub(crate) use discovered_model::{
     merge_discovered_with_fallback_catalog, merge_preferred_and_discovered_models,
 };
 #[allow(unused_imports)]
-pub(crate) use http::{http_failure, retry_after_ms_from_headers, with_retry_after_marker};
+pub(crate) use http::{
+    http_failure, model_list_failure, retry_after_ms_from_headers, with_retry_after_marker,
+};
 #[allow(unused_imports)]
 pub(crate) use model_id::{
     MODEL_ID_NAMESPACE_SEP, REASONING_SUFFIX_SEP, REASONING_SUFFIXES, namespaced_model_id,
@@ -70,7 +77,7 @@ pub use {
         supports_reasoning_for_model, supports_tools_for_model, supports_vision_for_model,
     },
     registry::{
-        DiscoveryReport, PendingDiscoveries, ProviderRegistry, RediscoveryResult,
+        DiscoveryReport, PendingDiscoveries, ProviderRegistry, RediscoveryResult, ResolvedModel,
         fetch_discoverable_models,
     },
 };

@@ -68,6 +68,8 @@ pub struct AgentRunResult {
     /// Usage for the final LLM request in this run.
     pub request_usage: Usage,
     pub raw_llm_responses: Vec<serde_json::Value>,
+    /// Who answered the final LLM request, the account included.
+    pub answered_by: Option<crate::model::ProviderIdentity>,
 }
 
 #[derive(Debug, Clone, Copy, Default)]
@@ -391,12 +393,14 @@ pub(crate) async fn dispatch_before_agent_start_hook(
 // Only successful loop completion reaches this helper. Errors carry no
 // AgentRunResult, so they must not synthesize AgentEnd totals.
 #[tracing::instrument(skip_all, fields(session_key = %session_key, iterations = iterations, tool_calls_made = tool_calls_made))]
+#[allow(clippy::too_many_arguments)]
 pub(crate) async fn finish_agent_run(
     final_text: String,
     iterations: usize,
     tool_calls_made: usize,
     usage_accumulator: &UsageAccumulator,
     raw_llm_responses: Vec<serde_json::Value>,
+    answered_by: Option<crate::model::ProviderIdentity>,
     hook_registry: Option<&std::sync::Arc<HookRegistry>>,
     session_key: &str,
 ) -> AgentRunResult {
@@ -407,6 +411,7 @@ pub(crate) async fn finish_agent_run(
         usage: usage_accumulator.total(),
         request_usage: usage_accumulator.request(),
         raw_llm_responses,
+        answered_by,
     };
     if let Some(hooks) = hook_registry {
         let payload = HookPayload::AgentEnd {

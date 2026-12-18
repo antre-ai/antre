@@ -16,6 +16,7 @@ mod protect;
 mod sources;
 mod store;
 mod sync;
+mod transfer;
 mod view;
 mod write;
 
@@ -33,6 +34,7 @@ pub use {
     protect::SecretVault,
     sources::{EnvVariable, ExternalLogin, SyncInput, is_subscription_token},
     store::AccountStore,
+    transfer::open_credentials,
     view::{AccountChoice, AccountView, RemovedAccount, ResolvedAccount},
     write::{AccountChange, NewAccount, ProviderChange},
 };

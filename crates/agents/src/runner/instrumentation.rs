@@ -198,6 +198,9 @@ pub fn begin_generation_step(
         );
         step.set_model(identity.model.clone());
         step.set_metadata("provider", serde_json::json!(identity.provider));
+        if let Some(account) = &identity.account {
+            step.set_metadata("account", serde_json::json!(account.slug));
+        }
         set_generation_parameters(&mut step, provider, controls);
         step.set_metadata("iteration", serde_json::json!(iteration));
         step.set_metadata("tool_count", serde_json::json!(tool_count));
@@ -582,6 +585,7 @@ mod tests {
                 usage: Usage::default(),
                 request_usage: Usage::default(),
                 raw_llm_responses: Vec::new(),
+                answered_by: None,
             }),
         );
 

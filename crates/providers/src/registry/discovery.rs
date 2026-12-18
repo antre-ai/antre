@@ -2,13 +2,13 @@
 
 use std::collections::{HashMap, HashSet};
 
-use antre_config::schema::ProvidersConfig;
+use {
+    antre_agents::provider_error::{ProviderError, ProviderFailure},
+    antre_config::schema::ProvidersConfig,
+};
 
 use {
-    super::{
-        PendingDiscoveries, ProviderRegistry,
-        accounts::{account_config, effective_accounts},
-    },
+    super::{PendingDiscoveries, ProviderRegistry, accounts::discovery_round},
     crate::discovered_model::DiscoveredModel,
 };
 
@@ -24,6 +24,9 @@ pub struct DiscoveryReport {
 /// Whether the request got no complete answer: no DNS, no route, a closed
 /// connection or a timeout.
 fn is_network_error(error: &anyhow::Error) -> bool {
+    if ProviderFailure::find(error).is_some_and(|failure| failure.error == ProviderError::Network) {
+        return true;
+    }
     error
         .chain()
         .filter_map(|cause| cause.downcast_ref::<reqwest::Error>())
@@ -97,18 +100,8 @@ fn retry_config(config: &ProvidersConfig, providers: &[String], round: usize) ->
     narrowed
         .providers
         .retain(|name, _| wanted.contains(name.as_str()));
-    for (name, entry) in &mut narrowed.providers {
-        let accounts = effective_accounts(entry);
-        if accounts.is_empty() {
-            continue;
-        }
-        let account = &accounts[round % accounts.len()];
-        if let Some(scoped) = account_config(config, name, entry, account)
-            .providers
-            .remove(name)
-        {
-            *entry = scoped;
-        }
+    for entry in narrowed.providers.values_mut() {
+        *entry = discovery_round(config, entry, round);
     }
     narrowed
 }
@@ -179,11 +172,20 @@ mod tests {
                 "refused",
                 Some(Err(anyhow::anyhow!("models API error HTTP 401"))),
             ),
+            pending(
+                "cut",
+                Some(Err(ProviderFailure::new(
+                    ProviderError::Network,
+                    "p",
+                    "connection reset",
+                )
+                .into())),
+            ),
             pending("absent", Some(Err(anyhow::anyhow!("not logged in")))),
             pending("crashed", None),
         ]);
         assert!(report.models.contains_key("up"));
-        assert_eq!(report.unreachable, ["down"]);
+        assert_eq!(report.unreachable, ["down", "cut"]);
     }
 
     #[test]

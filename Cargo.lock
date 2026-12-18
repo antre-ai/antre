@@ -272,6 +272,7 @@ name = "antre"
 version = "0.1.0"
 dependencies = [
  "agent-client-protocol",
+ "antre-accounts",
  "antre-acp",
  "antre-agents",
  "antre-browser",
@@ -304,6 +305,7 @@ dependencies = [
  "antre-sessions",
  "antre-skills",
  "antre-tools",
+ "antre-vault",
  "antre-web",
  "anyhow",
  "async-trait",
@@ -321,6 +323,7 @@ dependencies = [
  "tikv-jemallocator",
  "time",
  "tokio",
+ "toml 1.2.3+spec-1.1.0",
  "tracing",
  "tracing-subscriber",
  "uuid",
@@ -540,6 +543,7 @@ dependencies = [
 name = "antre-chat"
 version = "0.1.0"
 dependencies = [
+ "antre-accounts",
  "antre-agents",
  "antre-channels",
  "antre-common",
@@ -562,6 +566,7 @@ dependencies = [
  "anyhow",
  "async-stream",
  "async-trait",
+ "axum",
  "base64 0.23.1",
  "chrono",
  "chrono-tz",
@@ -570,6 +575,7 @@ dependencies = [
  "image",
  "pulldown-cmark 0.13.6",
  "rand 0.10.4",
+ "secrecy 0.10.3",
  "serde",
  "serde_json",
  "sqlx",
@@ -958,6 +964,7 @@ dependencies = [
 name = "antre-gateway"
 version = "0.1.0"
 dependencies = [
+ "antre-accounts",
  "antre-agents",
  "antre-auth",
  "antre-browser",
@@ -1098,11 +1105,15 @@ dependencies = [
 name = "antre-hermes-import"
 version = "0.1.0"
 dependencies = [
+ "antre-accounts",
  "antre-import-core",
+ "async-trait",
  "dirs-next",
+ "secrecy 0.10.3",
  "serde",
- "serde_json",
+ "sqlx",
  "tempfile",
+ "tokio",
  "tracing",
 ]
 
@@ -1135,6 +1146,7 @@ dependencies = [
 name = "antre-httpd"
 version = "0.1.0"
 dependencies = [
+ "antre-accounts",
  "antre-agents",
  "antre-auth",
  "antre-browser",
@@ -1174,6 +1186,7 @@ dependencies = [
  "chrono",
  "chrono-tz",
  "dashmap 6.2.1",
+ "flate2",
  "futures",
  "hmac 0.13.0",
  "hostname 0.4.2",
@@ -1628,6 +1641,7 @@ dependencies = [
 name = "antre-openai-api"
 version = "0.1.0"
 dependencies = [
+ "antre-accounts",
  "antre-agents",
  "antre-auth",
  "antre-code-index",
@@ -1660,6 +1674,7 @@ dependencies = [
 name = "antre-openclaw-import"
 version = "0.1.0"
 dependencies = [
+ "antre-accounts",
  "antre-common",
  "antre-config",
  "antre-import-core",
@@ -1673,6 +1688,7 @@ dependencies = [
  "serde",
  "serde_json",
  "serde_yaml",
+ "sqlx",
  "tempfile",
  "thiserror 2.0.21",
  "time",
@@ -1708,12 +1724,19 @@ dependencies = [
 name = "antre-portable"
 version = "0.1.0"
 dependencies = [
+ "antre-accounts",
  "antre-config",
+ "antre-cron",
+ "antre-projects",
+ "antre-sessions",
+ "antre-vault",
+ "antre-webhooks",
  "anyhow",
  "cap-fs-ext 4.0.3",
  "cap-std 4.0.3",
  "flate2",
  "hex",
+ "secrecy 0.10.3",
  "serde",
  "serde_json",
  "sha2 0.11.2",
@@ -1722,6 +1745,7 @@ dependencies = [
  "tempfile",
  "time",
  "tokio",
+ "toml_edit",
  "tracing",
  "uuid",
  "walkdir",
@@ -1760,6 +1784,7 @@ dependencies = [
 name = "antre-provider-setup"
 version = "0.1.0"
 dependencies = [
+ "antre-accounts",
  "antre-agents",
  "antre-config",
  "antre-model-catalog",
@@ -1774,10 +1799,13 @@ dependencies = [
  "secrecy 0.10.3",
  "serde",
  "serde_json",
+ "sqlx",
  "tempfile",
  "thiserror 2.0.21",
+ "time",
  "tokio",
  "tracing",
+ "tracing-subscriber",
  "url",
 ]
 
@@ -1785,12 +1813,14 @@ dependencies = [
 name = "antre-providers"
 version = "0.1.0"
 dependencies = [
+ "antre-accounts",
  "antre-agents",
  "antre-common",
  "antre-config",
  "antre-metrics",
  "antre-model-catalog",
  "antre-oauth",
+ "antre-vault",
  "anyhow",
  "async-openai",
  "async-stream",
@@ -1807,11 +1837,13 @@ dependencies = [
  "json_schema_ast",
  "llama-cpp-2",
  "mockito",
+ "regex",
  "reqwest 0.13.5",
  "schemars 1.2.3",
  "secrecy 0.10.3",
  "serde",
  "serde_json",
+ "sqlx",
  "sysinfo",
  "tempfile",
  "thiserror 2.0.21",
@@ -1820,6 +1852,7 @@ dependencies = [
  "tokio-stream",
  "tokio-tungstenite 0.30.0",
  "tracing",
+ "tracing-subscriber",
  "uuid",
 ]
 
@@ -1882,6 +1915,7 @@ dependencies = [
 name = "antre-sessions"
 version = "0.1.0"
 dependencies = [
+ "antre-accounts",
  "antre-common",
  "antre-metrics",
  "antre-protocol",
@@ -2092,6 +2126,7 @@ dependencies = [
 name = "antre-tools"
 version = "0.1.0"
 dependencies = [
+ "antre-accounts",
  "antre-agents",
  "antre-browser",
  "antre-common",
@@ -2275,6 +2310,7 @@ dependencies = [
 name = "antre-webhooks"
 version = "0.1.0"
 dependencies = [
+ "antre-accounts",
  "antre-common",
  "antre-config",
  "antre-metrics",

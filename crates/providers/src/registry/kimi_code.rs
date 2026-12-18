@@ -30,8 +30,8 @@ pub(crate) struct KimiCodeEndpoint {
 
 impl KimiCodeEndpoint {
     /// `None` when the provider is disabled or has neither an API key nor
-    /// an OAuth login. An OAuth account's copy uses its own login, never a
-    /// key from the environment.
+    /// an OAuth login. An OAuth account uses its own login, never a key from
+    /// the environment.
     pub(crate) fn from_config(
         config: &ProvidersConfig,
         env_overrides: &HashMap<String, String>,
@@ -45,7 +45,9 @@ impl KimiCodeEndpoint {
         } else {
             resolve_api_key(config, PROVIDER, "KIMI_API_KEY", env_overrides)
         };
-        if api_key.is_none() && !crate::kimi_code::has_stored_tokens_for(account) {
+        let may_use_login = account.is_some() || !config.accounts_resolved;
+        if api_key.is_none() && !(may_use_login && crate::kimi_code::has_stored_tokens_for(account))
+        {
             return None;
         }
         let base_url = config

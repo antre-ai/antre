@@ -300,7 +300,7 @@ impl AccountStore {
             now,
         )
         .await?;
-        let sealed = protect::seal(self.vault(), self.inner.encrypt, &id, &incoming.secret).await?;
+        let sealed = protect::seal(self.vault(), self.encrypts(), &id, &incoming.secret).await?;
         put_secret(conn, &id, incoming.credential, Origin::Ui, &sealed, now).await?;
 
         let written: (String, String) = sqlx::query_as(

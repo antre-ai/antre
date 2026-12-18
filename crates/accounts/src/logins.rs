@@ -83,7 +83,7 @@ impl AccountStore {
                     .execute(&mut *tx)
                     .await?;
                 let sealed =
-                    protect::seal(self.vault(), self.inner.encrypt, &account.id, &text).await?;
+                    protect::seal(self.vault(), self.encrypts(), &account.id, &text).await?;
                 put_secret(
                     &mut tx,
                     &account.id,
@@ -97,7 +97,7 @@ impl AccountStore {
             },
             None => {
                 let id = new_account_id();
-                let sealed = protect::seal(self.vault(), self.inner.encrypt, &id, &text).await?;
+                let sealed = protect::seal(self.vault(), self.encrypts(), &id, &text).await?;
                 let taken: HashSet<String> = taken_slugs(&mut tx, provider).await?;
                 let wanted = match label {
                     Some(label) => account_slug(label),
@@ -218,7 +218,7 @@ impl AccountStore {
         revision: i64,
     ) -> Result<()> {
         let text = tokens_text(tokens)?;
-        let sealed = protect::seal(self.vault(), self.inner.encrypt, &account.id, &text).await?;
+        let sealed = protect::seal(self.vault(), self.encrypts(), &account.id, &text).await?;
         let mut tx = self.write().await?;
         let written = sqlx::query(
             "UPDATE provider_credentials SET secret = ?, protection = ?,

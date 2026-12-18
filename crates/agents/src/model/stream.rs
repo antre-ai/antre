@@ -8,11 +8,23 @@ use super::{
     types::{CompletionResponse, ModelMetadata, Usage},
 };
 
-/// Concrete provider and model selected for one completion attempt.
+/// A provider account, as calls, errors and notices name it. Never holds the
+/// credential.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AccountRef {
+    pub id: String,
+    pub slug: String,
+    pub label: String,
+}
+
+/// Concrete provider, model and account selected for one completion attempt.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ProviderIdentity {
     pub provider: String,
     pub model: String,
+    /// `None` when the provider has no account of its own.
+    pub account: Option<AccountRef>,
 }
 
 impl ProviderIdentity {
@@ -21,7 +33,20 @@ impl ProviderIdentity {
         Self {
             provider: provider.into(),
             model: model.into(),
+            account: None,
         }
+    }
+
+    #[must_use]
+    pub fn with_account(mut self, account: Option<AccountRef>) -> Self {
+        self.account = account;
+        self
+    }
+
+    /// The identity of a call to `provider`.
+    #[must_use]
+    pub fn of(provider: &dyn LlmProvider) -> Self {
+        Self::new(provider.name(), provider.id()).with_account(provider.account())
     }
 }
 
@@ -110,6 +135,12 @@ pub trait LlmProvider: Send + Sync {
     /// Model identifier (e.g. "claude-sonnet-4-20250514", "gpt-4o").
     fn id(&self) -> &str;
 
+    /// The account every call of this instance uses. `None` for a provider
+    /// without accounts and for a pool that can move to another one.
+    fn account(&self) -> Option<AccountRef> {
+        None
+    }
+
     async fn complete(
         &self,
         messages: &[ChatMessage],
@@ -134,7 +165,7 @@ pub trait LlmProvider: Send + Sync {
         options: &AgentToolControls,
         on_attempt: &mut (dyn FnMut(ProviderAttemptEvent) + Send),
     ) -> anyhow::Result<CompletionResponse> {
-        let identity = ProviderIdentity::new(self.name(), self.id());
+        let identity = ProviderIdentity::new(self.name(), self.id()).with_account(self.account());
         on_attempt(ProviderAttemptEvent::Started(identity.clone()));
         let result = self.complete_with_options(messages, tools, options).await;
         if let Err(error) = &result {
@@ -224,7 +255,7 @@ pub trait LlmProvider: Send + Sync {
         options: AgentToolControls,
     ) -> Pin<Box<dyn Stream<Item = TrackedStreamEvent> + Send + '_>> {
         let attempt = TrackedStreamEvent::Attempt(ProviderAttemptEvent::Started(
-            ProviderIdentity::new(self.name(), self.id()),
+            ProviderIdentity::new(self.name(), self.id()).with_account(self.account()),
         ));
         Box::pin(
             tokio_stream::once(attempt).chain(
@@ -280,6 +311,7 @@ pub trait LlmProvider: Send + Sync {
                 match event {
                     StreamEvent::Delta(_) | StreamEvent::Done(_) => return Ok(()),
                     StreamEvent::Error(err) => return Err(anyhow::anyhow!(err)),
+                    StreamEvent::Failure(failure) => return Err(failure.into()),
                     _ => continue,
                 }
             }

@@ -78,12 +78,13 @@ fn setup_token_accounts_discover_models_and_answer() {
 }
 
 #[test]
-fn a_retry_asks_with_the_next_account() {
+fn a_refused_account_gives_way_at_once_and_a_retry_starts_with_the_next() {
     let mut server = mockito::Server::new();
-    server
+    let refused = server
         .mock("GET", "/v1/models")
         .match_header("authorization", "Bearer sk-ant-oat01-perso")
         .with_status(401)
+        .expect(1)
         .create();
     server
         .mock("GET", "/v1/models")
@@ -97,6 +98,7 @@ fn a_retry_asks_with_the_next_account() {
         report.unreachable.is_empty(),
         "a refused key is not asked again"
     );
+    assert_eq!(report.models["anthropic"].len(), 1);
 
     let retried = DiscoveryReport::collect(ProviderRegistry::retry_discoveries(
         &config,
@@ -106,4 +108,5 @@ fn a_retry_asks_with_the_next_account() {
     ));
     assert!(retried.unreachable.is_empty());
     assert_eq!(retried.models["anthropic"].len(), 1);
+    refused.assert();
 }

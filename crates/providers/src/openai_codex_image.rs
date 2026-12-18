@@ -23,7 +23,6 @@ const MAX_IMAGE_BASE64_CHARS: usize = 64 * 1024 * 1024;
 pub struct OpenAiCodexImageProvider {
     base_url: String,
     client: &'static reqwest::Client,
-    auth: OpenAiCodexProvider,
 }
 
 impl Default for OpenAiCodexImageProvider {
@@ -38,7 +37,6 @@ impl OpenAiCodexImageProvider {
         Self {
             base_url: "https://chatgpt.com/backend-api/codex".to_string(),
             client: crate::shared_http_client(),
-            auth: OpenAiCodexProvider::new(FALLBACK_ORCHESTRATOR.to_string()),
         }
     }
 
@@ -51,7 +49,11 @@ impl OpenAiCodexImageProvider {
             anyhow::bail!("image prompt is required");
         }
 
-        let tokens = self.auth.get_valid_tokens().await?;
+        // Looked up for each image: the accounts change while the tool lives.
+        let tokens = OpenAiCodexProvider::new(FALLBACK_ORCHESTRATOR.to_string())
+            .with_automatic_login()
+            .get_valid_tokens()
+            .await?;
         let token = tokens.access_token.expose_secret().to_owned();
         let account_id = OpenAiCodexProvider::resolve_account_id(&tokens)?;
         let orchestrator = match crate::openai_codex::fetch_models_with_token(
@@ -88,7 +90,9 @@ impl OpenAiCodexImageProvider {
             anyhow::bail!(
                 "{}",
                 super::with_retry_after_marker(
-                    format!("openai-codex image generation API error HTTP {status}: {body_text}"),
+                    crate::redact::redact(&format!(
+                        "openai-codex image generation API error HTTP {status}: {body_text}"
+                    )),
                     retry_after_ms,
                 )
             );

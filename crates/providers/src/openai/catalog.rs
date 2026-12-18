@@ -266,9 +266,10 @@ pub async fn fetch_models_with_headers(
     }
     let response = request.send().await?;
     let status = response.status();
+    let headers = response.headers().clone();
     let body = response.text().await?;
     if !status.is_success() {
-        anyhow::bail!("openai models API error HTTP {status}");
+        return Err(crate::model_list_failure("openai", status, &headers, &body).into());
     }
     let payload: serde_json::Value = serde_json::from_str(&body)?;
     let models = parse_models_payload(&payload);

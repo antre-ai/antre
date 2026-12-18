@@ -12,8 +12,8 @@ use std::{collections::HashMap, pin::Pin, sync::Arc, time::Duration};
 
 use {
     antre_agents::model::{
-        AgentToolControls, ChatMessage, CompletionResponse, LlmProvider, ModelMetadata,
-        ReasoningEffort, StreamEvent,
+        AccountRef, AgentToolControls, ChatMessage, CompletionResponse, ContextLimits, LlmProvider,
+        ModelMetadata, ProviderAttemptEvent, ReasoningEffort, StreamEvent, TrackedStreamEvent,
     },
     antre_config::WireApi,
     async_trait::async_trait,
@@ -172,6 +172,52 @@ impl LlmProvider for ZenProvider {
         self.inner
             .complete_with_options(messages, tools, options)
             .await
+    }
+
+    async fn complete_with_options_tracked(
+        &self,
+        messages: &[ChatMessage],
+        tools: &[serde_json::Value],
+        options: &AgentToolControls,
+        on_attempt: &mut (dyn FnMut(ProviderAttemptEvent) + Send),
+    ) -> anyhow::Result<CompletionResponse> {
+        self.inner
+            .complete_with_options_tracked(messages, tools, options, on_attempt)
+            .await
+    }
+
+    fn stream_with_tools_and_options_tracked(
+        &self,
+        messages: Vec<ChatMessage>,
+        tools: Vec<serde_json::Value>,
+        options: AgentToolControls,
+    ) -> Pin<Box<dyn Stream<Item = TrackedStreamEvent> + Send + '_>> {
+        self.inner
+            .stream_with_tools_and_options_tracked(messages, tools, options)
+    }
+
+    fn account(&self) -> Option<AccountRef> {
+        self.inner.account()
+    }
+
+    fn context_limits(&self) -> ContextLimits {
+        self.inner.context_limits()
+    }
+
+    fn supports_fast_mode(&self) -> bool {
+        self.inner.supports_fast_mode()
+    }
+
+    fn with_fast_mode(self: Arc<Self>) -> Option<Arc<dyn LlmProvider>> {
+        let inner = Arc::clone(&self.inner).with_fast_mode()?;
+        Some(Arc::new(Self {
+            model_id: self.model_id.clone(),
+            inner,
+        }))
+    }
+
+    async fn probe(&self) -> anyhow::Result<()> {
+        self.inner.probe().await
     }
 
     fn supports_tools(&self) -> bool {

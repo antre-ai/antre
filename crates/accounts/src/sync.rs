@@ -9,6 +9,7 @@ use crate::{
     model::{Account, CUSTOM_PREFIX, Credential, Origin},
     sources::{Declared, SyncInput, declared, free_slug, key_hint},
     store::{AccountRow, AccountStore, Sources, now_ms, read_accounts},
+    view::AccountView,
 };
 
 /// Added to positions while they are rewritten, to stay clear of the ones
@@ -142,55 +143,72 @@ impl AccountStore {
     /// Match the accounts with `antre.toml`, the environment and other
     /// tools' logins. Called at startup and after a config reload.
     pub async fn sync(&self, input: SyncInput<'_>) -> Result<()> {
-        let wanted = declared(&input);
-        let mut sources = Sources {
-            allow_subscription_tokens: input.providers.allow_claude_subscription_tokens,
-            ..Sources::default()
-        };
         let mut current = self.inner.sources.lock().await;
-        let now = now_ms();
         let mut tx = self.write().await?;
-
-        for provider in input
-            .providers
-            .providers
-            .keys()
-            .filter(|id| crate::sources::is_provider_id(id))
-        {
-            ensure_provider(&mut tx, provider, true, now).await?;
-        }
-        let mut kept: Vec<String> = Vec::new();
-        for account in &wanted {
-            ensure_provider(&mut tx, &account.provider, false, now).await?;
-            let id = match_account(&mut tx, account, &kept, now).await?;
-            if let Some(key) = &account.key {
-                sources.keys.insert(id.clone(), key.clone());
-            }
-            if let Some(tokens) = &account.tokens {
-                sources.logins.insert(id.clone(), tokens.clone());
-            }
-            kept.push(id);
-        }
-        if input.complete {
-            for row in read_accounts(&mut tx).await? {
-                let account = row.account;
-                if !row.removed && account.origin != Origin::Ui && !kept.contains(&account.id) {
-                    tracing::info!(
-                        provider = %account.provider,
-                        account = %account.slug,
-                        "account is no longer declared"
-                    );
-                    remove_account(&mut tx, &account.id, now).await?;
-                }
-            }
-        }
-        reorder_all(&mut tx, &kept).await?;
-        replace_aliases(&mut tx, &input, &wanted, &kept, now).await?;
+        let sources = match_declared(&mut tx, &input).await?;
         tx.commit().await?;
 
         *current = sources;
         self.reload_with(&current).await
     }
+
+    /// The accounts as [`Self::sync`] would leave them, without changing
+    /// anything. For commands run beside the server, whose own environment
+    /// may lack the server's variables.
+    pub async fn preview(&self, input: SyncInput<'_>) -> Result<AccountView> {
+        let mut tx = self.write().await?;
+        let sources = match_declared(&mut tx, &input).await?;
+        let view = self.read_view(&mut tx, &sources).await?;
+        tx.rollback().await?;
+        Ok(view)
+    }
+}
+
+/// Bring the rows up to date with what is declared; returns the secrets
+/// found on the way.
+async fn match_declared(conn: &mut SqliteConnection, input: &SyncInput<'_>) -> Result<Sources> {
+    let wanted = declared(input);
+    let mut sources = Sources {
+        allow_subscription_tokens: input.providers.allow_claude_subscription_tokens,
+        ..Sources::default()
+    };
+    let now = now_ms();
+    for provider in input
+        .providers
+        .providers
+        .keys()
+        .filter(|id| crate::sources::is_provider_id(id))
+    {
+        ensure_provider(conn, provider, true, now).await?;
+    }
+    let mut kept: Vec<String> = Vec::new();
+    for account in &wanted {
+        ensure_provider(conn, &account.provider, false, now).await?;
+        let id = match_account(conn, account, &kept, now).await?;
+        if let Some(key) = &account.key {
+            sources.keys.insert(id.clone(), key.clone());
+        }
+        if let Some(tokens) = &account.tokens {
+            sources.logins.insert(id.clone(), tokens.clone());
+        }
+        kept.push(id);
+    }
+    if input.complete {
+        for row in read_accounts(conn).await? {
+            let account = row.account;
+            if !row.removed && account.origin != Origin::Ui && !kept.contains(&account.id) {
+                tracing::info!(
+                    provider = %account.provider,
+                    account = %account.slug,
+                    "account is no longer declared"
+                );
+                remove_account(conn, &account.id, now).await?;
+            }
+        }
+    }
+    reorder_all(conn, &kept).await?;
+    replace_aliases(conn, input, &wanted, &kept, now).await?;
+    Ok(sources)
 }
 
 /// Find the row of a declared account, or add it, and bring it up to date.

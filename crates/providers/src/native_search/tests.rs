@@ -294,3 +294,27 @@ fn only_model_providers_map_to_a_native_api() {
     );
     assert!(NativeSearchApi::try_from(&SearchProvider::Brave).is_err());
 }
+
+#[tokio::test]
+async fn an_echoed_key_is_hidden() {
+    let key = "Opaque-search-credential";
+    let mut server = mockito::Server::new_async().await;
+    let _error = server
+        .mock("POST", Matcher::Any)
+        .with_status(401)
+        .with_body(format!("no access for {key}"))
+        .create_async()
+        .await;
+    for api in [
+        NativeSearchApi::Anthropic,
+        NativeSearchApi::OpenAi,
+        NativeSearchApi::Gemini,
+    ] {
+        let search = backend(api, Some("model-test"), &server.url());
+        let error = run(&search, key, 3).await.unwrap_err();
+        assert!(
+            error.to_string().contains("no access for [REDACTED]"),
+            "{error}"
+        );
+    }
+}

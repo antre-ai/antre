@@ -70,7 +70,10 @@ pub(crate) fn http_failure(
     body: &str,
     message: String,
 ) -> antre_agents::provider_error::ProviderFailure {
-    let message = with_retry_after_marker(message, retry_after_ms_from_headers(headers));
+    let message = with_retry_after_marker(
+        crate::redact::redact(&message),
+        retry_after_ms_from_headers(headers),
+    );
     antre_agents::provider_error::reset::classify_http(
         antre_agents::provider_error::reset::HttpFailure {
             provider,
@@ -82,6 +85,32 @@ pub(crate) fn http_failure(
         },
         time::OffsetDateTime::now_utc(),
     )
+}
+
+/// The typed failure of a refused model list request. The body stays out of
+/// the message: some providers repeat part of the key in it.
+pub(crate) fn model_list_failure(
+    provider: &str,
+    status: reqwest::StatusCode,
+    headers: &reqwest::header::HeaderMap,
+    body: &str,
+) -> antre_agents::provider_error::ProviderFailure {
+    use antre_agents::provider_error::ProviderError;
+    let mut failure = http_failure(
+        provider,
+        "",
+        status.as_u16(),
+        headers,
+        body,
+        format!("{provider} models API error HTTP {status}"),
+    );
+    // Gemini answers 400 to a bad key.
+    if failure.error == ProviderError::InvalidRequest
+        && body.to_ascii_lowercase().contains("api key")
+    {
+        failure.error = ProviderError::Auth;
+    }
+    failure
 }
 
 #[cfg(test)]

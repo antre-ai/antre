@@ -205,6 +205,9 @@ impl Harness {
             .execute(&sessions_pool)
             .await
             .unwrap();
+        antre_accounts::run_migrations(&sessions_pool)
+            .await
+            .unwrap();
         antre_sessions::run_migrations(&sessions_pool)
             .await
             .unwrap();

@@ -323,6 +323,7 @@ mod typed_retry_tests {
         let (mut server, mut rate, mut backoff) = (1, 2, None);
         let refusal = |error| crate::provider_error::Refusal {
             provider: "p".into(),
+            account: None,
             error,
         };
         let mixed = ProviderFailure::from_refusals(

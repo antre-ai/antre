@@ -371,6 +371,7 @@ async fn mixed_failures_report_the_limit_and_every_cause() {
             assert_eq!(failure.chain.len(), 2);
             assert!(failure.chain.contains(&Refusal {
                 provider: "failing".into(),
+                account: None,
                 error: ProviderError::Server { status: 503 },
             }));
         }
@@ -471,7 +472,7 @@ fn untyped_errors_get_a_cause_from_their_text() {
         ("boom", ProviderError::Other),
     ] {
         assert_eq!(
-            typed_failure("p", &anyhow::anyhow!(text)).error,
+            typed_failure(&EmptyStreamProvider, &anyhow::anyhow!(text)).error,
             expected,
             "{text}"
         );

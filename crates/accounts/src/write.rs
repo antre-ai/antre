@@ -201,7 +201,7 @@ impl AccountStore {
         let label = filled(new.label.as_deref());
         let id = new_account_id();
         let sealed = match &key {
-            Some(key) => Some(protect::seal(self.vault(), self.inner.encrypt, &id, key).await?),
+            Some(key) => Some(protect::seal(self.vault(), self.encrypts(), &id, key).await?),
             None => None,
         };
         let credential = key.as_ref().map_or(Credential::None, key_credential);
@@ -275,7 +275,7 @@ impl AccountStore {
                     account.slug
                 )));
             }
-            let sealed = protect::seal(self.vault(), self.inner.encrypt, &account.id, key).await?;
+            let sealed = protect::seal(self.vault(), self.encrypts(), &account.id, key).await?;
             let credential = key_credential(key);
             sqlx::query(
                 "UPDATE provider_accounts SET credential = ?, key_hint = ?, updated_at = ?
@@ -454,7 +454,7 @@ impl AccountStore {
     /// Write every stored secret the way the settings ask: encrypted after
     /// the vault is unlocked. Returns how many changed.
     pub async fn protect_secrets(&self) -> Result<usize> {
-        if !self.inner.encrypt || !self.can_write_secrets().await {
+        if !self.encrypts() || !self.can_write_secrets().await {
             return Ok(0);
         }
         self.rewrite_secrets(Protection::Plain, true).await

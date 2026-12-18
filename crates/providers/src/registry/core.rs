@@ -15,14 +15,16 @@ use {
     tokio_stream::Stream,
 };
 
+#[allow(unused_imports)]
 use antre_agents::model::{AgentToolControls, ChatMessage, LlmProvider, StreamEvent};
+use antre_agents::provider_error::ProviderFailure;
 
 #[allow(unused_imports)]
 use crate::{
     anthropic,
     config_helpers::{
         configured_models_for_provider, env_value, normalize_unique_models,
-        oauth_discovery_enabled, resolve_anthropic_auth, resolve_api_key,
+        oauth_discovery_enabled, resolve_anthropic_auth, resolve_api_key, resolve_compat_api_key,
         resolve_custom_anthropic_auth, should_fetch_models, subscription_preference_rank,
     },
     discovered_model::{
@@ -43,134 +45,6 @@ use crate::{
     openai,
 };
 
-struct RegistryModelProvider {
-    model_id: String,
-    /// Provider name and raw model id, to read the catalog at call time so a
-    /// background catalog refresh is picked up without re-registering.
-    catalog_provider: String,
-    catalog_model: String,
-    inner: Arc<dyn LlmProvider>,
-}
-
-impl RegistryModelProvider {
-    fn catalog_limits(&self) -> antre_agents::model::ContextLimits {
-        let resolved =
-            super::catalog_bridge::resolve(&self.catalog_provider, &self.catalog_model, None);
-        antre_agents::model::ContextLimits {
-            window: resolved.known_context_window(),
-            max_output: resolved.spec.max_output,
-        }
-    }
-
-    /// A cap above the model's own maximum is refused by some APIs.
-    fn clamp_output_cap(&self, mut options: AgentToolControls) -> AgentToolControls {
-        if let (Some(cap), Some(max)) =
-            (options.max_output_tokens, self.catalog_limits().max_output)
-        {
-            options.max_output_tokens = Some(cap.min(max));
-        }
-        options
-    }
-}
-
-#[async_trait::async_trait]
-impl LlmProvider for RegistryModelProvider {
-    fn name(&self) -> &str {
-        self.inner.name()
-    }
-
-    fn id(&self) -> &str {
-        &self.model_id
-    }
-
-    async fn complete(
-        &self,
-        messages: &[ChatMessage],
-        tools: &[serde_json::Value],
-    ) -> anyhow::Result<antre_agents::model::CompletionResponse> {
-        self.inner.complete(messages, tools).await
-    }
-
-    async fn complete_with_options(
-        &self,
-        messages: &[ChatMessage],
-        tools: &[serde_json::Value],
-        options: &AgentToolControls,
-    ) -> anyhow::Result<antre_agents::model::CompletionResponse> {
-        self.inner
-            .complete_with_options(messages, tools, &self.clamp_output_cap(options.clone()))
-            .await
-    }
-
-    fn supports_tools(&self) -> bool {
-        self.inner.supports_tools()
-    }
-
-    fn tool_mode(&self) -> Option<antre_config::ToolMode> {
-        self.inner.tool_mode()
-    }
-
-    fn context_window(&self) -> u32 {
-        self.catalog_limits()
-            .window
-            .unwrap_or_else(|| self.inner.context_window())
-    }
-
-    fn context_limits(&self) -> antre_agents::model::ContextLimits {
-        self.catalog_limits()
-    }
-
-    fn supports_vision(&self) -> bool {
-        self.inner.supports_vision()
-    }
-
-    fn stream(
-        &self,
-        messages: Vec<ChatMessage>,
-    ) -> Pin<Box<dyn Stream<Item = StreamEvent> + Send + '_>> {
-        self.inner.stream(messages)
-    }
-
-    fn stream_with_tools(
-        &self,
-        messages: Vec<ChatMessage>,
-        tools: Vec<serde_json::Value>,
-    ) -> Pin<Box<dyn Stream<Item = StreamEvent> + Send + '_>> {
-        self.inner.stream_with_tools(messages, tools)
-    }
-
-    fn stream_with_tools_and_options(
-        &self,
-        messages: Vec<ChatMessage>,
-        tools: Vec<serde_json::Value>,
-        options: AgentToolControls,
-    ) -> Pin<Box<dyn Stream<Item = StreamEvent> + Send + '_>> {
-        self.inner
-            .stream_with_tools_and_options(messages, tools, self.clamp_output_cap(options))
-    }
-
-    fn reasoning_effort(&self) -> Option<antre_agents::model::ReasoningEffort> {
-        self.inner.reasoning_effort()
-    }
-
-    fn with_reasoning_effort(
-        self: Arc<Self>,
-        effort: antre_agents::model::ReasoningEffort,
-    ) -> Option<Arc<dyn LlmProvider>> {
-        let new_inner = Arc::clone(&self.inner).with_reasoning_effort(effort)?;
-        Some(Arc::new(RegistryModelProvider {
-            catalog_provider: self.catalog_provider.clone(),
-            catalog_model: self.catalog_model.clone(),
-            model_id: format!(
-                "{}@reasoning-{}",
-                split_reasoning_suffix(&self.model_id).0,
-                effort.as_str()
-            ),
-            inner: new_inner,
-        }))
-    }
-}
-
 /// Result of a runtime model rediscovery pass.
 ///
 /// Bundles the discovered model lists together with any Ollama `/api/show`
@@ -180,6 +54,9 @@ impl LlmProvider for RegistryModelProvider {
 pub struct RediscoveryResult {
     /// Models discovered per provider (keyed by config name).
     pub(crate) models: HashMap<String, Vec<DiscoveredModel>>,
+    /// Why a provider gave no list, when it said. `chain` has the cause of
+    /// each account when all were refused.
+    pub failures: HashMap<String, ProviderFailure>,
     /// Ollama `/api/show` probe metadata (keyed by model ID).
     pub(crate) ollama_probes: HashMap<String, OllamaShowResponse>,
 }
@@ -207,9 +84,80 @@ pub async fn fetch_discoverable_models(
 ) -> RediscoveryResult {
     use futures::future::join_all;
 
-    let filled = config.with_account_credentials();
-    let config = filled.as_ref().unwrap_or(config);
+    let round = fetch_round(config, env_overrides, provider_filter).await;
+    let settled = join_all(round.into_iter().map(|(provider, first)| async move {
+        let mut accounts = super::listing::ListingAccounts::new(config, &provider);
+        let mut answer = first;
+        loop {
+            let next = match answer {
+                Ok(models) => return (provider, Ok(models)),
+                Err(error) => match accounts.next_after(error) {
+                    Ok(next) => next,
+                    Err(error) => return (provider, Err(error)),
+                },
+            };
+            answer = fetch_round(&next, env_overrides, Some(&provider))
+                .await
+                .pop()
+                .map_or_else(|| Err(super::listing::unusable()), |(_, answer)| answer);
+        }
+    }))
+    .await;
 
+    let mut models = HashMap::new();
+    let mut failures = HashMap::new();
+    for (provider, answer) in settled {
+        match answer {
+            Ok(list) => {
+                tracing::debug!(
+                    provider = %provider,
+                    model_count = list.len(),
+                    "runtime model rediscovery succeeded"
+                );
+                models.insert(provider, list);
+            },
+            Err(error) => {
+                tracing::debug!(
+                    provider = %provider,
+                    error = %error,
+                    "runtime model rediscovery failed"
+                );
+                if let Some(failure) = ProviderFailure::find(&error) {
+                    failures.insert(provider, failure.clone());
+                }
+            },
+        }
+    }
+
+    // Batch-probe any newly discovered Ollama models for `/api/show` metadata
+    // (tool capabilities, family info). Runs outside any registry lock.
+    let ollama_probes = if let Some(ollama_models) = models.get("ollama") {
+        let ollama_base_url = super::accounts::lead_config(config)
+            .get("ollama")
+            .and_then(|e| e.base_url.clone())
+            .or_else(|| env_value(env_overrides, "OLLAMA_BASE_URL"))
+            .unwrap_or_else(|| "http://localhost:11434".into());
+        probe_ollama_models_batch_async(&ollama_base_url, ollama_models).await
+    } else {
+        HashMap::new()
+    };
+
+    RediscoveryResult {
+        models,
+        failures,
+        ollama_probes,
+    }
+}
+
+/// Ask each provider in scope once, with its first account.
+async fn fetch_round(
+    config: &ProvidersConfig,
+    env_overrides: &HashMap<String, String>,
+    provider_filter: Option<&str>,
+) -> Vec<(String, anyhow::Result<Vec<DiscoveredModel>>)> {
+    use futures::future::join_all;
+
+    let config = &super::accounts::lead_config(config);
     let filter_matches =
         |name: &str| -> bool { provider_filter.is_none_or(|f| f.eq_ignore_ascii_case(name)) };
 
@@ -260,17 +208,13 @@ pub async fn fetch_discoverable_models(
             continue;
         }
 
-        let key = resolve_api_key(config, def.config_name, def.env_key, env_overrides);
-        let key = if !def.requires_api_key {
-            key.or_else(|| Some(secrecy::SecretString::from(def.config_name)))
-        } else if def.config_name == "gemini" {
-            key.or_else(|| {
-                env_value(env_overrides, "GOOGLE_API_KEY").map(secrecy::SecretString::from)
-            })
-        } else {
-            key
-        };
-        let Some(key) = key else {
+        let Some(key) = resolve_compat_api_key(
+            config,
+            def.config_name,
+            def.env_key,
+            def.requires_api_key,
+            env_overrides,
+        ) else {
             continue;
         };
 
@@ -396,44 +340,7 @@ pub async fn fetch_discoverable_models(
     let futures: Vec<_> = tasks.into_iter().map(|(_, fut)| fut).collect();
     let results = join_all(futures).await;
 
-    let mut map = HashMap::new();
-    for (name, result) in names.into_iter().zip(results) {
-        match result {
-            Ok(models) => {
-                tracing::debug!(
-                    provider = %name,
-                    model_count = models.len(),
-                    "runtime model rediscovery succeeded"
-                );
-                map.insert(name, models);
-            },
-            Err(err) => {
-                tracing::debug!(
-                    provider = %name,
-                    error = %err,
-                    "runtime model rediscovery failed"
-                );
-            },
-        }
-    }
-
-    // Batch-probe any newly discovered Ollama models for `/api/show` metadata
-    // (tool capabilities, family info). Runs outside any registry lock.
-    let ollama_probes = if let Some(ollama_models) = map.get("ollama") {
-        let ollama_base_url = config
-            .get("ollama")
-            .and_then(|e| e.base_url.clone())
-            .or_else(|| env_value(env_overrides, "OLLAMA_BASE_URL"))
-            .unwrap_or_else(|| "http://localhost:11434".into());
-        probe_ollama_models_batch_async(&ollama_base_url, ollama_models).await
-    } else {
-        HashMap::new()
-    };
-
-    RediscoveryResult {
-        models: map,
-        ollama_probes,
-    }
+    names.into_iter().zip(results).collect()
 }
 
 /// The OAuth login a provider entry's models use (see
@@ -453,13 +360,27 @@ pub(crate) fn oauth_account<'a>(config: &'a ProvidersConfig, provider: &str) -> 
         .and_then(|entry| entry.oauth_account.as_deref())
 }
 
+/// Whether an OAuth provider is on and its login has tokens. With resolved
+/// accounts the login has to be one of them.
+#[cfg(any(feature = "provider-openai-codex", feature = "provider-github-copilot"))]
+fn oauth_login_ready(
+    config: &ProvidersConfig,
+    provider: &str,
+    has_tokens: fn(Option<&str>) -> bool,
+) -> bool {
+    let account = oauth_account(config, provider);
+    oauth_discovery_enabled(config, provider)
+        && (account.is_some() || !config.accounts_resolved)
+        && has_tokens(account)
+}
+
 #[cfg(any(feature = "provider-openai-codex", feature = "provider-github-copilot"))]
 pub(crate) trait DynamicModelDiscovery {
     fn provider_name(&self) -> &'static str;
     fn is_enabled_and_authenticated(&self, config: &ProvidersConfig) -> bool;
     fn configured_models(&self, config: &ProvidersConfig) -> Vec<String>;
     fn should_fetch_models(&self, config: &ProvidersConfig) -> bool;
-    fn live_models(&self) -> anyhow::Result<Vec<DiscoveredModel>>;
+    fn live_models(&self, config: &ProvidersConfig) -> anyhow::Result<Vec<DiscoveredModel>>;
     fn build_provider(&self, model_id: String, config: &ProvidersConfig) -> Arc<dyn LlmProvider>;
     fn build_provider_with_capabilities(
         &self,
@@ -482,9 +403,11 @@ impl DynamicModelDiscovery for OpenAiCodexDiscovery {
     }
 
     fn is_enabled_and_authenticated(&self, config: &ProvidersConfig) -> bool {
-        use crate::openai_codex;
-        oauth_discovery_enabled(config, self.provider_name())
-            && openai_codex::has_stored_tokens_for(oauth_account(config, self.provider_name()))
+        oauth_login_ready(
+            config,
+            self.provider_name(),
+            crate::openai_codex::has_stored_tokens_for,
+        )
     }
 
     fn configured_models(&self, config: &ProvidersConfig) -> Vec<String> {
@@ -495,9 +418,8 @@ impl DynamicModelDiscovery for OpenAiCodexDiscovery {
         should_fetch_models(config, self.provider_name())
     }
 
-    fn live_models(&self) -> anyhow::Result<Vec<DiscoveredModel>> {
-        use crate::openai_codex;
-        openai_codex::live_models()
+    fn live_models(&self, config: &ProvidersConfig) -> anyhow::Result<Vec<DiscoveredModel>> {
+        crate::openai_codex::live_models_for(oauth_account(config, self.provider_name()))
     }
 
     fn build_provider(&self, model_id: String, config: &ProvidersConfig) -> Arc<dyn LlmProvider> {
@@ -548,9 +470,11 @@ impl DynamicModelDiscovery for GitHubCopilotDiscovery {
     }
 
     fn is_enabled_and_authenticated(&self, config: &ProvidersConfig) -> bool {
-        use crate::github_copilot;
-        oauth_discovery_enabled(config, self.provider_name())
-            && github_copilot::has_stored_tokens_for(oauth_account(config, self.provider_name()))
+        oauth_login_ready(
+            config,
+            self.provider_name(),
+            crate::github_copilot::has_stored_tokens_for,
+        )
     }
 
     fn configured_models(&self, config: &ProvidersConfig) -> Vec<String> {
@@ -561,9 +485,8 @@ impl DynamicModelDiscovery for GitHubCopilotDiscovery {
         should_fetch_models(config, self.provider_name())
     }
 
-    fn live_models(&self) -> anyhow::Result<Vec<DiscoveredModel>> {
-        use crate::github_copilot;
-        github_copilot::live_models()
+    fn live_models(&self, config: &ProvidersConfig) -> anyhow::Result<Vec<DiscoveredModel>> {
+        crate::github_copilot::live_models_for(oauth_account(config, self.provider_name()))
     }
 
     fn build_provider(&self, model_id: String, config: &ProvidersConfig) -> Arc<dyn LlmProvider> {
@@ -620,6 +543,7 @@ pub struct ProviderRegistry {
     pub(crate) models: Vec<ModelInfo>,
     /// Global per-model context window overrides from `[models.<id>]` config.
     pub(crate) global_cw_overrides: HashMap<String, u32>,
+    pub(crate) accounts: super::accounts::AccountBook,
 }
 
 /// Pending model discovery handles returned by [`ProviderRegistry::fire_discoveries`].
@@ -652,6 +576,7 @@ impl ProviderRegistry {
             providers: HashMap::new(),
             models: Vec::new(),
             global_cw_overrides: HashMap::new(),
+            accounts: super::accounts::AccountBook::default(),
         }
     }
 
@@ -779,8 +704,9 @@ impl ProviderRegistry {
     pub(crate) fn refresh_dynamic_source_models(
         &mut self,
         source: &dyn DynamicModelDiscovery,
-        config: &ProvidersConfig,
+        every_account: &ProvidersConfig,
     ) -> bool {
+        let config = &super::accounts::lead_config(every_account);
         if !source.is_enabled_and_authenticated(config) {
             return false;
         }
@@ -788,9 +714,11 @@ impl ProviderRegistry {
             return false;
         }
 
-        let live_catalog = match source.live_models() {
+        let listed = super::listing::ListingAccounts::new(every_account, source.provider_name())
+            .settle(source.live_models(config), |next| source.live_models(next));
+        let live_catalog = match listed {
             Ok(models) => {
-                super::catalog_bridge::record_live_models(source.provider_name(), &models);
+                super::catalog_bridge::record_live_models(config, source.provider_name(), &models);
                 models
             },
             Err(err) => {
@@ -803,7 +731,9 @@ impl ProviderRegistry {
             },
         };
 
-        let live_catalog = Self::dynamic_source_list(source, config, Some(&live_catalog));
+        let prefetched = HashMap::from([(source.provider_name().to_string(), live_catalog)]);
+        let live_catalog =
+            Self::dynamic_source_list(source, config, prefetched.get(source.provider_name()));
         let Some(next_models) =
             Self::desired_models_for_dynamic_source(source, config, live_catalog)
         else {
@@ -855,6 +785,12 @@ impl ProviderRegistry {
         for (info, provider) in new_entries {
             self.register(info, provider);
         }
+        self.apply_accounts(
+            every_account,
+            &HashMap::new(),
+            &prefetched,
+            Some(&HashSet::from([source.provider_name()])),
+        );
 
         true
     }
@@ -1009,12 +945,14 @@ impl ProviderRegistry {
         }
         let registry_model_id = namespaced_model_id(&info.provider, &model_id);
         info.id = registry_model_id.clone();
-        let wrapped: Arc<dyn LlmProvider> = Arc::new(RegistryModelProvider {
-            model_id: registry_model_id.clone(),
-            catalog_provider: info.provider.clone(),
-            catalog_model: model_id,
-            inner: provider,
-        });
+        let wrapped: Arc<dyn LlmProvider> =
+            Arc::new(super::registered_model::RegistryModelProvider {
+                model_id: registry_model_id.clone(),
+                catalog_provider: info.provider.clone(),
+                catalog_model: model_id,
+                inner: provider,
+            });
+        self.accounts.members.remove(&registry_model_id);
         self.providers.insert(registry_model_id, wrapped);
         self.models.push(info);
     }
@@ -1100,8 +1038,9 @@ impl ProviderRegistry {
         prefetched: &HashMap<String, Vec<DiscoveredModel>>,
         global_cw_overrides: HashMap<String, u32>,
     ) -> Self {
-        let filled = config.with_account_credentials();
-        let config = filled.as_ref().unwrap_or(config);
+        let every_account = config;
+        let lead = super::accounts::lead_config(config);
+        let config = &lead;
         let mut reg = Self::empty();
         super::catalog_bridge::record_static_models(config);
         super::catalog_bridge::record_context_overrides(
@@ -1123,16 +1062,17 @@ impl ProviderRegistry {
         );
         cacheable.sort();
         cacheable.dedup();
-        let cached = super::catalog_bridge::cached_discoveries(&cacheable, prefetched);
+        super::catalog_bridge::forget_other_accounts(config, &cacheable);
+        let cached = super::catalog_bridge::cached_discoveries(config, &cacheable, prefetched);
         for (provider, models) in prefetched {
-            super::catalog_bridge::record_live_models(provider, models);
+            super::catalog_bridge::record_live_models(config, provider, models);
         }
         let merged_prefetched;
         let prefetched = if cached.is_empty() {
             prefetched
         } else {
             for (provider, models) in &cached {
-                super::catalog_bridge::record_live_models(provider, models);
+                super::catalog_bridge::record_live_models(config, provider, models);
             }
             merged_prefetched = cached
                 .into_iter()
@@ -1142,7 +1082,7 @@ impl ProviderRegistry {
         };
 
         reg.register_all_providers(config, env_overrides, prefetched);
-        reg.apply_accounts(config, env_overrides, prefetched);
+        reg.apply_accounts(every_account, env_overrides, prefetched, None);
 
         reg
     }
@@ -1200,13 +1140,27 @@ impl ProviderRegistry {
     /// Returns a vec of `(provider_key, Receiver)` handles. Each receiver
     /// will eventually yield the discovered model list. Call
     /// [`collect_discoveries`] to drain them (blocking).
-    #[allow(unused_mut)] // `pending` may be unused when features are disabled
     pub fn fire_discoveries(
         config: &ProvidersConfig,
         env_overrides: &HashMap<String, String>,
     ) -> PendingDiscoveries {
-        let filled = config.with_account_credentials();
-        let config = filled.as_ref().unwrap_or(config);
+        Self::fire_round(config, env_overrides)
+            .into_iter()
+            .map(|(provider, first)| {
+                let accounts = super::listing::ListingAccounts::new(config, &provider);
+                let settled = accounts.settle_pending(first, env_overrides);
+                (provider, settled)
+            })
+            .collect()
+    }
+
+    /// Ask each provider once, with its first account.
+    #[allow(unused_mut)] // `pending` may be unused when features are disabled
+    pub(super) fn fire_round(
+        config: &ProvidersConfig,
+        env_overrides: &HashMap<String, String>,
+    ) -> PendingDiscoveries {
+        let config = &super::accounts::lead_config(config);
         let mut pending: PendingDiscoveries = Vec::new();
 
         // ── OpenAI builtin ───────────────────────────────────────────────
@@ -1249,18 +1203,13 @@ impl ProviderRegistry {
                 continue;
             }
 
-            let key = resolve_api_key(config, def.config_name, def.env_key, env_overrides);
-            let key = if !def.requires_api_key {
-                key.or_else(|| Some(secrecy::SecretString::from(def.config_name)))
-            } else if def.config_name == "gemini" {
-                key.or_else(|| {
-                    env_value(env_overrides, "GOOGLE_API_KEY").map(secrecy::SecretString::from)
-                })
-            } else {
-                key
-            };
-
-            let Some(key) = key else {
+            let Some(key) = resolve_compat_api_key(
+                config,
+                def.config_name,
+                def.env_key,
+                def.requires_api_key,
+                env_overrides,
+            ) else {
                 continue;
             };
 
@@ -1370,12 +1319,13 @@ impl ProviderRegistry {
 
         // ── OpenAI Codex ─────────────────────────────────────────────────
         #[cfg(feature = "provider-openai-codex")]
-        if oauth_discovery_enabled(config, "openai-codex")
-            && crate::openai_codex::has_stored_tokens()
+        if OpenAiCodexDiscovery.is_enabled_and_authenticated(config)
             && should_fetch_models(config, "openai-codex")
-            && let Some(rx) = crate::openai_codex::start_model_discovery()
         {
-            pending.push(("openai-codex".into(), rx));
+            pending.push((
+                "openai-codex".into(),
+                crate::openai_codex::start_model_discovery(oauth_account(config, "openai-codex")),
+            ));
         }
 
         // ── Kimi Code ────────────────────────────────────────────────────
@@ -1390,13 +1340,15 @@ impl ProviderRegistry {
 
         // ── GitHub Copilot ───────────────────────────────────────────────
         #[cfg(feature = "provider-github-copilot")]
-        if oauth_discovery_enabled(config, "github-copilot")
-            && crate::github_copilot::has_stored_tokens()
+        if GitHubCopilotDiscovery.is_enabled_and_authenticated(config)
             && should_fetch_models(config, "github-copilot")
         {
             pending.push((
                 "github-copilot".into(),
-                crate::github_copilot::start_model_discovery(),
+                crate::github_copilot::start_model_discovery(oauth_account(
+                    config,
+                    "github-copilot",
+                )),
             ));
         }
 

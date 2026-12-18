@@ -6,7 +6,7 @@
 use std::{pin::Pin, sync::Arc};
 
 use {
-    antre_oauth::{OAuthTokens, TokenKey, TokenStore, kimi_headers},
+    antre_oauth::{OAuthTokens, kimi_headers},
     async_trait::async_trait,
     futures::StreamExt,
     secrecy::{ExposeSecret, SecretString},
@@ -19,9 +19,10 @@ use {
         SseLineResult, StreamingToolState, finalize_stream, parse_openai_compat_usage_from_payload,
         parse_tool_calls, process_openai_sse_line, to_openai_tools,
     },
+    crate::account_logins::{Login, login_error_event},
     antre_agents::{
         model::{ChatMessage, CompletionResponse, LlmProvider, ReasoningEffort, StreamEvent},
-        provider_error::ProviderFailure,
+        provider_error::{ProviderError, ProviderFailure},
     },
 };
 
@@ -37,11 +38,11 @@ const REFRESH_THRESHOLD_SECS: u64 = 300;
 
 // ── Provider ─────────────────────────────────────────────────────────────────
 
+#[derive(Clone)]
 enum AuthMode {
-    OAuthTokenStore {
-        token_store: TokenStore,
+    Login {
         /// The login whose tokens this instance uses.
-        token_key: TokenKey,
+        login: Login,
         refresh_url: String,
     },
     ApiKey {
@@ -50,30 +51,10 @@ enum AuthMode {
 }
 
 impl AuthMode {
-    fn oauth(token_store: TokenStore, token_key: TokenKey) -> Self {
-        Self::OAuthTokenStore {
-            token_store,
-            token_key,
+    fn login(account: Option<&str>) -> Self {
+        Self::Login {
+            login: Login::new(PROVIDER_NAME, account, || None),
             refresh_url: format!("{KIMI_AUTH_HOST}/api/oauth/token"),
-        }
-    }
-}
-
-impl Clone for AuthMode {
-    fn clone(&self) -> Self {
-        match self {
-            Self::OAuthTokenStore {
-                token_store,
-                token_key,
-                refresh_url,
-            } => Self::OAuthTokenStore {
-                token_store: token_store.clone(),
-                token_key: token_key.clone(),
-                refresh_url: refresh_url.clone(),
-            },
-            Self::ApiKey { api_key } => Self::ApiKey {
-                api_key: SecretString::from(api_key.expose_secret().to_owned()),
-            },
         }
     }
 }
@@ -93,17 +74,27 @@ impl KimiCodeProvider {
             model,
             client: crate::shared_http_client(),
             base_url: KIMI_API_BASE.into(),
-            auth_mode: AuthMode::oauth(TokenStore::new(), TokenKey::default_for(PROVIDER_NAME)),
+            auth_mode: AuthMode::login(None),
             reasoning_effort: None,
         }
     }
 
-    /// Use the tokens of one OAuth account; `None` keeps the default login.
-    /// No effect on an API-key instance.
+    /// Use the tokens of one account (id, or slug in the token file); `None`
+    /// keeps the default login of the token file. No effect on an API-key
+    /// instance.
     #[must_use]
     pub fn with_oauth_account(mut self, account: Option<&str>) -> Self {
-        if let AuthMode::OAuthTokenStore { token_key, .. } = &mut self.auth_mode {
-            *token_key = TokenKey::new(PROVIDER_NAME, account);
+        if matches!(self.auth_mode, AuthMode::Login { .. }) {
+            self.auth_mode = AuthMode::login(account);
+        }
+        self
+    }
+
+    /// Read the account from `store` instead of the process-wide one.
+    #[must_use]
+    pub fn with_account_store(mut self, store: antre_accounts::AccountStore) -> Self {
+        if let AuthMode::Login { login, .. } = &mut self.auth_mode {
+            login.set_account_store(store);
         }
         self
     }
@@ -149,6 +140,7 @@ impl KimiCodeProvider {
 
     /// Build a provider that authenticates via API key.
     pub fn new_with_api_key(api_key: SecretString, model: String, base_url: String) -> Self {
+        crate::redact::remember_key(api_key.expose_secret());
         Self {
             model,
             client: crate::shared_http_client(),
@@ -159,13 +151,27 @@ impl KimiCodeProvider {
     }
 
     fn should_send_kimi_headers(&self) -> bool {
-        matches!(self.auth_mode, AuthMode::OAuthTokenStore { .. })
+        matches!(self.auth_mode, AuthMode::Login { .. })
     }
 
     async fn get_auth_token(&self) -> anyhow::Result<String> {
         match &self.auth_mode {
             AuthMode::ApiKey { api_key } => Ok(api_key.expose_secret().to_owned()),
-            AuthMode::OAuthTokenStore { .. } => self.get_valid_oauth_token().await,
+            AuthMode::Login { login, refresh_url } => {
+                let client = self.client;
+                let refresh_url = refresh_url.clone();
+                let tokens = login
+                    .fresh_tokens(Self::is_fresh, move |tokens| async move {
+                        let Some(refresh_token) = &tokens.refresh_token else {
+                            return Err(Login::expired(PROVIDER_NAME));
+                        };
+                        debug!("refreshing kimi-code token");
+                        refresh_access_token_at(client, &refresh_url, refresh_token.expose_secret())
+                            .await
+                    })
+                    .await?;
+                Ok(tokens.access_token.expose_secret().to_owned())
+            },
         }
     }
 
@@ -175,51 +181,14 @@ impl KimiCodeProvider {
         }
     }
 
-    /// Load tokens and refresh if needed (< 5 min remaining).
-    async fn get_valid_oauth_token(&self) -> anyhow::Result<String> {
-        let AuthMode::OAuthTokenStore {
-            token_store,
-            token_key,
-            refresh_url,
-        } = &self.auth_mode
-        else {
-            return Err(anyhow::anyhow!("oauth token store is not configured"));
-        };
-        let tokens = token_store.load(&token_key.storage_key()).ok_or_else(|| {
-            anyhow::anyhow!(
-                "not logged in to kimi-code (account {}) — log in again from the LLMs settings or run `antre auth login --provider kimi-code`",
-                token_key.account_id()
-            )
-        })?;
-
-        // Check expiry with 5 min buffer
-        if let Some(expires_at) = tokens.expires_at {
-            let now = std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .unwrap_or_default()
-                .as_secs();
-            if now + REFRESH_THRESHOLD_SECS >= expires_at {
-                if let Some(ref refresh_token) = tokens.refresh_token {
-                    debug!(
-                        account = token_key.account_id(),
-                        "refreshing kimi-code token"
-                    );
-                    let new_tokens = refresh_access_token_at(
-                        self.client,
-                        refresh_url,
-                        refresh_token.expose_secret(),
-                    )
-                    .await?;
-                    token_store.save(&token_key.storage_key(), &new_tokens)?;
-                    return Ok(new_tokens.access_token.expose_secret().to_owned());
-                }
-                return Err(anyhow::anyhow!(
-                    "kimi-code token expired and no refresh token available"
-                ));
-            }
-        }
-
-        Ok(tokens.access_token.expose_secret().to_owned())
+    fn is_fresh(tokens: &OAuthTokens) -> bool {
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_secs();
+        tokens
+            .expires_at
+            .is_none_or(|expires_at| now + REFRESH_THRESHOLD_SECS < expires_at)
     }
 }
 
@@ -228,7 +197,7 @@ impl KimiCodeProvider {
     /// An OAuth instance on `store` and `account`, against test servers.
     fn for_test(
         model: &str,
-        store: TokenStore,
+        store: antre_oauth::TokenStore,
         account: Option<&str>,
         base_url: &str,
         refresh_url: &str,
@@ -237,9 +206,8 @@ impl KimiCodeProvider {
             model: model.into(),
             client: crate::shared_http_client(),
             base_url: base_url.into(),
-            auth_mode: AuthMode::OAuthTokenStore {
-                token_store: store,
-                token_key: TokenKey::new(PROVIDER_NAME, account),
+            auth_mode: AuthMode::Login {
+                login: Login::in_file(PROVIDER_NAME, store, account),
                 refresh_url: refresh_url.into(),
             },
             reasoning_effort: None,
@@ -288,8 +256,21 @@ async fn refresh_access_token_at(
         .await?;
 
     if !resp.status().is_success() {
+        let status = resp.status();
         let body = resp.text().await.unwrap_or_default();
-        anyhow::bail!("kimi-code token refresh failed: {body}");
+        let error = if status.is_client_error() {
+            ProviderError::Auth
+        } else {
+            ProviderError::Server {
+                status: status.as_u16(),
+            }
+        };
+        return Err(ProviderFailure::new(
+            error,
+            PROVIDER_NAME,
+            crate::redact::redact(&format!("kimi-code token refresh failed: {body}")),
+        )
+        .into());
     }
 
     #[derive(serde::Deserialize)]
@@ -324,13 +305,11 @@ pub fn has_stored_tokens() -> bool {
 
 /// Whether `account` has tokens; with `None`, whether any login does.
 pub fn has_stored_tokens_for(account: Option<&str>) -> bool {
-    let store = TokenStore::new();
-    match account {
-        Some(id) => store
-            .load(&TokenKey::new(PROVIDER_NAME, Some(id)).storage_key())
-            .is_some(),
-        None => store.load_any(PROVIDER_NAME).is_some(),
-    }
+    let login = match account {
+        Some(_) => Login::new(PROVIDER_NAME, account, || None),
+        None => Login::automatic(PROVIDER_NAME, || None),
+    };
+    login.tokens().is_some()
 }
 
 /// Last-resort Kimi Code list, used only when neither `/models` nor the
@@ -458,7 +437,7 @@ impl LlmProvider for KimiCodeProvider {
             let token = match self.get_auth_token().await {
                 Ok(t) => t,
                 Err(e) => {
-                    yield StreamEvent::Error(e.to_string());
+                    yield login_error_event(&e);
                     return;
                 }
             };

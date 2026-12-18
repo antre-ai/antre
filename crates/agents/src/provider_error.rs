@@ -12,6 +12,8 @@ use std::time::Duration;
 
 use time::OffsetDateTime;
 
+use crate::model::AccountRef;
+
 /// How long to leave a provider alone after a quota with no known reset.
 pub const UNKNOWN_QUOTA_RECHECK: Duration = Duration::from_secs(15 * 60);
 
@@ -137,6 +139,7 @@ impl ProviderError {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Refusal {
     pub provider: String,
+    pub account: Option<AccountRef>,
     pub error: ProviderError,
 }
 
@@ -146,6 +149,8 @@ pub struct Refusal {
 pub struct ProviderFailure {
     pub error: ProviderError,
     pub provider: String,
+    /// The account that was refused, when the provider has accounts.
+    pub account: Option<AccountRef>,
     pub message: String,
     /// When several providers or accounts were tried: every one's own cause,
     /// in order. `error` is then the one that decides what to do next.
@@ -162,9 +167,17 @@ impl ProviderFailure {
         Self {
             error,
             provider: provider.into(),
+            account: None,
             message: message.into(),
             chain: Vec::new(),
         }
+    }
+
+    /// The same failure, for `account` unless one is already named.
+    #[must_use]
+    pub fn or_account(mut self, account: Option<AccountRef>) -> Self {
+        self.account = self.account.or(account);
+        self
     }
 
     /// The failure of several providers or accounts, from each one's causes.
@@ -181,11 +194,13 @@ impl ProviderFailure {
             .or_else(|| refusals.iter().find(|refusal| refusal.error.is_transient()))
             .or_else(|| refusals.first())
             .cloned();
-        let (error, provider) = decisive.map_or((ProviderError::Other, String::new()), |refusal| {
-            (refusal.error, refusal.provider)
-        });
+        let (error, provider, account) = decisive
+            .map_or((ProviderError::Other, String::new(), None), |refusal| {
+                (refusal.error, refusal.provider, refusal.account)
+            });
         Self {
             chain: refusals,
+            account,
             ..Self::new(error, provider, message)
         }
     }
@@ -210,6 +225,7 @@ impl ProviderFailure {
         }
         vec![Refusal {
             provider: self.provider.clone(),
+            account: self.account.clone(),
             error: self.error.clone(),
         }]
     }

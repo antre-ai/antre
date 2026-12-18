@@ -8,7 +8,7 @@ use std::collections::HashMap;
 use {
     antre_agents::{
         model::{ChatMessage, StreamEvent},
-        provider_accounts::{AccountLimitReason, account_limit},
+        provider_accounts::account_limits_of,
     },
     antre_config::schema::{ProviderAccount, ProviderEntry, ProvidersConfig},
     antre_providers::ProviderRegistry,
@@ -72,9 +72,8 @@ async fn rate_limited_account_hands_over_to_the_next() {
         .await
         .unwrap();
     assert_eq!(response.text.as_deref(), Some("from second"));
-    let limit = account_limit("deepseek", "first").unwrap();
-    assert_eq!(limit.reason, AccountLimitReason::RateLimit);
-    assert!(account_limit("deepseek", "second").is_none());
+    assert_eq!(account_limits_of("deepseek/first").len(), 1);
+    assert!(account_limits_of("deepseek/second").is_empty());
 
     // The limited account is skipped while its limit lasts.
     provider
@@ -107,6 +106,6 @@ async fn every_account_limited_reports_a_temporary_limit() {
         },
         other => panic!("unexpected terminal event: {other:?}"),
     }
-    assert!(account_limit("zai", "first").is_some());
-    assert!(account_limit("zai", "second").is_some());
+    assert_eq!(account_limits_of("zai/first").len(), 1);
+    assert_eq!(account_limits_of("zai/second").len(), 1);
 }

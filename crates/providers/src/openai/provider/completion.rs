@@ -189,7 +189,7 @@ impl OpenAiProvider {
             self.model,
             self.model,
             status,
-            body_text,
+            crate::redact::redact(&body_text),
         )
     }
 

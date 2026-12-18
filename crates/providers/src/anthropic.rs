@@ -65,6 +65,7 @@ impl AnthropicProvider {
         base_url: String,
         alias: Option<String>,
     ) -> Self {
+        auth.remember();
         Self {
             auth,
             model,
@@ -213,7 +214,7 @@ impl AnthropicProvider {
             Ok(r) => r,
             Err(err) => {
                 debug!(
-                    error = %err,
+                    error = %crate::redact::redact(&err.to_string()),
                     "anthropic catalog unreachable, falling back to completion probe"
                 );
                 return self.probe_request().await;
@@ -228,8 +229,11 @@ impl AnthropicProvider {
         // 404 means the model ID doesn't exist — return an error directly
         // instead of wasting tokens on a completion probe.
         if resp.status() == reqwest::StatusCode::NOT_FOUND {
-            let mut body_text = resp.text().await.unwrap_or_default();
-            body_text.truncate(200);
+            let body_text = resp.text().await.unwrap_or_default();
+            let body_text: String = crate::redact::redact(&body_text)
+                .chars()
+                .take(200)
+                .collect();
             anyhow::bail!(
                 "Model '{}' not found in Anthropic catalog (HTTP 404: {})",
                 self.model,
@@ -401,9 +405,10 @@ pub async fn fetch_models_from_api(
             })
             .await?;
         let status = response.status();
+        let headers = response.headers().clone();
         let body = response.text().await?;
         if !status.is_success() {
-            anyhow::bail!("anthropic models API error HTTP {status}: {body}");
+            return Err(crate::model_list_failure("anthropic", status, &headers, &body).into());
         }
 
         let payload: serde_json::Value = serde_json::from_str(&body)?;

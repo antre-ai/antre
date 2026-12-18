@@ -2,7 +2,7 @@ use std::pin::Pin;
 
 use {
     antre_config::schema::ProviderStreamTransport,
-    antre_oauth::{OAuthFlow, TokenKey, TokenStore, load_oauth_config},
+    antre_oauth::{OAuthFlow, load_oauth_config},
     async_trait::async_trait,
     base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD},
     futures::StreamExt,
@@ -17,14 +17,17 @@ use antre_agents::model::{
     decode_tool_call_arguments_from_str,
 };
 
-use crate::openai_compat::to_responses_api_tools;
+use crate::{
+    account_logins::{Login, login_error_event},
+    openai_compat::to_responses_api_tools,
+};
 
 mod catalog;
 
 pub use catalog::{
     allow_codex_cli_tokens, available_models, codex_cli_tokens_allowed, default_model_catalog,
     fetch_models_with_token, has_stored_tokens, has_stored_tokens_for, live_models,
-    start_model_discovery,
+    live_models_for, start_model_discovery,
 };
 
 use catalog::load_codex_cli_tokens;
@@ -49,14 +52,26 @@ mod consent_tests {
 
 const PROVIDER_NAME: &str = "openai-codex";
 
+/// Refresh threshold: 5 minutes before expiry.
+const REFRESH_THRESHOLD_SECS: u64 = 300;
+
+fn codex_login(account: Option<&str>) -> Login {
+    Login::new(PROVIDER_NAME, account, load_codex_cli_tokens)
+}
+
+async fn valid_tokens(login: &Login) -> anyhow::Result<antre_oauth::OAuthTokens> {
+    login
+        .fresh_tokens(OpenAiCodexProvider::is_fresh, OpenAiCodexProvider::refresh)
+        .await
+}
+
 pub struct OpenAiCodexProvider {
     model: String,
     model_capabilities: crate::ModelCapabilities,
     base_url: String,
     client: &'static reqwest::Client,
-    token_store: TokenStore,
     /// The login whose tokens this instance uses.
-    token_key: TokenKey,
+    login: Login,
     stream_transport: ProviderStreamTransport,
     reasoning_effort: Option<ReasoningEffort>,
 }
@@ -102,17 +117,31 @@ impl OpenAiCodexProvider {
             model_capabilities,
             base_url: "https://chatgpt.com/backend-api".to_string(),
             client: crate::shared_http_client(),
-            token_store: TokenStore::new(),
-            token_key: TokenKey::default_for(PROVIDER_NAME),
+            login: codex_login(None),
             stream_transport,
             reasoning_effort: None,
         }
     }
 
-    /// Use the tokens of one OAuth account; `None` keeps the default login.
+    /// Use the tokens of one account (id, or slug in the token file); `None`
+    /// keeps the default login of the token file.
     #[must_use]
     pub fn with_oauth_account(mut self, account: Option<&str>) -> Self {
-        self.token_key = TokenKey::new(PROVIDER_NAME, account);
+        self.login = codex_login(account);
+        self
+    }
+
+    /// Use the login Automatic starts with.
+    #[must_use]
+    pub(crate) fn with_automatic_login(mut self) -> Self {
+        self.login = Login::automatic(PROVIDER_NAME, load_codex_cli_tokens);
+        self
+    }
+
+    /// Read the account from `store` instead of the process-wide one.
+    #[must_use]
+    pub fn with_account_store(mut self, store: antre_accounts::AccountStore) -> Self {
+        self.login.set_account_store(store);
         self
     }
 
@@ -151,62 +180,46 @@ impl OpenAiCodexProvider {
         }
     }
 
-    pub(crate) async fn get_valid_tokens(&self) -> anyhow::Result<antre_oauth::OAuthTokens> {
-        let key = &self.token_key;
-        let tokens = self
-            .token_store
-            .load(&key.storage_key())
-            .or_else(|| key.is_default().then(load_codex_cli_tokens).flatten())
-            .ok_or_else(|| {
-                anyhow::anyhow!(
-                    "not logged in to openai-codex (account {}) — log in again from the LLMs settings or run `antre auth login --provider openai-codex`",
-                    key.account_id()
-                )
-            })?;
-
-        // Check expiry with 5 min buffer. Stored tokens may lack `expires_at`
-        // (the Codex OAuth response has no `expires_in`), so fall back to the
-        // access token's own JWT `exp` claim — otherwise the refresh below can
-        // never trigger and the token eventually dies with a 401.
+    /// Stored tokens may lack `expires_at` (the Codex OAuth response has no
+    /// `expires_in`), so the access token's own JWT `exp` claim decides then:
+    /// without it nothing would renew the token before it dies with a 401.
+    fn is_fresh(tokens: &antre_oauth::OAuthTokens) -> bool {
         let expires_at = tokens
             .expires_at
             .or_else(|| Self::expires_at_from_jwt(tokens.access_token.expose_secret()));
-        if let Some(expires_at) = expires_at {
-            let now = std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .unwrap_or_default()
-                .as_secs();
-            if now + 300 >= expires_at {
-                // Token expired or expiring — try refresh
-                if let Some(ref refresh_token) = tokens.refresh_token {
-                    debug!(account = key.account_id(), "refreshing openai-codex token");
-                    let oauth_config = load_oauth_config("openai-codex")
-                        .ok_or_else(|| anyhow::anyhow!("missing oauth config for openai-codex"))?;
-                    let flow = OAuthFlow::new(oauth_config);
-                    let refresh = refresh_token.expose_secret().to_owned();
-                    let mut new_tokens = flow.refresh(&refresh).await?;
-                    // OpenAI refresh responses may omit id/account identifiers.
-                    // Preserve previous values so ChatGPT-Account-Id stays stable.
-                    if new_tokens.id_token.is_none() {
-                        new_tokens.id_token = tokens.id_token.clone();
-                    }
-                    if new_tokens.account_id.is_none() {
-                        new_tokens.account_id = tokens.account_id.clone();
-                    }
-                    if new_tokens.expires_at.is_none() {
-                        new_tokens.expires_at =
-                            Self::expires_at_from_jwt(new_tokens.access_token.expose_secret());
-                    }
-                    self.token_store.save(&key.storage_key(), &new_tokens)?;
-                    return Ok(new_tokens);
-                }
-                return Err(anyhow::anyhow!(
-                    "openai-codex token expired and no refresh token available"
-                ));
-            }
-        }
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_secs();
+        expires_at.is_none_or(|expires_at| now + REFRESH_THRESHOLD_SECS < expires_at)
+    }
 
-        Ok(tokens)
+    async fn refresh(tokens: antre_oauth::OAuthTokens) -> anyhow::Result<antre_oauth::OAuthTokens> {
+        let Some(refresh_token) = &tokens.refresh_token else {
+            return Err(Login::expired(PROVIDER_NAME));
+        };
+        debug!("refreshing openai-codex token");
+        let oauth_config = load_oauth_config(PROVIDER_NAME)
+            .ok_or_else(|| anyhow::anyhow!("missing oauth config for openai-codex"))?;
+        let mut renewed = OAuthFlow::new(oauth_config)
+            .refresh(refresh_token.expose_secret())
+            .await?;
+        // OpenAI refresh responses may omit id/account identifiers.
+        // Preserve previous values so ChatGPT-Account-Id stays stable.
+        if renewed.id_token.is_none() {
+            renewed.id_token.clone_from(&tokens.id_token);
+        }
+        if renewed.account_id.is_none() {
+            renewed.account_id.clone_from(&tokens.account_id);
+        }
+        if renewed.expires_at.is_none() {
+            renewed.expires_at = Self::expires_at_from_jwt(renewed.access_token.expose_secret());
+        }
+        Ok(renewed)
+    }
+
+    pub(crate) async fn get_valid_tokens(&self) -> anyhow::Result<antre_oauth::OAuthTokens> {
+        valid_tokens(&self.login).await
     }
 
     fn extract_account_id_from_claims(claims: &serde_json::Value) -> Option<String> {
@@ -467,8 +480,7 @@ impl LlmProvider for OpenAiCodexProvider {
             model_capabilities: self.model_capabilities,
             base_url: self.base_url.clone(),
             client: self.client,
-            token_store: self.token_store.clone(),
-            token_key: self.token_key.clone(),
+            login: self.login.clone(),
             stream_transport: self.stream_transport,
             reasoning_effort: Some(effort),
         }))
@@ -688,7 +700,7 @@ impl LlmProvider for OpenAiCodexProvider {
             let tokens = match self.get_valid_tokens().await {
                 Ok(t) => t,
                 Err(e) => {
-                    yield StreamEvent::Error(e.to_string());
+                    yield login_error_event(&e);
                     return;
                 }
             };

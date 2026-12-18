@@ -21,7 +21,7 @@ pub use convert::{
 
 mod stream;
 pub use stream::{
-    FailoverNotice, LlmProvider, ProviderAttemptEvent, ProviderIdentity, StreamEvent,
+    AccountRef, FailoverNotice, LlmProvider, ProviderAttemptEvent, ProviderIdentity, StreamEvent,
     TrackedStreamEvent,
 };
 

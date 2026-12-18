@@ -1,4 +1,4 @@
-mod auth_prefetch;
+mod api_token;
 mod catalog;
 mod diagnostics;
 mod discovery;
@@ -6,10 +6,10 @@ mod endpoints;
 mod provider;
 
 pub use {
-    auth_prefetch::prefetch_api_token_metadata,
+    api_token::{has_stored_tokens, has_stored_tokens_for, prefetch_api_token_metadata},
     catalog::default_model_catalog,
     provider::{
-        DeviceCodeResponse, GitHubCopilotProvider, available_models, has_stored_tokens,
-        has_stored_tokens_for, live_models, start_model_discovery,
+        DeviceCodeResponse, GitHubCopilotProvider, available_models, live_models, live_models_for,
+        start_model_discovery,
     },
 };

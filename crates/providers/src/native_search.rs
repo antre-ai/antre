@@ -11,7 +11,10 @@ use {
     serde::Serialize,
 };
 
-use crate::config_helpers::{env_value, resolve_api_key};
+use crate::{
+    config_helpers::{env_value, resolve_api_key},
+    registry::lead_config,
+};
 
 mod anthropic;
 mod gemini;
@@ -136,6 +139,7 @@ impl NativeSearch {
         native: &NativeSearchConfig,
         env_overrides: &HashMap<String, String>,
     ) -> Self {
+        let providers = &lead_config(providers);
         let configured = native
             .base_url
             .clone()
@@ -170,8 +174,9 @@ impl NativeSearch {
         &self.base_url
     }
 
-    /// API key from `[providers.<id>]` or the provider's environment
-    /// variables, for when `tools.web.search.api_key` is unset.
+    /// API key of the account Automatic starts with, or from
+    /// `[providers.<id>]` or the provider's environment variables without
+    /// resolved accounts, for when `tools.web.search.api_key` is unset.
     #[must_use]
     pub fn provider_api_key(
         &self,
@@ -181,6 +186,14 @@ impl NativeSearch {
         let [first, rest @ ..] = self.api.env_keys() else {
             return None;
         };
+        if providers.accounts_resolved {
+            return resolve_api_key(
+                &lead_config(providers),
+                self.api.provider(),
+                first,
+                env_overrides,
+            );
+        }
         resolve_api_key(providers, self.api.provider(), first, env_overrides).or_else(|| {
             rest.iter()
                 .find_map(|key| env_value(env_overrides, key))
@@ -207,6 +220,7 @@ impl NativeSearch {
         count: u8,
         timeout: Duration,
     ) -> anyhow::Result<NativeSearchResult> {
+        crate::redact::remember_key(api_key);
         let Some(model) = self.model() else {
             anyhow::bail!(
                 "no {} model with web search in the model catalog; set tools.web.search.native.model",
@@ -228,7 +242,7 @@ impl NativeSearch {
         };
         #[cfg(feature = "metrics")]
         record_metrics(self.api, result.is_ok(), started);
-        let answer = result?;
+        let answer = result.map_err(crate::redact::redact_error)?;
         Ok(NativeSearchResult {
             provider: self.api.provider(),
             model,
@@ -345,7 +359,7 @@ async fn post_json<T: serde::de::DeserializeOwned>(
         buf.extend_from_slice(&chunk);
     }
     if !status.is_success() {
-        let snippet: String = String::from_utf8_lossy(&buf)
+        let snippet: String = crate::redact::redact(&String::from_utf8_lossy(&buf))
             .chars()
             .take(MAX_ERROR_SNIPPET_CHARS)
             .collect();

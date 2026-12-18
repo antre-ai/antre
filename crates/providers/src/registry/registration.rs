@@ -80,12 +80,12 @@ impl ProviderRegistry {
         env_overrides: &HashMap<String, String>,
         result: &RediscoveryResult,
     ) -> usize {
-        let filled = config.with_account_credentials();
-        let config = filled.as_ref().unwrap_or(config);
+        let every_account = config;
+        let config = &lead_config(config);
         let fetched = &result.models;
         let mut added = 0usize;
         for (provider, models) in fetched {
-            catalog_bridge::record_live_models(provider, models);
+            catalog_bridge::record_live_models(config, provider, models);
         }
 
         // ── Anthropic builtin ─────────────────────────────────────────
@@ -241,17 +241,13 @@ impl ProviderRegistry {
                 continue;
             }
 
-            let key = resolve_api_key(config, def.config_name, def.env_key, env_overrides);
-            let key = if !def.requires_api_key {
-                key.or_else(|| Some(secrecy::SecretString::from(def.config_name)))
-            } else if def.config_name == "gemini" {
-                key.or_else(|| {
-                    env_value(env_overrides, "GOOGLE_API_KEY").map(secrecy::SecretString::from)
-                })
-            } else {
-                key
-            };
-            let Some(key) = key else {
+            let Some(key) = resolve_compat_api_key(
+                config,
+                def.config_name,
+                def.env_key,
+                def.requires_api_key,
+                env_overrides,
+            ) else {
                 continue;
             };
 
@@ -413,9 +409,9 @@ impl ProviderRegistry {
             }
         }
 
-        if added > 0 {
-            self.apply_accounts(config, env_overrides, fetched);
-        }
+        // Even with nothing added: an entry that was replaced lost its pool.
+        let providers = fetched.keys().map(String::as_str).collect();
+        self.apply_accounts(every_account, env_overrides, fetched, Some(&providers));
 
         added
     }
@@ -744,21 +740,13 @@ impl ProviderRegistry {
                 continue;
             }
 
-            let key = resolve_api_key(config, def.config_name, def.env_key, env_overrides);
-
-            // Local providers don't require an API key — use a dummy value.
-            // Gemini accepts both GEMINI_API_KEY and GOOGLE_API_KEY.
-            let key = if !def.requires_api_key {
-                key.or_else(|| Some(secrecy::SecretString::from(def.config_name)))
-            } else if def.config_name == "gemini" {
-                key.or_else(|| {
-                    env_value(env_overrides, "GOOGLE_API_KEY").map(secrecy::SecretString::from)
-                })
-            } else {
-                key
-            };
-
-            let Some(key) = key else {
+            let Some(key) = resolve_compat_api_key(
+                config,
+                def.config_name,
+                def.env_key,
+                def.requires_api_key,
+                env_overrides,
+            ) else {
                 continue;
             };
 
@@ -1072,29 +1060,6 @@ impl ProviderRegistry {
         }
     }
 
-    pub fn get(&self, model_id: &str) -> Option<Arc<dyn LlmProvider>> {
-        let (base_id, reasoning) = split_reasoning_suffix(model_id);
-        let provider = self
-            .resolve_registry_model_id(base_id, None)
-            .or_else(|| self.replacement_model_id(base_id))
-            .as_deref()
-            .and_then(|id| self.providers.get(id))
-            .cloned()?;
-        if let Some(effort) = reasoning {
-            let new_provider = Arc::clone(&provider).with_reasoning_effort(effort);
-            if new_provider.is_none() {
-                tracing::warn!(
-                    model_id,
-                    ?effort,
-                    "provider does not support reasoning effort; ignoring suffix"
-                );
-            }
-            Some(new_provider.unwrap_or(provider))
-        } else {
-            Some(provider)
-        }
-    }
-
     pub fn first(&self) -> Option<Arc<dyn LlmProvider>> {
         self.models
             .iter()
@@ -1161,20 +1126,7 @@ impl ProviderRegistry {
             .collect()
     }
 
-    /// Return providers for the given model IDs (in order), skipping unknown IDs.
-    pub fn providers_for_models(&self, model_ids: &[String]) -> Vec<Arc<dyn LlmProvider>> {
-        model_ids
-            .iter()
-            .filter_map(|id| {
-                self.resolve_registry_model_id(id, None)
-                    .as_deref()
-                    .and_then(|rid| self.providers.get(rid))
-                    .cloned()
-            })
-            .collect()
-    }
-
-    /// Return fallback providers ordered by affinity to the given primary:
+    /// Other models ordered by affinity to the given primary:
     ///
     /// 1. Same model ID on a different provider backend (e.g. `gpt-4o` via openrouter)
     /// 2. Subscription providers (`openai-codex`, `github-copilot`)
@@ -1182,23 +1134,20 @@ impl ProviderRegistry {
     /// 4. Models from other providers
     ///
     /// The primary itself is excluded from the result.
-    pub fn fallback_providers_for(
+    pub(super) fn fallback_models_for(
         &self,
         primary_model_id: &str,
         primary_provider_name: &str,
-    ) -> Vec<Arc<dyn LlmProvider>> {
+    ) -> Vec<&str> {
         let primary_raw_model_id = raw_model_id(primary_model_id);
-        let mut ranked: Vec<(u8, usize, usize, Arc<dyn LlmProvider>)> = Vec::new();
+        let mut ranked: Vec<(u8, usize, usize, &str)> = Vec::new();
 
         for (idx, info) in self.models.iter().enumerate() {
-            if info.id == split_reasoning_suffix(primary_model_id).0
-                && info.provider == primary_provider_name
-            {
-                continue; // skip the primary itself
-            }
-            let Some(p) = self.providers.get(&info.id).cloned() else {
+            let is_primary = info.id == split_reasoning_suffix(primary_model_id).0
+                && info.provider == primary_provider_name;
+            if is_primary || !self.providers.contains_key(&info.id) {
                 continue;
-            };
+            }
             let provider_rank = subscription_preference_rank(&info.provider);
             let bucket = if raw_model_id(&info.id) == primary_raw_model_id {
                 0
@@ -1209,11 +1158,24 @@ impl ProviderRegistry {
             } else {
                 3
             };
-            ranked.push((bucket, provider_rank, idx, p));
+            ranked.push((bucket, provider_rank, idx, &info.id));
         }
 
-        ranked.sort_by_key(|(bucket, provider_rank, idx, _)| (*bucket, *provider_rank, *idx));
-        ranked.into_iter().map(|(_, _, _, p)| p).collect()
+        ranked.sort_unstable();
+        ranked.into_iter().map(|(_, _, _, id)| id).collect()
+    }
+
+    /// Return fallback providers on their Automatic accounts, ordered by
+    /// affinity to the given primary. Use [`Self::failover_chain`] for calls.
+    pub fn fallback_providers_for(
+        &self,
+        primary_model_id: &str,
+        primary_provider_name: &str,
+    ) -> Vec<Arc<dyn LlmProvider>> {
+        self.fallback_models_for(primary_model_id, primary_provider_name)
+            .into_iter()
+            .filter_map(|id| self.providers.get(id).cloned())
+            .collect()
     }
 
     pub fn is_empty(&self) -> bool {

@@ -1,12 +1,14 @@
 use std::{collections::HashSet, sync::mpsc, time::Duration};
 
 use {
-    antre_oauth::{TokenKey, TokenStore},
     secrecy::{ExposeSecret, SecretString},
     tracing::{debug, info, warn},
 };
 
-use super::OpenAiCodexProvider;
+use {
+    super::OpenAiCodexProvider,
+    crate::account_logins::{Login, discover_in_background},
+};
 
 const CODEX_MODELS_ENDPOINT: &str = "https://chatgpt.com/backend-api/codex/models";
 /// Report a client version that satisfies the Codex API's
@@ -84,21 +86,20 @@ pub(super) fn load_codex_cli_tokens() -> Option<antre_oauth::OAuthTokens> {
     parse_codex_cli_tokens(&data)
 }
 
-/// Whether any openai-codex login is available.
+/// Whether an openai-codex login is available.
 pub fn has_stored_tokens() -> bool {
     has_stored_tokens_for(None)
 }
 
 /// Whether `account` has tokens; with `None`, whether any login does.
 pub fn has_stored_tokens_for(account: Option<&str>) -> bool {
-    let store = TokenStore::new();
+    login_of(account).tokens().is_some()
+}
+
+fn login_of(account: Option<&str>) -> Login {
     match account {
-        Some(id) => {
-            let key = TokenKey::new("openai-codex", Some(id));
-            store.load(&key.storage_key()).is_some()
-                || (key.is_default() && load_codex_cli_tokens().is_some())
-        },
-        None => store.load_any("openai-codex").is_some() || load_codex_cli_tokens().is_some(),
+        Some(_) => super::codex_login(account),
+        None => Login::automatic(super::PROVIDER_NAME, load_codex_cli_tokens),
     }
 }
 
@@ -280,9 +281,10 @@ async fn fetch_models_from_api(
         .send()
         .await?;
     let status = response.status();
+    let headers = response.headers().clone();
     let body = response.text().await?;
     if !status.is_success() {
-        anyhow::bail!("codex models API error HTTP {status}");
+        return Err(crate::model_list_failure("codex", status, &headers, &body).into());
     }
     let payload: serde_json::Value = serde_json::from_str(&body)?;
     let models = parse_models_payload(&payload);
@@ -292,63 +294,33 @@ async fn fetch_models_from_api(
     Ok(models)
 }
 
-/// Spawn model discovery in a background thread and return the receiver
-/// immediately, without blocking. Returns `None` if tokens are not configured.
-pub fn start_model_discovery() -> Option<mpsc::Receiver<anyhow::Result<Vec<crate::DiscoveredModel>>>>
-{
-    let (access_token, account_id) = load_access_token_and_account_id().ok()?;
-    let (tx, rx) = mpsc::sync_channel(1);
-    std::thread::spawn(move || {
-        let result = tokio::runtime::Builder::new_current_thread()
-            .enable_all()
-            .build()
-            .map_err(anyhow::Error::from)
-            .and_then(|rt| rt.block_on(fetch_models_from_api(access_token, account_id)));
-        let _ = tx.send(result);
-    });
-    Some(rx)
+/// Fetch the live list of `account`, or of the login Automatic starts with,
+/// in the background.
+pub fn start_model_discovery(
+    account: Option<&str>,
+) -> mpsc::Receiver<anyhow::Result<Vec<crate::DiscoveredModel>>> {
+    let login = login_of(account);
+    discover_in_background(async move {
+        let tokens = super::valid_tokens(&login).await?;
+        let account_id = OpenAiCodexProvider::resolve_account_id(&tokens)?;
+        fetch_models_from_api(tokens.access_token.expose_secret().to_owned(), account_id).await
+    })
 }
 
-fn fetch_models_blocking(
-    access_token: String,
-    account_id: String,
-) -> anyhow::Result<Vec<crate::DiscoveredModel>> {
-    let (tx, rx) = mpsc::sync_channel(1);
-    std::thread::spawn(move || {
-        let result = tokio::runtime::Builder::new_current_thread()
-            .enable_all()
-            .build()
-            .map_err(anyhow::Error::from)
-            .and_then(|rt| rt.block_on(fetch_models_from_api(access_token, account_id)));
-        let _ = tx.send(result);
-    });
-    rx.recv()
-        .map_err(|err| anyhow::anyhow!("codex model discovery worker failed: {err}"))?
-}
-
-fn load_access_token_and_account_id() -> anyhow::Result<(String, String)> {
-    let tokens = TokenStore::new()
-        .load_any("openai-codex")
-        .map(|(_, tokens)| tokens)
-        .or_else(load_codex_cli_tokens)
-        .ok_or_else(|| {
-            debug!("openai-codex tokens not found in token store or codex CLI auth");
-            anyhow::anyhow!("openai-codex tokens not found")
-        })?;
-
-    let access_token = tokens.access_token.expose_secret().to_owned();
-    let account_id = OpenAiCodexProvider::resolve_account_id(&tokens)?;
-    Ok((access_token, account_id))
-}
-
-pub fn live_models() -> anyhow::Result<Vec<crate::DiscoveredModel>> {
-    let (access_token, account_id) = load_access_token_and_account_id()?;
-    let models = fetch_models_blocking(access_token, account_id)?;
+/// [`start_model_discovery`], waited for.
+pub fn live_models_for(account: Option<&str>) -> anyhow::Result<Vec<crate::DiscoveredModel>> {
+    let models = start_model_discovery(account)
+        .recv()
+        .map_err(|err| anyhow::anyhow!("codex model discovery worker failed: {err}"))??;
     info!(
         model_count = models.len(),
         "loaded openai-codex live models"
     );
     Ok(models)
+}
+
+pub fn live_models() -> anyhow::Result<Vec<crate::DiscoveredModel>> {
+    live_models_for(None)
 }
 
 pub fn available_models() -> Vec<crate::DiscoveredModel> {

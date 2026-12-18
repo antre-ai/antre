@@ -1,4 +1,4 @@
-//! Several accounts of one provider behind one model.
+//! The accounts of one provider behind one model.
 //!
 //! [`AccountPool`] holds one provider instance per account (same provider,
 //! same model, different credential). A call goes to the first account that
@@ -6,15 +6,12 @@
 //! account and the call moves to the next one. When every account is
 //! limited the pool fails with the limit that lifts first, so the failover
 //! chain moves on to other providers and the quota wait knows how long to
-//! wait. Limits are process-wide (pools are rebuilt with the registry) and
-//! readable through [`account_limits`] for the settings UI.
+//! wait. A pool of one is an account the call must not leave: it fails as
+//! that account does.
 
-use std::{
-    collections::HashMap,
-    pin::Pin,
-    sync::{Arc, Mutex, OnceLock},
-    time::Duration,
-};
+mod limits;
+
+use std::{pin::Pin, sync::Arc, time::Duration};
 
 use {
     async_trait::async_trait,
@@ -28,159 +25,29 @@ use antre_metrics::{counter, labels, llm as llm_metrics};
 
 use crate::{
     model::{
-        AgentToolControls, ChatMessage, CompletionResponse, ContextLimits, LlmProvider,
+        AccountRef, AgentToolControls, ChatMessage, CompletionResponse, ContextLimits, LlmProvider,
         ModelMetadata, ProviderAttemptEvent, ProviderIdentity, ReasoningEffort, StreamEvent,
         TrackedStreamEvent,
     },
     provider_chain::{ProviderErrorKind, classify_error},
-    provider_error::{
-        LimitScope, ProviderError, ProviderFailure, QuotaWindow, Refusal, UNKNOWN_QUOTA_RECHECK,
-    },
+    provider_error::{LimitScope, ProviderError, ProviderFailure, QuotaWindow, Refusal},
 };
 
-/// How long an account is skipped after a rate limit with no `Retry-After`.
-const RATE_LIMIT_DEFAULT: Duration = Duration::from_secs(60);
-/// Why an account is skipped.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
-#[serde(rename_all = "snake_case")]
-pub enum AccountLimitReason {
-    RateLimit,
-    Quota,
-    Auth,
-    Billing,
-}
+pub use limits::{
+    AccountLimit, account_limits, account_limits_of, clear_account_limits, restore_account_limits,
+    set_account_limit_observer,
+};
+use limits::{RATE_LIMIT_DEFAULT, clear_guessed_limits, record_limit};
 
-/// An account skipped until `until`.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct AccountLimit {
-    pub provider: String,
-    pub account_id: String,
-    pub until: OffsetDateTime,
-    pub reason: AccountLimitReason,
-    /// The provider's own message, for the UI tooltip.
-    pub message: String,
-    window: QuotaWindow,
-    /// `false` when `until` is only when the account is tried again.
-    pub reset_known: bool,
-}
-
-impl AccountLimit {
-    fn from_failure(
-        provider: &str,
-        account_id: &str,
-        error: &ProviderError,
-        message: &str,
-        now: OffsetDateTime,
-    ) -> Option<Self> {
-        let (reason, until, window) = match error {
-            ProviderError::RateLimited { retry_after, .. } => (
-                AccountLimitReason::RateLimit,
-                now + retry_after.unwrap_or(RATE_LIMIT_DEFAULT),
-                QuotaWindow::Unknown,
-            ),
-            ProviderError::QuotaExhausted { resets_at, window } => (
-                AccountLimitReason::Quota,
-                resets_at.unwrap_or(now + UNKNOWN_QUOTA_RECHECK),
-                *window,
-            ),
-            ProviderError::Auth => (
-                AccountLimitReason::Auth,
-                now + UNKNOWN_QUOTA_RECHECK,
-                QuotaWindow::Unknown,
-            ),
-            ProviderError::Billing => (
-                AccountLimitReason::Billing,
-                now + UNKNOWN_QUOTA_RECHECK,
-                QuotaWindow::Unknown,
-            ),
-            _ => return None,
-        };
-        Some(Self {
-            provider: provider.to_string(),
-            account_id: account_id.to_string(),
-            until,
-            reason,
-            message: message.to_string(),
-            window,
-            reset_known: error.retry_instant(now).is_some(),
-        })
-    }
-
-    /// The limit as a provider error measured from `now`, so a caller that
-    /// waits for the reset waits for what is left of it.
-    fn to_error(&self, now: OffsetDateTime) -> ProviderError {
-        match self.reason {
-            AccountLimitReason::RateLimit => ProviderError::RateLimited {
-                retry_after: Duration::try_from(self.until - now).ok(),
-                scope: LimitScope::Unknown,
-            },
-            AccountLimitReason::Quota => ProviderError::QuotaExhausted {
-                resets_at: self.reset_known.then_some(self.until),
-                window: self.window,
-            },
-            AccountLimitReason::Auth => ProviderError::Auth,
-            AccountLimitReason::Billing => ProviderError::Billing,
-        }
-    }
-}
-
-type LimitKey = (String, String);
-
-fn limits() -> &'static Mutex<HashMap<LimitKey, AccountLimit>> {
-    static LIMITS: OnceLock<Mutex<HashMap<LimitKey, AccountLimit>>> = OnceLock::new();
-    LIMITS.get_or_init(|| Mutex::new(HashMap::new()))
-}
-
-fn key(provider: &str, account_id: &str) -> LimitKey {
-    (provider.to_string(), account_id.to_string())
-}
-
-/// The account's current limit, if it has not lifted yet.
-#[must_use]
-pub fn account_limit(provider: &str, account_id: &str) -> Option<AccountLimit> {
-    let now = OffsetDateTime::now_utc();
-    let mut map = limits().lock().unwrap_or_else(|e| e.into_inner());
-    let entry_key = key(provider, account_id);
-    match map.get(&entry_key) {
-        Some(limit) if limit.until > now => Some(limit.clone()),
-        Some(_) => {
-            map.remove(&entry_key);
-            None
-        },
-        None => None,
-    }
-}
-
-/// Every account limit that has not lifted yet.
-#[must_use]
-pub fn account_limits() -> Vec<AccountLimit> {
-    let now = OffsetDateTime::now_utc();
-    let mut map = limits().lock().unwrap_or_else(|e| e.into_inner());
-    map.retain(|_, limit| limit.until > now);
-    map.values().cloned().collect()
-}
-
-/// Forget an account's limit (the user replaced its key, or removed it).
-pub fn clear_account_limit(provider: &str, account_id: &str) {
-    limits()
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .remove(&key(provider, account_id));
-}
-
-fn record_limit(limit: AccountLimit) {
+fn count_limit(_provider: &str, _account: &AccountRef, _limit: &AccountLimit) {
     #[cfg(feature = "metrics")]
     counter!(
         llm_metrics::ACCOUNT_LIMITS_TOTAL,
-        labels::PROVIDER => limit.provider.clone(),
-        labels::ERROR_TYPE => format!("{:?}", limit.reason)
+        labels::PROVIDER => _provider.to_string(),
+        "account" => _account.slug.clone(),
+        labels::ERROR_TYPE => _limit.kind.as_str()
     )
     .increment(1);
-    let entry_key = key(&limit.provider, &limit.account_id);
-    limits()
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .insert(entry_key, limit);
 }
 
 fn count_rotation(_provider: &str) {
@@ -195,15 +62,13 @@ fn count_rotation(_provider: &str) {
 /// One account's provider instance in a pool.
 #[derive(Clone)]
 pub struct PoolAccount {
-    /// Account id, unique within the provider.
-    pub id: String,
-    pub label: String,
+    pub account: AccountRef,
     pub provider: Arc<dyn LlmProvider>,
 }
 
 /// Accounts of one provider for one model, tried in order.
 pub struct AccountPool {
-    /// Provider name the limits are recorded under (`kimi-code`, ...).
+    /// Provider name for messages and metrics (`kimi-code`, ...).
     provider: String,
     accounts: Vec<PoolAccount>,
 }
@@ -226,10 +91,10 @@ impl AccountPool {
         })
     }
 
-    /// Account ids in the order they are tried.
+    /// The accounts in the order they are tried.
     #[must_use]
-    pub fn account_ids(&self) -> Vec<&str> {
-        self.accounts.iter().map(|a| a.id.as_str()).collect()
+    pub fn accounts(&self) -> Vec<&AccountRef> {
+        self.accounts.iter().map(|member| &member.account).collect()
     }
 
     fn primary(&self) -> &PoolAccount {
@@ -237,22 +102,64 @@ impl AccountPool {
         &self.accounts[0]
     }
 
+    /// The account, when there is no other to move to.
+    fn only(&self) -> Option<&PoolAccount> {
+        match self.accounts.as_slice() {
+            [only] => Some(only),
+            _ => None,
+        }
+    }
+
+    fn is_held_back(&self, member: &PoolAccount) -> bool {
+        let alone = self.only().is_some();
+        account_limits_of(&member.account.id)
+            .iter()
+            .any(|limit| !(alone && limit.is_a_guess()))
+    }
+
     fn available(&self) -> Vec<&PoolAccount> {
         self.accounts
             .iter()
-            .filter(|account| account_limit(&self.provider, &account.id).is_none())
+            .filter(|member| !self.is_held_back(member))
             .collect()
     }
 
-    fn limited(&self) -> Vec<AccountLimit> {
+    /// What holds each limited account back the longest: the account cannot
+    /// be used before that lifts.
+    fn limited(&self, now: OffsetDateTime) -> Vec<(&AccountRef, AccountLimit)> {
         self.accounts
             .iter()
-            .filter_map(|account| account_limit(&self.provider, &account.id))
+            .filter_map(|member| {
+                account_limits_of(&member.account.id)
+                    .into_iter()
+                    .max_by_key(|limit| limit.to_error(now).retry_order(now))
+                    .map(|limit| (&member.account, limit))
+            })
             .collect()
     }
 
-    /// Record a failure of `account`, and decide whether to try the next.
-    fn on_failure(&self, account: &PoolAccount, error: &anyhow::Error) -> Outcome {
+    /// The identity of an attempt, with the account when the instance does
+    /// not know it.
+    fn identify(member: &PoolAccount, identity: ProviderIdentity) -> ProviderIdentity {
+        let account = identity.account.clone();
+        identity.with_account(account.or_else(|| Some(member.account.clone())))
+    }
+
+    fn identify_attempt(member: &PoolAccount, event: ProviderAttemptEvent) -> ProviderAttemptEvent {
+        match event {
+            ProviderAttemptEvent::Started(identity) => {
+                ProviderAttemptEvent::Started(Self::identify(member, identity))
+            },
+            ProviderAttemptEvent::Failed { identity, error } => ProviderAttemptEvent::Failed {
+                identity: Self::identify(member, identity),
+                error,
+            },
+            event @ ProviderAttemptEvent::FailedOver(_) => event,
+        }
+    }
+
+    /// Record a failure of `member`, and decide whether to try the next.
+    fn on_failure(&self, member: &PoolAccount, error: &anyhow::Error) -> Outcome {
         let now = OffsetDateTime::now_utc();
         let (cause, message) = match ProviderFailure::find(error) {
             Some(failure) => (failure.error.clone(), failure.message.clone()),
@@ -272,20 +179,29 @@ impl AccountPool {
                 (cause, error.to_string())
             },
         };
-        let Some(limit) =
-            AccountLimit::from_failure(&self.provider, &account.id, &cause, &message, now)
+        let Some(limit) = AccountLimit::from_failure(&member.account.id, &cause, &message, now)
         else {
             return Outcome::Propagate;
         };
         warn!(
             provider = %self.provider,
-            account = %account.label,
-            reason = ?limit.reason,
+            account = %member.account.slug,
+            kind = limit.kind.as_str(),
             until = %limit.until,
-            "provider account limited, trying the next account"
+            "provider account limited"
         );
+        count_limit(&self.provider, &member.account, &limit);
         record_limit(limit);
+        if self.only().is_some() {
+            return Outcome::Propagate;
+        }
         Outcome::Rotate
+    }
+
+    fn on_success(&self, member: &PoolAccount) {
+        if self.only().is_some() {
+            clear_guessed_limits(&member.account.id);
+        }
     }
 
     /// The failure reported once no account is left: the limit that lifts
@@ -293,11 +209,19 @@ impl AccountPool {
     /// auth or billing refusal.
     fn exhausted(&self, errors: &[String]) -> ProviderFailure {
         let now = OffsetDateTime::now_utc();
-        let limits = self.limited();
+        let limits = self.limited(now);
+        if let (Some(member), [(_, limit)]) = (self.only(), limits.as_slice()) {
+            let message = format!(
+                "{} account \"{}\" is limited: {}",
+                self.provider, member.account.label, limit.message
+            );
+            return ProviderFailure::new(limit.to_error(now), self.name(), message)
+                .or_account(Some(member.account.clone()));
+        }
         let detail = if errors.is_empty() {
             limits
                 .iter()
-                .map(|limit| format!("{}: {}", limit.account_id, limit.message))
+                .map(|(account, limit)| format!("{}: {}", account.label, limit.message))
                 .collect::<Vec<_>>()
                 .join("; ")
         } else {
@@ -317,11 +241,16 @@ impl AccountPool {
         ProviderFailure::from_refusals(self.refusals(&limits, now), message)
     }
 
-    fn refusals(&self, limits: &[AccountLimit], now: OffsetDateTime) -> Vec<Refusal> {
+    fn refusals(
+        &self,
+        limits: &[(&AccountRef, AccountLimit)],
+        now: OffsetDateTime,
+    ) -> Vec<Refusal> {
         limits
             .iter()
-            .map(|limit| Refusal {
+            .map(|(account, limit)| Refusal {
                 provider: self.name().to_string(),
+                account: Some((*account).clone()),
                 error: limit.to_error(now),
             })
             .collect()
@@ -329,10 +258,15 @@ impl AccountPool {
 
     /// A failure no other account would fix, with the limits of the accounts
     /// tried before it: the caller may wait for one of them.
-    fn with_limited_accounts(&self, mut failure: ProviderFailure) -> ProviderFailure {
-        let limits = self.limited();
+    fn final_failure(&self, member: &PoolAccount, failure: ProviderFailure) -> ProviderFailure {
+        let mut failure = failure.or_account(Some(member.account.clone()));
+        if self.only().is_some() {
+            return failure;
+        }
+        let now = OffsetDateTime::now_utc();
+        let limits = self.limited(now);
         if !limits.is_empty() && failure.error.is_transient() {
-            let mut refusals = self.refusals(&limits, OffsetDateTime::now_utc());
+            let mut refusals = self.refusals(&limits, now);
             refusals.extend(failure.refusals());
             failure.chain = refusals;
         }
@@ -347,17 +281,17 @@ impl AccountPool {
         let accounts = self
             .accounts
             .iter()
-            .map(|account| {
-                let provider = match apply(Arc::clone(&account.provider)) {
+            .map(|member| {
+                let provider = match apply(Arc::clone(&member.provider)) {
                     Some(provider) => {
                         changed = true;
                         provider
                     },
-                    None => Arc::clone(&account.provider),
+                    None => Arc::clone(&member.provider),
                 };
                 PoolAccount {
                     provider,
-                    ..account.clone()
+                    ..member.clone()
                 }
             })
             .collect();
@@ -376,9 +310,9 @@ impl AccountPool {
     ) -> Pin<Box<dyn Stream<Item = TrackedStreamEvent> + Send + '_>> {
         Box::pin(async_stream::stream! {
             let mut errors = Vec::new();
-            for account in self.available() {
-                debug!(provider = %self.provider, account = %account.label, "streaming with account");
-                let mut stream = account.provider.stream_with_tools_and_options_tracked(
+            for member in self.available() {
+                debug!(provider = %self.provider, account = %member.account.slug, "streaming with account");
+                let mut stream = member.provider.stream_with_tools_and_options_tracked(
                     messages.clone(),
                     tools.clone(),
                     options.clone(),
@@ -386,6 +320,12 @@ impl AccountPool {
                 let mut emitted_output = false;
                 let mut rotate = false;
                 while let Some(event) = stream.next().await {
+                    let event = match event {
+                        TrackedStreamEvent::Attempt(attempt) => {
+                            TrackedStreamEvent::Attempt(Self::identify_attempt(member, attempt))
+                        },
+                        event => event,
+                    };
                     let failure = match &event {
                         TrackedStreamEvent::Event(StreamEvent::Failure(failure)) => {
                             Some(anyhow::Error::new(failure.clone()))
@@ -396,25 +336,25 @@ impl AccountPool {
                         _ => None,
                     };
                     if let Some(error) = failure {
-                        if !emitted_output
-                            && let Outcome::Rotate = self.on_failure(account, &error)
+                        // After some output the answer cannot move to another
+                        // account, and an account alone has nowhere to go.
+                        if (!emitted_output || self.only().is_some())
+                            && let Outcome::Rotate = self.on_failure(member, &error)
                         {
                             count_rotation(&self.provider);
                             yield TrackedStreamEvent::Attempt(ProviderAttemptEvent::Failed {
-                                identity: ProviderIdentity::new(
-                                    account.provider.name(),
-                                    account.provider.id(),
-                                ),
+                                identity: ProviderIdentity::new(member.provider.name(), member.provider.id())
+                                    .with_account(Some(member.account.clone())),
                                 error: error.to_string(),
                             });
-                            errors.push(format!("{}: {error}", account.id));
+                            errors.push(format!("{}: {error}", member.account.label));
                             rotate = true;
                             break;
                         }
                         yield match event {
                             TrackedStreamEvent::Event(StreamEvent::Failure(failure)) => {
                                 TrackedStreamEvent::Event(StreamEvent::Failure(
-                                    self.with_limited_accounts(failure),
+                                    self.final_failure(member, failure),
                                 ))
                             },
                             event => event,
@@ -423,6 +363,7 @@ impl AccountPool {
                     }
                     match &event {
                         TrackedStreamEvent::Event(StreamEvent::Done(_)) => {
+                            self.on_success(member);
                             yield event;
                             return;
                         },
@@ -450,6 +391,10 @@ impl LlmProvider for AccountPool {
 
     fn id(&self) -> &str {
         self.primary().provider.id()
+    }
+
+    fn account(&self) -> Option<AccountRef> {
+        self.only().map(|member| member.account.clone())
     }
 
     fn supports_tools(&self) -> bool {
@@ -496,13 +441,13 @@ impl LlmProvider for AccountPool {
     }
 
     async fn probe(&self) -> anyhow::Result<()> {
-        let account = self.available().first().copied().unwrap_or(self.primary());
-        account.provider.probe().await
+        let member = self.available().first().copied().unwrap_or(self.primary());
+        member.provider.probe().await
     }
 
     async fn check_availability(&self) -> anyhow::Result<()> {
-        let account = self.available().first().copied().unwrap_or(self.primary());
-        account.provider.check_availability().await
+        let member = self.available().first().copied().unwrap_or(self.primary());
+        member.provider.check_availability().await
     }
 
     async fn model_metadata(&self) -> anyhow::Result<ModelMetadata> {
@@ -537,22 +482,27 @@ impl LlmProvider for AccountPool {
         on_attempt: &mut (dyn FnMut(ProviderAttemptEvent) + Send),
     ) -> anyhow::Result<CompletionResponse> {
         let mut errors = Vec::new();
-        for account in self.available() {
-            match account
+        for member in self.available() {
+            let mut on_member_attempt =
+                |event: ProviderAttemptEvent| on_attempt(Self::identify_attempt(member, event));
+            match member
                 .provider
-                .complete_with_options_tracked(messages, tools, options, on_attempt)
+                .complete_with_options_tracked(messages, tools, options, &mut on_member_attempt)
                 .await
             {
-                Ok(response) => return Ok(response),
-                Err(error) => match self.on_failure(account, &error) {
+                Ok(response) => {
+                    self.on_success(member);
+                    return Ok(response);
+                },
+                Err(error) => match self.on_failure(member, &error) {
                     Outcome::Rotate => {
                         count_rotation(&self.provider);
-                        errors.push(format!("{}: {error}", account.id));
+                        errors.push(format!("{}: {error}", member.account.label));
                     },
                     Outcome::Propagate => {
                         return Err(match ProviderFailure::find(&error) {
                             Some(failure) => {
-                                anyhow::Error::new(self.with_limited_accounts(failure.clone()))
+                                anyhow::Error::new(self.final_failure(member, failure.clone()))
                             },
                             None => error,
                         });

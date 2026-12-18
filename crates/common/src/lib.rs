@@ -5,6 +5,7 @@ pub mod context_command;
 pub mod error;
 pub mod hooks;
 pub mod http_client;
+pub mod model_provider;
 #[cfg(feature = "process")]
 pub mod process_tree;
 pub mod secret_serde;
