@@ -689,7 +689,14 @@ fn apply_model_override_patch(
         .ok_or_else(|| anyhow!("'{key}' must be an object"))?;
 
     if patch.clear {
-        overrides.remove(&patch.target_id);
+        // Nulled rather than removed, for the same reason as `set_optional_string`.
+        if let Some(stored) = overrides.get_mut(&patch.target_id) {
+            stored
+                .as_object_mut()
+                .ok_or_else(|| anyhow!("'{key}.{}' must be an object", patch.target_id))?
+                .values_mut()
+                .for_each(|value| *value = Value::Null);
+        }
         return Ok(());
     }
 
@@ -1086,6 +1093,34 @@ mod tests {
         )
         .await;
         assert!(config["user_overrides"]["peer-1"]["model"].is_null());
+    }
+
+    #[tokio::test]
+    async fn update_channel_settings_clear_empties_only_the_targeted_override() {
+        for (patch_key, config_key) in [
+            ("channel_override", "channel_overrides"),
+            ("user_override", "user_overrides"),
+        ] {
+            let config = config_after_update(
+                json!({ config_key: { "peer-1": stored_routing(), "peer-2": stored_routing() } }),
+                json!({ patch_key: { "target_id": "peer-1", "clear": true } }),
+            )
+            .await;
+            for field in ROUTING_FIELDS {
+                assert!(config[config_key]["peer-1"][field].is_null(), "{config}");
+            }
+            assert_eq!(config[config_key]["peer-2"], stored_routing());
+        }
+    }
+
+    #[tokio::test]
+    async fn update_channel_settings_clear_accepts_a_missing_override() {
+        let config = config_after_update(
+            stored_routing(),
+            json!({ "user_override": { "target_id": "peer-1", "clear": true } }),
+        )
+        .await;
+        assert!(config["user_overrides"]["peer-1"].is_null());
     }
 
     #[test]
