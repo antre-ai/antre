@@ -159,6 +159,7 @@ Authentication configuration.
 |---|---|---|---|
 | `disabled` | bool | `false` | When `true`, authentication is explicitly disabled (no login required). |
 | `vault_enabled` | bool | `true` | When `true`, stored secrets are encrypted at rest using the password-backed vault. Set `false` to keep password auth without vault unlocks after restart. |
+| `vault_provider_keys` | string | `"auto"` | Encrypt the LLM keys and logins kept in `antre.db`: `"auto"` (when the server unseals its vault by itself), `"always"` (locked after a restart until the vault is unsealed) or `"never"`. See [Provider Accounts](provider-accounts.md#encryption). |
 
 
 ### `tls` — TlsConfig
@@ -254,7 +255,7 @@ Automatic model/provider failover configuration.
 | Key | Type | Default | Description |
 |---|---|---|---|
 | `enabled` | bool | `true` | Whether failover is enabled. |
-| `fallback_models` | array | `[]` | Ordered list of fallback model IDs to try when the primary fails. If empty, the chain is built from all registered models. |
+| `fallback_models` | array of string or `{ model, account }` | `[]` | Models to try in order when the primary fails. `account` names one [account](provider-accounts.md) of the model's provider; without it, Automatic is used. If empty, the chain is built from all registered models. |
 
 
 
@@ -369,6 +370,9 @@ Channel replies are saved to an outbox, retried with exponential backoff, and re
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
 | `model` | optional string | `null` | Optional model override for this preset. |
+| `account` | optional string | `null` | [Account](provider-accounts.md) of that model's provider. Unset: Automatic. |
+| `compaction_model` | optional string | `null` | Model that summarizes this agent's conversations. |
+| `compaction_account` | optional string | `null` | Account of `compaction_model`'s provider. |
 | `tools.allow` | array | `[]` | Tools to allow (whitelist). If empty, all tools are allowed. |
 | `tools.deny` | array | `[]` | Tools to deny (blacklist). Applied after `allow`. |
 | `delegate_only` | bool | `false` | Restrict sub-agent to delegation/session/task tools only. |
@@ -628,7 +632,7 @@ Default `tool_overrides` entries:
 |-----|------|---------|-------------|
 | enabled | bool | `true` | Enable the web search tool. |
 | provider | string (enum) | `"brave"` | Search provider. One of: `brave`, `perplexity`, `firecrawl`, `keenable`, `ollama`, `anthropic`, `openai`, `gemini`. The last three run the search through the model provider's own search tool. |
-| api_key | optional string | — | API key (overrides `BRAVE_API_KEY` env var). Optional for `keenable` (overrides `KEENABLE_API_KEY`). For `ollama`, overrides `OLLAMA_API_KEY`. For `anthropic`, `openai` and `gemini`, overrides the `[providers.<name>]` key and `ANTHROPIC_API_KEY` / `OPENAI_API_KEY` / `GEMINI_API_KEY`. |
+| api_key | optional string | — | API key (overrides `BRAVE_API_KEY` env var). Optional for `keenable` (overrides `KEENABLE_API_KEY`). For `ollama`, overrides `OLLAMA_API_KEY`. For `anthropic`, `openai` and `gemini`, overrides the provider's account and `ANTHROPIC_API_KEY` / `OPENAI_API_KEY` / `GEMINI_API_KEY`. |
 | max_results | integer | `5` | Maximum number of results to return (1–10). |
 | timeout_seconds | integer | `30` | HTTP request timeout in seconds. |
 | cache_ttl_minutes | integer | `15` | In-memory cache TTL in minutes (0 to disable). |
@@ -971,6 +975,7 @@ ACP agents the user added; the Agents page writes these entries. The id may use 
 | `enabled` | bool | `true` | Whether the heartbeat is enabled. |
 | `every` | string | `"30m"` | Interval between heartbeats (e.g. `"30m"`, `"1h"`). |
 | `model` | optional string | — | Provider/model override for heartbeat turns. |
+| `account` | optional string | — | [Account](provider-accounts.md) of that model's provider. Unset: Automatic. |
 | `prompt` | optional string | — | Custom prompt override. Empty uses the built-in default. |
 | `ack_max_chars` | integer | `300` | Max characters for an acknowledgment reply before truncation. |
 | `active_hours` | map (see `heartbeat.active_hours`) | — | Active hours window — heartbeats only run during this window. |
@@ -1071,7 +1076,9 @@ ACP agents the user added; the Agents page writes these entries. The id may use 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
 | `enabled` | bool | `true` | Whether this provider is enabled. |
-| `api_key` | optional string (secret) | — | Override the API key. Env var takes precedence if set. |
+| `accounts` | array of `ProviderAccount` (see below) | `[]` | Its [accounts](provider-accounts.md), tried in order. |
+| `automatic` | enum (`rotate`, `first`) | `"rotate"` | What Automatic does when an account reaches its limit: use the next one, or stay on the first. |
+| `api_key`, `setup_token` | optional string (secret) | — | Older form, read as an account called `default`. Use `accounts`. |
 | `base_url` | optional string | — | Override the base URL. Alias: `url`. |
 | `models` | array of string or model object | `[]` | Preferred models shown first in model pickers: bare ids or full descriptions (see [Describing models statically](providers.md#describing-models-statically)). |
 | `models_file` | optional path | — | OpenClaw-shaped `{ "models": [...] }` JSON file describing the models; `models` entries win field by field. |
@@ -1086,6 +1093,20 @@ ACP agents the user added; the Agents page writes these entries. The id may use 
 | `cache_retention` | enum (`none`, `short`, `long`) | `"short"` | Prompt cache retention policy. |
 | `policy` | optional `ToolPolicyConfig` (see below) | — | Tool policy override merged on top of global `[tools.policy]`. |
 | `model_overrides` | map of `ModelOverride` | `{}` | Per-model context window overrides. Keys are model IDs. |
+
+### `providers.<name>.accounts` — ProviderAccount
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| `id` | string | — | Required. Unique for the provider: lower-case letters, digits, `-` and `_`. |
+| `label` | optional string | the `id` | Name shown in the UI. |
+| `enabled` | bool | `true` | Whether the account is used. |
+| `api_key` | optional string (secret) | — | API key, best written as `${VARIABLE}`. |
+| `setup_token` | optional string (secret) | — | Claude subscription token. Needs `allow_claude_subscription_tokens`. |
+| `oauth` | bool | `false` | Use the login made for this account in the UI or with `antre auth login`. |
+| `base_url` | optional string | — | Endpoint of this account only. |
+| `replaces` | optional string | — | `custom-*` provider this account takes over from, once its section is deleted. |
+| `replaces_models` | map of string | `{}` | Model names of the old provider and their new name. |
 
 ### `providers.<name>.model_overrides.<model_id>` — ModelOverride
 
@@ -1174,7 +1195,7 @@ Where the [model catalog](model-catalog.md) refreshes its models.dev data.
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
-| `api_key` | optional secret string | `null` | API key (from `OPENAI_API_KEY` env or config) |
+| `api_key` | optional secret string | `null` | API key (from `OPENAI_API_KEY`, config, or the Automatic account of the `openai` provider) |
 | `base_url` | optional string | `null` | Override the OpenAI TTS endpoint for compatible local servers |
 | `voice` | optional string | `null` | Voice to use for TTS (`alloy`, `echo`, `fable`, `onyx`, `nova`, `shimmer`) |
 | `model` | optional string | `null` | Model to use for TTS (default `gpt-4o-mini-tts`) |
@@ -1252,7 +1273,7 @@ Where the [model catalog](model-catalog.md) refreshes its models.dev data.
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
-| `api_key` | optional secret string | `null` | API key (from `OPENAI_API_KEY` env or config) |
+| `api_key` | optional secret string | `null` | API key (from `OPENAI_API_KEY`, config, or the Automatic account of the `openai` provider) |
 | `base_url` | optional string | `null` | Override the Whisper endpoint for compatible local servers |
 | `model` | optional string | `null` | Model to use (default `gpt-transcribe`) |
 | `language` | optional string | `null` | Language hint (ISO 639-1 code) |
@@ -1264,7 +1285,7 @@ Where the [model catalog](model-catalog.md) refreshes its models.dev data.
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
-| `api_key` | optional secret string | `null` | API key (from `GROQ_API_KEY` env or config) |
+| `api_key` | optional secret string | `null` | API key (from `GROQ_API_KEY`, config, or the Automatic account of the `groq` provider) |
 | `model` | optional string | `null` | Model to use (e.g. `"whisper-large-v3-turbo"`) |
 | `language` | optional string | `null` | Language hint (ISO 639-1 code) |
 
@@ -1299,7 +1320,7 @@ Where the [model catalog](model-catalog.md) refreshes its models.dev data.
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
-| `api_key` | optional secret string | `null` | API key (from `MISTRAL_API_KEY` env or config) |
+| `api_key` | optional secret string | `null` | API key (from `MISTRAL_API_KEY`, config, or the Automatic account of the `mistral` provider) |
 | `model` | optional string | `null` | Model to use (default `"voxtral-small-transcribe-latest"`) |
 | `language` | optional string | `null` | Language hint (ISO 639-1 code) |
 
@@ -1310,7 +1331,7 @@ Where the [model catalog](model-catalog.md) refreshes its models.dev data.
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
-| `api_key` | optional secret string | `null` | Google AI Studio API key. Falls back to `GEMINI_API_KEY`, `GOOGLE_API_KEY`, then the Gemini LLM provider key (`providers.gemini.api_key` or the key saved in LLM settings) |
+| `api_key` | optional secret string | `null` | Google AI Studio API key. Falls back to `GEMINI_API_KEY`, `GOOGLE_API_KEY`, then the Automatic account of the `gemini` provider |
 | `model` | optional string | `null` | Model to use (default `"gemini-3.5-transcribe"`) |
 | `language` | optional string | `null` | BCP-47 language hint (e.g. `"fr-FR"`). Unset auto-detects the spoken language |
 

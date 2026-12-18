@@ -50,10 +50,11 @@ rec {
         {
           identity.name = "Antre";
           providers.anthropic.models = [ "claude-opus-5-5" ];
-          providers.custom-local = {
-            base_url = "http://127.0.0.1:8080/v1";
-            api_key = "''${LOCAL_API_KEY}";
-          };
+          providers.openai.accounts = [
+            { id = "personal"; api_key = "''${OPENAI_API_KEY}"; }
+            { id = "work"; api_key = "''${OPENAI_WORK_KEY}"; }
+          ];
+          providers.custom-local.base_url = "http://127.0.0.1:8080/v1";
           mcp.servers.searxng = {
             command = lib.getExe pkgs.mcp-searxng;
             env.SEARXNG_URL = "http://127.0.0.1:8888";

@@ -69,7 +69,9 @@ Per preset (`[agents.presets.<name>]`):
 - `description` — when to delegate to this preset; `spawn_agent` lists the
   presets that have one, and the Sub-Agents tab shows it
 - `model`
-- `compaction_model`, `compaction_instructions` — who summarizes this agent's
+- `account` — the [account](provider-accounts.md) of that model's provider;
+  Automatic when unset
+- `compaction_model`, `compaction_account`, `compaction_instructions` — who summarizes this agent's
   conversations and what to keep; see
   [Compaction](compaction.md#choosing-the-compaction-model-and-instructions)
 - `tools.allow`, `tools.deny`
@@ -181,6 +183,10 @@ When `spawn_agent` runs, model choice is:
 2. Preset `model`
 3. Parent/default provider model
 
+The [account](provider-accounts.md) follows the same order: the `account`
+parameter, the preset's, then the parent's when the model stays on the same
+provider.
+
 For direct chat / channel turns, model choice is:
 
 1. Explicit model on the request
@@ -225,8 +231,8 @@ timeout_secs = 60
 You are a code reviewer. Focus on correctness and security.
 ```
 
-Frontmatter fields: `name` (required), `description`, `tools`, `deny_tools`, `model`, `emoji`,
-`theme`, `delegate_only`, `max_iterations`, `timeout_secs`, `display_name`,
+Frontmatter fields: `name` (required), `description`, `tools`, `deny_tools`, `model`, `account`,
+`compaction_model`, `compaction_account`, `emoji`, `theme`, `delegate_only`, `max_iterations`, `timeout_secs`, `display_name`,
 `reasoning_effort`, `mcp_allow_servers`, `mcp_deny_servers`, `sandbox_mode`,
 `skills_allow`, and `skills_deny`.
 The markdown body becomes `system_prompt_suffix`.
@@ -265,6 +271,7 @@ You are a senior code reviewer. Report findings by severity.
 | `tools` (comma-separated or YAML list) | `tools.allow`; omitted means every tool |
 | `disallowedTools` | `tools.deny` |
 | `model` | `model`: `inherit` keeps the parent's model; `opus`, `sonnet`, `haiku` and `fable` name the current Claude model of that family; anything else is a model ID |
+| `account`, `compactionAccount` | `account`, `compaction_account`: Antre's own fields, ignored by Claude Code |
 | `effort` | `reasoning_effort` |
 | `maxTurns` | `max_iterations` |
 | `skills` | `skills.allow` |

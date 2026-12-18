@@ -18,7 +18,7 @@ If the directory exists and contains recognizable OpenClaw files (`openclaw.json
 | Category | Source | Destination | Notes |
 |----------|--------|-------------|-------|
 | **Identity** | `openclaw.json` agent name, theme, and timezone | `antre.toml` identity section | Preserves existing Antre identity if already configured |
-| **Providers** | Agent auth-profiles (API keys) | `~/.antre/provider_keys.json` | Maps OpenClaw provider names to Antre equivalents (e.g., `google` becomes `gemini`) |
+| **Providers** | Agent auth-profiles (API keys, logins) | [Provider accounts](provider-accounts.md) in `~/.antre/antre.db` | Maps OpenClaw provider names to Antre equivalents (e.g., `google` becomes `gemini`). Your accounts are kept; an imported one is on standby when the provider already has one. With a locked vault that must encrypt them, nothing is imported and the report says so: unlock it and import again |
 | **Skills** | `skills/` directories with `SKILL.md` | `~/.antre/skills/` | Copies entire skill directories; skips duplicates |
 | **Memory** | `MEMORY.md` and all `memory/*.md` files | `~/.antre/MEMORY.md` and `~/.antre/memory/` | Imports daily logs, project notes, and all other markdown memory files. Appends with `<!-- Imported from OpenClaw -->` separator for idempotency |
 | **Channels** | Telegram and Discord bot configuration in `openclaw.json` | `antre.toml` channels section | Supports both flat and multi-account Telegram configs |

@@ -103,7 +103,7 @@ stability = 0.5
 similarity_boost = 0.75
 
 [voice.tts.openai]
-# No api_key needed if OpenAI is configured as an LLM provider or OPENAI_API_KEY is set.
+# No api_key needed if OpenAI has an LLM account or OPENAI_API_KEY is set.
 # api_key = "sk-..."
 # base_url = "http://10.1.2.30:8003"  # Override for OpenAI-compatible servers (e.g. Chatterbox)
 voice = "alloy"  # alloy, echo, fable, onyx, nova, shimmer
@@ -442,7 +442,7 @@ max_stream_seconds = 300  # Hard cap per live transcription stream
 
 # Cloud providers - API key required
 [voice.stt.whisper]
-# No api_key needed if OpenAI is configured as an LLM provider or OPENAI_API_KEY is set.
+# No api_key needed if OpenAI has an LLM account or OPENAI_API_KEY is set.
 # api_key = "sk-..."
 # base_url = "http://10.1.2.30:8001"  # Override for OpenAI-compatible servers (e.g. faster-whisper-server)
 model = "gpt-transcribe"  # default
@@ -450,7 +450,8 @@ model = "gpt-transcribe"  # default
 language = "en"     # Optional ISO 639-1 hint
 
 [voice.stt.groq]
-api_key = "gsk_..."
+# No api_key needed if Groq has an LLM account or GROQ_API_KEY is set.
+# api_key = "gsk_..."
 model = "whisper-large-v3-turbo"  # default
 language = "en"
 
@@ -466,7 +467,8 @@ language = "en-US"
 # model = "latest_long"  # optional
 
 [voice.stt.mistral]
-api_key = "..."
+# No api_key needed if Mistral has an LLM account or MISTRAL_API_KEY is set.
+# api_key = "..."
 model = "voxtral-small-transcribe-latest"  # default
 language = "en"
 

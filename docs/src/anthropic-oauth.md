@@ -71,9 +71,9 @@ Alternatively, set the `ANTHROPIC_API_KEY` environment variable or add it to
 your `antre.toml`:
 
 ```toml
-[providers.anthropic]
-enabled = true
-api_key = "sk-ant-api03-..."
+[[providers.anthropic.accounts]]
+id = "personal"
+api_key = "${ANTHROPIC_API_KEY}"
 ```
 
 This is the method Anthropic

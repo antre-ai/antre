@@ -298,6 +298,7 @@ picker list from `antre.toml`.
 | `auto_join` | no | `"always"` | Invite handling: `"always"`, `"allowlist"`, or `"off"`. With `"allowlist"`, invites are accepted only when the inviter is on `user_allowlist` or the room is on `room_allowlist`; empty allowlists deny all invites |
 | `model` | no | — | Override the default model for this account |
 | `model_provider` | no | — | Provider for the overridden model |
+| `account_id` | no | Automatic | [Account](provider-accounts.md) of that provider, by its `id` |
 | `stream_mode` | no | `"edit_in_place"` | How streaming replies are sent: `"edit_in_place"` or `"off"` |
 | `edit_throttle_ms` | no | `500` | Minimum milliseconds between edit-in-place streaming updates |
 | `stream_min_initial_chars` | no | `30` | Minimum buffered characters before the first streamed send |

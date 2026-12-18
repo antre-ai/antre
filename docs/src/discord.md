@@ -85,6 +85,7 @@ offered = ["telegram", "discord"]
 | `operators` | no | `[]` | Exact sender IDs eligible for privileged channel commands. Empty means nobody. Operator privileges apply only in DMs with the bot; guild channels are always shared. See [Operators](./channels.md#operators-privileged-senders) |
 | `model` | no | — | Override the default model for this channel |
 | `model_provider` | no | — | Provider for the overridden model |
+| `account_id` | no | Automatic | [Account](provider-accounts.md) of that provider, by its `id` |
 | `agent_id` | no | — | Default agent ID for this Discord bot |
 | `reply_to_message` | no | `false` | Send bot responses as Discord replies to the user's message |
 | `ack_reaction` | no | — | Emoji reaction added while processing (e.g. `"👀"`); omit to disable |

@@ -39,7 +39,7 @@ Available in web UI, all channels, and via the `sessions.fork` RPC. See
 | `/agent [N]` | Switch session agent — **operator DMs only on channels** |
 | `/mode [N\|name\|none]` | Switch session mode |
 | `/output-style [N\|name\|none]` | Same as `/mode`, under Claude Code's name (web chat) |
-| `/model [N\|name]` | Switch provider/model by number, id or name (`/model opus`); without an argument, list models (channels) or open the model picker (web UI) |
+| `/model [N\|name] [account]` | Switch provider/model by number, id or name (`/model opus`), and optionally its account; without an argument, list models (channels) or open the model picker (web UI) |
 | `/effort [level]` | Show or set the reasoning effort (web UI) |
 | `/sandbox [on\|off\|image N]` | Toggle sandbox and choose image — **operator DMs only on channels** |
 | `/sh [on\|off]` | Enter command mode (passthrough to shell) — **operator DMs only on channels** |
@@ -128,8 +128,11 @@ Both show the current session's tokens and cost, overall and by model, priced
 with the model catalog (models.dev prices). Replies from models without a
 catalog price are counted but not priced. Below that, the card lists the plan
 quotas and rate limits providers reported (for example a 5-hour subscription
-window) and when each resets. Limits are learnt from provider errors and kept
-in memory until they reset.
+window) and when each resets, on its own line for each
+[account](provider-accounts.md). Limits are learnt from provider errors and
+kept until they reset; those of an account survive a restart. A refused key or
+a billing problem is not a limit: it shows on the account in **Settings >
+Models & providers**.
 
 ### /model
 
@@ -141,6 +144,14 @@ newest one is picked: `/model opus`, `/model sonnet`, `/model gpt 5`. `fast`
 stands for the small models (Haiku, Flash, mini, nano, lite). The other
 matches are listed. The web UI and channels resolve names the same way
 (RPC `models.resolve`).
+
+After the model, name one of its provider's
+[accounts](provider-accounts.md) to use only that one:
+`/model openai::gpt-5.6-sol work`. The web UI suggests the accounts after an
+exact id, when the provider has several. `/model auto-account` goes back to Automatic.
+In channels, `/model accounts` lists the accounts of the current provider and
+`/model account:work` changes only the account; Telegram shows them as buttons
+after you pick a model.
 
 `/model` chooses among the models the picker shows. It skips the models
 the catalog marks deprecated or retired, unless they are starred or

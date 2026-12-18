@@ -76,9 +76,12 @@ Both use API keys sent as bearer tokens, not AWS SigV4 or Entra ID.
 
 ```toml
 [providers.azure]
-api_key = "${AZURE_API_KEY}"
 base_url = "https://contoso.openai.azure.com/openai/v1"
 models = ["my-gpt-deployment"]
+
+[[providers.azure.accounts]]
+id = "work"
+api_key = "${AZURE_API_KEY}"
 ```
 
 Claude on either cloud speaks the Anthropic Messages API, through a
@@ -87,15 +90,21 @@ custom Anthropic instance (both accept the key in `x-api-key`):
 ```toml
 [providers.custom-bedrock-claude]
 wire_api = "anthropic"
-api_key = "${AWS_BEARER_TOKEN_BEDROCK}"
 base_url = "https://bedrock-mantle.us-east-1.api.aws/anthropic"
 models = ["anthropic.claude-sonnet-5-5"]
 
+[[providers.custom-bedrock-claude.accounts]]
+id = "work"
+api_key = "${AWS_BEARER_TOKEN_BEDROCK}"
+
 [providers.custom-azure-claude]
 wire_api = "anthropic"
-api_key = "${AZURE_API_KEY}"
 base_url = "https://contoso.services.ai.azure.com/anthropic"
 models = ["my-claude-deployment"]
+
+[[providers.custom-azure-claude.accounts]]
+id = "work"
+api_key = "${AZURE_API_KEY}"
 ```
 
 ### OAuth Providers
@@ -120,13 +129,16 @@ Any OpenAI-compatible endpoint can be added with a `custom-` prefix:
 ```toml
 [providers.custom-myservice]
 enabled = true
-api_key = "..."
 base_url = "https://my-service.example.com/v1"
 models = ["my-model"]
+
+[[providers.custom-myservice.accounts]]
+id = "default"
+api_key = "${MY_SERVICE_KEY}"
 ```
 
-`api_key` is optional: a local server without authentication (llama.cpp,
-vLLM, LM Studio) gets no `Authorization` header.
+A local server without authentication (llama.cpp, vLLM, LM Studio) needs no
+account and gets no `Authorization` header.
 
 #### Describing models statically
 
@@ -179,26 +191,23 @@ kind = "embedding"            # never offered in chat pickers
 
 ### Custom Anthropic instances (`wire_api = "anthropic"`)
 
-A `custom-*` provider can speak the Anthropic Messages API instead, which
-makes several Claude accounts selectable as separate providers — the account
-is visible in the model selector as `custom-<name>::<model>`:
+A `custom-*` provider can speak the Anthropic Messages API instead, for a proxy
+or a cloud that serves Claude:
 
 ```toml
-# Personal account, via the builtin provider:
-[providers.anthropic]
-setup_token = "${ANTHROPIC_OAUTH_TOKEN}"
-
-# Second account, selected explicitly:
-[providers.custom-anthropic-backup]
+[providers.custom-claude-proxy]
 wire_api = "anthropic"
-setup_token = "${ANTHROPIC_BACKUP_OAUTH_TOKEN}"
+base_url = "https://claude.example.com"
 models = ["claude-opus-5-5"]
-# base_url defaults to https://api.anthropic.com
+
+[[providers.custom-claude-proxy.accounts]]
+id = "work"
+api_key = "${CLAUDE_PROXY_KEY}"
 ```
 
-Each instance takes its own `api_key` or `setup_token` (same OAuth request
-shape as the builtin). Configured `models` are preferred; without them the
-catalog is discovered from the endpoint.
+Configured `models` are preferred; without them the catalog is discovered from
+the endpoint. A second Claude key or subscription does not need this: add it as
+an [account](provider-accounts.md) of `anthropic`.
 
 ## Configuration
 
@@ -234,110 +243,24 @@ a run waiting for its quota.
 
 ### Several accounts per provider
 
-A provider can hold several accounts — two Kimi Code plans, a personal and a
-work OpenAI key, two ChatGPT (Codex) or GitHub Copilot logins — so that one
-account's limit does not stop your work. Model
-ids stay `provider::model`; the account is picked at call time:
-
-1. Calls use the first account in the list that is not limited.
-2. A rate limit, an exhausted quota (Kimi's 5-hour window, a daily or weekly
-   quota), a refused key or a billing error marks that account as limited and
-   the call moves to the next account right away. An account is skipped until
-   the reset the provider gave, or for 60 seconds after a rate limit and 15
-   minutes after a quota with no reset, a refused key or a billing error.
-3. Server errors and network failures are not account problems: they go to
-   the [failover chain](rate-limits.md) as before.
-4. When every account is limited, the provider fails with the limit that
-   lifts first, and the usual failover to other providers — then the quota
-   wait — takes over.
-
-A call that already streamed text is never moved to another account.
-
-**In the web UI**, open a provider's row on the **LLMs** page (the chevron):
-the **Accounts** list shows each account with the end of its key, its
-endpoint if it has its own, and an **Out of quota until …** (or rate limited,
-key refused, billing) badge while it is limited. Add an account with **Add
-account** (a name, an API key and an optional endpoint), rename it or replace
-its key with the pencil, change the order with the arrows, and remove it with
-the trash button. Local providers have no account list.
-
-#### Several OAuth logins
-
-OpenAI Codex, GitHub Copilot and Kimi Code also take several OAuth logins.
-On their row, **Log in another account** asks for a name and starts a new
-login: the provider's page opens in a new tab (Codex), or a code to enter on
-the provider's page is shown (Copilot, Kimi Code). If the browser tab cannot
-come back to Antre (a remote server), paste the URL it landed on into the
-**Callback URL** field. Once logged in, the account appears in the list with
-who it belongs to — the email from the login, or the GitHub user name — and
-rotates exactly like key accounts: same order, same limits, same failover.
-
-Each login has its own row: rename it with the pencil, log it in again with
-the refresh button (for example after it shows **Not logged in**), move it,
-or remove it, which deletes that login's tokens only. Kimi Code lists its API
-key accounts and its logins together.
-
-Tokens stay in `oauth_tokens.json`: the login made before accounts existed
-keeps its key (`openai-codex`) and is the `default` account, read as it is
-with no migration; every other login is stored under `<provider>#<account>`
-(`openai-codex#work`). Each login refreshes its own tokens. The account list
-in `provider_keys.json` gets the `default` login first the first time you add
-or change a login. Removing the provider removes all its logins.
-
-In `antre.toml`, an account with `oauth = true` uses the stored login of the
-same id:
+A provider can hold several accounts: a personal and a work key, two coding
+plans, two Codex or GitHub Copilot logins. Calls use the first one that is not at
+its limit, and you can choose one for a conversation or an agent. Model ids stay
+`provider::model`.
 
 ```toml
-[[providers.openai-codex.accounts]]
-id = "default"
-oauth = true
+[[providers.kimi-code.accounts]]
+id = "personal"
+api_key = "${KIMI_API_KEY}"
 
-[[providers.openai-codex.accounts]]
-id = "work"
-label = "Work"
-oauth = true
-```
-
-`antre auth login --provider <name>` logs in the `default` account; other
-logins are added from the web UI.
-
-UI accounts are stored in `provider_keys.json` under the provider's
-`accounts` list. A provider saved before accounts existed keeps its single
-key, shown as the `default` account; it is turned into an account list the
-first time you change its accounts, and `apiKey` keeps mirroring the first
-account's key. Keys from environment variables are not part of the list: add
-them as accounts to rotate between them.
-
-**In `antre.toml`**, list accounts under the provider. Accounts in the file
-take precedence over the ones added in the UI, and are shown there as
-read-only (`antre.toml`):
-
-```toml
 [[providers.kimi-code.accounts]]
 id = "work"
 label = "Work plan"
 api_key = "${KIMI_WORK_KEY}"
-
-[[providers.kimi-code.accounts]]
-id = "perso"
-api_key = "${KIMI_PERSO_KEY}"
-base_url = "https://api.kimi.com/coding/v1"   # optional, per account
-
-[[providers.anthropic.accounts]]
-id = "max"
-setup_token = "${ANTHROPIC_OAUTH_TOKEN}"      # needs allow_claude_subscription_tokens
 ```
 
-Each account needs a unique `id` and an `api_key` or `setup_token`. When the
-provider also has its own `api_key` that no account repeats, that key is tried
-first as the `primary` account.
-
-The `providers.accounts.list`, `providers.accounts.save`,
-`providers.accounts.remove` and `providers.accounts.reorder` RPCs back the
-UI; `providers.oauth.start` takes `newAccount` and `label` (or `account` to
-log one in again) and returns a `flow` id that `providers.oauth.status`
-reports on. Limits are counted by the `antre_llm_account_limits_total` and
-`antre_llm_account_rotations_total` metrics.
+See [Provider Accounts](provider-accounts.md) for the order, the choice of an
+account, limits, encryption and moving from older settings.
 
 ### Via Configuration Files
 
@@ -358,7 +281,6 @@ stream_transport = "sse"              # "sse", "websocket", or "auto"
 [providers.gemini]
 enabled = true
 models = ["gemini-3.8-flash", "gemini-4-carbon"]
-# api_key = "..."                     # Or set GEMINI_API_KEY / GOOGLE_API_KEY env var
 # fetch_models = true                 # Discover models from the API
 # base_url = "https://generativelanguage.googleapis.com/v1beta/openai"
 
@@ -373,14 +295,14 @@ Each provider supports these options:
 | Option | Default | Description |
 |--------|---------|-------------|
 | `enabled` | `true` | Enable or disable the provider |
-| `api_key` | — | API key (overrides env var) |
 | `base_url` | — | Override API endpoint URL |
 | `models` | `[]` | Preferred models shown first in the picker |
 | `fetch_models` | `true` | List the provider's models (live `/models`, then the [model catalog](model-catalog.md#which-models-a-provider-lists)); `false` lists only `models` |
 | `stream_transport` | `"sse"` | `"sse"`, `"websocket"`, or `"auto"` |
 | `alias` | — | Custom label for metrics |
 | `tool_mode` | `"auto"` | `"auto"`, `"native"`, `"text"`, or `"off"` |
-| `accounts` | `[]` | Several credentials tried in order, see [Several accounts per provider](#several-accounts-per-provider) |
+| `accounts` | `[]` | Its accounts, see [Provider Accounts](provider-accounts.md) |
+| `automatic` | `"rotate"` | `"rotate"` uses the next account at a limit, `"first"` only the first one |
 
 ## Provider Setup
 
@@ -429,20 +351,19 @@ A Claude Pro/Max subscription can be used instead of an API key. Run
 the token:
 
 ```toml
-[providers.anthropic]
-setup_token = "${ANTHROPIC_OAUTH_TOKEN}"
+[providers]
+allow_claude_subscription_tokens = true
+
+[[providers.anthropic.accounts]]
+id = "max"
+setup_token = "${CLAUDE_SUBSCRIPTION_TOKEN}"
 ```
 
 The token can also be set through the `ANTHROPIC_OAUTH_TOKEN` environment
-variable, and an `sk-ant-oat…` value passed as `api_key`/`ANTHROPIC_API_KEY` is
-detected automatically. Tokens imported from an OpenClaw installation by
-`antre import` (the `anthropic` entry of `oauth_tokens.json`) are used as a
-fallback when nothing else is configured.
-
-Additional Claude accounts belong in separate `custom-*` instances with
-`wire_api = "anthropic"` (see below), so the active account is always the one
-selected in the model selector — there is no automatic rotation between
-accounts.
+variable, or pasted as a key in **Settings > Models & providers**; an `sk-ant-oat…` value is
+recognised. Each subscription is one [account](provider-accounts.md). To keep two
+subscriptions from replacing each other at a limit, set `automatic = "first"` on
+`[providers.anthropic]`.
 
 Because Anthropic only accepts subscription tokens for Claude Code traffic,
 these requests authenticate with `Authorization: Bearer` and identify as the
@@ -510,9 +431,9 @@ both streaming chat and non-streaming spawned agents. Simple tool calls may
 omit reasoning; Antre replays it only when the provider actually returns it.
 
 ```toml
+# Set MINIMAX_API_KEY, or add an account.
 [providers.minimax]
 enabled = true
-api_key = "..."                         # Or set MINIMAX_API_KEY
 models = ["MiniMax-M3.1-Flash", "MiniMax-M3"]
 fetch_models = false
 base_url = "https://api.minimax.io/v1"  # Global endpoint
@@ -523,14 +444,16 @@ MiniMax also provides an Anthropic-compatible messages API. Use the existing
 Anthropic adapter when that protocol is required:
 
 ```toml
-[providers.anthropic]
-enabled = true
-api_key = "..."
+[providers.custom-minimax-anthropic]
+wire_api = "anthropic"
 models = ["MiniMax-M3.1-Flash", "MiniMax-M3"]
 fetch_models = false
 base_url = "https://api.minimax.io/anthropic" # Global endpoint
-alias = "minimax-anthropic"
 # For China, use "https://api.minimaxi.com/anthropic".
+
+[[providers.custom-minimax-anthropic.accounts]]
+id = "default"
+api_key = "${MINIMAX_API_KEY}"
 ```
 
 The adapter appends `/v1/messages` to the configured base URL. Keep the
@@ -552,7 +475,6 @@ validation of the catalog's feature metadata against the adapter.
 [providers.nearai]
 enabled = true
 models = ["z-ai/glm-5.3-flash"]
-# api_key = "..."                    # Or set NEARAI_API_KEY
 # base_url = "https://cloud-api.near.ai/v1"
 ```
 
@@ -608,7 +530,7 @@ screenshots and `send_image`, so supported chat channels receive the image as a
 native attachment.
 
 Without a Codex login, `generate_image` uses the Images API of the first of
-OpenAI, Gemini and xAI that has an API key (`[providers.<name>] api_key`,
+OpenAI, Gemini and xAI that has an API key (an [account](provider-accounts.md),
 `OPENAI_API_KEY`, `GEMINI_API_KEY` / `GOOGLE_API_KEY`, `XAI_API_KEY`). The
 default model is the model catalog's image pick for that provider, and the
 tool lists the provider's other active image models. `size`, `quality`,

@@ -51,7 +51,9 @@ using the `webhook` tool. They are not part of the onboarding flow.
 2. Choose a **source profile** (GitHub, GitLab, Stripe, or Generic).
 3. Configure **authentication** — the profile pre-selects a recommended mode.
 4. Optionally filter which **event types** to process.
-5. Select a **target agent** and optional model override.
+5. Select a **target agent** and optional model override. When the provider of
+   that model has several [accounts](provider-accounts.md), choose one or leave
+   Automatic.
 6. Click **Create** — the endpoint URL is displayed with a copy button.
 7. Register this URL in the external service's webhook settings.
 

@@ -170,7 +170,9 @@ Example `update_channel_settings` tool call:
 
 `update_channel_settings` intentionally supports a narrow patch surface. It is
 for non-secret channel settings only, not raw `antre.toml` editing, token
-rotation, or arbitrary config mutation.
+rotation, or arbitrary config mutation. `provider_account` in `settings` is the
+[account](provider-accounts.md) of the model's provider; the top-level
+`account_id` is the bot.
 
 ## Access Control
 

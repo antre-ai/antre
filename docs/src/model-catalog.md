@@ -63,8 +63,9 @@ wins:
    With `fetch_models = false` (or `catalog = "static"`) they are the whole
    list.
 2. **Live `/models`**, with the credentials and headers chat requests use
-   (an API key, or the OAuth login named by `oauth_account`). The answer is
-   cached under `data_dir()/model-catalog/live/`, so an offline start, a
+   (those of the provider's [Automatic account](provider-accounts.md#automatic)).
+   When an account is refused the list, the next usable one is asked at once. The
+   answer is cached under `data_dir()/model-catalog/live/`, so an offline start, a
    timeout, a 401/403 or an empty answer reuses the last good list. A live
    list is authoritative: ids models.dev does not know yet are kept, and
    models.dev models the account does not get are not added (the difference

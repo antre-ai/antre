@@ -86,6 +86,7 @@ offered = ["telegram", "discord", "slack", "matrix", "nostr"]
 | `enabled` | no | `true` | Whether this account is active |
 | `model` | no | — | Override the default model for this channel |
 | `model_provider` | no | — | Provider for the overridden model |
+| `account_id` | no | Automatic | [Account](provider-accounts.md) of that provider, by its `id` |
 | `otp_self_approval` | no | `true` | Allow non-allowlisted senders to self-approve via OTP code |
 | `otp_cooldown_secs` | no | `300` | Cooldown after 3 failed OTP attempts |
 | `groups` | no | `[]` | NIP-29 group ids (`h` tags) to join — see [Buzz & NIP-29 Groups](#buzz--nip-29-groups). Empty = DM-only |

@@ -43,12 +43,29 @@ or `https://api.kimi.ai/coding/v1`), and nowhere else. The lookup stops after 5 
 and its answer is kept for a minute. When it fails, or does not list the window
 that ran out, the reset stays unknown.
 
+## Fallback models
+
+```toml
+[failover]
+fallback_models = [
+  "openai::gpt-5.6-sol",
+  { model = "anthropic::claude-sonnet-5-5", account = "work" },
+]
+```
+
+Models are tried in order. A plain name uses the provider's
+[Automatic account](provider-accounts.md#automatic); with `account`, only that
+one is called. A fallback to a model of the same provider keeps the account
+chosen for the conversation, unless it names its own.
+
 ## What happens
 
 0. **The provider has several accounts**: the call first moves to the
    provider's next account that is not limited (see
    [Several accounts per provider](providers.md#several-accounts-per-provider));
-   the steps below apply once every account is limited.
+   the steps below apply once every account is limited. When an account is
+   chosen, or with `automatic = "first"`, no other account is tried. Each
+   account has its own limits.
 1. **A fallback exists** (`failover.fallback_models` or other chain entries):
    the run moves on to the next provider, and the exhausted one is skipped
    until its reset instead of for a fixed minute.

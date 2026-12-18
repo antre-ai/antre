@@ -11,7 +11,7 @@
 #   docker compose logs antre
 #
 # Configuration and data are stored in local directories:
-#   ./config - antre.toml, oauth_providers.toml, provider_keys.json
+#   ./config - antre.toml, oauth_providers.toml, provider_keys.json (voice and phone keys)
 #   ./data   - databases, sessions, memory files
 #
 # IMPORTANT — first run on a fresh checkout: Docker auto-creates ./config

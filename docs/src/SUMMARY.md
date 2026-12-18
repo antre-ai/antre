@@ -23,6 +23,7 @@
 # Features
 
 - [LLM Providers](providers.md)
+  - [Provider Accounts](provider-accounts.md)
   - [Choosing a Provider](choosing-a-provider.md)
   - [Anthropic OAuth (FAQ)](anthropic-oauth.md)
   - [Model Catalog](model-catalog.md)
@@ -99,6 +100,7 @@
 - [Authentication](authentication.md)
   - [Device Pairing](device-pairing.md)
 - [Encryption at Rest (Vault)](vault.md)
+- [Export and Import](backup.md)
 - [Security Architecture](security.md)
 - [Isolation and Approvals](isolation-and-approvals.md)
 - [Third-Party Skills Security](skills-security.md)

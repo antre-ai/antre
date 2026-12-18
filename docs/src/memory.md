@@ -552,7 +552,7 @@ systems.
 2. Ensure at least one embedding provider is available:
    - Local: Requires `local-embeddings` feature enabled at build
    - Ollama: Must be running at `localhost:11434`
-   - OpenAI: Requires `OPENAI_API_KEY` environment variable
+   - OpenAI: Requires an OpenAI [account](provider-accounts.md), from the UI, `antre.toml` or `OPENAI_API_KEY`
 
 ### Search returns no results
 

@@ -76,6 +76,9 @@ port = {port}                           # Port number (auto-generated for this i
                                     # When disabled, anyone with network access can use antre
 # vault_enabled = true              # true = encrypt stored secrets at rest using the password vault
 #                                   # Set false to keep password auth without requiring vault unlocks after restart.
+# vault_provider_keys = "auto"      # Encrypt the LLM accounts added in Antre: "auto" | "always" | "never"
+#                                   # auto = only when the server unseals its vault by itself at startup;
+#                                   # with "always", those accounts wait for an unlock after each restart.
 
 # ══════════════════════════════════════════════════════════════════════════════
 # GRAPHQL
@@ -139,12 +142,28 @@ loopback_http = true                # Plain HTTP on loopback binds: http://local
 # ══════════════════════════════════════════════════════════════════════════════
 # LLM PROVIDERS
 # ══════════════════════════════════════════════════════════════════════════════
-# Configure API keys and settings for each LLM provider.
-# API keys can also be set via environment variables (preferred for security).
+# Settings of each LLM provider, and its accounts. An account is an API key, a
+# setup token or a login. Accounts come from Settings > Models & providers, from
+# environment variables such as ANTHROPIC_API_KEY, or from this file. Those
+# written here are read-only in the UI.
+#
+# Several accounts of one provider are tried in order: when one reaches its
+# limit or is refused, the next one answers, before any other provider is tried.
+#
+# [[providers.anthropic.accounts]]
+# id = "personal"                              # Lower-case name used everywhere else in this file
+# label = "Personal"                           # Name shown in the UI
+# api_key = "${{ANTHROPIC_API_KEY}}"
+# [[providers.anthropic.accounts]]
+# id = "work"
+# api_key = "${{ANTHROPIC_WORK_KEY}}"
+# base_url = "https://proxy.example.com"       # Endpoint of this account only
+# enabled = true
 #
 # Each provider supports:
 #   enabled   - Whether to use this provider (default: true)
-#   api_key   - API key (or use env var like ANTHROPIC_API_KEY)
+#   accounts  - Its accounts (see above)
+#   automatic - "rotate" (default) moves to the next account at a limit, "first" stays on the first one
 #   base_url  - Override API endpoint
 #   models    - Preferred models shown first (optional)
 #   fetch_models - Discover models from provider API when available (default: true)
@@ -180,12 +199,6 @@ loopback_http = true                # Plain HTTP on loopback binds: http://local
 # ── Anthropic (Claude) ────────────────────────────────────────
 # [providers.anthropic]
 # enabled = true
-# api_key = "sk-ant-..."                      # Or set ANTHROPIC_API_KEY env var
-# Subscription alternative to api_key: a `claude setup-token` token
-# (or set ANTHROPIC_OAUTH_TOKEN). Requests then identify as Claude Code.
-# Ignored unless [providers] allow_claude_subscription_tokens = true:
-# Anthropic's terms may not allow subscription OAuth in third-party apps.
-# setup_token = "${{ANTHROPIC_OAUTH_TOKEN}}"
 # models = ["claude-sonnet-5-5"]              # Optional preferred models
 # fetch_models = true                          # Set false to skip remote discovery
 # base_url = "https://api.anthropic.com"     # API endpoint
@@ -193,115 +206,139 @@ loopback_http = true                # Plain HTTP on loopback binds: http://local
 # cache_retention = "short"                    # Prompt caching: "none" | "short" | "long"
 # policy.deny = ["exec"]                       # Deny specific tools when using this provider
 # policy.allow = []                            # Restrict to only these tools (empty = all allowed)
-# [providers.anthropic.model_overrides.claude-opus-4-6]
-# context_window = 1_000_000                   # Provider-scoped model override
 # For a MiniMax Anthropic-compatible endpoint, keep the `/anthropic` suffix:
 # base_url = "https://api.minimax.io/anthropic" # Use https://api.minimaxi.com/anthropic for China
 # models = ["MiniMax-M3.1-Flash", "MiniMax-M3"]
 # alias = "minimax-anthropic"
+# [providers.anthropic.model_overrides.claude-opus-4-6]
+# context_window = 1_000_000                   # Provider-scoped model override
 #
-# Several accounts of one provider, tried in order: a rate limit, quota,
-# refused key or billing error moves the call to the next account before
-# other providers are tried (UI-added accounts live in provider_keys.json):
-# [[providers.anthropic.accounts]]
-# id = "work"
-# label = "Work"
-# api_key = "${{ANTHROPIC_WORK_KEY}}"
+# Its accounts are shown above, with ANTHROPIC_API_KEY as the simplest one.
+#
+# A Claude subscription, with a `claude setup-token` token (or set
+# ANTHROPIC_OAUTH_TOKEN). Requests then identify as Claude Code. Ignored unless
+# allow_claude_subscription_tokens is set above: Anthropic's terms may not allow
+# subscription tokens in third-party apps.
 # [[providers.anthropic.accounts]]
 # id = "max"
-# setup_token = "${{ANTHROPIC_OAUTH_TOKEN}}"  # base_url = "..." per account too
-# Several OAuth logins (Codex, Copilot, Kimi Code), logged in from the web UI:
+# setup_token = "${{ANTHROPIC_OAUTH_TOKEN}}"
+
+# ── Logins (Codex, Copilot, Kimi Code) ────────────────────────
+# Log in from the UI or with `antre auth login`. An account declared here only
+# fixes its name and its place in the order.
 # [[providers.openai-codex.accounts]]
 # id = "work"
 # oauth = true
-#
-# Additional Anthropic accounts as separately selectable providers:
-# [providers.custom-anthropic-backup]
-# wire_api = "anthropic"                     # Anthropic Messages API on a custom-* provider
-# setup_token = "${{ANTHROPIC_BACKUP_OAUTH_TOKEN}}"
-# models = ["claude-opus-5-5"]               # base_url defaults to api.anthropic.com
+
+# ── Replacing a custom provider by an account ─────────────────
+# When a custom-* provider was only a second key of a known provider, delete its
+# section and name it in `replaces`: conversations that used it move to the account.
+# [[providers.kimi-code.accounts]]
+# id = "work"
+# api_key = "${{KIMI_WORK_KEY}}"
+# replaces = "custom-kimi-work"
+# replaces_models = {{ "kimi-k3" = "k3" }}       # Only for models that had another name there
 
 # ── OpenAI ────────────────────────────────────────────────────
 # [providers.openai]
 # enabled = true
-# api_key = "sk-..."                          # Or set OPENAI_API_KEY env var
 # models = ["gpt-5.6-sol", "gpt-5.6-terra", "gpt-5.6-luna"]  # Preferred models shown first
 # fetch_models = true
 # stream_transport = "sse"                     # "sse" | "websocket" | "auto"
 # base_url = "https://api.openai.com/v1"     # API endpoint (change for Azure, etc.)
 # alias = "openai"
+# [[providers.openai.accounts]]                # Or set OPENAI_API_KEY
+# id = "personal"
+# api_key = "${{OPENAI_API_KEY}}"
 
 # ── MiniMax ────────────────────────────────────────────────────
 # [providers.minimax]
 # enabled = true
-# api_key = "..."                             # Or set MINIMAX_API_KEY
 # models = ["MiniMax-M3.1-Flash", "MiniMax-M3"]
 # fetch_models = false                         # MiniMax uses the static model catalog by default
 # base_url = "https://api.minimax.io/v1"     # OpenAI-compatible global endpoint
 # For China, use "https://api.minimaxi.com/v1".
+# [[providers.minimax.accounts]]               # Or set MINIMAX_API_KEY
+# id = "personal"
+# api_key = "${{MINIMAX_API_KEY}}"
 
 # ── Google Gemini ─────────────────────────────────────────────
 # [providers.gemini]
 # enabled = true
-# api_key = "..."                             # Or set GEMINI_API_KEY / GOOGLE_API_KEY env var
 # models = ["gemini-3.8-flash", "gemini-4-carbon"]
 # fetch_models = true
 # base_url = "https://generativelanguage.googleapis.com/v1beta/openai"
 # alias = "gemini"
+# [[providers.gemini.accounts]]                # Or set GEMINI_API_KEY / GOOGLE_API_KEY
+# id = "personal"
+# api_key = "${{GEMINI_API_KEY}}"
 
 # ── Groq ──────────────────────────────────────────────────────
 # [providers.groq]
 # enabled = true
-# api_key = "..."                             # Or set GROQ_API_KEY env var
 # models = ["openai/gpt-oss-120b", "llama-3.3-70b-versatile"]
 # base_url = "https://api.groq.com/openai/v1"
 # alias = "groq"
+# [[providers.groq.accounts]]                  # Or set GROQ_API_KEY
+# id = "personal"
+# api_key = "${{GROQ_API_KEY}}"
 
 # ── DeepInfra ─────────────────────────────────────────────────
 # [providers.deepinfra]
 # enabled = true
-# api_key = "..."                             # Or set DEEPINFRA_API_KEY env var
 # models = ["meta-llama/Llama-4-Maverick-17B-128E-Instruct"]
 # base_url = "https://api.deepinfra.com/v1/openai"
 # alias = "deepinfra"
+# [[providers.deepinfra.accounts]]             # Or set DEEPINFRA_API_KEY
+# id = "personal"
+# api_key = "${{DEEPINFRA_API_KEY}}"
 
 # ── DeepSeek ──────────────────────────────────────────────────
 # [providers.deepseek]
 # enabled = true
-# api_key = "..."                             # Or set DEEPSEEK_API_KEY env var
 # models = ["deepseek-flash", "deepseek-v4-pro"]
 # base_url = "https://api.deepseek.com"
 # alias = "deepseek"
+# [[providers.deepseek.accounts]]              # Or set DEEPSEEK_API_KEY
+# id = "personal"
+# api_key = "${{DEEPSEEK_API_KEY}}"
 
 # ── Z.AI ──────────────────────────────────────────────────────
 # [providers.zai]
 # enabled = true
-# api_key = "..."                             # Or set Z_API_KEY
 # models = ["glm-5.3", "glm-5.3-flash", "glm-5.3-flashx"]
 # base_url = "https://api.z.ai/api/paas/v4"
 # For a Coding Plan use [providers.zai-code], Z_CODE_API_KEY and
 # base_url = "https://api.z.ai/api/coding/paas/v4"
+# [[providers.zai.accounts]]                   # Or set Z_API_KEY
+# id = "personal"
+# api_key = "${{Z_API_KEY}}"
 
 # ── Fireworks ────────────────────────────────────────────────
 # [providers.fireworks]
 # enabled = true
-# api_key = "..."                             # Or set FIREWORKS_API_KEY env var
 # models = ["accounts/fireworks/models/kimi-k3"]
 # fetch_models = true                          # Set false to skip remote discovery
 # base_url = "https://api.fireworks.ai/inference/v1"
 # alias = "fireworks"
+# [[providers.fireworks.accounts]]             # Or set FIREWORKS_API_KEY
+# id = "personal"
+# api_key = "${{FIREWORKS_API_KEY}}"
 
 # ── xAI (Grok) ────────────────────────────────────────────────
 # [providers.xai]
 # enabled = true
-# api_key = "..."                             # Or set XAI_API_KEY env var
 # models = ["grok-4.7"]
 # base_url = "https://api.x.ai/v1"
 # alias = "xai"
+# [[providers.xai.accounts]]                   # Or set XAI_API_KEY
+# id = "personal"
+# api_key = "${{XAI_API_KEY}}"
 
 # ── Custom OpenAI-compatible endpoint, described statically ───
 # [providers.custom-my-vllm]
-# base_url = "http://gpu-box:8000/v1"          # api_key optional for local servers
+# base_url = "http://gpu-box:8000/v1"          # Local servers need no account
+# wire_api = "anthropic"                      # Only when it speaks the Anthropic Messages API
 # catalog = "static"                           # "live" (default) | "static" | "live+static"
 # models_file = "/path/to/models.json"         # OpenClaw-shaped {{ "models": [...] }}
 # headers = {{ "User-Agent" = "my-agent/1.0" }}  # Sent with every request
@@ -318,26 +355,32 @@ loopback_http = true                # Plain HTTP on loopback binds: http://local
 # ── OpenRouter (multi-provider gateway) ───────────────────────
 # [providers.openrouter]
 # enabled = true
-# api_key = "..."                             # Or set OPENROUTER_API_KEY env var
 # models = ["anthropic/claude-sonnet-5.5"]     # Any model IDs on OpenRouter
 # base_url = "https://openrouter.ai/api/v1"
+# [[providers.openrouter.accounts]]            # Or set OPENROUTER_API_KEY
+# id = "personal"
+# api_key = "${{OPENROUTER_API_KEY}}"
 
 # ── Moonshot (Kimi) ─────────────────────────────────────────
 # [providers.moonshot]
 # enabled = true
-# api_key = "..."                             # Or set MOONSHOT_API_KEY env var
 # models = ["kimi-k3.1-pro", "kimi-k3"]       # Preferred models shown first
 # base_url = "https://api.moonshot.ai/v1"
 # alias = "moonshot"
+# [[providers.moonshot.accounts]]              # Or set MOONSHOT_API_KEY
+# id = "personal"
+# api_key = "${{MOONSHOT_API_KEY}}"
 
 # ── NEAR AI Cloud ─────────────────────────────────────────────
 # [providers.nearai]
 # enabled = true
-# api_key = "..."                             # Or set NEARAI_API_KEY env var
 # models = ["z-ai/glm-5.3-flash"]            # Optional preferred models
 # fetch_models = true                          # Discover models from NEAR AI Cloud
 # base_url = "https://cloud-api.near.ai/v1"
 # alias = "nearai"
+# [[providers.nearai.accounts]]                # Or set NEARAI_API_KEY
+# id = "personal"
+# api_key = "${{NEARAI_API_KEY}}"
 
 # ── Ollama ────────────────────────────────────────────────────
 # [providers.ollama]
@@ -528,6 +571,7 @@ loopback_http = true                # Plain HTTP on loopback binds: http://local
 # compaction = "openrouter/google/gemini-3.8-flash"        # Model for context compaction
 # title_generation = "openrouter/google/gemini-3.8-flash"  # Model for session titles
 # vision = "openrouter/google/gemini-3.8-flash"            # Model for vision/image tasks
+# compaction_account = "work"                              # Account for compaction; default: Automatic
 
 # ══════════════════════════════════════════════════════════════════════════════
 # SUB-AGENT SPAWN PRESETS
@@ -558,7 +602,10 @@ loopback_http = true                # Plain HTTP on loopback binds: http://local
 # description = "When spawn_agent should delegate to this preset"
 # max_iterations = 16
 # reasoning_effort = "high"        # minimal | low | medium | high | xhigh | max
+# model = "anthropic::claude-opus-5-5"
+# account = "work"                 # Account of that model's provider; default: Automatic
 # compaction_model = "anthropic::claude-haiku-5-5"  # Summarizes this agent's conversations
+# compaction_account = "personal"                   # Account of compaction_model
 # compaction_instructions = "Keep file paths"       # What those summaries must keep
 # # Optional drift-resistant per-turn controls for spawned/preset agents:
 # # [agents.presets.research.tool_controls]
@@ -740,7 +787,7 @@ loopback_http = true                # Plain HTTP on loopback binds: http://local
 # model = "perplexity/sonar-pro"    # Only for OpenRouter/proxy keys (chat completions)
 
 # [tools.web.search.native]         # provider = "anthropic", "openai" or "gemini"
-#                                   # Key and base URL from [providers.<name>] or env vars
+#                                   # Uses the accounts of that LLM provider
 # model = "claude-haiku-5-5"        # Default: a catalog model flagged web_search, cheapest pick first
 # base_url = "..."                  # Override the provider's base URL for searches
 
@@ -963,6 +1010,8 @@ loopback_http = true                # Plain HTTP on loopback binds: http://local
 # [heartbeat]
 # enabled = true                    # Enable periodic heartbeats
 # every = "30m"                     # Interval (e.g., "30m", "1h", "6h")
+# model = "anthropic::claude-haiku-5-5"
+# account = "personal"              # Account of that model's provider; default: Automatic
 # ack_max_chars = 300               # Max characters for acknowledgment reply
 # deliver = false                   # Deliver heartbeat replies to a channel
 # sandbox_enabled = true            # Run heartbeat commands in sandbox
@@ -980,7 +1029,12 @@ loopback_http = true                # Plain HTTP on loopback binds: http://local
 # [failover]
 # enabled = true                    # Enable automatic failover
 # exact_model = false               # When true, user-selected models are exact — no fallback
-# fallback_models = []              # Ordered list of fallback models
+# Models tried in order when the chosen one fails. Name an account to use that
+# one only; a plain model name uses Automatic.
+# fallback_models = [
+#   "openai::gpt-5.6-sol",
+#   {{ model = "anthropic::claude-sonnet-5-5", account = "work" }},
+# ]
 
 # ══════════════════════════════════════════════════════════════════════════════
 # VOICE
@@ -1023,7 +1077,7 @@ loopback_http = true                # Plain HTTP on loopback binds: http://local
 # language = "en"                       # Optional ISO 639-1 hint
 
 # [voice.stt.gemini]
-# api_key = "..."                       # Or GEMINI_API_KEY / GOOGLE_API_KEY / providers.gemini
+# api_key = "..."                       # Or GEMINI_API_KEY / GOOGLE_API_KEY / the gemini account
 # model = "gemini-3.5-transcribe"       # Gemini's dedicated transcription model
 # realtime_model = "gemini-3.5-transcribe-live"  # Live API model for live transcription
 # language = "fr-FR"                    # Optional BCP-47 hint, auto-detected when unset

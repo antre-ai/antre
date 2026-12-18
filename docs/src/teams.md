@@ -132,6 +132,7 @@ app_password = "your-client-secret-here"
 | `otp_cooldown_secs` | no | `300` | Cooldown after failed OTP attempts |
 | `model` | no | — | Override the default model for this channel |
 | `model_provider` | no | — | Provider for the overridden model |
+| `account_id` | no | Automatic | [Account](provider-accounts.md) of that provider, by its `id` |
 | `stream_mode` | no | `"edit_in_place"` | `"edit_in_place"` (live updates) or `"off"` (send once complete) |
 | `edit_throttle_ms` | no | `1500` | Minimum milliseconds between streaming edits |
 | `text_chunk_limit` | no | `4000` | Maximum characters per message before splitting |

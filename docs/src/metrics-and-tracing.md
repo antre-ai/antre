@@ -193,20 +193,17 @@ metrics and every 30 seconds for history.
 | `antre_llm_output_tokens_total` | Counter | provider, model | Output tokens generated |
 | `antre_llm_completion_errors_total` | Counter | provider, model, error_type | Completion failures |
 | `antre_llm_time_to_first_token_seconds` | Histogram | provider, model | Streaming TTFT |
+| `antre_llm_account_limits_total` | Counter | provider, account, error_type | [Accounts](provider-accounts.md) limited |
+| `antre_llm_account_rotations_total` | Counter | provider | Calls moved to another account of the provider |
 
 #### Provider Aliases
 
-When you have multiple instances of the same provider type (e.g., separate API keys
-for work and personal use), you can use the `alias` configuration option to
-differentiate them in metrics:
+`alias` renames a provider in the metrics. Several keys of one provider do not
+need it: they are [accounts](provider-accounts.md).
 
 ```toml
 [providers.anthropic]
-api_key = "sk-work-..."
 alias = "anthropic-work"
-
-# Note: You would need separate config sections for multiple instances
-# of the same provider. This is a placeholder for future functionality.
 ```
 
 The alias appears in the `provider` label of all LLM metrics:

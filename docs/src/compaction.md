@@ -403,6 +403,11 @@ conversation…" while it runs.
    `chat.compaction.summary_model`;
 4. the session's model.
 
+Each of them can name an [account](provider-accounts.md) of the model's
+provider: `compaction_account` next to `compaction_model` or in `[auxiliary]`
+(`compactionAccount` next to `compactionModel`), or
+the account picker in the settings. Otherwise Automatic is used.
+
 A cheap, fast model is enough (Haiku, GLM Flash, GPT mini). The failover
 chain follows the chosen model. `/compact`, automatic compaction before or
 during a turn, and the summary prepared in the background all choose the same

@@ -28,8 +28,7 @@ provider = "gemini"
 No separate key is needed. The search uses, in order:
 
 1. `tools.web.search.api_key`;
-2. the key saved for the provider (`[providers.<name>]`, or the web UI's
-   provider settings);
+2. the provider's [Automatic account](provider-accounts.md#automatic);
 3. the provider's environment variable: `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`,
    or `GEMINI_API_KEY` / `GOOGLE_API_KEY`.
 

@@ -144,8 +144,11 @@ States: `.selected`, `.disabled`, default. Badges: `.recommended-badge`, `.tier-
 
 ### Provider Config Storage
 
-Provider keys in `~/.config/antre/provider_keys.json` via `KeyStore` in `provider_setup.rs`.
-When adding fields, update: `ProviderConfig` struct, `available()` response, `save_key()`.
+LLM keys and logins are accounts, in `antre.db` through `AccountStore` (`crates/accounts`).
+Read a key with `AccountView::automatic(provider)` or the account the user chose, never from
+`providers.<name>.api_key`, a variable or a JSON file. Accounts of `antre.toml` and the environment
+are matched at startup (`sync`), not stored. `provider_keys.json` (`KeyStore`) only holds
+`voice-*` and `phone_*` entries.
 
 ### Server-Injected Data (gon pattern)
 
@@ -258,7 +261,7 @@ in `default_sandbox_packages()`. CLI: `antre sandbox {list,build,remove,clean}`.
 
 ## Data and Config Directories
 
-- **Config**: `antre_config::config_dir()` (`~/.antre/`). Contains `antre.toml`, `oauth_providers.toml`, `provider_keys.json`.
+- **Config**: `antre_config::config_dir()` (`~/.antre/`). Contains `antre.toml`, `oauth_providers.toml`, `provider_keys.json` (voice and phone keys).
 - Files people edit are TOML (`antre.toml`, `data_dir()/mcp-servers.toml`, agent `+++` frontmatter); JSON is for app-managed state and external formats. Load them through `antre_config::human_file`, which migrates legacy JSON once. See `docs/src/config-files.md`.
 - **Data**: `antre_config::data_dir()` (`~/.antre/`). Contains DBs, sessions, logs, memory files.
 - **Never** use `directories::BaseDirs` outside `antre-config`. Never use `std::env::current_dir()` for storage.
@@ -271,6 +274,7 @@ sqlx migrations, each crate owns its `migrations/` directory. See `docs/sqlite-m
 
 | Crate | Tables |
 |-------|--------|
+| `antre-accounts` (runs first) | `providers`, `provider_accounts`, `provider_credentials`, `provider_account_limits`, `provider_models`, `provider_aliases`, `provider_model_aliases`, `provider_credential_imports` |
 | `antre-projects` | `projects` |
 | `antre-sessions` | `sessions`, `channel_sessions` |
 | `antre-cron` | `cron_jobs`, `cron_runs` |

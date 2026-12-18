@@ -44,7 +44,8 @@ scopes = ["openid", "offline_access"]
 
 | File | Why |
 |------|-----|
-| `provider_keys.json`, `oauth_tokens.json`, `mcp_oauth_registrations.json` | Secrets written by Antre, possibly vault-encrypted |
+| `provider_keys.json` | Voice and phone keys. LLM keys are in `antre.db`, see [Provider Accounts](provider-accounts.md) |
+| `oauth_tokens.json`, `mcp_oauth_registrations.json` | Logins of MCP servers |
 | `local-llm.json`, `disabled-models.json`, `disabled_hooks.json`, `cron/jobs.json`, `node.json`, `push.json` | State written from the UI, the CLI or the agent |
 | `skills-manifest.json`, `plugins-manifest.json`, `skills-usage.json`, `mods/state.json`, `model-catalog/` | Caches and indexes |
 | `SKILL.md` frontmatter (YAML) | The Agent Skills format shared with Claude Code and other agents |
@@ -68,6 +69,10 @@ The original is kept next to the new file as `<name>.bak` (for example
 `mcp-servers.json.bak`), and a warning is logged. `${VAR}` references are
 kept as written. When the TOML file already exists, it wins and the old file
 is left alone.
+
+LLM keys and logins of `provider_keys.json` and `oauth_tokens.json` move to the
+database at startup, with a copy in `<name>.pre-accounts.bak`: see
+[Coming from an earlier version](provider-accounts.md#coming-from-an-earlier-version).
 
 Project-local agent definitions (`.antre/agents/`) belong to their
 repository, so Antre never rewrites them: it loads the YAML and logs a

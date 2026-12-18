@@ -79,6 +79,7 @@ offered = ["telegram"]
 | `untrusted_tools` | no | `"deny_all"` | Tool name policy for those turns: `"deny_all"`, or `"policy"` to let configured policy layers decide |
 | `model` | no | — | Override the default model for this channel |
 | `model_provider` | no | — | Provider for the overridden model |
+| `account_id` | no | Automatic | [Account](provider-accounts.md) of that provider, by its `id` |
 | `agent_id` | no | — | Default agent ID for this bot's sessions |
 | `reply_to_message` | no | `false` | Send bot responses as Telegram replies to the user's message |
 | `otp_self_approval` | no | `true` | Enable OTP self-approval for non-allowlisted DM users |

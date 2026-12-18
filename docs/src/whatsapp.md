@@ -130,6 +130,7 @@ Each WhatsApp account is a named entry under `[channels.whatsapp]`:
 | `store_path` | string | — | Custom path to sled store; defaults to `~/.antre/whatsapp/<account_id>/` |
 | `model` | string | — | Default LLM model ID for this account |
 | `model_provider` | string | — | Provider name for the model |
+| `account_id` | string | Automatic | [Account](provider-accounts.md) of that provider, by its `id` |
 | `agent_id` | string | — | Default agent ID for this account |
 | `dm_policy` | string | `"open"` | DM access policy: `"open"`, `"allowlist"`, or `"disabled"` |
 | `group_policy` | string | `"open"` | Group access policy: `"open"`, `"allowlist"`, or `"disabled"` |

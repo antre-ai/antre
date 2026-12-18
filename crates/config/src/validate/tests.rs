@@ -35,6 +35,8 @@ mod push;
 mod security;
 #[path = "tests/structural.rs"]
 mod structural;
+#[path = "tests/template.rs"]
+mod template;
 #[path = "tests/tools.rs"]
 mod tools;
 #[path = "tests/voice.rs"]

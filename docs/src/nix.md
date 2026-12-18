@@ -61,14 +61,34 @@ services.antre.settings = {
   user.timezone = "Europe/Paris";
 
   providers = {
-    anthropic.models = [ "claude-opus-5-5" ];
+    allow_claude_subscription_tokens = true;
+
+    anthropic = {
+      models = [ "claude-opus-5-5" ];
+      # Never move from one subscription to the other by itself.
+      automatic = "first";
+      accounts = [
+        { id = "personal"; label = "Personal"; setup_token = "\${CLAUDE_PERSONAL_TOKEN}"; }
+        { id = "work"; label = "Work"; setup_token = "\${CLAUDE_WORK_TOKEN}"; }
+      ];
+    };
+
+    kimi-code.accounts = [
+      { id = "personal"; api_key = "\${KIMI_API_KEY}"; }
+      { id = "work"; api_key = "\${KIMI_WORK_KEY}"; }
+    ];
+
     custom-local = {
       base_url = "http://127.0.0.1:8080/v1";
-      api_key = "\${LOCAL_API_KEY}";
       models = [ "qwen3-coder" ];
       fetch_models = false;
     };
   };
+
+  failover.fallback_models = [
+    "kimi-code::k3"
+    { model = "anthropic::claude-opus-5-5"; account = "work"; }
+  ];
 
   mcp.servers.searxng = {
     command = lib.getExe pkgs.mcp-searxng;
@@ -88,6 +108,18 @@ services.antre.settings = {
     allowlist = [ "+15551234567" ];
   };
 };
+```
+
+The keys of these [provider accounts](provider-accounts.md) are read from
+`environmentFile` at every start, so they work after a reboot whatever the
+state of the [vault](vault.md). Accounts added in the web UI stay in the
+database and are not replaced by the module.
+
+If a second key used to be a `custom-*` provider, replace its block with an
+account that names it, and conversations keep working:
+
+```nix
+{ id = "work"; api_key = "\${KIMI_WORK_KEY}"; replaces = "custom-kimi-work"; }
 ```
 
 ## NixOS

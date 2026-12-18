@@ -121,7 +121,7 @@ If both are set, Antre logs a warning and uses
 `ANTRE_VAULT_AUTO_UNSEAL_KEY_FILE`.
 
 Auto-unseal runs immediately after the vault is opened from SQLite and before
-Antre loads persisted environment variables, MCP server configuration, cron
+Antre loads provider accounts, persisted environment variables, MCP server configuration, cron
 runtime environment, and stored channel accounts. That means encrypted env vars
 and channel credentials are available during normal startup rather than only
 after a manual browser unlock.
@@ -174,7 +174,8 @@ Currently encrypted:
 | Managed SSH private keys (`ssh_keys` table) | SQLite | `ssh-key:{name}` |
 | Channel account secrets, including Discord bot tokens | SQLite | `channel:{type}:{account_id}:{field}` |
 | Webhook auth/source secrets | SQLite | `webhook:config:{field}` |
-| Provider API keys (`provider_keys.json.enc`) | File | `provider_keys` |
+| LLM keys and logins added in Antre, depending on `auth.vault_provider_keys` | SQLite | `provider-account:{id}` |
+| Voice and phone keys (`provider_keys.json.enc`) | File | `provider_keys` |
 
 The `encrypted` column in `env_variables` and `ssh_keys` tracks whether each
 row is encrypted (1) or plaintext (0). When the vault is unsealed, new env vars
@@ -185,17 +186,29 @@ uninitialized, they are written as plaintext.
 
 On the first successful vault unseal after enabling the feature, Antre also
 migrates any previously stored plaintext env vars and managed SSH private keys
-to encrypted storage in-place. Provider API keys (`provider_keys.json`) are
-encrypted to a `.enc` copy alongside the original; the plaintext file is kept
-for backward compatibility until all consumers use the vault-aware read path.
-Voice provider API keys are now stored in `provider_keys.json` (same as LLM
-keys), not in `antre.toml`.
+to encrypted storage in-place. Voice and phone keys (`provider_keys.json`) are
+encrypted to a `.enc` copy alongside the original, and the plaintext file is
+kept.
 
-```admonish info title="Planned"
-TokenStore (OAuth tokens in `credentials.json`) is currently sync/file-based
-and cannot easily call async vault methods. Encryption for this store is
-planned after an async refactor.
-```
+### LLM keys and logins
+
+A key that only the vault can open is not available after a restart until
+someone logs in: scheduled tasks and channels would stop answering. So
+`auth.vault_provider_keys` decides:
+
+| Value | Behaviour |
+|-------|-----------|
+| `auto` (default) | Encrypted when the server [unseals its vault by itself](#unattended-auto-unseal), readable in `antre.db` otherwise |
+| `always` | Encrypted. After a restart these accounts are locked until the vault is unsealed |
+| `never` | Readable in `antre.db` |
+
+Accounts declared in `antre.toml` or by a variable of the server's environment are
+never locked: Antre does not store their key. Variables saved in the settings are
+always encrypted, so accounts that read one are missing until the vault is
+unsealed: see
+[Variables saved in the settings](provider-accounts.md#variables-saved-in-the-settings). Unsealing the vault encrypts what the
+setting asks for, and disabling the vault decrypts it again. See
+[Provider Accounts](provider-accounts.md#encryption).
 
 ## Vault Guard Middleware
 

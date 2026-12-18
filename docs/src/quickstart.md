@@ -149,7 +149,7 @@ Add knowledge by placing Markdown files in `~/.antre/memory/`.
 | Path | Contents |
 |------|----------|
 | `~/.config/antre/antre.toml` | Configuration |
-| `~/.config/antre/provider_keys.json` | API keys |
+| `~/.antre/antre.db` | Database, with the provider accounts added in Antre |
 | `~/.antre/` | Data (sessions, memory, logs) |
 
 ## Getting Help
