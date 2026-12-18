@@ -180,6 +180,7 @@ impl Compactor {
             precomputed,
             input_tokens = outcome.input_tokens,
             output_tokens = outcome.output_tokens,
+            summary_model = outcome.summary_model.as_deref(),
             messages = history.len(),
             "chat.compact: boundary appended"
         );
@@ -295,7 +296,8 @@ impl Compactor {
                 .summary_provider(session_key, history, settings.request.model.as_deref())
                 .await;
             if private_context {
-                self.save_notes(settings, provider.clone(), history).await;
+                self.save_notes(session_key, settings, provider.clone(), history)
+                    .await;
             }
             let outcome = compaction_run::run_compaction(
                 history,
@@ -322,7 +324,8 @@ impl Compactor {
             let provider = self
                 .summary_provider(session_key, history, settings.request.model.as_deref())
                 .await;
-            self.save_notes(settings, provider, history).await;
+            self.save_notes(session_key, settings, provider, history)
+                .await;
         }
         let summary = match &draft {
             Some(draft) => draft.summary.as_ref().map_err(Clone::clone),
@@ -365,7 +368,7 @@ impl Compactor {
                     let notes = async {
                         if save_notes {
                             compactor
-                                .save_notes(&settings, provider.clone(), &messages)
+                                .save_notes(&session_key, &settings, provider.clone(), &messages)
                                 .await;
                         }
                     };
@@ -463,6 +466,7 @@ impl Compactor {
     /// must have checked that the context is private.
     async fn save_notes(
         &self,
+        session_key: &str,
         settings: &Settings,
         provider: Option<Arc<dyn LlmProvider>>,
         history: &[Value],
@@ -475,6 +479,16 @@ impl Compactor {
             debug!("compact: agent-authored memory writes disabled, skipping silent memory turn");
             return;
         }
+        // This turn reads the whole conversation at once, so a compaction model
+        // with too small a window leaves it to the session's model.
+        let tokens: u64 = history.iter().map(compaction_run::message_tokens).sum();
+        let provider = if tokens < u64::from(provider.context_window()) {
+            provider
+        } else {
+            self.summary_provider(session_key, history, None)
+                .await
+                .unwrap_or(provider)
+        };
         let messages =
             values_to_chat_messages_with_tool_result_limit(history, settings.max_tool_result_bytes);
         let writer: Arc<dyn antre_agents::memory_writer::MemoryWriter> =

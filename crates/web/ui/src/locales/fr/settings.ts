@@ -402,7 +402,7 @@ export default {
 			"Comment les longues conversations sont résumées à leur limite, ou avec /compact [modèle] [instructions]. Par défaut, un modèle écrit le résumé à l’avance, en arrière-plan, et les messages récents restent mot pour mot.",
 		model: "Modèle de compactage",
 		modelHelp:
-			"Un modèle rapide et peu cher suffit. Les agents peuvent définir le leur (compaction_model) ; les fournisseurs de secours suivent.",
+			"Un modèle rapide et peu cher suffit. Les agents peuvent définir le leur dans Paramètres → Agents ; les fournisseurs de secours suivent.",
 		sessionModel: "Modèle de la session",
 		instructions: "Instructions par défaut",
 		instructionsPlaceholder: "Garder les décisions, les chemins de fichiers et les tests en échec",

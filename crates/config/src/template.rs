@@ -558,6 +558,8 @@ loopback_http = true                # Plain HTTP on loopback binds: http://local
 # description = "When spawn_agent should delegate to this preset"
 # max_iterations = 16
 # reasoning_effort = "high"        # minimal | low | medium | high | xhigh | max
+# compaction_model = "anthropic::claude-haiku-5-5"  # Summarizes this agent's conversations
+# compaction_instructions = "Keep file paths"       # What those summaries must keep
 # # Optional drift-resistant per-turn controls for spawned/preset agents:
 # # [agents.presets.research.tool_controls]
 # # active_tools = ["classify_destination"]

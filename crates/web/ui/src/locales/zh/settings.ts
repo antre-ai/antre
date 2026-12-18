@@ -378,7 +378,7 @@ export default {
 		description:
 			"长对话达到上限时如何总结，或使用 /compact [模型] [说明]。默认由模型在后台提前写好摘要，近期消息逐字保留。",
 		model: "压缩模型",
-		modelHelp: "便宜快速的模型即可。智能体可设置自己的（compaction_model）；之后使用故障转移提供方。",
+		modelHelp: "便宜快速的模型即可。智能体可在“设置 → 智能体”中设置自己的模型；之后使用故障转移提供方。",
 		sessionModel: "会话模型",
 		instructions: "默认说明",
 		instructionsPlaceholder: "保留决策、文件路径和失败的测试名称",

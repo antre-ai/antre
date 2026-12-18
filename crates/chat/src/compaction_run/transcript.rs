@@ -13,10 +13,19 @@ use super::shared::is_compaction_message;
 /// (tool text, other text) character caps, tightened until the transcript fits.
 const CAPS: [(usize, usize); 3] = [(4_000, 20_000), (1_000, 8_000), (200, 2_000)];
 
-/// `messages` as JSON lines of at most about `max_chars`. Earlier summaries
-/// are left out, since the prompt carries the last one separately. When even
-/// the tightest caps do not fit, the oldest lines go and a line says so.
-pub(super) fn render(messages: &[Value], max_tool_chars: usize, max_chars: usize) -> String {
+/// More model calls than this would take longer than the summary is worth.
+const MAX_PIECES: usize = 12;
+
+/// `messages` as JSON lines: one piece when they fit `whole_chars`, else
+/// pieces of about `piece_chars` in order. Earlier summaries are left out,
+/// since the prompt carries the last one separately. Past [`MAX_PIECES`] the
+/// oldest lines go and a line says so.
+pub(super) fn pieces(
+    messages: &[Value],
+    max_tool_chars: usize,
+    whole_chars: usize,
+    piece_chars: usize,
+) -> Vec<String> {
     let messages: Vec<Value> = messages
         .iter()
         .filter(|message| !is_compaction_message(message))
@@ -30,25 +39,36 @@ pub(super) fn render(messages: &[Value], max_tool_chars: usize, max_chars: usize
             .iter()
             .map(|message| line(message, tool_cap.min(max_tool_chars), text_cap))
             .collect();
-        if total_len(&lines) <= max_chars {
-            return lines.join("\n");
+        if total_len(&lines) <= whole_chars {
+            return vec![lines.join("\n")];
         }
     }
 
-    let mut size = total_len(&lines);
-    let omitted = lines
-        .iter()
-        .take_while(|line| {
-            let over = size > max_chars;
-            size = size.saturating_sub(line.len() + 1);
-            over
-        })
-        .count();
-    let notice = json!({ "omitted": format!("{omitted} older messages that did not fit") });
-    std::iter::once(notice.to_string())
-        .chain(lines.drain(omitted..))
-        .collect::<Vec<_>>()
-        .join("\n")
+    let mut pieces: Vec<Vec<String>> = Vec::new();
+    let mut size = 0;
+    for line in lines {
+        size += line.len() + 1;
+        match pieces.last_mut() {
+            Some(piece) if size <= piece_chars => piece.push(line),
+            _ => {
+                size = line.len() + 1;
+                pieces.push(vec![line]);
+            },
+        }
+    }
+    let excess = pieces.len().saturating_sub(MAX_PIECES);
+    let omitted: usize = pieces.drain(..excess).map(|piece| piece.len()).sum();
+    if omitted > 0
+        && let Some(first) = pieces.first_mut()
+    {
+        tracing::warn!(
+            omitted,
+            "the compaction model's window is too small for the oldest messages"
+        );
+        let notice = json!({ "omitted": format!("{omitted} older messages that did not fit") });
+        first.insert(0, notice.to_string());
+    }
+    pieces.into_iter().map(|piece| piece.join("\n")).collect()
 }
 
 fn total_len(lines: &[String]) -> usize {
@@ -127,6 +147,12 @@ fn clip(text: &str, max: usize) -> String {
 mod tests {
     use super::*;
 
+    fn render(messages: &[Value], max_tool_chars: usize, max_chars: usize) -> String {
+        let pieces = pieces(messages, max_tool_chars, max_chars, max_chars);
+        assert_eq!(pieces.len(), 1);
+        pieces.concat()
+    }
+
     fn user(text: &str) -> Value {
         json!({ "role": "user", "content": text })
     }
@@ -175,15 +201,29 @@ mod tests {
     }
 
     #[test]
-    fn oversized_transcripts_drop_the_oldest_messages() {
+    fn an_oversized_transcript_comes_in_pieces_that_miss_nothing() {
         let messages: Vec<Value> = (0..100)
             .map(|index| user(&format!("message {index} {}", "y".repeat(1_000))))
             .collect();
-        let text = render(&messages, 1_000, 20_000);
-        assert!(text.len() <= 20_100, "{}", text.len());
-        assert!(text.contains("older messages that did not fit"));
-        assert!(text.contains("message 99"));
-        assert!(!text.contains("message 0 "));
+        let pieces = pieces(&messages, 1_000, 20_000, 15_000);
+        assert!(pieces.len() > 1);
+        assert!(pieces.iter().all(|piece| piece.len() <= 15_000));
+        let text = pieces.join("\n");
+        assert_eq!(text.lines().count(), 100);
+        assert!(pieces[0].contains("message 0 "));
+        assert!(pieces.last().unwrap().contains("message 99 "));
+    }
+
+    #[test]
+    fn too_many_pieces_drop_the_oldest_messages_and_say_so() {
+        let messages: Vec<Value> = (0..100)
+            .map(|index| user(&format!("message {index} {}", "y".repeat(1_000))))
+            .collect();
+        let pieces = pieces(&messages, 1_000, 5_000, 5_000);
+        assert_eq!(pieces.len(), MAX_PIECES);
+        assert!(pieces[0].starts_with("{\"omitted\""));
+        assert!(!pieces.concat().contains("message 0 "));
+        assert!(pieces.last().unwrap().contains("message 99 "));
     }
 
     #[test]

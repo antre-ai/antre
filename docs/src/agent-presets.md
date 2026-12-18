@@ -69,6 +69,9 @@ Per preset (`[agents.presets.<name>]`):
 - `description` — when to delegate to this preset; `spawn_agent` lists the
   presets that have one, and the Sub-Agents tab shows it
 - `model`
+- `compaction_model`, `compaction_instructions` — who summarizes this agent's
+  conversations and what to keep; see
+  [Compaction](compaction.md#choosing-the-compaction-model-and-instructions)
 - `tools.allow`, `tools.deny`
 - `mcp` — MCP server access: `allow_servers` or `deny_servers`
 - `sandbox.*` — per-agent sandbox overrides

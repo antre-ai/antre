@@ -75,6 +75,7 @@ pub(super) fn run(
         effective_mode: CompactionMode::RecencyPreserving,
         input_tokens: 0,
         output_tokens: 0,
+        summary_model: None,
         fallback_reason: None,
     })
 }

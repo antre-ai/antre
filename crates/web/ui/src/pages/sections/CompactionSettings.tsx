@@ -2,6 +2,7 @@
 
 import type { VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
+import { compactionModelOptions } from "../../components/compaction-model-options";
 import {
 	SaveButton,
 	SelectField,
@@ -14,7 +15,6 @@ import {
 import { sendRpc } from "../../helpers";
 import { t } from "../../i18n";
 import { connected } from "../../signals";
-import { modelStore } from "../../stores/model-store";
 
 interface CompactionSettingsPayload {
 	model: string | null;
@@ -41,13 +41,7 @@ export function CompactionSettings(): VNode {
 		});
 	}, [isConnected, loaded]);
 
-	const options = [
-		{ value: "", label: t("settings:compaction.sessionModel") },
-		...modelStore.models.value
-			.filter((m) => !m.id.includes("@reasoning-"))
-			.map((m) => ({ value: m.id, label: `${m.displayName || m.id} (${m.provider})` })),
-	];
-	if (model && !options.some((option) => option.value === model)) options.push({ value: model, label: model });
+	const options = compactionModelOptions(t("settings:compaction.sessionModel"), model);
 
 	const onSubmit = (e: Event): void => {
 		e.preventDefault();

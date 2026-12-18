@@ -17,6 +17,7 @@ import { fetchSessions } from "../sessions";
 import { targetChecked, targetValue } from "../typed-events";
 import type { RpcResponse } from "../types";
 import { confirmDialog } from "../ui";
+import { type AgentCompaction, AgentCompactionFields } from "./agents/AgentCompactionFields";
 import { CodingAgentsTab } from "./agents/CodingAgentsTab";
 
 // ── Types ───────────────────────────────────────────────────
@@ -46,6 +47,8 @@ interface ConfigPreset {
 	theme?: string;
 	description?: string;
 	model?: string;
+	compaction_model?: string | null;
+	compaction_instructions?: string | null;
 	system_prompt_suffix?: string;
 	toml?: string;
 	provenance?: "built_in" | "user_override" | "custom";
@@ -176,6 +179,8 @@ interface McpServer {
 
 interface PresetFields {
 	model?: string | null;
+	compaction_model?: string | null;
+	compaction_instructions?: string | null;
 	mcp?: { mode: string; servers?: string[] };
 	sandbox?: { mode?: string | null };
 	skills?: { allow?: string[] | null; deny?: string[] | null };
@@ -259,6 +264,10 @@ function AgentForm({ agent, onSave, onCancel }: AgentFormProps): VNode {
 	const [theme, setTheme] = useState(agent?.theme || "");
 	const [soul, setSoul] = useState("");
 	const [presetToml, setPresetToml] = useState("");
+	const [compaction, setCompaction] = useState<AgentCompaction>({ model: "", instructions: "" });
+	const [compactionDirty, setCompactionDirty] = useState(false);
+	// Saving rewrites the whole preset, so nothing may change before it is here.
+	const [presetLoaded, setPresetLoaded] = useState(!isEdit);
 	const [saving, setSaving] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 
@@ -316,8 +325,10 @@ function AgentForm({ agent, onSave, onCancel }: AgentFormProps): VNode {
 			if (payload?.toml?.trim()) {
 				setPresetToml(payload.toml);
 			}
+			setPresetLoaded(true);
 			const f = payload?.fields;
 			if (f) {
+				setCompaction({ model: f.compaction_model || "", instructions: f.compaction_instructions || "" });
 				if (f.mcp) {
 					setMcpMode(f.mcp.mode as "all" | "allow" | "deny");
 					setMcpServers(f.mcp.servers || []);
@@ -393,9 +404,13 @@ function AgentForm({ agent, onSave, onCancel }: AgentFormProps): VNode {
 		// Always save when capabilities are active — an empty TOML string
 		// clears the preset, which is correct when the user has removed all
 		// restrictions. Without this, old restrictions survive silently.
-		const savingToml = capabilitiesOpen || capabilitiesConfigured || !!tomlToSave;
+		const savingToml = capabilitiesOpen || capabilitiesConfigured || compactionDirty || !!tomlToSave;
 		if (savingToml) {
-			pending.push(sendRpc("agents.preset.save", { id: agentId, toml: tomlToSave }));
+			// Untouched fields stay as the TOML has them.
+			const compactionParams = compactionDirty
+				? { compaction_model: compaction.model, compaction_instructions: compaction.instructions }
+				: {};
+			pending.push(sendRpc("agents.preset.save", { id: agentId, toml: tomlToSave, ...compactionParams }));
 		}
 		if (pending.length > 0) {
 			Promise.all(pending).then((results) => {
@@ -506,6 +521,15 @@ function AgentForm({ agent, onSave, onCancel }: AgentFormProps): VNode {
 					style={{ resize: "vertical", fontFamily: "var(--font-mono)", fontSize: "0.75rem" }}
 				/>
 			</label>
+
+			<AgentCompactionFields
+				value={compaction}
+				onChange={(value) => {
+					setCompaction(value);
+					setCompactionDirty(true);
+				}}
+				disabled={!presetLoaded}
+			/>
 
 			<div className="flex flex-col gap-1">
 				<button
@@ -679,6 +703,10 @@ function PresetForm({ preset, onSave, onCancel }: PresetFormProps): VNode {
 	const [theme, setTheme] = useState(preset?.theme || "");
 	const [description, setDescription] = useState(preset?.description || "");
 	const [model, setModel] = useState(preset?.model || "");
+	const [compaction, setCompaction] = useState<AgentCompaction>({
+		model: preset?.compaction_model || "",
+		instructions: preset?.compaction_instructions || "",
+	});
 	const [systemPrompt, setSystemPrompt] = useState(preset?.system_prompt_suffix || "");
 	const [toolsAllow, setToolsAllow] = useState(preset?.tools_allow?.join(", ") || "");
 	const [toolsDeny, setToolsDeny] = useState(preset?.tools_deny?.join(", ") || "");
@@ -722,6 +750,8 @@ function PresetForm({ preset, onSave, onCancel }: PresetFormProps): VNode {
 						theme,
 						description,
 						model,
+						compaction_model: compaction.model,
+						compaction_instructions: compaction.instructions,
 						system_prompt_suffix: systemPrompt,
 						tools_allow: parseCsvList(toolsAllow),
 						tools_deny: parseCsvList(toolsDeny),
@@ -804,6 +834,7 @@ function PresetForm({ preset, onSave, onCancel }: PresetFormProps): VNode {
 					placeholder={t("agents:page.modelOverridePlaceholder")}
 				/>
 			</label>
+			<AgentCompactionFields value={compaction} onChange={setCompaction} />
 			<label className="flex flex-col gap-1">
 				<span className="text-xs text-[var(--muted)]">{t("agents:page.systemPrompt")}</span>
 				<textarea

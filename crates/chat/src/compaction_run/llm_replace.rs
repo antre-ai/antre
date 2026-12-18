@@ -14,8 +14,12 @@ use {
     tracing::info,
 };
 
+use crate::types::SummaryBudget;
+
 use super::{
-    CompactionOutcome, CompactionRunError, shared::build_summary_message, summarize::stream_text,
+    CompactionOutcome, CompactionRunError,
+    shared::{build_summary_message, message_tokens},
+    summarize::{Written, input_tokens, stream_text, summarize},
 };
 
 /// Run the streaming-summary replace-all strategy against `history`.
@@ -26,12 +30,61 @@ use super::{
 /// summary, and wraps it in a single user message. The returned
 /// outcome surfaces the provider's Usage report so the compaction
 /// broadcast can show how many tokens were spent.
+///
+/// A conversation over the model's window is summarised in pieces instead,
+/// within the budget of a session whose model has `context_window`.
 pub(super) async fn run(
     history: &[Value],
     config: &CompactionConfig,
     provider: &dyn LlmProvider,
+    context_window: u32,
     max_tool_result_bytes: usize,
 ) -> Result<CompactionOutcome, CompactionRunError> {
+    let tokens: u64 = history.iter().map(message_tokens).sum();
+    let whole = if tokens <= u64::from(input_tokens(provider, config)) {
+        summarize_whole(history, config, provider, max_tool_result_bytes).await
+    } else {
+        Err(CompactionRunError::InputTooLong(format!(
+            "about {tokens} tokens for a smaller window"
+        )))
+    };
+    let written = match whole {
+        Err(CompactionRunError::InputTooLong(reason)) => {
+            info!(%reason, "chat.compact: llm_replace reads the conversation in pieces");
+            let budget = SummaryBudget::for_context_window(Some(context_window));
+            summarize(history, config, provider, budget, max_tool_result_bytes).await?
+        },
+        whole => whole?,
+    };
+    if written.text.is_empty() {
+        return Err(CompactionRunError::EmptySummary);
+    }
+
+    info!(
+        messages = history.len(),
+        chars = written.text.len(),
+        input_tokens = written.input_tokens,
+        output_tokens = written.output_tokens,
+        model = %written.model,
+        "chat.compact: llm_replace summary"
+    );
+
+    Ok(CompactionOutcome {
+        history: vec![build_summary_message(&written.text)],
+        effective_mode: CompactionMode::LlmReplace,
+        input_tokens: written.input_tokens,
+        output_tokens: written.output_tokens,
+        summary_model: Some(written.model),
+        fallback_reason: None,
+    })
+}
+
+async fn summarize_whole(
+    history: &[Value],
+    config: &CompactionConfig,
+    provider: &dyn LlmProvider,
+    max_tool_result_bytes: usize,
+) -> Result<Written, CompactionRunError> {
     let mut summary_messages = vec![ChatMessage::system(
         "You are a conversation summarizer. The messages that follow are a \
          conversation you must summarize. Preserve all key facts, decisions, \
@@ -48,28 +101,7 @@ pub(super) async fn run(
         crate::compaction_request::instructions_directive(config.instructions.as_deref())
     )));
 
-    let (summary, usage) =
-        stream_text(provider, summary_messages, config.max_summary_tokens).await?;
-
-    if summary.is_empty() {
-        return Err(CompactionRunError::EmptySummary);
-    }
-
-    info!(
-        messages = history.len(),
-        chars = summary.len(),
-        input_tokens = usage.input_tokens,
-        output_tokens = usage.output_tokens,
-        "chat.compact: llm_replace summary"
-    );
-
-    Ok(CompactionOutcome {
-        history: vec![build_summary_message(&summary)],
-        effective_mode: CompactionMode::LlmReplace,
-        input_tokens: usage.input_tokens,
-        output_tokens: usage.output_tokens,
-        fallback_reason: None,
-    })
+    stream_text(provider, summary_messages, config.max_summary_tokens).await
 }
 
 #[cfg(test)]
@@ -117,7 +149,8 @@ mod tests {
             tool_prune_char_threshold: 20,
             ..Default::default()
         };
-        let provider = StubProvider::new_ok("stubbed summary body").with_needle(NEEDLE);
+        let mut provider = StubProvider::new_ok("stubbed summary body").with_needle(NEEDLE);
+        provider.context_window = 20_000;
 
         let outcome = super::super::run_compaction(&history, &config, Some(&provider), 150, 1024)
             .await
@@ -163,5 +196,30 @@ mod tests {
             .and_then(Value::as_str)
             .expect("summary content");
         assert!(text.contains("stubbed summary body"), "got: {text}");
+    }
+
+    #[tokio::test]
+    async fn a_conversation_over_the_window_is_summarised_in_pieces() {
+        let history: Vec<Value> = (0..20)
+            .map(|index| json!({"role": "user", "content": format!("message-{index}. {}", "x".repeat(1_900))}))
+            .collect();
+        let config = CompactionConfig {
+            mode: CompactionMode::LlmReplace,
+            ..Default::default()
+        };
+        let mut small = StubProvider::new_ok("notes");
+        small.context_window = 8_000;
+        let mut overstated = StubProvider::new_ok("notes");
+        overstated.context_window = 200_000;
+        overstated.max_input_chars = Some(25_000);
+        for provider in [small, overstated] {
+            let outcome =
+                super::super::run_compaction(&history, &config, Some(&provider), 128_000, 50_000)
+                    .await
+                    .unwrap();
+            assert_eq!(outcome.effective_mode, CompactionMode::LlmReplace);
+            assert_eq!(outcome.summary_model.as_deref(), Some("stub::compaction"));
+            assert_eq!(outcome.fallback_reason, None);
+        }
     }
 }

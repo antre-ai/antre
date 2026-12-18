@@ -18,7 +18,9 @@ fn format_channel_compaction_notice(
         antre_config::CompactionMode::LlmReplace => "LLM replace",
     };
     let total = outcome.total_tokens();
-    let token_line = if total == 0 {
+    let token_line = if let (0, Some(_)) = (total, &outcome.summary_model) {
+        "Token usage not reported".to_string()
+    } else if total == 0 {
         // Any strategy that made no LLM calls ends up here: Deterministic,
         // RecencyPreserving, or a Structured run that fell back to
         // recency_preserving before the LLM call landed. Report the
@@ -41,6 +43,9 @@ fn format_channel_compaction_notice(
          Mode: {mode_label}\n\
          {token_line}",
     );
+    if let Some(model) = &outcome.summary_model {
+        body.push_str(&format!("\nSummary written by {model}"));
+    }
     if let Some(reason) = &outcome.fallback_reason {
         body.push_str(&format!(
             "\nThe summary model failed ({reason}); kept a local summary instead."
@@ -102,5 +107,37 @@ pub(crate) async fn notify_channels_of_compaction(
         if let Err(e) = task.await {
             warn!(error = %e, "channel compaction notice task join failed");
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn outcome(
+        total: u32,
+        summary_model: Option<&str>,
+        fallback_reason: Option<&str>,
+    ) -> compaction_run::CompactionOutcome {
+        compaction_run::CompactionOutcome {
+            history: Vec::new(),
+            effective_mode: antre_config::CompactionMode::Structured,
+            input_tokens: total,
+            output_tokens: 0,
+            summary_model: summary_model.map(str::to_string),
+            fallback_reason: fallback_reason.map(str::to_string),
+        }
+    }
+
+    #[test]
+    fn the_notice_names_the_model_that_wrote_the_summary() {
+        let notice = format_channel_compaction_notice(&outcome(10, Some("a::b"), None), false);
+        assert!(notice.ends_with("\nSummary written by a::b"), "{notice}");
+        let notice = format_channel_compaction_notice(&outcome(0, Some("a::b"), None), false);
+        assert!(!notice.contains("No LLM tokens"), "{notice}");
+        let notice = format_channel_compaction_notice(&outcome(0, None, Some("down")), false);
+        assert!(!notice.contains("written by"), "{notice}");
+        assert!(notice.contains("No LLM tokens"), "{notice}");
+        assert!(notice.contains("down"), "{notice}");
     }
 }

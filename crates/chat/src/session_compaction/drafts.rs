@@ -202,6 +202,7 @@ mod tests {
                                     covered: messages.len(),
                                     input_tokens: 0,
                                     output_tokens: 0,
+                                    model: "test::writer".into(),
                                 })
                                 .ok_or_else(|| "down".to_string()),
                             notes_saved: true,

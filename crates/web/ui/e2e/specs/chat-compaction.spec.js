@@ -49,6 +49,22 @@ test.describe("Auto-compaction", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	test("the compact card names the model that wrote the summary", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await chatEvent(page, {
+			state: "compact",
+			phase: "done",
+			mode: "structured",
+			summaryModel: "anthropic::claude-haiku-5-5",
+			compactionTotalTokens: 0,
+			messageCount: 12,
+		});
+		const row = page.locator(".ctx-card .ctx-row", { hasText: "Summary written by" });
+		await expect(row).toContainText("anthropic::claude-haiku-5-5");
+		await expect(page.getByText("0 (no LLM call)", { exact: true })).toHaveCount(0);
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("stopping a turn while it compacts removes the notice", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await chatEvent(page, { state: "auto_compact", phase: "start", runId: "run-compacting" });

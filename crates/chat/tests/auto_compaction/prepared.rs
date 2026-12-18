@@ -9,7 +9,7 @@ const NEAR_TRIGGER: u32 = 90_000;
 const OVER_TRIGGER: u32 = 110_000;
 
 impl Fixture {
-    fn summaries(&self) -> Vec<String> {
+    pub(super) fn summaries(&self) -> Vec<String> {
         [&self.session_requests, &self.summary_requests]
             .iter()
             .flat_map(|requests| requests.lock().unwrap().clone())
@@ -43,7 +43,7 @@ impl Fixture {
             .await;
     }
 
-    async fn compact_events(&self) -> Vec<Value> {
+    pub(super) async fn compact_events(&self) -> Vec<Value> {
         self.runtime
             .events
             .read()
@@ -59,7 +59,7 @@ impl Fixture {
     }
 
     /// Seeded history, then a turn that ends just over the warm-up point.
-    async fn warmed_up(&self) {
+    pub(super) async fn warmed_up(&self) {
         self.seed_history(1_000, 0).await;
         self.report(NEAR_TRIGGER);
         self.send(json!({})).await;

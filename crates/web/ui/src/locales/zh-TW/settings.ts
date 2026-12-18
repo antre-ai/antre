@@ -380,7 +380,7 @@ export default {
 		description:
 			"長對話達到上限時如何摘要，或使用 /compact [模型] [說明]。預設由模型在背景提前寫好摘要，近期訊息逐字保留。",
 		model: "壓縮模型",
-		modelHelp: "便宜快速的模型即可。代理可設定自己的（compaction_model）；之後使用備援供應商。",
+		modelHelp: "便宜快速的模型即可。代理可在「設定 → 代理」中設定自己的模型；之後使用備援供應商。",
 		sessionModel: "工作階段模型",
 		instructions: "預設說明",
 		instructionsPlaceholder: "保留決策、檔案路徑和失敗的測試名稱",

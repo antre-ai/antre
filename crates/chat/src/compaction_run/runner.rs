@@ -43,6 +43,10 @@ pub(crate) enum CompactionRunError {
     #[cfg(feature = "llm-compaction")]
     #[error("compact summarization failed: {0}")]
     LlmFailed(String),
+    /// The model refused its input as over its context window.
+    #[cfg(feature = "llm-compaction")]
+    #[error("compact summarization failed: {0}")]
+    InputTooLong(String),
     /// `recency_preserving` couldn't make meaningful progress: the history
     /// is already smaller than `protect_head + protect_tail_min + 1`, and
     /// there was no bulky tool-result content to prune. The caller should
@@ -80,6 +84,8 @@ pub(crate) struct CompactionOutcome {
     /// Output tokens produced by the summary LLM call, if any. Zero for
     /// the no-LLM strategies and for LLM strategies that fell back.
     pub output_tokens: u32,
+    /// The model that wrote the summary, for the strategies that call one.
+    pub summary_model: Option<String>,
     /// Why the requested LLM strategy fell back to a local one, shown to the
     /// user so a failing summary model is not silent.
     pub fallback_reason: Option<String>,
@@ -114,6 +120,9 @@ impl CompactionOutcome {
             "compactionOutputTokens": self.output_tokens,
             "compactionTotalTokens": self.total_tokens(),
         });
+        if let (Some(model), Some(obj)) = (&self.summary_model, fragment.as_object_mut()) {
+            obj.insert("summaryModel".to_string(), Value::String(model.clone()));
+        }
         if let (Some(reason), Some(obj)) = (&self.fallback_reason, fragment.as_object_mut()) {
             obj.insert("fallbackReason".to_string(), Value::String(reason.clone()));
         }
@@ -252,7 +261,10 @@ pub(crate) async fn run_compaction(
             )
         },
         CompactionMode::LlmReplace => {
-            match replace_with_summary(history, config, provider, max_tool_result_bytes).await {
+            let window = capped_window(config, context_window);
+            match replace_with_summary(history, config, provider, window, max_tool_result_bytes)
+                .await
+            {
                 Ok(outcome) => Ok(outcome),
                 Err(error) => {
                     tracing::warn!(
@@ -271,6 +283,7 @@ async fn replace_with_summary(
     history: &[Value],
     config: &CompactionConfig,
     provider: Option<&dyn LlmProvider>,
+    context_window: u32,
     max_tool_result_bytes: usize,
 ) -> Result<CompactionOutcome, CompactionRunError> {
     #[cfg(feature = "llm-compaction")]
@@ -278,11 +291,24 @@ async fn replace_with_summary(
         let provider = provider.ok_or(CompactionRunError::ProviderRequired {
             mode: "llm_replace",
         })?;
-        llm_replace::run(history, config, provider, max_tool_result_bytes).await
+        llm_replace::run(
+            history,
+            config,
+            provider,
+            context_window,
+            max_tool_result_bytes,
+        )
+        .await
     }
     #[cfg(not(feature = "llm-compaction"))]
     {
-        let _ = (history, config, provider, max_tool_result_bytes);
+        let _ = (
+            history,
+            config,
+            provider,
+            context_window,
+            max_tool_result_bytes,
+        );
         Err(CompactionRunError::FeatureDisabled {
             mode: "llm_replace",
         })
@@ -340,6 +366,7 @@ mod tests {
             effective_mode: CompactionMode::Structured,
             input_tokens: 1_234,
             output_tokens: 567,
+            summary_model: Some("anthropic::claude-haiku-5-5".into()),
             fallback_reason: None,
         };
         let meta = outcome.broadcast_metadata(true);
@@ -347,6 +374,7 @@ mod tests {
         assert_eq!(meta["compactionInputTokens"], 1_234);
         assert_eq!(meta["compactionOutputTokens"], 567);
         assert_eq!(meta["compactionTotalTokens"], 1_801);
+        assert_eq!(meta["summaryModel"], "anthropic::claude-haiku-5-5");
         assert!(
             !meta["settingsHint"]
                 .as_str()
@@ -362,11 +390,13 @@ mod tests {
             effective_mode: CompactionMode::Deterministic,
             input_tokens: 0,
             output_tokens: 0,
+            summary_model: None,
             fallback_reason: None,
         };
         let meta = outcome.broadcast_metadata(false);
         assert_eq!(meta["mode"], "deterministic");
         assert_eq!(meta["compactionTotalTokens"], 0);
+        assert!(meta.get("summaryModel").is_none());
         assert!(
             meta.get("settingsHint").is_none(),
             "settingsHint must be absent when include_settings_hint=false, got: {meta}"

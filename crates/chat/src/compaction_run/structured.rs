@@ -29,6 +29,8 @@ pub(crate) struct Summary {
     pub covered: usize,
     pub input_tokens: u32,
     pub output_tokens: u32,
+    /// The model that wrote it.
+    pub model: String,
 }
 
 /// Summarise all of `messages` for a session whose model has `context_window`.
@@ -41,14 +43,15 @@ pub(super) async fn write(
     max_tool_result_bytes: usize,
 ) -> Result<Summary, CompactionRunError> {
     let budget = crate::types::SummaryBudget::for_context_window(Some(context_window));
-    let (text, usage) =
+    let written =
         super::summarize::summarize(messages, config, provider, budget, max_tool_result_bytes)
             .await?;
     Ok(Summary {
-        text,
+        text: written.text,
         covered: messages.len(),
-        input_tokens: usage.input_tokens,
-        output_tokens: usage.output_tokens,
+        input_tokens: written.input_tokens,
+        output_tokens: written.output_tokens,
+        model: written.model,
     })
 }
 
@@ -107,6 +110,7 @@ pub(super) fn switch(
         summary_chars = summary.text.len(),
         input_tokens = summary.input_tokens,
         output_tokens = summary.output_tokens,
+        model = %summary.model,
         "chat.compact: structured"
     );
     Ok(CompactionOutcome {
@@ -114,6 +118,7 @@ pub(super) fn switch(
         effective_mode: CompactionMode::Structured,
         input_tokens: summary.input_tokens,
         output_tokens: summary.output_tokens,
+        summary_model: Some(summary.model.clone()),
         fallback_reason: None,
     })
 }
@@ -178,6 +183,7 @@ mod tests {
             covered,
             input_tokens: 10,
             output_tokens: 5,
+            model: "test::writer".into(),
         }
     }
 
@@ -193,6 +199,7 @@ mod tests {
         let outcome = switch(&turns(5), &config(), WINDOW, &summary(10)).unwrap();
         assert_eq!(outcome.effective_mode, CompactionMode::Structured);
         assert_eq!(outcome.total_tokens(), 15);
+        assert_eq!(outcome.summary_model.as_deref(), Some("test::writer"));
         assert_eq!(texts(&outcome.history), [
             "user 0",
             "assistant 0",

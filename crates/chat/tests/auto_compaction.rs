@@ -27,6 +27,8 @@ use {
 
 #[path = "auto_compaction/memory.rs"]
 mod memory;
+#[path = "auto_compaction/models.rs"]
+mod models;
 #[path = "auto_compaction/prepared.rs"]
 mod prepared;
 
@@ -215,6 +217,9 @@ struct Behaviour {
     overflow_next_turn: AtomicBool,
     /// Silent memory turns asked for.
     memory_turns: AtomicUsize,
+    /// The model of each memory turn and of each summary request.
+    memory_models: std::sync::Mutex<Vec<&'static str>>,
+    summary_models: std::sync::Mutex<Vec<&'static str>>,
 }
 
 impl Default for Behaviour {
@@ -225,6 +230,8 @@ impl Default for Behaviour {
             failing_summaries: AtomicBool::new(false),
             overflow_next_turn: AtomicBool::new(false),
             memory_turns: AtomicUsize::new(0),
+            memory_models: std::sync::Mutex::default(),
+            summary_models: std::sync::Mutex::default(),
         }
     }
 }
@@ -264,6 +271,7 @@ impl LlmProvider for TestProvider {
     ) -> anyhow::Result<CompletionResponse> {
         // Only the silent memory turn does not stream.
         self.behaviour.memory_turns.fetch_add(1, Ordering::SeqCst);
+        self.behaviour.memory_models.lock().unwrap().push(self.id);
         anyhow::bail!("nothing to remember")
     }
 
@@ -280,6 +288,9 @@ impl LlmProvider for TestProvider {
         });
         let last_user = last_user.unwrap_or_default();
         let summary = is_summary_request(&last_user);
+        if summary {
+            self.behaviour.summary_models.lock().unwrap().push(self.id);
+        }
         self.requests.lock().unwrap().push(last_user);
         if self.failing {
             return Box::pin(tokio_stream::iter(vec![StreamEvent::Error(
@@ -320,6 +331,12 @@ enum Failing {
     All,
 }
 
+struct ExtraModel {
+    id: &'static str,
+    window: u32,
+    failing: bool,
+}
+
 struct Fixture {
     directory: MutexGuard<'static, Option<tempfile::TempDir>>,
     session_requests: Arc<std::sync::Mutex<Vec<String>>>,
@@ -337,6 +354,16 @@ impl Fixture {
     }
 
     async fn with_provider(context_window: u32, compaction_toml: &str, failing: Failing) -> Self {
+        Self::with_models(context_window, compaction_toml, failing, &[]).await
+    }
+
+    /// `extra` adds working models to the session's and the summary one.
+    async fn with_models(
+        context_window: u32,
+        compaction_toml: &str,
+        failing: Failing,
+        extra: &[ExtraModel],
+    ) -> Self {
         let mut directory = TEST_DIRECTORY.lock().await;
         let temporary = tempfile::tempdir().unwrap();
         let config_dir = temporary.path().join("config");
@@ -368,10 +395,25 @@ impl Fixture {
         let behaviour = Arc::new(Behaviour::default());
         let session_requests = Arc::default();
         let summary_requests = Arc::default();
-        for (id, failing, requests) in [
-            ("compaction", failing != Failing::None, &session_requests),
-            ("summary", failing == Failing::All, &summary_requests),
-        ] {
+        let session_failing = failing != Failing::None;
+        let models = [
+            (
+                "compaction",
+                context_window,
+                session_failing,
+                &session_requests,
+            ),
+            (
+                "summary",
+                context_window,
+                failing == Failing::All,
+                &summary_requests,
+            ),
+        ];
+        let extra = extra
+            .iter()
+            .map(|model| (model.id, model.window, model.failing, &summary_requests));
+        for (id, context_window, failing, requests) in models.into_iter().chain(extra) {
             registry.register(
                 ModelInfo {
                     id: id.into(),

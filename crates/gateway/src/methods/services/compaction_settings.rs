@@ -9,6 +9,12 @@ use super::MethodRegistry;
 fn settings(config: &antre_config::AntreConfig) -> serde_json::Value {
     serde_json::json!({
         "model": config.auxiliary.compaction,
+        // What an agent without its own model inherits.
+        "effectiveModel": config
+            .auxiliary
+            .compaction
+            .as_ref()
+            .or(config.chat.compaction.summary_model.as_ref()),
         "instructions": config.chat.compaction.instructions,
         "maxContextTokens": config.chat.compaction.max_context_tokens,
     })
@@ -90,9 +96,13 @@ mod tests {
             settings(&config),
             json!({
                 "model": "anthropic::claude-haiku-5-5",
+                "effectiveModel": "anthropic::claude-haiku-5-5",
                 "instructions": "Keep paths",
                 "maxContextTokens": 400_000,
             })
         );
+        config.auxiliary.compaction = None;
+        config.chat.compaction.summary_model = Some("zai::glm-flash".into());
+        assert_eq!(settings(&config)["effectiveModel"], "zai::glm-flash");
     }
 }

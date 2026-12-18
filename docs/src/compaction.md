@@ -386,18 +386,32 @@ conversation…" while it runs.
 `structured` and `llm_replace` summarize with, in order of precedence:
 
 1. the model named in `/compact <model> …` for that run;
-2. the agent's `compaction_model` (agent preset or the `compaction_model`
-   / `compactionModel` frontmatter field of an agent file);
+2. the agent's `compaction_model`, set in **Settings → Agents** when editing
+   an agent or a sub-agent, in its preset, or with the `compaction_model` /
+   `compactionModel` frontmatter field of an agent file;
 3. `[auxiliary] compaction`, set in **Settings → Memory → Compaction**, or
    `chat.compaction.summary_model`;
 4. the session's model.
 
 A cheap, fast model is enough (Haiku, GLM Flash, GPT mini). The failover
-chain follows the chosen model.
+chain follows the chosen model. `/compact`, automatic compaction before or
+during a turn, and the summary prepared in the background all choose the same
+way. Changing the model or the instructions discards a summary already
+prepared: the next compaction writes a new one.
+
+The compact card in the web UI and the channel notice name the model that
+wrote the summary, which is a failover model when the chosen one refused.
+
+The chosen model may have a smaller window than the session's. A conversation
+that does not fit is read in several calls, each updating the notes of the one
+before, up to 12; past that the oldest messages are left out. An input the
+provider still refuses as too long is sent again in smaller pieces. The silent
+memory turn needs the whole conversation at once, so the session's model runs
+it when the compaction model cannot hold it.
 
 Instructions tell the summary what to keep: `/compact keep the API
 decisions and the failing test names`. They come from the `/compact` text,
-then the agent's `compaction_instructions`, then
+then the agent's `compaction_instructions` (also in its settings), then
 `chat.compaction.instructions` (also in Settings). With instructions, a
 `deterministic` or `recency_preserving` session is summarized by a model
 (`structured`) for that run, since only a model can follow them.

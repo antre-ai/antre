@@ -1075,6 +1075,7 @@ export default {
 		},
 		compacted: "对话已压缩",
 		strategy: "策略",
+		summaryModel: "摘要撰写模型",
 		tokensUsed: "已用 token",
 		tokensInOut: "{{total}}（输入 {{input}} + 输出 {{output}}）",
 		noLlmCall: "0（未调用 LLM）",

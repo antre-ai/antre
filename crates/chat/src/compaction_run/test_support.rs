@@ -40,6 +40,11 @@ pub(super) struct StubProvider {
     pub needle: Option<String>,
     pub saw_needle: Arc<Mutex<bool>>,
     pub output_cap: Mutex<Option<u32>>,
+    pub id: &'static str,
+    /// Longer requests are refused as over the context window.
+    pub max_input_chars: Option<usize>,
+    /// Last user message of every request.
+    pub prompts: Mutex<Vec<String>>,
 }
 
 impl StubProvider {
@@ -54,6 +59,9 @@ impl StubProvider {
             needle: None,
             saw_needle: Arc::new(Mutex::new(false)),
             output_cap: Mutex::new(None),
+            id: "stub::compaction",
+            max_input_chars: None,
+            prompts: Mutex::default(),
         }
     }
 
@@ -65,6 +73,9 @@ impl StubProvider {
             needle: None,
             saw_needle: Arc::new(Mutex::new(false)),
             output_cap: Mutex::new(None),
+            id: "stub::compaction",
+            max_input_chars: None,
+            prompts: Mutex::default(),
         }
     }
 
@@ -76,6 +87,9 @@ impl StubProvider {
             needle: None,
             saw_needle: Arc::new(Mutex::new(false)),
             output_cap: Mutex::new(None),
+            id: "stub::compaction",
+            max_input_chars: None,
+            prompts: Mutex::default(),
         }
     }
 
@@ -83,6 +97,10 @@ impl StubProvider {
     pub fn with_needle(mut self, needle: impl Into<String>) -> Self {
         self.needle = Some(needle.into());
         self
+    }
+
+    pub fn prompts(&self) -> Vec<String> {
+        self.prompts.lock().unwrap().clone()
     }
 
     /// `max_output_tokens` of the last request.
@@ -128,7 +146,7 @@ impl LlmProvider for StubProvider {
     }
 
     fn id(&self) -> &str {
-        "stub::compaction"
+        self.id
     }
 
     fn context_window(&self) -> u32 {
@@ -164,6 +182,21 @@ impl LlmProvider for StubProvider {
                 .saw_needle
                 .lock()
                 .expect("stub provider mutex poisoned") = true;
+        }
+        let prompt = messages.iter().rev().find_map(|message| match message {
+            ChatMessage::User {
+                content: UserContent::Text(text),
+                ..
+            } => Some(text.clone()),
+            _ => None,
+        });
+        let prompt = prompt.unwrap_or_default();
+        let too_long = self.max_input_chars.is_some_and(|max| prompt.len() > max);
+        self.prompts.lock().unwrap().push(prompt);
+        if too_long {
+            return Box::pin(tokio_stream::iter(vec![StreamEvent::Error(
+                "context_length_exceeded: the request is too long".to_string(),
+            )]));
         }
         let events = self.events.clone();
         Box::pin(tokio_stream::iter(events))

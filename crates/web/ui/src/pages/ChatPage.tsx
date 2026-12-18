@@ -187,6 +187,7 @@ interface CompactCardData {
 	compactionOutputTokens?: number;
 	settingsHint?: string;
 	fallbackReason?: string;
+	summaryModel?: string;
 }
 
 const COMPACTION_MODE_LABELS: Record<string, string> = {
@@ -215,6 +216,9 @@ export function renderCompactCard(data: CompactCardData): void {
 	if (data.mode) {
 		const stratSec = ctxSection(t("chat:page.strategy"));
 		stratSec.appendChild(ctxRow(t("chat:ctx.row.mode"), compactionModeLabel(data.mode)));
+		if (data.summaryModel) {
+			stratSec.appendChild(ctxRow(t("chat:page.summaryModel"), data.summaryModel));
+		}
 		if (data.fallbackReason) {
 			stratSec.appendChild(ctxRow(t("chat:context.compactFallback"), data.fallbackReason));
 		}
@@ -232,7 +236,7 @@ export function renderCompactCard(data: CompactCardData): void {
 					}),
 				),
 			);
-		} else {
+		} else if (!data.summaryModel) {
 			stratSec.appendChild(ctxRow(t("chat:page.tokensUsed"), t("chat:page.noLlmCall")));
 		}
 		card.appendChild(stratSec);

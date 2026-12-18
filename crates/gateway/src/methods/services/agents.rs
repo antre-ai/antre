@@ -646,6 +646,8 @@ pub(super) fn register(reg: &mut MethodRegistry) {
                         };
                         serde_json::json!({
                             "model": p.model,
+                            "compaction_model": p.compaction_model,
+                            "compaction_instructions": p.compaction_instructions,
                             "mcp": mcp,
                             "sandbox": {
                                 "mode": p.sandbox.mode,
@@ -760,7 +762,7 @@ pub(super) fn register(reg: &mut MethodRegistry) {
                         .to_string();
 
                     // Parse the TOML as a partial AgentPreset to validate it
-                    let partial: antre_config::AgentPreset = if toml_str.trim().is_empty() {
+                    let mut partial: antre_config::AgentPreset = if toml_str.trim().is_empty() {
                         antre_config::AgentPreset::default()
                     } else {
                         toml::from_str(&toml_str).map_err(|e| {
@@ -771,9 +773,14 @@ pub(super) fn register(reg: &mut MethodRegistry) {
                         })?
                     };
 
+                    set_compaction_params(&mut partial, &ctx.params);
+                    let clears_preset = toml_str.trim().is_empty()
+                        && partial.compaction_model.is_none()
+                        && partial.compaction_instructions.is_none();
+
                     // Write to antre.toml using update_config
                     antre_config::update_config(|cfg| {
-                        if toml_str.trim().is_empty() {
+                        if clears_preset {
                             cfg.agents.presets.remove(&id);
                         } else {
                             // Merge: keep existing identity fields from persona if present,
@@ -857,6 +864,8 @@ pub(super) fn register(reg: &mut MethodRegistry) {
                                 "theme": preset.identity.theme,
                                 "description": preset.description,
                                 "model": preset.model,
+                                "compaction_model": preset.compaction_model,
+                                "compaction_instructions": preset.compaction_instructions,
                                 "system_prompt_suffix": preset.system_prompt_suffix,
                                 "tools_allow": preset.tools.allow,
                                 "tools_deny": preset.tools.deny,
@@ -926,6 +935,7 @@ fn preset_from_rpc_params(
     if params.get("model").is_some() {
         preset.model = optional_string(params, "model");
     }
+    set_compaction_params(&mut preset, params);
     if params.get("system_prompt_suffix").is_some() || params.get("soul").is_some() {
         preset.system_prompt_suffix = optional_string(params, "system_prompt_suffix")
             .or_else(|| optional_string(params, "soul"));
@@ -973,6 +983,17 @@ fn preset_from_rpc_params(
         };
     }
     Ok(preset)
+}
+
+/// A blank value clears the field, a missing one keeps it.
+#[cfg(feature = "agent")]
+fn set_compaction_params(preset: &mut antre_config::AgentPreset, params: &serde_json::Value) {
+    if params.get("compaction_model").is_some() {
+        preset.compaction_model = optional_string(params, "compaction_model");
+    }
+    if params.get("compaction_instructions").is_some() {
+        preset.compaction_instructions = optional_string(params, "compaction_instructions");
+    }
 }
 
 #[cfg(feature = "agent")]
@@ -1054,5 +1075,37 @@ async fn refresh_agents_config(ctx: &MethodContext) {
         let fresh = antre_config::discover_and_load();
         let mut guard = agents_config.write().await;
         *guard = fresh.agents;
+    }
+}
+
+#[cfg(all(test, feature = "agent"))]
+#[allow(clippy::unwrap_used)]
+mod tests {
+    use {super::*, serde_json::json};
+
+    #[test]
+    fn compaction_fields_are_set_cleared_or_kept() {
+        let preset = preset_from_rpc_params(
+            "coder",
+            &json!({"compaction_model": " zai::glm-flash ", "compaction_instructions": "Keep paths"}),
+            None,
+        )
+        .unwrap();
+        assert_eq!(preset.compaction_model.as_deref(), Some("zai::glm-flash"));
+        assert_eq!(
+            preset.compaction_instructions.as_deref(),
+            Some("Keep paths")
+        );
+
+        let kept = preset_from_rpc_params("coder", &json!({"name": "Coder"}), Some(&preset));
+        assert_eq!(kept.unwrap().compaction_model, preset.compaction_model);
+        let cleared =
+            preset_from_rpc_params("coder", &json!({"compaction_model": ""}), Some(&preset))
+                .unwrap();
+        assert_eq!(cleared.compaction_model, None);
+        assert_eq!(
+            cleared.compaction_instructions,
+            preset.compaction_instructions
+        );
     }
 }

@@ -1081,6 +1081,7 @@ export default {
 		},
 		compacted: "Conversation compacted",
 		strategy: "Strategy",
+		summaryModel: "Summary written by",
 		tokensUsed: "Tokens used",
 		tokensInOut: "{{total}} ({{input}} in + {{output}} out)",
 		noLlmCall: "0 (no LLM call)",
