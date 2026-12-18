@@ -45,6 +45,16 @@ pub(crate) fn record_context_overrides(
     global_overrides: &HashMap<String, u32>,
     provider_overrides: &[(String, HashMap<String, u32>)],
 ) {
+    global::write(|catalog| {
+        write_context_overrides(catalog, global_overrides, provider_overrides);
+    });
+}
+
+fn write_context_overrides(
+    catalog: &mut antre_model_catalog::ModelCatalog,
+    global_overrides: &HashMap<String, u32>,
+    provider_overrides: &[(String, HashMap<String, u32>)],
+) {
     let to_rows = |overrides: &HashMap<String, u32>| -> Vec<ModelSpec> {
         overrides
             .iter()
@@ -54,14 +64,12 @@ pub(crate) fn record_context_overrides(
             })
             .collect()
     };
-    global::write(|catalog| {
-        catalog.set_provider_rows(Source::Override, ANY_PROVIDER, to_rows(global_overrides));
-        for (provider, overrides) in provider_overrides {
-            for row in to_rows(overrides) {
-                catalog.upsert_provider_row(Source::Override, provider, row);
-            }
+    catalog.set_provider_rows(Source::Override, ANY_PROVIDER, to_rows(global_overrides));
+    for (provider, overrides) in provider_overrides {
+        for row in to_rows(overrides) {
+            catalog.upsert_provider_row(Source::Override, provider, row);
         }
-    });
+    }
 }
 
 /// Feed statically declared models (`models` objects and `models_file`
@@ -394,7 +402,11 @@ mod tests {
 
     #[test]
     fn overrides_win_over_catalog() {
-        record_context_overrides(
+        // A catalog of its own: any registry built meanwhile by another test
+        // replaces the process-wide overrides.
+        let mut catalog = global::read(Clone::clone);
+        write_context_overrides(
+            &mut catalog,
             &HashMap::from([("override-test-model".to_string(), 42_000)]),
             &[(
                 "anthropic".to_string(),
@@ -402,10 +414,12 @@ mod tests {
             )],
         );
         assert_eq!(
-            resolve("custom-x", "override-test-model", None).known_context_window(),
+            catalog
+                .resolve("custom-x", "override-test-model", None)
+                .known_context_window(),
             Some(42_000)
         );
-        let sonnet = resolve("anthropic", "claude-sonnet-5-5", None);
+        let sonnet = catalog.resolve("anthropic", "claude-sonnet-5-5", None);
         assert_eq!(sonnet.known_context_window(), Some(64_000));
         assert_eq!(sonnet.context_source, Some(Source::Override));
     }
