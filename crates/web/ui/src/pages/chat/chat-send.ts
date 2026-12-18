@@ -1,7 +1,7 @@
 // ── Chat send logic ──────────────────────────────────────────
 
 import { chatAddMsg, scrollChatToBottom, setComposerStopButton } from "../../chat-ui";
-import { sendRpc, warmAudioPlayback } from "../../helpers";
+import { CHAT_SEND_TIMEOUT_MS, sendRpc, warmAudioPlayback } from "../../helpers";
 import { t } from "../../i18n";
 import {
 	getPendingAttachments,
@@ -333,7 +333,7 @@ export async function dispatchChatMessage(msg: OutgoingMessage): Promise<RpcResp
 	forActiveSession(sessionKey, () => setComposerStopButton(true, sessionKey));
 	let res: RpcResponse<ChatSendPayload>;
 	try {
-		res = await sendRpc<ChatSendPayload>("chat.send", params);
+		res = await sendRpc<ChatSendPayload>("chat.send", params, CHAT_SEND_TIMEOUT_MS);
 	} catch {
 		res = { ok: false, error: { code: "UNAVAILABLE", message: t("common:errors.requestFailed") } };
 	}

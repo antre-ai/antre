@@ -7,7 +7,7 @@
 
 import { isChatAtBottom, scrollChatToBottom } from "./chat-ui";
 import * as gon from "./gon";
-import { sendRpc } from "./helpers";
+import { CHAT_SEND_TIMEOUT_MS, sendRpc } from "./helpers";
 import { t } from "./i18n";
 import { buildFeedbackButtons, feedbackStatus } from "./message-feedback";
 import { renderPersistedAudio } from "./message-voice";
@@ -240,7 +240,7 @@ function buildRetryPopover(sessionKey: string): HTMLElement {
 // ── Retry action ─────────────────────────────────────────────
 
 function retrySend(sessionKey: string, text: string): void {
-	sendRpc("chat.send", { text, _session_key: sessionKey }).then((res) => {
+	sendRpc("chat.send", { text, _session_key: sessionKey }, CHAT_SEND_TIMEOUT_MS).then((res) => {
 		if (!res.ok) {
 			showToast(res.error?.message || t("chat:msgActions.retryFailed"), "error");
 		}

@@ -151,6 +151,8 @@ const markdownHtmlOptions: HtmlOptions = {
 	},
 };
 const RPC_TIMEOUT_MS = 5_000;
+/** chat.send may compact a long session with the model before it answers. */
+export const CHAT_SEND_TIMEOUT_MS = 5 * 60_000;
 
 function rpcTimeoutMs(requested?: number): number {
 	if (typeof window.__antreTestRpcTimeoutMs === "number") return window.__antreTestRpcTimeoutMs;
