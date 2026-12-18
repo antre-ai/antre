@@ -425,3 +425,84 @@ api_key = "sk-ignored"
     assert_eq!(mixed.len(), 1);
     assert_eq!(mixed[0].severity, Severity::Warning);
 }
+
+#[test]
+fn a_credential_on_the_provider_gets_its_replacement_without_the_key() {
+    let toml = r#"
+[providers.zai]
+api_key = "${Z_API_KEY}"
+
+[providers.openai]
+api_key = "sk-very-secret-value"
+"#;
+    let result = validate_toml_str(toml);
+    let message = |path: &str| {
+        result
+            .diagnostics
+            .iter()
+            .find(|d| d.path == path && d.category == "deprecated-field")
+            .map(|d| d.message.clone())
+            .unwrap_or_default()
+    };
+    let zai = message("providers.zai.api_key");
+    assert!(zai.contains("[[providers.zai.accounts]]"), "{zai}");
+    assert!(zai.contains("api_key = \"${Z_API_KEY}\""), "{zai}");
+    let openai = message("providers.openai.api_key");
+    assert!(openai.contains("api_key = \"...\""), "{openai}");
+    assert!(!openai.contains("very-secret"), "{openai}");
+    assert!(!result.has_errors());
+}
+
+#[test]
+fn accounts_can_replace_a_custom_provider_that_is_gone() {
+    let toml = r#"
+[providers.kimi-code]
+automatic = "first"
+
+[[providers.kimi-code.accounts]]
+id = "second"
+api_key = "${KIMI_2}"
+replaces = "custom-kimi-two"
+replaces_models = { "kimi-k3" = "k3" }
+
+[[providers.kimi-code.accounts]]
+id = "Third One"
+api_key = "${KIMI_3}"
+replaces = "custom-still-here"
+
+[[providers.kimi-code.accounts]]
+id = "both"
+api_key = "${KIMI_4}"
+setup_token = "${KIMI_5}"
+
+[providers.custom-still-here]
+base_url = "https://example.com/v1"
+"#;
+    let result = validate_toml_str(toml);
+    let at = |path: &str| {
+        result
+            .diagnostics
+            .iter()
+            .filter(|d| d.path == path)
+            .collect::<Vec<_>>()
+    };
+    assert!(at("providers.kimi-code.accounts[0].replaces").is_empty());
+    assert!(
+        result
+            .diagnostics
+            .iter()
+            .all(|d| d.category != "unknown-field"),
+        "{:?}",
+        result.diagnostics
+    );
+    assert_eq!(at("providers.kimi-code.accounts[1].replaces").len(), 1);
+    assert!(
+        at("providers.kimi-code.accounts[1].id")[0]
+            .message
+            .contains("third-one")
+    );
+    assert_eq!(
+        at("providers.kimi-code.accounts[2]")[0].severity,
+        Severity::Error
+    );
+}

@@ -6,6 +6,7 @@
 //!
 //! Supports `${ENV_VAR}` substitution in all string values.
 
+pub mod account_slug;
 pub mod agent_defs;
 pub mod apple_container;
 pub mod bind;
@@ -32,6 +33,7 @@ pub mod version;
 pub use version::VERSION;
 
 #[cfg(target_os = "macos")]
+pub use account_slug::{ACCOUNT_ID_PREFIX, account_slug, is_account_slug};
 pub use apple_container::{
     apple_container_marked_unhealthy, apple_container_operation_lock,
     mark_apple_container_unhealthy,

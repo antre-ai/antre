@@ -30,6 +30,8 @@ mod mods;
 mod instrumentation;
 #[path = "schema/memory.rs"]
 mod memory;
+#[path = "schema/model_choice.rs"]
+mod model_choice;
 #[path = "schema/modes.rs"]
 mod modes;
 #[path = "schema/openai_api.rs"]
@@ -55,8 +57,9 @@ mod voice;
 
 pub use {
     agents::*, canvas::*, catalog::*, chat::*, code_index::*, delegation::*, goals::*, hooks::*,
-    instrumentation::*, learning::*, memory::*, modes::*, mods::*, openai_api::*, phone::*,
-    previews::*, providers::*, push::*, runtime::*, status_line::*, system::*, tools::*, voice::*,
+    instrumentation::*, learning::*, memory::*, model_choice::*, modes::*, mods::*, openai_api::*,
+    phone::*, previews::*, providers::*, push::*, runtime::*, status_line::*, system::*, tools::*,
+    voice::*,
 };
 
 // ── Reasoning effort ──────────────────────────────────────────────────────

@@ -571,6 +571,9 @@ pub struct AgentPreset {
     pub description: Option<String>,
     /// Optional model override for this preset.
     pub model: Option<String>,
+    /// Account of `model`'s provider (id or slug); unset is Automatic.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub account: Option<String>,
     /// Tool policy for this preset (allow/deny specific tools).
     pub tools: PresetToolPolicy,
     /// Restrict this agent to delegation/session/task tools only.
@@ -590,6 +593,9 @@ pub struct AgentPreset {
     /// `[auxiliary] compaction` and the session model.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub compaction_model: Option<String>,
+    /// Account of `compaction_model`'s provider (id or slug).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub compaction_account: Option<String>,
     /// What this agent's compaction summaries must keep, before
     /// `chat.compaction.instructions`.
     #[serde(skip_serializing_if = "Option::is_none")]

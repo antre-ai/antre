@@ -1,5 +1,6 @@
 //! Shared types, error definitions, and utilities used across all antre crates.
 
+pub mod account_limit;
 pub mod context_command;
 pub mod error;
 pub mod hooks;
@@ -11,4 +12,7 @@ pub mod shell;
 pub mod ssrf;
 pub mod types;
 
-pub use error::{AntreError, Error, FromMessage, Result};
+pub use {
+    account_limit::AccountLimitKind,
+    error::{AntreError, Error, FromMessage, Result},
+};

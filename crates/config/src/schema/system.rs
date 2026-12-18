@@ -191,10 +191,11 @@ pub struct FailoverConfig {
     /// request fails. Defaults to false.
     #[serde(default)]
     pub exact_model: bool,
-    /// Ordered list of fallback model IDs to try when the primary fails.
+    /// Ordered list of fallback models to try when the primary fails, each a
+    /// model id or `{ model, account }`.
     /// If empty, the chain is built from all registered models.
     #[serde(default)]
-    pub fallback_models: Vec<String>,
+    pub fallback_models: Vec<ModelChoice>,
 }
 
 impl Default for FailoverConfig {
@@ -217,6 +218,9 @@ pub struct HeartbeatConfig {
     pub every: String,
     /// Provider/model override for heartbeat turns (e.g. "anthropic/claude-sonnet-5-5").
     pub model: Option<String>,
+    /// Account of the model's provider (id or slug); unset is Automatic.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub account: Option<String>,
     /// Agent ID override for heartbeat turns.
     pub agent_id: Option<String>,
     /// Custom prompt override. If empty, the built-in default is used.
@@ -249,6 +253,7 @@ impl Default for HeartbeatConfig {
             enabled: true,
             every: "30m".into(),
             model: None,
+            account: None,
             agent_id: None,
             prompt: None,
             ack_max_chars: 300,

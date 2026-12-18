@@ -14,6 +14,28 @@ pub struct AuthConfig {
     /// When true, stored secrets are encrypted at rest using the password-backed vault.
     #[serde(default = "default_true")]
     pub vault_enabled: bool,
+
+    /// When the vault also encrypts provider keys entered in the UI. Keys it
+    /// encrypts cannot be used after a restart until it is unlocked.
+    #[serde(default, skip_serializing_if = "VaultProviderKeys::is_auto")]
+    pub vault_provider_keys: VaultProviderKeys,
+}
+
+/// When provider credentials stored by Antre are encrypted with the vault.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum VaultProviderKeys {
+    /// Only when the server unseals the vault itself at startup.
+    #[default]
+    Auto,
+    Always,
+    Never,
+}
+
+impl VaultProviderKeys {
+    fn is_auto(&self) -> bool {
+        *self == Self::Auto
+    }
 }
 
 impl Default for AuthConfig {
@@ -21,6 +43,7 @@ impl Default for AuthConfig {
         Self {
             disabled: false,
             vault_enabled: true,
+            vault_provider_keys: VaultProviderKeys::Auto,
         }
     }
 }

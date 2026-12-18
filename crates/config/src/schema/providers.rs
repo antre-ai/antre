@@ -143,6 +143,38 @@ pub struct ProvidersConfig {
     /// This is populated at runtime by the gateway and not persisted.
     #[serde(skip)]
     pub local_models: Vec<String>,
+
+    /// Set on the copy the account store fills in: `accounts` then lists
+    /// every credential, and nothing else may look one up (environment
+    /// variables included). Never read from a file.
+    #[serde(skip)]
+    pub accounts_resolved: bool,
+
+    /// Old provider ids that now name a provider and one of its accounts.
+    /// Filled in by the account store.
+    #[serde(skip)]
+    pub aliases: HashMap<String, ProviderAlias>,
+}
+
+/// What an old provider id stands for.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ProviderAlias {
+    pub provider: String,
+    /// Account id; `None` is Automatic.
+    pub account: Option<String>,
+    /// Old model id to new one, for those that changed.
+    pub models: HashMap<String, String>,
+}
+
+/// What Automatic does on a provider with several accounts.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum AutomaticAccount {
+    /// Move to the next account when one is limited.
+    #[default]
+    Rotate,
+    /// Always the first account.
+    First,
 }
 
 /// A credential file owned by another tool.
@@ -235,7 +267,7 @@ pub struct ProviderEntry {
     /// Whether this provider is enabled. Defaults to true.
     pub enabled: bool,
 
-    /// Override the API key (optional; env var still takes precedence if set).
+    /// Replaced by [`Self::accounts`]; still read as the default account.
     #[serde(
         default,
         serialize_with = "serialize_option_secret",
@@ -246,9 +278,8 @@ pub struct ProviderEntry {
     /// A `claude setup-token` OAuth credential (Anthropic subscription).
     ///
     /// When set this takes precedence over `api_key`: requests use Bearer
-    /// authorization with the Claude Code identity. Additional Claude
-    /// accounts belong in separate `custom-*` instances with
-    /// `wire_api = "anthropic"`, not in a list here.
+    /// authorization with the Claude Code identity.
+    /// Replaced by [`Self::accounts`]; still read as the default account.
     #[serde(
         default,
         serialize_with = "serialize_option_secret",
@@ -388,13 +419,15 @@ pub struct ProviderEntry {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub probe_timeout_secs: Option<u64>,
 
-    /// Several credentials for this provider, tried in order: a run moves
-    /// to the next account when one hits a rate limit, a quota or an
-    /// auth/billing error, before falling back to other providers. When
-    /// empty, `api_key` / `setup_token` is the only account. Accounts added
-    /// in the web UI live in `provider_keys.json`, not here.
+    /// The credentials this provider is called with, in order. Accounts
+    /// added in the web UI live in the database, not here.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub accounts: Vec<ProviderAccount>,
+
+    /// What Automatic does with several accounts; `rotate` when unset here
+    /// and in the web UI.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub automatic: Option<AutomaticAccount>,
 
     /// The OAuth login whose tokens this entry's models use; the default
     /// login when unset. Set at runtime on the single-account copies built
@@ -410,11 +443,14 @@ pub struct ProviderEntry {
 }
 
 /// One credential of a provider (see [`ProviderEntry::accounts`]).
-#[derive(Clone, Default, Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct ProviderAccount {
     /// Stable identifier, unique within the provider.
     pub id: String,
+    /// `false` keeps the account listed but never calls it.
+    #[serde(skip_serializing_if = "is_true")]
+    pub enabled: bool,
     /// Name shown in the UI; the id when empty.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub label: Option<String>,
@@ -436,6 +472,57 @@ pub struct ProviderAccount {
     /// OAuth token store under this account's id, not in this file.
     #[serde(skip_serializing_if = "is_false")]
     pub oauth: bool,
+    /// Old custom provider this account takes over: sessions, agents and
+    /// crons that name it open on this account.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub replaces: Option<String>,
+    /// Model ids that differ on the old provider, old to new.
+    #[serde(skip_serializing_if = "HashMap::is_empty")]
+    pub replaces_models: HashMap<String, String>,
+    /// Account id in the database; set by the account store.
+    #[serde(skip)]
+    pub uid: Option<String>,
+    /// Used by Automatic only when the provider has no other usable
+    /// account; set by the account store.
+    #[serde(skip)]
+    pub standby: bool,
+    /// Why the account cannot be called now; set by the account store.
+    #[serde(skip)]
+    pub unavailable: Option<AccountUnavailable>,
+}
+
+/// Why an account cannot be called, whatever its limits.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AccountUnavailable {
+    /// Turned off by the user.
+    Disabled,
+    /// No credential: the variable is not set, or the login is gone.
+    Missing,
+    /// Encrypted with a vault that is locked.
+    Locked,
+    /// A Claude subscription token while
+    /// `allow_claude_subscription_tokens` is off.
+    Ignored,
+}
+
+impl Default for ProviderAccount {
+    fn default() -> Self {
+        Self {
+            id: String::new(),
+            enabled: true,
+            label: None,
+            api_key: None,
+            setup_token: None,
+            base_url: None,
+            oauth: false,
+            replaces: None,
+            replaces_models: HashMap::new(),
+            uid: None,
+            standby: false,
+            unavailable: None,
+        }
+    }
 }
 
 impl ProviderAccount {
@@ -477,6 +564,10 @@ impl std::fmt::Debug for ProviderAccount {
             )
             .field("base_url", &self.base_url)
             .field("oauth", &self.oauth)
+            .field("enabled", &self.enabled)
+            .field("standby", &self.standby)
+            .field("replaces", &self.replaces)
+            .field("unavailable", &self.unavailable)
             .finish()
     }
 }
@@ -528,6 +619,7 @@ impl Default for ProviderEntry {
             idle_timeout_secs: None,
             probe_timeout_secs: None,
             accounts: Vec::new(),
+            automatic: None,
             oauth_account: None,
             account_scoped: false,
         }

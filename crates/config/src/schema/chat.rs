@@ -425,6 +425,9 @@ pub struct AuxiliaryModelsConfig {
     /// Model for context compaction/summarization.
     /// Overrides `chat.compaction.summary_model` when set.
     pub compaction: Option<String>,
+    /// Account of `compaction`'s provider (id or slug); unset is Automatic.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub compaction_account: Option<String>,
     /// Model for session title generation.
     pub title_generation: Option<String>,
     /// Model for vision/image analysis tasks.

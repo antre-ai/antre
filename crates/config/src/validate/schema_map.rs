@@ -40,6 +40,9 @@ pub(super) fn build_schema_map() -> KnownKeys {
             ("setup_token", Leaf),
             ("base_url", Leaf),
             ("oauth", Leaf),
+            ("enabled", Leaf),
+            ("replaces", Leaf),
+            ("replaces_models", Map(Box::new(Leaf))),
         ]))
     };
 
@@ -67,6 +70,7 @@ pub(super) fn build_schema_map() -> KnownKeys {
             ("idle_timeout_secs", Leaf),
             ("probe_timeout_secs", Leaf),
             ("accounts", Array(Box::new(provider_account()))),
+            ("automatic", Leaf),
         ]))
     };
 
@@ -403,7 +407,9 @@ pub(super) fn build_schema_map() -> KnownKeys {
                 ])),
             ),
             ("system_prompt_suffix", Leaf),
+            ("account", Leaf),
             ("compaction_model", Leaf),
+            ("compaction_account", Leaf),
             ("compaction_instructions", Leaf),
             ("description", Leaf),
             ("max_iterations", Leaf),
@@ -607,7 +613,11 @@ pub(super) fn build_schema_map() -> KnownKeys {
         ),
         (
             "auth",
-            Struct(HashMap::from([("disabled", Leaf), ("vault_enabled", Leaf)])),
+            Struct(HashMap::from([
+                ("disabled", Leaf),
+                ("vault_enabled", Leaf),
+                ("vault_provider_keys", Leaf),
+            ])),
         ),
         ("graphql", Struct(HashMap::from([("enabled", Leaf)]))),
         (
@@ -783,7 +793,13 @@ pub(super) fn build_schema_map() -> KnownKeys {
             Struct(HashMap::from([
                 ("enabled", Leaf),
                 ("exact_model", Leaf),
-                ("fallback_models", Leaf),
+                (
+                    "fallback_models",
+                    Array(Box::new(Struct(HashMap::from([
+                        ("model", Leaf),
+                        ("account", Leaf),
+                    ])))),
+                ),
             ])),
         ),
         (
@@ -792,6 +808,7 @@ pub(super) fn build_schema_map() -> KnownKeys {
                 ("enabled", Leaf),
                 ("every", Leaf),
                 ("model", Leaf),
+                ("account", Leaf),
                 ("agent_id", Leaf),
                 ("prompt", Leaf),
                 ("ack_max_chars", Leaf),
@@ -863,6 +880,7 @@ pub(super) fn build_schema_map() -> KnownKeys {
             "auxiliary",
             Struct(HashMap::from([
                 ("compaction", Leaf),
+                ("compaction_account", Leaf),
                 ("title_generation", Leaf),
                 ("vision", Leaf),
             ])),

@@ -37,6 +37,7 @@ struct AgentFrontmatter {
     tools: Option<String>,
     deny_tools: Option<String>,
     model: Option<String>,
+    account: Option<String>,
     emoji: Option<String>,
     theme: Option<String>,
     delegate_only: bool,
@@ -49,6 +50,7 @@ struct AgentFrontmatter {
     skills_allow: Option<String>,
     skills_deny: Option<String>,
     compaction_model: Option<String>,
+    compaction_account: Option<String>,
     compaction_instructions: Option<String>,
 }
 
@@ -65,6 +67,8 @@ struct AgentFrontmatterOut {
     deny_tools: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     model: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    account: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     emoji: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -89,6 +93,8 @@ struct AgentFrontmatterOut {
     skills_deny: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     compaction_model: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    compaction_account: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     compaction_instructions: Option<String>,
 }
@@ -174,6 +180,8 @@ pub fn parse_agent_md_with_format(
             deny: fm.skills_deny.map(csv_list),
         },
         compaction_model: fm.compaction_model,
+        account: fm.account,
+        compaction_account: fm.compaction_account,
         compaction_instructions: fm.compaction_instructions,
         ..Default::default()
     };
@@ -218,6 +226,8 @@ pub fn render_agent_md(name: &str, preset: &AgentPreset) -> anyhow::Result<Strin
             .as_ref()
             .and_then(|values| non_empty_join(values)),
         compaction_model: preset.compaction_model.clone(),
+        account: preset.account.clone(),
+        compaction_account: preset.compaction_account.clone(),
         compaction_instructions: preset.compaction_instructions.clone(),
     };
     let frontmatter = toml::to_string(&fm)?;
