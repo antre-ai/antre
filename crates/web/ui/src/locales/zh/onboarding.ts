@@ -133,7 +133,7 @@ export default {
 		notInstalled: "未安装",
 		selectAModel: "选择模型",
 		noModelsForBackend: "{{backend}} 无可用模型",
-		contextTokens: "上下文：{{tokens}}k tokens",
+		contextTokens: "上下文：{{tokens}} tokens",
 		configuring: "配置中\u2026",
 		loadingSystemInfo: "加载系统信息中\u2026",
 		failedSystemInfo: "获取系统信息失败",

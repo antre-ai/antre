@@ -180,7 +180,7 @@ test.describe("Provider setup page", () => {
 		});
 
 		await expect(page.getByText("Downloading Custom.gguf...", { exact: true })).toBeVisible();
-		await expect(page.getByText("50.0 MB / 100.0 MB", { exact: true })).toBeVisible();
+		await expect(page.getByText("50 MB / 100 MB", { exact: true })).toBeVisible();
 		await expect
 			.poll(async () => page.locator("#providerModalBody").textContent())
 			.toContain("Custom.gguf configured successfully!");

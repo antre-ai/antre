@@ -5,6 +5,7 @@
 
 import type { VNode } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
+import { formatDate, formatDateTime, formatDay, formatTime } from "../format";
 import { agentDisplayName } from "../helpers";
 import { t, useTranslation } from "../i18n";
 import {
@@ -97,16 +98,16 @@ export function formatSessionTimestamp(epochMs: number, nowMs = Date.now()): str
 
 	const daysAgo = Math.round((startOfLocalDay(now) - startOfLocalDay(date)) / MILLISECONDS_PER_DAY);
 	if (daysAgo === 0) {
-		return date.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+		return formatTime(date);
 	}
 	if (daysAgo === 1) {
-		return new Intl.RelativeTimeFormat(undefined, { numeric: "auto" }).format(-1, "day");
+		return formatDay(-1);
 	}
 	if (daysAgo > 1 && daysAgo < 7) {
-		return date.toLocaleDateString(undefined, { weekday: "long" });
+		return formatDate(date, { weekday: "long" });
 	}
 
-	return date.toLocaleDateString(undefined, {
+	return formatDate(date, {
 		month: "short",
 		day: "numeric",
 		...(date.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }),
@@ -365,7 +366,7 @@ function SessionItem({
 						<SessionUnreadCount count={unreadReplies} />
 					) : (
 						ts > 0 && (
-							<span className="session-time" title={new Date(ts).toLocaleString()}>
+							<span className="session-time" title={formatDateTime(ts)}>
 								{formatSessionTimestamp(ts, nowMs)}
 							</span>
 						)

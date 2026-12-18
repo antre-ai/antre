@@ -8,6 +8,7 @@ import { DeletedAccountNotice, ModelAccountSelect } from "../components/AccountS
 import { RichText } from "../components/RichText";
 import { IconButton } from "../components/ui/IconButton";
 import { onEvent } from "../events";
+import { formatDateTime } from "../format";
 import * as gon from "../gon";
 import { parseAgentsListPayload, sendRpc } from "../helpers";
 import { t } from "../i18n";
@@ -363,7 +364,7 @@ function DeliveryRow({ delivery }: { delivery: Delivery }): VNode {
 					{t(`settings:webhooks.status.${d.status}`, { defaultValue: d.status })}
 				</span>
 				<span className="text-[var(--muted)]">{d.eventType || "\u2014"}</span>
-				<span className="text-[var(--muted)]">{d.receivedAt ? new Date(d.receivedAt).toLocaleString() : ""}</span>
+				<span className="text-[var(--muted)]">{formatDateTime(d.receivedAt)}</span>
 				{d.durationMs == null ? "" : <span className="text-[var(--muted)]">{d.durationMs}ms</span>}
 			</div>
 			<div className="flex items-center gap-2">

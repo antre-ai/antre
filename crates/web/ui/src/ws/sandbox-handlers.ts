@@ -1,6 +1,7 @@
 // ── Sandbox event handlers ───────────────────────────────────
 
 import { chatAddMsg } from "../chat-ui";
+import { formatBytes, formatDuration } from "../format";
 import { t } from "../i18n";
 import { appendNode, removeNode } from "../pages/chat/transcript/actions";
 import { currentPrefix } from "../router";
@@ -61,13 +62,6 @@ function clearBuildIndicator(): void {
 	}
 }
 
-function formatElapsed(ms: number): string {
-	const secs = Math.floor(ms / 1000);
-	const m = Math.floor(secs / 60);
-	const s = secs % 60;
-	return m > 0 ? `${m}m ${s}s` : `${s}s`;
-}
-
 export function handleSandboxImageBuild(payload: SandboxPhasePayload): void {
 	const phase = payload.phase;
 	// Update the sandboxInfo signal so all pages (chat, settings) reflect the build state.
@@ -111,7 +105,9 @@ export function handleSandboxImageBuild(payload: SandboxPhasePayload): void {
 		buildTimerInterval = setInterval(() => {
 			const textEl = buildIndicatorEl?.querySelector(".download-progress-text");
 			if (textEl) {
-				textEl.textContent = t("chat:sandbox.elapsed", { time: formatElapsed(Date.now() - buildStartTime) });
+				textEl.textContent = t("chat:sandbox.elapsed", {
+					time: formatDuration(Math.floor((Date.now() - buildStartTime) / 1000) * 1000),
+				});
 			}
 		}, 1000);
 	} else if (phase === "done") {
@@ -250,12 +246,12 @@ export function handleLocalLlmDownload(payload: LocalLlmDownloadPayload): void {
 	}
 
 	if (payload.downloaded != null && textEl) {
-		const downloadedMb = (payload.downloaded / (1024 * 1024)).toFixed(1);
+		const downloaded = formatBytes(payload.downloaded);
 		if (payload.total == null) {
-			textEl.textContent = `${downloadedMb} MB`;
+			textEl.textContent = downloaded;
 		} else {
-			const totalMb = (payload.total / (1024 * 1024)).toFixed(1);
-			textEl.textContent = `${downloadedMb} / ${totalMb} MB`;
+			const total = formatBytes(payload.total);
+			textEl.textContent = `${downloaded} / ${total}`;
 		}
 	}
 }
@@ -281,7 +277,7 @@ export function handleLocalLlmLifecycle(raw: Record<string, unknown>): void {
 			removeNode(lifecycleIndicatorEl);
 			lifecycleIndicatorEl = null;
 		}
-		const sizeStr = payload.modelSizeBytes ? ` (${(payload.modelSizeBytes / (1024 * 1024 * 1024)).toFixed(1)} GB)` : "";
+		const sizeStr = payload.modelSizeBytes ? ` (${formatBytes(payload.modelSizeBytes)})` : "";
 		chatAddMsg("system", t("chat:sandbox.modelLoaded", { model: modelName, size: sizeStr }));
 	} else if (payload.state === "unloaded") {
 		const msg =

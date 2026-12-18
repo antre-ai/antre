@@ -4,7 +4,8 @@ import type { VNode } from "preact";
 import { useCallback, useEffect, useState } from "preact/hooks";
 import { Badge, EmptyState, Loading } from "../../../components/forms";
 import { contextMenuTrigger, MenuButton, type MenuSpec } from "../../../components/ui/Menu";
-import { locale, useTranslation } from "../../../i18n";
+import { formatDateTime } from "../../../format";
+import { useTranslation } from "../../../i18n";
 import {
 	addedText,
 	type LearningOrigin,
@@ -16,7 +17,7 @@ import {
 } from "../../../stores/learning-store";
 import { targetValue } from "../../../typed-events";
 import { showToast } from "../../../ui";
-import { DiffView, formatWhen, LearningPane } from "./LearningPane";
+import { DiffView, LearningPane } from "./LearningPane";
 
 type Translate = (key: string, opts?: Record<string, unknown>) => string;
 
@@ -97,8 +98,7 @@ function PendingDetail({ view, busy, editing, onEdit, onApprove, onReject, onSav
 		<LearningPane title={targetLabel(proposal.target)} onClose={onClose} footer={footer}>
 			<p className="text-body text-ink">{proposal.reason}</p>
 			<p className="text-small text-ink-muted">
-				{t(`verb.${proposal.change.op}`)} · {originLabel(proposal.origin, t)} ·{" "}
-				{formatWhen(proposal.created_at, locale.value)}
+				{t(`verb.${proposal.change.op}`)} · {originLabel(proposal.origin, t)} · {formatDateTime(proposal.created_at)}
 			</p>
 			{view.stale ? (
 				<p className="learning-notice learning-notice-warn" role="note">
@@ -264,7 +264,7 @@ export function ReviewTab(): VNode {
 										</span>
 										<span className="learning-row-meta">{proposal.reason}</span>
 										<span className="learning-row-meta">
-											{originLabel(proposal.origin, t)} · {formatWhen(proposal.created_at, locale.value)}
+											{originLabel(proposal.origin, t)} · {formatDateTime(proposal.created_at)}
 										</span>
 									</button>
 									<MenuButton

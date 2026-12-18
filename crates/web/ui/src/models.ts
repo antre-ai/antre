@@ -1,5 +1,6 @@
 // ── Model selector ──────────────────────────────────────────
 
+import { formatCompact } from "./format";
 import { sendRpc } from "./helpers";
 import { t } from "./i18n";
 import { COLLAPSE_AT, groupModels, isGroupOpen, type ModelGroup } from "./model-groups";
@@ -259,21 +260,11 @@ export function modelSecondaryLine(model: ModelInfo): string | null {
 	return wireId;
 }
 
-/** Compact token count: 1048576 -> "1M", 131072 -> "128K". */
-export function formatTokenCount(tokens: number): string {
-	if (tokens >= 1_000_000) {
-		const millions = tokens / 1_000_000;
-		return `${Number.isInteger(millions) ? millions : millions.toFixed(millions < 10 ? 2 : 1).replace(/\.?0+$/, "")}M`;
-	}
-	if (tokens >= 1000) return `${Math.round(tokens / 1000)}K`;
-	return String(tokens);
-}
-
 export function modelContextLabel(model: ModelInfo): { text: string; title: string } | null {
 	if (!model.catalog) return null;
 	const window = model.catalog.contextWindow;
 	if (window == null) return { text: "?", title: t("common:labels.contextUnknown") };
-	const size = formatTokenCount(window);
+	const size = formatCompact(window);
 	return { text: size, title: t("common:labels.contextSize", { size }) };
 }
 

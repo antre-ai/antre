@@ -145,13 +145,13 @@ export default {
 	// ── Context card ─────────────────────────────────────────
 	context: {
 		windowTitle: "Context window",
-		windowUsed: "{{used}} of {{window}} tokens used ({{percent}}%)",
+		windowUsed: "{{used}} of {{window}} tokens used ({{percent}})",
 		compacting: "Compacting conversation (context limit reached)…",
 		compactFailed: "Auto-compact failed: {{error}}",
 		compactFallback: "Summary model failed",
 		compactAt: "Auto-compact at",
 		compactAtCeiling: "{{threshold}} (chat.compaction.max_context_tokens)",
-		compactAtWindow: "{{threshold}} ({{percent}}% of the usable window)",
+		compactAtWindow: "{{threshold}} ({{percent}} of the usable window)",
 		windowUnknown: "{{used}} tokens used; the model's window size is unknown",
 		legend: "Context window usage by category",
 		estimated: "Message share is estimated from text size until the provider reports a request.",
@@ -970,7 +970,7 @@ export default {
 		currentTotal: "Current total",
 		nextInput: "Estimated next input",
 		contextLeft: "Context left",
-		pctOf: "{{pct}}% of {{total}}",
+		pctOf: "{{pct}} of {{total}}",
 		promptMemory: "Prompt memory",
 		chatOnly: "Tools disabled: the current model doesn't support tool calling. Running in chat-only mode.",
 		sec: {

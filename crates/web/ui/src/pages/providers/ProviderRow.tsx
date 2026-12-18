@@ -4,6 +4,7 @@ import type { VNode } from "preact";
 import { useState } from "preact/hooks";
 import { accountSummary } from "../../account-format";
 import { IconButton } from "../../components/ui/IconButton";
+import { formatDate, formatTime } from "../../format";
 import { t } from "../../i18n";
 import { openProviderSetup } from "../../providers";
 import { requestConfirm } from "../../ui";
@@ -36,9 +37,7 @@ function supportsAccounts(group: ProviderGroup): boolean {
 function resetTime(resetsAt: number): string {
 	const date = new Date(resetsAt);
 	const sameDay = date.toDateString() === new Date().toDateString();
-	return sameDay
-		? date.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })
-		: date.toLocaleString(undefined, { weekday: "short", hour: "2-digit", minute: "2-digit" });
+	return sameDay ? formatTime(date) : formatDate(date, { weekday: "short", hour: "2-digit", minute: "2-digit" });
 }
 
 function HealthBadge({ health }: { health: ProviderHealth }): VNode {

@@ -2,6 +2,7 @@
 
 import type { VNode } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
+import { formatCompact } from "../../format";
 import { modelVersionScore, sendRpc } from "../../helpers";
 import { t } from "../../i18n";
 import { providerApiKeyHelp } from "../../provider-key-help";
@@ -602,7 +603,7 @@ export function OnboardingProviderRow(props: OnboardingProviderRowProps): VNode 
 													</div>
 												</div>
 												<div className="text-xs text-[var(--muted)] mt-1">
-													{t("onboarding:provider.contextTokens", { tokens: (mdl.contextWindow / 1000).toFixed(0) })}
+													{t("onboarding:provider.contextTokens", { tokens: formatCompact(mdl.contextWindow) })}
 												</div>
 											</div>
 										))

@@ -1,7 +1,8 @@
 // ── List of the session's (or project's) artifacts ──────────
 
 import type { ComponentChildren } from "preact";
-import { locale, useTranslation } from "../../../i18n";
+import { formatDateTime } from "../../../format";
+import { useTranslation } from "../../../i18n";
 import { activeSessionKey } from "../../../stores/session-store";
 import { exportUrl } from "./api";
 import {
@@ -21,7 +22,7 @@ import type { DesignArtifacts } from "./types";
 const VERSIONS_SHOWN = 5;
 
 function when(seconds: number): string {
-	return new Date(seconds * 1000).toLocaleString(locale.value, { dateStyle: "short", timeStyle: "short" });
+	return formatDateTime(seconds * 1000);
 }
 
 function scrollToMessage(itemId: string): void {

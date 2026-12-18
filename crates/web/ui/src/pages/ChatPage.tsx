@@ -14,7 +14,8 @@ import { SessionHeader } from "../components/SessionHeader";
 import { hasOpenLayer } from "../components/ui/layers";
 import type { MenuItem } from "../components/ui/Menu";
 import { bindFastModeToggle, unbindFastModeToggle } from "../fast-mode-toggle";
-import { formatTokens, sendRpc } from "../helpers";
+import { formatCompact, formatNumber, formatPercent } from "../format";
+import { sendRpc } from "../helpers";
 import { t, translateStaticElements } from "../i18n";
 import { initMediaDrop, teardownMediaDrop } from "../media-drop";
 import { closeRetryMenu } from "../message-actions";
@@ -234,9 +235,9 @@ export function renderCompactCard(data: CompactCardData): void {
 				ctxRow(
 					t("chat:page.tokensUsed"),
 					t("chat:page.tokensInOut", {
-						total: formatTokens(totalTokens),
-						input: formatTokens(inp),
-						output: formatTokens(outp),
+						total: formatCompact(totalTokens),
+						input: formatCompact(inp),
+						output: formatCompact(outp),
 					}),
 				),
 			);
@@ -247,18 +248,18 @@ export function renderCompactCard(data: CompactCardData): void {
 	}
 	const statsSec = ctxSection(t("chat:page.before"));
 	statsSec.appendChild(ctxRow(t("chat:ctx.row.messages"), String(data.messageCount || 0)));
-	if (data.totalTokens) statsSec.appendChild(ctxRow(t("chat:slash.totalTokens"), formatTokens(data.totalTokens || 0)));
+	if (data.totalTokens) statsSec.appendChild(ctxRow(t("chat:slash.totalTokens"), formatCompact(data.totalTokens || 0)));
 	if (data.estimatedNextInputTokens)
-		statsSec.appendChild(ctxRow(t("chat:ctx.nextInput"), formatTokens(data.estimatedNextInputTokens), true));
+		statsSec.appendChild(ctxRow(t("chat:ctx.nextInput"), formatCompact(data.estimatedNextInputTokens), true));
 	if (data.contextWindowKnown === false) {
 		statsSec.appendChild(ctxRow(t("chat:page.contextUsage"), t("common:labels.contextUnknown")));
 	} else if (data.contextWindow) {
 		const basis = data.estimatedNextInputTokens || data.totalTokens || 0;
-		const pctUsed = Math.round((basis / data.contextWindow) * 100);
+		const pctUsed = formatPercent(basis / data.contextWindow);
 		statsSec.appendChild(
 			ctxRow(
 				t("chat:page.contextUsage"),
-				t("chat:ctx.pctOf", { pct: pctUsed, total: formatTokens(data.contextWindow) }),
+				t("chat:ctx.pctOf", { pct: pctUsed, total: formatCompact(data.contextWindow) }),
 			),
 		);
 	}
@@ -362,7 +363,7 @@ function ctxMsgBadge(role: string): HTMLElement {
 function ctxMsgMeta(msg: ContextMessage, contentStr: string): string {
 	const parts: string[] = [];
 	const chars = contentStr ? contentStr.length : 0;
-	if (chars > 0) parts.push(`${chars.toLocaleString()} chars`);
+	if (chars > 0) parts.push(`${formatNumber(chars)} chars`);
 	const toolCalls = msg.tool_calls || [];
 	if (toolCalls.length > 0) parts.push(`${toolCalls.length} tool call${toolCalls.length > 1 ? "s" : ""}`);
 	if (msg.role === "tool" && msg.tool_call_id) parts.push(`id: ${msg.tool_call_id}`);
@@ -446,7 +447,7 @@ function appendFullContextWorkspaceWarnings(panel: HTMLElement, payload: any): v
 	warning.textContent = tf
 		.map((f: any) => {
 			const name = typeof f.name === "string" ? f.name : "workspace file";
-			return `${name}: ${Number(f.original_chars || 0).toLocaleString()} chars, limit ${Number(f.limit_chars || 0).toLocaleString()}, truncated by ${Number(f.truncated_chars || 0).toLocaleString()}`;
+			return `${name}: ${formatNumber(Number(f.original_chars || 0))} chars, limit ${formatNumber(Number(f.limit_chars || 0))}, truncated by ${formatNumber(Number(f.truncated_chars || 0))}`;
 		})
 		.join(" | ");
 	panel.appendChild(warning);
@@ -460,8 +461,8 @@ function buildFullContextHeaderRow(
 	const headerText = ctxEl("span", "text-xs text-[var(--muted)]");
 	headerText.textContent = t("chat:page.fullHeader", {
 		messages: payload.messageCount,
-		prompt: payload.systemPromptChars.toLocaleString(),
-		total: payload.totalChars.toLocaleString(),
+		prompt: formatNumber(payload.systemPromptChars),
+		total: formatNumber(payload.totalChars),
 	});
 	headerRow.appendChild(headerText);
 	const copyBtn = ctxEl("button", "provider-btn provider-btn-secondary provider-btn-sm");

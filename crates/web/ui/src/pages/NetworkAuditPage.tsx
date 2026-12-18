@@ -4,6 +4,7 @@ import { signal } from "@preact/signals";
 import type { VNode } from "preact";
 import { render } from "preact";
 import { useEffect, useRef } from "preact/hooks";
+import { formatBytes, formatLogTime } from "../format";
 import { sendRpc } from "../helpers";
 import { t } from "../i18n";
 import * as S from "../state";
@@ -48,12 +49,6 @@ function actionBg(action: string): string {
 	return "transparent";
 }
 
-function formatBytes(n: number): string {
-	if (n < 1024) return `${n}B`;
-	if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)}KB`;
-	return `${(n / (1024 * 1024)).toFixed(1)}MB`;
-}
-
 function renderEntry(entry: AuditEntry): HTMLDivElement {
 	const row = document.createElement("div");
 	row.className = "logs-row";
@@ -62,11 +57,7 @@ function renderEntry(entry: AuditEntry): HTMLDivElement {
 	// Timestamp
 	const ts = document.createElement("span");
 	ts.className = "logs-ts";
-	const d = new Date(entry.timestamp);
-	ts.textContent =
-		d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }) +
-		"." +
-		String(d.getMilliseconds()).padStart(3, "0");
+	ts.textContent = formatLogTime(entry.timestamp);
 
 	// Protocol badge
 	const proto = document.createElement("span");

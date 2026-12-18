@@ -1,6 +1,7 @@
 // ── Slash command UI ─────────────────────────────────────────
 
 import { chatAddMsg, updateCommandInputUI } from "../../chat-ui";
+import { formatCompact, formatNumber } from "../../format";
 import { COMPACT_TIMEOUT_MS, sendRpc } from "../../helpers";
 import { t } from "../../i18n";
 import { clearActiveSession, fetchSessions, switchSession } from "../../sessions";
@@ -77,12 +78,6 @@ interface InsightsApiResponse {
 	by_provider: Record<string, { input_tokens: number; output_tokens: number; completions: number }>;
 	data_points: number;
 	span_hours: number;
-}
-
-function fmtNum(n: number): string {
-	if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
-	if (n >= 1_000) return `${(n / 1_000).toFixed(1)}K`;
-	return n.toLocaleString();
 }
 
 interface ModesListPayload {
@@ -707,14 +702,14 @@ const slashHandlers: Record<SlashCommandName, SlashHandler> = {
 				lines.push(`${t("chat:slash.insightsTitle", { count: data.days })}\n`);
 				lines.push(`| ${t("chat:slash.metric")} | ${t("chat:slash.value")} |`);
 				lines.push("|--------|-------|");
-				lines.push(`| ${t("chat:slash.completions")} | ${fmtNum(data.completions)} |`);
-				lines.push(`| ${t("chat:slash.totalTokens")} | ${fmtNum(data.total_tokens)} |`);
-				lines.push(`| ${t("chat:slash.inputTokens")} | ${fmtNum(data.input_tokens)} |`);
-				lines.push(`| ${t("chat:slash.outputTokens")} | ${fmtNum(data.output_tokens)} |`);
-				lines.push(`| ${t("chat:slash.llmErrors")} | ${fmtNum(data.errors)} |`);
-				lines.push(`| ${t("chat:slash.toolExecutions")} | ${fmtNum(data.tool_executions)} |`);
+				lines.push(`| ${t("chat:slash.completions")} | ${formatCompact(data.completions)} |`);
+				lines.push(`| ${t("chat:slash.totalTokens")} | ${formatCompact(data.total_tokens)} |`);
+				lines.push(`| ${t("chat:slash.inputTokens")} | ${formatCompact(data.input_tokens)} |`);
+				lines.push(`| ${t("chat:slash.outputTokens")} | ${formatCompact(data.output_tokens)} |`);
+				lines.push(`| ${t("chat:slash.llmErrors")} | ${formatCompact(data.errors)} |`);
+				lines.push(`| ${t("chat:slash.toolExecutions")} | ${formatCompact(data.tool_executions)} |`);
 				if (data.span_hours > 0) {
-					lines.push(`| ${t("chat:slash.perHour")} | ${(data.completions / data.span_hours).toFixed(1)} |`);
+					lines.push(`| ${t("chat:slash.perHour")} | ${formatNumber(data.completions / data.span_hours)} |`);
 				}
 				if (data.by_provider && Object.keys(data.by_provider).length > 0) {
 					lines.push(`\n${t("chat:slash.byProvider")}\n`);
@@ -725,12 +720,12 @@ const slashHandlers: Record<SlashCommandName, SlashHandler> = {
 					);
 					for (const [name, stats] of sorted) {
 						lines.push(
-							`| ${name} | ${fmtNum(stats.completions)} | ${fmtNum(stats.input_tokens + stats.output_tokens)} |`,
+							`| ${name} | ${formatCompact(stats.completions)} | ${formatCompact(stats.input_tokens + stats.output_tokens)} |`,
 						);
 					}
 				}
 				lines.push(
-					`\n*${t("chat:slash.dataPoints", { points: fmtNum(data.data_points), hours: data.span_hours.toFixed(1) })}*`,
+					`\n*${t("chat:slash.dataPoints", { points: formatCompact(data.data_points), hours: formatNumber(data.span_hours) })}*`,
 				);
 				chatAddMsg("system", lines.join("\n"), true);
 			})

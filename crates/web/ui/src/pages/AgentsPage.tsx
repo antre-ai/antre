@@ -11,6 +11,7 @@ import { Loading, TabBar } from "../components/forms";
 import { RichText } from "../components/RichText";
 import { IconButton } from "../components/ui/IconButton";
 import { EmojiPicker } from "../emoji-picker";
+import { formatNumber } from "../format";
 import { refresh as refreshGon } from "../gon";
 import { parseAgentsListPayload, sendRpc } from "../helpers";
 import { t, useTranslation } from "../i18n";
@@ -993,9 +994,9 @@ function AgentCard({ agent, defaultId, onEdit, onDelete, onSetDefault }: AgentCa
 				<div className="text-xs mt-2 rounded-md border border-[var(--border)] bg-[var(--surface)] p-2 text-[var(--text)]">
 					{truncatedWorkspacePromptFiles.map((file, index) => {
 						const name = typeof file.name === "string" ? file.name : t("agents:page.workspaceFile");
-						const charCount = Number(file.original_chars || 0).toLocaleString();
-						const limitChars = Number(file.limit_chars || 0).toLocaleString();
-						const truncatedChars = Number(file.truncated_chars || 0).toLocaleString();
+						const charCount = formatNumber(Number(file.original_chars || 0));
+						const limitChars = formatNumber(Number(file.limit_chars || 0));
+						const truncatedChars = formatNumber(Number(file.truncated_chars || 0));
 						const source = typeof file.source === "string" ? ` (${file.source})` : "";
 						const line = t("agents:page.truncatedLine", {
 							name: `${name}${source}`,

@@ -136,7 +136,7 @@ export default {
 		notInstalled: "Non installé",
 		selectAModel: "Choisissez un modèle",
 		noModelsForBackend: "Aucun modèle disponible pour {{backend}}",
-		contextTokens: "Contexte : {{tokens}}k jetons",
+		contextTokens: "Contexte : {{tokens}} tokens",
 		configuring: "Configuration…",
 		loadingSystemInfo: "Chargement des informations système…",
 		failedSystemInfo: "Impossible d’obtenir les informations système",

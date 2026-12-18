@@ -1,7 +1,7 @@
 // ── Context card rendering ───────────────────────────────────
 
 import { smartScrollToBottom } from "../../chat-ui";
-import { formatBytes, formatTokens } from "../../helpers";
+import { formatBytes, formatCompact, formatNumber, formatPercent } from "../../format";
 import { t } from "../../i18n";
 import * as S from "../../state";
 import { type ContextBreakdownData, renderContextGrid } from "./context-grid";
@@ -135,7 +135,7 @@ export function buildPromptMemorySummary(promptMemory: PromptMemoryData | null):
 	if (!promptMemory) return "Unavailable";
 	const parts: string[] = [formatPromptMemoryMode(promptMemory.mode)];
 	if (promptMemory.snapshotActive) parts.push("snapshot active");
-	parts.push(promptMemory.present ? `${Number(promptMemory.chars || 0).toLocaleString()} chars` : "empty");
+	parts.push(promptMemory.present ? `${formatNumber(Number(promptMemory.chars || 0))} chars` : "empty");
 	return parts.join(" \u00b7 ");
 }
 
@@ -291,11 +291,11 @@ export function renderContextSandboxSection(card: HTMLElement, data: ContextData
 function compactAtLabel(tu: TokenUsageData): string {
 	const threshold = tu.compactThreshold || 0;
 	if (tu.compactCeiling && threshold >= tu.compactCeiling) {
-		return t("chat:context.compactAtCeiling", { threshold: formatTokens(threshold) });
+		return t("chat:context.compactAtCeiling", { threshold: formatCompact(threshold) });
 	}
 	const window = tu.contextWindow || 0;
-	const percent = window > 0 ? Math.round((threshold / window) * 100) : 0;
-	return t("chat:context.compactAtWindow", { threshold: formatTokens(threshold), percent });
+	const percent = formatPercent(window > 0 ? threshold / window : 0);
+	return t("chat:context.compactAtWindow", { threshold: formatCompact(threshold), percent });
 }
 
 export function renderContextTokensSection(card: HTMLElement, data: ContextData): void {
@@ -312,26 +312,26 @@ export function renderContextTokensSection(card: HTMLElement, data: ContextData)
 	const currentTotal = tu.currentTotal || currentInput + currentOutput;
 	const estimatedNextInput = tu.estimatedNextInputTokens || currentInput;
 	const sec = ctxSection(t("chat:ctx.tokenUsage"));
-	sec.appendChild(ctxRow(t("chat:ctx.sessionInput"), formatTokens(sessionInput), true));
-	sec.appendChild(ctxRow(t("chat:ctx.sessionOutput"), formatTokens(sessionOutput), true));
-	if (sessionCacheRead > 0) sec.appendChild(ctxRow(t("chat:ctx.sessionCached"), formatTokens(sessionCacheRead), true));
+	sec.appendChild(ctxRow(t("chat:ctx.sessionInput"), formatCompact(sessionInput), true));
+	sec.appendChild(ctxRow(t("chat:ctx.sessionOutput"), formatCompact(sessionOutput), true));
+	if (sessionCacheRead > 0) sec.appendChild(ctxRow(t("chat:ctx.sessionCached"), formatCompact(sessionCacheRead), true));
 	if (sessionCacheWrite > 0)
-		sec.appendChild(ctxRow(t("chat:ctx.sessionCacheWrites"), formatTokens(sessionCacheWrite), true));
-	sec.appendChild(ctxRow(t("chat:ctx.sessionTotal"), formatTokens(sessionTotal), true));
-	sec.appendChild(ctxRow(t("chat:ctx.currentInput"), formatTokens(currentInput), true));
-	sec.appendChild(ctxRow(t("chat:ctx.currentOutput"), formatTokens(currentOutput), true));
-	if (currentCacheRead > 0) sec.appendChild(ctxRow(t("chat:ctx.currentCached"), formatTokens(currentCacheRead), true));
+		sec.appendChild(ctxRow(t("chat:ctx.sessionCacheWrites"), formatCompact(sessionCacheWrite), true));
+	sec.appendChild(ctxRow(t("chat:ctx.sessionTotal"), formatCompact(sessionTotal), true));
+	sec.appendChild(ctxRow(t("chat:ctx.currentInput"), formatCompact(currentInput), true));
+	sec.appendChild(ctxRow(t("chat:ctx.currentOutput"), formatCompact(currentOutput), true));
+	if (currentCacheRead > 0) sec.appendChild(ctxRow(t("chat:ctx.currentCached"), formatCompact(currentCacheRead), true));
 	if (currentCacheWrite > 0)
-		sec.appendChild(ctxRow(t("chat:ctx.currentCacheWrites"), formatTokens(currentCacheWrite), true));
-	sec.appendChild(ctxRow(t("chat:ctx.currentTotal"), formatTokens(currentTotal), true));
-	sec.appendChild(ctxRow(t("chat:ctx.nextInput"), formatTokens(estimatedNextInput), true));
+		sec.appendChild(ctxRow(t("chat:ctx.currentCacheWrites"), formatCompact(currentCacheWrite), true));
+	sec.appendChild(ctxRow(t("chat:ctx.currentTotal"), formatCompact(currentTotal), true));
+	sec.appendChild(ctxRow(t("chat:ctx.nextInput"), formatCompact(estimatedNextInput), true));
 	const contextWindow = tu.contextWindow ?? 0;
 	if (tu.contextWindowKnown === false) {
 		sec.appendChild(ctxRow(t("chat:ctx.contextLeft"), t("common:labels.contextUnknown"), true));
 	} else if (contextWindow > 0) {
-		const pct = Math.max(0, 100 - Math.round((estimatedNextInput / contextWindow) * 100));
+		const pct = formatPercent(Math.max(0, 1 - estimatedNextInput / contextWindow));
 		sec.appendChild(
-			ctxRow(t("chat:ctx.contextLeft"), t("chat:ctx.pctOf", { pct, total: formatTokens(contextWindow) }), true),
+			ctxRow(t("chat:ctx.contextLeft"), t("chat:ctx.pctOf", { pct, total: formatCompact(contextWindow) }), true),
 		);
 	}
 	if (tu.compactThreshold) sec.appendChild(ctxRow(t("chat:context.compactAt"), compactAtLabel(tu), true));
@@ -345,7 +345,7 @@ export function renderContextPromptMemorySection(card: HTMLElement, data: Contex
 	if (pm) {
 		sec.appendChild(ctxRow(t("chat:ctx.row.mode"), formatPromptMemoryMode(pm.mode)));
 		sec.appendChild(ctxRow(t("chat:ctx.row.present"), pm.present ? t("common:status.yes") : t("common:status.no")));
-		sec.appendChild(ctxRow(t("chat:ctx.row.charsRow"), Number(pm.chars || 0).toLocaleString(), true));
+		sec.appendChild(ctxRow(t("chat:ctx.row.charsRow"), formatNumber(Number(pm.chars || 0)), true));
 		if (pm.fileSource) sec.appendChild(ctxRow(t("chat:ctx.row.source"), formatPromptMemorySource(pm.fileSource)));
 		if (pm.path) sec.appendChild(ctxRow(t("chat:ctx.row.path"), pm.path, true));
 	}

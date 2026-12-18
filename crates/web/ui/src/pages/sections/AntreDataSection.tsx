@@ -3,6 +3,7 @@
 import type { VNode } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { CheckboxField, Loading, SectionHeading, StatusMessage, SubHeading } from "../../components/forms";
+import { formatBytes } from "../../format";
 import { t } from "../../i18n";
 import { rerender } from "./_shared";
 
@@ -284,7 +285,7 @@ function ImportDataSection(): VNode {
 				{selectedFile ? (
 					<span className="text-sm">
 						{t("settings:data.selected")} <strong>{selectedFile.name}</strong>{" "}
-						{t("settings:data.sizeMb", { size: (selectedFile.size / 1024 / 1024).toFixed(1) })}
+						{t("settings:data.sizeMb", { size: formatBytes(selectedFile.size) })}
 					</span>
 				) : (
 					<span className="text-sm text-gray-400">{t("settings:data.dropHint")}</span>
@@ -418,11 +419,4 @@ function Row({ label, value }: { label: string; value: string | number }): VNode
 			<td className="py-0.5">{value}</td>
 		</tr>
 	);
-}
-
-function formatBytes(bytes: number): string {
-	if (bytes < 1024) return `${bytes} B`;
-	if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-	if (bytes < 1024 * 1024 * 1024) return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
-	return `${(bytes / 1024 / 1024 / 1024).toFixed(1)} GB`;
 }

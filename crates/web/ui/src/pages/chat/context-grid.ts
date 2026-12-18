@@ -4,7 +4,7 @@
 // by what fills it (system prompt, tools, MCP tools, memory files, messages)
 // and left empty for free space, with a legend of token counts.
 
-import { formatTokens } from "../../helpers";
+import { formatCompact, formatPercent } from "../../format";
 import { t } from "../../i18n";
 
 export interface ContextBreakdownData {
@@ -52,7 +52,7 @@ export function cellCounts(data: ContextBreakdownData): Record<Category, number>
 
 function percent(tokens: number, data: ContextBreakdownData): string {
 	if (!(data.contextWindowKnown && data.contextWindow > 0)) return "";
-	return ` (${((tokens / data.contextWindow) * 100).toFixed(1)}%)`;
+	return ` (${formatPercent(tokens / data.contextWindow, 1)})`;
 }
 
 function el(tag: string, className: string, text?: string): HTMLElement {
@@ -70,11 +70,11 @@ export function renderContextGrid(data: ContextBreakdownData): HTMLElement {
 
 	const summary = data.contextWindowKnown
 		? t("chat:context.windowUsed", {
-				used: formatTokens(data.used),
-				window: formatTokens(data.contextWindow),
-				percent: ((data.used / Math.max(data.contextWindow, 1)) * 100).toFixed(0),
+				used: formatCompact(data.used),
+				window: formatCompact(data.contextWindow),
+				percent: formatPercent(data.used / Math.max(data.contextWindow, 1)),
 			})
-		: t("chat:context.windowUnknown", { used: formatTokens(data.used) });
+		: t("chat:context.windowUnknown", { used: formatCompact(data.used) });
 
 	const layout = el("div", "flex flex-wrap items-start gap-4");
 	const grid = el("div", "grid grid-cols-10 gap-[3px] shrink-0");
@@ -98,7 +98,7 @@ export function renderContextGrid(data: ContextBreakdownData): HTMLElement {
 		item.appendChild(el("span", `inline-block w-3 h-3 rounded-sm shrink-0 ${swatch}`));
 		item.appendChild(el("span", "text-[var(--text)]", t(`chat:context.category.${key}`)));
 		item.appendChild(
-			el("span", "font-mono text-[var(--muted)]", `${formatTokens(data[key])}${percent(data[key], data)}`),
+			el("span", "font-mono text-[var(--muted)]", `${formatCompact(data[key])}${percent(data[key], data)}`),
 		);
 		legend.appendChild(item);
 	}

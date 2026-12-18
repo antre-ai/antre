@@ -6,6 +6,7 @@
 // shows the live part (status, stop) through `BackgroundTaskLive`.
 
 import { useState } from "preact/hooks";
+import { formatDuration } from "../../../format";
 import { useTranslation } from "../../../i18n";
 import { showToast } from "../../../ui";
 import { statusLabel } from "../ShellTaskTray";
@@ -18,7 +19,6 @@ import {
 	showShellTask,
 	stopShellTask,
 } from "../shell-tasks";
-import { formatElapsed } from "./tools/ToolCallCard";
 
 interface TaskActionsProps {
 	taskId: string;
@@ -76,7 +76,7 @@ export function BackgroundTaskCard({ notice, itemId, historyIndex }: BackgroundT
 					{notice.command}
 				</code>
 				<span className={`delegation-status delegation-status-${tone}`}>{statusLabel(notice, t)}</span>
-				<span className="bg-task-duration">{formatElapsed(notice.durationMs)}</span>
+				<span className="bg-task-duration">{formatDuration(notice.durationMs)}</span>
 			</div>
 			{notice.error ? <div className="delegation-error">{notice.error}</div> : null}
 			{tail ? (

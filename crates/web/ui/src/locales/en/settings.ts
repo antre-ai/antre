@@ -805,7 +805,7 @@ export default {
 		skipExisting: "Skip existing",
 		overwrite: "Overwrite",
 		selected: "Selected:",
-		sizeMb: "({{size}} MB)",
+		sizeMb: "({{size}})",
 		dropHint: "Drop a .tar.gz archive here or click to select",
 		preview: "Archive preview",
 		configFiles: "Config files",

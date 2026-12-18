@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { SectionHeading } from "../../components/forms";
 import { RichText } from "../../components/RichText";
 import { IconButton } from "../../components/ui/IconButton";
+import { formatBytes, formatDateTime } from "../../format";
 import { t } from "../../i18n";
 import { targetValue } from "../../typed-events";
 import {
@@ -105,25 +106,6 @@ function parentPath(path: string): string {
 function validName(name: string): boolean {
 	const trimmed = name.trim();
 	return Boolean(trimmed && trimmed !== "." && trimmed !== ".." && !trimmed.includes("/") && !trimmed.includes("\\"));
-}
-
-function formatSize(size: number | null): string {
-	if (size === null) return "-";
-	if (size < 1024) return `${size} B`;
-	const units = ["KiB", "MiB", "GiB", "TiB"];
-	let value = size / 1024;
-	let unit = units[0];
-	for (let index = 1; index < units.length && value >= 1024; index += 1) {
-		value /= 1024;
-		unit = units[index];
-	}
-	return `${value >= 10 ? value.toFixed(0) : value.toFixed(1)} ${unit}`;
-}
-
-function formatDate(value: string | null): string {
-	if (!value) return "-";
-	const date = new Date(value);
-	return Number.isNaN(date.valueOf()) ? "-" : date.toLocaleString();
 }
 
 function compareNullableNumbers(left: number | null, right: number | null, direction: SortDirection): number {
@@ -895,10 +877,10 @@ export function FilesSection(): VNode {
 												</div>
 											</td>
 											<td className="whitespace-nowrap px-4 py-3 text-xs text-[var(--muted)]">
-												{formatDate(entry.modifiedAt)}
+												{formatDateTime(entry.modifiedAt)}
 											</td>
 											<td className="whitespace-nowrap px-4 py-3 text-xs text-[var(--muted)]">
-												{entry.kind === "directory" ? "-" : formatSize(entry.sizeBytes)}
+												{entry.kind === "directory" ? "-" : formatBytes(entry.sizeBytes)}
 											</td>
 											<td className="px-4 py-3">
 												<div className="flex justify-end gap-1">

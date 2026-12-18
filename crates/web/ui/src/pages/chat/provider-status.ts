@@ -6,6 +6,7 @@
 // reply that takes long is explained, and the thinking line says which
 // provider is tried next.
 
+import { formatDate, formatTime } from "../../format";
 import { t } from "../../i18n";
 import { providerWithAccount } from "../../stores/account-store";
 import type { AccountRef } from "../../types/account";
@@ -26,9 +27,9 @@ export interface FailoverPayload extends Omit<ChatPayload, "reason"> {
 /** A reset time as the user reads it: the hour today, the date otherwise. */
 export function formatResetTime(ms: number, now: Date = new Date()): string {
 	const at = new Date(ms);
-	const time = at.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+	const time = formatTime(at);
 	if (at.toDateString() === now.toDateString()) return time;
-	return `${at.toLocaleDateString([], { day: "numeric", month: "short" })} ${time}`;
+	return `${formatDate(at, { day: "numeric", month: "short" })} ${time}`;
 }
 
 function refusalText(p: Pick<FailoverPayload, "reason" | "resetsAt" | "retryAfterMs">): string {

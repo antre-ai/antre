@@ -9,6 +9,7 @@ import { DeletedAccountNotice, ModelAccountSelect } from "../components/AccountS
 import { RichText } from "../components/RichText";
 import { IconButton } from "../components/ui/IconButton";
 import { onEvent } from "../events";
+import { formatCompact, formatDateTime, formatNumber } from "../format";
 import * as gon from "../gon";
 import { refresh as refreshGon } from "../gon";
 import { sendRpc } from "../helpers";
@@ -195,28 +196,22 @@ function loadJobs(): void {
 }
 
 function formatSchedule(sched: CronSchedule): string {
-	if (sched.kind === "at") return t("crons:status.at", { date: new Date(sched.at_ms!).toLocaleString() });
+	if (sched.kind === "at") return t("crons:status.at", { date: formatDateTime(sched.at_ms) });
 	if (sched.kind === "every") {
 		const ms = sched.every_ms!;
-		if (ms >= 3600000) return t("crons:status.everyH", { value: ms / 3600000 });
-		if (ms >= 60000) return t("crons:status.everyM", { value: ms / 60000 });
-		return t("crons:status.everyS", { value: ms / 1000 });
+		if (ms >= 3600000) return t("crons:status.everyH", { value: formatNumber(ms / 3600000) });
+		if (ms >= 60000) return t("crons:status.everyM", { value: formatNumber(ms / 60000) });
+		return t("crons:status.everyS", { value: formatNumber(ms / 1000) });
 	}
 	if (sched.kind === "cron") return sched.expr! + (sched.tz ? ` (${sched.tz})` : "");
 	return JSON.stringify(sched);
 }
 
-function formatTokens(n: number | null | undefined): string | null {
-	if (n == null) return null;
-	if (n >= 1000) return `${(n / 1000).toFixed(1).replace(/\.0$/, "")}K`;
-	return String(n);
-}
-
 function TokenBadge({ run }: { run: CronRun }): VNode | null {
 	if (run.inputTokens == null && run.outputTokens == null) return null;
 	const parts: string[] = [];
-	if (run.inputTokens != null) parts.push(`${formatTokens(run.inputTokens)} in`);
-	if (run.outputTokens != null) parts.push(`${formatTokens(run.outputTokens)} out`);
+	if (run.inputTokens != null) parts.push(`${formatCompact(run.inputTokens)} in`);
+	if (run.outputTokens != null) parts.push(`${formatCompact(run.outputTokens)} out`);
 	return <span className="text-xs text-[var(--muted)] font-mono">{parts.join(" / ")}</span>;
 }
 
@@ -267,7 +262,7 @@ function HeartbeatJobStatus({ job }: { job: CronJob | null }): VNode | null {
 				<span className="info-field">
 					<span className="info-label">{t("crons:heartbeat.nextLabel")}</span>
 					<span className="info-value">
-						<time data-epoch-ms={job.state.nextRunAtMs}>{new Date(job.state.nextRunAtMs).toLocaleString()}</time>
+						<time data-epoch-ms={job.state.nextRunAtMs}>{formatDateTime(job.state.nextRunAtMs)}</time>
 					</span>
 				</span>
 			)}
@@ -605,7 +600,7 @@ function StatusBar(): VNode {
 		t("crons:status.jobs", { count: s.jobCount }),
 		t("crons:status.enabled", { count: s.enabledCount }),
 	];
-	if (s.nextRunAtMs) parts.push(t("crons:status.next", { date: new Date(s.nextRunAtMs).toLocaleString() }));
+	if (s.nextRunAtMs) parts.push(t("crons:status.next", { date: formatDateTime(s.nextRunAtMs) }));
 	return <div className="cron-status-bar">{parts.join(" \u2022 ")}</div>;
 }
 

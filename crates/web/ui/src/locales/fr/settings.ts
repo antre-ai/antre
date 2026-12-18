@@ -819,7 +819,7 @@ export default {
 		skipExisting: "Ignorer l’existant",
 		overwrite: "Écraser",
 		selected: "Sélectionné :",
-		sizeMb: "({{size}} Mo)",
+		sizeMb: "({{size}})",
 		dropHint: "Déposez une archive .tar.gz ici ou cliquez pour la choisir",
 		preview: "Aperçu de l’archive",
 		configFiles: "Fichiers de configuration",

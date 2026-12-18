@@ -69,13 +69,13 @@ test.describe("Context, usage, effort and fast mode", () => {
 		await runSlash(page, "/context");
 
 		const grid = page.locator('[data-testid="context-grid"]');
-		await expect(grid.getByRole("img", { name: "80.0K of 200.0K tokens used (40%)" })).toBeVisible();
+		await expect(grid.getByRole("img", { name: "80K of 200K tokens used (40%)" })).toBeVisible();
 		await expect(grid.locator('[data-category="systemPrompt"]')).toHaveCount(10);
 		await expect(grid.locator('[data-category="messages"]')).toHaveCount(20);
 		await expect(grid.locator('[data-category="free"]')).toHaveCount(60);
 		const legend = grid.getByRole("list", { name: "Context window usage by category" });
 		await expect(legend.getByText("MCP tools", { exact: true })).toBeVisible();
-		await expect(legend.getByText("6.0K (3.0%)", { exact: true })).toBeVisible();
+		await expect(legend.getByText("6K (3%)", { exact: true })).toBeVisible();
 		expect(pageErrors).toEqual([]);
 	});
 

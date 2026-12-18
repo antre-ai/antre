@@ -2,6 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { contextMenuTrigger } from "../../../../components/ui/Menu";
+import { formatDuration } from "../../../../format";
 import { t } from "../../../../i18n";
 import { navigate } from "../../../../router";
 import type { ToolResult } from "../../../../types/ws-events";
@@ -36,14 +37,6 @@ function stateClass(item: ToolItem): string {
 	}
 }
 
-export function formatElapsed(ms: number): string {
-	if (ms < 1000) return `${Math.max(0, Math.round(ms))}ms`;
-	const secs = ms / 1000;
-	if (secs < 60) return `${secs < 10 ? secs.toFixed(1) : Math.round(secs)}s`;
-	const mins = Math.floor(secs / 60);
-	return `${mins}m ${Math.round(secs % 60)}s`;
-}
-
 /** Re-render every `intervalMs` while `active`, for live elapsed time. */
 function useTicker(active: boolean, intervalMs = 500): number {
 	const [now, setNow] = useState(Date.now());
@@ -58,7 +51,7 @@ function useTicker(active: boolean, intervalMs = 500): number {
 function elapsedLabel(item: ToolItem, now: number): string {
 	if (!item.startedAt) return "";
 	const end = item.endedAt ?? (item.status === "running" ? now : undefined);
-	return end === undefined ? "" : formatElapsed(end - item.startedAt);
+	return end === undefined ? "" : formatDuration(end - item.startedAt);
 }
 
 /** stdout and stderr, each with its own copy button, and a non-zero exit code. */
@@ -204,7 +197,7 @@ export function ToolGroup({ items, sessionKey }: ToolGroupProps) {
 	const expanded = open ?? (running || failed);
 	const startedAt = items.find((item) => item.startedAt)?.startedAt;
 	const now = useTicker(running);
-	const elapsed = running && startedAt ? formatElapsed(now - startedAt) : "";
+	const elapsed = running && startedAt ? formatDuration(now - startedAt) : "";
 	return (
 		<div
 			className={`tool-group${expanded ? " expanded" : ""}${running ? " running" : ""}`}

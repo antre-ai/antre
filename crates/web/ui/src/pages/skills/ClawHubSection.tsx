@@ -1,8 +1,10 @@
 // ── ClawHub skill search, detail, and install ────────────────
+
 import { useSignal } from "@preact/signals";
 import type { VNode } from "preact";
 import { useEffect, useRef } from "preact/hooks";
 import { RichText } from "../../components/RichText";
+import { formatCompact } from "../../format";
 import { sendRpc } from "../../helpers";
 import { t } from "../../i18n";
 import { showToast } from "../../ui";
@@ -60,11 +62,6 @@ function relativeTime(ms: number): string {
 	const months = Math.floor(days / 30);
 	if (months < 12) return t("skills:clawhub.ago.mo", { count: months });
 	return t("skills:clawhub.ago.y", { count: Math.floor(months / 12) });
-}
-
-function fmtNumber(n: number): string {
-	if (n >= 1000) return `${(n / 1000).toFixed(1)}k`;
-	return n.toString();
 }
 
 // ── Security scan panel ──────────────────────────────────────
@@ -248,7 +245,7 @@ function DetailPanel({
 								{stats?.stars != null && stats.stars > 0 && <span>&#11088; {stats.stars}</span>}
 								{stats?.downloads != null && stats.downloads > 0 && (
 									<span>
-										{t("skills:clawhub.downloads", { count: stats.downloads, value: fmtNumber(stats.downloads) })}
+										{t("skills:clawhub.downloads", { count: stats.downloads, value: formatCompact(stats.downloads) })}
 									</span>
 								)}
 								{stats?.installsAllTime != null && stats.installsAllTime > 0 && (
@@ -362,7 +359,7 @@ function ResultCard({ result, onInstalled }: { result: ClawHubResult; onInstalle
 							<span style={{ fontSize: ".65rem", color: "var(--muted)" }}>&#11088; {result.stars}</span>
 						)}
 						{result.downloads != null && result.downloads > 0 && (
-							<span style={{ fontSize: ".65rem", color: "var(--muted)" }}>{fmtNumber(result.downloads)}</span>
+							<span style={{ fontSize: ".65rem", color: "var(--muted)" }}>{formatCompact(result.downloads)}</span>
 						)}
 					</div>
 					{result.summary && (

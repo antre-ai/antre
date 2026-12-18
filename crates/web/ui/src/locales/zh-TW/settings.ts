@@ -782,7 +782,7 @@ export default {
 		skipExisting: "略過已存在的",
 		overwrite: "覆寫",
 		selected: "已選擇：",
-		sizeMb: "（{{size}} MB）",
+		sizeMb: "（{{size}}）",
 		dropHint: "將 .tar.gz 封存檔拖到此處或點擊選擇",
 		preview: "封存檔預覽",
 		configFiles: "設定檔",

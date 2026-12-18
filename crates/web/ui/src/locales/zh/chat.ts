@@ -92,13 +92,13 @@ export default {
 	// ── Context card ─────────────────────────────────────────
 	context: {
 		windowTitle: "上下文窗口",
-		windowUsed: "已使用 {{used}} / {{window}} 个 token（{{percent}}%）",
+		windowUsed: "已使用 {{used}} / {{window}} 个 token（{{percent}}）",
 		compacting: "正在压缩对话（已达到上下文上限）…",
 		compactFailed: "自动压缩失败：{{error}}",
 		compactFallback: "摘要模型失败",
 		compactAt: "自动压缩阈值",
 		compactAtCeiling: "{{threshold}}（chat.compaction.max_context_tokens）",
-		compactAtWindow: "{{threshold}}（可用窗口的 {{percent}}%）",
+		compactAtWindow: "{{threshold}}（可用窗口的 {{percent}}）",
 		windowUnknown: "已使用 {{used}} 个 token；模型窗口大小未知",
 		legend: "按类别的上下文窗口占用",
 		estimated: "在提供方报告请求之前，消息占比根据文本大小估算。",
@@ -964,7 +964,7 @@ export default {
 		currentTotal: "当前合计",
 		nextInput: "预计下次输入",
 		contextLeft: "剩余上下文",
-		pctOf: "{{total}} 的 {{pct}}%",
+		pctOf: "{{total}} 的 {{pct}}",
 		promptMemory: "提示词记忆",
 		chatOnly: "工具已禁用：当前模型不支持工具调用，仅以聊天模式运行。",
 		sec: {

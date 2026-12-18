@@ -11,6 +11,7 @@ import type { VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { Badge, Loading, SectionHeading, StatusMessage, SubHeading } from "../../components/forms";
 import { RichText } from "../../components/RichText";
+import { formatDateTime } from "../../format";
 import { sendRpc } from "../../helpers";
 import { t } from "../../i18n";
 import { connected } from "../../signals";
@@ -120,7 +121,7 @@ function deliveryLabel(name: string): string {
 function formatDeliveryTime(value?: string | null): string {
 	if (!value) return "never";
 	const parsed = new Date(value);
-	return Number.isNaN(parsed.getTime()) ? value : parsed.toLocaleString();
+	return Number.isNaN(parsed.getTime()) ? value : formatDateTime(parsed);
 }
 
 interface DeliveryRowsProps {

@@ -735,7 +735,7 @@ test.describe("Chat input and slash commands", () => {
 		});
 		await expect(bar).toHaveClass(/an-meter--warn/);
 		await expect(bar.locator(".an-meter__ring")).toBeVisible();
-		await expect(bar).toHaveText("110.0K");
+		await expect(bar).toHaveText("110K");
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -1122,7 +1122,7 @@ test.describe("Chat input and slash commands", () => {
 					return `${tokenBar.textContent} ${fill}%`;
 				});
 			})
-			.toBe("62.0K 31%");
+			.toBe("62K 31%");
 
 		expect(pageErrors).toEqual([]);
 	});
@@ -1270,7 +1270,7 @@ test.describe("Chat input and slash commands", () => {
 				return document.querySelector("#tokenBar")?.textContent || "";
 			});
 		}
-		await expect.poll(forceContextTokenBar, { timeout: 10_000 }).toBe("62.0K");
+		await expect.poll(forceContextTokenBar, { timeout: 10_000 }).toBe("62K");
 
 		const reset = await runClearSlashCommandWithRetry(page);
 		expect(reset).toBeTruthy();

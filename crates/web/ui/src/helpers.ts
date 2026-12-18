@@ -1,5 +1,6 @@
 // ── Helpers ──────────────────────────────────────────────────
 
+import { formatBytes, formatCompact, formatNumber } from "./format";
 import * as gon from "./gon";
 import { hasTranslation, t } from "./i18n";
 import { type HtmlOptions, markdownHtml } from "./markdown/html";
@@ -279,12 +280,6 @@ export function localizeStructuredError(error: StructuredError | null | undefine
 	return Object.assign({}, error, { title: title, detail: detail });
 }
 
-export function formatTokens(n: number): string {
-	if (n >= 1000000) return `${(n / 1000000).toFixed(1)}M`;
-	if (n >= 1000) return `${(n / 1000).toFixed(1)}K`;
-	return String(n);
-}
-
 export function formatAssistantTokenUsage(
 	inputTokens: number | undefined,
 	outputTokens: number | undefined,
@@ -293,11 +288,11 @@ export function formatAssistantTokenUsage(
 	const input = Number(inputTokens || 0);
 	const output = Number(outputTokens || 0);
 	const cached = Number(cacheReadTokens || 0);
-	let inputText = `${formatTokens(input)} in`;
+	let inputText = `${formatCompact(input)} in`;
 	if (cached > 0) {
-		inputText += ` (${formatTokens(cached)} cached)`;
+		inputText += ` (${formatCompact(cached)} cached)`;
 	}
-	return `${inputText} / ${formatTokens(output)} out`;
+	return `${inputText} / ${formatCompact(output)} out`;
 }
 
 const TOKEN_SPEED_SLOW_TPS = 10;
@@ -314,9 +309,7 @@ export function tokenSpeedPerSecond(outputTokens: number | undefined, durationMs
 export function formatTokenSpeed(outputTokens: number | undefined, durationMs: number | undefined): string | null {
 	const speed = tokenSpeedPerSecond(outputTokens, durationMs);
 	if (speed == null) return null;
-	if (speed >= 100) return `${speed.toFixed(0)} tok/s`;
-	if (speed >= 10) return `${speed.toFixed(1)} tok/s`;
-	return `${speed.toFixed(2)} tok/s`;
+	return `${formatNumber(speed, speed >= 100 ? 0 : speed >= 10 ? 1 : 2)} tok/s`;
 }
 
 export function tokenSpeedTone(outputTokens: number | undefined, durationMs: number | undefined): string | null {
@@ -325,11 +318,6 @@ export function tokenSpeedTone(outputTokens: number | undefined, durationMs: num
 	if (speed < TOKEN_SPEED_SLOW_TPS) return "slow";
 	if (speed >= TOKEN_SPEED_FAST_TPS) return "fast";
 	return "normal";
-}
-
-export function formatBytes(b: number): string {
-	if (b >= 1024) return `${(b / 1024).toFixed(1)} KB`;
-	return `${b} B`;
 }
 
 function getResetsAtMs(errObj: Record<string, unknown>): number | null {
@@ -675,16 +663,6 @@ export function documentIcon(mimeType?: string, filename?: string): string {
 }
 
 /**
- * Format a byte count for display (e.g. "1.2 MB", "345 KB").
- */
-export function formatDocSize(bytes: number): string {
-	if (typeof bytes !== "number" || bytes < 0) return "";
-	if (bytes >= 1048576) return `${(bytes / 1048576).toFixed(1)} MB`;
-	if (bytes >= 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-	return `${bytes} B`;
-}
-
-/**
  * Render a document card with filename, icon, and download link.
  * @param container - parent element to append into
  * @param mediaSrc - URL to the document (media API endpoint)
@@ -718,7 +696,7 @@ export function renderDocument(
 	if (sizeBytes != null && sizeBytes > 0) {
 		const sizeEl = document.createElement("span");
 		sizeEl.className = "document-size";
-		sizeEl.textContent = formatDocSize(sizeBytes);
+		sizeEl.textContent = formatBytes(sizeBytes);
 		info.appendChild(sizeEl);
 	}
 

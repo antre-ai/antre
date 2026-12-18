@@ -2,6 +2,7 @@
 
 import { chatAddMsg } from "./chat-ui";
 import { eventListeners } from "./events";
+import { formatTime } from "./format";
 import { sendRpc } from "./helpers";
 import { clearLogsAlert, updateLogsAlert } from "./logs-alert";
 import { fetchModels } from "./models";
@@ -115,12 +116,7 @@ const connectOpts: ConnectOptions = {
 			return;
 		}
 		setStatus("connected", "");
-		const now = new Date();
-		const ts = now.toLocaleTimeString([], {
-			hour: "2-digit",
-			minute: "2-digit",
-			second: "2-digit",
-		});
+		const ts = formatTime(new Date());
 		chatAddMsg("system", t("chat:ws.connected", { version: hello.server.version, time: ts }));
 		if ((S.sandboxInfo as Record<string, unknown> | null)?.image_building) {
 			handleSandboxImageBuild({ phase: "start" });

@@ -1,6 +1,7 @@
 import type { VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { Badge, EmptyState, Loading, SelectField, SettingsCard, StatusMessage } from "../../components/forms";
+import { formatDateTime } from "../../format";
 import { useTranslation } from "../../i18n";
 import type { ConnectorDataset, ConnectorRun, ConnectorRunStatus } from "../../types/connector";
 import { connectorRpc } from "./rpc";
@@ -10,12 +11,6 @@ const POLL_INTERVAL_MS = 20_000;
 
 interface ActivityTabProps {
 	datasets: ConnectorDataset[];
-}
-
-function formatTimestamp(value?: string): string {
-	if (!value) return "";
-	const date = new Date(value);
-	return Number.isNaN(date.getTime()) ? value : date.toLocaleString();
 }
 
 function statusVariant(status: ConnectorRunStatus): "running" | "configured" | "error" {
@@ -100,8 +95,8 @@ export function ActivityTab({ datasets }: ActivityTabProps): VNode {
 								<span className="font-mono text-xs text-[var(--muted)]">{run.id}</span>
 							</div>
 							<div className="mt-2 text-xs text-[var(--muted)]">
-								{t("activity.started", { time: formatTimestamp(run.startedAt) })}
-								{run.finishedAt ? ` · ${t("activity.finished", { time: formatTimestamp(run.finishedAt) })}` : ""}
+								{t("activity.started", { time: formatDateTime(run.startedAt) })}
+								{run.finishedAt ? ` · ${t("activity.finished", { time: formatDateTime(run.finishedAt) })}` : ""}
 							</div>
 							<div className="mt-1 text-xs text-[var(--muted)]">
 								{t("activity.counts", { upserted: run.upserted, deleted: run.deleted, active: run.active })}

@@ -24,9 +24,9 @@ test.describe("context meter with an unknown window", () => {
 			}, windowKnown);
 
 		const known = await read(true);
-		expect(known.text).toBe("64.0K");
+		expect(known.text).toBe("64K");
 		expect(known.fill).toBe("50");
-		expect(known.title).toContain("64.0K of 128.0K");
+		expect(known.title).toContain("64K of 128K");
 
 		const unknown = await read(false);
 		expect(unknown.text).toContain("(?)");

@@ -780,7 +780,7 @@ export default {
 		skipExisting: "跳过已存在的",
 		overwrite: "覆盖",
 		selected: "已选择：",
-		sizeMb: "（{{size}} MB）",
+		sizeMb: "（{{size}}）",
 		dropHint: "将 .tar.gz 归档拖到此处或点击选择",
 		preview: "归档预览",
 		configFiles: "配置文件",

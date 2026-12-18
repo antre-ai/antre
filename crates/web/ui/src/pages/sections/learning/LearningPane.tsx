@@ -70,9 +70,3 @@ export function LearningPane({ title, onClose, children, footer }: LearningPaneP
 		</aside>
 	);
 }
-
-export function formatWhen(iso: string, locale: string): string {
-	const date = new Date(iso);
-	if (Number.isNaN(date.getTime())) return iso;
-	return date.toLocaleString(locale || undefined, { dateStyle: "medium", timeStyle: "short" });
-}

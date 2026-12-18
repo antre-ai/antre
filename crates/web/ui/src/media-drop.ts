@@ -2,7 +2,8 @@
 // Handles drag-and-drop file upload, clipboard paste, and
 // attachment preview strip above the chat input area.
 
-import { documentIcon, formatDocSize } from "./helpers";
+import { formatBytes } from "./format";
+import { documentIcon } from "./helpers";
 import { t } from "./i18n";
 import * as S from "./state";
 
@@ -130,12 +131,12 @@ function renderPreview(): void {
 		const name = document.createElement("span");
 		name.className = "media-preview-name";
 		name.textContent = attachment.name;
-		name.title = `${attachment.name} \u00b7 ${attachment.mimeType} \u00b7 ${formatDocSize(attachment.sizeBytes)}`;
+		name.title = `${attachment.name} \u00b7 ${attachment.mimeType} \u00b7 ${formatBytes(attachment.sizeBytes)}`;
 		item.appendChild(name);
 
 		const meta = document.createElement("span");
 		meta.className = "media-preview-meta";
-		meta.textContent = formatDocSize(attachment.sizeBytes);
+		meta.textContent = formatBytes(attachment.sizeBytes);
 		item.appendChild(meta);
 
 		const removeBtn = document.createElement("button");

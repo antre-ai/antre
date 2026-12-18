@@ -5,11 +5,11 @@
 // agent reads the text; the transcript shows this card instead.
 
 import { useState } from "preact/hooks";
+import { formatDuration } from "../../../format";
 import { useTranslation } from "../../../i18n";
 import type { SubAgentNotice } from "../delegation";
 import { Markdown } from "./Markdown";
 import type { UserItem } from "./model";
-import { formatElapsed } from "./tools/ToolCallCard";
 
 interface SubAgentCardProps {
 	notice: SubAgentNotice;
@@ -35,7 +35,7 @@ export function SubAgentCard({ notice, item }: SubAgentCardProps) {
 					{tone === "failed" ? t("delegation.card.failed") : t("delegation.card.finished")}
 				</span>
 				<span className={`delegation-status delegation-status-${tone}`}>{t(`delegation.status.${tone}`)}</span>
-				<span className="bg-task-duration">{formatElapsed(notice.durationMs)}</span>
+				<span className="bg-task-duration">{formatDuration(notice.durationMs)}</span>
 			</div>
 			<div className="sub-agent-task" title={notice.task}>
 				{notice.task}

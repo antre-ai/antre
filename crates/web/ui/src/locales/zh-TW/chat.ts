@@ -92,13 +92,13 @@ export default {
 	// ── Context card ─────────────────────────────────────────
 	context: {
 		windowTitle: "上下文視窗",
-		windowUsed: "已使用 {{used}} / {{window}} 個 token（{{percent}}%）",
+		windowUsed: "已使用 {{used}} / {{window}} 個 token（{{percent}}）",
 		compacting: "正在壓縮對話（已達到上下文上限）…",
 		compactFailed: "自動壓縮失敗：{{error}}",
 		compactFallback: "摘要模型失敗",
 		compactAt: "自動壓縮門檻",
 		compactAtCeiling: "{{threshold}}（chat.compaction.max_context_tokens）",
-		compactAtWindow: "{{threshold}}（可用視窗的 {{percent}}%）",
+		compactAtWindow: "{{threshold}}（可用視窗的 {{percent}}）",
 		windowUnknown: "已使用 {{used}} 個 token；模型視窗大小未知",
 		legend: "依類別的上下文視窗佔用",
 		estimated: "在供應商回報請求之前，訊息佔比依文字大小估算。",
@@ -964,7 +964,7 @@ export default {
 		currentTotal: "目前合計",
 		nextInput: "預估下次輸入",
 		contextLeft: "剩餘上下文",
-		pctOf: "{{total}} 的 {{pct}}%",
+		pctOf: "{{total}} 的 {{pct}}",
 		promptMemory: "提示詞記憶",
 		chatOnly: "工具已停用：目前模型不支援工具呼叫，僅以聊天模式執行。",
 		sec: {

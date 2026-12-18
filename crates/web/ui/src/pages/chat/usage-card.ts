@@ -5,7 +5,7 @@
 // with when they reset.
 
 import { smartScrollToBottom } from "../../chat-ui";
-import { formatTokens } from "../../helpers";
+import { formatCompact, formatCurrency, formatDateTime } from "../../format";
 import { t } from "../../i18n";
 import * as S from "../../state";
 import { providerWithAccount } from "../../stores/account-store";
@@ -49,11 +49,6 @@ export interface UsageData {
 	limits?: PlanLimitData[];
 }
 
-export function formatCost(amount: number, currency: string): string {
-	const digits = amount > 0 && amount < 0.01 ? 4 : 2;
-	return `${currency === "USD" ? "$" : `${currency} `}${amount.toFixed(digits)}`;
-}
-
 /** "in 2h 5m" until `atMs`, or "now" once it passed. */
 export function formatResetIn(atMs: number, nowMs: number): string {
 	const minutes = Math.max(0, Math.round((atMs - nowMs) / 60_000));
@@ -70,11 +65,11 @@ export function formatResetIn(atMs: number, nowMs: number): string {
 
 function tokenSummary(tokens: TokenCountsData): string {
 	const parts = [
-		t("chat:usage.inputTokens", { count: formatTokens(tokens.input) }),
-		t("chat:usage.outputTokens", { count: formatTokens(tokens.output) }),
+		t("chat:usage.inputTokens", { count: formatCompact(tokens.input) }),
+		t("chat:usage.outputTokens", { count: formatCompact(tokens.output) }),
 	];
-	if (tokens.cacheRead) parts.push(t("chat:usage.cacheReadTokens", { count: formatTokens(tokens.cacheRead) }));
-	if (tokens.cacheWrite) parts.push(t("chat:usage.cacheWriteTokens", { count: formatTokens(tokens.cacheWrite) }));
+	if (tokens.cacheRead) parts.push(t("chat:usage.cacheReadTokens", { count: formatCompact(tokens.cacheRead) }));
+	if (tokens.cacheWrite) parts.push(t("chat:usage.cacheWriteTokens", { count: formatCompact(tokens.cacheWrite) }));
 	return parts.join(" · ");
 }
 
@@ -93,7 +88,7 @@ function renderLimits(card: HTMLElement, limits: PlanLimitData[], nowMs: number)
 		const reset =
 			limit.resetsAtMs === null
 				? t("chat:usage.resetUnknown")
-				: `${formatResetIn(limit.resetsAtMs, nowMs)} (${new Date(limit.resetsAtMs).toLocaleString()})`;
+				: `${formatResetIn(limit.resetsAtMs, nowMs)} (${formatDateTime(limit.resetsAtMs)})`;
 		const account = { id: limit.accountId, label: limit.accountLabel };
 		const row = ctxRow(providerWithAccount(limit.provider, account), `${kind} — ${reset}`);
 		row.dataset.testid = "usage-limit";
@@ -112,7 +107,7 @@ export function renderUsageCard(data: UsageData, nowMs: number = Date.now()): HT
 	card.appendChild(header);
 
 	const total = ctxSection(t("chat:usage.sessionTitle"));
-	total.appendChild(ctxRow(t("chat:usage.cost"), formatCost(data.totalCost, data.currency), true));
+	total.appendChild(ctxRow(t("chat:usage.cost"), formatCurrency(data.totalCost, data.currency), true));
 	total.appendChild(ctxRow(t("chat:usage.tokens"), tokenSummary(data.tokens), true));
 	total.appendChild(ctxRow(t("chat:usage.turns"), String(data.turns), true));
 	if (data.unpricedTurns > 0) {
@@ -123,7 +118,7 @@ export function renderUsageCard(data: UsageData, nowMs: number = Date.now()): HT
 	if (data.models.length > 0) {
 		const models = ctxSection(t("chat:usage.byModel"));
 		for (const usage of data.models) {
-			const cost = usage.cost === null ? t("chat:usage.noPrice") : formatCost(usage.cost, data.currency);
+			const cost = usage.cost === null ? t("chat:usage.noPrice") : formatCurrency(usage.cost, data.currency);
 			const row = ctxRow(`${usage.provider}::${usage.model}`, `${cost} · ${tokenSummary(usage.tokens)}`, true);
 			row.dataset.testid = "usage-model";
 			models.appendChild(row);

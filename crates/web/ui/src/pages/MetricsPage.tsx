@@ -6,10 +6,10 @@ import { signal } from "@preact/signals";
 import type { VNode } from "preact";
 import { render } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
-import prettyBytes from "pretty-bytes";
 import uPlot from "uplot";
 import { TabBar } from "../components/forms";
 import { onEvent } from "../events";
+import { formatBytes, formatCompact, formatNumber } from "../format";
 import { t } from "../i18n";
 import { registerPrefix } from "../router";
 import { routes } from "../routes";
@@ -155,16 +155,13 @@ function subscribeToMetrics(): void {
 	});
 }
 
-function formatNumber(n: number | undefined | null): string {
-	if (n === undefined || n === null) return "\u2014";
-	if (n >= 1000000) return `${(n / 1000000).toFixed(1)}M`;
-	if (n >= 1000) return `${(n / 1000).toFixed(1)}K`;
-	return n.toString();
+function formatCount(value: number | undefined | null): string {
+	return formatCompact(value) || "—";
 }
 
 function formatMemoryBytes(bytes: number | undefined | null): string {
 	if (bytes === undefined || bytes === null || bytes <= 0) return "\u2014";
-	return prettyBytes(bytes, { maximumFractionDigits: 0, space: false });
+	return formatBytes(bytes);
 }
 
 function formatUptime(seconds: number | undefined | null): string {
@@ -498,9 +495,9 @@ function MetricsGrid({
 				</h3>
 				<div className="grid grid-cols-2 md:grid-cols-4 gap-6">
 					<MetricCard title={t("metrics:cards.uptime")} value={formatUptime(system?.uptime_seconds)} />
-					<MetricCard title={t("metrics:cards.connectedClients")} value={formatNumber(system?.connected_clients)} />
-					<MetricCard title={t("metrics:cards.activeSessions")} value={formatNumber(system?.active_sessions)} />
-					<MetricCard title={t("metrics:cards.httpRequests")} value={formatNumber(http?.total)} />
+					<MetricCard title={t("metrics:cards.connectedClients")} value={formatCount(system?.connected_clients)} />
+					<MetricCard title={t("metrics:cards.activeSessions")} value={formatCount(system?.active_sessions)} />
+					<MetricCard title={t("metrics:cards.httpRequests")} value={formatCount(http?.total)} />
 					<MetricCard title={t("metrics:cards.processMemory")} value={formatMemoryBytes(processMemory)} />
 				</div>
 			</section>
@@ -513,18 +510,16 @@ function MetricsGrid({
 				<div className="grid grid-cols-2 md:grid-cols-4 gap-6">
 					<MetricCard
 						title={t("metrics:cards.completions")}
-						value={formatNumber(llm?.completions_total)}
+						value={formatCount(llm?.completions_total)}
 						subtitle={(llm?.errors ?? 0) > 0 ? t("metrics:errorsCount", { count: llm?.errors }) : undefined}
 					/>
-					<MetricCard title={t("metrics:cards.inputTokens")} value={formatNumber(llm?.input_tokens)} />
-					<MetricCard title={t("metrics:cards.outputTokens")} value={formatNumber(llm?.output_tokens)} />
+					<MetricCard title={t("metrics:cards.inputTokens")} value={formatCount(llm?.input_tokens)} />
+					<MetricCard title={t("metrics:cards.outputTokens")} value={formatCount(llm?.output_tokens)} />
 					<MetricCard
 						title={t("metrics:cards.cacheTokens")}
-						value={formatNumber((llm?.cache_read_tokens || 0) + (llm?.cache_write_tokens || 0))}
+						value={formatCount((llm?.cache_read_tokens || 0) + (llm?.cache_write_tokens || 0))}
 						subtitle={
-							llm?.cache_read_tokens
-								? t("metrics:cacheRead", { value: formatNumber(llm.cache_read_tokens) })
-								: undefined
+							llm?.cache_read_tokens ? t("metrics:cacheRead", { value: formatCount(llm.cache_read_tokens) }) : undefined
 						}
 					/>
 				</div>
@@ -538,16 +533,16 @@ function MetricsGrid({
 				<div className="grid grid-cols-2 md:grid-cols-4 gap-6">
 					<MetricCard
 						title={t("metrics:cards.toolExecutions")}
-						value={formatNumber(tools?.total)}
+						value={formatCount(tools?.total)}
 						subtitle={(tools?.errors ?? 0) > 0 ? t("metrics:errorsCount", { count: tools?.errors }) : undefined}
 					/>
-					<MetricCard title={t("metrics:cards.toolsActive")} value={formatNumber(tools?.active)} />
+					<MetricCard title={t("metrics:cards.toolsActive")} value={formatCount(tools?.active)} />
 					<MetricCard
 						title={t("metrics:cards.mcpToolCalls")}
-						value={formatNumber(mcp?.total)}
+						value={formatCount(mcp?.total)}
 						subtitle={(mcp?.errors ?? 0) > 0 ? t("metrics:errorsCount", { count: mcp?.errors }) : undefined}
 					/>
-					<MetricCard title={t("metrics:cards.mcpServers")} value={formatNumber(mcp?.active)} />
+					<MetricCard title={t("metrics:cards.mcpServers")} value={formatCount(mcp?.active)} />
 				</div>
 			</section>
 		</div>
@@ -703,11 +698,11 @@ function ProviderTable({ byProvider }: { byProvider?: Record<string, ProviderSta
 						{Object.entries(byProvider).map(([name, stats]) => (
 							<tr key={name} className="border-b border-[var(--border)] last:border-0">
 								<td className="px-6 py-4">{name}</td>
-								<td className="text-right px-6 py-4">{formatNumber(stats.completions)}</td>
-								<td className="text-right px-6 py-4">{formatNumber(stats.input_tokens)}</td>
-								<td className="text-right px-6 py-4">{formatNumber(stats.output_tokens)}</td>
+								<td className="text-right px-6 py-4">{formatCount(stats.completions)}</td>
+								<td className="text-right px-6 py-4">{formatCount(stats.input_tokens)}</td>
+								<td className="text-right px-6 py-4">{formatCount(stats.output_tokens)}</td>
 								<td className={`text-right px-6 py-4 ${(stats.errors ?? 0) > 0 ? "text-[var(--error)]" : ""}`}>
-									{formatNumber(stats.errors)}
+									{formatCount(stats.errors)}
 								</td>
 							</tr>
 						))}
@@ -815,7 +810,7 @@ function InsightsTab(): VNode {
 		(a, b) => b[1].input_tokens + b[1].output_tokens - (a[1].input_tokens + a[1].output_tokens),
 	);
 
-	const completionsPerHour = data.span_hours > 0 ? (data.completions / data.span_hours).toFixed(1) : "—";
+	const completionsPerHour = data.span_hours > 0 ? formatNumber(data.completions / data.span_hours) : "—";
 
 	return (
 		<div className="space-y-8">
@@ -839,20 +834,16 @@ function InsightsTab(): VNode {
 
 			{/* Summary cards */}
 			<div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-				<InsightCard label={t("metrics:series.llmCompletions")} value={formatNumber(data.completions)} />
-				<InsightCard label={t("metrics:insights.totalTokens")} value={formatNumber(data.total_tokens)} />
-				<InsightCard label={t("metrics:cards.inputTokens")} value={formatNumber(data.input_tokens)} />
-				<InsightCard label={t("metrics:cards.outputTokens")} value={formatNumber(data.output_tokens)} />
+				<InsightCard label={t("metrics:series.llmCompletions")} value={formatCount(data.completions)} />
+				<InsightCard label={t("metrics:insights.totalTokens")} value={formatCount(data.total_tokens)} />
+				<InsightCard label={t("metrics:cards.inputTokens")} value={formatCount(data.input_tokens)} />
+				<InsightCard label={t("metrics:cards.outputTokens")} value={formatCount(data.output_tokens)} />
 				<InsightCard label={t("metrics:insights.completionsPerHour")} value={completionsPerHour} />
-				<InsightCard
-					label={t("metrics:insights.llmErrors")}
-					value={formatNumber(data.errors)}
-					alert={data.errors > 0}
-				/>
-				<InsightCard label={t("metrics:cards.toolExecutions")} value={formatNumber(data.tool_executions)} />
+				<InsightCard label={t("metrics:insights.llmErrors")} value={formatCount(data.errors)} alert={data.errors > 0} />
+				<InsightCard label={t("metrics:cards.toolExecutions")} value={formatCount(data.tool_executions)} />
 				<InsightCard
 					label={t("metrics:insights.toolErrors")}
-					value={formatNumber(data.tool_errors)}
+					value={formatCount(data.tool_errors)}
 					alert={data.tool_errors > 0}
 				/>
 			</div>
@@ -878,11 +869,11 @@ function InsightsTab(): VNode {
 								{providers.map(([name, stats]) => (
 									<tr key={name} className="border-t border-[var(--border)]">
 										<td className="px-4 py-2 font-medium">{name}</td>
-										<td className="text-right px-4 py-2 tabular-nums">{formatNumber(stats.completions)}</td>
-										<td className="text-right px-4 py-2 tabular-nums">{formatNumber(stats.input_tokens)}</td>
-										<td className="text-right px-4 py-2 tabular-nums">{formatNumber(stats.output_tokens)}</td>
+										<td className="text-right px-4 py-2 tabular-nums">{formatCount(stats.completions)}</td>
+										<td className="text-right px-4 py-2 tabular-nums">{formatCount(stats.input_tokens)}</td>
+										<td className="text-right px-4 py-2 tabular-nums">{formatCount(stats.output_tokens)}</td>
 										<td className="text-right px-4 py-2 tabular-nums font-medium">
-											{formatNumber(stats.input_tokens + stats.output_tokens)}
+											{formatCount(stats.input_tokens + stats.output_tokens)}
 										</td>
 									</tr>
 								))}
@@ -894,7 +885,7 @@ function InsightsTab(): VNode {
 
 			{/* Footer */}
 			<p className="text-xs text-[var(--muted)]">
-				{t("metrics:insights.basedOn", { points: formatNumber(data.data_points), hours: data.span_hours.toFixed(1) })}
+				{t("metrics:insights.basedOn", { points: formatCount(data.data_points), hours: formatNumber(data.span_hours) })}
 			</p>
 		</div>
 	);

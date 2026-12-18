@@ -1,6 +1,7 @@
 // ── Local/Ollama model management ────────────────────────────
 
 import { onEvent } from "../events";
+import { formatBytes, formatCompact } from "../format";
 import { sendRpc } from "../helpers";
 import { t } from "../i18n";
 import { fetchModels } from "../models";
@@ -460,7 +461,7 @@ function createHfSearchResultCard(model: HfSearchResult, provider: ProviderInfo)
 	stats.className = "flex gap-2 text-xs text-[var(--muted)]";
 	if (model.downloads) {
 		const dl = document.createElement("span");
-		dl.textContent = `\u2193${formatDownloads(model.downloads)}`;
+		dl.textContent = `\u2193${formatCompact(model.downloads)}`;
 		stats.appendChild(dl);
 	}
 	if (model.likes) {
@@ -527,13 +528,6 @@ function createHfSearchResultCard(model: HfSearchResult, provider: ProviderInfo)
 	return card;
 }
 
-// Format download count (e.g., 1234567 -> "1.2M")
-function formatDownloads(n: number): string {
-	if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
-	if (n >= 1_000) return `${(n / 1_000).toFixed(1)}K`;
-	return n.toString();
-}
-
 function createModelCard(model: LocalModelInfo, provider: ProviderInfo, totalRamGb: number): HTMLElement {
 	const card = document.createElement("div");
 	card.className = "model-card";
@@ -575,7 +569,7 @@ function createModelCard(model: LocalModelInfo, provider: ProviderInfo, totalRam
 
 	const meta = document.createElement("div");
 	meta.className = "text-xs text-[var(--muted)] mt-1";
-	meta.textContent = t("providers:localModels.contextTokens", { tokens: (model.contextWindow / 1000).toFixed(0) });
+	meta.textContent = t("providers:localModels.contextTokens", { tokens: formatCompact(model.contextWindow) });
 	card.appendChild(meta);
 
 	if (!hasEnoughRam) {
@@ -652,14 +646,14 @@ export function showModelDownloadProgress(model: { id: string; displayName: stri
 			status.textContent = t("providers:localModels.downloading", { model: model.displayName });
 		}
 		if (p.downloaded != null) {
-			const downloadedMb = (p.downloaded / (1024 * 1024)).toFixed(1);
+			const downloaded = formatBytes(p.downloaded);
 			if (p.total == null) {
-				progressText.textContent = t("providers:localModels.downloadedAmount", { downloaded: downloadedMb });
+				progressText.textContent = t("providers:localModels.downloadedAmount", { downloaded: downloaded });
 			} else {
-				const totalMb = (p.total / (1024 * 1024)).toFixed(1);
+				const total = formatBytes(p.total);
 				progressText.textContent = t("providers:localModels.downloadProgress", {
-					downloaded: downloadedMb,
-					total: totalMb,
+					downloaded: downloaded,
+					total: total,
 				});
 			}
 		}
@@ -726,14 +720,14 @@ function selectLocalModel(model: LocalModelInfo, provider: ProviderInfo): void {
 			status.textContent = t("providers:localModels.downloading", { model: model.displayName });
 		}
 		if (p.downloaded != null) {
-			const downloadedMb = (p.downloaded / (1024 * 1024)).toFixed(1);
+			const downloaded = formatBytes(p.downloaded);
 			if (p.total == null) {
-				progressText.textContent = t("providers:localModels.downloadedAmount", { downloaded: downloadedMb });
+				progressText.textContent = t("providers:localModels.downloadedAmount", { downloaded: downloaded });
 			} else {
-				const totalMb = (p.total / (1024 * 1024)).toFixed(1);
+				const total = formatBytes(p.total);
 				progressText.textContent = t("providers:localModels.downloadProgress", {
-					downloaded: downloadedMb,
-					total: totalMb,
+					downloaded: downloaded,
+					total: total,
 				});
 			}
 		}

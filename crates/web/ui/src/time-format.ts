@@ -12,7 +12,7 @@ function parseTime(el: Element): DateTime | null {
 	const val = el.getAttribute("datetime");
 	if (!val) return null;
 
-	return DateTime.fromISO(val, { zone: "utc" });
+	return DateTime.fromISO(val, { zone: "utc" }).toLocal();
 }
 
 function formatTime(dt: DateTime, format: string | null): string {
@@ -34,7 +34,7 @@ function hydrateTimeElements(): void {
 		if (!dt?.isValid) continue;
 		const fmt = el.getAttribute("data-format") || null;
 		el.textContent = formatTime(dt, fmt);
-		(el as HTMLElement).title = dt.setLocale(locale.value).toLocaleString(DateTime.DATETIME_FULL);
+		(el as HTMLElement).title = dt.setLocale(locale.value).toLocaleString(DateTime.DATETIME_MED);
 		el.setAttribute("data-hydrated", "1");
 	}
 }

@@ -146,13 +146,13 @@ export default {
 	// ── Context card ─────────────────────────────────────────
 	context: {
 		windowTitle: "Fenêtre de contexte",
-		windowUsed: "{{used}} sur {{window}} tokens utilisés ({{percent}} %)",
+		windowUsed: "{{used}} sur {{window}} tokens utilisés ({{percent}})",
 		compacting: "Compactage de la conversation (limite de contexte atteinte)…",
 		compactFailed: "Échec du compactage automatique : {{error}}",
 		compactFallback: "Échec du modèle de résumé",
 		compactAt: "Compactage auto à",
 		compactAtCeiling: "{{threshold}} (chat.compaction.max_context_tokens)",
-		compactAtWindow: "{{threshold}} ({{percent}} % de la fenêtre utilisable)",
+		compactAtWindow: "{{threshold}} ({{percent}} de la fenêtre utilisable)",
 		windowUnknown: "{{used}} tokens utilisés ; taille de fenêtre du modèle inconnue",
 		legend: "Occupation de la fenêtre de contexte par catégorie",
 		estimated:
@@ -976,7 +976,7 @@ export default {
 		currentTotal: "Total actuel",
 		nextInput: "Prochaine entrée estimée",
 		contextLeft: "Contexte restant",
-		pctOf: "{{pct}} % de {{total}}",
+		pctOf: "{{pct}} de {{total}}",
 		promptMemory: "Mémoire du prompt",
 		chatOnly: "Outils désactivés : le modèle actuel ne gère pas les appels d’outils. Mode discussion uniquement.",
 		sec: {

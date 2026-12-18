@@ -6,6 +6,7 @@ import { SectionHeading, StatusMessage, SubHeading } from "../../components/form
 import { RichText } from "../../components/RichText";
 import { IconButton } from "../../components/ui/IconButton";
 import { onEvent } from "../../events";
+import { formatDate } from "../../format";
 import { t } from "../../i18n";
 import * as push from "../../push";
 import { isNativeApp, isStandalone } from "../../pwa";
@@ -267,7 +268,7 @@ export function NotificationsSection(): VNode {
 									<div className="provider-item-name text-[.85rem]">{sub.device}</div>
 									<div className="mt-0.5 flex flex-wrap gap-3 text-[.7rem] text-[var(--muted)]">
 										{sub.ip ? <span className="font-mono">{sub.ip}</span> : null}
-										<time dateTime={sub.created_at}>{new Date(sub.created_at || "").toLocaleDateString()}</time>
+										<time dateTime={sub.created_at}>{formatDate(sub.created_at)}</time>
 									</div>
 								</div>
 								<IconButton

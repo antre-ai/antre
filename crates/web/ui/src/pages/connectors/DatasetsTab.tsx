@@ -12,6 +12,7 @@ import {
 	TextField,
 } from "../../components/forms";
 import { IconButton } from "../../components/ui/IconButton";
+import { formatDateTime } from "../../format";
 import { useTranslation } from "../../i18n";
 import type {
 	CalDavConnectorDataset,
@@ -39,12 +40,6 @@ interface DatasetFormModalProps {
 	dataset: ConnectorDataset | null;
 	onClose: () => void;
 	onSaved: () => Promise<void>;
-}
-
-function formatTimestamp(value?: string): string {
-	if (!value) return "";
-	const date = new Date(value);
-	return Number.isNaN(date.getTime()) ? value : date.toLocaleString();
 }
 
 function currentDraft(dataset: CalDavConnectorDataset): ConnectorDatasetDraft {
@@ -800,10 +795,10 @@ export function DatasetsTab({ accounts, datasets, onChanged }: DatasetsTabProps)
 								</div>
 								<div className="mt-1 text-xs text-[var(--muted)]">
 									{t("datasets.lastSync", {
-										time: dataset.lastSyncAt ? formatTimestamp(dataset.lastSyncAt) : t("datasets.never"),
+										time: dataset.lastSyncAt ? formatDateTime(dataset.lastSyncAt) : t("datasets.never"),
 									})}
 									{dataset.nextSyncAt
-										? ` · ${t("datasets.nextSync", { time: formatTimestamp(dataset.nextSyncAt) })}`
+										? ` · ${t("datasets.nextSync", { time: formatDateTime(dataset.nextSyncAt) })}`
 										: ""}
 								</div>
 								<div className="mt-2 flex flex-wrap gap-2">

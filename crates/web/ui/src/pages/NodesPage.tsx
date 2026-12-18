@@ -6,6 +6,7 @@ import { render } from "preact";
 import { useEffect } from "preact/hooks";
 import { RichText } from "../components/RichText";
 import { onEvent } from "../events";
+import { formatBytes, formatPercent } from "../format";
 import { sendRpc } from "../helpers";
 import { t } from "../i18n";
 import { navigate } from "../router";
@@ -360,13 +361,6 @@ function TabBar(): VNode {
 	);
 }
 
-function formatBytes(bytes: number | null | undefined): string | null {
-	if (bytes == null) return null;
-	const gb = bytes / 1073741824;
-	if (gb >= 1) return `${gb.toFixed(1)} GB`;
-	return `${(bytes / 1048576).toFixed(0)} MB`;
-}
-
 function TelemetryBar({
 	label,
 	value,
@@ -385,7 +379,7 @@ function TelemetryBar({
 			<div className="flex-1 h-1.5 rounded bg-[var(--border)] overflow-hidden">
 				<div className={`${color} h-full rounded`} style={{ width: `${pct.toFixed(1)}%` }} />
 			</div>
-			<span className="w-16 text-right shrink-0">{pct.toFixed(0)}%</span>
+			<span className="w-16 text-right shrink-0">{formatPercent(pct / 100)}</span>
 		</div>
 	);
 }

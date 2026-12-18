@@ -7,6 +7,7 @@ import { useEffect } from "preact/hooks";
 import { TabBar } from "../components/forms/Tabs";
 import { RichText } from "../components/RichText";
 import { IconButton } from "../components/ui/IconButton";
+import { formatBytes } from "../format";
 import { localizedApiErrorMessage } from "../helpers";
 import { t } from "../i18n";
 import { updateNavCount } from "../nav-counts";
@@ -463,14 +464,6 @@ function saveRemoteBackend(backend: string, config: Record<string, unknown>): vo
 		.finally(() => {
 			remoteSaving.value = "";
 		});
-}
-
-function formatBytes(bytes: number | null | undefined): string {
-	if (bytes == null) return "\u2014";
-	if (bytes < 1024) return `${bytes} B`;
-	if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-	if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-	return `${(bytes / (1024 * 1024 * 1024)).toFixed(1)} GB`;
 }
 
 const STATE_LABELS: Record<string, { label: string; color: string }> = {

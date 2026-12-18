@@ -8,6 +8,7 @@ import type { VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { Badge, TextAreaField, TextField } from "../../components/forms";
 import { IconButton } from "../../components/ui/IconButton";
+import { formatDateTime } from "../../format";
 import { useTranslation } from "../../i18n";
 import { navigate, sessionPath } from "../../router";
 import {
@@ -92,9 +93,7 @@ function ResumeDialog({ agent, onClose }: ResumeDialogProps): VNode {
 									{summary.title || t("coding.untitled")}
 								</div>
 								<div className="text-xs text-[var(--muted)] truncate font-mono">
-									{[summary.cwd, summary.updatedAt ? new Date(summary.updatedAt).toLocaleString() : null]
-										.filter(Boolean)
-										.join(" · ")}
+									{[summary.cwd, formatDateTime(summary.updatedAt)].filter(Boolean).join(" · ")}
 								</div>
 							</div>
 							<button

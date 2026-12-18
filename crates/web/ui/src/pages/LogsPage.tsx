@@ -4,6 +4,7 @@ import { signal } from "@preact/signals";
 import type { VNode } from "preact";
 import { render } from "preact";
 import { useEffect, useRef } from "preact/hooks";
+import { formatLogTime } from "../format";
 import { sendRpc } from "../helpers";
 import { t } from "../i18n";
 import * as S from "../state";
@@ -57,15 +58,7 @@ function renderEntry(entry: LogEntry): HTMLDivElement {
 	row.style.background = levelBg(entry.level);
 	const ts = document.createElement("span");
 	ts.className = "logs-ts";
-	const d = new Date(entry.ts);
-	ts.textContent =
-		d.toLocaleTimeString([], {
-			hour: "2-digit",
-			minute: "2-digit",
-			second: "2-digit",
-		}) +
-		"." +
-		String(d.getMilliseconds()).padStart(3, "0");
+	ts.textContent = formatLogTime(entry.ts);
 	const lvl = document.createElement("span");
 	lvl.className = "logs-level";
 	lvl.style.color = levelColor(entry.level);

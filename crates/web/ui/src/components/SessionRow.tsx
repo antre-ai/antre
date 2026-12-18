@@ -4,6 +4,7 @@
 // and its second line. The decisions are in sessions/row-status.ts.
 
 import type { VNode } from "preact";
+import { formatDate, formatDay, formatTime } from "../format";
 import { t } from "../i18n";
 import { branchFacts, type ChildCounts, type PrTone, prTone, type SlotKind, toolText } from "../sessions/row-status";
 import type { RowGit, RowPullRequest, SessionRowState } from "../stores/session-row-store";
@@ -194,15 +195,15 @@ export interface SecondLineProps {
 
 function formatNextRun(epochMs: number, nowMs: number): string {
 	const date = new Date(epochMs);
-	const time = date.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+	const time = formatTime(date);
 	const start = (ms: number): number => {
 		const day = new Date(ms);
 		return new Date(day.getFullYear(), day.getMonth(), day.getDate()).getTime();
 	};
 	const days = Math.round((start(epochMs) - start(nowMs)) / (24 * 60 * 60 * 1000));
 	if (days === 0) return time;
-	if (days === 1) return `${new Intl.RelativeTimeFormat(undefined, { numeric: "auto" }).format(1, "day")} ${time}`;
-	return `${date.toLocaleDateString(undefined, { month: "short", day: "numeric" })} ${time}`;
+	if (days === 1) return `${formatDay(1)} ${time}`;
+	return `${formatDate(date, { month: "short", day: "numeric" })} ${time}`;
 }
 
 /** Nothing to say, no line: the row stays one line high. */

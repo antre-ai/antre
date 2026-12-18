@@ -1,7 +1,6 @@
 // ── Entry point ────────────────────────────────────────────
 
 import { render } from "preact";
-import prettyBytes from "pretty-bytes";
 import * as _chatUi from "./chat-ui";
 import { installCodeCopyHandler } from "./code-copy";
 import * as _codeHighlight from "./code-highlight";
@@ -12,6 +11,7 @@ import { mountContextMenuHost } from "./components/ui/Menu";
 import * as _deliveryEvents from "./delivery-events";
 import * as _events from "./events";
 import { onEvent } from "./events";
+import { formatBytes } from "./format";
 import * as gon from "./gon";
 import { mountShortcutsDialog } from "./pages/chat/ShortcutsDialog";
 import { installChatShortcuts } from "./pages/chat/shortcuts";
@@ -261,7 +261,6 @@ function applyMemory(mem: MemInfo | null): void {
 	if (!mem) return;
 	const el = document.getElementById("memoryInfo");
 	if (!el) return;
-	const fmt = (b: number): string => prettyBytes(b, { maximumFractionDigits: 0, space: false });
 	let localLlamaCpp = 0;
 	if (typeof mem.localLlamaCpp === "number") {
 		localLlamaCpp = mem.localLlamaCpp;
@@ -269,8 +268,9 @@ function applyMemory(mem: MemInfo | null): void {
 		// Backward compatibility with older payload casing.
 		localLlamaCpp = mem.local_llama_cpp;
 	}
-	const localLlamaPart = localLlamaCpp > 0 ? ` (${t("common:memory.llama", { size: fmt(localLlamaCpp) })})` : "";
-	el.textContent = `${fmt(mem.process)}${localLlamaPart} \u00b7 ${t("common:memory.free", { available: fmt(mem.available), total: fmt(mem.total) })}`;
+	const localLlamaPart =
+		localLlamaCpp > 0 ? ` (${t("common:memory.llama", { size: formatBytes(localLlamaCpp) })})` : "";
+	el.textContent = `${formatBytes(mem.process)}${localLlamaPart} \u00b7 ${t("common:memory.free", { available: formatBytes(mem.available), total: formatBytes(mem.total) })}`;
 }
 
 applyMemory(gon.get("mem") as MemInfo | null);

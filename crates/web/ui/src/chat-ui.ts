@@ -1,7 +1,8 @@
 // ── Chat UI ─────────────────────────────────────────────────
 
 import { h, render } from "preact";
-import { formatTokens, parseErrorMessage, updateCountdown } from "./helpers";
+import { formatCompact } from "./format";
+import { parseErrorMessage, updateCountdown } from "./helpers";
 import { t } from "./i18n";
 import { Markdown } from "./markdown/MarkdownView";
 import { appendNode, hideThinking } from "./pages/chat/transcript/actions";
@@ -370,7 +371,7 @@ export function updateTokenBar(): void {
 		ring.style.setProperty("--p", String(pct));
 		const count = document.createElement("span");
 		count.className = "token-bar-count";
-		count.textContent = S.sessionContextWindowKnown ? formatTokens(total) : `${formatTokens(total)} (?)`;
+		count.textContent = S.sessionContextWindowKnown ? formatCompact(total) : `${formatCompact(total)} (?)`;
 		parts.push(ring, count);
 	}
 	bar.classList.toggle("an-meter--warn", pct >= METER_WARN_PCT && pct < METER_FULL_PCT);
@@ -378,8 +379,8 @@ export function updateTokenBar(): void {
 	bar.title =
 		total > 0
 			? knownWindow
-				? t("chat:contextMeter.title", { used: formatTokens(total), window: formatTokens(S.sessionContextWindow) })
-				: t("chat:contextMeter.titleUnknown", { used: formatTokens(total) })
+				? t("chat:contextMeter.title", { used: formatCompact(total), window: formatCompact(S.sessionContextWindow) })
+				: t("chat:contextMeter.titleUnknown", { used: formatCompact(total) })
 			: "";
 	if (!S.sessionToolsEnabled) parts.push(meterNote(t("chat:contextMeter.toolsDisabled")));
 	if (S.commandModeEnabled) parts.push(meterNote(t("chat:contextMeter.shellMode")));

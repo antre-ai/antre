@@ -134,7 +134,7 @@ export default {
 		notInstalled: "Not installed",
 		selectAModel: "Select a model",
 		noModelsForBackend: "No models available for {{backend}}",
-		contextTokens: "Context: {{tokens}}k tokens",
+		contextTokens: "Context: {{tokens}} tokens",
 		configuring: "Configuring\u2026",
 		loadingSystemInfo: "Loading system info\u2026",
 		failedSystemInfo: "Failed to get system info",

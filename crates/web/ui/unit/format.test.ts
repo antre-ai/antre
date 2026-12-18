@@ -1,0 +1,75 @@
+import assert from "node:assert/strict";
+import { afterEach, describe, test } from "node:test";
+import "./browser-globals";
+import * as format from "../src/format";
+import { locale } from "../src/i18n";
+
+/** Intl uses several kinds of no-break space. */
+const plain = (text: string): string => text.replace(/[\u00a0\u202f]/g, " ");
+
+afterEach(() => {
+	locale.value = "en";
+});
+
+describe("format", () => {
+	const evening = new Date(2026, 11, 18, 22, 14, 51, 391);
+
+	test("writes dates in the language of the app", () => {
+		locale.value = "en";
+		assert.equal(format.formatDate(evening), "Dec 18, 2026");
+		assert.equal(plain(format.formatTime(evening)), "10:14 PM");
+		locale.value = "fr";
+		assert.equal(format.formatDate(evening), "18 déc. 2026");
+		assert.equal(format.formatTime(evening), "22:14");
+		assert.match(format.formatDateTime(evening), /^18 déc. 2026.*22:14$/);
+	});
+	test("keeps log times on 24 hours", () => {
+		for (const [language, time] of [
+			["en", "22:14:51.391"],
+			["fr", "22:14:51,391"],
+		]) {
+			locale.value = language;
+			assert.equal(format.formatLogTime(evening), time);
+		}
+	});
+	test("says how long ago, in the largest unit that fits", () => {
+		const now = evening.getTime();
+		assert.equal(format.formatRelative(now - 5 * 60_000, now), "5 minutes ago");
+		assert.equal(format.formatRelative(now + 24 * 3_600_000, now), "tomorrow");
+		assert.equal(format.formatRelative(now, now), "now");
+		locale.value = "fr";
+		assert.equal(format.formatRelative(now - 24 * 3_600_000, now), "hier");
+	});
+	test("writes numbers, money and sizes", () => {
+		assert.equal(format.formatNumber(12_345.67), "12,345.7");
+		assert.equal(format.formatCompact(12_000), "12K");
+		assert.equal(format.formatCompact(128_400), "128.4K");
+		assert.equal(format.formatPercent(0.425), "43%");
+		assert.equal(format.formatCurrency(0.43, "USD"), "$0.43");
+		assert.equal(format.formatCurrency(0.0042, "USD"), "$0.0042");
+		assert.equal(plain(format.formatBytes(512)), "512 B");
+		assert.equal(plain(format.formatBytes(1536)), "1.5 kB");
+		assert.equal(plain(format.formatBytes(366 * 1024 * 1024)), "366 MB");
+		locale.value = "fr";
+		assert.equal(plain(format.formatNumber(12_345.67)), "12 345,7");
+		assert.equal(plain(format.formatCompact(12_300)), "12,3 k");
+		assert.equal(plain(format.formatCurrency(0.43, "USD")), "0,43 $");
+		assert.equal(plain(format.formatBytes(366 * 1024 * 1024)), "366 Mo");
+	});
+	test("writes durations with two units at most", () => {
+		assert.equal(format.formatDuration(420), "420ms");
+		assert.equal(format.formatDuration(1400), "1.4s");
+		assert.equal(format.formatDuration(12_000), "12s");
+		assert.equal(format.formatDuration(59_700), "1m");
+		assert.equal(format.formatDuration(185_000), "3m 5s");
+		assert.equal(format.formatDuration(7_830_000), "2h 10m");
+	});
+	test("gives nothing for a value that is missing or invalid", () => {
+		for (const value of [null, undefined, "", "not a date"]) assert.equal(format.formatDateTime(value), "");
+		for (const value of [null, undefined, Number.NaN]) {
+			assert.equal(format.formatNumber(value), "");
+			assert.equal(format.formatBytes(value), "");
+			assert.equal(format.formatDuration(value), "");
+		}
+	});
+});

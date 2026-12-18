@@ -64,7 +64,7 @@ test.describe("send_document rendering", () => {
 
 		// Verify file size is displayed
 		const sizeEl = docContainer.locator(".document-size");
-		await expect(sizeEl).toHaveText("12.1 KB");
+		await expect(sizeEl).toHaveText("12.1 kB");
 
 		const downloadLink = docContainer.getByRole("link", { name: "\u2B07 Download", exact: true });
 		await expect(downloadLink).toHaveAttribute(

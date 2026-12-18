@@ -9,6 +9,7 @@ import type { VNode } from "preact";
 import { render } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { fetchChannelStatus } from "./channel-utils";
+import { formatBytes } from "./format";
 import { get as getGon, refresh as refreshGon } from "./gon";
 import { sendRpc } from "./helpers";
 import { t } from "./i18n";
@@ -69,12 +70,6 @@ function StepDot({ index, label, state }: { index: number; label: string; state:
 // ── Summary step helpers ─────────────────────────────────────
 
 const LOW_MEMORY_THRESHOLD = 2 * 1024 * 1024 * 1024;
-
-function formatMemBytes(bytes: number | null | undefined): string {
-	if (bytes == null) return "?";
-	const gb = bytes / (1024 * 1024 * 1024);
-	return `${gb.toFixed(1)} GB`;
-}
 
 /** A translated sentence with its interpolated values rendered in bold. */
 function Emphasized({ k, values }: { k: string; values: Record<string, string | number> }): VNode {
@@ -441,11 +436,8 @@ function SummaryStep({ onBack, onFinish }: { onBack: () => void; onFinish: () =>
 				>
 					{data.mem ? (
 						<>
-							<Emphasized k="onboarding:summary.totalMemory" values={{ size: formatMemBytes(data.mem.total) }} />{" "}
-							<Emphasized
-								k="onboarding:summary.availableMemory"
-								values={{ size: formatMemBytes(data.mem.available) }}
-							/>
+							<Emphasized k="onboarding:summary.totalMemory" values={{ size: formatBytes(data.mem.total) }} />{" "}
+							<Emphasized k="onboarding:summary.availableMemory" values={{ size: formatBytes(data.mem.available) }} />
 							{data.mem.total && data.mem.total < LOW_MEMORY_THRESHOLD ? (
 								<div className="text-[var(--warn)] mt-1">{t("onboarding:summary.lowMemory")}</div>
 							) : null}

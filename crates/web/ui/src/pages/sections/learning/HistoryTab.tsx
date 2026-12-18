@@ -4,10 +4,11 @@ import type { VNode } from "preact";
 import { useCallback, useEffect, useState } from "preact/hooks";
 import { Badge, EmptyState, Loading } from "../../../components/forms";
 import { contextMenuTrigger, MenuButton, type MenuSpec } from "../../../components/ui/Menu";
-import { locale, useTranslation } from "../../../i18n";
+import { formatDateTime } from "../../../format";
+import { useTranslation } from "../../../i18n";
 import { type LedgerView, learningApi, learningRevision, targetLabel } from "../../../stores/learning-store";
 import { requestConfirm, showToast } from "../../../ui";
-import { DiffView, formatWhen, LearningPane } from "./LearningPane";
+import { DiffView, LearningPane } from "./LearningPane";
 
 interface HistoryTabProps {
 	/** Only entries for this skill; cleared with `onClearSkill`. */
@@ -133,7 +134,7 @@ export function HistoryTab({ skill, onClearSkill }: HistoryTabProps): VNode {
 										<span className="learning-row-meta">
 											{t(`actor.${entry.actor}`)}
 											{entry.approved && entry.actor !== "user" ? ` · ${t("history.approved")}` : ""} ·{" "}
-											{formatWhen(entry.at, locale.value)}
+											{formatDateTime(entry.at)}
 										</span>
 									</button>
 									<MenuButton
@@ -166,7 +167,7 @@ export function HistoryTab({ skill, onClearSkill }: HistoryTabProps): VNode {
 					<p className="text-body text-ink">{selected.entry.reason}</p>
 					<p className="text-small text-ink-muted">
 						{t(`verb.${selected.entry.action}`)} · {t(`actor.${selected.entry.actor}`)} ·{" "}
-						{formatWhen(selected.entry.at, locale.value)}
+						{formatDateTime(selected.entry.at)}
 					</p>
 					{selected.reverted_by ? (
 						<p className="learning-notice learning-notice-warn" role="note">
