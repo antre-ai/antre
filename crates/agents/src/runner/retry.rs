@@ -198,6 +198,10 @@ pub(crate) fn next_typed_retry_delay_ms(
     rate_limit_backoff_ms: &mut Option<u64>,
 ) -> Option<u64> {
     use crate::provider_error::ProviderError;
+    if !failure.chain.is_empty() && *server_retries_remaining > 0 && failure.may_recover_at_once() {
+        *server_retries_remaining -= 1;
+        return Some(SERVER_RETRY_DELAY.as_millis() as u64);
+    }
     match &failure.error {
         ProviderError::RateLimited { retry_after, .. } => {
             if *rate_limit_retries_remaining == 0 {
@@ -312,6 +316,28 @@ mod typed_retry_tests {
             ),
             None
         );
+    }
+
+    #[test]
+    fn a_server_error_next_to_a_quota_is_retried_at_once_first() {
+        let (mut server, mut rate, mut backoff) = (1, 2, None);
+        let refusal = |error| crate::provider_error::Refusal {
+            provider: "p".into(),
+            error,
+        };
+        let mixed = ProviderFailure::from_refusals(
+            vec![
+                refusal(ProviderError::QuotaExhausted {
+                    resets_at: None,
+                    window: QuotaWindow::Rolling5h,
+                }),
+                refusal(ProviderError::Server { status: 503 }),
+            ],
+            "m",
+        );
+        let mut next = || next_typed_retry_delay_ms(&mixed, &mut server, &mut rate, &mut backoff);
+        assert_eq!(next(), Some(2_000));
+        assert_eq!(next(), None);
     }
 
     #[test]

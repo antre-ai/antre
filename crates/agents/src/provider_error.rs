@@ -116,11 +116,28 @@ impl ProviderError {
         (at.is_none(), at)
     }
 
+    /// Whether the provider may answer again any moment, without a quota
+    /// having to reset.
+    #[must_use]
+    pub fn is_transient(&self) -> bool {
+        matches!(
+            self,
+            Self::RateLimited { .. } | Self::Server { .. } | Self::Network
+        )
+    }
+
     /// Whether waiting (rather than changing the request) can fix it.
     #[must_use]
     pub fn is_temporary_limit(&self) -> bool {
         matches!(self, Self::RateLimited { .. } | Self::QuotaExhausted { .. })
     }
+}
+
+/// Why one provider of a failover chain did not answer.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Refusal {
+    pub provider: String,
+    pub error: ProviderError,
 }
 
 /// A failed provider request: the typed cause plus the provider's own
@@ -130,6 +147,9 @@ pub struct ProviderFailure {
     pub error: ProviderError,
     pub provider: String,
     pub message: String,
+    /// When several providers or accounts were tried: every one's own cause,
+    /// in order. `error` is then the one that decides what to do next.
+    pub chain: Vec<Refusal>,
 }
 
 impl ProviderFailure {
@@ -143,7 +163,55 @@ impl ProviderFailure {
             error,
             provider: provider.into(),
             message: message.into(),
+            chain: Vec::new(),
         }
+    }
+
+    /// The failure of several providers or accounts, from each one's causes.
+    /// A limit decides when there is one, so the caller can wait: the one most
+    /// likely to lift first. Otherwise a transient error does, since trying
+    /// again may work.
+    #[must_use]
+    pub fn from_refusals(refusals: Vec<Refusal>, message: impl Into<String>) -> Self {
+        let now = OffsetDateTime::now_utc();
+        let decisive = refusals
+            .iter()
+            .filter(|refusal| refusal.error.is_temporary_limit())
+            .min_by_key(|refusal| refusal.error.retry_order(now))
+            .or_else(|| refusals.iter().find(|refusal| refusal.error.is_transient()))
+            .or_else(|| refusals.first())
+            .cloned();
+        let (error, provider) = decisive.map_or((ProviderError::Other, String::new()), |refusal| {
+            (refusal.error, refusal.provider)
+        });
+        Self {
+            chain: refusals,
+            ..Self::new(error, provider, message)
+        }
+    }
+
+    /// Whether some provider behind this failure only had a server or network
+    /// error, which a quick second try often gets past.
+    #[must_use]
+    pub fn may_recover_at_once(&self) -> bool {
+        self.refusals().iter().any(|refusal| {
+            matches!(
+                refusal.error,
+                ProviderError::Server { .. } | ProviderError::Network
+            )
+        })
+    }
+
+    /// Every cause behind this failure: the chain's, or its own.
+    #[must_use]
+    pub fn refusals(&self) -> Vec<Refusal> {
+        if !self.chain.is_empty() {
+            return self.chain.clone();
+        }
+        vec![Refusal {
+            provider: self.provider.clone(),
+            error: self.error.clone(),
+        }]
     }
 
     /// The typed failure carried by an `anyhow::Error`, if any.

@@ -280,6 +280,27 @@ async fn stream_rotates_before_output_and_reports_exhaustion() {
     ));
 }
 
+/// The last account's server error must not hide the quotas of the others.
+#[tokio::test]
+async fn a_server_error_keeps_the_limits_of_the_other_accounts() {
+    let provider = "p-mixed";
+    let server = ProviderError::Server { status: 503 };
+    let (first, _) = Scripted::account("a", Script::Fail(quota(1)));
+    let (second, _) = Scripted::account("b", Script::Fail(server.clone()));
+    let pool = AccountPool::new(provider, vec![first, second]).unwrap();
+    let error = pool.complete(&messages(), &[]).await.unwrap_err();
+    let events: Vec<StreamEvent> = pool.stream(messages()).collect().await;
+    let Some(StreamEvent::Failure(streamed)) = events.last() else {
+        panic!("expected a typed failure, got {events:?}");
+    };
+    for failure in [ProviderFailure::find(&error).unwrap(), streamed] {
+        // Still a server error: the pool as a whole is not out of quota.
+        assert_eq!(failure.error, server);
+        assert_eq!(failure.chain.len(), 2);
+        assert!(failure.chain[0].error.is_temporary_limit());
+    }
+}
+
 #[tokio::test]
 async fn stream_does_not_rotate_after_output() {
     let provider = "p-stream-partial";
@@ -379,7 +400,6 @@ fn limits_from_failures() {
     assert_eq!(quota_unknown.until, now + UNKNOWN_QUOTA_RECHECK);
     assert!(!quota_unknown.reset_known);
     let billing = limit(ProviderError::Billing).unwrap();
-    assert!(!billing.is_temporary());
     assert_eq!(billing.to_error(now), ProviderError::Billing);
     let rate = limit(ProviderError::RateLimited {
         retry_after: Some(Duration::from_secs(30)),

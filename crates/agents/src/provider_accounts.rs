@@ -34,7 +34,7 @@ use crate::{
     },
     provider_chain::{ProviderErrorKind, classify_error},
     provider_error::{
-        LimitScope, ProviderError, ProviderFailure, QuotaWindow, UNKNOWN_QUOTA_RECHECK,
+        LimitScope, ProviderError, ProviderFailure, QuotaWindow, Refusal, UNKNOWN_QUOTA_RECHECK,
     },
 };
 
@@ -104,13 +104,6 @@ impl AccountLimit {
             window,
             reset_known: error.retry_instant(now).is_some(),
         })
-    }
-
-    fn is_temporary(&self) -> bool {
-        matches!(
-            self.reason,
-            AccountLimitReason::RateLimit | AccountLimitReason::Quota
-        )
     }
 
     /// The limit as a provider error measured from `now`, so a caller that
@@ -251,6 +244,13 @@ impl AccountPool {
             .collect()
     }
 
+    fn limited(&self) -> Vec<AccountLimit> {
+        self.accounts
+            .iter()
+            .filter_map(|account| account_limit(&self.provider, &account.id))
+            .collect()
+    }
+
     /// Record a failure of `account`, and decide whether to try the next.
     fn on_failure(&self, account: &PoolAccount, error: &anyhow::Error) -> Outcome {
         let now = OffsetDateTime::now_utc();
@@ -293,16 +293,7 @@ impl AccountPool {
     /// auth or billing refusal.
     fn exhausted(&self, errors: &[String]) -> ProviderFailure {
         let now = OffsetDateTime::now_utc();
-        let limits: Vec<AccountLimit> = self
-            .accounts
-            .iter()
-            .filter_map(|account| account_limit(&self.provider, &account.id))
-            .collect();
-        let chosen = limits
-            .iter()
-            .filter(|limit| limit.is_temporary())
-            .min_by_key(|limit| limit.to_error(now).retry_order(now))
-            .or_else(|| limits.iter().min_by_key(|limit| limit.until));
+        let limits = self.limited();
         let detail = if errors.is_empty() {
             limits
                 .iter()
@@ -313,14 +304,39 @@ impl AccountPool {
             errors.join("; ")
         };
         let message = format!("every {} account is limited: {detail}", self.provider);
-        let error = chosen.map_or(
-            ProviderError::RateLimited {
-                retry_after: Some(RATE_LIMIT_DEFAULT),
-                scope: LimitScope::Unknown,
-            },
-            |limit| limit.to_error(now),
-        );
-        ProviderFailure::new(error, self.primary().provider.name(), message)
+        if limits.is_empty() {
+            return ProviderFailure::new(
+                ProviderError::RateLimited {
+                    retry_after: Some(RATE_LIMIT_DEFAULT),
+                    scope: LimitScope::Unknown,
+                },
+                self.name(),
+                message,
+            );
+        }
+        ProviderFailure::from_refusals(self.refusals(&limits, now), message)
+    }
+
+    fn refusals(&self, limits: &[AccountLimit], now: OffsetDateTime) -> Vec<Refusal> {
+        limits
+            .iter()
+            .map(|limit| Refusal {
+                provider: self.name().to_string(),
+                error: limit.to_error(now),
+            })
+            .collect()
+    }
+
+    /// A failure no other account would fix, with the limits of the accounts
+    /// tried before it: the caller may wait for one of them.
+    fn with_limited_accounts(&self, mut failure: ProviderFailure) -> ProviderFailure {
+        let limits = self.limited();
+        if !limits.is_empty() && failure.error.is_transient() {
+            let mut refusals = self.refusals(&limits, OffsetDateTime::now_utc());
+            refusals.extend(failure.refusals());
+            failure.chain = refusals;
+        }
+        failure
     }
 
     fn map_accounts(
@@ -395,7 +411,14 @@ impl AccountPool {
                             rotate = true;
                             break;
                         }
-                        yield event;
+                        yield match event {
+                            TrackedStreamEvent::Event(StreamEvent::Failure(failure)) => {
+                                TrackedStreamEvent::Event(StreamEvent::Failure(
+                                    self.with_limited_accounts(failure),
+                                ))
+                            },
+                            event => event,
+                        };
                         return;
                     }
                     match &event {
@@ -526,7 +549,14 @@ impl LlmProvider for AccountPool {
                         count_rotation(&self.provider);
                         errors.push(format!("{}: {error}", account.id));
                     },
-                    Outcome::Propagate => return Err(error),
+                    Outcome::Propagate => {
+                        return Err(match ProviderFailure::find(&error) {
+                            Some(failure) => {
+                                anyhow::Error::new(self.with_limited_accounts(failure.clone()))
+                            },
+                            None => error,
+                        });
+                    },
                 },
             }
         }

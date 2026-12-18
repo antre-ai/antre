@@ -1,6 +1,9 @@
 use {
     super::*,
-    crate::model::{ChatMessage, StreamEvent, Usage},
+    crate::{
+        model::{ChatMessage, StreamEvent, Usage},
+        provider_error::Refusal,
+    },
     async_trait::async_trait,
     tokio_stream::StreamExt,
 };
@@ -121,7 +124,7 @@ fn quota_failure(provider: &str, hours: i64) -> ProviderFailure {
     ProviderFailure::new(
         ProviderError::QuotaExhausted {
             resets_at: Some(time::OffsetDateTime::now_utc() + time::Duration::hours(hours)),
-            window: crate::provider_error::QuotaWindow::Rolling5h,
+            window: QuotaWindow::Rolling5h,
         },
         provider,
         format!("{provider} usage limit reached"),
@@ -159,7 +162,7 @@ async fn quota_without_reset_skips_the_provider_for_a_while() {
     let failure = ProviderFailure::new(
         ProviderError::QuotaExhausted {
             resets_at: None,
-            window: crate::provider_error::QuotaWindow::Rolling5h,
+            window: QuotaWindow::Rolling5h,
         },
         "custom-kimi",
         "5-hour usage limit",
@@ -199,7 +202,8 @@ async fn a_limit_still_wins_over_providers_out_of_credit() {
         failure: billing,
     })]);
     let error = only_billing.complete(&[], &[]).await.unwrap_err();
-    assert!(ProviderFailure::find(&error).is_none());
+    let failure = ProviderFailure::find(&error).expect("typed failure");
+    assert_eq!(failure.error, ProviderError::Billing);
 }
 
 #[tokio::test]
@@ -335,25 +339,143 @@ async fn skipped_providers_still_count_when_the_chain_is_exhausted() {
     assert_eq!(chain_failure(entries()).await.provider, "zai-code");
 }
 
+/// Providers out of quota next to broken ones: the quota decides and every
+/// cause is reported, whatever the order.
 #[tokio::test]
-async fn mixed_failures_keep_the_plain_message() {
-    let chain = ProviderChain::new(vec![
-        Arc::new(TypedFailingProvider {
-            id: "glm-d",
+async fn mixed_failures_report_the_limit_and_every_cause() {
+    for (quota_first, ids) in [
+        (true, ["mix-glm-a", "mix-other-a"]),
+        (false, ["mix-glm-b", "mix-other-b"]),
+    ] {
+        let quota: Arc<dyn LlmProvider> = Arc::new(TypedFailingProvider {
+            id: ids[0],
             failure: quota_failure("zai-code", 5),
+        });
+        let broken: Arc<dyn LlmProvider> = Arc::new(FailingProvider {
+            id: ids[1],
+            error_msg: "503 service unavailable",
+        });
+        let chain = ProviderChain::new(if quota_first {
+            vec![quota, broken]
+        } else {
+            vec![broken, quota]
+        });
+        let error = chain.complete(&[], &[]).await.unwrap_err();
+        let events: Vec<StreamEvent> = chain.stream(vec![]).collect().await;
+        let Some(StreamEvent::Failure(streamed)) = events.last() else {
+            panic!("expected a typed failure, got {events:?}");
+        };
+        for failure in [ProviderFailure::find(&error).unwrap(), streamed] {
+            assert_eq!(failure.provider, "zai-code");
+            assert!(failure.error.is_temporary_limit());
+            assert_eq!(failure.chain.len(), 2);
+            assert!(failure.chain.contains(&Refusal {
+                provider: "failing".into(),
+                error: ProviderError::Server { status: 503 },
+            }));
+        }
+    }
+}
+
+#[tokio::test]
+async fn without_a_limit_a_transient_error_decides() {
+    let chain = ProviderChain::new(vec![
+        Arc::new(FailingProvider {
+            id: "nolimit-auth",
+            error_msg: "401 unauthorized",
         }),
         Arc::new(FailingProvider {
-            id: "other",
-            error_msg: "503 service unavailable",
+            id: "nolimit-timeout",
+            error_msg: "provider transport error (timeout=true, connect=false)",
         }),
     ]);
     let error = chain.complete(&[], &[]).await.unwrap_err();
-    assert!(ProviderFailure::find(&error).is_none());
-    assert!(
-        error
-            .to_string()
-            .contains("all providers in failover chain failed")
-    );
+    let failure = ProviderFailure::find(&error).unwrap();
+    assert_eq!(failure.error, ProviderError::Network);
+    assert_eq!(failure.chain[0].error, ProviderError::Auth);
+}
+
+/// The request itself is at fault: no other provider or wait fixes it, so it
+/// is reported as it is even after a quota refusal.
+#[tokio::test]
+async fn a_request_error_wins_over_a_quota_in_any_order() {
+    for (ids, request_error) in [
+        (["req-a", "quota-a"], ProviderError::InvalidRequest),
+        (["req-b", "quota-b"], ProviderError::ContextWindowExceeded {
+            limit: None,
+        }),
+    ] {
+        let request = || -> Arc<dyn LlmProvider> {
+            Arc::new(TypedFailingProvider {
+                id: ids[0],
+                failure: ProviderFailure::new(request_error.clone(), "openai", "bad"),
+            })
+        };
+        let quota = || -> Arc<dyn LlmProvider> {
+            Arc::new(TypedFailingProvider {
+                id: ids[1],
+                failure: quota_failure("zai-code", 2),
+            })
+        };
+        for providers in [vec![request(), quota()], vec![quota(), request()]] {
+            let error = ProviderChain::new(providers)
+                .complete(&[], &[])
+                .await
+                .unwrap_err();
+            assert_eq!(ProviderFailure::find(&error).unwrap().error, request_error);
+        }
+    }
+}
+
+/// A provider skipped by its breaker is still one of the causes.
+#[tokio::test]
+async fn a_tripped_provider_stays_among_the_causes() {
+    let chain = ProviderChain::new(vec![
+        Arc::new(TypedFailingProvider {
+            id: "trip-rate",
+            failure: ProviderFailure::new(
+                ProviderError::RateLimited {
+                    retry_after: None,
+                    scope: LimitScope::Requests,
+                },
+                "kimi-code",
+                "slow down",
+            ),
+        }),
+        Arc::new(FailingProvider {
+            id: "trip-server",
+            error_msg: "502 bad gateway",
+        }),
+    ]);
+    for _ in 0..5 {
+        let error = chain.complete(&[], &[]).await.unwrap_err();
+        assert_eq!(ProviderFailure::find(&error).unwrap().chain.len(), 2);
+    }
+}
+
+#[test]
+fn untyped_errors_get_a_cause_from_their_text() {
+    for (text, expected) in [
+        ("429 too many requests", ProviderError::RateLimited {
+            retry_after: None,
+            scope: LimitScope::Unknown,
+        }),
+        ("403 forbidden", ProviderError::Auth),
+        ("credit balance is too low", ProviderError::Billing),
+        ("usage limit reached", ProviderError::QuotaExhausted {
+            resets_at: None,
+            window: QuotaWindow::Unknown,
+        }),
+        ("overloaded", ProviderError::Server { status: 0 }),
+        ("connection reset by peer", ProviderError::Network),
+        ("boom", ProviderError::Other),
+    ] {
+        assert_eq!(
+            typed_failure("p", &anyhow::anyhow!(text)).error,
+            expected,
+            "{text}"
+        );
+    }
 }
 
 #[test]
@@ -646,7 +768,7 @@ async fn stream_failover_notices_count_refusals_and_name_the_next_provider() {
     let rate_limited = ProviderFailure::new(
         ProviderError::RateLimited {
             retry_after: Some(Duration::from_secs(30)),
-            scope: crate::provider_error::LimitScope::Requests,
+            scope: LimitScope::Requests,
         },
         "kimi-code",
         "slow down",
@@ -724,7 +846,7 @@ async fn empty_stream_fails_over_instead_of_reporting_success() {
 async fn all_tripped_streaming_chain_still_probes_primary() {
     let chain = ProviderChain::single(Arc::new(SuccessProvider { id: "primary" }));
     for _ in 0..3 {
-        chain.chain[0].state.record_failure();
+        chain.chain[0].state.record_failure(&quota_failure("p", 1));
     }
     assert!(chain.chain[0].state.is_tripped());
 
@@ -748,7 +870,7 @@ async fn all_tripped_streaming_chain_still_probes_primary() {
 async fn all_tripped_non_streaming_chain_still_probes_primary() {
     let chain = ProviderChain::single(Arc::new(SuccessProvider { id: "primary" }));
     for _ in 0..3 {
-        chain.chain[0].state.record_failure();
+        chain.chain[0].state.record_failure(&quota_failure("p", 1));
     }
     assert!(chain.chain[0].state.is_tripped());
 

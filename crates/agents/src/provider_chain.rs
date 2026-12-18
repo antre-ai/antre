@@ -29,7 +29,8 @@ use crate::{
         ProviderAttemptEvent, ProviderIdentity, StreamEvent, TrackedStreamEvent,
     },
     provider_error::{
-        ProviderError, ProviderFailure, UNKNOWN_QUOTA_RECHECK, reset::MAX_RESET_HORIZON,
+        LimitScope, ProviderError, ProviderFailure, QuotaWindow, UNKNOWN_QUOTA_RECHECK,
+        reset::MAX_RESET_HORIZON,
     },
 };
 
@@ -164,39 +165,64 @@ pub fn classify_error(err: &anyhow::Error) -> ProviderErrorKind {
     ProviderErrorKind::Unknown
 }
 
-/// When every provider in the chain failed on a temporary limit, report the
-/// one most likely to lift first, so the caller can wait for it; otherwise
-/// the plain aggregated message.
-fn exhausted_chain_failure(
-    typed: &[ProviderFailure],
-    total_failures: usize,
-    message: String,
-) -> Result<ProviderFailure, String> {
-    if total_failures == 0 || typed.len() != total_failures {
-        return Err(message);
+const NETWORK_PATTERNS: &[&str] = &[
+    "timeout",
+    "timed out",
+    "transport error",
+    "connection",
+    "error sending request",
+    "dns",
+];
+
+const NO_CREDIT_PATTERNS: &[&str] = &["billing", "credit", "insufficient_quota"];
+
+/// The typed failure behind an error, read from its text when the provider
+/// does not build one.
+fn typed_failure(provider: &str, error: &anyhow::Error) -> ProviderFailure {
+    if let Some(failure) = ProviderFailure::find(error) {
+        return failure.clone();
     }
-    // A provider out of credit or refusing the key is not fixed by waiting
-    // or retrying, so a limit elsewhere in the chain still decides.
-    let permanent = |failure: &&ProviderFailure| {
-        matches!(failure.error, ProviderError::Billing | ProviderError::Auth)
+    let message = error.to_string();
+    let lower = message.to_lowercase();
+    let mentions = |patterns: &[&str]| patterns.iter().any(|pattern| lower.contains(pattern));
+    let cause = match classify_error(error) {
+        ProviderErrorKind::RateLimit => ProviderError::RateLimited {
+            retry_after: None,
+            scope: LimitScope::Unknown,
+        },
+        ProviderErrorKind::AuthError => ProviderError::Auth,
+        ProviderErrorKind::BillingExhausted if mentions(NO_CREDIT_PATTERNS) => {
+            ProviderError::Billing
+        },
+        ProviderErrorKind::BillingExhausted => ProviderError::QuotaExhausted {
+            resets_at: None,
+            window: QuotaWindow::Unknown,
+        },
+        ProviderErrorKind::ServerError => ProviderError::Server {
+            status: [500, 502, 503, 504]
+                .into_iter()
+                .find(|status| lower.contains(&status.to_string()))
+                .unwrap_or_default(),
+        },
+        ProviderErrorKind::ContextWindow => ProviderError::ContextWindowExceeded { limit: None },
+        ProviderErrorKind::InvalidRequest => ProviderError::InvalidRequest,
+        ProviderErrorKind::Unknown if mentions(NETWORK_PATTERNS) => ProviderError::Network,
+        ProviderErrorKind::Unknown => ProviderError::Other,
     };
-    if !typed
+    ProviderFailure::new(cause, provider, message)
+}
+
+/// The failure of a whole chain, from each provider's by position.
+fn exhausted_chain_failure(
+    mut failures: Vec<(usize, ProviderFailure)>,
+    message: String,
+) -> ProviderFailure {
+    failures.sort_by_key(|(index, _)| *index);
+    let refusals = failures
         .iter()
-        .all(|failure| failure.error.is_temporary_limit() || permanent(&failure))
-    {
-        return Err(message);
-    }
-    let now = time::OffsetDateTime::now_utc();
-    let soonest = typed
-        .iter()
-        .filter(|failure| failure.error.is_temporary_limit())
-        .min_by_key(|failure| failure.error.retry_order(now))
-        .ok_or_else(|| message.clone())?;
-    Ok(ProviderFailure::new(
-        soonest.error.clone(),
-        soonest.provider.clone(),
-        message,
-    ))
+        .flat_map(|(_, failure)| failure.refusals())
+        .collect();
+    ProviderFailure::from_refusals(refusals, message)
 }
 
 // ── Circuit breaker (same pattern as embeddings_fallback.rs) ─────────────
@@ -204,7 +230,7 @@ fn exhausted_chain_failure(
 /// Circuit breaker state for a single provider.
 struct ProviderState {
     consecutive_failures: AtomicUsize,
-    last_failure: Mutex<Option<Instant>>,
+    last_failure: Mutex<Option<(Instant, ProviderFailure)>>,
     /// Provider model id, the key of [`blocked_until`] (chains are built per
     /// request, so the quota block must outlive them).
     key: String,
@@ -251,7 +277,7 @@ impl ProviderState {
     /// instead of the generic 60 s breaker; a quota with no known reset is
     /// checked again after [`UNKNOWN_QUOTA_RECHECK`].
     fn record_typed_failure(&self, failure: &ProviderFailure) {
-        self.record_failure();
+        self.record_failure(failure);
         let now = time::OffsetDateTime::now_utc();
         let wait = match failure.error.retry_instant(now) {
             Some(until) => Duration::try_from(until - now).ok(),
@@ -277,7 +303,22 @@ impl ProviderState {
         self.blocking_failure().is_some()
     }
 
-    /// The limit this provider is skipped for, if it is.
+    /// Why this provider is skipped, if it is.
+    fn skip_reason(&self) -> Option<ProviderFailure> {
+        if let Some(failure) = self.blocking_failure() {
+            return Some(failure);
+        }
+        if !self.is_tripped() {
+            return None;
+        }
+        self.last_failure
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .as_ref()
+            .map(|(_, failure)| failure.clone())
+    }
+
+    /// The limit this provider is blocked by, if any.
     fn blocking_failure(&self) -> Option<ProviderFailure> {
         let mut blocked = blocked_until().lock().unwrap_or_else(|e| e.into_inner());
         let block = blocked.get(&self.key)?;
@@ -292,9 +333,10 @@ impl ProviderState {
         self.consecutive_failures.store(0, Ordering::SeqCst);
     }
 
-    fn record_failure(&self) {
+    fn record_failure(&self, failure: &ProviderFailure) {
         self.consecutive_failures.fetch_add(1, Ordering::SeqCst);
-        *self.last_failure.lock().unwrap_or_else(|e| e.into_inner()) = Some(Instant::now());
+        *self.last_failure.lock().unwrap_or_else(|e| e.into_inner()) =
+            Some((Instant::now(), failure.clone()));
     }
 
     /// Returns `true` when the circuit is open (provider should be skipped).
@@ -308,8 +350,8 @@ impl ProviderState {
             return false;
         }
         let last = self.last_failure.lock().unwrap_or_else(|e| e.into_inner());
-        match *last {
-            Some(t) if t.elapsed() < Duration::from_secs(60) => true,
+        match &*last {
+            Some((at, _)) if at.elapsed() < Duration::from_secs(60) => true,
             _ => {
                 drop(last);
                 self.consecutive_failures.store(0, Ordering::SeqCst);
@@ -354,14 +396,14 @@ impl ProviderChain {
         &self.chain[0]
     }
 
-    /// Limits of the providers that were not tried, so the aggregated failure
-    /// does not depend on which ones this request skipped.
-    fn skipped_limits(&self, tried: &[usize]) -> Vec<ProviderFailure> {
+    /// Why the providers that were not tried are skipped, so the aggregated
+    /// failure does not depend on which ones this request tried.
+    fn skipped(&self, tried: &[usize]) -> Vec<(usize, ProviderFailure)> {
         self.chain
             .iter()
             .enumerate()
             .filter(|(index, _)| !tried.contains(index))
-            .filter_map(|(_, entry)| entry.state.blocking_failure())
+            .filter_map(|(index, entry)| Some((index, entry.state.skip_reason()?)))
             .collect()
     }
 
@@ -373,7 +415,7 @@ impl ProviderChain {
     ) -> Pin<Box<dyn Stream<Item = TrackedStreamEvent> + Send + '_>> {
         Box::pin(async_stream::stream! {
             let mut errors = Vec::new();
-            let mut typed_failures: Vec<ProviderFailure> = Vec::new();
+            let mut failures: Vec<(usize, ProviderFailure)> = Vec::new();
             let force_primary = self.chain.iter().all(|entry| entry.state.is_tripped());
             let candidates: Vec<usize> = (0..self.chain.len())
                 .filter(|&index| !self.chain[index].state.is_tripped() || (force_primary && index == 0))
@@ -413,7 +455,8 @@ impl ProviderChain {
                         StreamEvent::Error(error) => {
                             let anyhow_error = anyhow::anyhow!(error.clone());
                             let kind = classify_error(&anyhow_error);
-                            entry.state.record_failure();
+                            let failure = typed_failure(entry.provider.name(), &anyhow_error);
+                            entry.state.record_failure(&failure);
                             yield TrackedStreamEvent::Attempt(ProviderAttemptEvent::Failed {
                                 identity: identity.clone(),
                                 error: error.clone(),
@@ -427,6 +470,7 @@ impl ProviderChain {
                                     "provider stream failed, trying next in chain"
                                 );
                                 errors.push(format!("{}: {error}", entry.provider.id()));
+                                failures.push((index, failure));
                                 yield TrackedStreamEvent::Attempt(ProviderAttemptEvent::FailedOver(
                                     notice(position, &identity, None, &error),
                                 ));
@@ -455,7 +499,7 @@ impl ProviderChain {
                                 yield TrackedStreamEvent::Attempt(ProviderAttemptEvent::FailedOver(
                                     notice(position, &identity, Some(failure.error.clone()), &failure.message),
                                 ));
-                                typed_failures.push(failure);
+                                failures.push((index, failure));
                                 retry_next = true;
                                 break;
                             }
@@ -482,7 +526,9 @@ impl ProviderChain {
                 }
 
                 let error = "provider stream ended without a terminal event".to_string();
-                entry.state.record_failure();
+                let failure =
+                    ProviderFailure::new(ProviderError::Network, entry.provider.name(), error.clone());
+                entry.state.record_failure(&failure);
                 yield TrackedStreamEvent::Attempt(ProviderAttemptEvent::Failed {
                     identity: identity.clone(),
                     error: error.clone(),
@@ -492,16 +538,14 @@ impl ProviderChain {
                     return;
                 }
                 errors.push(format!("{}: {error}", entry.provider.id()));
+                failures.push((index, failure));
             }
 
             let message = format!("all providers in failover chain failed: {}", errors.join("; "));
-            let skipped = self.skipped_limits(&candidates);
-            let failures = errors.len() + skipped.len();
-            typed_failures.extend(skipped);
-            match exhausted_chain_failure(&typed_failures, failures, message) {
-                Ok(failure) => yield TrackedStreamEvent::Event(StreamEvent::Failure(failure)),
-                Err(message) => yield TrackedStreamEvent::Event(StreamEvent::Error(message)),
-            }
+            failures.extend(self.skipped(&candidates));
+            yield TrackedStreamEvent::Event(StreamEvent::Failure(exhausted_chain_failure(
+                failures, message,
+            )));
         })
     }
 }
@@ -581,7 +625,7 @@ impl LlmProvider for ProviderChain {
         on_attempt: &mut (dyn FnMut(ProviderAttemptEvent) + Send),
     ) -> anyhow::Result<CompletionResponse> {
         let mut errors = Vec::new();
-        let mut typed_failures: Vec<ProviderFailure> = Vec::new();
+        let mut failures: Vec<(usize, ProviderFailure)> = Vec::new();
         let mut tried = Vec::new();
         let force_primary = self.chain.iter().all(|entry| entry.state.is_tripped());
         #[cfg(feature = "metrics")]
@@ -656,13 +700,13 @@ impl LlmProvider for ProviderChain {
                 },
                 Err(e) => {
                     let kind = classify_error(&e);
-                    match ProviderFailure::find(&e) {
-                        Some(failure) => {
-                            entry.state.record_typed_failure(failure);
-                            typed_failures.push(failure.clone());
-                        },
-                        None => entry.state.record_failure(),
+                    let failure = typed_failure(entry.provider.name(), &e);
+                    if ProviderFailure::find(&e).is_some() {
+                        entry.state.record_typed_failure(&failure);
+                    } else {
+                        entry.state.record_failure(&failure);
                     }
+                    failures.push((index, failure));
 
                     // Record error metrics
                     #[cfg(feature = "metrics")]
@@ -696,13 +740,10 @@ impl LlmProvider for ProviderChain {
             "all providers in failover chain failed: {}",
             errors.join("; ")
         );
-        let skipped = self.skipped_limits(&tried);
-        let failures = errors.len() + skipped.len();
-        typed_failures.extend(skipped);
-        match exhausted_chain_failure(&typed_failures, failures, message) {
-            Ok(failure) => Err(anyhow::Error::new(failure)),
-            Err(message) => Err(anyhow::anyhow!(message)),
-        }
+        failures.extend(self.skipped(&tried));
+        Err(anyhow::Error::new(exhausted_chain_failure(
+            failures, message,
+        )))
     }
 
     fn stream(
