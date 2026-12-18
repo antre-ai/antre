@@ -380,6 +380,12 @@
 .tool-group-body > .msg.exec-card.tool-card + .msg.exec-card.tool-card {
   border-top: 1px solid var(--line);
 }
+/* In a group, a thought is a row lined up with the calls, joined to the one it led to. */
+.tool-group-body > .msg-reasoning {
+  align-self: stretch;
+  padding: 6px 12px 0;
+}
+.tool-group-body > .msg-reasoning[open] { padding-bottom: 6px; }
 
 /* What a call was given (`$ command`, a path), with its copy button at the right. */
 .tool-input {

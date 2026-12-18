@@ -132,6 +132,38 @@ test.describe("Compact tool rows", () => {
 		});
 	}
 
+	test("a thought between calls is a full row lined up with them", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const runId = "run-thoughts";
+		for (const [index, description] of ["Download the package", "Inspect its contents", "Read the result"].entries()) {
+			await chatEvent(page, { state: "thinking", runId });
+			await chatEvent(page, { state: "thinking_text", runId, text: `Thought ${index}` });
+			await toolCall(page, {
+				runId,
+				id: `t${index}`,
+				name: "exec",
+				args: { command: "true", description },
+				result: { stdout: "", stderr: "", exit_code: 0 },
+			});
+		}
+		await chatEvent(page, { state: "final", runId, text: "Done.", messageIndex: 991301 });
+		const group = page.locator(".tool-group");
+		await group.locator(".tool-group-header").click();
+		await expect(group.locator(".msg-reasoning").first()).toBeVisible();
+
+		const rows = await group.locator(".tool-group-body").evaluate((body) => {
+			const start = (element) => Math.round(element.getBoundingClientRect().left);
+			return {
+				width: body.clientWidth,
+				widths: [...body.children].map((row) => Math.round(row.getBoundingClientRect().width)),
+				starts: [...body.querySelectorAll(".msg-reasoning-summary, .tool-card-label")].map(start),
+			};
+		});
+		expect(new Set(rows.widths)).toEqual(new Set([rows.width]));
+		expect(new Set(rows.starts).size).toBe(1);
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("an expanded command copies the command and the output separately", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await seedGroup(page);
