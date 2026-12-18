@@ -37,10 +37,9 @@ use crate::{
     ActiveToolCall, LiveChatService,
     agent_loop::{
         ChannelStreamDispatcher, clear_unsupported_model,
-        commit_terminal_and_finish_channel_stream, compact_session, mark_unsupported_model,
+        commit_terminal_and_finish_channel_stream, mark_unsupported_model,
         ordered_runner_event_callback,
     },
-    channel_compaction::notify_channels_of_compaction,
     channels::{
         deliver_channel_error, deliver_channel_replies, dispatch_document_to_channels,
         document_payload_from_data_uri, document_payload_from_ref, generate_tts_audio,
@@ -60,6 +59,7 @@ use crate::{
         ActiveAssistantDraft, EventForwarder, build_tool_call_assistant_message,
         persist_tool_history_pair,
     },
+    session_compaction::RunCompaction,
     types::*,
 };
 
@@ -115,6 +115,7 @@ pub(crate) async fn run_with_tools(
     accept_language: Option<String>,
     conn_id: Option<String>,
     session_store: Option<&Arc<SessionStore>>,
+    compaction: Option<&RunCompaction>,
     mcp_disabled: bool,
     client_seq: Option<u64>,
     active_thinking_text: Option<Arc<RwLock<HashMap<String, String>>>>,
@@ -364,6 +365,7 @@ pub(crate) async fn run_with_tools(
     let run_id_for_events = run_id.to_string();
     let session_key_for_events = session_key.to_string();
     let session_store_for_events = session_store.map(Arc::clone);
+    let mut growth = compaction.map(RunCompaction::watch);
     let provider_name_for_events = provider_name.to_string();
     let active_partial_for_events = active_partial_assistant.as_ref().map(Arc::clone);
     let (on_event, mut event_rx) = ordered_runner_event_callback();
@@ -806,6 +808,10 @@ pub(crate) async fn run_with_tools(
                             created_at: Some(now_ms()),
                             run_id: Some(run_id.clone()),
                         };
+                        if let Some(growth) = growth.as_mut() {
+                            growth.grew(&assistant_tool_call_msg.to_value());
+                            growth.grew(&tool_result_msg.to_value());
+                        }
                         persist_tool_history_pair(
                             store,
                             &sk,
@@ -1055,7 +1061,7 @@ pub(crate) async fn run_with_tools(
 
     let provider_ref = provider.clone();
     // Only runs with a session to compact stop at the ceiling; the retry below compacts it.
-    let context_ceiling = session_store
+    let context_ceiling = compaction
         .is_some()
         .then_some(persona.config.chat.compaction.max_context_tokens)
         .filter(|ceiling| *ceiling > 0)
@@ -1084,94 +1090,28 @@ pub(crate) async fn run_with_tools(
     let mut boundaries_appended = 0usize;
     // On context-window overflow, compact the session and retry once.
     let result = match first_result {
-        Err(AgentRunError::ContextWindowExceeded(ref msg)) if session_store.is_some() => {
-            let store = session_store?;
+        Err(AgentRunError::ContextWindowExceeded(ref msg)) => {
             info!(
                 run_id,
                 session = session_key,
                 error = %msg,
                 "context window exceeded — compacting and retrying"
             );
-
-            broadcast(
-                state,
-                "chat",
-                serde_json::json!({
-                    "runId": run_id,
-                    "sessionKey": session_key,
-                    "state": "auto_compact",
-                    "phase": "start",
-                    "reason": "context_window_exceeded",
-                }),
-                BroadcastOpts::default(),
-            )
-            .await;
-
-            // Inline compaction: run the configured strategy, replace in store.
-            // Forward the session provider so LLM-backed modes (llm_replace
-            // / structured) have a client to summarise with.
-            match compact_session(
-                store,
-                session_key,
-                &persona.config.chat.compaction,
-                Some(&*provider_ref),
-                persona.config.tools.max_tool_result_bytes,
-            )
-            .await
-            {
-                Ok(compacted) => {
+            let compacted = match compaction {
+                Some(compaction) => compaction.compact().await,
+                None => None,
+            };
+            match compacted {
+                Some(context) => {
                     boundaries_appended += 1;
-                    let boundary = compacted.boundary_payload();
-                    let outcome = compacted.outcome;
-                    // Merge the compaction metadata (mode, tokens, settings
-                    // hint) into the broadcast so the UI can show a toast
-                    // like "Compacted via Structured mode (1,234 tokens)".
-                    // Respect chat.compaction.show_settings_hint so the
-                    // hint is omitted when the user has opted out.
-                    //
-                    // `compactBroadcastPath: "wrapper"` marks this as
-                    // the self-contained auto_compact event with the
-                    // metadata inline. The parallel pre-emptive path
-                    // in `send()` emits `compactBroadcastPath: "inner"`
-                    // instead, where the metadata lives on the separate
-                    // `chat.compact done` event fired from within
-                    // `self.compact()`. Hook consumers that only care
-                    // about metadata can subscribe to whichever path
-                    // matches their use case.
-                    let show_hint = persona.config.chat.compaction.show_settings_hint;
-                    let mut payload = serde_json::json!({
-                        "runId": run_id,
-                        "sessionKey": session_key,
-                        "state": "auto_compact",
-                        "phase": "done",
-                        "reason": "context_window_exceeded",
-                        "compactBroadcastPath": "wrapper",
-                        "boundary": boundary,
-                    });
-                    if let (Some(obj), Some(meta)) = (
-                        payload.as_object_mut(),
-                        outcome.broadcast_metadata(show_hint).as_object().cloned(),
-                    ) {
-                        obj.extend(meta);
-                    }
-                    broadcast(state, "chat", payload, BroadcastOpts::default()).await;
-
-                    // Notify any channel (Telegram, Discord, Matrix,
-                    // WhatsApp, etc.) that has pending reply targets on
-                    // this session so channel users see the same mode +
-                    // token info as the web UI.
-                    notify_channels_of_compaction(state, session_key, &outcome, show_hint).await;
-
-                    let compacted_chat = values_to_chat_messages_with_tool_result_limit(
-                        &compacted.context,
+                    let context =
+                        crate::media_images::resolve_history(&context, session_store, session_key)
+                            .await;
+                    crate::message::prepare_history_images(&context).await;
+                    let retry_history = values_to_chat_messages_with_tool_result_limit(
+                        &context,
                         persona.config.tools.max_tool_result_bytes,
                     );
-                    let retry_hist = if compacted_chat.is_empty() {
-                        None
-                    } else {
-                        Some(compacted_chat)
-                    };
-
                     // effective_user_content already carries datetime context.
                     let retry_agent_future = run_agent_loop_streaming_with_limits(
                         provider_ref.clone(),
@@ -1179,7 +1119,7 @@ pub(crate) async fn run_with_tools(
                         &system_prompt,
                         &effective_user_content,
                         Some(&on_event),
-                        retry_hist,
+                        (!retry_history.is_empty()).then_some(retry_history),
                         Some(tool_context),
                         hook_registry.clone(),
                         sender_name,
@@ -1196,24 +1136,7 @@ pub(crate) async fn run_with_tools(
                     )
                     .await
                 },
-                Err(e) => {
-                    warn!(run_id, error = %e, "retry compaction failed");
-                    broadcast(
-                        state,
-                        "chat",
-                        serde_json::json!({
-                            "runId": run_id,
-                            "sessionKey": session_key,
-                            "state": "auto_compact",
-                            "phase": "error",
-                            "error": e.to_string(),
-                        }),
-                        BroadcastOpts::default(),
-                    )
-                    .await;
-                    // Return the original error.
-                    first_result
-                },
+                None => first_result,
             }
         },
         other => other,

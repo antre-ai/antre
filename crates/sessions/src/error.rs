@@ -17,6 +17,9 @@ pub enum Error {
     #[error(transparent)]
     Migrate(#[from] sqlx::migrate::MigrateError),
 
+    #[error("the session changed while it was being compacted")]
+    StaleCompaction,
+
     #[error("file lock failed: {message}")]
     Lock { message: String },
 

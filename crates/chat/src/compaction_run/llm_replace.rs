@@ -7,16 +7,16 @@
 
 use {
     antre_agents::model::{
-        ChatMessage, LlmProvider, StreamEvent, Usage,
-        values_to_chat_messages_with_tool_result_limit,
+        ChatMessage, LlmProvider, values_to_chat_messages_with_tool_result_limit,
     },
     antre_config::{CompactionConfig, CompactionMode},
     serde_json::Value,
-    tokio_stream::StreamExt,
     tracing::info,
 };
 
-use super::{CompactionOutcome, CompactionRunError, shared::build_summary_message};
+use super::{
+    CompactionOutcome, CompactionRunError, shared::build_summary_message, summarize::stream_text,
+};
 
 /// Run the streaming-summary replace-all strategy against `history`.
 ///
@@ -48,37 +48,8 @@ pub(super) async fn run(
         crate::compaction_request::instructions_directive(config.instructions.as_deref())
     )));
 
-    let mut stream = provider.stream(summary_messages);
-    let mut summary = String::new();
-    let mut usage = Usage::default();
-    while let Some(event) = stream.next().await {
-        match event {
-            StreamEvent::Delta(delta) => summary.push_str(&delta),
-            StreamEvent::Done(u) => {
-                usage = u;
-                break;
-            },
-            StreamEvent::Error(e) => {
-                return Err(CompactionRunError::LlmFailed(e.to_string()));
-            },
-            StreamEvent::Failure(failure) => {
-                return Err(CompactionRunError::LlmFailed(failure.message));
-            },
-            // Tool events aren't expected on a summary stream; drop them.
-            StreamEvent::ToolCallStart { .. }
-            | StreamEvent::ToolCallArgumentsDelta { .. }
-            | StreamEvent::ToolCallComplete { .. }
-            // Provider raw payloads are debug metadata, not summary text.
-            | StreamEvent::ProviderRaw(_)
-            // Ignore provider reasoning blocks; summary body should only
-            // include final answer text.
-            | StreamEvent::ReasoningDelta(_) => {},
-        }
-    }
-
-    // `config.summary_model` / `max_summary_tokens` aren't wired yet —
-    // tracked by beads issue antre-8me.
-    let _ = config;
+    let (summary, usage) =
+        stream_text(provider, summary_messages, config.max_summary_tokens).await?;
 
     if summary.is_empty() {
         return Err(CompactionRunError::EmptySummary);
@@ -148,7 +119,7 @@ mod tests {
         };
         let provider = StubProvider::new_ok("stubbed summary body").with_needle(NEEDLE);
 
-        let outcome = super::super::run_compaction(&history, &config, Some(&provider), 1024)
+        let outcome = super::super::run_compaction(&history, &config, Some(&provider), 150, 1024)
             .await
             .expect("llm_replace succeeds with stub provider");
 
@@ -166,7 +137,7 @@ mod tests {
             mode: CompactionMode::LlmReplace,
             ..Default::default()
         };
-        let outcome = super::super::run_compaction(&history, &config, None, 50_000)
+        let outcome = super::super::run_compaction(&history, &config, None, 150, 50_000)
             .await
             .unwrap();
         assert_eq!(outcome.effective_mode, CompactionMode::Deterministic);
@@ -182,7 +153,7 @@ mod tests {
             ..Default::default()
         };
         let provider = StubProvider::new_ok("stubbed summary body");
-        let outcome = super::super::run_compaction(&history, &config, Some(&provider), 50_000)
+        let outcome = super::super::run_compaction(&history, &config, Some(&provider), 150, 50_000)
             .await
             .expect("llm_replace succeeds with stub provider");
         assert_eq!(outcome.effective_mode, CompactionMode::LlmReplace);

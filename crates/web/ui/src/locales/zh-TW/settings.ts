@@ -377,7 +377,8 @@ export default {
 	// ── Memory section ───────────────────────────────────────
 	compaction: {
 		title: "壓縮",
-		description: "長對話達到上限時如何摘要，或使用 /compact [模型] [說明]。",
+		description:
+			"長對話達到上限時如何摘要，或使用 /compact [模型] [說明]。預設由模型在背景提前寫好摘要，近期訊息逐字保留。",
 		model: "壓縮模型",
 		modelHelp: "便宜快速的模型即可。代理可設定自己的（compaction_model）；之後使用備援供應商。",
 		sessionModel: "工作階段模型",

@@ -257,6 +257,12 @@ pub trait ChatRuntime: Send + Sync {
         None
     }
 
+    /// The session's active goal and unfinished plan as text, given back to
+    /// the model after a compaction.
+    async fn goal_and_plan(&self, _session_key: &str) -> Option<String> {
+        None
+    }
+
     /// Check whether fast/priority mode is enabled for a session.
     async fn is_fast_mode(&self, _session_key: &str) -> bool {
         false

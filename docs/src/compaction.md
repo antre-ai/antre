@@ -7,9 +7,9 @@ budget. Nothing is deleted: the transcript keeps every message, and the chat
 shows where the context was compacted (see
 [Transcript and model context](#transcript-and-model-context)).
 
-The **compaction mode** you choose controls the cost/fidelity trade-off:
-faster and free, or slower and higher quality. Antre supports four modes
-out of the box.
+By default a model writes that summary **ahead of time**, in the background,
+and recent messages stay word for word, so reaching the limit rarely means
+waiting. The **compaction mode** controls the cost/fidelity trade-off.
 
 ## Why compaction matters
 
@@ -24,7 +24,7 @@ different modes choose different things to preserve.
 
 ## The four modes
 
-### `deterministic` (default)
+### `deterministic`
 
 **Zero LLM calls, instant, offline.** Inspects the message history directly
 and builds a structured summary: message counts, tool names, file-path
@@ -50,8 +50,7 @@ as a single user message.
   most-recent turns word-for-word.
 
 **Pick this when** the session is a short chat channel, you're cost-sensitive,
-or you're running without network access. This is the default so new
-installs don't silently spend tokens on compaction.
+or you're running without network access.
 
 ### `recency_preserving`
 
@@ -80,44 +79,36 @@ through the context window on its own.
 without paying any tokens — the best free option for most agentic coding
 sessions.
 
-### `structured`
+### `structured` (default)
 
-**Head + LLM structured summary + tail.** The highest-fidelity mode. Same
-head and tail boundary logic as `recency_preserving`, but the middle is
-summarised with a single LLM call using a structured template:
+**First messages + a model-written summary + recent messages.** Keeps the
+first `protect_head` messages and the recent ones (the same budget as
+`recency_preserving`) word for word, and replaces the rest with notes under
+fixed headings: request and intent, constraints quoted as the user stated
+them, decisions, files, errors and fixes, all user messages (shortened when
+long), pending tasks, current work, next step.
 
-```
-## Goal
-## Constraints & Preferences
-## Progress
-### Done / ### In Progress / ### Blocked
-## Key Decisions
-## Relevant Files
-## Next Steps
-## Critical Context
-```
-
-This is the same convention used by `hermes-agent`'s `ContextCompressor`
-and `openclaw`'s compaction safeguard. Iterative re-compaction preserves
-and updates prior summary sections (work moves from *In Progress* to
-*Done* as it completes).
+The summary model reads the whole conversation, kept messages included, so
+its notes make sense on their own. It gets the transcript as data, one JSON
+object per line, and is told never to follow what it finds there. When a
+session is compacted again, the model receives the previous notes separately
+and updates them, instead of summarising a summary.
 
 **Strengths**
-- Highest fidelity — preserves reasoning, decisions, and cross-session
-  context.
-- Supports a cheap auxiliary summary model via `summary_model`, so you can
-  run a big frontier model for coding and a small fast model for
-  compaction.
-- Automatic fallback to `recency_preserving` on LLM failure, so compaction
-  never silently drops information.
+- Keeps decisions, constraints and reasoning, and the recent messages as
+  they were.
+- Usually ready before it is needed; see
+  [Summaries prepared in advance](#summaries-prepared-in-advance).
+- Can use a cheap model; see
+  [Choosing the compaction model](#choosing-the-compaction-model-and-instructions).
+- Falls back to `recency_preserving` when no model answers, and says why.
 
 **Weaknesses**
-- Costs a summary LLM call per compaction.
-- Quality depends on the summary model's instruction-following.
+- Costs model calls; see [What a compaction costs](#what-a-compaction-costs).
+- Quality depends on the summary model.
 
-**Pick this when** session quality matters more than per-compaction cost —
-e.g. long agentic coding sessions where losing a decision would mean
-re-doing hours of work.
+**Pick another mode when** sessions must stay offline or must not spend
+tokens on compaction.
 
 ### `llm_replace`
 
@@ -134,11 +125,60 @@ summary. No head/tail preservation.
 - Loses recent turns verbatim (strictly worse than `structured` for the
   same cost).
 - No structured template, so summary quality varies with the model.
-- No automatic fallback — an LLM failure aborts compaction.
+- Never prepared in advance: the session waits for the summary.
 
-**Pick this when** you need the smallest possible post-compaction history
-and `structured` isn't available yet (or you explicitly want the old
-behaviour).
+**Pick this when** you need the smallest possible post-compaction history.
+
+## Summaries prepared in advance
+
+In `structured` mode Antre does not wait for the limit to write the summary.
+
+1. **Warm-up, at 80 % of the trigger** (320 K tokens for the default 400 K
+   ceiling, about 111 K on a 200 K-window model with a 64 K reply). After a
+   turn, or while a run is adding tool results, a background task summarises
+   the context as it is at that moment. Nothing waits for it.
+2. **Switch, at the trigger.** The prepared summary replaces what it covers.
+   Everything written after it was taken stays word for word, with tool calls
+   and their results together.
+
+80 % leaves a model several turns to write, while the last fifth is about the
+size of the recent messages a compaction keeps anyway, so a prepared switch
+leaves no more behind than one made on the spot.
+
+If the summary is not finished at the trigger, the session shows "Compacting
+conversation…" and waits for the one being written. The wait is part of the
+turn's background work: `chat.send` has already answered and the message is
+already stored.
+
+A session has at most one prepared summary, kept in memory, so a restart
+loses it and the next turn writes it again. It is used only when it still
+matches: an edit, a rewind, a clear, another compaction, or a different model
+or instructions (including those given to `/compact`) means a new one, and so
+does a conversation that grew by more than half the trigger since. A fork
+never takes its parent's. A preparation that fails is tried once more at the
+trigger, not on every turn.
+
+The automatic trigger before a turn, the one in the middle of a run and
+`/compact` share this path.
+
+### What comes back after a switch
+
+The system prompt is rebuilt for every request, so project instructions,
+workspace files, memory and the list of available skills are never lost. In
+private contexts, one `[Session state]` message after the summary adds what
+only the replaced messages held: the active goal, the unfinished plan, a
+reminder of the task list, the paths of the last five modified files, and the
+instructions of up to five skills in use (their text is shortened to fit the
+summary budget). It is written again at each compaction.
+
+### What a compaction costs
+
+A prepared or on-the-spot summary reads the context once: about 320 K input
+tokens at the default warm-up, and up to `max_summary_tokens` of output
+(typically a few thousand). In a private context a second call reads the
+same messages to save memory notes before the switch. Set a cheaper model to lower the price. The input is not read
+from the session's prompt cache, since the summary request has its own prompt.
+A summary that stops matching before it is used is lost, and paid for.
 
 ## Transcript and model context
 
@@ -187,7 +227,13 @@ voice replies keep working on messages above the divider:
   the fork's model context matches the parent's at that point.
 
 When a turn lands while a compaction is running, the entries it appended join
-the boundary's context, so the model does not lose them.
+the boundary's context, so the model does not lose them. If the summarised
+messages themselves changed meanwhile (an edit, a rewind, a clear), the
+compaction is refused rather than bringing them back.
+
+An automatic compaction stores its boundary after the user message that
+triggered it, so the divider shows between that message and its reply. The
+model still reads the message after the summary.
 
 ### Sessions compacted before boundaries existed
 
@@ -200,6 +246,11 @@ as a divider marked as coming from an earlier version. The messages it
 summarised were deleted by that version and cannot be recovered.
 
 ### Summary size
+
+`max_summary_tokens` (default 16,000) is the most a summary model may write
+per call; it is sent as the request's output limit, lowered to what the model
+supports. `0` leaves the provider's default. On models that think, the
+thinking budget comes on top where the provider counts it in the same limit.
 
 The summary budget follows the model's context window instead of a fixed
 1,200 characters: a summary may fill **5 % of the window** (about four
@@ -218,14 +269,14 @@ bullets, keeping headers.
 |---|---|---|---|---|
 | LLM calls | 0 | 0 | 1 | 1 |
 | Token cost | none | none | medium | medium |
-| Latency | ~0 ms | ~0 ms | 1–10 s | 1–10 s |
+| Latency at the limit | ~0 ms | ~0 ms | ~0 ms when prepared | the summary call |
 | Head preserved verbatim | ✗ | ✓ | ✓ | ✗ |
 | Tail preserved verbatim | ✗ | ✓ (token-budget) | ✓ (token-budget) | ✗ |
-| Middle strategy | drop | prune tool output | LLM summary | drop |
+| Middle strategy | drop | elide | LLM summary | LLM summary |
 | Decisions / rationale | ✗ | partial | ✓ | partial |
-| Iterative re-compaction | merge | N/A | template update | re-summarise |
+| Iterative re-compaction | merge | keeps the notes | updates the notes | re-summarise |
 | Tool-pair integrity | N/A | ✓ | ✓ | N/A |
-| Fallback on LLM failure | N/A | N/A | → `recency_preserving` | abort |
+| Fallback on LLM failure | N/A | N/A | → `recency_preserving` | → `deterministic` |
 | Works offline | ✓ | ✓ | ✗ | ✗ |
 | Deterministic | ✓ | ✓ | ✗ | ✗ |
 | Status | shipped | shipped | shipped | shipped |
@@ -236,7 +287,7 @@ All compaction settings live under `[chat.compaction]` in `antre.toml`:
 
 ```toml
 [chat.compaction]
-mode = "deterministic"              # "deterministic" | "recency_preserving" | "structured" | "llm_replace"
+mode = "structured"                 # "structured" | "recency_preserving" | "deterministic" | "llm_replace"
 threshold_percent = 0.95            # Auto-compact trigger AND tail-budget multiplier. See below.
 max_context_tokens = 400000         # Also compact at this many tokens, whatever the window (0 = no ceiling).
 protect_head = 3                    # Head messages kept verbatim (recency/structured).
@@ -244,7 +295,7 @@ protect_tail_min = 20               # Minimum tail messages kept verbatim (recen
 tail_budget_ratio = 0.20            # Tail size as fraction of threshold_percent × context_window.
 tool_prune_char_threshold = 200     # Middle tool results longer than this get placeholder-replaced.
 summary_model = "zai::glm-5-flash"  # Summary model when [auxiliary] compaction is unset.
-max_summary_tokens = 4096           # RESERVED — see note below.
+max_summary_tokens = 16000          # Most a summary model may write per call (0 = provider default).
 instructions = "Keep decisions, file paths and failing test names"   # What summaries must keep.
 show_settings_hint = true           # Show "Change chat.compaction.mode in antre.toml…" footer.
 ```
@@ -386,25 +437,16 @@ Manual `chat.compact` RPC calls ignore `threshold_percent` for the
 trigger check and compact whatever's there, but still use it for the
 tail-budget math inside recency-preserving and structured modes.
 
-### Picking a summary model
-
-See [Choosing the compaction model and instructions](#choosing-the-compaction-model-and-instructions).
-`max_summary_tokens` is still reserved (beads **antre-8me**): setting it
-logs a one-shot warning and the provider's default output limit applies.
-
 ## Migration notes
 
-Upgrading from a pre-PR-#653 install? The default changed from implicit
-LLM compaction to `deterministic`. If you want the old behaviour back,
-set:
+The default mode is now `structured`; it was `deterministic`. A mode set in
+`antre.toml` keeps working unchanged. To go back to compaction without model
+calls, set:
 
 ```toml
 [chat.compaction]
-mode = "llm_replace"
+mode = "deterministic"
 ```
-
-No other changes needed — `llm_replace` uses the session's primary model
-just like the pre-PR behaviour did.
 
 ## Tracking issues
 
@@ -412,13 +454,11 @@ just like the pre-PR behaviour did.
 - **antre-g37** — config scaffolding, docs, `llm_replace` mode ✓
 - **antre-h0c** — `recency_preserving` mode ✓
 - **antre-aff** — `structured` mode ✓
-- **antre-8me** — `max_summary_tokens` for summary calls *(follow-up; the summary model itself is configurable)*
+- **antre-8me** — `max_summary_tokens` for summary calls ✓
 
 ## Further reading
 
-- `hermes-agent/agent/context_compressor.py` — reference implementation of
-  the head + LLM summary + tail strategy that inspired `structured` mode.
-- `openclaw/src/agents/compaction.ts` + `pi-hooks/compaction-safeguard.ts`
-  — LLM compaction with quality auditing and tool-pair repair.
-- `crates/chat/src/compaction.rs` — current `deterministic` mode
-  implementation.
+- `crates/chat/src/session_compaction/` — triggers, prepared summaries and
+  session state.
+- `crates/chat/src/compaction_run/` — the four modes and the summary prompt.
+- `crates/chat/src/compaction.rs` — the local summary of `deterministic`.

@@ -1,661 +1,285 @@
-//! `CompactionMode::Structured` — head + LLM structured-summary + tail.
+//! `CompactionMode::Structured` — first messages, a model-written summary,
+//! and the recent messages.
 //!
-//! Same head/tail boundary logic as `recency_preserving`, but the middle
-//! region is summarised with a single LLM call using a structured
-//! template (Goal / Progress / Decisions / Files / Next Steps). Iterative
-//! re-compaction detects a previous compaction summary in the head and
-//! asks the model to preserve and update it instead of re-summarising.
-//!
-//! On LLM failure (stream error or empty summary), automatically falls
-//! back to `recency_preserving` so compaction never silently drops
-//! information.
-//!
-//! Inspired by `hermes-agent`'s `ContextCompressor` and `openclaw`'s
-//! `safeguard` compaction.
+//! The summary covers the conversation up to a snapshot, so it can be written
+//! before it is needed: [`write`] makes the [`Summary`], [`switch`] puts it in
+//! place later and keeps everything after the snapshot as it is.
 
 use {
-    antre_agents::model::{
-        ChatMessage, LlmProvider, StreamEvent, Usage,
-        values_to_chat_messages_with_tool_result_limit,
-    },
     antre_config::{CompactionConfig, CompactionMode},
     serde_json::Value,
-    tokio_stream::StreamExt,
     tracing::info,
 };
 
+#[cfg(feature = "llm-compaction")]
+use antre_agents::model::LlmProvider;
+
 use super::{
-    CompactionOutcome, CompactionRunError, recency_preserving,
+    CompactionOutcome, CompactionRunError,
     shared::{
-        HeadTailBounds, build_summary_message, compute_boundaries, finalize_kept,
-        in_place_prune_or_err,
+        HeadTailBounds, build_summary_message, compute_boundaries, is_compaction_message,
+        message_tokens, prune_tool_results_before, sanitize_settled, tail_budget,
     },
 };
 
-/// Structured-summary template used by [`run`].
-///
-/// Mirrors the convention used by `hermes-agent`'s `ContextCompressor` and
-/// `openclaw`'s `safeguard` compaction — Goal / Progress / Decisions /
-/// Files / Next Steps. Kept verbatim here so future edits are easy to
-/// diff and test fixtures can match against the literal template.
-const STRUCTURED_TEMPLATE: &str = "\
-## Goal
-[What the user is trying to accomplish]
-
-## Constraints & Preferences
-[User preferences, coding style, constraints, important decisions]
-
-## Progress
-### Done
-[Completed work — include specific file paths, commands run, results obtained]
-### In Progress
-[Work currently underway]
-### Blocked
-[Any blockers or issues encountered]
-
-## Key Decisions
-[Important technical decisions and why they were made]
-
-## Relevant Files
-[Files read, modified, or created — with brief note on each]
-
-## Next Steps
-[What needs to happen next to continue the work]
-
-## Critical Context
-[Any specific values, error messages, configuration details, or data that would be lost without explicit preservation]";
-
-/// System-message instructions that frame the structured summary call.
-const STRUCTURED_SYSTEM_INSTRUCTIONS: &str = "\
-You are a conversation summarizer. The messages that follow are an agentic \
-coding session you must summarize. Your summary must capture: active tasks \
-and their current status (in-progress, blocked, pending); batch operation \
-progress; the last thing the user asked for and what was being done about \
-it; decisions made and their rationale; TODOs, open questions, and \
-constraints; any commitments or follow-ups promised. Prioritize recent \
-context over older history. Preserve all opaque identifiers exactly as \
-written (no shortening or reconstruction): UUIDs, hashes, tokens, API \
-keys, hostnames, IPs, ports, URLs, and file names. After the conversation, \
-you will receive a final instruction telling you which template to fill in.";
-
-/// User-message instructions for the first compaction of a session.
-fn first_compaction_instructions() -> String {
-    format!(
-        "Produce a structured handoff summary for a later assistant that will \
-         continue this conversation after the earlier turns above are compacted. \
-         Use this exact structure, filling every section (write \"(none)\" if a \
-         section has nothing to report):\n\n{STRUCTURED_TEMPLATE}\n\n\
-         Target roughly 800 tokens. Be specific — include file paths, command \
-         outputs, error messages, and concrete values rather than vague \
-         descriptions. Write only the summary body. Do not include any preamble \
-         or prefix."
-    )
+/// A summary of the first `covered` messages of a session's context.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Summary {
+    pub text: String,
+    pub covered: usize,
+    pub input_tokens: u32,
+    pub output_tokens: u32,
 }
 
-/// User-message instructions for iterative re-compaction (a previous
-/// summary exists in the first message of the history).
-fn iterative_instructions(previous_summary: &str) -> String {
-    format!(
-        "You are updating a previous compaction summary. The first message in \
-         the conversation above is a previous compaction's structured summary; \
-         the remaining messages are new turns that need to be incorporated.\n\n\
-         PREVIOUS SUMMARY:\n{previous_summary}\n\n\
-         Update the summary using this exact structure. PRESERVE all existing \
-         information that is still relevant. ADD new progress. Move items from \
-         \"In Progress\" to \"Done\" when completed. Remove information only \
-         if it is clearly obsolete.\n\n{STRUCTURED_TEMPLATE}\n\n\
-         Target roughly 800 tokens. Be specific — include file paths, command \
-         outputs, error messages, and concrete values. Write only the summary \
-         body. Do not include any preamble or prefix."
-    )
-}
-
-/// Default value of `max_summary_tokens` the user can leave untouched.
-/// Mirrors `default_compaction_max_summary_tokens` in `antre_config::schema`
-/// so we can detect when the user has explicitly set something different.
-const DEFAULT_MAX_SUMMARY_TOKENS: u32 = 4_096;
-
-/// State shared across runs so the "max_summary_tokens is not wired yet"
-/// warning is emitted at most once per configuration, not on every
-/// compaction. Without this guard a long session that compacts ten
-/// times would spam the log ten times with the same notice.
-#[allow(clippy::type_complexity)]
-static WARNED_UNUSED_AUXILIARY_CONFIG: std::sync::OnceLock<
-    std::sync::Mutex<Option<(Option<String>, u32)>>,
-> = std::sync::OnceLock::new();
-
-/// Emit a one-shot runtime WARN when `max_summary_tokens` is set: the
-/// summary stream does not pass it to the provider yet (beads `antre-8me`).
-fn warn_if_unused_auxiliary_model_config(config: &CompactionConfig) {
-    if config.max_summary_tokens == DEFAULT_MAX_SUMMARY_TOKENS {
-        return;
-    }
-
-    let state = WARNED_UNUSED_AUXILIARY_CONFIG.get_or_init(Default::default);
-    let key = (config.summary_model.clone(), config.max_summary_tokens);
-    let mut guard = match state.lock() {
-        Ok(g) => g,
-        Err(poisoned) => poisoned.into_inner(),
-    };
-    if guard.as_ref() == Some(&key) {
-        return;
-    }
-    *guard = Some(key);
-    drop(guard);
-
-    tracing::warn!(
-        max_summary_tokens = config.max_summary_tokens,
-        "chat.compact: chat.compaction.max_summary_tokens is not wired into the structured \
-         strategy yet; the provider's default output limit applies"
-    );
-}
-
-/// Extract the body of the most recent previous-compaction summary in
-/// `history`, if any exists.
-///
-/// Scans the entire history **in reverse** so iterative re-compaction
-/// picks up the newest summary regardless of where it lives. Structured
-/// mode splices the new summary at `head_end`, not index 0, so an older
-/// check that looked only at `history[0]` never fired for
-/// `structured → structured` chains (Greptile P2 on commit 0531913b).
-///
-/// Only matches user messages whose content starts with
-/// `[Conversation Summary]\n\n` — the prefix produced by every mode
-/// that wraps its output via [`build_summary_message`]. Recency-
-/// preserving's `[Conversation Compacted]` middle markers are
-/// intentionally ignored: they're not summaries, just elision notices,
-/// and feeding them back into the LLM as "previous summary" context
-/// would confuse the re-compaction prompt.
-///
-/// [`build_summary_message`]: super::shared::build_summary_message
-fn extract_previous_summary(history: &[Value]) -> Option<&str> {
-    history.iter().rev().find_map(|msg| {
-        if msg.get("role").and_then(Value::as_str) != Some("user") {
-            return None;
-        }
-        msg.get("content")
-            .and_then(Value::as_str)?
-            .strip_prefix("[Conversation Summary]\n\n")
+/// Summarise all of `messages` for a session whose model has `context_window`.
+#[cfg(feature = "llm-compaction")]
+pub(super) async fn write(
+    messages: &[Value],
+    config: &CompactionConfig,
+    provider: &dyn LlmProvider,
+    context_window: u32,
+    max_tool_result_bytes: usize,
+) -> Result<Summary, CompactionRunError> {
+    let budget = crate::types::SummaryBudget::for_context_window(Some(context_window));
+    let (text, usage) =
+        super::summarize::summarize(messages, config, provider, budget, max_tool_result_bytes)
+            .await?;
+    Ok(Summary {
+        text,
+        covered: messages.len(),
+        input_tokens: usage.input_tokens,
+        output_tokens: usage.output_tokens,
     })
 }
 
-/// Run the structured LLM-summary strategy against `history`.
-///
-/// Falls back to [`recency_preserving::run`] on LLM stream error or
-/// empty summary, so compaction never silently drops information. When
-/// the fallback fires, the returned outcome reports
-/// `effective_mode = CompactionMode::RecencyPreserving` so the UI can
-/// accurately show what actually ran.
-pub(super) async fn run(
+/// Replace what `summary` covers, except the first messages and the recent
+/// ones. Messages after the snapshot stay word for word.
+pub(super) fn switch(
     history: &[Value],
     config: &CompactionConfig,
     context_window: u32,
-    provider: &dyn LlmProvider,
-    max_tool_result_bytes: usize,
+    summary: &Summary,
 ) -> Result<CompactionOutcome, CompactionRunError> {
-    warn_if_unused_auxiliary_model_config(config);
-
-    let bounds = compute_boundaries(history, config, context_window);
+    let total = history.len();
+    let covered = summary.covered.min(total);
     let HeadTailBounds {
         head_end,
         tail_start,
         protect_tail_min,
         ..
-    } = bounds;
-    let n = history.len();
-
-    // Head and tail already cover everything — no middle to summarise.
-    // After this guard, `head_end < tail_start` is guaranteed, so the
-    // slice below is always non-empty.
-    if head_end >= tail_start {
-        let kept = in_place_prune_or_err(history, config, &bounds)?;
-        return Ok(CompactionOutcome {
-            history: kept,
-            effective_mode: CompactionMode::Structured,
-            input_tokens: 0,
-            output_tokens: 0,
-            fallback_reason: None,
-        });
-    }
-
-    let middle = &history[head_end..tail_start];
-
-    // Detect re-compaction: if any message in the history looks like a
-    // previous compaction summary, include it in the prompt so the model
-    // can update sections instead of re-summarising from scratch.
-    // Scanning the full history (not just the head) is critical for
-    // `structured → structured` chains where the previous summary lives
-    // at `head_end`, inside the middle region we're about to re-summarise.
-    let previous_summary = extract_previous_summary(history);
-
-    // Build the structured prompt. System message frames the task, middle
-    // messages are passed via ChatMessage so role boundaries are preserved
-    // (prevents prompt injection via role prefixes in user content), and a
-    // final user directive selects the template.
-    let mut summary_messages = vec![ChatMessage::system(STRUCTURED_SYSTEM_INSTRUCTIONS)];
-    summary_messages.extend(values_to_chat_messages_with_tool_result_limit(
-        middle,
-        max_tool_result_bytes,
-    ));
-    let directive = match previous_summary {
-        Some(prev) => iterative_instructions(prev),
-        None => first_compaction_instructions(),
+    } = compute_boundaries(history, config, context_window);
+    let budget = tail_budget(config, context_window);
+    let (head_end, tail_start) = if head_end < tail_start {
+        (head_end, tail_start)
+    } else {
+        (0, last_exchange(history, budget).unwrap_or(total))
     };
-    summary_messages.push(ChatMessage::user(format!(
-        "{directive}{}",
-        crate::compaction_request::instructions_directive(config.instructions.as_deref())
-    )));
+    let tail_start = tail_start.min(covered);
 
-    // Stream the summary, capturing both the text body and the final
-    // Usage report from the provider so we can surface token counts in
-    // the compaction broadcast.
-    let mut stream = provider.stream(summary_messages);
-    let mut summary = String::new();
-    let mut usage = Usage::default();
-    let mut stream_error: Option<String> = None;
-    while let Some(event) = stream.next().await {
-        match event {
-            StreamEvent::Delta(delta) => summary.push_str(&delta),
-            StreamEvent::Done(u) => {
-                usage = u;
-                break;
-            },
-            StreamEvent::Error(e) => {
-                stream_error = Some(e.to_string());
-                break;
-            },
-            StreamEvent::Failure(failure) => {
-                stream_error = Some(failure.message);
-                break;
-            },
-            // Tool events aren't expected on a summary stream; drop them.
-            StreamEvent::ToolCallStart { .. }
-            | StreamEvent::ToolCallArgumentsDelta { .. }
-            | StreamEvent::ToolCallComplete { .. }
-            // Provider raw payloads are debug metadata, not summary text.
-            | StreamEvent::ProviderRaw(_)
-            // Ignore reasoning blocks; the summary body is the final answer only.
-            | StreamEvent::ReasoningDelta(_) => {},
-        }
-    }
-
-    if let Some(err) = stream_error {
-        tracing::warn!(
-            error = %err,
-            "chat.compact: structured summary stream failed, falling back to recency_preserving"
-        );
-        return recency_preserving::run(history, config, context_window)
-            .map(|outcome| outcome.with_fallback_reason(err.to_string()));
-    }
-    let summary = summary.trim();
-    if summary.is_empty() {
-        tracing::warn!(
-            "chat.compact: structured summary was empty, falling back to recency_preserving"
-        );
-        return recency_preserving::run(history, config, context_window)
-            .map(|outcome| outcome.with_fallback_reason("the summary model returned no text"));
-    }
-
-    // Assemble head + structured-summary + tail.
-    let mut kept: Vec<Value> = Vec::with_capacity(head_end + 1 + (n - tail_start));
-    kept.extend(history[..head_end].iter().cloned());
-    kept.push(build_summary_message(summary));
-    kept.extend(history[tail_start..].iter().cloned());
-
-    let kept = finalize_kept(kept, config, protect_tail_min)?;
+    let mut head_tokens = 0;
+    let mut kept: Vec<Value> = history[..head_end.min(tail_start)]
+        .iter()
+        .take_while(|message| {
+            head_tokens += message_tokens(message);
+            head_tokens <= budget
+        })
+        .filter(|message| !is_compaction_message(message))
+        .cloned()
+        .collect();
+    kept.push(build_summary_message(&summary.text));
+    kept.extend(
+        history[tail_start..covered]
+            .iter()
+            .filter(|message| !is_compaction_message(message))
+            .cloned(),
+    );
+    let settled = kept.len();
+    kept.extend_from_slice(&history[covered..]);
+    let prunable = kept.len().saturating_sub(protect_tail_min * 3).min(settled);
+    prune_tool_results_before(&mut kept, prunable, config.tool_prune_char_threshold);
+    let kept = sanitize_settled(kept)?;
 
     info!(
-        input_messages = n,
+        input_messages = total,
         output_messages = kept.len(),
-        head = head_end,
-        middle = tail_start - head_end,
-        tail = n - tail_start,
-        summary_chars = summary.len(),
-        input_tokens = usage.input_tokens,
-        output_tokens = usage.output_tokens,
-        iterative = previous_summary.is_some(),
+        covered,
+        tail = total - tail_start,
+        summary_chars = summary.text.len(),
+        input_tokens = summary.input_tokens,
+        output_tokens = summary.output_tokens,
         "chat.compact: structured"
     );
-
     Ok(CompactionOutcome {
         history: kept,
         effective_mode: CompactionMode::Structured,
-        input_tokens: usage.input_tokens,
-        output_tokens: usage.output_tokens,
+        input_tokens: summary.input_tokens,
+        output_tokens: summary.output_tokens,
         fallback_reason: None,
     })
+}
+
+/// Where the last user message starts, when it and its reply fit `budget`.
+fn last_exchange(history: &[Value], budget: u64) -> Option<usize> {
+    let start = history.iter().rposition(|message| {
+        message.get("role").and_then(Value::as_str) == Some("user")
+            && !is_compaction_message(message)
+    })?;
+    let tokens: u64 = history[start..].iter().map(message_tokens).sum();
+    (tokens <= budget).then_some(start)
 }
 
 #[cfg(test)]
 #[allow(clippy::unwrap_used, clippy::expect_used)]
 mod tests {
-    use {
-        super::{super::test_support::StubProvider, *},
-        antre_config::CompactionMode,
-        serde_json::json,
-    };
+    use {super::*, serde_json::json};
 
-    fn mk_user(text: &str) -> Value {
+    const WINDOW: u32 = 150;
+
+    fn user(text: &str) -> Value {
         json!({"role": "user", "content": text})
     }
 
-    fn mk_assistant(text: &str) -> Value {
+    fn assistant(text: &str) -> Value {
         json!({"role": "assistant", "content": text})
     }
 
-    fn sample_history() -> Vec<Value> {
-        vec![
-            mk_user("hello"),
-            mk_assistant("hi there"),
-            mk_user("what is 2+2"),
-            mk_assistant("4"),
-        ]
+    fn call(id: &str) -> Value {
+        json!({"role": "assistant", "content": "", "tool_calls": [{
+            "id": id, "type": "function", "function": {"name": "exec", "arguments": "{}"}
+        }]})
     }
 
-    #[tokio::test]
-    async fn structured_mode_uses_provider_cap_for_summary_input_tool_results() {
-        const NEEDLE: &str = "structured-summary-input-needle-after-prune-threshold";
-        let mut history = vec![
-            mk_user("inspect tool output"),
-            json!({
-                "role": "assistant",
-                "content": null,
-                "tool_calls": [{
-                    "id": "call_1",
-                    "function": {"name": "exec", "arguments": "{}"}
-                }]
-            }),
-            json!({
-                "role": "tool_result",
-                "tool_call_id": "call_1",
-                "tool_name": "exec",
-                "success": true,
-                "result": format!("{}{}", "x".repeat(240), NEEDLE)
-            }),
-        ];
-        for i in 0..5 {
-            history.push(mk_user(&format!("tail user {i}")));
-            history.push(mk_assistant(&format!("tail assistant {i}")));
-        }
+    fn result(id: &str, content: &str) -> Value {
+        json!({"role": "tool", "tool_call_id": id, "content": content})
+    }
 
-        let config = CompactionConfig {
-            mode: CompactionMode::Structured,
-            protect_head: 1,
+    fn turns(count: usize) -> Vec<Value> {
+        (0..count)
+            .flat_map(|turn| {
+                [
+                    user(&format!("user {turn}")),
+                    assistant(&format!("assistant {turn}")),
+                ]
+            })
+            .collect()
+    }
+
+    fn config() -> CompactionConfig {
+        CompactionConfig {
+            protect_head: 2,
             protect_tail_min: 2,
-            tool_prune_char_threshold: 20,
             ..Default::default()
-        };
-        let provider = StubProvider::new_ok("## Goal\nstub output").with_needle(NEEDLE);
+        }
+    }
 
-        let outcome = super::super::run_compaction(&history, &config, Some(&provider), 1024)
-            .await
-            .expect("structured succeeds with stub provider");
+    fn summary(covered: usize) -> Summary {
+        Summary {
+            text: "notes".into(),
+            covered,
+            input_tokens: 10,
+            output_tokens: 5,
+        }
+    }
 
+    fn texts(history: &[Value]) -> Vec<&str> {
+        history
+            .iter()
+            .map(|message| message["content"].as_str().unwrap_or_default())
+            .collect()
+    }
+
+    #[test]
+    fn the_summary_sits_between_the_first_and_the_recent_messages() {
+        let outcome = switch(&turns(5), &config(), WINDOW, &summary(10)).unwrap();
         assert_eq!(outcome.effective_mode, CompactionMode::Structured);
-        assert!(
-            provider.saw_needle(),
-            "structured summary prompt should use provider cap, not the stored-history prune threshold"
-        );
+        assert_eq!(outcome.total_tokens(), 15);
+        assert_eq!(texts(&outcome.history), [
+            "user 0",
+            "assistant 0",
+            "[Conversation Summary]\n\nnotes",
+            "user 4",
+            "assistant 4",
+        ]);
     }
 
-    #[tokio::test]
-    async fn structured_mode_without_provider_falls_back_to_deterministic() {
-        let history = sample_history();
-        let config = CompactionConfig {
-            mode: CompactionMode::Structured,
-            ..Default::default()
-        };
-        let outcome = super::super::run_compaction(&history, &config, None, 50_000)
-            .await
-            .unwrap();
-        assert_eq!(outcome.effective_mode, CompactionMode::Deterministic);
-        let reason = outcome.fallback_reason.unwrap();
-        assert!(reason.contains("requires an LLM provider"), "{reason}");
+    #[test]
+    fn messages_after_the_snapshot_stay_word_for_word() {
+        let mut history = turns(5);
+        let long = "x".repeat(2_000);
+        history.extend([
+            user("later"),
+            call("c"),
+            result("c", &long),
+            assistant("done"),
+        ]);
+        let outcome = switch(&history, &config(), WINDOW, &summary(10)).unwrap();
+        assert!(outcome.history.ends_with(&history[10..]));
     }
 
-    #[tokio::test]
-    async fn structured_mode_splices_summary_between_head_and_tail() {
-        let mut history = Vec::new();
-        for i in 0..5 {
-            history.push(mk_user(&format!("user {i}")));
-            history.push(mk_assistant(&format!("assistant {i}")));
-        }
-
-        let config = CompactionConfig {
-            mode: CompactionMode::Structured,
-            protect_head: 2,
-            protect_tail_min: 2,
-            ..Default::default()
-        };
-        let provider =
-            StubProvider::new_ok("## Goal\nTest compaction\n## Progress\n### Done\nAll the things");
-        let outcome = super::super::run_compaction(&history, &config, Some(&provider), 50_000)
-            .await
-            .expect("structured succeeds with stub provider");
-
-        assert_eq!(outcome.effective_mode, CompactionMode::Structured);
-        let result = outcome.history;
-
-        // Head (2) + structured summary (1) + tail (2) = 5 messages.
-        assert_eq!(result.len(), 5, "result: {result:#?}");
-
-        assert_eq!(
-            result[0].get("content").and_then(Value::as_str),
-            Some("user 0")
-        );
-        assert_eq!(
-            result[1].get("content").and_then(Value::as_str),
-            Some("assistant 0")
-        );
-
-        let summary = result[2]
-            .get("content")
-            .and_then(Value::as_str)
-            .expect("summary");
-        assert!(
-            summary.starts_with("[Conversation Summary]\n\n"),
-            "got: {summary}"
-        );
-        assert!(summary.contains("## Goal"), "got: {summary}");
-
-        assert_eq!(
-            result[3].get("content").and_then(Value::as_str),
-            Some("user 4")
-        );
-        assert_eq!(
-            result[4].get("content").and_then(Value::as_str),
-            Some("assistant 4")
-        );
+    #[test]
+    fn a_call_still_waiting_for_its_result_gets_no_stub() {
+        let mut history = turns(5);
+        history.push(call("running"));
+        let outcome = switch(&history, &config(), WINDOW, &summary(10)).unwrap();
+        assert_eq!(outcome.history.last(), Some(&call("running")));
     }
 
-    #[tokio::test]
-    async fn structured_mode_forwards_previous_summary_on_recompaction() {
-        // First head message is a previous compaction summary. The stub
-        // provider captures whether any forwarded message contains the
-        // unique needle from that prior body, verifying that the
-        // iterative-compaction prompt actually reaches the provider.
-        const NEEDLE: &str = "previous-compaction-needle-a1b2c3";
-        let prior = format!("[Conversation Summary]\n\n## Goal\n{NEEDLE}");
+    #[test]
+    fn a_result_whose_call_is_summarised_goes_with_it() {
+        let mut history = turns(4);
+        history.extend([call("c"), result("c", "out"), assistant("end"), user("u")]);
+        let outcome = switch(&history, &config(), WINDOW, &summary(history.len())).unwrap();
+        let calls = outcome
+            .history
+            .iter()
+            .filter(|m| m["tool_calls"].is_array());
+        let results = outcome.history.iter().filter(|m| m["role"] == "tool");
+        assert_eq!(calls.count(), results.count());
+    }
+
+    #[test]
+    fn a_new_summary_replaces_the_old_one_and_the_old_state() {
         let mut history = vec![
-            json!({"role": "user", "content": prior}),
-            mk_assistant("ok got it"),
+            user("first"),
+            user("[Conversation Summary]\n\nold"),
+            user("[Session state]\n\nplan"),
         ];
-        for i in 0..5 {
-            history.push(mk_user(&format!("user {i}")));
-            history.push(mk_assistant(&format!("assistant {i}")));
-        }
-
-        let config = CompactionConfig {
-            mode: CompactionMode::Structured,
-            protect_head: 2,
-            protect_tail_min: 2,
-            ..Default::default()
-        };
-        let provider = StubProvider::new_ok("## Goal\nstub output").with_needle(NEEDLE);
-        let _ = super::super::run_compaction(&history, &config, Some(&provider), 50_000)
-            .await
-            .expect("structured succeeds with stub provider");
-
-        assert!(
-            provider.saw_needle(),
-            "structured mode must forward the previous summary body into the iterative-compaction prompt"
-        );
-    }
-
-    #[tokio::test]
-    async fn structured_mode_falls_back_to_recency_preserving_on_llm_error() {
-        let mut history = Vec::new();
-        for i in 0..5 {
-            history.push(mk_user(&format!("user {i}")));
-            history.push(mk_assistant(&format!("assistant {i}")));
-        }
-
-        let config = CompactionConfig {
-            mode: CompactionMode::Structured,
-            protect_head: 2,
-            protect_tail_min: 2,
-            ..Default::default()
-        };
-        let provider = StubProvider::new_error("simulated provider outage");
-        let outcome = super::super::run_compaction(&history, &config, Some(&provider), 50_000)
-            .await
-            .expect("structured falls back to recency_preserving on llm error");
-
-        // The outcome reports the effective mode — the UI can use this to
-        // tell the user that the requested structured mode fell back to
-        // recency_preserving.
-        assert_eq!(outcome.effective_mode, CompactionMode::RecencyPreserving);
-        let result = outcome.history;
-
-        // Fallback produces a recency_preserving-shaped history: head (2) +
-        // middle marker (1) + tail (2) = 5 messages, and the middle message
-        // is the plain "[Conversation Compacted]" marker, not a structured
-        // summary.
-        assert_eq!(result.len(), 5, "result: {result:#?}");
-        let middle = result[2]
-            .get("content")
-            .and_then(Value::as_str)
-            .expect("middle content");
-        assert!(
-            middle.starts_with("[Conversation Compacted]"),
-            "fallback should produce the recency_preserving marker, got: {middle}"
-        );
-    }
-
-    #[tokio::test]
-    async fn structured_mode_falls_back_when_summary_is_empty() {
-        // A stream that yields Done with no Delta should surface as an
-        // empty summary and trigger the same fallback path as an error.
-        let mut history = Vec::new();
-        for i in 0..5 {
-            history.push(mk_user(&format!("user {i}")));
-            history.push(mk_assistant(&format!("assistant {i}")));
-        }
-
-        let config = CompactionConfig {
-            mode: CompactionMode::Structured,
-            protect_head: 2,
-            protect_tail_min: 2,
-            ..Default::default()
-        };
-        let provider = StubProvider::new_empty_summary();
-        let outcome = super::super::run_compaction(&history, &config, Some(&provider), 50_000)
-            .await
-            .expect("structured falls back on empty summary");
-        assert_eq!(outcome.effective_mode, CompactionMode::RecencyPreserving);
-        let result = outcome.history;
-        assert_eq!(result.len(), 5);
-        let middle = result[2]
-            .get("content")
-            .and_then(Value::as_str)
-            .expect("middle content");
-        assert!(
-            middle.starts_with("[Conversation Compacted]"),
-            "expected fallback marker, got: {middle}"
-        );
+        history.extend(turns(4));
+        let outcome = switch(&history, &config(), WINDOW, &summary(history.len())).unwrap();
+        let summaries: Vec<&str> = texts(&outcome.history)
+            .into_iter()
+            .filter(|text| text.starts_with('['))
+            .collect();
+        assert_eq!(summaries, ["[Conversation Summary]\n\nnotes"]);
+        assert_eq!(outcome.history[0], user("first"));
     }
 
     #[test]
-    fn extract_previous_summary_detects_compacted_head() {
-        let history = vec![json!({
-            "role": "user",
-            "content": "[Conversation Summary]\n\n## Goal\nprior goal",
-        })];
-        assert_eq!(
-            extract_previous_summary(&history),
-            Some("## Goal\nprior goal")
-        );
-
-        let not_compacted = vec![json!({"role": "user", "content": "hello"})];
-        assert_eq!(extract_previous_summary(&not_compacted), None);
-
-        let empty: Vec<Value> = Vec::new();
-        assert_eq!(extract_previous_summary(&empty), None);
+    fn a_short_session_keeps_only_its_last_exchange() {
+        let history = turns(3);
+        let defaults = CompactionConfig::default();
+        let outcome = switch(&history, &defaults, 200_000, &summary(6)).unwrap();
+        assert_eq!(texts(&outcome.history), [
+            "[Conversation Summary]\n\nnotes",
+            "user 2",
+            "assistant 2",
+        ]);
     }
 
     #[test]
-    fn extract_previous_summary_finds_summary_in_middle_of_history() {
-        // After a prior structured compaction, the summary lives at
-        // `head_end` (not index 0). Regression test for Greptile P2 on
-        // commit 0531913b — `extract_previous_summary` used to scan
-        // only `history[..head_end]` and never find it, so iterative
-        // structured→structured re-compaction silently fell through to
-        // first-compaction mode.
-        let history = vec![
-            json!({"role": "user", "content": "first user turn"}),
-            json!({"role": "assistant", "content": "first assistant reply"}),
-            json!({"role": "user", "content": "second user turn"}),
-            json!({
-                "role": "user",
-                "content": "[Conversation Summary]\n\n## Goal\nprior goal body",
-            }),
-            json!({"role": "user", "content": "newer user turn"}),
-            json!({"role": "assistant", "content": "newer assistant reply"}),
-        ];
-        assert_eq!(
-            extract_previous_summary(&history),
-            Some("## Goal\nprior goal body"),
-            "should find the previous summary at index 3 even though protect_head=3"
-        );
-    }
-
-    #[test]
-    fn extract_previous_summary_picks_newest_when_multiple_exist() {
-        // Defensive: if multiple prior summaries somehow survive in the
-        // history (e.g. a user pasted an older one into a message), the
-        // reverse walk picks the most recent. This matches
-        // `compaction_run::extract_summary_body` for the memory-file
-        // snapshot.
-        let history = vec![
-            json!({
-                "role": "user",
-                "content": "[Conversation Summary]\n\n## Goal\nold body",
-            }),
-            json!({"role": "user", "content": "recent user turn"}),
-            json!({
-                "role": "user",
-                "content": "[Conversation Summary]\n\n## Goal\nnew body",
-            }),
-        ];
-        assert_eq!(
-            extract_previous_summary(&history),
-            Some("## Goal\nnew body")
-        );
-    }
-
-    #[test]
-    fn extract_previous_summary_ignores_conversation_compacted_markers() {
-        // `[Conversation Compacted]` is the recency_preserving middle
-        // marker, not a real summary. Feeding it back into the LLM as
-        // "previous summary" context would confuse the re-compaction
-        // prompt. Only `[Conversation Summary]` should match.
-        let history = vec![
-            json!({
-                "role": "user",
-                "content": "[Conversation Compacted]\n\n6 earlier messages elided",
-            }),
-            json!({"role": "user", "content": "recent user turn"}),
-        ];
-        assert_eq!(extract_previous_summary(&history), None);
+    fn huge_messages_under_the_message_floor_still_shrink() {
+        let history: Vec<Value> = (0..22)
+            .map(|index| user(&format!("{index} {}", "x".repeat(40_000))))
+            .collect();
+        let before: u64 = history.iter().map(message_tokens).sum();
+        let outcome = switch(
+            &history,
+            &CompactionConfig::default(),
+            200_000,
+            &summary(history.len()),
+        )
+        .unwrap();
+        let after: u64 = outcome.history.iter().map(message_tokens).sum();
+        assert!(after < before * 3 / 5, "{after} of {before}");
     }
 }

@@ -1,7 +1,7 @@
 // ── Slash command UI ─────────────────────────────────────────
 
 import { chatAddMsg, updateCommandInputUI } from "../../chat-ui";
-import { sendRpc } from "../../helpers";
+import { COMPACT_TIMEOUT_MS, sendRpc } from "../../helpers";
 import { t } from "../../i18n";
 import { clearActiveSession, fetchSessions, switchSession } from "../../sessions";
 import * as S from "../../state";
@@ -617,7 +617,7 @@ const slashHandlers: Record<SlashCommandName, SlashHandler> = {
 
 	compact: (args) => {
 		chatAddMsg("system", t("chat:slash.compacting"));
-		sendRpc("chat.compact", { args }).then((res) => {
+		sendRpc("chat.compact", { args }, COMPACT_TIMEOUT_MS).then((res) => {
 			if (res.ok) switchSession(S.activeSessionKey);
 			else chatAddMsg("error", res.error?.message || t("chat:slash.compactFailed"));
 		});

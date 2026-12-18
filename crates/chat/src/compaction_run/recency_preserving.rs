@@ -16,8 +16,8 @@ use {
 use super::{
     CompactionOutcome, CompactionRunError,
     shared::{
-        HeadTailBounds, build_middle_marker, compute_boundaries, finalize_kept,
-        in_place_prune_or_err,
+        HeadTailBounds, build_middle_marker, build_summary_message, compute_boundaries,
+        finalize_kept, in_place_prune_or_err, previous_summary,
     },
 };
 
@@ -49,6 +49,9 @@ pub(super) fn run(
         kept.extend(history[..head_end].iter().cloned());
 
         let middle = &history[head_end..tail_start];
+        if let Some(summary) = previous_summary(middle) {
+            kept.push(build_summary_message(summary));
+        }
         if !middle.is_empty() {
             kept.push(build_middle_marker(middle));
         }
@@ -144,7 +147,7 @@ mod tests {
             mode: CompactionMode::RecencyPreserving,
             ..Default::default()
         };
-        let err = super::super::run_compaction(&history, &config, None, 50_000)
+        let err = super::super::run_compaction(&history, &config, None, 150, 50_000)
             .await
             .unwrap_err();
         match err {
@@ -230,7 +233,7 @@ mod tests {
             tool_prune_char_threshold: 20,
             ..Default::default()
         };
-        let outcome = super::super::run_compaction(&history, &config, None, 50_000)
+        let outcome = super::super::run_compaction(&history, &config, None, 150, 50_000)
             .await
             .unwrap();
         let result = outcome.history;
@@ -281,6 +284,28 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn an_earlier_summary_survives_the_dropped_middle() {
+        let mut history = vec![
+            mk_user("u0"),
+            mk_assistant("a0"),
+            mk_user("[Conversation Summary]\n\nolder work"),
+        ];
+        for index in 1..6 {
+            history.push(mk_user(&format!("user {index}")));
+            history.push(mk_assistant(&format!("assistant {index}")));
+        }
+        let config = CompactionConfig {
+            protect_head: 2,
+            protect_tail_min: 2,
+            ..Default::default()
+        };
+        let kept = run(&history, &config, TEST_CONTEXT_WINDOW_TINY)
+            .unwrap()
+            .history;
+        assert_eq!(previous_summary(&kept), Some("older work"));
     }
 
     #[test]

@@ -142,8 +142,8 @@ impl Default for ChatConfig {
 
 /// Strategy used to shrink a chat session when its context window fills up.
 ///
-/// Each mode trades fidelity against cost. The default is [`CompactionMode::Deterministic`]
-/// which is free and offline but lower fidelity than the LLM-backed modes. See
+/// Each mode trades fidelity against cost. The default is [`CompactionMode::Structured`],
+/// which compacts without a model when none answers. See
 /// [`docs/src/compaction.md`](../../../docs/src/compaction.md) for a full comparison.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -161,7 +161,6 @@ pub enum CompactionMode {
     /// **Weaknesses:** loses reasoning chains, drops middle history entirely,
     /// keyword heuristics miss nuance, recency of tail context is not preserved
     /// verbatim for the retry.
-    #[default]
     Deterministic,
 
     /// Head + middle-prune + tail, with no LLM calls.
@@ -181,20 +180,15 @@ pub enum CompactionMode {
     /// reasoning from the collapsed middle region.
     RecencyPreserving,
 
-    /// Head + LLM-summarised middle + tail using a structured template.
+    /// A model-written summary in fixed sections, between the first
+    /// messages and the recent ones, both kept verbatim.
     ///
-    /// Head and tail are preserved verbatim (same boundary logic as
-    /// [`CompactionMode::RecencyPreserving`]). The middle is summarised
-    /// with a single LLM call using the
-    /// Goal / Progress / Decisions / Files / Next Steps template used by
-    /// hermes-agent and openclaw safeguard. Iterative re-compaction is
-    /// automatic: when the first head message is already a compacted
-    /// summary, the previous summary body is passed into the prompt so the
-    /// model can preserve and update sections instead of re-summarising.
+    /// The summary is written in the background before the session reaches
+    /// its trigger, so the switch is immediate. Later compactions update the
+    /// previous summary instead of summarising it again.
     ///
-    /// On LLM failure (error or empty response), automatically falls back
-    /// to [`CompactionMode::RecencyPreserving`] so compaction never
-    /// silently drops information.
+    /// Without a provider, or when the summary call fails, falls back to
+    /// [`CompactionMode::RecencyPreserving`] and reports why.
     ///
     /// **Best for:** long agentic coding sessions where losing decisions
     /// and rationale would be expensive, and token budget for a single
@@ -202,6 +196,7 @@ pub enum CompactionMode {
     ///
     /// **Weaknesses:** costs a summary LLM call per compaction; quality
     /// depends on the summary model's instruction-following.
+    #[default]
     Structured,
 
     /// Replace the entire history with a single LLM-generated summary.
@@ -227,7 +222,7 @@ pub enum CompactionMode {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct CompactionConfig {
-    /// Which compaction strategy to use. Default: `deterministic`.
+    /// Which compaction strategy to use. Default: `structured`.
     #[serde(default)]
     pub mode: CompactionMode,
 
@@ -270,7 +265,8 @@ pub struct CompactionConfig {
     pub protect_head: u32,
 
     /// Minimum number of tail messages preserved verbatim as a floor under
-    /// the token-budget cut. Default: `20`.
+    /// the token-budget cut, as long as they fit in half the trigger.
+    /// Default: `20`.
     #[serde(default = "default_compaction_protect_tail_min")]
     pub protect_tail_min: u32,
 
@@ -294,13 +290,9 @@ pub struct CompactionConfig {
     #[serde(default)]
     pub summary_model: Option<String>,
 
-    /// Maximum output tokens reserved for LLM summary calls. Set to `0`
-    /// to accept the provider default. Default: `4096`.
-    ///
-    /// **Not wired yet** — tracked by beads issue `antre-8me`. Until
-    /// that lands, the streaming summary call runs with whatever the
-    /// provider's default max-tokens is. Setting this to a non-default
-    /// value triggers the same one-shot WARN as `summary_model`.
+    /// Maximum output tokens of a `structured` summary call, never more than
+    /// the model's own maximum. `0` leaves the provider's default.
+    /// Default: `16000`.
     #[serde(default = "default_compaction_max_summary_tokens")]
     pub max_summary_tokens: u32,
 
@@ -343,7 +335,7 @@ fn default_compaction_tool_prune_chars() -> u32 {
 }
 
 fn default_compaction_max_summary_tokens() -> u32 {
-    4_096
+    16_000
 }
 
 fn default_compaction_show_settings_hint() -> bool {
@@ -440,8 +432,25 @@ pub struct AuxiliaryModelsConfig {
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn structured_is_the_default_and_explicit_modes_still_parse() {
+        assert_eq!(CompactionConfig::default().mode, CompactionMode::Structured);
+        assert_eq!(CompactionConfig::default().max_summary_tokens, 16_000);
+        let empty: CompactionConfig = toml::from_str("").unwrap();
+        assert_eq!(empty.mode, CompactionMode::Structured);
+        for (text, mode) in [
+            ("deterministic", CompactionMode::Deterministic),
+            ("recency_preserving", CompactionMode::RecencyPreserving),
+            ("llm_replace", CompactionMode::LlmReplace),
+        ] {
+            let parsed: CompactionConfig = toml::from_str(&format!("mode = \"{text}\"")).unwrap();
+            assert_eq!(parsed.mode, mode);
+        }
+    }
 
     #[test]
     fn compaction_ceiling_defaults_to_400k_and_caps_the_window() {

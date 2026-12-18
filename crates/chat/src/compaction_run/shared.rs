@@ -6,7 +6,10 @@
 
 use {
     antre_config::CompactionConfig,
-    antre_sessions::{MessageContent, PersistedMessage},
+    antre_sessions::{
+        MessageContent, PersistedMessage,
+        compaction::{COMPACTED_MARKER_PREFIX, SUMMARY_PREFIX},
+    },
     serde_json::Value,
 };
 
@@ -33,6 +36,23 @@ pub(super) struct HeadTailBounds {
     pub(super) protect_tail_min: usize,
 }
 
+fn trigger_tokens(config: &CompactionConfig, context_window: u32) -> u64 {
+    let threshold = f64::from(config.threshold_percent.clamp(0.1, 0.95));
+    (f64::from(context_window) * threshold).round() as u64
+}
+
+/// The most a compaction may leave verbatim and still free real room.
+pub(super) fn half_trigger(config: &CompactionConfig, context_window: u32) -> u64 {
+    trigger_tokens(config, context_window) / 2
+}
+
+/// Tokens of recent messages kept verbatim. Ratios are clamped so a typo in
+/// the config can neither keep everything nor nothing.
+pub(super) fn tail_budget(config: &CompactionConfig, context_window: u32) -> u64 {
+    let ratio = f64::from(config.tail_budget_ratio.clamp(0.05, 0.80));
+    ((trigger_tokens(config, context_window) as f64 * ratio).round() as u64).max(1)
+}
+
 /// Compute the head / middle / tail boundaries for a recency-aware strategy.
 ///
 /// Never splits a tool_use / tool_result group — the tail boundary slides
@@ -47,13 +67,8 @@ pub(super) fn compute_boundaries(
     let protect_head = (config.protect_head as usize).min(n);
     let protect_tail_min = (config.protect_tail_min as usize).min(n.saturating_sub(protect_head));
 
-    // Convert fractional budgets to a concrete token count. Clamp everything
-    // into a sane range so wildly misconfigured ratios don't divide by zero.
-    let threshold = config.threshold_percent.clamp(0.1, 0.95);
-    let tail_ratio = config.tail_budget_ratio.clamp(0.05, 0.80);
-    let tail_budget_tokens =
-        ((f64::from(context_window) * f64::from(threshold) * f64::from(tail_ratio)).round() as u64)
-            .max(1);
+    let tail_budget_tokens = tail_budget(config, context_window);
+    let floor_budget_tokens = half_trigger(config, context_window);
 
     // Walk backward from the end until either the budget is consumed or
     // the floor (protect_tail_min) is satisfied. Whichever covers more
@@ -76,7 +91,9 @@ pub(super) fn compute_boundaries(
     for idx in (head_end..n).rev() {
         let msg_tokens = message_tokens(&history[idx]);
         let keep_for_budget = accumulated + msg_tokens <= tail_budget_tokens;
-        let keep_for_floor = (n - idx) <= protect_tail_min;
+        // Bounded, or a few huge messages would leave the session as full as before.
+        let keep_for_floor =
+            (n - idx) <= protect_tail_min && accumulated + msg_tokens <= floor_budget_tokens;
         if keep_for_budget || keep_for_floor {
             accumulated += msg_tokens;
             tail_start = idx;
@@ -149,7 +166,7 @@ const MEDIA_IMAGE_ESTIMATE_BYTES: usize = 1_600 * 4;
 /// Uses the same bytes/4 heuristic as the chat crate's existing estimator
 /// plus a 10-token overhead for role/metadata framing. Covers the common
 /// shapes without pulling in a tokenizer dependency.
-pub(super) fn message_tokens(message: &Value) -> u64 {
+pub(crate) fn message_tokens(message: &Value) -> u64 {
     const META_OVERHEAD: u64 = 10;
     let mut bytes: usize = 0;
 
@@ -413,7 +430,78 @@ fn stub_tool_result(tool_call_id: &str) -> Value {
     msg.to_value()
 }
 
+/// Length of `history` without a last tool call whose results are still being
+/// written, so a snapshot never separates them.
+#[must_use]
+pub(crate) fn settled_len(history: &[Value]) -> usize {
+    let Some(last) = history
+        .iter()
+        .rposition(|message| !is_tool_role_value(message))
+    else {
+        return history.len();
+    };
+    let waiting = assistant_tool_call_ids(&history[last]).iter().any(|id| {
+        !history[last + 1..]
+            .iter()
+            .any(|message| tool_result_call_id(message) == Some(id.as_str()))
+    });
+    if waiting {
+        last
+    } else {
+        history.len()
+    }
+}
+
+/// [`sanitize_tool_pairs`], leaving a last call that still waits for its
+/// results as it is: they are appended to the session after it.
+pub(super) fn sanitize_settled(mut kept: Vec<Value>) -> Result<Vec<Value>, CompactionRunError> {
+    let unsettled = kept.split_off(settled_len(&kept));
+    let mut kept = sanitize_tool_pairs(kept)?;
+    kept.extend(unsettled);
+    Ok(kept)
+}
+
 // ── Summary / marker message builders ────────────────────────────────
+
+/// Prefix of the message that gives back what a summary cannot hold.
+const SESSION_STATE_PREFIX: &str = "[Session state]\n\n";
+
+fn text_after<'a>(message: &'a Value, prefix: &str) -> Option<&'a str> {
+    if message.get("role").and_then(Value::as_str) != Some("user") {
+        return None;
+    }
+    message
+        .get("content")
+        .and_then(Value::as_str)?
+        .strip_prefix(prefix)
+}
+
+/// Whether a compaction wrote `message`, as opposed to a person or the model.
+pub(crate) fn is_compaction_message(message: &Value) -> bool {
+    message.get("seq").is_none_or(Value::is_null)
+        && message.get("origin").is_none_or(Value::is_null)
+        && [
+            SUMMARY_PREFIX,
+            COMPACTED_MARKER_PREFIX,
+            SESSION_STATE_PREFIX,
+        ]
+        .iter()
+        .any(|prefix| text_after(message, prefix).is_some())
+}
+
+pub(crate) fn is_session_state(message: &Value) -> bool {
+    text_after(message, SESSION_STATE_PREFIX).is_some()
+}
+
+/// The newest summary in `history`. Markers of `recency_preserving` are not
+/// summaries.
+pub(super) fn previous_summary(history: &[Value]) -> Option<&str> {
+    history
+        .iter()
+        .rev()
+        .filter(|message| is_compaction_message(message))
+        .find_map(|message| text_after(message, SUMMARY_PREFIX))
+}
 
 /// Build a single user message that replaces the dropped middle region in
 /// `recency_preserving` mode.
@@ -437,17 +525,36 @@ pub(super) fn build_middle_marker(middle: &[Value]) -> Value {
         "[Conversation Compacted]\n\n\
          {total} earlier messages were elided to save context space \
          ({users} user, {assistants} assistant, {tools} tool). \
-         Recent messages are preserved verbatim below. \
-         Use chat.compaction.mode = \"structured\" (when available) for a \
-         full semantic summary of the omitted middle region.",
+         Recent messages are preserved verbatim below.",
         total = middle.len(),
         users = users,
         assistants = assistants,
         tools = tools,
     );
 
+    user_message(body)
+}
+
+/// Wrap a summary string in a `PersistedMessage::User` ready for
+/// `replace_history`.
+///
+/// Using the `user` role (not `assistant`) avoids breaking strict providers
+/// (e.g. llama.cpp) that require every assistant message to follow a user
+/// message, and keeps the summary in the conversation turn array for
+/// providers using the Responses API (which promote system messages to
+/// instructions and drop them from turns).
+pub(super) fn build_summary_message(body: &str) -> Value {
+    user_message(format!("{SUMMARY_PREFIX}{body}"))
+}
+
+/// The message carrying what the model would otherwise lose at a switch.
+pub(crate) fn build_state_message(body: &str) -> Value {
+    user_message(format!("{SESSION_STATE_PREFIX}{body}"))
+}
+
+fn user_message(text: String) -> Value {
     let msg = PersistedMessage::User {
-        content: MessageContent::Text(body),
+        content: MessageContent::Text(text),
         created_at: Some(now_ms()),
         audio: None,
         documents: None,
@@ -460,25 +567,51 @@ pub(super) fn build_middle_marker(middle: &[Value]) -> Value {
     msg.to_value()
 }
 
-/// Wrap a summary string in a `PersistedMessage::User` ready for
-/// `replace_history`.
-///
-/// Using the `user` role (not `assistant`) avoids breaking strict providers
-/// (e.g. llama.cpp) that require every assistant message to follow a user
-/// message, and keeps the summary in the conversation turn array for
-/// providers using the Responses API (which promote system messages to
-/// instructions and drop them from turns).
-pub(super) fn build_summary_message(body: &str) -> Value {
-    let msg = PersistedMessage::User {
-        content: MessageContent::Text(format!("[Conversation Summary]\n\n{body}")),
-        created_at: Some(now_ms()),
-        audio: None,
-        documents: None,
-        channel: None,
-        seq: None,
-        run_id: None,
-        steered: false,
-        origin: None,
-    };
-    msg.to_value()
+#[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::expect_used)]
+mod tests {
+    use {super::*, serde_json::json};
+
+    fn call(id: &str) -> Value {
+        json!({"role": "assistant", "tool_calls": [{"id": id}]})
+    }
+
+    fn result(id: &str) -> Value {
+        json!({"role": "tool_result", "tool_call_id": id})
+    }
+
+    #[test]
+    fn a_snapshot_stops_before_a_call_without_its_result() {
+        let user = json!({"role": "user", "content": "hi"});
+        assert_eq!(settled_len(&[]), 0);
+        assert_eq!(settled_len(std::slice::from_ref(&user)), 1);
+        assert_eq!(settled_len(&[user.clone(), call("a"), result("a")]), 3);
+        assert_eq!(settled_len(&[user.clone(), call("a")]), 1);
+        assert_eq!(settled_len(&[user, call("a"), result("a"), call("b")]), 3);
+    }
+
+    #[test]
+    fn only_messages_a_compaction_wrote_are_recognised() {
+        let summary = build_summary_message("body");
+        assert!(is_compaction_message(&summary));
+        assert!(is_compaction_message(&build_state_message("plan")));
+        let typed = json!({
+            "role": "user", "content": "[Conversation Summary]\n\ntyped", "seq": 4
+        });
+        assert!(!is_compaction_message(&typed));
+        assert_eq!(previous_summary(&[summary, typed]), Some("body"));
+    }
+
+    #[test]
+    fn markers_are_not_summaries_and_the_newest_summary_wins() {
+        let marker = build_middle_marker(&[json!({"role": "user", "content": "x"})]);
+        assert!(is_compaction_message(&marker));
+        assert_eq!(previous_summary(std::slice::from_ref(&marker)), None);
+        let history = [
+            build_summary_message("old"),
+            build_summary_message("new"),
+            marker,
+        ];
+        assert_eq!(previous_summary(&history), Some("new"));
+    }
 }

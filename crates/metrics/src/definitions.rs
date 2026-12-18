@@ -109,6 +109,12 @@ pub mod chat {
     pub const PROCESSING_DURATION_SECONDS: &str = "antre_chat_processing_duration_seconds";
     /// Sessions found marked busy with no live run and released (label: `trigger`)
     pub const STUCK_LANES_RECOVERED_TOTAL: &str = "antre_chat_stuck_lanes_recovered_total";
+    /// Sessions compacted (labels: `mode` that ran, `precomputed`)
+    pub const COMPACTIONS_TOTAL: &str = "antre_chat_compactions_total";
+    /// Tokens spent on compaction summaries, input and output (label: `mode`)
+    pub const COMPACTION_TOKENS_TOTAL: &str = "antre_chat_compaction_tokens_total";
+    /// Seconds a session waited for its compaction (label: `mode`)
+    pub const COMPACTION_WAIT_SECONDS: &str = "antre_chat_compaction_wait_seconds";
 }
 
 /// Tool execution metrics

@@ -3,7 +3,10 @@
 //! Automatic compaction before a turn, through `LiveChatService::send_sync`.
 
 use {
-    antre_agents::model::{ChatMessage, CompletionResponse, LlmProvider, StreamEvent, Usage},
+    antre_agents::{
+        model::{ChatMessage, CompletionResponse, LlmProvider, StreamEvent, Usage},
+        tool_registry::{AgentTool, ToolRegistry},
+    },
     antre_channels::{ChannelOutbound, ChannelReplyTarget},
     antre_chat::{ChatRuntime, DisabledModelsStore, LiveChatService},
     antre_providers::{ModelCapabilities, ModelInfo, ProviderRegistry},
@@ -13,15 +16,44 @@ use {
     serde_json::{Value, json},
     std::{
         pin::Pin,
-        sync::{Arc, OnceLock, Weak},
+        sync::{
+            Arc, OnceLock, Weak,
+            atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering},
+        },
     },
-    tokio::sync::{Mutex, MutexGuard, RwLock},
+    tokio::sync::{Mutex, MutexGuard, RwLock, Semaphore},
     tokio_stream::Stream,
 };
+
+#[path = "auto_compaction/memory.rs"]
+mod memory;
+#[path = "auto_compaction/prepared.rs"]
+mod prepared;
 
 const SESSION: &str = "auto-compaction";
 // This integration-test binary owns the process-wide config/data overrides.
 static TEST_DIRECTORY: Mutex<Option<tempfile::TempDir>> = Mutex::const_new(None);
+
+struct NoopTool;
+
+#[async_trait]
+impl AgentTool for NoopTool {
+    fn name(&self) -> &str {
+        "noop"
+    }
+
+    fn description(&self) -> &str {
+        "Does nothing"
+    }
+
+    fn parameters_schema(&self) -> Value {
+        json!({"type": "object"})
+    }
+
+    async fn execute(&self, _params: Value) -> anyhow::Result<Value> {
+        Ok(Value::Null)
+    }
+}
 
 struct TestRuntime {
     events: RwLock<Vec<Value>>,
@@ -29,6 +61,7 @@ struct TestRuntime {
     project: NoopProjectService,
     mcp: NoopMcpService,
     chat: OnceLock<Weak<LiveChatService>>,
+    memory: antre_memory::runtime::DynMemoryRuntime,
 }
 
 impl Default for TestRuntime {
@@ -39,6 +72,7 @@ impl Default for TestRuntime {
             project: NoopProjectService,
             mcp: NoopMcpService,
             chat: OnceLock::new(),
+            memory: Arc::new(memory::FakeMemory),
         }
     }
 }
@@ -98,7 +132,11 @@ impl ChatRuntime for TestRuntime {
     }
 
     fn memory_manager(&self) -> Option<&antre_memory::runtime::DynMemoryRuntime> {
-        None
+        Some(&self.memory)
+    }
+
+    async fn goal_and_plan(&self, _session: &str) -> Option<String> {
+        Some("Plan (1/2 done)".into())
     }
 
     async fn cached_location(&self) -> Option<antre_config::GeoLocation> {
@@ -166,7 +204,37 @@ impl ChatRuntime for TestRuntime {
     }
 }
 
+/// What the fixture's providers do, shared so a test can change it.
+struct Behaviour {
+    /// Input tokens reported for every turn.
+    reported_input: AtomicU32,
+    /// Summary requests wait for a permit.
+    summaries: Semaphore,
+    failing_summaries: AtomicBool,
+    /// The next turn request is refused as too long.
+    overflow_next_turn: AtomicBool,
+    /// Silent memory turns asked for.
+    memory_turns: AtomicUsize,
+}
+
+impl Default for Behaviour {
+    fn default() -> Self {
+        Self {
+            reported_input: AtomicU32::new(10),
+            summaries: Semaphore::new(Semaphore::MAX_PERMITS),
+            failing_summaries: AtomicBool::new(false),
+            overflow_next_turn: AtomicBool::new(false),
+            memory_turns: AtomicUsize::new(0),
+        }
+    }
+}
+
+fn is_summary_request(text: &str) -> bool {
+    text.starts_with("<transcript>") || text.starts_with("Summarize the conversation")
+}
+
 struct TestProvider {
+    behaviour: Arc<Behaviour>,
     id: &'static str,
     context_window: u32,
     /// Every stream fails like a provider out of credit.
@@ -194,7 +262,9 @@ impl LlmProvider for TestProvider {
         _messages: &[ChatMessage],
         _tools: &[Value],
     ) -> anyhow::Result<CompletionResponse> {
-        anyhow::bail!("auto-compaction tests use streaming")
+        // Only the silent memory turn does not stream.
+        self.behaviour.memory_turns.fetch_add(1, Ordering::SeqCst);
+        anyhow::bail!("nothing to remember")
     }
 
     fn stream(
@@ -208,24 +278,37 @@ impl LlmProvider for TestProvider {
             } => Some(text.clone()),
             _ => None,
         });
-        self.requests
-            .lock()
-            .unwrap()
-            .push(last_user.unwrap_or_default());
+        let last_user = last_user.unwrap_or_default();
+        let summary = is_summary_request(&last_user);
+        self.requests.lock().unwrap().push(last_user);
         if self.failing {
             return Box::pin(tokio_stream::iter(vec![StreamEvent::Error(
                 "HTTP 429 Too Many Requests: insufficient balance".into(),
             )]));
         }
-        let usage = Usage {
-            input_tokens: 10,
-            output_tokens: 1,
-            ..Default::default()
-        };
-        Box::pin(tokio_stream::iter(vec![
-            StreamEvent::Delta("ANSWER".into()),
-            StreamEvent::Done(usage),
-        ]))
+        let behaviour = Arc::clone(&self.behaviour);
+        Box::pin(async_stream::stream! {
+            if summary {
+                behaviour.summaries.acquire().await.unwrap().forget();
+                if behaviour.failing_summaries.load(Ordering::SeqCst) {
+                    yield StreamEvent::Error("summary model is down".into());
+                    return;
+                }
+                yield StreamEvent::Delta("## Current Work\nNOTES".into());
+                yield StreamEvent::Done(Usage::default());
+                return;
+            }
+            if behaviour.overflow_next_turn.swap(false, Ordering::SeqCst) {
+                yield StreamEvent::Error("context_length_exceeded: the request is too long".into());
+                return;
+            }
+            yield StreamEvent::Delta("ANSWER".into());
+            yield StreamEvent::Done(Usage {
+                input_tokens: behaviour.reported_input.load(Ordering::SeqCst),
+                output_tokens: 1,
+                ..Default::default()
+            });
+        })
     }
 }
 
@@ -241,6 +324,7 @@ struct Fixture {
     directory: MutexGuard<'static, Option<tempfile::TempDir>>,
     session_requests: Arc<std::sync::Mutex<Vec<String>>>,
     summary_requests: Arc<std::sync::Mutex<Vec<String>>>,
+    behaviour: Arc<Behaviour>,
     service: Arc<LiveChatService>,
     runtime: Arc<TestRuntime>,
     store: Arc<SessionStore>,
@@ -281,6 +365,7 @@ impl Fixture {
         let metadata = Arc::new(SqliteSessionMetadata::new(pool));
 
         let mut registry = ProviderRegistry::empty();
+        let behaviour = Arc::new(Behaviour::default());
         let session_requests = Arc::default();
         let summary_requests = Arc::default();
         for (id, failing, requests) in [
@@ -297,6 +382,7 @@ impl Fixture {
                     capabilities: ModelCapabilities::infer(id),
                 },
                 Arc::new(TestProvider {
+                    behaviour: Arc::clone(&behaviour),
                     id,
                     context_window,
                     failing,
@@ -304,6 +390,10 @@ impl Fixture {
                 }),
             );
         }
+        // Without any tool every turn is a plain stream, which never compacts
+        // in the middle of a run.
+        let mut tools = ToolRegistry::new();
+        tools.register(Box::new(NoopTool));
         let runtime = Arc::new(TestRuntime::default());
         let service = Arc::new(
             LiveChatService::new(
@@ -313,13 +403,15 @@ impl Fixture {
                 Arc::clone(&store),
                 metadata,
             )
-            .with_config(antre_config::AntreConfig::default()),
+            .with_config(antre_config::AntreConfig::default())
+            .with_tools(Arc::new(RwLock::new(tools))),
         );
         assert!(runtime.chat.set(Arc::downgrade(&service)).is_ok());
         Self {
             directory,
             session_requests,
             summary_requests,
+            behaviour,
             service,
             runtime,
             store,
@@ -421,10 +513,9 @@ async fn cached_tokens_trigger_compaction_on_a_cached_conversation() {
     assert_eq!(fixture.runtime.auto_compact_phases().await, [
         "start", "done"
     ]);
-    // 24 seeded messages were compacted before the new turn was appended:
-    // the model's context shrank, the transcript kept every message.
+    // The model's context shrank, the transcript kept every message.
     assert!(fixture.context_messages().await < 24);
-    // 24 seeded + boundary + user + assistant.
+    // 24 seeded + user + boundary + assistant.
     assert_eq!(fixture.stored_messages().await, 27);
 }
 

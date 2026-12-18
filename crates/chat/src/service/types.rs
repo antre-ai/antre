@@ -37,7 +37,13 @@ use {
     },
 };
 
-use crate::{error, models::DisabledModelsStore, runtime::ChatRuntime, types::*};
+use crate::{
+    error,
+    models::DisabledModelsStore,
+    runtime::ChatRuntime,
+    session_compaction::{Compactor, DraftSlots},
+    types::*,
+};
 
 /// A message that arrived while an agent run was already active on the session.
 #[derive(Debug, Clone)]
@@ -395,6 +401,8 @@ pub struct LiveChatService {
     pub(in crate::service) config: antre_config::AntreConfig,
     /// Failover configuration for automatic model/provider failover.
     pub(in crate::service) failover_config: antre_config::schema::FailoverConfig,
+    /// Compaction summaries written ahead of the trigger.
+    pub(in crate::service) compaction_drafts: Arc<DraftSlots>,
 }
 
 impl LiveChatService {
@@ -468,6 +476,7 @@ impl LiveChatService {
             active_reply_medium: Arc::new(RwLock::new(HashMap::new())),
             config: antre_config::discover_and_load(),
             failover_config: antre_config::schema::FailoverConfig::default(),
+            compaction_drafts: Arc::default(),
         }
     }
 
@@ -774,26 +783,25 @@ impl LiveChatService {
         session_key: &str,
         history: &[Value],
     ) -> error::Result<Arc<dyn antre_agents::model::LlmProvider>> {
-        let reg = self.providers.read().await;
-        let session_entry = self.session_metadata.get(session_key).await;
-        let session_model = session_entry.as_ref().and_then(|e| e.model.clone());
-        let preset_model = crate::prompt::resolve_preset_model_for_session(session_entry.as_ref());
-        let history_model = history
-            .iter()
-            .rev()
-            .find_map(|m| m.get("model").and_then(|v| v.as_str()).map(String::from));
-        let model_id = crate::prompt::resolve_chat_model_id(
-            None,
-            session_model.as_deref(),
-            preset_model.as_deref(),
+        crate::models::resolve_session_provider(
+            &self.providers,
+            &self.session_metadata,
+            session_key,
+            history,
         )
-        .map(str::to_owned)
-        .or(history_model);
+        .await
+    }
 
-        model_id
-            .and_then(|id| reg.get(&id))
-            .or_else(|| reg.first())
-            .ok_or_else(|| error::Error::message("no LLM providers configured"))
+    pub(in crate::service) fn compactor(&self) -> Compactor {
+        Compactor {
+            providers: Arc::clone(&self.providers),
+            state: Arc::clone(&self.state),
+            session_store: Arc::clone(&self.session_store),
+            session_metadata: Arc::clone(&self.session_metadata),
+            hook_registry: self.hook_registry.clone(),
+            failover_config: self.failover_config.clone(),
+            drafts: Arc::clone(&self.compaction_drafts),
+        }
     }
 
     /// Resolve the active session key for a connection.

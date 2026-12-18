@@ -482,8 +482,9 @@ survive compaction.
 
 **How it works:**
 
-1. When a session approaches the model's context window limit, the gateway
-   triggers compaction
+1. When a session approaches its compaction trigger, Antre prepares the
+   [compaction](compaction.md#summaries-prepared-in-advance) in the background;
+   without a prepared summary, this happens at the compaction itself
 2. Before summarizing, a hidden LLM turn runs with a special system prompt
    asking the agent to save noteworthy information
 3. The agent writes to `MEMORY.md` and/or `memory/YYYY-MM-DD.md` using an

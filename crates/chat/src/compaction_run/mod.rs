@@ -8,7 +8,8 @@
 //! Submodules:
 //! - [`deterministic`] — zero-LLM replace-all extraction.
 //! - [`recency_preserving`] — zero-LLM head + middle-marker + tail.
-//! - [`structured`] — LLM head + structured-summary + tail (feature-gated).
+//! - [`structured`] — head + model-written summary + tail.
+//! - `summarize`, `transcript` — the summary call and its input (feature-gated).
 //! - [`llm_replace`] — LLM streaming-summary replace-all (feature-gated).
 //! - [`shared`] — boundary computation, pruning, tool-pair repair,
 //!   message builders.
@@ -22,15 +23,27 @@ mod deterministic;
 mod recency_preserving;
 mod runner;
 mod shared;
+mod structured;
 
 #[cfg(feature = "llm-compaction")]
 mod llm_replace;
 #[cfg(feature = "llm-compaction")]
-mod structured;
+mod summarize;
+#[cfg(feature = "llm-compaction")]
+mod transcript;
 
 #[cfg(test)]
 mod test_support;
 
-pub(crate) use runner::{
-    CompactionOutcome, CompactionRunError, SETTINGS_HINT, extract_summary_body, run_compaction,
+#[cfg(feature = "metrics")]
+pub(crate) use runner::compaction_mode_key;
+pub(crate) use {
+    runner::{
+        CompactionOutcome, CompactionRunError, SETTINGS_HINT, run_compaction, switch_to_summary,
+        verbatim_limit, write_summary,
+    },
+    shared::{
+        build_state_message, is_compaction_message, is_session_state, message_tokens, settled_len,
+    },
+    structured::Summary,
 };

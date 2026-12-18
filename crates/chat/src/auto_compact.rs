@@ -5,6 +5,9 @@ use {antre_config::CompactionConfig, serde_json::Value};
 
 use crate::types::{SessionTokenUsage, estimate_text_tokens};
 
+/// Share of the trigger at which the summary is prepared.
+const WARM_UP_PERCENT: u64 = 80;
+
 /// The numbers behind one auto-compaction decision; also shown by `/context`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct CompactionTrigger {
@@ -34,6 +37,15 @@ impl CompactionTrigger {
             ceiling,
             threshold: ceiling.map_or(by_window, |ceiling| by_window.min(ceiling)),
         }
+    }
+
+    /// Context size at which the summary is written ahead of the trigger. The
+    /// last fifth about equals the recent messages a compaction keeps, so a
+    /// prepared switch keeps no more than one made on the spot, and leaves the
+    /// model several turns to write it.
+    #[must_use]
+    pub(crate) fn warm_up_point(&self) -> u64 {
+        self.threshold / 100 * WARM_UP_PERCENT
     }
 
     #[must_use]
@@ -146,6 +158,14 @@ mod tests {
         let uncapped = CompactionTrigger::new(1_000_000, Some(128_000), &config(0));
         assert_eq!(uncapped.ceiling, None);
         assert_eq!(uncapped.threshold, 809_400);
+    }
+
+    #[test]
+    fn the_summary_is_prepared_at_four_fifths_of_the_trigger() {
+        let trigger = CompactionTrigger::new(1_000_000, Some(128_000), &config(400_000));
+        assert_eq!(trigger.warm_up_point(), 320_000);
+        let small = CompactionTrigger::new(200_000, Some(64_000), &config(400_000));
+        assert_eq!(small.warm_up_point(), 110_960);
     }
 
     #[test]

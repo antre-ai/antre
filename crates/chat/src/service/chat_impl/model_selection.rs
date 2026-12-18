@@ -5,58 +5,9 @@ use {
     antre_providers::ProviderRegistry,
 };
 
-use {
-    crate::service::LiveChatService,
-    serde_json::Value,
-    tracing::{debug, warn},
-};
+use {crate::service::LiveChatService, tracing::debug};
 
 impl LiveChatService {
-    /// Provider for compaction and its memory turn: `model` when the registry
-    /// has it, else the session's model, followed by the failover chain so a
-    /// rate-limited or out-of-credit provider does not stop compaction.
-    pub(super) async fn compaction_provider(
-        &self,
-        session_key: &str,
-        history: &[Value],
-        model: Option<&str>,
-    ) -> Option<Arc<dyn LlmProvider>> {
-        let chosen = match model {
-            Some(id) => {
-                let found = self.providers.read().await.get(id);
-                if found.is_none() {
-                    warn!(
-                        model = id,
-                        "compaction model is not available, using the session model"
-                    );
-                }
-                found
-            },
-            None => None,
-        };
-        let primary = match chosen {
-            Some(provider) => provider,
-            None => self.resolve_provider(session_key, history).await.ok()?,
-        };
-        if !self.failover_config.enabled {
-            return Some(primary);
-        }
-        let registry = self.providers.read().await;
-        let fallbacks = if self.failover_config.fallback_models.is_empty() {
-            registry.fallback_providers_for(primary.id(), primary.name())
-        } else {
-            registry.providers_for_models(&self.failover_config.fallback_models)
-        };
-        if fallbacks.is_empty() {
-            return Some(primary);
-        }
-        let mut chain = vec![primary];
-        chain.extend(fallbacks);
-        Some(Arc::new(antre_agents::provider_chain::ProviderChain::new(
-            chain,
-        )))
-    }
-
     /// The session's fast mode applied to `provider` where the provider has
     /// a priority tier.
     pub(super) async fn apply_fast_mode(
@@ -204,7 +155,7 @@ mod tests {
         async fn complete(
             &self,
             _: &[ChatMessage],
-            _: &[Value],
+            _: &[serde_json::Value],
         ) -> anyhow::Result<CompletionResponse> {
             anyhow::bail!("selection tests must not call the provider")
         }

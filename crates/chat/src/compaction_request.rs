@@ -135,7 +135,12 @@ mod tests {
         assert_eq!(config.mode, CompactionMode::Structured);
         assert_eq!(config.instructions.as_deref(), Some("Keep test names"));
 
-        let plain = CompactionRequest::default().apply(&CompactionConfig::default());
+        let local = CompactionConfig {
+            mode: CompactionMode::Deterministic,
+            ..CompactionConfig::default()
+        };
+        assert_eq!(request.apply(&local).mode, CompactionMode::Structured);
+        let plain = CompactionRequest::default().apply(&local);
         assert_eq!(plain.mode, CompactionMode::Deterministic);
     }
 }

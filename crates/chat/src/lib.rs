@@ -25,6 +25,7 @@ mod prompt;
 pub mod quota_wait;
 mod run_with_tools;
 mod service;
+mod session_compaction;
 mod streaming;
 #[cfg(test)]
 mod test_runtime;

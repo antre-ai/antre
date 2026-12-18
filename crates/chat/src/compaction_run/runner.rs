@@ -12,9 +12,11 @@ use {
 
 #[cfg(feature = "llm-compaction")]
 use super::llm_replace;
-#[cfg(feature = "llm-compaction")]
-use super::structured;
-use super::{deterministic, recency_preserving};
+use super::{
+    deterministic, recency_preserving,
+    shared::half_trigger,
+    structured::{self, Summary},
+};
 
 /// Errors surfaced by [`run_compaction`].
 ///
@@ -149,160 +151,141 @@ pub(crate) const SETTINGS_HINT: &str = "Change chat.compaction.mode in antre.tom
      to pick a different compaction strategy. See \
      https://antre-ai.github.io/docs/compaction for a comparison of the four modes.";
 
-/// Best-effort extraction of a human-readable summary body from a
-/// compacted history, for use in memory-file snapshots and hook payloads.
-///
-/// Walks the compacted messages in **reverse** looking for a message whose
-/// text content begins with either `[Conversation Summary]` (produced by
-/// the `deterministic`, `structured`, and `llm_replace` modes) or
-/// `[Conversation Compacted]` (produced by the `recency_preserving`
-/// middle marker), and returns the stripped body.
-///
-/// Reverse iteration matters for iterative `structured` re-compaction:
-/// the prior compaction's `[Conversation Summary]` message is preserved
-/// verbatim inside the head, and the freshly-generated summary is
-/// spliced in at `head_end`. A naïve left-to-right scan would return
-/// the stale prior body, so the memory-file snapshot and
-/// `AfterCompaction.summary_len` hook payload would describe the old
-/// compaction instead of the new one. For the other modes (and for
-/// first-time structured) there is only one summary-shaped message, so
-/// the reverse walk has no effect.
-///
-/// Returns an empty string when no summary-shaped message is found,
-/// which is fine for hook `summary_len` reporting and falls through
-/// gracefully.
-#[must_use]
-pub(crate) fn extract_summary_body(compacted: &[Value]) -> String {
-    compacted
-        .iter()
-        .rev()
-        .filter_map(|msg| msg.get("content").and_then(Value::as_str))
-        .find_map(|content| {
-            content
-                .strip_prefix("[Conversation Summary]\n\n")
-                .or_else(|| content.strip_prefix("[Conversation Compacted]\n\n"))
-                .map(str::to_string)
-        })
-        .unwrap_or_default()
-}
-
 /// The provider window capped at `chat.compaction.max_context_tokens`, so the
 /// kept tail fits under the ceiling that triggered compaction.
 fn capped_window(config: &CompactionConfig, context_window: u32) -> u32 {
     u32::try_from(config.capped_window(u64::from(context_window))).unwrap_or(u32::MAX)
 }
 
-/// Run the strategy `config` selects, falling back to `deterministic` when an
-/// LLM strategy fails (no provider, quota, provider error, empty summary), so
-/// a session over its trigger always shrinks. `fallback_reason` says why.
+/// Tokens that may follow a prepared summary word for word.
+#[must_use]
+pub(crate) fn verbatim_limit(config: &CompactionConfig, context_window: u32) -> u64 {
+    half_trigger(config, capped_window(config, context_window))
+}
+
+/// Write the summary `structured` switches to, covering all of `messages`.
+/// `context_window` is the session model's, which the result must fit; the
+/// summary model may be another one.
+pub(crate) async fn write_summary(
+    messages: &[Value],
+    config: &CompactionConfig,
+    provider: Option<&dyn LlmProvider>,
+    context_window: u32,
+    max_tool_result_bytes: usize,
+) -> Result<Summary, CompactionRunError> {
+    if messages.is_empty() {
+        return Err(CompactionRunError::EmptyHistory);
+    }
+    #[cfg(feature = "llm-compaction")]
+    {
+        let provider =
+            provider.ok_or(CompactionRunError::ProviderRequired { mode: "structured" })?;
+        let window = capped_window(config, context_window);
+        structured::write(messages, config, provider, window, max_tool_result_bytes).await
+    }
+    #[cfg(not(feature = "llm-compaction"))]
+    {
+        let _ = (config, provider, context_window, max_tool_result_bytes);
+        Err(CompactionRunError::FeatureDisabled { mode: "structured" })
+    }
+}
+
+/// Switch `history` to `summary`. Without one, compact without a model and
+/// keep the error as the reason, so a session over its trigger always shrinks.
+pub(crate) fn switch_to_summary(
+    history: &[Value],
+    config: &CompactionConfig,
+    context_window: u32,
+    summary: Result<&Summary, String>,
+) -> Result<CompactionOutcome, CompactionRunError> {
+    if history.is_empty() {
+        return Err(CompactionRunError::EmptyHistory);
+    }
+    let window = capped_window(config, context_window);
+    let reason = match summary {
+        Ok(summary) => return structured::switch(history, config, window, summary),
+        Err(reason) => reason,
+    };
+    tracing::warn!(%reason, "chat.compact: no model summary, compacting without a model");
+    match recency_preserving::run(history, config, window) {
+        Err(CompactionRunError::TooSmallToCompact { .. }) => deterministic::run(history),
+        result => result,
+    }
+    .map(|outcome| outcome.with_fallback_reason(reason))
+}
+
+/// Run the strategy `config` selects. `llm_replace` falls back to
+/// `deterministic` when its call fails; `structured` falls back as
+/// [`switch_to_summary`] does. Both say why in `fallback_reason`.
+///
+/// `provider` only matters to the modes that call a model, and to size the
+/// tail of `recency_preserving`.
 pub(crate) async fn run_compaction(
     history: &[Value],
     config: &CompactionConfig,
     provider: Option<&dyn LlmProvider>,
-    max_tool_result_bytes: usize,
-) -> Result<CompactionOutcome, CompactionRunError> {
-    let result = run_strategy(history, config, provider, max_tool_result_bytes).await;
-    #[cfg(feature = "llm-compaction")]
-    if let Err(error) = &result
-        && matches!(
-            config.mode,
-            CompactionMode::Structured | CompactionMode::LlmReplace
-        )
-        && !matches!(error, CompactionRunError::EmptyHistory)
-    {
-        tracing::warn!(
-            %error,
-            mode = compaction_mode_key(config.mode),
-            "chat.compact: LLM compaction failed, compacting deterministically"
-        );
-        return deterministic::run(history)
-            .map(|outcome| outcome.with_fallback_reason(error.to_string()));
-    }
-    result
-}
-
-/// Run the compaction strategy selected by `config` against `history`.
-///
-/// Returns a [`CompactionOutcome`] containing the replacement history
-/// plus the effective mode and any LLM token usage. Call sites are
-/// responsible for writing `outcome.history` back to the session store
-/// and for splicing `outcome.broadcast_metadata()` into any
-/// `auto_compact` / `compact` broadcast events so users can see what
-/// ran and how to change it.
-///
-/// `provider` is only consulted by LLM-backed modes; pass `None` when
-/// no provider has been resolved for the session. LLM modes return
-/// [`CompactionRunError::ProviderRequired`] when called without one (or
-/// [`CompactionRunError::FeatureDisabled`] when the `llm-compaction`
-/// cargo feature is off).
-async fn run_strategy(
-    history: &[Value],
-    config: &CompactionConfig,
-    provider: Option<&dyn LlmProvider>,
+    context_window: u32,
     max_tool_result_bytes: usize,
 ) -> Result<CompactionOutcome, CompactionRunError> {
     if history.is_empty() {
         return Err(CompactionRunError::EmptyHistory);
     }
-
     match config.mode {
         CompactionMode::Deterministic => deterministic::run(history),
         CompactionMode::RecencyPreserving => {
-            // `RecencyPreserving` doesn't call the LLM, but it still needs a
-            // context window to size the tail-budget token cut. Without a
-            // provider the conservative unknown-size default is used, so the
-            // tail errs on the small side; the warning says so.
-            let context_window = if let Some(p) = provider {
-                p.context_window()
-            } else {
-                tracing::warn!(
-                    window = antre_agents::model::UNKNOWN_CONTEXT_WINDOW,
-                    "chat.compact: recency_preserving has no resolved provider, \
-                     sizing the tail budget for an unknown context window; \
-                     configure a session provider or set \
-                     chat.compaction.mode = \"deterministic\""
-                );
-                antre_agents::model::UNKNOWN_CONTEXT_WINDOW
-            };
             recency_preserving::run(history, config, capped_window(config, context_window))
         },
         CompactionMode::Structured => {
-            #[cfg(feature = "llm-compaction")]
-            {
-                let provider =
-                    provider.ok_or(CompactionRunError::ProviderRequired { mode: "structured" })?;
-                let context_window = capped_window(config, provider.context_window());
-                structured::run(
-                    history,
-                    config,
-                    context_window,
-                    provider,
-                    max_tool_result_bytes,
-                )
-                .await
-            }
-            #[cfg(not(feature = "llm-compaction"))]
-            {
-                let _ = (config, provider);
-                Err(CompactionRunError::FeatureDisabled { mode: "structured" })
-            }
+            let summary = write_summary(
+                history,
+                config,
+                provider,
+                context_window,
+                max_tool_result_bytes,
+            )
+            .await;
+            switch_to_summary(
+                history,
+                config,
+                context_window,
+                summary.as_ref().map_err(ToString::to_string),
+            )
         },
         CompactionMode::LlmReplace => {
-            #[cfg(feature = "llm-compaction")]
-            {
-                let provider = provider.ok_or(CompactionRunError::ProviderRequired {
-                    mode: "llm_replace",
-                })?;
-                llm_replace::run(history, config, provider, max_tool_result_bytes).await
-            }
-            #[cfg(not(feature = "llm-compaction"))]
-            {
-                let _ = (config, provider);
-                Err(CompactionRunError::FeatureDisabled {
-                    mode: "llm_replace",
-                })
+            match replace_with_summary(history, config, provider, max_tool_result_bytes).await {
+                Ok(outcome) => Ok(outcome),
+                Err(error) => {
+                    tracing::warn!(
+                        %error,
+                        "chat.compact: llm_replace failed, compacting deterministically"
+                    );
+                    deterministic::run(history)
+                        .map(|outcome| outcome.with_fallback_reason(error.to_string()))
+                },
             }
         },
+    }
+}
+
+async fn replace_with_summary(
+    history: &[Value],
+    config: &CompactionConfig,
+    provider: Option<&dyn LlmProvider>,
+    max_tool_result_bytes: usize,
+) -> Result<CompactionOutcome, CompactionRunError> {
+    #[cfg(feature = "llm-compaction")]
+    {
+        let provider = provider.ok_or(CompactionRunError::ProviderRequired {
+            mode: "llm_replace",
+        })?;
+        llm_replace::run(history, config, provider, max_tool_result_bytes).await
+    }
+    #[cfg(not(feature = "llm-compaction"))]
+    {
+        let _ = (history, config, provider, max_tool_result_bytes);
+        Err(CompactionRunError::FeatureDisabled {
+            mode: "llm_replace",
+        })
     }
 }
 
@@ -327,7 +310,7 @@ mod tests {
     #[tokio::test]
     async fn empty_history_returns_empty_history_error() {
         let config = CompactionConfig::default();
-        let err = run_compaction(&[], &config, None, 50_000)
+        let err = run_compaction(&[], &config, None, 200_000, 50_000)
             .await
             .unwrap_err();
         assert!(matches!(err, CompactionRunError::EmptyHistory));
@@ -335,33 +318,16 @@ mod tests {
 
     #[cfg(not(feature = "llm-compaction"))]
     #[tokio::test]
-    async fn llm_replace_mode_returns_feature_disabled_when_feature_off() {
-        let config = CompactionConfig {
-            mode: CompactionMode::LlmReplace,
-            ..Default::default()
-        };
-        let err = run_compaction(&sample_history(), &config, None, 50_000)
-            .await
-            .unwrap_err();
-        match err {
-            CompactionRunError::FeatureDisabled { mode } => assert_eq!(mode, "llm_replace"),
-            other => panic!("expected FeatureDisabled, got {other:?}"),
-        }
-    }
-
-    #[cfg(not(feature = "llm-compaction"))]
-    #[tokio::test]
-    async fn structured_mode_returns_feature_disabled_when_feature_off() {
-        let config = CompactionConfig {
-            mode: CompactionMode::Structured,
-            ..Default::default()
-        };
-        let err = run_compaction(&sample_history(), &config, None, 50_000)
-            .await
-            .unwrap_err();
-        match err {
-            CompactionRunError::FeatureDisabled { mode } => assert_eq!(mode, "structured"),
-            other => panic!("expected FeatureDisabled, got {other:?}"),
+    async fn model_modes_still_compact_when_the_feature_is_off() {
+        for mode in [CompactionMode::LlmReplace, CompactionMode::Structured] {
+            let config = CompactionConfig {
+                mode,
+                ..Default::default()
+            };
+            let outcome = run_compaction(&sample_history(), &config, None, 200_000, 50_000)
+                .await
+                .unwrap();
+            assert!(outcome.fallback_reason.unwrap().contains("llm-compaction"));
         }
     }
 
@@ -430,78 +396,6 @@ mod tests {
         );
     }
 
-    // ── extract_summary_body (memory-file / hook helper) ──────────────
-
-    #[test]
-    fn extract_summary_body_finds_conversation_summary_prefix() {
-        // deterministic / structured / llm_replace shape: single summary
-        // message at index 0.
-        let compacted = vec![json!({
-            "role": "user",
-            "content": "[Conversation Summary]\n\nBody text here",
-        })];
-        assert_eq!(extract_summary_body(&compacted), "Body text here");
-    }
-
-    #[test]
-    fn extract_summary_body_finds_conversation_compacted_marker() {
-        // recency_preserving shape: head verbatim, then middle marker,
-        // then tail verbatim. The marker is NOT at index 0.
-        let compacted = vec![
-            json!({"role": "user", "content": "first user"}),
-            json!({"role": "assistant", "content": "first reply"}),
-            json!({
-                "role": "user",
-                "content": "[Conversation Compacted]\n\n6 earlier messages were elided …",
-            }),
-            json!({"role": "user", "content": "recent user"}),
-            json!({"role": "assistant", "content": "recent reply"}),
-        ];
-        let body = extract_summary_body(&compacted);
-        assert!(
-            body.starts_with("6 earlier messages were elided"),
-            "got: {body}"
-        );
-    }
-
-    #[test]
-    fn extract_summary_body_returns_empty_when_no_summary_shaped_message_present() {
-        // Pathological: history with no summary-shaped message. Helper
-        // should return "" rather than picking up unrelated content.
-        let compacted = vec![
-            json!({"role": "user", "content": "just a regular user turn"}),
-            json!({"role": "assistant", "content": "just a regular reply"}),
-        ];
-        assert_eq!(extract_summary_body(&compacted), "");
-    }
-
-    #[test]
-    fn extract_summary_body_picks_newest_summary_in_iterative_structured_recompaction() {
-        // Iterative `structured` re-compaction shape: the prior
-        // compaction's `[Conversation Summary]` sits in the retained
-        // head at index 0, and the freshly-generated summary is spliced
-        // in at `head_end`. The memory-file snapshot and
-        // AfterCompaction hook need the NEWEST summary body, not the
-        // stale one.
-        let compacted = vec![
-            json!({
-                "role": "user",
-                "content": "[Conversation Summary]\n\nOld summary body from a previous compaction",
-            }),
-            json!({"role": "assistant", "content": "ok got it"}),
-            json!({
-                "role": "user",
-                "content": "[Conversation Summary]\n\nFresh summary body from this compaction",
-            }),
-            json!({"role": "user", "content": "recent user turn"}),
-            json!({"role": "assistant", "content": "recent reply"}),
-        ];
-        assert_eq!(
-            extract_summary_body(&compacted),
-            "Fresh summary body from this compaction"
-        );
-    }
-
     #[cfg(feature = "llm-compaction")]
     fn long_history() -> Vec<Value> {
         (0..30)
@@ -524,7 +418,7 @@ mod tests {
         let provider = super::super::test_support::StubProvider::new_error(
             "429 Too Many Requests: insufficient balance",
         );
-        let outcome = run_compaction(&long_history(), &config, Some(&provider), 50_000)
+        let outcome = run_compaction(&long_history(), &config, Some(&provider), 150, 50_000)
             .await
             .unwrap();
         assert_eq!(outcome.effective_mode, CompactionMode::Deterministic);
@@ -539,32 +433,107 @@ mod tests {
 
     #[cfg(feature = "llm-compaction")]
     #[tokio::test]
-    async fn llm_modes_without_a_provider_still_compact() {
-        for mode in [CompactionMode::LlmReplace, CompactionMode::Structured] {
+    async fn model_modes_without_a_provider_still_compact() {
+        for (mode, effective) in [
+            (CompactionMode::LlmReplace, CompactionMode::Deterministic),
+            (
+                CompactionMode::Structured,
+                CompactionMode::RecencyPreserving,
+            ),
+        ] {
             let config = CompactionConfig {
                 mode,
                 ..Default::default()
             };
-            let outcome = run_compaction(&long_history(), &config, None, 50_000)
+            let outcome = run_compaction(&long_history(), &config, None, 1_000, 50_000)
                 .await
                 .unwrap();
-            assert_eq!(outcome.effective_mode, CompactionMode::Deterministic);
-            assert!(outcome.fallback_reason.is_some());
+            assert_eq!(outcome.effective_mode, effective);
+            let reason = outcome.fallback_reason.unwrap();
+            assert!(reason.contains("requires an LLM provider"), "{reason}");
         }
     }
 
     #[cfg(feature = "llm-compaction")]
     #[tokio::test]
-    async fn failing_structured_summary_keeps_the_tail_and_says_why() {
-        let config = CompactionConfig {
-            mode: CompactionMode::Structured,
-            ..Default::default()
-        };
-        let provider = super::super::test_support::StubProvider::new_error("provider down");
-        let outcome = run_compaction(&long_history(), &config, Some(&provider), 50_000)
+    async fn a_failing_or_empty_structured_summary_keeps_the_tail_and_says_why() {
+        use super::super::test_support::StubProvider;
+        for (provider, expected) in [
+            (StubProvider::new_error("provider down"), "provider down"),
+            (StubProvider::new_empty_summary(), "empty summary"),
+        ] {
+            let history = long_history();
+            let config = CompactionConfig::default();
+            let outcome = run_compaction(&history, &config, Some(&provider), 1_000, 50_000)
+                .await
+                .unwrap();
+            assert_eq!(outcome.effective_mode, CompactionMode::RecencyPreserving);
+            assert_eq!(outcome.history.last(), history.last());
+            let reason = outcome.fallback_reason.unwrap();
+            assert!(reason.contains(expected), "{reason}");
+        }
+    }
+
+    #[cfg(feature = "llm-compaction")]
+    #[tokio::test]
+    async fn a_tiny_session_compacts_even_without_a_summary() {
+        let history = &long_history()[..4];
+        let config = CompactionConfig::default();
+        let outcome = run_compaction(history, &config, None, 200_000, 50_000)
             .await
             .unwrap();
-        assert_eq!(outcome.effective_mode, CompactionMode::RecencyPreserving);
-        assert!(outcome.fallback_reason.unwrap().contains("provider down"));
+        assert_eq!(outcome.effective_mode, CompactionMode::Deterministic);
+        assert!(outcome.fallback_reason.is_some());
+    }
+
+    #[cfg(feature = "llm-compaction")]
+    #[tokio::test]
+    async fn a_second_compaction_updates_the_first_summary() {
+        const NEEDLE: &str = "previous-compaction-needle-a1b2c3";
+        let mut history = vec![json!({
+            "role": "user",
+            "content": format!("[Conversation Summary]\n\n{NEEDLE}"),
+        })];
+        history.extend(long_history());
+        let provider =
+            super::super::test_support::StubProvider::new_ok("updated").with_needle(NEEDLE);
+        let config = CompactionConfig::default();
+        let outcome = run_compaction(&history, &config, Some(&provider), 1_000, 50_000)
+            .await
+            .unwrap();
+        assert!(provider.saw_needle());
+        assert_eq!(
+            antre_sessions::compaction::summary_body(&outcome.history),
+            Some("updated")
+        );
+        assert!(!outcome.history.contains(&history[0]));
+    }
+
+    #[cfg(feature = "llm-compaction")]
+    #[tokio::test]
+    async fn the_summary_sees_tool_output_the_kept_messages_lose() {
+        const NEEDLE: &str = "needle-after-prune-threshold";
+        let mut history = vec![
+            json!({"role": "user", "content": "inspect"}),
+            json!({"role": "assistant", "content": null, "tool_calls": [{
+                "id": "call_1", "function": {"name": "exec", "arguments": "{}"}
+            }]}),
+            json!({
+                "role": "tool_result", "tool_call_id": "call_1", "tool_name": "exec",
+                "success": true, "result": format!("{}{NEEDLE}", "x".repeat(240)),
+            }),
+        ];
+        history.extend(long_history());
+        let mut provider =
+            super::super::test_support::StubProvider::new_ok("notes").with_needle(NEEDLE);
+        provider.context_window = 20_000;
+        let config = CompactionConfig {
+            tool_prune_char_threshold: 20,
+            ..Default::default()
+        };
+        run_compaction(&history, &config, Some(&provider), 20_000, 1_024)
+            .await
+            .unwrap();
+        assert!(provider.saw_needle());
     }
 }

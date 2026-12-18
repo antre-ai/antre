@@ -1,6 +1,5 @@
 //! `ChatService` trait implementation for `LiveChatService`.
 
-mod auto_compact_turn;
 mod channel_security;
 mod context_report;
 mod inject;
@@ -15,13 +14,9 @@ mod steering;
 pub(crate) mod sync_waiters;
 mod tool_policy;
 
-use std::{path::Path, sync::Arc};
+use std::path::Path;
 
-use {
-    async_trait::async_trait,
-    serde_json::Value,
-    tracing::{debug, info, warn},
-};
+use {async_trait::async_trait, serde_json::Value, tracing::info};
 
 use {
     antre_agents::{
@@ -40,9 +35,6 @@ use {
 
 use crate::{
     agent_loop::effective_tool_mode,
-    channel_compaction::notify_channels_of_compaction,
-    compaction_run,
-    memory_tools::AgentScopedMemoryWriter,
     prompt::{
         append_preset_system_prompt_suffix, apply_request_runtime_context,
         apply_runtime_tool_filters, build_policy_context, build_prompt_runtime_context,
@@ -50,8 +42,11 @@ use crate::{
         load_prompt_persona_for_agent, load_prompt_persona_for_session,
         prompt_build_limits_from_config, resolve_prompt_agent_id, resolve_prompt_mode_context,
     },
+    session_compaction::CompactionOrder,
     types::*,
 };
+
+pub(crate) use public_context::filter_public_history;
 
 use super::{
     queue::{
@@ -395,6 +390,7 @@ impl ChatService for LiveChatService {
             .clear(&session_key)
             .await
             .map_err(ServiceError::message)?;
+        self.compaction_drafts.discard(&session_key);
         self.session_metadata
             .versions()
             .clear(&session_key)
@@ -431,252 +427,15 @@ impl ChatService for LiveChatService {
 
     async fn compact(&self, params: Value) -> ServiceResult {
         let session_key = self.resolve_session_key_from_params(&params).await;
-        let session_entry = self.session_metadata.get(&session_key).await;
-        let session_agent_id = resolve_prompt_agent_id(session_entry.as_ref());
-
-        let context = self
-            .session_store
-            .read_context(&session_key)
-            .await
-            .map_err(ServiceError::message)?;
-        let history = context.messages;
-
-        if history.is_empty() {
-            return Err("nothing to compact".into());
-        }
-
-        // Dispatch BeforeCompaction hook.
-        if let Some(ref hooks) = self.hook_registry {
-            let payload = antre_common::hooks::HookPayload::BeforeCompaction {
-                session_key: session_key.clone(),
-                message_count: history.len(),
-            };
-            if let Err(e) = hooks.dispatch(&payload).await {
-                warn!(session = %session_key, error = %e, "BeforeCompaction hook failed");
-            }
-        }
-
-        // Run silent memory turn before summarization — saves important memories to disk.
-        // The manager implements MemoryWriter directly (with path validation, size limits,
-        // and automatic re-indexing), so no manual sync_path is needed after the turn.
-        // Skipped for public contexts: shared-room content never goes to owner memory.
-        let persona = load_prompt_persona_for_agent(&session_agent_id);
-        let request = crate::compaction_request::CompactionRequest::resolve(
-            &params,
-            &persona.config,
-            &session_agent_id,
-        );
-        let compaction_config = request.apply(&persona.config.chat.compaction);
-        let compaction_config = &compaction_config;
-        let provider_arc = self
-            .compaction_provider(&session_key, &history, request.model.as_deref())
-            .await;
-        if tool_policy::allows_private_context(&params)
-            && let Some(mm) = self.state.memory_manager()
-            && let Some(provider) = provider_arc.clone()
-        {
-            let config = antre_config::discover_and_load();
-            let write_mode = config.memory.agent_write_mode;
-            if !memory_write_mode_allows_save(write_mode) {
-                debug!(
-                    "compact: agent-authored memory writes disabled, skipping silent memory turn"
-                );
-            } else {
-                let chat_history_for_memory = values_to_chat_messages_with_tool_result_limit(
-                    &history,
-                    config.tools.max_tool_result_bytes,
-                );
-                let writer: Arc<dyn antre_agents::memory_writer::MemoryWriter> =
-                    Arc::new(AgentScopedMemoryWriter::new(
-                        Arc::clone(mm),
-                        session_agent_id.clone(),
-                        write_mode,
-                    ));
-                match antre_agents::silent_turn::run_silent_memory_turn(
-                    provider,
-                    &chat_history_for_memory,
-                    writer,
-                )
-                .await
-                {
-                    Ok(paths) => {
-                        if !paths.is_empty() {
-                            info!(
-                                files = paths.len(),
-                                "compact: silent memory turn wrote files"
-                            );
-                        }
-                    },
-                    Err(e) => warn!(error = %e, "compact: silent memory turn failed"),
-                }
-            }
-        }
-
-        // Resolve the session persona so we can pick up the compaction config
-        // and provide a provider to LLM-backed compaction modes. Agent-scoped
-        // config falls back through `load_prompt_persona_for_agent`'s default
-        // path, so this is safe even when the session has no custom preset.
-
-        // LLM-backed modes need a resolved provider. Deterministic mode
-        // ignores it, so resolution failures are only fatal for the other
-        // modes — and `run_compaction` returns a clear ProviderRequired
-        // error in that case.
-
-        let outcome = compaction_run::run_compaction(
-            &history,
-            compaction_config,
-            provider_arc.as_deref(),
-            persona.config.tools.max_tool_result_bytes,
-        )
-        .await
-        .map_err(|e| ServiceError::message(e.to_string()))?;
-
-        let compacted = outcome.history.clone();
-
-        // Keep a plain-text copy of the summary so the memory-file snapshot
-        // below can still record what we compacted to. The helper walks the
-        // compacted history because recency_preserving / structured modes
-        // splice head and tail messages around the summary — it isn't
-        // necessarily compacted[0].
-        let summary_for_memory = compaction_run::extract_summary_body(&compacted);
-
-        info!(
-            session = %session_key,
-            requested_mode = ?compaction_config.mode,
-            effective_mode = ?outcome.effective_mode,
-            input_tokens = outcome.input_tokens,
-            output_tokens = outcome.output_tokens,
-            messages = history.len(),
-            "chat.compact: strategy dispatched"
-        );
-
-        let budget = SummaryBudget::for_context_window(
-            provider_arc
-                .as_deref()
-                .map(|provider| provider.context_window()),
-        );
-        let compacted = compress_summary_in_history(compacted, budget);
-
-        // Append the boundary BEFORE broadcasting or notifying channels, so
-        // a concurrent `send()` that lands after the broadcast reads the
-        // compacted context.
-        let boundary = antre_sessions::compaction::CompactionBoundary::new(
-            compacted.clone(),
-            u32::try_from(context.transcript_len).unwrap_or(u32::MAX),
-            Some(now_ms()),
-        );
-        let boundary_summary = boundary.summary.clone();
-        let boundary_index = self
-            .session_store
-            .append_compaction(&session_key, boundary)
-            .await
-            .map_err(ServiceError::message)?;
-        self.session_metadata
-            .touch(
-                &session_key,
-                u32::try_from(boundary_index + 1).unwrap_or(u32::MAX),
-            )
-            .await;
-
-        // Broadcast a chat.compact-scoped "done" event so UI consumers see
-        // the effective mode and token usage even when compaction is
-        // triggered manually via the RPC (the auto-compact path broadcasts
-        // separately around `send()`). The settings hint is included only
-        // when the user hasn't opted out via chat.compaction.show_settings_hint.
-        //
-        // Include `totalTokens` / `contextWindow` on this payload so the
-        // web UI's compact card can render a full "Before compact"
-        // section even when this event fires first in `send()`'s
-        // pre-emptive auto-compact path. Without these fields the card
-        // was rendering without the "Total tokens" and "Context usage"
-        // rows on that path.
-        let show_hint = compaction_config.show_settings_hint;
-        let pre_compact_total_tokens: u32 = history
-            .iter()
-            .filter_map(|m| m.get("content").and_then(Value::as_str))
-            .map(|text| u32::try_from(estimate_text_tokens(text)).unwrap_or(u32::MAX))
-            .sum();
-        let context_window = provider_arc
-            .as_deref()
-            .map(|p| (p.context_window(), p.context_limits().window.is_some()));
-        let mut compact_payload = serde_json::json!({
-            "sessionKey": session_key,
-            "state": "compact",
-            "phase": "done",
-            "messageCount": history.len(),
-            "totalTokens": pre_compact_total_tokens,
-            "boundary": {
-                "historyIndex": boundary_index,
-                "summary": boundary_summary,
-                "compactedMessages": boundary_index,
-            },
-        });
-        if let Some((window, known)) = context_window
-            && let Some(obj) = compact_payload.as_object_mut()
-        {
-            obj.insert("contextWindow".to_string(), serde_json::json!(window));
-            obj.insert("contextWindowKnown".to_string(), serde_json::json!(known));
-        }
-        if let (Some(obj), Some(meta)) = (
-            compact_payload.as_object_mut(),
-            outcome.broadcast_metadata(show_hint).as_object().cloned(),
-        ) {
-            obj.extend(meta);
-        }
-        broadcast(
-            &self.state,
-            "chat",
-            compact_payload,
-            BroadcastOpts::default(),
-        )
-        .await;
-
-        // Notify any channel (Telegram, Discord, Matrix, WhatsApp, etc.)
-        // that has pending reply targets on this session, so channel
-        // users see "Conversation compacted (mode, tokens, hint)"
-        // alongside the web UI's compact card.
-        notify_channels_of_compaction(&self.state, &session_key, &outcome, show_hint).await;
-
-        // Save compaction summary to memory file and trigger sync.
-        if let Some(mm) = self.state.memory_manager() {
-            let memory_dir = antre_config::agent_workspace_dir(&session_agent_id).join("memory");
-            if let Err(e) = tokio::fs::create_dir_all(&memory_dir).await {
-                warn!(error = %e, "compact: failed to create memory dir");
-            } else {
-                let ts = std::time::SystemTime::now()
-                    .duration_since(std::time::UNIX_EPOCH)
-                    .unwrap_or_default()
-                    .as_secs();
-                let filename = format!("compaction-{}-{ts}.md", session_key);
-                let path = memory_dir.join(&filename);
-                let content = format!(
-                    "# Compaction Summary\n\n- **Session**: {session_key}\n- **Timestamp**: {ts}\n\n{summary_for_memory}"
-                );
-                if let Err(e) = tokio::fs::write(&path, &content).await {
-                    warn!(error = %e, "compact: failed to write memory file");
-                } else {
-                    let mm = Arc::clone(mm);
-                    tokio::spawn(async move {
-                        if let Err(e) = mm.sync().await {
-                            tracing::warn!("compact: memory sync failed: {e}");
-                        }
-                    });
-                }
-            }
-        }
-
-        // Dispatch AfterCompaction hook.
-        if let Some(ref hooks) = self.hook_registry {
-            let payload = antre_common::hooks::HookPayload::AfterCompaction {
-                session_key: session_key.clone(),
-                summary_len: summary_for_memory.len(),
-            };
-            if let Err(e) = hooks.dispatch(&payload).await {
-                warn!(session = %session_key, error = %e, "AfterCompaction hook failed");
-            }
-        }
-
-        info!(session = %session_key, "chat.compact: done");
+        let compacted = self
+            .compactor()
+            .compact(CompactionOrder {
+                session_key: &session_key,
+                params: &params,
+                private_context: tool_policy::allows_private_context(&params),
+                before_stored_message: false,
+            })
+            .await?;
         Ok(serde_json::json!(compacted))
     }
 

@@ -653,6 +653,7 @@ function handleChatAborted(p: ChatPayload, isActive: boolean, isChatPage: boolea
 	}
 	setComposerStopButton(false);
 	hideThinking();
+	removeCompactingStatus(p as CompactPayload);
 	settleRunningTools("cancelled");
 	renderAbortedPartial(p, eventSession, partialState);
 	S.setStreamEl(null);

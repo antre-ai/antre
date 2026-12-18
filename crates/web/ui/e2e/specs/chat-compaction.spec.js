@@ -49,6 +49,37 @@ test.describe("Auto-compaction", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	test("stopping a turn while it compacts removes the notice", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await chatEvent(page, { state: "auto_compact", phase: "start", runId: "run-compacting" });
+		const notice = page.getByText("Compacting conversation (context limit reached)…", { exact: true });
+		await expect(notice).toBeVisible();
+
+		await chatEvent(page, { state: "aborted", runId: "run-compacting" });
+		await expect(notice).toBeHidden();
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("/compact waits for a summary that takes longer than an ordinary request", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		// Ordinary requests give up after 5 seconds; this one is never answered.
+		await page.clock.install();
+		await page.evaluate(() => {
+			const ws = window.__antre_modules.state.ws;
+			const originalSend = ws.send.bind(ws);
+			window.__compactSent = false;
+			ws.send = (raw) => {
+				if (JSON.parse(raw)?.method === "chat.compact") window.__compactSent = true;
+				else originalSend(raw);
+			};
+		});
+		await runSlash(page, "/compact");
+		await expect.poll(() => page.evaluate(() => window.__compactSent)).toBe(true);
+		await page.clock.runFor(60_000);
+		await expect(page.getByText("The request timed out. Please try again.")).toHaveCount(0);
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("/compact sends its model and instructions to the server", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await page.evaluate(() => {

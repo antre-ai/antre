@@ -322,14 +322,14 @@ User profile collected during onboarding.
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
-| `mode` | enum: `deterministic`, `recency-preserving`, `structured`, `llm-replace` | `"deterministic"` | Compaction strategy. `deterministic` extracts a summary from message structure (zero LLM calls). `recency-preserving` keeps head + tail verbatim, collapses middle. `structured` keeps head + tail and LLM-summarises the middle. `llm-replace` replaces entire history with an LLM summary. |
+| `mode` | enum: `deterministic`, `recency-preserving`, `structured`, `llm-replace` | `"structured"` | Compaction strategy. `structured` keeps the first and recent messages verbatim and has a model summarise the rest, prepared in the background at 80 % of the trigger. `recency-preserving` keeps the same messages and elides the rest (zero LLM calls). `deterministic` extracts a summary from message structure (zero LLM calls). `llm-replace` replaces the entire history with an LLM summary. See [Compaction](compaction.md). |
 | `threshold_percent` | float | `0.95` | Fraction of the session model's context window at which automatic compaction fires. Clamped to `0.1`–`0.95`. |
 | `protect_head` | integer | `3` | Number of head messages preserved verbatim by recency-preserving and structured modes. |
 | `protect_tail_min` | integer | `20` | Minimum number of tail messages preserved verbatim (floor under token-budget cut). |
 | `tail_budget_ratio` | float | `0.20` | Tail protection window as a fraction of `threshold_percent × context_window`. |
 | `tool_prune_char_threshold` | integer | `200` | Tool-result content longer than this is replaced with a placeholder in the collapsed middle region. |
 | `summary_model` | optional string | `null` | Provider-qualified model for LLM summary calls (e.g. `"openrouter/google/gemini-3.8-flash"`). ⚠️ **Not yet implemented** — setting this field triggers a warning. |
-| `max_summary_tokens` | integer | `4096` | Maximum output tokens for LLM summary calls. `0` accepts provider default. ⚠️ **Not yet implemented** — has no effect. |
+| `max_summary_tokens` | integer | `16000` | Maximum output tokens for LLM summary calls, lowered to what the model supports. `0` uses the provider default. |
 | `show_settings_hint` | bool | `true` | Whether the "Change `chat.compaction.mode` in antre.toml…" hint is included in compaction notifications. |
 
 ### `chat.quota_wait` — QuotaWaitConfig

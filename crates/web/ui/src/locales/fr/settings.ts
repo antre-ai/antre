@@ -399,7 +399,7 @@ export default {
 	compaction: {
 		title: "Compactage",
 		description:
-			"Comment les longues conversations sont résumées à leur limite, ou avec /compact [modèle] [instructions].",
+			"Comment les longues conversations sont résumées à leur limite, ou avec /compact [modèle] [instructions]. Par défaut, un modèle écrit le résumé à l’avance, en arrière-plan, et les messages récents restent mot pour mot.",
 		model: "Modèle de compactage",
 		modelHelp:
 			"Un modèle rapide et peu cher suffit. Les agents peuvent définir le leur (compaction_model) ; les fournisseurs de secours suivent.",

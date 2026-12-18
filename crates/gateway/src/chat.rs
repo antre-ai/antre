@@ -9,10 +9,11 @@ use {async_trait::async_trait, serde_json::Value};
 
 use {
     antre_channels::{ChannelActivity, ChannelReplyTarget},
+    antre_sessions::goals::SessionGoal,
     antre_tools::sandbox::SandboxRouter,
 };
 
-use crate::state::GatewayState;
+use crate::{plans::SessionPlan, state::GatewayState};
 
 // ── GatewayChatRuntime ──────────────────────────────────────────────────────
 
@@ -26,6 +27,18 @@ impl GatewayChatRuntime {
     pub fn from_state(state: Arc<GatewayState>) -> Arc<dyn ChatRuntime> {
         Arc::new(Self { state })
     }
+}
+
+/// A goal and a plan that still have something to do, as text.
+fn describe_open_work(goal: Option<SessionGoal>, plan: Option<SessionPlan>) -> Option<String> {
+    let goal = goal
+        .filter(|goal| !goal.status.is_finished())
+        .map(|goal| crate::goals::describe(&goal));
+    let plan = plan
+        .filter(|plan| !plan.is_complete())
+        .map(|plan| plan.as_text());
+    let parts: Vec<String> = goal.into_iter().chain(plan).collect();
+    (!parts.is_empty()).then(|| parts.join("\n\n"))
 }
 
 #[async_trait]
@@ -354,6 +367,14 @@ impl ChatRuntime for GatewayChatRuntime {
         });
     }
 
+    async fn goal_and_plan(&self, session_key: &str) -> Option<String> {
+        let (goal, plan) = tokio::join!(
+            crate::goals::get(session_key),
+            crate::plans::get(session_key)
+        );
+        describe_open_work(goal.ok().flatten(), plan)
+    }
+
     async fn on_run_started(&self, session_key: &str) {
         crate::learning::on_run_started(session_key);
     }
@@ -394,6 +415,50 @@ mod tests {
                 .await
                 .unwrap(),
             0
+        );
+    }
+
+    #[test]
+    fn only_open_goals_and_plans_follow_a_compaction() {
+        use {
+            crate::plans::{PlanStep, StepStatus},
+            antre_sessions::goals::GoalStatus,
+        };
+
+        let goal = |status| SessionGoal {
+            session_key: "main".into(),
+            objective: "ship the release".into(),
+            criteria: None,
+            status,
+            max_turns: None,
+            turns_used: 1,
+            created_at_ms: 0,
+            updated_at_ms: 0,
+            last_reason: None,
+            check_command: None,
+        };
+        let plan = |status| SessionPlan {
+            steps: vec![PlanStep {
+                content: "write the notes".into(),
+                status,
+            }],
+            explanation: None,
+            updated_at_ms: 0,
+        };
+
+        let open = describe_open_work(
+            Some(goal(GoalStatus::Active)),
+            Some(plan(StepStatus::InProgress)),
+        )
+        .unwrap();
+        assert!(open.contains("ship the release"));
+        assert!(open.contains("write the notes"));
+        assert_eq!(
+            describe_open_work(
+                Some(goal(GoalStatus::Done)),
+                Some(plan(StepStatus::Completed)),
+            ),
+            None
         );
     }
 }

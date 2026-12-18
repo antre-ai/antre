@@ -1,4 +1,4 @@
-//! Agent loop support: model flagging, shell commands, channel streaming, and compaction.
+//! Agent loop support: model flagging, shell commands, and channel streaming.
 
 use std::{
     collections::{HashMap, HashSet},
@@ -25,7 +25,6 @@ use {
 use crate::{
     channels::{deliver_channel_replies, send_tool_status_to_channels},
     chat_error::parse_chat_error,
-    compaction_run, error,
     models::DisabledModelsStore,
     runtime::ChatRuntime,
     service::{build_tool_call_assistant_message, commit_terminal_run, persist_tool_history_pair},
@@ -740,73 +739,6 @@ pub(crate) fn effective_tool_mode(provider: &dyn antre_agents::model::LlmProvide
                 ToolMode::Text
             }
         },
-    }
-}
-
-pub(crate) async fn compact_session(
-    store: &Arc<SessionStore>,
-    session_key: &str,
-    config: &antre_config::CompactionConfig,
-    provider: Option<&dyn antre_agents::model::LlmProvider>,
-    max_tool_result_bytes: usize,
-) -> error::Result<CompactedSession> {
-    let context = store
-        .read_context(session_key)
-        .await
-        .map_err(|source| error::Error::external("failed to read session history", source))?;
-
-    let mut outcome =
-        compaction_run::run_compaction(&context.messages, config, provider, max_tool_result_bytes)
-            .await
-            .map_err(|e| error::Error::message(e.to_string()))?;
-
-    let budget = SummaryBudget::for_context_window(provider.map(|p| p.context_window()));
-    outcome.history = compress_summary_in_history(outcome.history, budget);
-
-    let boundary = antre_sessions::compaction::CompactionBoundary::new(
-        outcome.history.clone(),
-        u32::try_from(context.transcript_len).unwrap_or(u32::MAX),
-        Some(now_ms()),
-    );
-    let summary = boundary.summary.clone();
-    let history_index = store
-        .append_compaction(session_key, boundary)
-        .await
-        .map_err(|source| error::Error::external("failed to append compaction boundary", source))?;
-
-    let context = store
-        .read_context(session_key)
-        .await
-        .map_err(|source| error::Error::external("failed to read compacted context", source))?
-        .messages;
-
-    Ok(CompactedSession {
-        outcome,
-        history_index,
-        summary,
-        context,
-    })
-}
-
-/// A compaction that appended a boundary to the session transcript.
-pub(crate) struct CompactedSession {
-    pub outcome: compaction_run::CompactionOutcome,
-    /// Transcript index of the boundary.
-    pub history_index: usize,
-    pub summary: String,
-    /// What the model sees once the boundary is written.
-    pub context: Vec<Value>,
-}
-
-impl CompactedSession {
-    /// The `boundary` field of compact events, for clients to draw the divider.
-    #[must_use]
-    pub(crate) fn boundary_payload(&self) -> Value {
-        serde_json::json!({
-            "historyIndex": self.history_index,
-            "summary": self.summary,
-            "compactedMessages": self.history_index,
-        })
     }
 }
 

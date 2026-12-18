@@ -12,7 +12,8 @@
 
 use {
     antre_agents::model::{
-        ChatMessage, CompletionResponse, ContentPart, LlmProvider, StreamEvent, Usage, UserContent,
+        AgentToolControls, ChatMessage, CompletionResponse, ContentPart, LlmProvider, StreamEvent,
+        Usage, UserContent,
     },
     anyhow::Result,
     async_trait::async_trait,
@@ -38,6 +39,7 @@ pub(super) struct StubProvider {
     pub context_window: u32,
     pub needle: Option<String>,
     pub saw_needle: Arc<Mutex<bool>>,
+    pub output_cap: Mutex<Option<u32>>,
 }
 
 impl StubProvider {
@@ -51,6 +53,7 @@ impl StubProvider {
             context_window: 150,
             needle: None,
             saw_needle: Arc::new(Mutex::new(false)),
+            output_cap: Mutex::new(None),
         }
     }
 
@@ -61,6 +64,7 @@ impl StubProvider {
             context_window: 150,
             needle: None,
             saw_needle: Arc::new(Mutex::new(false)),
+            output_cap: Mutex::new(None),
         }
     }
 
@@ -71,6 +75,7 @@ impl StubProvider {
             context_window: 150,
             needle: None,
             saw_needle: Arc::new(Mutex::new(false)),
+            output_cap: Mutex::new(None),
         }
     }
 
@@ -78,6 +83,11 @@ impl StubProvider {
     pub fn with_needle(mut self, needle: impl Into<String>) -> Self {
         self.needle = Some(needle.into());
         self
+    }
+
+    /// `max_output_tokens` of the last request.
+    pub fn output_cap(&self) -> Option<u32> {
+        *self.output_cap.lock().unwrap()
     }
 
     /// True if `stream()` saw at least one message containing the needle.
@@ -131,6 +141,16 @@ impl LlmProvider for StubProvider {
         _tools: &[Value],
     ) -> Result<CompletionResponse> {
         anyhow::bail!("stub does not implement complete")
+    }
+
+    fn stream_with_tools_and_options(
+        &self,
+        messages: Vec<ChatMessage>,
+        _tools: Vec<Value>,
+        options: AgentToolControls,
+    ) -> Pin<Box<dyn Stream<Item = StreamEvent> + Send + '_>> {
+        *self.output_cap.lock().unwrap() = options.max_output_tokens;
+        self.stream(messages)
     }
 
     fn stream(

@@ -62,7 +62,7 @@ mod tests {
             mode: CompactionMode::Deterministic,
             ..Default::default()
         };
-        let outcome = super::super::run_compaction(&history, &config, None, 50_000)
+        let outcome = super::super::run_compaction(&history, &config, None, 150, 50_000)
             .await
             .expect("deterministic dispatch succeeds");
         assert_eq!(

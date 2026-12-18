@@ -6,7 +6,10 @@
 //! whole transcript with each boundary as a divider. See
 //! `docs/src/compaction.md`.
 
-use std::borrow::Cow;
+use std::{
+    borrow::Cow,
+    hash::{DefaultHasher, Hash, Hasher},
+};
 
 use {
     serde::{Deserialize, Serialize},
@@ -88,6 +91,19 @@ pub fn model_context(entries: &[Value]) -> Cow<'_, [Value]> {
         .collect();
     context.extend_from_slice(&entries[index + 1..]);
     Cow::Owned(context)
+}
+
+/// Identifies a model context, so a summary written from a snapshot can be
+/// checked against the session before it replaces anything. Only comparable
+/// within one process.
+#[must_use]
+pub fn context_fingerprint(messages: &[Value]) -> u64 {
+    let mut hasher = DefaultHasher::new();
+    messages.len().hash(&mut hasher);
+    for message in messages {
+        message.hash(&mut hasher);
+    }
+    hasher.finish()
 }
 
 /// [`model_context`] for an owned transcript, without cloning entries.
@@ -293,6 +309,22 @@ mod tests {
         let expected = vec![summary_two, kept, json!({"role": "user", "content": "d"})];
         assert_eq!(model_context(&entries).into_owned(), expected);
         assert_eq!(into_model_context(entries), expected);
+    }
+
+    #[test]
+    fn fingerprint_changes_with_any_message() {
+        let messages = vec![
+            json!({"role": "user", "content": "a"}),
+            json!({"role": "assistant", "content": "b"}),
+        ];
+        let same = context_fingerprint(&messages);
+        assert_eq!(context_fingerprint(&messages.clone()), same);
+        assert_ne!(context_fingerprint(&messages[..1]), same);
+        let edited = vec![
+            messages[0].clone(),
+            json!({"role": "assistant", "content": "c"}),
+        ];
+        assert_ne!(context_fingerprint(&edited), same);
     }
 
     #[test]

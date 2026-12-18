@@ -501,13 +501,13 @@ loopback_http = true                # Plain HTTP on loopback binds: http://local
 # comparison table and picking guide.
 #
 # Modes:
-#   "deterministic"        (default) Zero LLM calls. Fast, free, offline.
+#   "structured"           (default) A model writes the summary, ahead of time. Recent messages stay.
+#   "deterministic"        Zero LLM calls. Fast, free, offline.
 #   "recency_preserving"   Zero LLM calls. Keeps head + tail, collapses middle.
-#   "structured"           Head + LLM summary + tail. Highest fidelity.
 #   "llm_replace"          Full LLM summary replacement.
 #
 # [chat.compaction]
-# mode = "deterministic"              # "deterministic" | "recency_preserving" | "structured" | "llm_replace"
+# mode = "structured"                 # "structured" | "recency_preserving" | "deterministic" | "llm_replace"
 # threshold_percent = 0.95            # Auto-compaction threshold (fraction of context window)
 # max_context_tokens = 400000         # Also compact at this many tokens, whatever the window (0 = no ceiling)
 # instructions = "Keep decisions, file paths and failing test names"  # What summaries must keep
@@ -515,6 +515,7 @@ loopback_http = true                # Plain HTTP on loopback binds: http://local
 # protect_tail_min = 20               # Floor for tail messages kept verbatim
 # tail_budget_ratio = 0.20            # Tail size as fraction of threshold × context window
 # tool_prune_char_threshold = 200     # Prune tool results longer than this in middle region
+# max_summary_tokens = 16000          # Output cap of a structured summary call (0 = provider default)
 # show_settings_hint = true           # Append compaction mode hint to notices
 
 # ══════════════════════════════════════════════════════════════════════════════

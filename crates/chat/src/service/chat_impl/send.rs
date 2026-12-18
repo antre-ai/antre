@@ -26,6 +26,7 @@ use crate::{
         resolve_prompt_agent_id, resolve_prompt_mode_context,
     },
     run_with_tools::run_with_tools,
+    session_compaction::TurnCompaction,
     streaming::run_streaming,
     types::*,
 };
@@ -581,7 +582,7 @@ impl LiveChatService {
 
         // Load conversation history (the current user message is NOT yet
         // persisted — run_streaming / run_agent_loop add it themselves).
-        let (mut persisted_history_len, mut history) =
+        let (persisted_history_len, mut history) =
             match self.load_turn_history(&session_key, history_limits).await {
                 Ok(context) => (context.transcript_len, context.messages),
                 Err(error) => {
@@ -594,7 +595,7 @@ impl LiveChatService {
             crate::quota_wait::drop_resumed_user_message(&mut history);
         }
         if !private_context {
-            history = public_context::filter_public_history(history);
+            history = filter_public_history(history);
         }
         info!(
             session = %session_key,
@@ -948,34 +949,6 @@ impl LiveChatService {
             .get("_accept_language")
             .and_then(|v| v.as_str())
             .map(String::from);
-        if !ephemeral
-            && self
-                .auto_compact_before_send(
-                    &session_key,
-                    &*provider,
-                    &history,
-                    &text,
-                    &persona.config.chat.compaction,
-                    private_context,
-                )
-                .await
-        {
-            (persisted_history_len, history) =
-                match self.load_turn_history(&session_key, history_limits).await {
-                    Ok(context) => (context.transcript_len, context.messages),
-                    Err(error) => {
-                        self.finish_unstarted_turn(&run_id, &session_key, permit, queued_replay)
-                            .await;
-                        return Err(error);
-                    },
-                };
-            if quota_resume {
-                crate::quota_wait::drop_resumed_user_message(&mut history);
-            }
-            if !private_context {
-                history = public_context::filter_public_history(history);
-            }
-        }
         // The user message lands at this transcript index.
         let user_message_index = persisted_history_len;
 
@@ -1024,6 +997,14 @@ impl LiveChatService {
         let terminal_runs = Arc::clone(&self.terminal_runs);
         let deferred_channel_target = deferred_channel_target.clone();
 
+        let turn_compaction = (!ephemeral).then(|| TurnCompaction {
+            compactor: self.compactor(),
+            session_key: session_key.clone(),
+            run_id: run_id.clone(),
+            private_context,
+            resumed: quota_resume,
+        });
+
         let completion =
             completion.or_else(|| sync_waiter.and_then(|id| self.sync_waiters.take(&id)));
         let (start_run, run_registered) = oneshot::channel();
@@ -1062,6 +1043,19 @@ impl LiveChatService {
                     BroadcastOpts::default(),
                 )
                 .await;
+            }
+            let mut history = history;
+            let mut user_message_index = user_message_index;
+            let mut run_compaction = None;
+            if let Some(turn) = &turn_compaction {
+                let config = &persona.config.chat.compaction;
+                if let Some(compacted) = turn.before_turn(&*provider, &history, &text, config).await
+                {
+                    history = compacted;
+                    // The boundary sits between the user message and the reply.
+                    user_message_index += 1;
+                }
+                run_compaction = Some(turn.clone().for_run(&*provider, &history, &text, config));
             }
             // Clone the provider for potential periodic memory extraction
             // (the original Arc is moved into run_with_tools / run_streaming).
@@ -1122,6 +1116,7 @@ impl LiveChatService {
                         accept_language.clone(),
                         conn_id.clone(),
                         (!ephemeral).then_some(&session_store),
+                        run_compaction.as_ref(),
                         mcp_disabled,
                         client_seq,
                         Some(Arc::clone(&active_thinking_text)),
@@ -1257,6 +1252,9 @@ impl LiveChatService {
                 // Update metadata counts.
                 if !ephemeral && let Ok(count) = session_store.count(&session_key_clone).await {
                     session_metadata.touch(&session_key_clone, count).await;
+                    if let Some(turn) = &turn_compaction {
+                        turn.warm_up_after_turn();
+                    }
 
                     // ── Periodic background memory extraction ──────────────
                     // Every `auto_extract_interval` turns, spawn a background

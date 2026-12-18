@@ -23,10 +23,12 @@ use {
         model_id::{raw_model_id, split_reasoning_suffix},
     },
     antre_service_traits::{ModelService, ServiceError, ServiceResult},
+    antre_sessions::metadata::SqliteSessionMetadata,
 };
 
 use crate::{
     chat_error::parse_chat_error,
+    error,
     runtime::ChatRuntime,
     types::{
         BroadcastOpts, broadcast, normalize_model_key, now_ms, probe_max_parallel_per_provider,
@@ -34,6 +36,36 @@ use crate::{
         subscription_provider_rank, suggest_model_ids,
     },
 };
+
+/// The provider of a session: its own model, its agent's, the last one it
+/// used, or the first registered.
+pub(crate) async fn resolve_session_provider(
+    providers: &RwLock<ProviderRegistry>,
+    metadata: &SqliteSessionMetadata,
+    session_key: &str,
+    history: &[Value],
+) -> error::Result<Arc<dyn antre_agents::model::LlmProvider>> {
+    let reg = providers.read().await;
+    let session_entry = metadata.get(session_key).await;
+    let session_model = session_entry.as_ref().and_then(|e| e.model.clone());
+    let preset_model = crate::prompt::resolve_preset_model_for_session(session_entry.as_ref());
+    let history_model = history
+        .iter()
+        .rev()
+        .find_map(|m| m.get("model").and_then(|v| v.as_str()).map(String::from));
+    let model_id = crate::prompt::resolve_chat_model_id(
+        None,
+        session_model.as_deref(),
+        preset_model.as_deref(),
+    )
+    .map(str::to_owned)
+    .or(history_model);
+
+    model_id
+        .and_then(|id| reg.get(&id))
+        .or_else(|| reg.first())
+        .ok_or_else(|| error::Error::message("no LLM providers configured"))
+}
 
 // ── Probe infrastructure ────────────────────────────────────────────────────
 
@@ -322,8 +354,8 @@ impl DisabledModelsStore {
     }
 
     /// Save disabled models to config file.
-    pub fn save(&self) -> crate::error::Result<()> {
-        let path = Self::config_path().ok_or(crate::error::Error::NoConfigDirectory)?;
+    pub fn save(&self) -> error::Result<()> {
+        let path = Self::config_path().ok_or(error::Error::NoConfigDirectory)?;
         let content = serde_json::to_string_pretty(self)?;
         std::fs::write(path, content)?;
         Ok(())

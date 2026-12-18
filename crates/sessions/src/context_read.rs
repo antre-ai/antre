@@ -11,7 +11,10 @@ use std::{
 use {
     crate::{
         Error, Result,
-        compaction::{CompactionBoundary, ModelContextBuilder, is_boundary},
+        compaction::{
+            CompactionBoundary, ModelContextBuilder, context_fingerprint, is_boundary,
+            model_context,
+        },
         store::SessionStore,
     },
     fd_lock::RwLock,
@@ -24,6 +27,9 @@ use {
 pub struct SessionContext {
     /// Entries in the full transcript, as [`SessionStore::read`] returns them.
     pub transcript_len: usize,
+    /// How many of `messages`, at the end, are transcript entries after the
+    /// last boundary rather than part of its context.
+    pub appended: usize,
     /// The last boundary's context followed by the entries after it.
     pub messages: Vec<Value>,
 }
@@ -72,7 +78,24 @@ impl SessionStore {
     ) -> Result<usize> {
         self.ensure_migrated(key).await?;
         let path = self.path_for(key);
-        tokio::task::spawn_blocking(move || append_compaction_file(&path, boundary)).await?
+        tokio::task::spawn_blocking(move || append_compaction_file(&path, boundary, None)).await?
+    }
+
+    /// [`Self::append_compaction`], failing with [`Error::StaleCompaction`]
+    /// when what the boundary replaces is no longer the context `fingerprint`
+    /// was taken from: an edit, a rewind, a clear or another compaction.
+    pub async fn append_compaction_if_current(
+        &self,
+        key: &str,
+        boundary: CompactionBoundary,
+        fingerprint: u64,
+    ) -> Result<usize> {
+        self.ensure_migrated(key).await?;
+        let path = self.path_for(key);
+        tokio::task::spawn_blocking(move || {
+            append_compaction_file(&path, boundary, Some(fingerprint))
+        })
+        .await?
     }
 }
 
@@ -84,6 +107,7 @@ fn read_context_file(path: &Path, limits: Option<ContextLimits>) -> Result<Sessi
     let line_cap = limits.map_or(u64::MAX, |limits| limits.max_bytes as u64 + 1);
     let mut builder = ModelContextBuilder::default();
     let mut transcript_len = 0usize;
+    let mut appended = 0usize;
     let mut bytes_since_boundary = 0usize;
     let mut overflow: Option<Error> = None;
     let mut line = Vec::new();
@@ -108,6 +132,11 @@ fn read_context_file(path: &Path, limits: Option<ContextLimits>) -> Result<Sessi
         };
         transcript_len += 1;
         let boundary = is_boundary(&entry);
+        appended = if boundary {
+            0
+        } else {
+            appended + 1
+        };
         if boundary {
             bytes_since_boundary = 0;
             overflow = None;
@@ -136,6 +165,7 @@ fn read_context_file(path: &Path, limits: Option<ContextLimits>) -> Result<Sessi
     }
     Ok(SessionContext {
         transcript_len,
+        appended,
         messages: builder.finish(),
     })
 }
@@ -161,7 +191,11 @@ fn parse_line(line: &[u8]) -> Option<Value> {
         .ok()
 }
 
-fn append_compaction_file(path: &Path, mut boundary: CompactionBoundary) -> Result<usize> {
+fn append_compaction_file(
+    path: &Path,
+    mut boundary: CompactionBoundary,
+    fingerprint: Option<u64>,
+) -> Result<usize> {
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent)?;
     }
@@ -181,6 +215,14 @@ fn append_compaction_file(path: &Path, mut boundary: CompactionBoundary) -> Resu
         .filter_map(|line| parse_line(line.as_bytes()))
         .collect();
     let covered = usize::try_from(boundary.compacted_messages).unwrap_or(usize::MAX);
+    if let Some(expected) = fingerprint {
+        let Some((before, late)) = entries.split_at_checked(covered) else {
+            return Err(Error::StaleCompaction);
+        };
+        if late.iter().any(is_boundary) || context_fingerprint(&model_context(before)) != expected {
+            return Err(Error::StaleCompaction);
+        }
+    }
     if let Some(late) = entries.get(covered..) {
         boundary.context.extend(late.iter().cloned());
     }
@@ -263,6 +305,7 @@ mod tests {
 
         let context = store.read_context("main").await.unwrap();
         assert_eq!(context.transcript_len, 6);
+        assert_eq!(context.appended, 1);
         assert_eq!(context.messages, vec![
             summary("second"),
             message("user", "new")
@@ -315,6 +358,60 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_checked_compaction_accepts_late_entries_only() {
+        let (store, _dir) = temp_store();
+        let entries = [message("user", "a"), message("assistant", "b")];
+        seed(&store, &entries).await;
+        let boundary = || CompactionBoundary::new(vec![summary("s")], 2, None);
+        let fingerprint = context_fingerprint(&entries);
+
+        seed(&store, &[message("user", "late")]).await;
+        let index = store
+            .append_compaction_if_current("main", boundary(), fingerprint)
+            .await
+            .unwrap();
+        assert_eq!(index, 3);
+
+        // The second writer read the session before the first boundary landed.
+        assert!(matches!(
+            store
+                .append_compaction_if_current("main", boundary(), fingerprint)
+                .await,
+            Err(Error::StaleCompaction)
+        ));
+        assert_eq!(store.read("main").await.unwrap().len(), 4);
+    }
+
+    #[tokio::test]
+    async fn a_checked_compaction_refuses_an_edited_or_cleared_session() {
+        let (store, _dir) = temp_store();
+        let entries = [message("user", "a"), message("assistant", "b")];
+        let fingerprint = context_fingerprint(&entries);
+        let boundary = || CompactionBoundary::new(vec![summary("s")], 2, None);
+
+        assert!(matches!(
+            store
+                .append_compaction_if_current("main", boundary(), fingerprint)
+                .await,
+            Err(Error::StaleCompaction)
+        ));
+        assert!(store.read("main").await.unwrap().is_empty());
+
+        seed(&store, &[
+            message("user", "a"),
+            message("assistant", "edited"),
+        ])
+        .await;
+        assert!(matches!(
+            store
+                .append_compaction_if_current("main", boundary(), fingerprint)
+                .await,
+            Err(Error::StaleCompaction)
+        ));
+        assert_eq!(store.read("main").await.unwrap().len(), 2);
+    }
+
+    #[tokio::test]
     async fn legacy_compacted_session_is_its_own_context() {
         let (store, _dir) = temp_store();
         let legacy = vec![summary("old"), message("assistant", "kept")];
@@ -323,6 +420,7 @@ mod tests {
         let context = store.read_context("main").await.unwrap();
         assert_eq!(context.messages, legacy);
         assert_eq!(context.transcript_len, 2);
+        assert_eq!(context.appended, 2);
     }
 
     #[tokio::test]

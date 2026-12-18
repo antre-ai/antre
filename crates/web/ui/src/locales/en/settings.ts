@@ -397,7 +397,7 @@ export default {
 	compaction: {
 		title: "Compaction",
 		description:
-			"How long conversations are summarized when they reach their limit, or with /compact [model] [instructions].",
+			"How long conversations are summarized when they reach their limit, or with /compact [model] [instructions]. By default a model writes the summary ahead of time, in the background, and recent messages stay word for word.",
 		model: "Compaction model",
 		modelHelp: "A cheap, fast model is enough. Agents can set their own (compaction_model); failover providers follow.",
 		sessionModel: "Session model",

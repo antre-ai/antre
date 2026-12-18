@@ -6,6 +6,8 @@ mod queue;
 mod queue_journal;
 mod types;
 
+pub(crate) use chat_impl::filter_public_history;
+
 use types::QueuedMessage;
 pub(crate) use types::{
     ActiveAssistantDraft, EventForwarder, build_persisted_assistant_message,
