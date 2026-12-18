@@ -1105,7 +1105,7 @@ pre.mermaid-source {
   color: var(--ink-faint);
 }
 
-.queued-tray [data-steering="true"] .queued-label { color: var(--lantern); }
+.queued-tray [data-steering="true"] .queued-label { color: var(--lantern-ink); }
 
 @media (max-width: 767px) {
   .queued-tray .an-queue__item { flex-wrap: wrap; }

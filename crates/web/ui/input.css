@@ -1958,7 +1958,7 @@
   }
   .session-chip--running,
   .session-chip--approval {
-    color: var(--lantern);
+    color: var(--lantern-ink);
   }
   .session-chip--ready {
     color: var(--state-ok);

@@ -193,7 +193,7 @@ input.an-radio:indeterminate:not(:checked) { border-color: var(--line-strong); b
 .an-badge--error { background: var(--state-error-wash); color: var(--state-error); }
 .an-badge--info { background: var(--state-info-wash); color: var(--state-info); }
 .an-badge--lake { background: var(--lake-wash); color: var(--lake); }
-.an-badge--lantern { background: var(--lantern-wash); color: var(--lantern); }
+.an-badge--lantern { background: var(--lantern-wash); color: var(--lantern-ink); }
 .an-badge--outline { background: transparent; border: 1px solid var(--line-strong); }
 .an-dot { display: inline-block; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--ink-faint); }
 .an-dot--ok { background: var(--state-ok); }

@@ -18,6 +18,7 @@ export const colorTokens = [
 	"on-lake",
 	"lake-wash",
 	"lantern",
+	"lantern-ink",
 	"lantern-wash",
 	"state-ok",
 	"state-ok-wash",

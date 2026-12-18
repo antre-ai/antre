@@ -46,6 +46,7 @@ new code.
 | Text | `ink-strong`, `ink`, `ink-muted` | Titles and labels, text, secondary text. `ink-faint` is under 4.5:1: decoration only |
 | Lines | `line`, `line-strong` | Between rows and around cards; around controls |
 | Accent | `lake`, `lake-hover`, `on-lake`, `lake-wash` | Fill, hover, text on the fill, selected ground |
+| Agent presence | `lantern`, `lantern-ink`, `lantern-wash` | Dots and spinners; text; ground |
 | States | `state-ok`, `-warn`, `-error`, `-info`, each with `-wash` | Text and icons; ground |
 | Space | `--space-1` (4) `-2` (8) `-3` (12) `-4` (16) `-6` (24) `-8` (32) | See below |
 | Corners | `--corner-s` (5) `-m` (8) `-l` (12) `-xl` (18) `-pill` | Small controls; controls; cards; dialogs; switches and dots |
