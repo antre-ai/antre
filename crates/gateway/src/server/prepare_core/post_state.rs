@@ -1092,8 +1092,10 @@ pub(super) async fn complete_startup(
         tool_registry.register(Box::new(antre_tools::session_flow::ProposeSessionTool));
         #[cfg(feature = "voice")]
         {
-            let mut speak_tool =
-                crate::voice_agent_tools::SpeakTool::new(Arc::clone(&state.services.tts));
+            let mut speak_tool = crate::voice_agent_tools::SpeakTool::new(
+                Arc::clone(&state.services.tts),
+                data_dir.as_path(),
+            );
             if let Some(ref vps) = state.services.voice_persona_store {
                 speak_tool = speak_tool.with_voice_persona_store(Arc::clone(vps));
             }

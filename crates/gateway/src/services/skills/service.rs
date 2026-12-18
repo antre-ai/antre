@@ -1124,20 +1124,26 @@ mod tests {
 
     struct ConfigDirGuard {
         _lock: std::sync::MutexGuard<'static, ()>,
+        _data_dir: tempfile::TempDir,
     }
 
     impl Drop for ConfigDirGuard {
         fn drop(&mut self) {
             antre_config::clear_config_dir();
+            antre_config::clear_data_dir();
         }
     }
 
-    fn set_test_config_dir(path: PathBuf) -> ConfigDirGuard {
-        let guard = ConfigDirGuard {
-            _lock: crate::config_override_test_lock(),
-        };
+    /// Also moves the data directory, where the security audit log goes.
+    fn set_test_config_dir(path: PathBuf) -> std::io::Result<ConfigDirGuard> {
+        let data_dir = tempfile::tempdir()?;
+        let lock = crate::config_override_test_lock();
         antre_config::set_config_dir(path);
-        guard
+        antre_config::set_data_dir(data_dir.path().to_path_buf());
+        Ok(ConfigDirGuard {
+            _lock: lock,
+            _data_dir: data_dir,
+        })
     }
 
     #[test]
@@ -1173,7 +1179,7 @@ mod tests {
     #[serial]
     async fn disabling_one_bundled_skill_does_not_disable_category() -> anyhow::Result<()> {
         let dir = tempfile::tempdir()?;
-        let _guard = set_test_config_dir(dir.path().to_path_buf());
+        let _guard = set_test_config_dir(dir.path().to_path_buf())?;
 
         let service = NoopSkillsService;
         let result = service
@@ -1208,7 +1214,7 @@ mod tests {
     #[serial]
     async fn bundled_category_toggle_preserves_individual_disables() -> anyhow::Result<()> {
         let dir = tempfile::tempdir()?;
-        let _guard = set_test_config_dir(dir.path().to_path_buf());
+        let _guard = set_test_config_dir(dir.path().to_path_buf())?;
 
         let service = NoopSkillsService;
         service

@@ -727,7 +727,7 @@ mod tests {
             Arc::new(antre_sessions::metadata::SqliteSessionMetadata::new(
                 pool.clone(),
             )),
-            Arc::new(crate::agent_persona::AgentPersonaStore::new(pool)),
+            Arc::new(crate::agent_persona::AgentPersonaStore::new(pool, data_dir)),
             Arc::new(tokio::sync::OnceCell::new()),
         );
 
@@ -809,7 +809,7 @@ mod tests {
             Arc::new(antre_sessions::metadata::SqliteSessionMetadata::new(
                 pool.clone(),
             )),
-            Arc::new(crate::agent_persona::AgentPersonaStore::new(pool)),
+            Arc::new(crate::agent_persona::AgentPersonaStore::new(pool, data_dir)),
             Arc::new(tokio::sync::OnceCell::new()),
         );
 

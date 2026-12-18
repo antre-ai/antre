@@ -5,7 +5,10 @@ use {
     base64::Engine,
     serde::{Deserialize, Serialize},
     serde_json::{Value, json},
-    std::{path::PathBuf, sync::Arc},
+    std::{
+        path::{Path, PathBuf},
+        sync::Arc,
+    },
     uuid::Uuid,
 };
 
@@ -103,13 +106,16 @@ struct TranscribeToolResult {
 
 pub struct SpeakTool {
     tts: Arc<dyn TtsService>,
+    data_dir: PathBuf,
     voice_persona_store: Option<Arc<crate::voice_persona::VoicePersonaStore>>,
 }
 
 impl SpeakTool {
-    pub fn new(tts: Arc<dyn TtsService>) -> Self {
+    /// Audio files are written under `data_dir/tool-audio`.
+    pub fn new(tts: Arc<dyn TtsService>, data_dir: impl Into<PathBuf>) -> Self {
         Self {
             tts,
+            data_dir: data_dir.into(),
             voice_persona_store: None,
         }
     }
@@ -204,7 +210,7 @@ impl AgentTool for SpeakTool {
             _ => "bin",
         };
         let file_name = format!("speak-{}.{}", Uuid::new_v4(), ext);
-        let file_path = write_tool_audio_file(&file_name, &bytes)?;
+        let file_path = write_tool_audio_file(&self.data_dir, &file_name, &bytes)?;
 
         let output = SpeakToolResult {
             ok: true,
@@ -269,8 +275,8 @@ impl AgentTool for TranscribeTool {
     }
 }
 
-fn write_tool_audio_file(file_name: &str, bytes: &[u8]) -> Result<String> {
-    let dir = antre_config::data_dir().join("tool-audio");
+fn write_tool_audio_file(data_dir: &Path, file_name: &str, bytes: &[u8]) -> Result<String> {
+    let dir = data_dir.join("tool-audio");
     std::fs::create_dir_all(&dir)?;
     let path: PathBuf = dir.join(file_name);
     std::fs::write(&path, bytes)?;
@@ -349,7 +355,8 @@ mod tests {
 
     #[tokio::test]
     async fn speak_tool_returns_media_path() {
-        let tool = SpeakTool::new(Arc::new(MockTts));
+        let data_dir = tempfile::tempdir().expect("tempdir");
+        let tool = SpeakTool::new(Arc::new(MockTts), data_dir.path());
         let out = tool
             .execute(json!({ "text": "hello world", "format": "ogg" }))
             .await
@@ -359,8 +366,12 @@ mod tests {
             .get("mediaPath")
             .and_then(Value::as_str)
             .expect("mediaPath in output");
-        assert!(std::path::Path::new(media_path).exists());
-        let _ = std::fs::remove_file(media_path);
+        let media_path = Path::new(media_path);
+        assert!(media_path.is_file());
+        assert_eq!(
+            media_path.parent(),
+            Some(data_dir.path().join("tool-audio").as_path())
+        );
         assert_eq!(
             out.get("voiceCompatible").and_then(Value::as_bool),
             Some(true)

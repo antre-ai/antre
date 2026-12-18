@@ -159,19 +159,28 @@ pub fn validate_agent_id(id: &str) -> Result<()> {
     Ok(())
 }
 
-/// SQLite-backed agent persona store.
+/// SQLite-backed agent persona store, with the agent workspaces and the
+/// default agent marker under `data_dir`.
 pub struct AgentPersonaStore {
     pool: sqlx::SqlitePool,
+    data_dir: PathBuf,
 }
 
 impl AgentPersonaStore {
-    pub fn new(pool: sqlx::SqlitePool) -> Self {
-        Self { pool }
+    pub fn new(pool: sqlx::SqlitePool, data_dir: impl Into<PathBuf>) -> Self {
+        Self {
+            pool,
+            data_dir: data_dir.into(),
+        }
+    }
+
+    fn workspace_dir(&self, agent_id: &str) -> PathBuf {
+        antre_config::agent_workspace_dir_in(&self.data_dir, agent_id)
     }
 
     /// Persist a sync-readable marker for chat prompt fallbacks.
-    fn write_default_agent_id_marker(id: &str) {
-        let path = antre_config::data_dir().join("default_agent_id");
+    fn write_default_agent_id_marker(&self, id: &str) {
+        let path = self.data_dir.join("default_agent_id");
         if let Err(error) = std::fs::write(&path, id) {
             tracing::warn!(
                 %error,
@@ -196,7 +205,7 @@ impl AgentPersonaStore {
     /// Sync the chat-facing default marker from the DB (call once at startup).
     pub async fn sync_default_agent_id_marker(&self) -> Result<String> {
         let id = self.default_id().await?;
-        Self::write_default_agent_id_marker(&id);
+        self.write_default_agent_id_marker(&id);
         Ok(id)
     }
 
@@ -222,14 +231,14 @@ impl AgentPersonaStore {
         }
 
         tx.commit().await?;
-        Self::write_default_agent_id_marker(id);
+        self.write_default_agent_id_marker(id);
         Ok(id.to_string())
     }
 
     /// Ensure the default main workspace exists and is seeded from the root
     /// workspace when files are present there.
     pub fn ensure_main_workspace_seeded(&self) -> Result<PathBuf> {
-        let main_workspace = antre_config::agent_workspace_dir("main");
+        let main_workspace = self.workspace_dir("main");
         std::fs::create_dir_all(&main_workspace)?;
 
         for file_name in &[
@@ -239,14 +248,14 @@ impl AgentPersonaStore {
             "AGENTS.md",
             "TOOLS.md",
         ] {
-            let src = antre_config::data_dir().join(file_name);
+            let src = self.data_dir.join(file_name);
             let dst = main_workspace.join(file_name);
             if src.exists() && !dst.exists() {
                 let _ = std::fs::copy(&src, &dst)?;
             }
         }
 
-        let src_memory_dir = antre_config::data_dir().join("memory");
+        let src_memory_dir = self.data_dir.join("memory");
         let dst_memory_dir = main_workspace.join("memory");
         if src_memory_dir.exists() && src_memory_dir.is_dir() && !dst_memory_dir.exists() {
             copy_dir_recursive(&src_memory_dir, &dst_memory_dir)?;
@@ -306,7 +315,7 @@ impl AgentPersonaStore {
             emoji: params.emoji.clone(),
             theme: params.theme.clone(),
         };
-        antre_config::save_identity_for_agent(&params.id, &identity)?;
+        antre_config::save_identity_for_agent_in(&self.data_dir, &params.id, &identity)?;
 
         Ok(AgentPersona {
             id: params.id,
@@ -354,7 +363,7 @@ impl AgentPersonaStore {
             emoji: emoji.clone(),
             theme: theme.clone(),
         };
-        antre_config::save_identity_for_agent(id, &identity)?;
+        antre_config::save_identity_for_agent_in(&self.data_dir, id, &identity)?;
 
         Ok(AgentPersona {
             id: id.to_string(),
@@ -392,7 +401,7 @@ impl AgentPersonaStore {
         }
 
         // Archive the workspace directory by renaming it.
-        let workspace = antre_config::agent_workspace_dir(id);
+        let workspace = self.workspace_dir(id);
         if workspace.exists() {
             let archived = workspace.with_file_name(format!("{id}.archived"));
             if let Err(e) = std::fs::rename(&workspace, &archived) {
@@ -410,7 +419,7 @@ impl AgentPersonaStore {
 
     /// Create the workspace directory for an agent.
     pub fn ensure_workspace(&self, agent_id: &str) -> Result<PathBuf> {
-        let dir = antre_config::agent_workspace_dir(agent_id);
+        let dir = self.workspace_dir(agent_id);
         std::fs::create_dir_all(&dir)?;
         Ok(dir)
     }
@@ -431,7 +440,7 @@ impl AgentPersonaStore {
         }
 
         // Seed from existing identity files / config.
-        let identity = antre_config::load_identity_for_agent("main");
+        let identity = antre_config::load_identity_for_agent_in(&self.data_dir, "main");
         let name = identity
             .as_ref()
             .and_then(|i| i.name.clone())
@@ -527,10 +536,49 @@ mod tests {
         pool
     }
 
+    /// A store whose data directory lives as long as the returned guard.
+    async fn test_store() -> (AgentPersonaStore, tempfile::TempDir) {
+        let data_dir = tempfile::tempdir().unwrap();
+        let store = AgentPersonaStore::new(test_pool().await, data_dir.path());
+        (store, data_dir)
+    }
+
+    #[tokio::test]
+    async fn files_stay_in_the_data_dir_of_the_store() {
+        let (store, data_dir) = test_store().await;
+        std::fs::write(data_dir.path().join("IDENTITY.md"), "---\nname: Rex\n---\n").unwrap();
+
+        store.ensure_main_row().await.unwrap();
+        assert_eq!(store.get("main").await.unwrap().unwrap().name, "Rex");
+
+        store
+            .create(CreateAgentParams {
+                id: "ops".to_string(),
+                name: "Ops".to_string(),
+                emoji: None,
+                theme: None,
+                description: None,
+                voice_persona_id: None,
+            })
+            .await
+            .unwrap();
+        let workspace = data_dir.path().join("agents/ops");
+        let identity = std::fs::read_to_string(workspace.join("IDENTITY.md")).unwrap();
+        assert!(identity.contains("Ops"));
+
+        store.set_default("ops").await.unwrap();
+        let marker = data_dir.path().join("default_agent_id");
+        assert_eq!(std::fs::read_to_string(&marker).unwrap(), "ops");
+
+        store.set_default("main").await.unwrap();
+        store.delete("ops").await.unwrap();
+        assert!(!workspace.exists());
+        assert!(data_dir.path().join("agents/ops.archived").is_dir());
+    }
+
     #[tokio::test]
     async fn test_list_includes_main() {
-        let pool = test_pool().await;
-        let store = AgentPersonaStore::new(pool);
+        let (store, _data_dir) = test_store().await;
         store.ensure_main_row().await.unwrap();
         let agents = store.list().await.unwrap();
         assert!(!agents.is_empty());
@@ -540,8 +588,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_ensure_main_row_idempotent() {
-        let pool = test_pool().await;
-        let store = AgentPersonaStore::new(pool);
+        let (store, _data_dir) = test_store().await;
         store.ensure_main_row().await.unwrap();
         store.ensure_main_row().await.unwrap();
         let agents = store.list().await.unwrap();
@@ -550,8 +597,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_create_and_get() {
-        let pool = test_pool().await;
-        let store = AgentPersonaStore::new(pool);
+        let (store, _data_dir) = test_store().await;
 
         let agent = store
             .create(CreateAgentParams {
@@ -576,8 +622,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_create_rejects_main() {
-        let pool = test_pool().await;
-        let store = AgentPersonaStore::new(pool);
+        let (store, _data_dir) = test_store().await;
         let result = store
             .create(CreateAgentParams {
                 id: "main".to_string(),
@@ -593,8 +638,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_create_rejects_invalid_id() {
-        let pool = test_pool().await;
-        let store = AgentPersonaStore::new(pool);
+        let (store, _data_dir) = test_store().await;
         let result = store
             .create(CreateAgentParams {
                 id: "INVALID".to_string(),
@@ -610,8 +654,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_update() {
-        let pool = test_pool().await;
-        let store = AgentPersonaStore::new(pool);
+        let (store, _data_dir) = test_store().await;
         store
             .create(CreateAgentParams {
                 id: "writer".to_string(),
@@ -641,8 +684,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_update_main_allowed() {
-        let pool = test_pool().await;
-        let store = AgentPersonaStore::new(pool);
+        let (store, _data_dir) = test_store().await;
         store.ensure_main_row().await.unwrap();
         let updated = store
             .update("main", UpdateAgentParams {
@@ -660,8 +702,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_delete() {
-        let pool = test_pool().await;
-        let store = AgentPersonaStore::new(pool);
+        let (store, _data_dir) = test_store().await;
         store
             .create(CreateAgentParams {
                 id: "temp".to_string(),
@@ -680,15 +721,13 @@ mod tests {
 
     #[tokio::test]
     async fn test_delete_main_rejected() {
-        let pool = test_pool().await;
-        let store = AgentPersonaStore::new(pool);
+        let (store, _data_dir) = test_store().await;
         assert!(store.delete("main").await.is_err());
     }
 
     #[tokio::test]
     async fn test_set_default_non_main() {
-        let pool = test_pool().await;
-        let store = AgentPersonaStore::new(pool);
+        let (store, _data_dir) = test_store().await;
         store.ensure_main_row().await.unwrap();
         store
             .create(CreateAgentParams {
@@ -710,8 +749,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_delete_default_rejected() {
-        let pool = test_pool().await;
-        let store = AgentPersonaStore::new(pool);
+        let (store, _data_dir) = test_store().await;
         store
             .create(CreateAgentParams {
                 id: "ops".to_string(),
@@ -729,15 +767,13 @@ mod tests {
 
     #[tokio::test]
     async fn test_delete_nonexistent() {
-        let pool = test_pool().await;
-        let store = AgentPersonaStore::new(pool);
+        let (store, _data_dir) = test_store().await;
         assert!(store.delete("nonexistent").await.is_err());
     }
 
     #[tokio::test]
     async fn test_list_order() {
-        let pool = test_pool().await;
-        let store = AgentPersonaStore::new(pool);
+        let (store, _data_dir) = test_store().await;
         store.ensure_main_row().await.unwrap();
 
         store
@@ -773,8 +809,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_get_main() {
-        let pool = test_pool().await;
-        let store = AgentPersonaStore::new(pool);
+        let (store, _data_dir) = test_store().await;
         store.ensure_main_row().await.unwrap();
         let main = store.get("main").await.unwrap().unwrap();
         assert_eq!(main.id, "main");

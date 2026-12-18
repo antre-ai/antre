@@ -119,7 +119,8 @@ mod tests {
         .execute(&pool)
         .await
         .unwrap();
-        let personas = AgentPersonaStore::new(pool.clone());
+        let data_dir = tempfile::tempdir().unwrap();
+        let personas = AgentPersonaStore::new(pool.clone(), data_dir.path());
         personas.ensure_main_row().await.unwrap();
         let metadata = SqliteSessionMetadata::new(pool);
 
@@ -168,7 +169,8 @@ mod tests {
         .execute(&pool)
         .await
         .unwrap();
-        let personas = AgentPersonaStore::new(pool.clone());
+        let data_dir = tempfile::tempdir().unwrap();
+        let personas = AgentPersonaStore::new(pool.clone(), data_dir.path());
         personas.ensure_main_row().await.unwrap();
         personas
             .create(CreateAgentParams {

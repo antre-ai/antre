@@ -29,7 +29,12 @@ pub fn onboarded_sentinel_path() -> PathBuf {
 
 /// Return the workspace directory for a named agent: `data_dir()/agents/<id>`.
 pub fn agent_workspace_dir(agent_id: &str) -> PathBuf {
-    data_dir().join("agents").join(agent_id)
+    agent_workspace_dir_in(&data_dir(), agent_id)
+}
+
+/// [`agent_workspace_dir`] under an explicit data directory.
+pub fn agent_workspace_dir_in(data_dir: &Path, agent_id: &str) -> PathBuf {
+    data_dir.join("agents").join(agent_id)
 }
 
 /// Return the root for files managed by the Files service.
@@ -39,15 +44,7 @@ pub fn managed_files_dir() -> PathBuf {
 
 /// Load identity values from `IDENTITY.md` frontmatter if present.
 pub fn load_identity() -> Option<AgentIdentity> {
-    let path = identity_path();
-    let content = std::fs::read_to_string(path).ok()?;
-    let frontmatter = extract_yaml_frontmatter(&content)?;
-    let identity = parse_identity_frontmatter(frontmatter);
-    if identity.name.is_none() && identity.emoji.is_none() && identity.theme.is_none() {
-        None
-    } else {
-        Some(identity)
-    }
+    load_identity_from_path(&identity_path())
 }
 
 /// Load identity values for a specific agent workspace.
@@ -55,16 +52,21 @@ pub fn load_identity() -> Option<AgentIdentity> {
 /// For `"main"`, this checks `data_dir()/agents/main/IDENTITY.md` first and
 /// falls back to the root `IDENTITY.md`.
 pub fn load_identity_for_agent(agent_id: &str) -> Option<AgentIdentity> {
+    load_identity_for_agent_in(&data_dir(), agent_id)
+}
+
+/// [`load_identity_for_agent`] under an explicit data directory.
+pub fn load_identity_for_agent_in(data_dir: &Path, agent_id: &str) -> Option<AgentIdentity> {
+    let agent_path = agent_workspace_dir_in(data_dir, agent_id).join("IDENTITY.md");
     if agent_id == "main" {
-        let main_path = agent_workspace_dir("main").join("IDENTITY.md");
-        if main_path.exists() {
+        if agent_path.exists() {
             // File exists — return parsed content or None (empty sentinel).
             // Do NOT fall back to root so cleared identities stay cleared.
-            return load_identity_from_path(&main_path);
+            return load_identity_from_path(&agent_path);
         }
-        return load_identity();
+        return load_identity_from_path(&data_dir.join("IDENTITY.md"));
     }
-    load_identity_from_path(&agent_workspace_dir(agent_id).join("IDENTITY.md"))
+    load_identity_from_path(&agent_path)
 }
 
 /// Build a fully-resolved identity by merging all sources:
@@ -412,7 +414,16 @@ pub fn save_identity(identity: &AgentIdentity) -> crate::Result<PathBuf> {
 
 /// Persist identity values for an agent into its workspace directory.
 pub fn save_identity_for_agent(agent_id: &str, identity: &AgentIdentity) -> crate::Result<PathBuf> {
-    let dir = agent_workspace_dir(agent_id);
+    save_identity_for_agent_in(&data_dir(), agent_id, identity)
+}
+
+/// [`save_identity_for_agent`] under an explicit data directory.
+pub fn save_identity_for_agent_in(
+    data_dir: &Path,
+    agent_id: &str,
+    identity: &AgentIdentity,
+) -> crate::Result<PathBuf> {
+    let dir = agent_workspace_dir_in(data_dir, agent_id);
     std::fs::create_dir_all(&dir)?;
     let path = dir.join("IDENTITY.md");
 

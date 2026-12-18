@@ -555,6 +555,7 @@ pub async fn prepare_gateway_core_with_profile(
 
     let agent_persona_store = Arc::new(crate::agent_persona::AgentPersonaStore::new(
         db_pool.clone(),
+        data_dir.as_path(),
     ));
     if let Err(e) = agent_persona_store.ensure_main_workspace_seeded() {
         tracing::warn!(error = %e, "failed to seed main agent workspace");
