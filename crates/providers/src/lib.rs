@@ -15,6 +15,7 @@ pub mod http;
 pub mod images_api;
 #[cfg(feature = "provider-kimi-code")]
 pub mod kimi_code;
+mod kimi_usage;
 mod live_metadata;
 #[cfg(feature = "local-llm")]
 mod llama_text;

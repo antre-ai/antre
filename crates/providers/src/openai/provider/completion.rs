@@ -12,9 +12,12 @@ use crate::{
     },
 };
 
-use antre_agents::model::{
-    AgentToolControls, ChatMessage, CompletionResponse, InputTokenAccounting, Usage,
-    decode_tool_call_arguments_from_str,
+use antre_agents::{
+    model::{
+        AgentToolControls, ChatMessage, CompletionResponse, InputTokenAccounting, Usage,
+        decode_tool_call_arguments_from_str,
+    },
+    provider_error::ProviderFailure,
 };
 
 use {
@@ -40,6 +43,17 @@ fn should_warn_on_api_error(status: reqwest::StatusCode, body_text: &str) -> boo
 }
 
 impl OpenAiProvider {
+    /// A custom provider may point at the Kimi Code API.
+    pub(super) async fn with_quota_reset(&self, failure: ProviderFailure) -> ProviderFailure {
+        crate::kimi_usage::with_quota_reset(
+            failure,
+            &self.base_url,
+            &self.api_key,
+            reqwest::header::HeaderMap::new(),
+        )
+        .await
+    }
+
     fn apply_probe_output_cap_chat(&self, body: &mut serde_json::Value) {
         if matches!(
             self.capabilities.probe_output_cap_policy,
@@ -370,15 +384,15 @@ impl OpenAiProvider {
                     "openai model unsupported for chat/completions endpoint"
                 );
             }
-            return Err(crate::http_failure(
+            let failure = crate::http_failure(
                 &self.provider_name,
                 &self.model,
                 u16::from(status),
                 &error_headers,
                 &body_text,
                 format!("OpenAI API error HTTP {status}: {body_text}"),
-            )
-            .into());
+            );
+            return Err(self.with_quota_reset(failure).await.into());
         }
 
         let resp = http_resp.json::<serde_json::Value>().await?;
@@ -448,15 +462,15 @@ impl OpenAiProvider {
         if !status.is_success() {
             let error_headers = http_resp.headers().clone();
             let body_text = http_resp.text().await.unwrap_or_default();
-            return Err(crate::http_failure(
+            let failure = crate::http_failure(
                 &self.provider_name,
                 &self.model,
                 u16::from(status),
                 &error_headers,
                 &body_text,
                 format!("Responses API error HTTP {status}: {body_text}"),
-            )
-            .into());
+            );
+            return Err(self.with_quota_reset(failure).await.into());
         }
 
         // Collect SSE events into text + tool calls.

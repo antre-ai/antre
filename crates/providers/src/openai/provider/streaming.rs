@@ -56,14 +56,15 @@ impl OpenAiProvider {
                         let status = e.status().map(|s| s.as_u16()).unwrap_or(0);
                         let error_headers = r.headers().clone();
                         let body_text = r.text().await.unwrap_or_default();
-                        yield StreamEvent::Failure(crate::http_failure(
-                &self.provider_name,
-                &self.model,
-                status,
-                &error_headers,
-                &body_text,
-                format!("HTTP {status}: {body_text}"),
-            ));
+                        let failure = crate::http_failure(
+                            &self.provider_name,
+                            &self.model,
+                            status,
+                            &error_headers,
+                            &body_text,
+                            format!("HTTP {status}: {body_text}"),
+                        );
+                        yield StreamEvent::Failure(self.with_quota_reset(failure).await);
                         return;
                     }
                     r
@@ -193,14 +194,15 @@ impl OpenAiProvider {
                         let status = e.status().map(|s| s.as_u16()).unwrap_or(0);
                         let error_headers = r.headers().clone();
                         let body_text = r.text().await.unwrap_or_default();
-                        yield StreamEvent::Failure(crate::http_failure(
-                &self.provider_name,
-                &self.model,
-                status,
-                &error_headers,
-                &body_text,
-                format!("HTTP {status}: {body_text}"),
-            ));
+                        let failure = crate::http_failure(
+                            &self.provider_name,
+                            &self.model,
+                            status,
+                            &error_headers,
+                            &body_text,
+                            format!("HTTP {status}: {body_text}"),
+                        );
+                        yield StreamEvent::Failure(self.with_quota_reset(failure).await);
                         return;
                     }
                     r

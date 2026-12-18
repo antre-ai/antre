@@ -5,10 +5,12 @@ use std::sync::Arc;
 
 use {
     antre_agents::{
-        model::{ChatMessage, LlmProvider},
+        model::{ChatMessage, LlmProvider, StreamEvent},
         provider_accounts::{AccountLimitReason, AccountPool, PoolAccount, account_limit},
+        provider_error::{ProviderError, ProviderFailure, QuotaWindow},
     },
     antre_oauth::{OAuthTokens, TokenKey, TokenStore},
+    futures::StreamExt,
     mockito::Matcher,
     secrecy::{ExposeSecret, SecretString},
 };
@@ -117,6 +119,53 @@ async fn a_missing_login_names_its_account() {
         .unwrap_err()
         .to_string();
     assert!(error.contains("account gone"), "{error}");
+}
+
+#[tokio::test]
+async fn a_quota_refusal_reports_the_reset_of_the_plan() {
+    let mut server = mockito::Server::new_async().await;
+    let base_url = format!("{}/quota-refusal", server.url());
+    let refused = server
+        .mock("POST", "/quota-refusal/chat/completions")
+        .with_status(429)
+        .with_header("retry-after", "30")
+        .with_body(crate::kimi_usage::tests::FIVE_HOUR_REFUSAL)
+        .expect(2)
+        .create_async()
+        .await;
+    let (at, body) = crate::kimi_usage::tests::used_up_for_two_hours();
+    let usages = server
+        .mock("GET", "/quota-refusal/usages")
+        .match_header("authorization", "Bearer token-usage")
+        .match_header("x-msh-platform", Matcher::Any)
+        .with_body(body)
+        .expect(1)
+        .create_async()
+        .await;
+    crate::kimi_usage::tests::allow_mock(&base_url);
+    let dir = tempfile::tempdir().unwrap();
+    let store = store_with(&dir, &[(None, tokens("token-usage", "r", now() + 7200))]);
+    let provider = KimiCodeProvider::for_test("kimi-k3", store, None, &base_url, "");
+
+    let expected = ProviderError::QuotaExhausted {
+        resets_at: Some(at),
+        window: QuotaWindow::Rolling5h,
+    };
+    let error = provider
+        .complete(&[ChatMessage::user("hi")], &[])
+        .await
+        .unwrap_err();
+    assert_eq!(ProviderFailure::find(&error).unwrap().error, expected);
+    let events: Vec<StreamEvent> = provider
+        .stream(vec![ChatMessage::user("hi")])
+        .collect()
+        .await;
+    assert!(
+        matches!(events.last(), Some(StreamEvent::Failure(failure)) if failure.error == expected),
+        "{events:?}"
+    );
+    refused.assert_async().await;
+    usages.assert_async().await;
 }
 
 #[tokio::test]

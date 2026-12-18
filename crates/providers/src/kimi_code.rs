@@ -19,8 +19,9 @@ use {
         SseLineResult, StreamingToolState, finalize_stream, parse_openai_compat_usage_from_payload,
         parse_tool_calls, process_openai_sse_line, to_openai_tools,
     },
-    antre_agents::model::{
-        ChatMessage, CompletionResponse, LlmProvider, ReasoningEffort, StreamEvent,
+    antre_agents::{
+        model::{ChatMessage, CompletionResponse, LlmProvider, ReasoningEffort, StreamEvent},
+        provider_error::ProviderFailure,
     },
 };
 
@@ -112,6 +113,21 @@ impl KimiCodeProvider {
     pub fn with_base_url(mut self, base_url: String) -> Self {
         self.base_url = base_url;
         self
+    }
+
+    async fn with_quota_reset(&self, failure: ProviderFailure, token: String) -> ProviderFailure {
+        let headers = if self.should_send_kimi_headers() {
+            kimi_headers()
+        } else {
+            reqwest::header::HeaderMap::new()
+        };
+        crate::kimi_usage::with_quota_reset(
+            failure,
+            &self.base_url,
+            &SecretString::from(token),
+            headers,
+        )
+        .await
     }
 
     /// The plan's `/models`, with the credentials and headers chat requests
@@ -389,27 +405,18 @@ impl LlmProvider for KimiCodeProvider {
             let error_headers = http_resp.headers().clone();
             let body_text = http_resp.text().await.unwrap_or_default();
             warn!(status = %status, body_bytes = body_text.len(), "kimi-code API error");
-            let hint = build_access_denied_hint(status, &body_text);
-            if let Some(hint) = hint {
-                return Err(crate::http_failure(
-                    "kimi-code",
-                    &self.model,
-                    u16::from(status),
-                    &error_headers,
-                    &body_text,
-                    format!("Kimi Code API error HTTP {status}: {body_text} ({hint})"),
-                )
-                .into());
-            }
-            return Err(crate::http_failure(
-                "kimi-code",
+            let hint = build_access_denied_hint(status, &body_text)
+                .map(|hint| format!(" ({hint})"))
+                .unwrap_or_default();
+            let failure = crate::http_failure(
+                PROVIDER_NAME,
                 &self.model,
                 u16::from(status),
                 &error_headers,
                 &body_text,
-                format!("Kimi Code API error HTTP {status}: {body_text}"),
-            )
-            .into());
+                format!("Kimi Code API error HTTP {status}: {body_text}{hint}"),
+            );
+            return Err(self.with_quota_reset(failure, token).await.into());
         }
 
         let resp = http_resp.json::<serde_json::Value>().await?;
@@ -497,26 +504,18 @@ impl LlmProvider for KimiCodeProvider {
                             reqwest::StatusCode::from_u16(status)
                                 .unwrap_or(reqwest::StatusCode::INTERNAL_SERVER_ERROR),
                             &body_text,
+                        )
+                        .map(|hint| format!(" ({hint})"))
+                        .unwrap_or_default();
+                        let failure = crate::http_failure(
+                            PROVIDER_NAME,
+                            &self.model,
+                            status,
+                            &error_headers,
+                            &body_text,
+                            format!("HTTP {status}: {body_text}{hint}"),
                         );
-                        if let Some(hint) = hint {
-                            yield StreamEvent::Failure(crate::http_failure(
-                "kimi-code",
-                &self.model,
-                status,
-                &error_headers,
-                &body_text,
-                format!("HTTP {status}: {body_text} ({hint})"),
-            ));
-                        } else {
-                            yield StreamEvent::Failure(crate::http_failure(
-                "kimi-code",
-                &self.model,
-                status,
-                &error_headers,
-                &body_text,
-                format!("HTTP {status}: {body_text}"),
-            ));
-                        }
+                        yield StreamEvent::Failure(self.with_quota_reset(failure, token).await);
                         return;
                     }
                     r
