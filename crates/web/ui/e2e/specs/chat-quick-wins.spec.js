@@ -2,6 +2,7 @@ const { expect, test } = require("../base-test");
 const {
 	expectRpcOk,
 	navigateAndWait,
+	offerMockModels,
 	waitForChatSessionReady,
 	waitForWsConnected,
 	watchPageErrors,
@@ -102,6 +103,44 @@ test.describe("Chat quick wins", () => {
 		await expect(sendBtn).toHaveClass(/is-stopping/);
 		await chatEvent(page, { state: "aborted", runId: "run-esc-stop" });
 		await expect(sendBtn).toHaveAttribute("data-mode", "send");
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("Escape closes the model picker without stopping the reply or the question", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await offerMockModels(page);
+		await chatEvent(page, { state: "thinking", runId: "run-esc-picker" });
+		const sendBtn = page.locator("#sendBtn");
+		await expect(sendBtn).toHaveAttribute("data-mode", "stop");
+		const closeWithEscape = async () => {
+			await page.locator("#modelComboBtn").click();
+			await expect(page.locator("#modelSearchInput")).toBeFocused();
+			await page.keyboard.press("Escape");
+			await expect(page.locator("#modelDropdown")).toBeHidden();
+		};
+
+		await closeWithEscape();
+		await expect(sendBtn).not.toHaveClass(/is-stopping/);
+
+		await broadcast(page, "questions.requested", {
+			id: "q-esc-picker",
+			sessionKey: "main",
+			kind: "ask",
+			question: "Which target?",
+			options: ["staging"],
+			allowFreeText: false,
+			expiresAtMs: Date.now() + 60_000,
+		});
+		const question = page.locator('[data-question-id="q-esc-picker"]');
+		await expect(question).toBeVisible();
+		await closeWithEscape();
+		await expect(question.getByRole("button", { name: "staging", exact: true })).toBeEnabled();
+		await expect(question.getByRole("alert")).toHaveCount(0);
+
+		await broadcast(page, "questions.resolved", { id: "q-esc-picker" });
+		await page.keyboard.press("Escape");
+		await expect(sendBtn).toHaveClass(/is-stopping/);
+		await chatEvent(page, { state: "aborted", runId: "run-esc-picker" });
 		expect(pageErrors).toEqual([]);
 	});
 

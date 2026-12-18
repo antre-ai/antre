@@ -33,8 +33,6 @@ import {
 } from "../sandbox";
 import { switchSession } from "../sessions";
 import * as S from "../state";
-import { approvalsForSession } from "../stores/approval-store";
-import { sessionStore } from "../stores/session-store";
 import { copyToClipboard } from "../ui";
 import { initVadButton, initVoiceInput, teardownVoiceInput } from "../voice-input";
 import { ApprovalDock, ApprovalsBadge, handleApprovalShortcut } from "./chat/ApprovalDock";
@@ -858,11 +856,8 @@ function anyChatModalOpen(): boolean {
 const OPEN_MENU =
 	"[role='menu'], .model-dropdown:not(.hidden), #sandboxImageDropdown:not(.hidden), .msg-action-popover, .slash-menu, .screenshot-lightbox";
 
-/** An open menu or picker keeps its keys while a command waits for approval. */
-function menuKeepsKey(): boolean {
-	return (
-		approvalsForSession(sessionStore.activeSessionKey.value).length > 0 && document.querySelector(OPEN_MENU) !== null
-	);
+function anyChatMenuOpen(): boolean {
+	return document.querySelector(OPEN_MENU) !== null;
 }
 
 const DOUBLE_ESCAPE_MS = 600;
@@ -894,7 +889,7 @@ let keyLeftToMenu: KeyboardEvent | null = null;
 function bindChatShortcuts(): void {
 	approvalShortcutHandler = (e: KeyboardEvent) => {
 		if (anyChatModalOpen()) return;
-		if (menuKeepsKey()) {
+		if (anyChatMenuOpen()) {
 			keyLeftToMenu = e;
 			return;
 		}

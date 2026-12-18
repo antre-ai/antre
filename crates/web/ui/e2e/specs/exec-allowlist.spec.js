@@ -2,6 +2,7 @@ const { expect, test } = require("../base-test");
 const {
 	expectRpcOk,
 	navigateAndWait,
+	offerMockModels,
 	waitForChatSessionReady,
 	waitForWsConnected,
 	watchPageErrors,
@@ -61,21 +62,6 @@ async function requestApproval(page, requestId) {
 	const card = page.locator(`.approval-dock [data-request-id="${requestId}"]`);
 	await expect(card).toBeVisible();
 	return card;
-}
-
-/** Offer two models, so that Enter in the empty picker search selects none. */
-async function setMockModels(page) {
-	await page.evaluate(async () => {
-		const appScript = document.querySelector('script[type="module"][src*="js/app.js"]');
-		const prefix = appScript.src.slice(0, appScript.src.indexOf("js/app.js"));
-		const store = await import(`${prefix}js/stores/model-store.js`);
-		store.modelStore.fetch = () => Promise.resolve();
-		store.setAll([
-			{ id: "mock::alpha", displayName: "Alpha", provider: "mock" },
-			{ id: "mock::beta", displayName: "Beta", provider: "mock" },
-		]);
-		store.select("mock::alpha");
-	});
 }
 
 async function decisions(page) {
@@ -274,7 +260,7 @@ test.describe("Exec allowlist", () => {
 		await page.keyboard.press("Escape");
 		await expect(menu).toHaveCount(0);
 
-		await setMockModels(page);
+		await offerMockModels(page);
 		await page.locator("#modelComboBtn").click();
 		const search = page.locator("#modelSearchInput");
 		await expect(search).toBeFocused();

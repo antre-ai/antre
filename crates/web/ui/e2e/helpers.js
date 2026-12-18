@@ -373,7 +373,23 @@ async function sessionMenuItem(page, name) {
 	return menu.getByRole("menuitem", { name, exact: true });
 }
 
+/** Offer two models, so that Enter in the empty picker search selects none. */
+async function offerMockModels(page) {
+	await page.evaluate(async () => {
+		const appScript = document.querySelector('script[type="module"][src*="js/app.js"]');
+		const prefix = appScript.src.slice(0, appScript.src.indexOf("js/app.js"));
+		const store = await import(`${prefix}js/stores/model-store.js`);
+		store.modelStore.fetch = () => Promise.resolve();
+		store.setAll([
+			{ id: "mock::alpha", displayName: "Alpha", provider: "mock" },
+			{ id: "mock::beta", displayName: "Beta", provider: "mock" },
+		]);
+		store.select("mock::alpha");
+	});
+}
+
 module.exports = {
+	offerMockModels,
 	sessionMenuItem,
 	expectPageContentMounted,
 	watchPageErrors,
