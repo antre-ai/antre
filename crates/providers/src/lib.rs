@@ -70,6 +70,7 @@ pub use {
         supports_reasoning_for_model, supports_tools_for_model, supports_vision_for_model,
     },
     registry::{
-        PendingDiscoveries, ProviderRegistry, RediscoveryResult, fetch_discoverable_models,
+        DiscoveryReport, PendingDiscoveries, ProviderRegistry, RediscoveryResult,
+        fetch_discoverable_models,
     },
 };

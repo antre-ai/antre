@@ -102,6 +102,9 @@ pub(crate) fn resolve_anthropic_auth(
     config: &ProvidersConfig,
     env_overrides: &HashMap<String, String>,
 ) -> Option<crate::anthropic::AnthropicAuth> {
+    if let Some(entry) = config.get("anthropic").filter(|entry| entry.account_scoped) {
+        return resolve_custom_anthropic_auth(config, "anthropic", entry);
+    }
     let allowed = config.allow_claude_subscription_tokens;
     let gate = |auth| gate_subscription_token(auth, allowed, "anthropic");
 

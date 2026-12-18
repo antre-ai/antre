@@ -4,6 +4,7 @@ pub mod accounts;
 mod catalog_bridge;
 mod core;
 mod custom;
+mod discovery;
 mod genai;
 #[cfg(test)]
 mod hosted_tests;
@@ -21,4 +22,5 @@ pub use self::{
         run_context_probes, set_live_cache_dir,
     },
     core::*,
+    discovery::DiscoveryReport,
 };

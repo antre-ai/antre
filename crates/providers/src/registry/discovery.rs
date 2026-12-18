@@ -1,0 +1,214 @@
+//! Startup model discovery: which providers answered, and what to ask again.
+
+use std::collections::{HashMap, HashSet};
+
+use antre_config::schema::ProvidersConfig;
+
+use {
+    super::{
+        PendingDiscoveries, ProviderRegistry,
+        accounts::{account_config, effective_accounts},
+    },
+    crate::discovered_model::DiscoveredModel,
+};
+
+/// What one round of discovery answered.
+#[derive(Debug, Default)]
+pub struct DiscoveryReport {
+    pub models: HashMap<String, Vec<DiscoveredModel>>,
+    /// Configured providers whose model list could not be read.
+    pub failed: Vec<String>,
+}
+
+impl DiscoveryReport {
+    /// Wait for every pending discovery (blocking).
+    #[must_use]
+    pub fn collect(pending: PendingDiscoveries) -> Self {
+        let mut report = Self::default();
+        for (provider, receiver) in pending {
+            match receiver.recv() {
+                Ok(Ok(models)) => {
+                    tracing::debug!(
+                        provider = %provider,
+                        model_count = models.len(),
+                        "parallel model discovery succeeded"
+                    );
+                    report.models.insert(provider, models);
+                },
+                Ok(Err(error)) => {
+                    let message = error.to_string();
+                    if ["not logged in", "tokens not found", "not configured"]
+                        .iter()
+                        .any(|reason| message.contains(reason))
+                    {
+                        tracing::debug!(
+                            provider = %provider,
+                            error = %error,
+                            "provider not configured, skipping model discovery"
+                        );
+                        continue;
+                    }
+                    tracing::warn!(
+                        provider = %provider,
+                        error = %error,
+                        "parallel model discovery failed"
+                    );
+                    report.failed.push(provider);
+                },
+                Err(error) => {
+                    tracing::warn!(
+                        provider = %provider,
+                        error = %error,
+                        "parallel model discovery worker crashed"
+                    );
+                    report.failed.push(provider);
+                },
+            }
+        }
+        report
+    }
+
+    /// Add a later round: its models win, and its failures are what is left.
+    pub fn absorb(&mut self, later: Self) {
+        self.models.extend(later.models);
+        self.failed = later.failed;
+    }
+}
+
+/// `config` narrowed to `providers`. Each retry asks with the provider's next
+/// account, since the first one may be the one that cannot list models.
+fn retry_config(config: &ProvidersConfig, providers: &[String], round: usize) -> ProvidersConfig {
+    let wanted: HashSet<&str> = providers.iter().map(String::as_str).collect();
+    let mut narrowed = config.clone();
+    narrowed.offered = providers.to_vec();
+    narrowed
+        .providers
+        .retain(|name, _| wanted.contains(name.as_str()));
+    for (name, entry) in &mut narrowed.providers {
+        let accounts = effective_accounts(entry);
+        if accounts.is_empty() {
+            continue;
+        }
+        let account = &accounts[round % accounts.len()];
+        if let Some(scoped) = account_config(config, name, entry, account)
+            .providers
+            .remove(name)
+        {
+            *entry = scoped;
+        }
+    }
+    narrowed
+}
+
+impl ProviderRegistry {
+    /// Ask again only the `providers` whose discovery failed. `round` is 1
+    /// for the first retry.
+    #[must_use]
+    pub fn retry_discoveries(
+        config: &ProvidersConfig,
+        env_overrides: &HashMap<String, String>,
+        providers: &[String],
+        round: usize,
+    ) -> PendingDiscoveries {
+        // An empty `offered` list would mean every provider.
+        if providers.is_empty() {
+            return Vec::new();
+        }
+        Self::fire_discoveries(&retry_config(config, providers, round), env_overrides)
+    }
+
+    /// Identifies this build of the registry: a rebuild gets another id.
+    #[must_use]
+    pub fn build_id(&self) -> u64 {
+        self.build_id
+    }
+}
+
+#[allow(clippy::unwrap_used, clippy::expect_used)]
+#[cfg(test)]
+mod tests {
+    use {
+        super::*,
+        antre_config::schema::{ProviderAccount, ProviderEntry},
+        secrecy::{ExposeSecret, SecretString},
+        std::sync::mpsc,
+    };
+
+    fn pending(
+        provider: &str,
+        answer: Option<anyhow::Result<Vec<DiscoveredModel>>>,
+    ) -> (String, mpsc::Receiver<anyhow::Result<Vec<DiscoveredModel>>>) {
+        let (sender, receiver) = mpsc::sync_channel(1);
+        if let Some(answer) = answer {
+            sender.send(answer).unwrap();
+        }
+        (provider.to_string(), receiver)
+    }
+
+    #[test]
+    fn report_lists_the_configured_providers_that_failed() {
+        let report = DiscoveryReport::collect(vec![
+            pending("up", Some(Ok(vec![DiscoveredModel::new("m", "M")]))),
+            pending("down", Some(Err(anyhow::anyhow!("dns error")))),
+            pending("crashed", None),
+            pending("absent", Some(Err(anyhow::anyhow!("not logged in")))),
+        ]);
+        assert!(report.models.contains_key("up"));
+        assert_eq!(report.failed, ["down", "crashed"]);
+    }
+
+    #[test]
+    fn absorbing_a_retry_keeps_earlier_models() {
+        let mut report = DiscoveryReport {
+            models: HashMap::from([("up".to_string(), Vec::new())]),
+            failed: vec!["a".into(), "b".into()],
+        };
+        report.absorb(DiscoveryReport {
+            models: HashMap::from([("a".to_string(), Vec::new())]),
+            failed: vec!["b".into()],
+        });
+        assert!(report.models.contains_key("up") && report.models.contains_key("a"));
+        assert_eq!(report.failed, ["b"]);
+    }
+
+    #[test]
+    fn retry_asks_only_the_failed_providers_with_their_next_account() {
+        let account = |id: &str| ProviderAccount {
+            id: id.into(),
+            setup_token: Some(SecretString::from(format!("sk-ant-oat01-{id}"))),
+            ..Default::default()
+        };
+        let keyed = || ProviderEntry {
+            api_key: Some(SecretString::from("sk-box".to_string())),
+            base_url: Some("https://box.test/v1".into()),
+            ..Default::default()
+        };
+        let config = ProvidersConfig {
+            providers: HashMap::from([
+                ("anthropic".to_string(), ProviderEntry {
+                    accounts: vec![account("perso"), account("work")],
+                    ..Default::default()
+                }),
+                ("openai".to_string(), keyed()),
+                ("custom-box".to_string(), keyed()),
+            ]),
+            ..Default::default()
+        };
+        let failed = vec!["anthropic".to_string(), "custom-box".to_string()];
+        let token = |round| {
+            retry_config(&config, &failed, round).providers["anthropic"]
+                .setup_token
+                .as_ref()
+                .unwrap()
+                .expose_secret()
+                .to_string()
+        };
+        assert_eq!(token(1), "sk-ant-oat01-work");
+        assert_eq!(token(2), "sk-ant-oat01-perso");
+        let narrowed = retry_config(&config, &failed, 1);
+        assert!(!narrowed.is_enabled("openai"));
+        assert!(!narrowed.providers.contains_key("openai"));
+        assert!(narrowed.providers.contains_key("custom-box"));
+        assert!(ProviderRegistry::retry_discoveries(&config, &HashMap::new(), &[], 1).is_empty());
+    }
+}

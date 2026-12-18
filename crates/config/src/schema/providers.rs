@@ -401,6 +401,12 @@ pub struct ProviderEntry {
     /// for rotation, never read from or written to a file.
     #[serde(skip)]
     pub oauth_account: Option<String>,
+
+    /// This entry is one account's copy of the provider: only its own
+    /// credential may be used, never one from the environment or the token
+    /// store, which would be another account's. Set at runtime.
+    #[serde(skip)]
+    pub account_scoped: bool,
 }
 
 /// One credential of a provider (see [`ProviderEntry::accounts`]).
@@ -523,6 +529,7 @@ impl Default for ProviderEntry {
             probe_timeout_secs: None,
             accounts: Vec::new(),
             oauth_account: None,
+            account_scoped: false,
         }
     }
 }

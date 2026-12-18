@@ -68,7 +68,7 @@ pub fn effective_accounts(entry: &ProviderEntry) -> Vec<ProviderAccount> {
 
 /// The config one account's instances are registered from: only `provider`,
 /// with the account's credential and endpoint.
-fn account_config(
+pub(super) fn account_config(
     config: &ProvidersConfig,
     provider: &str,
     entry: &ProviderEntry,
@@ -88,6 +88,7 @@ fn account_config(
         overlay_entry.base_url = account.base_url.clone();
     }
     overlay_entry.accounts = Vec::new();
+    overlay_entry.account_scoped = true;
     ProvidersConfig {
         offered: vec![provider.to_string()],
         show_legacy_models: config.show_legacy_models,

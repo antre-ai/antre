@@ -31,7 +31,9 @@ Sources are merged field by field; the first one that knows a field wins:
    (Anthropic limits and lifecycle, OpenAI shutdown dates, Copilot and Codex
    context windows, display names). The last successful result per provider
    is kept under `data_dir()/model-catalog/live/`, so a failed discovery keeps
-   the real model list.
+   the real model list. A provider that does not answer at startup (the
+   network was not up yet) is asked again after 5 and 20 seconds, then 1, 3
+   and 10 minutes, with its next account when it has several.
 4. **Refreshed models.dev**: downloaded in the background (see below) and
    cached under `data_dir()/model-catalog/`.
 5. **Bundled snapshot**: the whole [models.dev](https://models.dev) catalog,

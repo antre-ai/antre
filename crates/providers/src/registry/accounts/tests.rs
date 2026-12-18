@@ -179,3 +179,27 @@ fn an_oauth_account_copy_names_its_login_and_drops_keys() {
     let overlay = account_config(&config, "kimi-code", &entry, &key_account);
     assert!(overlay.providers["kimi-code"].oauth_account.is_none());
 }
+
+#[test]
+fn an_account_never_borrows_a_credential_from_the_environment() {
+    let work = ProviderAccount {
+        id: "work".into(),
+        setup_token: Some(SecretString::from("sk-ant-oat01-work".to_string())),
+        ..Default::default()
+    };
+    let entry = ProviderEntry {
+        accounts: vec![work.clone()],
+        ..Default::default()
+    };
+    let env = HashMap::from([("ANTHROPIC_API_KEY".to_string(), "sk-env".to_string())]);
+    let auth = |allowed: bool| {
+        let config = ProvidersConfig {
+            allow_claude_subscription_tokens: allowed,
+            ..Default::default()
+        };
+        let overlay = account_config(&config, "anthropic", &entry, &work);
+        crate::config_helpers::resolve_anthropic_auth(&overlay, &env)
+    };
+    assert!(auth(true).is_some_and(|auth| auth.is_subscription_token()));
+    assert!(auth(false).is_none());
+}

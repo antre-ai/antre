@@ -207,6 +207,9 @@ pub async fn fetch_discoverable_models(
 ) -> RediscoveryResult {
     use futures::future::join_all;
 
+    let filled = config.with_account_credentials();
+    let config = filled.as_ref().unwrap_or(config);
+
     let filter_matches =
         |name: &str| -> bool { provider_filter.is_none_or(|f| f.eq_ignore_ascii_case(name)) };
 
@@ -611,6 +614,8 @@ fn warn_replaced_once(old: &str, new: &str) {
 
 /// Registry of available LLM providers, keyed by namespaced model ID.
 pub struct ProviderRegistry {
+    /// Tells this registry from the ones built before and after it.
+    pub(crate) build_id: u64,
     pub(crate) providers: HashMap<String, Arc<dyn LlmProvider>>,
     pub(crate) models: Vec<ModelInfo>,
     /// Global per-model context window overrides from `[models.<id>]` config.
@@ -641,7 +646,9 @@ fn start_nearai_discovery(
 impl ProviderRegistry {
     #[must_use]
     pub fn empty() -> Self {
+        static NEXT_BUILD: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
         Self {
+            build_id: NEXT_BUILD.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
             providers: HashMap::new(),
             models: Vec::new(),
             global_cw_overrides: HashMap::new(),
@@ -1397,50 +1404,9 @@ impl ProviderRegistry {
     }
 
     /// Drain all pending discovery receivers (blocking on each `recv()`).
-    ///
-    /// Returns a map from provider name to discovered models.
     pub fn collect_discoveries(
         pending: PendingDiscoveries,
     ) -> HashMap<String, Vec<DiscoveredModel>> {
-        let mut results: HashMap<String, Vec<DiscoveredModel>> = HashMap::new();
-        for (key, rx) in pending {
-            match rx.recv() {
-                Ok(Ok(models)) => {
-                    tracing::debug!(
-                        provider = %key,
-                        model_count = models.len(),
-                        "parallel model discovery succeeded"
-                    );
-                    results.insert(key, models);
-                },
-                Ok(Err(err)) => {
-                    let msg = err.to_string();
-                    if msg.contains("not logged in")
-                        || msg.contains("tokens not found")
-                        || msg.contains("not configured")
-                    {
-                        tracing::debug!(
-                            provider = %key,
-                            error = %err,
-                            "provider not configured, skipping model discovery"
-                        );
-                    } else {
-                        tracing::warn!(
-                            provider = %key,
-                            error = %err,
-                            "parallel model discovery failed"
-                        );
-                    }
-                },
-                Err(err) => {
-                    tracing::warn!(
-                        provider = %key,
-                        error = %err,
-                        "parallel model discovery worker crashed"
-                    );
-                },
-            }
-        }
-        results
+        super::discovery::DiscoveryReport::collect(pending).models
     }
 }
