@@ -173,11 +173,21 @@ summary budget). It is written again at each compaction.
 
 ### What a compaction costs
 
-A prepared or on-the-spot summary reads the context once: about 320 K input
-tokens at the default warm-up, and up to `max_summary_tokens` of output
-(typically a few thousand). In a private context a second call reads the
-same messages to save memory notes before the switch. Set a cheaper model to lower the price. The input is not read
-from the session's prompt cache, since the summary request has its own prompt.
+A summary reads the context once, with long messages and tool output cut
+short. For the default 400 K trigger, by the bytes / 4 estimate used
+throughout:
+
+| Session | Prepared at 320 K | Written at 400 K |
+| --- | --- | --- |
+| Coding session, mostly tool output | about 110 K input | about 155 K input |
+| Chat of short messages, nothing to cut | about 320 K input | about 400 K input |
+
+The output is at most about 9 K tokens by the prompt's limit, 16 K by
+`max_summary_tokens`. In a private context a silent turn also reads the
+conversation to save memory notes, each message cut to 2,000 bytes: about 45 K
+and 310 K input at 320 K, sent again for each round of files it writes (at most
+8 calls). Set a cheaper model to lower the price. The input is not read from
+the session's prompt cache, since these requests have their own prompt.
 A summary that stops matching before it is used is lost, and paid for.
 
 ## Transcript and model context
@@ -406,8 +416,8 @@ The chosen model may have a smaller window than the session's. A conversation
 that does not fit is read in several calls, each updating the notes of the one
 before, up to 12; past that the oldest messages are left out. An input the
 provider still refuses as too long is sent again in smaller pieces. The silent
-memory turn needs the whole conversation at once, so the session's model runs
-it when the compaction model cannot hold it.
+memory turn is a single call, so the session's model runs it when what it
+sends does not fit the compaction model.
 
 Instructions tell the summary what to keep: `/compact keep the API
 decisions and the failing test names`. They come from the `/compact` text,

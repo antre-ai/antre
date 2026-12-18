@@ -479,10 +479,9 @@ impl Compactor {
             debug!("compact: agent-authored memory writes disabled, skipping silent memory turn");
             return;
         }
-        // This turn reads the whole conversation at once, so a compaction model
+        // This turn reads the conversation in one call, so a compaction model
         // with too small a window leaves it to the session's model.
-        let tokens: u64 = history.iter().map(compaction_run::message_tokens).sum();
-        let provider = if tokens < u64::from(provider.context_window()) {
+        let provider = if memory_turn_tokens(history) < u64::from(provider.context_window()) {
             provider
         } else {
             self.summary_provider(session_key, history, None)
@@ -549,6 +548,18 @@ async fn write_summary_file(
     tokio::fs::write(path, content).await
 }
 
+/// What the silent memory turn sends, which cuts long messages. Counted high,
+/// with room for its prompt and the files it writes.
+fn memory_turn_tokens(history: &[Value]) -> u64 {
+    const MAX_MESSAGE_TOKENS: u64 = 2_000 / 3;
+    const ROOM: u64 = 10_000;
+    let messages: u64 = history
+        .iter()
+        .map(|message| compaction_run::message_tokens(message).min(MAX_MESSAGE_TOKENS))
+        .sum();
+    messages + ROOM
+}
+
 fn is_user_message(message: &Value) -> bool {
     message.get("role").and_then(Value::as_str) == Some("user") && !is_compaction_message(message)
 }
@@ -609,6 +620,16 @@ mod tests {
             "role": "user", "content": "hi", "run_id": run,
             "channel": {"private_context": private},
         })
+    }
+
+    #[test]
+    fn the_memory_turn_is_sized_by_what_it_sends_not_by_the_whole_context() {
+        let outputs = vec![json!({"role": "tool", "content": "x".repeat(16_000)}); 100];
+        let context: u64 = outputs.iter().map(compaction_run::message_tokens).sum();
+        assert!(context > 400_000);
+        assert!(memory_turn_tokens(&outputs) < 200_000);
+        let chat = vec![json!({"role": "user", "content": "x".repeat(2_000)}); 800];
+        assert!(memory_turn_tokens(&chat) > 400_000);
     }
 
     #[test]
