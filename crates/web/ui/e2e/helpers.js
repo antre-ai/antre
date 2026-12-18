@@ -381,7 +381,7 @@ async function offerMockModels(page) {
 		const store = await import(`${prefix}js/stores/model-store.js`);
 		store.modelStore.fetch = () => Promise.resolve();
 		store.setAll([
-			{ id: "mock::alpha", displayName: "Alpha", provider: "mock" },
+			{ id: "mock::alpha", displayName: "Alpha", provider: "mock", supportsReasoning: true },
 			{ id: "mock::beta", displayName: "Beta", provider: "mock" },
 		]);
 		store.select("mock::alpha");

@@ -58,7 +58,7 @@ export function selectEffort(effort: string): void {
 	const model = modelStore.effectiveModelId.value;
 	if (key && model) setSessionModel(key, model);
 	if (reasoningComboLabel) reasoningComboLabel.textContent = effortLabel(effort);
-	closeDropdown();
+	closeReasoningDropdown();
 }
 
 function openDropdown(): void {
@@ -67,14 +67,14 @@ function openDropdown(): void {
 	reasoningDropdown.classList.remove("hidden");
 }
 
-function closeDropdown(): void {
+export function closeReasoningDropdown(): void {
 	if (!reasoningDropdown) return;
 	reasoningDropdown.classList.add("hidden");
 }
 
 function handleOutsideClick(e: MouseEvent): void {
 	if (reasoningCombo && !reasoningCombo.contains(e.target as Node)) {
-		closeDropdown();
+		closeReasoningDropdown();
 	}
 }
 
@@ -90,7 +90,7 @@ export function bindReasoningToggle(): void {
 		if (reasoningDropdown?.classList.contains("hidden")) {
 			openDropdown();
 		} else {
-			closeDropdown();
+			closeReasoningDropdown();
 		}
 	});
 
@@ -109,7 +109,7 @@ export function bindReasoningToggle(): void {
 		// accept an effort override that this pending snapshot would overwrite.
 		const restoring = sessionStore.refreshInProgressKey.value === sessionStore.activeSessionKey.value;
 		if (reasoningComboBtn) reasoningComboBtn.disabled = restoring;
-		if (restoring) closeDropdown();
+		if (restoring) closeReasoningDropdown();
 		// Unknown capabilities must not erase restored effort during bootstrap.
 		// Configured defaults remain dormant on unsupported models; effectiveModelId
 		// only includes a suffix when the selected model supports reasoning.

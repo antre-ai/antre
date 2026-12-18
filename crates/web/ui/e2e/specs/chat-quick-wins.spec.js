@@ -144,6 +144,55 @@ test.describe("Chat quick wins", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	test("Escape closes the other chat menus without stopping the reply", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await page.route("**/api/sandbox/available-backends", (route) =>
+			route.fulfill({ json: { backends: [{ id: "docker", label: "Docker", available: true }], default: "docker" } }),
+		);
+		await page.route("**/api/images/cached", (route) => route.fulfill({ json: { images: [] } }));
+		await page.reload();
+		await waitForWsConnected(page);
+		await waitForChatSessionReady(page);
+		await offerMockModels(page);
+		await chatEvent(page, {
+			state: "final",
+			runId: "run-esc-menus-reply",
+			text: "Done.",
+			messageIndex: 0,
+			replyMedium: "text",
+		});
+		const retry = page.getByRole("button", { name: "Retry", exact: true });
+		await expect(retry).toHaveCount(1);
+		await chatEvent(page, { state: "thinking", runId: "run-esc-menus" });
+		const sendBtn = page.locator("#sendBtn");
+		await expect(sendBtn).toHaveAttribute("data-mode", "stop");
+		// The combo stays hidden until the server has a project.
+		await page.evaluate(() => document.getElementById("projectCombo").classList.remove("hidden"));
+
+		for (const [button, menu] of [
+			["#projectComboBtn", "#projectDropdown"],
+			["#reasoningComboBtn", "#reasoningDropdown"],
+			["#sandboxImageBtn", "#sandboxImageDropdown"],
+		]) {
+			await page.locator(button).click();
+			await expect(page.locator(menu)).toBeVisible();
+			await page.keyboard.press("Escape");
+			await expect(page.locator(menu)).toBeHidden();
+			await expect(page.locator(button)).toBeFocused();
+		}
+
+		await retry.click();
+		const item = page.locator(".msg-action-popover").getByRole("button", { name: "Regenerate", exact: true });
+		await item.focus();
+		await page.keyboard.press("Escape");
+		await expect(item).toHaveCount(0);
+		await expect(retry).toBeFocused();
+
+		await expect(sendBtn).not.toHaveClass(/is-stopping/);
+		await chatEvent(page, { state: "aborted", runId: "run-esc-menus" });
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("tools still running when the run is aborted are shown as cancelled", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await chatEvent(page, {

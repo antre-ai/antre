@@ -26,12 +26,20 @@ function iconSpan(iconClass: string): HTMLSpanElement {
 // ── Popover dismiss ──────────────────────────────────────────
 
 let activePopover: HTMLElement | null = null;
+let activePopoverOpener: HTMLElement | null = null;
 
 function dismissActivePopover(): void {
 	if (activePopover) {
 		activePopover.remove();
 		activePopover = null;
 	}
+}
+
+/** Close the retry menu; focus left in it goes back to the button that opened it. */
+export function closeRetryMenu(): void {
+	const opener = activePopover?.contains(document.activeElement) ? activePopoverOpener : null;
+	dismissActivePopover();
+	opener?.focus();
 }
 
 function onDocClick(e: MouseEvent): void {
@@ -103,6 +111,7 @@ export function appendMessageActions(ctx: MessageActionContext): void {
 		const popover = buildRetryPopover(sessionKey);
 		bar.appendChild(popover);
 		activePopover = popover;
+		activePopoverOpener = retryBtn;
 		requestAnimationFrame(() => {
 			document.addEventListener("click", onDocClick, { once: true });
 		});

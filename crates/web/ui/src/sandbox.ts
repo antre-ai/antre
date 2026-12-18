@@ -208,12 +208,7 @@ export function bindSandboxImageEvents(): void {
 		e.stopPropagation();
 		toggleImageDropdown();
 	};
-	sandboxImageDocClickHandler = (): void => {
-		const dropdown = S.sandboxImageDropdown;
-		if (dropdown) {
-			dropdown.classList.add("hidden");
-		}
-	};
+	sandboxImageDocClickHandler = closeSandboxImageDropdown;
 	sandboxImageRepositionHandler = (): void => positionImageDropdown();
 
 	sandboxImageBtnEl = imageBtn;
@@ -222,6 +217,10 @@ export function bindSandboxImageEvents(): void {
 
 	window.addEventListener("resize", sandboxImageRepositionHandler);
 	document.addEventListener("scroll", sandboxImageRepositionHandler, true);
+}
+
+export function closeSandboxImageDropdown(): void {
+	S.sandboxImageDropdown?.classList.add("hidden");
 }
 
 function toggleImageDropdown(): void {

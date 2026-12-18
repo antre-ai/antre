@@ -16,17 +16,19 @@ import { bindFastModeToggle, unbindFastModeToggle } from "../fast-mode-toggle";
 import { formatTokens, sendRpc } from "../helpers";
 import { t, translateStaticElements } from "../i18n";
 import { initMediaDrop, teardownMediaDrop } from "../media-drop";
+import { closeRetryMenu } from "../message-actions";
 import { toggleSessions } from "../mobile";
-import { bindModelComboEvents, fetchModels, modelDisplayLabel, modelTitle } from "../models";
-import { bindNodeComboEvents, fetchNodes, unbindNodeEvents } from "../nodes-selector";
-import { bindProjectComboEvents } from "../project-combo";
+import { bindModelComboEvents, closeModelDropdown, fetchModels, modelDisplayLabel, modelTitle } from "../models";
+import { bindNodeComboEvents, closeNodeDropdown, fetchNodes, unbindNodeEvents } from "../nodes-selector";
+import { bindProjectComboEvents, closeProjectDropdown } from "../project-combo";
 import { fetchProjects } from "../projects";
-import { bindReasoningToggle, unbindReasoningToggle } from "../reasoning-toggle";
+import { bindReasoningToggle, closeReasoningDropdown, unbindReasoningToggle } from "../reasoning-toggle";
 import { registerPrefix, sessionPath } from "../router";
 import { routes } from "../routes";
 import {
 	bindSandboxImageEvents,
 	bindSandboxToggleEvents,
+	closeSandboxImageDropdown,
 	defaultSessionSandbox,
 	updateSandboxImageUI,
 	updateSandboxUI,
@@ -860,6 +862,16 @@ function anyChatMenuOpen(): boolean {
 	return document.querySelector(OPEN_MENU) !== null;
 }
 
+/** Escape for the menus that do not handle it, or that lost the focus. */
+function closeChatMenus(): void {
+	closeModelDropdown();
+	closeReasoningDropdown();
+	closeNodeDropdown();
+	closeProjectDropdown();
+	closeSandboxImageDropdown();
+	closeRetryMenu();
+}
+
 const DOUBLE_ESCAPE_MS = 600;
 let lastIdleEscapeAt = 0;
 
@@ -897,7 +909,11 @@ function bindChatShortcuts(): void {
 	};
 	escapeStopHandler = (e: KeyboardEvent) => {
 		if (e.key !== "Escape" || e.shiftKey || e.defaultPrevented || e.isComposing) return;
-		if (e === keyLeftToMenu || anyChatModalOpen()) return;
+		if (e === keyLeftToMenu) {
+			closeChatMenus();
+			return;
+		}
+		if (anyChatModalOpen()) return;
 		const btn = S.chatSendBtn as HTMLButtonElement | null;
 		if (btn?.dataset.mode === "stop" && !btn.disabled) {
 			e.preventDefault();

@@ -13,6 +13,7 @@ messages while a reply runs.
 | Cmd/Ctrl+Enter | While a reply runs | Stop the reply and send the message now (empty composer: the next queued one) |
 | Esc | Recording or transcribing a voice note | Discard the note and restore the message box ([Voice](voice.md#voice-notes-in-the-web-chat)) |
 | Esc | While a reply runs | Stop the reply |
+| Esc | A menu or picker is open | Close it, and nothing else |
 | Esc Esc | Idle, empty composer | Pick an earlier message to edit |
 | Enter / A | A command approval is pending, focus outside text fields | Allow once / always allow. Enter on a focused button or link, and both in an open menu or dialog, keep their usual effect |
 | Esc | A command approval is pending, composer empty | Deny |
