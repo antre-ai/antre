@@ -14,7 +14,7 @@ messages while a reply runs.
 | Esc | Recording or transcribing a voice note | Discard the note and restore the message box ([Voice](voice.md#voice-notes-in-the-web-chat)) |
 | Esc | While a reply runs | Stop the reply |
 | Esc Esc | Idle, empty composer | Pick an earlier message to edit |
-| Enter / A / Esc | A command approval is pending | Allow once / always allow / deny |
+| Enter / A / Esc | A command approval is pending, composer empty | Allow once / always allow / deny. Enter on a focused button or link, and any of the three in an open menu or dialog, keep their usual effect |
 | `/` | Composer | Slash command menu, with your [custom commands](commands.md#custom-commands): Enter runs a command without arguments, Tab inserts it |
 | `@` | Composer, session bound to a project | File and folder picker; inserts `@relative/path` (see [Mentions](#mentions)) |
 | ↑ / ↓ | Composer, caret at the start / end | Previous / next message you sent (per browser, last 200) |

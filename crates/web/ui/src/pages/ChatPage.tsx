@@ -33,6 +33,8 @@ import {
 } from "../sandbox";
 import { switchSession } from "../sessions";
 import * as S from "../state";
+import { approvalsForSession } from "../stores/approval-store";
+import { sessionStore } from "../stores/session-store";
 import { copyToClipboard } from "../ui";
 import { initVadButton, initVoiceInput, teardownVoiceInput } from "../voice-input";
 import { ApprovalDock, ApprovalsBadge, handleApprovalShortcut } from "./chat/ApprovalDock";
@@ -853,6 +855,16 @@ function anyChatModalOpen(): boolean {
 	return !!document.querySelector(".provider-modal-backdrop:not(.hidden), [role='dialog'][aria-modal='true']");
 }
 
+const OPEN_MENU =
+	"[role='menu'], .model-dropdown:not(.hidden), #sandboxImageDropdown:not(.hidden), .msg-action-popover, .slash-menu, .screenshot-lightbox";
+
+/** An open menu or picker keeps its keys while a command waits for approval. */
+function menuKeepsKey(): boolean {
+	return (
+		approvalsForSession(sessionStore.activeSessionKey.value).length > 0 && document.querySelector(OPEN_MENU) !== null
+	);
+}
+
 const DOUBLE_ESCAPE_MS = 600;
 let lastIdleEscapeAt = 0;
 
@@ -876,15 +888,21 @@ function handleDoubleEscape(e: KeyboardEvent): void {
 
 let approvalShortcutHandler: ((e: KeyboardEvent) => void) | null = null;
 let escapeStopHandler: ((e: KeyboardEvent) => void) | null = null;
+// Escape closes a picker before the bubble phase, where nothing shows it was open.
+let keyLeftToMenu: KeyboardEvent | null = null;
 
 function bindChatShortcuts(): void {
 	approvalShortcutHandler = (e: KeyboardEvent) => {
 		if (anyChatModalOpen()) return;
+		if (menuKeepsKey()) {
+			keyLeftToMenu = e;
+			return;
+		}
 		if (!handleApprovalShortcut(e)) handleQuestionShortcut(e);
 	};
 	escapeStopHandler = (e: KeyboardEvent) => {
 		if (e.key !== "Escape" || e.shiftKey || e.defaultPrevented || e.isComposing) return;
-		if (anyChatModalOpen()) return;
+		if (e === keyLeftToMenu || anyChatModalOpen()) return;
 		const btn = S.chatSendBtn as HTMLButtonElement | null;
 		if (btn?.dataset.mode === "stop" && !btn.disabled) {
 			e.preventDefault();

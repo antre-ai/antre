@@ -3,11 +3,12 @@
 // Pinned above the composer so a request stays visible however far the
 // transcript scrolls. Enter allows once, A always allows (adding the chosen
 // entry to tools.exec.allowlist), Esc denies the first request (when the
-// composer holds no text).
+// composer holds no text). Enter on a focused control is that control's own.
 
 import { useEffect, useState } from "preact/hooks";
 import { useTranslation } from "../../i18n";
 import { switchSession } from "../../sessions";
+import * as S from "../../state";
 import {
 	type ApprovalChoice,
 	approvalsForSession,
@@ -140,16 +141,32 @@ function isTypingTarget(target: EventTarget | null): boolean {
 	return target.isContentEditable;
 }
 
+/** What can hold the focus and read keys. A region focused only to be scrolled is not listed. */
+const CONTROLS = "a, button, input, select, textarea, summary, audio, video, [contenteditable], [tabindex]";
+/** Controls that a letter does nothing to. */
+const CLICK_CONTROLS = "a, button, summary";
+/** Panes that send every key to a shell, a browser or a device. */
+const KEY_FORWARDERS = ".xterm, .side-browser__frame.is-controlled, .side-screen__frame.is-controlled";
+
+function choiceForKey(e: KeyboardEvent, approval: PendingApproval): ApprovalChoice | null {
+	if (e.shiftKey || isTypingTarget(e.target)) return null;
+	const focused = e.target instanceof Element ? e.target : null;
+	if (e.key === "Escape") return focused?.closest(KEY_FORWARDERS) ? null : "deny";
+	// A held key outlives the request it answered and would allow the next one.
+	if (e.repeat) return null;
+	const control = focused?.closest(CONTROLS);
+	const onPage = !control || control === S.chatInput;
+	if (e.key === "Enter") return onPage ? "once" : null;
+	if (e.key !== "a" && e.key !== "A") return null;
+	return approval.alwaysEntry && (onPage || control.matches(CLICK_CONTROLS)) ? "always" : null;
+}
+
 /** Keyboard shortcut handling for the first pending approval. Returns true when handled. */
 export function handleApprovalShortcut(e: KeyboardEvent): boolean {
 	if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || e.isComposing) return false;
 	const first = approvalsForSession(sessionStore.activeSessionKey.value)[0];
 	if (!first || first.resolving) return false;
-	if (isTypingTarget(e.target)) return false;
-	let choice: ApprovalChoice | null = null;
-	if (e.key === "Enter" && !e.shiftKey) choice = "once";
-	else if (e.key === "Escape" && !e.shiftKey) choice = "deny";
-	else if ((e.key === "a" || e.key === "A") && !e.shiftKey && first.alwaysEntry) choice = "always";
+	const choice = choiceForKey(e, first);
 	if (!choice) return false;
 	e.preventDefault();
 	e.stopPropagation();

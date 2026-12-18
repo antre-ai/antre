@@ -40,6 +40,49 @@ function rpcCalls(page, method) {
 	return page.evaluate((name) => (window.__rpcStore?.calls || []).filter((c) => c.method === name), method);
 }
 
+const RESOLVE_STUB = 'return method === "exec.approval.resolve" ? { ok: true } : undefined;';
+
+async function openChat(page) {
+	await navigateAndWait(page, "/chats/main");
+	await waitForWsConnected(page);
+	await waitForChatSessionReady(page);
+	await mockRpcs(page, RESOLVE_STUB);
+}
+
+/** Show an approval that Enter, A and Escape can all answer, and return its card. */
+async function requestApproval(page, requestId) {
+	await broadcast(page, "exec.approval.requested", {
+		requestId,
+		command: "make deploy",
+		sessionKey: "main",
+		expiresAtMs: Date.now() + 60_000,
+		alwaysOptions: ["make deploy"],
+	});
+	const card = page.locator(`.approval-dock [data-request-id="${requestId}"]`);
+	await expect(card).toBeVisible();
+	return card;
+}
+
+/** Offer two models, so that Enter in the empty picker search selects none. */
+async function setMockModels(page) {
+	await page.evaluate(async () => {
+		const appScript = document.querySelector('script[type="module"][src*="js/app.js"]');
+		const prefix = appScript.src.slice(0, appScript.src.indexOf("js/app.js"));
+		const store = await import(`${prefix}js/stores/model-store.js`);
+		store.modelStore.fetch = () => Promise.resolve();
+		store.setAll([
+			{ id: "mock::alpha", displayName: "Alpha", provider: "mock" },
+			{ id: "mock::beta", displayName: "Beta", provider: "mock" },
+		]);
+		store.select("mock::alpha");
+	});
+}
+
+async function decisions(page) {
+	const calls = await rpcCalls(page, "exec.approval.resolve");
+	return calls.map((call) => call.params);
+}
+
 test.describe("Exec allowlist", () => {
 	test("always allow stores the scope picked on the approval card", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
@@ -91,6 +134,150 @@ test.describe("Exec allowlist", () => {
 		await expect(card).toBeVisible();
 		await broadcast(page, "exec.approval.resolved", { requestId: "req-danger" });
 		await expect(card).toHaveCount(0);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("Enter on Deny denies the command", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await openChat(page);
+		const card = await requestApproval(page, "req-enter-deny");
+
+		await card.getByRole("button", { name: "Deny", exact: true }).focus();
+		await page.keyboard.press("Enter");
+		await expect(card).toHaveCount(0);
+		expect(await decisions(page)).toEqual([{ requestId: "req-enter-deny", decision: "denied" }]);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("Enter on another button of the page runs that button and leaves the command waiting", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await openChat(page);
+		const card = await requestApproval(page, "req-enter-button");
+
+		await page.getByTestId("chat-width-toggle").focus();
+		await page.keyboard.press("Enter");
+		await expect(page.locator("html")).toHaveAttribute("data-chat-width", "full");
+		await expect(card).toBeVisible();
+		expect(await decisions(page)).toEqual([]);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("Enter allows once from the empty composer and from the page itself", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await openChat(page);
+
+		const fromComposer = await requestApproval(page, "req-enter-composer");
+		await page.locator("#chatInput").focus();
+		await page.keyboard.press("Enter");
+		await expect(fromComposer).toHaveCount(0);
+
+		const fromPage = await requestApproval(page, "req-enter-page");
+		await page.locator("#chatInput").blur();
+		await page.locator("#messages").click({ position: { x: 5, y: 5 } });
+		await page.keyboard.press("Enter");
+		await expect(fromPage).toHaveCount(0);
+
+		expect(await decisions(page)).toEqual([
+			{ requestId: "req-enter-composer", decision: "approved" },
+			{ requestId: "req-enter-page", decision: "approved" },
+		]);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("a held Enter on Deny leaves the next command waiting", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await openChat(page);
+		const first = await requestApproval(page, "req-held-first");
+		const second = await requestApproval(page, "req-held-second");
+
+		await first.getByRole("button", { name: "Deny", exact: true }).focus();
+		await page.keyboard.down("Enter");
+		await expect(first).toHaveCount(0);
+		await page.keyboard.down("Enter");
+		await page.keyboard.up("Enter");
+		await expect(second.getByRole("button", { name: "Allow once", exact: true })).toBeEnabled();
+		expect(await decisions(page)).toEqual([{ requestId: "req-held-first", decision: "denied" }]);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("A and Escape still answer from a button", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await openChat(page);
+
+		const toggle = page.getByTestId("chat-width-toggle");
+
+		const denied = await requestApproval(page, "req-key-escape");
+		await toggle.focus();
+		await page.keyboard.press("Escape");
+		await expect(denied).toHaveCount(0);
+
+		const always = await requestApproval(page, "req-key-a");
+		await toggle.focus();
+		await page.keyboard.press("a");
+		await expect(always).toHaveCount(0);
+
+		expect(await decisions(page)).toEqual([
+			{ requestId: "req-key-escape", decision: "denied" },
+			{ requestId: "req-key-a", decision: "approved", command: "make deploy" },
+		]);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("typing in another empty text field never answers the command", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await openChat(page);
+		const card = await requestApproval(page, "req-other-field");
+		await broadcast(page, "questions.requested", {
+			id: "q-other-field",
+			sessionKey: "main",
+			kind: "ask",
+			question: "Which target?",
+			options: [],
+			allowFreeText: true,
+			expiresAtMs: Date.now() + 60_000,
+		});
+
+		const answer = page.getByRole("textbox", { name: "Your answer", exact: true });
+		await answer.focus();
+		await page.keyboard.press("Enter");
+		await page.keyboard.press("a");
+		await expect(answer).toHaveValue("a");
+		await expect(card).toBeVisible();
+		expect(await decisions(page)).toEqual([]);
+		await broadcast(page, "questions.resolved", { id: "q-other-field" });
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("an open menu or picker keeps its keys", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await openChat(page);
+		await broadcast(page, "chat", { sessionKey: "main", state: "thinking", runId: "run-menu-keys" });
+		const sendBtn = page.locator("#sendBtn");
+		await expect(sendBtn).toHaveAttribute("data-mode", "stop");
+		const card = await requestApproval(page, "req-menu-keys");
+
+		await page.locator("#permissionModeMount").getByRole("button").click();
+		const menu = page.getByRole("menu", { name: "Permissions", exact: true });
+		await expect(menu.getByRole("menuitemradio").first()).toBeFocused();
+		await page.keyboard.press("a");
+		await page.keyboard.press("Escape");
+		await expect(menu).toHaveCount(0);
+
+		await setMockModels(page);
+		await page.locator("#modelComboBtn").click();
+		const search = page.locator("#modelSearchInput");
+		await expect(search).toBeFocused();
+		await page.keyboard.press("Enter");
+		await page.keyboard.press("a");
+		await expect(search).toHaveValue("a");
+		await search.fill("");
+		await page.keyboard.press("Escape");
+		await expect(page.locator("#modelDropdown")).toBeHidden();
+
+		await expect(card).toBeVisible();
+		await expect(sendBtn).not.toHaveClass(/is-stopping/);
+		expect(await decisions(page)).toEqual([]);
+		await broadcast(page, "chat", { sessionKey: "main", state: "aborted", runId: "run-menu-keys" });
 		expect(pageErrors).toEqual([]);
 	});
 
