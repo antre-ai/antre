@@ -10,8 +10,16 @@
 @keyframes an-spin { to { transform: rotate(360deg); } }
 
 /* Focus: one ring everywhere. Text fields use a halo instead, see "Text controls". */
+@layer base {
+  :focus-visible { outline: 2px solid var(--lake); outline-offset: 2px; }
+  /* Inside, where it would be cut: tabs, and boxes that Chromium makes a stop because they scroll. */
+  :focus-visible:is([role="tab"], :not(a, button, input, select, textarea, summary, [tabindex])) { outline-offset: -2px; }
+}
 :is(.an-btn, .an-check, .an-radio, .an-switch, .an-choice, .an-chip--button, .an-chip__remove, .an-item__hit, .an-disclosure > summary, .an-slider > input):focus-visible { outline: 2px solid var(--lake); outline-offset: 2px; }
 :is(.an-tab, .an-segment > *, .an-menu__item, .an-table__sort, .an-table-box, .an-modal, .an-combo__list):focus-visible { outline: 2px solid var(--lake); outline-offset: -2px; }
+
+/* What clips or scrolls has no minimum height of its own: in a full column it would be squashed to a line. */
+:is(.an-tabs, .an-segment, .an-list, .an-table-box, .an-card__flush) { min-height: min-content; }
 
 /* Buttons */
 .an-btn { --btn-hover: var(--raised-2); position: relative; display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); min-height: var(--control-m); padding: 3px var(--space-3); border-radius: var(--corner-m); border: 1px solid var(--line-strong); background: var(--raised); color: var(--ink-strong); font-family: var(--font-display); font-size: 13px; font-weight: 500; line-height: 18px; text-decoration: none; white-space: nowrap; cursor: pointer; transition: background var(--dur-instant) var(--ease-out), border-color var(--dur-instant) var(--ease-out); }
@@ -398,6 +406,8 @@ input.an-radio:indeterminate:not(:checked) { border-color: var(--line-strong); b
 .an-menu__item.is-key { outline: 2px solid var(--lake); outline-offset: -2px; }
 .an-menu__item:is(:disabled, [aria-disabled="true"]) { opacity: 0.45; cursor: not-allowed; }
 .an-menu__item > :is(.an-i, .icon) { color: var(--ink-muted); }
+.an-menu__item > .icon { width: 14px; height: 14px; }
+.an-menu__no-icon { flex: none; width: 14px; }
 .an-menu__item--danger, .an-menu__item--danger:is(:focus, .is-active), .an-menu__item--danger > :is(.an-i, .icon) { color: var(--state-error); }
 .an-menu__item > .an-menu__check { color: var(--lake); }
 .an-menu__text { display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }

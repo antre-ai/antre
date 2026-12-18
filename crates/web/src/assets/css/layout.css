@@ -198,7 +198,6 @@
 .model-combo-btn:focus {
   border-color: var(--border-strong);
   color: var(--text);
-  outline: none;
 }
 
 .model-combo-chevron {

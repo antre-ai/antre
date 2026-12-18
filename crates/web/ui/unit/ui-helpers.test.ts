@@ -19,6 +19,12 @@ describe("placePopover", () => {
 	test("goes above when there is no room under", () => {
 		assert.equal(placePopover({ ...anchor, top: 500, bottom: 530 }, box, { viewport }).top, 346);
 	});
+	test("goes beside the anchor when it is too tall for both sides", () => {
+		const tall = { width: 200, height: 500 };
+		const low = { ...anchor, top: 280, bottom: 310 };
+		assert.equal(placePopover(low, tall, { viewport, align: "end" }).left, 184);
+		assert.equal(placePopover({ ...low, left: 300, right: 330 }, tall, { viewport, align: "end" }).left, 96);
+	});
 	test("stays in the window, even when it is too tall for both sides", () => {
 		assert.equal(placePopover({ ...anchor, left: 350, right: 390 }, box, { viewport }).left, 192);
 		const tall = placePopover({ ...anchor, top: 280, bottom: 310 }, { width: 200, height: 500 }, { viewport });

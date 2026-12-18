@@ -6,7 +6,7 @@ export interface Place {
 	top: number;
 }
 
-interface Edges {
+export interface Edges {
 	left: number;
 	right: number;
 	top: number;
@@ -64,16 +64,21 @@ export function hangPopover(
 	};
 }
 
+/** Under the anchor, else above it, else beside it: on top of it, a second click would land on the box. */
 export function placePopover(
 	anchor: Edges,
 	box: Size,
 	{ align = "start", gap = 4, viewport = { width: window.innerWidth, height: window.innerHeight } }: PlaceOptions = {},
 ): Place {
-	const left = startFor(anchor, box.width, align);
+	const lined = startFor(anchor, box.width, align);
 	const below = anchor.bottom + gap;
 	const above = anchor.top - gap - box.height;
 	const fitsBelow = below + box.height + MARGIN <= viewport.height;
 	const top = fitsBelow || above < MARGIN ? below : above;
+	const after = anchor.right + gap;
+	const before = anchor.left - gap - box.width;
+	const beside = after + box.width + MARGIN <= viewport.width ? after : before >= MARGIN ? before : lined;
+	const left = fitsBelow || above >= MARGIN ? lined : beside;
 	return {
 		left: Math.max(MARGIN, Math.min(left, viewport.width - box.width - MARGIN)),
 		top: Math.max(MARGIN, Math.min(top, viewport.height - box.height - MARGIN)),

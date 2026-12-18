@@ -176,10 +176,9 @@ or a code block.
 
 - Every control has a name: a `label`, or `aria-label` when it stands alone.
 - Focus is a 2 px `lake` ring, 2 px away, or inside where the container clips
-  (tabs, segments, menu items, tables); text fields have a halo. Never remove it.
-- Text has a contrast of 4.5:1, the border of a control 3:1 on the page and on a
-  card. Not there yet: gold text on its wash in the light theme (3.8:1), and
-  borders on a dialog (2.8:1).
+  (tabs, segments, menu items, tables); text fields have a halo. The whole app
+  has it by default. Never remove it.
+- Text has a contrast of 4.5:1, the border of a control 3:1, on every ground.
 - Colour is never alone: a badge has a word, a notice an icon.
 - A dialog takes the focus, keeps it, and gives it back. A confirmation starts on
   "Cancel". Escape closes the top layer only: anything that opens over the page

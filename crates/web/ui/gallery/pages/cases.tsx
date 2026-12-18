@@ -9,8 +9,12 @@ import { Dialog } from "../../src/components/ui/Dialog";
 import { IconButton } from "../../src/components/ui/IconButton";
 import { InlineEdit } from "../../src/components/ui/InlineEdit";
 import { TextField } from "../../src/components/ui/Input";
+import { List, ListRow } from "../../src/components/ui/List";
 import { contextMenuTrigger, mountContextMenuHost } from "../../src/components/ui/Menu";
+import { Segmented } from "../../src/components/ui/Segmented";
 import { SliderField } from "../../src/components/ui/Slider";
+import { Table } from "../../src/components/ui/Table";
+import { TabBar } from "../../src/components/ui/Tabs";
 import { TagField } from "../../src/components/ui/TagInput";
 import { Section, Show } from "../show";
 
@@ -19,6 +23,8 @@ const MODELS: ComboboxOption[] = Array.from({ length: 24 }, (_, index) => ({
 	label: `Model ${index + 1}`,
 	disabled: index === 4,
 }));
+const PARTS = ["Facts", "Habits", "Suggestions", "Corrections", "History"];
+const noop = (): void => undefined;
 const EFFORTS = [
 	{ value: "low", label: "Low" },
 	{ value: "high", label: "High" },
@@ -206,6 +212,29 @@ export function CasesPage(): VNode {
 					onChange={setSenders}
 					normalize={(name) => (name.startsWith("@") ? name : `@${name}`)}
 				/>
+			</Show>
+			<Show title="What clips or scrolls, in a column that is full">
+				<div className="g-full" data-testid="full">
+					<TabBar label="Memory" tabs={PARTS.map((label) => ({ id: label, label }))} active="Facts" onChange={noop} />
+					<Segmented
+						label="Part"
+						options={PARTS.map((label) => ({ value: label, label }))}
+						value="Facts"
+						onChange={noop}
+					/>
+					<List label="Parts">
+						{PARTS.map((label) => (
+							<ListRow key={label} title={label} />
+						))}
+					</List>
+					<Table
+						label="Sizes"
+						columns={[{ id: "name", header: "Name", cell: (part: string) => part }]}
+						rows={PARTS}
+						rowKey={(part) => part}
+					/>
+					<div>What fills the column.</div>
+				</div>
 			</Show>
 			<Show title="Options that arrive once the list is open">
 				<Late />

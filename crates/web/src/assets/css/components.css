@@ -1151,6 +1151,8 @@
   color: var(--ink-strong);
 }
 
+.settings-nav-item:focus-visible { outline-offset: -2px; }
+
 .settings-nav-item.active {
   color: var(--ink-strong);
   background: var(--raised);

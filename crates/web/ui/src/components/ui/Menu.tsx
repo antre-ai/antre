@@ -15,6 +15,7 @@ import { Icon, type IconName } from "./Icon";
 import { IconButton } from "./IconButton";
 import { Kbd } from "./Kbd";
 import { useLayer } from "./layers";
+import { type Edges, type Place, type PlaceOptions, placePopover } from "./place";
 import { isPhone } from "./viewport";
 
 /** An `icon-*` class of the mask icon set of `input.css`, drawn until its menu moves to an `IconName`. */
@@ -51,8 +52,9 @@ export interface MenuSpec {
 }
 
 interface OpenMenu extends MenuSpec {
-	x: number;
-	y: number;
+	/** The button it hangs from, or the point of the click. */
+	anchor: Edges;
+	place: Pick<PlaceOptions, "align" | "gap">;
 	sheet: boolean;
 	returnFocus: HTMLElement | null;
 }
@@ -69,21 +71,14 @@ export function openContextMenu(
 ): void {
 	const visible = spec.items.filter(Boolean);
 	if (visible.length === 0) return;
-	let x: number;
-	let y: number;
-	if (at instanceof HTMLElement) {
-		const rect = at.getBoundingClientRect();
-		x = rect.right;
-		y = rect.bottom;
-	} else {
-		x = at.x;
-		y = at.y;
-	}
+	const fromElement = at instanceof HTMLElement;
+	// Under a "…" the menu ends where the button ends; under a button with a text it starts where the text starts.
+	const align = fromElement && !at.textContent?.trim() ? "end" : "start";
 	openMenuState.value = {
 		...spec,
 		items: visible,
-		x,
-		y,
+		anchor: fromElement ? at.getBoundingClientRect() : { left: at.x, right: at.x, top: at.y, bottom: at.y },
+		place: { align, gap: fromElement ? 4 : 0 },
 		sheet: options.fromTouch === true || isPhone(),
 		returnFocus: options.returnFocus ?? (document.activeElement as HTMLElement | null),
 	};
@@ -285,7 +280,7 @@ function focusByLetter(menu: HTMLElement | null, letter: string): boolean {
 	return !!next;
 }
 
-function MenuRow({ item }: { item: MenuItem }) {
+function MenuRow({ item, iconColumn }: { item: MenuItem; iconColumn: boolean }) {
 	const common = {
 		role: item.checked === undefined ? "menuitem" : "menuitemradio",
 		"aria-checked": item.checked,
@@ -305,6 +300,8 @@ function MenuRow({ item }: { item: MenuItem }) {
 				<span className={`icon icon-sm ${item.icon}`} aria-hidden="true" />
 			) : item.icon ? (
 				<Icon name={item.icon as IconName} size="sm" />
+			) : iconColumn ? (
+				<span className="an-menu__no-icon" />
 			) : null}
 			<span className="an-menu__text">
 				<span>{item.label}</span>
@@ -348,16 +345,12 @@ function isLetter(event: KeyboardEvent): boolean {
 export function ContextMenuHost() {
 	const open = openMenuState.value;
 	const menuRef = useRef<HTMLDivElement>(null);
-	const [position, setPosition] = useState<{ left: number; top: number } | null>(null);
+	const [position, setPosition] = useState<Place | null>(null);
 
 	useLayoutEffect(() => {
 		setPosition(null);
 		if (!open || open.sheet || !menuRef.current) return;
-		const rect = menuRef.current.getBoundingClientRect();
-		const margin = 8;
-		const left = Math.max(margin, Math.min(open.x, window.innerWidth - rect.width - margin));
-		const top = open.y + rect.height + margin > window.innerHeight ? Math.max(margin, open.y - rect.height) : open.y;
-		setPosition({ left, top });
+		setPosition(placePopover(open.anchor, menuRef.current.getBoundingClientRect(), open.place));
 	}, [open]);
 
 	useLayer(!!open, {
@@ -387,6 +380,7 @@ export function ContextMenuHost() {
 
 	if (!open) return null;
 
+	const iconColumn = open.items.some((item) => item.icon);
 	const onKeyDown = (e: TargetedKeyboardEvent<HTMLDivElement>) => {
 		const index = currentIndex(menuRef.current);
 		if (e.key === "ArrowDown") focusItem(menuRef.current, index + 1);
@@ -401,8 +395,8 @@ export function ContextMenuHost() {
 	const style = open.sheet
 		? undefined
 		: {
-				left: `${position?.left ?? open.x}px`,
-				top: `${position?.top ?? open.y}px`,
+				left: `${position?.left ?? 0}px`,
+				top: `${position?.top ?? 0}px`,
 				visibility: position ? "visible" : "hidden",
 			};
 
@@ -434,7 +428,7 @@ export function ContextMenuHost() {
 								{item.heading}
 							</div>
 						) : null}
-						<MenuRow item={item} />
+						<MenuRow item={item} iconColumn={iconColumn} />
 					</Fragment>
 				))}
 				{open.sheet ? (

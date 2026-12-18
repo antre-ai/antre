@@ -156,6 +156,26 @@ test.describe("menu", () => {
 		await expect(title).toBeFocused();
 	});
 
+	test("lines up with its button: its start under a text, its end under a …", async ({ page }) => {
+		const chip = page.getByRole("button", { name: "Permissions: accept edits" });
+		const menu = page.getByRole("menu");
+		await chip.click();
+		expect(Math.abs((await menu.boundingBox()).x - (await chip.boundingBox()).x)).toBeLessThan(1);
+		const labels = await menu
+			.locator(".an-menu__text")
+			.evaluateAll((texts) => texts.map((text) => Math.round(text.getBoundingClientRect().left)));
+		expect(new Set(labels).size).toBe(1);
+		await page.keyboard.press("Escape");
+		// Away from the edge of the window, where the menu would be pushed back in.
+		await page.evaluate(() => {
+			document.querySelector('[aria-label="Actions for Release notes"]').style.marginLeft = "400px";
+		});
+		const dots = page.getByRole("button", { name: "Actions for Release notes" });
+		await dots.click();
+		const [menuBox, dotsBox] = [await menu.boundingBox(), await dots.boundingBox()];
+		expect(Math.abs(menuBox.x + menuBox.width - dotsBox.x - dotsBox.width)).toBeLessThan(1);
+	});
+
 	test("opens with a right click", async ({ page }) => {
 		const row = page.getByRole("button", { name: "Right click here" });
 		await row.click({ button: "right" });

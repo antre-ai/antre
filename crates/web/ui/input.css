@@ -475,6 +475,10 @@
     font-weight: 400;
     color: var(--ink);
   }
+  /* Their container hides what overflows. */
+  :is(.session-agent, .session-title-btn, .session-toggle):focus-visible {
+    outline-offset: -2px;
+  }
   .session-agent.menu-trigger-btn:not(.an-btn) {
     width: auto;
     height: 32px;
@@ -1669,7 +1673,6 @@
   .model-combo-btn:focus {
     border-color: var(--border-strong);
     color: var(--text);
-    outline: none;
   }
   .model-combo-btn:disabled {
     cursor: default;
@@ -3979,6 +3982,9 @@
   background: transparent;
   color: var(--ink-muted);
   cursor: pointer;
+}
+.app-icon-btn:focus-visible {
+  outline-offset: -2px;
 }
 .app-icon-btn:hover,
 .app-icon-btn:focus-visible,

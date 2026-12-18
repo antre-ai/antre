@@ -210,3 +210,14 @@ test.describe("on a phone", () => {
 		await expect(page.getByRole("menu", { name: "Row" })).toBeVisible();
 	});
 });
+
+test("nothing is squashed in a full column", async ({ page }) => {
+	const cut = await page
+		.getByTestId("full")
+		.evaluate((column) =>
+			[...column.children]
+				.filter((part) => part.scrollHeight > part.clientHeight + 1)
+				.map((part) => `${part.className}: ${part.clientHeight} of ${part.scrollHeight} px`),
+		);
+	expect(cut).toEqual([]);
+});

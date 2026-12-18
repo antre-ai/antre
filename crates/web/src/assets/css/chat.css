@@ -1367,7 +1367,6 @@ pre.mermaid-source {
 .chat-composer-icon-btn:focus-visible:not(:disabled) {
   background: var(--raised-2);
   color: var(--text);
-  outline: none;
 }
 
 .chat-composer-send-btn {
@@ -1384,7 +1383,6 @@ pre.mermaid-source {
 .chat-composer-send-btn:hover:not(:disabled),
 .chat-composer-send-btn:focus-visible:not(:disabled) {
   background: var(--lake-hover);
-  outline: none;
 }
 
 .chat-composer-send-btn.is-stop {
