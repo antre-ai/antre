@@ -4,7 +4,7 @@
 // tier, that turns the session's fast mode on or off. Same state as `/fast`;
 // the server keeps it per session in memory.
 
-import { effect } from "@preact/signals";
+import { effect, signal } from "@preact/signals";
 import { onEvent } from "./events";
 import { sendRpc } from "./helpers";
 import { t } from "./i18n";
@@ -22,10 +22,14 @@ interface SessionPatchedPayload {
 	fastMode?: boolean;
 }
 
+/** The active session's fast mode, for every control that shows it. */
+export const fastModeEnabled = signal(false);
+
 let button: HTMLButtonElement | null = null;
 let disposers: Array<() => void> = [];
 
 function render(enabled: boolean): void {
+	fastModeEnabled.value = enabled;
 	if (!button) return;
 	button.setAttribute("aria-pressed", enabled ? "true" : "false");
 	button.classList.toggle("text-[var(--accent)]", enabled);
@@ -37,10 +41,10 @@ async function refresh(sessionKey: string): Promise<void> {
 	if (res?.ok && res.payload && sessionStore.activeSessionKey.value === sessionKey) render(res.payload.fastMode);
 }
 
-async function toggle(): Promise<void> {
+export async function toggleFastMode(): Promise<void> {
 	const sessionKey = sessionStore.activeSessionKey.value;
-	if (!(button && sessionKey)) return;
-	const enabled = button.getAttribute("aria-pressed") !== "true";
+	if (!sessionKey) return;
+	const enabled = !fastModeEnabled.value;
 	const res = await sendRpc<FastModePayload>("chat.fast_mode", { sessionKey, enabled });
 	if (res?.ok && res.payload) render(res.payload.fastMode);
 }
@@ -49,7 +53,7 @@ export function bindFastModeToggle(): void {
 	button = document.querySelector<HTMLButtonElement>("#fastModeBtn");
 	if (!button) return;
 	button.setAttribute("aria-label", t("chat:fastMode.label"));
-	button.addEventListener("click", () => void toggle());
+	button.addEventListener("click", () => void toggleFastMode());
 	disposers.push(
 		effect(() => {
 			const supported = !!modelStore.selectedModel.value?.supportsFastMode;

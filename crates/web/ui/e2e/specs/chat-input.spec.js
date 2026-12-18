@@ -437,19 +437,19 @@ test.describe("Chat input and slash commands", () => {
 		}
 	});
 
-	test("mobile model selector dropdown is not clipped", async ({ page }) => {
+	test("mobile model settings sheet is not clipped", async ({ page }) => {
 		await page.setViewportSize({ width: 390, height: 844 });
 		await page.waitForFunction(() => window.innerWidth === 390, { timeout: 5_000 });
 
-		const modelBtn = page.locator("#modelComboBtn");
-		await expect(modelBtn).toBeVisible();
-		await modelBtn.click();
+		await expect(page.locator("#modelComboBtn")).toBeHidden();
+		await page.locator(".composer-settings-chip").click();
 
-		const dropdown = page.locator("#modelDropdown");
-		await expect(dropdown).toBeVisible();
-		const box = await dropdown.boundingBox();
+		const sheet = page.getByRole("dialog", { name: "Message settings", exact: true });
+		await expect(sheet).toBeVisible();
+		const box = await sheet.boundingBox();
 		expect(box?.height || 0).toBeGreaterThan(40);
 		expect(box?.width || 0).toBeLessThanOrEqual(390);
+		expect((box?.y || 0) + (box?.height || 0)).toBeLessThanOrEqual(844);
 	});
 
 	test("model selector exposes long gateway model names", async ({ page }) => {

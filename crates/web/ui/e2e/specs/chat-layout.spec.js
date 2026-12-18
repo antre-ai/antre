@@ -223,7 +223,7 @@ test.describe("Chat layout — no horizontal overflow (#945)", () => {
 		expect(sizes.composerRadius).toBe("12px");
 		expect(sizes.composerPadding).toBe("12px");
 		expect(sizes.sendSize).toEqual([34, 34]);
-		expect(sizes.sendRadius).toBe("8px");
+		expect(sizes.sendRadius).toBe("999px");
 		expect(sizes.attachSize).toEqual([34, 28]);
 		expect(sizes.modelHeight).toBe(26);
 		expect(sizes.inputFont).toEqual(["15px", "23px"]);

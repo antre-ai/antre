@@ -332,6 +332,10 @@ export default {
 		invalid: "請使用：off、{{levels}}。",
 		set: "推理強度已設為 {{effort}}。",
 	},
+	composerSettings: {
+		title: "訊息設定",
+		model: "模型",
+	},
 	fastMode: {
 		label: "快速模式",
 		on: "快速模式已開啟：優先處理（點擊關閉）",

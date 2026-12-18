@@ -36,6 +36,7 @@ import * as S from "../state";
 import { copyToClipboard } from "../ui";
 import { initVadButton, initVoiceInput, teardownVoiceInput } from "../voice-input";
 import { ApprovalDock, ApprovalsBadge, handleApprovalShortcut } from "./chat/ApprovalDock";
+import { mountComposerSettings } from "./chat/ComposerSettings";
 import { mountCanvas, unmountCanvas } from "./chat/canvas/mount";
 import {
 	chatAutoResize,
@@ -895,6 +896,8 @@ function unbindChatShortcuts(): void {
 	escapeStopHandler = null;
 }
 
+let unmountComposerSettings: (() => void) | null = null;
+
 function initializeChatControls(): void {
 	S.setModelCombo(S.$("modelCombo"));
 	S.setModelComboBtn(S.$("modelComboBtn"));
@@ -907,6 +910,8 @@ function initializeChatControls(): void {
 	void fetchModels();
 	bindReasoningToggle();
 	bindFastModeToggle();
+	const settingsMount = S.$("composerSettingsMount");
+	if (settingsMount) unmountComposerSettings = mountComposerSettings(settingsMount);
 	S.setNodeCombo(S.$("nodeCombo"));
 	S.setNodeComboBtn(S.$("nodeComboBtn"));
 	S.setNodeComboLabel(S.$("nodeComboLabel"));
@@ -1056,7 +1061,7 @@ const chatPageHTML =
 	'<div style="grid-row:4;"><div id="sessionWorkMount" class="session-work"></div><div id="approvalDockMount"></div><div id="questionDockMount"></div></div>' +
 	'<div id="rewindDialogMount"></div>' +
 	'<div id="queuedMessages" class="queued-tray an-queue hidden" style="grid-row:5;"></div>' +
-	'<div class="chat-input-row bg-ground" style="grid-row:6;"><div id="chatComposer" class="chat-composer"><div id="composerGoalMount"></div><div id="canvasChipsMount"></div><div class="chat-composer-input-line"><span id="chatCommandPrompt" class="chat-command-prompt chat-command-prompt-hidden" title="Command prompt symbol" data-i18n-title="chat:commandPromptSymbol" aria-hidden="true">$</span><textarea id="chatInput" placeholder="Reply, or type / for commands and @ for files" rows="1" enterkeyhint="send" class="chat-composer-textarea"></textarea></div><div class="chat-composer-footer"><div class="chat-composer-tools"><input id="attachInput" class="hidden" type="file" accept="image/png,image/jpeg,image/gif,image/webp" multiple /><button id="attachBtn" type="button" title="Attach files" aria-label="Attach files" data-i18n-title="chat:attachFiles" data-i18n-aria-label="chat:attachFiles" class="chat-composer-icon-btn"><span class="icon icon-lg icon-paperclip"></span></button><button id="micBtn" type="button" disabled aria-label="Voice input" data-i18n-aria-label="chat:voiceInput" class="mic-btn chat-composer-icon-btn"><span class="icon icon-lg icon-microphone"></span></button><button id="vadBtn" type="button" disabled title="Conversation mode (VAD)" data-i18n-title="settings:voice.vad" class="vad-btn chat-composer-icon-btn hidden"><span class="icon icon-lg icon-waveform"></span></button><div id="modelCombo" class="model-combo"><button id="modelComboBtn" class="model-combo-btn" type="button"><span id="modelComboLabel">Loading models\u2026</span><span class="icon icon-sm icon-chevron-down model-combo-chevron"></span></button><div id="modelDropdown" class="model-dropdown hidden"><input id="modelSearchInput" type="text" placeholder="Search models\u2026" data-i18n-placeholder="common:labels.searchModels" class="model-search-input" autocomplete="off" /><div id="modelDropdownList" class="model-dropdown-list"></div></div></div><div id="reasoningCombo" class="model-combo hidden"><button id="reasoningComboBtn" class="model-combo-btn" type="button" title="Reasoning effort" data-i18n-title="chat:reasoningTooltip"><span class="icon icon-sm icon-brain" style="flex-shrink:0;"></span><span id="reasoningComboLabel">Off</span><span class="icon icon-sm icon-chevron-down model-combo-chevron"></span></button><div id="reasoningDropdown" class="model-dropdown hidden"><div id="reasoningDropdownList" class="model-dropdown-list"></div></div></div><button id="fastModeBtn" class="model-combo-btn hidden" type="button" aria-pressed="false"><span class="icon icon-sm icon-bolt shrink-0"></span><span data-i18n="chat:fastShort">Fast</span></button></div><div class="chat-composer-actions"><span id="tokenBar" class="token-bar an-meter"></span><button id="sendBtn" disabled aria-label="Send" title="Send" data-i18n-title="common:actions.send" data-i18n-aria-label="common:actions.send" class="chat-composer-send-btn"><span class="icon icon-lg icon-arrow-up"></span></button></div></div></div></div></div>' +
+	'<div class="chat-input-row bg-ground" style="grid-row:6;"><div id="chatComposer" class="chat-composer"><div id="composerGoalMount"></div><div id="canvasChipsMount"></div><div class="chat-composer-input-line"><span id="chatCommandPrompt" class="chat-command-prompt chat-command-prompt-hidden" title="Command prompt symbol" data-i18n-title="chat:commandPromptSymbol" aria-hidden="true">$</span><textarea id="chatInput" placeholder="Reply, or type / for commands and @ for files" rows="1" enterkeyhint="send" class="chat-composer-textarea"></textarea></div><div class="chat-composer-footer"><div class="chat-composer-tools"><input id="attachInput" class="hidden" type="file" accept="image/png,image/jpeg,image/gif,image/webp" multiple /><button id="attachBtn" type="button" title="Attach files" aria-label="Attach files" data-i18n-title="chat:attachFiles" data-i18n-aria-label="chat:attachFiles" class="chat-composer-icon-btn"><span class="icon icon-lg icon-paperclip"></span></button><button id="micBtn" type="button" disabled aria-label="Voice input" data-i18n-aria-label="chat:voiceInput" class="mic-btn chat-composer-icon-btn"><span class="icon icon-lg icon-microphone"></span></button><button id="vadBtn" type="button" disabled title="Conversation mode (VAD)" data-i18n-title="settings:voice.vad" class="vad-btn chat-composer-icon-btn hidden"><span class="icon icon-lg icon-waveform"></span></button><div id="modelCombo" class="model-combo"><button id="modelComboBtn" class="model-combo-btn" type="button"><span id="modelComboLabel">Loading models\u2026</span><span class="icon icon-sm icon-chevron-down model-combo-chevron"></span></button><div id="modelDropdown" class="model-dropdown hidden"><input id="modelSearchInput" type="text" placeholder="Search models\u2026" data-i18n-placeholder="common:labels.searchModels" class="model-search-input" autocomplete="off" /><div id="modelDropdownList" class="model-dropdown-list"></div></div></div><div id="reasoningCombo" class="model-combo hidden"><button id="reasoningComboBtn" class="model-combo-btn" type="button" title="Reasoning effort" data-i18n-title="chat:reasoningTooltip"><span class="icon icon-sm icon-brain" style="flex-shrink:0;"></span><span id="reasoningComboLabel">Off</span><span class="icon icon-sm icon-chevron-down model-combo-chevron"></span></button><div id="reasoningDropdown" class="model-dropdown hidden"><div id="reasoningDropdownList" class="model-dropdown-list"></div></div></div><button id="fastModeBtn" class="model-combo-btn hidden" type="button" aria-pressed="false"><span class="icon icon-sm icon-bolt shrink-0"></span><span data-i18n="chat:fastShort">Fast</span></button><div id="composerSettingsMount" class="composer-settings"></div></div><div class="chat-composer-actions"><span id="tokenBar" class="token-bar an-meter"></span><button id="sendBtn" disabled aria-label="Send" title="Send" data-i18n-title="common:actions.send" data-i18n-aria-label="common:actions.send" class="chat-composer-send-btn"><span class="icon icon-lg icon-arrow-up"></span></button></div></div></div></div></div>' +
 	'<div id="canvasPaneMount" class="contents"></div>' +
 	'<div id="sideDockMount" class="contents"></div></div>';
 
@@ -1138,6 +1143,8 @@ registerPrefix(
 		teardownMediaDrop();
 		unbindReasoningToggle();
 		unbindFastModeToggle();
+		unmountComposerSettings?.();
+		unmountComposerSettings = null;
 		unbindNodeEvents();
 		slashHideMenu();
 		if (contextModalsKeydownHandler) {

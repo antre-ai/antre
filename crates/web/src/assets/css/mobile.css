@@ -258,14 +258,14 @@ body {
   }
 
   .chat-composer-footer {
-    align-items: flex-end;
-    flex-wrap: wrap;
+    align-items: center;
+    flex-wrap: nowrap;
     gap: 8px;
   }
 
   .chat-composer-tools {
-    flex-wrap: wrap;
-    overflow: visible;
+    flex-wrap: nowrap;
+    min-width: 0;
   }
 
   .chat-composer-footer .model-combo-btn {

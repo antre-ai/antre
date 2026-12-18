@@ -371,6 +371,10 @@ export default {
 		invalid: "Use one of: off, {{levels}}.",
 		set: "Reasoning effort set to {{effort}}.",
 	},
+	composerSettings: {
+		title: "Message settings",
+		model: "Model",
+	},
 	fastMode: {
 		label: "Fast mode",
 		on: "Fast mode is on: priority processing (click to turn off)",

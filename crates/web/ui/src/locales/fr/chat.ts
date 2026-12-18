@@ -372,6 +372,10 @@ export default {
 		invalid: "Utilisez : off, {{levels}}.",
 		set: "Effort de raisonnement réglé sur {{effort}}.",
 	},
+	composerSettings: {
+		title: "Réglages du message",
+		model: "Modèle",
+	},
 	fastMode: {
 		label: "Mode rapide",
 		on: "Mode rapide activé : traitement prioritaire (cliquer pour désactiver)",
