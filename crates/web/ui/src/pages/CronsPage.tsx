@@ -2,18 +2,21 @@
 
 import { signal, useSignal } from "@preact/signals";
 import type { VNode } from "preact";
-import { render } from "preact";
+import { Fragment, render } from "preact";
 import { useEffect } from "preact/hooks";
 import { fetchChannelStatus } from "../channel-utils";
+import { DeletedAccountNotice, ModelAccountSelect } from "../components/AccountSelect";
 import { IconButton } from "../components/IconButton";
 import { RichText } from "../components/RichText";
+import { onEvent } from "../events";
 import * as gon from "../gon";
 import { refresh as refreshGon } from "../gon";
 import { sendRpc } from "../helpers";
 import { t } from "../i18n";
 import { updateNavCount } from "../nav-counts";
+import { connected } from "../signals";
 import { models as modelsSig } from "../stores/model-store";
-import { ComboSelect, ConfirmDialog, Modal, ModelSelect, requestConfirm } from "../ui";
+import { ComboSelect, ConfirmDialog, Modal, requestConfirm } from "../ui";
 
 // ── Types ────────────────────────────────────────────────────
 
@@ -24,6 +27,8 @@ interface CronJob {
 	system?: boolean;
 	schedule: CronSchedule;
 	payload: CronPayload;
+	/** Name of the job's account when it was deleted. */
+	accountRemovedLabel?: string | null;
 	sessionTarget?: string;
 	deleteAfterRun?: boolean;
 	state?: { lastStatus?: string; nextRunAtMs?: number };
@@ -43,6 +48,7 @@ interface CronPayload {
 	text?: string;
 	message?: string;
 	model?: string;
+	accountId?: string | null;
 	deliver?: boolean;
 	channel?: string;
 	to?: string;
@@ -59,6 +65,8 @@ interface HeartbeatConfig {
 	enabled?: boolean;
 	every?: string;
 	model?: string | null;
+	/** Slug of the model's account; absent is Automatic. */
+	account?: string | null;
 	prompt?: string | null;
 	ack_max_chars?: number;
 	deliver?: boolean;
@@ -120,6 +128,7 @@ const heartbeatConfig = signal<HeartbeatConfig>((gon.get("heartbeat_config") as 
 const sandboxImages = signal<SandboxImage[]>([]);
 const channelAccounts = signal<ChannelAccount[]>([]);
 const heartbeatModel = signal((gon.get("heartbeat_config") as HeartbeatConfig | null)?.model || "");
+const heartbeatAccount = signal((gon.get("heartbeat_config") as HeartbeatConfig | null)?.account || "");
 const heartbeatSandboxImage = signal((gon.get("heartbeat_config") as HeartbeatConfig | null)?.sandbox_image || "");
 
 function loadSandboxImages(): void {
@@ -145,6 +154,15 @@ function loadHeartbeatStatus(): void {
 }
 function findHeartbeatJob(): CronJob | null {
 	return cronJobs.value.find((j) => j.name === "__heartbeat__") || (heartbeatStatus.value?.job as CronJob) || null;
+}
+/** Only `cron.list` says that the heartbeat's account was deleted. */
+function heartbeatDeletedAccount(): string {
+	return cronJobs.value.find((job) => job.name === "__heartbeat__")?.accountRemovedLabel || "";
+}
+/** The form's account; a deleted one counts as Automatic, so saving clears it. */
+function chosenHeartbeatAccount(): string {
+	const account = heartbeatAccount.value;
+	return heartbeatDeletedAccount() && account === (heartbeatConfig.value.account || "") ? "" : account;
 }
 function loadHeartbeatRuns(): void {
 	if (!findHeartbeatJob()) {
@@ -277,6 +295,7 @@ function collectHeartbeatForm(form: Element): HeartbeatConfig {
 		enabled: (form.querySelector("[data-hb=enabled]") as HTMLInputElement).checked,
 		every: (form.querySelector("[data-hb=every]") as HTMLInputElement).value.trim() || "30m",
 		model: heartbeatModel.value || null,
+		account: chosenHeartbeatAccount() || null,
 		prompt: (form.querySelector("[data-hb=prompt]") as HTMLTextAreaElement).value.trim() || null,
 		ack_max_chars: parseInt((form.querySelector("[data-hb=ackMax]") as HTMLInputElement).value, 10) || 300,
 		deliver: (form.querySelector("[data-hb=deliver]") as HTMLInputElement).checked,
@@ -308,6 +327,7 @@ function HeartbeatSection(): VNode {
 			if (res?.ok) {
 				heartbeatConfig.value = updated;
 				heartbeatModel.value = updated.model || "";
+				heartbeatAccount.value = updated.account || "";
 				heartbeatSandboxImage.value = updated.sandbox_image || "";
 				refreshGon();
 				loadHeartbeatStatus();
@@ -388,15 +408,20 @@ function HeartbeatSection(): VNode {
 						<label className="block text-xs text-[var(--muted)] mb-1">{t("crons:heartbeat.intervalLabel")}</label>
 						<input data-hb="every" className="provider-key-input" placeholder="30m" value={cfg.every || "30m"} />
 					</div>
-					<div>
-						<label className="block text-xs text-[var(--muted)] mb-1">{t("crons:heartbeat.modelLabel")}</label>
-						<ModelSelect
+					<div className="flex flex-col gap-1">
+						<label className="block text-xs text-[var(--muted)]">{t("crons:heartbeat.modelLabel")}</label>
+						<ModelAccountSelect
 							models={modelsSig.value}
-							value={heartbeatModel.value}
-							onChange={(v: string) => {
-								heartbeatModel.value = v;
+							model={heartbeatModel.value}
+							account={chosenHeartbeatAccount()}
+							deletedAccount={heartbeatDeletedAccount()}
+							onChange={(model, account) => {
+								heartbeatModel.value = model;
+								heartbeatAccount.value = account;
 							}}
 							placeholder={defaultModelPlaceholder()}
+							accountFieldId="heartbeatAccount"
+							valueKind="slug"
 						/>
 					</div>
 				</div>
@@ -622,7 +647,7 @@ function CronJobRow({ job }: { job: CronJob }): VNode {
 	}
 
 	return (
-		<tr>
+		<tr className={job.accountRemovedLabel ? "[&>td]:border-b-0!" : ""}>
 			<td>{job.name}</td>
 			<td className="cron-mono">{formatSchedule(job.schedule)}</td>
 			<td className="cron-mono">{modelLabel}</td>
@@ -685,7 +710,19 @@ function CronJobTable(): VNode {
 			</thead>
 			<tbody>
 				{jobs.map((job) => (
-					<CronJobRow key={job.id} job={job} />
+					<Fragment key={job.id}>
+						<CronJobRow job={job} />
+						{job.accountRemovedLabel ? (
+							<tr>
+								<td colSpan={9} className="pt-0!">
+									{/* The table scrolls sideways on a phone; the notice stays in view. */}
+									<div className="sticky left-2.5 w-fit max-w-[calc(100vw-3.5rem)]">
+										<DeletedAccountNotice name={job.accountRemovedLabel} />
+									</div>
+								</td>
+							</tr>
+						) : null}
+					</Fragment>
 				))}
 			</tbody>
 		</table>
@@ -758,6 +795,7 @@ function CronModal(): VNode {
 	const schedKind = useSignal("cron");
 	const errorField = useSignal<string | null>(null);
 	const jobModel = useSignal("");
+	const jobAccount = useSignal("");
 	const jobSandboxImage = useSignal("");
 	const jobName = useSignal("");
 	const payloadKind = useSignal("systemEvent");
@@ -781,6 +819,8 @@ function CronModal(): VNode {
 			errorField.value = null;
 			schedKind.value = j.schedule.kind;
 			jobModel.value = j.payload.kind === "agentTurn" ? j.payload.model || "" : "";
+			// A deleted account counts as Automatic, so saving clears it.
+			jobAccount.value = j.payload.kind === "agentTurn" && !j.accountRemovedLabel ? j.payload.accountId || "" : "";
 			jobSandboxImage.value = j.sandbox?.image || "";
 			jobName.value = j.name;
 			payloadKind.value = j.payload.kind;
@@ -801,6 +841,7 @@ function CronModal(): VNode {
 			errorField.value = null;
 			schedKind.value = "cron";
 			jobModel.value = "";
+			jobAccount.value = "";
 			jobSandboxImage.value = "";
 			jobName.value = "";
 			payloadKind.value = "systemEvent";
@@ -852,7 +893,10 @@ function CronModal(): VNode {
 						...(deliverToChannel.value && deliverChannel.value ? { channel: deliverChannel.value } : {}),
 						...(deliverToChannel.value && deliverTo.value.trim() ? { to: deliverTo.value.trim() } : {}),
 					};
-		if (pk === "agentTurn" && jobModel.value) payload.model = jobModel.value;
+		if (pk === "agentTurn" && jobModel.value) {
+			payload.model = jobModel.value;
+			payload.accountId = jobAccount.value || null;
+		}
 		const sandboxEnabled = executionTarget.value === "sandbox";
 		const fields = {
 			name,
@@ -992,13 +1036,17 @@ function CronModal(): VNode {
 					}}
 				/>
 				<label className="text-xs text-[var(--muted)]">{t("crons:jobs.modelAgentTurn")}</label>
-				<ModelSelect
+				<ModelAccountSelect
 					models={modelsSig.value}
-					value={jobModel.value}
-					onChange={(v: string) => {
-						jobModel.value = v;
+					model={jobModel.value}
+					account={jobAccount.value}
+					deletedAccount={job?.accountRemovedLabel}
+					onChange={(model, account) => {
+						jobModel.value = model;
+						jobAccount.value = account;
 					}}
 					placeholder={defaultModelPlaceholder()}
+					accountFieldId="cronAccount"
 				/>
 				<p className="text-xs text-[var(--muted)] mt-1">{t("crons:jobs.modelAgentTurnHint")}</p>
 
@@ -1125,12 +1173,21 @@ function CronModal(): VNode {
 
 // ── Section panels ───────────────────────────────────────────
 
+/** Deleting an account anywhere changes what the jobs say. */
+function useFreshJobs(): void {
+	useEffect(() => {
+		if (connected.value) loadJobs();
+		return onEvent("providers.accounts.changed", loadJobs);
+	}, [connected.value]);
+}
+
 function HeartbeatPanel(): VNode {
 	useEffect(() => {
 		loadHeartbeatStatus();
 		loadSandboxImages();
 		loadHeartbeatRuns();
 	}, []);
+	useFreshJobs();
 	return (
 		<div className="p-6">
 			<HeartbeatSection />
@@ -1139,9 +1196,9 @@ function HeartbeatPanel(): VNode {
 }
 
 function CronJobsPanel(): VNode {
+	useFreshJobs();
 	useEffect(() => {
 		loadStatus();
-		loadJobs();
 		loadSandboxImages();
 		loadChannelAccounts();
 	}, []);
@@ -1193,6 +1250,7 @@ export function initCrons(container: HTMLElement, param?: string | null): void {
 	sandboxImages.value = [];
 	channelAccounts.value = [];
 	heartbeatModel.value = (gon.get("heartbeat_config") as HeartbeatConfig | null)?.model || "";
+	heartbeatAccount.value = (gon.get("heartbeat_config") as HeartbeatConfig | null)?.account || "";
 	heartbeatSandboxImage.value = (gon.get("heartbeat_config") as HeartbeatConfig | null)?.sandbox_image || "";
 	activeSection.value = param === "heartbeat" ? "heartbeat" : "jobs";
 	loadHeartbeatRuns();

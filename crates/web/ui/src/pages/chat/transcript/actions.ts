@@ -204,6 +204,8 @@ export function discardStream(): void {
 export function usageFromPayload(p: {
 	model?: string;
 	provider?: string;
+	accountId?: string;
+	accountLabel?: string;
 	inputTokens?: number;
 	outputTokens?: number;
 	cacheReadTokens?: number;
@@ -213,6 +215,8 @@ export function usageFromPayload(p: {
 	return {
 		model: p.model,
 		provider: p.provider || "",
+		accountId: p.accountId,
+		accountLabel: p.accountLabel,
 		inputTokens: p.inputTokens || 0,
 		outputTokens: p.outputTokens || 0,
 		cacheReadTokens: p.cacheReadTokens || 0,

@@ -3,10 +3,10 @@
 import type { Signal } from "@preact/signals";
 import { useSignal } from "@preact/signals";
 import type { VNode } from "preact";
+import { ModelAccountSelect } from "../../components/AccountSelect";
 import { t } from "../../i18n";
 import { models as modelsSig } from "../../stores/model-store";
 import { targetValue } from "../../typed-events";
-import { ModelSelect } from "../../ui";
 import type { ChannelConfig } from "../ChannelsPage";
 
 // ── Advanced config patch field ──────────────────────────────
@@ -142,14 +142,24 @@ export function AllowlistInput({ value, onChange, preserveAt, placeholder }: All
 	);
 }
 
+/** Write the chosen model, its provider and its account into a channel's settings. */
+export function applyModelToConfig(config: ChannelConfig, model: string, account: string): void {
+	if (!model) return;
+	config.model = model;
+	const found = modelsSig.value.find((entry) => entry.id === model);
+	if (found?.provider) config.model_provider = found.provider;
+	if (account) config.account_id = account;
+}
+
 // ── Shared form fields ───────────────────────────────────────
 
 interface SharedChannelFieldsProps {
 	addModel: Signal<string>;
+	addAccount: Signal<string>;
 	allowlistItems: Signal<string[]>;
 }
 
-export function SharedChannelFields({ addModel, allowlistItems }: SharedChannelFieldsProps): VNode {
+export function SharedChannelFields({ addModel, addAccount, allowlistItems }: SharedChannelFieldsProps): VNode {
 	const defaultPlaceholder =
 		modelsSig.value.length > 0
 			? `(default: ${modelsSig.value[0].displayName || modelsSig.value[0].id})`
@@ -170,13 +180,16 @@ export function SharedChannelFields({ addModel, allowlistItems }: SharedChannelF
 				<option value="none">{t("channels:form.mentionModeNone")}</option>
 			</select>
 			<label className="text-xs text-[var(--muted)]">{t("channels:form.defaultModelLabel")}</label>
-			<ModelSelect
+			<ModelAccountSelect
 				models={modelsSig.value}
-				value={addModel.value}
-				onChange={(v: string) => {
-					addModel.value = v;
+				model={addModel.value}
+				account={addAccount.value}
+				onChange={(model, account) => {
+					addModel.value = model;
+					addAccount.value = account;
 				}}
 				placeholder={defaultPlaceholder}
+				accountFieldId="channelAccount"
 			/>
 			<label className="text-xs text-[var(--muted)]">{t("channels:form.dmAllowlistLabel")}</label>
 			<AllowlistInput

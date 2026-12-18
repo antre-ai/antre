@@ -82,6 +82,8 @@ export default {
 		whenToDelegate: "何時委派",
 		whenToDelegatePlaceholder: "審查差異中的錯誤和缺少的測試",
 		compactionInherited: "繼承：{{model}}",
+		modelAccount: "此模型的帳戶",
+		compactionAccount: "壓縮使用的帳戶",
 		compactionModelHelp: "為此代理的對話撰寫摘要，除非 /compact 指定了其他模型。",
 		compactionInstructions: "壓縮指示",
 		compactionInstructionsHelp: "留空則使用「設定 → 記憶」中的指示。",

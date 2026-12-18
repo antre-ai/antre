@@ -377,7 +377,16 @@ export default {
 			monthly: "Monthly",
 		},
 	},
+	account: {
+		label: "Account",
+		removed: "Account {{name}} was deleted, this session uses Automatic.",
+		keepAutomatic: "Use Automatic",
+		saveFailed: "Could not save the account.",
+	},
 	modelCommand: {
+		automatic: "Account set to Automatic.",
+		switchedAccount: "Model set to {{model}}, account {{account}}.",
+		accountNotFound: 'No account "{{account}}" for {{provider}}.',
 		notFound: 'No model matches "{{query}}".',
 		switched: "Switched to {{model}}.",
 		switchedAlso: "Switched to {{model}}. Also matched: {{others}}.",

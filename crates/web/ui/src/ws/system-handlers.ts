@@ -6,7 +6,9 @@ import { t } from "../i18n";
 import { updateLogsAlert } from "../logs-alert";
 import { fetchModels } from "../models";
 import { currentPage, currentPrefix } from "../router";
+import { fetchSessions } from "../sessions";
 import * as S from "../state";
+import { fetchAccountChoices } from "../stores/account-store";
 import type {
 	AuthCredentialsPayload,
 	LocationRequestPayload,
@@ -100,4 +102,12 @@ export function handleModelsUpdated(payload: ModelsUpdatedPayload): void {
 		fetchModels();
 		if (S.refreshProvidersPage) S.refreshProvidersPage();
 	}, 150);
+}
+
+/** An account was added, changed, deleted or hit a limit, here or elsewhere. */
+export function handleProviderAccountsChanged(): void {
+	void fetchAccountChoices();
+	// Sessions learn from the server that their account was deleted.
+	void fetchSessions();
+	S.refreshProvidersPage?.();
 }

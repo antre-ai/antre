@@ -6,12 +6,11 @@ import type { VNode } from "preact";
 import { addChannel, parseChannelConfigPatch, validateChannelFields } from "../../../channel-utils";
 import { RichText } from "../../../components/RichText";
 import { t } from "../../../i18n";
-import { models as modelsSig } from "../../../stores/model-store";
 import { targetValue } from "../../../typed-events";
 import { ChannelType } from "../../../types";
 import { Modal } from "../../../ui";
 import { type ChannelConfig, ConnectionModeHint, loadChannels, showAddDiscord } from "../../ChannelsPage";
-import { AdvancedConfigPatchField, AllowlistInput, SharedChannelFields } from "../ChannelFields";
+import { AdvancedConfigPatchField, AllowlistInput, applyModelToConfig, SharedChannelFields } from "../ChannelFields";
 
 // ── Discord invite URL helper ────────────────────────────────
 
@@ -32,6 +31,7 @@ export function AddDiscordModal(): VNode {
 	const error = useSignal("");
 	const saving = useSignal(false);
 	const addModel = useSignal("");
+	const addAccount = useSignal("");
 	const allowlistItems = useSignal<string[]>([]);
 	const channelNamePatterns = useSignal<string[]>([]);
 	const categoryAllowlist = useSignal<string[]>([]);
@@ -64,11 +64,7 @@ export function AddDiscordModal(): VNode {
 		};
 		if (channelNamePatterns.value.length > 0) addConfig.channel_name_patterns = channelNamePatterns.value;
 		if (categoryAllowlist.value.length > 0) addConfig.category_allowlist = categoryAllowlist.value;
-		if (addModel.value) {
-			addConfig.model = addModel.value;
-			const found = modelsSig.value.find((x) => x.id === addModel.value);
-			if (found?.provider) addConfig.model_provider = found.provider;
-		}
+		applyModelToConfig(addConfig, addModel.value, addAccount.value);
 		Object.assign(addConfig, advancedPatch.value);
 		addChannel(ChannelType.Discord, accountId, addConfig).then((res: unknown) => {
 			saving.value = false;
@@ -76,6 +72,7 @@ export function AddDiscordModal(): VNode {
 			if (r?.ok) {
 				showAddDiscord.value = false;
 				addModel.value = "";
+				addAccount.value = "";
 				allowlistItems.value = [];
 				channelNamePatterns.value = [];
 				categoryAllowlist.value = [];
@@ -169,7 +166,7 @@ export function AddDiscordModal(): VNode {
 						</a>
 					</div>
 				)}
-				<SharedChannelFields addModel={addModel} allowlistItems={allowlistItems} />
+				<SharedChannelFields addModel={addModel} addAccount={addAccount} allowlistItems={allowlistItems} />
 				<label className="text-xs text-[var(--muted)]">{t("channels:discord.channelPatterns")}</label>
 				<AllowlistInput
 					value={channelNamePatterns.value}

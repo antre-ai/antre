@@ -8,6 +8,7 @@ import { openDocumentInDock } from "./pages/chat/panes/files/preview";
 import { type ReasonsKind, reasonsText } from "./pages/chat/provider-status";
 import * as S from "./state";
 import type { RpcResponse } from "./types";
+import type { AccountRef } from "./types/account";
 import type { ProviderReason } from "./types/session";
 
 // Extend Window for webkitAudioContext (Safari)
@@ -24,6 +25,7 @@ interface ParsedError {
 	detail: string;
 	resetsAt: number | null;
 	provider?: string;
+	account?: AccountRef | null;
 }
 
 interface StructuredError {
@@ -34,6 +36,7 @@ interface StructuredError {
 	detail?: string;
 	message?: string;
 	provider?: string;
+	account?: AccountRef | null;
 	resetsAt?: number | null;
 	title_key?: string;
 	detail_key?: string;
@@ -342,6 +345,7 @@ function classifyStructuredError(errObj: Record<string, unknown>, resetsAt: numb
 		title: (errObj.title as string) || t("errors:generic.title"),
 		detail: (errObj.detail as string) || (errObj.message as string) || "",
 		provider: errObj.provider as string | undefined,
+		account: errObj.account as AccountRef | null | undefined,
 		resetsAt: resetsAt,
 		title_key: errObj.title_key as string | undefined,
 		detail_key: errObj.detail_key as string | undefined,
@@ -354,6 +358,7 @@ function classifyStructuredError(errObj: Record<string, unknown>, resetsAt: numb
 		title: result.title || t("errors:generic.title"),
 		detail: result.detail || "",
 		provider: result.provider,
+		account: result.account,
 		resetsAt: result.resetsAt ?? null,
 	};
 }

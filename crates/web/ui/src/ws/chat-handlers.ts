@@ -56,6 +56,7 @@ import {
 	setSessionUnread,
 } from "../sessions";
 import * as S from "../state";
+import { fetchAccountChoices } from "../stores/account-store";
 import { markSessionRunStateChanged, sessionStore } from "../stores/session-store";
 import type { AbortedPartialState, ChatPayload, CompactPayload } from "../types/ws-events";
 import {
@@ -258,6 +259,8 @@ function cacheFinalMessage(eventSession: string, p: ChatPayload, finalText: stri
 			content: finalText,
 			model: p.model || "",
 			provider: p.provider || "",
+			accountId: p.accountId,
+			accountLabel: p.accountLabel,
 			inputTokens: p.inputTokens || 0,
 			outputTokens: p.outputTokens || 0,
 			cacheReadTokens: p.cacheReadTokens || 0,
@@ -589,6 +592,8 @@ function cacheAbortedPartial(
 			content: partialState.partialText,
 			model: partial?.model || "",
 			provider: partial?.provider || "",
+			accountId: partial?.accountId,
+			accountLabel: partial?.accountLabel,
 			inputTokens: partial?.inputTokens || 0,
 			outputTokens: partial?.outputTokens || 0,
 			durationMs: partial?.durationMs || 0,
@@ -625,6 +630,8 @@ function renderAbortedPartial(p: ChatPayload, eventSession: string, partialState
 		usage: usageFromPayload({
 			model: partial?.model,
 			provider: partial?.provider,
+			accountId: partial?.accountId,
+			accountLabel: partial?.accountLabel,
 			inputTokens: partial?.inputTokens,
 			outputTokens: partial?.outputTokens,
 			durationMs: partial?.durationMs,
@@ -676,6 +683,10 @@ function noticeClassName(p: ChatPayload): string {
 
 function handleChatNotice(p: ChatPayload, isActive: boolean, isChatPage: boolean): void {
 	if (!(isActive && isChatPage)) return;
+	if (p.accountRemovedLabel) {
+		addNotice("system", t("chat:account.removed", { name: p.accountRemovedLabel }));
+		return;
+	}
 	if (!p.title) {
 		addNotice("system", p.message || "");
 		return;
@@ -743,6 +754,8 @@ function handleChatProviderFailover(
 	const payload = p as FailoverPayload;
 	addNotice("system", failoverNoticeText(payload), { className: "provider-failover-notice" });
 	showThinking(failoverThinkingText(payload), "retry");
+	// The refusal put a limit on that account.
+	void fetchAccountChoices();
 }
 
 function handleChatQueued(p: ChatPayload, _isActive: boolean, _isChatPage: boolean, eventSession: string): void {
@@ -763,7 +776,14 @@ function handleChatQuotaWait(p: ChatPayload, _isActive: boolean, _isChatPage: bo
 	const resetsAt = p.resetsAt ?? null;
 	const nextAttemptAt = p.nextAttemptAt ?? resetsAt;
 	if (nextAttemptAt === null) return;
-	setSessionQuotaWait(eventSession, { provider: p.provider || "", resetsAt, nextAttemptAt, reasons: p.reasons });
+	setSessionQuotaWait(eventSession, {
+		provider: p.provider || "",
+		account: p.account,
+		resetsAt,
+		nextAttemptAt,
+		reasons: p.reasons,
+	});
+	void fetchAccountChoices();
 }
 
 function handleChatQuotaWaitCancelled(

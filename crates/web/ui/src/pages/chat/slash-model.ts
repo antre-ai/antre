@@ -1,12 +1,15 @@
 // ── /model, /effort, /cost and /usage ────────────────────────
 
+import { AUTO_ACCOUNT, findAccount, namesAccount, splitModelCommand } from "../../account-choices";
 import { chatAddMsg } from "../../chat-ui";
 import { sendRpc } from "../../helpers";
 import { t } from "../../i18n";
-import { openModelDropdown, selectModel } from "../../models";
+import { openModelDropdown, selectModel, setSessionAccount } from "../../models";
 import { EFFORT_VALUES, effortLabel, selectEffort } from "../../reasoning-toggle";
+import { accountChoices, choicesFor, providerOfModel } from "../../stores/account-store";
 import { modelStore } from "../../stores/model-store";
 import { sessionStore } from "../../stores/session-store";
+import type { ModelInfo } from "../../types";
 import { removeNode } from "./transcript/actions";
 import { showUsageCard, type UsageData } from "./usage-card";
 
@@ -15,11 +18,22 @@ interface ResolvePayload {
 	others: string[];
 }
 
-/** `/model` opens the model picker; `/model <name|alias>` switches to the best match. */
+/** The account id a typed name stands for: empty for Automatic, null when unknown. */
+function accountNamed(provider: string | null, name: string): string | null {
+	if (name.toLowerCase() === AUTO_ACCOUNT) return "";
+	return choicesFor(provider)?.accounts.find((account) => namesAccount(account, name))?.id ?? null;
+}
+
+/** `/model` opens the model picker; `/model <name|alias> [account]` switches to the best match. */
 export function runModelCommand(args: string): void {
-	const query = args.trim();
-	if (!query) {
+	if (!args.trim()) {
 		openModelDropdown();
+		return;
+	}
+	const { model: query, account } = splitModelCommand(args, accountChoices.value);
+	if (!query) {
+		setSessionAccount(sessionStore.activeSessionKey.value, "");
+		chatAddMsg("system", t("chat:modelCommand.automatic"));
 		return;
 	}
 	void sendRpc<ResolvePayload>("models.resolve", { query }).then((res) => {
@@ -32,6 +46,10 @@ export function runModelCommand(args: string): void {
 			chatAddMsg("error", t("chat:modelCommand.notFound", { query }));
 			return;
 		}
+		if (account !== null) {
+			switchModelAndAccount(model, account);
+			return;
+		}
 		selectModel(model);
 		const also = (res.payload?.others ?? []).slice(0, 3);
 		chatAddMsg(
@@ -41,6 +59,18 @@ export function runModelCommand(args: string): void {
 				: t("chat:modelCommand.switched", { model: model.id }),
 		);
 	});
+}
+
+function switchModelAndAccount(model: ModelInfo, account: string): void {
+	const provider = providerOfModel(model.id);
+	const accountId = accountNamed(provider, account);
+	if (accountId === null) {
+		chatAddMsg("error", t("chat:modelCommand.accountNotFound", { account, provider: provider ?? model.id }));
+		return;
+	}
+	selectModel(model, accountId);
+	const name = findAccount(choicesFor(provider), accountId)?.label ?? t("providers:accounts.automatic");
+	chatAddMsg("system", t("chat:modelCommand.switchedAccount", { model: model.id, account: name }));
 }
 
 /** `/effort` shows the reasoning effort; `/effort <level>` sets it (`off` clears it). */

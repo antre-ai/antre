@@ -9,9 +9,11 @@ import { fastModeEnabled, toggleFastMode } from "../../fast-mode-toggle";
 import { t } from "../../i18n";
 import { modelDisplayLabel, selectModel } from "../../models";
 import { EFFORT_VALUES, effortLabel, selectEffort } from "../../reasoning-toggle";
+import { choicesFor, providerOfModel } from "../../stores/account-store";
 import { modelStore } from "../../stores/model-store";
 import { sessionStore } from "../../stores/session-store";
 import { targetValue } from "../../typed-events";
+import { SessionAccountSelect, sessionAccountName } from "./SessionAccount";
 
 /** More rows than this and the list asks for a search first. */
 const MAX_LISTED_MODELS = 50;
@@ -20,7 +22,9 @@ function chipLabel(): string {
 	const model = modelStore.selectedModel.value;
 	if (!model) return modelStore.loaded.value ? t("chat:modelSelector.noModel") : t("chat:modelSelector.loading");
 	const effort = modelStore.supportsReasoning.value ? modelStore.reasoningEffort.value : "";
-	return effort ? `${modelDisplayLabel(model)} · ${effortLabel(effort)}` : modelDisplayLabel(model);
+	return [modelDisplayLabel(model), sessionAccountName(), effort ? effortLabel(effort) : ""]
+		.filter(Boolean)
+		.join(" · ");
 }
 
 interface SheetProps {
@@ -33,6 +37,7 @@ function SettingsSheet({ onClose }: SheetProps) {
 	const external = !!sessionStore.activeSession.value?.external_agent_kind;
 	const restoring = sessionStore.refreshInProgressKey.value === sessionStore.activeSessionKey.value;
 	const showReasoning = modelStore.supportsReasoning.value && !external;
+	const showAccounts = !external && !!choicesFor(providerOfModel(selected?.id));
 	const showFast = !!selected?.supportsFastMode;
 	const needle = query.trim().toLowerCase();
 	const models = modelStore.models.value
@@ -87,6 +92,12 @@ function SettingsSheet({ onClose }: SheetProps) {
 						</button>
 					))}
 				</div>
+				{showAccounts ? (
+					<>
+						<h2 className="composer-sheet-heading">{t("chat:account.label")}</h2>
+						<SessionAccountSelect look="list" />
+					</>
+				) : null}
 				{showReasoning ? (
 					<>
 						<h2 className="composer-sheet-heading">{t("chat:reasoningTooltip")}</h2>

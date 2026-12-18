@@ -2,6 +2,7 @@
 
 import type { VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
+import { AccountSelect } from "../../components/AccountSelect";
 import { compactionModelOptions } from "../../components/compaction-model-options";
 import {
 	SaveButton,
@@ -15,15 +16,19 @@ import {
 import { sendRpc } from "../../helpers";
 import { t } from "../../i18n";
 import { connected } from "../../signals";
+import { keepAccount } from "../../stores/account-store";
 
 interface CompactionSettingsPayload {
 	model: string | null;
+	/** Slug of the model's account; absent is Automatic. */
+	account?: string | null;
 	instructions: string | null;
 	maxContextTokens: number;
 }
 
 export function CompactionSettings(): VNode {
 	const [model, setModel] = useState("");
+	const [account, setAccount] = useState("");
 	const [instructions, setInstructions] = useState("");
 	const [ceiling, setCeiling] = useState("");
 	const [loaded, setLoaded] = useState(false);
@@ -35,6 +40,7 @@ export function CompactionSettings(): VNode {
 		sendRpc<CompactionSettingsPayload>("memory.compaction.get", {}).then((res) => {
 			if (!(res?.ok && res.payload)) return;
 			setModel(res.payload.model || "");
+			setAccount(res.payload.account || "");
 			setInstructions(res.payload.instructions || "");
 			setCeiling(String(res.payload.maxContextTokens));
 			setLoaded(true);
@@ -52,7 +58,7 @@ export function CompactionSettings(): VNode {
 		}
 		save.setError(null);
 		save.setSaving(true);
-		sendRpc("memory.compaction.update", { model, instructions, maxContextTokens: tokens }).then((res) => {
+		sendRpc("memory.compaction.update", { model, account, instructions, maxContextTokens: tokens }).then((res) => {
 			save.setSaving(false);
 			if (res?.ok) save.flashSaved();
 			else save.setError(res?.error?.message || t("settings:compaction.saveFailed"));
@@ -67,9 +73,20 @@ export function CompactionSettings(): VNode {
 				id="compactionModel"
 				label={t("settings:compaction.model")}
 				value={model}
-				onChange={setModel}
+				onChange={(next) => {
+					setModel(next);
+					setAccount(keepAccount(model, next, account));
+				}}
 				options={options}
 				help={t("settings:compaction.modelHelp")}
+				disabled={!loaded}
+			/>
+			<AccountSelect
+				id="compactionAccount"
+				model={model}
+				value={account}
+				onChange={setAccount}
+				valueKind="slug"
 				disabled={!loaded}
 			/>
 			<TextAreaField

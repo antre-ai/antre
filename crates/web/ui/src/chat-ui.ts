@@ -7,12 +7,15 @@ import { Markdown } from "./markdown/MarkdownView";
 import { appendNode, hideThinking } from "./pages/chat/transcript/actions";
 import { removeItem } from "./pages/chat/transcript/store";
 import * as S from "./state";
+import { providerWithAccount } from "./stores/account-store";
+import type { AccountRef } from "./types/account";
 
 interface ErrorCardData {
 	icon?: string;
 	title: string;
 	detail?: string;
 	provider?: string;
+	account?: AccountRef | null;
 	resetsAt?: number | null;
 }
 
@@ -211,7 +214,7 @@ export function chatAddErrorCard(err: ErrorCardData): HTMLElement | null {
 	if (err.provider) {
 		const prov = document.createElement("div");
 		prov.className = "error-detail error-provider";
-		prov.textContent = t("chat:ui.provider", { provider: err.provider });
+		prov.textContent = t("chat:ui.provider", { provider: providerWithAccount(err.provider, err.account) });
 		body.appendChild(prov);
 	}
 

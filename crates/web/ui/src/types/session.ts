@@ -4,6 +4,7 @@
 // in `crates/web/src/templates.rs` and `sessions.list` in
 // `crates/gateway/src/session/service.rs`.
 
+import type { AccountRef } from "./account";
 import type { ChannelBinding } from "./channel";
 
 /**
@@ -19,6 +20,10 @@ export interface SessionMeta {
 	label?: string;
 	model?: string;
 	provider?: string;
+	/** Account of the model's provider; absent is Automatic. */
+	accountId?: string | null;
+	/** Name of the chosen account once it was deleted: the session runs on Automatic. */
+	accountRemovedLabel?: string | null;
 	createdAt?: number;
 	updatedAt?: number;
 	messageCount?: number;
@@ -70,6 +75,7 @@ export interface SessionMeta {
 /** A session's run parked because `provider`'s quota is used up. */
 export interface QuotaWaitInfo {
 	provider: string;
+	account?: AccountRef | null;
 	/** Epoch milliseconds of the reset; `null` when the provider did not say. */
 	resetsAt: number | null;
 	/** Epoch milliseconds of the next attempt; before `resetsAt` when another provider may answer sooner. */
@@ -81,6 +87,7 @@ export interface QuotaWaitInfo {
 /** Why a provider did not answer. */
 export interface ProviderReason {
 	provider: string;
+	account?: AccountRef | null;
 	reason: "quota_exhausted" | "rate_limited" | "billing" | "auth" | "unavailable" | "error";
 }
 

@@ -2,48 +2,38 @@
 
 import type { VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
-import { IconButton } from "../../components/IconButton";
+import { automaticHint } from "../../account-format";
 import { t } from "../../i18n";
-import { targetValue } from "../../typed-events";
-import { requestConfirm } from "../../ui";
+import { targetChecked, targetValue } from "../../typed-events";
+import type { AutomaticMode } from "../../types/account";
+import { AccountRow } from "./AccountRow";
 import {
 	type AccountDraft,
 	type AccountLogin,
+	type AccountsInfo,
 	accountErrors,
 	accountLogins,
 	cancelAccountLogin,
 	completeAccountLogin,
 	fetchAccounts,
-	moveAccount,
-	type ProviderAccount,
-	providerAccountKinds,
 	providerAccounts,
-	removeAccount,
 	saveAccount,
+	setAutomatic,
 	startAccountLogin,
 } from "./accounts";
 import type { ProviderGroup } from "./state";
 
-function limitTime(until: number): string {
-	const date = new Date(until);
-	const sameDay = date.toDateString() === new Date().toDateString();
-	return sameDay
-		? date.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })
-		: date.toLocaleString(undefined, { weekday: "short", hour: "2-digit", minute: "2-digit" });
-}
-
 interface AccountFormProps {
 	provider: string;
 	initial: AccountDraft;
-	/** An OAuth login: only its name can change here. */
-	oauth?: boolean;
 	onDone: () => void;
 }
 
-function AccountForm({ provider, initial, oauth = false, onDone }: AccountFormProps): VNode {
+function AccountForm({ provider, initial, onDone }: AccountFormProps): VNode {
 	const [draft, setDraft] = useState<AccountDraft>(initial);
 	const [busy, setBusy] = useState(false);
 	const isNew = !initial.id;
+	const oauth = Boolean(initial.oauth);
 	const canSave = !busy && (isNew ? draft.apiKey.trim() !== "" : true);
 
 	async function submit(event: Event): Promise<void> {
@@ -84,6 +74,14 @@ function AccountForm({ provider, initial, oauth = false, onDone }: AccountFormPr
 					onInput={(e) => setDraft({ ...draft, baseUrl: targetValue(e) })}
 				/>
 			)}
+			<label className="flex items-center gap-2 w-full text-xs text-ink-muted">
+				<input
+					type="checkbox"
+					checked={draft.standby}
+					onChange={(e) => setDraft({ ...draft, standby: targetChecked(e) })}
+				/>
+				{t("providers:accounts.standbyOption")}
+			</label>
 			<button type="submit" className="an-btn an-btn--primary an-btn--sm" disabled={!canSave}>
 				{t("providers:accounts.save")}
 			</button>
@@ -180,105 +178,45 @@ function LoginProgress({ provider, login }: LoginProgressProps): VNode {
 	);
 }
 
-interface AccountRowProps {
-	provider: string;
-	account: ProviderAccount;
-	index: number;
-	storedCount: number;
-	storedIndex: number;
-	onEdit: () => void;
+interface AutomaticModeRowProps {
+	info: AccountsInfo;
 }
 
-function AccountRow({ provider, account, index, storedCount, storedIndex, onEdit }: AccountRowProps): VNode {
-	const editable = account.source === "store";
-	const name = account.label;
-	const limit = account.limit;
-	const loggedOut = account.oauth && account.loggedIn === false;
-	const details = account.oauth ? [account.login, account.baseUrl] : [account.keyHint, account.baseUrl];
-	function onRemove(): void {
-		void requestConfirm(t("providers:accounts.removeConfirm", { name })).then((yes) => {
-			if (yes) void removeAccount(provider, account.id);
-		});
-	}
+const AUTOMATIC_MODES: AutomaticMode[] = ["rotate", "first"];
+
+/** What Automatic does when this provider has several accounts. */
+function AutomaticModeRow({ info }: AutomaticModeRowProps): VNode {
 	return (
-		<div
-			className="an-item providers-account flex-nowrap"
-			data-testid="provider-account"
-			data-account-id={account.id}
-			data-limited={limit ? "true" : "false"}
-		>
-			<span className="an-badge tabular-nums" aria-hidden="true">
-				{index + 1}
-			</span>
-			<div className="an-grow min-w-0">
-				<div className="flex items-center gap-2 flex-wrap">
-					<span className="an-item__title truncate">{name}</span>
-					{limit ? (
-						<span className="an-badge an-badge--warn" data-testid="provider-account-limit" title={limit.message}>
-							<span className="an-i an-i-clock an-i--sm" aria-hidden="true" />
-							{t(
-								`providers:accounts.limit.${limit.reason === "quota" && limit.resetKnown === false ? "quotaUnknown" : limit.reason}`,
-								{ time: limitTime(limit.until) },
-							)}
-						</span>
-					) : null}
-					{account.oauth ? <span className="an-badge">{t("providers:oauth")}</span> : null}
-					{loggedOut ? (
-						<span className="an-badge an-badge--warn" data-testid="provider-account-logged-out">
-							{t("providers:accounts.notLoggedIn")}
-						</span>
-					) : null}
-					{editable ? null : <span className="an-badge">{t("providers:accounts.fromConfig")}</span>}
-				</div>
-				<div className="an-item__sub an-mono truncate" data-testid="provider-account-detail">
-					{details.filter(Boolean).join(" · ")}
+		<div className="an-item" data-testid="provider-automatic">
+			<div className="grow basis-48 min-w-0">
+				<div className="an-item__title">{t("providers:accounts.automatic")}</div>
+				<div className="an-item__sub">
+					{automaticHint(info.automatic)}
+					{info.automaticReadOnly ? ` ${t("providers:accounts.automaticReadOnly")}` : ""}
 				</div>
 			</div>
-			{editable ? (
-				<div className="flex items-center gap-1">
-					<IconButton
-						icon="arrow-up"
-						label={t("providers:accounts.moveUp", { name })}
-						disabled={storedIndex === 0}
-						onClick={() => void moveAccount(provider, account.id, -1)}
-						testId="provider-account-up"
-					/>
-					<IconButton
-						icon="chevron-down"
-						label={t("providers:accounts.moveDown", { name })}
-						disabled={storedIndex >= storedCount - 1}
-						onClick={() => void moveAccount(provider, account.id, 1)}
-						testId="provider-account-down"
-					/>
-					{account.oauth ? (
-						<IconButton
-							icon="refresh"
-							label={t("providers:accounts.relogin", { name })}
-							onClick={() => void startAccountLogin(provider, { account: account.id })}
-							testId="provider-account-relogin"
-						/>
-					) : null}
-					<IconButton
-						icon="edit"
-						label={t("providers:accounts.edit", { name })}
-						onClick={onEdit}
-						testId="provider-account-edit"
-					/>
-					<IconButton
-						icon="trash"
-						tone="danger"
-						label={t("providers:accounts.remove", { name })}
-						onClick={onRemove}
-						testId="provider-account-remove"
-					/>
-				</div>
-			) : null}
+			<fieldset className="an-segment m-0" aria-label={t("providers:accounts.automatic")}>
+				{AUTOMATIC_MODES.map((mode) => (
+					<button
+						key={mode}
+						type="button"
+						className={`${info.automatic === mode ? "is-active" : ""} disabled:cursor-not-allowed`}
+						aria-pressed={info.automatic === mode}
+						disabled={info.automaticReadOnly}
+						onClick={() => void setAutomatic(info.provider, mode)}
+					>
+						{t(`providers:accounts.automaticMode.${mode}`)}
+					</button>
+				))}
+			</fieldset>
 		</div>
 	);
 }
 
 /** `editing` value while the new-login form is open (account ids never start with `:`). */
 const LOGIN_FORM = ":login";
+
+const EMPTY_DRAFT: AccountDraft = { label: "", apiKey: "", baseUrl: "", standby: false };
 
 interface AccountListProps {
 	group: ProviderGroup;
@@ -290,22 +228,20 @@ export function AccountList({ group }: AccountListProps): VNode {
 	useEffect(() => {
 		void fetchAccounts(provider);
 	}, [provider]);
-	const accounts = providerAccounts.value.get(provider) || [];
-	const stored = accounts.filter((a) => a.source === "store");
+	const info = providerAccounts.value.get(provider);
+	const accounts = info?.accounts ?? [];
 	const error = accountErrors.value.get(provider);
-	const kinds = providerAccountKinds.value.get(provider) || { apiKeys: true, logins: false };
 	const login = accountLogins.value.get(provider);
-	const empty: AccountDraft = { label: "", apiKey: "", baseUrl: "" };
 
 	return (
 		<div className="providers-accounts" data-testid="provider-accounts">
 			<div className="an-item">
 				<div className="an-grow">
 					<div className="an-item__title">{t("providers:accounts.title")}</div>
-					<div className="an-item__sub">{t("providers:accounts.hint")}</div>
+					{accounts.length > 0 ? null : <div className="an-item__sub">{t("providers:accounts.none")}</div>}
 				</div>
 				<div className="flex items-center gap-1 flex-wrap">
-					{kinds.logins && editing !== LOGIN_FORM && !login ? (
+					{info?.logins && editing !== LOGIN_FORM && !login ? (
 						<button
 							type="button"
 							className="an-btn an-btn--sm"
@@ -316,7 +252,7 @@ export function AccountList({ group }: AccountListProps): VNode {
 							{t("providers:accounts.login")}
 						</button>
 					) : null}
-					{kinds.apiKeys && editing !== "" ? (
+					{info?.apiKeys && editing !== "" ? (
 						<button
 							type="button"
 							className="an-btn an-btn--sm"
@@ -331,13 +267,19 @@ export function AccountList({ group }: AccountListProps): VNode {
 			</div>
 			{editing === LOGIN_FORM ? <LoginForm provider={provider} onDone={() => setEditing(null)} /> : null}
 			{login ? <LoginProgress provider={provider} login={login} /> : null}
-			{accounts.map((account, index) =>
+			{accounts.map((account) =>
 				editing === account.id ? (
 					<AccountForm
 						key={account.id}
 						provider={provider}
-						initial={{ id: account.id, label: account.label, apiKey: "", baseUrl: account.baseUrl || "" }}
-						oauth={account.oauth}
+						initial={{
+							id: account.id,
+							label: account.label,
+							apiKey: "",
+							baseUrl: account.endpoint || "",
+							standby: account.standby,
+							oauth: account.credential === "oauth",
+						}}
 						onDone={() => setEditing(null)}
 					/>
 				) : (
@@ -345,14 +287,15 @@ export function AccountList({ group }: AccountListProps): VNode {
 						key={account.id}
 						provider={provider}
 						account={account}
-						index={index}
-						storedCount={stored.length}
-						storedIndex={stored.indexOf(account)}
+						accounts={accounts}
 						onEdit={() => setEditing(account.id)}
 					/>
 				),
 			)}
-			{editing === "" ? <AccountForm provider={provider} initial={empty} onDone={() => setEditing(null)} /> : null}
+			{editing === "" ? (
+				<AccountForm provider={provider} initial={EMPTY_DRAFT} onDone={() => setEditing(null)} />
+			) : null}
+			{info && accounts.length > 1 ? <AutomaticModeRow info={info} /> : null}
 			{error ? (
 				<div className="an-item an-item__sub text-state-error" role="alert">
 					{error}

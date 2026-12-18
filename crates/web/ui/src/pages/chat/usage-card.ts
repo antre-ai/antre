@@ -8,6 +8,7 @@ import { smartScrollToBottom } from "../../chat-ui";
 import { formatTokens } from "../../helpers";
 import { t } from "../../i18n";
 import * as S from "../../state";
+import { providerWithAccount } from "../../stores/account-store";
 import { ctxEl, ctxRow, ctxSection } from "./context-card";
 import { slashInjectStyles } from "./slash-commands";
 import { appendNode } from "./transcript/actions";
@@ -29,6 +30,8 @@ export interface ModelUsageData {
 
 export interface PlanLimitData {
 	provider: string;
+	accountId?: string;
+	accountLabel?: string;
 	kind: "quota" | "rateLimit";
 	window: string | null;
 	resetsAtMs: number | null;
@@ -91,7 +94,8 @@ function renderLimits(card: HTMLElement, limits: PlanLimitData[], nowMs: number)
 			limit.resetsAtMs === null
 				? t("chat:usage.resetUnknown")
 				: `${formatResetIn(limit.resetsAtMs, nowMs)} (${new Date(limit.resetsAtMs).toLocaleString()})`;
-		const row = ctxRow(limit.provider, `${kind} — ${reset}`);
+		const account = { id: limit.accountId, label: limit.accountLabel };
+		const row = ctxRow(providerWithAccount(limit.provider, account), `${kind} — ${reset}`);
 		row.dataset.testid = "usage-limit";
 		row.title = limit.message;
 		sec.appendChild(row);

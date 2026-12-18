@@ -5,12 +5,13 @@ import type { VNode } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 
 import { addChannel, parseChannelConfigPatch } from "../../../channel-utils";
+import { ModelAccountSelect } from "../../../components/AccountSelect";
 import { sendRpc } from "../../../helpers";
 import { t } from "../../../i18n";
 import { models as modelsSig } from "../../../stores/model-store";
 import { targetValue } from "../../../typed-events";
 import { ChannelType } from "../../../types";
-import { Modal, ModelSelect, showToast } from "../../../ui";
+import { Modal, showToast } from "../../../ui";
 import {
 	type Channel,
 	type ChannelConfig,
@@ -22,7 +23,7 @@ import {
 	waQrData,
 	waQrSvg,
 } from "../../ChannelsPage";
-import { AdvancedConfigPatchField, AllowlistInput } from "../ChannelFields";
+import { AdvancedConfigPatchField, AllowlistInput, applyModelToConfig } from "../ChannelFields";
 
 // ── QR code display (WhatsApp pairing) ───────────────────────
 
@@ -95,6 +96,7 @@ export function AddWhatsAppModal(): VNode {
 	const error = useSignal("");
 	const saving = useSignal(false);
 	const addModel = useSignal("");
+	const addAccount = useSignal("");
 	const pairingStarted = useSignal(false);
 	const allowlistItems = useSignal<string[]>([]);
 	const accountDraft = useSignal("");
@@ -121,11 +123,7 @@ export function AddWhatsAppModal(): VNode {
 			dm_policy: (form.querySelector("[data-field=dmPolicy]") as HTMLSelectElement)?.value || "open",
 			allowlist: allowlistItems.value,
 		};
-		if (addModel.value) {
-			addConfig.model = addModel.value;
-			const found = modelsSig.value.find((x) => x.id === addModel.value);
-			if (found?.provider) addConfig.model_provider = found.provider;
-		}
+		applyModelToConfig(addConfig, addModel.value, addAccount.value);
 		Object.assign(addConfig, advancedPatch.value);
 		addChannel(ChannelType.WhatsApp, accountId, addConfig).then((res: unknown) => {
 			saving.value = false;
@@ -237,13 +235,16 @@ export function AddWhatsAppModal(): VNode {
 							<option value="disabled">{t("channels:form.dmPolicyDisabled")}</option>
 						</select>
 						<label className="text-xs text-[var(--muted)]">{t("channels:form.defaultModelLabel")}</label>
-						<ModelSelect
+						<ModelAccountSelect
 							models={modelsSig.value}
-							value={addModel.value}
-							onChange={(v: string) => {
-								addModel.value = v;
+							model={addModel.value}
+							account={addAccount.value}
+							onChange={(model, account) => {
+								addModel.value = model;
+								addAccount.value = account;
 							}}
 							placeholder={defaultPlaceholder}
+							accountFieldId="channelAccount"
 						/>
 						<label className="text-xs text-[var(--muted)]">{t("channels:form.dmAllowlistLabel")}</label>
 						<AllowlistInput

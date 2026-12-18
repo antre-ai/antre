@@ -4,18 +4,20 @@ import { useSignal } from "@preact/signals";
 import type { VNode } from "preact";
 
 import { addChannel, parseChannelConfigPatch } from "../../../channel-utils";
+import { ModelAccountSelect } from "../../../components/AccountSelect";
 import { t } from "../../../i18n";
 import { models as modelsSig } from "../../../stores/model-store";
 import { targetChecked, targetValue } from "../../../typed-events";
 import { ChannelType } from "../../../types";
-import { Modal, ModelSelect } from "../../../ui";
+import { Modal } from "../../../ui";
 import { type ChannelConfig, ConnectionModeHint, loadChannels, showAddNostr } from "../../ChannelsPage";
-import { AdvancedConfigPatchField, AllowlistInput } from "../ChannelFields";
+import { AdvancedConfigPatchField, AllowlistInput, applyModelToConfig } from "../ChannelFields";
 
 export function AddNostrModal(): VNode {
 	const error = useSignal("");
 	const saving = useSignal(false);
 	const addModel = useSignal("");
+	const addAccount = useSignal("");
 	const allowlistItems = useSignal<string[]>([]);
 	const accountDraft = useSignal("");
 	const secretKeyDraft = useSignal("");
@@ -69,11 +71,7 @@ export function AddNostrModal(): VNode {
 			addConfig.group_message_kind = groupMessageKind.value;
 			addConfig.group_ack_reactions = groupAckReactions.value;
 		}
-		if (addModel.value) {
-			addConfig.model = addModel.value;
-			const found = modelsSig.value.find((x) => x.id === addModel.value);
-			if (found?.provider) addConfig.model_provider = found.provider;
-		}
+		applyModelToConfig(addConfig, addModel.value, addAccount.value);
 		Object.assign(addConfig, advancedPatch.value);
 		addChannel(ChannelType.Nostr, accountId, addConfig).then((res: unknown) => {
 			saving.value = false;
@@ -81,6 +79,7 @@ export function AddNostrModal(): VNode {
 			if (r?.ok) {
 				showAddNostr.value = false;
 				addModel.value = "";
+				addAccount.value = "";
 				allowlistItems.value = [];
 				accountDraft.value = "";
 				secretKeyDraft.value = "";
@@ -161,12 +160,15 @@ export function AddNostrModal(): VNode {
 					<option value="disabled">{t("channels:form.dmPolicyDisabled")}</option>
 				</select>
 				<label className="text-xs text-[var(--muted)]">{t("channels:form.defaultModelLabel")}</label>
-				<ModelSelect
+				<ModelAccountSelect
 					models={modelsSig.value}
-					value={addModel.value}
-					onChange={(v: string) => {
-						addModel.value = v;
+					model={addModel.value}
+					account={addAccount.value}
+					onChange={(model, account) => {
+						addModel.value = model;
+						addAccount.value = account;
 					}}
+					accountFieldId="channelAccount"
 				/>
 				<label className="text-xs text-[var(--muted)]">{t("channels:nostr.allowedKeysShort")}</label>
 				<AllowlistInput

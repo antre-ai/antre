@@ -4,13 +4,16 @@ import { signal, useSignal } from "@preact/signals";
 import type { VNode } from "preact";
 import { render } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
+import { DeletedAccountNotice, ModelAccountSelect } from "../components/AccountSelect";
 import { IconButton } from "../components/IconButton";
 import { RichText } from "../components/RichText";
+import { onEvent } from "../events";
 import * as gon from "../gon";
 import { parseAgentsListPayload, sendRpc } from "../helpers";
 import { t } from "../i18n";
+import { connected } from "../signals";
 import { models as modelsSig } from "../stores/model-store";
-import { ComboSelect, ConfirmDialog, copyToClipboard, Modal, ModelSelect, requestConfirm } from "../ui";
+import { ComboSelect, ConfirmDialog, copyToClipboard, Modal, requestConfirm } from "../ui";
 
 // ── Types ───────────────────────────────────────────────────
 
@@ -23,6 +26,9 @@ interface Webhook {
 	sourceProfile?: string;
 	agentId?: string;
 	model?: string;
+	/** Name of the webhook's account when it was deleted. */
+	accountRemovedLabel?: string | null;
+	accountId?: string | null;
 	authMode?: string;
 	sessionMode?: string;
 	systemPromptSuffix?: string;
@@ -114,6 +120,11 @@ function loadDeliveries(webhookId: string): void {
 // ── Main Page ─────────────��────────────────────────────────────────────
 
 function WebhooksPageComponent(): VNode {
+	// Deleting an account anywhere changes what the webhooks say.
+	useEffect(() => {
+		if (connected.value) loadWebhooks();
+		return onEvent("providers.accounts.changed", loadWebhooks);
+	}, [connected.value]);
 	return (
 		<>
 			<div className="flex-1 flex flex-col min-w-0 overflow-y-auto">
@@ -207,7 +218,7 @@ function WebhookCard({ webhook }: { webhook: Webhook }): VNode {
 
 	return (
 		<div className="channel-card">
-			<div className="flex items-center justify-between">
+			<div className="flex flex-wrap items-center justify-between gap-2">
 				<div className="flex items-center gap-3">
 					<div>
 						<div className="text-sm font-medium text-[var(--text-strong)]">{wh.name}</div>
@@ -289,6 +300,11 @@ function WebhookCard({ webhook }: { webhook: Webhook }): VNode {
 				</div>
 				<CopyTestCommandButton webhook={wh} />
 			</div>
+			{wh.accountRemovedLabel ? (
+				<div className="mt-2">
+					<DeletedAccountNotice name={wh.accountRemovedLabel} />
+				</div>
+			) : null}
 		</div>
 	);
 }
@@ -371,6 +387,7 @@ function WebhookModal(): VNode | null {
 
 	const selectedAgent = useSignal(isEdit ? editingWebhook.value?.agentId || "" : "");
 	const selectedModel = useSignal(isEdit ? editingWebhook.value?.model || "" : "");
+	const selectedAccount = useSignal("");
 	const sourceProfile = useSignal(isEdit ? editingWebhook.value?.sourceProfile || "generic" : "generic");
 	const authMode = useSignal(isEdit ? editingWebhook.value?.authMode || "static_header" : "static_header");
 	const sessionMode = useSignal(isEdit ? editingWebhook.value?.sessionMode || "per_delivery" : "per_delivery");
@@ -385,12 +402,15 @@ function WebhookModal(): VNode | null {
 		if (editingWebhook.value) {
 			selectedAgent.value = editingWebhook.value.agentId || "";
 			selectedModel.value = editingWebhook.value.model || "";
+			// A deleted account counts as Automatic, so saving clears it.
+			selectedAccount.value = editingWebhook.value.accountRemovedLabel ? "" : editingWebhook.value.accountId || "";
 			sourceProfile.value = editingWebhook.value.sourceProfile || "generic";
 			authMode.value = editingWebhook.value.authMode || "static_header";
 			sessionMode.value = editingWebhook.value.sessionMode || "per_delivery";
 		} else {
 			selectedAgent.value = "";
 			selectedModel.value = "";
+			selectedAccount.value = "";
 			sourceProfile.value = "generic";
 			authMode.value = "static_header";
 			sessionMode.value = "per_delivery";
@@ -414,6 +434,7 @@ function WebhookModal(): VNode | null {
 			description: descRef.current?.value?.trim() || null,
 			agentId: selectedAgent.value || null,
 			model: selectedModel.value || null,
+			accountId: selectedAccount.value || null,
 			systemPromptSuffix: promptSuffixRef.current?.value?.trim() || null,
 			authMode: authMode.value,
 			sessionMode: sessionMode.value,
@@ -565,17 +586,21 @@ function WebhookModal(): VNode | null {
 				/>
 
 				<label className="text-xs text-[var(--muted)]">{t("settings:voice.modelFieldLabel")}</label>
-				<ModelSelect
+				<ModelAccountSelect
 					models={modelsSig.value}
-					value={selectedModel.value}
-					onChange={(v: string) => {
-						selectedModel.value = v;
+					model={selectedModel.value}
+					account={selectedAccount.value}
+					deletedAccount={editingWebhook.value?.accountRemovedLabel}
+					onChange={(model, account) => {
+						selectedModel.value = model;
+						selectedAccount.value = account;
 					}}
 					placeholder={
 						modelsSig.value.length > 0
 							? t("settings:webhooks.defaultModel", { model: modelsSig.value[0].displayName || modelsSig.value[0].id })
 							: t("settings:webhooks.serverDefault")
 					}
+					accountFieldId="webhookAccount"
 				/>
 
 				<label className="text-xs text-[var(--muted)]">{t("settings:webhooks.sessionMode")}</label>

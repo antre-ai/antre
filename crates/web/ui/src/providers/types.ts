@@ -1,5 +1,7 @@
 // ── Shared types for provider sub-modules ────────────────────
 
+import type { ProviderAccountSummary } from "../types/account";
+
 export interface ProviderModalElements {
 	modal: HTMLElement;
 	body: HTMLElement;
@@ -17,6 +19,8 @@ export interface ProviderInfo {
 	uiOrder?: number;
 	defaultBaseUrl?: string;
 	models?: string[];
+	/** The account in use; null when there is none. */
+	account?: ProviderAccountSummary | null;
 }
 
 export interface ModelEntry {

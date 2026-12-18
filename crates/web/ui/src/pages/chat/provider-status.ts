@@ -7,6 +7,8 @@
 // provider is tried next.
 
 import { t } from "../../i18n";
+import { providerWithAccount } from "../../stores/account-store";
+import type { AccountRef } from "../../types/account";
 import type { ProviderReason } from "../../types/session";
 import type { ChatPayload } from "../../types/ws-events";
 
@@ -16,7 +18,7 @@ export interface FailoverPayload extends Omit<ChatPayload, "reason"> {
 	reason?: Refusal;
 	resetsAt?: number | null;
 	detail?: string;
-	next?: { provider: string; model: string } | null;
+	next?: { provider: string; model: string; account?: AccountRef | null } | null;
 	attempt?: number;
 	total?: number;
 }
@@ -57,7 +59,9 @@ export type ReasonsKind = "toFix" | "others" | "all";
 export function reasonsText(kind: ReasonsKind, reasons: ProviderReason[] | undefined): string {
 	if (!reasons?.length) return "";
 	const list = reasons
-		.map((r) => t("errors:chat.reasons.item", { provider: r.provider, reason: refusalText(r) }))
+		.map((r) =>
+			t("errors:chat.reasons.item", { provider: providerWithAccount(r.provider, r.account), reason: refusalText(r) }),
+		)
 		.join(t("errors:chat.reasons.separator"));
 	return ` ${t(`errors:chat.reasons.${kind}`, { list })}`;
 }
@@ -65,12 +69,12 @@ export function reasonsText(kind: ReasonsKind, reasons: ProviderReason[] | undef
 /** "zai-code refused: quota used up until 18:00. Trying kimi-code (1 of 3 refused)." */
 export function failoverNoticeText(p: FailoverPayload): string {
 	const refused = t("chat:providerStatus.refused", {
-		provider: p.provider || p.model || "?",
+		provider: p.provider ? providerWithAccount(p.provider, p.account) : p.model || "?",
 		reason: refusalText(p),
 	});
 	const next = p.next
 		? t("chat:providerStatus.trying", {
-				provider: p.next.provider,
+				provider: providerWithAccount(p.next.provider, p.next.account),
 				refused: p.attempt ?? 1,
 				total: p.total ?? 1,
 			})
@@ -81,6 +85,10 @@ export function failoverNoticeText(p: FailoverPayload): string {
 /** The short line under the thinking indicator while the next provider answers. */
 export function failoverThinkingText(p: FailoverPayload): string {
 	return p.next
-		? t("chat:providerStatus.thinking", { provider: p.next.provider, refused: p.attempt ?? 1, total: p.total ?? 1 })
+		? t("chat:providerStatus.thinking", {
+				provider: providerWithAccount(p.next.provider, p.next.account),
+				refused: p.attempt ?? 1,
+				total: p.total ?? 1,
+			})
 		: t("chat:providerStatus.noneLeft");
 }

@@ -8,6 +8,7 @@ import { useCallback, useState } from "preact/hooks";
 import { TabBar } from "../components/forms";
 import { sendRpc } from "../helpers";
 import { t } from "../i18n";
+import { shownAccount } from "../stores/account-store";
 
 // ── Types ────────────────────────────────────────────────────
 
@@ -16,6 +17,8 @@ interface RunMessage {
 	content?: string;
 	model?: string;
 	provider?: string;
+	accountId?: string;
+	accountLabel?: string;
 	inputTokens?: number;
 	outputTokens?: number;
 	tool_name?: string;
@@ -60,12 +63,14 @@ function OverviewTab({ data }: TabProps): VNode | null {
 	const messages = data.messages || [];
 	let model: string | null = null;
 	let provider: string | null = null;
+	let account = "";
 	let totalInput = 0;
 	let totalOutput = 0;
 	for (const m of messages) {
 		if (m.role === "assistant") {
 			if (m.model) model = m.model;
 			if (m.provider) provider = m.provider;
+			account = shownAccount(m.provider, { id: m.accountId, label: m.accountLabel });
 			totalInput += m.inputTokens || 0;
 			totalOutput += m.outputTokens || 0;
 		}
@@ -90,6 +95,7 @@ function OverviewTab({ data }: TabProps): VNode | null {
 					<span className="font-medium">
 						{provider ? `${provider} / ` : ""}
 						{model}
+						{account ? ` · ${account}` : ""}
 					</span>
 				</div>
 			) : null}

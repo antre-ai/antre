@@ -14,7 +14,6 @@ import {
 } from "../../../channel-utils";
 import { RichText } from "../../../components/RichText";
 import { t } from "../../../i18n";
-import { models as modelsSig } from "../../../stores/model-store";
 import { targetValue } from "../../../typed-events";
 import { ChannelType } from "../../../types";
 import { copyToClipboard, Modal, showToast } from "../../../ui";
@@ -25,12 +24,13 @@ import {
 	showAddTeams,
 	type TailscaleStatus,
 } from "../../ChannelsPage";
-import { AdvancedConfigPatchField, SharedChannelFields } from "../ChannelFields";
+import { AdvancedConfigPatchField, applyModelToConfig, SharedChannelFields } from "../ChannelFields";
 
 export function AddTeamsModal(): VNode {
 	const error = useSignal("");
 	const saving = useSignal(false);
 	const addModel = useSignal("");
+	const addAccount = useSignal("");
 	const allowlistItems = useSignal<string[]>([]);
 	const accountDraft = useSignal("");
 	const webhookSecret = useSignal("");
@@ -138,11 +138,7 @@ export function AddTeamsModal(): VNode {
 			allowlist: allowlistItems.value,
 		};
 		if (webhookSecret.value.trim()) addConfig.webhook_secret = webhookSecret.value.trim();
-		if (addModel.value) {
-			addConfig.model = addModel.value;
-			const found = modelsSig.value.find((x) => x.id === addModel.value);
-			if (found?.provider) addConfig.model_provider = found.provider;
-		}
+		applyModelToConfig(addConfig, addModel.value, addAccount.value);
 		Object.assign(addConfig, advancedPatch.value);
 		addChannel(ChannelType.MsTeams, accountId, addConfig).then((res: unknown) => {
 			saving.value = false;
@@ -150,6 +146,7 @@ export function AddTeamsModal(): VNode {
 			if (r?.ok) {
 				showAddTeams.value = false;
 				addModel.value = "";
+				addAccount.value = "";
 				allowlistItems.value = [];
 				accountDraft.value = "";
 				webhookSecret.value = "";
@@ -409,7 +406,7 @@ export function AddTeamsModal(): VNode {
 						/>
 					</div>
 				</div>
-				<SharedChannelFields addModel={addModel} allowlistItems={allowlistItems} />
+				<SharedChannelFields addModel={addModel} addAccount={addAccount} allowlistItems={allowlistItems} />
 				<AdvancedConfigPatchField
 					value={advancedConfigPatch.value}
 					onInput={(value) => {

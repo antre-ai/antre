@@ -379,7 +379,16 @@ export default {
 			monthly: "mensuel",
 		},
 	},
+	account: {
+		label: "Compte",
+		removed: "Le compte {{name}} a été supprimé, cette session utilise Automatique.",
+		keepAutomatic: "Utiliser Automatique",
+		saveFailed: "Impossible d'enregistrer le compte.",
+	},
 	modelCommand: {
+		automatic: "Compte réglé sur Automatique.",
+		switchedAccount: "Modèle : {{model}}, compte : {{account}}.",
+		accountNotFound: "Aucun compte « {{account}} » pour {{provider}}.",
 		notFound: "Aucun modèle ne correspond à « {{query}} ».",
 		switched: "Modèle changé pour {{model}}.",
 		switchedAlso: "Modèle changé pour {{model}}. Correspondent aussi : {{others}}.",

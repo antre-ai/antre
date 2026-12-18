@@ -1,5 +1,6 @@
 // ── WebSocket event types (discriminated union) ──────────────
 
+import type { AccountRef } from "./account";
 import type { QuestionResolvedPayload, WebQuestion } from "./questions";
 import type { ProviderReason } from "./session";
 
@@ -37,6 +38,7 @@ export enum WsEventName {
 	NodeTelemetry = "node.telemetry",
 	Delivery = "delivery",
 	Git = "git",
+	ProviderAccountsChanged = "providers.accounts.changed",
 	QuestionsRequested = "questions.requested",
 	QuestionsResolved = "questions.resolved",
 }
@@ -109,6 +111,7 @@ export interface ChatError {
 	/** Epoch milliseconds of the quota reset. */
 	resetsAt?: number | null;
 	provider?: string;
+	account?: AccountRef | null;
 }
 
 export interface ChannelInfo {
@@ -121,6 +124,8 @@ export interface PartialMessage {
 	reasoning?: string;
 	model?: string;
 	provider?: string;
+	accountId?: string;
+	accountLabel?: string;
 	inputTokens?: number;
 	outputTokens?: number;
 	durationMs?: number;
@@ -140,6 +145,13 @@ export interface ChatPayload {
 	text?: string;
 	model?: string;
 	provider?: string;
+	/** The account that answered. */
+	accountId?: string;
+	accountLabel?: string;
+	/** `notice`: the chosen account, deleted since. */
+	accountRemovedLabel?: string;
+	/** `quota_wait`, `provider_failover`: the account that refused. */
+	account?: AccountRef | null;
 	inputTokens?: number;
 	outputTokens?: number;
 	cacheReadTokens?: number;
@@ -319,6 +331,7 @@ export interface WsEventPayloadMap {
 	[WsEventName.NodeTelemetry]: Record<string, unknown>;
 	[WsEventName.Delivery]: DeliveryPayload;
 	[WsEventName.Git]: GitEventPayload;
+	[WsEventName.ProviderAccountsChanged]: Record<string, unknown>;
 }
 
 /** Outcome of one channel delivery attempt (mirrors `delivery_event` in antre-chat). */

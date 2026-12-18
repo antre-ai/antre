@@ -21,19 +21,21 @@ import {
 	parseChannelConfigPatch,
 	validateChannelFields,
 } from "../../../channel-utils";
+import { ModelAccountSelect } from "../../../components/AccountSelect";
 import { sendRpc } from "../../../helpers";
 import { t } from "../../../i18n";
 import { models as modelsSig } from "../../../stores/model-store";
 import { targetChecked, targetValue } from "../../../typed-events";
 import { ChannelType } from "../../../types";
-import { Modal, ModelSelect } from "../../../ui";
+import { Modal } from "../../../ui";
 import { type ChannelConfig, ConnectionModeHint, loadChannels, showAddMatrix } from "../../ChannelsPage";
-import { AdvancedConfigPatchField, AllowlistInput } from "../ChannelFields";
+import { AdvancedConfigPatchField, AllowlistInput, applyModelToConfig } from "../ChannelFields";
 
 export function AddMatrixModal(): VNode {
 	const error = useSignal("");
 	const saving = useSignal(false);
 	const addModel = useSignal("");
+	const addAccount = useSignal("");
 	const userAllowlistItems = useSignal<string[]>([]);
 	const roomAllowlistItems = useSignal<string[]>([]);
 	const homeserverDraft = useSignal(MATRIX_DEFAULT_HOMESERVER);
@@ -54,6 +56,7 @@ export function AddMatrixModal(): VNode {
 			oidcPollRef.current = null;
 		}
 		addModel.value = "";
+		addAccount.value = "";
 		userAllowlistItems.value = [];
 		roomAllowlistItems.value = [];
 		homeserverDraft.value = MATRIX_DEFAULT_HOMESERVER;
@@ -111,11 +114,7 @@ export function AddMatrixModal(): VNode {
 				otp_cooldown_secs: normalizeMatrixOtpCooldown(otpCooldownDraft.value),
 			};
 			if (deviceDisplayNameDraft.value.trim()) oidcConfig.device_display_name = deviceDisplayNameDraft.value.trim();
-			if (addModel.value) {
-				oidcConfig.model = addModel.value;
-				const oidcModel = modelsSig.value.find((x) => x.id === addModel.value);
-				if (oidcModel?.provider) oidcConfig.model_provider = oidcModel.provider;
-			}
+			applyModelToConfig(oidcConfig, addModel.value, addAccount.value);
 			Object.assign(oidcConfig, advancedPatch.value);
 			sendRpc("channels.oauth_start", {
 				account_id: accountId,
@@ -186,11 +185,7 @@ export function AddMatrixModal(): VNode {
 		}
 		if (userId) addConfig.user_id = userId;
 		if (deviceDisplayNameDraft.value.trim()) addConfig.device_display_name = deviceDisplayNameDraft.value.trim();
-		if (addModel.value) {
-			addConfig.model = addModel.value;
-			const found = modelsSig.value.find((x) => x.id === addModel.value);
-			if (found?.provider) addConfig.model_provider = found.provider;
-		}
+		applyModelToConfig(addConfig, addModel.value, addAccount.value);
 		Object.assign(addConfig, advancedPatch.value);
 		addChannel(ChannelType.Matrix, accountId, addConfig).then((res: unknown) => {
 			saving.value = false;
@@ -394,13 +389,16 @@ export function AddMatrixModal(): VNode {
 				/>
 				<div className="text-xs text-[var(--muted)]">{t("channels:matrix.pinHint")}</div>
 				<label className="text-xs text-[var(--muted)]">{t("channels:form.defaultModelLabel")}</label>
-				<ModelSelect
+				<ModelAccountSelect
 					models={modelsSig.value}
-					value={addModel.value}
-					onChange={(v: string) => {
-						addModel.value = v;
+					model={addModel.value}
+					account={addAccount.value}
+					onChange={(model, account) => {
+						addModel.value = model;
+						addAccount.value = account;
 					}}
 					placeholder={defaultPlaceholder}
+					accountFieldId="channelAccount"
 				/>
 				<label className="text-xs text-[var(--muted)]">{t("channels:matrix.dmAllowlist")}</label>
 				<AllowlistInput

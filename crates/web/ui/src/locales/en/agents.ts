@@ -84,6 +84,8 @@ export default {
 		whenToDelegate: "When to delegate",
 		whenToDelegatePlaceholder: "Reviews diffs for bugs and missing tests",
 		compactionInherited: "Inherited: {{model}}",
+		modelAccount: "Account for this model",
+		compactionAccount: "Account for compaction",
 		compactionModelHelp: "Writes this agent's conversation summaries, unless /compact names another model.",
 		compactionInstructions: "Compaction instructions",
 		compactionInstructionsHelp: "Left empty, the ones in Settings → Memory apply.",

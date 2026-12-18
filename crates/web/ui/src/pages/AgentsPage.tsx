@@ -6,6 +6,7 @@
 import type { VNode } from "preact";
 import { render } from "preact";
 import { useEffect, useState } from "preact/hooks";
+import { AccountSelect } from "../components/AccountSelect";
 import { Loading, TabBar } from "../components/forms";
 import { IconButton } from "../components/IconButton";
 import { RichText } from "../components/RichText";
@@ -14,6 +15,7 @@ import { refresh as refreshGon } from "../gon";
 import { parseAgentsListPayload, sendRpc } from "../helpers";
 import { t, useTranslation } from "../i18n";
 import { fetchSessions } from "../sessions";
+import { keepAccount } from "../stores/account-store";
 import { targetChecked, targetValue } from "../typed-events";
 import type { RpcResponse } from "../types";
 import { confirmDialog } from "../ui";
@@ -47,7 +49,9 @@ interface ConfigPreset {
 	theme?: string;
 	description?: string;
 	model?: string;
+	account?: string | null;
 	compaction_model?: string | null;
+	compaction_account?: string | null;
 	compaction_instructions?: string | null;
 	system_prompt_suffix?: string;
 	toml?: string;
@@ -179,7 +183,9 @@ interface McpServer {
 
 interface PresetFields {
 	model?: string | null;
+	account?: string | null;
 	compaction_model?: string | null;
+	compaction_account?: string | null;
 	compaction_instructions?: string | null;
 	mcp?: { mode: string; servers?: string[] };
 	sandbox?: { mode?: string | null };
@@ -226,6 +232,12 @@ function tomlArray(values: string[]): string {
 	return `[${values.map((v) => `"${tomlEscape(v)}"`).join(", ")}]`;
 }
 
+/** The `model` set at the top of a preset's TOML; empty when it inherits. */
+function tomlModel(toml: string): string {
+	const topLevel = toml.split(/^\s*\[/m)[0];
+	return /^\s*model\s*=\s*["']([^"']+)["']/m.exec(topLevel)?.[1] ?? "";
+}
+
 /** Build TOML from structured capability fields. */
 function buildCapabilitiesToml(fields: PresetFields): string {
 	const lines: string[] = [];
@@ -264,8 +276,10 @@ function AgentForm({ agent, onSave, onCancel }: AgentFormProps): VNode {
 	const [theme, setTheme] = useState(agent?.theme || "");
 	const [soul, setSoul] = useState("");
 	const [presetToml, setPresetToml] = useState("");
-	const [compaction, setCompaction] = useState<AgentCompaction>({ model: "", instructions: "" });
+	const [compaction, setCompaction] = useState<AgentCompaction>({ model: "", account: "", instructions: "" });
 	const [compactionDirty, setCompactionDirty] = useState(false);
+	const [account, setAccount] = useState("");
+	const [accountDirty, setAccountDirty] = useState(false);
 	// Saving rewrites the whole preset, so nothing may change before it is here.
 	const [presetLoaded, setPresetLoaded] = useState(!isEdit);
 	const [saving, setSaving] = useState(false);
@@ -328,7 +342,12 @@ function AgentForm({ agent, onSave, onCancel }: AgentFormProps): VNode {
 			setPresetLoaded(true);
 			const f = payload?.fields;
 			if (f) {
-				setCompaction({ model: f.compaction_model || "", instructions: f.compaction_instructions || "" });
+				setAccount(f.account || "");
+				setCompaction({
+					model: f.compaction_model || "",
+					account: f.compaction_account || "",
+					instructions: f.compaction_instructions || "",
+				});
 				if (f.mcp) {
 					setMcpMode(f.mcp.mode as "all" | "allow" | "deny");
 					setMcpServers(f.mcp.servers || []);
@@ -404,13 +423,20 @@ function AgentForm({ agent, onSave, onCancel }: AgentFormProps): VNode {
 		// Always save when capabilities are active — an empty TOML string
 		// clears the preset, which is correct when the user has removed all
 		// restrictions. Without this, old restrictions survive silently.
-		const savingToml = capabilitiesOpen || capabilitiesConfigured || compactionDirty || !!tomlToSave;
+		const savingToml = capabilitiesOpen || capabilitiesConfigured || compactionDirty || accountDirty || !!tomlToSave;
 		if (savingToml) {
 			// Untouched fields stay as the TOML has them.
 			const compactionParams = compactionDirty
-				? { compaction_model: compaction.model, compaction_instructions: compaction.instructions }
+				? {
+						compaction_model: compaction.model,
+						compaction_account: compaction.account,
+						compaction_instructions: compaction.instructions,
+					}
 				: {};
-			pending.push(sendRpc("agents.preset.save", { id: agentId, toml: tomlToSave, ...compactionParams }));
+			const accountParams = accountDirty ? { account } : {};
+			pending.push(
+				sendRpc("agents.preset.save", { id: agentId, toml: tomlToSave, ...accountParams, ...compactionParams }),
+			);
 		}
 		if (pending.length > 0) {
 			Promise.all(pending).then((results) => {
@@ -522,6 +548,18 @@ function AgentForm({ agent, onSave, onCancel }: AgentFormProps): VNode {
 				/>
 			</label>
 
+			<AccountSelect
+				id="agentAccount"
+				label={t("agents:page.modelAccount")}
+				model={tomlModel(presetToml)}
+				value={account}
+				onChange={(next) => {
+					setAccount(next);
+					setAccountDirty(true);
+				}}
+				valueKind="slug"
+				disabled={!presetLoaded}
+			/>
 			<AgentCompactionFields
 				value={compaction}
 				onChange={(value) => {
@@ -703,8 +741,10 @@ function PresetForm({ preset, onSave, onCancel }: PresetFormProps): VNode {
 	const [theme, setTheme] = useState(preset?.theme || "");
 	const [description, setDescription] = useState(preset?.description || "");
 	const [model, setModel] = useState(preset?.model || "");
+	const [account, setAccount] = useState(preset?.account || "");
 	const [compaction, setCompaction] = useState<AgentCompaction>({
 		model: preset?.compaction_model || "",
+		account: preset?.compaction_account || "",
 		instructions: preset?.compaction_instructions || "",
 	});
 	const [systemPrompt, setSystemPrompt] = useState(preset?.system_prompt_suffix || "");
@@ -750,7 +790,9 @@ function PresetForm({ preset, onSave, onCancel }: PresetFormProps): VNode {
 						theme,
 						description,
 						model,
+						account,
 						compaction_model: compaction.model,
+						compaction_account: compaction.account,
 						compaction_instructions: compaction.instructions,
 						system_prompt_suffix: systemPrompt,
 						tools_allow: parseCsvList(toolsAllow),
@@ -830,10 +872,22 @@ function PresetForm({ preset, onSave, onCancel }: PresetFormProps): VNode {
 					type="text"
 					className="provider-key-input"
 					value={model}
-					onInput={(e) => setModel(targetValue(e))}
+					onInput={(e) => {
+						const next = targetValue(e);
+						setModel(next);
+						setAccount(keepAccount(model, next, account));
+					}}
 					placeholder={t("agents:page.modelOverridePlaceholder")}
 				/>
 			</label>
+			<AccountSelect
+				id="presetAccount"
+				label={t("agents:page.modelAccount")}
+				model={model}
+				value={account}
+				onChange={setAccount}
+				valueKind="slug"
+			/>
 			<AgentCompactionFields value={compaction} onChange={setCompaction} />
 			<label className="flex flex-col gap-1">
 				<span className="text-xs text-[var(--muted)]">{t("agents:page.systemPrompt")}</span>

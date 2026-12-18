@@ -321,7 +321,16 @@ export default {
 			monthly: "每月",
 		},
 	},
+	account: {
+		label: "帳戶",
+		removed: "帳戶 {{name}} 已刪除，此工作階段使用自動。",
+		keepAutomatic: "使用自動",
+		saveFailed: "無法儲存帳戶。",
+	},
 	modelCommand: {
+		automatic: "帳戶已設為自動。",
+		switchedAccount: "模型已設為 {{model}}，帳戶：{{account}}。",
+		accountNotFound: "{{provider}} 沒有帳戶「{{account}}」。",
 		notFound: "沒有與「{{query}}」相符的模型。",
 		switched: "已切換到 {{model}}。",
 		switchedAlso: "已切換到 {{model}}。也相符：{{others}}。",

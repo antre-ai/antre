@@ -6,17 +6,17 @@ import type { VNode } from "preact";
 import { addChannel, parseChannelConfigPatch } from "../../../channel-utils";
 import { RichText } from "../../../components/RichText";
 import { t } from "../../../i18n";
-import { models as modelsSig } from "../../../stores/model-store";
 import { targetValue } from "../../../typed-events";
 import { ChannelType } from "../../../types";
 import { Modal } from "../../../ui";
 import { type ChannelConfig, ConnectionModeHint, loadChannels, showAddSlack } from "../../ChannelsPage";
-import { AdvancedConfigPatchField, AllowlistInput, SharedChannelFields } from "../ChannelFields";
+import { AdvancedConfigPatchField, AllowlistInput, applyModelToConfig, SharedChannelFields } from "../ChannelFields";
 
 export function AddSlackModal(): VNode {
 	const error = useSignal("");
 	const saving = useSignal(false);
 	const addModel = useSignal("");
+	const addAccount = useSignal("");
 	const allowlistItems = useSignal<string[]>([]);
 	const channelAllowlistItems = useSignal<string[]>([]);
 	const accountDraft = useSignal("");
@@ -73,11 +73,7 @@ export function AddSlackModal(): VNode {
 		if (apiBaseUrlDraft.value.trim()) {
 			addConfig.api_base_url = apiBaseUrlDraft.value.trim();
 		}
-		if (addModel.value) {
-			addConfig.model = addModel.value;
-			const found = modelsSig.value.find((x) => x.id === addModel.value);
-			if (found?.provider) addConfig.model_provider = found.provider;
-		}
+		applyModelToConfig(addConfig, addModel.value, addAccount.value);
 		Object.assign(addConfig, advancedPatch.value);
 		if (addConfig.stream_mode === "native") {
 			addConfig.thread_replies = true;
@@ -89,6 +85,7 @@ export function AddSlackModal(): VNode {
 			if (r?.ok) {
 				showAddSlack.value = false;
 				addModel.value = "";
+				addAccount.value = "";
 				allowlistItems.value = [];
 				channelAllowlistItems.value = [];
 				accountDraft.value = "";
@@ -315,7 +312,7 @@ export function AddSlackModal(): VNode {
 					<option value="allowlist">{t("channels:slack.groupAllowlist")}</option>
 					<option value="disabled">{t("channels:slack.groupDisabled")}</option>
 				</select>
-				<SharedChannelFields addModel={addModel} allowlistItems={allowlistItems} />
+				<SharedChannelFields addModel={addModel} addAccount={addAccount} allowlistItems={allowlistItems} />
 				<label className="text-xs text-[var(--muted)]">{t("channels:slack.channelAllowlist")}</label>
 				<AllowlistInput
 					value={channelAllowlistItems.value}

@@ -1,6 +1,7 @@
 // ── Quota waits: the wording of a run parked until a provider quota resets ─
 
 import { t } from "../../i18n";
+import { providerWithAccount } from "../../stores/account-store";
 import type { QuotaWaitInfo } from "../../types/session";
 import { formatResetTime, reasonsText } from "./provider-status";
 
@@ -14,7 +15,7 @@ export function formatRemaining(ms: number): string {
 }
 
 function providerName(wait: QuotaWaitInfo): string {
-	return wait.provider || t("chat:quotaWait.unknownProvider");
+	return wait.provider ? providerWithAccount(wait.provider, wait.account) : t("chat:quotaWait.unknownProvider");
 }
 
 type WaitKind = "reset" | "unknown" | "sooner";

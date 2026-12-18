@@ -16,6 +16,10 @@ export class Session {
 	label: string;
 	model: string;
 	provider: string;
+	/** Account of the model's provider; null is Automatic. */
+	accountId: string | null;
+	/** Name of the chosen account once it was deleted. */
+	accountRemovedLabel: string | null;
 	projectId: string;
 	messageCount: number;
 	lastSeenMessageCount: number;
@@ -67,6 +71,8 @@ export class Session {
 		this.label = serverData.label || "";
 		this.model = serverData.model || "";
 		this.provider = serverData.provider || "";
+		this.accountId = serverData.accountId || null;
+		this.accountRemovedLabel = serverData.accountRemovedLabel || null;
 		this.projectId = serverData.projectId || "";
 		this.messageCount = serverData.messageCount || 0;
 		this.lastSeenMessageCount = serverData.lastSeenMessageCount || 0;
@@ -127,6 +133,8 @@ export class Session {
 		this.label = serverData.label || "";
 		this.model = serverData.model || "";
 		this.provider = serverData.provider || "";
+		this.accountId = serverData.accountId || null;
+		this.accountRemovedLabel = serverData.accountRemovedLabel || null;
 		this.projectId = serverData.projectId || "";
 		// Only accept server counts when they've caught up with optimistic
 		// client bumps. Authoritative resets (/clear, switchSession) use
@@ -203,6 +211,8 @@ export class Session {
 			label: this.label,
 			model: this.model,
 			provider: this.provider,
+			accountId: this.accountId,
+			accountRemovedLabel: this.accountRemovedLabel,
 			createdAt: this.createdAt,
 			updatedAt: this.updatedAt,
 			messageCount: this.messageCount,

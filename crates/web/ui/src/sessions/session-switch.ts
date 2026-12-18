@@ -182,9 +182,20 @@ function resetSwitchViewState(): void {
 	updateTokenBar();
 }
 
+/** The list may predate the account's deletion; the switch answer is fresh. */
+function applyAccountFromSwitch(session: Session, entry: SessionMeta): void {
+	const accountId = entry.accountId || null;
+	const accountRemovedLabel = entry.accountRemovedLabel || null;
+	if (session.accountId === accountId && session.accountRemovedLabel === accountRemovedLabel) return;
+	session.update({ ...session.toMeta(), accountId, accountRemovedLabel });
+}
+
 function ensureSessionInClientStore(key: string, entry: SessionMeta, projectId?: string): unknown {
 	const existing = sessionStore.getByKey(key);
-	if (existing) return existing;
+	if (existing) {
+		applyAccountFromSwitch(existing, entry);
+		return existing;
+	}
 
 	const created: SessionMeta = { ...entry, key };
 	if (projectId && !created.projectId) created.projectId = projectId;

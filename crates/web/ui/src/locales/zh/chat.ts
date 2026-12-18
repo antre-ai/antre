@@ -321,7 +321,16 @@ export default {
 			monthly: "每月",
 		},
 	},
+	account: {
+		label: "账户",
+		removed: "账户 {{name}} 已删除，此会话使用自动。",
+		keepAutomatic: "使用自动",
+		saveFailed: "无法保存账户。",
+	},
 	modelCommand: {
+		automatic: "账户已设为自动。",
+		switchedAccount: "模型已设为 {{model}}，账户：{{account}}。",
+		accountNotFound: "{{provider}} 没有账户“{{account}}”。",
 		notFound: "没有与“{{query}}”匹配的模型。",
 		switched: "已切换到 {{model}}。",
 		switchedAlso: "已切换到 {{model}}。也匹配：{{others}}。",

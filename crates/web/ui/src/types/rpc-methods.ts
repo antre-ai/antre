@@ -180,6 +180,10 @@ export interface RpcMethodMap {
 	"modes.set_session": unknown;
 
 	// ── Providers ───────────────────────────────────────────────
+	"providers.accounts.automatic": unknown;
+	"providers.accounts.backups": unknown;
+	"providers.accounts.choices": unknown;
+	"providers.accounts.delete_backups": unknown;
 	"providers.accounts.list": unknown;
 	"providers.accounts.remove": unknown;
 	"providers.accounts.reorder": unknown;

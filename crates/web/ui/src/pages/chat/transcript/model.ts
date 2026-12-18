@@ -33,6 +33,9 @@ export interface UserItem {
 export interface AssistantUsage {
 	model: string;
 	provider: string;
+	/** The provider account that answered, by the name it had then. */
+	accountId?: string;
+	accountLabel?: string;
 	inputTokens: number;
 	outputTokens: number;
 	cacheReadTokens: number;

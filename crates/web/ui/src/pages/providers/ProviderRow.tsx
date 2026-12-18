@@ -2,6 +2,7 @@
 
 import type { VNode } from "preact";
 import { useState } from "preact/hooks";
+import { accountSummary } from "../../account-format";
 import { IconButton } from "../../components/IconButton";
 import { t } from "../../i18n";
 import { openProviderSetup } from "../../providers";
@@ -85,6 +86,24 @@ function metaLine(group: ProviderGroup, health: ProviderHealth): string {
 	return parts.join(" · ");
 }
 
+/** The account calls use now, whatever set it. */
+function AccountInUse({ group }: { group: ProviderGroup }): VNode | null {
+	const account = group.info?.account;
+	if (!account || group.authType === "local") return null;
+	const blocked = account.status !== "ready" && account.status !== "limited";
+	return (
+		<div
+			className={`an-item__sub wrap-anywhere${blocked ? " text-state-warn" : ""}`}
+			data-testid="provider-account-in-use"
+			data-status={account.status}
+			title={account.reason || undefined}
+		>
+			{accountSummary(account)}
+			{account.protection === "plain" ? ` · ${t("providers:accounts.plain")}` : ""}
+		</div>
+	);
+}
+
 interface ProviderRowProps {
 	group: ProviderGroup;
 }
@@ -120,12 +139,13 @@ export function ProviderRow({ group }: ProviderRowProps): VNode {
 				<span className="an-avatar" aria-hidden="true">
 					{name.charAt(0).toUpperCase()}
 				</span>
-				<div className="an-grow">
+				<div className="grow basis-48 min-w-0">
 					<div className="flex items-center gap-2 flex-wrap">
 						<h3 className="an-item__title m-0">{name}</h3>
 						<HealthBadge health={health} />
 					</div>
 					<div className="an-item__sub">{metaLine(group, health)}</div>
+					<AccountInUse group={group} />
 					{health.kind === "error" ? (
 						<div className="an-item__sub text-state-error" data-testid="provider-error">
 							{health.message}

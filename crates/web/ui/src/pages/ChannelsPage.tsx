@@ -79,6 +79,8 @@ export interface ChannelConfig {
 	operators?: string[];
 	model?: string;
 	model_provider?: string;
+	/** Account of the model's provider; absent is Automatic. */
+	account_id?: string | null;
 	// Teams
 	app_id?: string;
 	app_password?: string;

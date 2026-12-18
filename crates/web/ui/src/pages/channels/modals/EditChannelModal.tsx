@@ -16,21 +16,23 @@ import {
 	normalizeMatrixOwnershipMode,
 	parseChannelConfigPatch,
 } from "../../../channel-utils";
+import { ModelAccountSelect } from "../../../components/AccountSelect";
 import { RichText } from "../../../components/RichText";
 import { sendRpc } from "../../../helpers";
 import { t } from "../../../i18n";
 import { models as modelsSig } from "../../../stores/model-store";
 import { targetChecked, targetValue } from "../../../typed-events";
 import { ChannelType } from "../../../types";
-import { Modal, ModelSelect } from "../../../ui";
+import { Modal } from "../../../ui";
 import { type ChannelConfig, channelLabel, channelType, editingChannel, loadChannels } from "../../ChannelsPage";
-import { AdvancedConfigPatchField, AllowlistInput } from "../ChannelFields";
+import { AdvancedConfigPatchField, AllowlistInput, applyModelToConfig } from "../ChannelFields";
 
 export function EditChannelModal(): VNode | null {
 	const ch = editingChannel.value;
 	const error = useSignal("");
 	const saving = useSignal(false);
 	const editModel = useSignal("");
+	const editAccount = useSignal("");
 	const editAgent = useSignal("");
 	const agentsList = useSignal<Array<{ id: string; name: string; emoji?: string }>>([]);
 	const allowlistItems = useSignal<string[]>([]);
@@ -59,6 +61,7 @@ export function EditChannelModal(): VNode | null {
 
 	useEffect(() => {
 		editModel.value = (ch?.config?.model as string) || "";
+		editAccount.value = ch?.config?.account_id || "";
 		editAgent.value = (ch?.config?.agent_id as string) || "";
 		allowlistItems.value = (ch?.config?.allowlist ||
 			ch?.config?.user_allowlist ||
@@ -111,13 +114,6 @@ export function EditChannelModal(): VNode | null {
 	const isMatrix = chType === ChannelType.Matrix;
 	const isNostr = chType === ChannelType.Nostr;
 	const isSignal = chType === ChannelType.Signal;
-
-	function addModelToConfig(config: ChannelConfig): void {
-		if (!editModel.value) return;
-		config.model = editModel.value;
-		const found = modelsSig.value.find((x) => x.id === editModel.value);
-		if (found?.provider) config.model_provider = found.provider;
-	}
 
 	function addAgentToConfig(config: ChannelConfig): void {
 		config.agent_id = editAgent.value || null;
@@ -211,7 +207,9 @@ export function EditChannelModal(): VNode | null {
 			updateConfig.rich_blocks = editSlackRichBlocks.value;
 		}
 		addChannelCredentials(updateConfig, form);
-		addModelToConfig(updateConfig);
+		applyModelToConfig(updateConfig, editModel.value, editAccount.value);
+		// Sent even when empty: the saved settings are merged with these.
+		updateConfig.account_id = editAccount.value || null;
 		addAgentToConfig(updateConfig);
 		if (isTeams) {
 			updateConfig.stream_mode = editStreamMode.value;
@@ -730,13 +728,16 @@ export function EditChannelModal(): VNode | null {
 					</>
 				)}
 				<label className="text-xs text-[var(--muted)]">{t("channels:form.defaultModelLabel")}</label>
-				<ModelSelect
+				<ModelAccountSelect
 					models={modelsSig.value}
-					value={editModel.value}
-					onChange={(v: string) => {
-						editModel.value = v;
+					model={editModel.value}
+					account={editAccount.value}
+					onChange={(model, account) => {
+						editModel.value = model;
+						editAccount.value = account;
 					}}
 					placeholder={defaultPlaceholder}
+					accountFieldId="channelAccount"
 				/>
 				<label className="text-xs text-[var(--muted)]">{t("channels:edit.agent")}</label>
 				<select

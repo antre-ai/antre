@@ -12,6 +12,7 @@ import { currentPage, currentPrefix, mount } from "./router";
 import { fetchSessions } from "./sessions";
 import { loadOrganization } from "./sessions/organization";
 import * as S from "./state";
+import { fetchAccountChoices } from "./stores/account-store";
 import { handleApprovalRequested, handleApprovalResolved, refreshPendingApprovals } from "./stores/approval-store";
 import { handleQuestionRequested, handleQuestionResolved, refreshPendingQuestions } from "./stores/question-store";
 import { handleSessionRow, refreshSessionRows } from "./stores/session-row-store";
@@ -37,6 +38,7 @@ import {
 	handleLogEntry,
 	handleModelsUpdated,
 	handleNetworkAuditEntry,
+	handleProviderAccountsChanged,
 	handleWsError,
 } from "./ws/system-handlers";
 
@@ -78,6 +80,7 @@ const eventHandlers: Record<string, (payload: Record<string, unknown>, streamMet
 	"browser.image.pull": handleBrowserImagePull as (payload: Record<string, unknown>) => void,
 	"local-llm.download": handleLocalLlmDownload as (payload: Record<string, unknown>) => void,
 	"local-llm.lifecycle": handleLocalLlmLifecycle,
+	"providers.accounts.changed": handleProviderAccountsChanged,
 	"models.updated": handleModelsUpdated as (payload: Record<string, unknown>) => void,
 	"location.request": handleLocationRequest as (payload: Record<string, unknown>) => void,
 	"network.audit.entry": handleNetworkAuditEntry as (payload: Record<string, unknown>) => void,
@@ -162,6 +165,7 @@ const connectOpts: ConnectOptions = {
 			]),
 		);
 		S.setSubscribed(true);
+		void fetchAccountChoices();
 		void refreshPendingApprovals();
 		void refreshPendingQuestions();
 		void refreshSessionRows();

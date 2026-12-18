@@ -10,6 +10,8 @@ import { openProviderModal } from "../providers";
 import { connected } from "../signals";
 import * as S from "../state";
 import { ConfirmDialog } from "../ui";
+import { fetchKeyFiles, refreshLoadedAccounts } from "./providers/accounts";
+import { KeyBackups, PendingKeyImport } from "./providers/KeyBackups";
 import { ProviderRow } from "./providers/ProviderRow";
 import {
 	cancelRefresh,
@@ -93,11 +95,18 @@ function ProviderList(): VNode {
 
 function ProvidersPageComponent(): VNode {
 	useEffect(() => {
-		if (connected.value) void fetchProviders();
+		if (connected.value) {
+			void fetchProviders();
+			void fetchKeyFiles();
+		}
 		return onEvent("models.updated", handleModelsUpdated);
 	}, [connected.value]);
 
-	S.setRefreshProvidersPage(() => void fetchProviders());
+	S.setRefreshProvidersPage(() => {
+		void fetchProviders();
+		void fetchKeyFiles();
+		refreshLoadedAccounts();
+	});
 
 	return (
 		<>
@@ -140,6 +149,8 @@ function ProvidersPageComponent(): VNode {
 						</div>
 					) : null}
 					<RefreshProgress />
+					<PendingKeyImport />
+					<KeyBackups />
 					<ProviderList />
 				</div>
 			</div>

@@ -9,6 +9,7 @@ import { type ContextData, renderContextCard } from "./context-card";
 import { customCommands, refreshCustomCommands } from "./custom-commands";
 import { runGoalCommand } from "./goal";
 import { runLoopCommand } from "./loop";
+import { type ModelCompletion, modelCompletions } from "./model-completion";
 import { askSideQuestion, SIDE_QUESTIONS_PANE } from "./panes/session/side-questions";
 import { openPane } from "./panes/store";
 import { runEffortCommand, runModelCommand, runUsageCommand } from "./slash-model";
@@ -176,7 +177,7 @@ export const slashCommands: SlashCommand[] = [
 		get description() {
 			return t("chat:slash.desc.model");
 		},
-		args: "[name]",
+		args: "[name] [account]",
 	},
 	{
 		name: "output-style",
@@ -224,6 +225,8 @@ interface SlashMenuEntry {
 	name: string;
 	description: string;
 	args?: string;
+	/** A completed argument: the whole command it makes. */
+	completion?: ModelCompletion;
 }
 
 let slashMenuEl: HTMLDivElement | null = null;
@@ -252,7 +255,7 @@ export function slashInjectStyles(): void {
 		".ctx-section-title{font-weight:600;font-size:.72rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin-bottom:6px}" +
 		".ctx-row{display:flex;gap:8px;padding:2px 0;align-items:baseline}" +
 		".ctx-label{color:var(--muted);min-width:80px;flex-shrink:0;font-size:.78rem}" +
-		".ctx-value{color:var(--text);word-break:break-all;font-size:.78rem}" +
+		".ctx-value{color:var(--text);overflow-wrap:anywhere;min-width:0;font-size:.78rem}" +
 		".ctx-value.mono{font-family:var(--font-mono);font-size:.74rem}" +
 		".ctx-tag{display:inline-flex;align-items:center;gap:4px;background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius-sm);padding:2px 8px;font-size:.72rem;color:var(--text);margin:2px 2px 2px 0}" +
 		".ctx-tag .ctx-tag-dot{width:6px;height:6px;border-radius:50%;background:var(--accent);flex-shrink:0}" +
@@ -286,12 +289,17 @@ function menuEntries(): SlashMenuEntry[] {
 
 export function slashShowMenu(filter: string): void {
 	const matches = menuEntries().filter((c) => `/${c.name}`.indexOf(filter) === 0);
+	showMenuEntries(matches, 0);
+}
+
+/** `active` is -1 when nothing is preselected, so Enter sends what was typed. */
+function showMenuEntries(matches: SlashMenuEntry[], active: number): void {
 	if (matches.length === 0) {
 		slashHideMenu();
 		return;
 	}
 	slashMenuItems = matches;
-	slashMenuIdx = 0;
+	slashMenuIdx = active;
 
 	if (!slashMenuEl) {
 		slashMenuEl = document.createElement("div");
@@ -300,10 +308,10 @@ export function slashShowMenu(filter: string): void {
 	while (slashMenuEl.firstChild) slashMenuEl.removeChild(slashMenuEl.firstChild);
 	matches.forEach((cmd, i) => {
 		const item = document.createElement("div");
-		item.className = `slash-menu-item${i === 0 ? " active" : ""}`;
+		item.className = `slash-menu-item${i === active ? " active" : ""}`;
 		const nameSpan = document.createElement("span");
 		nameSpan.className = "slash-name";
-		nameSpan.textContent = `/${cmd.name}`;
+		nameSpan.textContent = cmd.completion ? cmd.name : `/${cmd.name}`;
 		const descSpan = document.createElement("span");
 		descSpan.className = "slash-desc";
 		descSpan.textContent = cmd.description;
@@ -345,6 +353,10 @@ export function slashSelectItem(idx: number, run = false): void {
 	const cmd = slashMenuItems[idx];
 	if (!cmd) return;
 	const input = S.chatInput as HTMLTextAreaElement;
+	if (cmd.completion) {
+		applyCompletion(input, cmd.completion, run);
+		return;
+	}
 	const typedInFull = input.value.trim() === `/${cmd.name}`;
 	slashHideMenu();
 	if (run && (!cmd.args || typedInFull)) {
@@ -357,8 +369,29 @@ export function slashSelectItem(idx: number, run = false): void {
 	input.setSelectionRange(input.value.length, input.value.length);
 }
 
+function applyCompletion(input: HTMLTextAreaElement, completion: ModelCompletion, run: boolean): void {
+	slashHideMenu();
+	input.value = completion.insert;
+	if (run && !completion.more) {
+		sendChatFn?.();
+		return;
+	}
+	if (completion.more) input.value += " ";
+	input.focus();
+	input.setSelectionRange(input.value.length, input.value.length);
+	if (completion.more) slashHandleInput();
+}
+
 export function slashHandleInput(): void {
 	const val = (S.chatInput as HTMLTextAreaElement).value;
+	if (val.startsWith("/model ") && !val.includes("\n")) {
+		const rows = modelCompletions(val.slice("/model ".length));
+		showMenuEntries(
+			rows.map((row) => ({ name: row.name, description: row.description, completion: row })),
+			-1,
+		);
+		return;
+	}
 	if (val.indexOf("/") === 0 && val.indexOf(" ") === -1) {
 		slashShowMenu(val);
 		// Command files change on disk: list them again when a command starts.
@@ -378,7 +411,7 @@ export function slashHandleKeydown(e: KeyboardEvent): boolean {
 	if (!slashMenuEl?.parentElement || slashMenuItems.length === 0) return false;
 	if (e.key === "ArrowUp") {
 		e.preventDefault();
-		slashMenuIdx = (slashMenuIdx - 1 + slashMenuItems.length) % slashMenuItems.length;
+		slashMenuIdx = (Math.max(slashMenuIdx, 0) - 1 + slashMenuItems.length) % slashMenuItems.length;
 		slashUpdateActive();
 		return true;
 	}
@@ -388,9 +421,10 @@ export function slashHandleKeydown(e: KeyboardEvent): boolean {
 		slashUpdateActive();
 		return true;
 	}
+	if (e.key === "Enter" && slashMenuIdx < 0) return false;
 	if (e.key === "Enter" || e.key === "Tab") {
 		e.preventDefault();
-		slashSelectItem(slashMenuIdx, e.key === "Enter");
+		slashSelectItem(Math.max(slashMenuIdx, 0), e.key === "Enter");
 		return true;
 	}
 	if (e.key === "Escape") {

@@ -19,6 +19,7 @@ import {
 import { t } from "../../../i18n";
 import { appendMessageActions } from "../../../message-actions";
 import { upsertTtsProviderFooter } from "../../../message-voice";
+import { shownAccount } from "../../../stores/account-store";
 import { showThinkingTail } from "../../../ws/shared";
 import { Markdown } from "./Markdown";
 import { assistantMessageMenu, userMessageMenu } from "./message-menu";
@@ -136,6 +137,8 @@ export function UsageFooter({ usage, replyMedium, createdAt, showTime }: UsageFo
 	let label = "";
 	if (usage?.model) {
 		label = usage.provider ? `${usage.provider} / ${usage.model}` : usage.model;
+		const account = shownAccount(usage.provider, { id: usage.accountId, label: usage.accountLabel });
+		if (account) label += ` \u00b7 ${account}`;
 		if (usage.inputTokens || usage.outputTokens) {
 			label += ` \u00b7 ${formatAssistantTokenUsage(usage.inputTokens, usage.outputTokens, usage.cacheReadTokens)}`;
 		}

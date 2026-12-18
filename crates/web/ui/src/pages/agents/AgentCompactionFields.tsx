@@ -2,14 +2,18 @@
 
 import type { VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
+import { AccountSelect } from "../../components/AccountSelect";
 import { compactionModelOptions, modelLabel } from "../../components/compaction-model-options";
 import { SelectField, TextAreaField } from "../../components/forms";
 import { sendRpc } from "../../helpers";
 import { t } from "../../i18n";
 import { connected } from "../../signals";
+import { keepAccount } from "../../stores/account-store";
 
 export interface AgentCompaction {
 	model: string;
+	/** Slug of the model's account; empty is Automatic. */
+	account: string;
 	instructions: string;
 }
 
@@ -46,9 +50,18 @@ export function AgentCompactionFields({ value, onChange, disabled }: AgentCompac
 				className=""
 				label={t("settings:compaction.model")}
 				value={value.model}
-				onChange={(model) => onChange({ ...value, model })}
+				onChange={(model) => onChange({ ...value, model, account: keepAccount(value.model, model, value.account) })}
 				options={compactionModelOptions(t("agents:page.compactionInherited", { model: inheritedModel }), value.model)}
 				help={t("agents:page.compactionModelHelp")}
+				disabled={disabled}
+			/>
+			<AccountSelect
+				id="agentCompactionAccount"
+				label={t("agents:page.compactionAccount")}
+				model={value.model}
+				value={value.account}
+				onChange={(account) => onChange({ ...value, account })}
+				valueKind="slug"
 				disabled={disabled}
 			/>
 			<TextAreaField

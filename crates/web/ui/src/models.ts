@@ -5,6 +5,7 @@ import { t } from "./i18n";
 import { COLLAPSE_AT, groupModels, isGroupOpen, type ModelGroup } from "./model-groups";
 import { showModelNotice } from "./pages/ChatPage";
 import * as S from "./state";
+import { keepAccount } from "./stores/account-store";
 import {
 	externalAgents,
 	externalAgentsLoaded,
@@ -182,23 +183,59 @@ async function bindAcpAgent(agent: ExternalAgentInfo, notifyFailure = true): Pro
 	}
 }
 
-export function setSessionModel(sessionKey: string, modelId: string): void {
+interface SessionModelChange {
+	model?: string;
+	/** The account to use, empty for Automatic. Left alone when absent. */
+	accountId?: string;
+}
+
+/** Update the session here at once, then on the server; undone when it refuses. */
+function patchSessionModel(sessionKey: string, change: SessionModelChange, failure: string): void {
 	const session = sessionStore.getByKey(sessionKey);
-	const previousModel = session?.model;
-	if (session) session.update({ ...session.toMeta(), model: modelId });
+	const before = session?.toMeta();
+	if (session && before) {
+		const account = change.accountId ?? keepAccount(before.model || "", change.model || "", before.accountId || "");
+		const unchanged = change.accountId === undefined && account === (before.accountId || "");
+		session.update({
+			...before,
+			model: change.model ?? before.model,
+			accountId: account || null,
+			accountRemovedLabel: unchanged ? before.accountRemovedLabel : null,
+		});
+	}
 	const optimisticVersion = session?.dataVersion.value;
 	const rollback = (message: string): void => {
 		// A newer choice or authoritative metadata refresh owns the cache now.
 		if (session && sessionStore.getByKey(sessionKey) === session && session.dataVersion.value === optimisticVersion) {
-			session.update({ ...session.toMeta(), model: previousModel });
+			session.update({
+				...session.toMeta(),
+				model: before?.model,
+				accountId: before?.accountId,
+				accountRemovedLabel: before?.accountRemovedLabel,
+			});
 		}
 		showToast(message, "error");
 	};
-	void sendRpc("sessions.patch", { key: sessionKey, model: modelId })
+	const params: Record<string, unknown> = { key: sessionKey };
+	if (change.model !== undefined) params.model = change.model;
+	if (change.accountId !== undefined) params.accountId = change.accountId || null;
+	void sendRpc("sessions.patch", params)
 		.then((res) => {
-			if (!res?.ok) rollback(res?.error?.message || t("chat:modelSelector.saveModelFailed"));
+			if (!res?.ok) rollback(res?.error?.serverMessage || res?.error?.message || failure);
 		})
-		.catch(() => rollback(t("chat:modelSelector.saveModelFailed")));
+		.catch(() => rollback(failure));
+}
+
+/** Save the session's model, and its account when one is given (empty is Automatic). */
+export function setSessionModel(sessionKey: string, modelId: string, accountId?: string): void {
+	patchSessionModel(sessionKey, { model: modelId, accountId }, t("chat:modelSelector.saveModelFailed"));
+}
+
+/** Save which account of the model's provider the session uses; empty is Automatic. */
+export function setSessionAccount(sessionKey: string, accountId: string): void {
+	// The model goes along: until a first message it is only a choice made here.
+	const model = sessionKey === sessionStore.activeSessionKey.value ? modelStore.effectiveModelId.value : "";
+	patchSessionModel(sessionKey, { model: model || undefined, accountId }, t("chat:account.saveFailed"));
 }
 
 export interface ModelLabelInfo {
@@ -269,23 +306,24 @@ export function fetchModels(): Promise<void> {
 	});
 }
 
-function commitModelSelection(m: ModelInfo, sessionKey = S.activeSessionKey): void {
+function commitModelSelection(m: ModelInfo, sessionKey = S.activeSessionKey, accountId?: string): void {
 	modelStore.select(m.id);
 	// Dual-write to state.js for backward compat
 	S.setSelectedModelId(m.id);
 	updateModelComboLabel(m);
 	localStorage.setItem("antre-model", m.id);
-	setSessionModel(sessionKey, modelStore.effectiveModelId.value);
+	setSessionModel(sessionKey, modelStore.effectiveModelId.value, accountId);
 	closeModelDropdown();
 	// Show notice if model doesn't support tools
 	showModelNotice(m);
 }
 
-export function selectModel(m: ModelInfo): void {
+/** Use `m` in the active session, with `accountId` when given (empty is Automatic). */
+export function selectModel(m: ModelInfo, accountId?: string): void {
 	if (sessionStore.refreshInProgressKey.value === sessionStore.activeSessionKey.value) return;
 	const externalKind = sessionStore.activeSession.value?.external_agent_kind || "";
 	if (!externalKind) {
-		commitModelSelection(m);
+		commitModelSelection(m, undefined, accountId);
 		return;
 	}
 	const sessionKey = sessionStore.activeSessionKey.value;
@@ -302,9 +340,9 @@ export function selectModel(m: ModelInfo): void {
 			setExternalAgentKind(sessionKey, null);
 			refreshSessionMetadata();
 			if (sessionStore.activeSessionKey.value === sessionKey) {
-				commitModelSelection(m, sessionKey);
+				commitModelSelection(m, sessionKey, accountId);
 			} else {
-				setSessionModel(sessionKey, m.id);
+				setSessionModel(sessionKey, m.id, accountId);
 			}
 		})
 		.catch(() => {

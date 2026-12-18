@@ -82,6 +82,8 @@ export default {
 		whenToDelegate: "何时委派",
 		whenToDelegatePlaceholder: "审查差异中的缺陷和缺失的测试",
 		compactionInherited: "继承：{{model}}",
+		modelAccount: "此模型的账户",
+		compactionAccount: "压缩使用的账户",
 		compactionModelHelp: "为此智能体的对话撰写摘要，除非 /compact 指定了其他模型。",
 		compactionInstructions: "压缩指令",
 		compactionInstructionsHelp: "留空则使用“设置 → 记忆”中的指令。",

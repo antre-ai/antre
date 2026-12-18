@@ -1,131 +1,209 @@
 const { expect, test } = require("../base-test");
-const { navigateAndWait, waitForWsConnected, watchPageErrors } = require("../helpers");
+const { expectNoPageHorizontalOverflow, navigateAndWait, waitForWsConnected, watchPageErrors } = require("../helpers");
+const { account, limit, mockRpcs, MODELS } = require("../account-mocks");
 
-async function mockAccountsBackend(page) {
-	await page.evaluate(async () => {
-		const state = await import("/assets/js/state.js");
-		window.__accountCalls = [];
-		let accounts = [
-			{
-				id: "primary",
-				label: "primary",
-				keyHint: "…toml",
-				baseUrl: null,
-				source: "config",
-				limit: { reason: "quota", until: Date.now() + 900_000, resetKnown: false, message: "5-hour quota used" },
-			},
-			{ id: "work", label: "Work", keyHint: "…1111", baseUrl: null, source: "store", limit: null },
-			{
-				id: "perso",
-				label: "Perso",
-				keyHint: "…2222",
-				baseUrl: "https://alt.example/v1",
-				source: "store",
-				limit: { reason: "quota", until: Date.now() + 3_600_000, message: "5-hour quota used" },
-			},
-		];
-		state.setWs({
-			readyState: WebSocket.OPEN,
-			send(raw) {
-				const frame = JSON.parse(raw);
-				const respond = (payload) => {
-					queueMicrotask(() => {
-						const pending = state.pending[frame.id];
-						if (!pending) return;
-						pending({ ok: true, payload });
-						delete state.pending[frame.id];
-					});
-				};
-				const params = frame.params || {};
-				if (frame.method.startsWith("providers.accounts.")) {
-					window.__accountCalls.push({ method: frame.method, params });
-				}
-				switch (frame.method) {
-					case "models.list_all":
-					case "models.list":
-						respond([{ id: "kimi-code::kimi-k3", provider: "kimi-code", displayName: "Kimi K3", supportsTools: true }]);
-						return;
-					case "providers.available":
-						respond([
-							{ name: "kimi-code", displayName: "Kimi Code", authType: "api-key", configured: true, uiOrder: 1 },
-						]);
-						return;
-					case "providers.status":
-						respond([]);
-						return;
-					case "providers.accounts.list":
-						respond({ provider: params.provider, accounts });
-						return;
-					case "providers.accounts.save": {
-						const account = {
-							id: "team",
-							label: params.label,
-							keyHint: "…3333",
-							baseUrl: params.baseUrl || null,
-							source: "store",
-							limit: null,
-						};
-						accounts = [...accounts, account];
-						respond({ ok: true, account });
-						return;
-					}
-					case "providers.accounts.reorder": {
-						const stored = params.ids.map((id) => accounts.find((a) => a.id === id));
-						accounts = [...accounts.filter((a) => a.source === "config"), ...stored];
-						respond({ ok: true });
-						return;
-					}
-					case "providers.accounts.remove":
-						accounts = accounts.filter((a) => a.id !== params.id);
-						respond({ ok: true });
-						return;
-					default:
-						respond({});
-				}
-			},
-		});
-		state.default.refreshProvidersPage();
-	});
+const IN_USE = {
+	label: "Main",
+	origin: "config",
+	keyHint: "toml",
+	login: null,
+	status: "limited",
+	protection: null,
+};
+
+function startAccounts() {
+	return [
+		account("main", "Main", {
+			origin: "config",
+			reference: "providers.kimi-code.api_key",
+			keyHint: "toml",
+			readOnly: true,
+			protection: null,
+			status: "limited",
+			limits: [limit("quota_weekly", 48), limit("rate_limit", 1, { resetKnown: false })],
+		}),
+		account("work", "Work", { protection: "plain" }),
+		account("home", "Home", { keyHint: "2222", endpoint: "https://alt.example/v1" }),
+		account("KIMI_API_KEY", "KIMI_API_KEY", {
+			origin: "env",
+			reference: "KIMI_API_KEY",
+			keyHint: "9999",
+			readOnly: true,
+			protection: null,
+			standby: true,
+		}),
+	];
 }
 
-function accountCalls(page, method) {
-	return page.evaluate(
-		(name) => window.__accountCalls.filter((call) => call.method === name).map((call) => call.params),
-		method,
-	);
+/** A provider with accounts of every origin, changed by the calls like the server does. */
+async function openAccounts(page, options = {}) {
+	let accounts = options.accounts ?? startAccounts();
+	let automatic = options.automatic ?? "rotate";
+	let backups = options.backups ?? [];
+	let pendingImport = options.pendingImport ?? null;
+	const ok = { ok: true };
+	const rpc = await mockRpcs(page, {
+		"models.list_all": MODELS.slice(0, 1),
+		"providers.available": () => [
+			{
+				name: "kimi-code",
+				displayName: "Kimi Code",
+				authType: "api-key",
+				configured: true,
+				uiOrder: 1,
+				account: options.inUse === undefined ? IN_USE : options.inUse,
+			},
+		],
+		"providers.status": [],
+		"providers.accounts.list": ({ provider }) => ({
+			provider,
+			automatic,
+			automaticReadOnly: options.automaticReadOnly ?? false,
+			apiKeys: true,
+			logins: false,
+			accounts,
+		}),
+		"providers.accounts.save": ({ id, label, baseUrl, enabled }) => {
+			if (options.saveError) return { __error: options.saveError };
+			if (!id) {
+				accounts = [...accounts, account("team", label, { keyHint: "3333", endpoint: baseUrl || null })];
+				return ok;
+			}
+			accounts = accounts.map((entry) =>
+				entry.id === id
+					? {
+							...entry,
+							label: label ?? entry.label,
+							enabled: enabled ?? entry.enabled,
+							status: enabled === false ? "disabled" : "ready",
+						}
+					: entry,
+			);
+			return ok;
+		},
+		"providers.accounts.reorder": ({ ids }) => {
+			const own = ids.map((id) => accounts.find((entry) => entry.id === id));
+			accounts = [
+				...accounts.filter((entry) => entry.origin === "config"),
+				...own,
+				...accounts.filter((entry) => entry.origin === "env"),
+			];
+			return ok;
+		},
+		"providers.accounts.remove": ({ id }) => {
+			accounts = accounts.filter((entry) => entry.id !== id);
+			return ok;
+		},
+		"providers.accounts.automatic": (params) => {
+			automatic = params.automatic;
+			return ok;
+		},
+		"providers.accounts.backups": () => ({ paths: backups, pendingImport }),
+		"providers.accounts.delete_backups": () => {
+			const deleted = backups.length;
+			backups = [];
+			return { ok: true, deleted };
+		},
+	});
+	await navigateAndWait(page, "/settings/providers");
+	await waitForWsConnected(page);
+	await expect(page.getByTestId("provider-row")).toHaveCount(1);
+	const finishImport = () => {
+		pendingImport = null;
+		accounts = [...accounts, account("imported", "Imported")];
+		rpc.emit("providers.accounts.changed");
+	};
+	return { ...rpc, finishImport };
+}
+
+async function expand(page) {
+	await page.getByRole("button", { name: "Show Kimi Code models", exact: true }).click();
+	const section = page.getByTestId("provider-accounts");
+	await expect(section.getByText("Accounts", { exact: true })).toBeVisible();
+	return section;
 }
 
 test.describe("Provider accounts", () => {
-	test("lists, adds, reorders and removes the accounts of a provider", async ({ page }) => {
+	test("the collapsed row names the account in use, where it is set and its status", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
-		await navigateAndWait(page, "/settings/providers");
-		await waitForWsConnected(page);
-		await mockAccountsBackend(page);
+		await openAccounts(page);
+		await expect(page.getByTestId("provider-account-in-use")).toHaveText("Main · antre.toml · ends in toml · Limited");
+		expect(pageErrors).toEqual([]);
+	});
 
-		await page.getByRole("button", { name: "Show Kimi Code models", exact: true }).click();
-		const section = page.getByTestId("provider-accounts");
-		await expect(section.getByText("Accounts", { exact: true })).toBeVisible();
-		const rows = section.getByTestId("provider-account");
-		await expect(rows).toHaveCount(3);
-		await expect(rows.nth(0)).toHaveAttribute("data-account-id", "primary");
-		await expect(rows.nth(0).getByText("antre.toml", { exact: true })).toBeVisible();
-		await expect(rows.nth(0).getByRole("button")).toHaveCount(0);
+	test("an ignored Claude token is shown on the collapsed row too", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await openAccounts(page, { inUse: { ...IN_USE, label: "Claude", origin: "env", status: "ignored" } });
+		await expect(page.getByTestId("provider-account-in-use")).toHaveText(
+			"Claude · Environment variable · ends in toml · Ignored",
+		);
+		expect(pageErrors).toEqual([]);
+	});
 
-		await expect(rows.nth(0).getByTestId("provider-account-limit")).toContainText(
-			"Out of quota, reset time unknown, retried at",
+	test("every account says where it is set, how its key ends and its limits", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await openAccounts(page);
+		const rows = (await expand(page)).getByTestId("provider-account");
+		await expect(rows).toHaveCount(4);
+
+		const file = rows.nth(0);
+		await expect(file.getByTestId("provider-account-detail")).toHaveText(
+			"antre.toml: providers.kimi-code.api_key · ends in toml",
+		);
+		await expect(file.getByTestId("provider-account-limit")).toHaveCount(2);
+		await expect(file.getByTestId("provider-account-limit").nth(0)).toContainText("Weekly quota used up until");
+		await expect(file.getByTestId("provider-account-limit").nth(1)).toContainText("Rate limited, next try at");
+		await expect(file.getByRole("button")).toHaveCount(0);
+
+		await expect(rows.nth(1).getByText("Stored without encryption.", { exact: true })).toBeVisible();
+		await expect(rows.nth(2).getByTestId("provider-account-detail")).toHaveText(
+			"ends in 2222 · https://alt.example/v1",
 		);
 
-		const limited = rows.nth(2);
-		await expect(limited).toHaveAttribute("data-limited", "true");
-		await expect(limited.getByTestId("provider-account-limit")).toContainText("Out of quota until");
-		await expect(page.getByRole("combobox")).toHaveCount(0);
+		const variable = rows.nth(3);
+		await expect(variable.getByTestId("provider-account-detail")).toHaveText(
+			"Environment variable: KIMI_API_KEY · ends in 9999",
+		);
+		await expect(variable.getByText("Standby", { exact: true })).toBeVisible();
+		await expect(
+			variable.getByText("Automatic uses it only when no other account is usable.", { exact: true }),
+		).toBeVisible();
+		await expect(variable.getByRole("button")).toHaveCount(0);
+		expect(pageErrors).toEqual([]);
+	});
 
-		await page.getByRole("button", { name: "Try Perso earlier", exact: true }).click();
+	test("ignored, locked and missing accounts say why and what to do", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await openAccounts(page, {
+			accounts: [
+				account("claude", "Claude", { credential: "setup_token", status: "ignored" }),
+				account("vaulted", "Vaulted", { status: "locked" }),
+				account("codex", "Codex", { credential: "oauth", keyHint: null, login: "ada@example.com", status: "missing" }),
+			],
+		});
+		const rows = (await expand(page)).getByTestId("provider-account");
+		await expect(rows.nth(0).getByText("Ignored", { exact: true })).toBeVisible();
+		await expect(rows.nth(0).getByTestId("provider-account-note")).toContainText("allow_claude_subscription_tokens");
+		await expect(rows.nth(2).getByText("Not logged in", { exact: true })).toBeVisible();
+		await expect(rows.nth(2).getByRole("button", { name: "Log Codex in again", exact: true })).toBeVisible();
+		await expect(rows.nth(1).getByText("Vault locked", { exact: true })).toBeVisible();
+		await rows.nth(1).getByRole("button", { name: "Unlock the vault", exact: true }).click();
+		await expect(page).toHaveURL(/\/settings\/vault$/);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("accounts added here can be added, moved, disabled and deleted", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const rpc = await openAccounts(page);
+		const section = await expand(page);
+		const rows = section.getByTestId("provider-account");
+
+		await page.getByRole("button", { name: "Try Home earlier", exact: true }).click();
 		await expect
-			.poll(() => accountCalls(page, "providers.accounts.reorder"))
-			.toEqual([{ provider: "kimi-code", ids: ["perso", "work"] }]);
-		await expect(rows.nth(1)).toHaveAttribute("data-account-id", "perso");
-		await expect(page.getByRole("button", { name: "Try Perso earlier", exact: true })).toBeDisabled();
+			.poll(() => rpc.params("providers.accounts.reorder"))
+			.toEqual([{ provider: "kimi-code", ids: ["acc_home", "acc_work"] }]);
+		await expect(rows.nth(1)).toHaveAttribute("data-account-id", "acc_home");
+		await expect(page.getByRole("button", { name: "Try Home earlier", exact: true })).toBeDisabled();
 
 		await section.getByTestId("provider-account-add").click();
 		const form = section.getByTestId("provider-account-form");
@@ -135,28 +213,36 @@ test.describe("Provider accounts", () => {
 		await form.getByLabel("API key", { exact: true }).fill("sk-team-3333");
 		await save.click();
 		await expect
-			.poll(() => accountCalls(page, "providers.accounts.save"))
-			.toEqual([{ provider: "kimi-code", label: "Team", baseUrl: "", apiKey: "sk-team-3333" }]);
-		await expect(rows).toHaveCount(4);
+			.poll(() => rpc.params("providers.accounts.save"))
+			.toEqual([{ provider: "kimi-code", label: "Team", standby: false, baseUrl: "", apiKey: "sk-team-3333" }]);
+		await expect(rows).toHaveCount(5);
 		await expect(form).toHaveCount(0);
+
+		const toggle = page.getByRole("switch", { name: "Disable Work", exact: true });
+		await toggle.click();
+		await expect(page.getByRole("switch", { name: "Enable Work", exact: true })).toHaveAttribute(
+			"aria-checked",
+			"false",
+		);
+		expect(rpc.params("providers.accounts.save").at(-1)).toEqual({
+			provider: "kimi-code",
+			id: "acc_work",
+			enabled: false,
+		});
 
 		await page.getByRole("button", { name: "Remove Work", exact: true }).click();
 		await page.getByRole("button", { name: "Confirm", exact: true }).click();
 		await expect
-			.poll(() => accountCalls(page, "providers.accounts.remove"))
-			.toEqual([{ provider: "kimi-code", id: "work" }]);
-		await expect(rows).toHaveCount(3);
-
+			.poll(() => rpc.params("providers.accounts.remove"))
+			.toEqual([{ provider: "kimi-code", id: "acc_work" }]);
+		await expect(rows).toHaveCount(4);
 		expect(pageErrors).toEqual([]);
 	});
 
 	test("renaming keeps the stored key unless a new one is typed", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
-		await navigateAndWait(page, "/settings/providers");
-		await waitForWsConnected(page);
-		await mockAccountsBackend(page);
-
-		await page.getByRole("button", { name: "Show Kimi Code models", exact: true }).click();
+		const rpc = await openAccounts(page);
+		await expand(page);
 		await page.getByRole("button", { name: "Change Work", exact: true }).click();
 		const form = page.getByTestId("provider-account-form");
 		const name = form.getByRole("textbox", { name: "Account name", exact: true });
@@ -164,8 +250,104 @@ test.describe("Provider accounts", () => {
 		await name.fill("Work plan");
 		await form.getByRole("button", { name: "Save account", exact: true }).click();
 		await expect
-			.poll(() => accountCalls(page, "providers.accounts.save"))
-			.toEqual([{ provider: "kimi-code", label: "Work plan", baseUrl: "", id: "work" }]);
+			.poll(() => rpc.params("providers.accounts.save"))
+			.toEqual([{ provider: "kimi-code", label: "Work plan", standby: false, baseUrl: "", id: "acc_work" }]);
+		await expect(page.getByText("Work plan", { exact: true })).toBeVisible();
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("a refused change keeps the form open and shows the reason", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await openAccounts(page, { saveError: "this name is taken" });
+		await expand(page);
+		await page.getByRole("button", { name: "Change Work", exact: true }).click();
+		const form = page.getByTestId("provider-account-form");
+		await form.getByRole("button", { name: "Save account", exact: true }).click();
+		await expect(page.getByTestId("provider-accounts").getByRole("alert")).toHaveText("this name is taken");
+		await expect(form).toBeVisible();
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("Automatic is rotate or always the first, read-only when set in the file", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const rpc = await openAccounts(page);
+		await expand(page);
+		const first = page.getByRole("button", { name: "Always the first", exact: true });
+		await expect(page.getByRole("button", { name: "Rotate", exact: true })).toHaveAttribute("aria-pressed", "true");
+		await first.click();
+		await expect(first).toHaveAttribute("aria-pressed", "true");
+		expect(rpc.params("providers.accounts.automatic")).toEqual([{ provider: "kimi-code", automatic: "first" }]);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("a file setting for Automatic cannot be changed here", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await openAccounts(page, { automatic: "first", automaticReadOnly: true });
+		await expand(page);
+		await expect(page.getByRole("button", { name: "Rotate", exact: true })).toBeDisabled();
+		await expect(page.getByTestId("provider-automatic")).toContainText("Set in antre.toml.");
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("plain-text backups are listed and deleted after a confirmation", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const rpc = await openAccounts(page, { backups: ["/home/ada/.antre/provider_keys.json.pre-accounts.bak"] });
+		const row = page.getByTestId("key-backups");
+		await expect(row.getByText("/home/ada/.antre/provider_keys.json.pre-accounts.bak", { exact: true })).toBeVisible();
+		await row.getByRole("button", { name: "Delete backup", exact: true }).click();
+		expect(rpc.params("providers.accounts.delete_backups")).toEqual([]);
+		await page.getByRole("button", { name: "Confirm", exact: true }).click();
+		await expect(row).toHaveCount(0);
+		expect(rpc.params("providers.accounts.delete_backups")).toHaveLength(1);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("keys waiting for the vault are announced until it is unlocked", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const rpc = await openAccounts(page, { pendingImport: { reason: "vault_locked" } });
+		const section = await expand(page);
+		await expect(section.getByTestId("provider-account")).toHaveCount(4);
+		const row = page.getByTestId("pending-key-import");
+		await expect(row).toContainText(
+			"The keys saved by the earlier version will be available once the vault is unlocked.",
+		);
+		await expect(page.getByTestId("key-backups")).toHaveCount(0);
+
+		rpc.finishImport();
+		await expect(row).toHaveCount(0);
+		await expect(section.getByTestId("provider-account")).toHaveCount(5);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("the row of keys waiting for the vault leads to it", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await openAccounts(page, { pendingImport: { reason: "vault_locked" } });
+		const row = page.getByTestId("pending-key-import");
+		await row.getByRole("button", { name: "Unlock the vault", exact: true }).click();
+		await expect(page).toHaveURL(/\/settings\/vault$/);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("a failed import says why, and that the files are kept", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const detail = "a credential file is not readable (line 3, column 7)";
+		await page.setViewportSize({ width: 375, height: 812 });
+		await openAccounts(page, { pendingImport: { reason: "failed", detail } });
+		const row = page.getByTestId("pending-key-import");
+		await expect(row.getByText(detail, { exact: true })).toBeVisible();
+		await expect(row).toContainText("The files are kept, and Antre tries again at the next start.");
+		await expect(row.getByRole("button")).toHaveCount(0);
+		await expectNoPageHorizontalOverflow(page, "failed key import");
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("the list fits a phone", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await page.setViewportSize({ width: 375, height: 812 });
+		await openAccounts(page, { backups: ["/home/ada/.antre/provider_keys.json.pre-accounts.bak"] });
+		await expand(page);
+		await expect(page.getByTestId("provider-account")).toHaveCount(4);
+		await expectNoPageHorizontalOverflow(page, "provider accounts");
 		expect(pageErrors).toEqual([]);
 	});
 });

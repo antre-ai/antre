@@ -12,23 +12,32 @@ async function mockLoginsBackend(page) {
 			window.__opened.push(url);
 			return null;
 		};
+		const login = {
+			credential: "oauth",
+			origin: "ui",
+			reference: null,
+			keyHint: null,
+			endpoint: null,
+			standby: false,
+			enabled: true,
+			readOnly: false,
+			protection: "vault",
+			status: "ready",
+			limits: [],
+		};
 		let accounts = [
 			{
+				...login,
 				id: "default",
+				slug: "default",
 				label: "default",
-				keyHint: null,
-				baseUrl: null,
-				source: "store",
-				limit: null,
-				oauth: true,
 				login: "ada@example.com",
-				loggedIn: true,
 			},
 		];
-		const outcomes = { "state-work": [{ done: false }, { done: true, authenticated: true }] };
+		const outcomes = { "state-work": [{ done: false }, { done: true, authenticated: true, account: "work" }] };
 		const startLogin = (params) =>
 			params.newAccount
-				? { authUrl: "https://auth.example.test/authorize?state=state-work", account: "work", flow: "state-work" }
+				? { authUrl: "https://auth.example.test/authorize?state=state-work", account: null, flow: "state-work" }
 				: {
 						deviceFlow: true,
 						userCode: "ABCD-1234",
@@ -45,15 +54,13 @@ async function mockLoginsBackend(page) {
 				accounts = [
 					...accounts,
 					{
+						...login,
 						id: "work",
+						slug: "work",
 						label: "Work",
-						keyHint: null,
-						baseUrl: null,
-						source: "store",
-						limit: { reason: "rate_limit", until: Date.now() + 60_000, message: "429" },
-						oauth: true,
 						login: "bob@example.com",
-						loggedIn: true,
+						status: "limited",
+						limits: [{ kind: "rate_limit", until: Date.now() + 60_000, resetKnown: true, message: "429" }],
 					},
 				];
 			}
@@ -89,13 +96,24 @@ async function mockLoginsBackend(page) {
 						respond([]);
 						return;
 					case "providers.accounts.list":
-						respond({ provider: params.provider, accounts, apiKeys: false, logins: true });
+						respond({
+							provider: params.provider,
+							automatic: "rotate",
+							automaticReadOnly: false,
+							accounts,
+							apiKeys: false,
+							logins: true,
+						});
 						return;
 					case "providers.oauth.start":
 						respond(startLogin(params));
 						return;
 					case "providers.oauth.status":
 						respond(loginStatus(params));
+						return;
+					case "providers.oauth.complete":
+						loginStatus({ flow: "state-work" });
+						respond({ ok: true, account: loginStatus({ flow: "state-work" }).account });
 						return;
 					case "providers.accounts.remove":
 						accounts = accounts.filter((a) => a.id !== params.id);
@@ -160,7 +178,7 @@ test.describe("Provider OAuth accounts", () => {
 		await expect(work.getByTestId("provider-account-detail")).toHaveText("bob@example.com");
 		await expect(work.getByTestId("provider-account-limit")).toContainText("Rate limited until");
 		const flows = await calls(page, "providers.oauth.status");
-		expect(flows.every((params) => params.flow === "state-work")).toBe(true);
+		expect(flows).toEqual(flows.map(() => ({ provider: "openai-codex", flow: "state-work" })));
 
 		await page.getByRole("button", { name: "Log Work in again", exact: true }).click();
 		await expect
@@ -178,6 +196,26 @@ test.describe("Provider OAuth accounts", () => {
 			.toEqual([{ provider: "openai-codex", id: "work" }]);
 		await expect(rows).toHaveCount(1);
 
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("a pasted callback finishes a new login the server had not named", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await navigateAndWait(page, "/settings/providers");
+		await waitForWsConnected(page);
+		await mockLoginsBackend(page);
+		await page.getByRole("button", { name: "Show OpenAI Codex models", exact: true }).click();
+		const section = page.getByTestId("provider-accounts");
+		await section.getByRole("button", { name: "Log in another account", exact: true }).click();
+		await section.getByTestId("provider-login-form").getByRole("button", { name: "Log in", exact: true }).click();
+
+		const callback = "http://localhost:1455/auth/callback?code=test&state=state-work";
+		const progress = section.getByTestId("provider-login-progress");
+		await progress.getByRole("textbox", { name: "Callback URL", exact: true }).fill(callback);
+		await progress.getByRole("button", { name: "Submit callback", exact: true }).click();
+		await expect.poll(() => calls(page, "providers.oauth.complete")).toEqual([{ provider: "openai-codex", callback }]);
+		await expect(progress).toHaveCount(0);
+		await expect(section.locator('[data-account-id="work"]')).toHaveCount(1);
 		expect(pageErrors).toEqual([]);
 	});
 });

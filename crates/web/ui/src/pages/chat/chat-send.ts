@@ -23,6 +23,7 @@ import {
 } from "../../sessions";
 import * as S from "../../state";
 import { modelStore } from "../../stores/model-store";
+import { sessionStore } from "../../stores/session-store";
 import type { RpcResponse } from "../../types/rpc";
 import { showToast } from "../../ui";
 import { withElementContext } from "./canvas/prompts";
@@ -30,6 +31,7 @@ import { elementContexts, takeElementContexts } from "./canvas/store";
 import { clearActiveDraft } from "./composer-drafts";
 import { expandCustomCommand, findCustomCommand, refreshCustomCommands } from "./custom-commands";
 import { applyQueueMode, enqueueMessage, isQueueWaitReason, type QueuedEntry, type QueueMode } from "./queue";
+import { sessionAccount } from "./SessionAccount";
 import {
 	handleSlashCommand,
 	isBuiltinSlashCommand,
@@ -50,6 +52,8 @@ export interface ChatSendParams {
 	_session_key?: string;
 	_seq: number;
 	model?: string;
+	/** Account of the model's provider; absent is Automatic. */
+	accountId?: string;
 }
 
 export type ChatContentPart = { type: "text"; text: string } | { type: "image_url"; image_url: { url: string } };
@@ -210,6 +214,8 @@ export function applySelectedModelToChatParams(chatParams: ChatSendParams, sessi
 	if (!effectiveId) return;
 	chatParams.model = effectiveId;
 	setSessionModel(sessionKey, effectiveId);
+	const account = sessionAccount(sessionStore.getByKey(sessionKey));
+	if (account) chatParams.accountId = account;
 }
 
 export function handleChatSendRpcResponse(

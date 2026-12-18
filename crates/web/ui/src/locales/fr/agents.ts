@@ -85,6 +85,8 @@ export default {
 		whenToDelegate: "Quand déléguer",
 		whenToDelegatePlaceholder: "Relit les diffs pour trouver des bugs et des tests manquants",
 		compactionInherited: "Hérité : {{model}}",
+		modelAccount: "Compte pour ce modèle",
+		compactionAccount: "Compte pour le compactage",
 		compactionModelHelp: "Écrit les résumés des conversations de cet agent, sauf si /compact nomme un autre modèle.",
 		compactionInstructions: "Consignes de compactage",
 		compactionInstructionsHelp: "Si le champ est vide, celles de Paramètres → Mémoire s’appliquent.",

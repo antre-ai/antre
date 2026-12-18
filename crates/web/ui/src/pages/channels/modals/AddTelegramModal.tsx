@@ -6,17 +6,17 @@ import type { VNode } from "preact";
 import { addChannel, parseChannelConfigPatch, validateChannelFields } from "../../../channel-utils";
 import { RichText } from "../../../components/RichText";
 import { t } from "../../../i18n";
-import { models as modelsSig } from "../../../stores/model-store";
 import { targetValue } from "../../../typed-events";
 import { ChannelType } from "../../../types";
 import { Modal } from "../../../ui";
 import { type ChannelConfig, ConnectionModeHint, loadChannels, showAddTelegram } from "../../ChannelsPage";
-import { AdvancedConfigPatchField, SharedChannelFields } from "../ChannelFields";
+import { AdvancedConfigPatchField, applyModelToConfig, SharedChannelFields } from "../ChannelFields";
 
 export function AddTelegramModal(): VNode {
 	const error = useSignal("");
 	const saving = useSignal(false);
 	const addModel = useSignal("");
+	const addAccount = useSignal("");
 	const allowlistItems = useSignal<string[]>([]);
 	const accountDraft = useSignal("");
 	const advancedConfigPatch = useSignal("");
@@ -44,11 +44,7 @@ export function AddTelegramModal(): VNode {
 			mention_mode: (form.querySelector("[data-field=mentionMode]") as HTMLSelectElement).value,
 			allowlist: allowlistItems.value,
 		};
-		if (addModel.value) {
-			addConfig.model = addModel.value;
-			const found = modelsSig.value.find((x) => x.id === addModel.value);
-			if (found?.provider) addConfig.model_provider = found.provider;
-		}
+		applyModelToConfig(addConfig, addModel.value, addAccount.value);
 		Object.assign(addConfig, advancedPatch.value);
 		addChannel(ChannelType.Telegram, accountId, addConfig).then((res: unknown) => {
 			saving.value = false;
@@ -56,6 +52,7 @@ export function AddTelegramModal(): VNode {
 			if (r?.ok) {
 				showAddTelegram.value = false;
 				addModel.value = "";
+				addAccount.value = "";
 				allowlistItems.value = [];
 				accountDraft.value = "";
 				advancedConfigPatch.value = "";
@@ -137,7 +134,7 @@ export function AddTelegramModal(): VNode {
 						</a>
 					</div>
 				)}
-				<SharedChannelFields addModel={addModel} allowlistItems={allowlistItems} />
+				<SharedChannelFields addModel={addModel} addAccount={addAccount} allowlistItems={allowlistItems} />
 				<AdvancedConfigPatchField
 					value={advancedConfigPatch.value}
 					onInput={(value) => {

@@ -487,6 +487,11 @@
       display: none;
     }
   }
+  .account-chip.menu-trigger-btn:not(.an-btn) {
+    width: auto;
+    height: auto;
+    max-width: 180px;
+  }
   .sidebar-account-btn.menu-trigger-btn:not(.an-btn) {
     width: auto;
     height: auto;
