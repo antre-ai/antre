@@ -117,6 +117,7 @@ impl LiveChatService {
         let ack_keys = crate::channel_acks::ack_keys_from_params(&params);
         // This identity owns all activity and cleanup for the admitted turn.
         let run_id = uuid::Uuid::new_v4().to_string();
+        let quota_scope = crate::quota_wait::RunScope::new(&run_id, &params);
 
         // Track client-side sequence number for ordering diagnostics.
         // Note: seq resets to 1 on page reload, so a drop from a high value
@@ -1027,6 +1028,7 @@ impl LiveChatService {
             completion.or_else(|| sync_waiter.and_then(|id| self.sync_waiters.take(&id)));
         let (start_run, run_registered) = oneshot::channel();
         let handle = tokio::spawn(async move {
+            let _quota_scope = quota_scope;
             if run_registered.await.is_err() {
                 return;
             }

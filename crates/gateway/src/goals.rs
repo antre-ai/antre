@@ -300,36 +300,42 @@ fn start_turn(state: &Arc<GatewayState>, session_key: &str, turn: check::GoalTur
     });
 }
 
+/// How a goal turn went, or `None` while it is parked on a quota: the run
+/// resumes on its own and ends again later.
+fn turn_result(outcome: &crate::chat::runtime::RunOutcome) -> Option<Result<(), String>> {
+    use crate::chat::runtime::RunOutcome;
+    match outcome {
+        RunOutcome::Parked => None,
+        RunOutcome::Completed => Some(Ok(())),
+        RunOutcome::Failed(error) => Some(Err(error.clone())),
+    }
+}
+
 /// A run ended in a session: check an active goal in the background, or
-/// schedule a retry when the run failed. A parked run resumes on its own and
-/// ends again later.
+/// schedule a retry when the run failed.
 pub(crate) fn on_run_finished(
     state: &Arc<GatewayState>,
     session_key: &str,
     outcome: &crate::chat::runtime::RunOutcome,
 ) {
-    use crate::chat::runtime::RunOutcome;
-
     if STORE.get().is_none() || !state.config().goals.enabled {
         return;
     }
-    let error = match outcome {
-        RunOutcome::Parked => return,
-        RunOutcome::Completed => {
-            retry::reset(session_key);
-            None
-        },
-        RunOutcome::Failed(error) => Some(error.clone()),
+    let Some(result) = turn_result(outcome) else {
+        return;
     };
+    if result.is_ok() {
+        retry::reset(session_key);
+    }
     let state = Arc::clone(state);
     let key = session_key.to_string();
     tokio::spawn(async move {
         if !begin_check(&key) {
             return;
         }
-        let result = match error {
-            Some(error) => handle_failed_turn(&state, &key, &error).await,
-            None => check_turn(&state, &key).await,
+        let result = match result {
+            Ok(()) => check_turn(&state, &key).await,
+            Err(error) => handle_failed_turn(&state, &key, &error).await,
         };
         if let Err(error) = result {
             warn!(session = %key, %error, "goal check failed");
@@ -707,6 +713,10 @@ pub(crate) async fn resume_after_restart(state: &Arc<GatewayState>) {
         },
     };
     for goal in active {
+        // Its turn is parked on a quota and resumes on its own.
+        if antre_chat::quota_wait::pending(&goal.session_key).is_some() {
+            continue;
+        }
         info!(session = %goal.session_key, "resuming goal after restart");
         start_turn(
             state,
@@ -858,6 +868,17 @@ mod tests {
             last_reason: Some("tests still fail".into()),
             check_command: Some("cargo test".into()),
         }
+    }
+
+    #[test]
+    fn a_turn_parked_on_a_quota_is_neither_judged_nor_failed() {
+        use crate::chat::runtime::RunOutcome;
+        assert_eq!(turn_result(&RunOutcome::Parked), None);
+        assert_eq!(turn_result(&RunOutcome::Completed), Some(Ok(())));
+        assert_eq!(
+            turn_result(&RunOutcome::Failed("down".into())),
+            Some(Err("down".into()))
+        );
     }
 
     #[test]

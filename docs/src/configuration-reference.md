@@ -334,12 +334,12 @@ User profile collected during onboarding.
 
 ### `chat.quota_wait` — QuotaWaitConfig
 
-When every provider of a run fails on a rate limit or quota whose reset time is known, the run waits and resumes on its own. See [Rate limits and quotas](rate-limits.md).
+When every provider of a run fails and at least one is out of quota or rate limited, the run waits and resumes on its own. A quota whose reset is unknown is tried again every 15 minutes. See [Rate limits and quotas](rate-limits.md).
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
 | `enabled` | bool | `true` | Park runs until the provider's quota resets instead of failing them. |
-| `max_wait_hours` | float | `6.0` | Longest accepted wait (up to 192 h); a later reset fails the run with the reset time in the error. |
+| `max_wait_hours` | float | `6.0` | Longest accepted wait (up to 192 h); a later reset fails the run with the reset time in the error. Also bounds how long an unknown reset is waited for. |
 
 ### `chat.delivery` — DeliveryConfig
 

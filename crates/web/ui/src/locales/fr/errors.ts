@@ -28,6 +28,38 @@ export default {
 		quotaWait: {
 			title: "En attente du quota",
 			detail: "Reprise automatique à la réinitialisation du quota.",
+			nextAttempt: "L’heure de réinitialisation est inconnue. Prochain essai à {{time}}.",
+			nextSooner: "Un autre fournisseur peut répondre avant la réinitialisation du quota. Prochain essai à {{time}}.",
+			detailSooner:
+				"$t(errors:chat.quotaWindow.{{window}}) de {{provider}} est épuisé jusqu’au {{reset}}, mais un autre fournisseur peut répondre avant. Prochain essai à {{time}}.",
+			detailReset: "$t(errors:chat.quotaWindow.{{window}}) de {{provider}} est épuisé. Reprise automatique à {{time}}.",
+			detailUnknown:
+				"$t(errors:chat.quotaWindow.{{window}}) de {{provider}} est épuisé. L’heure de réinitialisation est inconnue. Prochain essai à {{time}}.",
+		},
+		quotaExhausted: {
+			title: "Quota épuisé",
+			detailReset: "$t(errors:chat.quotaWindow.{{window}}) de {{provider}} est épuisé. Réinitialisation le {{time}}.",
+			detailUnknown:
+				"$t(errors:chat.quotaWindow.{{window}}) de {{provider}} est épuisé. Le fournisseur n’a pas indiqué quand il se réinitialise.",
+		},
+		providersFailed: {
+			title: "Aucun fournisseur n’a pu répondre",
+			detail: "Tous les fournisseurs ont échoué.",
+		},
+		reasons: {
+			item: "{{provider}} : {{reason}}",
+			separator: " ; ",
+			toFix: "À corriger : {{list}}.",
+			others: "Autres fournisseurs : {{list}}.",
+			all: "{{list}}.",
+		},
+		quotaWindow: {
+			rate: "Le quota de requêtes",
+			"5h": "Le quota de 5 heures",
+			daily: "Le quota quotidien",
+			weekly: "Le quota hebdomadaire",
+			monthly: "Le quota mensuel",
+			unknown: "Le quota",
 		},
 		usageLimitReached: {
 			title: "Limite d’utilisation atteinte",

@@ -1,13 +1,19 @@
 //! Park a run whose providers are all out of quota and resume it after the
 //! reset.
 //!
-//! When a run fails with a typed rate-limit or quota failure whose reset is
-//! known and within `chat.quota_wait.max_wait_hours`, the error broadcast and
-//! the channel message say when the run will resume, the original `chat.send`
-//! parameters are persisted under `data_dir()/chat/quota-waits.json`, and a
-//! task re-sends them at the reset time plus a little jitter (with
-//! `_quota_resume`, so the stored user message is not appended twice). A
-//! restart reloads the file and reschedules every wait.
+//! When a run fails and one of its providers is out of quota or throttling,
+//! the error broadcast and the channel message say when the run will be sent
+//! again, the original `chat.send` parameters are persisted under
+//! `data_dir()/chat/quota-waits.json`, and a task re-sends them at that time
+//! plus a little jitter (with `_quota_resume`, so the stored user message is
+//! not appended twice). A restart reloads the file and reschedules every wait.
+//!
+//! The next attempt is the earliest reset within `max_wait_hours`, or a try
+//! before it when the reset is unknown or another provider only had a
+//! transient error (see [`plan`]). Clients are never told a guessed reset.
+
+mod errors;
+mod plan;
 
 use std::{
     collections::{BTreeMap, HashMap},
@@ -16,7 +22,7 @@ use std::{
 };
 
 use {
-    antre_agents::provider_error::{ProviderFailure, QuotaWindow},
+    antre_agents::provider_error::ProviderFailure,
     antre_config::schema::QuotaWaitConfig,
     serde::{Deserialize, Serialize},
     serde_json::Value,
@@ -27,25 +33,70 @@ use {
 
 use crate::runtime::ChatRuntime;
 
+pub use errors::{ProviderReason, RefusalReason};
+use errors::{refused_error, to_fix, waiting_error};
+pub(crate) use {
+    errors::run_error_text,
+    plan::{NextAttempt, Probing, plan, retries_in_place},
+};
+
 /// Upper bound of the random delay added after a reset, so many parked runs
 /// do not hit the provider in the same second.
 const MAX_JITTER_SECS: u64 = 30;
 
-/// Shorter waits are retried in place by the runner's own backoff.
-const MIN_PARK_SECS: i64 = 60;
-
 /// Parameter flag telling `chat.send` it is resuming a parked run.
 pub const RESUME_FLAG: &str = "_quota_resume";
 
+/// Parameter carrying, from one attempt to the next, how long and how often a
+/// run has been tried without a known reset (a [`Probing`]).
+pub const PROBING: &str = "_quota_probing";
+
 /// A parked run, as persisted.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(from = "StoredWait")]
 pub struct QuotaWait {
     pub session_key: String,
     pub provider: String,
+    /// When the run is sent again.
     #[serde(with = "time::serde::rfc3339")]
-    pub resets_at: OffsetDateTime,
+    pub resume_at: OffsetDateTime,
+    /// When the provider's quota resets, if it said so.
+    #[serde(with = "time::serde::rfc3339::option")]
+    pub resets_at: Option<OffsetDateTime>,
+    /// Problems of other providers that only the user can fix.
+    pub to_fix: Vec<ProviderReason>,
     /// The `chat.send` parameters to replay. Their shape is the RPC's own.
     pub params: Value,
+}
+
+/// [`QuotaWait`] as read: older files only have `resets_at`.
+#[derive(Deserialize)]
+struct StoredWait {
+    session_key: String,
+    provider: String,
+    #[serde(default, with = "time::serde::rfc3339::option")]
+    resume_at: Option<OffsetDateTime>,
+    #[serde(default, with = "time::serde::rfc3339::option")]
+    resets_at: Option<OffsetDateTime>,
+    #[serde(default)]
+    to_fix: Vec<ProviderReason>,
+    params: Value,
+}
+
+impl From<StoredWait> for QuotaWait {
+    fn from(stored: StoredWait) -> Self {
+        Self {
+            session_key: stored.session_key,
+            provider: stored.provider,
+            resume_at: stored
+                .resume_at
+                .or(stored.resets_at)
+                .unwrap_or_else(OffsetDateTime::now_utc),
+            resets_at: stored.resets_at,
+            to_fix: stored.to_fix,
+            params: stored.params,
+        }
+    }
 }
 
 #[derive(Default)]
@@ -53,7 +104,9 @@ struct Registry {
     config: QuotaWaitConfig,
     store_path: Option<PathBuf>,
     /// Failures noted while a run errored, picked up by `chat.send`.
-    run_failures: HashMap<String, (ProviderFailure, OffsetDateTime)>,
+    run_failures: HashMap<String, (ProviderFailure, NextAttempt)>,
+    /// Runs that are themselves a try without a known reset.
+    probing: HashMap<String, Probing>,
     waits: HashMap<String, (QuotaWait, Option<AbortHandle>)>,
 }
 
@@ -76,100 +129,81 @@ pub fn configure(config: QuotaWaitConfig, store_path: Option<PathBuf>) {
     });
 }
 
-/// The reset to wait for, if this failure is worth waiting for.
-#[must_use]
-pub(crate) fn plan(
-    failure: &ProviderFailure,
-    config: &QuotaWaitConfig,
-    now: OffsetDateTime,
-) -> Option<OffsetDateTime> {
-    if !config.enabled || !failure.error.is_temporary_limit() {
-        return None;
-    }
-    let resets_at = failure.error.retry_instant(now)?;
-    let max_wait = time::Duration::seconds_f64(config.max_wait_hours.max(0.0) * 3600.0);
-    let wait = resets_at - now;
-    (wait >= time::Duration::seconds(MIN_PARK_SECS) && wait <= max_wait).then_some(resets_at)
-}
-
-/// Note a typed failure for a run; returns the reset instant when the run
+/// Note a typed failure for a run; returns the next attempt when the run
 /// will wait.
-pub(crate) fn note_failure(run_id: &str, failure: &ProviderFailure) -> Option<OffsetDateTime> {
+pub(crate) fn note_failure(run_id: &str, failure: &ProviderFailure) -> Option<NextAttempt> {
     crate::plan_limits::record(failure);
     let now = OffsetDateTime::now_utc();
     with_registry(|registry| {
-        let resets_at = plan(failure, &registry.config, now)?;
+        let probing = registry.probing.get(run_id).copied();
+        let next = plan(failure, &registry.config, probing, now)?;
         registry
             .run_failures
-            .insert(run_id.to_string(), (failure.clone(), resets_at));
-        Some(resets_at)
+            .insert(run_id.to_string(), (failure.clone(), next));
+        Some(next)
     })
 }
 
-fn window_label(window: QuotaWindow) -> &'static str {
-    match window {
-        QuotaWindow::Rolling5h => "5-hour ",
-        QuotaWindow::Daily => "daily ",
-        QuotaWindow::Weekly => "weekly ",
-        QuotaWindow::Monthly => "monthly ",
-        QuotaWindow::Unknown => "",
+/// What the registry keeps about a run while it executes, dropped with it.
+pub(crate) struct RunScope {
+    run_id: String,
+}
+
+impl RunScope {
+    pub(crate) fn new(run_id: &str, params: &Value) -> Self {
+        let probing = params
+            .get(PROBING)
+            .filter(|_| is_resume(params))
+            .and_then(|probing| Probing::deserialize(probing).ok());
+        if let Some(probing) = probing {
+            with_registry(|registry| registry.probing.insert(run_id.to_string(), probing));
+        }
+        Self {
+            run_id: run_id.to_string(),
+        }
     }
 }
 
-/// `HH:MM` in the user's timezone (IANA name), else UTC.
-fn format_local(at: OffsetDateTime, timezone: Option<&str>) -> String {
-    #[cfg(any(feature = "web-ui", feature = "push-notifications"))]
-    if let Some(tz) = timezone.and_then(|name| name.trim().parse::<chrono_tz::Tz>().ok())
-        && let Some(utc) = chrono::DateTime::from_timestamp(at.unix_timestamp(), 0)
-    {
-        return utc.with_timezone(&tz).format("%H:%M %Z").to_string();
+impl Drop for RunScope {
+    fn drop(&mut self) {
+        with_registry(|registry| {
+            registry.probing.remove(&self.run_id);
+            registry.run_failures.remove(&self.run_id);
+        });
     }
-    let _ = timezone;
-    format!("{:02}:{:02} UTC", at.hour(), at.minute())
-}
-
-/// The error object broadcast and sent to channels for a parked run.
-#[must_use]
-pub(crate) fn waiting_error(
-    failure: &ProviderFailure,
-    resets_at: OffsetDateTime,
-    timezone: Option<&str>,
-) -> Value {
-    let window = match &failure.error {
-        antre_agents::provider_error::ProviderError::QuotaExhausted { window, .. } => *window,
-        _ => QuotaWindow::Unknown,
-    };
-    let detail = format!(
-        "The {}{} quota is used up. Resuming automatically at {}.",
-        window_label(window),
-        failure.provider,
-        format_local(resets_at, timezone)
-    );
-    serde_json::json!({
-        "type": "quota_wait",
-        "icon": "\u{23F3}",
-        "title": "Waiting for quota",
-        "detail": detail,
-        "provider": failure.provider,
-        "resetsAt": resets_at.unix_timestamp() * 1000,
-        "canCancel": true,
-    })
 }
 
 /// The error object for a failed run: the waiting card when the failure is
-/// worth waiting for, else `fallback()`.
+/// worth waiting for, a readable one for other refusals, else `fallback()`.
 pub(crate) fn error_obj_for_run(
     run_id: &str,
     failure: Option<&ProviderFailure>,
     fallback: impl FnOnce() -> Value,
 ) -> Value {
     let timezone = crate::types::default_user_prompt_timezone();
-    failure
-        .and_then(|failure| {
-            let resets_at = note_failure(run_id, failure)?;
-            Some(waiting_error(failure, resets_at, timezone.as_deref()))
-        })
-        .unwrap_or_else(fallback)
+    let Some(failure) = failure else {
+        return fallback();
+    };
+    // An account pool leads with its last account's error: let a limit lead.
+    let settled;
+    let failure = if failure.chain.is_empty() {
+        failure
+    } else {
+        settled = ProviderFailure::from_refusals(failure.chain.clone(), failure.message.clone());
+        &settled
+    };
+    if let Some(next) = note_failure(run_id, failure) {
+        return waiting_error(failure, next, timezone.as_deref());
+    }
+    let Some(mut error) = refused_error(failure, timezone.as_deref()) else {
+        return fallback();
+    };
+    // The model picker greys out a model its provider says it does not have.
+    let parsed = fallback();
+    if parsed["type"] == "unsupported_model" {
+        error["type"] = parsed["type"].clone();
+    }
+    error
 }
 
 /// The typed failure inside an agent run error, if any.
@@ -209,15 +243,15 @@ fn jitter() -> std::time::Duration {
 }
 
 fn schedule(state: Arc<dyn ChatRuntime>, wait: QuotaWait) -> AbortHandle {
-    tracing::debug!(session = %wait.session_key, resets_at = %wait.resets_at, "scheduling quota resume");
+    tracing::debug!(session = %wait.session_key, resume_at = %wait.resume_at, "scheduling quota resume");
     tokio::spawn(async move {
-        let delay = std::time::Duration::try_from(wait.resets_at - OffsetDateTime::now_utc())
+        let delay = std::time::Duration::try_from(wait.resume_at - OffsetDateTime::now_utc())
             .unwrap_or_default();
         tokio::time::sleep(delay + jitter()).await;
         if !with_registry(|registry| is_current(registry, &wait)) {
             return;
         }
-        info!(session = %wait.session_key, provider = %wait.provider, "quota reset, resuming parked run");
+        info!(session = %wait.session_key, provider = %wait.provider, "resuming parked run");
         // The wait stays registered until the resume is admitted, so the
         // session's lane is never open in between for a newer message to
         // start first.
@@ -247,17 +281,19 @@ fn is_current(registry: &Registry, wait: &QuotaWait) -> bool {
         .is_some_and(|(current, _)| current == wait)
 }
 
-/// `{provider, resetsAt}` (epoch milliseconds), as session payloads carry it.
+/// `{provider, resetsAt, nextAttemptAt, reasons}` as session payloads carry
+/// it: epoch milliseconds, and `resetsAt` is `null` when unknown.
 #[must_use]
 pub fn summary_json(wait: &QuotaWait) -> Value {
     serde_json::json!({
         "provider": wait.provider,
-        "resetsAt": wait.resets_at.unix_timestamp() * 1000,
+        "resetsAt": wait.resets_at.map(|at| at.unix_timestamp() * 1000),
+        "nextAttemptAt": wait.resume_at.unix_timestamp() * 1000,
+        "reasons": wait.to_fix,
     })
 }
 
-/// The `chat` event telling clients a session's run is parked until the
-/// reset. A resumed run's own events, or `quota_wait_cancelled`, end it.
+/// The `chat` event telling clients a session's run is parked on a quota. A resumed run's own events, or `quota_wait_cancelled`, end it.
 #[must_use]
 pub(crate) fn waiting_event(wait: &QuotaWait) -> Value {
     let mut event = summary_json(wait);
@@ -285,7 +321,7 @@ pub(crate) async fn park_noted_run(
     session_key: &str,
     params: &Value,
 ) -> bool {
-    let Some((failure, resets_at)) = with_registry(|registry| registry.run_failures.remove(run_id))
+    let Some((failure, next)) = with_registry(|registry| registry.run_failures.remove(run_id))
     else {
         return false;
     };
@@ -296,11 +332,17 @@ pub(crate) async fn park_noted_run(
             "_session_key".into(),
             Value::String(session_key.to_string()),
         );
+        object.remove(PROBING);
+        if let Some(probing) = next.probing {
+            object.insert(PROBING.into(), serde_json::json!(probing));
+        }
     }
     let wait = QuotaWait {
         session_key: session_key.to_string(),
+        to_fix: to_fix(&failure),
         provider: failure.provider,
-        resets_at,
+        resume_at: next.at,
+        resets_at: next.resets_at,
         params,
     };
     let handle = schedule(Arc::clone(state), wait.clone());
@@ -344,15 +386,19 @@ pub fn pending(session_key: &str) -> Option<QuotaWait> {
 }
 
 /// Providers out of quota, with the earliest reset among their parked runs.
+/// A provider whose reset is unknown is left out.
 #[must_use]
 pub fn provider_resets() -> BTreeMap<String, OffsetDateTime> {
     with_registry(|registry| {
         let mut resets = BTreeMap::new();
         for (wait, _) in registry.waits.values() {
+            let Some(reset) = wait.resets_at else {
+                continue;
+            };
             resets
                 .entry(wait.provider.clone())
-                .and_modify(|at: &mut OffsetDateTime| *at = (*at).min(wait.resets_at))
-                .or_insert(wait.resets_at);
+                .and_modify(|at: &mut OffsetDateTime| *at = (*at).min(reset))
+                .or_insert(reset);
         }
         resets
     })
@@ -371,7 +417,7 @@ pub fn restore(state: &Arc<dyn ChatRuntime>) {
         Err(_) => Vec::new(),
     };
     for wait in waits {
-        info!(session = %wait.session_key, resets_at = %wait.resets_at, "restoring parked run");
+        info!(session = %wait.session_key, resume_at = %wait.resume_at, "restoring parked run");
         let handle = schedule(Arc::clone(state), wait.clone());
         with_registry(|registry| {
             registry
@@ -406,11 +452,9 @@ pub(crate) fn is_resume(params: &Value) -> bool {
 mod tests {
     use {
         super::*,
-        antre_agents::provider_error::{LimitScope, ProviderError},
+        antre_agents::provider_error::{ProviderError, QuotaWindow},
         time::macros::datetime,
     };
-
-    const NOW: OffsetDateTime = datetime!(2026-11-27 12:00 UTC);
 
     fn quota(resets_at: Option<OffsetDateTime>) -> ProviderFailure {
         ProviderFailure::new(
@@ -428,13 +472,19 @@ mod tests {
         let wait = |session: &str, resets_at| QuotaWait {
             session_key: session.into(),
             provider: "resets-test-provider".into(),
-            resets_at,
+            resume_at: resets_at,
+            resets_at: Some(resets_at),
+            to_fix: Vec::new(),
             params: Value::Null,
         };
         let later = datetime!(2026-11-27 18:00 UTC);
         let sooner = datetime!(2026-11-27 15:00 UTC);
         with_registry(|registry| {
-            for wait in [wait("resets-a", later), wait("resets-b", sooner)] {
+            let guess = QuotaWait {
+                resets_at: None,
+                ..wait("resets-c", datetime!(2026-11-27 12:15 UTC))
+            };
+            for wait in [wait("resets-a", later), wait("resets-b", sooner), guess] {
                 registry
                     .waits
                     .insert(wait.session_key.clone(), (wait, None));
@@ -443,48 +493,25 @@ mod tests {
         let resets = provider_resets();
         assert!(cancel("resets-a"));
         assert!(cancel("resets-b"));
+        assert!(cancel("resets-c"));
         assert_eq!(resets.get("resets-test-provider"), Some(&sooner));
         assert!(!provider_resets().contains_key("resets-test-provider"));
     }
 
     #[test]
-    fn plan_waits_only_for_known_resets_within_the_horizon() {
-        let config = QuotaWaitConfig::default();
-        let soon = datetime!(2026-11-27 15:00 UTC);
-        assert_eq!(plan(&quota(Some(soon)), &config, NOW), Some(soon));
-        assert_eq!(
-            plan(&quota(Some(datetime!(2026-11-28 12:00 UTC))), &config, NOW),
-            None
-        );
-        assert_eq!(plan(&quota(None), &config, NOW), None);
-        let disabled = QuotaWaitConfig {
-            enabled: false,
-            ..QuotaWaitConfig::default()
+    fn waits_stored_by_an_older_version_have_a_known_reset() {
+        let wait: QuotaWait = serde_json::from_str(
+            r#"{"session_key":"s","provider":"p","resets_at":"2026-11-27T15:00:00Z","params":{}}"#,
+        )
+        .unwrap();
+        assert_eq!(wait.resume_at, datetime!(2026-11-27 15:00 UTC));
+        assert_eq!(wait.resets_at, Some(wait.resume_at));
+        let guess = QuotaWait {
+            resets_at: None,
+            ..wait
         };
-        assert_eq!(plan(&quota(Some(soon)), &disabled, NOW), None);
-        let auth = ProviderFailure::new(ProviderError::Auth, "p", "denied");
-        assert_eq!(plan(&auth, &config, NOW), None);
-        let rate = ProviderFailure::new(
-            ProviderError::RateLimited {
-                retry_after: Some(std::time::Duration::from_secs(600)),
-                scope: LimitScope::Tokens,
-            },
-            "p",
-            "slow",
-        );
-        assert_eq!(
-            plan(&rate, &config, NOW),
-            Some(datetime!(2026-11-27 12:10 UTC))
-        );
-        let short = ProviderFailure::new(
-            ProviderError::RateLimited {
-                retry_after: Some(std::time::Duration::from_secs(20)),
-                scope: LimitScope::Requests,
-            },
-            "p",
-            "slow",
-        );
-        assert_eq!(plan(&short, &config, NOW), None);
+        let stored = serde_json::to_string(&guess).unwrap();
+        assert_eq!(serde_json::from_str::<QuotaWait>(&stored).unwrap(), guess);
     }
 
     #[test]
@@ -502,28 +529,17 @@ mod tests {
         let soon = OffsetDateTime::now_utc() + time::Duration::hours(1);
         let waiting = error_obj_for_run("run-c", Some(&quota(Some(soon))), fallback);
         assert_eq!(waiting["type"], "quota_wait");
-    }
-
-    #[test]
-    fn waiting_error_carries_reset_and_cancel() {
-        let error = waiting_error(&quota(None), datetime!(2026-11-27 17:30 UTC), None);
-        assert_eq!(error["type"], "quota_wait");
-        assert_eq!(error["canCancel"], true);
-        assert_eq!(
-            error["resetsAt"],
-            datetime!(2026-11-27 17:30 UTC).unix_timestamp() * 1000
+        let mut unsupported = ProviderFailure::new(ProviderError::Other, "p", "raw");
+        unsupported.chain = unsupported.refusals();
+        let error = error_obj_for_run("run-d", Some(&unsupported), fallback);
+        assert_eq!(error["type"], "providers_failed");
+        let error = error_obj_for_run(
+            "run-e",
+            Some(&unsupported),
+            || serde_json::json!({ "type": "unsupported_model", "detail": "raw" }),
         );
-        let detail = error["detail"].as_str().unwrap();
-        assert!(detail.contains("5-hour zai-code quota"));
-        assert!(detail.contains("17:30 UTC"));
-    }
-
-    #[cfg(any(feature = "web-ui", feature = "push-notifications"))]
-    #[test]
-    fn reset_time_is_shown_in_the_user_timezone() {
-        let at = datetime!(2026-11-27 17:30 UTC);
-        assert_eq!(format_local(at, Some("Europe/Paris")), "18:30 CET");
-        assert_eq!(format_local(at, Some("Not/AZone")), "17:30 UTC");
+        assert_eq!(error["type"], "unsupported_model");
+        assert!(!error.to_string().contains("raw"));
     }
 
     #[test]
@@ -531,13 +547,28 @@ mod tests {
         let wait = QuotaWait {
             session_key: "s9".into(),
             provider: "kimi-code".into(),
-            resets_at: OffsetDateTime::from_unix_timestamp(1_800_000_000).unwrap(),
+            resume_at: OffsetDateTime::from_unix_timestamp(1_800_000_000).unwrap(),
+            resets_at: Some(OffsetDateTime::from_unix_timestamp(1_800_000_000).unwrap()),
+            to_fix: vec![ProviderReason {
+                provider: "openai".into(),
+                reason: RefusalReason::Auth,
+            }],
             params: Value::Null,
         };
         assert_eq!(
             summary_json(&wait),
-            serde_json::json!({ "provider": "kimi-code", "resetsAt": 1_800_000_000_000_i64 })
+            serde_json::json!({
+                "provider": "kimi-code",
+                "resetsAt": 1_800_000_000_000_i64,
+                "nextAttemptAt": 1_800_000_000_000_i64,
+                "reasons": [{ "provider": "openai", "reason": "auth" }],
+            })
         );
+        let guess = QuotaWait {
+            resets_at: None,
+            ..wait.clone()
+        };
+        assert_eq!(summary_json(&guess)["resetsAt"], Value::Null);
         let event = waiting_event(&wait);
         assert_eq!(event["state"], "quota_wait");
         assert_eq!(event["sessionKey"], "s9");
@@ -669,7 +700,7 @@ mod tests {
         assert_eq!(events[0]["provider"], "zai-code");
         assert_eq!(
             events[0]["resetsAt"],
-            pending("s1").map_or(0, |wait| wait.resets_at.unix_timestamp() * 1000)
+            pending("s1").map_or(0, |wait| wait.resume_at.unix_timestamp() * 1000)
         );
         assert_eq!(
             pending("s1").map(|wait| wait.provider),
@@ -687,6 +718,40 @@ mod tests {
         assert!(pending("s1").is_none());
         assert!(stored(&path).is_empty());
 
+        // Unknown reset: the next attempt says when the waiting started, so
+        // a repeated refusal keeps the same deadline.
+        assert!(note_failure("run-probe", &quota(None)).is_some());
+        assert!(park_noted_run(&state, "run-probe", "s4", &params).await);
+        let parked = pending("s4").unwrap();
+        assert!(parked.resets_at.is_none());
+        let since = parked.params[PROBING]["since"].clone();
+        assert!(since.is_i64());
+        assert!(cancel("s4"));
+        {
+            let _scope = RunScope::new("run-probe-2", &parked.params);
+            let next = note_failure("run-probe-2", &quota(None)).unwrap();
+            assert!(next.repeat);
+            assert!(park_noted_run(&state, "run-probe-2", "s4", &parked.params).await);
+            let probing = pending("s4").unwrap().params[PROBING].clone();
+            assert_eq!(
+                probing,
+                serde_json::json!({ "since": since, "attempts": 2 })
+            );
+            assert!(cancel("s4"));
+        }
+        // A known reset afterwards starts from a clean slate, and a run that
+        // ends leaves nothing behind.
+        {
+            let _scope = RunScope::new("run-probe-3", &parked.params);
+            let reset = OffsetDateTime::now_utc() + time::Duration::minutes(5);
+            note_failure("run-probe-3", &quota(Some(reset)));
+            assert!(park_noted_run(&state, "run-probe-3", "s4", &parked.params).await);
+            assert!(pending("s4").unwrap().params.get(PROBING).is_none());
+            assert!(cancel("s4"));
+            note_failure("run-probe-3", &quota(None));
+        }
+        assert!(!park_noted_run(&state, "run-probe-3", "s4", &params).await);
+
         // Cancel: nothing is replayed.
         let failure = quota(Some(OffsetDateTime::now_utc() + time::Duration::minutes(5)));
         note_failure("run-2", &failure);
@@ -701,7 +766,9 @@ mod tests {
         let leftover = QuotaWait {
             session_key: "s3".into(),
             provider: "kimi-code".into(),
-            resets_at: OffsetDateTime::now_utc() - time::Duration::minutes(1),
+            resume_at: OffsetDateTime::now_utc() - time::Duration::minutes(1),
+            resets_at: None,
+            to_fix: Vec::new(),
             params: serde_json::json!({ "text": "again", RESUME_FLAG: true }),
         };
         std::fs::write(&path, serde_json::to_vec(&vec![leftover]).unwrap()).unwrap();

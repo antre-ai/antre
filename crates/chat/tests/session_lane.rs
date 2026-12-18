@@ -4,11 +4,12 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use {
-    antre_agents::model::{
-        ChatMessage, CompletionResponse, LlmProvider, StreamEvent, Usage, UserContent,
+    antre_agents::{
+        model::{ChatMessage, CompletionResponse, LlmProvider, StreamEvent, Usage, UserContent},
+        provider_error::{ProviderError, ProviderFailure, QuotaWindow, Refusal},
     },
     antre_channels::{ChannelOutbound, ChannelReplyTarget},
-    antre_chat::{ChatRuntime, DisabledModelsStore, LiveChatService},
+    antre_chat::{ChatRuntime, DisabledModelsStore, LiveChatService, runtime::RunOutcome},
     antre_providers::{ModelCapabilities, ModelInfo, ProviderRegistry},
     antre_service_traits::{ChatService, NoopMcpService, NoopProjectService, NoopTtsService},
     antre_sessions::{metadata::SqliteSessionMetadata, store::SessionStore},
@@ -26,6 +27,9 @@ use {
 
 const SESSION: &str = "oc:main:lane-test";
 const CONN: &str = "conn-1";
+const CHAIN_REFUSAL: &str = r#"all providers in failover chain failed: openai: HTTP 401 {"error":{"message":"bad key sk-secret"}}; zai-code: HTTP 503 https://api.test/?key=sk-secret"#;
+
+const KIMI_REFUSAL: &str = r#"HTTP 429 Too Many Requests: {"error":{"message":"You've reached your 5-hour usage limit.","type":"exceeded_current_quota_error"}}"#;
 // This integration-test binary owns the process-wide config/data overrides.
 static TEST_DIRECTORY: Mutex<Option<tempfile::TempDir>> = Mutex::const_new(None);
 
@@ -33,6 +37,8 @@ struct TestRuntime {
     /// Which session each WebSocket connection has open.
     connections: RwLock<HashMap<String, String>>,
     broadcasts: RwLock<Vec<Value>>,
+    run_errors: RwLock<HashMap<String, String>>,
+    outcomes: RwLock<Vec<RunOutcome>>,
     tts: NoopTtsService,
     project: NoopProjectService,
     mcp: NoopMcpService,
@@ -44,6 +50,8 @@ impl Default for TestRuntime {
         Self {
             connections: RwLock::new(HashMap::new()),
             broadcasts: RwLock::new(Vec::new()),
+            run_errors: RwLock::new(HashMap::new()),
+            outcomes: RwLock::new(Vec::new()),
             tts: NoopTtsService,
             project: NoopProjectService,
             mcp: NoopMcpService,
@@ -74,7 +82,13 @@ impl ChatRuntime for TestRuntime {
         Vec::new()
     }
 
-    async fn set_run_error(&self, _run_id: &str, _error: String) {}
+    async fn set_run_error(&self, run_id: &str, error: String) {
+        self.run_errors.write().await.insert(run_id.into(), error);
+    }
+
+    async fn on_run_finished(&self, _session_key: &str, outcome: &RunOutcome) {
+        self.outcomes.write().await.push(outcome.clone());
+    }
 
     async fn active_session_key(&self, conn_id: &str) -> Option<String> {
         self.connections.read().await.get(conn_id).cloned()
@@ -138,8 +152,8 @@ impl ChatRuntime for TestRuntime {
             .expect("fixture chat service is alive")
     }
 
-    async fn last_run_error(&self, _run_id: &str) -> Option<String> {
-        None
+    async fn last_run_error(&self, run_id: &str) -> Option<String> {
+        self.run_errors.read().await.get(run_id).cloned()
     }
 
     async fn send_push_notification(
@@ -163,6 +177,8 @@ impl ChatRuntime for TestRuntime {
 
 /// Answers `answer`, except that a message containing `HOLD` streams nothing
 /// until the test releases it, `PANIC` then panics and `FAIL` fails.
+/// `QUOTA` is refused like Kimi does, and `FAR` with a reset days away.
+/// `BROKEN` fails like a whole chain, `MIXED` with one provider out of quota.
 struct TestProvider {
     id: &'static str,
     answer: &'static str,
@@ -212,6 +228,32 @@ impl LlmProvider for TestProvider {
                 yield StreamEvent::Error("HTTP 500: provider down".into());
                 return;
             }
+            if text.contains("BROKEN") {
+                let refusal = |provider: &str, error| Refusal { provider: provider.into(), error };
+                let mut refusals = vec![
+                    refusal("openai", ProviderError::Auth),
+                    refusal("zai-code", ProviderError::Server { status: 503 }),
+                ];
+                if text.contains("MIXED") {
+                    refusals.push(refusal("kimi-code", ProviderError::QuotaExhausted {
+                        resets_at: None,
+                        window: QuotaWindow::Rolling5h,
+                    }));
+                }
+                yield StreamEvent::Failure(ProviderFailure::from_refusals(refusals, CHAIN_REFUSAL));
+                return;
+            }
+            if text.contains("QUOTA") {
+                let resets_at = text
+                    .contains("FAR")
+                    .then(|| time::OffsetDateTime::now_utc() + time::Duration::days(3));
+                yield StreamEvent::Failure(ProviderFailure::new(
+                    ProviderError::QuotaExhausted { resets_at, window: QuotaWindow::Rolling5h },
+                    "kimi-code",
+                    KIMI_REFUSAL,
+                ));
+                return;
+            }
             yield StreamEvent::Delta(answer.into());
             yield StreamEvent::Done(Usage { output_tokens: 1, ..Default::default() });
         })
@@ -247,7 +289,12 @@ impl Fixture {
         let started = Arc::new(Semaphore::new(0));
         let release = Arc::new(Semaphore::new(0));
         let mut registry = ProviderRegistry::empty();
-        for (id, answer) in [("lane", "ANSWER"), ("other", "OTHER")] {
+        for (id, answer) in [
+            ("lane", "ANSWER"),
+            ("other", "OTHER"),
+            ("no-reset", "ANSWER"),
+            ("far-reset", "ANSWER"),
+        ] {
             registry.register(
                 ModelInfo {
                     id: id.into(),
@@ -266,6 +313,12 @@ impl Fixture {
             );
         }
         let runtime = Arc::new(TestRuntime::default());
+        // Providers out of quota are skipped process-wide: without failover a
+        // refused model stays the business of its own test.
+        let failover = antre_config::schema::FailoverConfig {
+            enabled: false,
+            ..Default::default()
+        };
         let service = Arc::new(
             LiveChatService::new(
                 Arc::new(RwLock::new(registry)),
@@ -274,6 +327,7 @@ impl Fixture {
                 Arc::new(SessionStore::new(session_path)),
                 Arc::new(SqliteSessionMetadata::new(pool)),
             )
+            .with_failover(failover)
             .with_config(antre_config::AntreConfig::default()),
         );
         assert!(runtime.chat.set(Arc::downgrade(&service)).is_ok());
@@ -473,6 +527,126 @@ async fn a_new_model_applies_to_the_next_message_after_a_failure() {
         json!("ANSWER"),
         json!("OTHER")
     ]);
+}
+
+/// A goal turn refused over a quota whose reset nobody knows is parked: the
+/// goal hears neither a failure nor a completion, and the run is tried later.
+#[tokio::test]
+async fn a_quota_without_a_reset_parks_the_run_with_and_without_tools() {
+    let fixture = Fixture::new().await;
+    for stream_only in [true, false] {
+        fixture.runtime.outcomes.write().await.clear();
+        fixture.runtime.broadcasts.write().await.clear();
+        let mut params = Fixture::session_params("QUOTA", "test::no-reset");
+        params["stream_only"] = json!(stream_only);
+        params["sessionKey"] = json!(format!("{SESSION}:{stream_only}"));
+        fixture.service.send(params.clone()).await.unwrap();
+        let session = params["sessionKey"].as_str().unwrap();
+        tokio::time::timeout(Duration::from_secs(5), async {
+            while fixture.runtime.outcomes.read().await.is_empty() {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        })
+        .await
+        .unwrap();
+        assert_eq!(
+            fixture.runtime.outcomes.read().await.as_slice(),
+            [RunOutcome::Parked],
+            "stream_only={stream_only}"
+        );
+        assert!(antre_chat::quota_wait::pending(session).is_some());
+        let broadcasts = fixture.runtime.broadcasts.read().await.clone();
+        let waiting = broadcasts
+            .iter()
+            .find(|payload| payload["state"] == "quota_wait" && payload["sessionKey"] == session)
+            .unwrap();
+        assert_eq!(waiting["resetsAt"], Value::Null);
+        assert!(waiting["nextAttemptAt"].is_i64());
+        assert!(antre_chat::quota_wait::cancel(session));
+    }
+}
+
+/// A quota that resets too late to wait for fails the run in plain words.
+#[tokio::test]
+async fn a_quota_too_far_away_fails_without_the_raw_answer() {
+    let fixture = Fixture::new().await;
+    for stream_only in [true, false] {
+        fixture.runtime.run_errors.write().await.clear();
+        let mut params = Fixture::session_params("QUOTA FAR", "test::far-reset");
+        params["stream_only"] = json!(stream_only);
+        let error = fixture.service.send_sync(params).await.unwrap_err();
+        let error = error.to_string();
+        assert!(
+            error.contains("The 5-hour kimi-code quota is used up. It resets on"),
+            "stream_only={stream_only}: {error}"
+        );
+        assert!(!error.contains('{'), "{error}");
+        assert!(antre_chat::quota_wait::pending(SESSION).is_none());
+    }
+}
+
+/// One provider is out of quota, the others failed otherwise: the run waits,
+/// and says which key to fix.
+#[tokio::test]
+async fn a_quota_among_other_failures_parks_the_run() {
+    let fixture = Fixture::new().await;
+    for stream_only in [true, false] {
+        fixture.runtime.outcomes.write().await.clear();
+        fixture.runtime.broadcasts.write().await.clear();
+        let session = format!("{SESSION}:mixed:{stream_only}");
+        let mut params = Fixture::session_params("BROKEN MIXED", "test::no-reset");
+        params["stream_only"] = json!(stream_only);
+        params["sessionKey"] = json!(session);
+        fixture.service.send(params).await.unwrap();
+        tokio::time::timeout(Duration::from_secs(10), async {
+            while fixture.runtime.outcomes.read().await.is_empty() {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        })
+        .await
+        .unwrap();
+        assert_eq!(
+            fixture.runtime.outcomes.read().await.as_slice(),
+            [RunOutcome::Parked],
+            "stream_only={stream_only}"
+        );
+        let wait = antre_chat::quota_wait::pending(&session).unwrap();
+        assert_eq!(wait.provider, "kimi-code");
+        let delay = wait.resume_at - time::OffsetDateTime::now_utc();
+        assert!(delay <= time::Duration::minutes(1), "{delay}");
+        let broadcasts = fixture.runtime.broadcasts.read().await;
+        let error = broadcasts
+            .iter()
+            .find(|payload| payload["state"] == "error" && payload["sessionKey"] == session)
+            .unwrap()
+            .to_string();
+        assert!(error.contains("To fix: openai: key refused."), "{error}");
+        assert!(!error.contains("sk-secret"), "{error}");
+        drop(broadcasts);
+        assert!(antre_chat::quota_wait::cancel(&session));
+    }
+}
+
+#[tokio::test]
+async fn a_chain_that_failed_without_a_quota_reads_well() {
+    let fixture = Fixture::new().await;
+    for stream_only in [true, false] {
+        fixture.runtime.run_errors.write().await.clear();
+        let mut params = Fixture::session_params("BROKEN", "test::far-reset");
+        params["stream_only"] = json!(stream_only);
+        let error = fixture
+            .service
+            .send_sync(params)
+            .await
+            .unwrap_err()
+            .to_string();
+        assert!(
+            error.contains("Every provider failed. openai: key refused; zai-code: unavailable."),
+            "stream_only={stream_only}: {error}"
+        );
+        assert!(!error.contains("sk-secret"), "{error}");
+        assert!(antre_chat::quota_wait::pending(SESSION).is_none());
+    }
 }
 
 /// Stop on a session with nothing running is harmless and says so.

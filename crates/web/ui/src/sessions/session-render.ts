@@ -14,6 +14,7 @@ import * as gon from "../gon";
 import { parseAgentsListPayload, sendRpc } from "../helpers";
 import { t, translateStaticElements } from "../i18n";
 import { restoreQueuedFromServer } from "../pages/chat/queue";
+import { quotaWaitCardText } from "../pages/chat/quota-wait";
 import { isMessageOrigin } from "../pages/chat/shell-tasks";
 import {
 	type ActiveToolCall,
@@ -40,6 +41,7 @@ import * as S from "../state";
 import { modelStore } from "../stores/model-store";
 import { sessionStore } from "../stores/session-store";
 import type { HistoryMessage } from "../types";
+import type { QuotaWaitInfo } from "../types/session";
 
 import {
 	computeHistoryTailIndex,
@@ -158,7 +160,7 @@ interface ExecutionInfo {
 interface ChatContextPayload {
 	tokenUsage?: TokenUsage;
 	/** A run of this session parked until a provider quota resets. */
-	quotaWait?: { provider: string; resetsAt: number } | null;
+	quotaWait?: QuotaWaitInfo | null;
 	supportsTools?: boolean;
 	execution?: ExecutionInfo;
 }
@@ -364,7 +366,7 @@ export function postHistoryLoadActions(
 				chatAddErrorCard({
 					icon: "\u23F3",
 					title: t("errors:chat.quotaWait.title"),
-					detail: t("errors:chat.quotaWait.detail"),
+					detail: quotaWaitCardText(p.quotaWait),
 					provider: p.quotaWait.provider,
 					resetsAt: p.quotaWait.resetsAt,
 				});

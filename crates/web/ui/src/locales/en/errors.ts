@@ -28,6 +28,39 @@ export default {
 		quotaWait: {
 			title: "Waiting for quota",
 			detail: "Resuming automatically when the quota resets.",
+			nextAttempt: "The reset time is unknown. Next attempt at {{time}}.",
+			nextSooner: "Another provider may answer sooner than the quota resets. Next attempt at {{time}}.",
+			detailSooner:
+				"$t(errors:chat.quotaWindow.{{window}}) of {{provider}} is used up until {{reset}}, but another provider may answer sooner. Next attempt at {{time}}.",
+			detailReset:
+				"$t(errors:chat.quotaWindow.{{window}}) of {{provider}} is used up. Resuming automatically at {{time}}.",
+			detailUnknown:
+				"$t(errors:chat.quotaWindow.{{window}}) of {{provider}} is used up. The reset time is unknown. Next attempt at {{time}}.",
+		},
+		quotaExhausted: {
+			title: "Quota used up",
+			detailReset: "$t(errors:chat.quotaWindow.{{window}}) of {{provider}} is used up. It resets on {{time}}.",
+			detailUnknown:
+				"$t(errors:chat.quotaWindow.{{window}}) of {{provider}} is used up. The provider did not say when it resets.",
+		},
+		providersFailed: {
+			title: "No provider could answer",
+			detail: "Every provider failed.",
+		},
+		reasons: {
+			item: "{{provider}}: {{reason}}",
+			separator: "; ",
+			toFix: "To fix: {{list}}.",
+			others: "Other providers: {{list}}.",
+			all: "{{list}}.",
+		},
+		quotaWindow: {
+			rate: "The request quota",
+			"5h": "The 5-hour quota",
+			daily: "The daily quota",
+			weekly: "The weekly quota",
+			monthly: "The monthly quota",
+			unknown: "The quota",
 		},
 		usageLimitReached: {
 			title: "Usage limit reached",

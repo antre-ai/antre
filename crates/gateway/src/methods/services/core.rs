@@ -574,6 +574,15 @@ pub(super) fn register(reg: &mut MethodRegistry) {
         "chat.cancel_quota_wait",
         Box::new(|ctx| {
             Box::pin(async move {
+                // Without its parked turn, an active goal would never go on.
+                if let Some(key) = ctx
+                    .params
+                    .get("sessionKey")
+                    .and_then(serde_json::Value::as_str)
+                    && antre_chat::quota_wait::pending(key).is_some()
+                {
+                    crate::goals::pause_after_stop(&ctx.state, key).await;
+                }
                 ctx.state
                     .chat()
                     .cancel_quota_wait(ctx.params.clone())

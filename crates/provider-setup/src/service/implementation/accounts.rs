@@ -43,6 +43,8 @@ struct AccountLimitView {
     reason: AccountLimitReason,
     /// Milliseconds since the Unix epoch.
     until: i64,
+    /// `false` when `until` is only when the account is tried again.
+    reset_known: bool,
     message: String,
 }
 
@@ -103,6 +105,7 @@ fn view(
         limit: account_limit(provider, &account.id).map(|limit| AccountLimitView {
             reason: limit.reason,
             until: (limit.until.unix_timestamp_nanos() / 1_000_000) as i64,
+            reset_known: limit.reset_known,
             message: limit.message,
         }),
     }

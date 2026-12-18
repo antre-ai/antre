@@ -28,6 +28,37 @@ export default {
 		quotaWait: {
 			title: "等待配額",
 			detail: "配額重置後自動恢復。",
+			nextAttempt: "重設時間未知，將於 {{time}} 再次嘗試。",
+			nextSooner: "其他供應商可能在配額重設前恢復，將於 {{time}} 再次嘗試。",
+			detailSooner:
+				"{{provider}} 的$t(errors:chat.quotaWindow.{{window}})已用盡，{{reset}} 重設，但其他供應商可能更早恢復。將於 {{time}} 再次嘗試。",
+			detailReset: "{{provider}} 的$t(errors:chat.quotaWindow.{{window}})已用盡。將於 {{time}} 自動繼續。",
+			detailUnknown:
+				"{{provider}} 的$t(errors:chat.quotaWindow.{{window}})已用盡。重設時間未知，將於 {{time}} 再次嘗試。",
+		},
+		quotaExhausted: {
+			title: "配額已用盡",
+			detailReset: "{{provider}} 的$t(errors:chat.quotaWindow.{{window}})已用盡。將於 {{time}} 重設。",
+			detailUnknown: "{{provider}} 的$t(errors:chat.quotaWindow.{{window}})已用盡。供應商未說明何時重設。",
+		},
+		providersFailed: {
+			title: "沒有供應商能夠回答",
+			detail: "所有供應商均失敗。",
+		},
+		reasons: {
+			item: "{{provider}}：{{reason}}",
+			separator: "；",
+			toFix: "需要處理：{{list}}。",
+			others: "其他供應商：{{list}}。",
+			all: "{{list}}。",
+		},
+		quotaWindow: {
+			rate: "請求配額",
+			"5h": "5 小時配額",
+			daily: "每日配額",
+			weekly: "每週配額",
+			monthly: "每月配額",
+			unknown: "配額",
 		},
 		usageLimitReached: {
 			title: "已達使用量上限",

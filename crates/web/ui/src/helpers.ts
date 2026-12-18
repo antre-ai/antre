@@ -5,8 +5,10 @@ import { hasTranslation, t } from "./i18n";
 import { type HtmlOptions, markdownHtml } from "./markdown/html";
 import { parseMarkdown } from "./markdown/streaming";
 import { openDocumentInDock } from "./pages/chat/panes/files/preview";
+import { type ReasonsKind, reasonsText } from "./pages/chat/provider-status";
 import * as S from "./state";
 import type { RpcResponse } from "./types";
+import type { ProviderReason } from "./types/session";
 
 // Extend Window for webkitAudioContext (Safari)
 declare global {
@@ -25,6 +27,8 @@ interface ParsedError {
 }
 
 interface StructuredError {
+	type?: string;
+	reasons?: ProviderReason[];
 	icon?: string;
 	title?: string;
 	detail?: string;
@@ -253,10 +257,19 @@ export function localizeRpcError(error: RpcErrorObj | null | undefined): Localiz
 	return Object.assign({}, error, { message: message, serverMessage: error.message });
 }
 
+const REASONS_KINDS: Record<string, ReasonsKind> = {
+	quota_wait: "toFix",
+	quota_exhausted: "others",
+	providers_failed: "all",
+};
+
 export function localizeStructuredError(error: StructuredError | null | undefined): StructuredError | null | undefined {
 	if (!error) return error;
 	const title = translatedOrFallback(error.title_key, error.title_params, error.title || t("errors:generic.title"));
-	const detail = translatedOrFallback(error.detail_key, error.detail_params, error.detail || "");
+	let detail = translatedOrFallback(error.detail_key, error.detail_params, error.detail || "");
+	// The server's own text, used when there is no translation, has them already.
+	const kind = REASONS_KINDS[error.type || ""];
+	if (kind && detail !== error.detail) detail += reasonsText(kind, error.reasons);
 	if (title === error.title && detail === (error.detail || "")) return error;
 	return Object.assign({}, error, { title: title, detail: detail });
 }
@@ -321,6 +334,8 @@ function getResetsAtMs(errObj: Record<string, unknown>): number | null {
 function classifyStructuredError(errObj: Record<string, unknown>, resetsAt: number | null): ParsedError | null {
 	if (!(errObj.title_key || errObj.detail_key)) return null;
 	const result = localizeStructuredError({
+		type: errObj.type as string | undefined,
+		reasons: errObj.reasons as ProviderReason[] | undefined,
 		icon: (errObj.icon as string) || "\u26A0\uFE0F",
 		title: (errObj.title as string) || t("errors:generic.title"),
 		detail: (errObj.detail as string) || (errObj.message as string) || "",

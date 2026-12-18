@@ -24,11 +24,14 @@
 /// - `_quota_resume` — marks the replay of a run parked on a provider quota,
 ///   which skips persisting the user message; only the chat service's own
 ///   resume task sets it.
-pub const GATEWAY_OWNED_REQUEST_PARAMS: [&str; 4] = [
+/// - `_quota_probing` — since when and how often that run was tried again; a
+///   forged value would stretch or void the longest wait.
+pub const GATEWAY_OWNED_REQUEST_PARAMS: [&str; 5] = [
     "channel",
     "_channel_reply_target",
     "_native_channel_request",
     crate::quota_wait::RESUME_FLAG,
+    crate::quota_wait::PROBING,
 ];
 
 /// Remove every [`GATEWAY_OWNED_REQUEST_PARAMS`] entry from a request.

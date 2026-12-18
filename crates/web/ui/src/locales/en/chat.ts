@@ -12,6 +12,12 @@ export default {
 		status: "{{provider}} quota used up — resuming automatically at {{time}} (in {{remaining}})",
 		resuming: "{{provider}} quota reset — resuming…",
 		short: "{{provider}} quota used up — resumes at {{time}}",
+		statusUnknown: "{{provider}} quota used up, reset time unknown — next attempt at {{time}} (in {{remaining}})",
+		retrying: "{{provider}} quota — trying again…",
+		shortUnknown: "{{provider}} quota used up, reset time unknown — next attempt at {{time}}",
+		statusSooner:
+			"{{provider}} quota used up, another provider may answer sooner — next attempt at {{time}} (in {{remaining}})",
+		shortSooner: "{{provider}} quota used up — next attempt at {{time}}",
 		minutes: "{{count}} min",
 		hours: "{{hours}} h {{minutes}}",
 		underMinute: "under a minute",

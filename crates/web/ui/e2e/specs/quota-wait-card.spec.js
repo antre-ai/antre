@@ -7,10 +7,46 @@ const {
 	watchPageErrors,
 } = require("../helpers");
 
-function parkMain(page, resetsAt) {
+function parkMain(page, resetsAt, nextAttemptAt = resetsAt, reasons = []) {
 	return expectRpcOk(page, "system-event", {
 		event: "chat",
-		payload: { sessionKey: "main", state: "quota_wait", provider: "kimi-code", resetsAt },
+		payload: { sessionKey: "main", state: "quota_wait", provider: "kimi-code", resetsAt, nextAttemptAt, reasons },
+	});
+}
+
+/** The error event of a run parked with no known reset, as the server sends it. */
+function refuseMain(page, time) {
+	return expectRpcOk(page, "system-event", {
+		event: "chat",
+		payload: {
+			sessionKey: "main",
+			state: "error",
+			runId: `run-refused-${time}`,
+			error: {
+				type: "quota_wait",
+				title: "Waiting for quota",
+				title_key: "errors:chat.quotaWait.title",
+				detail: "fallback",
+				detail_key: "errors:chat.quotaWait.detailUnknown",
+				detail_params: { window: "5h", provider: "kimi-code", time },
+				provider: "kimi-code",
+				resetsAt: null,
+				canCancel: true,
+			},
+		},
+	});
+}
+
+/** A run's error event, as the server sends it. */
+function failMain(page, error) {
+	return expectRpcOk(page, "system-event", {
+		event: "chat",
+		payload: {
+			sessionKey: "main",
+			state: "error",
+			runId: `run-${error.type}`,
+			error: { detail: "fallback", ...error },
+		},
 	});
 }
 
@@ -107,6 +143,85 @@ test.describe("quota wait card", () => {
 		await status.getByRole("button", { name: "Stop waiting", exact: true }).click();
 		await expect(status).toHaveCount(0);
 
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("an unknown reset shows the next attempt and never a reset", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await expectRpcOk(page, "chat.clear", {});
+		await refuseMain(page, "12:15 CET");
+		await parkMain(page, null, Date.now() + 15 * 60 * 1000);
+
+		const status = page.getByTestId("quota-wait-status");
+		await expect(status).toContainText("kimi-code quota used up, reset time unknown — next attempt at");
+		await expect(status).toContainText(/\(in 1[4-6] min\)/);
+		const row = page.locator('.session-item[data-session-key="main"]');
+		await expect(row).toHaveAttribute("data-row-slot", "quotaWait");
+		await expect(row.locator(".session-line2")).toContainText("reset time unknown — next attempt at");
+
+		const cards = page.locator(".error-card[data-quota-wait-session]");
+		await expect(cards).toHaveCount(1);
+		await expect(cards).toContainText(
+			"The 5-hour quota of kimi-code is used up. The reset time is unknown. Next attempt at 12:15 CET.",
+		);
+		await expect(cards.locator(".error-countdown")).toHaveCount(0);
+
+		// Refused again: the card is replaced, not repeated.
+		await refuseMain(page, "12:30 CET");
+		await expect(cards).toHaveCount(1);
+		await expect(cards).toContainText("Next attempt at 12:30 CET.");
+
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("a try before the reset names the key to fix", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await expectRpcOk(page, "chat.clear", {});
+		const reset = Date.now() + 3 * 60 * 60 * 1000;
+		const reasons = [{ provider: "openai", reason: "auth" }];
+		await failMain(page, {
+			type: "quota_wait",
+			title: "Waiting for quota",
+			title_key: "errors:chat.quotaWait.title",
+			detail_key: "errors:chat.quotaWait.detailSooner",
+			detail_params: { window: "5h", provider: "kimi-code", time: "12:01 CET", reset: "2026-11-27 15:00 CET" },
+			provider: "kimi-code",
+			reasons,
+			resetsAt: reset,
+			canCancel: true,
+		});
+		await parkMain(page, reset, Date.now() + 4 * 60 * 1000, reasons);
+
+		await expect(page.locator(".error-card[data-quota-wait-session]")).toContainText(
+			"The 5-hour quota of kimi-code is used up until 2026-11-27 15:00 CET, but another provider may answer sooner. " +
+				"Next attempt at 12:01 CET. To fix: openai: key refused.",
+		);
+		const status = page.getByTestId("quota-wait-status");
+		await expect(status).toContainText("another provider may answer sooner — next attempt at");
+		await expect(status).toContainText(/\(in [3-5] min\)/);
+		await expect(page.locator('.session-item[data-session-key="main"] .session-line2')).toContainText(
+			"kimi-code quota used up — next attempt at",
+		);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("a failed chain lists one short reason per provider", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await expectRpcOk(page, "chat.clear", {});
+		await failMain(page, {
+			type: "providers_failed",
+			title: "No provider could answer",
+			title_key: "errors:chat.providersFailed.title",
+			detail_key: "errors:chat.providersFailed.detail",
+			reasons: [
+				{ provider: "openai", reason: "auth" },
+				{ provider: "zai-code", reason: "unavailable" },
+			],
+		});
+		const card = page.locator(".error-card").last();
+		await expect(card).toContainText("No provider could answer");
+		await expect(card).toContainText("Every provider failed. openai: key refused; zai-code: unavailable.");
+		await expect(card.getByRole("button", { name: "Cancel", exact: true })).toHaveCount(0);
 		expect(pageErrors).toEqual([]);
 	});
 

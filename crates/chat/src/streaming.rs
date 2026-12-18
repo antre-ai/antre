@@ -565,14 +565,12 @@ pub(crate) async fn run_streaming(
                         StreamEvent::Error(msg) => (msg, None),
                         _ => (String::new(), None),
                     };
-                    let error_obj =
-                        crate::quota_wait::error_obj_for_run(run_id, failure.as_ref(), || {
-                            parse_chat_error(&msg, Some(provider_name))
-                        });
+                    let error_obj = parse_chat_error(&msg, Some(provider_name));
                     let has_no_streamed_content = accumulated.trim().is_empty()
                         && accumulated_reasoning.trim().is_empty()
                         && raw_llm_responses.is_empty();
                     if has_no_streamed_content
+                        && crate::quota_wait::retries_in_place(failure.as_ref())
                         && let Some(delay_ms) = next_stream_retry_delay_ms(
                             &msg,
                             &error_obj,
@@ -618,8 +616,14 @@ pub(crate) async fn run_streaming(
                         continue 'attempts;
                     }
 
+                    let error_obj =
+                        crate::quota_wait::error_obj_for_run(run_id, failure.as_ref(), || {
+                            error_obj
+                        });
                     warn!(run_id, error = %msg, "chat stream error");
-                    state.set_run_error(run_id, msg.clone()).await;
+                    state
+                        .set_run_error(run_id, crate::quota_wait::run_error_text(&error_obj, &msg))
+                        .await;
                     mark_unsupported_model(state, model_store, model_id, provider_name, &error_obj)
                         .await;
                     let error_payload = ChatErrorBroadcast {

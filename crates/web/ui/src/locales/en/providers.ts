@@ -141,6 +141,7 @@ export default {
 		limit: {
 			rate_limit: "Rate limited until {{time}}",
 			quota: "Out of quota until {{time}}",
+			quotaUnknown: "Out of quota, reset time unknown, retried at {{time}}",
 			auth: "Key refused, retried at {{time}}",
 			billing: "Billing problem, retried at {{time}}",
 		},

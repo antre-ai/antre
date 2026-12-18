@@ -6,7 +6,14 @@ async function mockAccountsBackend(page) {
 		const state = await import("/assets/js/state.js");
 		window.__accountCalls = [];
 		let accounts = [
-			{ id: "primary", label: "primary", keyHint: "…toml", baseUrl: null, source: "config", limit: null },
+			{
+				id: "primary",
+				label: "primary",
+				keyHint: "…toml",
+				baseUrl: null,
+				source: "config",
+				limit: { reason: "quota", until: Date.now() + 900_000, resetKnown: false, message: "5-hour quota used" },
+			},
 			{ id: "work", label: "Work", keyHint: "…1111", baseUrl: null, source: "store", limit: null },
 			{
 				id: "perso",
@@ -103,6 +110,10 @@ test.describe("Provider accounts", () => {
 		await expect(rows.nth(0)).toHaveAttribute("data-account-id", "primary");
 		await expect(rows.nth(0).getByText("antre.toml", { exact: true })).toBeVisible();
 		await expect(rows.nth(0).getByRole("button")).toHaveCount(0);
+
+		await expect(rows.nth(0).getByTestId("provider-account-limit")).toContainText(
+			"Out of quota, reset time unknown, retried at",
+		);
 
 		const limited = rows.nth(2);
 		await expect(limited).toHaveAttribute("data-limited", "true");

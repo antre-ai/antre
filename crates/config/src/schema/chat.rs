@@ -46,14 +46,14 @@ pub struct ChatConfig {
     pub delivery: DeliveryConfig,
 }
 
-/// When every provider of a run hits a rate limit or quota with a known
-/// reset time, the run waits and resumes on its own instead of failing.
+/// When every provider of a run fails and one hit a rate limit or quota, the
+/// run waits and resumes on its own instead of failing.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct QuotaWaitConfig {
     pub enabled: bool,
     /// Longest wait accepted; a later reset fails the run with the reset
-    /// time in the error instead.
+    /// time in the error instead. Also how long an unknown reset is probed.
     pub max_wait_hours: f64,
 }
 

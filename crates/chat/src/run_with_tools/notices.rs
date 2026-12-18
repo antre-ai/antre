@@ -6,62 +6,33 @@ use {
     serde_json::{Value, json},
 };
 
-use crate::chat_error::parse_chat_error;
+use crate::{chat_error::parse_chat_error, quota_wait::RefusalReason};
 
 /// Provider messages can be whole HTML pages.
 const DETAIL_CHARS: usize = 300;
 
-/// Why the provider refused, as the web chat labels it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Refusal {
-    QuotaExhausted,
-    RateLimited,
-    Billing,
-    Auth,
-    Unavailable,
-    Error,
-}
-
-impl Refusal {
-    fn as_str(self) -> &'static str {
-        match self {
-            Self::QuotaExhausted => "quota_exhausted",
-            Self::RateLimited => "rate_limited",
-            Self::Billing => "billing",
-            Self::Auth => "auth",
-            Self::Unavailable => "unavailable",
-            Self::Error => "error",
-        }
-    }
-}
-
 /// The refusal and, when known, when the provider takes requests again
 /// (`resetsAt` in Unix milliseconds) or how long to wait (`retryAfterMs`).
-fn refusal(notice: &FailoverNotice) -> (Refusal, Option<i64>, Option<u64>) {
+fn refusal(notice: &FailoverNotice) -> (RefusalReason, Option<i64>, Option<u64>) {
     match &notice.cause {
         Some(ProviderError::QuotaExhausted { resets_at, .. }) => (
-            Refusal::QuotaExhausted,
+            RefusalReason::QuotaExhausted,
             resets_at.and_then(|at| i64::try_from(at.unix_timestamp_nanos() / 1_000_000).ok()),
             None,
         ),
         Some(ProviderError::RateLimited { retry_after, .. }) => (
-            Refusal::RateLimited,
+            RefusalReason::RateLimited,
             None,
             retry_after.and_then(|delay| u64::try_from(delay.as_millis()).ok()),
         ),
-        Some(ProviderError::Billing) => (Refusal::Billing, None, None),
-        Some(ProviderError::Auth) => (Refusal::Auth, None, None),
-        Some(ProviderError::Server { .. } | ProviderError::Network) => {
-            (Refusal::Unavailable, None, None)
-        },
-        Some(_) => (Refusal::Error, None, None),
+        Some(error) => (RefusalReason::from(error), None, None),
         None => {
             let parsed = parse_chat_error(&notice.message, Some(&notice.refused.provider));
             let kind = match parsed["type"].as_str() {
-                Some("usage_limit_reached") => Refusal::QuotaExhausted,
-                Some("rate_limit_exceeded") => Refusal::RateLimited,
-                Some("billing_exhausted") => Refusal::Billing,
-                _ => Refusal::Error,
+                Some("usage_limit_reached") => RefusalReason::QuotaExhausted,
+                Some("rate_limit_exceeded") => RefusalReason::RateLimited,
+                Some("billing_exhausted") => RefusalReason::Billing,
+                _ => RefusalReason::Error,
             };
             (
                 kind,
@@ -94,7 +65,7 @@ pub(super) fn failover_payload(
         "state": "provider_failover",
         "provider": notice.refused.provider,
         "model": notice.refused.model,
-        "reason": reason.as_str(),
+        "reason": reason,
         "resetsAt": resets_at,
         "retryAfterMs": retry_after_ms,
         "detail": detail(&notice.message),

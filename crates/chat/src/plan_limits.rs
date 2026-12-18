@@ -35,7 +35,7 @@ pub struct PlanLimit {
     pub message: String,
 }
 
-fn window_name(window: QuotaWindow) -> Option<&'static str> {
+pub(crate) fn window_name(window: QuotaWindow) -> Option<&'static str> {
     match window {
         QuotaWindow::Rolling5h => Some("5h"),
         QuotaWindow::Daily => Some("daily"),

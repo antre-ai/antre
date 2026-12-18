@@ -124,8 +124,9 @@ channel; with `goals.notify_push`, a push notification goes to your devices.
 
 A turn that fails on a provider error is not judged and does not use the turn
 budget. The run itself already retries rate limits and server errors, falls
-back to other providers, and waits for a quota whose reset time is known
-(`chat.quota_wait`); a turn waiting for a quota reset leaves the goal alone.
+back to other providers, and waits for a used-up quota (`chat.quota_wait`). A
+turn waiting for a quota is not a failed turn: the goal stays active and waits
+with it, also across a restart. "Stop waiting" pauses the goal.
 When the run still fails, the goal waits and tries the turn again:
 `goals.error_retry_initial_secs` the first time, twice as long each time after,
 at most `goals.error_retry_max_secs`. The goal header in the composer shows the error

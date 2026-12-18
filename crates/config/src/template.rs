@@ -464,7 +464,8 @@ loopback_http = true                # Plain HTTP on loopback binds: http://local
 
 # [chat.quota_wait]
 # enabled = true                     # Wait for a provider quota reset and resume the run
-# max_wait_hours = 6                 # Longer waits fail with the reset time instead
+# max_wait_hours = 6                 # Longer waits fail with the reset time instead;
+#                                    # an unknown reset is retried every 15 min for as long
 
 # [chat.delivery]
 # max_attempts = 8                   # Channel send attempts before a reply is reported as failed

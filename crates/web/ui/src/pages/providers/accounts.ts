@@ -16,7 +16,7 @@ export interface ProviderAccount {
 	baseUrl: string | null;
 	/** `config` accounts come from antre.toml and cannot be edited here. */
 	source: "store" | "config";
-	limit: { reason: AccountLimitReason; until: number; message: string } | null;
+	limit: { reason: AccountLimitReason; until: number; resetKnown?: boolean; message: string } | null;
 	/** An OAuth login (Codex, Copilot, Kimi Code) rather than an API key. */
 	oauth?: boolean;
 	/** Email or user name of the OAuth login, when known. */

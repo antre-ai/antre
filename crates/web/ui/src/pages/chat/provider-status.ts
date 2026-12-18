@@ -7,9 +7,10 @@
 // provider is tried next.
 
 import { t } from "../../i18n";
+import type { ProviderReason } from "../../types/session";
 import type { ChatPayload } from "../../types/ws-events";
 
-export type Refusal = "quota_exhausted" | "rate_limited" | "billing" | "auth" | "unavailable" | "error";
+export type Refusal = ProviderReason["reason"];
 
 export interface FailoverPayload extends Omit<ChatPayload, "reason"> {
 	reason?: Refusal;
@@ -28,7 +29,7 @@ export function formatResetTime(ms: number, now: Date = new Date()): string {
 	return `${at.toLocaleDateString([], { day: "numeric", month: "short" })} ${time}`;
 }
 
-function refusalText(p: FailoverPayload): string {
+function refusalText(p: Pick<FailoverPayload, "reason" | "resetsAt" | "retryAfterMs">): string {
 	switch (p.reason) {
 		case "quota_exhausted":
 			return p.resetsAt
@@ -47,6 +48,18 @@ function refusalText(p: FailoverPayload): string {
 		default:
 			return t("chat:providerStatus.error");
 	}
+}
+
+/** What the reasons listed after an error say: the problems to fix, or every provider's failure. */
+export type ReasonsKind = "toFix" | "others" | "all";
+
+/** " To fix: openai: key refused." after an error's text, or nothing without reasons. */
+export function reasonsText(kind: ReasonsKind, reasons: ProviderReason[] | undefined): string {
+	if (!reasons?.length) return "";
+	const list = reasons
+		.map((r) => t("errors:chat.reasons.item", { provider: r.provider, reason: refusalText(r) }))
+		.join(t("errors:chat.reasons.separator"));
+	return ` ${t(`errors:chat.reasons.${kind}`, { list })}`;
 }
 
 /** "zai-code refused: quota used up until 18:00. Trying kimi-code (1 of 3 refused)." */

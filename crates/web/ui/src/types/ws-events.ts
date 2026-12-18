@@ -1,6 +1,7 @@
 // ── WebSocket event types (discriminated union) ──────────────
 
 import type { QuestionResolvedPayload, WebQuestion } from "./questions";
+import type { ProviderReason } from "./session";
 
 /** All WebSocket event names emitted by the antre gateway. */
 export enum WsEventName {
@@ -181,6 +182,10 @@ export interface ChatPayload {
 	canContinue?: boolean;
 	/** `quota_wait`, `provider_failover`: epoch milliseconds of the quota reset. */
 	resetsAt?: number | null;
+	/** `quota_wait`: epoch milliseconds of the next attempt. */
+	nextAttemptAt?: number;
+	/** `quota_wait`: other providers' problems to fix. */
+	reasons?: ProviderReason[];
 }
 
 /** The boundary a compaction appended to the transcript. */

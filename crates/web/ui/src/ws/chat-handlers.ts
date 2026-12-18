@@ -759,8 +759,10 @@ function handleChatLaneRecovered(_p: ChatPayload, isActive: boolean, isChatPage:
 // ── Quota waits ───────────────────────────────────────────────
 
 function handleChatQuotaWait(p: ChatPayload, _isActive: boolean, _isChatPage: boolean, eventSession: string): void {
-	if (typeof p.resetsAt !== "number") return;
-	setSessionQuotaWait(eventSession, { provider: p.provider || "", resetsAt: p.resetsAt });
+	const resetsAt = p.resetsAt ?? null;
+	const nextAttemptAt = p.nextAttemptAt ?? resetsAt;
+	if (nextAttemptAt === null) return;
+	setSessionQuotaWait(eventSession, { provider: p.provider || "", resetsAt, nextAttemptAt, reasons: p.reasons });
 }
 
 function handleChatQuotaWaitCancelled(

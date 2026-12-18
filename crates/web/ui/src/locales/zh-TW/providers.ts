@@ -139,6 +139,7 @@ export default {
 		limit: {
 			rate_limit: "速率受限，直到 {{time}}",
 			quota: "配額用盡，直到 {{time}}",
+			quotaUnknown: "配額用盡，重設時間未知，將於 {{time}} 重試",
 			auth: "金鑰被拒絕，將於 {{time}} 重試",
 			billing: "帳務問題，將於 {{time}} 重試",
 		},

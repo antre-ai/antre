@@ -4,7 +4,7 @@ import { h, render } from "preact";
 import { formatTokens, parseErrorMessage, sendRpc, updateCountdown } from "./helpers";
 import { t } from "./i18n";
 import { Markdown } from "./markdown/MarkdownView";
-import { appendNode, hideThinking } from "./pages/chat/transcript/actions";
+import { appendNode, hideThinking, removeNode } from "./pages/chat/transcript/actions";
 import { removeItem } from "./pages/chat/transcript/store";
 import * as S from "./state";
 
@@ -243,6 +243,10 @@ export function chatAddErrorCard(err: ErrorCardData): HTMLElement | null {
 export function addQuotaWaitCancelButton(sessionKey: string): void {
 	const lastCard = lastErrorCard;
 	if (!lastCard) return;
+	// A run tried again and refused again replaces its earlier card.
+	for (const card of S.chatMsgBox?.querySelectorAll<HTMLElement>(".error-card[data-quota-wait-session]") || []) {
+		if (card !== lastCard && card.dataset.quotaWaitSession === sessionKey) removeNode(card);
+	}
 	lastCard.dataset.quotaWaitSession = sessionKey;
 	const btn = document.createElement("button");
 	btn.className = "provider-btn provider-btn-secondary quota-wait-cancel-btn";

@@ -507,7 +507,8 @@ async fn deliver_channel_error_inner(
 ) {
     let targets = state.drain_channel_replies(session_key).await;
     let status_log = state.drain_channel_status_log(session_key).await;
-    if targets.is_empty() {
+    // A parked run refused again was already announced.
+    if targets.is_empty() || error_obj.get("repeat").and_then(Value::as_bool) == Some(true) {
         return;
     }
 

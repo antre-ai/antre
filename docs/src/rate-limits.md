@@ -25,6 +25,7 @@ status, headers and body:
 | OpenAI | `x-ratelimit-reset-requests` / `-tokens` (durations such as `6m0s`) |
 | Codex subscription | `x-codex-{primary,secondary}-reset-after-seconds` and window minutes, or `resets_at` / `resets_in_seconds` in the body |
 | Z.AI / GLM coding plan | error codes 1308 / 1310 with a time such as `2026-11-28 03:15:42` in the message |
+| Kimi Code | the plan's `GET {base_url}/usages`, asked after the refusal (see below) |
 
 A 429 whose body says the balance is used up (Z.AI error 1113, "insufficient
 balance", "no resource package") is a billing error, not a rate limit.
@@ -33,6 +34,14 @@ Times printed without an offset are read in the provider's timezone from the
 model catalog (`rate_limit_tz`; China Standard Time, UTC+8, for Z.AI), never
 in the server's local zone. Every instant is stored in UTC. A parsed reset in
 the past or more than eight days ahead is treated as unknown.
+
+Kimi names the window that ran out (5 hours, month) but not its reset, and its
+`Retry-After: 30` is not about the quota. Antre then asks the plan's usage
+endpoint with the same credentials, for the `kimi-code` provider and for custom
+providers whose `base_url` is the Kimi Code API (`https://api.kimi.com/coding/v1`
+or `https://api.kimi.ai/coding/v1`), and nowhere else. The lookup stops after 5 s
+and its answer is kept for a minute. When it fails, or does not list the window
+that ran out, the reset stays unknown.
 
 ## What happens
 
@@ -45,14 +54,39 @@ the past or more than eight days ahead is treated as unknown.
    until its reset instead of for a fixed minute.
 2. **Short rate limits** (a minute or less): the run retries in place with
    backoff.
-3. **Every provider is out and the reset is known** within
+3. **Every provider is out and a reset is known** within
    `chat.quota_wait.max_wait_hours` (default 6 h): the run is parked. The
    chat shows "Waiting for quota" with a countdown and a Cancel button;
    channels (Telegram, Discord, Signal...) get a message saying when the run
    resumes, in your timezone. At the reset (plus up to 30 s of jitter) the run
    resumes with the same message, which is not stored twice.
-4. **Reset unknown or too far away**: the run fails with the provider's
-   message and, when known, the reset time.
+4. **Every provider is out and the quota's reset is unknown**: the run is
+   parked too, and tried again every 15 minutes, for
+   `chat.quota_wait.max_wait_hours` in all. The chat says that the reset time
+   is unknown and shows the next attempt; a channel is told once, not at each
+   attempt.
+5. **One provider is out, others failed otherwise**: the run is parked as
+   well. When another provider only had a server error, a timeout or a network
+   error, it may recover long before the reset: the run is tried again after 1,
+   2, 4, 8, then every 15 minutes, until the reset if that comes first. The chat
+   shows the reset and the next attempt separately. A refused key or a billing
+   problem does not prevent the wait, and the message says what to fix.
+6. **Reset too far away, or still refused after the longest wait**: the run
+   fails with a message naming the provider, the window and, when known, the
+   reset time.
+7. **No provider hit a limit**: the run fails at once with one short reason per
+   provider ("openai: key refused; zai-code: unavailable"). The providers' own
+   answers are only in the server's logs.
+
+An error in the request itself (context window exceeded, invalid request) never
+waits, even when another provider is out of quota: no wait would fix it. The
+context is compacted or the error shown, as for a single provider.
+
+When every provider of the chain is out, the run waits for the one most likely
+to come back first, whatever their order, including providers skipped because
+they were already known to be out. A known reset counts at its time, an unknown
+one on a window of a day or less at the next attempt, and an unknown weekly or
+monthly one last: a monthly limit does not hide a 5-hour one.
 
 Each move to another provider shows in the web chat: which provider refused
 and why (quota with its reset time, rate limit with the wait, billing,
@@ -69,12 +103,14 @@ Cancel from the chat card, or with the `chat.cancel_quota_wait` RPC
 
 While a run is parked the web UI shows it as waiting, not running: the end of
 the thread reads "kimi-code quota used up — resuming automatically at 14:30
-(in 42 min)" with a "Stop waiting" button, and the session's row in the
-sidebar shows a clock with the reset time on hover. Parking broadcasts a
-`chat` event with `state: "quota_wait"`, `provider` and `resetsAt` (epoch
-milliseconds); the resumed run's own events, or `quota_wait_cancelled`, end
+(in 42 min)", or "reset time unknown — next attempt at 14:30", with a "Stop
+waiting" button, and the session's row in the sidebar shows a clock with the
+same time on hover. Stopping the wait also pauses the session's active goal.
+Parking broadcasts a `chat` event with `state: "quota_wait"`, `provider`,
+`resetsAt` (epoch milliseconds, `null` when unknown), `nextAttemptAt` and
+`reasons` (the problems to fix, as `{provider, reason}`); the resumed run's own events, or `quota_wait_cancelled`, end
 the wait. `sessions.list` and `sessions.switch` carry `quotaWait`
-(`{provider, resetsAt}` or `null`) so a reload shows the same state.
+(`{provider, resetsAt, nextAttemptAt, reasons}` or `null`) so a reload shows the same state.
 
 A parked run keeps its session: messages sent while it waits are queued behind
 it, and they run after it resumes, or right away if you cancel the wait. See

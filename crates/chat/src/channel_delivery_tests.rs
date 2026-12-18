@@ -307,6 +307,23 @@ async fn terminal_errors_go_through_the_outbox_without_a_trace() {
 }
 
 #[tokio::test]
+async fn a_repeated_quota_wait_is_not_announced_again() {
+    let outbound = FlakyOutbound::failing(0);
+    let (_runtime, state, _outbox) = runtime_with(Some(outbound.clone()), 3).await;
+    for repeat in [false, true] {
+        state.push_channel_reply(SESSION, target()).await;
+        crate::channels::deliver_channel_error(
+            &state,
+            SESSION,
+            &serde_json::json!({"type": "quota_wait", "title": "Waiting", "repeat": repeat}),
+        )
+        .await;
+        assert!(state.drain_channel_replies(SESSION).await.is_empty());
+    }
+    assert_eq!(outbound.calls().len(), 1);
+}
+
+#[tokio::test]
 async fn the_sink_picks_the_send_for_each_body() {
     let outbound = FlakyOutbound::failing(0);
     let (_runtime, state, outbox) = runtime_with(Some(outbound.clone()), 3).await;

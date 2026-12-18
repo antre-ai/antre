@@ -216,7 +216,10 @@ function AccountRow({ provider, account, index, storedCount, storedIndex, onEdit
 					{limit ? (
 						<span className="an-badge an-badge--warn" data-testid="provider-account-limit" title={limit.message}>
 							<span className="an-i an-i-clock an-i--sm" aria-hidden="true" />
-							{t(`providers:accounts.limit.${limit.reason}`, { time: limitTime(limit.until) })}
+							{t(
+								`providers:accounts.limit.${limit.reason === "quota" && limit.resetKnown === false ? "quotaUnknown" : limit.reason}`,
+								{ time: limitTime(limit.until) },
+							)}
 						</span>
 					) : null}
 					{account.oauth ? <span className="an-badge">{t("providers:oauth")}</span> : null}

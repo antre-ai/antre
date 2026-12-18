@@ -141,6 +141,7 @@ export default {
 		limit: {
 			rate_limit: "Limité jusqu'à {{time}}",
 			quota: "Quota épuisé jusqu'à {{time}}",
+			quotaUnknown: "Quota épuisé, réinitialisation inconnue, nouvel essai à {{time}}",
 			auth: "Clé refusée, nouvel essai à {{time}}",
 			billing: "Problème de facturation, nouvel essai à {{time}}",
 		},

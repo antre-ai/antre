@@ -67,11 +67,21 @@ export interface SessionMeta {
 	replying?: boolean;
 }
 
-/** A session's run parked until `provider`'s quota resets. */
+/** A session's run parked because `provider`'s quota is used up. */
 export interface QuotaWaitInfo {
 	provider: string;
-	/** Epoch milliseconds of the reset. */
-	resetsAt: number;
+	/** Epoch milliseconds of the reset; `null` when the provider did not say. */
+	resetsAt: number | null;
+	/** Epoch milliseconds of the next attempt; before `resetsAt` when another provider may answer sooner. */
+	nextAttemptAt: number;
+	/** Other providers' problems that only the user can fix. */
+	reasons?: ProviderReason[];
+}
+
+/** Why a provider did not answer. */
+export interface ProviderReason {
+	provider: string;
+	reason: "quota_exhausted" | "rate_limited" | "billing" | "auth" | "unavailable" | "error";
 }
 
 /** Per-session permission mode; see docs/src/permission-modes.md. */

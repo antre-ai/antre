@@ -12,6 +12,13 @@ export default {
 		status: "Quota {{provider}} épuisé — reprise automatique à {{time}} (dans {{remaining}})",
 		resuming: "Quota {{provider}} rétabli — reprise en cours…",
 		short: "Quota {{provider}} épuisé — reprise à {{time}}",
+		statusUnknown:
+			"Quota {{provider}} épuisé, réinitialisation inconnue — prochain essai à {{time}} (dans {{remaining}})",
+		retrying: "Quota {{provider}} — nouvel essai en cours…",
+		shortUnknown: "Quota {{provider}} épuisé, réinitialisation inconnue — prochain essai à {{time}}",
+		statusSooner:
+			"Quota {{provider}} épuisé, un autre fournisseur peut répondre avant — prochain essai à {{time}} (dans {{remaining}})",
+		shortSooner: "Quota {{provider}} épuisé — prochain essai à {{time}}",
 		minutes: "{{count}} min",
 		hours: "{{hours}} h {{minutes}}",
 		underMinute: "moins d'une minute",
