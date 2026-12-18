@@ -154,11 +154,12 @@ interface MenuButtonProps {
 	getMenu: () => MenuSpec | null;
 	label: string;
 	className?: string;
+	disabled?: boolean;
 	children?: ComponentChildren;
 }
 
 /** The "…" button that opens the same menu as a right-click. */
-export function MenuButton({ getMenu, label, className = "", children }: MenuButtonProps) {
+export function MenuButton({ getMenu, label, className = "", disabled = false, children }: MenuButtonProps) {
 	const open = openMenuState.value;
 	const ref = useRef<HTMLButtonElement>(null);
 	const expanded = !!open && open.returnFocus === ref.current;
@@ -171,6 +172,7 @@ export function MenuButton({ getMenu, label, className = "", children }: MenuBut
 			aria-expanded={expanded}
 			aria-label={label}
 			title={label}
+			disabled={disabled}
 			onClick={(e) => {
 				e.preventDefault();
 				e.stopPropagation();
@@ -302,6 +304,9 @@ export function ContextMenuHost() {
 							) : (
 								<span>{item.label}</span>
 							)}
+							{item.checked ? (
+								<span className="icon icon-sm icon-checkmark ml-auto shrink-0" aria-hidden="true" />
+							) : null}
 							{item.badge ? <span className="context-menu-badge">{item.badge}</span> : null}
 							{item.shortcut ? (
 								<span className="context-menu-kbd" aria-hidden="true">

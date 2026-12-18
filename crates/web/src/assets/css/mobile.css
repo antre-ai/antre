@@ -465,6 +465,17 @@ body {
     min-height: 44px;
   }
 
+  /* A switch keeps its shape; the space around it takes the touch. */
+  .an-switch {
+    min-height: 20px;
+  }
+
+  .an-switch::before {
+    content: "";
+    position: absolute;
+    inset: -12px -4px;
+  }
+
   select,
   input[type="text"],
   input[type="password"],
