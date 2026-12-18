@@ -271,3 +271,51 @@ async fn a_session_worktree_is_removed_keeping_or_deleting_its_branch() {
 fn remote_parsing_is_reexported() {
     assert!(parse_remote("git@github.com:o/r.git").is_some());
 }
+
+#[test]
+fn shortstat_is_parsed_whatever_is_missing() {
+    use super::summary::parse_shortstat;
+    assert_eq!(
+        parse_shortstat(" 3 files changed, 10 insertions(+), 2 deletions(-)\n"),
+        (3, 10, 2)
+    );
+    assert_eq!(
+        parse_shortstat(" 1 file changed, 1 insertion(+)"),
+        (1, 1, 0)
+    );
+    assert_eq!(
+        parse_shortstat(" 1 file changed, 4 deletions(-)"),
+        (1, 0, 4)
+    );
+    assert_eq!(parse_shortstat(""), (0, 0, 0));
+}
+
+#[tokio::test]
+async fn branch_summary_counts_lines_commits_and_unpushed_work() {
+    let (_root, work) = repo_with_origin().await;
+    git(&work, &["switch", "-q", "-c", "antre/s1"]).await;
+    std::fs::write(work.join("a.txt"), "one\nTWO\nthree\nfour\n").unwrap();
+    git(&work, &["commit", "-q", "-am", "edit"]).await;
+    std::fs::write(work.join("b.txt"), "new\n").unwrap();
+    git(&work, &["add", "b.txt"]).await;
+    git(&work, &["commit", "-q", "-m", "add b"]).await;
+
+    let summary = branch_summary(&work, "main").await.unwrap();
+    assert_eq!(summary, BranchSummary {
+        added: 3,
+        removed: 1,
+        files: 2,
+        commits: 2,
+        unpushed: 2,
+        has_upstream: false,
+    });
+
+    git(&work, &["push", "-q", "-u", "origin", "antre/s1"]).await;
+    std::fs::write(work.join("c.txt"), "c\n").unwrap();
+    git(&work, &["add", "c.txt"]).await;
+    git(&work, &["commit", "-q", "-m", "add c"]).await;
+    let summary = branch_summary(&work, "main").await.unwrap();
+    assert_eq!(summary.commits, 3);
+    assert_eq!(summary.unpushed, 1);
+    assert!(summary.has_upstream);
+}

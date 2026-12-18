@@ -9,6 +9,7 @@ pub mod ops;
 pub mod path;
 pub mod remote;
 pub mod status;
+pub mod summary;
 
 #[cfg(test)]
 mod tests;
@@ -22,4 +23,5 @@ pub use {
     path::RepoPath,
     remote::{RemoteRepo, parse_remote, remote_url},
     status::{Change, RepoStatus, StatusFile, status},
+    summary::{BranchSummary, branch_summary},
 };
