@@ -46,12 +46,7 @@ export function QuotaWaitStatus(): VNode | null {
 		<span className="an-quota-wait" role="status" data-testid="quota-wait-status">
 			<span className="icon icon-sm icon-clock" aria-hidden="true" />
 			<span className="an-quota-wait-text">{quotaWaitStatusText(wait, now)}</span>
-			<button
-				type="button"
-				className="provider-btn provider-btn-secondary an-quota-wait-cancel"
-				disabled={cancelling}
-				onClick={cancel}
-			>
+			<button type="button" className="an-btn an-btn--sm" disabled={cancelling} onClick={cancel}>
 				{t("quotaWait.cancel")}
 			</button>
 		</span>

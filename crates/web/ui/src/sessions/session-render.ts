@@ -1,8 +1,6 @@
 // ── Session rendering: history messages, welcome card, session list ──
 
 import {
-	addQuotaWaitCancelButton,
-	chatAddErrorCard,
 	type DocumentAttachment,
 	highlightAndScroll,
 	scrollChatToBottom,
@@ -14,7 +12,6 @@ import * as gon from "../gon";
 import { parseAgentsListPayload, sendRpc } from "../helpers";
 import { t, translateStaticElements } from "../i18n";
 import { restoreQueuedFromServer } from "../pages/chat/queue";
-import { quotaWaitCardText } from "../pages/chat/quota-wait";
 import { isMessageOrigin } from "../pages/chat/shell-tasks";
 import {
 	type ActiveToolCall,
@@ -41,7 +38,6 @@ import * as S from "../state";
 import { modelStore } from "../stores/model-store";
 import { sessionStore } from "../stores/session-store";
 import type { HistoryMessage } from "../types";
-import type { QuotaWaitInfo } from "../types/session";
 
 import {
 	computeHistoryTailIndex,
@@ -159,8 +155,6 @@ interface ExecutionInfo {
 /** Payload returned by the chat.context RPC. */
 interface ChatContextPayload {
 	tokenUsage?: TokenUsage;
-	/** A run of this session parked until a provider quota resets. */
-	quotaWait?: QuotaWaitInfo | null;
 	supportsTools?: boolean;
 	execution?: ExecutionInfo;
 }
@@ -362,16 +356,6 @@ export function postHistoryLoadActions(
 				S.setSessionCurrentContextTokens(tu.currentTotal || tu.estimatedNextInputTokens || tu.currentInputTokens || 0);
 			}
 			S.setSessionToolsEnabled(p.supportsTools !== false);
-			if (p.quotaWait && key === sessionStore.activeSessionKey.value) {
-				chatAddErrorCard({
-					icon: "\u23F3",
-					title: t("errors:chat.quotaWait.title"),
-					detail: quotaWaitCardText(p.quotaWait),
-					provider: p.quotaWait.provider,
-					resetsAt: p.quotaWait.resetsAt,
-				});
-				addQuotaWaitCancelButton(key);
-			}
 			const execution = p.execution || {};
 			const mode = execution.mode === "sandbox" ? "sandbox" : "host";
 			const hostIsRoot = execution.hostIsRoot === true;

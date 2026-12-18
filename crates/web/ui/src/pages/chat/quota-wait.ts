@@ -37,15 +37,9 @@ const SHORT_KEYS: Record<WaitKind, string> = {
 	sooner: "chat:quotaWait.shortSooner",
 };
 
-const CARD_KEYS: Record<WaitKind, string> = {
-	reset: "errors:chat.quotaWait.detail",
-	unknown: "errors:chat.quotaWait.nextAttempt",
-	sooner: "errors:chat.quotaWait.nextSooner",
-};
-
 /**
  * "Kimi quota used up — resuming automatically at 14:30 (in 42 min)", or only
- * the next attempt when it is not the reset.
+ * the next attempt when it is not the reset, then what to fix elsewhere.
  */
 export function quotaWaitStatusText(wait: QuotaWaitInfo, now: number = Date.now()): string {
 	const kind = waitKind(wait);
@@ -55,11 +49,13 @@ export function quotaWaitStatusText(wait: QuotaWaitInfo, now: number = Date.now(
 			provider: providerName(wait),
 		});
 	}
-	return t(STATUS_KEYS[kind], {
+	const status = t(STATUS_KEYS[kind], {
 		provider: providerName(wait),
 		time: formatResetTime(wait.nextAttemptAt, new Date(now)),
 		remaining: formatRemaining(remaining),
 	});
+	const toFix = reasonsText("toFix", wait.reasons);
+	return toFix ? `${status}.${toFix}` : status;
 }
 
 /** The sidebar row's tooltip: "Kimi quota used up — resumes at 14:30". */
@@ -68,10 +64,4 @@ export function quotaWaitShortText(wait: QuotaWaitInfo, now: number = Date.now()
 		provider: providerName(wait),
 		time: formatResetTime(wait.nextAttemptAt, new Date(now)),
 	});
-}
-
-/** The text of the card put back in the thread after a reload. */
-export function quotaWaitCardText(wait: QuotaWaitInfo): string {
-	const text = t(CARD_KEYS[waitKind(wait)], { time: formatResetTime(wait.nextAttemptAt) });
-	return text + reasonsText("toFix", wait.reasons);
 }

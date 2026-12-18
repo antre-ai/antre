@@ -23,13 +23,9 @@ export default {
 		detail: "上游供應商回傳了錯誤。",
 	},
 	chat: {
-		cancelWait: "取消",
 		waitCancelled: "已取消：執行不會恢復。",
 		quotaWait: {
 			title: "等待配額",
-			detail: "配額重置後自動恢復。",
-			nextAttempt: "重設時間未知，將於 {{time}} 再次嘗試。",
-			nextSooner: "其他供應商可能在配額重設前恢復，將於 {{time}} 再次嘗試。",
 			detailSooner:
 				"{{provider}} 的$t(errors:chat.quotaWindow.{{window}})已用盡，{{reset}} 重設，但其他供應商可能更早恢復。將於 {{time}} 再次嘗試。",
 			detailReset: "{{provider}} 的$t(errors:chat.quotaWindow.{{window}})已用盡。將於 {{time}} 自動繼續。",

@@ -50,39 +50,11 @@ function failMain(page, error) {
 	});
 }
 
-test.describe("quota wait card", () => {
+test.describe("quota wait", () => {
 	test.beforeEach(async ({ page }) => {
 		await navigateAndWait(page, "/chats/main");
 		await waitForWsConnected(page);
 		await waitForChatSessionReady(page);
-	});
-
-	test("shows the reset countdown and cancels the parked run", async ({ page }) => {
-		const pageErrors = watchPageErrors(page);
-		await page.evaluate(() => {
-			var ui = window.__antre_modules["chat-ui"];
-			ui.chatAddErrorCard({
-				icon: "⏳",
-				title: "Waiting for quota",
-				detail: "The 5-hour zai-code quota is used up. Resuming automatically at 18:30 CET.",
-				provider: "zai-code",
-				resetsAt: Date.now() + 2 * 60 * 60 * 1000,
-			});
-			ui.addQuotaWaitCancelButton("main");
-		});
-
-		const card = page.locator(".error-card").last();
-		await expect(card).toContainText("Waiting for quota");
-		await expect(card).toContainText("Resuming automatically at 18:30 CET.");
-		await expect(card.locator(".error-countdown")).not.toBeEmpty();
-		await expect(card).toHaveAttribute("data-quota-wait-session", "main");
-
-		const cancel = card.getByRole("button", { name: "Cancel", exact: true });
-		await expect(cancel).toBeVisible();
-		await cancel.click();
-		await expect(cancel).toBeDisabled();
-
-		expect(pageErrors).toEqual([]);
 	});
 
 	test("a parked run shows its own state in the thread and the sidebar until it resumes", async ({ page }) => {
@@ -95,6 +67,11 @@ test.describe("quota wait card", () => {
 		await expect(status).toContainText("kimi-code quota used up — resuming automatically at");
 		await expect(status).toContainText(/\(in 4[1-3] min\)/);
 		await expect(page.getByTestId("working-status")).toHaveCount(0);
+
+		// One slim row as wide as the conversation.
+		const [card, thread] = await Promise.all([status.boundingBox(), page.locator(".thread-status").boundingBox()]);
+		expect(thread.width - card.width).toBeLessThan(4);
+		expect(card.height).toBeLessThan(48);
 
 		const row = page.locator('.session-item[data-session-key="main"]');
 		await expect(row).toHaveAttribute("data-row-slot", "quotaWait");
@@ -137,6 +114,7 @@ test.describe("quota wait card", () => {
 			"data-row-slot",
 			"quotaWait",
 		);
+		await expect(page.getByText("Cancelled: the run will not resume.", { exact: true })).toBeVisible();
 
 		// "Stop waiting" with nothing parked on the server drops the stale state.
 		await parkMain(page, Date.now() + 10 * 60 * 1000);
@@ -159,17 +137,11 @@ test.describe("quota wait card", () => {
 		await expect(row).toHaveAttribute("data-row-slot", "quotaWait");
 		await expect(row.locator(".session-line2")).toContainText("reset time unknown — next attempt at");
 
-		const cards = page.locator(".error-card[data-quota-wait-session]");
-		await expect(cards).toHaveCount(1);
-		await expect(cards).toContainText(
-			"The 5-hour quota of kimi-code is used up. The reset time is unknown. Next attempt at 12:15 CET.",
-		);
-		await expect(cards.locator(".error-countdown")).toHaveCount(0);
-
-		// Refused again: the card is replaced, not repeated.
+		// One notice and one button, also when the run is refused again.
 		await refuseMain(page, "12:30 CET");
-		await expect(cards).toHaveCount(1);
-		await expect(cards).toContainText("Next attempt at 12:30 CET.");
+		await expect(status).toBeVisible();
+		await expect(page.locator(".error-card")).toHaveCount(0);
+		await expect(status.getByRole("button")).toHaveCount(1);
 
 		expect(pageErrors).toEqual([]);
 	});
@@ -192,13 +164,10 @@ test.describe("quota wait card", () => {
 		});
 		await parkMain(page, reset, Date.now() + 4 * 60 * 1000, reasons);
 
-		await expect(page.locator(".error-card[data-quota-wait-session]")).toContainText(
-			"The 5-hour quota of kimi-code is used up until 2026-11-27 15:00 CET, but another provider may answer sooner. " +
-				"Next attempt at 12:01 CET. To fix: openai: key refused.",
-		);
 		const status = page.getByTestId("quota-wait-status");
 		await expect(status).toContainText("another provider may answer sooner — next attempt at");
-		await expect(status).toContainText(/\(in [3-5] min\)/);
+		await expect(status).toContainText(/\(in [3-5] min\)\. To fix: openai: key refused\./);
+		await expect(page.locator(".error-card")).toHaveCount(0);
 		await expect(page.locator('.session-item[data-session-key="main"] .session-line2')).toContainText(
 			"kimi-code quota used up — next attempt at",
 		);

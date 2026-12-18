@@ -1,7 +1,6 @@
 // ── Chat event handler functions ──────────────────────────────
 
 import {
-	addQuotaWaitCancelButton,
 	type ChannelFooterInfo,
 	chatAddErrorCard,
 	chatAddErrorMsg,
@@ -546,12 +545,14 @@ function handleChatError(p: ChatPayload, isActive: boolean, isChatPage: boolean,
 	hideThinking();
 	closeStream();
 	settleRunningTools("cancelled");
-	const card = p.error?.title
-		? chatAddErrorCard(localizeStructuredError(p.error) as Parameters<typeof chatAddErrorCard>[0])
-		: chatAddErrorMsg(p.message || "unknown");
-	// max_iterations_reached can be resumed.
-	if (p.error?.canCancel && eventSession) addQuotaWaitCancelButton(eventSession);
-	if (p.error?.canContinue) appendContinueButton(card);
+	// A parked run has its own status line, sent as `quota_wait`.
+	if (p.error?.type !== "quota_wait") {
+		const card = p.error?.title
+			? chatAddErrorCard(localizeStructuredError(p.error) as Parameters<typeof chatAddErrorCard>[0])
+			: chatAddErrorMsg(p.message || "unknown");
+		// max_iterations_reached can be resumed.
+		if (p.error?.canContinue) appendContinueButton(card);
+	}
 	S.setStreamEl(null);
 	S.setStreamText("");
 	S.setVoicePending(false);
@@ -768,22 +769,12 @@ function handleChatQuotaWait(p: ChatPayload, _isActive: boolean, _isChatPage: bo
 
 function handleChatQuotaWaitCancelled(
 	_p: ChatPayload,
-	_isActive: boolean,
-	_isChatPage: boolean,
+	isActive: boolean,
+	isChatPage: boolean,
 	eventSession: string,
 ): void {
 	setSessionQuotaWait(eventSession, null);
-	const cards = S.chatMsgBox?.querySelectorAll<HTMLElement>(".error-card[data-quota-wait-session]") || [];
-	for (const card of cards) {
-		if (card.dataset.quotaWaitSession !== eventSession) continue;
-		card.querySelector(".quota-wait-cancel-btn")?.remove();
-		card.querySelector(".error-countdown")?.remove();
-		const note = document.createElement("div");
-		note.className = "error-detail quota-wait-cancelled";
-		note.textContent = t("errors:chat.waitCancelled", "Cancelled: the run will not resume.");
-		card.querySelector(".error-body")?.appendChild(note);
-		delete card.dataset.quotaWaitSession;
-	}
+	if (isActive && isChatPage) addNotice("system", t("errors:chat.waitCancelled"));
 }
 
 // ── Handler map and dispatcher ────────────────────────────────

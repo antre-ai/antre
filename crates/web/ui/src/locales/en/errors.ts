@@ -23,13 +23,9 @@ export default {
 		detail: "The upstream provider returned an error.",
 	},
 	chat: {
-		cancelWait: "Cancel",
 		waitCancelled: "Cancelled: the run will not resume.",
 		quotaWait: {
 			title: "Waiting for quota",
-			detail: "Resuming automatically when the quota resets.",
-			nextAttempt: "The reset time is unknown. Next attempt at {{time}}.",
-			nextSooner: "Another provider may answer sooner than the quota resets. Next attempt at {{time}}.",
 			detailSooner:
 				"$t(errors:chat.quotaWindow.{{window}}) of {{provider}} is used up until {{reset}}, but another provider may answer sooner. Next attempt at {{time}}.",
 			detailReset:

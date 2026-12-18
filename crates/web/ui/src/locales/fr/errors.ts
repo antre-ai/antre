@@ -23,13 +23,9 @@ export default {
 		detail: "Le fournisseur a renvoyé une erreur.",
 	},
 	chat: {
-		cancelWait: "Annuler",
 		waitCancelled: "Annulé : le run ne reprendra pas.",
 		quotaWait: {
 			title: "En attente du quota",
-			detail: "Reprise automatique à la réinitialisation du quota.",
-			nextAttempt: "L’heure de réinitialisation est inconnue. Prochain essai à {{time}}.",
-			nextSooner: "Un autre fournisseur peut répondre avant la réinitialisation du quota. Prochain essai à {{time}}.",
 			detailSooner:
 				"$t(errors:chat.quotaWindow.{{window}}) de {{provider}} est épuisé jusqu’au {{reset}}, mais un autre fournisseur peut répondre avant. Prochain essai à {{time}}.",
 			detailReset: "$t(errors:chat.quotaWindow.{{window}}) de {{provider}} est épuisé. Reprise automatique à {{time}}.",

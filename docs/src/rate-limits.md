@@ -56,7 +56,7 @@ that ran out, the reset stays unknown.
    backoff.
 3. **Every provider is out and a reset is known** within
    `chat.quota_wait.max_wait_hours` (default 6 h): the run is parked. The
-   chat shows "Waiting for quota" with a countdown and a Cancel button;
+   chat shows which quota is used up, when the run resumes and a "Stop waiting" button;
    channels (Telegram, Discord, Signal...) get a message saying when the run
    resumes, in your timezone. At the reset (plus up to 30 s of jitter) the run
    resumes with the same message, which is not stored twice.
@@ -98,7 +98,7 @@ event is a `chat` event with `state: "provider_failover"` and the fields
 
 Parked runs are saved in `data_dir()/chat/quota-waits.json` and rescheduled
 after a restart; a reset that passed while Antre was down resumes right away.
-Cancel from the chat card, or with the `chat.cancel_quota_wait` RPC
+Cancel with "Stop waiting" in the chat, or with the `chat.cancel_quota_wait` RPC
 (`{"sessionKey": "..."}`).
 
 While a run is parked the web UI shows it as waiting, not running: the end of

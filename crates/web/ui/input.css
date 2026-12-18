@@ -311,37 +311,6 @@
     margin: 0;
     align-self: center;
   }
-  .msg.error-card {
-    align-self: center;
-    display: flex;
-    align-items: flex-start;
-    gap: 10px;
-    background: var(--surface);
-    border: 1px solid var(--error);
-    border-radius: 8px;
-    padding: 12px 16px;
-    max-width: 420px;
-  }
-  .error-icon {
-    font-size: 1.4rem;
-    flex-shrink: 0;
-    line-height: 1;
-  }
-  .error-body {
-    flex: 1;
-    min-width: 0;
-  }
-  .error-title {
-    font-weight: 600;
-    color: var(--error);
-    font-size: 0.85rem;
-    margin-bottom: 2px;
-  }
-  .error-detail {
-    color: var(--fg);
-    font-size: 0.8rem;
-    opacity: 0.85;
-  }
   .error-countdown {
     flex-shrink: 0;
     font-size: 0.75rem;

@@ -23,13 +23,9 @@ export default {
 		detail: "上游供应商返回了错误。",
 	},
 	chat: {
-		cancelWait: "取消",
 		waitCancelled: "已取消：运行不会恢复。",
 		quotaWait: {
 			title: "等待配额",
-			detail: "配额重置后自动恢复。",
-			nextAttempt: "重置时间未知，将于 {{time}} 再次尝试。",
-			nextSooner: "其他提供商可能在配额重置前恢复，将于 {{time}} 再次尝试。",
 			detailSooner:
 				"{{provider}} 的$t(errors:chat.quotaWindow.{{window}})已用尽，{{reset}} 重置，但其他提供商可能更早恢复。将于 {{time}} 再次尝试。",
 			detailReset: "{{provider}} 的$t(errors:chat.quotaWindow.{{window}})已用尽。将于 {{time}} 自动继续。",

@@ -1,10 +1,10 @@
 // ── Chat UI ─────────────────────────────────────────────────
 
 import { h, render } from "preact";
-import { formatTokens, parseErrorMessage, sendRpc, updateCountdown } from "./helpers";
+import { formatTokens, parseErrorMessage, updateCountdown } from "./helpers";
 import { t } from "./i18n";
 import { Markdown } from "./markdown/MarkdownView";
-import { appendNode, hideThinking, removeNode } from "./pages/chat/transcript/actions";
+import { appendNode, hideThinking } from "./pages/chat/transcript/actions";
 import { removeItem } from "./pages/chat/transcript/store";
 import * as S from "./state";
 
@@ -182,10 +182,6 @@ export function appendReasoningDisclosure(
 	return details;
 }
 
-// The transcript mounts a new card on the next frame, so callers decorating
-// the card just added cannot find it in the DOM yet.
-let lastErrorCard: HTMLElement | null = null;
-
 export function chatAddErrorCard(err: ErrorCardData): HTMLElement | null {
 	if (!S.chatMsgBox) return null;
 	clearChatEmptyState();
@@ -214,10 +210,8 @@ export function chatAddErrorCard(err: ErrorCardData): HTMLElement | null {
 
 	if (err.provider) {
 		const prov = document.createElement("div");
-		prov.className = "error-detail";
+		prov.className = "error-detail error-provider";
 		prov.textContent = t("chat:ui.provider", { provider: err.provider });
-		prov.style.marginTop = "4px";
-		prov.style.opacity = "0.6";
 		body.appendChild(prov);
 	}
 
@@ -235,28 +229,7 @@ export function chatAddErrorCard(err: ErrorCardData): HTMLElement | null {
 	}
 
 	appendNode(el);
-	lastErrorCard = el;
 	return el;
-}
-
-/** Add a Cancel button to the last error card of a run parked on a quota. */
-export function addQuotaWaitCancelButton(sessionKey: string): void {
-	const lastCard = lastErrorCard;
-	if (!lastCard) return;
-	// A run tried again and refused again replaces its earlier card.
-	for (const card of S.chatMsgBox?.querySelectorAll<HTMLElement>(".error-card[data-quota-wait-session]") || []) {
-		if (card !== lastCard && card.dataset.quotaWaitSession === sessionKey) removeNode(card);
-	}
-	lastCard.dataset.quotaWaitSession = sessionKey;
-	const btn = document.createElement("button");
-	btn.className = "provider-btn provider-btn-secondary quota-wait-cancel-btn";
-	btn.textContent = t("errors:chat.cancelWait", "Cancel");
-	btn.onclick = () => {
-		btn.disabled = true;
-		sendRpc("chat.cancel_quota_wait", { sessionKey });
-	};
-	const body = lastCard.querySelector(".error-body");
-	if (body) body.appendChild(btn);
 }
 
 export function chatAddErrorMsg(message: string): HTMLElement | null {
