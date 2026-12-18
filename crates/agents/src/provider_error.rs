@@ -12,6 +12,9 @@ use std::time::Duration;
 
 use time::OffsetDateTime;
 
+/// How long to leave a provider alone after a quota with no known reset.
+pub const UNKNOWN_QUOTA_RECHECK: Duration = Duration::from_secs(15 * 60);
+
 /// What ran out when a provider rate-limits a request.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum LimitScope {
@@ -91,6 +94,26 @@ impl ProviderError {
             } => Some(*at),
             _ => None,
         }
+    }
+
+    /// When a new attempt is worth making: the reset when the provider gave
+    /// it, the next recheck for a short window without one, `None` when
+    /// there is nothing better than trying again now and then.
+    #[must_use]
+    pub fn expected_retry(&self, now: OffsetDateTime) -> Option<OffsetDateTime> {
+        self.retry_instant(now).or_else(|| match self {
+            Self::QuotaExhausted {
+                window: QuotaWindow::Rolling5h | QuotaWindow::Daily | QuotaWindow::Unknown,
+                ..
+            } => Some(now + UNKNOWN_QUOTA_RECHECK),
+            _ => None,
+        })
+    }
+
+    /// Sort key putting the limit most likely to lift first.
+    pub(crate) fn retry_order(&self, now: OffsetDateTime) -> (bool, Option<OffsetDateTime>) {
+        let at = self.expected_retry(now);
+        (at.is_none(), at)
     }
 
     /// Whether waiting (rather than changing the request) can fix it.
@@ -181,6 +204,32 @@ mod tests {
         );
         assert_eq!(ProviderError::Billing.retry_instant(now), None);
         assert!(!ProviderError::Auth.is_temporary_limit());
+    }
+
+    #[test]
+    fn expected_retry_guesses_only_for_short_windows() {
+        let now = time::macros::datetime!(2026-11-27 12:00 UTC);
+        let unknown = |window| ProviderError::QuotaExhausted {
+            resets_at: None,
+            window,
+        };
+        for window in [
+            QuotaWindow::Rolling5h,
+            QuotaWindow::Daily,
+            QuotaWindow::Unknown,
+        ] {
+            assert_eq!(
+                unknown(window).expected_retry(now),
+                Some(now + UNKNOWN_QUOTA_RECHECK)
+            );
+        }
+        assert_eq!(unknown(QuotaWindow::Weekly).expected_retry(now), None);
+        assert_eq!(unknown(QuotaWindow::Monthly).expected_retry(now), None);
+        assert_eq!(ProviderError::Auth.expected_retry(now), None);
+        assert!(
+            unknown(QuotaWindow::Rolling5h).retry_order(now)
+                < unknown(QuotaWindow::Monthly).retry_order(now)
+        );
     }
 
     #[test]

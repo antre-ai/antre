@@ -28,7 +28,9 @@ use crate::{
         AgentToolControls, ChatMessage, CompletionResponse, FailoverNotice, LlmProvider,
         ProviderAttemptEvent, ProviderIdentity, StreamEvent, TrackedStreamEvent,
     },
-    provider_error::{ProviderError, ProviderFailure},
+    provider_error::{
+        ProviderError, ProviderFailure, UNKNOWN_QUOTA_RECHECK, reset::MAX_RESET_HORIZON,
+    },
 };
 
 /// How a provider error should be handled.
@@ -163,11 +165,8 @@ pub fn classify_error(err: &anyhow::Error) -> ProviderErrorKind {
 }
 
 /// When every provider in the chain failed on a temporary limit, report the
-/// one that resets first, so the caller can wait for it; otherwise the plain
-/// aggregated message.
-/// How long a provider whose quota is out, with no reset given, is skipped.
-const UNKNOWN_QUOTA_RECHECK: Duration = Duration::from_secs(15 * 60);
-
+/// one most likely to lift first, so the caller can wait for it; otherwise
+/// the plain aggregated message.
 fn exhausted_chain_failure(
     typed: &[ProviderFailure],
     total_failures: usize,
@@ -191,15 +190,7 @@ fn exhausted_chain_failure(
     let soonest = typed
         .iter()
         .filter(|failure| failure.error.is_temporary_limit())
-        .min_by_key(|failure| {
-            failure
-                .error
-                .retry_instant(now)
-                .unwrap_or(time::OffsetDateTime::new_utc(
-                    time::Date::MAX,
-                    time::Time::MIDNIGHT,
-                ))
-        })
+        .min_by_key(|failure| failure.error.retry_order(now))
         .ok_or_else(|| message.clone())?;
     Ok(ProviderFailure::new(
         soonest.error.clone(),
@@ -219,9 +210,30 @@ struct ProviderState {
     key: String,
 }
 
+/// Why and until when a provider is skipped.
+struct Block {
+    until: Instant,
+    failure: ProviderFailure,
+}
+
+impl Block {
+    /// The failure as of now: a retry delay shrinks as time passes.
+    fn current_failure(&self) -> ProviderFailure {
+        let mut failure = self.failure.clone();
+        if let ProviderError::RateLimited {
+            retry_after: Some(delay),
+            ..
+        } = &mut failure.error
+        {
+            *delay = self.until.saturating_duration_since(Instant::now());
+        }
+        failure
+    }
+}
+
 /// Providers out of quota, skipped until their reset, process-wide.
-fn blocked_until() -> &'static Mutex<std::collections::HashMap<String, Instant>> {
-    static BLOCKED: std::sync::OnceLock<Mutex<std::collections::HashMap<String, Instant>>> =
+fn blocked_until() -> &'static Mutex<std::collections::HashMap<String, Block>> {
+    static BLOCKED: std::sync::OnceLock<Mutex<std::collections::HashMap<String, Block>>> =
         std::sync::OnceLock::new();
     BLOCKED.get_or_init(|| Mutex::new(std::collections::HashMap::new()))
 }
@@ -249,23 +261,31 @@ impl ProviderState {
             None => None,
         };
         if let Some(wait) = wait {
+            // A monthly quota can be topped up well before its reset.
+            let wait = wait.min(MAX_RESET_HORIZON.unsigned_abs());
             blocked_until()
                 .lock()
                 .unwrap_or_else(|e| e.into_inner())
-                .insert(self.key.clone(), Instant::now() + wait);
+                .insert(self.key.clone(), Block {
+                    until: Instant::now() + wait,
+                    failure: failure.clone(),
+                });
         }
     }
 
     fn is_blocked(&self) -> bool {
+        self.blocking_failure().is_some()
+    }
+
+    /// The limit this provider is skipped for, if it is.
+    fn blocking_failure(&self) -> Option<ProviderFailure> {
         let mut blocked = blocked_until().lock().unwrap_or_else(|e| e.into_inner());
-        match blocked.get(&self.key) {
-            Some(until) if Instant::now() < *until => true,
-            Some(_) => {
-                blocked.remove(&self.key);
-                false
-            },
-            None => false,
+        let block = blocked.get(&self.key)?;
+        if Instant::now() < block.until {
+            return Some(block.current_failure());
         }
+        blocked.remove(&self.key);
+        None
     }
 
     fn record_success(&self) {
@@ -332,6 +352,17 @@ impl ProviderChain {
 
     fn primary(&self) -> &ChainEntry {
         &self.chain[0]
+    }
+
+    /// Limits of the providers that were not tried, so the aggregated failure
+    /// does not depend on which ones this request skipped.
+    fn skipped_limits(&self, tried: &[usize]) -> Vec<ProviderFailure> {
+        self.chain
+            .iter()
+            .enumerate()
+            .filter(|(index, _)| !tried.contains(index))
+            .filter_map(|(_, entry)| entry.state.blocking_failure())
+            .collect()
     }
 
     fn failover_stream(
@@ -464,7 +495,10 @@ impl ProviderChain {
             }
 
             let message = format!("all providers in failover chain failed: {}", errors.join("; "));
-            match exhausted_chain_failure(&typed_failures, errors.len(), message) {
+            let skipped = self.skipped_limits(&candidates);
+            let failures = errors.len() + skipped.len();
+            typed_failures.extend(skipped);
+            match exhausted_chain_failure(&typed_failures, failures, message) {
                 Ok(failure) => yield TrackedStreamEvent::Event(StreamEvent::Failure(failure)),
                 Err(message) => yield TrackedStreamEvent::Event(StreamEvent::Error(message)),
             }
@@ -548,6 +582,7 @@ impl LlmProvider for ProviderChain {
     ) -> anyhow::Result<CompletionResponse> {
         let mut errors = Vec::new();
         let mut typed_failures: Vec<ProviderFailure> = Vec::new();
+        let mut tried = Vec::new();
         let force_primary = self.chain.iter().all(|entry| entry.state.is_tripped());
         #[cfg(feature = "metrics")]
         let start = Instant::now();
@@ -556,6 +591,7 @@ impl LlmProvider for ProviderChain {
             if entry.state.is_tripped() && !(force_primary && index == 0) {
                 continue;
             }
+            tried.push(index);
 
             let provider_name = entry.provider.name().to_string();
             let model_id = entry.provider.id().to_string();
@@ -660,7 +696,10 @@ impl LlmProvider for ProviderChain {
             "all providers in failover chain failed: {}",
             errors.join("; ")
         );
-        match exhausted_chain_failure(&typed_failures, errors.len(), message) {
+        let skipped = self.skipped_limits(&tried);
+        let failures = errors.len() + skipped.len();
+        typed_failures.extend(skipped);
+        match exhausted_chain_failure(&typed_failures, failures, message) {
             Ok(failure) => Err(anyhow::Error::new(failure)),
             Err(message) => Err(anyhow::anyhow!(message)),
         }

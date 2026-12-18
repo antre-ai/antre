@@ -337,6 +337,34 @@ async fn fast_mode_applies_to_every_account() {
     );
 }
 
+#[tokio::test]
+async fn a_pool_never_reports_its_own_recheck_as_the_reset() {
+    let unknown = |window| ProviderError::QuotaExhausted {
+        resets_at: None,
+        window,
+    };
+    let (monthly, _) = Scripted::account("a", Script::Fail(unknown(QuotaWindow::Monthly)));
+    let (rolling, _) = Scripted::account("b", Script::Fail(unknown(QuotaWindow::Rolling5h)));
+    let pool = AccountPool::new("p-unknown-reset", vec![monthly, rolling]).unwrap();
+    let error = pool.complete(&messages(), &[]).await.unwrap_err();
+    assert_eq!(
+        ProviderFailure::find(&error).unwrap().error,
+        unknown(QuotaWindow::Rolling5h)
+    );
+
+    let (monthly, _) = Scripted::account("a", Script::Fail(unknown(QuotaWindow::Monthly)));
+    let (known, _) = Scripted::account("b", Script::Fail(quota(3)));
+    let pool = AccountPool::new("p-known-reset", vec![monthly, known]).unwrap();
+    let error = pool.complete(&messages(), &[]).await.unwrap_err();
+    assert!(matches!(
+        ProviderFailure::find(&error).unwrap().error,
+        ProviderError::QuotaExhausted {
+            resets_at: Some(_),
+            window: QuotaWindow::Rolling5h
+        }
+    ));
+}
+
 #[test]
 fn limits_from_failures() {
     let now = OffsetDateTime::now_utc();
@@ -348,7 +376,8 @@ fn limits_from_failures() {
         window: QuotaWindow::Unknown,
     })
     .unwrap();
-    assert_eq!(quota_unknown.until, now + UNKNOWN_RESET_RECHECK);
+    assert_eq!(quota_unknown.until, now + UNKNOWN_QUOTA_RECHECK);
+    assert!(!quota_unknown.reset_known);
     let billing = limit(ProviderError::Billing).unwrap();
     assert!(!billing.is_temporary());
     assert_eq!(billing.to_error(now), ProviderError::Billing);

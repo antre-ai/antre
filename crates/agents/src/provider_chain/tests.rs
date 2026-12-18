@@ -240,6 +240,101 @@ async fn exhausted_chain_reports_soonest_reset_as_typed_failure() {
     assert_eq!(failure.provider, "kimi-code");
 }
 
+/// A quota failure exactly as Kimi answers it: HTTP 429, no reset, and a
+/// `Retry-After: 30` that says nothing about the quota.
+fn kimi_quota_failure(provider: &str, limit: &str) -> ProviderFailure {
+    let body = serde_json::json!({
+        "error": { "message": limit, "type": "exceeded_current_quota_error" }
+    })
+    .to_string();
+    let mut headers = http::HeaderMap::new();
+    headers.insert("retry-after", http::HeaderValue::from_static("30"));
+    crate::provider_error::reset::classify_http(
+        crate::provider_error::reset::HttpFailure {
+            provider,
+            status: 429,
+            headers: &headers,
+            body: &body,
+            tz: time::UtcOffset::UTC,
+            message: None,
+        },
+        time::OffsetDateTime::now_utc(),
+    )
+}
+
+const KIMI_5H: &str = "You've reached your 5-hour usage limit. Your quota will reset when the \
+                       current 5-hour window ends.";
+const KIMI_MONTHLY: &str = "You've reached your monthly usage limit for this billing cycle.";
+
+async fn chain_failure(entries: Vec<(&'static str, ProviderFailure)>) -> ProviderFailure {
+    let chain = ProviderChain::new(
+        entries
+            .into_iter()
+            .map(|(id, failure)| {
+                Arc::new(TypedFailingProvider { id, failure }) as Arc<dyn LlmProvider>
+            })
+            .collect(),
+    );
+    let error = chain.complete(&[], &[]).await.unwrap_err();
+    ProviderFailure::find(&error)
+        .cloned()
+        .expect("typed failure")
+}
+
+#[tokio::test]
+async fn a_monthly_limit_first_in_the_chain_does_not_hide_a_5_hour_one() {
+    let monthly = kimi_quota_failure("custom-kimi", KIMI_MONTHLY);
+    let five_hours = kimi_quota_failure("kimi-code", KIMI_5H);
+    let failure = chain_failure(vec![
+        ("order-monthly-a", monthly.clone()),
+        ("order-5h-a", five_hours.clone()),
+    ])
+    .await;
+    assert_eq!(failure.provider, "kimi-code");
+    let failure = chain_failure(vec![
+        ("order-5h-b", five_hours),
+        ("order-monthly-b", monthly),
+    ])
+    .await;
+    assert_eq!(failure.provider, "kimi-code");
+}
+
+#[tokio::test]
+async fn an_unknown_5_hour_reset_is_probed_before_a_far_known_one() {
+    let failure = chain_failure(vec![
+        ("far-weekly", quota_failure("zai-code", 72)),
+        ("near-5h", kimi_quota_failure("kimi-code", KIMI_5H)),
+    ])
+    .await;
+    assert_eq!(failure.provider, "kimi-code");
+    // With no better candidate than a monthly limit, the known reset wins.
+    let failure = chain_failure(vec![
+        (
+            "month-first",
+            kimi_quota_failure("custom-kimi", KIMI_MONTHLY),
+        ),
+        ("known-second", quota_failure("zai-code", 3)),
+    ])
+    .await;
+    assert_eq!(failure.provider, "zai-code");
+}
+
+#[tokio::test]
+async fn skipped_providers_still_count_when_the_chain_is_exhausted() {
+    let entries = || {
+        vec![
+            (
+                "skip-primary",
+                kimi_quota_failure("custom-kimi", KIMI_MONTHLY),
+            ),
+            ("skip-fallback", quota_failure("zai-code", 3)),
+        ]
+    };
+    assert_eq!(chain_failure(entries()).await.provider, "zai-code");
+    // Both are blocked now, so only the primary is probed.
+    assert_eq!(chain_failure(entries()).await.provider, "zai-code");
+}
+
 #[tokio::test]
 async fn mixed_failures_keep_the_plain_message() {
     let chain = ProviderChain::new(vec![

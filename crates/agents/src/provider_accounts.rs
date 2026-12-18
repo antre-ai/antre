@@ -33,15 +33,13 @@ use crate::{
         TrackedStreamEvent,
     },
     provider_chain::{ProviderErrorKind, classify_error},
-    provider_error::{LimitScope, ProviderError, ProviderFailure, QuotaWindow},
+    provider_error::{
+        LimitScope, ProviderError, ProviderFailure, QuotaWindow, UNKNOWN_QUOTA_RECHECK,
+    },
 };
 
 /// How long an account is skipped after a rate limit with no `Retry-After`.
 const RATE_LIMIT_DEFAULT: Duration = Duration::from_secs(60);
-/// How long an account is skipped after a quota with no known reset, or an
-/// auth or billing refusal (the user may fix the key or top up meanwhile).
-const UNKNOWN_RESET_RECHECK: Duration = Duration::from_secs(15 * 60);
-
 /// Why an account is skipped.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -62,6 +60,8 @@ pub struct AccountLimit {
     /// The provider's own message, for the UI tooltip.
     pub message: String,
     window: QuotaWindow,
+    /// `false` when `until` is only when the account is tried again.
+    pub reset_known: bool,
 }
 
 impl AccountLimit {
@@ -80,17 +80,17 @@ impl AccountLimit {
             ),
             ProviderError::QuotaExhausted { resets_at, window } => (
                 AccountLimitReason::Quota,
-                resets_at.unwrap_or(now + UNKNOWN_RESET_RECHECK),
+                resets_at.unwrap_or(now + UNKNOWN_QUOTA_RECHECK),
                 *window,
             ),
             ProviderError::Auth => (
                 AccountLimitReason::Auth,
-                now + UNKNOWN_RESET_RECHECK,
+                now + UNKNOWN_QUOTA_RECHECK,
                 QuotaWindow::Unknown,
             ),
             ProviderError::Billing => (
                 AccountLimitReason::Billing,
-                now + UNKNOWN_RESET_RECHECK,
+                now + UNKNOWN_QUOTA_RECHECK,
                 QuotaWindow::Unknown,
             ),
             _ => return None,
@@ -102,6 +102,7 @@ impl AccountLimit {
             reason,
             message: message.to_string(),
             window,
+            reset_known: error.retry_instant(now).is_some(),
         })
     }
 
@@ -121,7 +122,7 @@ impl AccountLimit {
                 scope: LimitScope::Unknown,
             },
             AccountLimitReason::Quota => ProviderError::QuotaExhausted {
-                resets_at: Some(self.until),
+                resets_at: self.reset_known.then_some(self.until),
                 window: self.window,
             },
             AccountLimitReason::Auth => ProviderError::Auth,
@@ -300,7 +301,7 @@ impl AccountPool {
         let chosen = limits
             .iter()
             .filter(|limit| limit.is_temporary())
-            .min_by_key(|limit| limit.until)
+            .min_by_key(|limit| limit.to_error(now).retry_order(now))
             .or_else(|| limits.iter().min_by_key(|limit| limit.until));
         let detail = if errors.is_empty() {
             limits
