@@ -103,6 +103,8 @@ test.describe("Account menu", () => {
 	test("the menu is keyboard operable", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		const button = accountButton(page);
+		// The chat page focuses its composer when it mounts.
+		await expect(page.locator("#chatInput")).toBeFocused();
 		await button.focus();
 		await page.keyboard.press("Enter");
 		const menu = page.getByRole("menu", { name: "Settings and account" });

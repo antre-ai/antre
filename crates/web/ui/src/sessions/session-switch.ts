@@ -45,12 +45,13 @@ import {
 	updateChatSessionHeader,
 } from "./session-render";
 
-/** Focus the chat input unless the user is actively editing a text field
- *  (e.g. rename input, search field). Buttons and other non-text elements
- *  are fine to steal focus from. */
-function focusChatInputIfIdle(): void {
+/** Focus the chat input unless the user is editing a text field (e.g. rename
+ *  input, search field) or moved the focus elsewhere while the session loaded:
+ *  `focusedAtSwitch` is what had it when the switch started. */
+function focusChatInputIfIdle(focusedAtSwitch: Element | null): void {
 	const el = document.activeElement;
 	if (el && el !== document.body && el !== S.chatInput) {
+		if (el !== focusedAtSwitch) return;
 		const tag = el.tagName;
 		if (tag === "INPUT" || tag === "TEXTAREA" || (el as HTMLElement).isContentEditable) return;
 	}
@@ -257,6 +258,7 @@ export function clearActiveSession(): Promise<RpcResponse> {
 // ── Main switch session function ────────────────────────────
 
 export function switchSession(key: string, searchContext?: SearchContext | null, projectId?: string): void {
+	const focusedAtSwitch = document.activeElement;
 	sessionStore.setActive(key);
 	S.setActiveSessionKey(key);
 	localStorage.setItem("antre-session", key);
@@ -297,7 +299,7 @@ export function switchSession(key: string, searchContext?: SearchContext | null,
 					chatAddMsg("error", res?.error?.message || t("chat:session.loadFailed"));
 				}
 				finishSessionRefresh(key);
-				if (stillActive) focusChatInputIfIdle();
+				if (stillActive) focusChatInputIfIdle(focusedAtSwitch);
 				return;
 			}
 
@@ -327,7 +329,7 @@ export function switchSession(key: string, searchContext?: SearchContext | null,
 						chatAddMsg("error", (error as Error)?.message || t("chat:session.historyFailed"));
 					}
 					finishSessionRefresh(key);
-					if (stillActive) focusChatInputIfIdle();
+					if (stillActive) focusChatInputIfIdle(focusedAtSwitch);
 					return;
 				}
 				if (!isLatestSwitchRequest(key, switchReqId)) return;
@@ -375,7 +377,7 @@ export function switchSession(key: string, searchContext?: SearchContext | null,
 					const dropped = Number(historyPayload.historyDroppedCount) || 0;
 					chatAddMsg("system", t("chat:session.truncated", { count: dropped }));
 				}
-				focusChatInputIfIdle();
+				focusChatInputIfIdle(focusedAtSwitch);
 			}
 			finishSessionRefresh(key);
 		})
@@ -387,6 +389,6 @@ export function switchSession(key: string, searchContext?: SearchContext | null,
 				chatAddMsg("error", t("chat:session.loadFailed"));
 			}
 			finishSessionRefresh(key);
-			if (stillActive) focusChatInputIfIdle();
+			if (stillActive) focusChatInputIfIdle(focusedAtSwitch);
 		});
 }

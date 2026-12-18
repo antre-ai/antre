@@ -40,6 +40,31 @@ test.describe("Chat composer", () => {
 		project = null;
 	});
 
+	test("a session that finishes loading leaves the focus where the user moved it", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		let release;
+		const released = new Promise((resolve) => {
+			release = resolve;
+		});
+		await page.route("**/api/sessions/*/history*", async (route) => {
+			await released;
+			await route.continue();
+		});
+		await page.goto("/chats/main");
+		await expect(composer(page)).toBeFocused();
+		const account = page.getByRole("button", { name: "Settings and account", exact: true });
+		const loading = page.getByText("Loading session…");
+		await expect(loading).toBeVisible();
+		await account.focus();
+
+		const loaded = page.waitForResponse((response) => /\/api\/sessions\/[^/]+\/history/.test(response.url()));
+		release();
+		await (await loaded).finished();
+		await expect(loading).toHaveCount(0);
+		await expect(account).toBeFocused();
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("a project command file is listed and sends its expanded prompt", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await openChat(page);
