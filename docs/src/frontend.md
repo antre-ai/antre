@@ -15,7 +15,8 @@ crates/web/
 │   │   ├── types/               # Shared type definitions
 │   │   ├── stores/              # Preact Signal stores
 │   │   ├── components/          # Reusable Preact components
-│   │   │   └── forms/           # Form field & layout components
+│   │   │   ├── ui/              # Component library (see Design System)
+│   │   │   └── forms/           # Older form components, replaced by ui/
 │   │   ├── pages/               # Page components
 │   │   │   ├── sections/        # Settings page sections
 │   │   │   ├── channels/        # Channel modal sub-components
@@ -26,6 +27,7 @@ crates/web/
 │   │   ├── ws/                  # WebSocket handler sub-modules
 │   │   ├── hooks/               # Custom Preact hooks
 │   │   └── locales/             # i18n translations (en, fr, zh)
+│   ├── gallery/                 # Every library component in every state (dev and tests only)
 │   ├── e2e/                     # Playwright E2E tests
 │   ├── vite.config.ts           # Vite build configuration
 │   ├── tsconfig.json            # TypeScript strict config
@@ -84,7 +86,9 @@ The Antre visual identity lives in `crates/web/ui/src/theme/`:
 | `tokens.css` | CSS variables (`--ground`, `--ink`, `--lake`, `--corner-l`…) plus `.an-type-*` text styles. Generated. |
 | `tailwind.css` | Tailwind v4 mapping: `bg-raised`, `text-ink-muted`, `border-line`, `rounded-corner-l`, `shadow-elev-2`, `text-prose`, `font-display`. Generated. |
 | `tokens.ts` | Typed token names and `tokenVar()`. Generated. |
-| `components.css`, `icons.css` | Component classes prefixed `an-` (buttons, tool cards, diffs, approval card, composer, panes…) and mask icons (`an-i an-i-<name>`). |
+| `icons.ts` | Typed icon names. Generated from `icons.css`. |
+| `ui.css` | The look of the component library, classes prefixed `an-`. |
+| `components.css`, `icons.css` | Parts of the chat, the shell and the panes (tool cards, diffs, approval card, composer…), and mask icons. |
 
 After editing `tokens.json`, run `npm run build:theme` then `npm run build:css`.
 The legacy variables (`--bg`, `--surface`, `--text`, `--accent`, `--ok`…) are
@@ -144,7 +148,10 @@ The codebase enforces strict TypeScript with zero tolerance for `any`:
 
 ## Shared Component Library
 
-Reusable components in `components/forms/`:
+The component library is `components/ui/`: see [Design System](design-system.md)
+for the components, the rules and how to add one. New code uses it.
+
+Pages that are not migrated yet use the older components of `components/forms/`:
 
 - **Form fields**: `TextField`, `TextAreaField`, `SelectField`, `CheckboxField`
 - **Layout**: `SectionHeading`, `SubHeading`, `SettingsCard`, `DangerZone`

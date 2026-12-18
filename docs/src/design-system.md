@@ -1,0 +1,234 @@
+# Design System
+
+One set of tokens, one library of components, one style per control. New web UI
+code is built from these parts; this page says which one to use and how to add
+one. To see every component in every state:
+
+```bash
+cd crates/web/ui
+npm run build:css
+npm run gallery        # http://127.0.0.1:4180, add ?legacy=1 for the older sheets too
+```
+
+| Where | What |
+|-------|------|
+| `ui/src/theme/tokens.json` | Colours, type, spacing, corners, heights, motion, layers. The generated `tokens.css`, `tokens.ts` and `tailwind.css` come from it: run `npm run build:theme`. |
+| `ui/src/theme/ui.css` | The look of the library, one block per component. |
+| `ui/src/components/ui/` | The components. |
+| `ui/src/theme/icons.css` | The icons, as masks. `icons.ts`, their names as a type, is generated from it. |
+| `ui/gallery/` | The gallery. Never part of the app. |
+
+Pages that are not migrated yet still use older classes (`provider-btn`,
+`provider-key-input`, `model-card`…) and `components/forms/`. Do not use them in
+new code.
+
+## The rules
+
+1. **Use the component, not its class.** No raw `<button>`, `<input>`,
+   `<select>` or `<textarea>` in a page. `an-*` classes belong to the library.
+2. **Size, colour and width are props.** `className` is for placement only: a
+   margin, a grid column. `ui.css` wins over a utility that sets the same thing.
+3. **One primary action per group**, the last one of the group. What cancels
+   comes before it. A page header, a dialog and a card are each one group.
+4. **Controls in one row have one size**, so one height.
+5. **Colours come from tokens.** No hex value in a component or a page.
+6. **Blue-green (`lake`) is the only accent**: main action, link, focus,
+   selection. **Gold (`lantern`) means an agent is present and working**, never
+   a warning or a button. Green, orange, red and indigo are states.
+7. **Texts go through the locales**, in the four languages, in sentence case. A
+   button is a verb and its object: "Save the channel", not "OK". No emoji.
+
+## Tokens
+
+| Kind | Tokens | Use |
+|------|--------|-----|
+| Grounds | `ground-sunken`, `ground`, `raised`, `raised-2`, `overlay`, `scrim` | Wells and footers, page, cards and fields, hover, menus and dialogs, behind a dialog |
+| Text | `ink-strong`, `ink`, `ink-muted` | Titles and labels, text, secondary text. `ink-faint` is under 4.5:1: decoration only |
+| Lines | `line`, `line-strong` | Between rows and around cards; around controls |
+| Accent | `lake`, `lake-hover`, `on-lake`, `lake-wash` | Fill, hover, text on the fill, selected ground |
+| States | `state-ok`, `-warn`, `-error`, `-info`, each with `-wash` | Text and icons; ground |
+| Space | `--space-1` (4) `-2` (8) `-3` (12) `-4` (16) `-6` (24) `-8` (32) | See below |
+| Corners | `--corner-s` (5) `-m` (8) `-l` (12) `-xl` (18) `-pill` | Small controls; controls; cards; dialogs; switches and dots |
+| Heights | `--control-s`, `--control-m`, `--control-l` | 28, 34 and 44 px; 36, 44 and 44 px on touch |
+| Layers | `--layer-sticky`, `-pane`, `-drawer`, `-modal`, `-menu`, `-toast` | No other `z-index` between two parts of the page |
+| Type | `.an-type-title`, `-heading`, `-label`, `-body`, `-small`, `-caption`, `-code` | Page title, card title, label, text, dense text, hint, code |
+
+In Tailwind they are `bg-raised`, `text-ink-muted`, `border-line`,
+`rounded-corner-l`, `font-display`. Use those, not `bg-[var(--raised)]`.
+
+**Spacing.** 8 px between controls of a group, 12 px inside a row or a card's
+parts, 16 px between two fields and around a card's content, 24 px between
+cards, 32 px or more between sections. The components have no outer margin: the
+parent spaces them with `gap`.
+
+## Components
+
+States common to every control: hover, focus, `disabled`, error where it makes
+sense, dark and light, touch. All names below are exported by
+`components/ui/<File>.tsx`. Native attributes (`id`, `data-testid`, `aria-*`)
+go to the root element, or to the control itself for a field and a choice. The
+small marks (`Icon`, `Spinner`, `Kbd`, `Avatar`) take none.
+
+`busy` keeps a control in place and focused while it works, and ignores clicks:
+buttons, chips, `Switch`, `Checkbox`, `RadioGroup`, `Segmented`, one option of
+the choice cards.
+
+### Actions
+
+| Component | Variants and sizes | When |
+|-----------|--------------------|------|
+| `Button` | `neutral` (default), `primary`, `danger`, `ghost`, `link`; `sm`, `md`, `lg`; `block`, `icon`, `iconEnd`, `shortcut`, `pressed` | Something happens. `danger` opens or confirms what destroys data. `ghost` is for a quiet action beside others. `lg` is for login and onboarding |
+| `ButtonLink` | Same looks and sizes, plus `external`; no `pressed`, `busy` or `disabledReason` | Something opens. If it has an address, it is a link |
+| `IconButton`, `IconLink` | `sm` (default), `md`, `lg`; `tone` `danger`, `active` | The icon is known to everyone: close, delete, copy, refresh, "…". `label` is required |
+| `MenuButton` | The "…" of a row, a button with a text, or a `chip` | More than two actions on a row, or rare ones |
+| `SaveButton` + `useSaveState` | Ready, saving, saved, `disabledReason` | Saves a form that stays on screen |
+| `CopyButton`, `CopyField` | With text, `iconOnly`; a value in a box | Copies a text |
+
+On a button, `busy` also shows a spinner: change the label with it
+("Connecting…"). `disabledReason` blocks the button but keeps it in the
+Tab order and says why; prefer it to `disabled` when the reason is not obvious.
+
+### Fields
+
+| Component | When |
+|-----------|------|
+| `TextField`, `TextAreaField`, `SelectField`, `ComboboxField`, `TagField` | A control with its `label`, `hint`, `error`, `required`. This is what a form uses |
+| `Input`, `Textarea`, `Select`, `Combobox`, `TagInput` | The control alone, with an `aria-label`: a toolbar, a table cell. `sm` or `md`, except `Textarea` and `TagInput` |
+| `SliderField`, `Slider` | A number where about right is enough: a volume, a sensitivity |
+| `SearchInput`, `PasswordInput` | Filters what is on screen; a secret, with a button to show it (`TextField type="password"` uses it) |
+| `Field`, `Fieldset` | A label around something else; several controls under one question |
+| `InlineEdit` | Renames a thing where its name is shown. `returnFocus` is what gets the focus back |
+
+- The label is always visible. A placeholder is an example, never the label.
+- `error` replaces `hint`: what is wrong, then what to do.
+- `Select` up to about ten options; `Combobox` beyond, or when an option needs a
+  second text. It has a search from ten options. `chip` draws it for a toolbar;
+  `onSearch` and `status` are for options that come from a server.
+- `InlineEdit` stays until its owner takes it away, so a refused name can be
+  tried again. `Slider` follows the handle by itself: pass `onInput` only when
+  something else must move with it, `onChange` to save.
+- Choices (`Select`, `Checkbox`, `Switch`…) show what their owner holds, and go
+  back when it refuses. Keep the value in state: do not read it from the DOM.
+- `layout="row"` puts the label on the left: settings that each stand alone.
+- `FormMessage` gives the outcome of a form beside its buttons.
+
+### Choices
+
+| Component | When |
+|-----------|------|
+| `Switch` | On or off, **applied at once** |
+| `Checkbox` | On or off **saved later with the form**, or several items of a list |
+| `RadioGroup` | One of a few, in a form; each option fits on a line. `inline` when they are short |
+| `Segmented` | Two to four views or modes of the same content, applied at once |
+| `TabBar` + `TabPanel` | The parts of a page |
+| `ChoiceCards`, `MultiChoiceCards` | One, or several, among fewer than twelve, when each needs a line of explanation |
+| `ActionCards` | The same look, but a click acts: "add a channel" |
+| `OptionList` in `<Dialog bare>` | Finds one thing among many from anywhere: the command palette |
+
+In a group, the arrow keys move and choose. Pass `activation="manual"` when
+choosing has a cost (a network call, a restart): the arrows then only move.
+
+### Content
+
+| Component | When |
+|-----------|------|
+| `PageHeader` | Title, one line under it, the page's main action |
+| `Card` | One thing with its content. `active` for the one in use, `tone="danger"` for a danger zone, `flush` for a list or a table inside. No card in a card |
+| `List` + `ListRow` | Things of one kind. `onSelect` or `href` makes the whole row clickable, and the `actions` stay separate |
+| `Table` | Figures to compare across rows. On phones it scrolls; `stackOnPhone` turns rows into cards |
+| `KeyValue`, `Stat` | Facts about one thing; one figure |
+| `Badge`, `StatusDot` | A state or a kind, in one or two words. Not clickable |
+| `Chip`, `ChipButton` | A thing attached to another (file, branch); a filter that is on or off, or a `popup` in a toolbar |
+| `Disclosure` | What most people never need |
+
+### Feedback
+
+| Component | When |
+|-----------|------|
+| `Notice` | Stays in the page until its cause is gone: an error to fix, a warning. `actions` fix it, `details` folds the raw error. `compact` is one line. `live="alert"` interrupts the screen reader; for news that can wait, put the notice in a wrapper with `aria-live="polite"` that is always in the page |
+| `Toast` in `ToastRegion` | The outcome of something the user just did, when the page does not show it. Never the only trace of an error. The region is mounted with the page, even empty, or the first toast is not read out |
+| `EmptyState` | Nothing yet: what would be here, and the button that adds the first one |
+| `Loading`, `Spinner`, `Progress` | Waiting. `Progress` as soon as the end is known |
+| `Dialog` | A task that leaves the page in place. Names the task, ends with its verb |
+| `ConfirmDialog` | Before what cannot be undone. Asks with the name of the thing, says what is lost, repeats the verb: "Delete the key". Prefer an "Undo" toast when it can be undone |
+| Menu: `MenuButton`, `contextMenuTrigger` | Actions on one thing. The right click always has a button that does the same |
+| Tooltip: the `label` or `title` of a button | The name of an icon button. Never the only place for an information |
+
+## Phone and touch
+
+Two different questions, two media queries:
+
+- **Phone**, `(max-width: 767px)`: little room. Dialogs, menus and pickers become
+  sheets at the bottom, columns become one, footers stack with the main action on
+  top.
+- **Touch**, `(max-width: 767px), (pointer: coarse)`: fingers. Controls grow and
+  every target is about 44 px high, if needed with an invisible margin. The one
+  exception is a field of size `sm`, 36 px, for toolbars. Fields use 16 px text,
+  or iOS zooms in.
+
+Nothing to do in a page: the components and the `--control-*` heights follow.
+Write no `min-height` for touch. Nothing may exist on hover only. At 390 px
+nothing scrolls sideways, except inside a table, a tab bar, a segmented control
+or a code block.
+
+## Accessibility
+
+- Every control has a name: a `label`, or `aria-label` when it stands alone.
+- Focus is a 2 px `lake` ring, 2 px away, or inside where the container clips
+  (tabs, segments, menu items, tables); text fields have a halo. Never remove it.
+- Text has a contrast of 4.5:1, the border of a control 3:1 on the page and on a
+  card. Not there yet: gold text on its wash in the light theme (3.8:1), and
+  borders on a dialog (2.8:1).
+- Colour is never alone: a badge has a word, a notice an icon.
+- A dialog takes the focus, keeps it, and gives it back. A confirmation starts on
+  "Cancel". Escape closes the top layer only: anything that opens over the page
+  registers with `useLayer` (`layers.ts`), and page shortcuts stop while
+  `hasOpenLayer()`.
+- Dialogs and pickers are drawn where they are written, over the whole window.
+  A `transform`, `filter` or `contain` left on something around them would hold
+  them inside it: an open drawer ends on `transform: none`.
+- Windows high contrast (`forced-colors`) drops backgrounds: a state shown by a
+  ground only needs a line in the block at the end of `ui.css`.
+- Motion stops with `prefers-reduced-motion`. The components do it already.
+
+## Code that builds DOM by hand
+
+`renderInto` puts a component in a node and lets the caller update it:
+
+```tsx
+const save = renderInto(buttons, <Button variant="primary" onClick={onSave}>{label}</Button>);
+save.update(<Button variant="primary" busy>{label}</Button>);
+save.remove();
+```
+
+Do not copy the markup or the classes of a component. When most of a view needs
+it, turn the view into a component.
+
+## Adding to the library
+
+First look for a variant in the gallery: a new component is for a need that at
+least two pages have. A part of one domain (a diff, a tool card, the composer)
+stays in its feature, built from the library.
+
+1. Write `components/ui/Name.tsx`: typed props, a comment that says when to use
+   it, native attributes passed on, texts from the caller or the locales.
+2. Add its block in `theme/ui.css`: `an-name`, parts `an-name__part`, variants
+   `an-name--variant`, states `is-state`. Tokens only, no element selector, touch
+   and phone rules next to the component.
+3. Show every state in `gallery/pages/`, with a long text.
+4. Cover the keyboard in `e2e/gallery/keyboard.spec.js`, then run
+   `npm run build:css && npm run e2e:gallery`. `layout.spec.js` checks heights,
+   shapes, touch targets, overflow, names and the contrast of controls for the
+   whole gallery. An owner that redraws, refuses or answers late goes in
+   `gallery/pages/cases.tsx`, with its test in `cases.spec.js`.
+5. Look at the screenshots in `gallery-shots/` (dark and light, 1280 and 390 px).
+6. Add its line in this page.
+
+An icon is an SVG mask in `theme/icons.css` on a 24 px grid with a 1.75 px
+stroke; `npm run build:theme` makes its name a type.
+
+## What mods and plugins can rely on
+
+The token names in `tokens.css`, `html[data-theme]`, and the vocabulary of mod
+views (`tone`, `emphasis`, icon names). Class names are internal and change
+without notice.
