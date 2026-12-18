@@ -74,7 +74,7 @@ async function showDocumentCard(page) {
 			size_bytes: 2048,
 		},
 	});
-	await expect(page.locator(".document-download-btn")).toBeVisible({ timeout: 10_000 });
+	await expect(page.getByRole("link", { name: "Download" })).toBeVisible({ timeout: 10_000 });
 }
 
 for (const theme of ["light", "dark"]) {

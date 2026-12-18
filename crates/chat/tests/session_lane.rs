@@ -390,7 +390,24 @@ impl Fixture {
     async fn wait_answered(&self, session: &str, count: usize) {
         tokio::time::timeout(Duration::from_secs(5), async {
             loop {
-                if self.user_texts(session).await.len() >= count && !self.is_active(session).await {
+                // A queued message is stored before its run starts: only a reply
+                // at the end of the history shows the last one was answered.
+                let history = self
+                    .service
+                    .history(json!({ "sessionKey": session }))
+                    .await
+                    .unwrap();
+                let messages = history.as_array().unwrap();
+                let sent = messages
+                    .iter()
+                    .filter(|message| message["role"] == "user")
+                    .count();
+                if sent >= count
+                    && messages
+                        .last()
+                        .is_some_and(|last| last["role"] == "assistant")
+                    && !self.is_active(session).await
+                {
                     break;
                 }
                 tokio::time::sleep(Duration::from_millis(10)).await;
@@ -443,13 +460,14 @@ async fn a_queued_message_replays_in_its_own_session_after_its_tab_closed() {
     assert_eq!(fixture.user_texts(SESSION).await, ["HOLD first", "second"]);
     assert!(fixture.user_texts("main").await.is_empty());
 
-    // And the session takes new messages straight away.
-    let next = fixture
+    // And the session still answers. The last run may be releasing the lane, so
+    // this message can start at once or queue behind it.
+    fixture
         .service
         .send(Fixture::session_params("third", "test::lane"))
         .await
         .unwrap();
-    assert!(next["runId"].is_string(), "{next}");
+    fixture.wait_answered(SESSION, 3).await;
 }
 
 /// A run that panics never reaches its own cleanup; the session must not stay

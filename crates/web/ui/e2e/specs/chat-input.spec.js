@@ -1056,7 +1056,7 @@ test.describe("Chat input and slash commands", () => {
 	test("token bar hides empty context usage", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 
-		await page.evaluate(async () => {
+		const area = await page.evaluate(async () => {
 			var appScript = document.querySelector('script[type="module"][src*="js/app.js"]');
 			if (!appScript) throw new Error("app module script not found");
 			var appUrl = new URL(appScript.src, window.location.origin);
@@ -1070,9 +1070,12 @@ test.describe("Chat input and slash commands", () => {
 			state.setSessionToolsEnabled(true);
 			state.setCommandModeEnabled(false);
 			chatUi.updateTokenBar();
+			// Measured here: a session still loading redraws the meter later.
+			var box = document.getElementById("tokenBar").getBoundingClientRect();
+			return box.width * box.height;
 		});
 
-		await expect(page.locator("#tokenBar")).toBeHidden();
+		expect(area).toBe(0);
 		expect(pageErrors).toEqual([]);
 	});
 
