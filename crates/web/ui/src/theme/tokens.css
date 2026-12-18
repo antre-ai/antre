@@ -7,6 +7,7 @@
   --raised: #141a1d;
   --raised-2: #1a2226;
   --overlay: #1e272b;
+  --scrim: rgba(4,8,10,0.55);
   --line: #253035;
   --line-strong: #5b6c74;
   --ink: #d3dcdf;
@@ -54,6 +55,7 @@
   --raised: #ffffff;
   --raised-2: #f0f3f4;
   --overlay: #ffffff;
+  --scrim: rgba(4,8,10,0.55);
   --line: #dce2e4;
   --line-strong: #829095;
   --ink: #27343a;
@@ -112,6 +114,9 @@
   --corner-l: 12px;
   --corner-xl: 18px;
   --corner-pill: 999px;
+  --control-s: 28px;
+  --control-m: 34px;
+  --control-l: 44px;
   --dur-instant: 80ms;
   --dur-fast: 140ms;
   --dur-base: 220ms;
@@ -121,12 +126,20 @@
   --ease-in-out: cubic-bezier(0.45, 0, 0.25, 1);
   --layer-sticky: 10;
   --layer-pane: 20;
-  --layer-menu: 40;
+  --layer-drawer: 45;
   --layer-modal: 60;
+  --layer-menu: 70;
   --layer-toast: 80;
   --font-display: "Geologica", "Avenir Next", "Segoe UI", system-ui, sans-serif;
   --font-text: "Atkinson Hyperlegible Next", "Segoe UI", system-ui, -apple-system, sans-serif;
   --font-code: "Atkinson Hyperlegible Mono", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+@media (max-width: 767px), (pointer: coarse) {
+  :root {
+    --control-s: 36px;
+    --control-m: 44px;
+  }
 }
 
 .an-type-display-xl { font-family: var(--font-display); font-size: 40px; line-height: 44px; font-weight: 600; letter-spacing: -0.02em; }

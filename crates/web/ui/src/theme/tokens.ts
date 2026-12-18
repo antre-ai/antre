@@ -6,6 +6,7 @@ export const colorTokens = [
 	"raised",
 	"raised-2",
 	"overlay",
+	"scrim",
 	"line",
 	"line-strong",
 	"ink",
@@ -59,13 +60,16 @@ export const spaceTokens = [
 
 export const radiusTokens = ["corner-xs", "corner-s", "corner-m", "corner-l", "corner-xl", "corner-pill"] as const;
 
+export const controlTokens = ["control-s", "control-m", "control-l"] as const;
+
 export const shadowTokens = ["elev-1", "elev-2", "elev-3"] as const;
 
 export type ColorToken = (typeof colorTokens)[number];
 export type SpaceToken = (typeof spaceTokens)[number];
 export type RadiusToken = (typeof radiusTokens)[number];
+export type ControlToken = (typeof controlTokens)[number];
 export type ShadowToken = (typeof shadowTokens)[number];
-export type ThemeToken = ColorToken | SpaceToken | RadiusToken | ShadowToken;
+export type ThemeToken = ColorToken | SpaceToken | RadiusToken | ControlToken | ShadowToken;
 export type ThemeId = "dark" | "light";
 
 export function tokenVar(name: ThemeToken): string {
