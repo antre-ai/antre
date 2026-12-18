@@ -2201,3 +2201,73 @@ pre.mermaid-source {
 .composer-sheet-switch[aria-checked="true"] .composer-sheet-toggle::after {
   transform: translateX(18px);
 }
+
+/* ── Menus above the composer: / commands, @ files, Ctrl+R prompts ── */
+
+.slash-menu {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  right: 0;
+  z-index: 50;
+  max-height: min(320px, 45dvh);
+  margin-bottom: 4px;
+  overflow-y: auto;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-md);
+  animation: 0.1s ease-out msg-in;
+}
+
+.slash-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 12px;
+  color: var(--text);
+  font-size: 0.8rem;
+  cursor: pointer;
+  transition: background 0.1s;
+}
+
+.slash-menu-item:hover,
+.slash-menu-item.active {
+  background: var(--bg-hover);
+}
+
+.slash-menu-item .slash-name {
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.slash-menu-item .slash-desc {
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.prompt-search {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px;
+  overflow: hidden;
+}
+
+.prompt-search-results {
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.prompt-search .slash-menu-item {
+  border-radius: var(--radius-sm);
+}
+
+.prompt-search-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

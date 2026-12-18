@@ -164,4 +164,44 @@ test.describe("Chat composer", () => {
 		await expect(composer(page)).toHaveValue("write the release notes");
 		expect(pageErrors).toEqual([]);
 	});
+
+	for (const viewport of [
+		{ width: 1280, height: 800 },
+		{ width: 390, height: 844 },
+	]) {
+		test(`Ctrl+R opens above the composer at ${viewport.width}px without / used first`, async ({ page }) => {
+			await page.setViewportSize(viewport);
+			const history = Array.from({ length: 24 }, (_, index) => `short message ${index}`);
+			history.splice(
+				10,
+				0,
+				`a very long prompt ${"that keeps going ".repeat(30)}`,
+				"first line\nsecond line\n\nlast line",
+			);
+			await page.addInitScript((prompts) => {
+				localStorage.setItem("antre-chat-history", JSON.stringify(prompts));
+			}, history);
+			const pageErrors = watchPageErrors(page);
+			await openChat(page);
+			await composer(page).focus();
+			const before = await composer(page).boundingBox();
+
+			await composer(page).press("Control+r");
+			const search = page.getByRole("searchbox", { name: "Search prompt history", exact: true });
+			await expect(search).toBeFocused();
+			await expect.poll(() => composer(page).boundingBox()).toEqual(before);
+			const menu = await page.locator(".prompt-search").boundingBox();
+			expect(menu.y).toBeGreaterThanOrEqual(0);
+			expect(menu.y + menu.height).toBeLessThanOrEqual(before.y);
+			expect(menu.width).toBeGreaterThanOrEqual(before.width);
+
+			const options = page.getByRole("listbox", { name: "Matching prompts", exact: true }).getByRole("option");
+			const heights = await options.evaluateAll((items) => items.map((item) => item.clientHeight));
+			expect(new Set(heights).size).toBe(1);
+			for (let step = 0; step < 15; step += 1) await search.press("Control+r");
+			await expect(options.nth(15)).toHaveAttribute("aria-selected", "true");
+			await expect(options.nth(15)).toBeInViewport({ ratio: 1 });
+			expect(pageErrors).toEqual([]);
+		});
+	}
 });

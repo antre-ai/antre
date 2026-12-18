@@ -9,6 +9,7 @@ import { useLayoutEffect, useRef } from "preact/hooks";
 import { t } from "../../i18n";
 import * as S from "../../state";
 import { targetValue } from "../../typed-events";
+import { useActiveOptionInView } from "./use-active-option";
 
 const MAX_MATCHES = 20;
 
@@ -96,14 +97,15 @@ export function PromptSearch() {
 	useLayoutEffect(() => {
 		if (promptSearchState.value) inputRef.current?.focus();
 	}, [state !== null]);
+	const activeRef = useActiveOptionInView(state?.active);
 	if (!state) return null;
 	const matches = matchingPrompts(S.chatHistory, state.query);
 	return (
-		<div className="slash-menu">
+		<div className="slash-menu prompt-search">
 			<input
 				ref={inputRef}
 				type="search"
-				className="an-input mb-1 h-8 w-full text-sm"
+				className="an-input h-8 w-full shrink-0 text-sm"
 				aria-label={t("chat:a11y.promptSearch")}
 				placeholder={t("chat:a11y.promptSearch")}
 				value={state.query}
@@ -120,10 +122,11 @@ export function PromptSearch() {
 					<span className="slash-desc">{t("chat:a11y.promptSearchEmpty")}</span>
 				</div>
 			) : (
-				<div role="listbox" aria-label={t("chat:a11y.promptSearchResults")}>
+				<div role="listbox" className="prompt-search-results" aria-label={t("chat:a11y.promptSearchResults")}>
 					{matches.map((prompt, index) => (
 						<div
 							key={prompt}
+							ref={index === state.active ? activeRef : undefined}
 							role="option"
 							aria-selected={index === state.active}
 							tabIndex={-1}
@@ -133,7 +136,7 @@ export function PromptSearch() {
 								applyPrompt(prompt);
 							}}
 						>
-							<span className="slash-name truncate">{prompt}</span>
+							<span className="prompt-search-text">{prompt}</span>
 						</div>
 					))}
 				</div>

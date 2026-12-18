@@ -10,6 +10,7 @@ import { sendRpc } from "../../helpers";
 import { t } from "../../i18n";
 import * as S from "../../state";
 import { sessionStore } from "../../stores/session-store";
+import { useActiveOptionInView } from "./use-active-option";
 
 interface MentionState {
 	/** Index of the `@` in the composer text. */
@@ -114,6 +115,7 @@ export function mentionHandleKeydown(e: KeyboardEvent): boolean {
 
 export function FileMentionMenu() {
 	const state = mentionState.value;
+	const activeRef = useActiveOptionInView(state?.active);
 	if (!state) return null;
 	return (
 		<div className="slash-menu file-mention-menu" role="listbox" aria-label={t("chat:a11y.files")}>
@@ -123,6 +125,7 @@ export function FileMentionMenu() {
 				return (
 					<div
 						key={path}
+						ref={index === state.active ? activeRef : undefined}
 						role="option"
 						aria-selected={index === state.active}
 						tabIndex={-1}

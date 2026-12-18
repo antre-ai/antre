@@ -243,11 +243,6 @@ export function slashInjectStyles(): void {
 	const s = document.createElement("style");
 	s.id = "slashMenuStyles";
 	s.textContent =
-		".slash-menu{position:absolute;bottom:100%;left:0;right:0;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-sm);margin-bottom:4px;overflow:hidden;z-index:50;box-shadow:var(--shadow-md);animation:.1s ease-out msg-in}" +
-		".slash-menu-item{padding:7px 12px;cursor:pointer;display:flex;align-items:center;gap:8px;font-size:.8rem;color:var(--text);transition:background .1s}" +
-		".slash-menu-item:hover,.slash-menu-item.active{background:var(--bg-hover)}" +
-		".slash-menu-item .slash-name{font-weight:600;color:var(--accent);font-family:var(--font-mono);font-size:.78rem}" +
-		".slash-menu-item .slash-desc{color:var(--muted);font-size:.75rem}" +
 		".ctx-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);align-self:center;max-width:520px;width:100%;padding:0;font-size:.8rem;line-height:1.55;animation:.2s ease-out msg-in;overflow:hidden;flex-shrink:0}" +
 		".ctx-header{background:var(--surface2);padding:10px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:8px}" +
 		".ctx-header svg,.ctx-header .icon{flex-shrink:0;opacity:.7}" +
@@ -290,7 +285,6 @@ function menuEntries(): SlashMenuEntry[] {
 }
 
 export function slashShowMenu(filter: string): void {
-	slashInjectStyles();
 	const matches = menuEntries().filter((c) => `/${c.name}`.indexOf(filter) === 0);
 	if (matches.length === 0) {
 		slashHideMenu();
@@ -412,6 +406,7 @@ export function slashUpdateActive(): void {
 	const items = slashMenuEl.querySelectorAll(".slash-menu-item");
 	items.forEach((el, i) => {
 		el.classList.toggle("active", i === slashMenuIdx);
+		if (i === slashMenuIdx) el.scrollIntoView({ block: "nearest" });
 	});
 }
 
