@@ -27,6 +27,7 @@ pub mod workspace_files;
 use std::path::Path;
 
 use {
+    antre_accounts::AccountStore,
     report::{CategoryReport, ImportCategory, ImportReport, ImportStatus},
     serde::{Deserialize, Serialize},
     tracing::{debug, info, warn},
@@ -140,13 +141,14 @@ pub fn scan(detection: &OpenClawDetection) -> ImportScan {
 
 /// Perform a selective import from OpenClaw into Antre.
 ///
-/// Each category is independent — partial failures don't block others.
+/// Provider keys and logins go to `accounts`. Each category is independent — partial failures don't block others.
 /// Returns a detailed report of what was imported, skipped, and failed.
-pub fn import(
+pub async fn import(
     detection: &OpenClawDetection,
     selection: &ImportSelection,
     config_dir: &Path,
     data_dir: &Path,
+    accounts: &AccountStore,
 ) -> ImportReport {
     let mut report = ImportReport::new();
 
@@ -174,25 +176,7 @@ pub fn import(
     // Providers
     if selection.providers {
         let (mut cat_report, imported_providers) = providers::import_providers(detection);
-        let mut write_errors = Vec::new();
-
-        if !imported_providers.providers.is_empty() {
-            let keys_path = config_dir.join("provider_keys.json");
-            if let Err(e) =
-                providers::write_provider_keys(&imported_providers.providers, &keys_path)
-            {
-                write_errors.push(format!("failed to write provider keys: {e}"));
-            }
-        }
-
-        if !imported_providers.oauth_tokens.is_empty()
-            && let Err(e) = providers::write_oauth_tokens_to_path(
-                &imported_providers.oauth_tokens,
-                &config_dir.join("oauth_tokens.json"),
-            )
-        {
-            write_errors.push(format!("failed to write OAuth tokens: {e}"));
-        }
+        let write_errors = providers::store_providers(&imported_providers, accounts).await;
 
         if write_errors.is_empty() {
             report.add_category(cat_report);
@@ -650,6 +634,17 @@ fn now_ms() -> u64 {
 mod tests {
     use super::*;
 
+    async fn accounts(data_dir: &Path) -> AccountStore {
+        let pool = sqlx::SqlitePool::connect(&format!(
+            "sqlite:{}?mode=rwc",
+            data_dir.join("antre.db").display()
+        ))
+        .await
+        .unwrap();
+        antre_accounts::run_migrations(&pool).await.unwrap();
+        AccountStore::open(pool, None, false).await.unwrap()
+    }
+
     fn setup_full_openclaw(dir: &Path) {
         std::fs::create_dir_all(dir).unwrap();
 
@@ -794,8 +789,8 @@ mod tests {
         assert!(scan_result.providers_available);
     }
 
-    #[test]
-    fn full_import_all_categories() {
+    #[tokio::test]
+    async fn full_import_all_categories() {
         let tmp = tempfile::tempdir().unwrap();
         let home = tmp.path().join(".openclaw");
         setup_full_openclaw(&home);
@@ -806,13 +801,21 @@ mod tests {
         std::fs::create_dir_all(&data_dir).unwrap();
 
         let detection = detect::detect_at(home).unwrap();
-        let report = import(&detection, &ImportSelection::all(), &config_dir, &data_dir);
+        let report = import(
+            &detection,
+            &ImportSelection::all(),
+            &config_dir,
+            &data_dir,
+            &accounts(&data_dir).await,
+        )
+        .await;
 
         // Check that all categories have a report
         assert!(report.categories.len() >= 8);
 
         // Check specific imports
-        assert!(config_dir.join("provider_keys.json").is_file());
+        assert_eq!(accounts(&data_dir).await.view().of("anthropic").len(), 1);
+        assert!(!config_dir.join("provider_keys.json").exists());
         assert!(data_dir.join("mcp-servers.toml").is_file());
         assert!(data_dir.join("MEMORY.md").is_file());
         assert!(
@@ -836,8 +839,8 @@ mod tests {
         assert!(!report.todos.iter().any(|t| t.feature == "Sub-agents"));
     }
 
-    #[test]
-    fn selective_import() {
+    #[tokio::test]
+    async fn selective_import() {
         let tmp = tempfile::tempdir().unwrap();
         let home = tmp.path().join(".openclaw");
         setup_full_openclaw(&home);
@@ -855,17 +858,24 @@ mod tests {
             ..Default::default()
         };
 
-        let report = import(&detection, &selection, &config_dir, &data_dir);
+        let report = import(
+            &detection,
+            &selection,
+            &config_dir,
+            &data_dir,
+            &accounts(&data_dir).await,
+        )
+        .await;
 
         assert_eq!(report.categories.len(), 1);
         assert_eq!(report.categories[0].category, ImportCategory::Memory);
 
         // Provider keys should NOT be written
-        assert!(!config_dir.join("provider_keys.json").exists());
+        assert_eq!(accounts(&data_dir).await.view().all().count(), 0);
     }
 
-    #[test]
-    fn providers_import_writes_oauth_tokens_without_api_keys() {
+    #[tokio::test]
+    async fn providers_import_stores_logins_without_api_keys() {
         let tmp = tempfile::tempdir().unwrap();
         let home = tmp.path().join(".openclaw");
         let config_dir = tmp.path().join("config");
@@ -896,17 +906,26 @@ mod tests {
             providers: true,
             ..Default::default()
         };
-        let report = import(&detection, &selection, &config_dir, &data_dir);
+        let report = import(
+            &detection,
+            &selection,
+            &config_dir,
+            &data_dir,
+            &accounts(&data_dir).await,
+        )
+        .await;
 
         assert_eq!(report.categories.len(), 1);
         assert_eq!(report.categories[0].category, ImportCategory::Providers);
         assert_eq!(report.categories[0].status, ImportStatus::Success);
-        assert!(!config_dir.join("provider_keys.json").exists());
-        assert!(config_dir.join("oauth_tokens.json").exists());
+        let view = accounts(&data_dir).await.view();
+        let login = &view.of("openai-codex")[0].account;
+        assert_eq!(login.credential, antre_accounts::Credential::Oauth);
+        assert!(!config_dir.join("oauth_tokens.json").exists());
     }
 
-    #[test]
-    fn import_idempotent() {
+    #[tokio::test]
+    async fn import_idempotent() {
         let tmp = tempfile::tempdir().unwrap();
         let home = tmp.path().join(".openclaw");
         setup_full_openclaw(&home);
@@ -919,11 +938,25 @@ mod tests {
         let detection = detect::detect_at(home).unwrap();
 
         // First import
-        let report1 = import(&detection, &ImportSelection::all(), &config_dir, &data_dir);
+        let report1 = import(
+            &detection,
+            &ImportSelection::all(),
+            &config_dir,
+            &data_dir,
+            &accounts(&data_dir).await,
+        )
+        .await;
         let _total1 = report1.total_imported();
 
         // Second import — should skip most things
-        let report2 = import(&detection, &ImportSelection::all(), &config_dir, &data_dir);
+        let report2 = import(
+            &detection,
+            &ImportSelection::all(),
+            &config_dir,
+            &data_dir,
+            &accounts(&data_dir).await,
+        )
+        .await;
 
         // Skills and sessions should be skipped on second run
         let skills_report = report2
@@ -956,8 +989,8 @@ mod tests {
         assert_eq!(loaded.categories_imported.len(), 2);
     }
 
-    #[test]
-    fn import_persists_identity_to_config() {
+    #[tokio::test]
+    async fn import_persists_identity_to_config() {
         let tmp = tempfile::tempdir().unwrap();
         let home = tmp.path().join(".openclaw");
         setup_full_openclaw(&home);
@@ -972,7 +1005,14 @@ mod tests {
             identity: true,
             ..Default::default()
         };
-        let report = import(&detection, &selection, &config_dir, &data_dir);
+        let report = import(
+            &detection,
+            &selection,
+            &config_dir,
+            &data_dir,
+            &accounts(&data_dir).await,
+        )
+        .await;
 
         // Identity should be persisted to antre.toml
         let config_path = config_dir.join("antre.toml");
@@ -998,8 +1038,8 @@ mod tests {
         assert_eq!(id.user_timezone.as_deref(), Some("America/New_York"));
     }
 
-    #[test]
-    fn import_persists_channels_to_config() {
+    #[tokio::test]
+    async fn import_persists_channels_to_config() {
         let tmp = tempfile::tempdir().unwrap();
         let home = tmp.path().join(".openclaw");
         setup_full_openclaw(&home);
@@ -1014,7 +1054,14 @@ mod tests {
             channels: true,
             ..Default::default()
         };
-        let report = import(&detection, &selection, &config_dir, &data_dir);
+        let report = import(
+            &detection,
+            &selection,
+            &config_dir,
+            &data_dir,
+            &accounts(&data_dir).await,
+        )
+        .await;
 
         // Channels should be persisted to antre.toml
         let config_path = config_dir.join("antre.toml");
@@ -1049,8 +1096,8 @@ mod tests {
         assert_eq!(ch.telegram[0].bot_token, "123:ABC");
     }
 
-    #[test]
-    fn import_persists_discord_channels_to_config() {
+    #[tokio::test]
+    async fn import_persists_discord_channels_to_config() {
         let tmp = tempfile::tempdir().unwrap();
         let home = tmp.path().join(".openclaw");
         std::fs::create_dir_all(&home).unwrap();
@@ -1081,7 +1128,14 @@ mod tests {
             channels: true,
             ..Default::default()
         };
-        let report = import(&detection, &selection, &config_dir, &data_dir);
+        let report = import(
+            &detection,
+            &selection,
+            &config_dir,
+            &data_dir,
+            &accounts(&data_dir).await,
+        )
+        .await;
 
         let config_path = config_dir.join("antre.toml");
         assert!(config_path.is_file(), "antre.toml should be created");
@@ -1130,8 +1184,8 @@ mod tests {
         assert_eq!(channels.discord[0].token, "Bot xyz");
     }
 
-    #[test]
-    fn import_merges_identity_with_existing_config() {
+    #[tokio::test]
+    async fn import_merges_identity_with_existing_config() {
         let tmp = tempfile::tempdir().unwrap();
         let home = tmp.path().join(".openclaw");
         setup_full_openclaw(&home);
@@ -1157,7 +1211,14 @@ mod tests {
             identity: true,
             ..Default::default()
         };
-        import(&detection, &selection, &config_dir, &data_dir);
+        import(
+            &detection,
+            &selection,
+            &config_dir,
+            &data_dir,
+            &accounts(&data_dir).await,
+        )
+        .await;
 
         let content = std::fs::read_to_string(config_dir.join("antre.toml")).unwrap();
         let config: antre_config::AntreConfig = toml::from_str(&content).unwrap();
@@ -1168,8 +1229,8 @@ mod tests {
         assert_eq!(config.identity.theme.as_deref(), Some("chill cat"));
     }
 
-    #[test]
-    fn full_import_persists_identity_and_channels() {
+    #[tokio::test]
+    async fn full_import_persists_identity_and_channels() {
         let tmp = tempfile::tempdir().unwrap();
         let home = tmp.path().join(".openclaw");
         setup_full_openclaw(&home);
@@ -1180,7 +1241,14 @@ mod tests {
         std::fs::create_dir_all(&data_dir).unwrap();
 
         let detection = detect::detect_at(home).unwrap();
-        let report = import(&detection, &ImportSelection::all(), &config_dir, &data_dir);
+        let report = import(
+            &detection,
+            &ImportSelection::all(),
+            &config_dir,
+            &data_dir,
+            &accounts(&data_dir).await,
+        )
+        .await;
 
         // antre.toml should contain both identity and channels
         let content = std::fs::read_to_string(config_dir.join("antre.toml")).unwrap();
@@ -1195,8 +1263,8 @@ mod tests {
         assert!(report.imported_channels.is_some());
     }
 
-    #[test]
-    fn import_preserves_toml_comments() {
+    #[tokio::test]
+    async fn import_preserves_toml_comments() {
         let tmp = tempfile::tempdir().unwrap();
         let home = tmp.path().join(".openclaw");
         setup_full_openclaw(&home);
@@ -1228,7 +1296,14 @@ mod tests {
             identity: true,
             ..Default::default()
         };
-        let report = import(&detection, &selection, &config_dir, &data_dir);
+        let report = import(
+            &detection,
+            &selection,
+            &config_dir,
+            &data_dir,
+            &accounts(&data_dir).await,
+        )
+        .await;
         assert!(
             report.imported_identity.is_some(),
             "identity should have been imported, report: {report:?}"
@@ -1251,8 +1326,8 @@ mod tests {
         );
     }
 
-    #[test]
-    fn import_creates_agent_presets_for_non_default_agents() {
+    #[tokio::test]
+    async fn import_creates_agent_presets_for_non_default_agents() {
         let tmp = tempfile::tempdir().unwrap();
         let home = tmp.path().join(".openclaw");
         std::fs::create_dir_all(&home).unwrap();
@@ -1280,7 +1355,14 @@ mod tests {
         std::fs::create_dir_all(&data_dir).unwrap();
 
         let detection = detect::detect_at(home).unwrap();
-        let _report = import(&detection, &ImportSelection::all(), &config_dir, &data_dir);
+        let _report = import(
+            &detection,
+            &ImportSelection::all(),
+            &config_dir,
+            &data_dir,
+            &accounts(&data_dir).await,
+        )
+        .await;
 
         // antre.toml should contain a preset for the non-default agent
         let content = std::fs::read_to_string(config_dir.join("antre.toml")).unwrap();
@@ -1299,8 +1381,8 @@ mod tests {
         );
     }
 
-    #[test]
-    fn import_does_not_overwrite_existing_presets() {
+    #[tokio::test]
+    async fn import_does_not_overwrite_existing_presets() {
         let tmp = tempfile::tempdir().unwrap();
         let home = tmp.path().join(".openclaw");
         std::fs::create_dir_all(&home).unwrap();
@@ -1340,7 +1422,14 @@ mod tests {
         std::fs::write(config_dir.join("antre.toml"), &toml_str).unwrap();
 
         let detection = detect::detect_at(home).unwrap();
-        import(&detection, &ImportSelection::all(), &config_dir, &data_dir);
+        import(
+            &detection,
+            &ImportSelection::all(),
+            &config_dir,
+            &data_dir,
+            &accounts(&data_dir).await,
+        )
+        .await;
 
         let content = std::fs::read_to_string(config_dir.join("antre.toml")).unwrap();
         let config: antre_config::AntreConfig = toml::from_str(&content).unwrap();

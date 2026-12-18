@@ -6,6 +6,7 @@ name              = "antre-openclaw-import"
 version.workspace = true
 
 [dependencies]
+antre-accounts        = { workspace = true }
 antre-common          = { workspace = true }
 antre-config          = { workspace = true }
 antre-import-core     = { workspace = true }
@@ -33,6 +34,7 @@ file-watcher = ["dep:notify-debouncer-full"]
 
 [dev-dependencies]
 notify-debouncer-full = { workspace = true }
+sqlx                  = { workspace = true }
 tempfile              = { workspace = true }
 
 [lints]

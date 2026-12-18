@@ -4,12 +4,14 @@
 //! - `POST /api/data/import` — upload and apply an archive
 //! - `POST /api/data/import/preview` — upload and preview without applying
 
+use std::sync::Arc;
+
 use {
     antre_portable::{ConflictStrategy, ExportOptions, ImportOptions},
     axum::{
         Json, Router,
         body::Bytes,
-        extract::Query,
+        extract::{Query, State},
         http::{StatusCode, header},
         response::IntoResponse,
         routing::{get, post},
@@ -58,12 +60,26 @@ pub fn data_router() -> Router<AppState> {
         )
 }
 
+#[cfg(feature = "vault")]
+fn secret_vault(state: &AppState) -> Option<Arc<dyn antre_accounts::SecretVault>> {
+    let vault = state.gateway.vault.clone()?;
+    Some(vault)
+}
+
+#[cfg(not(feature = "vault"))]
+fn secret_vault(_state: &AppState) -> Option<Arc<dyn antre_accounts::SecretVault>> {
+    None
+}
+
 /// `GET /api/data/export`
 ///
 /// Writes the archive to a temporary file, then streams it to the client.
 /// This avoids buffering the entire archive in memory while still allowing
 /// the synchronous `tar`/`flate2` writers to work naturally.
-async fn export_handler(Query(query): Query<ExportQuery>) -> impl IntoResponse {
+async fn export_handler(
+    State(state): State<AppState>,
+    Query(query): Query<ExportQuery>,
+) -> impl IntoResponse {
     let config_dir = match antre_config::config_dir() {
         Some(d) => d,
         None => {
@@ -78,6 +94,11 @@ async fn export_handler(Query(query): Query<ExportQuery>) -> impl IntoResponse {
 
     let opts = ExportOptions {
         include_provider_keys: query.include_provider_keys,
+        provider_variables: antre_gateway::provider_setup::provider_variable_names()
+            .into_iter()
+            .map(str::to_owned)
+            .collect(),
+        vault: secret_vault(&state),
         include_media: query.include_media,
         include_files: query.include_files,
     };
@@ -109,13 +130,20 @@ async fn export_handler(Query(query): Query<ExportQuery>) -> impl IntoResponse {
             },
         };
 
-        if let Err(e) = antre_portable::export_archive(&config_dir, &data_dir, &opts, file).await {
-            warn!(error = %e, "data export failed");
-            return (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(serde_json::json!({"ok": false, "error": e.to_string()})),
-            )
-                .into_response();
+        match antre_portable::export_archive(&config_dir, &data_dir, &opts, file).await {
+            Ok(manifest) => {
+                for warning in &manifest.warnings {
+                    warn!(%warning, "data export is not complete");
+                }
+            },
+            Err(e) => {
+                warn!(error = %e, "data export failed");
+                return (
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    Json(serde_json::json!({"ok": false, "error": e.to_string()})),
+                )
+                    .into_response();
+            },
         }
     }
 
@@ -159,19 +187,29 @@ async fn export_handler(Query(query): Query<ExportQuery>) -> impl IntoResponse {
 }
 
 /// `POST /api/data/import`
-async fn import_handler(Query(query): Query<ImportQuery>, body: Bytes) -> impl IntoResponse {
-    run_import(query, body, false).await
+async fn import_handler(
+    State(state): State<AppState>,
+    Query(query): Query<ImportQuery>,
+    body: Bytes,
+) -> impl IntoResponse {
+    run_import(&state, query, body, false).await
 }
 
 /// `POST /api/data/import/preview`
 async fn import_preview_handler(
+    State(state): State<AppState>,
     Query(query): Query<ImportQuery>,
     body: Bytes,
 ) -> impl IntoResponse {
-    run_import(query, body, true).await
+    run_import(&state, query, body, true).await
 }
 
-async fn run_import(query: ImportQuery, body: Bytes, dry_run: bool) -> impl IntoResponse {
+async fn run_import(
+    state: &AppState,
+    query: ImportQuery,
+    body: Bytes,
+    dry_run: bool,
+) -> axum::response::Response {
     if body.is_empty() {
         return (
             StatusCode::BAD_REQUEST,
@@ -202,14 +240,25 @@ async fn run_import(query: ImportQuery, body: Bytes, dry_run: bool) -> impl Into
     // Cursor<Bytes> implements Read without copying the data.
     let reader = std::io::Cursor::new(body);
     match antre_portable::import_archive(&config_dir, &data_dir, &opts, reader).await {
-        Ok(result) => Json(serde_json::json!({
-            "ok": true,
-            "imported": result.imported,
-            "skipped": result.skipped,
-            "warnings": result.warnings,
-            "manifest": result.manifest,
-        }))
-        .into_response(),
+        Ok(mut result) => {
+            if !dry_run && let Some(store) = antre_providers::account_store() {
+                let config = antre_config::discover_and_load();
+                result.warnings.extend(
+                    antre_portable::settle_accounts(&store, &config_dir, &config.providers).await,
+                );
+                if let Some(accounts) = &state.gateway.services.provider_accounts {
+                    accounts.sources_changed().await;
+                }
+            }
+            Json(serde_json::json!({
+                "ok": true,
+                "imported": result.imported,
+                "skipped": result.skipped,
+                "warnings": result.warnings,
+                "manifest": result.manifest,
+            }))
+            .into_response()
+        },
         Err(e) => {
             warn!(error = %e, "data import failed");
             (

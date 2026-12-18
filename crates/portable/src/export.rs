@@ -1,8 +1,10 @@
 //! Export Antre data into a `.tar.gz` archive.
 
 use std::{
+    collections::BTreeSet,
     io::{self, Write},
-    path::{Path, PathBuf},
+    path::Path,
+    sync::Arc,
 };
 
 use {
@@ -11,8 +13,18 @@ use {
     flate2::{Compression, write::GzEncoder},
     sha2::{Digest, Sha256},
     tar::{Builder, Header},
+    tempfile::NamedTempFile,
     tracing::{debug, info, warn},
     walkdir::WalkDir,
+};
+
+use {antre_accounts::SecretVault, antre_config::human_file::MCP_SERVERS_FILE};
+
+use crate::{
+    config_files::{KEYS_FILE, LOGINS_FILE, llm_logins},
+    config_toml::ConfigToml,
+    database::{LeftOut, snapshot_with_keys, snapshot_without_keys, vacuum_snapshot},
+    provider_secrets::ProviderSecrets,
 };
 
 use crate::manifest::{
@@ -59,46 +71,48 @@ impl<W: Write> Write for LimitedWriter<W> {
     }
 }
 
-/// Drop guard that removes a temporary file when it goes out of scope,
-/// ensuring cleanup even on early `?` returns.
-struct TempFileGuard(PathBuf);
-
-impl Drop for TempFileGuard {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_file(&self.0);
-    }
-}
-
 /// Options controlling what gets included in the export.
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct ExportOptions {
-    /// Include provider API keys (provider_keys.json). Default: true.
+    /// Include provider API keys and logins, in clear. Default: true.
     pub include_provider_keys: bool,
+    /// Every environment variable a provider key is read from. An export
+    /// without provider keys leaves them out, and fails without this list.
+    pub provider_variables: Vec<String>,
+    /// Opens the credentials it encrypts. The ones it cannot open are left
+    /// out with a warning, or stop an export without provider keys.
+    pub vault: Option<Arc<dyn SecretVault>>,
     /// Include session media (audio, images). Default: false.
     pub include_media: bool,
     /// Include files managed by the Files service. Default: false.
     pub include_files: bool,
 }
 
+impl std::fmt::Debug for ExportOptions {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ExportOptions")
+            .field("include_provider_keys", &self.include_provider_keys)
+            .field("provider_variables", &self.provider_variables)
+            .field("vault", &self.vault.is_some())
+            .field("include_media", &self.include_media)
+            .field("include_files", &self.include_files)
+            .finish()
+    }
+}
+
 impl Default for ExportOptions {
     fn default() -> Self {
         Self {
             include_provider_keys: true,
+            provider_variables: Vec::new(),
+            vault: None,
             include_media: false,
             include_files: false,
         }
     }
 }
 
-/// Auth tables to clear from the exported antre.db snapshot.
-const AUTH_TABLES_TO_CLEAR: &[&str] = &[
-    "auth_password",
-    "auth_sessions",
-    "api_keys",
-    "passkeys",
-    "device_pairing",
-    "session_shares",
-];
+const CONFIG_FILE: &str = "antre.toml";
 
 /// Export a `.tar.gz` archive to the given writer.
 ///
@@ -137,29 +151,32 @@ pub(crate) async fn export_archive_from_dirs<W: Write>(
     let prefix = archive_prefix();
 
     // ── Config files ─────────────────────────────────────────────────
-    add_config_file(
-        &mut builder,
-        config_dir,
-        "antre.toml",
-        &prefix,
-        &mut inventory,
-    )?;
-    add_config_file(
-        &mut builder,
-        config_dir,
-        antre_config::human_file::MCP_SERVERS_FILE,
-        &prefix,
-        &mut inventory,
-    )?;
-    if opts.include_provider_keys {
-        add_config_file(
-            &mut builder,
-            config_dir,
-            "provider_keys.json",
-            &prefix,
-            &mut inventory,
-        )?;
-    }
+    let mut warnings = Vec::new();
+    let antre_db = data_dir.join("antre.db");
+    let antre_snapshot = if opts.include_provider_keys {
+        for name in [CONFIG_FILE, KEYS_FILE, MCP_SERVERS_FILE] {
+            add_config_file(&mut builder, config_dir, name, &prefix, &mut inventory)?;
+        }
+        if let Some(logins) = llm_logins(&config_dir.join(LOGINS_FILE))? {
+            add_config_text(&mut builder, LOGINS_FILE, &logins, &prefix, &mut inventory)?;
+        }
+        if antre_db.exists() {
+            let (snapshot, left_out) = snapshot_with_keys(&antre_db, opts.vault.as_deref()).await?;
+            warnings.extend(left_out.into_iter().map(|account| {
+                format!("the credential of {account} was left out: unlock the vault to export it")
+            }));
+            Some(snapshot)
+        } else {
+            None
+        }
+    } else {
+        let cleaned = without_provider_keys(config_dir, &antre_db, opts).await?;
+        for (name, text) in &cleaned.files {
+            add_config_text(&mut builder, name, text, &prefix, &mut inventory)?;
+        }
+        warnings.extend(cleaned.warnings);
+        cleaned.antre_db
+    };
 
     // ── Workspace markdown ───────────────────────────────────────────
     let workspace_files = [
@@ -194,12 +211,12 @@ pub(crate) async fn export_archive_from_dirs<W: Write>(
     }
 
     // ── SQLite databases ─────────────────────────────────────────────
-    let antre_db = data_dir.join("antre.db");
-    if antre_db.exists() {
-        let snapshot = vacuum_snapshot(&antre_db).await?;
-        let _guard = TempFileGuard(snapshot.clone());
-        strip_auth_tables(&snapshot).await?;
-        add_file_to_tar(&mut builder, &snapshot, &format!("{prefix}/db/antre.db"))?;
+    if let Some(snapshot) = antre_snapshot {
+        add_file_to_tar(
+            &mut builder,
+            snapshot.path(),
+            &format!("{prefix}/db/antre.db"),
+        )?;
         inventory.has_antre_db = true;
         info!("exported antre.db snapshot");
     }
@@ -207,8 +224,11 @@ pub(crate) async fn export_archive_from_dirs<W: Write>(
     let memory_db = data_dir.join("memory.db");
     if memory_db.exists() {
         let snapshot = vacuum_snapshot(&memory_db).await?;
-        let _guard = TempFileGuard(snapshot.clone());
-        add_file_to_tar(&mut builder, &snapshot, &format!("{prefix}/db/memory.db"))?;
+        add_file_to_tar(
+            &mut builder,
+            snapshot.path(),
+            &format!("{prefix}/db/memory.db"),
+        )?;
         inventory.has_memory_db = true;
         info!("exported memory.db snapshot");
     }
@@ -286,6 +306,7 @@ pub(crate) async fn export_archive_from_dirs<W: Write>(
         antre_version,
         created_at,
         inventory,
+        warnings,
     };
 
     let manifest_json = serde_json::to_vec_pretty(&manifest)?;
@@ -309,6 +330,82 @@ pub(crate) async fn export_archive_from_dirs<W: Write>(
         "export complete"
     );
     Ok(manifest)
+}
+
+/// The configuration and the database without any provider key.
+struct WithoutKeys {
+    files: Vec<(&'static str, String)>,
+    antre_db: Option<NamedTempFile>,
+    warnings: Vec<String>,
+}
+
+async fn without_provider_keys(
+    config_dir: &Path,
+    antre_db: &Path,
+    opts: &ExportOptions,
+) -> anyhow::Result<WithoutKeys> {
+    let mut secrets = ProviderSecrets::new(&opts.provider_variables)?;
+    secrets.learn_files(config_dir)?;
+    let mut config = ConfigToml::read(config_dir, CONFIG_FILE)?;
+    let mut servers = ConfigToml::read(config_dir, MCP_SERVERS_FILE)?;
+    let mut variables = Vec::new();
+    if let Some(config) = &mut config {
+        config.take_provider_keys(&mut secrets);
+        variables = config.variables();
+    }
+    let (antre_db, saved) = if antre_db.exists() {
+        let (snapshot, left_out) =
+            snapshot_without_keys(antre_db, opts.vault.as_deref(), &mut secrets, variables).await?;
+        (Some(snapshot), left_out)
+    } else {
+        secrets.settle(&variables);
+        (None, LeftOut::default())
+    };
+
+    let mut names: BTreeSet<String> = saved.names.into_iter().collect();
+    if let Some(config) = &mut config {
+        names.extend(config.take_variables(&secrets));
+    }
+    for file in config.iter_mut().chain(servers.iter_mut()) {
+        file.take_copies(&secrets);
+    }
+
+    let mut warnings = Vec::new();
+    for name in names {
+        let uses: Vec<String> = config
+            .iter()
+            .chain(servers.iter())
+            .flat_map(|file| file.uses(&name))
+            .collect();
+        warnings.push(if uses.is_empty() {
+            format!("the variable {name} was left out: it holds a provider key")
+        } else {
+            format!(
+                "the variable {name} was left out: it holds a provider key. Set it again for {}",
+                uses.join(", ")
+            )
+        });
+    }
+    warnings.extend(saved.unreadable.into_iter().map(|name| {
+        format!("the variable {name} was left out: it is encrypted and the vault is locked")
+    }));
+    let mut files = Vec::new();
+    for (name, file) in [(CONFIG_FILE, config), (MCP_SERVERS_FILE, servers)] {
+        let Some(file) = file else {
+            continue;
+        };
+        warnings.extend(
+            file.removed
+                .iter()
+                .map(|place| format!("{place} was taken out of the exported {name}")),
+        );
+        files.push((name, file.into_text(&secrets)));
+    }
+    Ok(WithoutKeys {
+        files,
+        antre_db,
+        warnings,
+    })
 }
 
 const MAX_MANAGED_PATH_DEPTH: usize = 64;
@@ -572,6 +669,18 @@ fn add_config_file<W: Write>(
     Ok(())
 }
 
+fn add_config_text<W: Write>(
+    builder: &mut Builder<W>,
+    name: &str,
+    text: &str,
+    prefix: &str,
+    inventory: &mut ArchiveInventory,
+) -> anyhow::Result<()> {
+    add_text_to_tar(builder, text, &format!("{prefix}/config/{name}"))?;
+    inventory.config_files.push(name.to_owned());
+    Ok(())
+}
+
 /// Add a workspace (data_dir root) file to the archive if it exists.
 fn add_workspace_file<W: Write>(
     builder: &mut Builder<W>,
@@ -589,6 +698,19 @@ fn add_workspace_file<W: Write>(
     Ok(())
 }
 
+fn add_text_to_tar<W: Write>(
+    builder: &mut Builder<W>,
+    text: &str,
+    archive_path: &str,
+) -> anyhow::Result<()> {
+    let mut header = Header::new_gnu();
+    header.set_size(text.len() as u64);
+    header.set_mode(0o600);
+    header.set_cksum();
+    builder.append_data(&mut header, archive_path, text.as_bytes())?;
+    Ok(())
+}
+
 /// Append a file from disk into the tar archive.
 fn add_file_to_tar<W: Write>(
     builder: &mut Builder<W>,
@@ -598,61 +720,11 @@ fn add_file_to_tar<W: Write>(
     let metadata = std::fs::metadata(source)?;
     let mut header = Header::new_gnu();
     header.set_size(metadata.len());
-    header.set_mode(0o644);
+    header.set_mode(0o600);
     header.set_cksum();
 
     let file = std::fs::File::open(source)?;
     builder.append_data(&mut header, archive_path, file)?;
-    Ok(())
-}
-
-/// Create a consistent snapshot of a SQLite database via `VACUUM INTO`.
-async fn vacuum_snapshot(db_path: &Path) -> anyhow::Result<PathBuf> {
-    let snapshot_path = db_path.with_extension("db.export-snapshot");
-
-    // Remove stale snapshot if present.
-    if snapshot_path.exists() {
-        std::fs::remove_file(&snapshot_path)?;
-    }
-
-    let db_url = format!("sqlite:{}?mode=ro", db_path.display());
-    let pool = sqlx::SqlitePool::connect(&db_url).await?;
-
-    let snapshot_str = snapshot_path.display().to_string();
-    let escaped = snapshot_str.replace('\'', "''");
-    sqlx::query(&format!("VACUUM INTO '{escaped}'"))
-        .execute(&pool)
-        .await?;
-    pool.close().await;
-
-    debug!(path = %snapshot_path.display(), "created db snapshot");
-    Ok(snapshot_path)
-}
-
-/// Strip authentication tables from a snapshot so secrets are never exported.
-async fn strip_auth_tables(snapshot_path: &Path) -> anyhow::Result<()> {
-    let db_url = format!("sqlite:{}?mode=rwc", snapshot_path.display());
-    let pool = sqlx::SqlitePool::connect(&db_url).await?;
-
-    for table in AUTH_TABLES_TO_CLEAR {
-        // Tables may not exist if the user never set up auth.
-        let result = sqlx::query(&format!("DELETE FROM [{table}]"))
-            .execute(&pool)
-            .await;
-        match result {
-            Ok(r) => {
-                if r.rows_affected() > 0 {
-                    debug!(table, rows = r.rows_affected(), "cleared auth table");
-                }
-            },
-            Err(e) => {
-                // Table doesn't exist — fine.
-                debug!(table, error = %e, "skipped auth table (may not exist)");
-            },
-        }
-    }
-
-    pool.close().await;
     Ok(())
 }
 

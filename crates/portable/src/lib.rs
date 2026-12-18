@@ -3,11 +3,16 @@
 //! Archives are `.tar.gz` files containing a manifest, config files, workspace
 //! markdown, SQLite databases, and optionally session media and managed Files.
 
+mod config_files;
+mod config_toml;
+mod database;
 mod export;
 mod import;
 mod manifest;
+mod provider_secrets;
 
 pub use {
+    database::settle_accounts,
     export::{ExportOptions, export_archive},
     import::{ConflictStrategy, ImportOptions, ImportResult, ImportedItem, import_archive},
     manifest::{ArchiveInventory, ExportManifest, ManagedFilesInventory, inspect_archive},
@@ -73,8 +78,7 @@ mod integration_tests {
         // Export.
         let opts = ExportOptions {
             include_provider_keys: true,
-            include_media: false,
-            include_files: false,
+            ..ExportOptions::default()
         };
         let mut archive_buf = Vec::new();
         let manifest = export_archive(src_config.path(), src_data.path(), &opts, &mut archive_buf)
@@ -734,6 +738,7 @@ mod integration_tests {
             antre_version: "test".into(),
             created_at: "2026-05-01T00:00:00Z".into(),
             inventory: ArchiveInventory::default(),
+            warnings: Vec::new(),
         })
         .unwrap();
         append_entry(
@@ -794,6 +799,7 @@ mod integration_tests {
             antre_version: "test".into(),
             created_at: "2026-05-01T00:00:00Z".into(),
             inventory: ArchiveInventory::default(),
+            warnings: Vec::new(),
         }
     }
 

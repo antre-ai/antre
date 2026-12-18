@@ -3,10 +3,10 @@
 //! Parses well-known API key environment variables and maps them to
 //! Antre provider names.
 
-use std::path::Path;
-
 use {
+    antre_accounts::{AccountStore, NewAccount},
     antre_import_core::report::{CategoryReport, ImportCategory, ImportStatus},
+    secrecy::SecretString,
     tracing::debug,
 };
 
@@ -24,8 +24,8 @@ const CREDENTIAL_MAPPINGS: &[(&str, &str)] = &[
     ("OPENAI_API_KEY", "openai"),
     ("ANTHROPIC_API_KEY", "anthropic"),
     ("OPENROUTER_API_KEY", "openrouter"),
-    ("GOOGLE_API_KEY", "google"),
     ("GEMINI_API_KEY", "gemini"),
+    ("GOOGLE_API_KEY", "gemini"),
     ("GROQ_API_KEY", "groq"),
     ("XAI_API_KEY", "xai"),
     ("MISTRAL_API_KEY", "mistral"),
@@ -81,11 +81,13 @@ pub fn discover_credentials(detection: &HermesDetection) -> Vec<DiscoveredCreden
     found
 }
 
-/// Import credentials from Hermes `.env` into Antre provider keys.
+/// Import credentials from Hermes `.env` as provider accounts.
 ///
-/// Writes discovered API keys to `provider_keys.json` in the config directory.
-/// Skips providers that already have keys configured.
-pub fn import_credentials(detection: &HermesDetection, config_dir: &Path) -> CategoryReport {
+/// Skips providers that already have an account. Hermes's file is only read.
+pub async fn import_credentials(
+    detection: &HermesDetection,
+    accounts: &AccountStore,
+) -> CategoryReport {
     let Some(ref env_path) = detection.env_path else {
         return CategoryReport::skipped(ImportCategory::Providers);
     };
@@ -98,96 +100,56 @@ pub fn import_credentials(detection: &HermesDetection, config_dir: &Path) -> Cat
     };
 
     let env_vars = parse_env(&content);
-    if env_vars.is_empty() {
-        return CategoryReport::skipped(ImportCategory::Providers);
-    }
-
-    // Load existing provider keys
-    let keys_path = config_dir.join("provider_keys.json");
-    let mut existing: serde_json::Map<String, serde_json::Value> = if keys_path.is_file() {
-        match std::fs::read_to_string(&keys_path) {
-            Ok(content) => match serde_json::from_str(&content) {
-                Ok(map) => map,
-                Err(e) => {
-                    return CategoryReport::failed(
-                        ImportCategory::Providers,
-                        format!("existing provider_keys.json is malformed: {e}"),
-                    );
-                },
-            },
-            Err(_) => serde_json::Map::new(),
-        }
-    } else {
-        serde_json::Map::new()
-    };
-
-    let mut imported = 0;
-    let mut skipped = 0;
+    let mut report = CategoryReport::skipped(ImportCategory::Providers);
 
     for (env_var, provider) in CREDENTIAL_MAPPINGS {
         let Some(value) = env_vars.iter().find(|(k, _)| k == env_var).map(|(_, v)| v) else {
             continue;
         };
 
-        if existing.contains_key(*provider) {
-            debug!(provider, env_var, "provider already has key, skipping");
-            skipped += 1;
+        if !accounts.view().of(provider).is_empty() {
+            debug!(
+                provider,
+                env_var, "provider already has an account, skipping"
+            );
+            report.items_skipped += 1;
             continue;
         }
 
         debug!(provider, env_var, "importing credential from .env");
-        existing.insert(
-            (*provider).to_string(),
-            serde_json::json!({ "api_key": value }),
-        );
-        imported += 1;
-    }
-
-    if imported > 0 {
-        if let Err(e) = std::fs::create_dir_all(config_dir) {
-            return CategoryReport::failed(
-                ImportCategory::Providers,
-                format!("failed to create config directory: {e}"),
-            );
-        }
-        let json = match serde_json::to_string_pretty(&existing) {
-            Ok(j) => j,
-            Err(e) => {
-                return CategoryReport::failed(
-                    ImportCategory::Providers,
-                    format!("failed to serialize provider keys: {e}"),
+        let added = accounts
+            .add_account(provider, NewAccount {
+                key: Some(SecretString::from(value.clone())),
+                ..NewAccount::default()
+            })
+            .await;
+        match added {
+            Ok(_) => report.items_imported += 1,
+            Err(antre_accounts::Error::VaultLocked) => {
+                report.errors.push(
+                    "the vault is locked, so keys cannot be stored: unlock it in \
+                     Settings > Security, then import again"
+                        .to_string(),
                 );
+                break;
             },
-        };
-        if let Err(e) = std::fs::write(&keys_path, json) {
-            return CategoryReport::failed(
-                ImportCategory::Providers,
-                format!("failed to write provider_keys.json: {e}"),
-            );
+            Err(error) => report.errors.push(format!("{provider}: {error}")),
         }
     }
 
-    let status = if imported == 0 {
-        ImportStatus::Skipped
-    } else {
-        ImportStatus::Success
+    report.status = match (report.items_imported, report.errors.is_empty()) {
+        (0, true) => ImportStatus::Skipped,
+        (0, false) => ImportStatus::Failed,
+        (_, true) => ImportStatus::Success,
+        (_, false) => ImportStatus::Partial,
     };
-
-    CategoryReport {
-        category: ImportCategory::Providers,
-        status,
-        items_imported: imported,
-        items_updated: 0,
-        items_skipped: skipped,
-        warnings: Vec::new(),
-        errors: Vec::new(),
-    }
+    report
 }
 
 #[cfg(test)]
 #[allow(clippy::unwrap_used, clippy::expect_used)]
 mod tests {
-    use super::*;
+    use {super::*, secrecy::ExposeSecret, std::path::Path};
 
     fn make_detection(home: &Path) -> HermesDetection {
         HermesDetection {
@@ -249,60 +211,102 @@ GROQ_API_KEY='gsk-789'
         assert_eq!(creds[1].provider, "anthropic");
     }
 
-    #[test]
-    fn import_credentials_writes_keys() {
-        let tmp = tempfile::tempdir().unwrap();
-        let home = tmp.path().join(".hermes");
-        std::fs::create_dir_all(&home).unwrap();
-        std::fs::write(home.join(".env"), "OPENAI_API_KEY=sk-test-123\n").unwrap();
-
-        let config_dir = tmp.path().join("config");
-
-        let mut detection = make_detection(&home);
-        detection.env_path = Some(home.join(".env"));
-
-        let report = import_credentials(&detection, &config_dir);
-        assert_eq!(report.status, ImportStatus::Success);
-        assert_eq!(report.items_imported, 1);
-
-        let content = std::fs::read_to_string(config_dir.join("provider_keys.json")).unwrap();
-        let parsed: serde_json::Value = serde_json::from_str(&content).unwrap();
-        assert_eq!(parsed["openai"]["api_key"].as_str(), Some("sk-test-123"));
-    }
-
-    #[test]
-    fn import_credentials_skips_existing() {
-        let tmp = tempfile::tempdir().unwrap();
-        let home = tmp.path().join(".hermes");
-        std::fs::create_dir_all(&home).unwrap();
-        std::fs::write(home.join(".env"), "OPENAI_API_KEY=sk-new\n").unwrap();
-
-        let config_dir = tmp.path().join("config");
-        std::fs::create_dir_all(&config_dir).unwrap();
-        std::fs::write(
-            config_dir.join("provider_keys.json"),
-            r#"{"openai":{"api_key":"sk-existing"}}"#,
-        )
+    async fn store(dir: &Path) -> AccountStore {
+        let pool = sqlx::SqlitePool::connect(&format!(
+            "sqlite:{}?mode=rwc",
+            dir.join("antre.db").display()
+        ))
+        .await
         .unwrap();
-
-        let mut detection = make_detection(&home);
-        detection.env_path = Some(home.join(".env"));
-
-        let report = import_credentials(&detection, &config_dir);
-        assert_eq!(report.items_skipped, 1);
-        assert_eq!(report.items_imported, 0);
-
-        // Existing key preserved
-        let content = std::fs::read_to_string(config_dir.join("provider_keys.json")).unwrap();
-        let parsed: serde_json::Value = serde_json::from_str(&content).unwrap();
-        assert_eq!(parsed["openai"]["api_key"].as_str(), Some("sk-existing"));
+        antre_accounts::run_migrations(&pool).await.unwrap();
+        AccountStore::open(pool, None, false).await.unwrap()
     }
 
-    #[test]
-    fn import_credentials_no_env_file() {
+    fn with_env(dir: &Path, content: &str) -> HermesDetection {
+        let home = dir.join(".hermes");
+        std::fs::create_dir_all(&home).unwrap();
+        std::fs::write(home.join(".env"), content).unwrap();
+        let mut detection = make_detection(&home);
+        detection.env_path = Some(home.join(".env"));
+        detection
+    }
+
+    #[tokio::test]
+    async fn import_credentials_adds_accounts() {
+        let tmp = tempfile::tempdir().unwrap();
+        let detection = with_env(
+            tmp.path(),
+            "OPENAI_API_KEY=sk-test-123\nGOOGLE_API_KEY=google-key\n",
+        );
+        let accounts = store(tmp.path()).await;
+
+        let report = import_credentials(&detection, &accounts).await;
+        assert_eq!(report.status, ImportStatus::Success);
+        assert_eq!(report.items_imported, 2);
+
+        let view = accounts.view();
+        let key = view.of("openai")[0].key().unwrap();
+        assert_eq!(key.expose_secret(), "sk-test-123");
+        assert_eq!(view.of("gemini").len(), 1);
+    }
+
+    #[tokio::test]
+    async fn import_credentials_skips_existing() {
+        let tmp = tempfile::tempdir().unwrap();
+        let detection = with_env(tmp.path(), "OPENAI_API_KEY=sk-new\n");
+        let accounts = store(tmp.path()).await;
+        import_credentials(&with_env(tmp.path(), "OPENAI_API_KEY=sk-old"), &accounts).await;
+        std::fs::write(tmp.path().join(".hermes/.env"), "OPENAI_API_KEY=sk-new\n").unwrap();
+
+        let report = import_credentials(&detection, &accounts).await;
+        assert_eq!(report.status, ImportStatus::Skipped);
+        assert_eq!(report.items_skipped, 1);
+        let view = accounts.view();
+        assert_eq!(view.of("openai").len(), 1);
+        assert_eq!(
+            view.of("openai")[0].key().unwrap().expose_secret(),
+            "sk-old"
+        );
+    }
+
+    struct LockedVault;
+
+    #[async_trait::async_trait]
+    impl antre_accounts::SecretVault for LockedVault {
+        async fn is_unsealed(&self) -> bool {
+            false
+        }
+
+        async fn encrypt(&self, _: &str, _: &str) -> antre_accounts::Result<String> {
+            Err(antre_accounts::Error::VaultLocked)
+        }
+
+        async fn decrypt(&self, _: &str, _: &str) -> antre_accounts::Result<SecretString> {
+            Err(antre_accounts::Error::VaultLocked)
+        }
+    }
+
+    #[tokio::test]
+    async fn a_locked_vault_is_reported_once() {
+        let tmp = tempfile::tempdir().unwrap();
+        let detection = with_env(tmp.path(), "OPENAI_API_KEY=a\nGROQ_API_KEY=b\n");
+        let pool = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
+        antre_accounts::run_migrations(&pool).await.unwrap();
+        let accounts = AccountStore::open(pool, Some(std::sync::Arc::new(LockedVault)), true)
+            .await
+            .unwrap();
+
+        let report = import_credentials(&detection, &accounts).await;
+        assert_eq!(report.status, ImportStatus::Failed);
+        assert_eq!(report.errors.len(), 1);
+        assert!(report.errors[0].contains("unlock it"));
+    }
+
+    #[tokio::test]
+    async fn import_credentials_no_env_file() {
         let tmp = tempfile::tempdir().unwrap();
         let detection = make_detection(tmp.path());
-        let report = import_credentials(&detection, tmp.path());
+        let report = import_credentials(&detection, &store(tmp.path()).await).await;
         assert_eq!(report.status, ImportStatus::Skipped);
     }
 }

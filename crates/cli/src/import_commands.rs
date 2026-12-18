@@ -59,13 +59,13 @@ pub async fn handle_import(action: ImportAction) -> anyhow::Result<()> {
             source,
             dry_run,
             json,
-        } => handle_import_all(source, dry_run, json),
+        } => handle_import_all(source, dry_run, json).await,
         ImportAction::Select {
             source,
             categories,
             dry_run,
             json,
-        } => handle_import_select(source, &categories, dry_run, json),
+        } => handle_import_select(source, &categories, dry_run, json).await,
     }
 }
 
@@ -286,7 +286,7 @@ fn detect_hermes(
 
 // ── Import All ───────────────────────────────────────────────────────────────
 
-fn handle_import_all(
+async fn handle_import_all(
     source: Option<ImportSource>,
     dry_run: bool,
     json_output: bool,
@@ -302,7 +302,7 @@ fn handle_import_all(
     let mut all_results = serde_json::Map::new();
 
     if source.is_none() || matches!(source, Some(ImportSource::Openclaw)) {
-        import_openclaw_all(&config_dir, &data_dir, json_output, &mut all_results)?;
+        import_openclaw_all(&config_dir, &data_dir, json_output, &mut all_results).await?;
     }
 
     if source.is_none() || matches!(source, Some(ImportSource::Claude)) {
@@ -310,7 +310,7 @@ fn handle_import_all(
     }
 
     if source.is_none() || matches!(source, Some(ImportSource::Hermes)) {
-        import_hermes_all(&config_dir, &data_dir, json_output, &mut all_results)?;
+        import_hermes_all(&config_dir, &data_dir, json_output, &mut all_results).await?;
     }
 
     if json_output {
@@ -324,7 +324,7 @@ fn handle_import_all(
 }
 
 #[cfg_attr(not(feature = "openclaw-import"), allow(unused_variables))]
-fn import_openclaw_all(
+async fn import_openclaw_all(
     config_dir: &std::path::Path,
     data_dir: &std::path::Path,
     json_output: bool,
@@ -351,7 +351,9 @@ fn import_openclaw_all(
             &antre_openclaw_import::ImportSelection::all(),
             config_dir,
             data_dir,
-        );
+            &open_accounts(config_dir, data_dir).await?,
+        )
+        .await;
 
         if json_output {
             results.insert(
@@ -414,7 +416,7 @@ fn import_claude_all(
 }
 
 #[cfg_attr(not(feature = "hermes-import"), allow(unused_variables))]
-fn import_hermes_all(
+async fn import_hermes_all(
     config_dir: &std::path::Path,
     data_dir: &std::path::Path,
     json_output: bool,
@@ -439,7 +441,11 @@ fn import_hermes_all(
         let skills_dir = data_dir.join("skills");
 
         let categories = vec![
-            antre_hermes_import::credentials::import_credentials(&detection, config_dir),
+            antre_hermes_import::credentials::import_credentials(
+                &detection,
+                &open_accounts(config_dir, data_dir).await?,
+            )
+            .await,
             antre_hermes_import::skills::import_skills(&detection, &skills_dir),
             antre_hermes_import::memory::import_memory(&detection, data_dir),
         ];
@@ -463,7 +469,7 @@ fn import_hermes_all(
 
 // ── Selective Import ─────────────────────────────────────────────────────────
 
-fn handle_import_select(
+async fn handle_import_select(
     source: ImportSource,
     categories: &[String],
     dry_run: bool,
@@ -479,17 +485,17 @@ fn handle_import_select(
 
     match source {
         ImportSource::Openclaw => {
-            import_openclaw_select(categories, &config_dir, &data_dir, json_output)
+            import_openclaw_select(categories, &config_dir, &data_dir, json_output).await
         },
         ImportSource::Claude => import_claude_select(categories, &data_dir, json_output),
         ImportSource::Hermes => {
-            import_hermes_select(categories, &config_dir, &data_dir, json_output)
+            import_hermes_select(categories, &config_dir, &data_dir, json_output).await
         },
     }
 }
 
 #[cfg_attr(not(feature = "openclaw-import"), allow(unused_variables))]
-fn import_openclaw_select(
+async fn import_openclaw_select(
     categories: &[String],
     config_dir: &std::path::Path,
     data_dir: &std::path::Path,
@@ -503,7 +509,14 @@ fn import_openclaw_select(
 
         let selection = parse_openclaw_selection(categories);
 
-        let report = antre_openclaw_import::import(&detection, &selection, config_dir, data_dir);
+        let report = antre_openclaw_import::import(
+            &detection,
+            &selection,
+            config_dir,
+            data_dir,
+            &open_accounts(config_dir, data_dir).await?,
+        )
+        .await;
 
         if json_output {
             print_json(serde_json::json!({
@@ -598,7 +611,7 @@ fn import_claude_select(
 }
 
 #[cfg_attr(not(feature = "hermes-import"), allow(unused_variables))]
-fn import_hermes_select(
+async fn import_hermes_select(
     categories: &[String],
     config_dir: &std::path::Path,
     data_dir: &std::path::Path,
@@ -618,9 +631,13 @@ fn import_hermes_select(
         for cat in &cats {
             match cat.as_str() {
                 "providers" | "credentials" => {
-                    reports.push(antre_hermes_import::credentials::import_credentials(
-                        &detection, config_dir,
-                    ));
+                    reports.push(
+                        antre_hermes_import::credentials::import_credentials(
+                            &detection,
+                            &open_accounts(config_dir, data_dir).await?,
+                        )
+                        .await,
+                    );
                 },
                 "skills" => {
                     reports.push(antre_hermes_import::skills::import_skills(
@@ -652,6 +669,21 @@ fn import_hermes_select(
     anyhow::bail!("hermes-import feature is not enabled");
     #[allow(unreachable_code)]
     Ok(())
+}
+
+#[cfg(any(feature = "openclaw-import", feature = "hermes-import"))]
+async fn open_accounts(
+    config_dir: &std::path::Path,
+    data_dir: &std::path::Path,
+) -> anyhow::Result<antre_accounts::AccountStore> {
+    let config = antre_config::discover_and_load();
+    let accounts = crate::accounts::Accounts::open(data_dir, &config).await?;
+    // What else is imported does not depend on it, and the keys of the other
+    // tool report their own problem.
+    if let Err(error) = accounts.add_earlier_keys(config_dir, &config).await {
+        eprintln!("Warning: {error:#}");
+    }
+    Ok(accounts.store)
 }
 
 // ── Output helpers ───────────────────────────────────────────────────────────

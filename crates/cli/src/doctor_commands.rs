@@ -14,8 +14,12 @@ use {
         validate::{self, Severity},
     },
     anyhow::Result,
-    secrecy::ExposeSecret,
     tokio::process::Command,
+};
+
+use {
+    crate::accounts::{self, Accounts, Health},
+    antre_gateway::provider_setup::{AuthType, credential_backups, known_providers},
 };
 
 // ── ANSI helpers ────────────────────────────────────────────────────────────
@@ -110,30 +114,6 @@ fn print_report(sections: &[Section]) -> (usize, usize) {
     (errors, warnings)
 }
 
-// ── Provider → env var mapping ──────────────────────────────────────────────
-
-/// (provider_name, env_var, is_key_optional)
-const PROVIDER_ENV_MAP: &[(&str, &str, bool)] = &[
-    ("anthropic", "ANTHROPIC_API_KEY", false),
-    ("openai", "OPENAI_API_KEY", false),
-    ("gemini", "GEMINI_API_KEY", false),
-    ("groq", "GROQ_API_KEY", false),
-    ("xai", "XAI_API_KEY", false),
-    ("deepseek", "DEEPSEEK_API_KEY", false),
-    ("mistral", "MISTRAL_API_KEY", false),
-    ("openrouter", "OPENROUTER_API_KEY", false),
-    ("cerebras", "CEREBRAS_API_KEY", false),
-    ("minimax", "MINIMAX_API_KEY", false),
-    ("moonshot", "MOONSHOT_API_KEY", false),
-    ("venice", "VENICE_API_KEY", false),
-    ("nearai", "NEARAI_API_KEY", false),
-    ("ollama", "OLLAMA_API_KEY", true),
-    ("kimi-code", "KIMI_API_KEY", false),
-];
-
-/// OAuth providers that don't use env var API keys.
-const OAUTH_PROVIDERS: &[&str] = &["openai-codex", "github-copilot"];
-
 // ── Entry point ─────────────────────────────────────────────────────────────
 
 pub async fn handle_doctor() -> Result<()> {
@@ -152,7 +132,7 @@ pub async fn handle_doctor() -> Result<()> {
     let config = antre_config::discover_and_load();
 
     // 2. Security audit
-    sections.push(check_security(&config, config_dir.as_deref(), &data_dir));
+    sections.push(check_security(config_dir.as_deref(), &data_dir));
 
     // 3. Directory health
     sections.push(check_directories(config_dir.as_deref(), &data_dir));
@@ -161,7 +141,7 @@ pub async fn handle_doctor() -> Result<()> {
     sections.push(check_database(&data_dir).await);
 
     // 5. Provider readiness
-    sections.push(check_providers(&config));
+    sections.push(check_providers(&config, config_dir.as_deref(), &data_dir).await);
 
     // 6. TLS health
     #[cfg(feature = "tls")]
@@ -276,30 +256,77 @@ fn config_validation_status(diagnostic: &antre_config::Diagnostic) -> Option<Sta
     })
 }
 
+/// Providers whose keys are written in `text` (an `antre.toml`), accounts
+/// included; a `${VAR}` placeholder is not a key.
+fn providers_with_written_keys(text: &str) -> Vec<String> {
+    let Ok(document) = text.parse::<toml::Table>() else {
+        return Vec::new();
+    };
+    let written = |entry: &toml::Value| {
+        ["api_key", "setup_token"].iter().any(|field| {
+            entry
+                .get(field)
+                .and_then(toml::Value::as_str)
+                .map(str::trim)
+                .is_some_and(|key| !key.is_empty() && !key.starts_with('$'))
+        })
+    };
+    document
+        .get("providers")
+        .and_then(toml::Value::as_table)
+        .into_iter()
+        .flatten()
+        .filter(|(_, entry)| {
+            written(entry)
+                || entry
+                    .get("accounts")
+                    .and_then(toml::Value::as_array)
+                    .is_some_and(|accounts| accounts.iter().any(written))
+        })
+        .map(|(name, _)| name.clone())
+        .collect()
+}
+
 // ── 2. Security audit ───────────────────────────────────────────────────────
 
-fn check_security(config: &AntreConfig, config_dir: Option<&Path>, data_dir: &Path) -> Section {
+fn check_security(config_dir: Option<&Path>, data_dir: &Path) -> Section {
     let mut section = Section::new("Security");
 
-    // Check for API keys in config file (should use env vars or credential store)
-    let mut api_keys_in_config = Vec::new();
-    for (name, entry) in &config.providers.providers {
-        if let Some(ref key) = entry.api_key
-            && !key.expose_secret().is_empty()
-        {
-            api_keys_in_config.push(name.clone());
-        }
-    }
-    if api_keys_in_config.is_empty() {
+    // Keys written in the config file rather than read from a variable
+    let keys_in_file = config_dir
+        .and_then(|dir| std::fs::read_to_string(dir.join("antre.toml")).ok())
+        .map(|text| providers_with_written_keys(&text))
+        .unwrap_or_default();
+    if keys_in_file.is_empty() {
         section.push(Status::Ok, "No API keys in config file");
     } else {
         section.push(
             Status::Warn,
             format!(
-                "API keys found in config for: {}. Use env vars or provider setup instead",
-                api_keys_in_config.join(", ")
+                "API keys found in config for: {}. Add these accounts in Settings > Models & providers, or write \"${{VARIABLE}}\" in the file",
+                keys_in_file.join(", ")
             ),
         );
+    }
+
+    if let Some(dir) = config_dir {
+        match credential_backups(dir) {
+            Ok(paths) => {
+                for path in paths {
+                    section.push(
+                        Status::Warn,
+                        format!(
+                            "{} holds provider keys in clear. Delete it once your accounts work",
+                            path.display()
+                        ),
+                    );
+                }
+            },
+            Err(error) => section.push(
+                Status::Warn,
+                format!("Copies of old provider keys not looked for: {error}"),
+            ),
+        }
     }
 
     // Unix file permission checks
@@ -494,60 +521,114 @@ async fn check_database(data_dir: &Path) -> Section {
 
 // ── 5. Provider readiness ───────────────────────────────────────────────────
 
-fn check_providers(config: &AntreConfig) -> Section {
+async fn check_providers(
+    config: &AntreConfig,
+    config_dir: Option<&Path>,
+    data_dir: &Path,
+) -> Section {
     let mut section = Section::new("Providers");
 
-    if config.providers.providers.is_empty() {
-        section.push(Status::Info, "No providers configured");
-        return section;
-    }
-
-    for (name, entry) in &config.providers.providers {
-        if !entry.enabled {
-            section.push(Status::Skip, format!("{name}: disabled"));
-            continue;
-        }
-
-        // OAuth providers — skip env var check
-        if OAUTH_PROVIDERS.contains(&name.as_str()) {
+    let opened = match Accounts::read(data_dir, config).await {
+        Ok(opened) => opened,
+        Err(error) => {
             section.push(
-                Status::Skip,
-                format!("{name}: OAuth (check via auth login)"),
+                Status::Fail,
+                format!("Cannot read the provider accounts: {error:#}"),
             );
-            continue;
-        }
+            return section;
+        },
+    };
+    let view = match opened.current(config).await {
+        Ok(view) => view,
+        Err(error) => {
+            section.push(
+                Status::Fail,
+                format!("Cannot read the provider accounts: {error:#}"),
+            );
+            return section;
+        },
+    };
+    let limits = accounts::limits(&opened.store).await;
 
-        // Check if API key available: config or env var
-        let has_config_key = entry
-            .api_key
-            .as_ref()
-            .is_some_and(|k| !k.expose_secret().is_empty());
-
-        let env_info = PROVIDER_ENV_MAP
-            .iter()
-            .find(|(pname, ..)| *pname == name.as_str());
-
-        let has_env_key = env_info.is_some_and(|(_, env, _)| std::env::var(env).is_ok())
-            || (name == "gemini" && std::env::var("GOOGLE_API_KEY").is_ok());
-        let is_optional = env_info.is_some_and(|(_, _, opt)| *opt);
-
-        if has_config_key || has_env_key {
-            section.push(Status::Ok, format!("{name}: API key available"));
-        } else if is_optional {
+    if let Some(dir) = config_dir {
+        for path in accounts::waiting_files(dir) {
             section.push(
                 Status::Info,
-                format!("{name}: no key required (local server)"),
+                format!(
+                    "{}: its LLM keys move to the database when the server starts with its vault unlocked",
+                    path.display()
+                ),
             );
-        } else {
-            let hint = env_info
-                .map(|(_, env, _)| {
-                    format!("{name}: no API key found (set {env} or configure in provider setup)")
-                })
-                .unwrap_or_else(|| format!("{name}: no API key found (unknown provider)"));
-            section.push(Status::Warn, hint);
         }
     }
 
+    for resolved in view.all() {
+        let account = &resolved.account;
+        let provider_off = config
+            .providers
+            .get(&account.provider)
+            .is_some_and(|entry| !entry.enabled)
+            || view
+                .provider(&account.provider)
+                .is_some_and(|settings| !settings.enabled);
+        let status = if provider_off {
+            Status::Skip
+        } else {
+            match accounts::state(resolved, limits.get(&account.id)).0 {
+                Health::Good => Status::Ok,
+                Health::Neutral => Status::Info,
+                Health::Problem => Status::Warn,
+            }
+        };
+        let off = if provider_off {
+            " (provider disabled)"
+        } else {
+            ""
+        };
+        section.push(
+            status,
+            format!(
+                "{}: {}{off}",
+                account.provider,
+                accounts::describe(resolved, &limits)
+            ),
+        );
+    }
+
+    let known = known_providers();
+    for (name, entry) in &config.providers.providers {
+        if !view.of(name).is_empty() {
+            continue;
+        }
+        let provider = known.iter().find(|provider| provider.name == name);
+        if !entry.enabled {
+            section.push(Status::Skip, format!("{name}: disabled"));
+        } else if provider.is_some_and(|provider| provider.auth_type == AuthType::Oauth) {
+            section.push(
+                Status::Info,
+                format!("{name}: not logged in (antre auth login --provider {name})"),
+            );
+        } else if entry.base_url.is_some() || provider.is_some_and(|provider| provider.key_optional)
+        {
+            section.push(
+                Status::Info,
+                format!("{name}: no account (fine for a server that asks for no key)"),
+            );
+        } else {
+            let variable = provider
+                .and_then(|provider| provider.env_key)
+                .map(|name| format!(" or set {name}"))
+                .unwrap_or_default();
+            section.push(
+                Status::Warn,
+                format!("{name}: no account. Add one in Settings > Models & providers{variable}"),
+            );
+        }
+    }
+
+    if section.items.is_empty() {
+        section.push(Status::Info, "No providers configured");
+    }
     section
 }
 

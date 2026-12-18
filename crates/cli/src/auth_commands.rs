@@ -1,11 +1,15 @@
 use {
+    antre_accounts::{Account, AccountStore, AccountView, Credential, LoginRecord, Origin},
+    antre_config::schema::AccountUnavailable,
     antre_oauth::{
-        CallbackServer, OAuthFlow, TokenStore, callback_port, device_flow, load_oauth_config,
-        parse_callback_input,
+        CallbackServer, OAuthFlow, OAuthTokens, callback_port, device_flow, load_oauth_config,
+        login_hint, parse_callback_input,
     },
     anyhow::Result,
     clap::Subcommand,
 };
+
+use crate::accounts::{self, Accounts};
 
 #[derive(Subcommand)]
 pub enum AuthAction {
@@ -14,14 +18,23 @@ pub enum AuthAction {
         /// Provider name (e.g. "openai-codex").
         #[arg(long)]
         provider: String,
+        /// Log in this account again, instead of adding one.
+        #[arg(long, conflicts_with = "label")]
+        account: Option<String>,
+        /// Add an account with this name.
+        #[arg(long)]
+        label: Option<String>,
     },
-    /// Show authentication status for all providers.
+    /// List the accounts of every provider and whether they can be used.
     Status,
     /// Log out from a provider.
     Logout {
         /// Provider name (e.g. "openai-codex").
         #[arg(long)]
         provider: String,
+        /// Log out of this account only.
+        #[arg(long)]
+        account: Option<String>,
     },
     /// Reset gateway authentication (remove password, sessions, passkeys, API keys).
     ResetPassword,
@@ -41,21 +54,108 @@ pub enum AuthAction {
 
 pub async fn handle_auth(action: AuthAction) -> Result<()> {
     match action {
-        AuthAction::Login { provider } => login(&provider).await,
-        AuthAction::Status => status(),
-        AuthAction::Logout { provider } => logout(&provider),
+        AuthAction::Login {
+            provider,
+            account,
+            label,
+        } => login(&provider, LoginTarget { account, label }).await,
+        AuthAction::Status => status().await,
+        AuthAction::Logout { provider, account } => logout(&provider, account.as_deref()).await,
         AuthAction::ResetPassword => reset_password().await,
         AuthAction::ResetIdentity => reset_identity(),
         AuthAction::CreateApiKey { label, scopes } => create_api_key(&label, scopes).await,
     }
 }
 
-async fn login(provider: &str) -> Result<()> {
+/// Which account a login is for.
+#[derive(Debug, Default)]
+struct LoginTarget {
+    account: Option<String>,
+    label: Option<String>,
+}
+
+impl LoginTarget {
+    /// The account to log in again. Without one named, it is the one the
+    /// login belongs to, else one that lost its login; `None` adds one.
+    fn existing(&self, view: &AccountView, provider: &str, login: Option<&str>) -> Option<String> {
+        if self.account.is_some() || self.label.is_some() {
+            return self.account.clone();
+        }
+        let logins: Vec<_> = view
+            .of(provider)
+            .iter()
+            .filter(|resolved| {
+                resolved.account.credential == Credential::Oauth
+                    && resolved.account.origin != Origin::External
+            })
+            .collect();
+        logins
+            .iter()
+            .find(|resolved| login.is_some() && resolved.account.login.as_deref() == login)
+            .or_else(|| {
+                logins
+                    .iter()
+                    .find(|resolved| resolved.unavailable == Some(AccountUnavailable::Missing))
+            })
+            .map(|resolved| resolved.account.id.clone())
+    }
+}
+
+/// Open the accounts before the browser, so that nothing is asked in vain.
+async fn open_for_login(provider: &str, target: &LoginTarget) -> Result<AccountStore> {
+    let config = antre_config::discover_and_load();
+    let config_dir = antre_config::config_dir()
+        .ok_or_else(|| anyhow::anyhow!("could not determine config directory"))?;
+    let store = Accounts::open_to_add(&config_dir, &antre_config::data_dir(), &config)
+        .await?
+        .store;
+    if !store.can_write_secrets().await {
+        anyhow::bail!(
+            "the vault is locked, so a login cannot be saved; log in from Settings > Models & providers once it is unlocked"
+        );
+    }
+    if let Some(account) = &target.account
+        && store.view().find(provider, account).is_none()
+    {
+        anyhow::bail!(
+            "{provider} has no account {account}; `antre auth status` lists them, --label adds one"
+        );
+    }
+    Ok(store)
+}
+
+async fn save_login(
+    store: &AccountStore,
+    provider: &str,
+    target: &LoginTarget,
+    tokens: &OAuthTokens,
+) -> Result<Account> {
+    let login = login_hint(tokens);
+    let account = target.existing(&store.view(), provider, login.as_deref());
+    let record = LoginRecord {
+        account,
+        label: target.label.clone(),
+        login,
+        standby: false,
+    };
+    Ok(store.record_login(provider, record, tokens).await?)
+}
+
+fn print_logged_in(provider: &str, account: &Account) {
+    println!(
+        "Successfully logged in to {provider} (account {})",
+        account.slug
+    );
+    println!("{}", accounts::RESTART_HINT);
+}
+
+async fn login(provider: &str, target: LoginTarget) -> Result<()> {
     let config = load_oauth_config(provider)
         .ok_or_else(|| anyhow::anyhow!("unknown OAuth provider: {provider}"))?;
+    let store = open_for_login(provider, &target).await?;
 
     if config.device_flow {
-        return login_device_flow(provider, &config).await;
+        return login_device_flow(provider, &config, &store, &target).await;
     }
 
     let port = callback_port(&config);
@@ -83,36 +183,32 @@ async fn login(provider: &str) -> Result<()> {
     println!("Exchanging code for tokens...");
     let tokens = flow.exchange(&code, &req.pkce.verifier).await?;
 
-    let store = TokenStore::new();
-    store.save(provider, &tokens)?;
-
-    println!("Successfully logged in to {provider}");
+    let account = save_login(&store, provider, &target, &tokens).await?;
+    print_logged_in(provider, &account);
     Ok(())
 }
 
 async fn prefetch_provider_api_metadata(
     provider: &str,
     client: &reqwest::Client,
-    store: &TokenStore,
+    store: &AccountStore,
+    account_id: &str,
 ) {
     #[cfg(feature = "provider-github-copilot")]
     {
         if !is_github_copilot_provider(provider) {
             return;
         }
-        if let Err(error) = antre_providers::github_copilot::prefetch_api_token_metadata(
-            client,
-            store,
-            &antre_oauth::TokenKey::default_for(provider),
-        )
-        .await
+        antre_providers::set_account_store(store.clone());
+        if let Err(error) =
+            antre_providers::github_copilot::prefetch_api_token_metadata(client, account_id).await
         {
             eprintln!("Warning: failed to prefetch GitHub Copilot API endpoint metadata: {error}");
         }
     }
     #[cfg(not(feature = "provider-github-copilot"))]
     {
-        let _ = (provider, client, store);
+        let _ = (provider, client, store, account_id);
     }
 }
 
@@ -141,7 +237,12 @@ fn extract_pasted_callback_code(input: &str, expected_state: &str) -> Result<Str
     Ok(parsed.code)
 }
 
-async fn login_device_flow(provider: &str, config: &antre_oauth::OAuthConfig) -> Result<()> {
+async fn login_device_flow(
+    provider: &str,
+    config: &antre_oauth::OAuthConfig,
+    store: &AccountStore,
+    target: &LoginTarget,
+) -> Result<()> {
     let client = reqwest::Client::new();
 
     // Build extra headers for providers that need them (e.g. Kimi Code).
@@ -172,11 +273,9 @@ async fn login_device_flow(provider: &str, config: &antre_oauth::OAuthConfig) ->
     )
     .await?;
 
-    let store = TokenStore::new();
-    store.save(provider, &tokens)?;
-    prefetch_provider_api_metadata(provider, &client, &store).await;
-
-    println!("Successfully logged in to {provider}");
+    let account = save_login(store, provider, target, &tokens).await?;
+    prefetch_provider_api_metadata(provider, &client, store, &account.id).await;
+    print_logged_in(provider, &account);
     Ok(())
 }
 
@@ -188,40 +287,81 @@ fn build_provider_headers(provider: &str) -> Option<reqwest::header::HeaderMap> 
     }
 }
 
-fn status() -> Result<()> {
-    let store = TokenStore::new();
-    let providers = store.list();
-    if providers.is_empty() {
-        println!("No authenticated providers.");
-        return Ok(());
+async fn status() -> Result<()> {
+    let config = antre_config::discover_and_load();
+    let opened = Accounts::read(&antre_config::data_dir(), &config).await?;
+    let view = opened.current(&config).await?;
+    let limits = accounts::limits(&opened.store).await;
+    for line in status_lines(&view, &limits) {
+        println!("{line}");
     }
-    for provider in providers {
-        if let Some(tokens) = store.load(&provider) {
-            let expiry = tokens.expires_at.map_or("unknown".to_string(), |ts| {
-                let now = std::time::SystemTime::now()
-                    .duration_since(std::time::UNIX_EPOCH)
-                    .unwrap_or_default()
-                    .as_secs();
-                if ts > now {
-                    let remaining = ts - now;
-                    let hours = remaining / 3600;
-                    let mins = (remaining % 3600) / 60;
-                    format!("valid ({hours}h {mins}m remaining)")
-                } else {
-                    "expired".to_string()
-                }
-            });
-            println!("{provider} [{expiry}]");
-        }
+    if let Some(config_dir) = antre_config::config_dir()
+        && !accounts::waiting_files(&config_dir).is_empty()
+    {
+        println!("Keys saved by an earlier version are added when the server starts.");
     }
     Ok(())
 }
 
-fn logout(provider: &str) -> Result<()> {
-    let store = TokenStore::new();
-    store.delete(provider)?;
-    println!("Logged out from {provider}");
+fn status_lines(
+    view: &AccountView,
+    limits: &std::collections::HashMap<String, antre_accounts::StoredLimit>,
+) -> Vec<String> {
+    let mut lines = Vec::new();
+    let mut provider = None;
+    for resolved in view.all() {
+        if provider != Some(&resolved.account.provider) {
+            provider = Some(&resolved.account.provider);
+            lines.push(resolved.account.provider.clone());
+        }
+        lines.push(format!("  {}", accounts::describe(resolved, limits)));
+    }
+    if lines.is_empty() {
+        lines.push("No provider accounts.".into());
+    }
+    lines
+}
+
+async fn logout(provider: &str, account: Option<&str>) -> Result<()> {
+    let config = antre_config::discover_and_load();
+    let config_dir = antre_config::config_dir()
+        .ok_or_else(|| anyhow::anyhow!("could not determine config directory"))?;
+    let store = Accounts::open_to_add(&config_dir, &antre_config::data_dir(), &config)
+        .await?
+        .store;
+    for label in log_out_of(&store, provider, account).await? {
+        println!("Logged out from {provider} (account {label})");
+    }
+    println!("{}", accounts::RESTART_HINT);
     Ok(())
+}
+
+/// Forget the tokens of one login, or of every login of a provider.
+async fn log_out_of(
+    store: &AccountStore,
+    provider: &str,
+    account: Option<&str>,
+) -> Result<Vec<String>> {
+    let view = store.view();
+    let logins: Vec<&Account> = view
+        .of(provider)
+        .iter()
+        .map(|resolved| &resolved.account)
+        .filter(|found| account.is_none_or(|name| found.id == name || found.slug == name))
+        .filter(|found| found.credential == Credential::Oauth && found.protection.is_some())
+        .collect();
+    if logins.is_empty() {
+        match account {
+            Some(name) => anyhow::bail!("{provider} has no login named {name}"),
+            None => anyhow::bail!("{provider} has no login"),
+        }
+    }
+    let mut names = Vec::new();
+    for login in logins {
+        store.log_out(&login.id).await?;
+        names.push(login.slug.clone());
+    }
+    Ok(names)
 }
 
 fn reset_identity() -> Result<()> {
@@ -309,7 +449,88 @@ async fn create_api_key(label: &str, scopes_str: Option<String>) -> Result<()> {
 
 #[cfg(test)]
 mod tests {
-    use super::{extract_pasted_callback_code, reset_password_success_lines};
+    use {super::*, std::collections::HashMap};
+
+    async fn store(dir: &tempfile::TempDir) -> AccountStore {
+        match Accounts::open(dir.path(), &antre_config::AntreConfig::default()).await {
+            Ok(accounts) => accounts.store,
+            Err(error) => panic!("{error:#}"),
+        }
+    }
+
+    fn tokens(access: &str) -> OAuthTokens {
+        OAuthTokens {
+            access_token: access.to_string().into(),
+            refresh_token: None,
+            id_token: None,
+            account_id: None,
+            expires_at: None,
+        }
+    }
+
+    #[tokio::test]
+    async fn logins_add_up_and_a_lost_one_comes_back() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let store = store(&dir).await;
+        let first = save_login(
+            &store,
+            "openai-codex",
+            &LoginTarget::default(),
+            &tokens("a"),
+        )
+        .await?;
+        let work = LoginTarget {
+            label: Some("Work".into()),
+            ..LoginTarget::default()
+        };
+        let second = save_login(&store, "openai-codex", &work, &tokens("b")).await?;
+        assert_ne!(first.id, second.id);
+
+        let again = LoginTarget {
+            account: Some("work".into()),
+            ..LoginTarget::default()
+        };
+        let renewed = save_login(&store, "openai-codex", &again, &tokens("c")).await?;
+        assert_eq!(renewed.id, second.id);
+
+        assert_eq!(log_out_of(&store, "openai-codex", Some("work")).await?, [
+            "work"
+        ]);
+        let lines = status_lines(&store.view(), &HashMap::new()).join("\n");
+        assert!(lines.contains("logged out"), "{lines}");
+        assert!(lines.starts_with("openai-codex\n"), "{lines}");
+
+        let back = save_login(
+            &store,
+            "openai-codex",
+            &LoginTarget::default(),
+            &tokens("d"),
+        )
+        .await?;
+        assert_eq!(back.id, second.id);
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn logging_out_needs_a_login() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let store = store(&dir).await;
+        assert!(log_out_of(&store, "openai-codex", None).await.is_err());
+        save_login(
+            &store,
+            "openai-codex",
+            &LoginTarget::default(),
+            &tokens("a"),
+        )
+        .await?;
+        assert!(
+            log_out_of(&store, "openai-codex", Some("other"))
+                .await
+                .is_err()
+        );
+        assert_eq!(log_out_of(&store, "openai-codex", None).await?.len(), 1);
+        Ok(())
+    }
 
     #[test]
     fn reset_password_message_describes_disabled_auth_state() {

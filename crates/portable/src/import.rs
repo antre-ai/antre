@@ -12,7 +12,12 @@ use {
     flate2::read::GzDecoder,
     serde::{Deserialize, Serialize},
     tar::Archive,
-    tracing::{debug, info, warn},
+    tracing::{debug, info},
+};
+
+use crate::{
+    config_files::{is_credentials_file, merge_entries, write_private},
+    database::merge_antre_db,
 };
 
 use crate::manifest::{
@@ -20,15 +25,6 @@ use crate::manifest::{
     MAX_COMPRESSED_ARCHIVE_BYTES, MAX_MANAGED_ENTRIES, MAX_MANAGED_FILE_BYTES,
     MAX_MANAGED_TOTAL_BYTES, MAX_MANAGED_TOTAL_PATH_BYTES, MAX_UNCOMPRESSED_ARCHIVE_BYTES,
 };
-
-/// Drop guard that removes a temporary file when it goes out of scope.
-struct TempFileGuard(std::path::PathBuf);
-
-impl Drop for TempFileGuard {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_file(&self.0);
-    }
-}
 
 struct ManagedTempGuard<'a> {
     parent: &'a Dir,
@@ -251,7 +247,11 @@ async fn process_archive_into_dirs<R: Read>(
         if stripped_str.starts_with("config/") {
             let filename = stripped.strip_prefix("config/").unwrap_or(stripped);
             let dest = config_dir.join(filename);
-            let action = apply_file(&mut entry, &dest, opts)?;
+            let action = if filename.to_str().is_some_and(is_credentials_file) {
+                apply_credentials_file(&mut entry, &dest, opts)?
+            } else {
+                apply_file(&mut entry, &dest, opts)?
+            };
             record_action(
                 &action,
                 "config",
@@ -382,8 +382,9 @@ async fn process_archive_into_dirs<R: Read>(
                 || archive_path == antre_config::legacy_brand::LEGACY_ARCHIVE_DB_PATH
             {
                 match merge_antre_db(data_dir, data, opts.conflict).await {
-                    Ok(counts) => {
-                        for (table, n) in &counts {
+                    Ok(merged) => {
+                        warnings.extend(merged.warnings);
+                        for (table, n) in &merged.counts {
                             if *n > 0 {
                                 imported.push(ImportedItem {
                                     category: "database".into(),
@@ -505,6 +506,35 @@ fn apply_file<R: Read>(
     } else {
         Ok(FileAction::Created)
     }
+}
+
+/// The archive's entries go next to the ones already there, as both files
+/// also hold credentials of services this instance may have set up.
+fn apply_credentials_file<R: Read>(
+    reader: &mut R,
+    dest: &Path,
+    opts: &ImportOptions,
+) -> anyhow::Result<FileAction> {
+    if opts.dry_run {
+        return apply_file(reader, dest, opts);
+    }
+    let mut text = String::new();
+    reader.read_to_string(&mut text)?;
+    let existing = match std::fs::read_to_string(dest) {
+        Ok(existing) => Some(existing),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
+        Err(error) => return Err(error.into()),
+    };
+    let overwrite = opts.conflict == ConflictStrategy::Overwrite;
+    let Some(merged) = merge_entries(existing.as_deref(), &text, overwrite)? else {
+        return Ok(FileAction::Skipped);
+    };
+    write_private(dest, merged.as_bytes())?;
+    Ok(if existing.is_some() {
+        FileAction::Overwritten
+    } else {
+        FileAction::Created
+    })
 }
 
 fn record_action(
@@ -843,105 +873,9 @@ fn commit_managed_temp(
         return Err(commit_error.into());
     }
     if let Err(error) = parent.remove_file(&backup_name) {
-        warn!(%error, "failed to remove managed Files import backup");
+        tracing::warn!(%error, "failed to remove managed Files import backup");
     }
     Ok(())
-}
-
-/// Tables to merge from the imported antre.db, in dependency order.
-/// Auth tables are intentionally excluded.
-const MERGE_TABLES: &[&str] = &[
-    "projects",
-    "sessions",
-    "channel_sessions",
-    "cron_jobs",
-    "cron_runs",
-    "env_variables",
-    "channels",
-    "agents",
-    "message_log",
-];
-
-/// Merge rows from an imported antre.db into the live database.
-async fn merge_antre_db(
-    data_dir: &Path,
-    imported_data: &[u8],
-    conflict: ConflictStrategy,
-) -> anyhow::Result<Vec<(String, u64)>> {
-    let live_db = data_dir.join("antre.db");
-    if !live_db.exists() {
-        // No live DB — just write the imported one directly.
-        std::fs::write(&live_db, imported_data)?;
-        return Ok(vec![("(full copy)".into(), 1)]);
-    }
-
-    // Write imported data to a temporary file, with a drop guard so it is
-    // cleaned up even if an error occurs during the merge sequence.
-    let import_path = data_dir.join("antre.db.import-tmp");
-    std::fs::write(&import_path, imported_data)?;
-    let _guard = TempFileGuard(import_path.clone());
-
-    let db_url = format!("sqlite:{}?mode=rwc", live_db.display());
-    let pool = sqlx::SqlitePool::connect(&db_url).await?;
-
-    // Attach the imported database.
-    let import_path_str = import_path.display().to_string();
-    let escaped = import_path_str.replace('\'', "''");
-    sqlx::query(&format!("ATTACH DATABASE '{escaped}' AS import_db"))
-        .execute(&pool)
-        .await?;
-
-    let insert_mode = match conflict {
-        ConflictStrategy::Skip => "INSERT OR IGNORE",
-        ConflictStrategy::Overwrite => "INSERT OR REPLACE",
-    };
-
-    let mut counts = Vec::new();
-
-    for table in MERGE_TABLES {
-        // Check if the table exists in the imported DB.
-        let exists: bool = sqlx::query_scalar::<_, i32>(
-            "SELECT COUNT(*) FROM import_db.sqlite_master WHERE type='table' AND name=?",
-        )
-        .bind(table)
-        .fetch_one(&pool)
-        .await
-        .map(|n| n > 0)
-        .unwrap_or(false);
-
-        if !exists {
-            debug!(table, "table not in imported db, skipping");
-            continue;
-        }
-
-        let result = sqlx::query(&format!(
-            "{insert_mode} INTO main.[{table}] SELECT * FROM import_db.[{table}]"
-        ))
-        .execute(&pool)
-        .await;
-
-        match result {
-            Ok(r) => {
-                counts.push(((*table).to_owned(), r.rows_affected()));
-                if r.rows_affected() > 0 {
-                    debug!(table, rows = r.rows_affected(), "merged table");
-                }
-            },
-            Err(e) => {
-                // Schema mismatch between versions — warn but continue.
-                warn!(table, error = %e, "failed to merge table");
-                counts.push(((*table).to_owned(), 0));
-            },
-        }
-    }
-
-    sqlx::query("DETACH DATABASE import_db")
-        .execute(&pool)
-        .await?;
-    pool.close().await;
-
-    // _guard drops here, removing the temp file.
-    Ok(counts)
 }
 
 /// Import memory.db — copy if missing, merge if exists.
@@ -952,7 +886,7 @@ async fn apply_memory_db(
 ) -> anyhow::Result<String> {
     let live_db = data_dir.join("memory.db");
     if !live_db.exists() {
-        std::fs::write(&live_db, imported_data)?;
+        write_private(&live_db, imported_data)?;
         return Ok("created (no existing memory.db)".into());
     }
 

@@ -28,6 +28,9 @@ pub struct ExportManifest {
     pub antre_version: String,
     pub created_at: String,
     pub inventory: ArchiveInventory,
+    /// What the export left out, in plain words.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub warnings: Vec<String>,
 }
 
 /// Counts of items in the archive, used for preview before import.
@@ -135,6 +138,7 @@ mod tests {
                     total_bytes: 12,
                 },
             },
+            warnings: Vec::new(),
         };
         let json = serde_json::to_string(&manifest).unwrap();
         let decoded: ExportManifest = serde_json::from_str(&json).unwrap();

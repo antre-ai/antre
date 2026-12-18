@@ -11,6 +11,7 @@ cap-fs-ext = { workspace = true }
 cap-std    = { workspace = true }
 flate2     = { workspace = true }
 hex        = { workspace = true }
+secrecy    = { workspace = true }
 serde      = { workspace = true }
 serde_json = { workspace = true }
 sha2       = { workspace = true }
@@ -18,12 +19,22 @@ sqlx       = { workspace = true }
 tar        = { workspace = true }
 tempfile   = { workspace = true }
 time       = { workspace = true }
+toml_edit  = { workspace = true }
 tokio      = { workspace = true }
 tracing    = { workspace = true }
 uuid       = { workspace = true }
 walkdir    = { workspace = true }
 
-antre-config = { workspace = true }
+antre-accounts = { workspace = true }
+antre-config   = { workspace = true }
+
+[dev-dependencies]
+antre-accounts = { features = ["vault"], workspace = true }
+antre-cron     = { workspace = true }
+antre-projects = { workspace = true }
+antre-sessions = { workspace = true }
+antre-vault    = { workspace = true }
+antre-webhooks = { workspace = true }
 
 [lints]
 workspace = true

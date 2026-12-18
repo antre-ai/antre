@@ -1,7 +1,7 @@
 //! Import LLM provider configuration from OpenClaw.
 //!
 //! Reads auth-profiles.json for API keys and openclaw.json for model selection,
-//! then maps to the Antre `provider_keys.json` format.
+//! then stores them as provider accounts.
 
 use std::{
     collections::{HashMap, HashSet},
@@ -9,9 +9,10 @@ use std::{
 };
 
 use {
-    antre_oauth::{OAuthTokens, TokenStore},
-    secrecy::SecretString,
-    serde::{Deserialize, Serialize},
+    antre_accounts::{AccountStore, AccountView, LoginRecord, NewAccount, ProviderChange},
+    antre_config::schema::ModelChoice,
+    antre_oauth::OAuthTokens,
+    secrecy::{ExposeSecret, SecretString},
     tracing::debug,
 };
 
@@ -21,34 +22,30 @@ use crate::{
     types::{OpenClawAuthProfile, OpenClawAuthProfileStore, OpenClawConfig},
 };
 
-/// Antre `provider_keys.json` entry (matches gateway `ProviderConfig`).
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct AntreProviderConfig {
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub api_key: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub base_url: Option<String>,
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+/// What OpenClaw knows about one provider.
+#[derive(Debug, Clone, Default)]
+pub struct ImportedProvider {
+    pub api_key: Option<SecretString>,
+    /// Preferred models, best first.
     pub models: Vec<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub display_name: Option<String>,
 }
 
-/// Imported provider data ready to be written.
+/// Imported provider data ready to be stored.
 #[derive(Debug, Clone, Default)]
 pub struct ImportedProviders {
-    /// Provider name → config (for `provider_keys.json`).
-    pub providers: HashMap<String, AntreProviderConfig>,
-    /// Provider name → OAuth token set (for `oauth_tokens.json`).
+    pub providers: HashMap<String, ImportedProvider>,
+    /// Provider name → OAuth token set.
     pub oauth_tokens: HashMap<String, OAuthTokens>,
     /// Primary model reference (e.g. "claude-opus-4-6").
     pub primary_model: Option<String>,
     /// Primary model provider name.
     pub primary_provider: Option<String>,
-    /// Fallback model references.
-    pub fallback_models: Vec<(String, String)>,
+    /// Fallback models, as `provider::model` on Automatic.
+    pub fallback_models: Vec<ModelChoice>,
 }
+
+/// Providers Antre logs in to. A token of any other one is sent as a key.
+const LOGIN_PROVIDERS: &[&str] = &["openai-codex", "github-copilot", "kimi-code"];
 
 /// Map an OpenClaw provider name to a Antre provider name.
 pub fn map_provider_name(oc_name: &str) -> String {
@@ -144,7 +141,7 @@ pub fn import_providers(detection: &OpenClawDetection) -> (CategoryReport, Impor
         if let Some((provider, model)) = parse_model_ref(fallback) {
             result
                 .fallback_models
-                .push((provider.clone(), model.clone()));
+                .push(ModelChoice::from(format!("{provider}::{model}")));
             let entry = result.providers.entry(provider.clone()).or_default();
             if !entry.models.contains(&model) {
                 entry.models.push(model);
@@ -156,7 +153,7 @@ pub fn import_providers(detection: &OpenClawDetection) -> (CategoryReport, Impor
     // 6. Merge API keys into provider configs
     for (provider, key) in provider_keys {
         let entry = result.providers.entry(provider.clone()).or_default();
-        entry.api_key = Some(key);
+        entry.api_key = Some(SecretString::from(key));
         imported_providers.insert(provider);
     }
 
@@ -197,34 +194,110 @@ pub fn import_providers(detection: &OpenClawDetection) -> (CategoryReport, Impor
     (report, result)
 }
 
-/// Write imported providers to a `provider_keys.json` file.
-pub fn write_provider_keys(
-    providers: &HashMap<String, AntreProviderConfig>,
-    dest: &Path,
-) -> crate::error::Result<()> {
-    if providers.is_empty() {
+/// Store the imported keys, logins and preferred models as accounts.
+///
+/// Existing accounts are never changed. Next to them, an imported one stands
+/// by, so Automatic does not start spending on it unasked. Returns what went
+/// wrong; OpenClaw's files are only read, so the import can run again.
+pub async fn store_providers(imported: &ImportedProviders, accounts: &AccountStore) -> Vec<String> {
+    let mut errors = Vec::new();
+    let mut names: Vec<&String> = imported
+        .providers
+        .keys()
+        .chain(imported.oauth_tokens.keys())
+        .collect();
+    names.sort();
+    names.dedup();
+    for name in names {
+        match store_provider(name, imported, accounts).await {
+            Ok(()) => {},
+            Err(antre_accounts::Error::VaultLocked) => {
+                errors.push(
+                    "the vault is locked, so keys cannot be stored: unlock it in \
+                     Settings > Security, then import again"
+                        .to_string(),
+                );
+                break;
+            },
+            Err(error) => errors.push(format!("failed to store {name}: {error}")),
+        }
+    }
+    errors
+}
+
+async fn store_provider(
+    name: &str,
+    imported: &ImportedProviders,
+    accounts: &AccountStore,
+) -> antre_accounts::Result<()> {
+    let provider = imported.providers.get(name);
+    if let Some(key) = provider.and_then(|provider| provider.api_key.as_ref()) {
+        store_key(name, key, accounts).await?;
+    }
+    if let Some(tokens) = imported.oauth_tokens.get(name) {
+        if LOGIN_PROVIDERS.contains(&name) {
+            let view = accounts.view();
+            if !has_login(&view, name, tokens) {
+                let record = LoginRecord {
+                    standby: !view.of(name).is_empty(),
+                    ..LoginRecord::default()
+                };
+                accounts.record_login(name, record, tokens).await?;
+            }
+        } else {
+            store_key(name, &tokens.access_token, accounts).await?;
+        }
+    }
+    let models = provider.map_or(&[][..], |provider| provider.models.as_slice());
+    let has_models = accounts
+        .view()
+        .provider(name)
+        .is_some_and(|settings| !settings.models.is_empty());
+    if !models.is_empty() && !has_models {
+        accounts
+            .change_provider(name, ProviderChange {
+                models: Some(models.to_vec()),
+                ..ProviderChange::default()
+            })
+            .await?;
+    }
+    Ok(())
+}
+
+async fn store_key(
+    provider: &str,
+    key: &SecretString,
+    accounts: &AccountStore,
+) -> antre_accounts::Result<()> {
+    let view = accounts.view();
+    let known = view.of(provider);
+    let repeated = known
+        .iter()
+        .filter_map(|found| found.key())
+        .any(|found| found.expose_secret().trim() == key.expose_secret().trim());
+    if repeated {
+        debug!(provider, "key is already an account, skipping");
         return Ok(());
     }
-
-    // Load existing file if present
-    let mut existing: HashMap<String, AntreProviderConfig> = if dest.is_file() {
-        let content = std::fs::read_to_string(dest)?;
-        serde_json::from_str(&content).unwrap_or_default()
-    } else {
-        HashMap::new()
-    };
-
-    // Merge: imported values override existing
-    for (name, config) in providers {
-        existing.insert(name.clone(), config.clone());
-    }
-
-    if let Some(parent) = dest.parent() {
-        std::fs::create_dir_all(parent)?;
-    }
-    let json = serde_json::to_string_pretty(&existing)?;
-    std::fs::write(dest, json)?;
+    accounts
+        .add_account(provider, NewAccount {
+            key: Some(key.clone()),
+            standby: !known.is_empty(),
+            ..NewAccount::default()
+        })
+        .await?;
     Ok(())
+}
+
+/// A refreshed login has other tokens, so its owner is compared too.
+fn has_login(view: &AccountView, provider: &str, tokens: &OAuthTokens) -> bool {
+    view.of(provider)
+        .iter()
+        .filter_map(|found| view.login_tokens(&found.account.id))
+        .any(|(known, _)| {
+            known.access_token.expose_secret() == tokens.access_token.expose_secret()
+                || (known.account_id.is_some() && known.account_id == tokens.account_id)
+        })
 }
 
 fn load_config(path: &Path) -> OpenClawConfig {
@@ -301,35 +374,6 @@ fn normalize_expiry(expires: Option<u64>) -> Option<u64> {
     } else {
         Some(value)
     }
-}
-
-/// Write imported OAuth tokens to Antre `oauth_tokens.json`.
-pub fn write_oauth_tokens(tokens: &HashMap<String, OAuthTokens>) -> crate::error::Result<()> {
-    let store = TokenStore::new();
-    write_oauth_tokens_with_store(tokens, &store)
-}
-
-/// Write imported OAuth tokens to a specific `oauth_tokens.json` path.
-pub fn write_oauth_tokens_to_path(
-    tokens: &HashMap<String, OAuthTokens>,
-    path: &Path,
-) -> crate::error::Result<()> {
-    let store = TokenStore::with_path(path.to_path_buf());
-    write_oauth_tokens_with_store(tokens, &store)
-}
-
-fn write_oauth_tokens_with_store(
-    tokens: &HashMap<String, OAuthTokens>,
-    store: &TokenStore,
-) -> crate::error::Result<()> {
-    for (provider, token_set) in tokens {
-        store.save(provider, token_set).map_err(|e| {
-            crate::error::Error::message(format!(
-                "failed to write oauth token for '{provider}': {e}"
-            ))
-        })?;
-    }
-    Ok(())
 }
 
 #[cfg(test)]
@@ -410,59 +454,83 @@ mod tests {
         let (report, result) = import_providers(&detection);
         assert_eq!(report.status, ImportStatus::Success);
         assert!(result.providers.contains_key("anthropic"));
-        assert_eq!(
-            result.providers["anthropic"].api_key.as_deref(),
-            Some("sk-ant-test")
-        );
+        let key = result.providers["anthropic"].api_key.as_ref().unwrap();
+        assert_eq!(key.expose_secret(), "sk-ant-test");
         assert_eq!(result.primary_provider.as_deref(), Some("anthropic"));
         assert_eq!(result.primary_model.as_deref(), Some("claude-opus-4-6"));
-        assert_eq!(result.fallback_models.len(), 1);
+        assert_eq!(result.fallback_models, [ModelChoice::from(
+            "openai::gpt-4o"
+        )]);
     }
 
-    #[test]
-    fn write_provider_keys_creates_file() {
-        let tmp = tempfile::tempdir().unwrap();
-        let dest = tmp.path().join("provider_keys.json");
-
-        let mut providers = HashMap::new();
-        providers.insert("anthropic".to_string(), AntreProviderConfig {
-            api_key: Some("sk-test".to_string()),
-            models: vec!["claude-opus-4-6".to_string()],
-            ..Default::default()
-        });
-
-        write_provider_keys(&providers, &dest).unwrap();
-        assert!(dest.is_file());
-
-        let content = std::fs::read_to_string(&dest).unwrap();
-        let loaded: HashMap<String, AntreProviderConfig> = serde_json::from_str(&content).unwrap();
-        assert_eq!(loaded["anthropic"].api_key.as_deref(), Some("sk-test"));
+    async fn store() -> AccountStore {
+        let pool = sqlx::sqlite::SqlitePoolOptions::new()
+            .max_connections(1)
+            .connect("sqlite::memory:")
+            .await
+            .unwrap();
+        antre_accounts::run_migrations(&pool).await.unwrap();
+        AccountStore::open(pool, None, false).await.unwrap()
     }
 
-    #[test]
-    fn write_provider_keys_merges_existing() {
-        let tmp = tempfile::tempdir().unwrap();
-        let dest = tmp.path().join("provider_keys.json");
+    fn one(name: &str, key: &str, model: &str) -> ImportedProviders {
+        ImportedProviders {
+            providers: HashMap::from([(name.to_string(), ImportedProvider {
+                api_key: Some(SecretString::from(key.to_string())),
+                models: vec![model.to_string()],
+            })]),
+            ..ImportedProviders::default()
+        }
+    }
 
-        // Write initial
-        std::fs::write(
-            &dest,
-            r#"{"openai":{"apiKey":"sk-existing","models":["gpt-4o"]}}"#,
-        )
-        .unwrap();
+    #[tokio::test]
+    async fn keys_become_accounts_once() {
+        let store = store().await;
+        let imported = one("anthropic", "sk-test", "claude-opus-4-6");
+        assert!(store_providers(&imported, &store).await.is_empty());
+        assert!(store_providers(&imported, &store).await.is_empty());
 
-        let mut providers = HashMap::new();
-        providers.insert("anthropic".to_string(), AntreProviderConfig {
-            api_key: Some("sk-new".to_string()),
-            ..Default::default()
-        });
+        let view = store.view();
+        assert_eq!(view.of("anthropic").len(), 1);
+        let key = view.of("anthropic")[0].key().unwrap();
+        assert_eq!(key.expose_secret(), "sk-test");
+        assert_eq!(view.provider("anthropic").unwrap().models, [
+            "claude-opus-4-6"
+        ]);
+    }
 
-        write_provider_keys(&providers, &dest).unwrap();
+    #[tokio::test]
+    async fn existing_accounts_are_kept_and_used_first() {
+        let store = store().await;
+        for key in ["sk-first", "sk-second"] {
+            store
+                .add_account("openai", NewAccount {
+                    key: Some(SecretString::from(key.to_string())),
+                    ..NewAccount::default()
+                })
+                .await
+                .unwrap();
+        }
+        let imported = one("openai", "sk-openclaw", "gpt-4o");
+        assert!(store_providers(&imported, &store).await.is_empty());
 
-        let content = std::fs::read_to_string(&dest).unwrap();
-        let loaded: HashMap<String, AntreProviderConfig> = serde_json::from_str(&content).unwrap();
-        assert!(loaded.contains_key("openai"));
-        assert!(loaded.contains_key("anthropic"));
+        let view = store.view();
+        assert_eq!(view.of("openai").len(), 3);
+        assert_eq!(view.automatic("openai").len(), 2);
+        assert!(view.of("openai")[2].account.standby);
+    }
+
+    #[tokio::test]
+    async fn a_name_that_cannot_be_a_provider_is_reported() {
+        let mut imported = one("my provider", "sk-a", "m");
+        imported
+            .providers
+            .extend(one("openai", "sk-b", "m").providers);
+        let store = store().await;
+        let errors = store_providers(&imported, &store).await;
+        assert_eq!(errors.len(), 1);
+        assert!(errors[0].contains("my provider"));
+        assert_eq!(store.view().of("openai").len(), 1);
     }
 
     #[test]
@@ -526,33 +594,39 @@ mod tests {
         assert_eq!(tokens.account_id.as_deref(), Some("acct-1"));
     }
 
-    #[test]
-    fn write_oauth_tokens_roundtrip() {
-        let tmp = tempfile::tempdir().unwrap();
-        let store = TokenStore::with_path(tmp.path().join("oauth_tokens.json"));
-
-        let mut tokens = HashMap::new();
-        tokens.insert("openai-codex".to_string(), OAuthTokens {
-            access_token: SecretString::from("at-123".to_string()),
+    #[tokio::test]
+    async fn logins_are_stored_with_their_tokens() {
+        let store = store().await;
+        let tokens = |access: &str| OAuthTokens {
+            access_token: SecretString::from(access.to_string()),
             refresh_token: Some(SecretString::from("rt-456".to_string())),
             id_token: None,
             account_id: Some("acct-1".to_string()),
             expires_at: Some(1_770_231_225),
-        });
+        };
+        let mut imported = ImportedProviders {
+            oauth_tokens: HashMap::from([
+                ("openai-codex".to_string(), tokens("at-123")),
+                ("anthropic".to_string(), tokens("sk-ant-oat01-token")),
+            ]),
+            ..ImportedProviders::default()
+        };
+        assert!(store_providers(&imported, &store).await.is_empty());
+        imported
+            .oauth_tokens
+            .insert("openai-codex".to_string(), tokens("at-refreshed"));
+        assert!(store_providers(&imported, &store).await.is_empty());
 
-        write_oauth_tokens_with_store(&tokens, &store).unwrap();
-        let loaded = store
-            .load("openai-codex")
-            .expect("token store should contain openai-codex");
-        assert_eq!(loaded.access_token.expose_secret(), "at-123");
+        let view = store.view();
+        assert_eq!(view.of("openai-codex").len(), 1);
+        let account = &view.of("openai-codex")[0].account;
+        let (stored, _) = view.login_tokens(&account.id).unwrap();
+        assert_eq!(stored.access_token.expose_secret(), "at-123");
+        assert_eq!(stored.refresh_token.unwrap().expose_secret(), "rt-456");
+        assert_eq!(stored.expires_at, Some(1_770_231_225));
         assert_eq!(
-            loaded
-                .refresh_token
-                .as_ref()
-                .map(|token| token.expose_secret()),
-            Some("rt-456")
+            view.of("anthropic")[0].account.credential,
+            antre_accounts::Credential::SetupToken
         );
-        assert_eq!(loaded.account_id.as_deref(), Some("acct-1"));
-        assert_eq!(loaded.expires_at, Some(1_770_231_225));
     }
 }

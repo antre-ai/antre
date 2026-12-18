@@ -67,6 +67,7 @@ path = "src/main.rs"
 
 [dependencies]
 agent-client-protocol  = { optional = true, workspace = true }
+antre-accounts         = { workspace = true }
 antre-acp              = { optional = true, workspace = true }
 antre-agents           = { workspace = true }
 antre-browser          = { workspace = true }
@@ -99,6 +100,7 @@ antre-service-traits   = { optional = true, workspace = true }
 antre-sessions         = { workspace = true }
 antre-skills           = { workspace = true }
 antre-tools            = { workspace = true }
+antre-vault            = { optional = true, workspace = true }
 antre-web              = { optional = true, workspace = true }
 anyhow                 = { workspace = true }
 async-trait            = { workspace = true }
@@ -111,8 +113,10 @@ reqwest                = { workspace = true }
 secrecy                = { workspace = true }
 serde_json             = { workspace = true }
 sqlx                   = { workspace = true }
+tempfile               = { workspace = true }
 time                   = { workspace = true }
 tokio                  = { workspace = true }
+toml                   = { workspace = true }
 tracing                = { workspace = true }
 tracing-subscriber     = { workspace = true }
 uuid                   = { workspace = true }
@@ -123,7 +127,6 @@ tikv-jemallocator = { optional = true, workspace = true }
 
 [dev-dependencies]
 serial_test = { workspace = true }
-tempfile    = { workspace = true }
 
 [features]
 acp = [
@@ -303,7 +306,13 @@ telegram = ["antre-gateway/telegram"]
 telephony = ["antre-httpd/telephony"]
 tls = ["antre-httpd/tls"]
 trusted-network = ["antre-httpd/trusted-network"]
-vault = ["antre-httpd/vault", "antre-web?/vault"]
+vault = [
+  "antre-accounts/vault",
+  "antre-gateway/vault",
+  "antre-httpd/vault",
+  "antre-web?/vault",
+  "dep:antre-vault",
+]
 vercel-sandbox = ["antre-tools/vercel-sandbox"]
 voice = ["antre-gateway/voice", "antre-web?/voice"]
 wasm = ["antre-tools/wasm"]

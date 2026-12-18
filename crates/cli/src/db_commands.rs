@@ -96,6 +96,15 @@ async fn clear_databases() -> anyhow::Result<()> {
             "channels",
             // Projects (other tables depend on this)
             "projects",
+            // Provider accounts (each depends on the ones below it)
+            "provider_model_aliases",
+            "provider_aliases",
+            "provider_models",
+            "provider_account_limits",
+            "provider_credentials",
+            "provider_accounts",
+            "providers",
+            "provider_credential_imports",
         ];
 
         for table in tables {

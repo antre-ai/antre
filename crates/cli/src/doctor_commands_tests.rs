@@ -50,17 +50,29 @@ fn config_validation_status_warns_for_deprecated_field() {
     assert_eq!(config_validation_status(&diagnostic), Some(Status::Warn));
 }
 
-#[test]
-fn check_providers_empty_config() {
-    let config = AntreConfig::default();
-    let section = check_providers(&config);
-    assert_eq!(section.items.len(), 1);
-    assert_eq!(section.items[0].status, Status::Info);
-    assert!(section.items[0].message.contains("No providers configured"));
+async fn providers_section(config: &AntreConfig) -> Section {
+    let temp = tempfile::TempDir::new().unwrap();
+    check_providers(config, Some(temp.path()), temp.path()).await
 }
 
-#[test]
-fn check_providers_with_config_key() {
+#[tokio::test]
+async fn check_providers_empty_config() {
+    let config = AntreConfig::default();
+    let section = providers_section(&config).await;
+    let variables_set = known_providers()
+        .iter()
+        .filter_map(|provider| provider.env_key)
+        .chain(["GOOGLE_API_KEY", "ANTHROPIC_OAUTH_TOKEN"])
+        .any(|name| std::env::var_os(name).is_some());
+    if !variables_set {
+        assert_eq!(section.items.len(), 1);
+        assert_eq!(section.items[0].status, Status::Info);
+        assert!(section.items[0].message.contains("No providers configured"));
+    }
+}
+
+#[tokio::test]
+async fn check_providers_with_config_key() {
     let mut config = AntreConfig::default();
     let entry = antre_config::schema::ProviderEntry {
         api_key: Some(secrecy::SecretString::from("sk-test-fake".to_string())),
@@ -68,7 +80,7 @@ fn check_providers_with_config_key() {
     };
     config.providers.providers.insert("anthropic".into(), entry);
 
-    let section = check_providers(&config);
+    let section = providers_section(&config).await;
     let anthropic_item = section
         .items
         .iter()
@@ -77,8 +89,8 @@ fn check_providers_with_config_key() {
     assert_eq!(anthropic_item.unwrap().status, Status::Ok);
 }
 
-#[test]
-fn check_providers_missing_key_warns() {
+#[tokio::test]
+async fn check_providers_missing_key_warns() {
     let mut config = AntreConfig::default();
     config.providers.providers.insert(
         "minimax".to_string(),
@@ -86,22 +98,22 @@ fn check_providers_missing_key_warns() {
     );
 
     if std::env::var("MINIMAX_API_KEY").is_err() {
-        let section = check_providers(&config);
+        let section = providers_section(&config).await;
         let item = section.items.iter().find(|i| i.message.contains("minimax"));
         assert!(item.is_some());
         assert_eq!(item.unwrap().status, Status::Warn);
     }
 }
 
-#[test]
-fn check_providers_ollama_optional() {
+#[tokio::test]
+async fn check_providers_ollama_optional() {
     let mut config = AntreConfig::default();
     config.providers.providers.insert(
         "ollama".to_string(),
         antre_config::schema::ProviderEntry::default(),
     );
 
-    let section = check_providers(&config);
+    let section = providers_section(&config).await;
     let ollama_item = section.items.iter().find(|i| i.message.contains("ollama"));
     assert!(ollama_item.is_some());
     let status = ollama_item.unwrap().status;
@@ -111,8 +123,8 @@ fn check_providers_ollama_optional() {
     );
 }
 
-#[test]
-fn check_providers_disabled_skipped() {
+#[tokio::test]
+async fn check_providers_disabled_skipped() {
     let mut config = AntreConfig::default();
     let entry = antre_config::schema::ProviderEntry {
         enabled: false,
@@ -120,27 +132,28 @@ fn check_providers_disabled_skipped() {
     };
     config.providers.providers.insert("openai".into(), entry);
 
-    let section = check_providers(&config);
+    let section = providers_section(&config).await;
     let openai_item = section.items.iter().find(|i| i.message.contains("openai"));
     assert!(openai_item.is_some());
     assert_eq!(openai_item.unwrap().status, Status::Skip);
 }
 
-#[test]
-fn check_providers_oauth_skipped() {
+#[tokio::test]
+async fn check_providers_names_a_login_to_make() {
     let mut config = AntreConfig::default();
     config.providers.providers.insert(
         "github-copilot".to_string(),
         antre_config::schema::ProviderEntry::default(),
     );
 
-    let section = check_providers(&config);
+    let section = providers_section(&config).await;
     let gh_item = section
         .items
         .iter()
         .find(|i| i.message.contains("github-copilot"));
-    assert!(gh_item.is_some());
-    assert_eq!(gh_item.unwrap().status, Status::Skip);
+    let gh_item = gh_item.unwrap();
+    assert_eq!(gh_item.status, Status::Info);
+    assert!(gh_item.message.contains("antre auth login"));
 }
 
 #[test]
@@ -640,9 +653,8 @@ async fn check_remote_exec_warns_for_unpinned_active_target() {
 
 #[test]
 fn check_security_no_api_keys_in_config() {
-    let config = AntreConfig::default();
     let temp = tempfile::TempDir::new().unwrap();
-    let section = check_security(&config, Some(temp.path()), temp.path());
+    let section = check_security(Some(temp.path()), temp.path());
 
     let ok_item = section
         .items
@@ -654,20 +666,81 @@ fn check_security_no_api_keys_in_config() {
 
 #[test]
 fn check_security_api_keys_in_config_warns() {
-    let mut config = AntreConfig::default();
-    let entry = antre_config::schema::ProviderEntry {
-        api_key: Some(secrecy::SecretString::from("sk-test".to_string())),
-        ..Default::default()
-    };
-    config.providers.providers.insert("anthropic".into(), entry);
-
     let temp = tempfile::TempDir::new().unwrap();
-    let section = check_security(&config, Some(temp.path()), temp.path());
+    std::fs::write(
+        temp.path().join("antre.toml"),
+        r#"
+[providers.anthropic]
+api_key = "sk-test"
 
-    let warn_item = section
+[[providers.zai.accounts]]
+id = "work"
+api_key = "written-here"
+
+[[providers.openai.accounts]]
+id = "work"
+api_key = "${OPENAI_WORK}"
+"#,
+    )
+    .unwrap();
+    let section = check_security(Some(temp.path()), temp.path());
+
+    let warning = section
         .items
         .iter()
-        .find(|i| i.message.contains("API keys found in config"));
-    assert!(warn_item.is_some());
-    assert_eq!(warn_item.unwrap().status, Status::Warn);
+        .find(|item| item.message.contains("API keys found in config"))
+        .unwrap();
+    assert_eq!(warning.status, Status::Warn);
+    assert!(
+        warning.message.contains("anthropic, zai."),
+        "{}",
+        warning.message
+    );
+    assert!(!warning.message.contains("openai"));
+    assert!(!warning.message.contains("sk-test"));
+}
+
+#[test]
+fn check_security_names_the_backups_that_hold_keys() {
+    let temp = tempfile::TempDir::new().unwrap();
+    std::fs::write(
+        temp.path().join("provider_keys.json.pre-accounts.bak"),
+        "{}",
+    )
+    .unwrap();
+    let section = check_security(Some(temp.path()), temp.path());
+    assert!(section.items.iter().any(|item| {
+        item.status == Status::Warn && item.message.contains("provider_keys.json.pre-accounts.bak")
+    }));
+}
+
+#[tokio::test]
+async fn check_providers_names_ignored_accounts_and_waiting_files() {
+    let temp = tempfile::TempDir::new().unwrap();
+    std::fs::write(
+        temp.path().join("provider_keys.json"),
+        r#"{"zai": {"apiKey": "old"}}"#,
+    )
+    .unwrap();
+    let mut config = AntreConfig::default();
+    config
+        .providers
+        .providers
+        .insert("anthropic".into(), antre_config::schema::ProviderEntry {
+            accounts: vec![antre_config::schema::ProviderAccount {
+                id: "max".into(),
+                setup_token: Some(secrecy::SecretString::from("sk-ant-oat01-fake".to_string())),
+                ..Default::default()
+            }],
+            ..Default::default()
+        });
+    let section = check_providers(&config, Some(temp.path()), temp.path()).await;
+    assert!(section.items.iter().any(|item| {
+        item.status == Status::Warn
+            && item.message.contains("anthropic: max")
+            && item.message.contains("ignored")
+    }));
+    assert!(section.items.iter().any(|item| {
+        item.status == Status::Info && item.message.contains("provider_keys.json")
+    }));
 }

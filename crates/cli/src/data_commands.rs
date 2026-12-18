@@ -1,8 +1,14 @@
 //! CLI subcommand for exporting and importing Antre data archives.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
-use clap::Subcommand;
+use {
+    antre_portable::{ExportManifest, ExportOptions},
+    anyhow::Context,
+    clap::Subcommand,
+};
+
+use crate::accounts::{Accounts, RESTART_HINT};
 
 #[derive(Subcommand)]
 pub enum DataAction {
@@ -17,7 +23,7 @@ pub enum DataAction {
         /// Include the managed Files library. Can make archives very large.
         #[arg(long, default_value_t = false)]
         include_files: bool,
-        /// Exclude provider API keys from the export.
+        /// Leave every provider key and login out of the archive.
         #[arg(long, default_value_t = false)]
         no_provider_keys: bool,
     },
@@ -73,8 +79,14 @@ async fn handle_export(
         antre_config::config_dir().ok_or_else(|| anyhow::anyhow!("config directory not set"))?;
     let data_dir = antre_config::data_dir();
 
-    let opts = antre_portable::ExportOptions {
+    let config = antre_config::discover_and_load();
+    let opts = ExportOptions {
         include_provider_keys: !no_provider_keys,
+        provider_variables: antre_gateway::provider_setup::provider_variable_names()
+            .into_iter()
+            .map(str::to_owned)
+            .collect(),
+        vault: Accounts::read(&data_dir, &config).await?.vault,
         include_media,
         include_files,
     };
@@ -92,8 +104,7 @@ async fn handle_export(
         ))
     });
 
-    let file = std::fs::File::create(&output_path)?;
-    let manifest = antre_portable::export_archive(&config_dir, &data_dir, &opts, file).await?;
+    let manifest = write_archive(&output_path, &config_dir, &data_dir, &opts).await?;
 
     println!("Export complete: {}", output_path.display());
     println!("  Config files: {}", manifest.inventory.config_files.len());
@@ -114,8 +125,47 @@ async fn handle_export(
     }
     println!("  antre.db: {}", manifest.inventory.has_antre_db);
     println!("  memory.db: {}", manifest.inventory.has_memory_db);
+    print_warnings(&manifest.warnings);
+    if !no_provider_keys {
+        println!("This archive holds provider keys in clear: keep it in a safe place.");
+    }
 
     Ok(())
+}
+
+/// Export to `output`, which is replaced only once the archive is complete:
+/// what was there may be the last good backup.
+async fn write_archive(
+    output: &Path,
+    config_dir: &Path,
+    data_dir: &Path,
+    opts: &ExportOptions,
+) -> anyhow::Result<ExportManifest> {
+    let directory = output
+        .parent()
+        .filter(|parent| !parent.as_os_str().is_empty())
+        .unwrap_or(Path::new("."));
+    // Readable by its owner only, and deleted when dropped.
+    let archive = tempfile::Builder::new()
+        .prefix(".antre-backup-")
+        .tempfile_in(directory)
+        .with_context(|| format!("cannot write in {}", directory.display()))?;
+    let manifest =
+        antre_portable::export_archive(config_dir, data_dir, opts, archive.as_file()).await?;
+    archive.as_file().sync_all()?;
+    archive
+        .persist(output)
+        .with_context(|| format!("cannot write {}", output.display()))?;
+    Ok(manifest)
+}
+
+fn print_warnings(warnings: &[String]) {
+    if !warnings.is_empty() {
+        println!("Warnings:");
+        for warning in warnings {
+            println!("  {warning}");
+        }
+    }
 }
 
 async fn handle_import(
@@ -140,7 +190,14 @@ async fn handle_import(
     };
 
     let file = std::fs::File::open(&archive)?;
-    let result = antre_portable::import_archive(&config_dir, &data_dir, &opts, file).await?;
+    let mut result = antre_portable::import_archive(&config_dir, &data_dir, &opts, file).await?;
+    if !dry_run {
+        let config = antre_config::discover_and_load();
+        let store = Accounts::open(&data_dir, &config).await?.store;
+        result
+            .warnings
+            .extend(antre_portable::settle_accounts(&store, &config_dir, &config.providers).await);
+    }
 
     if json {
         println!("{}", serde_json::to_string_pretty(&result)?);
@@ -163,11 +220,9 @@ async fn handle_import(
         }
     }
 
-    if !result.warnings.is_empty() {
-        println!("Warnings:");
-        for w in &result.warnings {
-            println!("  {w}");
-        }
+    print_warnings(&result.warnings);
+    if !dry_run {
+        println!("{RESTART_HINT}");
     }
 
     Ok(())
@@ -203,4 +258,53 @@ fn handle_inspect(archive: PathBuf, json: bool) -> anyhow::Result<()> {
     println!("  Media files: {}", manifest.inventory.media_count());
 
     Ok(())
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod tests {
+    use super::*;
+
+    fn names(directory: &Path) -> Vec<String> {
+        std::fs::read_dir(directory)
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+            .collect()
+    }
+
+    #[tokio::test]
+    async fn only_a_complete_export_replaces_the_previous_archive() {
+        let instance = tempfile::tempdir().unwrap();
+        let backups = tempfile::tempdir().unwrap();
+        let output = backups.path().join("backup.tar.gz");
+        std::fs::write(&output, b"the last good backup").unwrap();
+
+        // Without the names of the variables, keys cannot be left out.
+        let refused = ExportOptions {
+            include_provider_keys: false,
+            ..ExportOptions::default()
+        };
+        write_archive(&output, instance.path(), instance.path(), &refused)
+            .await
+            .unwrap_err();
+        assert_eq!(std::fs::read(&output).unwrap(), b"the last good backup");
+        assert_eq!(names(backups.path()), ["backup.tar.gz"]);
+
+        write_archive(
+            &output,
+            instance.path(),
+            instance.path(),
+            &ExportOptions::default(),
+        )
+        .await
+        .unwrap();
+        antre_portable::inspect_archive(std::fs::File::open(&output).unwrap()).unwrap();
+        assert_eq!(names(backups.path()), ["backup.tar.gz"]);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = std::fs::metadata(&output).unwrap().permissions().mode();
+            assert_eq!(mode & 0o777, 0o600);
+        }
+    }
 }

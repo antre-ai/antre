@@ -513,6 +513,29 @@ fn format_bytes(bytes: u64) -> String {
     }
 }
 
+/// The key of OpenAI's Automatic account, or of the shell's variable.
+#[cfg(feature = "zvec")]
+async fn openai_account_key(
+    data_dir: &std::path::Path,
+    config: &antre_config::AntreConfig,
+) -> String {
+    use secrecy::ExposeSecret;
+
+    let view = match crate::accounts::Accounts::read(data_dir, config).await {
+        Ok(accounts) => accounts.current(config).await,
+        Err(error) => Err(error),
+    };
+    let view = view.inspect_err(|error| tracing::warn!(%error, "provider accounts not read"));
+    view.ok()
+        .and_then(|view| {
+            view.automatic("openai")
+                .into_iter()
+                .find_map(|found| found.key().map(|key| key.expose_secret().to_owned()))
+        })
+        .or_else(|| std::env::var("OPENAI_API_KEY").ok())
+        .unwrap_or_default()
+}
+
 #[cfg(feature = "zvec")]
 async fn handle_reindex(
     from: Option<String>,
@@ -612,13 +635,10 @@ async fn handle_reindex(
     let target_dim = target_dim.unwrap_or(source_dim);
     let embed_dims = target_dim as usize;
 
-    let api_key = config
-        .memory
-        .api_key
-        .as_ref()
-        .map(|k| k.expose_secret().to_owned())
-        .or_else(|| std::env::var("OPENAI_API_KEY").ok())
-        .unwrap_or_default();
+    let api_key = match &config.memory.api_key {
+        Some(key) => key.expose_secret().to_owned(),
+        None => openai_account_key(&data_dir, &config).await,
+    };
 
     let base_url = config
         .memory

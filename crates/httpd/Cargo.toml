@@ -5,6 +5,7 @@ repository.workspace = true
 version.workspace    = true
 
 [dependencies]
+antre-accounts       = { workspace = true }
 antre-agents         = { workspace = true }
 antre-auth           = { workspace = true }
 antre-browser        = { workspace = true }
@@ -21,6 +22,7 @@ antre-msteams        = { optional = true, workspace = true }
 antre-openai-api     = { optional = true, workspace = true }
 antre-portable       = { workspace = true }
 antre-protocol       = { workspace = true }
+antre-providers      = { workspace = true }
 antre-service-traits = { workspace = true }
 antre-sessions       = { workspace = true }
 antre-skills         = { workspace = true }
@@ -119,15 +121,15 @@ tailscale = ["antre-gateway/tailscale"]
 telephony = ["antre-gateway/telephony", "dep:antre-telephony"]
 tls = ["antre-gateway/tls", "dep:antre-tls", "dep:rustls"]
 trusted-network = ["antre-gateway/trusted-network"]
-vault = ["antre-gateway/vault", "dep:antre-vault"]
+vault = ["antre-accounts/vault", "antre-gateway/vault", "dep:antre-vault"]
 voice = ["antre-gateway/voice"]
 web-ui = ["antre-gateway/web-ui"]
 
 [dev-dependencies]
 antre-client               = { workspace = true }
 antre-code-index.workspace = true
-antre-providers            = { workspace = true }
 antre-web                  = { workspace = true }
+flate2                     = { workspace = true }
 hmac                       = { workspace = true }
 serial_test                = { workspace = true }
 sha2                       = { workspace = true }

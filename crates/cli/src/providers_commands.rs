@@ -44,6 +44,9 @@ fn provider_inspection_payload(
 
 #[cfg(feature = "provider-github-copilot")]
 async fn inspect_github_copilot() -> Result<()> {
+    let config = antre_config::discover_and_load();
+    let accounts = crate::accounts::Accounts::read(&antre_config::data_dir(), &config).await?;
+    antre_providers::set_account_store(accounts.store);
     let models =
         tokio::task::spawn_blocking(antre_providers::github_copilot::live_models).await??;
     let payload = provider_inspection_payload(models);
