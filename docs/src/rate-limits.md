@@ -67,6 +67,15 @@ after a restart; a reset that passed while Antre was down resumes right away.
 Cancel from the chat card, or with the `chat.cancel_quota_wait` RPC
 (`{"sessionKey": "..."}`).
 
+While a run is parked the web UI shows it as waiting, not running: the end of
+the thread reads "kimi-code quota used up — resuming automatically at 14:30
+(in 42 min)" with a "Stop waiting" button, and the session's row in the
+sidebar shows a clock with the reset time on hover. Parking broadcasts a
+`chat` event with `state: "quota_wait"`, `provider` and `resetsAt` (epoch
+milliseconds); the resumed run's own events, or `quota_wait_cancelled`, end
+the wait. `sessions.list` and `sessions.switch` carry `quotaWait`
+(`{provider, resetsAt}` or `null`) so a reload shows the same state.
+
 A parked run keeps its session: messages sent while it waits are queued behind
 it, and they run after it resumes, or right away if you cancel the wait. See
 [Reliable delivery and session lanes](delivery.md#one-run-per-session).

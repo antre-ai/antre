@@ -8,6 +8,16 @@ export default {
 	sendBtn: "Send",
 	micTooltip: "Click to start recording",
 	working: "Working · {{elapsed}}",
+	quotaWait: {
+		status: "{{provider}} quota used up — resuming automatically at {{time}} (in {{remaining}})",
+		resuming: "{{provider}} quota reset — resuming…",
+		short: "{{provider}} quota used up — resumes at {{time}}",
+		minutes: "{{count}} min",
+		hours: "{{hours}} h {{minutes}}",
+		underMinute: "under a minute",
+		unknownProvider: "Provider",
+		cancel: "Stop waiting",
+	},
 	nodeLocal: "Local",
 	welcome: {
 		greeting: "Hello, {{name}}!",

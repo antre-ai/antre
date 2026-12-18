@@ -15,6 +15,7 @@ import { sessionStore } from "../../../stores/session-store";
 import { DesignCard, type DesignCardRef, designCardAnchors } from "../canvas/ArtifactCard";
 import { sessionArtifacts } from "../canvas/artifacts";
 import { DelegationTray } from "../DelegationTray";
+import { QuotaWaitStatus } from "../QuotaWaitStatus";
 import { ShellTaskTray } from "../ShellTaskTray";
 import { BackgroundTaskCard } from "./BackgroundTaskCard";
 import { CompactionDivider } from "./CompactionDivider";
@@ -158,6 +159,7 @@ export function Transcript() {
 			})}
 			<div className="thread-status">
 				<WorkingStatus withLabel className="thread-working" />
+				<QuotaWaitStatus />
 				<ShellTaskTray />
 				<DelegationTray />
 			</div>

@@ -9,12 +9,15 @@ import type { RowActivity, RowBranch, RowPullRequest } from "../stores/session-r
  * The state slot, most urgent first. A new state goes in `SLOT_ORDER` and
  * gets a `.session-slot--<kind>` style; nothing else needs to know it.
  */
-export type SlotKind = "approval" | "error" | "running" | "unread";
+export type SlotKind = "approval" | "quotaWait" | "error" | "running" | "unread";
 
-export const SLOT_ORDER: readonly SlotKind[] = ["approval", "error", "running", "unread"];
+/** A quota wait goes before the error its parked run reported. */
+export const SLOT_ORDER: readonly SlotKind[] = ["approval", "quotaWait", "error", "running", "unread"];
 
 export interface SlotInput {
 	awaitingApproval: boolean;
+	/** The run is parked until a provider quota resets. */
+	quotaWait?: boolean;
 	running: boolean;
 	error: string | null;
 	unread: boolean;
@@ -23,6 +26,7 @@ export interface SlotInput {
 export function slotKinds(input: SlotInput): SlotKind[] {
 	const present: Record<SlotKind, boolean> = {
 		approval: input.awaitingApproval,
+		quotaWait: input.quotaWait === true,
 		error: Boolean(input.error) && !input.running,
 		running: input.running,
 		unread: input.unread,

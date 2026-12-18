@@ -8,6 +8,16 @@ export default {
 	sendBtn: "Envoyer",
 	micTooltip: "Cliquez pour enregistrer",
 	working: "En cours · {{elapsed}}",
+	quotaWait: {
+		status: "Quota {{provider}} épuisé — reprise automatique à {{time}} (dans {{remaining}})",
+		resuming: "Quota {{provider}} rétabli — reprise en cours…",
+		short: "Quota {{provider}} épuisé — reprise à {{time}}",
+		minutes: "{{count}} min",
+		hours: "{{hours}} h {{minutes}}",
+		underMinute: "moins d'une minute",
+		unknownProvider: "du fournisseur",
+		cancel: "Ne plus attendre",
+	},
 	nodeLocal: "Local",
 	welcome: {
 		greeting: "Bonjour, {{name}} !",

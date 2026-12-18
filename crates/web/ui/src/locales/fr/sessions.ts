@@ -52,6 +52,7 @@ export default {
 	row: {
 		running: "En cours",
 		awaitingApproval: "Attend votre accord",
+		quotaWait: "Attend la réinitialisation d'un quota",
 		failedSlot: "En erreur",
 		failed: "Échec : {{reason}}",
 		unread: "Non lu",

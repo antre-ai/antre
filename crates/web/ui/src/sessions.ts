@@ -11,6 +11,7 @@ import { projectStore } from "./stores/project-store";
 import { clearSessionHistory } from "./stores/session-history-cache";
 import { markSessionRunStateChanged, type Session, sessionStore } from "./stores/session-store";
 import type { SessionMeta } from "./types";
+import type { QuotaWaitInfo } from "./types/session";
 import { confirmDialog } from "./ui";
 
 // ── Re-exports from sub-modules ──────────────────────────────
@@ -356,10 +357,20 @@ export function setSessionReplying(key: string, replying: boolean): void {
 	markSessionRunStateChanged(key);
 	// Update store signal -- Preact SessionList re-renders automatically.
 	const session = sessionStore.getByKey(key);
-	if (session) session.replying.value = replying;
+	if (session) {
+		session.replying.value = replying;
+		// A run that replies again is past its quota wait.
+		if (replying) session.quotaWait.value = null;
+	}
 	// Dual-write: update plain S.sessions object
 	const entry = (S.sessions as SessionMeta[]).find((s) => s.key === key);
 	if (entry) entry._replying = replying;
+}
+
+/** Mark a session's run as parked until a provider quota resets, or clear it. */
+export function setSessionQuotaWait(key: string, wait: QuotaWaitInfo | null): void {
+	const session = sessionStore.getByKey(key);
+	if (session) session.quotaWait.value = wait;
 }
 
 export function addSessionSendError(key: string, message: string): void {

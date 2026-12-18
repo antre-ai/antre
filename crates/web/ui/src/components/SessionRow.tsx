@@ -10,6 +10,7 @@ import type { RowGit, RowPullRequest, SessionRowState } from "../stores/session-
 
 const SLOT_LABEL_KEYS: Record<SlotKind, string> = {
 	approval: "sessions:row.awaitingApproval",
+	quotaWait: "sessions:row.quotaWait",
 	error: "sessions:row.failedSlot",
 	running: "sessions:row.running",
 	unread: "sessions:row.unread",
@@ -18,20 +19,16 @@ const SLOT_LABEL_KEYS: Record<SlotKind, string> = {
 interface StateSlotProps {
 	kind: SlotKind | null;
 	sessionKey: string;
+	/** Replaces the state's generic label, e.g. with a reset time. */
+	label?: string;
 }
 
 /** Always takes its width, so titles line up whatever the state. */
-export function SessionStateSlot({ kind, sessionKey }: StateSlotProps): VNode {
+export function SessionStateSlot({ kind, sessionKey, label }: StateSlotProps): VNode {
+	const text = kind ? label || t(SLOT_LABEL_KEYS[kind]) : "";
 	return (
 		<span className="session-slot" data-session-key={sessionKey} data-slot={kind || undefined}>
-			{kind && (
-				<span
-					className={`session-slot-mark session-slot--${kind}`}
-					role="img"
-					aria-label={t(SLOT_LABEL_KEYS[kind])}
-					title={t(SLOT_LABEL_KEYS[kind])}
-				/>
-			)}
+			{kind && <span className={`session-slot-mark session-slot--${kind}`} role="img" aria-label={text} title={text} />}
 		</span>
 	);
 }
@@ -190,6 +187,8 @@ export interface SecondLineProps {
 	toggle: VNode | null;
 	nextRunAtMs: number | null;
 	nowMs: number;
+	/** "kimi-code quota used up — resumes at 14:30" while the run is parked. */
+	quotaWaitText?: string;
 }
 
 function formatNextRun(epochMs: number, nowMs: number): string {
@@ -215,9 +214,16 @@ export function SessionSecondLine({
 	toggle,
 	nextRunAtMs,
 	nowMs,
+	quotaWaitText,
 }: SecondLineProps): VNode | null {
 	const parts: VNode[] = [];
-	if (slot === "approval") {
+	if (slot === "quotaWait" && quotaWaitText) {
+		parts.push(
+			<Chip key="quota" tone="approval">
+				{quotaWaitText}
+			</Chip>,
+		);
+	} else if (slot === "approval") {
 		parts.push(
 			<Chip key="approval" tone="approval">
 				{t("sessions:row.awaitingApproval")}

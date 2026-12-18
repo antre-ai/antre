@@ -179,6 +179,8 @@ export interface ChatPayload {
 	reason?: string;
 	partialMessage?: PartialMessage;
 	canContinue?: boolean;
+	/** `quota_wait`, `provider_failover`: epoch milliseconds of the quota reset. */
+	resetsAt?: number | null;
 }
 
 /** The boundary a compaction appended to the transcript. */

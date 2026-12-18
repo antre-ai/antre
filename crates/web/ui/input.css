@@ -1986,6 +1986,14 @@
   .session-slot--unread {
     background: var(--lake);
   }
+  .session-slot--quotaWait {
+    width: 12px;
+    height: 12px;
+    border-radius: 0;
+    background: var(--lantern);
+    -webkit-mask: url("./icons/masks/an-clock.svg") center / contain no-repeat;
+    mask: url("./icons/masks/an-clock.svg") center / contain no-repeat;
+  }
   .session-slot--running {
     width: 12px;
     height: 12px;
@@ -3520,6 +3528,10 @@
   .icon-git-fork {
     -webkit-mask-image: url("./icons/masks/mask-git-fork.svg");
     mask-image: url("./icons/masks/mask-git-fork.svg");
+  }
+  .icon-clock {
+    -webkit-mask-image: url("./icons/masks/an-clock.svg");
+    mask-image: url("./icons/masks/an-clock.svg");
   }
   .icon-thumbs-up {
     -webkit-mask-image: url("./icons/masks/mask-thumbs-up.svg");

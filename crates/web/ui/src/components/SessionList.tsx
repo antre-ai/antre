@@ -15,6 +15,7 @@ import {
 	makeTeamsIcon,
 	makeTelegramIcon,
 } from "../icons";
+import { quotaWaitShortText } from "../pages/chat/quota-wait";
 import { currentPrefix, navigate, sessionPath } from "../router";
 import { switchSession } from "../sessions";
 import {
@@ -246,8 +247,11 @@ function SessionItem({
 		session.localUnread.value || (!active && (badge > (session.lastSeenMessageCount || 0) || unreadReplies > 0));
 	const approval = pendingApprovals.value.find((a) => a.sessionKey === session.key) || null;
 	const running = replying || refreshing || row.activity.running;
+	const quotaWait = replying ? null : session.quotaWait.value;
+	const quotaWaitText = quotaWait ? quotaWaitShortText(quotaWait) : undefined;
 	const slot = rowSlot({
 		awaitingApproval: approval !== null,
+		quotaWait: quotaWait !== null,
 		running,
 		error: row.activity.error,
 		unread,
@@ -256,7 +260,8 @@ function SessionItem({
 	let className = "session-item";
 	if (active) className += " active";
 	if (unread) className += " unread";
-	if (running) className += " replying";
+	if (slot === "quotaWait") className += " quota-wait";
+	else if (running) className += " replying";
 	if (refreshing) className += " loading";
 	if (context) className += " filtered-context";
 
@@ -325,7 +330,11 @@ function SessionItem({
 		>
 			<div className="session-info">
 				<div className="session-label">
-					<SessionStateSlot kind={slot} sessionKey={session.key} />
+					<SessionStateSlot
+						kind={slot}
+						sessionKey={session.key}
+						label={slot === "quotaWait" ? quotaWaitText : undefined}
+					/>
 					<SessionOriginIcon session={session} />
 					{pinnedSessionKeys.value.has(session.key) ? (
 						<span
@@ -376,6 +385,7 @@ function SessionItem({
 					toggle={toggle}
 					nextRunAtMs={row.nextRunAtMs}
 					nowMs={nowMs}
+					quotaWaitText={quotaWaitText}
 				/>
 			</div>
 		</a>

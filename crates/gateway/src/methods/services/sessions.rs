@@ -1,5 +1,15 @@
 use super::*;
 
+/// A session's run parked until a provider quota resets, or `null`.
+pub(super) fn quota_wait_json(session_key: &str) -> serde_json::Value {
+    antre_chat::quota_wait::pending(session_key)
+        .as_ref()
+        .map_or(
+            serde_json::Value::Null,
+            antre_chat::quota_wait::summary_json,
+        )
+}
+
 pub(super) fn register(reg: &mut MethodRegistry) {
     // Sessions
     reg.register(
@@ -25,6 +35,7 @@ pub(super) fn register(reg: &mut MethodRegistry) {
                                 "replying".to_string(),
                                 serde_json::Value::Bool(active_keys.iter().any(|k| k == &key)),
                             );
+                            obj.insert("quotaWait".to_string(), quota_wait_json(&key));
                         }
                     }
                     crate::session::api_key_names::annotate(&ctx.state, arr).await;

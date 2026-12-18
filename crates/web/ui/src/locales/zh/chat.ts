@@ -769,6 +769,16 @@ export default {
 	placeholderShort: "消息、/ 命令、@ 文件",
 	commandPlaceholder: "运行 shell 命令…",
 	working: "处理中 · {{elapsed}}",
+	quotaWait: {
+		status: "{{provider}} 配额已用尽 — 将于 {{time}} 自动继续（还剩 {{remaining}}）",
+		resuming: "{{provider}} 配额已重置 — 正在继续…",
+		short: "{{provider}} 配额已用尽 — {{time}} 继续",
+		minutes: "{{count}} 分钟",
+		hours: "{{hours}} 小时 {{minutes}} 分",
+		underMinute: "不到一分钟",
+		unknownProvider: "提供商",
+		cancel: "停止等待",
+	},
 	nodeLocal: "本地",
 	welcome: {
 		greeting: "你好，{{name}}！",

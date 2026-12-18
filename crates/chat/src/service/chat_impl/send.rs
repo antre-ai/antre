@@ -1191,7 +1191,8 @@ impl LiveChatService {
                     &run_id_clone,
                     &session_key_clone,
                     &resume_params,
-                );
+                )
+                .await;
             let completion_result: ServiceResult = match assistant_text.as_ref() {
                 Some(output) => Ok(turn_result(output)),
                 None => Err(state

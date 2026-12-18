@@ -57,12 +57,21 @@ export interface SessionMeta {
 	/** That key's name; null once the key is gone. */
 	apiKeyName?: string | null;
 	version?: number;
+	/** A run parked until a provider quota resets; `null` when none. */
+	quotaWait?: QuotaWaitInfo | null;
 	/** Client-side flag: set transiently during setAll merges. */
 	_localUnread?: boolean;
 	/** Client-side flag: set transiently during setAll merges. */
 	_replying?: boolean;
 	/** Legacy client-side flag. */
 	replying?: boolean;
+}
+
+/** A session's run parked until `provider`'s quota resets. */
+export interface QuotaWaitInfo {
+	provider: string;
+	/** Epoch milliseconds of the reset. */
+	resetsAt: number;
 }
 
 /** Per-session permission mode; see docs/src/permission-modes.md. */

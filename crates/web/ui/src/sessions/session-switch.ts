@@ -25,6 +25,7 @@ import {
 import { getSessionRunStateRevision, insertSessionInOrder, Session, sessionStore } from "../stores/session-store";
 import type { HistoryMessage, RpcResponse, SessionMeta } from "../types";
 import type { WebQuestion } from "../types/questions";
+import type { QuotaWaitInfo } from "../types/session";
 import {
 	clearHistoryPaginationState,
 	fetchSessionHistoryViaHttp,
@@ -70,6 +71,8 @@ interface SwitchPayload {
 	/** Reply text the active run streamed before this client (re)connected. */
 	streamText?: string;
 	voicePending?: boolean;
+	/** A run parked until a provider quota resets. */
+	quotaWait?: QuotaWaitInfo | null;
 	/** Agent questions and MCP forms waiting in this session. */
 	pendingQuestions?: WebQuestion[];
 	hasMore?: boolean;
@@ -197,7 +200,10 @@ function applyReplyingStateFromSwitchPayload(key: string, payload: SwitchPayload
 	const replying = payload.replying === true;
 	// Lazy-load setSessionReplying from parent to avoid circular imports
 	const session = sessionStore.getByKey(key);
-	if (session) session.replying.value = replying;
+	if (session) {
+		session.replying.value = replying;
+		if ("quotaWait" in payload) session.quotaWait.value = payload.quotaWait ?? null;
+	}
 	const entry = (S.sessions as SessionMeta[]).find((s) => s.key === key);
 	if (entry) entry._replying = replying;
 

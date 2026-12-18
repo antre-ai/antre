@@ -230,6 +230,9 @@ fn schedule(state: Arc<dyn ChatRuntime>, wait: QuotaWait) -> AbortHandle {
         });
         if let Err(error) = result {
             warn!(session = %wait.session_key, %error, "resuming parked run failed");
+            state
+                .broadcast("chat", cancelled_event(&wait.session_key))
+                .await;
         }
     })
     .abort_handle()
@@ -244,9 +247,39 @@ fn is_current(registry: &Registry, wait: &QuotaWait) -> bool {
         .is_some_and(|(current, _)| current == wait)
 }
 
-/// Park the run noted under `run_id`: persist its parameters and schedule
-/// the resume. Returns `false` when the run was not waiting.
-pub(crate) fn park_noted_run(
+/// `{provider, resetsAt}` (epoch milliseconds), as session payloads carry it.
+#[must_use]
+pub fn summary_json(wait: &QuotaWait) -> Value {
+    serde_json::json!({
+        "provider": wait.provider,
+        "resetsAt": wait.resets_at.unix_timestamp() * 1000,
+    })
+}
+
+/// The `chat` event telling clients a session's run is parked until the
+/// reset. A resumed run's own events, or `quota_wait_cancelled`, end it.
+#[must_use]
+pub(crate) fn waiting_event(wait: &QuotaWait) -> Value {
+    let mut event = summary_json(wait);
+    if let Some(object) = event.as_object_mut() {
+        object.insert("sessionKey".into(), Value::String(wait.session_key.clone()));
+        object.insert("state".into(), Value::String("quota_wait".into()));
+    }
+    event
+}
+
+/// The `chat` event ending a session's wait without a resumed run.
+#[must_use]
+pub(crate) fn cancelled_event(session_key: &str) -> Value {
+    serde_json::json!({
+        "sessionKey": session_key,
+        "state": "quota_wait_cancelled",
+    })
+}
+
+/// Park the run noted under `run_id`: persist its parameters, schedule the
+/// resume and tell clients. Returns `false` when the run was not waiting.
+pub(crate) async fn park_noted_run(
     state: &Arc<dyn ChatRuntime>,
     run_id: &str,
     session_key: &str,
@@ -271,6 +304,7 @@ pub(crate) fn park_noted_run(
         params,
     };
     let handle = schedule(Arc::clone(state), wait.clone());
+    let event = waiting_event(&wait);
     with_registry(|registry| {
         if let Some((_, Some(previous))) = registry
             .waits
@@ -280,6 +314,7 @@ pub(crate) fn park_noted_run(
         }
         persist(registry);
     });
+    state.broadcast("chat", event).await;
     true
 }
 
@@ -492,6 +527,28 @@ mod tests {
     }
 
     #[test]
+    fn waiting_and_cancelled_events_name_the_session() {
+        let wait = QuotaWait {
+            session_key: "s9".into(),
+            provider: "kimi-code".into(),
+            resets_at: OffsetDateTime::from_unix_timestamp(1_800_000_000).unwrap(),
+            params: Value::Null,
+        };
+        assert_eq!(
+            summary_json(&wait),
+            serde_json::json!({ "provider": "kimi-code", "resetsAt": 1_800_000_000_000_i64 })
+        );
+        let event = waiting_event(&wait);
+        assert_eq!(event["state"], "quota_wait");
+        assert_eq!(event["sessionKey"], "s9");
+        assert_eq!(event["resetsAt"], 1_800_000_000_000_i64);
+        assert_eq!(
+            cancelled_event("s9"),
+            serde_json::json!({ "sessionKey": "s9", "state": "quota_wait_cancelled" })
+        );
+    }
+
+    #[test]
     fn resume_flag_detection() {
         assert!(is_resume(&serde_json::json!({ RESUME_FLAG: true })));
         assert!(!is_resume(&serde_json::json!({ "text": "hi" })));
@@ -596,15 +653,24 @@ mod tests {
         let path = dir.path().join("chat").join("quota-waits.json");
         configure(QuotaWaitConfig::default(), Some(path.clone()));
         let chat = Arc::new(RecordingChat::default());
-        let state: Arc<dyn ChatRuntime> =
-            Arc::new(crate::test_runtime::TestRuntime::new(chat.clone()));
+        let runtime = Arc::new(crate::test_runtime::TestRuntime::new(chat.clone()));
+        let state: Arc<dyn ChatRuntime> = runtime.clone();
         let params = serde_json::json!({ "text": "hello", "_session_key": "s1" });
 
         // Park: the run is persisted and resumes after the reset.
         let failure = quota(Some(OffsetDateTime::now_utc() + time::Duration::minutes(2)));
         assert!(note_failure("run-1", &failure).is_some());
-        assert!(park_noted_run(&state, "run-1", "s1", &params));
-        assert!(!park_noted_run(&state, "run-1", "s1", &params));
+        assert!(park_noted_run(&state, "run-1", "s1", &params).await);
+        assert!(!park_noted_run(&state, "run-1", "s1", &params).await);
+        let events = runtime.broadcasts_on("chat");
+        assert_eq!(events.len(), 1, "one waiting event per park");
+        assert_eq!(events[0]["state"], "quota_wait");
+        assert_eq!(events[0]["sessionKey"], "s1");
+        assert_eq!(events[0]["provider"], "zai-code");
+        assert_eq!(
+            events[0]["resetsAt"],
+            pending("s1").map_or(0, |wait| wait.resets_at.unix_timestamp() * 1000)
+        );
         assert_eq!(
             pending("s1").map(|wait| wait.provider),
             Some("zai-code".to_string())
@@ -624,7 +690,7 @@ mod tests {
         // Cancel: nothing is replayed.
         let failure = quota(Some(OffsetDateTime::now_utc() + time::Duration::minutes(5)));
         note_failure("run-2", &failure);
-        assert!(park_noted_run(&state, "run-2", "s2", &params));
+        assert!(park_noted_run(&state, "run-2", "s2", &params).await);
         assert!(cancel("s2"));
         tokio::time::sleep(std::time::Duration::from_secs(600)).await;
         assert_eq!(sent(&chat).len(), 1);

@@ -349,10 +349,7 @@ impl ChatService for LiveChatService {
             broadcast(
                 &self.state,
                 "chat",
-                serde_json::json!({
-                    "sessionKey": session_key,
-                    "state": "quota_wait_cancelled",
-                }),
+                crate::quota_wait::cancelled_event(session_key),
                 BroadcastOpts::default(),
             )
             .await;
@@ -988,10 +985,7 @@ impl ChatService for LiveChatService {
                 "compactCeiling": trigger.ceiling,
             },
             "breakdown": breakdown,
-            "quotaWait": crate::quota_wait::pending(&session_key).map(|wait| serde_json::json!({
-                "provider": wait.provider,
-                "resetsAt": wait.resets_at.unix_timestamp() * 1000,
-            })),
+            "quotaWait": crate::quota_wait::pending(&session_key).as_ref().map(crate::quota_wait::summary_json),
         }))
     }
 

@@ -50,6 +50,7 @@ export default {
 	row: {
 		running: "回复中",
 		awaitingApproval: "等待你的批准",
+		quotaWait: "等待提供商配额重置",
 		failedSlot: "出错",
 		failed: "失败：{{reason}}",
 		unread: "未读",

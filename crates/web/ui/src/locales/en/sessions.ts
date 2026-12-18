@@ -50,6 +50,7 @@ export default {
 	row: {
 		running: "Replying",
 		awaitingApproval: "Waiting for your approval",
+		quotaWait: "Waiting for a provider quota",
 		failedSlot: "Failed",
 		failed: "Failed: {{reason}}",
 		unread: "Unread",

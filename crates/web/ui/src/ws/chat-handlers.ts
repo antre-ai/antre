@@ -52,6 +52,7 @@ import {
 	fetchSessions,
 	markSessionLocallyCleared,
 	setSessionActiveRunId,
+	setSessionQuotaWait,
 	setSessionReplying,
 	setSessionUnread,
 } from "../sessions";
@@ -757,12 +758,18 @@ function handleChatLaneRecovered(_p: ChatPayload, isActive: boolean, isChatPage:
 
 // ── Quota waits ───────────────────────────────────────────────
 
+function handleChatQuotaWait(p: ChatPayload, _isActive: boolean, _isChatPage: boolean, eventSession: string): void {
+	if (typeof p.resetsAt !== "number") return;
+	setSessionQuotaWait(eventSession, { provider: p.provider || "", resetsAt: p.resetsAt });
+}
+
 function handleChatQuotaWaitCancelled(
 	_p: ChatPayload,
 	_isActive: boolean,
 	_isChatPage: boolean,
 	eventSession: string,
 ): void {
+	setSessionQuotaWait(eventSession, null);
 	const cards = S.chatMsgBox?.querySelectorAll<HTMLElement>(".error-card[data-quota-wait-session]") || [];
 	for (const card of cards) {
 		if (card.dataset.quotaWaitSession !== eventSession) continue;
@@ -793,6 +800,7 @@ export const chatHandlers: Record<string, ChatHandler> = {
 	compact: handleChatCompact,
 	retrying: handleChatRetrying,
 	error: handleChatError,
+	quota_wait: handleChatQuotaWait,
 	quota_wait_cancelled: handleChatQuotaWaitCancelled,
 	aborted: handleChatAborted,
 	notice: handleChatNotice,

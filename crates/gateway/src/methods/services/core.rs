@@ -920,6 +920,7 @@ pub(super) fn register(reg: &mut MethodRegistry) {
                         crate::web_questions::pending_json(&ctx.state, key),
                     );
                     obj.insert("replying".to_string(), serde_json::Value::Bool(replying));
+                    obj.insert("quotaWait".to_string(), sessions::quota_wait_json(key));
                     if replying {
                         if let Some(text) = chat.active_thinking_text(key).await {
                             obj.insert("thinkingText".to_string(), serde_json::Value::String(text));

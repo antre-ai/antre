@@ -6,7 +6,7 @@
 import type { Signal } from "@preact/signals";
 import { computed, signal } from "@preact/signals";
 import type { ChannelBinding, SessionMeta, SessionTokens } from "../types";
-import type { PermissionMode } from "../types/session";
+import type { PermissionMode, QuotaWaitInfo } from "../types/session";
 
 // ── Session class ────────────────────────────────────────────
 
@@ -46,6 +46,8 @@ export class Session {
 
 	// Client signals (reactive, per-session)
 	replying: Signal<boolean>;
+	/** Set while a run waits for a provider quota reset instead of replying. */
+	quotaWait: Signal<QuotaWaitInfo | null>;
 	localUnread: Signal<boolean>;
 	streamText: Signal<string>;
 	voicePending: Signal<boolean>;
@@ -94,6 +96,7 @@ export class Session {
 
 		// Client signals (reactive, per-session)
 		this.replying = signal(false);
+		this.quotaWait = signal<QuotaWaitInfo | null>(serverData.quotaWait ?? null);
 		this.localUnread = signal(false);
 		this.streamText = signal("");
 		this.voicePending = signal(false);
@@ -161,6 +164,8 @@ export class Session {
 		this.permissionMode = serverData.permissionMode ?? null;
 		this.archived = serverData.archived;
 		this.activeChannel = serverData.activeChannel;
+		// Partial entries (events) leave the wait out: keep it.
+		if ("quotaWait" in serverData) this.quotaWait.value = serverData.quotaWait ?? null;
 		this.updateBadge();
 		this.dataVersion.value++;
 		return true;
