@@ -595,8 +595,9 @@ cp -r examples/hooks/dcg-guard ~/.antre/hooks/dcg-guard
 chmod +x ~/.antre/hooks/dcg-guard/handler.sh
 ```
 
-The hook subscribes to `PreToolUse`, extracts exec commands, pipes them
-through dcg, and blocks any command that dcg flags as destructive. See
+The hook subscribes to `PreToolUse`, passes exec commands to dcg, and blocks
+any command that dcg denies, could not check, or fails on. It runs on the host,
+also for commands that execute in the sandbox. See
 `examples/hooks/dcg-guard/HOOK.md` for details.
 
 > **Note:** dcg complements but does not replace the built-in dangerous command

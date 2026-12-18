@@ -91,13 +91,13 @@ fn seeded_files_match(dir: &std::path::Path, files: &[(&str, &str)]) -> bool {
 }
 
 /// Marker string that must be present in an up-to-date seeded `handler.sh`.
-pub(crate) const DCG_GUARD_HANDLER_FINGERPRINT: &str = "exit 2";
+pub(crate) const DCG_GUARD_HANDLER_FINGERPRINT: &str = "DCG_UNVERIFIED_DECISION";
 
 /// Marker string that must be present in an up-to-date seeded `HOOK.md`.
 pub(crate) const DCG_GUARD_HOOK_MD_FINGERPRINT: &str = "events = [\"PreToolUse\"]";
 
 /// Seed the `dcg-guard` hook into `~/.antre/hooks/dcg-guard/` on first run,
-/// and refresh on-disk files that predate the PATH-fix in #626.
+/// and refresh on-disk files written by an older version.
 pub(crate) async fn seed_dcg_guard_hook() {
     let hook_dir = antre_config::data_dir().join("hooks/dcg-guard");
     let hook_md = hook_dir.join("HOOK.md");
@@ -134,9 +134,7 @@ pub(crate) async fn seed_dcg_guard_hook() {
                 let _ = std::fs::set_permissions(&handler, std::fs::Permissions::from_mode(0o755));
             }
             if !hook_md_needs_write {
-                tracing::info!(
-                    "dcg-guard: refreshed stale handler.sh to apply PATH augmentation fix"
-                );
+                tracing::info!("dcg-guard: refreshed outdated handler.sh");
             }
         }
     }

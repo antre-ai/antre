@@ -1,4 +1,7 @@
-use std::{collections::HashSet, sync::Arc};
+use std::{
+    collections::{HashMap, HashSet},
+    sync::Arc,
+};
 
 use {
     super::common::LocalModelConfigTestGuard,
@@ -8,6 +11,7 @@ use {
         },
         seed_content::{DCG_GUARD_HANDLER_SH, DCG_GUARD_HOOK_MD, EXAMPLE_HOOK_MD},
     },
+    antre_common::hooks::{HookAction, HookEvent, HookHandler, HookPayload},
 };
 
 fn write_config_hook(config_dir: &std::path::Path, command: &str, env: Option<(&str, &str)>) {
@@ -273,7 +277,7 @@ timeout = 7
     );
 
     registry
-        .dispatch(&antre_common::hooks::HookPayload::BeforeLLMCall {
+        .dispatch(&HookPayload::BeforeLLMCall {
             session_key: "config-hook-test".to_string(),
             provider: "test-provider".to_string(),
             model: "test-model".to_string(),
@@ -327,7 +331,7 @@ async fn filesystem_hook_takes_precedence_over_same_named_config_hook() {
     );
 
     registry
-        .dispatch(&antre_common::hooks::HookPayload::BeforeLLMCall {
+        .dispatch(&HookPayload::BeforeLLMCall {
             session_key: "config-hook-test".to_string(),
             provider: "test-provider".to_string(),
             model: "test-model".to_string(),
@@ -369,7 +373,7 @@ async fn config_shell_hook_runs_when_event_dispatches() {
     let registry = registry.expect("expected hook registry to be created");
 
     let action = registry
-        .dispatch(&antre_common::hooks::HookPayload::BeforeLLMCall {
+        .dispatch(&HookPayload::BeforeLLMCall {
             session_key: "config-hook-test".to_string(),
             provider: "test-provider".to_string(),
             model: "test-model".to_string(),
@@ -380,7 +384,7 @@ async fn config_shell_hook_runs_when_event_dispatches() {
         .await
         .unwrap();
 
-    assert!(matches!(action, antre_common::hooks::HookAction::Continue));
+    assert!(matches!(action, HookAction::Continue));
     let captured = std::fs::read_to_string(&output_path).unwrap();
     assert!(captured.contains(r#""hook_event_name":"PreModelCall""#));
     assert!(captured.contains("config-hook-test"));
@@ -419,13 +423,13 @@ async fn command_hook_dispatch_saves_session_memory_file() {
         ),
     ));
 
-    let payload = antre_common::hooks::HookPayload::Command {
+    let payload = HookPayload::Command {
         session_key: "smoke-session".into(),
         action: "new".into(),
         sender_id: None,
     };
     let result = registry.dispatch(&payload).await.unwrap();
-    assert!(matches!(result, antre_common::hooks::HookAction::Continue));
+    assert!(matches!(result, HookAction::Continue));
 
     let memory_dir = tmp.path().join("memory");
     assert!(memory_dir.is_dir());
@@ -596,6 +600,81 @@ async fn seed_dcg_guard_hook_refreshes_pre_claude_handler() {
     antre_config::clear_data_dir();
 }
 
+/// Run the seeded handler against a fake `dcg` and return what Antre decides.
+#[cfg(unix)]
+async fn run_dcg_guard(tool: &str, command: &str) -> antre_common::Result<HookAction> {
+    use std::os::unix::fs::PermissionsExt;
+
+    let home = tempfile::tempdir().unwrap();
+    let bin = home.path().join(".local/bin");
+    std::fs::create_dir_all(&bin).unwrap();
+    for (path, content) in [
+        (home.path().join("handler.sh"), DCG_GUARD_HANDLER_SH),
+        (
+            bin.join("dcg"),
+            r#"#!/bin/sh
+input=$(cat)
+case "$input" in
+  *'"tool_name":"Bash"'*) ;;
+  *) exit 0 ;;
+esac
+case "$input" in
+  *crash*) exit 3 ;;
+  *forbidden*) echo '{"hookSpecificOutput":{"permissionDecision":"deny","permissionDecisionReason":"refused"}}' ;;
+esac
+"#,
+        ),
+    ] {
+        std::fs::write(&path, content).unwrap();
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    let handler = antre_plugins::shell_hook::ShellHookHandler::new(
+        "dcg-guard",
+        "./handler.sh",
+        vec![HookEvent::BeforeToolCall],
+        std::time::Duration::from_secs(10),
+        HashMap::from([("HOME".to_string(), home.path().display().to_string())]),
+        Some(home.path().to_path_buf()),
+    );
+    let payload = HookPayload::BeforeToolCall {
+        session_key: "main".into(),
+        tool_name: tool.into(),
+        arguments: serde_json::json!({ "command": command }),
+        channel: None,
+    };
+    handler.handle(HookEvent::BeforeToolCall, &payload).await
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn dcg_guard_blocks_what_dcg_denies_even_after_quotes() {
+    for command in [
+        "forbidden",
+        r#"echo "ok" && forbidden"#,
+        "echo a\nforbidden",
+    ] {
+        match run_dcg_guard("exec", command).await.unwrap() {
+            HookAction::Block(reason) => assert_eq!(reason, "refused"),
+            other => panic!("{command}: {other:?}"),
+        }
+    }
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn dcg_guard_allows_the_rest_and_blocks_when_dcg_fails() {
+    for (tool, command) in [("exec", "ls"), ("Read", "forbidden")] {
+        assert!(matches!(
+            run_dcg_guard(tool, command).await.unwrap(),
+            HookAction::Continue
+        ));
+    }
+    assert!(matches!(
+        run_dcg_guard("exec", "crash").await.unwrap(),
+        HookAction::Block(_)
+    ));
+}
+
 const LEGACY_EXAMPLE_HOOK_MD: &str = include_str!("fixtures/legacy_example_hook.md");
 
 #[test]
@@ -604,9 +683,7 @@ fn seeded_hooks_use_claude_event_names() {
         let parsed =
             antre_plugins::hook_metadata::parse_hook_md(content, std::path::Path::new("/seed"))
                 .expect("seeded HOOK.md parses");
-        assert_eq!(parsed.metadata.events, vec![
-            antre_common::hooks::HookEvent::BeforeToolCall
-        ]);
+        assert_eq!(parsed.metadata.events, vec![HookEvent::BeforeToolCall]);
         assert!(content.contains("events = [\"PreToolUse\"]"));
     }
 }
