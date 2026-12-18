@@ -76,7 +76,7 @@ function TranscriptDialog({ taskId, onClose }: TranscriptDialogProps) {
 			<div className="provider-modal delegation-dialog">
 				<div className="provider-modal-header">
 					<div className="provider-item-name truncate">{detail?.task.task ?? t("delegation.transcript")}</div>
-					<button type="button" className="provider-btn provider-btn-secondary provider-btn-sm" onClick={onClose}>
+					<button type="button" className="an-btn an-btn--sm" onClick={onClose}>
 						{t("delegation.close")}
 					</button>
 				</div>

@@ -770,6 +770,7 @@ export default {
 	commandPlaceholder: "執行 shell 指令…",
 	working: "處理中 · {{elapsed}}",
 	quotaWait: {
+		chip: "配額 · {{time}}",
 		status: "{{provider}} 配額已用盡 — 將於 {{time}} 自動繼續（還剩 {{remaining}}）",
 		resuming: "{{provider}} 配額已重設 — 正在繼續…",
 		short: "{{provider}} 配額已用盡 — {{time}} 繼續",

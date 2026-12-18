@@ -20,6 +20,8 @@ test.describe("Composer settings on phones", () => {
 		const send = await page.locator("#sendBtn").boundingBox();
 		expect(Math.abs(attach.y + attach.height / 2 - (send.y + send.height / 2))).toBeLessThan(2);
 
+		expect(send.width).toBe(send.height);
+
 		await chip.click();
 		const sheet = page.getByRole("dialog", { name: "Message settings", exact: true });
 		await expect(sheet).toBeVisible();

@@ -253,10 +253,10 @@
 }
 .error-detail.error-provider { opacity: 0.7; }
 
-.error-continue-btn {
-  margin-left: auto;
-  font-size: 0.8rem;
-  padding: 2px 12px;
+.error-continue-btn { flex-shrink: 0; }
+@media (max-width: 767px) {
+  .error-continue-btn,
+  .an-quota-wait > .an-btn { min-height: 36px; }
 }
 
 .error-countdown {
@@ -1378,12 +1378,13 @@ pre.mermaid-source {
   background: var(--ink);
 }
 
-/* Touch targets stay 40 px on phones. */
+/* Touch targets are 40 px on phones; the global 44px minimum would make the round button an oval. */
 @media (max-width: 767px) {
   .chat-composer-icon-btn,
   .chat-composer-send-btn {
     width: 40px;
     height: 40px;
+    min-height: 0;
   }
 }
 
@@ -1805,6 +1806,7 @@ pre.mermaid-source {
 .next-step-actions,
 .proposal-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   margin-top: 10px;
 }

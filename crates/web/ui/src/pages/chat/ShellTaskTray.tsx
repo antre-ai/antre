@@ -86,7 +86,7 @@ function OutputDialog({ taskId, onClose }: OutputDialogProps) {
 							<span className={`delegation-status delegation-status-${statusClass(task)}`}>{statusLabel(task, t)}</span>
 						) : null}
 					</div>
-					<button type="button" className="provider-btn provider-btn-secondary provider-btn-sm" onClick={onClose}>
+					<button type="button" className="an-btn an-btn--sm" onClick={onClose}>
 						{t("shellTasks.close")}
 					</button>
 				</div>

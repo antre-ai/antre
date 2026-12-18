@@ -9,6 +9,7 @@ export default {
 	micTooltip: "Cliquez pour enregistrer",
 	working: "En cours · {{elapsed}}",
 	quotaWait: {
+		chip: "Quota · {{time}}",
 		status: "Quota {{provider}} épuisé — reprise automatique à {{time}} (dans {{remaining}})",
 		resuming: "Quota {{provider}} rétabli — reprise en cours…",
 		short: "Quota {{provider}} épuisé — reprise à {{time}}",

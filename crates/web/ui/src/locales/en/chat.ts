@@ -9,6 +9,7 @@ export default {
 	micTooltip: "Click to start recording",
 	working: "Working · {{elapsed}}",
 	quotaWait: {
+		chip: "Quota · {{time}}",
 		status: "{{provider}} quota used up — resuming automatically at {{time}} (in {{remaining}})",
 		resuming: "{{provider}} quota reset — resuming…",
 		short: "{{provider}} quota used up — resumes at {{time}}",

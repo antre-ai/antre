@@ -518,10 +518,9 @@ function handleChatRetrying(p: ChatPayload, isActive: boolean, isChatPage: boole
 // ── Error / abort / notice / clear ────────────────────────────
 
 function appendContinueButton(card: HTMLElement | null): void {
-	const body = card?.querySelector(".error-body");
-	if (!body) return;
+	if (!card) return;
 	const btn = document.createElement("button");
-	btn.className = "provider-btn error-continue-btn";
+	btn.className = "an-btn an-btn--sm error-continue-btn";
 	btn.textContent = t("errors:chat.continue");
 	btn.onclick = () => {
 		btn.disabled = true;
@@ -529,7 +528,7 @@ function appendContinueButton(card: HTMLElement | null): void {
 		(S.chatInput as HTMLInputElement).value = t("errors:chat.continueMessage");
 		S.chatSendBtn?.click();
 	};
-	body.appendChild(btn);
+	card.appendChild(btn);
 }
 
 function handleChatError(p: ChatPayload, isActive: boolean, isChatPage: boolean, eventSession: string): void {

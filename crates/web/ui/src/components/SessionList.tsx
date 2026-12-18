@@ -15,7 +15,7 @@ import {
 	makeTeamsIcon,
 	makeTelegramIcon,
 } from "../icons";
-import { quotaWaitShortText } from "../pages/chat/quota-wait";
+import { quotaWaitChipText, quotaWaitShortText } from "../pages/chat/quota-wait";
 import { currentPrefix, navigate, sessionPath } from "../router";
 import { switchSession } from "../sessions";
 import {
@@ -385,7 +385,9 @@ function SessionItem({
 					toggle={toggle}
 					nextRunAtMs={row.nextRunAtMs}
 					nowMs={nowMs}
-					quotaWaitText={quotaWaitText}
+					quotaWait={
+						quotaWait ? { label: quotaWaitChipText(quotaWait), title: quotaWaitShortText(quotaWait) } : undefined
+					}
 				/>
 			</div>
 		</a>

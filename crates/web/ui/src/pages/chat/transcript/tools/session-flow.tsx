@@ -158,7 +158,7 @@ export function NextStepBox({ item, sessionKey, current = false }: NextStepBoxPr
 						<button
 							key={button.label}
 							type="button"
-							className={index === 0 ? "provider-btn" : "provider-btn provider-btn-secondary"}
+							className={index === 0 ? "an-btn an-btn--sm an-btn--primary" : "an-btn an-btn--sm"}
 							onClick={() => press(button)}
 						>
 							{button.label}
@@ -248,11 +248,16 @@ export function ProposalCard({ item, sessionKey }: ProposalCardProps): VNode {
 			</details>
 			<div className="proposal-actions">
 				{childKey ? (
-					<button type="button" className="provider-btn provider-btn-secondary" onClick={() => switchSession(childKey)}>
+					<button type="button" className="an-btn an-btn--sm" onClick={() => switchSession(childKey)}>
 						{t("proposal.open")}
 					</button>
 				) : (
-					<button type="button" className="provider-btn" disabled={starting} onClick={() => void start()}>
+					<button
+						type="button"
+						className="an-btn an-btn--sm an-btn--primary"
+						disabled={starting}
+						onClick={() => void start()}
+					>
 						{t("proposal.start")}
 					</button>
 				)}

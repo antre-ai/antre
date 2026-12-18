@@ -240,20 +240,12 @@ export function VoiceNoteBar() {
 						/>
 						{t("chat:voiceNote.attach")}
 					</label>
-					<button
-						type="button"
-						className="provider-btn provider-btn-secondary ml-auto px-2 py-0.5 text-xs"
-						onClick={dropVoiceNoteRecording}
-					>
+					<button type="button" className="an-btn an-btn--sm ml-auto" onClick={dropVoiceNoteRecording}>
 						{t("chat:voiceNote.dismiss")}
 					</button>
 				</>
 			) : (
-				<button
-					type="button"
-					className="provider-btn provider-btn-secondary ml-auto px-2 py-0.5 text-xs"
-					onClick={() => cancelVoiceNote()}
-				>
+				<button type="button" className="an-btn an-btn--sm ml-auto" onClick={() => cancelVoiceNote()}>
 					{t("chat:voiceNote.cancel")}
 				</button>
 			)}

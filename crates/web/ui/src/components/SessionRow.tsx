@@ -188,7 +188,8 @@ export interface SecondLineProps {
 	nextRunAtMs: number | null;
 	nowMs: number;
 	/** "kimi-code quota used up — resumes at 14:30" while the run is parked. */
-	quotaWaitText?: string;
+	/** The short label, and the full sentence shown on hover. */
+	quotaWait?: { label: string; title: string };
 }
 
 function formatNextRun(epochMs: number, nowMs: number): string {
@@ -214,13 +215,13 @@ export function SessionSecondLine({
 	toggle,
 	nextRunAtMs,
 	nowMs,
-	quotaWaitText,
+	quotaWait,
 }: SecondLineProps): VNode | null {
 	const parts: VNode[] = [];
-	if (slot === "quotaWait" && quotaWaitText) {
+	if (slot === "quotaWait" && quotaWait) {
 		parts.push(
-			<Chip key="quota" tone="approval">
-				{quotaWaitText}
+			<Chip key="quota" tone="approval" title={quotaWait.title}>
+				{quotaWait.label}
 			</Chip>,
 		);
 	} else if (slot === "approval") {

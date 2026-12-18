@@ -28,10 +28,10 @@ export function AppLinkDialog({ prompt, server, onDone }: AppLinkDialogProps) {
 				{prompt.url}
 			</p>
 			<div className="flex gap-2 justify-end">
-				<button type="button" className="provider-btn provider-btn-secondary" onClick={() => answer(false)}>
+				<button type="button" className="an-btn" onClick={() => answer(false)}>
 					{t("common:actions.cancel")}
 				</button>
-				<button type="button" className="provider-btn" onClick={() => answer(true)}>
+				<button type="button" className="an-btn an-btn--primary" onClick={() => answer(true)}>
 					{t("appOpenLinkConfirm")}
 				</button>
 			</div>

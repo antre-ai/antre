@@ -65,3 +65,8 @@ export function quotaWaitShortText(wait: QuotaWaitInfo, now: number = Date.now()
 		time: formatResetTime(wait.nextAttemptAt, new Date(now)),
 	});
 }
+
+/** The sidebar row's label, short enough to show the time: "Quota · 14:30". */
+export function quotaWaitChipText(wait: QuotaWaitInfo, now: number = Date.now()): string {
+	return t("chat:quotaWait.chip", { time: formatResetTime(wait.nextAttemptAt, new Date(now)) });
+}

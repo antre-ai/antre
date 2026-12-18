@@ -79,7 +79,12 @@ test.describe("quota wait", () => {
 		const clock = row.locator(".session-slot--quotaWait");
 		await expect(clock).toBeVisible();
 		await expect(clock).toHaveAttribute("title", /^kimi-code quota used up — resumes at /);
-		await expect(row.locator(".session-line2")).toContainText("kimi-code quota used up — resumes at");
+		await expect(row.locator(".session-line2")).toHaveText(/^Quota · \d/);
+		// The whole label fits: the time is what matters.
+		const chip = row.locator(".session-chip");
+		await expect(chip).toHaveAttribute("title", /^kimi-code quota used up — resumes at /);
+		const [chipBox, rowBox] = await Promise.all([chip.boundingBox(), row.boundingBox()]);
+		expect(chipBox.x + chipBox.width).toBeLessThan(rowBox.x + rowBox.width);
 
 		// The quota resets and the run comes back: the normal running state takes over.
 		await expectRpcOk(page, "system-event", {
@@ -135,7 +140,7 @@ test.describe("quota wait", () => {
 		await expect(status).toContainText(/\(in 1[4-6] min\)/);
 		const row = page.locator('.session-item[data-session-key="main"]');
 		await expect(row).toHaveAttribute("data-row-slot", "quotaWait");
-		await expect(row.locator(".session-line2")).toContainText("reset time unknown — next attempt at");
+		await expect(row.locator(".session-chip")).toHaveAttribute("title", /reset time unknown — next attempt at/);
 
 		// One notice and one button, also when the run is refused again.
 		await refuseMain(page, "12:30 CET");
@@ -168,8 +173,9 @@ test.describe("quota wait", () => {
 		await expect(status).toContainText("another provider may answer sooner — next attempt at");
 		await expect(status).toContainText(/\(in [3-5] min\)\. To fix: openai: key refused\./);
 		await expect(page.locator(".error-card")).toHaveCount(0);
-		await expect(page.locator('.session-item[data-session-key="main"] .session-line2')).toContainText(
-			"kimi-code quota used up — next attempt at",
+		await expect(page.locator('.session-item[data-session-key="main"] .session-chip')).toHaveAttribute(
+			"title",
+			/^kimi-code quota used up — next attempt at /,
 		);
 		expect(pageErrors).toEqual([]);
 	});
@@ -191,6 +197,39 @@ test.describe("quota wait", () => {
 		await expect(card).toContainText("No provider could answer");
 		await expect(card).toContainText("Every provider failed. openai: key refused; zai-code: unavailable.");
 		await expect(card.getByRole("button", { name: "Cancel", exact: true })).toHaveCount(0);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("the buttons of the chat's notices look the same", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await expectRpcOk(page, "chat.clear", {});
+		await failMain(page, { type: "max_iterations_reached", title: "Limit reached", canContinue: true });
+		await parkMain(page, Date.now() + 55 * 60 * 1000);
+
+		const resume = page.locator(".error-card").getByRole("button", { name: "Continue", exact: true });
+		const stop = page.getByTestId("quota-wait-status").getByRole("button", { name: "Stop waiting", exact: true });
+		await expect(stop).toBeVisible();
+		const look = (button) =>
+			button.evaluate((el) => {
+				const { height, fontSize, fontFamily, padding, borderRadius, backgroundColor } = getComputedStyle(el);
+				return { height, fontSize, fontFamily, padding, borderRadius, backgroundColor };
+			});
+		expect(await look(resume)).toEqual(await look(stop));
+
+		// On a phone the button stays beside the text, inside the card.
+		await page.setViewportSize({ width: 390, height: 800 });
+		const card = page.locator(".error-card");
+		const [cardBox, textBox, buttonBox] = await Promise.all([
+			card.boundingBox(),
+			card.locator(".error-body").boundingBox(),
+			resume.boundingBox(),
+		]);
+		expect(buttonBox.x).toBeGreaterThanOrEqual(textBox.x + textBox.width);
+		expect(buttonBox.x + buttonBox.width).toBeLessThanOrEqual(cardBox.x + cardBox.width);
+		const middle = (box) => box.y + box.height / 2;
+		expect(Math.abs(middle(buttonBox) - middle(cardBox))).toBeLessThan(2);
+		expect(await look(resume)).toEqual(await look(stop));
+
 		expect(pageErrors).toEqual([]);
 	});
 
