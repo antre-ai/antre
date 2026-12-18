@@ -5,6 +5,7 @@
 
 import type { VNode } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
+import { agentDisplayName } from "../helpers";
 import { t, useTranslation } from "../i18n";
 import {
 	makeBranchIcon,
@@ -262,6 +263,8 @@ interface SessionItemProps {
 	expanded: boolean;
 	/** Shown only because a session under it matches the filters. */
 	context?: boolean;
+	/** Drawn inside its agent's section of the sidebar. */
+	inAgentSection?: boolean;
 }
 
 function SessionRenameInput({ session }: { session: Session }): VNode {
@@ -305,6 +308,7 @@ function SessionItem({
 	descendantCount,
 	expanded,
 	context = false,
+	inAgentSection = false,
 }: SessionItemProps): VNode {
 	const { t: chatT } = useTranslation("chat");
 	const { t: agentsT } = useTranslation("agents");
@@ -335,7 +339,11 @@ function SessionItem({
 	const preview = rawPreview && rawPreview === parentPreview ? "" : rawPreview;
 	const ts = session.updatedAt || 0;
 	const agentId = session.agent_id || "main";
-	const showAgentBadge = !!agentId && agentId !== "main";
+	// The badge only says something the row's place does not: under a parent
+	// of another agent, or outside the per-agent sections.
+	const parentAgentId = session.parentSessionKey ? keyMap[session.parentSessionKey]?.agent_id || "main" : null;
+	const showAgentBadge = parentAgentId ? parentAgentId !== agentId : !inAgentSection && agentId !== "main";
+	const agentName = agentDisplayName(agentId);
 	const codingAgent = sessionAgentName(session);
 
 	const href = sessionPath(session.key);
@@ -406,9 +414,9 @@ function SessionItem({
 					{showAgentBadge && (
 						<span
 							className="text-[10px] text-[var(--muted)] border border-[var(--border)] rounded px-1 py-0 ml-1"
-							title={`Agent: ${agentId}`}
+							title={`Agent: ${agentName}`}
 						>
-							@{agentId}
+							@{agentName}
 						</span>
 					)}
 					{codingAgent && (
@@ -477,7 +485,7 @@ interface OrganizedRootsProps {
 	pinned: Set<string>;
 	activeKey: string;
 	nowMs: number;
-	renderTree: (session: Session, depth: number) => VNode;
+	renderTree: (session: Session, depth: number, inAgentSection?: boolean) => VNode;
 }
 
 /**
@@ -666,7 +674,7 @@ export function SessionList(): VNode {
 		return count;
 	}
 
-	function renderTree(session: Session, depth: number): VNode {
+	function renderTree(session: Session, depth: number, inAgentSection = false): VNode {
 		const children = childrenMap[session.key] || [];
 		const descendantCount = countDescendants(session.key, new Set([session.key]));
 		const expanded = expandedKeys.has(session.key) || activeAncestors.has(session.key) || contextKeys.has(session.key);
@@ -683,8 +691,9 @@ export function SessionList(): VNode {
 					descendantCount={descendantCount}
 					expanded={expanded}
 					context={contextKeys.has(session.key)}
+					inAgentSection={inAgentSection}
 				/>
-				{expanded && children.map((child) => renderTree(child, depth + 1))}
+				{expanded && children.map((child) => renderTree(child, depth + 1, inAgentSection))}
 			</>
 		);
 	}

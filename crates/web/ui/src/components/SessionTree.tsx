@@ -2,6 +2,7 @@
 
 import { Fragment, type VNode } from "preact";
 import * as gon from "../gon";
+import { agentDisplayName } from "../helpers";
 import { useTranslation } from "../i18n";
 import { startNewSession } from "../sessions";
 import { arrangeSessions, type BucketNode, type ProjectNode } from "../sessions/list-tree";
@@ -38,7 +39,8 @@ function agentName(id: string, sessions: Session[]): string {
 		return (sample && sessionAgentName(sample)) || id.slice(4);
 	}
 	const agentId = id.slice("agent:".length);
-	if (agentId !== "main") return agentId;
+	const named = agentDisplayName(agentId);
+	if (named !== agentId || agentId !== "main") return named;
 	const identity = gon.get("identity") as { name?: string } | null;
 	return identity?.name || "antre";
 }
@@ -53,7 +55,7 @@ interface SessionTreeProps {
 	sessions: Session[];
 	pinned: Set<string>;
 	nowMs: number;
-	renderTree: (session: Session, depth: number) => VNode;
+	renderTree: (session: Session, depth: number, inAgentSection?: boolean) => VNode;
 }
 
 export function SessionTree({ sessions, pinned, nowMs, renderTree }: SessionTreeProps): VNode {
@@ -69,7 +71,7 @@ export function SessionTree({ sessions, pinned, nowMs, renderTree }: SessionTree
 		nodes.map((node) => (
 			<div key={node.bucket} className="session-date-group">
 				<h4 className="session-date-heading">{t(`dates.${node.bucket}`)}</h4>
-				{node.sessions.map((session) => renderTree(session, 0))}
+				{node.sessions.map((session) => renderTree(session, 0, arrangement.byAgent))}
 			</div>
 		));
 
