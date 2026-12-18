@@ -21,6 +21,7 @@ import { DesktopPane } from "./desktop/DesktopPane";
 import { EmulatorsPane } from "./emulators/EmulatorsPane";
 import { revealRequest } from "./files/api";
 import { FilesPane } from "./files/FilesPane";
+import { setFilesPaneOpener } from "./files/preview";
 import { GitHeader } from "./git/GitHeader";
 import { PanesToggle, SideDock } from "./SideDock";
 import { trackSessionPanes } from "./session/session-panes";
@@ -211,6 +212,7 @@ export function mountPanes(): void {
 		registerToolCardAction(fileToolActions);
 		mountModPanes();
 		setPanelOpener(openPane);
+		setFilesPaneOpener(() => openPane(FILES_PANE));
 		coreRegistered = true;
 	}
 	disposers = [];

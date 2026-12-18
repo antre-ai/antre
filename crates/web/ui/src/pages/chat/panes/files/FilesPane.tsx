@@ -9,8 +9,9 @@ import { copyToClipboard, showToast } from "../../../../ui";
 import { type ChangedFile, diffRequest, listChanges } from "../changes/api";
 import { insertIntoComposer } from "../composer";
 import { openPane } from "../store";
-import { languageFor, listDirectory, readFile, relativeTo, revealRequest, type WorkspaceEntry } from "./api";
+import { languageFor, listDirectory, relativeTo, revealRequest, type WorkspaceEntry } from "./api";
 import { FileViewer } from "./FileViewer";
+import { type DocumentRequest, documentRequest } from "./preview";
 
 interface TreeState {
 	root: string | null;
@@ -32,6 +33,7 @@ export function FilesPane({ sessionKey, visible }: PaneContext) {
 	const [tree, setTree] = useState<TreeState>({ root: null, children: {}, expanded: new Set() });
 	const [load, setLoad] = useState<Load>({ kind: "loading" });
 	const [selected, setSelected] = useState<string | null>(null);
+	const [document, setDocument] = useState<DocumentRequest | null>(null);
 	const [changes, setChanges] = useState<ChangedFile[]>([]);
 
 	const loadDirectory = async (path: string): Promise<WorkspaceEntry[] | null> => {
@@ -52,6 +54,7 @@ export function FilesPane({ sessionKey, visible }: PaneContext) {
 	useEffect(() => {
 		setTree({ root: null, children: {}, expanded: new Set() });
 		setSelected(null);
+		setDocument(null);
 		setLoad({ kind: "loading" });
 		void loadDirectory("").then((entries) => {
 			if (entries) setLoad({ kind: "ready" });
@@ -68,6 +71,18 @@ export function FilesPane({ sessionKey, visible }: PaneContext) {
 	}, [sessionKey, visible]);
 
 	useEffect(() => {
+		const request = documentRequest.value;
+		if (!request || request.sessionKey !== sessionKey) return;
+		setSelected(null);
+		setDocument(request);
+	}, [documentRequest.value, sessionKey]);
+
+	const select = (path: string | null) => {
+		setDocument(null);
+		setSelected(path);
+	};
+
+	useEffect(() => {
 		const request = revealRequest.value;
 		if (!request || request.sessionKey !== sessionKey || !tree.root) return;
 		const path = request.path.startsWith("/") ? relativeTo(tree.root, request.path) : request.path;
@@ -78,7 +93,7 @@ export function FilesPane({ sessionKey, visible }: PaneContext) {
 		const folders = parents(path);
 		void Promise.all(folders.map((folder) => (tree.children[folder] ? null : loadDirectory(folder)))).then(() => {
 			setTree((current) => ({ ...current, expanded: new Set([...current.expanded, ...folders]) }));
-			setSelected(path);
+			select(path);
 		});
 	}, [revealRequest.value, sessionKey, tree.root]);
 
@@ -136,7 +151,7 @@ export function FilesPane({ sessionKey, visible }: PaneContext) {
 						aria-expanded={isDirectory ? isOpen : undefined}
 						aria-current={selected === entry.path ? "true" : undefined}
 						style={{ paddingLeft: `${8 + depth * 14}px` }}
-						onClick={() => (isDirectory ? toggle(entry) : setSelected(entry.path))}
+						onClick={() => (isDirectory ? toggle(entry) : select(entry.path))}
 						{...contextMenuTrigger(() => entryMenu(entry))}
 					>
 						<span
@@ -156,10 +171,20 @@ export function FilesPane({ sessionKey, visible }: PaneContext) {
 			);
 		});
 
+	const documentViewer = document ? (
+		<FileViewer
+			key={document.nonce}
+			source={{ kind: "url", url: document.url, name: document.name, mimeType: document.mimeType }}
+			language={languageFor(document.name)}
+			onClose={() => setDocument(null)}
+		/>
+	) : null;
+
 	if (load.kind === "ready" && tree.root === null) {
 		return (
-			<div className="side-pane">
+			<div className="side-pane side-pane--files">
 				<p className="side-pane__notice">{t("noWorkspace")}</p>
+				{documentViewer ? <div className="side-files has-file">{documentViewer}</div> : null}
 			</div>
 		);
 	}
@@ -178,21 +203,21 @@ export function FilesPane({ sessionKey, visible }: PaneContext) {
 					{load.message}
 				</p>
 			) : null}
-			<div className={`side-files ${selected ? "has-file" : ""}`}>
+			<div className={`side-files ${selected || document ? "has-file" : ""}`}>
 				<ul className="side-tree" aria-label={t("filesTree")}>
 					{renderEntries("", 0)}
 				</ul>
 				{selected ? (
 					<FileViewer
 						key={selected}
-						path={selected}
-						load={() => readFile(sessionKey, selected)}
+						source={{ kind: "workspace", sessionKey, path: selected }}
 						language={languageFor(selected)}
 						onClose={() => setSelected(null)}
 						onOpenDiff={selectedChange ? () => openDiff(selectedChange) : undefined}
-						modelSessionKey={isModelPath(selected) ? sessionKey : undefined}
+						model={isModelPath(selected)}
 					/>
 				) : null}
+				{documentViewer}
 			</div>
 		</div>
 	);

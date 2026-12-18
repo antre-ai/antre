@@ -66,16 +66,53 @@ test.describe("send_document rendering", () => {
 		const sizeEl = docContainer.locator(".document-size");
 		await expect(sizeEl).toHaveText("12.1 KB");
 
-		// Verify download/open button exists and has correct href
-		const downloadBtn = docContainer.locator(".document-download-btn");
-		await expect(downloadBtn).toBeVisible();
-		const href = await downloadBtn.getAttribute("href");
-		expect(href).toContain(`/api/sessions/${encodeURIComponent(sessionKey)}/media/abc123_report.pdf`);
+		const downloadLink = docContainer.getByRole("link", { name: "\u2B07 Download", exact: true });
+		await expect(downloadLink).toHaveAttribute(
+			"href",
+			new RegExp(`/api/sessions/${encodeURIComponent(sessionKey)}/media/abc123_report\\.pdf$`),
+		);
+		await expect(downloadLink).toHaveAttribute("download", "report.pdf");
+		await expect(downloadLink).not.toHaveAttribute("target", /.*/);
+		await expect(docContainer.getByRole("button", { name: "Open", exact: true })).toBeVisible();
 
-		// PDF should open in new tab (not trigger download)
-		const target = await downloadBtn.getAttribute("target");
-		expect(target).toBe("_blank");
+		expect(pageErrors).toEqual([]);
+	});
 
+	test("opens a sent document in the Files pane instead of a new tab", async ({ page, context }) => {
+		const pageErrors = watchPageErrors(page);
+		const sessionKey = await openFreshChatSession(page);
+		await page.route("**/media/md001_notes.md", (route) =>
+			route.fulfill({ contentType: "text/markdown", body: "# Sent notes\n\nBody text.\n" }),
+		);
+
+		await startDocumentToolCall(page, sessionKey, "test-md-call", "notes.md");
+		await expectRpcOk(page, "system-event", {
+			event: "chat",
+			payload: {
+				sessionKey,
+				state: "tool_call_end",
+				toolCallId: "test-md-call",
+				toolName: "send_document",
+				success: true,
+				result: {
+					document_ref: "media/main/md001_notes.md",
+					mime_type: "text/markdown",
+					filename: "notes.md",
+					size_bytes: 30,
+				},
+			},
+		});
+
+		const card = page.locator(".document-container").filter({ hasText: "notes.md" });
+		const pagesBefore = context.pages().length;
+		await card.getByRole("button", { name: "Open", exact: true }).click();
+		const viewer = page.getByTestId("file-viewer");
+		await expect(viewer.getByRole("heading", { name: "Sent notes", exact: true })).toBeVisible();
+		await expect(viewer.getByRole("link", { name: "Download", exact: true })).toHaveAttribute("download", "notes.md");
+		expect(context.pages()).toHaveLength(pagesBefore);
+
+		await viewer.getByRole("button", { name: "Close file", exact: true }).click();
+		await expect(viewer).toHaveCount(0);
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -108,13 +145,12 @@ test.describe("send_document rendering", () => {
 		const filenameEl = docContainer.locator(".document-filename");
 		await expect(filenameEl).toHaveText("archive.zip");
 
-		// Zip files should have a download attribute (not target=_blank)
-		const downloadBtn = docContainer.locator(".document-download-btn");
-		await expect(downloadBtn).toBeVisible();
-		const downloadAttr = await downloadBtn.getAttribute("download");
-		expect(downloadAttr).toBeTruthy();
-		const target = await downloadBtn.getAttribute("target");
-		expect(target).toBeNull();
+		// Nothing to preview in an archive: only the download link.
+		await expect(docContainer.getByRole("link", { name: "\u2B07 Download", exact: true })).toHaveAttribute(
+			"download",
+			"archive.zip",
+		);
+		await expect(docContainer.getByRole("button", { name: "Open", exact: true })).toHaveCount(0);
 
 		expect(pageErrors).toEqual([]);
 	});

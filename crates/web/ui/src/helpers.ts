@@ -4,6 +4,7 @@ import * as gon from "./gon";
 import { hasTranslation, t } from "./i18n";
 import { type HtmlOptions, markdownHtml } from "./markdown/html";
 import { parseMarkdown } from "./markdown/streaming";
+import { openDocumentInDock, previewKind } from "./pages/chat/panes/files/preview";
 import * as S from "./state";
 import type { RpcResponse } from "./types";
 
@@ -697,24 +698,28 @@ export function renderDocument(
 		info.appendChild(sizeEl);
 	}
 
+	const name = filename || "document";
 	const dlBtn = document.createElement("a");
 	dlBtn.className = "document-download-btn";
 	dlBtn.href = mediaSrc;
-	dlBtn.download = filename || "document";
-	// PDFs and text open in new tab; others download
-	const isPdf = (mimeType || "").includes("pdf") || (filename || "").endsWith(".pdf");
-	const isText = (mimeType || "").startsWith("text/");
-	if (isPdf || isText) {
-		dlBtn.target = "_blank";
-		dlBtn.rel = "noopener noreferrer";
-		dlBtn.textContent = `\u2197 ${t("chat:media.open")}`;
-		dlBtn.removeAttribute("download");
-	} else {
-		dlBtn.textContent = `\u2B07 ${t("settings:files.download")}`;
-	}
+	dlBtn.download = name;
+	dlBtn.textContent = `\u2B07 ${t("settings:files.download")}`;
 
 	wrap.appendChild(icon);
 	wrap.appendChild(info);
+	const sessionKey = S.activeSessionKey;
+	if (sessionKey && previewKind(name, mimeType)) {
+		const openBtn = document.createElement("button");
+		openBtn.type = "button";
+		openBtn.className = "document-download-btn";
+		openBtn.textContent = t("chat:media.open");
+		openBtn.addEventListener("click", () => {
+			if (!openDocumentInDock({ sessionKey, url: mediaSrc, name, mimeType: mimeType || undefined })) {
+				window.open(mediaSrc, "_blank", "noopener,noreferrer");
+			}
+		});
+		wrap.appendChild(openBtn);
+	}
 	wrap.appendChild(dlBtn);
 	container.appendChild(wrap);
 }

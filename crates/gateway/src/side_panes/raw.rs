@@ -1,6 +1,7 @@
-//! Raw bytes of 3D models and the files they refer to, for the model
-//! viewer. Same path rules as the Files pane, plus an extension allowlist so
-//! the route can never serve a page on the app origin.
+//! Raw bytes of the workspace files the Files pane previews (images, PDFs,
+//! audio, video) and of 3D models with the files they refer to. Same path
+//! rules as the Files pane, plus an extension allowlist so the route can
+//! never serve a page on the app origin.
 
 use std::{
     io::Read,
@@ -17,11 +18,12 @@ use {
     crate::{files::LocalFilesService, state::GatewayState},
 };
 
-/// Largest model the viewer loads.
+/// Largest file the viewer loads.
 pub const MAX_RAW_BYTES: u64 = 64 * 1024 * 1024;
 
-/// Served extensions and their media types: models, their buffers,
-/// materials and textures.
+/// Served extensions and their media types: models with their buffers,
+/// materials and textures, then the media the Files pane previews. No HTML,
+/// SVG or other type a browser could run as a page.
 const RAW_TYPES: &[(&str, &str)] = &[
     ("glb", "model/gltf-binary"),
     ("gltf", "model/gltf+json"),
@@ -35,6 +37,22 @@ const RAW_TYPES: &[(&str, &str)] = &[
     ("jpeg", "image/jpeg"),
     ("webp", "image/webp"),
     ("ktx2", "image/ktx2"),
+    ("gif", "image/gif"),
+    ("avif", "image/avif"),
+    ("bmp", "image/bmp"),
+    ("ico", "image/x-icon"),
+    ("pdf", "application/pdf"),
+    ("mp4", "video/mp4"),
+    ("m4v", "video/mp4"),
+    ("webm", "video/webm"),
+    ("mov", "video/quicktime"),
+    ("mp3", "audio/mpeg"),
+    ("m4a", "audio/mp4"),
+    ("wav", "audio/wav"),
+    ("ogg", "audio/ogg"),
+    ("oga", "audio/ogg"),
+    ("opus", "audio/ogg"),
+    ("flac", "audio/flac"),
 ];
 
 #[derive(Debug, PartialEq, Eq)]
@@ -47,7 +65,7 @@ pub struct RawFile {
 pub enum RawError {
     #[error("this session has no workspace")]
     NoWorkspace,
-    #[error("only 3D models and their textures can be read this way")]
+    #[error("this type of file cannot be previewed")]
     Unsupported,
     #[error("the path is outside the session's workspace")]
     Outside,
@@ -169,6 +187,17 @@ mod tests {
         assert_eq!(content_type("image.svg"), None);
         assert_eq!(content_type("glb"), None);
         assert_eq!(content_type("dir.glb/readme"), None);
+    }
+
+    #[test]
+    fn previewed_media_have_media_types_and_pages_still_do_not() {
+        assert_eq!(content_type("report.PDF"), Some("application/pdf"));
+        assert_eq!(content_type("clip.webm"), Some("video/webm"));
+        assert_eq!(content_type("voice.mp3"), Some("audio/mpeg"));
+        assert_eq!(content_type("anim.gif"), Some("image/gif"));
+        for page in ["a.htm", "a.xhtml", "a.svg", "a.md", "a.js", "a.xml"] {
+            assert_eq!(content_type(page), None, "{page}");
+        }
     }
 
     #[test]

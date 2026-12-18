@@ -59,6 +59,10 @@ export default {
 	closeFile: "Fermer le fichier",
 	binaryFile: "Fichier binaire, non affiché.",
 	largeFile: "Fichier trop gros pour être affiché ici.",
+	showPreview: "Aperçu",
+	showSource: "Source",
+	downloadFile: "Télécharger",
+	cannotPreview: "Ce fichier ne peut pas être prévisualisé.",
 	model: {
 		canvas: "Vue 3D de {{name}}",
 		loading: "Chargement du modèle 3D…",

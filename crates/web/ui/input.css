@@ -4808,6 +4808,36 @@ body.sidebar-collapsed .app-sidebar-handle {
   border-bottom: 1px solid var(--line);
   min-width: 0;
 }
+.side-preview {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+.side-preview--image,
+.side-preview--media {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-3);
+  background: var(--ground);
+}
+.side-preview--image img,
+.side-preview--media video {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+.side-preview--media audio {
+  width: 100%;
+}
+.side-preview--frame {
+  width: 100%;
+  border: 0;
+  background: #fff;
+}
+.side-preview--document {
+  padding: var(--space-3) var(--space-4);
+}
 .model-viewer {
   position: relative;
   flex: 1;

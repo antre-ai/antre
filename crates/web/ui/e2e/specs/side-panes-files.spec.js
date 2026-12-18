@@ -45,6 +45,46 @@ test.describe("Files pane", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	test("shows each file the way its type reads best", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const png = Buffer.from(
+			"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+			"base64",
+		);
+		project = await bindProject(page, {
+			"notes.md": "# Release notes\n\n- first item\n",
+			"page.html": "<h1>Static page</h1><script>window.parent.document.title = 'pwned'</script>",
+			"pixel.png": png,
+			"report.pdf": "%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n",
+		});
+		await openPaneFromMenu(page, "Files");
+		const tree = dock(page).getByRole("list", { name: "Workspace files", exact: true });
+		const viewer = page.getByTestId("file-viewer");
+
+		await tree.getByRole("button", { name: "notes.md", exact: true }).click();
+		await expect(viewer.getByRole("heading", { name: "Release notes", exact: true })).toBeVisible();
+		await viewer.getByRole("button", { name: "Source", exact: true }).click();
+		await expect(viewer.locator(".side-code")).toContainText("# Release notes");
+		await viewer.getByRole("button", { name: "Preview", exact: true }).click();
+		await expect(viewer.getByRole("heading", { name: "Release notes", exact: true })).toBeVisible();
+
+		await tree.getByRole("button", { name: "page.html", exact: true }).click();
+		const frame = viewer.locator("iframe");
+		await expect(frame).toHaveAttribute("sandbox", "");
+		await expect(page.frameLocator('[data-testid="file-viewer"] iframe').getByText("Static page")).toBeVisible();
+		expect(await page.title()).not.toBe("pwned");
+
+		await tree.getByRole("button", { name: "pixel.png", exact: true }).click();
+		const image = viewer.getByRole("img", { name: "pixel.png", exact: true });
+		await expect(image).toHaveAttribute("src", /^blob:/);
+		await expect.poll(() => image.evaluate((element) => element.naturalWidth)).toBe(1);
+
+		await tree.getByRole("button", { name: "report.pdf", exact: true }).click();
+		await expect(viewer.locator("iframe")).toHaveAttribute("src", /^blob:/);
+		await expect(viewer.locator(".side-code")).toHaveCount(0);
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("refuses paths outside the workspace", async ({ page }) => {
 		project = await bindProject(page, { "a.txt": "a\n" });
 		for (const path of ["../a.txt", "/etc/passwd", "src/../a.txt", ".git/HEAD/../../a.txt"]) {

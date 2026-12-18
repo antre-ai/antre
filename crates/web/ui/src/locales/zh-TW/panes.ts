@@ -52,6 +52,10 @@ export default {
 	closeFile: "關閉檔案",
 	binaryFile: "二進位檔案，不顯示。",
 	largeFile: "檔案過大，無法在此顯示。",
+	showPreview: "預覽",
+	showSource: "原始碼",
+	downloadFile: "下載",
+	cannotPreview: "無法預覽此檔案。",
 	model: {
 		canvas: "{{name}} 的 3D 檢視",
 		loading: "正在載入 3D 模型…",

@@ -1084,19 +1084,20 @@ pub(crate) async fn render_spa_template(
     response
 }
 
-/// `frame-src` directive letting the app frame the design canvas render
-/// origin, or nothing when the canvas is off.
+/// `frame-src` directive: the app itself, `blob:` for the PDFs the Files pane
+/// shows (built from bytes typed `application/pdf`, never HTML), and the
+/// design canvas render origin when the canvas is on.
 fn canvas_frame_src(gateway: &GatewayState) -> String {
     #[cfg(feature = "canvas")]
     if let Some(canvas) = gateway.services.canvas.as_ref() {
         let sources = canvas.frame_sources();
         if !sources.is_empty() {
-            return format!("frame-src 'self' {}; ", sources.join(" "));
+            return format!("frame-src 'self' blob: {}; ", sources.join(" "));
         }
     }
     #[cfg(not(feature = "canvas"))]
     let _ = gateway;
-    String::new()
+    "frame-src 'self' blob:; ".to_string()
 }
 
 /// Extra `connect-src` sources (with a leading space) so the web UI can check
