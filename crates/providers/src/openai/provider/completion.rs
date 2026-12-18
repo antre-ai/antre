@@ -54,12 +54,31 @@ impl OpenAiProvider {
         .await
     }
 
-    fn apply_probe_output_cap_chat(&self, body: &mut serde_json::Value) {
-        if matches!(
+    fn caps_output_with_max_completion_tokens(&self) -> bool {
+        matches!(
             self.capabilities.probe_output_cap_policy,
             ProbeOutputCapPolicy::ReasoningModelsUseMaxCompletionTokens
         ) && self.model_capabilities.reasoning
-        {
+    }
+
+    pub(super) fn apply_output_cap_chat(
+        &self,
+        body: &mut serde_json::Value,
+        options: &AgentToolControls,
+    ) {
+        let Some(cap) = options.max_output_tokens else {
+            return;
+        };
+        let field = if self.caps_output_with_max_completion_tokens() {
+            "max_completion_tokens"
+        } else {
+            "max_tokens"
+        };
+        body[field] = serde_json::json!(cap);
+    }
+
+    fn apply_probe_output_cap_chat(&self, body: &mut serde_json::Value) {
+        if self.caps_output_with_max_completion_tokens() {
             // GPT-5 and reasoning models need a higher minimum output cap.
             // Values below ~10 can trigger 400 errors on some models.
             body["max_completion_tokens"] = serde_json::json!(16);
@@ -347,6 +366,7 @@ impl OpenAiProvider {
             body["tools"] = serde_json::Value::Array(self.prepare_chat_tools(tools));
         }
         super::core::apply_openai_chat_tool_choice(&mut body, options)?;
+        self.apply_output_cap_chat(&mut body, options);
 
         self.apply_reasoning_effort_chat(&mut body);
 

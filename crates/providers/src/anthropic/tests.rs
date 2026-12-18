@@ -182,6 +182,28 @@ fn apply_thinking_low_effort_budget() {
 }
 
 #[test]
+fn a_requested_output_cap_comes_on_top_of_the_thinking_budget() {
+    let options = AgentToolControls {
+        max_output_tokens: Some(16_000),
+        ..AgentToolControls::default()
+    };
+    assert_eq!(output_cap(&options), 16_000);
+    assert_eq!(output_cap(&AgentToolControls::default()), 4096);
+
+    let provider = AnthropicProvider {
+        reasoning_effort: Some(antre_agents::model::ReasoningEffort::High),
+        ..AnthropicProvider::new(
+            secrecy::SecretString::from("test"),
+            "claude-sonnet-4-5-20250929".into(),
+            "https://api.anthropic.com".into(),
+        )
+    };
+    let mut body = serde_json::json!({ "max_tokens": 16_000 });
+    provider.apply_thinking(&mut body);
+    assert_eq!(body["max_tokens"], 32_768 + 16_000);
+}
+
+#[test]
 fn with_reasoning_effort_creates_new_provider() {
     use std::sync::Arc;
 

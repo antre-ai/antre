@@ -308,6 +308,7 @@ mod tests {
                 tool_choice: Some(antre_config::schema::ToolChoice::Tool {
                     name: "classify_destination".into(),
                 }),
+                max_output_tokens: None,
             },
             deliver: true,
             channel: Some("slack".into()),

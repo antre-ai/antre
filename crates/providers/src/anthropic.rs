@@ -37,6 +37,12 @@ pub struct AnthropicProvider {
 
 const ANTHROPIC_MODELS_ENDPOINT_PATH: &str = "/v1/models";
 
+const DEFAULT_MAX_TOKENS: u32 = 4096;
+
+fn output_cap(options: &AgentToolControls) -> u32 {
+    options.max_output_tokens.unwrap_or(DEFAULT_MAX_TOKENS)
+}
+
 impl AnthropicProvider {
     pub fn new(api_key: secrecy::SecretString, model: String, base_url: String) -> Self {
         Self::with_auth(AnthropicAuth::from_single(api_key), model, base_url, None)
@@ -120,11 +126,11 @@ impl AnthropicProvider {
             "type": "enabled",
             "budget_tokens": budget_tokens,
         });
-        // Extended thinking requires higher max_tokens than budget_tokens.
+        // `max_tokens` counts the thinking budget, so leave room for the text.
         if let Some(max_tokens) = body["max_tokens"].as_u64()
-            && max_tokens <= budget_tokens
+            && max_tokens < budget_tokens + u64::from(DEFAULT_MAX_TOKENS)
         {
-            body["max_tokens"] = serde_json::json!(budget_tokens + 4096);
+            body["max_tokens"] = serde_json::json!(budget_tokens + max_tokens);
         }
     }
 
@@ -793,7 +799,7 @@ impl LlmProvider for AnthropicProvider {
 
         let mut body = serde_json::json!({
             "model": self.model,
-            "max_tokens": 4096,
+            "max_tokens": output_cap(options),
             "messages": anthropic_messages,
         });
 
@@ -942,7 +948,7 @@ impl LlmProvider for AnthropicProvider {
 
             let mut body = serde_json::json!({
                 "model": self.model,
-                "max_tokens": 4096,
+                "max_tokens": output_cap(&options),
                 "messages": anthropic_messages,
                 "stream": true,
             });

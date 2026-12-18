@@ -66,6 +66,7 @@ pub fn stream_turn(provider: Arc<dyn LlmProvider>, prompt: Prompt) -> Result<Tur
     let options = AgentToolControls {
         active_tools: None,
         tool_choice: prompt.tool_choice,
+        max_output_tokens: None,
     };
     Ok(Box::pin(async_stream::stream! {
         let mut events =

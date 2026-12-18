@@ -139,6 +139,7 @@ impl OpenAiProvider {
             }
 
             self.apply_reasoning_effort_responses(&mut response_payload);
+            super::core::apply_responses_output_cap(&mut response_payload, &options);
 
             let create_event = serde_json::json!({
                 "type": "response.create",

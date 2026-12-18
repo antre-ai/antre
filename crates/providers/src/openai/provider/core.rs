@@ -611,6 +611,16 @@ impl LlmProvider for OpenAiProvider {
     }
 }
 
+/// The Codex backend rejects this field, so only API requests carry it.
+pub(super) fn apply_responses_output_cap(
+    body: &mut serde_json::Value,
+    options: &AgentToolControls,
+) {
+    if let Some(cap) = options.max_output_tokens {
+        body["max_output_tokens"] = serde_json::json!(cap);
+    }
+}
+
 pub(crate) fn apply_openai_responses_tool_choice(
     body: &mut serde_json::Value,
     options: &AgentToolControls,
@@ -689,6 +699,45 @@ pub(crate) fn apply_openai_chat_tool_choice(
 #[allow(clippy::unwrap_used, clippy::expect_used)]
 mod tests {
     use {super::*, antre_agents::model::ReasoningEffort, std::sync::Arc};
+
+    fn capped(cap: u32) -> AgentToolControls {
+        AgentToolControls {
+            max_output_tokens: Some(cap),
+            ..AgentToolControls::default()
+        }
+    }
+
+    #[test]
+    fn output_cap_reaches_both_wire_formats() {
+        let provider = OpenAiProvider::new(
+            secrecy::SecretString::from("test-key".to_string()),
+            "gpt-4o".to_string(),
+            "https://api.openai.com/v1".to_string(),
+        );
+        let mut chat = serde_json::json!({});
+        provider.apply_output_cap_chat(&mut chat, &capped(16_000));
+        assert_eq!(chat, serde_json::json!({ "max_tokens": 16_000 }));
+
+        let mut responses = serde_json::json!({});
+        apply_responses_output_cap(&mut responses, &capped(16_000));
+        assert_eq!(
+            responses,
+            serde_json::json!({ "max_output_tokens": 16_000 })
+        );
+    }
+
+    #[test]
+    fn requests_without_a_cap_are_unchanged() {
+        let provider = OpenAiProvider::new(
+            secrecy::SecretString::from("test-key".to_string()),
+            "gpt-4o".to_string(),
+            "https://api.openai.com/v1".to_string(),
+        );
+        let mut body = serde_json::json!({});
+        provider.apply_output_cap_chat(&mut body, &AgentToolControls::default());
+        apply_responses_output_cap(&mut body, &AgentToolControls::default());
+        assert_eq!(body, serde_json::json!({}));
+    }
 
     #[test]
     fn nearai_does_not_accept_reasoning_effort_suffixes() {

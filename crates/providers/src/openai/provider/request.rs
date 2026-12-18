@@ -34,6 +34,7 @@ impl OpenAiProvider {
         }
         super::core::apply_openai_responses_tool_choice(&mut body, options)?;
         self.apply_reasoning_effort_responses(&mut body);
+        super::core::apply_responses_output_cap(&mut body, options);
         Ok(body)
     }
 

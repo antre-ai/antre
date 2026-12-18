@@ -61,6 +61,16 @@ impl RegistryModelProvider {
             max_output: resolved.spec.max_output,
         }
     }
+
+    /// A cap above the model's own maximum is refused by some APIs.
+    fn clamp_output_cap(&self, mut options: AgentToolControls) -> AgentToolControls {
+        if let (Some(cap), Some(max)) =
+            (options.max_output_tokens, self.catalog_limits().max_output)
+        {
+            options.max_output_tokens = Some(cap.min(max));
+        }
+        options
+    }
 }
 
 #[async_trait::async_trait]
@@ -88,7 +98,7 @@ impl LlmProvider for RegistryModelProvider {
         options: &AgentToolControls,
     ) -> anyhow::Result<antre_agents::model::CompletionResponse> {
         self.inner
-            .complete_with_options(messages, tools, options)
+            .complete_with_options(messages, tools, &self.clamp_output_cap(options.clone()))
             .await
     }
 
@@ -136,7 +146,7 @@ impl LlmProvider for RegistryModelProvider {
         options: AgentToolControls,
     ) -> Pin<Box<dyn Stream<Item = StreamEvent> + Send + '_>> {
         self.inner
-            .stream_with_tools_and_options(messages, tools, options)
+            .stream_with_tools_and_options(messages, tools, self.clamp_output_cap(options))
     }
 
     fn reasoning_effort(&self) -> Option<antre_agents::model::ReasoningEffort> {

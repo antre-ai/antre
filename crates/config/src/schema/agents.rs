@@ -51,6 +51,9 @@ pub struct AgentToolControls {
     pub active_tools: Option<Vec<String>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub tool_choice: Option<ToolChoice>,
+    /// Output token cap of one request, set by internal callers only.
+    #[serde(skip)]
+    pub max_output_tokens: Option<u32>,
 }
 
 impl AgentToolControls {
@@ -86,6 +89,7 @@ impl AgentToolControls {
         Self {
             active_tools,
             tool_choice,
+            max_output_tokens: None,
         }
     }
 
