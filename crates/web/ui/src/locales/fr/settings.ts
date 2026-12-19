@@ -695,8 +695,10 @@ export default {
 		disableFailed: "Échec de la désactivation",
 		initFailed: "Échec de l’initialisation du coffre",
 		unlockFailed: "Échec du déverrouillage",
-		disabledRestart:
-			"Coffre désactivé. Les secrets enregistrés ont été déchiffrés ; redémarrez Antre pour supprimer complètement le comportement du coffre au démarrage.",
+		offTitle: "Le coffre est désactivé. Redémarrez Antre pour terminer.",
+		offHint:
+			"Vos secrets enregistrés ne sont plus chiffrés, et tout ce qui les utilise continue de fonctionner. Le coffre disparaît définitivement au prochain démarrage.",
+		restart: "Redémarrer Antre",
 		statusUnlocked: "Déverrouillé",
 		statusLocked: "Verrouillé",
 		statusOff: "Désactivé",

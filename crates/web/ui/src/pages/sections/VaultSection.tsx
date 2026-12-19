@@ -4,9 +4,12 @@ import type { VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { SectionHeading, StatusMessage } from "../../components/forms";
 import { RichText } from "../../components/RichText";
+import { Button } from "../../components/ui/Button";
+import { Notice } from "../../components/ui/Notice";
 import * as gon from "../../gon";
 import { refresh as refreshGon } from "../../gon";
 import { t } from "../../i18n";
+import { restartAndReload } from "../../restart";
 import { targetValue } from "../../typed-events";
 import type { VaultStatus } from "../../types/gon";
 import { rerender } from "./_shared";
@@ -26,9 +29,44 @@ function DisabledVaultState({ error, success }: DisabledVaultStateProps): VNode 
 	);
 }
 
+/** The secrets are already decrypted; only the restart is left. */
+function RestartVaultState(): VNode {
+	const [restarting, setRestarting] = useState(false);
+	const [error, setError] = useState<string | null>(null);
+
+	async function onRestart(): Promise<void> {
+		setRestarting(true);
+		setError(null);
+		const failure = await restartAndReload();
+		if (!failure) return;
+		setError(failure);
+		setRestarting(false);
+	}
+
+	return (
+		<div className="flex-1 flex flex-col min-w-0 p-4 gap-4 overflow-y-auto">
+			<SectionHeading title={t("settings:nav.items.vault")} />
+			<div className="max-w-form">
+				<Notice
+					tone="warn"
+					title={t("settings:vault.offTitle")}
+					actions={
+						<Button size="sm" variant="primary" busy={restarting} onClick={onRestart}>
+							{restarting ? t("settings:config.restarting") : t("settings:vault.restart")}
+						</Button>
+					}
+				>
+					{t("settings:vault.offHint")}
+				</Notice>
+			</div>
+			<StatusMessage error={error} success={null} />
+		</div>
+	);
+}
+
 interface DisableVaultFormProps {
 	vaultStatus: string;
-	onDisabled: (message: string) => void;
+	onDisabled: () => void;
 	onError: (message: string) => void;
 }
 
@@ -49,7 +87,7 @@ function DisableVaultForm({ vaultStatus, onDisabled, onError }: DisableVaultForm
 			.then((r) => {
 				if (r.ok) {
 					setDisablePw("");
-					onDisabled(t("settings:vault.disabledRestart"));
+					onDisabled();
 					return;
 				}
 				return r.text().then((text) => onError(text || t("settings:vault.disableFailed")));
@@ -344,14 +382,15 @@ export function VaultSection(): VNode {
 			});
 	}
 
+	if (vaultStatus === "disabled_until_restart") return <RestartVaultState />;
 	if (!vaultStatus || vaultStatus === "disabled") {
 		return <DisabledVaultState error={err} success={msg} />;
 	}
 
-	function onVaultDisabled(message: string): void {
+	function onVaultDisabled(): void {
 		setErr(null);
-		setMsg(message);
-		setVaultStatus("disabled");
+		setMsg(null);
+		gon.set("vault_status", "disabled_until_restart");
 	}
 
 	function onVaultDisableError(message: string): void {

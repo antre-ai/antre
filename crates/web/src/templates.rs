@@ -105,7 +105,7 @@ pub(crate) struct GonData {
     webhook_profiles: Vec<serde_json::Value>,
     auth_has_password: bool,
     #[cfg(feature = "vault")]
-    vault_status: String,
+    vault_status: antre_gateway::vault_lifecycle::VaultState,
 }
 
 #[derive(serde::Serialize)]
@@ -647,16 +647,7 @@ pub(crate) async fn build_gon_data(gw: &GatewayState) -> GonData {
             None => false,
         },
         #[cfg(feature = "vault")]
-        vault_status: {
-            if let Some(ref vault) = gw.vault {
-                match vault.status().await {
-                    Ok(s) => format!("{s:?}").to_lowercase(),
-                    Err(_) => "error".to_owned(),
-                }
-            } else {
-                "disabled".to_owned()
-            }
-        },
+        vault_status: antre_gateway::vault_lifecycle::vault_state(gw.vault.as_deref()).await,
     }
 }
 

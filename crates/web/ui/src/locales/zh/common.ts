@@ -75,6 +75,8 @@ export default {
 		updateNow: "立即更新",
 		vaultLocked: "你的加密保险库已锁定——解锁前 API 密钥不可用。",
 		unlockVault: "解锁保险库",
+		vaultOff: "加密保险库已停用。请重启 Antre 以完成操作。",
+		restartInVault: "打开保险库设置",
 	},
 	sessions: {
 		noProject: "无项目",

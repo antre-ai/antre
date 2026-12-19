@@ -1,5 +1,8 @@
 #[cfg(feature = "vault")]
-use axum::{Json, extract::State, http::StatusCode, response::IntoResponse};
+use {
+    antre_gateway::vault_lifecycle::{VaultState, vault_state},
+    axum::{Json, extract::State, http::StatusCode, response::IntoResponse},
+};
 
 #[cfg(any(feature = "vault", test))]
 use super::AuthState;
@@ -18,19 +21,34 @@ use antre_gateway::{auth::CredentialStore, state::GatewayState};
 
 // ── Vault handlers ──────────────────────────────────────────────────────────
 
+/// `restart_required` tells a vault turned off in this run from one that was
+/// already off: `status` stays `disabled` for both, as clients know it.
+#[cfg(feature = "vault")]
+#[derive(Debug, PartialEq, Eq, serde::Serialize)]
+struct VaultStatusAnswer {
+    status: VaultState,
+    restart_required: bool,
+}
+
+#[cfg(feature = "vault")]
+impl From<VaultState> for VaultStatusAnswer {
+    fn from(state: VaultState) -> Self {
+        let restart_required = state == VaultState::DisabledUntilRestart;
+        Self {
+            status: if restart_required {
+                VaultState::Disabled
+            } else {
+                state
+            },
+            restart_required,
+        }
+    }
+}
+
 #[cfg(feature = "vault")]
 pub(super) async fn vault_status_handler(State(state): State<AuthState>) -> impl IntoResponse {
-    let status = if !antre_gateway::vault_lifecycle::is_vault_encryption_runtime_enabled() {
-        "disabled".to_owned()
-    } else if let Some(ref vault) = state.gateway_state.vault {
-        match vault.status().await {
-            Ok(s) => format!("{s:?}").to_lowercase(),
-            Err(_) => "error".to_owned(),
-        }
-    } else {
-        "disabled".to_owned()
-    };
-    Json(serde_json::json!({ "status": status }))
+    let state = vault_state(state.gateway_state.vault.as_deref()).await;
+    Json(VaultStatusAnswer::from(state))
 }
 
 #[cfg(feature = "vault")]
@@ -266,6 +284,25 @@ mod tests {
             host.parse().expect("valid host header"),
         );
         h
+    }
+
+    #[cfg(feature = "vault")]
+    #[test]
+    fn the_status_answer_tells_a_vault_turned_off_in_this_run() {
+        let wire =
+            |state: VaultState| serde_json::to_value(VaultStatusAnswer::from(state)).unwrap();
+        assert_eq!(
+            wire(VaultState::DisabledUntilRestart),
+            serde_json::json!({ "status": "disabled", "restart_required": true })
+        );
+        assert_eq!(
+            wire(VaultState::Disabled),
+            serde_json::json!({ "status": "disabled", "restart_required": false })
+        );
+        assert_eq!(
+            wire(VaultState::Sealed),
+            serde_json::json!({ "status": "sealed", "restart_required": false })
+        );
     }
 
     #[test]

@@ -689,8 +689,10 @@ export default {
 		disableFailed: "Disable failed",
 		initFailed: "Vault initialization failed",
 		unlockFailed: "Unlock failed",
-		disabledRestart:
-			"Vault disabled. Stored secrets were decrypted; restart Antre to fully remove the vault startup behavior.",
+		offTitle: "The vault is off. Restart Antre to finish.",
+		offHint:
+			"Your saved secrets are no longer encrypted, and everything that uses them keeps working. The vault goes away for good at the next start.",
+		restart: "Restart Antre",
 		statusUnlocked: "Unlocked",
 		statusLocked: "Locked",
 		statusOff: "Off",

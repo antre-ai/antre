@@ -75,6 +75,8 @@ export default {
 		updateNow: "立即更新",
 		vaultLocked: "你的加密保險庫已鎖定——解鎖前 API 金鑰無法使用。",
 		unlockVault: "解鎖保險庫",
+		vaultOff: "加密保險庫已停用。請重新啟動 Antre 以完成操作。",
+		restartInVault: "開啟保險庫設定",
 	},
 	sessions: {
 		noProject: "無專案",

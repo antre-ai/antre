@@ -199,7 +199,7 @@ onEvent("delivery", (payload: unknown) => {
 });
 initUpdateBannerDismiss();
 initUpdateNowButton();
-showVaultBanner(gon.get("vault_status") ?? null);
+void i18nReady.then(() => showVaultBanner(gon.get("vault_status") ?? null));
 gon.onChange("vault_status", showVaultBanner as (v: unknown) => void);
 
 function upsertSessionFromEvent(entry: SessionEntry | null): boolean {
@@ -474,7 +474,17 @@ function initUpdateNowButton(): void {
 function showVaultBanner(status: VaultStatus | null): void {
 	const el = document.getElementById("vaultBanner");
 	if (!el) return;
-	el.style.display = status === "sealed" ? "" : "none";
+	const off = status === "disabled_until_restart";
+	el.style.display = off || status === "sealed" ? "" : "none";
+	setBannerText(el.querySelector("span"), off ? "common:banners.vaultOff" : "common:banners.vaultLocked");
+	setBannerText(el.querySelector("a"), off ? "common:banners.restartInVault" : "common:banners.unlockVault");
+}
+
+/** The attribute keeps the text right when the language changes. */
+function setBannerText(el: HTMLElement | null, key: string): void {
+	if (!el) return;
+	el.dataset.i18n = key;
+	el.textContent = t(key);
 }
 
 function showBranchBanner(branch: string | null): void {

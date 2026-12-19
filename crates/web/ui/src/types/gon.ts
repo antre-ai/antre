@@ -72,7 +72,14 @@ export interface SandboxGonInfo {
 /** `[tools.exec.sandbox] mode`, as serialized by the gateway. */
 export type SandboxMode = "off" | "nonmain" | "all";
 
-export type VaultStatus = "disabled" | "error" | "sealed" | "uninitialized" | "unsealed";
+export type VaultStatus =
+	| "disabled"
+	/** Turned off and decrypted in this run; the vault goes away at the next start. */
+	| "disabled_until_restart"
+	| "error"
+	| "sealed"
+	| "uninitialized"
+	| "unsealed";
 
 // ── Identity ────────────────────────────────────────────────
 

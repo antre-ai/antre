@@ -82,6 +82,8 @@ export default {
 		vaultLocked:
 			"Votre coffre chiffré est verrouillé — les clés API sont indisponibles tant qu’il n’est pas déverrouillé.",
 		unlockVault: "Déverrouiller le coffre",
+		vaultOff: "Le coffre chiffré est désactivé. Redémarrez Antre pour terminer.",
+		restartInVault: "Ouvrir les réglages du coffre",
 	},
 	sessions: {
 		noProject: "Aucun projet",

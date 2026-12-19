@@ -80,6 +80,8 @@ export default {
 		updateNow: "Update now",
 		vaultLocked: "Your encryption vault is locked — API keys are unavailable until unlocked.",
 		unlockVault: "Unlock vault",
+		vaultOff: "The encryption vault is off. Restart Antre to finish.",
+		restartInVault: "Open the vault settings",
 	},
 	sessions: {
 		noProject: "No project",

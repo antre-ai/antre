@@ -225,7 +225,8 @@ yet stored in the vault.
 
 The guard does **not** block when the vault is **Uninitialized** — there's
 nothing to protect yet, and the application needs to function normally for
-initial setup.
+initial setup. It does not block after the vault was disabled either: the
+secrets are already decrypted while Antre waits for its restart.
 
 Allowed through regardless of vault state:
 
@@ -246,7 +247,7 @@ password differs from the login password or when recovering with the key.
 
 | Method | Path | Purpose |
 |--------|------|---------|
-| `GET` | `/api/auth/vault/status` | Returns `{"status": "uninitialized"\|"sealed"\|"unsealed"\|"disabled"}` |
+| `GET` | `/api/auth/vault/status` | Returns `{"status": "uninitialized"\|"sealed"\|"unsealed"\|"disabled"\|"error", "restart_required": false}`. `restart_required` is true after a disable, until the restart. |
 | `POST` | `/api/auth/vault/initialize` | Initialize the vault for the current login password (session required) |
 | `POST` | `/api/auth/vault/unlock` | Unseal with password: `{"password": "..."}` (session required) |
 | `POST` | `/api/auth/vault/recovery` | Unseal with recovery key: `{"recovery_key": "..."}` (session required) |
@@ -262,7 +263,9 @@ is not changed.
 After disabling, restart Antre so startup no longer wires the vault into auth,
 channel, webhook, env-var, and SSH secret storage. The running process also
 stops encrypting new secret writes immediately after a successful disable, so
-secrets added before the restart remain readable in no-vault mode. Local secrets
+secrets added before the restart remain readable in no-vault mode. Until then
+**Settings > Encryption** and the banner of every page ask for the restart, with
+a button that does it. Local secrets
 remain on disk as plaintext, so only use this mode on trusted machines with
 appropriate file and disk protections.
 
@@ -283,12 +286,12 @@ every page load:
 ```js
 import * as gon from "./gon.js";
 const vaultStatus = gon.get("vault_status");
-// "uninitialized" | "sealed" | "unsealed" | "disabled"
+// "uninitialized" | "sealed" | "unsealed" | "disabled" | "disabled_until_restart" | "error"
 ```
 
 Live updates are available via `gon.onChange("vault_status", callback)`.
 
-### Locked-vault banners
+### Vault banners
 
 When `vault_status` is `sealed`, the UI shows an info banner:
 
@@ -296,6 +299,9 @@ When `vault_status` is `sealed`, the UI shows an info banner:
   **Settings > Encryption** for manual unlock.
 - On the login page (`/login`): a banner that explains the vault is locked
   and will unlock after successful sign-in.
+
+When it is `disabled_until_restart`, the banner of the main app shell asks for the
+restart that finishes the disable, and links to **Settings > Encryption**.
 
 The chat/session UI remains visible while sealed because chat history is not
 yet encrypted by the vault.

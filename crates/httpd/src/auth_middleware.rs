@@ -341,23 +341,24 @@ fn is_vault_guard_exempt_path(path: &str) -> bool {
 ///
 /// Returns 423 Locked for encrypted API surfaces when the vault is in
 /// `Sealed` state. `Uninitialized` is not blocked because there's nothing to
-/// protect yet.
+/// protect yet, `DisabledUntilRestart` because the secrets are decrypted.
 #[cfg(feature = "vault")]
 pub async fn vault_guard(
     State(state): State<super::server::AppState>,
     request: axum::http::Request<axum::body::Body>,
     next: Next,
 ) -> axum::response::Response {
-    let Some(ref vault) = state.gateway.vault else {
+    if state.gateway.vault.is_none() {
         return next.run(request).await;
-    };
+    }
     let path = request.uri().path();
     // Allow non-API routes and unencrypted API surfaces through.
     if !path.starts_with("/api/") || is_vault_guard_exempt_path(path) {
         return next.run(request).await;
     }
-    // Only block when Sealed (not Uninitialized).
-    if matches!(vault.status().await, Ok(antre_vault::VaultStatus::Sealed)) {
+    let vault_state =
+        antre_gateway::vault_lifecycle::vault_state(state.gateway.vault.as_deref()).await;
+    if vault_state == antre_gateway::vault_lifecycle::VaultState::Sealed {
         return (
             StatusCode::LOCKED,
             Json(serde_json::json!({"error": "vault is sealed", "status": "sealed"})),

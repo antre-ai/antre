@@ -33,7 +33,7 @@ interface EnvVaultNoticeProps {
 }
 
 function EnvVaultNotice({ vaultStatus, authHasPassword }: EnvVaultNoticeProps): VNode | null {
-	if (!vaultStatus || vaultStatus === "disabled") return null;
+	if (!vaultStatus || vaultStatus === "disabled" || vaultStatus === "disabled_until_restart") return null;
 
 	return (
 		<div

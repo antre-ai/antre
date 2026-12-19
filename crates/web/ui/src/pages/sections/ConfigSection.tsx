@@ -5,6 +5,7 @@ import { useEffect, useState } from "preact/hooks";
 import { Loading } from "../../components/forms";
 import { sendRpc } from "../../helpers";
 import { t } from "../../i18n";
+import { restartAndReload } from "../../restart";
 import { clearAllSessions } from "../../sessions";
 import { connected } from "../../signals";
 import { targetChecked, targetValue } from "../../typed-events";
@@ -324,58 +325,13 @@ export function ConfigSection(): VNode {
 		setErr(null);
 		rerender();
 
-		fetch("/api/restart", { method: "POST" })
-			.then((r) =>
-				r
-					.json()
-					.catch(() => ({}))
-					.then((d: { error?: string }) => ({ status: r.status, data: d })),
-			)
-			.then(({ status, data }: { status: number; data: { error?: string } }) => {
-				if (status >= 400 && data.error) {
-					setRestarting(false);
-					setErr(data.error);
-					setMsg(null);
-					rerender();
-				} else {
-					setTimeout(waitForRestart, 1000);
-				}
-			})
-			.catch(() => {
-				setTimeout(waitForRestart, 1000);
-			});
-	}
-
-	function waitForRestart(): void {
-		let attempts = 0;
-		const maxAttempts = 30;
-
-		function check(): void {
-			attempts++;
-			fetch("/api/gon", { method: "GET" })
-				.then((r) => {
-					if (r.ok) {
-						window.location.reload();
-					} else if (attempts < maxAttempts) {
-						setTimeout(check, 1000);
-					} else {
-						setRestarting(false);
-						setErr(t("settings:config.serverNotBack"));
-						rerender();
-					}
-				})
-				.catch(() => {
-					if (attempts < maxAttempts) {
-						setTimeout(check, 1000);
-					} else {
-						setRestarting(false);
-						setErr(t("settings:config.serverNotBack"));
-						rerender();
-					}
-				});
-		}
-
-		check();
+		void restartAndReload().then((error) => {
+			if (!error) return;
+			setRestarting(false);
+			setErr(error);
+			setMsg(null);
+			rerender();
+		});
 	}
 
 	function onReset(): void {

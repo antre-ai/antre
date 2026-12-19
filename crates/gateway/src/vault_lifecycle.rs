@@ -24,6 +24,46 @@ pub fn is_vault_encryption_runtime_enabled() -> bool {
     VAULT_ENCRYPTION_RUNTIME_ENABLED.load(Ordering::Relaxed)
 }
 
+/// Where encryption at rest stands, as the web UI shows it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum VaultState {
+    /// This run started without the vault.
+    Disabled,
+    /// Turned off in this run: the secrets are decrypted, and the vault itself
+    /// goes away at the next start.
+    DisabledUntilRestart,
+    Uninitialized,
+    Sealed,
+    Unsealed,
+    Error,
+}
+
+pub async fn vault_state(vault: Option<&antre_vault::Vault>) -> VaultState {
+    vault_state_with(vault, is_vault_encryption_runtime_enabled()).await
+}
+
+async fn vault_state_with(
+    vault: Option<&antre_vault::Vault>,
+    encryption_enabled: bool,
+) -> VaultState {
+    let Some(vault) = vault else {
+        return VaultState::Disabled;
+    };
+    if !encryption_enabled {
+        return VaultState::DisabledUntilRestart;
+    }
+    match vault.status().await {
+        Ok(antre_vault::VaultStatus::Uninitialized) => VaultState::Uninitialized,
+        Ok(antre_vault::VaultStatus::Sealed) => VaultState::Sealed,
+        Ok(antre_vault::VaultStatus::Unsealed) => VaultState::Unsealed,
+        Err(error) => {
+            tracing::warn!(%error, "vault status could not be read");
+            VaultState::Error
+        },
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AutoUnsealResult {
     NotConfigured,
@@ -651,9 +691,10 @@ mod tests {
                 ProviderAccountsSetup,
             },
             vault_lifecycle::{
-                AutoUnsealResult, AutoUnsealSecret, AutoUnsealSourceKind, auto_unseal_with_secret,
-                disable_vault_and_decrypt_all, is_vault_encryption_runtime_enabled,
-                set_vault_encryption_runtime_enabled,
+                AutoUnsealResult, AutoUnsealSecret, AutoUnsealSourceKind, VaultState,
+                auto_unseal_with_secret, disable_vault_and_decrypt_all,
+                is_vault_encryption_runtime_enabled, set_vault_encryption_runtime_enabled,
+                vault_state_with,
             },
         },
         secrecy::SecretString,
@@ -735,6 +776,25 @@ mod tests {
             "test-password-{}",
             time::OffsetDateTime::now_utc().unix_timestamp_nanos()
         )
+    }
+
+    #[tokio::test]
+    async fn the_vault_state_after_a_disable_is_its_own_until_the_restart() {
+        let vault = test_vault().await;
+        let state = async |enabled| vault_state_with(Some(&vault), enabled).await;
+        assert_eq!(state(true).await, VaultState::Uninitialized);
+        vault.initialize(&test_password()).await.unwrap();
+        assert_eq!(state(true).await, VaultState::Unsealed);
+        vault.seal().await;
+        assert_eq!(state(true).await, VaultState::Sealed);
+
+        // Sealed or unlocked again by a sign-in, it protects nothing any more.
+        assert_eq!(state(false).await, VaultState::DisabledUntilRestart);
+        assert_eq!(
+            serde_json::to_value(state(false).await).unwrap(),
+            "disabled_until_restart"
+        );
+        assert_eq!(vault_state_with(None, false).await, VaultState::Disabled);
     }
 
     #[tokio::test]
