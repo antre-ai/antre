@@ -257,7 +257,8 @@
   /* Without a pointer that hovers the button is always there, beside the time. */
   @media (hover: none) {
     .session-menu-btn { opacity: 1; }
-    .session-label .session-menu-btn { position: static; margin: -8px -8px -8px -4px; transform: none; }
+    .session-label .session-menu-btn { position: static; margin: -8px -8px -8px auto; transform: none; }
+    .session-label :is(.session-time, .session-unread-count) + .session-menu-btn { margin-left: -4px; }
   }
 
   .session-item {
@@ -325,7 +326,7 @@
 
   .session-agent-badge { display: inline-flex; flex: 0 1 auto; min-width: 2.5rem; max-width: 9rem; }
   /* The name of the session has more room than the one of its agent. */
-  .session-agent-badge--owner { max-width: 30%; }
+  .session-agent-badge--owner { flex-shrink: 4; min-width: 3rem; max-width: 30%; }
   .session-section { border-radius: var(--corner-s); }
 
   .session-section.drop-target {

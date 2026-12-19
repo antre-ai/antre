@@ -37,6 +37,22 @@ test.describe("Sessions drawer", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	test("the actions of a session are at the end of its row, with or without a time", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await page.evaluate(() =>
+			window.__antre_stores.sessionStore.setAll([
+				{ key: "main", label: "main", updatedAt: 0 },
+				{ key: "session:phone-timed", label: "Timed", updatedAt: Date.now() },
+			]),
+		);
+		await page.locator("#chatMenuBtn").tap();
+		const menus = drawer(page).getByRole("button", { name: /^Actions for (main|Timed)$/ });
+		await expect(menus).toHaveCount(2);
+		const ends = await menus.evaluateAll((buttons) => buttons.map((button) => button.getBoundingClientRect().right));
+		expect(Math.abs(ends[0] - ends[1])).toBeLessThan(1);
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("gives the focus to the message box of the session that is started or chosen in it", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		const box = page.locator("#chatInput");
