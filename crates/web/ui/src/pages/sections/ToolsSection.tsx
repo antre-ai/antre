@@ -1,5 +1,3 @@
-import type { ComponentChildren, VNode } from "preact";
-import { useEffect, useState } from "preact/hooks";
 import { RichText } from "../../components/RichText";
 import { Badge } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
@@ -13,6 +11,8 @@ import { Page, Section } from "../../components/ui/Page";
 import { EmptyState, Loading } from "../../components/ui/States";
 import { sendRpc } from "../../helpers";
 import { t } from "../../i18n";
+import type { ComponentChildren, VNode } from "preact";
+import { useEffect, useState } from "preact/hooks";
 
 interface ToolEntry {
 	name?: string;
@@ -240,32 +240,30 @@ export function ToolsSection(): VNode {
 	}, []);
 
 	return (
-		<div className="flex-1 min-h-0 min-w-0 overflow-y-auto">
-			<Page>
-				<PageHeader
-					title={t("settings:nav.items.tools")}
-					subtitle={t("settings:tools.intro")}
+		<Page scrolls>
+			<PageHeader
+				title={t("settings:nav.items.tools")}
+				subtitle={t("settings:tools.intro")}
+				actions={
+					<Button icon="refresh" busy={loading} onClick={load}>
+						{loading ? t("settings:tools.refreshing") : t("skills:refresh")}
+					</Button>
+				}
+			/>
+			{failure ? (
+				<Notice
+					tone="error"
+					title={t("settings:tools.loadFailed")}
 					actions={
-						<Button icon="refresh" busy={loading} onClick={load}>
-							{loading ? t("settings:tools.refreshing") : t("skills:refresh")}
+						<Button size="sm" busy={loading} onClick={load}>
+							{t("common:actions.retry")}
 						</Button>
 					}
-				/>
-				{failure ? (
-					<Notice
-						tone="error"
-						title={t("settings:tools.loadFailed")}
-						actions={
-							<Button size="sm" busy={loading} onClick={load}>
-								{t("common:actions.retry")}
-							</Button>
-						}
-					>
-						{failure}
-					</Notice>
-				) : null}
-				{overview ? <Overview {...overview} /> : failure ? null : <Loading block label={t("settings:tools.loading")} />}
-			</Page>
-		</div>
+				>
+					{failure}
+				</Notice>
+			) : null}
+			{overview ? <Overview {...overview} /> : failure ? null : <Loading block label={t("settings:tools.loading")} />}
+		</Page>
 	);
 }

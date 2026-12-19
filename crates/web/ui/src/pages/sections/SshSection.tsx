@@ -2,6 +2,7 @@
 
 import type { VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
+import { Page } from "../../components/ui/Page";
 import { TabBar, TabPanel } from "../../components/ui/Tabs";
 import { confirmAction } from "../../confirm";
 import * as gon from "../../gon";
@@ -9,7 +10,6 @@ import { t } from "../../i18n";
 import { showToast } from "../../ui";
 import { focusRow } from "./focus-row";
 import { type Failure, fetchOrThrow, toFailure } from "./refusal";
-import { SectionPage } from "./SectionPage";
 import type { Outcome, SshField, SshPlace } from "./ssh/outcome";
 import { type KeyDrafts, type KeyImport, type SshKeyEntry, SshKeys } from "./ssh/SshKeys";
 import { failureReason, type SshTargetEntry, SshTargets, type TargetDraft, type TestResult } from "./ssh/SshTargets";
@@ -326,7 +326,8 @@ export function SshSection(): VNode {
 	const [sshTab, setSshTab] = useState("keys");
 
 	return (
-		<SectionPage
+		<Page
+			scrolls
 			title={t("settings:nav.items.ssh")}
 			subtitle={
 				<>
@@ -391,6 +392,6 @@ export function SshSection(): VNode {
 					/>
 				)}
 			</TabPanel>
-		</SectionPage>
+		</Page>
 	);
 }

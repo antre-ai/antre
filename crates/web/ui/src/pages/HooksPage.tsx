@@ -1,6 +1,5 @@
 import { type Signal, signal, useSignal } from "@preact/signals";
-import type { VNode } from "preact";
-import { render } from "preact";
+import { render, type VNode } from "preact";
 import { useEffect } from "preact/hooks";
 import { FlowSteps } from "../components/FlowSteps";
 import { RichText } from "../components/RichText";
@@ -475,53 +474,51 @@ function HooksPageComponent(): VNode {
 	}
 
 	return (
-		<div className="flex-1 min-h-0 overflow-y-auto">
-			<Page>
-				<PageHeader
-					title={t("hooks:title")}
-					subtitle={<RichText text={t("hooks:intro")} />}
+		<Page scrolls>
+			<PageHeader
+				title={t("hooks:title")}
+				subtitle={<RichText text={t("hooks:intro")} />}
+				actions={
+					<Button icon="refresh" busy={loading.value} onClick={handleReload}>
+						{loading.value ? t("hooks:reloading") : t("hooks:reload")}
+					</Button>
+				}
+			/>
+			<Disclosure label={t("hooks:howItWorks")}>
+				<div className="flex flex-col gap-2">
+					<FlowSteps steps={[t("hooks:flowEvent"), t("hooks:flowHookScript"), t("hooks:flowResult")]} />
+					<p className="an-type-small text-ink-muted">
+						<RichText text={t("hooks:howItWorksText")} />
+					</p>
+				</div>
+			</Disclosure>
+			{listError.value ? (
+				<Notice
+					tone="error"
+					title={t("hooks:listFailed")}
 					actions={
-						<Button icon="refresh" busy={loading.value} onClick={handleReload}>
-							{loading.value ? t("hooks:reloading") : t("hooks:reload")}
+						<Button size="sm" busy={loading.value} onClick={refreshHooks}>
+							{t("common:actions.retry")}
 						</Button>
 					}
-				/>
-				<Disclosure label={t("hooks:howItWorks")}>
-					<div className="flex flex-col gap-2">
-						<FlowSteps steps={[t("hooks:flowEvent"), t("hooks:flowHookScript"), t("hooks:flowResult")]} />
-						<p className="an-type-small text-ink-muted">
-							<RichText text={t("hooks:howItWorksText")} />
-						</p>
-					</div>
-				</Disclosure>
-				{listError.value ? (
-					<Notice
-						tone="error"
-						title={t("hooks:listFailed")}
-						actions={
-							<Button size="sm" busy={loading.value} onClick={refreshHooks}>
-								{t("common:actions.retry")}
-							</Button>
-						}
-					>
-						{listError.value}
-					</Notice>
-				) : null}
-				{hooks.value.length > 0 ? (
-					<List label={t("hooks:title")}>
-						{hooks.value.map((hook) => (
-							<HookRow key={hook.name} hook={hook} />
-						))}
-					</List>
-				) : listError.value ? null : loading.value ? (
-					<Loading block label={t("hooks:loadingHooks")} />
-				) : (
-					<EmptyState icon="hook" title={t("hooks:emptyTitle")}>
-						<RichText text={t("hooks:emptyState")} />
-					</EmptyState>
-				)}
-			</Page>
-		</div>
+				>
+					{listError.value}
+				</Notice>
+			) : null}
+			{hooks.value.length > 0 ? (
+				<List label={t("hooks:title")}>
+					{hooks.value.map((hook) => (
+						<HookRow key={hook.name} hook={hook} />
+					))}
+				</List>
+			) : listError.value ? null : loading.value ? (
+				<Loading block label={t("hooks:loadingHooks")} />
+			) : (
+				<EmptyState icon="hook" title={t("hooks:emptyTitle")}>
+					<RichText text={t("hooks:emptyState")} />
+				</EmptyState>
+			)}
+		</Page>
 	);
 }
 

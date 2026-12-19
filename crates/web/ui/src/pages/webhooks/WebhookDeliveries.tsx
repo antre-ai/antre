@@ -76,7 +76,7 @@ export function WebhookDeliveries(): VNode {
 	const webhook = webhooks.value.find((other) => other.id === openedWebhook.value);
 	const title = t("settings:webhooks.deliveriesTitle", { name: webhook?.name || t("settings:webhooks.webhook") });
 	return (
-		<Page>
+		<Page scrolls>
 			<PageHeader
 				title={title}
 				onBack={() => {

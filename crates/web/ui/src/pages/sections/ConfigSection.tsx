@@ -1,7 +1,5 @@
 // ── Configuration + GraphQL sections ─────────────────────────
 
-import type { ComponentChildren, VNode } from "preact";
-import { useEffect, useState } from "preact/hooks";
 import { Button } from "../../components/ui/Button";
 import { Card } from "../../components/ui/Card";
 import { Switch } from "../../components/ui/Checkbox";
@@ -9,6 +7,7 @@ import { ExternalLink } from "../../components/ui/ExternalLink";
 import { KeyValue } from "../../components/ui/KeyValue";
 import { MenuButton, type MenuSpec } from "../../components/ui/Menu";
 import { FormMessage, Notice } from "../../components/ui/Notice";
+import { Page } from "../../components/ui/Page";
 import { PathText } from "../../components/ui/PathText";
 import { Loading } from "../../components/ui/States";
 import { TextAreaField } from "../../components/ui/Textarea";
@@ -19,8 +18,9 @@ import { restartAndReload } from "../../restart";
 import { clearAllSessions } from "../../sessions";
 import { connected } from "../../signals";
 import { showToast } from "../../ui";
-import { type RpcResponse, rerender } from "./_shared";
-import { SectionPage } from "./SectionPage";
+import { rerender, type RpcResponse } from "./_shared";
+import type { ComponentChildren, VNode } from "preact";
+import { useEffect, useState } from "preact/hooks";
 
 interface ConfigSaveResponse {
 	ok?: boolean;
@@ -124,14 +124,14 @@ export function GraphqlSection(): VNode {
 	const title = t("settings:nav.items.graphql");
 	if (!connected.value || loadingConfig) {
 		return (
-			<SectionPage title={title} width="full">
+			<Page scrolls title={title} width="full">
 				<Loading label={connected.value ? undefined : t("common:status.connecting")} />
-			</SectionPage>
+			</Page>
 		);
 	}
 
 	return (
-		<SectionPage title={title} subtitle={t("settings:config.graphqlIntro")} width="full">
+		<Page scrolls title={title} subtitle={t("settings:config.graphqlIntro")} width="full">
 			<Card>
 				<Switch
 					id="graphqlEnabledToggle"
@@ -163,7 +163,7 @@ export function GraphqlSection(): VNode {
 					/>
 				</div>
 			) : null}
-		</SectionPage>
+		</Page>
 	);
 }
 
@@ -431,9 +431,9 @@ export function ConfigSection(): VNode {
 	const title = t("settings:config.title");
 	if (configLoading) {
 		return (
-			<SectionPage title={title}>
+			<Page scrolls title={title}>
 				<Loading />
-			</SectionPage>
+			</Page>
 		);
 	}
 
@@ -467,7 +467,8 @@ export function ConfigSection(): VNode {
 	});
 
 	return (
-		<SectionPage
+		<Page
+			scrolls
 			title={title}
 			subtitle={
 				<>
@@ -576,7 +577,7 @@ export function ConfigSection(): VNode {
 			</form>
 
 			<DeleteAllSessionsCard />
-		</SectionPage>
+		</Page>
 	);
 }
 

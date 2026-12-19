@@ -79,24 +79,22 @@ interface TerminalViewProps {
 
 export function TerminalView({ actions, screen }: TerminalViewProps): VNode {
 	return (
-		<div className="flex min-h-0 flex-1 flex-col overflow-y-auto" data-testid="terminal-page">
-			<Page width="full" className="flex-[1_0_auto]">
-				<PageHeader
-					title={t("settings:nav.items.terminal")}
-					subtitle={<Connection />}
-					actions={<ShellActions sendControl={actions.sendControl} />}
-				/>
-				<div className="flex min-w-0 flex-1 flex-col gap-3">
-					<ShellBar actions={actions} />
-					<div id="terminalTabs" hidden={!persistent.value}>
-						<WindowTabs openWindow={actions.openWindow} />
-					</div>
-					<Screen screen={screen} />
-					<StatusLine />
-					<InstallTmux runInstall={actions.runInstall} />
+		<Page scrolls width="full" data-testid="terminal-page">
+			<PageHeader
+				title={t("settings:nav.items.terminal")}
+				subtitle={<Connection />}
+				actions={<ShellActions sendControl={actions.sendControl} />}
+			/>
+			<div className="flex min-w-0 flex-1 flex-col gap-3">
+				<ShellBar actions={actions} />
+				<div id="terminalTabs" hidden={!persistent.value}>
+					<WindowTabs openWindow={actions.openWindow} />
 				</div>
-			</Page>
-		</div>
+				<Screen screen={screen} />
+				<StatusLine />
+				<InstallTmux runInstall={actions.runInstall} />
+			</div>
+		</Page>
 	);
 }
 

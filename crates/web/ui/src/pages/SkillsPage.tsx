@@ -96,57 +96,55 @@ function SkillsPageComponent(): VNode {
 
 	const tab = activeTab.value;
 	return (
-		<div className="flex-1 min-h-0 overflow-y-auto">
-			<Page>
-				<PageHeader
-					title={t("skills:title")}
-					subtitle={
-						<>
-							{t("skills:skillMdBased")} <ExternalLink href={SKILL_GUIDE}>{t("skills:howToWriteSkill")}</ExternalLink>
-						</>
-					}
-					actions={
-						<>
-							<Button onClick={refresh}>{t("skills:refresh")}</Button>
-							<Button variant="danger" onClick={() => void disableAll()}>
-								{t("skills:emergencyDisable")}
-							</Button>
-						</>
-					}
-				/>
-				{failure ? (
-					<Notice tone="error" onDismiss={() => setFailure(null)}>
-						{failure}
-					</Notice>
+		<Page scrolls>
+			<PageHeader
+				title={t("skills:title")}
+				subtitle={
+					<>
+						{t("skills:skillMdBased")} <ExternalLink href={SKILL_GUIDE}>{t("skills:howToWriteSkill")}</ExternalLink>
+					</>
+				}
+				actions={
+					<>
+						<Button onClick={refresh}>{t("skills:refresh")}</Button>
+						<Button variant="danger" onClick={() => void disableAll()}>
+							{t("skills:emergencyDisable")}
+						</Button>
+					</>
+				}
+			/>
+			{failure ? (
+				<Notice tone="error" onDismiss={() => setFailure(null)}>
+					{failure}
+				</Notice>
+			) : null}
+			<TabBar
+				idBase="skills"
+				label={t("skills:title")}
+				tabs={tabs()}
+				active={tab}
+				onChange={(id) => {
+					activeTab.value = id;
+				}}
+			/>
+			<TabPanel idBase="skills" tab={tab} tabIndex={-1} className="flex flex-col gap-6 outline-none">
+				{tab === "skills" ? (
+					<>
+						<LoadFailure />
+						<InvalidSkills skills={invalidSkills.value} />
+						<SkillList />
+					</>
 				) : null}
-				<TabBar
-					idBase="skills"
-					label={t("skills:title")}
-					tabs={tabs()}
-					active={tab}
-					onChange={(id) => {
-						activeTab.value = id;
-					}}
-				/>
-				<TabPanel idBase="skills" tab={tab} tabIndex={-1} className="flex flex-col gap-6 outline-none">
-					{tab === "skills" ? (
-						<>
-							<LoadFailure />
-							<InvalidSkills skills={invalidSkills.value} />
-							<SkillList />
-						</>
-					) : null}
-					{tab === "categories" ? <CategoriesTab /> : null}
-					{tab === "clawhub" ? <ClawHubSection /> : null}
-					{tab === "repositories" ? (
-						<>
-							<LoadFailure />
-							<RepositoriesTab />
-						</>
-					) : null}
-				</TabPanel>
-			</Page>
-		</div>
+				{tab === "categories" ? <CategoriesTab /> : null}
+				{tab === "clawhub" ? <ClawHubSection /> : null}
+				{tab === "repositories" ? (
+					<>
+						<LoadFailure />
+						<RepositoriesTab />
+					</>
+				) : null}
+			</TabPanel>
+		</Page>
 	);
 }
 

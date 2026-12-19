@@ -1,29 +1,28 @@
 // ── Security section ─────────────────────────────────────────
 
-import type { VNode } from "preact";
-import { useEffect, useRef, useState } from "preact/hooks";
 import { Button } from "../../components/ui/Button";
 import { Actions, Card } from "../../components/ui/Card";
 import { InlineEdit } from "../../components/ui/InlineEdit";
 import { TextField } from "../../components/ui/Input";
 import { List, ListRow } from "../../components/ui/List";
 import { FormMessage, Notice } from "../../components/ui/Notice";
-import { Section } from "../../components/ui/Page";
+import { Page, Section } from "../../components/ui/Page";
 import { EmptyState, Loading } from "../../components/ui/States";
 import { confirmAction } from "../../confirm";
 import { refresh as refreshGon } from "../../gon";
 import { t as translate, useTranslation } from "../../i18n";
 import { detectPasskeyName } from "../../passkey-detect";
 import { prepareCreationOptions } from "../../webauthn-helpers";
-import { rerender } from "./_shared";
 import { NotLoaded, Refused } from "./FailureNotice";
-import { focusRow } from "./focus-row";
-import { type Failure, fetchOrThrow, refusalText, toFailure } from "./refusal";
 import { SecretShownOnce } from "./SecretShownOnce";
-import { SectionPage } from "./SectionPage";
+import { UtcTime } from "./UtcTime";
+import { rerender } from "./_shared";
+import { focusRow } from "./focus-row";
+import { fetchOrThrow, refusalText, toFailure, type Failure } from "./refusal";
 import { ApiKeys } from "./security/ApiKeys";
 import { ExecAllowlist } from "./security/ExecAllowlist";
-import { UtcTime } from "./UtcTime";
+import type { VNode } from "preact";
+import { useEffect, useRef, useState } from "preact/hooks";
 
 // ── b64/buf helpers (used by passkey registration) ──────────
 
@@ -400,15 +399,15 @@ export function SecuritySection(): VNode {
 	const title = t("security.authentication");
 	if (authLoading) {
 		return (
-			<SectionPage title={title} width="narrow">
+			<Page scrolls title={title} width="narrow">
 				<Loading />
-			</SectionPage>
+			</Page>
 		);
 	}
 
 	if (authDisabled && !localhostOnly) {
 		return (
-			<SectionPage title={title} width="narrow">
+			<Page scrolls title={title} width="narrow">
 				<Notice
 					tone="error"
 					title={t("security.authDisabled")}
@@ -420,12 +419,12 @@ export function SecuritySection(): VNode {
 				>
 					{t("security.authDisabledWarning")}
 				</Notice>
-			</SectionPage>
+			</Page>
 		);
 	}
 
 	return (
-		<SectionPage title={title} width="narrow">
+		<Page scrolls title={title} width="narrow">
 			{authDisabled && localhostOnly ? (
 				<Notice tone="error" title={t("security.authDisabled")}>
 					{t("security.localhostBypassNote")}
@@ -578,7 +577,7 @@ export function SecuritySection(): VNode {
 					<p className="text-body">{t("security.removeAllAuthWarning")}</p>
 				</Card>
 			) : null}
-		</SectionPage>
+		</Page>
 	);
 }
 

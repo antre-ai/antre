@@ -1,7 +1,5 @@
 // Settings › Phone.
 
-import type { VNode } from "preact";
-import { useEffect, useState } from "preact/hooks";
 import { RichText } from "../../components/RichText";
 import { Badge } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
@@ -12,24 +10,18 @@ import { IconButton } from "../../components/ui/IconButton";
 import { TextField } from "../../components/ui/Input";
 import { List, ListRow } from "../../components/ui/List";
 import { FormMessage, Notice } from "../../components/ui/Notice";
+import { Page } from "../../components/ui/Page";
 import { EmptyState, Loading } from "../../components/ui/States";
 import { confirmAction } from "../../confirm";
 import { t } from "../../i18n";
-import {
-	fetchPhoneProviders,
-	type PhoneProviderData,
-	type PhoneProviders,
-	removePhoneKey,
-	savePhoneKey,
-	savePhoneSettings,
-	togglePhoneProvider,
-} from "../../phone-utils";
+import { fetchPhoneProviders, removePhoneKey, savePhoneKey, savePhoneSettings, togglePhoneProvider, type PhoneProviderData, type PhoneProviders } from "../../phone-utils";
 import { serverText } from "../../server-text";
 import { connected } from "../../signals";
 import { showToast } from "../../ui";
-import { type RpcResponse, refusalText } from "./_shared";
+import { refusalText, type RpcResponse } from "./_shared";
 import { focusRow } from "./focus-row";
-import { SettingsSectionPage } from "./SettingsSectionPage";
+import type { VNode } from "preact";
+import { useEffect, useState } from "preact/hooks";
 
 export function PhoneSection(): VNode {
 	const [providers, setProviders] = useState<PhoneProviderData[]>([]);
@@ -109,7 +101,9 @@ export function PhoneSection(): VNode {
 	}
 
 	return (
-		<SettingsSectionPage
+		<Page
+			scrolls
+			width="narrow"
 			title={t("settings:nav.items.phone")}
 			subtitle={<RichText text={t("settings:phone.description")} />}
 		>
@@ -155,7 +149,7 @@ export function PhoneSection(): VNode {
 					}}
 				/>
 			) : null}
-		</SettingsSectionPage>
+		</Page>
 	);
 }
 

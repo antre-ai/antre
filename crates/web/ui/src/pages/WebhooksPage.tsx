@@ -1,8 +1,5 @@
 // ── Webhooks page (Preact + Signals) ────────────────────────
 
-import type { VNode } from "preact";
-import { render } from "preact";
-import { useEffect } from "preact/hooks";
 import { DeletedAccountNotice } from "../components/AccountSelect";
 import { RichText } from "../components/RichText";
 import { Button } from "../components/ui/Button";
@@ -25,19 +22,9 @@ import { connected } from "../signals";
 import { copyToClipboard, showToast } from "../ui";
 import { WebhookDeliveries } from "./webhooks/WebhookDeliveries";
 import { WebhookDialog } from "./webhooks/WebhookDialog";
-import {
-	editedWebhook,
-	fetchPublicBaseUrl,
-	loadWebhooks,
-	openDeliveries,
-	openedWebhook,
-	resetWebhooks,
-	sourceLabel,
-	type Webhook,
-	webhookAddress,
-	webhooks,
-	webhooksError,
-} from "./webhooks/webhook-store";
+import { editedWebhook, fetchPublicBaseUrl, loadWebhooks, openDeliveries, openedWebhook, resetWebhooks, sourceLabel, type Webhook, webhookAddress, webhooks, webhooksError } from "./webhooks/webhook-store";
+import { render, type VNode } from "preact";
+import { useEffect } from "preact/hooks";
 
 function webhookFacts(webhook: Webhook): string {
 	return [
@@ -173,7 +160,7 @@ function WebhooksList({ onOpenDeliveries }: Pick<WebhookRowProps, "onOpenDeliver
 	// After a failure, no webhook on screen does not mean that there is none.
 	const isEmpty = !(hasWebhooks || webhooksError.value);
 	return (
-		<Page>
+		<Page scrolls>
 			<PageHeader title={t("settings:nav.items.webhooks")} actions={isEmpty ? undefined : createButton} />
 			{webhooksError.value ? (
 				<Notice
@@ -233,7 +220,7 @@ function WebhooksPage(): VNode {
 	const edited = editedWebhook.value;
 	const backTo = useFocusBack(openedWebhook.value !== null);
 	return (
-		<div className="flex-1 min-h-0 min-w-0 overflow-y-auto">
+		<>
 			{openedWebhook.value === null ? (
 				<WebhooksList
 					onOpenDeliveries={(webhook) => {
@@ -252,7 +239,7 @@ function WebhooksPage(): VNode {
 					}}
 				/>
 			) : null}
-		</div>
+		</>
 	);
 }
 

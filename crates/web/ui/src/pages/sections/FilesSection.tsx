@@ -6,6 +6,7 @@ import { Disclosure } from "../../components/ui/Disclosure";
 import { DropArea, FileButton } from "../../components/ui/Files";
 import { IconButton } from "../../components/ui/IconButton";
 import { Notice } from "../../components/ui/Notice";
+import { Page } from "../../components/ui/Page";
 import { Loading } from "../../components/ui/States";
 import { type Answer, confirmAction, type Question } from "../../confirm";
 import { t } from "../../i18n";
@@ -28,7 +29,6 @@ import { FilesTable } from "./files/FilesTable";
 import { joinPath } from "./files/paths";
 import { createFolders, type UploadFailure, uploadFiles } from "./files/uploads";
 import { focusRow } from "./focus-row";
-import { SettingsSectionPage } from "./SettingsSectionPage";
 
 interface SaveFileHandle {
 	createWritable(): Promise<WritableStream<Uint8Array>>;
@@ -269,7 +269,8 @@ export function FilesSection(): VNode {
 			disabled={uploading}
 			onDrop={(data) => void uploadDropped(data)}
 		>
-			<SettingsSectionPage
+			<Page
+				scrolls
 				width="normal"
 				title={t("settings:nav.items.files")}
 				subtitle={t("settings:files.subtitle")}
@@ -360,7 +361,7 @@ export function FilesSection(): VNode {
 						}}
 					/>
 				) : null}
-			</SettingsSectionPage>
+			</Page>
 		</DropArea>
 	);
 }

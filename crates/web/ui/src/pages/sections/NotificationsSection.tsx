@@ -8,7 +8,7 @@ import { Switch } from "../../components/ui/Checkbox";
 import { IconButton } from "../../components/ui/IconButton";
 import { List, ListRow } from "../../components/ui/List";
 import { FormMessage, Notice } from "../../components/ui/Notice";
-import { Section } from "../../components/ui/Page";
+import { Page, Section } from "../../components/ui/Page";
 import { EmptyState, Loading } from "../../components/ui/States";
 import { confirmAction } from "../../confirm";
 import { onEvent } from "../../events";
@@ -18,7 +18,6 @@ import * as push from "../../push";
 import { isNativeApp, isStandalone } from "../../pwa";
 import { showToast } from "../../ui";
 import { focusRow } from "./focus-row";
-import { SettingsSectionPage } from "./SettingsSectionPage";
 
 interface PushSubscription {
 	endpoint: string;
@@ -286,8 +285,13 @@ export function NotificationsSection(): VNode {
 	}
 
 	return (
-		<SettingsSectionPage title={t("settings:notifications.title")} subtitle={t("settings:notifications.description")}>
+		<Page
+			scrolls
+			width="narrow"
+			title={t("settings:notifications.title")}
+			subtitle={t("settings:notifications.description")}
+		>
 			{renderBody()}
-		</SettingsSectionPage>
+		</Page>
 	);
 }

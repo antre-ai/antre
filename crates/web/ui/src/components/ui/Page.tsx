@@ -1,20 +1,46 @@
 import type { ComponentChildren, VNode } from "preact";
 import { useId } from "preact/hooks";
+import { PageHeader } from "./Card";
 import { classNames } from "./class-names";
 import type { RootProps } from "./root-props";
 
 interface PageProps extends RootProps {
 	/** `narrow` for a form, `full` for what needs the whole width: logs, a terminal. */
 	width?: "narrow" | "normal" | "full";
+	/** The page scrolls by itself, beside a menu or under a bar, and is at least as high as its place. */
+	scrolls?: boolean;
+	/** Draws the `PageHeader`. Write one yourself for a way back. */
+	title?: ComponentChildren;
+	subtitle?: ComponentChildren;
+	actions?: ComponentChildren;
 	className?: string;
-	children: ComponentChildren;
+	children?: ComponentChildren;
 }
 
-/** The frame of a page: its margins, its width and the space between its parts. Starts with a `PageHeader`. */
-export function Page({ width = "normal", className, children, ...rest }: PageProps): VNode {
-	return (
-		<div {...rest} className={classNames("an-page", width !== "normal" && `an-page--${width}`, className)}>
+/** The frame of a page: its margins, its width and the space between its parts. */
+export function Page({
+	width = "normal",
+	scrolls,
+	title,
+	subtitle,
+	actions,
+	className,
+	children,
+	...rest
+}: PageProps): VNode {
+	const page = (
+		<div
+			{...(scrolls ? undefined : rest)}
+			className={classNames("an-page", width !== "normal" && `an-page--${width}`, className)}
+		>
+			{title ? <PageHeader title={title} subtitle={subtitle} actions={actions} /> : null}
 			{children}
+		</div>
+	);
+	if (!scrolls) return page;
+	return (
+		<div {...rest} className="an-page-scroll">
+			{page}
 		</div>
 	);
 }

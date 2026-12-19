@@ -6,7 +6,7 @@ import { Badge } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
 import { List, ListRow } from "../../components/ui/List";
 import { Notice } from "../../components/ui/Notice";
-import { Section } from "../../components/ui/Page";
+import { Page, Section } from "../../components/ui/Page";
 import { EmptyState, Loading } from "../../components/ui/States";
 import { confirmAction } from "../../confirm";
 import { useTranslation } from "../../i18n";
@@ -16,7 +16,6 @@ import { ConnectDevice } from "../../pairing/ConnectDevice";
 import { Refused } from "./FailureNotice";
 import { focusRow } from "./focus-row";
 import { type Failure, toFailure } from "./refusal";
-import { SectionPage } from "./SectionPage";
 import { UtcTime } from "./UtcTime";
 
 const LIST_REFRESH_MS = 5000;
@@ -78,7 +77,7 @@ export function DevicesSection(): VNode {
 	}
 
 	return (
-		<SectionPage title={t("devices.title")} subtitle={t("devices.intro")} width="narrow" data-testid="devices-section">
+		<Page scrolls title={t("devices.title")} subtitle={t("devices.intro")} width="narrow" data-testid="devices-section">
 			<ConnectDevice onConnected={load} />
 			<ApproveDevice initialCode={approveCodeFromUrl()} onApproved={load} />
 			<Section title={t("devices.signedInTitle")}>
@@ -128,6 +127,6 @@ export function DevicesSection(): VNode {
 				) : null}
 				{error ? <Notice tone="error">{error}</Notice> : null}
 			</Section>
-		</SectionPage>
+		</Page>
 	);
 }

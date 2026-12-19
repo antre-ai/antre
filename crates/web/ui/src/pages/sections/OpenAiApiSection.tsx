@@ -15,7 +15,7 @@ import { Field, Fieldset } from "../../components/ui/Field";
 import { TextField } from "../../components/ui/Input";
 import { List, ListRow } from "../../components/ui/List";
 import { FormMessage, Notice } from "../../components/ui/Notice";
-import { Section } from "../../components/ui/Page";
+import { Page, Section } from "../../components/ui/Page";
 import { SaveButton, useSaveState } from "../../components/ui/SaveButton";
 import { SelectField } from "../../components/ui/Select";
 import { EmptyState, Loading } from "../../components/ui/States";
@@ -30,7 +30,6 @@ import { NotLoaded, Refused } from "./FailureNotice";
 import { focusRow } from "./focus-row";
 import { type Failure, toFailure } from "./refusal";
 import { SecretShownOnce } from "./SecretShownOnce";
-import { SectionPage } from "./SectionPage";
 import { UtcTime } from "./UtcTime";
 
 type AgentTools = "trusted" | "public" | "none";
@@ -514,14 +513,14 @@ export function OpenAiApiSection(): VNode {
 	const title = t("settings:openaiApi.title");
 	if (!(settings && keys)) {
 		return (
-			<SectionPage title={title} width="narrow">
+			<Page scrolls title={title} width="narrow">
 				{error ? <Notice tone="error">{error}</Notice> : <Loading />}
-			</SectionPage>
+			</Page>
 		);
 	}
 
 	return (
-		<SectionPage title={title} subtitle={t("settings:openaiApi.intro")} width="narrow">
+		<Page scrolls title={title} subtitle={t("settings:openaiApi.intro")} width="narrow">
 			<SettingsForm settings={settings} onSaved={setSettings} />
 			<Section title={t("settings:openaiApi.keysHeading")} hint={t("settings:openaiApi.keysIntro")}>
 				{keys.keys.length > 0 ? (
@@ -560,6 +559,6 @@ export function OpenAiApiSection(): VNode {
 				/>
 			</Section>
 			<UsageExample baseUrl={`${window.location.origin}/v1`} />
-		</SectionPage>
+		</Page>
 	);
 }

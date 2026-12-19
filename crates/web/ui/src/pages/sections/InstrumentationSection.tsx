@@ -7,8 +7,6 @@
 // know about it will either send prompts somewhere they should not, or wonder
 // why their Datadog spans look empty.
 
-import type { VNode } from "preact";
-import { useEffect, useState } from "preact/hooks";
 import { RichText } from "../../components/RichText";
 import { Badge } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
@@ -16,13 +14,15 @@ import { Actions, Card } from "../../components/ui/Card";
 import { Disclosure } from "../../components/ui/Disclosure";
 import { KeyValue, type KeyValueItem } from "../../components/ui/KeyValue";
 import { FormMessage, Notice } from "../../components/ui/Notice";
+import { Page } from "../../components/ui/Page";
 import { Loading } from "../../components/ui/States";
 import { formatDateTime, formatNumber } from "../../format";
 import { sendRpc } from "../../helpers";
 import { t } from "../../i18n";
 import { connected } from "../../signals";
 import { rerender } from "./_shared";
-import { SectionPage } from "./SectionPage";
+import type { VNode } from "preact";
+import { useEffect, useState } from "preact/hooks";
 
 type ContentMode = "full" | "metadata_only" | "none";
 
@@ -329,16 +329,16 @@ export function InstrumentationSection(): VNode {
 	const title = t("settings:nav.items.instrumentation");
 	if (loading || !status) {
 		return (
-			<SectionPage title={title} width="narrow">
+			<Page scrolls title={title} width="narrow">
 				{loading ? <Loading /> : <Notice tone="error">{error}</Notice>}
-			</SectionPage>
+			</Page>
 		);
 	}
 
 	const { config } = status;
 
 	return (
-		<SectionPage title={title} subtitle={<RichText text={t("settings:instrumentation.intro")} />} width="narrow">
+		<Page scrolls title={title} subtitle={<RichText text={t("settings:instrumentation.intro")} />} width="narrow">
 			{config.enabled ? null : <Notice tone="neutral">{t("settings:instrumentation.off")}</Notice>}
 			{error ? <Notice tone="error">{error}</Notice> : null}
 
@@ -367,6 +367,6 @@ export function InstrumentationSection(): VNode {
 			</Card>
 
 			<Backends config={config} status={status} testing={testing} outcome={outcome} onTestLangfuse={onTestLangfuse} />
-		</SectionPage>
+		</Page>
 	);
 }

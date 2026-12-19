@@ -51,24 +51,22 @@ function ImagesPage(): VNode {
 	const Panel = PANELS[tab];
 	const blocked = blockedWithoutRuntime();
 	return (
-		<div className="min-h-0 flex-1 overflow-y-auto">
-			<Page>
-				<PageHeader title={t("images:title")} />
-				{blocked ? <Notice tone="warn">{blocked}</Notice> : null}
-				<TabBar
-					label={t("images:title")}
-					idBase="sandboxes"
-					tabs={tabs}
-					active={tab}
-					onChange={(id) => {
-						activeTab.value = id;
-					}}
-				/>
-				<TabPanel idBase="sandboxes" tab={tab} className="flex flex-col gap-8">
-					<Panel />
-				</TabPanel>
-			</Page>
-		</div>
+		<Page scrolls>
+			<PageHeader title={t("images:title")} />
+			{blocked ? <Notice tone="warn">{blocked}</Notice> : null}
+			<TabBar
+				label={t("images:title")}
+				idBase="sandboxes"
+				tabs={tabs}
+				active={tab}
+				onChange={(id) => {
+					activeTab.value = id;
+				}}
+			/>
+			<TabPanel idBase="sandboxes" tab={tab} className="flex flex-col gap-8">
+				<Panel />
+			</TabPanel>
+		</Page>
 	);
 }
 

@@ -6,6 +6,7 @@ import { RichText } from "../../components/RichText";
 import { Button } from "../../components/ui/Button";
 import { List } from "../../components/ui/List";
 import { Notice } from "../../components/ui/Notice";
+import { Page } from "../../components/ui/Page";
 import { Loading } from "../../components/ui/States";
 import { TabBar, TabPanel } from "../../components/ui/Tabs";
 import * as gon from "../../gon";
@@ -20,7 +21,6 @@ import {
 	type VoicePersonaResponse,
 } from "../../voice-utils";
 import { type RpcResponse, refusalText } from "./_shared";
-import { SettingsSectionPage } from "./SettingsSectionPage";
 import { VoiceProviderDialog } from "./VoiceModals";
 import type { VoiceDirection, VoiceProviderData, VoxtralRequirements } from "./voice/types";
 import { useVoiceTests, type VoiceTests } from "./voice/use-voice-tests";
@@ -91,14 +91,14 @@ export function VoiceSection(): VNode {
 	// Once loaded, the page stays through a lost connection: what is typed in its dialogs would go with it.
 	if (!loaded) {
 		return (
-			<SettingsSectionPage title={t("settings:voice.title")}>
+			<Page scrolls width="narrow" title={t("settings:voice.title")}>
 				<Loading block label={connected.value ? undefined : t("common:status.connecting")} />
-			</SettingsSectionPage>
+			</Page>
 		);
 	}
 
 	return (
-		<SettingsSectionPage title={t("settings:voice.title")}>
+		<Page scrolls width="narrow" title={t("settings:voice.title")}>
 			<TabBar<VoiceTab>
 				label={t("settings:voice.title")}
 				idBase={TABS_ID}
@@ -144,7 +144,7 @@ export function VoiceSection(): VNode {
 					onSaved={fetchVoiceStatus}
 				/>
 			) : null}
-		</SettingsSectionPage>
+		</Page>
 	);
 }
 

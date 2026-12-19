@@ -26,10 +26,10 @@ export function initCrons(container: HTMLElement, param?: string | null): void {
 	containerRef = container;
 	resetCrons();
 	render(
-		<div className="flex-1 min-h-0 min-w-0 overflow-y-auto">
+		<>
 			{param === "heartbeat" ? <HeartbeatPanel /> : <CronJobsPanel />}
 			<JobDialog />
-		</div>,
+		</>,
 		container,
 	);
 }

@@ -1079,25 +1079,23 @@ function ChannelsPageComponent(): VNode {
 	}, [connected.value]);
 
 	return (
-		<div className="min-w-0 flex-1 overflow-y-auto">
-			<Page>
-				<PageHeader title={t("channels:title")} />
-				<TabBar<ChannelsTabId>
-					idBase="channels"
-					label={t("channels:title")}
-					tabs={[
-						{ id: "channels", label: t("channels:title"), count: channels.value.length || undefined },
-						{ id: "senders", label: t("channels:tabs.senders"), count: senders.value.length || undefined },
-					]}
-					active={activeTab.value}
-					onChange={(id) => {
-						activeTab.value = id;
-					}}
-				/>
-				<TabPanel idBase="channels" tab={activeTab.value} className="flex flex-col gap-6">
-					{activeTab.value === "channels" ? <ChannelsTab /> : <SendersTab />}
-				</TabPanel>
-			</Page>
+		<Page scrolls>
+			<PageHeader title={t("channels:title")} />
+			<TabBar<ChannelsTabId>
+				idBase="channels"
+				label={t("channels:title")}
+				tabs={[
+					{ id: "channels", label: t("channels:title"), count: channels.value.length || undefined },
+					{ id: "senders", label: t("channels:tabs.senders"), count: senders.value.length || undefined },
+				]}
+				active={activeTab.value}
+				onChange={(id) => {
+					activeTab.value = id;
+				}}
+			/>
+			<TabPanel idBase="channels" tab={activeTab.value} className="flex flex-col gap-6">
+				{activeTab.value === "channels" ? <ChannelsTab /> : <SendersTab />}
+			</TabPanel>
 			<AddTelegramModal />
 			<AddTeamsModal />
 			<AddDiscordModal />
@@ -1108,7 +1106,7 @@ function ChannelsPageComponent(): VNode {
 			<AddWhatsAppModal />
 			<EditChannelModal />
 			<ApproveSenderModal />
-		</div>
+		</Page>
 	);
 }
 

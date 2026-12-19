@@ -265,7 +265,7 @@ export function AgentForm({ agent, onSave, onCancel }: AgentFormProps): VNode {
 	}
 
 	return (
-		<Page width="narrow">
+		<Page scrolls width="narrow">
 			<PageHeader
 				title={isEdit ? t("agents:page.editTitle", { name: agent?.name }) : t("agents:page.newAgent")}
 				onBack={leave}

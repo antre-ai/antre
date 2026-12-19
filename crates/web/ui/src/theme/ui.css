@@ -329,6 +329,8 @@ input.an-radio:indeterminate:not(:checked) { border-color: var(--line-strong); b
 .an-page { box-sizing: border-box; display: flex; flex-direction: column; gap: var(--space-6); width: 100%; min-width: 0; max-width: 1040px; padding: var(--space-8); }
 .an-page--narrow { max-width: calc(640px + 2 * var(--space-8)); }
 .an-page--full { max-width: none; }
+.an-page-scroll { display: flex; flex: 1 1 0%; flex-direction: column; min-width: 0; min-height: 0; overflow-y: auto; }
+.an-page-scroll > .an-page { flex: 1 0 auto; }
 .an-section { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
 .an-section + .an-section { margin-top: var(--space-2); }
 .an-section__head { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-2) var(--space-3); }

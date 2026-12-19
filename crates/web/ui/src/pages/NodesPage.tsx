@@ -1,23 +1,19 @@
 // ── Nodes page ──────────────────────────────────────────────
 
-import { type Signal, signal } from "@preact/signals";
-import type { VNode } from "preact";
-import { render } from "preact";
-import { useEffect } from "preact/hooks";
 import { KeepFocus } from "../components/KeepFocus";
 import { RichText } from "../components/RichText";
 import { Badge, StatusDot } from "../components/ui/Badge";
 import { Button } from "../components/ui/Button";
 import { Card, PageHeader } from "../components/ui/Card";
 import { CodeBlock } from "../components/ui/CodeBlock";
-import { classNames } from "../components/ui/class-names";
 import { KeyValue, type KeyValueItem } from "../components/ui/KeyValue";
 import { List, ListRow } from "../components/ui/List";
 import { Notice } from "../components/ui/Notice";
 import { Page, Section } from "../components/ui/Page";
 import { Progress } from "../components/ui/Progress";
 import { EmptyState, Loading } from "../components/ui/States";
-import { type Tab, TabBar, TabPanel } from "../components/ui/Tabs";
+import { TabBar, TabPanel, type Tab } from "../components/ui/Tabs";
+import { classNames } from "../components/ui/class-names";
 import { confirmAction } from "../confirm";
 import { onEvent } from "../events";
 import { formatBytes, formatDate, formatDuration, formatNumber, formatPercent } from "../format";
@@ -26,15 +22,10 @@ import { t } from "../i18n";
 import { navigate } from "../router";
 import { settingsPath } from "../routes";
 import { showToast } from "../ui";
-import {
-	checkHint,
-	checkLevel,
-	checkMessage,
-	checkTitle,
-	type DoctorCheck,
-	type SshFailure,
-	sshFailureHint,
-} from "./nodes/doctor-text";
+import { checkHint, checkLevel, checkMessage, checkTitle, sshFailureHint, type DoctorCheck, type SshFailure } from "./nodes/doctor-text";
+import { signal, type Signal } from "@preact/signals";
+import { render, type VNode } from "preact";
+import { useEffect } from "preact/hooks";
 
 // ── Types ────────────────────────────────────────────────────
 
@@ -802,49 +793,47 @@ function NodesPage(): VNode {
 	];
 	const tab = activeTab.value;
 	return (
-		<div className="flex-1 min-h-0 overflow-y-auto">
-			<Page>
-				<PageHeader
-					title={t("settings:nav.items.nodes")}
-					subtitle={t("settings:nodes.intro")}
-					actions={
-						<Button size="sm" icon="refresh" busy={refreshing.value} onClick={refreshAll}>
-							{refreshing.value ? t("settings:nodes.refreshing") : t("settings:nodes.refresh")}
-						</Button>
-					}
-				/>
-				<TabBar
-					label={t("settings:nav.items.nodes")}
-					idBase="nodes"
-					tabs={tabs}
-					active={tab}
-					onChange={(id) => {
-						activeTab.value = id;
-					}}
-				/>
-				<TabPanel idBase="nodes" tab={tab} className="flex flex-col gap-6">
-					{tab === "connected" ? (
-						<>
-							<KeepFocus className="flex flex-col gap-6">
-								<ConnectedNodesList />
-							</KeepFocus>
-							<ConnectNodeCard />
-						</>
-					) : null}
-					{tab === "paired" ? (
-						<KeepFocus>
-							<PairedDevicesList />
+		<Page scrolls>
+			<PageHeader
+				title={t("settings:nav.items.nodes")}
+				subtitle={t("settings:nodes.intro")}
+				actions={
+					<Button size="sm" icon="refresh" busy={refreshing.value} onClick={refreshAll}>
+						{refreshing.value ? t("settings:nodes.refreshing") : t("settings:nodes.refresh")}
+					</Button>
+				}
+			/>
+			<TabBar
+				label={t("settings:nav.items.nodes")}
+				idBase="nodes"
+				tabs={tabs}
+				active={tab}
+				onChange={(id) => {
+					activeTab.value = id;
+				}}
+			/>
+			<TabPanel idBase="nodes" tab={tab} className="flex flex-col gap-6">
+				{tab === "connected" ? (
+					<>
+						<KeepFocus className="flex flex-col gap-6">
+							<ConnectedNodesList />
 						</KeepFocus>
-					) : null}
-					{tab === "pending" ? (
-						<KeepFocus>
-							<PendingPairsList />
-						</KeepFocus>
-					) : null}
-				</TabPanel>
-				<RemoteExecStatus />
-			</Page>
-		</div>
+						<ConnectNodeCard />
+					</>
+				) : null}
+				{tab === "paired" ? (
+					<KeepFocus>
+						<PairedDevicesList />
+					</KeepFocus>
+				) : null}
+				{tab === "pending" ? (
+					<KeepFocus>
+						<PendingPairsList />
+					</KeepFocus>
+				) : null}
+			</TabPanel>
+			<RemoteExecStatus />
+		</Page>
 	);
 }
 

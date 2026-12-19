@@ -1,7 +1,5 @@
 // ── Vault (Encryption) section ──────────────────────────────
 
-import type { VNode } from "preact";
-import { useEffect, useState } from "preact/hooks";
 import { RichText } from "../../components/RichText";
 import { Badge, type Tone } from "../../components/ui/Badge";
 import { Button, ButtonLink } from "../../components/ui/Button";
@@ -9,16 +7,18 @@ import { Actions, Card } from "../../components/ui/Card";
 import { Disclosure } from "../../components/ui/Disclosure";
 import { TextField } from "../../components/ui/Input";
 import { FormMessage, Notice } from "../../components/ui/Notice";
+import { Page } from "../../components/ui/Page";
 import { confirmAction } from "../../confirm";
 import * as gon from "../../gon";
 import { refresh as refreshGon } from "../../gon";
 import { t } from "../../i18n";
 import { restartAndReload } from "../../restart";
 import type { VaultStatus } from "../../types/gon";
+import { SecretShownOnce } from "./SecretShownOnce";
 import { rerender } from "./_shared";
 import { refusalText } from "./refusal";
-import { SecretShownOnce } from "./SecretShownOnce";
-import { SectionPage } from "./SectionPage";
+import type { VNode } from "preact";
+import { useEffect, useState } from "preact/hooks";
 
 interface VaultRequest {
 	action: "unlock" | "recovery" | "initialize" | "disable";
@@ -78,7 +78,7 @@ function RestartVaultState(): VNode {
 	}
 
 	return (
-		<SectionPage title={t("settings:nav.items.vault")} width="narrow">
+		<Page scrolls title={t("settings:nav.items.vault")} width="narrow">
 			<Notice
 				tone="warn"
 				title={t("settings:vault.offTitle")}
@@ -93,7 +93,7 @@ function RestartVaultState(): VNode {
 			>
 				{t("settings:vault.offHint")}
 			</Notice>
-		</SectionPage>
+		</Page>
 	);
 }
 
@@ -350,13 +350,13 @@ export function VaultSection(): VNode {
 
 	const title = t("settings:nav.items.vault");
 	if (!vaultStatus || vaultStatus === "disabled") {
-		return <SectionPage title={title} subtitle={t("settings:vault.unavailable")} width="narrow" />;
+		return <Page scrolls title={title} subtitle={t("settings:vault.unavailable")} width="narrow" />;
 	}
 
 	const state = vaultState(vaultStatus, hasPassword);
 	const sealed = vaultStatus === "sealed";
 	return (
-		<SectionPage title={title} subtitle={t("settings:vault.subtitle")} width="narrow">
+		<Page scrolls title={title} subtitle={t("settings:vault.subtitle")} width="narrow">
 			<div className="flex flex-wrap items-center gap-2" aria-live="polite">
 				<Badge tone={state.tone}>{state.label}</Badge>
 				<span className="text-body">{state.detail}</span>
@@ -382,6 +382,6 @@ export function VaultSection(): VNode {
 			) : null}
 			<TechnicalDetails />
 			{sealed || vaultStatus === "unsealed" ? <DisableVaultForm sealed={sealed} onDisabled={onDisabled} /> : null}
-		</SectionPage>
+		</Page>
 	);
 }

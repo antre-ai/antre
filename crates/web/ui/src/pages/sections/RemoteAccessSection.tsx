@@ -4,6 +4,7 @@ import type { VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { Button } from "../../components/ui/Button";
 import { Notice } from "../../components/ui/Notice";
+import { Page } from "../../components/ui/Page";
 import { TabBar, TabPanel } from "../../components/ui/Tabs";
 import { t } from "../../i18n";
 import { navigate } from "../../router";
@@ -13,7 +14,6 @@ import { modeLabel } from "./remote/RemoteParts";
 import { type NetbirdStatus, type RemoteMode, type TailscaleStatus, useMesh, useTunnel } from "./remote/remote-status";
 import { TailscaleCard } from "./remote/TailscaleCard";
 import { CloudflareCard, NgrokCard } from "./remote/TunnelCard";
-import { SectionPage } from "./SectionPage";
 
 /** Clone a hidden element from index.html by ID. */
 export function cloneHidden(id: string): HTMLElement | null {
@@ -101,7 +101,7 @@ export function RemoteAccessSection(): VNode {
 	};
 
 	return (
-		<SectionPage title={t("settings:nav.items.remote-access")} subtitle={t("settings:remote.intro")} width="narrow">
+		<Page scrolls title={t("settings:nav.items.remote-access")} subtitle={t("settings:remote.intro")} width="narrow">
 			{authReady === false ? <NoSignInNotice exposed={exposed} /> : null}
 			<TabBar
 				label={t("settings:nav.items.remote-access")}
@@ -118,6 +118,6 @@ export function RemoteAccessSection(): VNode {
 			<TabPanel key={active} idBase="remote" tab={active}>
 				{cards[active]()}
 			</TabPanel>
-		</SectionPage>
+		</Page>
 	);
 }

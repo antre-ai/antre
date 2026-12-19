@@ -893,48 +893,46 @@ function MonitoringPage({ initialTab }: { initialTab: MonitoringTab }): VNode {
 	];
 	const ready = !(loading.value || disabled.value);
 	return (
-		<div className="min-h-0 flex-1 overflow-y-auto">
-			<Page>
-				<PageHeader title={t("metrics:title")} actions={ready ? <LiveBadge /> : undefined} />
-				{loading.value ? <Loading block label={t("metrics:loadingMetrics")} /> : null}
-				{disabled.value && !loading.value ? (
-					<>
-						<Notice tone="neutral" title={t("metrics:metricsDisabled")}>
-							<p>{t("metrics:metricsDisabledHint")}</p>
-							<CodeBlock label="antre.toml" text={"[metrics]\nenabled = true"} className="mt-2" />
-						</Notice>
-						<PrometheusEndpoint />
-					</>
-				) : null}
-				{ready ? (
-					<>
-						<TabBar
-							label={t("metrics:title")}
-							idBase="monitoring"
-							tabs={tabs}
-							active={activeTab}
-							onChange={handleTabChange}
-						/>
-						<TabPanel idBase="monitoring" tab={activeTab} className="flex flex-col gap-8">
-							{activeTab === "overview" ? (
-								<>
-									<MetricsGrid
-										categories={metricsData.value?.categories}
-										latestPoint={historyPoints.value[historyPoints.value.length - 1]}
-									/>
-									<ProviderTable byProvider={metricsData.value?.categories?.llm?.by_provider} />
-									<PrometheusEndpoint />
-								</>
-							) : null}
-							{activeTab === "charts" ? (
-								<ChartsSection points={historyPoints.value} timeRange={timeRange} onTimeRangeChange={setTimeRange} />
-							) : null}
-							{activeTab === "insights" ? <InsightsTab /> : null}
-						</TabPanel>
-					</>
-				) : null}
-			</Page>
-		</div>
+		<Page scrolls>
+			<PageHeader title={t("metrics:title")} actions={ready ? <LiveBadge /> : undefined} />
+			{loading.value ? <Loading block label={t("metrics:loadingMetrics")} /> : null}
+			{disabled.value && !loading.value ? (
+				<>
+					<Notice tone="neutral" title={t("metrics:metricsDisabled")}>
+						<p>{t("metrics:metricsDisabledHint")}</p>
+						<CodeBlock label="antre.toml" text={"[metrics]\nenabled = true"} className="mt-2" />
+					</Notice>
+					<PrometheusEndpoint />
+				</>
+			) : null}
+			{ready ? (
+				<>
+					<TabBar
+						label={t("metrics:title")}
+						idBase="monitoring"
+						tabs={tabs}
+						active={activeTab}
+						onChange={handleTabChange}
+					/>
+					<TabPanel idBase="monitoring" tab={activeTab} className="flex flex-col gap-8">
+						{activeTab === "overview" ? (
+							<>
+								<MetricsGrid
+									categories={metricsData.value?.categories}
+									latestPoint={historyPoints.value[historyPoints.value.length - 1]}
+								/>
+								<ProviderTable byProvider={metricsData.value?.categories?.llm?.by_provider} />
+								<PrometheusEndpoint />
+							</>
+						) : null}
+						{activeTab === "charts" ? (
+							<ChartsSection points={historyPoints.value} timeRange={timeRange} onTimeRangeChange={setTimeRange} />
+						) : null}
+						{activeTab === "insights" ? <InsightsTab /> : null}
+					</TabPanel>
+				</>
+			) : null}
+		</Page>
 	);
 }
 

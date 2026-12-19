@@ -1,7 +1,5 @@
 // ── Memory section ────────────────────────────────────────────
 
-import type { ComponentChildren, VNode } from "preact";
-import { useEffect, useState } from "preact/hooks";
 import { RichText } from "../../components/RichText";
 import { Badge } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
@@ -13,7 +11,7 @@ import { Field } from "../../components/ui/Field";
 import { Input } from "../../components/ui/Input";
 import { KeyValue } from "../../components/ui/KeyValue";
 import { FormMessage, Notice } from "../../components/ui/Notice";
-import { Section } from "../../components/ui/Page";
+import { Page, Section } from "../../components/ui/Page";
 import { SaveButton, useSaveState } from "../../components/ui/SaveButton";
 import { SelectField } from "../../components/ui/Select";
 import { Loading } from "../../components/ui/States";
@@ -21,11 +19,12 @@ import { formatBytes, formatNumber, formatPercent } from "../../format";
 import { sendRpc } from "../../helpers";
 import { t } from "../../i18n";
 import { connected } from "../../signals";
-import { type RpcResponse, refusalText } from "./_shared";
 import { CompactionSettings } from "./CompactionSettings";
+import { refusalText, type RpcResponse } from "./_shared";
 import { MemoryEngineTable } from "./memory-settings/MemoryEngineTable";
 import { QmdStatusNotice } from "./memory-settings/QmdStatusNotice";
-import { SettingsSectionPage } from "./SettingsSectionPage";
+import type { ComponentChildren, VNode } from "preact";
+import { useEffect, useState } from "preact/hooks";
 
 interface MemoryStatus {
 	/** False when the memory does not run; `error` then says why. */
@@ -204,9 +203,9 @@ export function MemorySection(): VNode {
 	}
 
 	return (
-		<SettingsSectionPage title={t("settings:memory.title")} subtitle={t("settings:memory.description")}>
+		<Page scrolls width="narrow" title={t("settings:memory.title")} subtitle={t("settings:memory.description")}>
 			{renderBody()}
-		</SettingsSectionPage>
+		</Page>
 	);
 }
 

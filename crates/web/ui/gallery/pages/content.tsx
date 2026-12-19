@@ -1,25 +1,25 @@
-import type { VNode } from "preact";
-import { useRef, useState } from "preact/hooks";
 import { Badge, StatusDot, type Tone } from "../../src/components/ui/Badge";
 import { Button } from "../../src/components/ui/Button";
 import { Card, PageHeader } from "../../src/components/ui/Card";
 import { Switch } from "../../src/components/ui/Checkbox";
 import { Chip, ChipButton } from "../../src/components/ui/Chip";
 import { CodeBlock } from "../../src/components/ui/CodeBlock";
-import { useNarrow } from "../../src/components/ui/hooks";
 import { IconButton } from "../../src/components/ui/IconButton";
 import { TextField } from "../../src/components/ui/Input";
 import { KeyValue, Stat } from "../../src/components/ui/KeyValue";
 import { Avatar, List, ListRow } from "../../src/components/ui/List";
-import { MenuButton, type MenuSpec, mountContextMenuHost } from "../../src/components/ui/Menu";
+import { MenuButton, mountContextMenuHost, type MenuSpec } from "../../src/components/ui/Menu";
 import { Page, Section as PageSection } from "../../src/components/ui/Page";
 import { PathText } from "../../src/components/ui/PathText";
 import { Prose } from "../../src/components/ui/Prose";
 import { ResizeHandle } from "../../src/components/ui/ResizeHandle";
 import { EmptyState } from "../../src/components/ui/States";
 import { Stepper, Steps } from "../../src/components/ui/Steps";
-import { type Column, type Sort, Table } from "../../src/components/ui/Table";
+import { Table, type Column, type Sort } from "../../src/components/ui/Table";
+import { useNarrow } from "../../src/components/ui/hooks";
 import { Section, Show } from "../show";
+import type { VNode } from "preact";
+import { useRef, useState } from "preact/hooks";
 
 const TONES: Tone[] = ["neutral", "ok", "warn", "error", "info", "accent", "agent"];
 const noop = (): void => undefined;
@@ -516,12 +516,13 @@ export function ContentPage(): VNode {
 			<Section name="Page, Section">
 				<Show title="A settings page: header, sections, a card" as="stack">
 					<div className="g-frame">
-						<Page width="narrow" data-testid="page">
-							<PageHeader
-								title="Files"
-								subtitle="The folders the agent may read."
-								actions={<Button>Add a folder</Button>}
-							/>
+						<Page
+							width="narrow"
+							title="Files"
+							subtitle="The folders the agent may read."
+							actions={<Button>Add a folder</Button>}
+							data-testid="page"
+						>
 							<PageSection title="Shared folder" hint="Kept when the sandbox is deleted.">
 								<TextField label="Location" defaultValue="/home/sandbox" />
 							</PageSection>
@@ -533,6 +534,21 @@ export function ContentPage(): VNode {
 							</PageSection>
 						</Page>
 					</div>
+				</Show>
+				<Show title="scrolls: by itself, in a place of a given height; a short one fills it" as="grid">
+					{[12, 1].map((count) => (
+						<div key={count} className="g-place">
+							<Page
+								scrolls
+								title={count > 1 ? "Many lines" : "One line"}
+								data-testid={count > 1 ? "long-page" : "short-page"}
+							>
+								{Array.from({ length: count }, (_, index) => (
+									<Card key={index}>{`Line ${index + 1}`}</Card>
+								))}
+							</Page>
+						</div>
+					))}
 				</Show>
 			</Section>
 			<Section name="Steps, Stepper">

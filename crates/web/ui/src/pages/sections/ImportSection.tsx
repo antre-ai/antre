@@ -3,6 +3,7 @@
 import type { VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import type { IconName } from "../../components/ui/Icon";
+import { Page } from "../../components/ui/Page";
 import { TabBar, TabPanel } from "../../components/ui/Tabs";
 import * as gon from "../../gon";
 import { sendRpc } from "../../helpers";
@@ -13,7 +14,6 @@ import { ClaudeImportSection } from "./ClaudeImportSection";
 import { CodexImportSection } from "./CodexImportSection";
 import { HermesImportSection } from "./HermesImportSection";
 import { OpenClawImportSection } from "./OpenClawImportSection";
-import { SectionPage } from "./SectionPage";
 
 interface ImportTabDef {
 	id: string;
@@ -117,14 +117,14 @@ export function ImportSection(): VNode {
 	const title = t("settings:nav.items.import");
 	if (detectedTabs.length === 0) {
 		return (
-			<SectionPage title={title} width="narrow">
+			<Page scrolls title={title} width="narrow">
 				<AntreDataSection />
-			</SectionPage>
+			</Page>
 		);
 	}
 
 	return (
-		<SectionPage title={title} width="narrow">
+		<Page scrolls title={title} width="narrow">
 			<TabBar
 				label={title}
 				idBase="import"
@@ -138,7 +138,7 @@ export function ImportSection(): VNode {
 			<TabPanel key={activeTab} idBase="import" tab={activeTab}>
 				{renderTab(activeTab)}
 			</TabPanel>
-		</SectionPage>
+		</Page>
 	);
 }
 

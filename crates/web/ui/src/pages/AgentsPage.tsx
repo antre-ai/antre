@@ -3,9 +3,6 @@
 // CRUD UI for agent personas. "main" agent is editable inline
 // and cannot be deleted.
 
-import type { ComponentChildren, VNode } from "preact";
-import { render } from "preact";
-import { useEffect, useState } from "preact/hooks";
 import { RichText } from "../components/RichText";
 import { Button } from "../components/ui/Button";
 import { PageHeader } from "../components/ui/Card";
@@ -27,11 +24,13 @@ import type { RpcResponse } from "../types";
 import { showToast } from "../ui";
 import { AgentForm } from "./agents/AgentForm";
 import { AgentRow, ModeRow, PresetRow } from "./agents/AgentRows";
+import { CodingAgentsTab } from "./agents/CodingAgentsTab";
+import { PresetForm } from "./agents/PresetForm";
 import { askAgain, parseModesPayload } from "./agents/agent-rpc";
 import type { AgentPersona, ConfigPreset, ModePreset } from "./agents/agent-types";
 import { presetText } from "./agents/built-in-text";
-import { CodingAgentsTab } from "./agents/CodingAgentsTab";
-import { PresetForm } from "./agents/PresetForm";
+import { render, type ComponentChildren, type VNode } from "preact";
+import { useEffect, useState } from "preact/hooks";
 
 type AgentsTab = "chat" | "subagents" | "modes" | "coding";
 
@@ -41,12 +40,7 @@ let containerRef: HTMLElement | null = null;
 
 export function initAgents(container: HTMLElement, subPath?: string | null): void {
 	containerRef = container;
-	render(
-		<div className="flex-1 min-h-0 overflow-y-auto">
-			<AgentsPageComponent subPath={subPath || undefined} />
-		</div>,
-		container,
-	);
+	render(<AgentsPageComponent subPath={subPath || undefined} />, container);
 }
 
 export function teardownAgents(): void {
@@ -369,7 +363,7 @@ function AgentsPageComponent({ subPath }: { subPath?: string }): VNode {
 	};
 
 	return (
-		<Page>
+		<Page scrolls>
 			<PageHeader title={t("settings:nav.items.agents")} actions={actions[activeTab]} />
 			<TabBar
 				label={t("settings:nav.items.agents")}

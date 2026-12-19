@@ -140,7 +140,7 @@ export function PresetForm({ preset, onSave, onCancel }: PresetFormProps): VNode
 	}
 
 	return (
-		<Page width="narrow">
+		<Page scrolls width="narrow">
 			<PageHeader
 				title={
 					preset

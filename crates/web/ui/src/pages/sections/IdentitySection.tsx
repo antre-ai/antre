@@ -10,7 +10,7 @@ import { RichText } from "../../components/RichText";
 import { Button } from "../../components/ui/Button";
 import { TextField } from "../../components/ui/Input";
 import { FormMessage } from "../../components/ui/Notice";
-import { Section } from "../../components/ui/Page";
+import { Page, Section } from "../../components/ui/Page";
 import { useSaveState } from "../../components/ui/SaveButton";
 import { SelectField } from "../../components/ui/Select";
 import { Loading } from "../../components/ui/States";
@@ -20,7 +20,6 @@ import { setLocale, t } from "../../i18n";
 import { updateIdentity } from "../../identity-utils";
 import type { IdentityData, RpcResponse } from "./_shared";
 import { identity, loading, refusalText, rerender } from "./_shared";
-import { SettingsSectionPage } from "./SettingsSectionPage";
 
 function UserNameSection(): VNode {
 	const id = identity.value;
@@ -143,7 +142,7 @@ function LanguageSection(): VNode {
 export function IdentitySection(): VNode {
 	const version = gon.get("version");
 	return (
-		<SettingsSectionPage title={t("settings:nav.items.profile")}>
+		<Page scrolls width="narrow" title={t("settings:nav.items.profile")}>
 			{loading.value ? (
 				<Loading block />
 			) : (
@@ -153,6 +152,6 @@ export function IdentitySection(): VNode {
 					{version ? <p className="m-0 mt-auto text-xs text-ink-muted">v{version}</p> : null}
 				</>
 			)}
-		</SettingsSectionPage>
+		</Page>
 	);
 }

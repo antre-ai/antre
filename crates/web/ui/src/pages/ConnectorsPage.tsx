@@ -94,68 +94,66 @@ function ConnectorsPage({ initialTab }: ConnectorsPageProps): VNode {
 	}
 
 	return (
-		<div className="flex-1 min-h-0 overflow-y-auto">
-			<Page>
-				<PageHeader
-					title={t("title")}
-					subtitle={t("subtitle")}
+		<Page scrolls>
+			<PageHeader
+				title={t("title")}
+				subtitle={t("subtitle")}
+				actions={
+					<Button icon="refresh" busy={loading} onClick={refresh}>
+						{t("refresh")}
+					</Button>
+				}
+			/>
+			<TabBar<ConnectorsTab>
+				idBase={TABS_ID}
+				label={t("title")}
+				tabs={[
+					{ id: "connections", label: t("tabs.connections"), count: loaded ? accounts.length : undefined },
+					{ id: "datasets", label: t("tabs.datasets"), count: loaded ? datasets.length : undefined },
+					{ id: "activity", label: t("tabs.activity") },
+				]}
+				active={activeTab}
+				onChange={selectTab}
+			/>
+			{error ? (
+				<Notice
+					tone="error"
+					title={t("loadFailed")}
 					actions={
-						<Button icon="refresh" busy={loading} onClick={refresh}>
-							{t("refresh")}
+						<Button size="sm" busy={loading} onClick={refresh}>
+							{t("common:actions.retry")}
 						</Button>
 					}
-				/>
-				<TabBar<ConnectorsTab>
-					idBase={TABS_ID}
-					label={t("title")}
-					tabs={[
-						{ id: "connections", label: t("tabs.connections"), count: loaded ? accounts.length : undefined },
-						{ id: "datasets", label: t("tabs.datasets"), count: loaded ? datasets.length : undefined },
-						{ id: "activity", label: t("tabs.activity") },
-					]}
-					active={activeTab}
-					onChange={selectTab}
-				/>
-				{error ? (
-					<Notice
-						tone="error"
-						title={t("loadFailed")}
-						actions={
-							<Button size="sm" busy={loading} onClick={refresh}>
-								{t("common:actions.retry")}
-							</Button>
-						}
-					>
-						{error}
-					</Notice>
-				) : null}
-				<TabPanel idBase={TABS_ID} tab={activeTab}>
-					{loaded ? (
-						activeTab === "connections" ? (
-							<ConnectionsTab
-								accounts={accounts}
-								datasets={datasets}
-								available={available.map((connector) => connector.kind)}
-								channelSources={channelSources}
-								onChanged={refreshAfterMutation}
-							/>
-						) : activeTab === "datasets" ? (
-							<DatasetsTab
-								accounts={accounts}
-								datasets={datasets}
-								channelSources={channelSources}
-								onChanged={refreshAfterMutation}
-								onOpenConnections={() => selectTab("connections")}
-							/>
-						) : (
-							<ActivityTab datasets={datasets} refreshes={refreshes} />
-						)
-					) : error ? null : (
-						<Loading block label={t("loading")} />
-					)}
-				</TabPanel>
-			</Page>
-		</div>
+				>
+					{error}
+				</Notice>
+			) : null}
+			<TabPanel idBase={TABS_ID} tab={activeTab}>
+				{loaded ? (
+					activeTab === "connections" ? (
+						<ConnectionsTab
+							accounts={accounts}
+							datasets={datasets}
+							available={available.map((connector) => connector.kind)}
+							channelSources={channelSources}
+							onChanged={refreshAfterMutation}
+						/>
+					) : activeTab === "datasets" ? (
+						<DatasetsTab
+							accounts={accounts}
+							datasets={datasets}
+							channelSources={channelSources}
+							onChanged={refreshAfterMutation}
+							onOpenConnections={() => selectTab("connections")}
+						/>
+					) : (
+						<ActivityTab datasets={datasets} refreshes={refreshes} />
+					)
+				) : error ? null : (
+					<Loading block label={t("loading")} />
+				)}
+			</TabPanel>
+		</Page>
 	);
 }
 

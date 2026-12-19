@@ -1,8 +1,5 @@
 // What the Logs and Network audit pages share: a toolbar over lines that keep coming.
 
-import { type ReadonlySignal, type Signal, useSignal } from "@preact/signals";
-import type { ComponentChildren, RefObject, VNode } from "preact";
-import { useEffect, useRef, useState } from "preact/hooks";
 import { KeepFocus } from "../../components/KeepFocus";
 import { Badge } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
@@ -13,6 +10,9 @@ import { Page } from "../../components/ui/Page";
 import { EmptyState, Loading } from "../../components/ui/States";
 import { formatNumber } from "../../format";
 import { t } from "../../i18n";
+import { type ReadonlySignal, type Signal, useSignal } from "@preact/signals";
+import type { ComponentChildren, RefObject, VNode } from "preact";
+import { useEffect, useRef, useState } from "preact/hooks";
 
 const MAX_LINES = 2000;
 const BATCH_SIZE = 100;
@@ -219,55 +219,53 @@ export function LinesPage<Entry>({
 	const { state, count, paused } = lines;
 	const failed = state.value === "failed";
 	return (
-		<div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-			<Page width="full" className="flex-[1_0_auto]">
-				<PageHeader title={title} />
-				<div className="flex min-w-0 flex-1 flex-col gap-2">
-					<div className="flex flex-wrap items-center gap-2">
-						{filters}
-						{paused.value ? (
-							<Button variant="primary" icon="play" onClick={lines.resume}>
-								{t("logs:toolbar.resume")}
-							</Button>
-						) : (
-							<Button icon="pause" onClick={lines.pause}>
-								{t("logs:toolbar.pause")}
-							</Button>
-						)}
-						<Button icon="eraser" onClick={lines.clear}>
-							{t("logs:toolbar.clear")}
+		<Page scrolls width="full">
+			<PageHeader title={title} />
+			<div className="flex min-w-0 flex-1 flex-col gap-2">
+				<div className="flex flex-wrap items-center gap-2">
+					{filters}
+					{paused.value ? (
+						<Button variant="primary" icon="play" onClick={lines.resume}>
+							{t("logs:toolbar.resume")}
 						</Button>
-						{actions}
-					</div>
-					<LinesCount lines={lines} />
-					<KeepFocus className="flex min-w-0 flex-[1_0_auto] flex-col gap-2">
-						{failed ? (
-							<Notice
-								tone="error"
-								title={t("logs:loadFailed")}
-								actions={
-									<Button size="sm" icon="refresh" onClick={onRetry}>
-										{t("common:actions.retry")}
-									</Button>
-								}
-							/>
-						) : null}
-						<div className="relative flex min-w-0 flex-[1_0_auto] flex-col">
-							<LinesArea id={areaId} label={title} area={lines.area} />
-							{count.value || failed ? null : (
-								<div className="absolute inset-0 grid place-items-center overflow-y-auto">
-									{state.value === "loading" ? (
-										<Loading block />
-									) : (
-										<NoLines about={about} onClearFilters={state.value === "cleared" ? undefined : onClearFilters} />
-									)}
-								</div>
-							)}
-						</div>
-					</KeepFocus>
+					) : (
+						<Button icon="pause" onClick={lines.pause}>
+							{t("logs:toolbar.pause")}
+						</Button>
+					)}
+					<Button icon="eraser" onClick={lines.clear}>
+						{t("logs:toolbar.clear")}
+					</Button>
+					{actions}
 				</div>
-			</Page>
-		</div>
+				<LinesCount lines={lines} />
+				<KeepFocus className="flex min-w-0 flex-[1_0_auto] flex-col gap-2">
+					{failed ? (
+						<Notice
+							tone="error"
+							title={t("logs:loadFailed")}
+							actions={
+								<Button size="sm" icon="refresh" onClick={onRetry}>
+									{t("common:actions.retry")}
+								</Button>
+							}
+						/>
+					) : null}
+					<div className="relative flex min-w-0 flex-[1_0_auto] flex-col">
+						<LinesArea id={areaId} label={title} area={lines.area} />
+						{count.value || failed ? null : (
+							<div className="absolute inset-0 grid place-items-center overflow-y-auto">
+								{state.value === "loading" ? (
+									<Loading block />
+								) : (
+									<NoLines about={about} onClearFilters={state.value === "cleared" ? undefined : onClearFilters} />
+								)}
+							</div>
+						)}
+					</div>
+				</KeepFocus>
+			</div>
+		</Page>
 	);
 }
 

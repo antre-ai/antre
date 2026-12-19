@@ -1,9 +1,6 @@
-import type { VNode } from "preact";
-import { render } from "preact";
-import { useEffect, useRef } from "preact/hooks";
 import { FlowSteps } from "../components/FlowSteps";
-import { focusListAfterRemoval } from "../components/list-focus";
 import { RichText } from "../components/RichText";
+import { focusListAfterRemoval } from "../components/list-focus";
 import { Button } from "../components/ui/Button";
 import { PageHeader } from "../components/ui/Card";
 import { Disclosure } from "../components/ui/Disclosure";
@@ -17,22 +14,9 @@ import { onEvent } from "../events";
 import { t } from "../i18n";
 import { CustomServerSection, FeaturedSection } from "./mcp/AddServers";
 import { ServerRow } from "./mcp/ServerRow";
-import {
-	configDirty,
-	configError,
-	configLoading,
-	configSaving,
-	type McpServer,
-	refreshConfig,
-	refreshServers,
-	requestTimeoutSecs,
-	saveConfig,
-	servers,
-	serversError,
-	serversLoading,
-	showServers,
-	timeoutError,
-} from "./mcp/servers";
+import { configDirty, configError, configLoading, configSaving, refreshConfig, refreshServers, requestTimeoutSecs, saveConfig, servers, serversError, serversLoading, showServers, timeoutError, type McpServer } from "./mcp/servers";
+import { render, type VNode } from "preact";
+import { useEffect, useRef } from "preact/hooks";
 
 function ConfiguredServersSection(): VNode {
 	const box = useRef<HTMLDivElement>(null);
@@ -136,30 +120,28 @@ function McpPageComponent(): VNode {
 	}, []);
 
 	return (
-		<div className="flex-1 min-h-0 overflow-y-auto">
-			<Page width="narrow">
-				<PageHeader
-					title={t("mcp:title")}
-					subtitle={<RichText text={t("mcp:intro")} />}
-					actions={
-						<Button icon="refresh" busy={serversLoading.value} onClick={refreshServers}>
-							{t("mcp:refresh")}
-						</Button>
-					}
-				/>
-				<HowItWorks />
-				<ConfiguredServersSection />
-				<Notice tone="warn" title={t("mcp:trustTitle")}>
-					<p>
-						<RichText text={t("mcp:trustLocal")} />
-					</p>
-					<p>{t("mcp:trustRemote")}</p>
-				</Notice>
-				<FeaturedSection />
-				<CustomServerSection />
-				<TimeoutSection />
-			</Page>
-		</div>
+		<Page scrolls width="narrow">
+			<PageHeader
+				title={t("mcp:title")}
+				subtitle={<RichText text={t("mcp:intro")} />}
+				actions={
+					<Button icon="refresh" busy={serversLoading.value} onClick={refreshServers}>
+						{t("mcp:refresh")}
+					</Button>
+				}
+			/>
+			<HowItWorks />
+			<ConfiguredServersSection />
+			<Notice tone="warn" title={t("mcp:trustTitle")}>
+				<p>
+					<RichText text={t("mcp:trustLocal")} />
+				</p>
+				<p>{t("mcp:trustRemote")}</p>
+			</Notice>
+			<FeaturedSection />
+			<CustomServerSection />
+			<TimeoutSection />
+		</Page>
 	);
 }
 

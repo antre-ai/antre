@@ -10,7 +10,7 @@ import { IconButton } from "../../components/ui/IconButton";
 import { TextField } from "../../components/ui/Input";
 import { List, ListRow } from "../../components/ui/List";
 import { FormMessage, Notice } from "../../components/ui/Notice";
-import { Section } from "../../components/ui/Page";
+import { Page, Section } from "../../components/ui/Page";
 import { useSaveState } from "../../components/ui/SaveButton";
 import { EmptyState, Loading } from "../../components/ui/States";
 import { confirmAction } from "../../confirm";
@@ -20,7 +20,6 @@ import { t } from "../../i18n";
 import type { VaultStatus } from "../../types/gon";
 import { showToast } from "../../ui";
 import { focusRow } from "./focus-row";
-import { SettingsSectionPage } from "./SettingsSectionPage";
 
 interface EnvVar {
 	id: string;
@@ -294,7 +293,12 @@ export function EnvironmentSection(): VNode {
 	}
 
 	return (
-		<SettingsSectionPage title={t("settings:environment.title")} subtitle={t("settings:environment.description")}>
+		<Page
+			scrolls
+			width="narrow"
+			title={t("settings:environment.title")}
+			subtitle={t("settings:environment.description")}
+		>
 			<EnvVaultNotice vaultStatus={envVaultStatus} authHasPassword={authHasPassword} />
 
 			{envLoading ? (
@@ -349,6 +353,6 @@ export function EnvironmentSection(): VNode {
 					</Section>
 				</>
 			)}
-		</SettingsSectionPage>
+		</Page>
 	);
 }

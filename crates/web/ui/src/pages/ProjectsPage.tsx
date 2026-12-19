@@ -408,42 +408,40 @@ function ProjectsPageComponent(): VNode {
 	const list = projectsSig.value as Project[];
 
 	return (
-		<div className="min-h-0 flex-1 overflow-y-auto">
-			<Page>
-				<PageHeader
-					title={t("settings:nav.items.projects")}
-					subtitle={t("projects:description")}
-					actions={
-						<>
-							<Button busy={detecting.value} title={t("projects:autoDetectTooltip")} onClick={onDetect}>
-								{detecting.value ? t("projects:detecting") : t("projects:autoDetect")}
-							</Button>
-							{list.length > 0 ? <MenuButton label={t("projects:moreActions")} size="md" getMenu={moreMenu} /> : null}
-						</>
-					}
-				/>
-				<AddProjectForm />
-				<KeepFocus>
-					{list.length === 0 ? (
-						<EmptyState icon="folder" title={t("projects:empty")}>
-							{t("projects:emptyHint")}
-						</EmptyState>
-					) : (
-						<List label={t("settings:nav.items.projects")}>
-							{list.map((project) => (
-								<ProjectRow key={project.id} project={project} />
-							))}
-						</List>
-					)}
-				</KeepFocus>
-				<Disclosure label={t("projects:about")} className="max-w-160 text-sm text-ink-muted">
-					<p>{t("projects:context")}</p>
-					<p>
-						<RichText text={t("projects:autoDetectHint")} />
-					</p>
-				</Disclosure>
-			</Page>
-		</div>
+		<Page scrolls>
+			<PageHeader
+				title={t("settings:nav.items.projects")}
+				subtitle={t("projects:description")}
+				actions={
+					<>
+						<Button busy={detecting.value} title={t("projects:autoDetectTooltip")} onClick={onDetect}>
+							{detecting.value ? t("projects:detecting") : t("projects:autoDetect")}
+						</Button>
+						{list.length > 0 ? <MenuButton label={t("projects:moreActions")} size="md" getMenu={moreMenu} /> : null}
+					</>
+				}
+			/>
+			<AddProjectForm />
+			<KeepFocus>
+				{list.length === 0 ? (
+					<EmptyState icon="folder" title={t("projects:empty")}>
+						{t("projects:emptyHint")}
+					</EmptyState>
+				) : (
+					<List label={t("settings:nav.items.projects")}>
+						{list.map((project) => (
+							<ProjectRow key={project.id} project={project} />
+						))}
+					</List>
+				)}
+			</KeepFocus>
+			<Disclosure label={t("projects:about")} className="max-w-160 text-sm text-ink-muted">
+				<p>{t("projects:context")}</p>
+				<p>
+					<RichText text={t("projects:autoDetectHint")} />
+				</p>
+			</Disclosure>
+		</Page>
 	);
 }
 
