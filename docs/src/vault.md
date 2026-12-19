@@ -262,8 +262,9 @@ is not changed.
 
 After disabling, restart Antre so startup no longer wires the vault into auth,
 channel, webhook, env-var, and SSH secret storage. The running process also
-stops encrypting new secret writes immediately after a successful disable, so
-secrets added before the restart remain readable in no-vault mode. Until then
+stops encrypting new secret writes immediately after a successful disable, and a
+sign-in or a password change no longer encrypts the stored ones, so every secret
+remains readable in no-vault mode. Until then
 **Settings > Encryption** and the banner of every page ask for the restart, with
 a button that does it. Local secrets
 remain on disk as plaintext, so only use this mode on trusted machines with

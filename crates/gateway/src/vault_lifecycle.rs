@@ -183,7 +183,13 @@ async fn read_auto_unseal_secret_file(path: PathBuf) -> Option<AutoUnsealSecret>
 }
 
 /// Migrate plaintext secrets to encrypted storage after vault unseal.
+///
+/// Not after the vault was turned off in this run: a sign-in still unseals it,
+/// and the next start could not read what would be encrypted now.
 pub async fn run_vault_env_migration(credential_store: &CredentialStore) {
+    if !is_vault_encryption_runtime_enabled() {
+        return;
+    }
     if let Some(vault) = credential_store.vault() {
         let pool = credential_store.db_pool();
         match antre_vault::migration::migrate_env_vars(vault, pool).await {
