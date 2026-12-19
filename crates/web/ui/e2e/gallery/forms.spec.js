@@ -88,3 +88,16 @@ for (const width of [1280, 390]) {
 		});
 	});
 }
+
+test("a save that fails says so in its form, or in a toast once the form has left the page", async ({ page }) => {
+	await openGallery(page, "actions");
+	const save = page.getByRole("button", { name: "Save the memory", exact: true });
+	const alert = page.getByRole("alert").filter({ hasText: "The disk is full." });
+	await save.click();
+	await expect(alert).toHaveText("The disk is full.");
+
+	await save.click();
+	await page.getByRole("button", { name: "Leave the form", exact: true }).click();
+	await expect(save).toHaveCount(0);
+	await expect(alert).toHaveText(/^Memory: not saved\. The disk is full\./);
+});

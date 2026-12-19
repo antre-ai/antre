@@ -1,12 +1,13 @@
 import type { VNode } from "preact";
+import { useState } from "preact/hooks";
 import { Button } from "../../src/components/ui/Button";
 import { Card } from "../../src/components/ui/Card";
 import { ActionCards } from "../../src/components/ui/ChoiceCards";
-import { CopyField } from "../../src/components/ui/CopyButton";
 import { Disclosure } from "../../src/components/ui/Disclosure";
 import { Notice, type NoticeTone } from "../../src/components/ui/Notice";
 import { Section as PageSection } from "../../src/components/ui/Page";
 import { Progress } from "../../src/components/ui/Progress";
+import { SecretShownOnce } from "../../src/components/ui/SecretShownOnce";
 import { Spinner } from "../../src/components/ui/Spinner";
 import { EmptyState, Loading } from "../../src/components/ui/States";
 import { Toast } from "../../src/components/ui/Toast";
@@ -23,6 +24,7 @@ const TONES = Object.keys(TEXTS) as NoticeTone[];
 const noop = (): void => undefined;
 
 export function FeedbackPage(): VNode {
+	const [secretShown, setSecretShown] = useState(true);
 	return (
 		<>
 			<Section name="Notice">
@@ -51,11 +53,17 @@ export function FeedbackPage(): VNode {
 						The bot token was revoked. Messages wait until a new one is set.
 					</Notice>
 				</Show>
-				<Show title="A secret that is shown once, with a CopyField" as="stack">
-					<Notice tone="warn" title="Copy this key now" actions={<Button size="sm">I have copied it</Button>}>
-						It cannot be shown again.
-						<CopyField label="API key" value="ak-test-0000-0000-0000-0000" />
-					</Notice>
+				<Show title="SecretShownOnce: whole, with a button that says it was kept" as="stack">
+					{secretShown ? (
+						<SecretShownOnce
+							title="Copy this key now"
+							text="It cannot be shown again."
+							label="API key"
+							secret="ak-test-0000-0000-0000-0000-0000-0000-0000-0000"
+							onClose={() => setSecretShown(false)}
+							data-testid="secret"
+						/>
+					) : null}
 				</Show>
 				<Show title="compact: one line above the composer" as="stack">
 					<Notice

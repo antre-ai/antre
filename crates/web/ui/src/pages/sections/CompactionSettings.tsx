@@ -36,7 +36,7 @@ export function CompactionSettings(): VNode {
 	const [ceilingError, setCeilingError] = useState<string | null>(null);
 	const [loaded, setLoaded] = useState(false);
 	const [loadError, setLoadError] = useState<string | null>(null);
-	const save = useSaveState();
+	const save = useSaveState(t("settings:compaction.title"));
 
 	const isConnected = connected.value;
 

@@ -10,6 +10,7 @@ import { Disclosure } from "../../components/ui/Disclosure";
 import { TextField } from "../../components/ui/Input";
 import { FormMessage, Notice } from "../../components/ui/Notice";
 import { Page } from "../../components/ui/Page";
+import { SecretShownOnce } from "../../components/ui/SecretShownOnce";
 import { confirmAction } from "../../confirm";
 import * as gon from "../../gon";
 import { refresh as refreshGon } from "../../gon";
@@ -18,7 +19,6 @@ import { restartAndReload } from "../../restart";
 import type { VaultStatus } from "../../types/gon";
 import { rerender } from "./_shared";
 import { refusalText } from "./refusal";
-import { SecretShownOnce } from "./SecretShownOnce";
 
 interface VaultRequest {
 	action: "unlock" | "recovery" | "initialize" | "disable";

@@ -185,7 +185,6 @@ export default {
 		recoveryKey: "復原金鑰",
 		continueToSignIn: "登入",
 		recoveryKeyWarning: "這組金鑰不會再次顯示。如果忘記密碼，你需要用它來解鎖保險庫。",
-		secretSaved: "我已儲存金鑰",
 		// Passkeys
 		passkeys: "通行金鑰",
 		passkeyOrigins: "通行金鑰可在以下網址使用：{{origins}}",

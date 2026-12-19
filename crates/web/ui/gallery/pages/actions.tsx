@@ -11,10 +11,12 @@ import { IconButton, IconLink } from "../../src/components/ui/IconButton";
 import { Input } from "../../src/components/ui/Input";
 import { Kbd } from "../../src/components/ui/Kbd";
 import { MenuButton, type MenuSpec, mountContextMenuHost } from "../../src/components/ui/Menu";
-import { SaveButton } from "../../src/components/ui/SaveButton";
+import { FormMessage } from "../../src/components/ui/Notice";
+import { SaveButton, useSaveState } from "../../src/components/ui/SaveButton";
 import { Segmented } from "../../src/components/ui/Segmented";
 import { Select } from "../../src/components/ui/Select";
 import { TabBar } from "../../src/components/ui/Tabs";
+import { ToastHost } from "../../src/ui";
 import { Section, Show } from "../show";
 
 const VARIANTS: ButtonVariant[] = ["primary", "neutral", "ghost", "danger", "link"];
@@ -109,6 +111,39 @@ function Saving(): VNode {
 			<SaveButton saving />
 			<SaveButton saving={false} saved />
 			<SaveButton saving={false} disabledReason="Nothing to save yet" />
+		</>
+	);
+}
+
+/** A save that fails two steps too late: its form is already gone. */
+function LateForm(): VNode {
+	const save = useSaveState("Memory");
+	return (
+		<Actions>
+			<SaveButton
+				saving={save.saving}
+				onClick={() => {
+					save.reset();
+					save.setSaving(true);
+					setTimeout(() => {
+						save.setSaving(false);
+						save.setError("The disk is full.");
+					}, 600);
+				}}
+				label="Save the memory"
+			/>
+			<FormMessage error={save.error} />
+		</Actions>
+	);
+}
+
+function Leaving(): VNode {
+	const [left, setLeft] = useState(false);
+	return (
+		<>
+			{left ? <span className="an-hint">The form is gone.</span> : <LateForm />}
+			<Button onClick={() => setLeft(!left)}>{left ? "Come back" : "Leave the form"}</Button>
+			<ToastHost />
 		</>
 	);
 }
@@ -284,6 +319,9 @@ export function ActionsPage(): VNode {
 				</Show>
 				<Show title="SaveButton: ready, saving, saved, nothing to save">
 					<Saving />
+				</Show>
+				<Show title="useSaveState: a failure that comes once its form has left the page is said in a toast">
+					<Leaving />
 				</Show>
 				<Show title="Kbd">
 					<Kbd>Esc</Kbd>

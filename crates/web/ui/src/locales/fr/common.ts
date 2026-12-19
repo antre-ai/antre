@@ -109,6 +109,7 @@ export default {
 		nameAndValue: "{{name}} : {{value}}",
 		newTab: "S’ouvre dans un nouvel onglet",
 		useTyped: "Utiliser « {{value}} »",
+		secretSaved: "J’ai enregistré la clé",
 	},
 	errors: {
 		unknown: "erreur inconnue",
@@ -116,6 +117,7 @@ export default {
 		fileKind: "Ce type de fichier n’est pas accepté : {{files}}. Acceptés : {{accept}}",
 		requestFailed: "La demande a échoué. Réessayez.",
 		saveFailed: "Impossible d’enregistrer",
+		notSaved: "{{name}} : non enregistré. {{reason}}",
 		withReason: "{{failed}} : {{reason}}",
 		oauthCallbackFailed: "Impossible de terminer la connexion. Recommencez-la.",
 		modelPrefsFailed: "Impossible d’enregistrer les modèles choisis.",

@@ -1,6 +1,7 @@
 import type { VNode } from "preact";
-import { useCallback, useEffect, useRef, useState } from "preact/hooks";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { t } from "../../i18n";
+import { showToast } from "../../ui";
 import { Button, type ButtonProps } from "./Button";
 
 export interface SaveState {
@@ -10,27 +11,46 @@ export interface SaveState {
 	error: string | null;
 	setSaving: (saving: boolean) => void;
 	flashSaved: () => void;
+	/** Said in a toast when the form has left the page meanwhile. */
 	setError: (message: string | null) => void;
 	reset: () => void;
 }
 
-export function useSaveState(flashDurationMs = 2000): SaveState {
+const SAVED_MS = 2000;
+
+/** `name` says what is saved, in the toast of a failure that comes once the form has left the page. */
+export function useSaveState(name?: string): SaveState {
 	const [saving, setSaving] = useState(false);
 	const [saved, setSaved] = useState(false);
-	const [error, setError] = useState<string | null>(null);
+	const [error, setShownError] = useState<string | null>(null);
 	const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 	useEffect(() => () => clearTimeout(timer.current), []);
+	const shown = useRef(true);
+	useLayoutEffect(
+		() => () => {
+			shown.current = false;
+		},
+		[],
+	);
 
 	const flashSaved = useCallback(() => {
 		setSaved(true);
 		clearTimeout(timer.current);
-		timer.current = setTimeout(() => setSaved(false), flashDurationMs);
-	}, [flashDurationMs]);
+		timer.current = setTimeout(() => setSaved(false), SAVED_MS);
+	}, []);
+
+	const setError = useCallback(
+		(message: string | null) => {
+			if (shown.current) setShownError(message);
+			else if (message) showToast(name ? t("common:errors.notSaved", { name, reason: message }) : message, "error");
+		},
+		[name],
+	);
 
 	const reset = useCallback(() => {
 		setSaving(false);
 		setSaved(false);
-		setError(null);
+		setShownError(null);
 	}, []);
 
 	return { saving, saved, error, setSaving, flashSaved, setError, reset };

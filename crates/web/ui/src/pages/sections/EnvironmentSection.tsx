@@ -228,7 +228,7 @@ export function EnvironmentSection(): VNode {
 	const [newKey, setNewKey] = useState("");
 	const [newValue, setNewValue] = useState("");
 	const [keyError, setKeyError] = useState<string | null>(null);
-	const save = useSaveState();
+	const save = useSaveState(t("settings:environment.title"));
 
 	async function fetchEnvVars(): Promise<void> {
 		try {

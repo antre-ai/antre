@@ -200,7 +200,6 @@ export default {
 		continueToSignIn: "Se connecter",
 		recoveryKeyWarning:
 			"Cette clé ne sera plus affichée. Vous en aurez besoin pour déverrouiller le coffre si vous oubliez votre mot de passe.",
-		secretSaved: "J’ai enregistré la clé",
 		// Passkeys
 		passkeys: "Clés d’accès",
 		passkeyOrigins: "Les clés d’accès fonctionnent à ces adresses : {{origins}}",

@@ -116,7 +116,7 @@ export function MemorySection(): VNode {
 	const [qmdStatus, setQmdStatus] = useState<QmdStatus | null>(null);
 	const [loading, setLoading] = useState(true);
 	const [settings, setSettings] = useState(DEFAULT_SETTINGS);
-	const save = useSaveState();
+	const save = useSaveState(t("settings:memory.title"));
 	const change: ChangeSettings = (changes) => setSettings((current) => ({ ...current, ...changes }));
 
 	function load(): void {
@@ -255,7 +255,6 @@ interface EngineSettingsProps extends SettingsGroupProps {
 	qmdStatus: QmdStatus | null;
 }
 
-/** Who an engine is for, then why it cannot be picked. */
 function EngineSettings({ settings, change, config, qmdStatus }: EngineSettingsProps): VNode {
 	const hasQmd = config?.qmd_feature_enabled !== false;
 	const hasZvec = config?.zvec_feature_enabled !== false;

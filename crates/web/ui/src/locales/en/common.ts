@@ -108,6 +108,7 @@ export default {
 		nameAndValue: "{{name}}: {{value}}",
 		newTab: "Opens in a new tab",
 		useTyped: "Use “{{value}}”",
+		secretSaved: "I have saved the key",
 	},
 	errors: {
 		unknown: "unknown error",
@@ -115,6 +116,7 @@ export default {
 		fileKind: "This kind of file is not accepted: {{files}}. Accepted: {{accept}}",
 		requestFailed: "The request failed. Try again.",
 		saveFailed: "Could not save",
+		notSaved: "{{name}}: not saved. {{reason}}",
 		withReason: "{{failed}}: {{reason}}",
 		oauthCallbackFailed: "Could not finish the login. Start it again.",
 		modelPrefsFailed: "Could not save the chosen models.",

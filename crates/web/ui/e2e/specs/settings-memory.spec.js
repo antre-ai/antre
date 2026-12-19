@@ -57,6 +57,26 @@ test.describe("Settings > Memory page", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	test("a save that fails after the page was left says so in a toast", async ({ page }) => {
+		let refuse;
+		await page.routeWebSocket("**/ws/chat", (ws) => {
+			const server = ws.connectToServer();
+			ws.onMessage((message) => {
+				const request = JSON.parse(message);
+				if (request.method !== "memory.config.update") return server.send(message);
+				const error = { code: "UNAVAILABLE", message: "the disk is full" };
+				refuse = () => ws.send(JSON.stringify({ type: "res", id: request.id, ok: false, error }));
+			});
+		});
+		await navigateAndWait(page, "/settings/memory");
+		await page.getByRole("button", { name: "Save memory settings", exact: true }).click();
+		await expect.poll(() => typeof refuse).toBe("function");
+		await page.locator('.settings-nav-item[data-section="hooks"]').click();
+		await expect(page.getByRole("heading", { name: "Hooks", exact: true })).toBeVisible();
+		refuse();
+		await expect(page.getByRole("alert").filter({ hasText: "the disk is full" })).toHaveText(/^Memory: not saved\./);
+	});
+
 	test("shows no form to save over settings it could not read, and tries again", async ({ page }) => {
 		let refused = true;
 		const calls = await mockRpc(page, {

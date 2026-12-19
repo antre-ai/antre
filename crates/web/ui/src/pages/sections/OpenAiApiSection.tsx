@@ -17,6 +17,7 @@ import { List, ListRow } from "../../components/ui/List";
 import { FormMessage, Notice } from "../../components/ui/Notice";
 import { Page, Section } from "../../components/ui/Page";
 import { SaveButton, useSaveState } from "../../components/ui/SaveButton";
+import { SecretShownOnce } from "../../components/ui/SecretShownOnce";
 import { SelectField } from "../../components/ui/Select";
 import { EmptyState, Loading } from "../../components/ui/States";
 import { Table } from "../../components/ui/Table";
@@ -29,7 +30,6 @@ import { rerender } from "./_shared";
 import { NotLoaded, Refused } from "./FailureNotice";
 import { focusRow } from "./focus-row";
 import { type Failure, toFailure } from "./refusal";
-import { SecretShownOnce } from "./SecretShownOnce";
 import { UtcTime } from "./UtcTime";
 
 type AgentTools = "trusted" | "public" | "none";
@@ -155,12 +155,13 @@ function SettingsForm({ settings, onSaved }: SettingsFormProps): VNode {
 	const [timeout, setTimeoutSecs] = useState(String(settings.agent_timeout_secs));
 	const [tools, setTools] = useState<AgentTools>(settings.agent_tools);
 	const [origins, setOrigins] = useState(settings.allowed_origins.join("\n"));
-	const save = useSaveState();
+	const save = useSaveState(t("settings:openaiApi.title"));
 	const [refusal, setRefusal] = useState<Refusal | null>(null);
 	const baseUrl = `${window.location.origin}/v1`;
 
 	function onSave(event: Event): void {
 		event.preventDefault();
+		save.reset();
 		save.setSaving(true);
 		setRefusal(null);
 		const body = {
@@ -178,7 +179,11 @@ function SettingsForm({ settings, onSaved }: SettingsFormProps): VNode {
 				onSaved(saved);
 				save.flashSaved();
 			})
-			.catch((error: Error) => setRefusal(readRefusal(error.message, body.allowed_origins)))
+			.catch((error: Error) => {
+				const refused = readRefusal(error.message, body.allowed_origins);
+				setRefusal(refused);
+				save.setError(refused.text);
+			})
 			.finally(() => {
 				save.setSaving(false);
 				rerender();

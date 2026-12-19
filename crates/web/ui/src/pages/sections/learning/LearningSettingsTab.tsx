@@ -24,7 +24,7 @@ export function LearningSettingsTab(): VNode {
 	const [config, setConfig] = useState<LearningConfig | null>(null);
 	const [restartRequired, setRestartRequired] = useState(false);
 	const [loadError, setLoadError] = useState("");
-	const save = useSaveState();
+	const save = useSaveState(t("title"));
 
 	const load = () => {
 		setLoadError("");

@@ -12,6 +12,7 @@ import { TextField } from "../../../components/ui/Input";
 import { List, ListRow } from "../../../components/ui/List";
 import { FormMessage } from "../../../components/ui/Notice";
 import { Section } from "../../../components/ui/Page";
+import { SecretShownOnce } from "../../../components/ui/SecretShownOnce";
 import { EmptyState, Loading } from "../../../components/ui/States";
 import { tipAttributes } from "../../../components/ui/Tooltip";
 import { confirmAction } from "../../../confirm";
@@ -19,7 +20,6 @@ import { useTranslation } from "../../../i18n";
 import { NotLoaded, Refused } from "../FailureNotice";
 import { focusRow } from "../focus-row";
 import { type Failure, fetchOrThrow, toFailure } from "../refusal";
-import { SecretShownOnce } from "../SecretShownOnce";
 import { UtcTime } from "../UtcTime";
 
 interface ApiKeyEntry {

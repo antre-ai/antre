@@ -50,6 +50,17 @@ test("a pressed icon button has a ground, as a pressed button", async ({ page })
 	expect(icon).not.toBe("rgba(0, 0, 0, 0)");
 });
 
+test("a secret shown once is whole, named, and goes once it was kept", async ({ page }) => {
+	await openGallery(page, "feedback");
+	const notice = page.getByTestId("secret");
+	const code = notice.getByText(/^ak-test/);
+	await expect(code).toHaveText(/(0000-?){8}$/);
+	expect(await code.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0);
+	await expect(notice.getByRole("button", { name: /^Copy/ })).toBeVisible();
+	await notice.getByRole("button", { name: "I have saved the key", exact: true }).click();
+	await expect(notice).toHaveCount(0);
+});
+
 test("a page that scrolls keeps its place, a short one fills it", async ({ page }) => {
 	await openGallery(page, "content");
 	const sizes = (name) =>

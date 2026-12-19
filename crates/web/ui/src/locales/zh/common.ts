@@ -103,6 +103,7 @@ export default {
 		nameAndValue: "{{name}}：{{value}}",
 		newTab: "在新标签页中打开",
 		useTyped: "使用“{{value}}”",
+		secretSaved: "我已保存密钥",
 	},
 	sidebar: {
 		resize: "调整侧边栏宽度",
@@ -115,6 +116,7 @@ export default {
 		fileKind: "不支持此类文件：{{files}}。支持的类型：{{accept}}",
 		requestFailed: "请求失败。请重试。",
 		saveFailed: "无法保存",
+		notSaved: "{{name}}：未保存。{{reason}}",
 		withReason: "{{failed}}：{{reason}}",
 		oauthCallbackFailed: "无法完成登录。请重新登录。",
 		modelPrefsFailed: "无法保存所选的模型。",

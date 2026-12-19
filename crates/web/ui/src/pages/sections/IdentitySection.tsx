@@ -24,7 +24,7 @@ import { identity, loading, refusalText, rerender } from "./_shared";
 function UserNameSection(): VNode {
 	const id = identity.value;
 	const [userName, setUserName] = useState(id?.user_name || "");
-	const save = useSaveState();
+	const save = useSaveState(t("settings:identity.yourNameTitle"));
 	const editingRef = useRef(false);
 
 	useEffect(() => {
@@ -91,7 +91,7 @@ function UserNameSection(): VNode {
 
 function LanguageSection(): VNode {
 	const [language, setLanguage] = useState(localStorage.getItem("antre-locale") || "auto");
-	const save = useSaveState();
+	const save = useSaveState(t("settings:identity.languageSection"));
 
 	function applyLanguage(): void {
 		save.reset();

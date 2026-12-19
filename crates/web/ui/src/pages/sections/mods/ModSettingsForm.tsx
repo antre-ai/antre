@@ -85,10 +85,12 @@ function FieldInput({
 export function ModSettingsForm({ modId, modName }: ModSettingsFormProps): VNode {
 	const [fields, setFields] = useState<SettingField[] | null>(null);
 	const [values, setValues] = useState<Record<string, unknown>>({});
-	const state = useSaveState();
+	const state = useSaveState(t("mods:settingsOf", { mod: modName }));
 
 	useEffect(() => {
+		let left = false;
 		void getSettings(modId).then((result) => {
+			if (left) return;
 			if (result.value) {
 				setFields(result.value.fields);
 				setValues(result.value.values);
@@ -96,6 +98,9 @@ export function ModSettingsForm({ modId, modName }: ModSettingsFormProps): VNode
 				state.setError(result.error ?? "");
 			}
 		});
+		return () => {
+			left = true;
+		};
 	}, [modId]);
 
 	const save = async () => {

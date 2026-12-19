@@ -199,7 +199,6 @@ export default {
 		continueToSignIn: "Log in",
 		recoveryKeyWarning:
 			"This key will not be shown again. You need it to unlock the vault if you forget your password.",
-		secretSaved: "I have saved the key",
 		// Passkeys
 		passkeys: "Passkeys",
 		passkeyOrigins: "Passkeys work at these addresses: {{origins}}",
