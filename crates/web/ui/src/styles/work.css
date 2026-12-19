@@ -16,31 +16,28 @@
   .logs-row[data-tone="warn"] { background: var(--state-warn-wash); }
   .logs-row[data-tone="error"] { background: var(--state-error-wash); }
 
-  @media (max-width: 767px) {
-    .logs-area { overflow-x: auto; }
-    .logs-row { min-width: 600px; }
-  }
-
   .logs-ts { flex-shrink: 0; min-width: 85px; color: var(--ink-muted); }
-  .logs-level { flex-shrink: 0; min-width: 48px; font-weight: 600; }
-  .logs-action { flex-shrink: 0; min-width: 72px; }
+  /* As wide as the longest word, so that what follows is aligned: CONNECT, and "Délai dépassé" in French. */
+  .logs-level { flex-shrink: 0; min-width: 7ch; font-weight: 600; }
+  .logs-action { flex-shrink: 0; min-width: 13ch; }
 
-  .logs-target {
-    flex-shrink: 0;
-    max-width: 200px;
-    overflow: hidden;
-    color: var(--ink-muted);
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .logs-msg { min-width: 0; white-space: pre-wrap; word-break: break-all; }
+  .logs-target { flex: 0 0 200px; min-width: 0; color: var(--ink-muted); overflow-wrap: anywhere; }
+  .logs-msg { flex: 1; min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 
   .logs-row > [data-tone="ok"] { color: var(--state-ok); }
+  .logs-row > [data-tone="info"] { color: var(--state-info); }
   .logs-row > [data-tone="warn"] { color: var(--state-warn); }
   .logs-row > [data-tone="error"] { color: var(--state-error); }
   .logs-row > [data-tone="muted"] { color: var(--ink-muted); }
   .logs-row > [data-tone="accent"] { color: var(--lake); }
+
+  /* A phone has no room for columns: when and where on one line, what below. */
+  @media (max-width: 767px) {
+    .logs-row { flex-wrap: wrap; gap: 0 var(--space-2); padding-block: var(--space-1); }
+    .logs-level, .logs-action { min-width: 0; }
+    .logs-target { flex: 1; }
+    .logs-action ~ .logs-target, .logs-msg { flex: 0 0 100%; }
+  }
 
   /* Terminal */
 
@@ -69,3 +66,8 @@
 /* Terminal */
 
 .terminal-output .xterm .xterm-viewport { background: transparent; }
+
+/* Charts: the names under a chart are as small as other hints, without a colon that French would space. */
+
+.uplot .u-legend { font-size: 12px; }
+.uplot .u-inline.u-live th::after { content: none; }

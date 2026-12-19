@@ -29,7 +29,7 @@ const PROTOCOLS: Record<string, string> = { http_connect: "CONNECT", http_forwar
 
 const ACTION_TONES: Record<string, LineTone> = {
 	allowed: "ok",
-	approved_by_user: "ok",
+	approved_by_user: "info",
 	denied: "error",
 	timeout: "warn",
 };
@@ -43,11 +43,9 @@ function actionNames(): Record<string, string> {
 	};
 }
 
-const paused = signal(false);
 const domainFilter = signal("");
 const protocolFilter = signal("");
 const actionFilter = signal("");
-const entryCount = signal(0);
 
 function drawEntry(entry: AuditEntry): HTMLElement {
 	const details = [
@@ -95,7 +93,7 @@ function asOptions(names: Record<string, string>): { value: string; label: strin
 function Filters(): VNode {
 	return (
 		<>
-			<FilterInput label={t("settings:networkAudit.filterDomain")} filter={domainFilter} />
+			<FilterInput label={t("settings:networkAudit.filterDomain")} filter={domainFilter} wide />
 			<FilterBox>
 				<Combobox
 					aria-label={t("settings:networkAudit.protocol")}
@@ -122,13 +120,20 @@ function Filters(): VNode {
 	);
 }
 
+function clearFilters(): void {
+	domainFilter.value = "";
+	protocolFilter.value = "";
+	actionFilter.value = "";
+}
+
 function NetworkAuditPage(): VNode {
-	const lines = useLines({ draw: drawEntry, count: entryCount, paused });
+	const lines = useLines(drawEntry);
+	const filtered = !!(domainFilter.value.trim() || protocolFilter.value || actionFilter.value);
 
 	useEffect(() => {
 		S.setNetworkAuditEventHandler((event: unknown) => {
 			const entry = event as AuditEntry;
-			if (!paused.value && matchesFilter(entry)) lines.append(entry);
+			if (matchesFilter(entry)) lines.receive(entry);
 		});
 		return () => S.setNetworkAuditEventHandler(null);
 	}, []);
@@ -142,8 +147,9 @@ function NetworkAuditPage(): VNode {
 			title={t("settings:nav.items.network-audit")}
 			lines={lines}
 			areaId="networkAuditArea"
-			count={entryCount}
-			paused={paused}
+			about={t("settings:networkAudit.about")}
+			onClearFilters={filtered ? clearFilters : undefined}
+			onRetry={() => lines.reload(listEntries)}
 			filters={<Filters />}
 		/>
 	);
@@ -153,11 +159,7 @@ let _container: HTMLElement | null = null;
 
 export function initNetworkAudit(container: HTMLElement): void {
 	_container = container;
-	paused.value = false;
-	domainFilter.value = "";
-	protocolFilter.value = "";
-	actionFilter.value = "";
-	entryCount.value = 0;
+	clearFilters();
 	render(<NetworkAuditPage />, container);
 }
 

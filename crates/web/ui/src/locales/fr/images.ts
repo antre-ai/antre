@@ -1,14 +1,21 @@
-// ── Images/Sandboxes page English strings ────────────────
+// ── Images/Sandboxes page French strings ────────────────
 
 export default {
 	// ── Page-level ──────────────────────────────────────────
 	title: "Sandboxes",
-	cachedImages: "Images en cache",
-	noCachedImages: "Aucune image en cache.",
+	cachedImages: "Images",
+	noCachedImages: "Aucune image pour l’instant",
+	noCachedImagesHint:
+		"Antre en construit une au premier démarrage d’une sandbox. Vous pouvez aussi construire la vôtre ci-dessous.",
 
 	// ── Prune ──────────────────────────────────────────────
-	pruneAll: "Tout nettoyer",
-	pruning: "Nettoyage…",
+	pruneAll: "Supprimer toutes les images",
+	pruning: "Suppression des images…",
+	pruneFailed: "Impossible de supprimer les images : {{error}}",
+	imagesMenu: "Plus d’actions sur les images",
+	confirmPruneAll: "Supprimer toutes les images ?",
+	confirmPruneAllText:
+		"Celles des sandboxes sont reconstruites au prochain démarrage, ce qui peut prendre quelques minutes. Les images personnalisées que vous avez construites sont perdues. Celles du navigateur restent.",
 
 	// ── Default image selector ─────────────────────────────
 	defaultImage: {
@@ -19,6 +26,8 @@ export default {
 
 	// ── Image row ──────────────────────────────────────────
 	deleteImage: "Supprimer l’image",
+	confirmDeleteImage: "Supprimer l’image « {{name}} » ?",
+	confirmDeleteImageText: "Il faudra la construire ou la télécharger à nouveau avant qu’une sandbox puisse l’utiliser.",
 	imageKind: {
 		sandbox: "sandbox",
 		browser: "navigateur",
@@ -36,13 +45,13 @@ export default {
 		buildingImage: "Construction de l’image…",
 		checkingPackages: "Vérification des paquets dans l’image de base…",
 		noPackages: "Indiquez au moins un paquet.",
-		builtTag: "Construite : {{tag}}",
+		builtTag: "Construite : {{tag}}",
 		output: "Sortie de la construction",
-		allPresent: "Tous les paquets demandés sont déjà dans {{base}} : {{packages}}. Inutile de construire une image.",
-		partial: "Déjà dans {{base}} : {{present}}. Installation uniquement de : {{missing}}.",
-		deleteFailed: "Échec de la suppression de {{name}} : {{error}}",
-		cleanFailed: "Échec du nettoyage des conteneurs : {{error}}",
-		restartFailed: "Échec du redémarrage du démon : {{error}}",
+		allPresent: "Tous les paquets demandés sont déjà dans {{base}} : {{packages}}. Inutile de construire une image.",
+		partial: "Déjà dans {{base}} : {{present}}. Installation uniquement de : {{missing}}.",
+		deleteFailed: "Impossible de supprimer {{name}} : {{error}}",
+		cleanFailed: "Impossible de supprimer les conteneurs : {{error}}",
+		restartFailed: "Impossible de redémarrer le moteur de conteneurs : {{error}}",
 	},
 
 	backends: {
@@ -77,44 +86,68 @@ export default {
 	// ── Recommendations ────────────────────────────────────
 	recommendation: {
 		noRuntimeMacos:
-			"Aucun runtime de conteneur détecté. Installez Apple Container (macOS 26+) pour une isolation par VM, ou installez Docker comme alternative.",
+			"Aucun moteur de conteneurs détecté. Installez Apple Container (macOS 26+) pour une isolation par machine virtuelle, ou Docker à défaut.",
 		noRuntimeLinux:
-			"Aucun runtime de conteneur détecté. Installez Docker pour l'exécution en sandbox, ou assurez-vous que systemd est disponible pour l'isolation cgroup.",
-		noRuntimeGeneric: "Aucun runtime de conteneur détecté. Installez Docker pour l'exécution en sandbox.",
+			"Aucun moteur de conteneurs détecté. Installez Docker pour l’exécution en sandbox, ou vérifiez que systemd est disponible pour l’isolation par cgroup.",
+		noRuntimeGeneric: "Aucun moteur de conteneurs détecté. Installez Docker pour l’exécution en sandbox.",
 		macosDockerTip:
-			"Apple Container offre une isolation VM plus forte sur macOS 26+. Installez-le pour une utilisation automatique (antre le préfère à Docker). Exécutez : brew install container",
+			"Son isolation est plus forte que celle de Docker (macOS 26 ou plus récent), et Antre le préfère à Docker une fois installé.",
 		linuxDockerTip:
-			"Docker est un bon choix sous Linux. Pour une isolation plus légère sans la surcharge de Docker, le sandboxing cgroup systemd est également supporté.",
+			"Docker est un bon choix sous Linux. Pour une isolation plus légère, sans le coût de Docker, les sandboxes systemd par cgroup sont aussi prises en charge.",
 		restrictedHostTip:
-			"Exécution en hôte restreint (nettoyage d'environnement, rlimits). Pour une isolation plus forte, installez Docker ou Apple Container.",
+			"Exécution en hôte restreint (variables d’environnement effacées, rlimits). Pour une isolation plus forte, installez Docker ou Apple Container.",
 		wasmTip:
-			"Utilisation de la sandbox WASM avec isolation du système de fichiers. Pour une isolation conteneur, installez Docker ou Apple Container.",
+			"Sandbox WASM avec isolation du système de fichiers. Pour une isolation par conteneur, installez Docker ou Apple Container.",
 	},
 
 	tabContainers: "Conteneurs et images",
 	noRuntimeHint:
 		"Aucun moteur de conteneurs local détecté. Installez Docker, configurez un moteur distant (Vercel ou Daytona) ou déployez sur une VM avec Docker pour activer les sandboxes.",
 	stopContainer: "Arrêter le conteneur",
+	stopFailed: "Impossible d’arrêter {{name}} : {{error}}",
 	deleteContainer: "Supprimer le conteneur",
-	diskContainers: "Conteneurs : {{total}} au total, {{active}} actifs · {{size}} ({{reclaimable}} récupérables)",
-	diskImages: "Images : {{total}} au total, {{active}} actives · {{size}}",
-	runningContainers: "Conteneurs en cours",
+	confirmDeleteContainer: "Supprimer le conteneur « {{name}} » ?",
+	confirmDeleteRunning:
+		"Il est en cours : ce qu’il fait s’arrête tout de suite. Les fichiers écrits hors de ses dossiers montés sont perdus.",
+	confirmDeleteStopped: "Les fichiers écrits hors de ses dossiers montés sont perdus.",
+	diskContainers:
+		"Sur cette machine : {{total}} conteneurs, {{active}} en cours · {{size}} ({{reclaimable}} récupérables)",
+	diskImages: "Sur cette machine : {{total}} images, {{active}} utilisées · {{size}}",
+	runningContainers: "Conteneurs",
 	containerState: {
 		running: "en cours",
 		stopped: "arrêté",
 		exited: "terminé",
 		unknown: "état inconnu",
 	},
-	restartDaemon: "Redémarrer le démon de conteneurs",
-	cleanAllTitle: "Arrêter et supprimer tous les conteneurs",
-	cleaning: "Nettoyage…",
-	cleanAll: "Tout nettoyer",
-	noContainers: "Aucun conteneur trouvé.",
-	availableBackends: "Moteurs disponibles",
+	restartDaemon: "Redémarrer le moteur de conteneurs",
+	restarting: "Redémarrage du moteur de conteneurs…",
+	confirmRestart: "Redémarrer le moteur de conteneurs ?",
+	confirmRestartText:
+		"Tous ses conteneurs s’arrêtent, y compris les sandboxes en cours d’utilisation et ceux d’autres programmes.",
+	cleanStopped: "Supprimer les conteneurs arrêtés",
+	confirmCleanStopped: "Supprimer tous les conteneurs arrêtés ?",
+	confirmCleanStoppedText:
+		"Cela vaut pour toute la machine : les conteneurs arrêtés d’autres programmes sont supprimés aussi, avec les fichiers écrits dedans.",
+	containersMenu: "Plus d’actions sur les conteneurs",
+	refresh: "Actualiser",
+	cleaning: "Suppression des conteneurs…",
+	cleanAll: "Supprimer tous les conteneurs",
+	confirmCleanAll: "Supprimer tous les conteneurs d’Antre ?",
+	confirmCleanAllText:
+		"Ceux qui tournent sont d’abord arrêtés. Les fichiers écrits hors de leurs dossiers montés sont perdus. Un nouveau conteneur démarre quand une session en a besoin.",
+	noContainers: "Aucun conteneur pour l’instant",
+	noContainersHint: "Il en apparaît un ici quand une session lance une commande dans une sandbox.",
+	containersFailed: "Impossible de lister les conteneurs : {{error}}",
+	availableBackends: "Moteur par défaut",
 	availableBackendsHint:
-		"Moteurs disponibles pour l’exécution en sandbox. Choisissez-en un par session dans la discussion, ou définissez une valeur par défaut ci-dessous.",
+		"Ce qui exécute les commandes d’une sandbox, sauf si une session en choisit un autre dans la discussion.",
 	activeDefault: "par défaut",
-	notInstalled: "{{name}} n’est pas installé",
+	notInstalled: "Non installé, voir ci-dessous",
+	runsHere: "Sur la machine qui héberge Antre",
+	runsInCloud: "Dans le cloud",
+	backendSaved: "Enregistré. Redémarrez Antre pour utiliser {{name}} par défaut.",
+	backendsFailed: "Impossible de charger les moteurs",
 	installBackend: "Installer {{name}}",
 	installCommand: "Commande d’installation",
 	loadingBackends: "Chargement des moteurs…",
@@ -147,7 +180,7 @@ export default {
 	daytonaKey: "Clé API Daytona (DAYTONA_API_KEY)",
 	daytonaEnvManaged:
 		"Jeton géré par une variable d’environnement. Retirez DAYTONA_API_KEY de l’environnement pour le configurer ici.",
-	daytonaUrl: "URL de l’API (par défaut : https://app.daytona.io/api)",
+	daytonaUrl: "URL de l’API (par défaut : https://app.daytona.io/api)",
 	appleContainerShort:
 		"Apple Container isole l’exécution dans une VM mais ne sait pas construire d’images. Docker (ou OrbStack) est nécessaire en plus pour construire et mettre en cache des images personnalisées.",
 };

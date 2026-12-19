@@ -13,7 +13,8 @@ export default {
 
 	// ── Loading & error states ─────────────────────────────
 	loadingMetrics: "載入指標中\u2026",
-	metricsDisabled: "指標功能未啟用。請在 antre.toml 中以 [metrics] enabled = true 啟用",
+	metricsDisabled: "指標功能未啟用",
+	metricsDisabledHint: "若要啟用，請在 antre.toml 中加入以下內容，然後重新啟動 Antre。",
 
 	// ── Empty states ───────────────────────────────────────
 	noActivityTitle: "尚無活動",
@@ -104,6 +105,7 @@ export default {
 		loading: "正在載入洞察……",
 		empty: "尚無使用資料",
 		emptyHint: "閘道執行期間會收集指標。",
+		loadFailed: "無法載入使用資料",
 		totalTokens: "權杖總數",
 		completionsPerHour: "每小時補全數",
 		llmErrors: "LLM 錯誤",

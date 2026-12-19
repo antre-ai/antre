@@ -8,6 +8,15 @@ async function openSandboxContainersTab(page) {
 	await expect(tab).toHaveAttribute("aria-selected", "true");
 }
 
+/** Press the trash of the only container, and answer yes. */
+async function deleteContainer(page, name) {
+	await page.getByRole("button", { name: "Delete", exact: true }).click();
+	await page
+		.getByRole("alertdialog", { name: `Delete the container “${name}”?`, exact: true })
+		.getByRole("button", { name: "Delete container", exact: true })
+		.click();
+}
+
 test.describe("Sandboxes page – Image tag truncation", () => {
 	test("long image hash tags are truncated in the cached images list", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
@@ -242,7 +251,7 @@ test.describe("Sandboxes page – Running Containers", () => {
 		await openSandboxContainersTab(page);
 
 		await expect(page.getByRole("heading", { name: "Sandboxes", exact: true })).toBeVisible();
-		await expect(page.getByText("Running containers")).toBeVisible();
+		await expect(page.getByRole("heading", { name: "Containers", exact: true })).toBeVisible();
 		await expect(page.getByRole("button", { name: "Refresh", exact: true })).toBeVisible();
 
 		expect(pageErrors).toEqual([]);
@@ -300,7 +309,7 @@ test.describe("Sandboxes page – Running Containers", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
-	test("shows 'No containers found' when list is empty", async ({ page }) => {
+	test("says that there are no containers when the list is empty", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 
 		// Mock an empty container list to make the test deterministic.
@@ -317,7 +326,7 @@ test.describe("Sandboxes page – Running Containers", () => {
 
 		await openSandboxContainersTab(page);
 		await expect(page.getByRole("button", { name: "Refresh", exact: true })).toBeVisible();
-		await expect(page.getByText("No containers found.")).toBeVisible({ timeout: 10_000 });
+		await expect(page.getByText("No containers yet", { exact: true })).toBeVisible({ timeout: 10_000 });
 
 		expect(pageErrors).toEqual([]);
 	});
@@ -477,12 +486,12 @@ test.describe("Sandboxes page – Container error handling", () => {
 
 		// Wait for the container row to render before clicking delete
 		await expect(page.getByText("antre-sandbox-ghost")).toBeVisible({ timeout: 10_000 });
-		await page.getByRole("button", { name: "Delete", exact: true }).click();
+		await deleteContainer(page, "antre-sandbox-ghost");
 
 		// Error message should appear
 		const errorDiv = page.getByRole("alert");
 		await expect(errorDiv).toBeVisible();
-		await expect(errorDiv).toContainText("Failed to delete antre-sandbox-ghost");
+		await expect(errorDiv).toContainText("Could not delete antre-sandbox-ghost");
 
 		expect(pageErrors).toEqual([]);
 	});
@@ -540,7 +549,7 @@ test.describe("Sandboxes page – Container error handling", () => {
 		await expect.poll(() => callCount, { timeout: 10_000 }).toBeGreaterThan(0);
 
 		// Click delete to trigger error (delete no longer auto-refreshes on failure)
-		await page.getByRole("button", { name: "Delete", exact: true }).click();
+		await deleteContainer(page, "antre-sandbox-ghost");
 		await expect(page.getByRole("alert")).toBeVisible();
 
 		// Click Refresh to trigger a successful container fetch that clears the error.
@@ -549,6 +558,128 @@ test.describe("Sandboxes page – Container error handling", () => {
 		await expect.poll(() => callCount, { timeout: 10_000 }).toBeGreaterThan(1);
 		await expect(page.getByRole("alert")).not.toBeVisible();
 
+		expect(pageErrors).toEqual([]);
+	});
+});
+
+const BACKENDS = [
+	{ id: "docker", label: "Docker", kind: "local", available: true },
+	{ id: "restricted-host", label: "Restricted Host (no isolation)", kind: "local", available: true },
+];
+
+test.describe("Sandboxes page – Default backend", () => {
+	async function openGeneral(page, answerSave) {
+		await page.route("**/api/sandbox/available-backends", (route) =>
+			route.fulfill({ json: { default: "docker", backends: BACKENDS } }),
+		);
+		await page.route("**/api/sandbox/remote-backends", (route, request) =>
+			request.method() === "PUT" ? answerSave(route, request) : route.fulfill({ json: {} }),
+		);
+		await navigateAndWait(page, "/settings/sandboxes");
+		return {
+			docker: page.getByRole("radio", { name: /^Docker/ }),
+			host: page.getByRole("radio", { name: /^Restricted host/ }),
+		};
+	}
+
+	test("a choice that cannot be saved says so and goes back to the former one", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const { docker, host } = await openGeneral(page, (route) =>
+			route.fulfill({ status: 500, json: { error: "the disk is full" } }),
+		);
+		await expect(docker).toBeChecked();
+		await host.click();
+		await expect(page.getByRole("alert")).toContainText("the disk is full");
+		await expect(docker).toBeChecked();
+		await expect(host).not.toBeChecked();
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("a saved choice says that Antre has to restart", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		let saved = null;
+		const { host } = await openGeneral(page, (route, request) => {
+			saved = request.postDataJSON();
+			return route.fulfill({ json: { ok: true, restart_required: true } });
+		});
+		await host.click();
+		await expect(
+			page.getByText("Saved. Restart Antre to use Restricted host (no isolation) by default.", { exact: true }),
+		).toBeVisible();
+		await expect(host).toBeChecked();
+		expect(saved).toEqual({ backend: "_global", config: { backend: "restricted-host" } });
+		expect(pageErrors).toEqual([]);
+	});
+});
+
+test.describe("Sandboxes page – Deletions are asked first", () => {
+	const CONTAINER = { name: "antre-sandbox-main", image: "ubuntu:25.10", state: "running", backend: "docker" };
+	const IMAGE = { tag: "antre-cache/my-tools:1a2b", size: "1.2 GB", created: "2026-12-01T08:10:00Z", kind: "tool" };
+
+	/** Every call that would change something, instead of the engine. */
+	async function openContainers(page) {
+		await mockSandboxAvailable(page);
+		const asked = [];
+		const answer = (list) => (route, request) => {
+			if (request.method() === "GET") return route.fulfill({ json: list });
+			asked.push(`${request.method()} ${decodeURIComponent(new URL(request.url()).pathname)}`);
+			return route.fulfill({ json: { ok: true } });
+		};
+		await page.route("**/api/sandbox/available-backends", (route) =>
+			route.fulfill({ json: { default: "docker", backends: BACKENDS } }),
+		);
+		await page.route("**/api/sandbox/containers**", answer({ containers: [CONTAINER] }));
+		await page.route("**/api/sandbox/containers/**", answer({}));
+		await page.route("**/api/sandbox/daemon/restart", answer({}));
+		await page.route("**/api/images/cached**", answer({ images: [IMAGE] }));
+		await page.route("**/api/images/cached/**", answer({}));
+		return asked;
+	}
+
+	async function choose(page, menu, item) {
+		await page.getByRole("button", { name: menu, exact: true }).click();
+		await page.getByRole("menuitem", { name: item, exact: true }).click();
+	}
+
+	test("the engine, all the containers and all the images", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const asked = await openContainers(page);
+		await openSandboxContainersTab(page);
+		await expect(page.getByText("antre-sandbox-main", { exact: true })).toBeVisible();
+		const question = page.getByRole("alertdialog");
+
+		// Docker has nothing to restart: the server only deletes what is stopped.
+		await choose(page, "More actions on containers", "Delete stopped containers");
+		await expect(question).toContainText("the stopped containers of other programs are deleted too");
+		await question.getByRole("button", { name: "Cancel", exact: true }).click();
+		await expect(question).toHaveCount(0);
+		expect(asked).toEqual([]);
+
+		await choose(page, "More actions on containers", "Delete all containers");
+		await question.getByRole("button", { name: "Delete all containers", exact: true }).click();
+		await expect.poll(() => asked).toEqual(["POST /api/sandbox/containers/clean"]);
+
+		await choose(page, "More actions on images", "Delete all images");
+		await expect(question).toContainText("The custom images you built are lost.");
+		await question.getByRole("button", { name: "Delete all images", exact: true }).click();
+		await expect.poll(() => asked.at(-1)).toBe("DELETE /api/images/cached");
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("one image, in French", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await page.addInitScript(() => localStorage.setItem("antre-locale", "fr"));
+		const asked = await openContainers(page);
+		await navigateAndWait(page, "/settings/sandboxes");
+		await page.getByRole("tab", { name: "Conteneurs et images", exact: true }).click();
+
+		await page.getByRole("button", { name: "Supprimer l’image", exact: true }).click();
+		const question = page.getByRole("alertdialog", {
+			name: "Supprimer l’image «\u00a0antre-cache/my-tools:1a2b\u00a0»\u00a0?",
+			exact: true,
+		});
+		await question.getByRole("button", { name: "Supprimer l’image", exact: true }).click();
+		await expect.poll(() => asked).toEqual(["DELETE /api/images/cached/antre-cache/my-tools:1a2b"]);
 		expect(pageErrors).toEqual([]);
 	});
 });

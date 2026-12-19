@@ -1,7 +1,7 @@
 // ── Projects page (Preact + Signals) ──────────────────────────
 
 import { signal } from "@preact/signals";
-import type { VNode } from "preact";
+import type { ComponentChildren, VNode } from "preact";
 import { render } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { KeepFocus } from "../components/KeepFocus";
@@ -10,21 +10,25 @@ import { Badge } from "../components/ui/Badge";
 import { Button } from "../components/ui/Button";
 import { Actions, PageHeader } from "../components/ui/Card";
 import { Checkbox } from "../components/ui/Checkbox";
+import { Disclosure } from "../components/ui/Disclosure";
 import { IconButton } from "../components/ui/IconButton";
 import { TextField } from "../components/ui/Input";
 import { List, ListRow } from "../components/ui/List";
+import { MenuButton, type MenuSpec } from "../components/ui/Menu";
+import { FormMessage } from "../components/ui/Notice";
 import { Page } from "../components/ui/Page";
 import { PathText } from "../components/ui/PathText";
 import { EmptyState } from "../components/ui/States";
 import { TextAreaField } from "../components/ui/Textarea";
 import { confirmAction } from "../confirm";
-import { sendRpc } from "../helpers";
+import { localizedRpcErrorMessage, sendRpc } from "../helpers";
 import { t } from "../i18n";
 import { fetchProjects } from "../projects";
-import { registerPage } from "../router";
+import { registerMovedPage } from "../router";
 import { routes } from "../routes";
 import { projects as projectsSig } from "../stores/project-store";
-import type { ProjectInfo } from "../types";
+import type { ProjectInfo, RpcResponse } from "../types";
+import { showToast } from "../ui";
 
 interface Project extends ProjectInfo {
 	label: string;
@@ -45,10 +49,6 @@ interface CachedImage {
 	tag: string;
 }
 
-interface AddProjectFormProps {
-	onAdd: (dir: string) => Promise<void>;
-}
-
 interface ProjectEditFormProps {
 	project: Project;
 	onClose: () => void;
@@ -61,13 +61,40 @@ interface ProjectRowProps {
 const completions = signal<string[]>([]);
 const editingProject = signal<string | null>(null);
 const detecting = signal(false);
-const clearing = signal(false);
 let _projectsContainer: HTMLElement | null = null;
 
 const COMPLETE_AFTER_MS = 200;
 
-function AddProjectForm({ onAdd }: AddProjectFormProps): VNode {
+/** An id that no other project has: the same one would replace its project. */
+function freshId(name: string): string {
+	const known = new Set(projectsSig.value.map((project) => project.id));
+	const base = name.toLowerCase().replace(/[^a-z0-9-]/g, "-");
+	let id = base;
+	for (let i = 2; known.has(id); i++) id = `${base}-${i}`;
+	return id;
+}
+
+/** Adds the folder as the server describes it when it holds a git repository, else with default settings. */
+async function addProject(directory: string): Promise<RpcResponse<unknown>> {
+	const found = await sendRpc<Project[]>("projects.detect", { directories: [directory] });
+	if (!found.ok || found.payload?.length) return found;
+	const name = directory.split("/").filter(Boolean).pop() || "project";
+	const now = Date.now();
+	return sendRpc("projects.upsert", {
+		id: freshId(name),
+		label: name,
+		directory,
+		auto_worktree: false,
+		detected: false,
+		created_at: now,
+		updated_at: now,
+	});
+}
+
+function AddProjectForm(): VNode {
 	const [path, setPath] = useState("");
+	const [adding, setAdding] = useState(false);
+	const [error, setError] = useState<string | null>(null);
 
 	useEffect(() => {
 		if (path.length < 2) {
@@ -86,27 +113,43 @@ function AddProjectForm({ onAdd }: AddProjectFormProps): VNode {
 		};
 	}, [path]);
 
-	function onSubmit(event: Event): void {
+	async function onSubmit(event: Event): Promise<void> {
 		event.preventDefault();
-		const directory = path.trim();
-		if (directory) onAdd(directory).then(() => setPath(""));
+		const directory = path.trim().replace(/(.)\/+$/, "$1");
+		if (!directory) return;
+		if (projectsSig.value.some((project) => project.directory === directory)) {
+			setError(t("projects:alreadyAdded"));
+			return;
+		}
+		setAdding(true);
+		const res = await addProject(directory);
+		setAdding(false);
+		if (res.ok) setPath("");
+		else setError(localizedRpcErrorMessage(res.error));
+		fetchProjects();
 	}
 
 	return (
-		<form className="flex max-w-160 items-end gap-2" onSubmit={onSubmit}>
-			<TextField
-				className="flex-1"
-				label={t("projects:pathInput.directory")}
-				mono
-				placeholder={t("projects:pathInput.placeholder")}
-				value={path}
-				suggestions={completions.value}
-				// A picked folder gets its slash, so that the list goes on with what is inside.
-				onInput={(value, event) => setPath(event.inputType === "insertReplacementText" ? `${value}/` : value)}
-			/>
-			<Button type="submit" variant="primary">
-				{t("common:actions.add")}
-			</Button>
+		<form className="flex max-w-160 flex-col gap-2" onSubmit={onSubmit}>
+			<div className="flex items-end gap-2">
+				<TextField
+					className="flex-1"
+					label={t("projects:pathInput.directory")}
+					mono
+					placeholder={t("projects:pathInput.placeholder")}
+					value={path}
+					suggestions={completions.value}
+					// A picked folder gets its slash, so that the list goes on with what is inside.
+					onInput={(value, event) => {
+						setError(null);
+						setPath(event.inputType === "insertReplacementText" ? `${value}/` : value);
+					}}
+				/>
+				<Button type="submit" variant="primary" busy={adding}>
+					{t("common:actions.add")}
+				</Button>
+			</div>
+			<FormMessage error={error} />
 		</form>
 	);
 }
@@ -126,13 +169,15 @@ function fetchCachedImages(): void {
 
 function ProjectEditForm({ project, onClose }: ProjectEditFormProps): VNode {
 	const [draft, setDraft] = useState(project);
+	const [saving, setSaving] = useState(false);
+	const [error, setError] = useState<string | null>(null);
 	const change = (changed: Partial<Project>): void => setDraft({ ...draft, ...changed });
 
 	useEffect(() => {
 		fetchCachedImages();
 	}, []);
 
-	function onSave(event: Event): void {
+	async function onSave(event: Event): Promise<void> {
 		event.preventDefault();
 		const updated: Project = {
 			...project,
@@ -147,62 +192,73 @@ function ProjectEditForm({ project, onClose }: ProjectEditFormProps): VNode {
 			sandbox_image: draft.sandbox_image?.trim() || null,
 			updated_at: Date.now(),
 		};
-		sendRpc("projects.upsert", updated).then(() => {
-			onClose();
-			fetchProjects();
-		});
+		setSaving(true);
+		const res = await sendRpc("projects.upsert", updated);
+		setSaving(false);
+		if (!res.ok) {
+			setError(localizedRpcErrorMessage(res.error));
+			return;
+		}
+		onClose();
+		fetchProjects();
 	}
 
 	return (
 		<form className="flex flex-col gap-4 pt-2" onSubmit={onSave}>
-			<TextField
-				label={t("projects:editForm.label")}
-				placeholder={t("projects:editForm.labelPlaceholder")}
-				value={draft.label}
-				onInput={(label) => change({ label })}
-			/>
-			<TextField
-				label={t("projects:editForm.directory")}
-				mono
-				placeholder={t("projects:editForm.directoryPlaceholder")}
-				value={draft.directory}
-				onInput={(directory) => change({ directory })}
-			/>
+			<FieldPair>
+				<TextField
+					label={t("projects:editForm.label")}
+					placeholder={t("projects:editForm.labelPlaceholder")}
+					value={draft.label}
+					onInput={(label) => change({ label })}
+				/>
+				<TextField
+					label={t("projects:editForm.directory")}
+					mono
+					placeholder={t("projects:editForm.directoryPlaceholder")}
+					value={draft.directory}
+					onInput={(directory) => change({ directory })}
+				/>
+			</FieldPair>
 			<TextAreaField
 				label={t("projects:editForm.systemPrompt")}
 				placeholder={t("projects:editForm.systemPromptPlaceholder")}
 				value={draft.system_prompt ?? ""}
 				onInput={(system_prompt) => change({ system_prompt })}
 			/>
-			<TextField
-				label={t("projects:editForm.setupCommand")}
-				mono
-				placeholder={t("projects:editForm.setupCommandPlaceholder")}
-				value={draft.setup_command ?? ""}
-				onInput={(setup_command) => change({ setup_command })}
-			/>
-			<TextField
-				label={t("projects:editForm.teardownCommand")}
-				mono
-				placeholder={t("projects:editForm.teardownCommandPlaceholder")}
-				value={draft.teardown_command ?? ""}
-				onInput={(teardown_command) => change({ teardown_command })}
-			/>
-			<TextField
-				label={t("projects:editForm.branchPrefix")}
-				mono
-				placeholder={t("projects:editForm.branchPrefixPlaceholder")}
-				value={draft.branch_prefix ?? ""}
-				onInput={(branch_prefix) => change({ branch_prefix })}
-			/>
-			<TextField
-				label={t("projects:editForm.sandboxImage")}
-				mono
-				placeholder={t("projects:editForm.sandboxImagePlaceholder")}
-				value={draft.sandbox_image ?? ""}
-				suggestions={cachedImages.value.map((image) => image.tag)}
-				onInput={(sandbox_image) => change({ sandbox_image })}
-			/>
+			<FieldPair>
+				<TextField
+					label={t("projects:editForm.setupCommand")}
+					mono
+					placeholder={t("projects:editForm.setupCommandPlaceholder")}
+					value={draft.setup_command ?? ""}
+					onInput={(setup_command) => change({ setup_command })}
+				/>
+				<TextField
+					label={t("projects:editForm.teardownCommand")}
+					mono
+					placeholder={t("projects:editForm.teardownCommandPlaceholder")}
+					value={draft.teardown_command ?? ""}
+					onInput={(teardown_command) => change({ teardown_command })}
+				/>
+			</FieldPair>
+			<FieldPair>
+				<TextField
+					label={t("projects:editForm.branchPrefix")}
+					mono
+					placeholder={t("projects:editForm.branchPrefixPlaceholder")}
+					value={draft.branch_prefix ?? ""}
+					onInput={(branch_prefix) => change({ branch_prefix })}
+				/>
+				<TextField
+					label={t("projects:editForm.sandboxImage")}
+					mono
+					placeholder={t("projects:editForm.sandboxImagePlaceholder")}
+					value={draft.sandbox_image ?? ""}
+					suggestions={cachedImages.value.map((image) => image.tag)}
+					onInput={(sandbox_image) => change({ sandbox_image })}
+				/>
+			</FieldPair>
 			<Checkbox
 				label={t("projects:editForm.autoWorktree")}
 				checked={!!draft.auto_worktree}
@@ -214,13 +270,19 @@ function ProjectEditForm({ project, onClose }: ProjectEditFormProps): VNode {
 				onChange={(code_index_enabled) => change({ code_index_enabled })}
 			/>
 			<Actions>
-				<Button onClick={onClose}>{t("common:actions.cancel")}</Button>
-				<Button type="submit" variant="primary">
+				<Button type="submit" variant="primary" busy={saving}>
 					{t("common:actions.save")}
 				</Button>
+				<Button onClick={onClose}>{t("common:actions.cancel")}</Button>
+				<FormMessage error={error} />
 			</Actions>
 		</form>
 	);
+}
+
+/** Two short fields side by side, one above the other on a phone. */
+function FieldPair({ children }: { children: ComponentChildren }): VNode {
+	return <div className="grid gap-4 md:grid-cols-2">{children}</div>;
 }
 
 function ProjectBadges({ project }: ProjectRowProps): VNode {
@@ -230,6 +292,8 @@ function ProjectBadges({ project }: ProjectRowProps): VNode {
 		project.setup_command && t("projects:badges.setup"),
 		project.teardown_command && t("projects:badges.teardown"),
 		project.branch_prefix && `${project.branch_prefix}/*`,
+		project.sandbox_image && t("projects:badges.image", { image: project.sandbox_image }),
+		project.code_index_enabled !== false && t("projects:badges.indexed"),
 	].filter((mark): mark is string => !!mark);
 	return (
 		<>
@@ -238,16 +302,6 @@ function ProjectBadges({ project }: ProjectRowProps): VNode {
 					{mark}
 				</Badge>
 			))}
-			{project.sandbox_image ? (
-				<Badge size="sm" title={project.sandbox_image}>
-					{t("projects:badges.image")}
-				</Badge>
-			) : null}
-			{project.code_index_enabled === false ? null : (
-				<Badge size="sm" tone="info">
-					{t("projects:badges.indexed")}
-				</Badge>
-			)}
 		</>
 	);
 }
@@ -261,8 +315,14 @@ function ProjectRow({ project }: ProjectRowProps): VNode {
 		editingProject.value = null;
 	}
 
-	function onDelete(): void {
-		sendRpc("projects.delete", { id: project.id }).then(() => fetchProjects());
+	async function onDelete(): Promise<void> {
+		const yes = await confirmAction({
+			title: t("projects:confirmRemove", { name: project.label || project.id }),
+			text: t("projects:confirmRemoveText"),
+			confirmLabel: t("projects:confirmRemoveButton"),
+			tone: "danger",
+		});
+		if (yes) await removeProjects([project.id]);
 	}
 
 	return (
@@ -300,111 +360,88 @@ function ProjectRow({ project }: ProjectRowProps): VNode {
 	);
 }
 
+async function removeProjects(ids: string[]): Promise<void> {
+	const answers = await Promise.all(ids.map((id) => sendRpc("projects.delete", { id })));
+	const failure = answers.find((res) => !res.ok);
+	if (failure) showToast(localizedRpcErrorMessage(failure.error), "error");
+	fetchProjects();
+}
+
+async function onRemoveAll(): Promise<void> {
+	const { length: count } = projectsSig.value;
+	const yes = await confirmAction({
+		title: t("projects:confirmClearAll", { count }),
+		text: t("projects:confirmClearAllText"),
+		confirmLabel: t("projects:clearAll"),
+		tone: "danger",
+	});
+	if (yes) await removeProjects(projectsSig.value.map((project) => project.id));
+}
+
+function moreMenu(): MenuSpec {
+	return {
+		label: t("projects:moreActions"),
+		items: [
+			{ id: "remove-all", label: t("projects:clearAll"), icon: "trash", danger: true, onSelect: () => onRemoveAll() },
+		],
+	};
+}
+
+async function onDetect(): Promise<void> {
+	detecting.value = true;
+	const res = await sendRpc<Project[]>("projects.detect", { directories: [] });
+	detecting.value = false;
+	if (!res.ok) {
+		showToast(localizedRpcErrorMessage(res.error), "error");
+		return;
+	}
+	const count = res.payload?.length ?? 0;
+	showToast(count ? t("projects:detected", { count }) : t("projects:detectedNone"), count ? "success" : "info");
+	fetchProjects();
+}
+
 function ProjectsPageComponent(): VNode {
 	useEffect(() => {
 		fetchProjects();
 	}, []);
 
-	function onAdd(dir: string): Promise<void> {
-		return sendRpc("projects.detect", { directories: [dir] }).then((res) => {
-			if (res?.ok) {
-				const detected = (res.payload as Project[]) || [];
-				if (detected.length === 0) {
-					const slug = dir.split("/").filter(Boolean).pop() || "project";
-					const now = Date.now();
-					return sendRpc("projects.upsert", {
-						id: slug.toLowerCase().replace(/[^a-z0-9-]/g, "-"),
-						label: slug,
-						directory: dir,
-						auto_worktree: false,
-						detected: false,
-						created_at: now,
-						updated_at: now,
-					}).then(() => fetchProjects()) as Promise<void>;
-				}
-				fetchProjects();
-			}
-		});
-	}
-
-	function onDetect(): void {
-		detecting.value = true;
-		sendRpc("projects.detect", { directories: [] }).then(() => {
-			detecting.value = false;
-			fetchProjects();
-		});
-	}
-
-	function onClearAll(): void {
-		if (clearing.value) return;
-		confirmAction({
-			title: t("projects:confirmClearAll"),
-			text: t("projects:confirmClearAllText"),
-			confirmLabel: t("projects:confirmClearAllButton"),
-			tone: "danger",
-		}).then((yes) => {
-			if (!yes) return;
-			const ids = projectsSig.value.map((p) => p.id);
-			if (ids.length === 0) return;
-			clearing.value = true;
-			let chain = Promise.resolve();
-			for (const id of ids) {
-				chain = chain.then(() => {
-					sendRpc("projects.delete", { id: id });
-				});
-			}
-			chain
-				.then(() => fetchProjects())
-				.finally(() => {
-					clearing.value = false;
-				});
-		});
-	}
-
 	const list = projectsSig.value as Project[];
-	const clearDisabled = detecting.value || list.length === 0;
 
 	return (
 		<div className="min-h-0 flex-1 overflow-y-auto">
 			<Page>
 				<PageHeader
-					title={t("projects:title")}
+					title={t("settings:nav.items.projects")}
 					subtitle={t("projects:description")}
 					actions={
 						<>
-							<Button
-								variant="danger"
-								busy={clearing.value}
-								disabled={clearDisabled}
-								title={t("projects:clearAllTooltip")}
-								onClick={onClearAll}
-							>
-								{clearing.value ? t("projects:clearing") : t("projects:clearAll")}
-							</Button>
 							<Button busy={detecting.value} title={t("projects:autoDetectTooltip")} onClick={onDetect}>
 								{detecting.value ? t("projects:detecting") : t("projects:autoDetect")}
 							</Button>
+							{list.length > 0 ? <MenuButton label={t("projects:moreActions")} size="md" getMenu={moreMenu} /> : null}
 						</>
 					}
 				/>
-				<div className="flex max-w-160 flex-col gap-2 text-xs text-ink-muted">
-					<p>
-						<RichText text={t("projects:autoDetectHint")} />
-					</p>
-					<p>{t("projects:clearAllHint")}</p>
-				</div>
-				<AddProjectForm onAdd={onAdd} />
+				<AddProjectForm />
 				<KeepFocus>
 					{list.length === 0 ? (
-						<EmptyState icon="folder" title={t("projects:noProjectsConfigured")} />
+						<EmptyState icon="folder" title={t("projects:empty")}>
+							{t("projects:emptyHint")}
+						</EmptyState>
 					) : (
-						<List label={t("projects:title")}>
+						<List label={t("settings:nav.items.projects")}>
 							{list.map((project) => (
 								<ProjectRow key={project.id} project={project} />
 							))}
 						</List>
 					)}
 				</KeepFocus>
+				<Disclosure label={t("projects:about")} className="max-w-160 text-sm text-ink-muted">
+					<p>{t("projects:context")}</p>
+					<p>
+						<RichText text={t("projects:autoDetectHint")} />
+					</p>
+				</Disclosure>
 			</Page>
 		</div>
 	);
@@ -415,7 +452,6 @@ export function initProjects(container: HTMLElement): void {
 	editingProject.value = null;
 	completions.value = [];
 	detecting.value = false;
-	clearing.value = false;
 	render(<ProjectsPageComponent />, container);
 }
 
@@ -424,4 +460,4 @@ export function teardownProjects(): void {
 	_projectsContainer = null;
 }
 
-registerPage(routes.projects!, initProjects, teardownProjects);
+registerMovedPage(routes.projects!, "projects");

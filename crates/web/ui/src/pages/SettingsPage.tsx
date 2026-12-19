@@ -406,10 +406,7 @@ const pageSectionHandlers: Record<string, PageSectionHandler> = {
 	agents: { init: initAgents, teardown: teardownAgents },
 	terminal: { init: initTerminal, teardown: teardownTerminal },
 	sandboxes: { init: initImages, teardown: teardownImages },
-	monitoring: {
-		init: (container: HTMLElement) => initMonitoring(container, null, { syncPath: false }),
-		teardown: teardownMonitoring,
-	},
+	monitoring: { init: initMonitoring, teardown: teardownMonitoring },
 	logs: { init: initLogs, teardown: teardownLogs },
 	"network-audit": { init: initNetworkAudit, teardown: teardownNetworkAudit },
 };

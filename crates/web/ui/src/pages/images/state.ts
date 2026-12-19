@@ -65,6 +65,8 @@ interface RemoteBackendsConfig {
 /** What the field holds; null until someone types. */
 export const defaultImage = signal<string | null>(null);
 export const savingDefault = signal(false);
+export const defaultImageSaved = signal(false);
+export const defaultImageError = signal("");
 export const images = signal<CachedImage[]>([]);
 export const loading = signal(false);
 export const buildName = signal("");
@@ -75,6 +77,7 @@ export const building = signal(false);
 export const buildOutcome = signal<{ tone: "busy" | "ok" | "error"; text: string } | null>(null);
 export const buildWarning = signal("");
 export const pruning = signal(false);
+export const imageError = signal("");
 export const containers = signal<ContainerInfo[]>([]);
 export const loadingContainers = signal(false);
 export const diskUsage = signal<DiskUsageInfo | null>(null);
@@ -102,7 +105,7 @@ export const daytonaApiUrl = signal("");
 export type SandboxTab = "general" | "vercel" | "daytona" | "containers";
 export const activeTab = signal<SandboxTab>("general");
 
-interface AvailableBackendInfo {
+export interface AvailableBackendInfo {
 	id: string;
 	label: string;
 	kind: string;
@@ -113,17 +116,27 @@ interface AvailableBackendInfo {
 export const availableBackendsList = signal<AvailableBackendInfo[]>([]);
 export const defaultBackendId = signal("auto");
 export const backendSaving = signal(false);
+/** The default that was just saved: the running server keeps the former one. */
+export const backendSaved = signal("");
+export const backendError = signal("");
+export const backendsFailed = signal(false);
 
-export function fetchAvailableBackends(): void {
-	fetch("/api/sandbox/available-backends")
-		.then((r) => r.json())
-		.then((data) => {
-			availableBackendsList.value = data.backends || [];
-			defaultBackendId.value = data.default || "auto";
-		})
-		.catch(() => {
-			/* ignore */
-		});
+export async function fetchAvailableBackends(): Promise<void> {
+	backendsFailed.value = false;
+	try {
+		const response = await fetch("/api/sandbox/available-backends");
+		if (!response.ok) throw new Error(response.statusText);
+		const data = await response.json();
+		availableBackendsList.value = data.backends || [];
+		defaultBackendId.value = data.default || "auto";
+	} catch {
+		backendsFailed.value = true;
+	}
+}
+
+/** Whether the server restarts containers with Apple's tool. With Docker and Podman it can only clean up. */
+export function usesAppleContainer(): boolean {
+	return availableBackendsList.value.some((backend) => backend.id === "apple-container" && backend.available);
 }
 
 export function currentSandbox(): SandboxInfoValue | null {
@@ -168,29 +181,29 @@ export function fetchImages(): void {
 		});
 }
 
-export function deleteImage(tag: string): void {
-	const encoded = encodeURIComponent(tag);
-	fetch(`/api/images/cached/${encoded}`, { method: "DELETE" })
-		.then((r) => {
-			if (r.ok) fetchImages();
-		})
-		.catch(() => {
-			/* ignore */
-		});
+/** What went wrong, or "" when the server did it. */
+async function failureOf(path: string, init: RequestInit): Promise<string> {
+	try {
+		const response = await fetch(path, init);
+		return response.ok ? "" : await responseErrorMessage(response, response.statusText || `HTTP ${response.status}`);
+	} catch (error) {
+		return (error as Error).message;
+	}
 }
 
-export function pruneAll(): void {
+export async function deleteImage(tag: string): Promise<void> {
+	const error = await failureOf(`/api/images/cached/${encodeURIComponent(tag)}`, { method: "DELETE" });
+	imageError.value = error && t("images:build.deleteFailed", { name: tag, error });
+	if (!error) fetchImages();
+}
+
+export async function deleteAllImages(): Promise<void> {
 	pruning.value = true;
-	fetch("/api/images/cached", { method: "DELETE" })
-		.then((r) => {
-			if (r.ok) fetchImages();
-		})
-		.catch(() => {
-			/* ignore */
-		})
-		.finally(() => {
-			pruning.value = false;
-		});
+	const error = await failureOf("/api/images/cached", { method: "DELETE" });
+	pruning.value = false;
+	imageError.value = error && t("images:pruneFailed", { error });
+	fetchImages();
+	fetchDiskUsage();
 }
 
 function doBuild(name: string, base: string, pkgs: string[]): void {
@@ -274,42 +287,34 @@ export function buildImage(): void {
 export function fetchContainers(): void {
 	loadingContainers.value = true;
 	fetch("/api/sandbox/containers")
-		.then((r) => (r.ok ? r.json() : { containers: [] }))
+		.then(async (r) => {
+			if (!r.ok) throw new Error(await responseErrorMessage(r, r.statusText));
+			return r.json();
+		})
 		.then((data) => {
 			containers.value = data.containers || [];
 			containerError.value = "";
 		})
-		.catch(() => {
+		.catch((e: Error) => {
 			containers.value = [];
+			// Without an engine the page already says what is missing.
+			if (sandboxRuntimeAvailable()) containerError.value = t("images:containersFailed", { error: e.message });
 		})
 		.finally(() => {
 			loadingContainers.value = false;
 		});
 }
 
-export function stopContainer(name: string): void {
-	fetch(`/api/sandbox/containers/${encodeURIComponent(name)}/stop`, { method: "POST" })
-		.then((r) => {
-			if (r.ok) fetchContainers();
-		})
-		.catch(() => {
-			/* ignore */
-		});
+export async function stopContainer(name: string): Promise<void> {
+	const error = await failureOf(`/api/sandbox/containers/${encodeURIComponent(name)}/stop`, { method: "POST" });
+	if (error) containerError.value = t("images:stopFailed", { name, error });
+	else fetchContainers();
 }
 
-export function removeContainer(name: string): void {
-	fetch(`/api/sandbox/containers/${encodeURIComponent(name)}`, { method: "DELETE" })
-		.then(async (r) => {
-			if (!r.ok) {
-				const msg = await responseErrorMessage(r, r.statusText);
-				containerError.value = t("images:build.deleteFailed", { name, error: msg });
-				return;
-			}
-			fetchContainers();
-		})
-		.catch((e: Error) => {
-			containerError.value = t("images:build.deleteFailed", { name, error: e.message });
-		});
+export async function removeContainer(name: string): Promise<void> {
+	const error = await failureOf(`/api/sandbox/containers/${encodeURIComponent(name)}`, { method: "DELETE" });
+	if (error) containerError.value = t("images:build.deleteFailed", { name, error });
+	else fetchContainers();
 }
 
 export function fetchDiskUsage(): void {
@@ -323,44 +328,28 @@ export function fetchDiskUsage(): void {
 		});
 }
 
-export function cleanAllContainers(): void {
+export async function cleanAllContainers(): Promise<void> {
 	cleaningAll.value = true;
-	fetch("/api/sandbox/containers/clean", { method: "POST" })
-		.then(async (r) => {
-			if (!r.ok) {
-				const msg = await responseErrorMessage(r, r.statusText);
-				containerError.value = t("images:build.cleanFailed", { error: msg });
-				return;
-			}
-			fetchContainers();
-			fetchDiskUsage();
-		})
-		.catch((e: Error) => {
-			containerError.value = t("images:build.cleanFailed", { error: e.message });
-		})
-		.finally(() => {
-			cleaningAll.value = false;
-		});
+	const error = await failureOf("/api/sandbox/containers/clean", { method: "POST" });
+	cleaningAll.value = false;
+	if (error) {
+		containerError.value = t("images:build.cleanFailed", { error });
+		return;
+	}
+	fetchContainers();
+	fetchDiskUsage();
 }
 
-export function restartDaemon(): void {
+export async function restartDaemon(): Promise<void> {
 	restarting.value = true;
-	fetch("/api/sandbox/daemon/restart", { method: "POST" })
-		.then(async (r) => {
-			if (!r.ok) {
-				const msg = await responseErrorMessage(r, r.statusText);
-				containerError.value = t("images:build.restartFailed", { error: msg });
-				return;
-			}
-			fetchContainers();
-			fetchDiskUsage();
-		})
-		.catch((e: Error) => {
-			containerError.value = t("images:build.restartFailed", { error: e.message });
-		})
-		.finally(() => {
-			restarting.value = false;
-		});
+	const error = await failureOf("/api/sandbox/daemon/restart", { method: "POST" });
+	restarting.value = false;
+	if (error) {
+		containerError.value = t("images:build.restartFailed", { error });
+		return;
+	}
+	fetchContainers();
+	fetchDiskUsage();
 }
 
 function applySharedHomeConfig(config: SharedHomeConfig | null): void {
@@ -449,61 +438,72 @@ export function fetchRemoteBackends(): void {
 		});
 }
 
-export function saveRemoteBackend(backend: string, config: Record<string, unknown>): void {
-	remoteSaving.value = backend;
-	remoteErr.value = "";
-	remoteSaved.value = "";
-	fetch("/api/sandbox/remote-backends", {
+async function putRemoteBackend(backend: string, config: Record<string, unknown>): Promise<void> {
+	const response = await fetch("/api/sandbox/remote-backends", {
 		method: "PUT",
 		headers: { "Content-Type": "application/json" },
 		body: JSON.stringify({ backend, config }),
-	})
-		.then(async (r) => {
-			if (!r.ok) throw new Error(await responseErrorMessage(r, t("common:errors.remoteBackendSaveFailed")));
-			return r.json();
-		})
-		.then((data) => {
-			if (data?.config) remoteConfig.value = data.config;
-			if (backend !== "_global") {
-				remoteSaved.value = backend;
-				vercelToken.value = "";
-				daytonaApiKey.value = "";
-			}
-		})
-		.catch((e: Error) => {
-			remoteErr.value = e.message;
-		})
-		.finally(() => {
-			remoteSaving.value = "";
-		});
+	});
+	if (!response.ok) {
+		throw new Error(await responseErrorMessage(response, t("common:errors.remoteBackendSaveFailed")));
+	}
+	const data = await response.json();
+	if (data?.config) remoteConfig.value = data.config;
 }
 
-export function saveDefaultImage(image: string): void {
+export async function saveRemoteBackend(backend: string, config: Record<string, unknown>): Promise<void> {
+	remoteSaving.value = backend;
+	remoteErr.value = "";
+	remoteSaved.value = "";
+	try {
+		await putRemoteBackend(backend, config);
+		remoteSaved.value = backend;
+		vercelToken.value = "";
+		daytonaApiKey.value = "";
+	} catch (error) {
+		remoteErr.value = (error as Error).message;
+	} finally {
+		remoteSaving.value = "";
+	}
+}
+
+export async function saveDefaultImage(image: string): Promise<void> {
 	savingDefault.value = true;
-	fetch("/api/images/default", {
-		method: "PUT",
-		headers: { "Content-Type": "application/json" },
-		body: JSON.stringify({ image: image.trim() || null }),
-	})
-		.then((r) => (r.ok ? r.json() : null))
-		.then((data) => {
-			if (data) defaultImage.value = data.image;
-		})
-		.catch(() => {
-			/* ignore */
-		})
-		.finally(() => {
-			savingDefault.value = false;
+	defaultImageSaved.value = false;
+	defaultImageError.value = "";
+	try {
+		const response = await fetch("/api/images/default", {
+			method: "PUT",
+			headers: { "Content-Type": "application/json" },
+			body: JSON.stringify({ image: image.trim() || null }),
 		});
+		if (!response.ok) throw new Error(await responseErrorMessage(response, t("common:errors.saveFailed")));
+		const data = await response.json();
+		defaultImage.value = data.image;
+		defaultImageSaved.value = true;
+	} catch (error) {
+		defaultImageError.value = (error as Error).message;
+	} finally {
+		savingDefault.value = false;
+	}
 }
 
-export function changeDefaultBackend(backendId: string): void {
+/** Shows the choice at once, and goes back to the former one when it cannot be saved. */
+export async function changeDefaultBackend(id: string): Promise<void> {
+	const { value: former } = defaultBackendId;
+	defaultBackendId.value = id;
 	backendSaving.value = true;
-	saveRemoteBackend("_global", { backend: backendId });
-	defaultBackendId.value = backendId;
-	setTimeout(() => {
+	backendSaved.value = "";
+	backendError.value = "";
+	try {
+		await putRemoteBackend("_global", { backend: id });
+		backendSaved.value = id;
+	} catch (error) {
+		defaultBackendId.value = former;
+		backendError.value = (error as Error).message;
+	} finally {
 		backendSaving.value = false;
-	}, 1500);
+	}
 }
 
 export function resetSandboxPage(): void {
@@ -511,6 +511,11 @@ export function resetSandboxPage(): void {
 	containers.value = [];
 	diskUsage.value = null;
 	defaultImage.value = null;
+	defaultImageSaved.value = false;
+	defaultImageError.value = "";
+	backendSaved.value = "";
+	backendError.value = "";
+	imageError.value = "";
 	buildOutcome.value = null;
 	buildWarning.value = "";
 	containerError.value = "";

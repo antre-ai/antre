@@ -115,16 +115,23 @@ test.describe("Terminal controls", () => {
 
 	test("a running container can be the target, and the page forgets it when it is left", async ({ page }) => {
 		const errors = watchPageErrors(page);
-		const shell = await mockShell(page, PERSISTENT);
+		const shell = await mockShell(page, PERSISTENT, [{ id: "@1", index: 0, name: "zsh", active: true }]);
 		await navigateAndWait(page, "/settings/terminal");
 
-		const target = page.getByRole("combobox", { name: "Terminal target", exact: true });
+		const target = page.getByRole("combobox", { name: "Run on", exact: true });
 		await expect(target.getByRole("option")).toHaveText(["Host", "antre-sandbox-main"]);
-		await expect(
-			page.getByText("Connected to host shell with persistent tmux session.", { exact: true }),
-		).toBeVisible();
+		await expect(page.getByText("Persistent tmux session, user ada", { exact: true })).toBeVisible();
+		await expect(page.getByRole("tab", { name: "0: zsh", exact: true })).toBeVisible();
 		await target.selectOption("antre-sandbox-main");
 		await expect.poll(() => shell.addresses.at(-1)).toContain("container=antre-sandbox-main");
+
+		// The tmux windows are those of the host: they would do nothing here.
+		await expect(
+			page.getByText("Shell in the container antre-sandbox-main, which ends when you leave this page", { exact: true }),
+		).toBeVisible();
+		await expect(page.getByRole("tablist", { name: "tmux windows", exact: true })).toHaveCount(0);
+		await expect(page.getByRole("button", { name: "New tab", exact: true })).toBeDisabled();
+		await expect(page.getByText("Install tmux to keep your shells", { exact: true })).toBeHidden();
 
 		await page.getByRole("button", { name: "Logs", exact: true }).click();
 		await expect(page.getByRole("heading", { name: "Logs", exact: true })).toBeVisible();
@@ -148,12 +155,23 @@ test.describe("Terminal controls", () => {
 		});
 		await navigateAndWait(page, "/settings/terminal");
 
-		await expect(page.getByText("tmux unavailable", { exact: true })).toBeVisible();
+		await expect(page.getByText("Install tmux to keep your shells", { exact: true })).toBeVisible();
 		await expect(page.getByRole("button", { name: "New tab", exact: true })).toBeDisabled();
-		await expect(page.locator("#terminalInstallCommand")).toHaveText(command);
-		await page.getByRole("button", { name: "Run install command (first time)", exact: true }).click();
-		await expect(page.getByText(`Queued install command: ${command}`, { exact: true })).toBeVisible();
+		await expect(page.getByText(command, { exact: true })).toBeVisible();
+		await page.getByRole("button", { name: "Run the install command", exact: true }).click();
+		await expect(page.getByText(`Sent to the shell: ${command}`, { exact: true })).toBeVisible();
 		expect(shell.sent).toContainEqual({ type: "input", data: `${command}\n` });
+		expect(errors).toHaveLength(0);
+	});
+
+	test("a shell that cannot be opened says it once, in French", async ({ page }) => {
+		const errors = watchPageErrors(page);
+		await page.addInitScript(() => localStorage.setItem("antre-locale", "fr"));
+		await mockShell(page, { type: "ready", available: false, persistenceEnabled: false, persistenceAvailable: false });
+		await navigateAndWait(page, "/settings/terminal");
+		await expect(page.getByText("Shell hôte indisponible", { exact: true })).toBeVisible();
+		await expect(page.getByRole("button", { name: "Redémarrer", exact: true })).toBeDisabled();
+		await expect(page.locator("#terminalStatus")).toBeEmpty();
 		expect(errors).toHaveLength(0);
 	});
 });

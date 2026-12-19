@@ -7,10 +7,12 @@ import { CodeBlock } from "../../components/ui/CodeBlock";
 import { IconButton } from "../../components/ui/IconButton";
 import { TextField } from "../../components/ui/Input";
 import { List, ListRow } from "../../components/ui/List";
+import { MenuButton, type MenuSpec } from "../../components/ui/Menu";
 import { Notice } from "../../components/ui/Notice";
 import { Section } from "../../components/ui/Page";
 import { EmptyState, Loading } from "../../components/ui/States";
 import { TextAreaField } from "../../components/ui/Textarea";
+import { confirmAction } from "../../confirm";
 import { formatBytes, formatDateTime, formatNumber } from "../../format";
 import { t } from "../../i18n";
 import {
@@ -29,19 +31,21 @@ import {
 	containerError,
 	containers,
 	currentSandbox,
+	deleteAllImages,
 	deleteImage,
 	diskUsage,
 	fetchContainers,
 	fetchDiskUsage,
+	imageError,
 	images,
 	loading,
 	loadingContainers,
-	pruneAll,
 	pruning,
 	removeContainer,
 	restartDaemon,
 	restarting,
 	stopContainer,
+	usesAppleContainer,
 } from "./state";
 
 const MEBIBYTE = 1024 * 1024;
@@ -68,6 +72,69 @@ function truncateHash(str: string): string {
 function truncateContainerName(name: string): string {
 	const match = name.match(/^(.*-)([0-9a-f]{16,})$/i);
 	return match ? `${match[1]}\u2026${match[2].slice(-6)}` : truncateHash(name);
+}
+
+const SIZE_UNITS = ["b", "kb", "mb", "gb", "tb"];
+
+/** The size of an image as its engine writes it, "764 MB" or "1.2GB", in the language of the page. */
+function localSize(size: string): string {
+	const [, amount, unit] = size.match(/^([\d.]+)\s*([kmgt]?b)$/i) ?? [];
+	return unit ? formatBytes(Number(amount) * 1000 ** SIZE_UNITS.indexOf(unit.toLowerCase())) : size;
+}
+
+async function askToDeleteContainer({ name, state }: ContainerInfo): Promise<void> {
+	const yes = await confirmAction({
+		title: t("images:confirmDeleteContainer", { name: truncateContainerName(name) }),
+		text: state === "running" ? t("images:confirmDeleteRunning") : t("images:confirmDeleteStopped"),
+		confirmLabel: t("images:deleteContainer"),
+		tone: "danger",
+	});
+	if (yes) removeContainer(name);
+}
+
+async function askToDeleteAllContainers(): Promise<void> {
+	const yes = await confirmAction({
+		title: t("images:confirmCleanAll"),
+		text: t("images:confirmCleanAllText"),
+		confirmLabel: t("images:cleanAll"),
+		tone: "danger",
+	});
+	if (yes) cleanAllContainers();
+}
+
+/** Apple Container restarts; Docker and Podman only have their stopped containers deleted. */
+async function askToRestart(): Promise<void> {
+	const apple = usesAppleContainer();
+	const yes = await confirmAction({
+		title: apple ? t("images:confirmRestart") : t("images:confirmCleanStopped"),
+		text: apple ? t("images:confirmRestartText") : t("images:confirmCleanStoppedText"),
+		confirmLabel: apple ? t("images:restartDaemon") : t("images:cleanStopped"),
+		tone: "danger",
+	});
+	if (yes) restartDaemon();
+}
+
+function containersMenu(): MenuSpec {
+	const apple = usesAppleContainer();
+	return {
+		label: t("images:containersMenu"),
+		items: [
+			{
+				id: "restart",
+				label: apple ? t("images:restartDaemon") : t("images:cleanStopped"),
+				icon: apple ? "refresh" : "eraser",
+				onSelect: () => askToRestart(),
+			},
+			{
+				id: "delete-all",
+				label: t("images:cleanAll"),
+				icon: "trash",
+				danger: true,
+				disabled: containers.value.length === 0,
+				onSelect: () => askToDeleteAllContainers(),
+			},
+		],
+	};
 }
 
 function ContainerRow({ container }: { container: ContainerInfo }): VNode {
@@ -116,7 +183,7 @@ function ContainerRow({ container }: { container: ContainerInfo }): VNode {
 						label={t("common:actions.delete")}
 						title={t("images:deleteContainer")}
 						disabledReason={blocked}
-						onClick={() => removeContainer(container.name)}
+						onClick={() => askToDeleteContainer(container)}
 					/>
 				</>
 			}
@@ -124,18 +191,13 @@ function ContainerRow({ container }: { container: ContainerInfo }): VNode {
 	);
 }
 
-function RunningContainers(): VNode {
+function Containers(): VNode {
 	const usage = diskUsage.value;
 	const list = containers.value;
 	const blocked = blockedWithoutRuntime();
 	return (
 		<Section
-			title={
-				<>
-					{t("images:runningContainers")}{" "}
-					{list.length > 0 ? <Badge size="sm">{formatNumber(list.length)}</Badge> : null}
-				</>
-			}
+			title={t("images:runningContainers")}
 			hint={
 				usage
 					? t("images:diskContainers", {
@@ -148,42 +210,22 @@ function RunningContainers(): VNode {
 			}
 			actions={
 				<>
-					<Button
-						size="sm"
-						title={t("images:restartDaemon")}
-						busy={restarting.value}
-						disabledReason={blocked}
-						onClick={restartDaemon}
-					>
-						{restarting.value ? t("settings:config.restarting") : t("settings:config.restartBtn")}
-					</Button>
-					<Button
-						size="sm"
+					<IconButton
 						icon="refresh"
+						label={t("images:refresh")}
 						busy={loadingContainers.value}
 						disabledReason={blocked}
 						onClick={() => {
 							fetchContainers();
 							fetchDiskUsage();
 						}}
-					>
-						{loadingContainers.value ? t("common:status.loading") : t("skills:refresh")}
-					</Button>
-					{list.length > 0 ? (
-						<Button
-							size="sm"
-							variant="danger"
-							title={t("images:cleanAllTitle")}
-							busy={cleaningAll.value}
-							disabledReason={blocked}
-							onClick={cleanAllContainers}
-						>
-							{cleaningAll.value ? t("images:cleaning") : t("images:cleanAll")}
-						</Button>
-					) : null}
+					/>
+					{blocked ? null : <MenuButton label={t("images:containersMenu")} getMenu={containersMenu} />}
 				</>
 			}
 		>
+			{restarting.value ? <Loading label={t("images:restarting")} /> : null}
+			{cleaningAll.value ? <Loading label={t("images:cleaning")} /> : null}
 			{containerError.value ? <Notice tone="error">{containerError.value}</Notice> : null}
 			<KeepFocus>
 				{list.length > 0 ? (
@@ -195,11 +237,48 @@ function RunningContainers(): VNode {
 				) : loadingContainers.value ? (
 					<Loading />
 				) : (
-					<EmptyState icon="box" title={t("images:noContainers")} />
+					<EmptyState icon="box" title={t("images:noContainers")}>
+						{t("images:noContainersHint")}
+					</EmptyState>
 				)}
 			</KeepFocus>
 		</Section>
 	);
+}
+
+async function askToDeleteImage(tag: string): Promise<void> {
+	const yes = await confirmAction({
+		title: t("images:confirmDeleteImage", { name: truncateHash(tag) }),
+		text: t("images:confirmDeleteImageText"),
+		confirmLabel: t("images:deleteImage"),
+		tone: "danger",
+	});
+	if (yes) deleteImage(tag);
+}
+
+async function askToDeleteAllImages(): Promise<void> {
+	const yes = await confirmAction({
+		title: t("images:confirmPruneAll"),
+		text: t("images:confirmPruneAllText"),
+		confirmLabel: t("images:pruneAll"),
+		tone: "danger",
+	});
+	if (yes) deleteAllImages();
+}
+
+function imagesMenu(): MenuSpec {
+	return {
+		label: t("images:imagesMenu"),
+		items: [
+			{
+				id: "delete-all",
+				label: t("images:pruneAll"),
+				icon: "trash",
+				danger: true,
+				onSelect: () => askToDeleteAllImages(),
+			},
+		],
+	};
 }
 
 function ImageRow({ image }: { image: CachedImage }): VNode {
@@ -219,7 +298,7 @@ function ImageRow({ image }: { image: CachedImage }): VNode {
 			}
 			meta={
 				<div className="flex flex-wrap gap-x-3 gap-y-1">
-					<span>{image.size}</span>
+					<span>{localSize(image.size)}</span>
 					<span>{formatDateTime(image.created) || image.created}</span>
 				</div>
 			}
@@ -229,7 +308,7 @@ function ImageRow({ image }: { image: CachedImage }): VNode {
 					tone="danger"
 					label={t("images:deleteImage")}
 					disabledReason={blockedWithoutRuntime()}
-					onClick={() => deleteImage(image.tag)}
+					onClick={() => askToDeleteImage(image.tag)}
 				/>
 			}
 		/>
@@ -252,11 +331,13 @@ function CachedImages(): VNode {
 					: undefined
 			}
 			actions={
-				<Button size="sm" busy={pruning.value} disabledReason={blockedWithoutRuntime()} onClick={pruneAll}>
-					{pruning.value ? t("images:pruning") : t("images:pruneAll")}
-				</Button>
+				list.length > 0 && !blockedWithoutRuntime() ? (
+					<MenuButton label={t("images:imagesMenu")} getMenu={imagesMenu} />
+				) : null
 			}
 		>
+			{pruning.value ? <Loading label={t("images:pruning")} /> : null}
+			{imageError.value ? <Notice tone="error">{imageError.value}</Notice> : null}
 			<KeepFocus>
 				{list.length > 0 ? (
 					<List label={t("images:cachedImages")}>
@@ -267,7 +348,9 @@ function CachedImages(): VNode {
 				) : loading.value ? (
 					<Loading />
 				) : (
-					<EmptyState icon="layers" title={t("images:noCachedImages")} />
+					<EmptyState icon="layers" title={t("images:noCachedImages")}>
+						{t("images:noCachedImagesHint")}
+					</EmptyState>
 				)}
 			</KeepFocus>
 		</Section>
@@ -294,6 +377,9 @@ function BuildImage(): VNode {
 	const complete = !!(buildName.value.trim() && buildPackages.value.trim());
 	return (
 		<Section title={t("images:build.title")}>
+			{currentSandbox()?.backend === "apple-container" ? (
+				<Notice tone="neutral">{t("images:appleContainerShort")}</Notice>
+			) : null}
 			<form
 				className="flex max-w-160 flex-col gap-4"
 				onSubmit={(event) => {
@@ -302,6 +388,7 @@ function BuildImage(): VNode {
 				}}
 			>
 				<TextField
+					mono
 					label={t("images:build.imageNameLabel")}
 					placeholder="my-tools"
 					value={buildName.value}
@@ -348,10 +435,7 @@ function BuildImage(): VNode {
 export function ContainersTab(): VNode {
 	return (
 		<>
-			{currentSandbox()?.backend === "apple-container" ? (
-				<Notice tone="neutral">{t("images:appleContainerShort")}</Notice>
-			) : null}
-			<RunningContainers />
+			<Containers />
 			<CachedImages />
 			<BuildImage />
 		</>

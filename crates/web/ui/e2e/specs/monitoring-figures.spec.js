@@ -58,6 +58,7 @@ test.describe("Monitoring tabs", () => {
 		await openMonitoring(page);
 
 		await expect(page.getByRole("region", { name: "System", exact: true })).toContainText("3d 4h");
+		await expect(page.getByText("Live", { exact: true })).toBeVisible();
 		const usage = page.getByRole("region", { name: "LLM usage", exact: true });
 		await expect(usage.getByText("1 error", { exact: true })).toBeVisible();
 		await expect(page.getByRole("region", { name: "Tools & MCP", exact: true })).toContainText("2 errors");
@@ -96,5 +97,51 @@ test.describe("Monitoring tabs", () => {
 			await expect(page.getByRole("tabpanel", { name, exact: true })).toBeVisible();
 			await expectNoPageHorizontalOverflow(page, name);
 		}
+	});
+
+	test("each tab has its address in the settings, the old one leads there", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await page.route("**/api/metrics/history", (route) => route.fulfill({ json: history() }));
+		await navigateAndWait(page, "/monitoring/charts");
+		await expect(page).toHaveURL(/\/settings\/monitoring\/charts$/);
+		const charts = page.getByRole("tab", { name: "Charts", exact: true });
+		await expect(charts).toHaveAttribute("aria-selected", "true");
+
+		await page.getByRole("tab", { name: "Insights", exact: true }).click();
+		await expect(page).toHaveURL(/\/settings\/monitoring\/insights$/);
+		await page.reload();
+		await expect(page.getByRole("tab", { name: "Insights", exact: true })).toHaveAttribute("aria-selected", "true");
+		await page.getByRole("tab", { name: "Overview", exact: true }).click();
+		await expect(page).toHaveURL(/\/settings\/monitoring$/);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("metrics that are off are no error, and the page says how to turn them on", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await page.route("**/api/metrics", (route) => route.fulfill({ status: 503, json: {} }));
+		await navigateAndWait(page, "/settings/monitoring");
+
+		await expect(page.getByText("Metrics are not enabled", { exact: true })).toBeVisible();
+		await expect(page.getByText("enabled = true", { exact: false })).toBeVisible();
+		await expect(page.getByRole("alert")).toHaveCount(0);
+		await expect(page.getByRole("tab")).toHaveCount(0);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("insights that cannot be loaded say so in French, and can be asked again", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await page.addInitScript(() => localStorage.setItem("antre-locale", "fr"));
+		let up = false;
+		await page.route("**/api/metrics/insights*", (route) =>
+			up ? route.fulfill({ json: INSIGHTS }) : route.fulfill({ status: 500, json: {} }),
+		);
+		await navigateAndWait(page, "/settings/monitoring/insights");
+		const failure = page.getByRole("alert");
+		await expect(failure).toBeVisible();
+		up = true;
+		await failure.getByRole("button", { name: "Réessayer", exact: true }).click();
+		await expect(page.getByText("Total des jetons", { exact: true })).toBeVisible();
+		await expect(failure).toHaveCount(0);
+		expect(pageErrors).toEqual([]);
 	});
 });

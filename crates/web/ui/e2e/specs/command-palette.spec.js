@@ -258,8 +258,8 @@ test.describe("Command palette", () => {
 		// Palette should close
 		await expect(page.locator(".cmd-palette")).toHaveCount(0);
 
-		// Should navigate to skills page
-		await expect(page).toHaveURL(/\/skills$/, { timeout: 10_000 });
+		// Should open the skills in the settings
+		await expect(page).toHaveURL(/\/settings\/skills$/, { timeout: 10_000 });
 		await expectPageContentMounted(page);
 
 		expect(pageErrors).toEqual([]);

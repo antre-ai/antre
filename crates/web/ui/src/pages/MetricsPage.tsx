@@ -4,11 +4,13 @@
 
 import { signal } from "@preact/signals";
 import type { ComponentChildren, VNode } from "preact";
-import { render } from "preact";
+import { render, toChildArray } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import uPlot from "uplot";
 import { Badge } from "../components/ui/Badge";
+import { Button } from "../components/ui/Button";
 import { Card, PageHeader } from "../components/ui/Card";
+import { CodeBlock } from "../components/ui/CodeBlock";
 import { CopyField } from "../components/ui/CopyButton";
 import { Stat } from "../components/ui/KeyValue";
 import { Notice } from "../components/ui/Notice";
@@ -18,10 +20,20 @@ import { EmptyState, Loading } from "../components/ui/States";
 import { type Column, Table } from "../components/ui/Table";
 import { type Tab, TabBar, TabPanel } from "../components/ui/Tabs";
 import { onEvent } from "../events";
-import { formatBytes, formatCompact, formatDuration, formatNumber } from "../format";
+import {
+	formatBytes,
+	formatCompact,
+	formatDate,
+	formatDateTime,
+	formatDuration,
+	formatNumber,
+	formatTime,
+} from "../format";
 import { t } from "../i18n";
-import { registerPrefix } from "../router";
-import { routes } from "../routes";
+import { registerMovedPage } from "../router";
+import { routes, settingsPath } from "../routes";
+import { connected } from "../signals";
+import * as S from "../state";
 
 // ── Types ────────────────────────────────────────────────────────
 
@@ -84,20 +96,14 @@ interface TimeRange {
 	maxPoints: number;
 }
 
-interface InitMonitoringOptions {
-	syncPath?: boolean;
-}
-
 // ── Signals ──────────────────────────────────────────────────────
 
 const metricsData = signal<MetricsSnapshot | null>(null);
 const historyPoints = signal<HistoryPoint[]>([]);
 const loading = signal(true);
-const error = signal<string | null>(null);
-const isLive = signal(false);
+const disabled = signal(false);
 let unsubscribe: (() => void) | null = null;
 let _monitoringContainer: HTMLElement | null = null;
-let monitoringSyncPath = true;
 
 // Time range options (in seconds)
 const TIME_RANGES: Record<ChartRange, TimeRange> = {
@@ -112,7 +118,7 @@ async function fetchMetrics(): Promise<void> {
 		const resp = await fetch("/api/metrics");
 		if (!resp.ok) {
 			if (resp.status === 503) {
-				error.value = t("metrics:metricsDisabled");
+				disabled.value = true;
 				loading.value = false;
 			}
 			// For transient errors (401, 5xx, etc.) stay in loading state --
@@ -121,7 +127,7 @@ async function fetchMetrics(): Promise<void> {
 		}
 		const data = await resp.json();
 		metricsData.value = data;
-		error.value = null;
+		disabled.value = false;
 		loading.value = false;
 	} catch (_e) {
 		// Network or parse errors are transient -- stay in loading state
@@ -147,7 +153,6 @@ function subscribeToMetrics(): void {
 	// Subscribe to live metrics updates via WebSocket
 	unsubscribe = onEvent("metrics.update", (payload: unknown) => {
 		const p = payload as { snapshot?: MetricsSnapshot; point?: HistoryPoint };
-		isLive.value = true;
 		if (p.snapshot) {
 			metricsData.value = p.snapshot;
 		}
@@ -161,7 +166,7 @@ function subscribeToMetrics(): void {
 			historyPoints.value = points;
 		}
 		loading.value = false;
-		error.value = null;
+		disabled.value = false;
 	});
 }
 
@@ -182,17 +187,27 @@ function errorsDetail(count: number | undefined): string | undefined {
 	return count ? t("metrics:errorsCount", { count }) : undefined;
 }
 
-function LiveBadge({ live }: { live: boolean }): VNode {
+/** Whether new figures come by themselves. */
+function LiveBadge(): VNode {
+	if (connected.value) {
+		return (
+			<Badge dot tone="ok">
+				{t("metrics:live")}
+			</Badge>
+		);
+	}
 	return (
-		<Badge dot tone={live ? "ok" : "neutral"}>
-			{live ? t("metrics:live") : t("common:status.connecting")}
+		<Badge dot tone={S.hasConnected ? "warn" : "neutral"}>
+			{S.hasConnected ? t("common:status.disconnected") : t("common:status.connecting")}
 		</Badge>
 	);
 }
 
-/** Figures side by side: two on a phone, four on a wide screen. */
+/** Figures side by side: two on a phone, four on a wide screen, or all of them when there are five. */
 function Figures({ children }: { children: ComponentChildren }): VNode {
-	return <div className="grid grid-cols-2 gap-3 md:grid-cols-4">{children}</div>;
+	const five = toChildArray(children).length === 5;
+	const columns = five ? "max-lg:[&>:last-child]:col-span-2 lg:grid-cols-5" : "md:grid-cols-4";
+	return <div className={`grid grid-cols-2 gap-3 ${columns}`}>{children}</div>;
 }
 
 // Chart colors come from the theme tokens so they follow light and dark.
@@ -214,6 +229,25 @@ function getCssVar(name: string, fallback: string): string {
 	if (typeof document === "undefined") return fallback;
 	const style = getComputedStyle(document.documentElement);
 	return style.getPropertyValue(name).trim() || fallback;
+}
+
+const MINUTE_SECONDS = 60;
+const DAY_SECONDS = 86_400;
+
+/** The steps the time axis may take: its labels have no seconds. */
+const TIME_STEPS = [1, 5, 10, 15, 30, 60, 120, 180, 360, 720, 1440, 2880].map((minutes) => minutes * MINUTE_SECONDS);
+
+/** "14:05", with the day under the first one of each day. */
+function timeLabels(_chart: uPlot, times: number[], _axis: number, _space: number, step: number): string[] {
+	let shownDay = "";
+	return times.map((seconds) => {
+		const when = seconds * 1000;
+		const day = formatDate(when, { day: "numeric", month: "short" });
+		if (step >= DAY_SECONDS) return day;
+		const isNewDay = day !== shownDay;
+		shownDay = day;
+		return isNewDay ? `${formatTime(when)}\n${day}` : formatTime(when);
+	});
 }
 
 function TimeSeriesChart({
@@ -255,6 +289,8 @@ function TimeSeriesChart({
 					grid: { stroke: getCssVar("--line", "currentColor"), width: 1 },
 					ticks: { stroke: getCssVar("--line", "currentColor"), width: 1 },
 					font: "11px system-ui",
+					incrs: TIME_STEPS,
+					values: timeLabels,
 				},
 				{
 					stroke: getCssVar("--ink-muted", "currentColor"),
@@ -262,12 +298,17 @@ function TimeSeriesChart({
 					ticks: { stroke: getCssVar("--line", "currentColor"), width: 1 },
 					font: "11px system-ui",
 					size: 50,
+					values: (_chart, ticks) => ticks.map(formatCompact),
 				},
 			],
 			series: [
-				{ label: t("metrics:series.time") },
+				{
+					label: t("metrics:series.time"),
+					value: (_chart, seconds: number | null) => formatDateTime(seconds === null ? null : seconds * 1000) || "—",
+				},
 				...series.map((s, i) => ({
 					label: s.label,
+					value: (_chart: uPlot, count: number | null) => formatNumber(count) || "—",
 					stroke: s.color || providerColor(i),
 					width: 2,
 					fill: s.fill ? `${s.color}20` : undefined,
@@ -676,23 +717,24 @@ function InsightsTab(): VNode {
 	const [data, setData] = useState<InsightsData | null>(null);
 	const [insightsDays, setInsightsDays] = useState<InsightsRange>("30");
 	const [insightsLoading, setInsightsLoading] = useState(true);
+	const [failed, setFailed] = useState(false);
 
-	useEffect(() => {
+	function load(): void {
 		setInsightsLoading(true);
 		fetch(`/api/metrics/insights?days=${insightsDays}`)
 			.then((resp) => {
 				if (resp.ok) return resp.json();
 				throw new Error(`HTTP ${resp.status}`);
 			})
-			.then((d: InsightsData) => {
-				setData(d);
-				setInsightsLoading(false);
+			.then((answer: InsightsData) => {
+				setData(answer);
+				setFailed(false);
 			})
-			.catch(() => {
-				setData(null);
-				setInsightsLoading(false);
-			});
-	}, [insightsDays]);
+			.catch(() => setFailed(true))
+			.finally(() => setInsightsLoading(false));
+	}
+
+	useEffect(load, [insightsDays]);
 
 	return (
 		<>
@@ -706,6 +748,16 @@ function InsightsTab(): VNode {
 			/>
 			{insightsLoading ? (
 				<Loading block label={t("metrics:insights.loading")} />
+			) : failed ? (
+				<Notice
+					tone="error"
+					title={t("metrics:insights.loadFailed")}
+					actions={
+						<Button size="sm" icon="refresh" onClick={load}>
+							{t("common:actions.retry")}
+						</Button>
+					}
+				/>
 			) : data && data.data_points > 0 ? (
 				<Insights data={data} />
 			) : (
@@ -774,15 +826,10 @@ function MonitoringPage({ initialTab }: { initialTab: MonitoringTab }): VNode {
 	const [activeTab, setActiveTab] = useState(initialTab);
 	const [timeRange, setTimeRange] = useState<ChartRange>("1h");
 
-	// Update URL when tab changes
 	function handleTabChange(tab: MonitoringTab): void {
 		setActiveTab(tab);
-		if (monitoringSyncPath) {
-			const newPath = tab === "overview" ? routes.monitoring : `${routes.monitoring}/${tab}`;
-			if (window.location.pathname !== newPath) {
-				history.pushState(null, "", newPath);
-			}
-		}
+		const path = settingsPath(tab === "overview" ? "monitoring" : `monitoring/${tab}`);
+		if (window.location.pathname !== path) history.pushState(null, "", path);
 	}
 
 	useEffect(() => {
@@ -806,15 +853,18 @@ function MonitoringPage({ initialTab }: { initialTab: MonitoringTab }): VNode {
 		{ id: "charts", label: t("metrics:tabs.charts") },
 		{ id: "insights", label: t("metrics:insights.tab") },
 	];
-	const ready = !(loading.value || error.value);
+	const ready = !(loading.value || disabled.value);
 	return (
 		<div className="min-h-0 flex-1 overflow-y-auto">
 			<Page>
-				<PageHeader title={t("metrics:title")} actions={ready ? <LiveBadge live={isLive.value} /> : undefined} />
+				<PageHeader title={t("metrics:title")} actions={ready ? <LiveBadge /> : undefined} />
 				{loading.value ? <Loading block label={t("metrics:loadingMetrics")} /> : null}
-				{error.value && !loading.value ? (
+				{disabled.value && !loading.value ? (
 					<>
-						<Notice tone="error">{error.value}</Notice>
+						<Notice tone="neutral" title={t("metrics:metricsDisabled")}>
+							<p>{t("metrics:metricsDisabledHint")}</p>
+							<CodeBlock label="antre.toml" text={"[metrics]\nenabled = true"} className="mt-2" />
+						</Notice>
 						<PrometheusEndpoint />
 					</>
 				) : null}
@@ -850,11 +900,10 @@ function MonitoringPage({ initialTab }: { initialTab: MonitoringTab }): VNode {
 	);
 }
 
-export function initMonitoring(container: HTMLElement, param?: string | null, options?: InitMonitoringOptions): void {
-	// param is "charts" for /monitoring/charts, null for /monitoring
+/** `tab` is what follows the address of the page: "charts" for `/settings/monitoring/charts`. */
+export function initMonitoring(container: HTMLElement, tab?: string | null): void {
 	_monitoringContainer = container;
-	monitoringSyncPath = options?.syncPath !== false;
-	const initialTab = param === "charts" || param === "insights" ? param : "overview";
+	const initialTab = tab === "charts" || tab === "insights" ? tab : "overview";
 	render(<MonitoringPage initialTab={initialTab} />, container);
 }
 
@@ -866,12 +915,9 @@ export function teardownMonitoring(): void {
 	metricsData.value = null;
 	historyPoints.value = [];
 	loading.value = true;
-	error.value = null;
-	isLive.value = false;
-	monitoringSyncPath = true;
+	disabled.value = false;
 	if (_monitoringContainer) render(null, _monitoringContainer);
 	_monitoringContainer = null;
 }
 
-// Register as prefix route: /monitoring and /monitoring/charts
-registerPrefix(routes.monitoring!, initMonitoring, teardownMonitoring);
+registerMovedPage(routes.monitoring!, "monitoring");

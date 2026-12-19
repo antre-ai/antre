@@ -90,7 +90,7 @@ export function VercelTab(): VNode {
 			name="Vercel"
 			title={t("images:vercelTitle")}
 			hint={t("images:vercelHint")}
-			complete={!!(vercelToken.value.trim() && vercelProjectId.value.trim())}
+			complete={!!((vercelToken.value.trim() || saved?.configured) && vercelProjectId.value.trim())}
 			config={() =>
 				filled({ token: vercelToken.value, project_id: vercelProjectId.value, team_id: vercelTeamId.value })
 			}
@@ -137,7 +137,7 @@ export function DaytonaTab(): VNode {
 			name="Daytona"
 			title="Daytona"
 			hint={t("images:daytonaHint")}
-			complete={!!daytonaApiKey.value.trim()}
+			complete={!!(daytonaApiKey.value.trim() || saved?.configured)}
 			config={() => filled({ api_key: daytonaApiKey.value, api_url: daytonaApiUrl.value })}
 		>
 			<TextField

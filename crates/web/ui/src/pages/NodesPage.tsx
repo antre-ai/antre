@@ -1,6 +1,6 @@
 // ── Nodes page ──────────────────────────────────────────────
 
-import { signal } from "@preact/signals";
+import { type Signal, signal } from "@preact/signals";
 import type { VNode } from "preact";
 import { render } from "preact";
 import { useEffect } from "preact/hooks";
@@ -10,17 +10,18 @@ import { Badge, StatusDot } from "../components/ui/Badge";
 import { Button } from "../components/ui/Button";
 import { Card, PageHeader } from "../components/ui/Card";
 import { CodeBlock } from "../components/ui/CodeBlock";
-import { Stat } from "../components/ui/KeyValue";
+import { classNames } from "../components/ui/class-names";
+import { KeyValue, type KeyValueItem } from "../components/ui/KeyValue";
 import { List, ListRow } from "../components/ui/List";
 import { Notice } from "../components/ui/Notice";
 import { Page, Section } from "../components/ui/Page";
 import { Progress } from "../components/ui/Progress";
-import { EmptyState } from "../components/ui/States";
+import { EmptyState, Loading } from "../components/ui/States";
 import { type Tab, TabBar, TabPanel } from "../components/ui/Tabs";
 import { confirmAction } from "../confirm";
 import { onEvent } from "../events";
 import { formatBytes, formatDate, formatDuration, formatNumber, formatPercent } from "../format";
-import { sendRpc } from "../helpers";
+import { localizedRpcErrorMessage, sendRpc } from "../helpers";
 import { t } from "../i18n";
 import { navigate } from "../router";
 import { settingsPath } from "../routes";
@@ -107,12 +108,18 @@ interface DoctorTestResult extends SshFailure {
 }
 
 // ── Signals ─────────────────────────────────────────────────
-const nodes = signal<NodeInfo[]>([]);
-const pendingPairs = signal<PendingPair[]>([]);
-const pairedDevices = signal<PairedDevice[]>([]);
+/** What the server lists; `items` stays null until it has answered once. */
+interface ServerList<Item> {
+	items: Item[] | null;
+	error: string;
+}
+
+const nodes = signal<ServerList<NodeInfo>>({ items: null, error: "" });
+const pendingPairs = signal<ServerList<PendingPair>>({ items: null, error: "" });
+const pairedDevices = signal<ServerList<PairedDevice>>({ items: null, error: "" });
 const pairingEnabled = signal(false);
 const pairingStatusLoading = signal(false);
-const loading = signal(false);
+const refreshing = signal(false);
 const activeTab = signal<NodesTab>("connected");
 const doctor = signal<DoctorSnapshot | null>(null);
 const doctorLoading = signal(false);
@@ -128,20 +135,12 @@ function isSshTargetNode(node: NodeInfo): boolean {
 	return node?.platform === "ssh" || String(node?.nodeId || "").startsWith("ssh:");
 }
 
-function sshTargetValue(node: NodeInfo): string {
-	if (String(node.nodeId || "").startsWith("ssh:")) return String(node.nodeId).slice(4);
-	return String(node.displayName || "")
+/** The name the user gave to a stored target, whose id is only a number, or its address. */
+function sshTargetName(node: NodeInfo): string {
+	const name = String(node.displayName || "")
 		.replace(/^SSH:\s*/i, "")
 		.trim();
-}
-
-function nodeDisplayLabel(node: NodeInfo | null): string {
-	if (!node) return t("settings:nodes.local");
-	if (isSshTargetNode(node)) {
-		const target = sshTargetValue(node);
-		return target ? `SSH: ${target}` : node.displayName || node.nodeId;
-	}
-	return node.displayName || node.nodeId;
+	return name || String(node.nodeId || "").replace(/^ssh:/, "") || t("settings:nodes.configuredTarget");
 }
 
 function gatewayWsUrl(): string {
@@ -151,34 +150,16 @@ function gatewayWsUrl(): string {
 	return `${proto}//${host}${port ? `:${port}` : ""}/ws`;
 }
 
-async function refreshNodes(): Promise<void> {
-	loading.value = true;
-	try {
-		const res = await sendRpc<NodeInfo[]>("node.list", {});
-		if (res?.ok) nodes.value = res.payload || [];
-	} catch {
-		/* ignore */
-	}
-	loading.value = false;
+async function loadList<Item>(method: string, list: Signal<ServerList<Item>>): Promise<void> {
+	const res = await sendRpc<Item[]>(method, {});
+	list.value = res.ok
+		? { items: res.payload || [], error: "" }
+		: { items: list.value.items, error: localizedRpcErrorMessage(res.error) };
 }
 
-async function refreshPendingPairs(): Promise<void> {
-	try {
-		const res = await sendRpc<PendingPair[]>("node.pair.list", {});
-		if (res?.ok) pendingPairs.value = res.payload || [];
-	} catch {
-		/* ignore */
-	}
-}
-
-async function refreshPairedDevices(): Promise<void> {
-	try {
-		const res = await sendRpc<PairedDevice[]>("device.pair.list", {});
-		if (res?.ok) pairedDevices.value = res.payload || [];
-	} catch {
-		/* ignore */
-	}
-}
+const refreshNodes = (): Promise<void> => loadList("node.list", nodes);
+const refreshPendingPairs = (): Promise<void> => loadList("node.pair.list", pendingPairs);
+const refreshPairedDevices = (): Promise<void> => loadList("device.pair.list", pairedDevices);
 
 async function refreshPairingStatus(): Promise<void> {
 	pairingStatusLoading.value = true;
@@ -286,13 +267,18 @@ async function clearActiveRouteHostPin(): Promise<void> {
 }
 
 async function refreshAll(): Promise<void> {
-	await Promise.all([
-		refreshNodes(),
-		refreshPendingPairs(),
-		refreshPairedDevices(),
-		refreshPairingStatus(),
-		refreshDoctor(),
-	]);
+	refreshing.value = true;
+	try {
+		await Promise.all([
+			refreshNodes(),
+			refreshPendingPairs(),
+			refreshPairedDevices(),
+			refreshPairingStatus(),
+			refreshDoctor(),
+		]);
+	} finally {
+		refreshing.value = false;
+	}
 }
 
 async function setPairingEnabled(enabled: boolean): Promise<void> {
@@ -304,7 +290,7 @@ async function setPairingEnabled(enabled: boolean): Promise<void> {
 			pairingEnabled.value = Boolean(res.payload?.enabled);
 			showToast(pairingEnabled.value ? t("settings:nodes.pairingOn") : t("settings:nodes.pairingOff"), "success");
 		} else {
-			showToast(res?.error?.message || t("settings:nodes.pairingFailed"), "error");
+			showToast(localizedRpcErrorMessage(res.error), "error");
 		}
 	} catch (err) {
 		showToast(err instanceof Error ? err.message : t("settings:nodes.pairingFailed"), "error");
@@ -329,9 +315,9 @@ async function rejectPair(id: string): Promise<void> {
 	} else showToast(res?.error?.message || t("settings:nodes.rejectFailed"), "error");
 }
 
-async function revokeDevice(deviceId: string): Promise<void> {
+async function revokeDevice({ deviceId, displayName }: PairedDevice): Promise<void> {
 	const ok = await confirmAction({
-		title: t("settings:nodes.revokeConfirm", { id: deviceId }),
+		title: t("settings:nodes.revokeConfirm", { name: displayName || deviceId }),
 		text: t("settings:nodes.revokeConfirmText"),
 		confirmLabel: t("settings:security.revoke"),
 		tone: "danger",
@@ -417,9 +403,10 @@ function ConnectNodeCard(): VNode {
 				</Button>
 			}
 		>
-			<p className="text-xs text-ink-muted">
-				{enabled ? t("settings:nodes.runCommand") : t("settings:nodes.enableFirst")}
-			</p>
+			<div className="flex flex-col gap-2 text-xs text-ink-muted">
+				<p>{t("settings:nodes.connectAbout")}</p>
+				<p>{enabled ? t("settings:nodes.runCommand") : t("settings:nodes.enableFirst")}</p>
+			</div>
 			{enabled ? null : <CodeBlock wrap label={t("settings:nodes.enableCommand")} text={enableCommand} />}
 			<CodeBlock wrap label={t("settings:nodes.addCommand")} text={addCommand} />
 			<p className="text-xs text-ink-muted">
@@ -468,9 +455,6 @@ function DoctorActions(): VNode {
 	const route = doctor.value?.exec_host === "ssh" ? doctor.value.active_route : undefined;
 	return (
 		<>
-			<Button size="sm" busy={doctorLoading.value} onClick={refreshDoctor}>
-				{doctorLoading.value ? t("settings:nodes.refreshing") : t("settings:nodes.refreshDoctor")}
-			</Button>
 			{route ? (
 				<Button size="sm" busy={doctorTestLoading.value} onClick={testActiveSshRoute}>
 					{doctorTestLoading.value ? t("settings:config.testingBtn") : t("settings:nodes.testRoute")}
@@ -511,26 +495,28 @@ function routeTrust(route: ActiveRoute): string {
 	return route.target_id ? t("settings:nodes.routeInherits") : t("settings:nodes.routeLegacy");
 }
 
-function DoctorStats({ snapshot }: { snapshot: DoctorSnapshot | null }): VNode {
-	const count = (value: number | undefined): string => formatNumber(value ?? 0);
-	const pinned = snapshot?.pinned_target_count;
-	const encrypted = snapshot?.encrypted_key_count;
-	return (
-		<div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-			<Stat label={t("settings:memory.backendHeading")} value={snapshot?.exec_host || "local"} />
-			<Stat label={t("settings:nodes.pairedNodes")} value={count(snapshot?.paired_node_count)} />
-			<Stat
-				label={t("settings:nodes.managedTargets")}
-				value={count(snapshot?.managed_target_count)}
-				detail={pinned ? t("settings:nodes.pinnedCount", { count: pinned }) : undefined}
-			/>
-			<Stat
-				label={t("settings:nodes.managedKeys")}
-				value={count(snapshot?.managed_key_count)}
-				detail={encrypted ? t("settings:nodes.encryptedCount", { count: encrypted }) : undefined}
-			/>
-		</div>
-	);
+function execHostName(host: string): string {
+	if (host === "local") return t("settings:nodes.local");
+	return host === "ssh" ? t("settings:nav.items.ssh") : host;
+}
+
+function doctorFacts(snapshot: DoctorSnapshot): KeyValueItem[] {
+	const count = (value: number | undefined, partKey?: string, part?: number): string => {
+		const total = formatNumber(value ?? 0);
+		return partKey && part ? `${total} · ${t(partKey, { count: part })}` : total;
+	};
+	return [
+		{ label: t("settings:memory.backendHeading"), value: execHostName(snapshot.exec_host || "local") },
+		{ label: t("settings:nodes.pairedNodes"), value: count(snapshot.paired_node_count) },
+		{
+			label: t("settings:nodes.managedTargets"),
+			value: count(snapshot.managed_target_count, "settings:nodes.pinnedCount", snapshot.pinned_target_count),
+		},
+		{
+			label: t("settings:nodes.managedKeys"),
+			value: count(snapshot.managed_key_count, "settings:nodes.encryptedCount", snapshot.encrypted_key_count),
+		},
+	];
 }
 
 function DoctorCheckRow({ check }: { check: DoctorCheck }): VNode {
@@ -553,31 +539,38 @@ function DoctorCheckRow({ check }: { check: DoctorCheck }): VNode {
 	);
 }
 
+/** How commands run now, in one sentence. */
+function ExecRoute({ snapshot }: { snapshot: DoctorSnapshot }): VNode {
+	const host = snapshot.exec_host || "local";
+	const route = snapshot.active_route;
+	if (route) {
+		return (
+			<>
+				<RichText text={t("settings:nodes.execViaRoute", { host: execHostName(host), route: route.label })} />{" "}
+				{routeTrust(route)}
+			</>
+		);
+	}
+	if (host === "local") return <>{t("settings:nodes.execLocal")}</>;
+	return <RichText text={t("settings:nodes.execVia", { host: execHostName(host) })} />;
+}
+
 function RemoteExecStatus(): VNode {
 	const snapshot = doctor.value;
-	const host = snapshot?.exec_host || "local";
-	const route = snapshot?.active_route;
 	const checks = snapshot?.checks || [];
 	return (
-		<Section
+		<Card
+			flush
 			title={t("settings:nodes.statusTitle")}
-			hint={
-				<>
-					<RichText
-						text={
-							route
-								? t("settings:nodes.execViaRoute", { host, route: route.label })
-								: t("settings:nodes.execVia", { host })
-						}
-					/>{" "}
-					{route ? routeTrust(route) : null}
-				</>
-			}
+			meta={snapshot ? <ExecRoute snapshot={snapshot} /> : undefined}
 			actions={<DoctorActions />}
 		>
-			<DoctorStats snapshot={snapshot} />
-			{doctorError.value ? <Notice tone="error">{doctorError.value}</Notice> : null}
-			{doctorTest.value ? <DoctorTestNotice result={doctorTest.value} /> : null}
+			<div className={classNames("flex flex-col gap-4 p-4", checks.length > 0 && "border-b border-line")}>
+				{snapshot ? <KeyValue items={doctorFacts(snapshot)} /> : null}
+				{!snapshot && doctorLoading.value ? <Loading /> : null}
+				{doctorError.value ? <Notice tone="error">{doctorError.value}</Notice> : null}
+				{doctorTest.value ? <DoctorTestNotice result={doctorTest.value} /> : null}
+			</div>
 			{checks.length > 0 ? (
 				<List label={t("settings:nodes.statusTitle")}>
 					{checks.map((check) => (
@@ -585,7 +578,7 @@ function RemoteExecStatus(): VNode {
 					))}
 				</List>
 			) : null}
-		</Section>
+		</Card>
 	);
 }
 
@@ -593,23 +586,13 @@ function SshTargetRow({ node }: { node: NodeInfo }): VNode {
 	return (
 		<ListRow
 			leading="terminal"
-			title={nodeDisplayLabel(node)}
+			title={sshTargetName(node)}
 			badges={
-				<>
-					<Badge tone="info" size="sm">
-						{t("settings:nav.items.ssh")}
-					</Badge>
-					<Badge outline size="sm">
-						{t("common:status.configured")}
-					</Badge>
-				</>
+				<Badge tone="info" size="sm">
+					{t("settings:nav.items.ssh")}
+				</Badge>
 			}
-			meta={
-				<>
-					<code className="font-code">{sshTargetValue(node) || t("settings:nodes.configuredTarget")}</code>
-					<div>{t("settings:nodes.sshTargetHint")}</div>
-				</>
-			}
+			meta={<div>{t("settings:nodes.sshTargetHint")}</div>}
 		/>
 	);
 }
@@ -618,11 +601,11 @@ function ConnectedNodeRow({ node }: { node: NodeInfo }): VNode {
 	return (
 		<ListRow
 			leading={<StatusDot tone="ok" label={t("common:status.connected")} />}
-			title={nodeDisplayLabel(node)}
+			title={node.displayName || node.nodeId}
 			meta={
 				<>
 					<div>
-						{[node.platform || t("settings:nodes.unknown"), `v${node.version || "?"}`, node.remoteIp]
+						{[node.platform || t("settings:nodes.unknown"), node.version && `v${node.version}`, node.remoteIp]
 							.filter(Boolean)
 							.join(" · ")}
 					</div>
@@ -637,12 +620,34 @@ function ConnectedNodeRow({ node }: { node: NodeInfo }): VNode {
 	);
 }
 
+/** What a list shows instead of its rows: that it loads, why it could not, or that it is empty. */
+function ListState<Item>({ list, empty }: { list: ServerList<Item>; empty: string }): VNode | null {
+	if (list.error) {
+		return (
+			<Notice
+				tone="error"
+				title={t("settings:nodes.listFailed")}
+				actions={
+					<Button size="sm" icon="refresh" busy={refreshing.value} onClick={refreshAll}>
+						{t("common:actions.retry")}
+					</Button>
+				}
+			>
+				{list.error}
+			</Notice>
+		);
+	}
+	if (!list.items) return <Loading block />;
+	return list.items.length === 0 ? <EmptyState icon="server" title={empty} /> : null;
+}
+
 function ConnectedNodesList(): VNode {
-	const sshTargets = nodes.value.filter(isSshTargetNode);
-	const connectedNodes = nodes.value.filter((node) => !isSshTargetNode(node));
-	if (nodes.value.length === 0) return <EmptyState icon="server" title={t("settings:nodes.noNodes")} />;
+	const items = nodes.value.items ?? [];
+	const sshTargets = items.filter(isSshTargetNode);
+	const connectedNodes = items.filter((node) => !isSshTargetNode(node));
 	return (
 		<>
+			<ListState list={nodes.value} empty={t("settings:nodes.noNodes")} />
 			{sshTargets.length > 0 ? (
 				<Section title={t("settings:nodes.sshTargets")}>
 					<List>
@@ -666,70 +671,80 @@ function ConnectedNodesList(): VNode {
 }
 
 function PairedDevicesList(): VNode {
-	if (pairedDevices.value.length === 0) return <EmptyState icon="server" title={t("settings:nodes.noPaired")} />;
+	const items = pairedDevices.value.items ?? [];
+	const state = <ListState list={pairedDevices.value} empty={t("settings:nodes.noPaired")} />;
+	if (items.length === 0) return state;
 	return (
-		<List label={t("settings:nodes.pairedDevices")}>
-			{pairedDevices.value.map((device) => (
-				<ListRow
-					key={device.deviceId}
-					title={device.displayName || device.deviceId}
-					badges={
-						<Badge tone={device.publicKey ? "ok" : "warn"} size="sm">
-							{device.publicKey ? t("settings:nodes.keyVerified") : t("settings:nodes.token")}
-						</Badge>
-					}
-					meta={
-						<>
-							<div>
-								{[
-									device.platform || t("settings:nodes.unknown"),
-									device.createdAt &&
-										t("settings:nodes.pairedAt", { date: formatDate(device.createdAt) || device.createdAt }),
-								]
-									.filter(Boolean)
-									.join(" · ")}
-							</div>
-							{device.fingerprint ? <div className="font-code">{device.fingerprint}</div> : null}
-						</>
-					}
-					actions={
-						<Button size="sm" variant="danger" onClick={() => revokeDevice(device.deviceId)}>
-							{t("settings:security.revoke")}
-						</Button>
-					}
-				/>
-			))}
-		</List>
+		<>
+			{state}
+			<List label={t("settings:nodes.pairedDevices")}>
+				{items.map((device) => (
+					<ListRow
+						key={device.deviceId}
+						title={device.displayName || device.deviceId}
+						badges={
+							<Badge tone={device.publicKey ? "ok" : "warn"} size="sm">
+								{device.publicKey ? t("settings:nodes.keyVerified") : t("settings:nodes.token")}
+							</Badge>
+						}
+						meta={
+							<>
+								<div>
+									{[
+										device.platform || t("settings:nodes.unknown"),
+										device.createdAt &&
+											t("settings:nodes.pairedAt", { date: formatDate(device.createdAt) || device.createdAt }),
+									]
+										.filter(Boolean)
+										.join(" · ")}
+								</div>
+								{device.fingerprint ? <div className="font-code">{device.fingerprint}</div> : null}
+							</>
+						}
+						actions={
+							<Button size="sm" variant="danger" onClick={() => revokeDevice(device)}>
+								{t("settings:security.revoke")}
+							</Button>
+						}
+					/>
+				))}
+			</List>
+		</>
 	);
 }
 
 function PendingPairsList(): VNode {
-	if (pendingPairs.value.length === 0) return <EmptyState icon="server" title={t("settings:nodes.noPending")} />;
+	const items = pendingPairs.value.items ?? [];
+	const state = <ListState list={pendingPairs.value} empty={t("settings:nodes.noPending")} />;
+	if (items.length === 0) return state;
 	return (
-		<List label={t("settings:nodes.pending")}>
-			{pendingPairs.value.map((request) => (
-				<ListRow
-					key={request.id}
-					title={request.displayName || request.deviceId}
-					meta={
-						<>
-							<div>{request.platform || t("settings:nodes.unknown")}</div>
-							{request.fingerprint ? <div className="font-code">{request.fingerprint}</div> : null}
-						</>
-					}
-					actions={
-						<>
-							<Button size="sm" onClick={() => rejectPair(request.id)}>
-								{t("settings:nodes.reject")}
-							</Button>
-							<Button size="sm" variant="primary" onClick={() => approvePair(request.id)}>
-								{t("settings:devices.approve")}
-							</Button>
-						</>
-					}
-				/>
-			))}
-		</List>
+		<>
+			{state}
+			<List label={t("settings:nodes.pending")}>
+				{items.map((request) => (
+					<ListRow
+						key={request.id}
+						title={request.displayName || request.deviceId}
+						meta={
+							<>
+								<div>{request.platform || t("settings:nodes.unknown")}</div>
+								{request.fingerprint ? <div className="font-code">{request.fingerprint}</div> : null}
+							</>
+						}
+						actions={
+							<>
+								<Button size="sm" onClick={() => rejectPair(request.id)}>
+									{t("settings:nodes.reject")}
+								</Button>
+								<Button size="sm" variant="primary" onClick={() => approvePair(request.id)}>
+									{t("settings:devices.approve")}
+								</Button>
+							</>
+						}
+					/>
+				))}
+			</List>
+		</>
 	);
 }
 
@@ -754,21 +769,22 @@ function NodesPage(): VNode {
 			const p = payload as Record<string, unknown>;
 			if (!p?.nodeId) return;
 			const mem = p.mem as Record<string, number> | undefined;
-			nodes.value = nodes.value.map((n) => {
-				if (n.nodeId !== p.nodeId) return n;
+			const items = nodes.value.items?.map((node) => {
+				if (node.nodeId !== p.nodeId) return node;
 				return {
-					...n,
+					...node,
 					telemetry: {
-						memTotal: mem?.total ?? n.telemetry?.memTotal,
-						memAvailable: mem?.available ?? n.telemetry?.memAvailable,
-						cpuCount: (p.cpuCount as number) ?? n.telemetry?.cpuCount,
-						cpuUsage: (p.cpuUsage as number) ?? n.telemetry?.cpuUsage,
-						uptimeSecs: (p.uptime as number) ?? n.telemetry?.uptimeSecs,
-						services: (p.services as unknown[]) ?? n.telemetry?.services ?? [],
+						memTotal: mem?.total ?? node.telemetry?.memTotal,
+						memAvailable: mem?.available ?? node.telemetry?.memAvailable,
+						cpuCount: (p.cpuCount as number) ?? node.telemetry?.cpuCount,
+						cpuUsage: (p.cpuUsage as number) ?? node.telemetry?.cpuUsage,
+						uptimeSecs: (p.uptime as number) ?? node.telemetry?.uptimeSecs,
+						services: (p.services as unknown[]) ?? node.telemetry?.services ?? [],
 						stale: false,
 					},
 				};
 			});
+			if (items) nodes.value = { ...nodes.value, items };
 		});
 		return () => {
 			unsub();
@@ -780,9 +796,9 @@ function NodesPage(): VNode {
 	}, []);
 
 	const tabs: Tab<NodesTab>[] = [
-		{ id: "connected", label: t("common:status.connected"), count: nodes.value.length || undefined },
-		{ id: "paired", label: t("settings:nodes.pairedDevices"), count: pairedDevices.value.length || undefined },
-		{ id: "pending", label: t("settings:nodes.pending"), count: pendingPairs.value.length || undefined },
+		{ id: "connected", label: t("settings:nodes.connected"), count: nodes.value.items?.length || undefined },
+		{ id: "paired", label: t("settings:nodes.pairedDevices"), count: pairedDevices.value.items?.length || undefined },
+		{ id: "pending", label: t("settings:nodes.pending"), count: pendingPairs.value.items?.length || undefined },
 	];
 	const tab = activeTab.value;
 	return (
@@ -792,12 +808,11 @@ function NodesPage(): VNode {
 					title={t("settings:nav.items.nodes")}
 					subtitle={t("settings:nodes.intro")}
 					actions={
-						<Button size="sm" icon="refresh" busy={loading.value} onClick={refreshAll}>
-							{loading.value ? t("settings:nodes.refreshing") : t("settings:nodes.refresh")}
+						<Button size="sm" icon="refresh" busy={refreshing.value} onClick={refreshAll}>
+							{refreshing.value ? t("settings:nodes.refreshing") : t("settings:nodes.refresh")}
 						</Button>
 					}
 				/>
-				<RemoteExecStatus />
 				<TabBar
 					label={t("settings:nav.items.nodes")}
 					idBase="nodes"
@@ -810,8 +825,8 @@ function NodesPage(): VNode {
 				<TabPanel idBase="nodes" tab={tab} className="flex flex-col gap-6">
 					{tab === "connected" ? (
 						<>
-							<ConnectNodeCard />
 							<ConnectedNodesList />
+							<ConnectNodeCard />
 						</>
 					) : null}
 					{tab === "paired" ? (
@@ -825,6 +840,7 @@ function NodesPage(): VNode {
 						</KeepFocus>
 					) : null}
 				</TabPanel>
+				<RemoteExecStatus />
 			</Page>
 		</div>
 	);

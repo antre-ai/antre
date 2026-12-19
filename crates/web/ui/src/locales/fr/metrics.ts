@@ -13,12 +13,13 @@ export default {
 
 	// ── Loading & error states ─────────────────────────────
 	loadingMetrics: "Chargement des métriques…",
-	metricsDisabled: "Les métriques ne sont pas activées. Activez-les dans antre.toml avec [metrics] enabled = true",
+	metricsDisabled: "Les métriques ne sont pas activées",
+	metricsDisabledHint: "Pour les activer, ajoutez ceci dans antre.toml, puis redémarrez Antre.",
 
 	// ── Empty states ───────────────────────────────────────
 	noActivityTitle: "Aucune activité pour l’instant",
 	noActivityDescription:
-		"Les métriques apparaîtront ici dès que vous utiliserez antre. Envoyez un message ou lancez un outil pour voir des données.",
+		"Les métriques apparaîtront ici dès que vous utiliserez Antre. Envoyez un message ou lancez un outil pour voir des données.",
 	collectingTitle: "Collecte des données…",
 	collectingDescription:
 		"Les graphiques historiques apparaîtront après quelques points de mesure, en général au bout de 20 à 30 secondes.",
@@ -45,7 +46,7 @@ export default {
 
 	// ── Metric card titles ─────────────────────────────────
 	cards: {
-		uptime: "Disponibilité",
+		uptime: "En marche depuis",
 		connectedClients: "Clients connectés",
 		activeSessions: "Sessions actives",
 		httpRequests: "Requêtes HTTP",
@@ -63,7 +64,7 @@ export default {
 	// ── Metric card subtitles (interpolated) ───────────────
 	errorsCount_one: "{{count}} erreur",
 	errorsCount_other: "{{count}} erreurs",
-	cacheRead: "lus : {{value}}",
+	cacheRead: "lus : {{value}}",
 
 	// ── Chart titles ───────────────────────────────────────
 	charts: {
@@ -107,6 +108,7 @@ export default {
 		loading: "Chargement des statistiques…",
 		empty: "Aucune donnée d’utilisation pour l’instant",
 		emptyHint: "Les métriques sont collectées pendant que la passerelle tourne.",
+		loadFailed: "Impossible de charger les chiffres d’utilisation",
 		totalTokens: "Total des jetons",
 		completionsPerHour: "Complétions/heure",
 		llmErrors: "Erreurs LLM",

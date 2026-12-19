@@ -13,11 +13,12 @@ export default {
 
 	// ── Loading & error states ─────────────────────────────
 	loadingMetrics: "加载指标中\u2026",
-	metricsDisabled: "指标未启用。在 antre.toml 中设置 [metrics] enabled = true 来启用",
+	metricsDisabled: "指标未启用",
+	metricsDisabledHint: "要启用指标，请在 antre.toml 中加入以下内容，然后重启 Antre。",
 
 	// ── Empty states ───────────────────────────────────────
 	noActivityTitle: "暂无活动",
-	noActivityDescription: "开始使用 antre 后，指标将显示在这里。试试发送消息或运行工具来查看数据。",
+	noActivityDescription: "开始使用 Antre 后，指标将显示在这里。试试发送消息或运行工具来查看数据。",
 	collectingTitle: "数据收集中\u2026",
 	collectingDescription: "收集到一些数据点后，历史图表将显示在这里。这通常需要大约 20\u201330 秒。",
 
@@ -104,6 +105,7 @@ export default {
 		loading: "正在加载洞察……",
 		empty: "暂无使用数据",
 		emptyHint: "网关运行期间会收集指标。",
+		loadFailed: "无法加载使用数据",
 		totalTokens: "令牌总数",
 		completionsPerHour: "每小时补全数",
 		llmErrors: "LLM 错误",

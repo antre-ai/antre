@@ -3,7 +3,7 @@
 import { signal } from "@preact/signals";
 import { cancelQuestions } from "./confirm";
 import { sendRpc } from "./helpers";
-import { routes } from "./routes";
+import { routes, settingsPath } from "./routes";
 import * as S from "./state";
 
 interface PageEntry {
@@ -64,6 +64,15 @@ export function registerPrefix(
 			(() => {
 				/* noop */
 			}),
+	});
+}
+
+/** The old address of a page that is now a section of the settings. What follows it, such as a tab, is kept. */
+export function registerMovedPage(prefix: string, section: string): void {
+	registerPrefix(prefix, (_container, param) => {
+		const path = settingsPath([section, ...(param ? param.split(":") : [])].join("/"));
+		history.replaceState(null, "", path);
+		mount(path);
 	});
 }
 

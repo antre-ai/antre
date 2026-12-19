@@ -87,7 +87,7 @@ export function buildCommands(): Command[] {
 			group: "navigation",
 			icon: "icon-folder",
 			keywords: ["workspace"],
-			action: nav(routes.projects),
+			action: settingsNav("projects"),
 		},
 		{
 			id: "nav-skills",
@@ -95,7 +95,7 @@ export function buildCommands(): Command[] {
 			group: "navigation",
 			icon: "icon-sparkles",
 			keywords: ["ability", "tool"],
-			action: nav(routes.skills),
+			action: settingsNav("skills"),
 		},
 		{
 			id: "nav-crons",
@@ -119,7 +119,7 @@ export function buildCommands(): Command[] {
 			group: "navigation",
 			icon: "icon-activity",
 			keywords: ["monitoring", "dashboard", "stats"],
-			action: nav(routes.monitoring),
+			action: settingsNav("monitoring"),
 		},
 	);
 

@@ -13,7 +13,7 @@ import { type Tab, TabBar, TabPanel } from "../components/ui/Tabs";
 import { onEvent } from "../events";
 import { t } from "../i18n";
 import { useFailure } from "../outcomes";
-import { registerPage } from "../router";
+import { registerMovedPage } from "../router";
 import { routes } from "../routes";
 import { CategoriesTab } from "./skills/CategoriesTab";
 import { ClawHubSection } from "./skills/ClawHubSection";
@@ -163,4 +163,4 @@ export function teardownSkills(): void {
 	skillsContainer = null;
 }
 
-registerPage(routes.skills!, initSkills, teardownSkills);
+registerMovedPage(routes.skills!, "skills");

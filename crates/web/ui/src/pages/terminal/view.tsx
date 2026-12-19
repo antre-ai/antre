@@ -4,7 +4,10 @@ import { signal } from "@preact/signals";
 import type { RefObject, VNode } from "preact";
 import { StatusDot } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
-import { Actions, PageHeader } from "../../components/ui/Card";
+import { PageHeader } from "../../components/ui/Card";
+import { CodeBlock } from "../../components/ui/CodeBlock";
+import { classNames } from "../../components/ui/class-names";
+import { Notice } from "../../components/ui/Notice";
 import { Page } from "../../components/ui/Page";
 import { Select } from "../../components/ui/Select";
 import { TabBar } from "../../components/ui/Tabs";
@@ -21,10 +24,15 @@ export type StatusLevel = "ok" | "error" | "neutral";
 
 const TABS_ID = "terminal-window";
 
-export const status = signal<{ text: string; level: StatusLevel }>({ text: "", level: "neutral" });
-/** Who runs the shell, and whether it survives a reload. */
-export const meta = signal("");
-export const hint = signal("");
+interface StateText {
+	text: string;
+	level: StatusLevel;
+}
+
+/** Whether the shell is there, whose it is, and whether it survives a reload. */
+export const connection = signal<StateText>({ text: "", level: "neutral" });
+/** What just happened: a tab was opened, a command was sent, something failed. */
+export const status = signal<StateText>({ text: "", level: "neutral" });
 export const size = signal({ cols: 0, rows: 0 });
 export const available = signal(false);
 /** tmux keeps the shell: it has windows, and one can be added. */
@@ -32,24 +40,26 @@ export const persistent = signal(false);
 export const windows = signal<WindowInfo[]>([]);
 export const activeWindowId = signal<string | null>(null);
 export const creatingWindow = signal(false);
-/** The command that installs tmux, when it is missing and can be installed. */
-export const install = signal({ command: "", firstTime: false });
+/** The host has no tmux, so its shell ends with the page. */
+export const tmuxMissing = signal(false);
+/** The command that installs tmux on this system, when there is one. */
+export const installCommand = signal("");
 /** Running containers a shell can be opened in. */
 export const containers = signal<string[]>([]);
 /** The container of the shell; empty for the host. */
 export const target = signal("");
 
 export function resetView(): void {
+	connection.value = { text: "", level: "neutral" };
 	status.value = { text: "", level: "neutral" };
-	meta.value = "";
-	hint.value = t("settings:terminal.hint");
 	size.value = { cols: 0, rows: 0 };
 	available.value = false;
 	persistent.value = false;
 	windows.value = [];
 	activeWindowId.value = null;
 	creatingWindow.value = false;
-	install.value = { command: "", firstTime: false };
+	tmuxMissing.value = false;
+	installCommand.value = "";
 	containers.value = [];
 	target.value = "";
 }
@@ -60,7 +70,6 @@ export interface TerminalActions {
 	openWindow: (id: string) => void;
 	createWindow: () => void;
 	runInstall: () => void;
-	copyInstall: () => void;
 }
 
 interface TerminalViewProps {
@@ -75,20 +84,27 @@ export function TerminalView({ actions, screen }: TerminalViewProps): VNode {
 			<Page width="full" className="flex-[1_0_auto]">
 				<PageHeader
 					title={t("settings:nav.items.terminal")}
-					subtitle={<span id="terminalMeta">{meta.value}</span>}
+					subtitle={<Connection />}
 					actions={<ShellActions sendControl={actions.sendControl} />}
 				/>
 				<div className="flex min-w-0 flex-1 flex-col gap-3">
 					<WindowsBar actions={actions} />
 					<Screen screen={screen} />
 					<StatusLine />
-					<p id="terminalHint" className="text-xs text-ink-muted">
-						{hint.value}
-					</p>
-					<InstallTmux actions={actions} />
+					<InstallTmux runInstall={actions.runInstall} />
 				</div>
 			</Page>
 		</div>
+	);
+}
+
+function Connection(): VNode {
+	const { text, level } = connection.value;
+	return (
+		<span id="terminalMeta" role="status" className="inline-flex items-center gap-2">
+			{text ? <StatusDot tone={level} /> : null}
+			{text}
+		</span>
 	);
 }
 
@@ -139,23 +155,31 @@ function WindowsBar({ actions }: { actions: TerminalActions }): VNode {
 	const host = { value: "", label: t("settings:terminal.host") };
 	return (
 		<div className="flex flex-wrap items-center gap-2">
-			<div className="w-44 max-md:w-full">
-				<Select
-					id="terminalTarget"
-					aria-label={t("settings:terminal.target")}
-					value={target.value}
-					onChange={actions.changeTarget}
-					options={[host, ...containers.value.map((name) => ({ value: name, label: name }))]}
-				/>
+			<div
+				className={classNames("flex items-center gap-2", persistent.value ? "max-md:w-full" : "min-w-0 max-md:flex-1")}
+			>
+				<label htmlFor="terminalTarget" className="shrink-0 text-xs text-ink-muted">
+					{t("settings:terminal.target")}
+				</label>
+				<div className="w-56 max-md:min-w-0 max-md:flex-1">
+					<Select
+						id="terminalTarget"
+						value={target.value}
+						onChange={actions.changeTarget}
+						options={[host, ...containers.value.map((name) => ({ value: name, label: name }))]}
+					/>
+				</div>
 			</div>
-			<div id="terminalTabs" className="flex min-w-0 flex-1 items-center">
+			<div id="terminalTabs" hidden={!persistent.value} className="flex min-w-0 flex-1 items-center">
 				<WindowTabs openWindow={actions.openWindow} />
 			</div>
 			<Button
 				id="terminalNewTab"
+				className="ml-auto"
 				icon="plus"
 				busy={creatingWindow.value}
-				disabled={!(persistent.value && available.value)}
+				disabled={!available.value}
+				disabledReason={available.value && !persistent.value ? noTabsReason() : undefined}
 				onClick={actions.createWindow}
 			>
 				{t("settings:terminal.newTab")}
@@ -164,13 +188,14 @@ function WindowsBar({ actions }: { actions: TerminalActions }): VNode {
 	);
 }
 
-function WindowTabs({ openWindow }: Pick<TerminalActions, "openWindow">): VNode {
-	if (!(persistent.value && windows.value.length)) {
-		return (
-			<span className="text-xs text-ink-muted">
-				{persistent.value ? t("settings:terminal.noWindows") : t("settings:terminal.tmuxUnavailable")}
-			</span>
-		);
+function noTabsReason(): string {
+	return target.value ? t("settings:terminal.tabsOnHost") : t("settings:terminal.tabsNeedTmux");
+}
+
+function WindowTabs({ openWindow }: Pick<TerminalActions, "openWindow">): VNode | null {
+	if (!persistent.value) return null;
+	if (windows.value.length === 0) {
+		return <span className="text-xs text-ink-muted">{t("settings:terminal.noWindows")}</span>;
 	}
 	return (
 		<TabBar
@@ -213,28 +238,36 @@ const STATUS_COLOURS: Record<StatusLevel, string> = {
 function StatusLine(): VNode {
 	const { text, level } = status.value;
 	return (
-		<div id="terminalStatus" className={`flex min-h-5 items-center gap-2 text-xs ${STATUS_COLOURS[level]}`}>
+		<div
+			id="terminalStatus"
+			role="status"
+			className={`flex min-h-5 items-center gap-2 text-xs ${STATUS_COLOURS[level]}`}
+		>
 			{text ? <StatusDot tone={level} /> : null}
 			<span className="min-w-0 wrap-anywhere">{text}</span>
 		</div>
 	);
 }
 
-function InstallTmux({ actions }: { actions: TerminalActions }): VNode {
-	const { command, firstTime } = install.value;
+function InstallTmux({ runInstall }: Pick<TerminalActions, "runInstall">): VNode {
+	const { value: command } = installCommand;
 	return (
-		<div id="terminalHintActions" hidden={!command}>
-			<Actions>
-				<code id="terminalInstallCommand" className="font-code text-xs wrap-anywhere">
-					{command}
-				</code>
-				<Button id="terminalCopyInstall" size="sm" icon="copy" onClick={actions.copyInstall}>
-					{t("common:actions.copy")}
-				</Button>
-				<Button id="terminalInstallTmux" size="sm" variant="primary" icon="play" onClick={actions.runInstall}>
-					{firstTime ? t("settings:terminal.runInstallFirst") : t("settings:terminal.runInstall")}
-				</Button>
-			</Actions>
+		<div id="terminalHintActions" hidden={!tmuxMissing.value}>
+			<Notice
+				tone="neutral"
+				live="off"
+				title={t("settings:terminal.tmuxTitle")}
+				actions={
+					<Button id="terminalInstallTmux" size="sm" icon="play" hidden={!command} onClick={runInstall}>
+						{t("settings:terminal.runInstall")}
+					</Button>
+				}
+			>
+				<div className="flex flex-col gap-2">
+					<p>{t("settings:terminal.tmuxText")}</p>
+					{command ? <CodeBlock wrap label={t("images:installCommand")} text={command} /> : null}
+				</div>
+			</Notice>
 		</div>
 	);
 }

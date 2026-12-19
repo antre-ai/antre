@@ -1,4 +1,4 @@
-// ── Logs page English strings ────────────────────────────
+// ── Logs page French strings ─────────────────────────────
 
 export default {
 	toolbar: {
@@ -11,7 +11,17 @@ export default {
 		download: "Télécharger",
 		entries_one: "{{shown}} entrée",
 		entries_other: "{{shown}} entrées",
+		paused: "En pause",
+		pausedWith_one: "En pause, {{shown}} nouvelle entrée en attente",
+		pausedWith_other: "En pause, {{shown}} nouvelles entrées en attente",
 	},
+	empty: {
+		title: "Aucune entrée à afficher",
+		about: "Ce qu’Antre écrit dans son journal apparaît ici au fur et à mesure.",
+		noMatch: "Aucune entrée ne correspond à ces filtres",
+		clearFilters: "Effacer les filtres",
+	},
+	loadFailed: "Impossible de charger les entrées",
 	levels: {
 		trace: "TRACE",
 		debug: "DEBUG",

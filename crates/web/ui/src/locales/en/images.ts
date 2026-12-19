@@ -3,12 +3,18 @@
 export default {
 	// ── Page-level ──────────────────────────────────────────
 	title: "Sandboxes",
-	cachedImages: "Cached images",
-	noCachedImages: "No cached images.",
+	cachedImages: "Images",
+	noCachedImages: "No images yet",
+	noCachedImagesHint: "Antre builds one the first time a sandbox starts. You can also build your own below.",
 
 	// ── Prune ──────────────────────────────────────────────
-	pruneAll: "Prune all",
-	pruning: "Pruning\u2026",
+	pruneAll: "Delete all images",
+	pruning: "Deleting the images…",
+	pruneFailed: "Could not delete the images: {{error}}",
+	imagesMenu: "More actions on images",
+	confirmPruneAll: "Delete all images?",
+	confirmPruneAllText:
+		"Those of sandboxes are built again when one starts, which can take a few minutes. The custom images you built are lost. Browser images stay.",
 
 	// ── Default image selector ─────────────────────────────
 	defaultImage: {
@@ -19,6 +25,8 @@ export default {
 
 	// ── Image row ──────────────────────────────────────────
 	deleteImage: "Delete image",
+	confirmDeleteImage: "Delete the image “{{name}}”?",
+	confirmDeleteImageText: "It has to be built or downloaded again before a sandbox can use it.",
 	imageKind: {
 		sandbox: "sandbox",
 		browser: "browser",
@@ -40,9 +48,9 @@ export default {
 		output: "Output of the build",
 		allPresent: "All requested packages are already present in {{base}}: {{packages}}. No image build needed.",
 		partial: "Already in {{base}}: {{present}}. Only installing: {{missing}}.",
-		deleteFailed: "Failed to delete {{name}}: {{error}}",
-		cleanFailed: "Failed to clean containers: {{error}}",
-		restartFailed: "Failed to restart the daemon: {{error}}",
+		deleteFailed: "Could not delete {{name}}: {{error}}",
+		cleanFailed: "Could not delete the containers: {{error}}",
+		restartFailed: "Could not restart the container engine: {{error}}",
 	},
 
 	backends: {
@@ -81,7 +89,7 @@ export default {
 			"No container runtime detected. Install Docker for sandboxed execution, or ensure systemd is available for cgroup isolation.",
 		noRuntimeGeneric: "No container runtime detected. Install Docker for sandboxed execution.",
 		macosDockerTip:
-			"Apple Container provides stronger VM-level isolation on macOS 26+. Install it for automatic use (antre prefers it over Docker). Run: brew install container",
+			"Its isolation is stronger than Docker’s (macOS 26 or later), and Antre prefers it to Docker once it is installed.",
 		linuxDockerTip:
 			"Docker is a good choice on Linux. For lighter-weight isolation without Docker overhead, systemd cgroup sandboxing is also supported.",
 		restrictedHostTip:
@@ -94,26 +102,46 @@ export default {
 	noRuntimeHint:
 		"No local container runtime detected. Install Docker, configure a remote backend (Vercel or Daytona), or deploy on a VM with Docker to enable sandboxes.",
 	stopContainer: "Stop container",
+	stopFailed: "Could not stop {{name}}: {{error}}",
 	deleteContainer: "Delete container",
-	diskContainers: "Containers: {{total}} total, {{active}} active · {{size}} ({{reclaimable}} reclaimable)",
-	diskImages: "Images: {{total}} total, {{active}} active · {{size}}",
-	runningContainers: "Running containers",
+	confirmDeleteContainer: "Delete the container “{{name}}”?",
+	confirmDeleteRunning: "It is running: what it does stops now. Files written outside its mounted folders are lost.",
+	confirmDeleteStopped: "Files written outside its mounted folders are lost.",
+	diskContainers: "On this machine: {{total}} containers, {{active}} running · {{size}} ({{reclaimable}} reclaimable)",
+	diskImages: "On this machine: {{total}} images, {{active}} in use · {{size}}",
+	runningContainers: "Containers",
 	containerState: {
 		running: "running",
 		stopped: "stopped",
 		exited: "exited",
 		unknown: "unknown",
 	},
-	restartDaemon: "Restart container daemon",
-	cleanAllTitle: "Stop and remove all containers",
-	cleaning: "Cleaning…",
-	cleanAll: "Clean all",
-	noContainers: "No containers found.",
-	availableBackends: "Available backends",
-	availableBackendsHint:
-		"Backends available for sandbox execution. Select one per session in the chat panel, or set a default below.",
+	restartDaemon: "Restart the container engine",
+	restarting: "Restarting the container engine…",
+	confirmRestart: "Restart the container engine?",
+	confirmRestartText: "All its containers stop, including the sandboxes in use and those of other programs.",
+	cleanStopped: "Delete stopped containers",
+	confirmCleanStopped: "Delete all stopped containers?",
+	confirmCleanStoppedText:
+		"This is for the whole machine: the stopped containers of other programs are deleted too, with the files written in them.",
+	containersMenu: "More actions on containers",
+	refresh: "Refresh",
+	cleaning: "Deleting the containers…",
+	cleanAll: "Delete all containers",
+	confirmCleanAll: "Delete all containers of Antre?",
+	confirmCleanAllText:
+		"Those that run are stopped first. Files written outside their mounted folders are lost. A new container starts when a session needs one.",
+	noContainers: "No containers yet",
+	noContainersHint: "One appears here when a session runs a command in a sandbox.",
+	containersFailed: "Could not list the containers: {{error}}",
+	availableBackends: "Default backend",
+	availableBackendsHint: "What runs the commands of a sandbox, unless a session picks another one in the chat.",
 	activeDefault: "default",
-	notInstalled: "{{name}} is not installed",
+	notInstalled: "Not installed, see below",
+	runsHere: "On the machine that hosts Antre",
+	runsInCloud: "In the cloud",
+	backendSaved: "Saved. Restart Antre to use {{name}} by default.",
+	backendsFailed: "Could not load the backends",
 	installBackend: "Install {{name}}",
 	installCommand: "Install command",
 	loadingBackends: "Loading backends…",

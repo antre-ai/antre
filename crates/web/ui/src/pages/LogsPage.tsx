@@ -28,11 +28,9 @@ const LEVELS = ["trace", "debug", "info", "warn", "error"];
 
 const LEVEL_TONES: Record<string, LineTone> = { error: "error", warn: "warn", debug: "muted", trace: "muted" };
 
-const paused = signal(false);
 const levelFilter = signal("");
 const targetFilter = signal("");
 const searchFilter = signal("");
-const entryCount = signal(0);
 const debugEnabled = signal(false);
 const traceEnabled = signal(false);
 
@@ -96,8 +94,15 @@ function LevelFilter(): VNode {
 	);
 }
 
+function clearFilters(): void {
+	levelFilter.value = "";
+	targetFilter.value = "";
+	searchFilter.value = "";
+}
+
 function LogsPage(): VNode {
-	const lines = useLines({ draw: drawEntry, count: entryCount, paused });
+	const lines = useLines(drawEntry);
+	const filtered = !!(levelFilter.value || targetFilter.value.trim() || searchFilter.value.trim());
 
 	useEffect(() => {
 		sendRpc<LogsStatusPayload>("logs.status", {})
@@ -107,7 +112,7 @@ function LogsPage(): VNode {
 			.catch(() => undefined);
 		S.setLogsEventHandler((event: unknown) => {
 			const entry = event as LogEntry;
-			if (!paused.value && matchesFilter(entry)) lines.append(entry);
+			if (matchesFilter(entry)) lines.receive(entry);
 		});
 		return () => S.setLogsEventHandler(null);
 	}, []);
@@ -121,13 +126,14 @@ function LogsPage(): VNode {
 			title={t("settings:nav.items.logs")}
 			lines={lines}
 			areaId="logsArea"
-			count={entryCount}
-			paused={paused}
+			about={t("logs:empty.about")}
+			onClearFilters={filtered ? clearFilters : undefined}
+			onRetry={() => lines.reload(listEntries)}
 			filters={
 				<>
+					<FilterInput label={t("common:actions.search")} filter={searchFilter} wide />
 					<LevelFilter />
 					<FilterInput label={t("logs:toolbar.filterTarget")} filter={targetFilter} />
-					<FilterInput label={t("common:actions.search")} filter={searchFilter} />
 				</>
 			}
 			actions={
@@ -143,11 +149,7 @@ let _logsContainer: HTMLElement | null = null;
 
 export function initLogs(container: HTMLElement): void {
 	_logsContainer = container;
-	paused.value = false;
-	levelFilter.value = "";
-	targetFilter.value = "";
-	searchFilter.value = "";
-	entryCount.value = 0;
+	clearFilters();
 	debugEnabled.value = false;
 	traceEnabled.value = false;
 	render(<LogsPage />, container);

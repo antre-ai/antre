@@ -152,7 +152,8 @@ with an index on the timestamp column for efficient range queries.
 
 ## Web UI Dashboard
 
-The gateway includes a built-in metrics dashboard at `/monitoring` in the web UI.
+The gateway includes a built-in metrics dashboard in **Settings → Monitoring**
+(`/settings/monitoring`) of the web UI.
 This page displays:
 
 **Overview Tab:**

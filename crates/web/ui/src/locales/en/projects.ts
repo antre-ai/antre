@@ -1,30 +1,40 @@
 // ── Projects page English strings ────────────────────────────
 
 export default {
-	title: "Repositories",
-	description:
-		"Projects bind sessions to a codebase directory. When a session is linked to a project, context files (CLAUDE.md, AGENTS.md, .cursorrules, and rule directories) are loaded automatically, scanned for risky prompt-injection patterns, and injected into the system prompt. Enable auto-worktree to give each session its own git branch for isolated work.",
-	clearAllHint: "Clear all only removes repository entries from Antre, it does not delete anything from disk.",
-	noProjectsConfigured: "No projects configured. Add a directory above or use auto-detect.",
-	confirmClearAll: "Clear all repositories from Antre?",
-	confirmClearAllText: "This only removes them from the list and does not delete files on disk.",
-	confirmClearAllButton: "Clear all",
+	description: "A project links sessions to a folder of code.",
+	about: "How projects work",
+	context:
+		"When a session is linked to a project, context files (CLAUDE.md, AGENTS.md, .cursorrules, and rule directories) are loaded automatically, scanned for risky prompt-injection patterns, and injected into the system prompt. Enable auto-worktree to give each session its own git branch for isolated work.",
+	empty: "No projects yet",
+	emptyHint: "Add a folder above, or use auto-detect to find your git repositories.",
+	alreadyAdded: "This folder is already in the list.",
+	confirmRemove: "Remove the project “{{name}}”?",
+	confirmRemoveText:
+		"Its prompt, commands and sandbox settings are lost, and its sessions are no longer linked to it. The folder on disk is not touched.",
+	confirmRemoveButton: "Remove the project",
+	confirmClearAll_one: "Remove the {{count}} project from Antre?",
+	confirmClearAll_other: "Remove the {{count}} projects from Antre?",
+	confirmClearAllText:
+		"Their prompts, commands and sandbox settings are lost. This only removes them from the list and does not delete files on disk.",
+	moreActions: "More actions",
 	autoDetect: "Auto-detect",
 	detecting: "Detecting\u2026",
-	clearAll: "Clear all",
+	detected_one: "{{count}} project added",
+	detected_other: "{{count}} projects added",
+	detectedNone: "No new project found",
+	clearAll: "Remove all projects",
 	clearing: "Clearing\u2026",
 	autoDetectTooltip: "Scan common locations for git repositories and add them as projects",
-	clearAllTooltip: "Remove all repository entries from Antre without deleting files on disk",
 	pathInput: {
-		directory: "Directory",
+		directory: "Folder",
 		placeholder: "/path/to/project",
 	},
 	badges: {
-		auto: "auto",
+		auto: "auto-detected",
 		worktree: "worktree",
 		setup: "setup",
 		teardown: "teardown",
-		image: "image",
+		image: "image {{image}}",
 		indexed: "indexed",
 	},
 	card: {
@@ -35,10 +45,10 @@ export default {
 	editForm: {
 		label: "Label",
 		labelPlaceholder: "Project name",
-		directory: "Directory",
+		directory: "Folder",
 		directoryPlaceholder: "/path/to/project",
 		systemPrompt: "System prompt (optional)",
-		systemPromptPlaceholder: "Extra instructions for the LLM when working on this project...",
+		systemPromptPlaceholder: "Extra instructions for the LLM when working on this project…",
 		setupCommand: "Setup command",
 		setupCommandPlaceholder: "e.g. pnpm install",
 		teardownCommand: "Teardown command",

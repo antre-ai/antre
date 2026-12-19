@@ -13,12 +13,13 @@ export default {
 
 	// ── Loading & error states ─────────────────────────────
 	loadingMetrics: "Loading metrics\u2026",
-	metricsDisabled: "Metrics are not enabled. Enable them in antre.toml with [metrics] enabled = true",
+	metricsDisabled: "Metrics are not enabled",
+	metricsDisabledHint: "To turn them on, add this to antre.toml, then restart Antre.",
 
 	// ── Empty states ───────────────────────────────────────
 	noActivityTitle: "No activity yet",
 	noActivityDescription:
-		"Metrics will appear here once you start using antre. Try sending a message or running a tool to see data.",
+		"Metrics will appear here once you start using Antre. Try sending a message or running a tool to see data.",
 	collectingTitle: "Collecting data\u2026",
 	collectingDescription:
 		"Historical charts will appear here after a few data points are collected. This typically takes about 20\u201330 seconds.",
@@ -106,6 +107,7 @@ export default {
 		loading: "Loading insights…",
 		empty: "No usage data yet",
 		emptyHint: "Metrics are collected while the gateway is running.",
+		loadFailed: "Could not load the usage figures",
 		totalTokens: "Total tokens",
 		completionsPerHour: "Completions/hour",
 		llmErrors: "LLM errors",

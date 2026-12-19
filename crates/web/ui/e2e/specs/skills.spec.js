@@ -1016,7 +1016,7 @@ test.describe("Skills page in French", () => {
 		const pageErrors = watchPageErrors(page);
 		await navigateAndWait(page, "/skills");
 		await page.getByRole("tab", { name: "ClawHub", exact: true }).click();
-		await page.getByRole("searchbox").fill("csv");
+		await page.getByRole("searchbox", { name: "Rechercher des compétences" }).fill("csv");
 		const row = page.getByRole("list", { name: "ClawHub", exact: true }).getByRole("listitem");
 		await row.getByRole("button", { name: "@ivan / CSV", exact: true }).click();
 		await expect(row.getByText("Analyse de sécurité\u00a0: Compétence suspecte", { exact: true })).toBeVisible();

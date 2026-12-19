@@ -114,7 +114,7 @@ test.describe("Settings navigation", () => {
 		{ id: "hooks", heading: "Hooks" },
 		{ id: "skills", heading: "Skills" },
 		{ id: "mods", heading: "Mods" },
-		{ id: "projects", heading: "Repositories" },
+		{ id: "projects", heading: "Projects" },
 		{ id: "files", heading: "Files" },
 		{ id: "sandboxes", heading: "Sandboxes" },
 		{ id: "monitoring", heading: "Monitoring" },

@@ -1,6 +1,7 @@
 import type { VNode } from "preact";
 import { RichText } from "../../components/RichText";
 import { Badge } from "../../components/ui/Badge";
+import { Button } from "../../components/ui/Button";
 import { Actions } from "../../components/ui/Card";
 import { Checkbox } from "../../components/ui/Checkbox";
 import { type Choice, ChoiceCards } from "../../components/ui/ChoiceCards";
@@ -14,13 +15,20 @@ import { Loading } from "../../components/ui/States";
 import { t } from "../../i18n";
 import { backendInstallHint, backendName } from "../../sandbox-backends";
 import {
+	type AvailableBackendInfo,
 	availableBackendsList,
+	backendError,
+	backendSaved,
 	backendSaving,
+	backendsFailed,
 	blockedWithoutRuntime,
 	changeDefaultBackend,
 	currentSandbox,
 	defaultBackendId,
 	defaultImage,
+	defaultImageError,
+	defaultImageSaved,
+	fetchAvailableBackends,
 	images,
 	saveDefaultImage,
 	saveSharedHomeConfig,
@@ -45,15 +53,34 @@ function recommendation(os: string, backend: string): { tone: "warn" | "info"; t
 		return { tone: "warn", text: texts[os] ?? t("images:recommendation.noRuntimeGeneric") };
 	}
 	const tips: Record<string, string> = {
-		"macos docker": t("images:recommendation.macosDockerTip"),
-		"linux docker": t("images:recommendation.linuxDockerTip"),
-	};
-	const byBackend: Record<string, string> = {
 		"restricted-host": t("images:recommendation.restrictedHostTip"),
 		wasm: t("images:recommendation.wasmTip"),
 	};
-	const text = tips[`${os} ${backend}`] ?? byBackend[backend];
+	const text = os === "linux" && backend === "docker" ? t("images:recommendation.linuxDockerTip") : tips[backend];
 	return text ? { tone: "info", text } : null;
+}
+
+function InstallNotice({ backend, inUse }: { backend: AvailableBackendInfo; inUse: string }): VNode {
+	return (
+		<Notice tone="neutral" title={t("images:installBackend", { name: backendName(backend) })}>
+			<div className="flex flex-col gap-2">
+				<p>
+					<RichText text={backendInstallHint(backend)} />
+				</p>
+				{backend.id === "apple-container" && inUse === "docker" ? (
+					<p>{t("images:recommendation.macosDockerTip")}</p>
+				) : null}
+				{backend.installCommand ? (
+					<CodeBlock wrap label={t("images:installCommand")} text={backend.installCommand} />
+				) : null}
+			</div>
+		</Notice>
+	);
+}
+
+function backendMeta(backend: AvailableBackendInfo): string {
+	if (!backend.available) return t("images:notInstalled");
+	return backend.kind === "remote" ? t("images:runsInCloud") : t("images:runsHere");
 }
 
 function BackendsSection(): VNode | null {
@@ -63,32 +90,46 @@ function BackendsSection(): VNode | null {
 	const wanted = defaultBackendId.value === "auto" ? info.backend : defaultBackendId.value;
 	const active = backends.find((backend) => backend.available && backend.id === wanted)?.id ?? null;
 	const advice = recommendation(info.os, info.backend);
-	const options: Choice<string>[] = backends.map((backend) => {
-		const name = backendName(backend);
-		return {
-			value: backend.id,
-			title: name,
-			icon: backend.kind === "remote" ? "globe" : "box",
-			meta: backend.available ? undefined : t("images:notInstalled", { name }),
-			badges:
-				backend.id === active ? (
-					<Badge tone="accent" size="sm">
-						{t("images:activeDefault")}
-					</Badge>
-				) : undefined,
-			disabled: !backend.available,
-			busy: backendSaving.value && backend.id === active,
-		};
-	});
+	const saved = backends.find((backend) => backend.id === backendSaved.value);
+	const options: Choice<string>[] = backends.map((backend) => ({
+		value: backend.id,
+		title: backendName(backend),
+		icon: backend.kind === "remote" ? "globe" : "box",
+		meta: backendMeta(backend),
+		badges:
+			backend.id === active ? (
+				<Badge tone="accent" size="sm">
+					{t("images:activeDefault")}
+				</Badge>
+			) : undefined,
+		disabled: !backend.available,
+		busy: backendSaving.value && backend.id === active,
+	}));
 	return (
 		<Section title={t("images:availableBackends")} hint={t("images:availableBackendsHint")}>
 			{backends.length > 0 ? (
-				<ChoiceCards
-					label={t("images:availableBackends")}
-					options={options}
-					value={active}
-					activation="manual"
-					onChange={changeDefaultBackend}
+				<div className="flex flex-col gap-2">
+					<ChoiceCards
+						label={t("images:availableBackends")}
+						options={options}
+						value={active}
+						activation="manual"
+						onChange={changeDefaultBackend}
+					/>
+					<FormMessage
+						error={backendError.value}
+						success={saved ? t("images:backendSaved", { name: backendName(saved) }) : undefined}
+					/>
+				</div>
+			) : backendsFailed.value ? (
+				<Notice
+					tone="error"
+					title={t("images:backendsFailed")}
+					actions={
+						<Button size="sm" icon="refresh" onClick={fetchAvailableBackends}>
+							{t("common:actions.retry")}
+						</Button>
+					}
 				/>
 			) : (
 				<Loading label={t("images:loadingBackends")} />
@@ -97,16 +138,7 @@ function BackendsSection(): VNode | null {
 			{backends
 				.filter((backend) => !backend.available && (backend.installHint || backend.installCommand))
 				.map((backend) => (
-					<Notice key={backend.id} tone="neutral" title={t("images:installBackend", { name: backendName(backend) })}>
-						<div className="flex flex-col gap-2">
-							<p>
-								<RichText text={backendInstallHint(backend)} />
-							</p>
-							{backend.installCommand ? (
-								<CodeBlock wrap label={t("images:installCommand")} text={backend.installCommand} />
-							) : null}
-						</div>
-					</Notice>
+					<InstallNotice key={backend.id} backend={backend} inUse={info.backend} />
 				))}
 		</Section>
 	);
@@ -117,25 +149,32 @@ function DefaultImageSection(): VNode {
 	return (
 		<Section title={t("images:defaultImage.title")} hint={t("images:defaultImage.description")}>
 			<form
-				className="flex max-w-160 items-end gap-2"
+				className="flex max-w-160 flex-col gap-2"
 				onSubmit={(event) => {
 					event.preventDefault();
 					saveDefaultImage(current);
 				}}
 			>
-				<TextField
-					className="flex-1"
-					label={t("images:defaultImage.title")}
-					hideLabel
-					mono
-					placeholder="ubuntu:25.10"
-					suggestions={images.value.map((image) => image.tag)}
-					value={current}
-					onInput={(value) => {
-						defaultImage.value = value;
-					}}
+				<div className="flex items-end gap-2">
+					<TextField
+						className="flex-1"
+						label={t("images:defaultImage.title")}
+						hideLabel
+						mono
+						placeholder="ubuntu:25.10"
+						suggestions={images.value.map((image) => image.tag)}
+						value={current}
+						onInput={(value) => {
+							defaultImage.value = value;
+							defaultImageSaved.value = false;
+						}}
+					/>
+					<SaveButton type="submit" saving={savingDefault.value} disabledReason={blockedWithoutRuntime()} />
+				</div>
+				<FormMessage
+					error={defaultImageError.value}
+					success={defaultImageSaved.value ? t("common:actions.saved") : undefined}
 				/>
-				<SaveButton type="submit" saving={savingDefault.value} disabledReason={blockedWithoutRuntime()} />
 			</form>
 		</Section>
 	);

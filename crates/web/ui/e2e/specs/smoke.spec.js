@@ -180,18 +180,18 @@ const routeCases = [
 	},
 	{
 		path: "/monitoring",
-		expectedUrl: /\/monitoring$/,
+		expectedUrl: /\/settings\/monitoring$/,
 		heading: "Monitoring",
 	},
 	{
 		path: "/skills",
-		expectedUrl: /\/skills$/,
+		expectedUrl: /\/settings\/skills$/,
 		heading: "Skills",
 	},
 	{
 		path: "/projects",
-		expectedUrl: /\/projects$/,
-		heading: "Repositories",
+		expectedUrl: /\/settings\/projects$/,
+		heading: "Projects",
 	},
 	{
 		path: "/settings",
