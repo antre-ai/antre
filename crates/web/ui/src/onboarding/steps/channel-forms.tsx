@@ -46,11 +46,12 @@ export const VERBATIM = {
 
 export const VERBATIM_SECRET = { ...VERBATIM, autoComplete: "new-password" } as const;
 
-export function ChannelStorageNotice(): VNode {
+/** Where the channels are kept, for those who edit `antre.toml` by hand. */
+export function ChannelStorageDetails(): VNode {
 	return (
-		<Notice tone="neutral" title={t("channels:form.storageNote")}>
-			{channelStorageNote()}
-		</Notice>
+		<Disclosure label={t("onboarding:channel.storageTitle")} className="text-small text-ink-muted">
+			<p className="wrap-anywhere">{channelStorageNote()}</p>
+		</Disclosure>
 	);
 }
 
@@ -304,7 +305,6 @@ export function TelegramForm({ onConnected, error, setError }: ChannelFormProps)
 				value={accountId}
 				onInput={setAccountId}
 				placeholder={t("channels:add.botUsernamePlaceholder")}
-				autofocus
 			/>
 			<TextField
 				{...VERBATIM_SECRET}
@@ -424,7 +424,6 @@ export function DiscordForm({ onConnected, error, setError }: ChannelFormProps):
 				value={accountId}
 				onInput={setAccountId}
 				placeholder={t("channels:discord.accountIdPlaceholder")}
-				autofocus
 			/>
 			<TextField
 				{...VERBATIM_SECRET}
@@ -545,7 +544,6 @@ export function NostrForm({ onConnected, error, setError }: ChannelFormProps): V
 				value={accountId}
 				onInput={setAccountId}
 				placeholder={t("channels:nostr.accountIdPlaceholder")}
-				autofocus
 			/>
 			<TextField
 				{...VERBATIM_SECRET}

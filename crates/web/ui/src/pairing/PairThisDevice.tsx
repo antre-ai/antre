@@ -1,7 +1,7 @@
 // ── Login page: sign this device in with a pairing code ─────
 
 import type { VNode } from "preact";
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { AuthCard } from "../auth-card";
 import { Button } from "../components/ui/Button";
 import { Field } from "../components/ui/Field";
@@ -9,6 +9,7 @@ import { Input, TextField } from "../components/ui/Input";
 import { Notice } from "../components/ui/Notice";
 import { Loading } from "../components/ui/States";
 import { TabBar, TabPanel } from "../components/ui/Tabs";
+import { focusToRetype } from "../focus-to-retype";
 import { t } from "../i18n";
 import { type DeviceView, PairingError, type PairingRequest, POLL_INTERVAL_MS, pairingApi, useCountdown } from "./api";
 import { PairingCodeCard } from "./PairingQr";
@@ -23,7 +24,6 @@ interface PairThisDeviceProps {
 
 function failureMessage(error: unknown): string {
 	if (error instanceof PairingError) {
-		if (error.status === 401) return t("login:pairing.invalidCode");
 		if (error.status === 429) return t("login:pairing.tooManyAttempts");
 		if (error.code === "PAIRING_UNAVAILABLE") return t("login:pairing.unavailable");
 		return error.message;
@@ -62,10 +62,12 @@ export function PairThisDevice({ initialCode, initialDevice, onBack }: PairThisD
 	const [deviceName, setDeviceName] = useState(initialDevice.name);
 	const [code, setCode] = useState(initialCode);
 	const [busy, setBusy] = useState(false);
+	const [codeError, setCodeError] = useState<string | null>(null);
 	const [error, setError] = useState<string | null>(null);
 	const [request, setRequest] = useState<PairingRequest | null>(null);
 	const [startedAt, setStartedAt] = useState<number | null>(null);
 	const secondsLeft = useCountdown(request?.expires_in ?? null, startedAt);
+	const codeFormRef = useRef<HTMLFormElement>(null);
 	const device: DeviceView = { name: deviceName.trim(), kind: initialDevice.kind };
 
 	useRequestPolling(request, (ending) => {
@@ -73,9 +75,19 @@ export function PairThisDevice({ initialCode, initialDevice, onBack }: PairThisD
 		setError(ending === "denied" ? t("login:pairing.denied") : t("login:pairing.expired"));
 	});
 
+	useEffect(() => {
+		if (codeError) focusToRetype(codeFormRef.current);
+	}, [codeError]);
+
+	function onCodeInput(value: string): void {
+		setCode(value);
+		setCodeError(null);
+	}
+
 	function onRedeem(event: Event): void {
 		event.preventDefault();
 		setError(null);
+		setCodeError(null);
 		setBusy(true);
 		pairingApi
 			.redeemOffer(code, device)
@@ -83,7 +95,8 @@ export function PairThisDevice({ initialCode, initialDevice, onBack }: PairThisD
 				window.location.href = ticket.redeem_path;
 			})
 			.catch((failure: unknown) => {
-				setError(failureMessage(failure));
+				if (failure instanceof PairingError && failure.status === 401) setCodeError(t("login:pairing.invalidCode"));
+				else setError(failureMessage(failure));
 				setBusy(false);
 			});
 	}
@@ -104,6 +117,7 @@ export function PairThisDevice({ initialCode, initialDevice, onBack }: PairThisD
 	function onModeChange(next: Mode): void {
 		setMode(next);
 		setError(null);
+		setCodeError(null);
 	}
 
 	const nameMissing = device.name.length === 0;
@@ -116,6 +130,7 @@ export function PairThisDevice({ initialCode, initialDevice, onBack }: PairThisD
 				value={deviceName}
 				maxLength={64}
 				disabled={request !== null}
+				error={nameMissing ? t("login:pairing.nameMissing") : null}
 				onInput={setDeviceName}
 			/>
 			<TabBar<Mode>
@@ -130,9 +145,9 @@ export function PairThisDevice({ initialCode, initialDevice, onBack }: PairThisD
 			/>
 			<TabPanel idBase="pair" tab={mode} className="flex flex-col gap-4">
 				{mode === "enter" ? (
-					<form onSubmit={onRedeem} className="flex flex-col gap-4">
+					<form ref={codeFormRef} onSubmit={onRedeem} className="flex flex-col gap-4">
 						<p className="an-type-small text-ink-muted">{t("login:pairing.enterHelp")}</p>
-						<Field id="pair-code" label={t("login:pairing.code")}>
+						<Field id="pair-code" label={t("login:pairing.code")} error={codeError}>
 							<Input
 								mono
 								className="uppercase"
@@ -141,7 +156,7 @@ export function PairThisDevice({ initialCode, initialDevice, onBack }: PairThisD
 								autoComplete="one-time-code"
 								autoCapitalize="characters"
 								spellcheck={false}
-								onInput={setCode}
+								onInput={onCodeInput}
 								autofocus
 							/>
 						</Field>

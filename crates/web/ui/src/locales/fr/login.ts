@@ -1,18 +1,21 @@
-// ── Login page English strings ──────────────────────────────
+// ── Login page French strings ───────────────────────────────
 
 export default {
 	signInToContinue: "Connectez-vous pour continuer",
+	unreachable: "Antre ne répond pas",
+	unreachableHint:
+		"Il est peut-être en cours de démarrage, arrêté ou hors de portée de cet appareil. Réessayez dans un instant.",
 	vaultLocked: "Votre coffre chiffré est verrouillé. Connectez-vous pour le déverrouiller.",
 	password: "Mot de passe",
 	enterPassword: "Saisissez le mot de passe",
 	signIn: "Se connecter",
 	signingIn: "Connexion…",
-	retryIn: "Réessayez dans {{seconds}} s",
+	retryIn: "Réessayez dans {{time}}",
 	or: "ou",
 	signInWithPasskey: "Se connecter avec une clé d’accès",
 	loginFailed: "Échec de la connexion",
 	wrongPassword: "Mot de passe incorrect",
-	invalidPassword: "Mot de passe invalide",
+	tooManyAttempts: "Trop de tentatives. Vous pourrez réessayer à la fin du décompte.",
 	passkeyAuthFailed: "Échec de l’authentification par clé d’accès",
 	passkeyRequiresDomain: "Les clés d’accès nécessitent un nom de domaine. Utilisez localhost au lieu de {{hostname}}",
 	pairing: {
@@ -20,25 +23,26 @@ export default {
 		title: "Connecter cet appareil",
 		subtitle: "Utilisez un appareil déjà connecté.",
 		deviceName: "Nom de cet appareil",
+		nameMissing: "Donnez un nom à cet appareil.",
 		enterTab: "Saisir un code",
 		showTab: "Afficher un code",
 		enterHelp:
-			"Sur un appareil connecté, ouvrez Réglages \u2192 Appareils \u2192 Connecter un appareil, puis tapez le code affiché ou scannez son QR code.",
-		code: "Code d'appairage",
+			"Sur un appareil connecté, ouvrez Paramètres \u2192 Appareils \u2192 Connecter un appareil, puis tapez le code affiché ou scannez son QR code.",
+		code: "Code d’appairage",
 		connect: "Connecter",
 		connecting: "Connexion\u2026",
 		showIntro: "Cet appareil affiche un code. Approuvez-le depuis un appareil déjà connecté.",
 		showCode: "Afficher un code",
 		showHelp:
-			"Scannez ce QR code avec un téléphone connecté, ou ouvrez Réglages \u2192 Appareils \u2192 Approuver un appareil et tapez le code.",
+			"Scannez ce QR code avec un téléphone connecté, ou ouvrez Paramètres \u2192 Appareils \u2192 Approuver un appareil et tapez le code.",
 		qrLabel: "QR code pour approuver cet appareil",
 		expiresIn: "Expire dans",
-		waiting: "En attente d'approbation\u2026",
+		waiting: "En attente d’approbation…",
 		denied: "La demande a été refusée.",
 		expired: "Le code a expiré. Affichez-en un nouveau.",
 		invalidCode: "Ce code est faux, déjà utilisé ou expiré.",
 		tooManyAttempts: "Trop de tentatives. Réessayez dans quelques minutes.",
-		unavailable: "L'appairage est disponible une fois un mot de passe ou une passkey définis.",
+		unavailable: "L’appairage est disponible une fois un mot de passe ou une clé d’accès définis.",
 		back: "Retour à la connexion",
 	},
 };

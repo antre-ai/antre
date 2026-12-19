@@ -2,17 +2,19 @@
 
 export default {
 	signInToContinue: "Sign in to continue",
+	unreachable: "Antre does not answer",
+	unreachableHint: "It may be starting, stopped, or out of reach of this device. Try again in a moment.",
 	vaultLocked: "Your encryption vault is locked. Sign in to unlock it.",
 	password: "Password",
 	enterPassword: "Enter password",
 	signIn: "Sign in",
 	signingIn: "Signing in\u2026",
-	retryIn: "Retry in {{seconds}}s",
+	retryIn: "Retry in {{time}}",
 	or: "or",
 	signInWithPasskey: "Sign in with passkey",
 	loginFailed: "Login failed",
 	wrongPassword: "Wrong password",
-	invalidPassword: "Invalid password",
+	tooManyAttempts: "Too many attempts. You can try again when the countdown ends.",
 	passkeyAuthFailed: "Passkey authentication failed",
 	passkeyRequiresDomain: "Passkeys require a domain name. Use localhost instead of {{hostname}}",
 	pairing: {
@@ -20,6 +22,7 @@ export default {
 		title: "Connect this device",
 		subtitle: "Use a device that is already signed in.",
 		deviceName: "Name of this device",
+		nameMissing: "Give this device a name.",
 		enterTab: "Enter a code",
 		showTab: "Show a code",
 		enterHelp:

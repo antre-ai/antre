@@ -1,28 +1,58 @@
 @layer components {
+  /* The logo and the card that sign-in, pairing and setup share */
+
+  .entry-brand {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-3);
+    text-align: center;
+  }
+
+  .entry-brand-mark { width: 40px; height: 40px; color: var(--ink-strong); }
+
+  .entry-brand-dot { fill: var(--lantern); }
+
+  .entry-brand-tagline {
+    max-width: 420px;
+    margin: 0;
+    font-size: 14px;
+    line-height: 21px;
+    color: var(--ink-muted);
+    text-wrap: balance;
+  }
+
+  .entry-card {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-6);
+    width: 100%;
+    padding: var(--space-8);
+    border: 1px solid var(--line);
+    border-radius: var(--corner-xl);
+    background: var(--raised);
+    box-shadow: var(--elev-2);
+    /* A hidden overflow could still be scrolled sideways by the focus of a field. */
+    overflow-x: clip;
+    animation: msg-in 0.2s ease-out;
+  }
+
   /* Login and pairing */
 
   .auth-page {
     display: flex;
+    flex-direction: column;
     align-items: center;
     justify-content: center;
+    gap: var(--space-5);
     width: 100%;
     min-height: 100vh;
+    min-height: 100dvh;
     padding: var(--space-4);
     background: var(--ground);
   }
 
-  .auth-card {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-4);
-    width: 360px;
-    max-width: 90vw;
-    padding: var(--space-8);
-    border: 1px solid var(--line);
-    border-radius: var(--corner-l);
-    background: var(--raised);
-    box-shadow: var(--elev-3);
-  }
+  .auth-card { gap: var(--space-4); max-width: 360px; }
 
   @media (max-width: 480px) {
     .auth-card { padding: var(--space-6) var(--space-5); }
@@ -66,46 +96,14 @@
     padding-block: var(--space-8) var(--space-6);
   }
 
-  .onboarding-brand {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: var(--space-3);
-    text-align: center;
-  }
+  .onboarding-card { max-width: 520px; }
 
-  .onboarding-brand-mark { width: 40px; height: 40px; color: var(--ink-strong); }
-
-  .onboarding-brand-dot { fill: var(--lantern); }
-
-  .onboarding-brand-tagline {
-    max-width: 420px;
-    margin: 0;
-    font-size: 14px;
-    line-height: 21px;
-    color: var(--ink-muted);
-    text-wrap: balance;
-  }
-
-  .onboarding-card {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-6);
-    width: 100%;
-    max-width: 520px;
-    padding: var(--space-8);
-    border: 1px solid var(--line);
-    border-radius: var(--corner-xl);
-    background: var(--raised);
-    box-shadow: var(--elev-2);
-    /* A hidden overflow could still be scrolled sideways by the focus of a field. */
-    overflow-x: clip;
-    animation: msg-in 0.2s ease-out;
-  }
+  /* The title takes the focus when its screen opens: there is nothing to press. */
+  .onboarding-card h2:focus-visible { outline: none; }
 
   @media (max-width: 640px) {
     .onboarding-shell { gap: var(--space-3); padding-block: var(--space-4); }
-    .onboarding-brand-mark { width: 32px; height: 32px; }
     .onboarding-card { padding: var(--space-4) var(--space-3); }
+    .entry-brand-mark { width: 32px; height: 32px; }
   }
 }

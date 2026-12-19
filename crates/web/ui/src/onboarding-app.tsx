@@ -1,5 +1,7 @@
 import { render } from "preact";
+import { Button } from "./components/ui/Button";
 import { Notice } from "./components/ui/Notice";
+import { EntryBrand } from "./entry-brand";
 import { mountHosts } from "./hosts";
 import { init as initI18n, t } from "./i18n";
 import { captureLaunchSetupCode } from "./onboarding/launch-setup-code";
@@ -26,8 +28,20 @@ if (!root) {
 function showFallbackError(container: HTMLElement): void {
 	container.className = "onboarding-page";
 	render(
-		<div className="onboarding-card an-type-body">
-			<Notice tone="error">{t("onboarding:loadFailed")}</Notice>
+		<div className="onboarding-shell">
+			<EntryBrand />
+			<div className="entry-card onboarding-card an-type-body">
+				<Notice
+					tone="error"
+					actions={
+						<Button size="sm" icon="refresh" onClick={() => location.reload()}>
+							{t("common:actions.reload")}
+						</Button>
+					}
+				>
+					{t("onboarding:loadFailed")}
+				</Notice>
+			</div>
 		</div>,
 		container,
 	);

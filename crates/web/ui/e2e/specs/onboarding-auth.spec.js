@@ -1,6 +1,8 @@
 const { expect, test } = require("../base-test");
 const { watchPageErrors } = require("../helpers");
 
+const SETUP_CODE_HINT = "Antre shows this code in the terminal where it runs, and in its log.";
+
 function isVisible(locator) {
 	return locator.isVisible().catch(() => false);
 }
@@ -105,27 +107,40 @@ async function dismissRecoveryKeyIfShown(page) {
 }
 
 async function completePasswordAuthStep(page) {
-	if (await clickFirstVisibleButton(page, { name: /^Next$/ })) {
+	if (await isVisible(page.getByText("Authentication is already configured.", { exact: true }))) {
+		expect(await clickFirstVisibleButton(page, { name: /^Continue$/ })).toBe(true);
 		await expect.poll(() => detectOnboardingStep(page)).not.toBe("auth");
 		return true;
 	}
 
-	const setupCodeInput = page.getByPlaceholder("Code from the antre terminal");
+	const setupCodeInput = page.getByPlaceholder("Code from the Antre terminal");
 	await expect(setupCodeInput).toBeVisible();
 	await expect(page.getByText("Setup code", { exact: true })).toBeVisible();
-	await expect(page.getByText("Find this code in the antre process log (stdout).", { exact: true })).toBeVisible();
+	await expect(page.getByText(SETUP_CODE_HINT, { exact: true })).toBeVisible();
 	await expect(
 		page.getByText("Set a password and enable the encryption vault for stored secrets", { exact: true }),
 	).toBeVisible();
 	await setupCodeInput.fill("123456");
 	await page.getByRole("radio", { name: /^Password/ }).click();
 
-	await page.getByLabel("Password", { exact: true }).fill("testpassword1");
-	await page.getByLabel("Confirm password", { exact: true }).fill("testpassword1");
+	const password = page.getByLabel("Password", { exact: true });
+	const confirmation = page.getByLabel("Confirm password", { exact: true });
+	const submit = page.getByRole("button", { name: "Set password", exact: true });
+	await expect(submit).toHaveAttribute("aria-disabled", "true");
+	await password.fill("short");
+	await submit.click();
+	await expect(password).toBeFocused();
+	await expect(password).toHaveAccessibleDescription("Password must be at least 12 characters.");
+	await password.fill("testpassword1");
+	await confirmation.fill("testpassword2");
+	await submit.click();
+	await expect(confirmation).toBeFocused();
+	await expect(confirmation).toHaveAccessibleDescription("Passwords do not match.");
+	await confirmation.fill("testpassword1");
 	const setupResponsePromise = page.waitForResponse(
 		(response) => response.url().endsWith("/api/auth/setup") && response.request().method() === "POST",
 	);
-	await page.getByRole("button", { name: "Set password", exact: true }).click();
+	await submit.click();
 	const setupResponse = await setupResponsePromise;
 	expect(setupResponse.ok()).toBeTruthy();
 	const data = await setupResponse.json();
@@ -170,8 +185,8 @@ test.describe("Onboarding with forced auth (remote)", () => {
 			return;
 		}
 
-		await expect(page.getByPlaceholder("Code from the antre terminal")).toHaveValue("123456");
-		await expect(page.getByText("Filled in from the link antre opened.", { exact: true })).toBeVisible();
+		await expect(page.getByPlaceholder("Code from the Antre terminal")).toHaveValue("123456");
+		await expect(page.getByText("Filled in from the link Antre opened.", { exact: true })).toBeVisible();
 		expect(new URL(page.url()).hash).toBe("");
 
 		await page.evaluate(() => {
@@ -179,7 +194,7 @@ test.describe("Onboarding with forced auth (remote)", () => {
 			window.history.replaceState(window.history.state, "", "#setup=123456");
 		});
 		await page.reload();
-		await expect(page.getByText("Prérempli à partir du lien ouvert par antre.", { exact: true })).toBeVisible();
+		await expect(page.getByText("Prérempli à partir du lien ouvert par Antre.", { exact: true })).toBeVisible();
 		expect(new URL(page.url()).hash).toBe("");
 
 		await page.evaluate(() => {
@@ -188,12 +203,12 @@ test.describe("Onboarding with forced auth (remote)", () => {
 			window.history.replaceState(window.history.state, "", "#setup=123456");
 		});
 		await page.reload();
-		const setupCodeInput = page.getByPlaceholder("antre 终端中显示的代码");
+		const setupCodeInput = page.getByPlaceholder("Antre 终端中显示的代码");
 		await expect(setupCodeInput).toHaveValue("123456");
-		await expect(page.getByText("已从 antre 打开的链接中填入设置码。", { exact: true })).toBeVisible();
+		await expect(page.getByText("已从 Antre 打开的链接中填入设置码。", { exact: true })).toBeVisible();
 		expect(new URL(page.url()).hash).toBe("");
 		await setupCodeInput.fill("654321");
-		await expect(page.getByText("在 antre 进程日志 (stdout) 中查找此码。", { exact: true })).toBeVisible();
+		await expect(page.getByText("此设置码显示在运行 Antre 的终端和它的日志中。", { exact: true })).toBeVisible();
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -257,7 +272,11 @@ test.describe("Onboarding with forced auth (remote)", () => {
 		// After identity save, onboarding should advance (summary in current flow).
 		await expect.poll(() => detectOnboardingStep(page), { timeout: 10_000 }).toMatch(/^(summary|chats)$/);
 		if ((await detectOnboardingStep(page)) === "summary") {
-			await expect(page.getByText("You: TestUser Agent:", { exact: false })).toBeVisible();
+			await expect(page.getByText("You: TestUser", { exact: true })).toBeVisible();
+			await expect(page.getByText(/^Agent: .*TestBot$/)).toBeVisible();
+			// The agent is greeted by its name, and the button says what it does.
+			await expect(page.getByText(/ TestBot, reporting for duty$/)).toBeVisible();
+			await expect(page.getByRole("button", { name: "Start chatting", exact: true })).toBeVisible();
 		}
 
 		expect(pageErrors).toEqual([]);

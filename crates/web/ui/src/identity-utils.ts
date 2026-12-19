@@ -2,18 +2,14 @@
 //
 // Used by page-settings.js and onboarding-view.js.
 
+import { APP_NAME } from "./branding";
 import { sendRpc } from "./helpers";
 
-interface ValidationSuccess {
-	valid: true;
+/** What is wrong with each field; empty when both are there. */
+export interface IdentityErrors {
+	name?: string;
+	userName?: string;
 }
-
-interface ValidationFailure {
-	valid: false;
-	error: string;
-}
-
-export type ValidationResult = ValidationSuccess | ValidationFailure;
 
 export interface IdentityFields {
 	name?: string;
@@ -34,17 +30,16 @@ interface UpdateIdentityOptions {
 /**
  * Validate identity fields before submission.
  */
-export function validateIdentityFields(name: string, userName: string): ValidationResult {
-	if (!(name.trim() || userName.trim())) {
-		return { valid: false, error: t("onboarding:identityErrors.both") };
-	}
-	if (!name.trim()) {
-		return { valid: false, error: t("onboarding:identityErrors.agent") };
-	}
-	if (!userName.trim()) {
-		return { valid: false, error: t("onboarding:identityErrors.user") };
-	}
-	return { valid: true };
+export function validateIdentityFields(name: string, userName: string): IdentityErrors {
+	const errors: IdentityErrors = {};
+	if (!name.trim()) errors.name = t("onboarding:identityErrors.agent");
+	if (!userName.trim()) errors.userName = t("onboarding:identityErrors.user");
+	return errors;
+}
+
+/** The server calls an agent nobody named "antre", in lower case. */
+export function agentDisplayName(name: string | undefined): string {
+	return !name || name === APP_NAME.toLowerCase() ? APP_NAME : name;
 }
 
 function isMissingMethodError(res: RpcResponse | null | undefined): boolean {

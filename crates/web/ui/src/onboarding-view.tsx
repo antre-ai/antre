@@ -9,21 +9,24 @@ import type { ComponentChildren, VNode } from "preact";
 import { render } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { fetchChannelStatus } from "./channel-utils";
-import { Badge, StatusDot, type Tone } from "./components/ui/Badge";
+import { Badge, type Tone } from "./components/ui/Badge";
 import { Button, ButtonLink } from "./components/ui/Button";
 import { ExternalLink } from "./components/ui/ExternalLink";
 import { Icon, type IconName } from "./components/ui/Icon";
 import { List, ListRow } from "./components/ui/List";
 import { Loading } from "./components/ui/States";
 import { Stepper } from "./components/ui/Steps";
+import { EntryBrand } from "./entry-brand";
 import { formatBytes } from "./format";
 import { get as getGon, refresh as refreshGon } from "./gon";
 import { sendRpc } from "./helpers";
 import { t } from "./i18n";
+import { agentDisplayName } from "./identity-utils";
 // ── Sub-module imports ──────────────────────────────────────
 import { ensureWsConnected, preferredChatPath, Step, StepActions } from "./onboarding/shared";
 import { AuthStep } from "./onboarding/steps/AuthStep";
 import { ChannelStep } from "./onboarding/steps/ChannelStep";
+import { channelDisplayLabel } from "./onboarding/steps/channel-forms";
 import { IdentityStep } from "./onboarding/steps/IdentityStep";
 import { ImportStep } from "./onboarding/steps/ImportStep";
 import { ProviderStep } from "./onboarding/steps/ProviderStep";
@@ -31,6 +34,8 @@ import { RemoteAccessStep } from "./onboarding/steps/RemoteAccessStep";
 import { SkillsStep } from "./onboarding/steps/SkillsStep";
 import { VoiceStep } from "./onboarding/steps/VoiceStep";
 import type { ExternalAgentInfo, IdentityInfo } from "./onboarding/types";
+import { backendName } from "./sandbox-backends";
+import { UnreachableNotice } from "./unreachable-notice";
 import { fetchVoiceProviders } from "./voice-utils";
 
 // ── Summary step helpers ─────────────────────────────────────
@@ -67,7 +72,20 @@ const STATE_ICONS: Record<SummaryState, { name: IconName; className: string }> =
 	info: { name: "info", className: "text-ink-muted" },
 };
 
-const CHANNEL_TONES: Record<string, Tone> = { connected: "ok", error: "error" };
+const CHANNEL_STATES: Record<string, { tone: Tone; text: string }> = {
+	connected: { tone: "ok", text: "common:status.connected" },
+	disconnected: { tone: "warn", text: "common:status.disconnected" },
+	error: { tone: "error", text: "onboarding:summary.channelError" },
+};
+
+function ChannelState({ status }: { status: string }): VNode {
+	const state = CHANNEL_STATES[status];
+	return (
+		<Badge size="sm" tone={state?.tone ?? "warn"}>
+			{state ? t(state.text) : status}
+		</Badge>
+	);
+}
 
 function SummaryRow({
 	state,
@@ -86,6 +104,11 @@ function SummaryRow({
 			meta={<div className="mt-1">{children}</div>}
 		/>
 	);
+}
+
+/** Several short facts on one line, kept apart. */
+function FactLine({ children }: { children: ComponentChildren }): VNode {
+	return <div className="flex flex-wrap gap-x-4 gap-y-1">{children}</div>;
 }
 
 /** The names of what is there, in one line. */
@@ -118,12 +141,18 @@ interface SummaryChannel {
 
 interface SummaryVoiceProvider {
 	name: string;
+	/** Wanted, by default all of them; it works once it is also `available`: a key, or a local server. */
 	enabled: boolean;
+	available: boolean;
 }
 
 interface SummaryVoice {
 	tts: SummaryVoiceProvider[];
 	stt: SummaryVoiceProvider[];
+}
+
+function worksNow(provider: SummaryVoiceProvider): boolean {
+	return provider.enabled && provider.available;
 }
 
 interface SummarySkills {
@@ -282,13 +311,17 @@ function SummaryStep({ onBack, onFinish }: { onBack: () => void; onFinish: () =>
 					label={t("onboarding:summary.identityLabel")}
 				>
 					{data.identity?.user_name && data.identity?.name ? (
-						<>
-							<Emphasized k="onboarding:summary.youLabel" values={{ name: data.identity.user_name }} />{" "}
-							<Emphasized
-								k="onboarding:summary.agentLabel"
-								values={{ emoji: data.identity.emoji || "", name: data.identity.name }}
-							/>
-						</>
+						<FactLine>
+							<span>
+								<Emphasized k="onboarding:summary.youLabel" values={{ name: data.identity.user_name }} />
+							</span>
+							<span>
+								<Emphasized
+									k="onboarding:summary.agentLabel"
+									values={{ emoji: data.identity.emoji || "", name: agentDisplayName(data.identity.name) }}
+								/>
+							</span>
+						</FactLine>
 					) : (
 						<span className="text-state-warn">{t("onboarding:summary.identityNotConfigured")}</span>
 					)}
@@ -348,10 +381,10 @@ function SummaryStep({ onBack, onFinish }: { onBack: () => void; onFinish: () =>
 					{data.channels.length > 0 ? (
 						<div className="flex flex-col gap-1">
 							{data.channels.map((ch) => (
-								<div key={ch.account_id} className="flex flex-wrap items-center gap-1">
-									<StatusDot tone={CHANNEL_TONES[ch.status] ?? "warn"} />
-									<span className="font-medium text-ink">{ch.type}</span>: {ch.name || ch.account_id}
-									<span>({ch.status})</span>
+								<div key={`${ch.type}/${ch.account_id}`} className="flex flex-wrap items-center gap-x-2 gap-y-1">
+									<span className="font-medium text-ink">{channelDisplayLabel(ch.type)}</span>
+									<span className="break-all">{ch.name || ch.account_id}</span>
+									<ChannelState status={ch.status} />
 								</div>
 							))}
 						</div>
@@ -383,8 +416,17 @@ function SummaryStep({ onBack, onFinish }: { onBack: () => void; onFinish: () =>
 				>
 					{data.mem ? (
 						<>
-							<Emphasized k="onboarding:summary.totalMemory" values={{ size: formatBytes(data.mem.total) }} />{" "}
-							<Emphasized k="onboarding:summary.availableMemory" values={{ size: formatBytes(data.mem.available) }} />
+							<FactLine>
+								<span>
+									<Emphasized k="onboarding:summary.totalMemory" values={{ size: formatBytes(data.mem.total) }} />
+								</span>
+								<span>
+									<Emphasized
+										k="onboarding:summary.availableMemory"
+										values={{ size: formatBytes(data.mem.available) }}
+									/>
+								</span>
+							</FactLine>
 							{data.mem.total && data.mem.total < LOW_MEMORY_THRESHOLD ? (
 								<div className="text-state-warn mt-1">{t("onboarding:summary.lowMemory")}</div>
 							) : null}
@@ -400,7 +442,10 @@ function SummaryStep({ onBack, onFinish }: { onBack: () => void; onFinish: () =>
 					label={t("onboarding:summary.sandboxLabel")}
 				>
 					{data.sandbox?.backend && data.sandbox.backend !== "none" ? (
-						<Emphasized k="onboarding:summary.sandboxBackend" values={{ backend: data.sandbox.backend }} />
+						<Emphasized
+							k="onboarding:summary.sandboxBackend"
+							values={{ backend: backendName({ id: data.sandbox.backend }) }}
+						/>
 					) : (
 						t("onboarding:summary.noContainerRuntime")
 					)}
@@ -427,12 +472,12 @@ function SummaryStep({ onBack, onFinish }: { onBack: () => void; onFinish: () =>
 						{data.tailscale?.tailscale_up ? (
 							t("onboarding:summary.tailscaleConnected")
 						) : data.tailscale?.installed ? (
-							<>
-								{t("onboarding:summary.tailscaleInstalledNotConnected")} &mdash;{" "}
+							<FactLine>
+								<span>{t("onboarding:summary.tailscaleInstalledNotConnected")}</span>
 								<ButtonLink variant="link" href="/settings/remote-access">
 									{t("onboarding:summary.configureInSettings")}
 								</ButtonLink>
-							</>
+							</FactLine>
 						) : (
 							t("onboarding:summary.tailscaleNotInstalled")
 						)}
@@ -442,13 +487,13 @@ function SummaryStep({ onBack, onFinish }: { onBack: () => void; onFinish: () =>
 				{/* Voice (hidden if not enabled) */}
 				{data.voiceEnabled ? (
 					<SummaryRow
-						state={data.voice && [...data.voice.tts, ...data.voice.stt].some((p) => p.enabled) ? "ok" : "info"}
+						state={data.voice && [...data.voice.tts, ...data.voice.stt].some(worksNow) ? "ok" : "info"}
 						label={t("onboarding:summary.voiceLabel")}
 					>
 						{(() => {
 							if (!data.voice) return <>{t("onboarding:summary.voiceUnavailable")}</>;
-							const enabledStt = data.voice.stt.filter((p) => p.enabled).map((p) => p.name);
-							const enabledTts = data.voice.tts.filter((p) => p.enabled).map((p) => p.name);
+							const enabledStt = data.voice.stt.filter(worksNow).map((p) => p.name);
+							const enabledTts = data.voice.tts.filter(worksNow).map((p) => p.name);
 							if (enabledStt.length === 0 && enabledTts.length === 0)
 								return <>{t("onboarding:summary.noVoiceEnabled")}</>;
 							return (
@@ -470,12 +515,15 @@ function SummaryStep({ onBack, onFinish }: { onBack: () => void; onFinish: () =>
 				) : null}
 			</List>
 
+			<p className="text-body text-ink-strong">
+				{t("onboarding:summary.reportingForDuty", {
+					emoji: data.identity?.emoji || "",
+					name: agentDisplayName(data.identity?.name),
+				}).trim()}
+			</p>
 			<StepActions onBack={onBack}>
-				<Button variant="primary" size="lg" className="ml-auto" onClick={onFinish}>
-					{t("onboarding:summary.reportingForDuty", {
-						emoji: data.identity?.emoji || "",
-						name: data.identity?.name || t("onboarding:summary.yourAgent"),
-					}).trim()}
+				<Button variant="primary" size="lg" onClick={onFinish}>
+					{t("onboarding:summary.startChatting")}
 				</Button>
 			</StepActions>
 		</Step>
@@ -486,16 +534,23 @@ function SummaryStep({ onBack, onFinish }: { onBack: () => void; onFinish: () =>
 
 function OnboardingPage(): VNode {
 	const [step, setStep] = useState(-1); // -1 = checking
+	const [unreachable, setUnreachable] = useState(false);
 	const [authNeeded, setAuthNeeded] = useState(false);
 	const [authSkippable, setAuthSkippable] = useState(false);
 	const [voiceAvailable] = useState(() => getGon("voice_enabled") === true);
 
-	// Check auth status to decide whether to show step 0
-	useEffect(() => {
+	/** The answer says whether the security step comes first. */
+	function checkStatus(): void {
+		setUnreachable(false);
 		fetch("/api/auth/status")
-			.then((r) => (r.ok ? r.json() : null))
-			.then((auth: { setup_required?: boolean; auth_disabled?: boolean; localhost_only?: boolean } | null) => {
-				if (auth?.setup_required || (auth?.auth_disabled && !auth?.localhost_only)) {
+			.then((r) => {
+				// A server that stores no credentials has no such route, and nothing to secure.
+				if (r.status === 404) return {};
+				if (!r.ok) throw new Error(`HTTP ${r.status}`);
+				return r.json();
+			})
+			.then((auth: { setup_required?: boolean; auth_disabled?: boolean; localhost_only?: boolean }) => {
+				if (auth.setup_required || (auth.auth_disabled && !auth.localhost_only)) {
 					setAuthNeeded(true);
 					setAuthSkippable(!auth.setup_required);
 					setStep(0);
@@ -505,17 +560,18 @@ function OnboardingPage(): VNode {
 					setStep(1);
 				}
 			})
-			.catch(() => {
-				setAuthNeeded(false);
-				ensureWsConnected();
-				setStep(1);
+			.catch((err: unknown) => {
+				console.warn("[onboarding] auth status failed", err);
+				setUnreachable(true);
 			});
-	}, []);
+	}
+
+	useEffect(checkStatus, []);
 
 	if (step === -1) {
 		return (
-			<div className="onboarding-card an-type-body" data-testid="onboarding-card">
-				<Loading />
+			<div className="entry-card onboarding-card an-type-body" data-testid="onboarding-card">
+				{unreachable ? <UnreachableNotice onRetry={checkStatus} /> : <Loading block />}
 			</div>
 		);
 	}
@@ -570,7 +626,7 @@ function OnboardingPage(): VNode {
 	const version = String(getGon("version") || "").trim();
 
 	return (
-		<div className="onboarding-card an-type-body" data-testid="onboarding-card">
+		<div className="entry-card onboarding-card an-type-body" data-testid="onboarding-card">
 			<Stepper label={t("onboarding:steps.label")} steps={steps} current={stepIndex} />
 			{step === 0 && <AuthStep onNext={goNext} skippable={authSkippable} />}
 			{step === importStep && <ImportStep onNext={goNext} onBack={authNeeded ? goBack : null} />}
@@ -591,7 +647,7 @@ function OnboardingPage(): VNode {
 					{startedAt && version ? <span> {"\u00b7"} </span> : null}
 					{version ? (
 						<span>
-							{t("onboarding:summary.versionLabel")} v{version}
+							{t("onboarding:summary.versionLabel")} {version}
 						</span>
 					) : null}
 				</div>
@@ -600,31 +656,10 @@ function OnboardingPage(): VNode {
 	);
 }
 
-// ── Brand header above the wizard ───────────────────────────
-
-function OnboardingBrand(): VNode {
-	return (
-		<div className="onboarding-brand" data-testid="onboarding-brand">
-			<svg className="onboarding-brand-mark" viewBox="0 0 32 32" aria-hidden="true">
-				<path
-					d="M7 25.5V16a9 9 0 0 1 18 0v9.5"
-					fill="none"
-					stroke="currentColor"
-					stroke-width="3.2"
-					stroke-linecap="round"
-				/>
-				<path d="M4 25.5h24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" />
-				<circle className="onboarding-brand-dot" cx="16" cy="20" r="2.6" />
-			</svg>
-			<p className="onboarding-brand-tagline">{t("onboarding:brand.tagline")}</p>
-		</div>
-	);
-}
-
 function OnboardingShell(): VNode {
 	return (
 		<div className="onboarding-shell">
-			<OnboardingBrand />
+			<EntryBrand tagline={t("onboarding:brand.tagline")} />
 			<OnboardingPage />
 		</div>
 	);

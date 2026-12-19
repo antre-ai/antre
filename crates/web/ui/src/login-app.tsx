@@ -1,12 +1,14 @@
 import type { VNode } from "preact";
 import { render } from "preact";
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { AuthCard } from "./auth-card";
 import { APP_NAME } from "./branding";
 import { Button } from "./components/ui/Button";
 import { TextField } from "./components/ui/Input";
 import { Notice } from "./components/ui/Notice";
 import { Loading } from "./components/ui/States";
+import { focusToRetype } from "./focus-to-retype";
+import { formatDuration } from "./format";
 import { mountHosts } from "./hosts";
 import { init as initI18n, t } from "./i18n";
 import { type DeviceView, guessDevice, parseDeviceKind } from "./pairing/api";
@@ -14,6 +16,7 @@ import { PairThisDevice } from "./pairing/PairThisDevice";
 import * as S from "./state";
 import { initTheme } from "./theme";
 import type { VaultStatus } from "./types/gon";
+import { UnreachableNotice } from "./unreachable-notice";
 import * as _wsConnect from "./ws-connect";
 
 // Expose state module for E2E test WS mocking via shims.
@@ -36,17 +39,25 @@ interface LoginFailure {
 
 type LoginMethod = "password" | "passkey";
 
-interface LoginCardProps {
-	showPassword: boolean;
-	showPasskeys: boolean;
-	showDivider: boolean;
+type StatusCheck = "waiting" | "failed" | "ready";
+
+interface PasswordFormProps {
 	password: string;
 	setPassword: (v: string) => void;
 	onPasswordLogin: (e: Event) => void;
-	onPasskeyLogin: () => void;
 	/** The way in that waits for an answer. */
 	pending: LoginMethod | null;
 	retrySecondsLeft: number;
+	/** What is wrong with the password. */
+	passwordError: string | null;
+}
+
+interface LoginCardProps extends PasswordFormProps {
+	showPassword: boolean;
+	showPasskeys: boolean;
+	showDivider: boolean;
+	onPasskeyLogin: () => void;
+	/** Any other failure. */
 	error: string | null;
 	onPair: () => void;
 }
@@ -182,66 +193,81 @@ function startPasskeyLogin(
 		});
 }
 
-// ── Login card renderer ──────────────────────────────────────
+// ── Login card ───────────────────────────────────────────────
 
-function renderLoginCard({
-	showPassword,
-	showPasskeys,
-	showDivider,
+function PasswordForm({
 	password,
 	setPassword,
 	onPasswordLogin,
-	onPasskeyLogin,
 	pending,
 	retrySecondsLeft,
+	passwordError,
+}: PasswordFormProps): VNode {
+	const formRef = useRef<HTMLFormElement>(null);
+
+	// Back on the refused password, which a screen reader then reads with its error.
+	useEffect(() => {
+		if (passwordError) focusToRetype(formRef.current);
+	}, [passwordError]);
+
+	return (
+		<form ref={formRef} onSubmit={onPasswordLogin} className="flex flex-col gap-4">
+			<TextField
+				id="login-password"
+				type="password"
+				label={t("login:password")}
+				autoComplete="current-password"
+				value={password}
+				onInput={setPassword}
+				placeholder={t("login:enterPassword")}
+				error={passwordError}
+				autofocus
+			/>
+			<Button
+				type="submit"
+				variant="primary"
+				size="lg"
+				block
+				busy={pending === "password"}
+				disabled={pending === "passkey" || retrySecondsLeft > 0}
+			>
+				{pending === "password"
+					? t("login:signingIn")
+					: retrySecondsLeft > 0
+						? t("login:retryIn", { time: formatDuration(retrySecondsLeft * 1000) })
+						: t("login:signIn")}
+			</Button>
+		</form>
+	);
+}
+
+function LoginCard({
+	showPassword,
+	showPasskeys,
+	showDivider,
+	onPasskeyLogin,
 	error,
 	onPair,
+	...form
 }: LoginCardProps): VNode {
 	return (
 		<AuthCard title={APP_NAME} subtitle={t("login:signInToContinue")}>
 			{vaultLocked ? <Notice tone="info">{t("login:vaultLocked")}</Notice> : null}
-			{showPassword ? (
-				<form onSubmit={onPasswordLogin} className="flex flex-col gap-4">
-					<TextField
-						id="login-password"
-						type="password"
-						label={t("login:password")}
-						autoComplete="current-password"
-						value={password}
-						onInput={setPassword}
-						placeholder={t("login:enterPassword")}
-						autofocus
-					/>
-					<Button
-						type="submit"
-						variant="primary"
-						size="lg"
-						block
-						busy={pending === "password"}
-						disabled={pending === "passkey" || retrySecondsLeft > 0}
-					>
-						{pending === "password"
-							? t("login:signingIn")
-							: retrySecondsLeft > 0
-								? t("login:retryIn", { seconds: retrySecondsLeft })
-								: t("login:signIn")}
-					</Button>
-				</form>
-			) : null}
+			{showPassword ? <PasswordForm {...form} /> : null}
+			{error ? <Notice tone="error">{error}</Notice> : null}
 			{showDivider ? <div className="auth-divider">{t("login:or")}</div> : null}
 			{showPasskeys ? (
 				<Button
 					variant={showPassword ? "neutral" : "primary"}
 					size="lg"
 					block
-					busy={pending === "passkey"}
-					disabled={pending === "password"}
+					busy={form.pending === "passkey"}
+					disabled={form.pending === "password"}
 					onClick={onPasskeyLogin}
 				>
 					{t("login:signInWithPasskey")}
 				</Button>
 			) : null}
-			{error ? <Notice tone="error">{error}</Notice> : null}
 			<Button variant="link" block longLabel="wrap" onClick={onPair}>
 				{t("login:pairing.open")}
 			</Button>
@@ -253,30 +279,39 @@ function renderLoginCard({
 
 function LoginApp(): VNode {
 	const [password, setPassword] = useState("");
+	const [passwordError, setPasswordError] = useState<string | null>(null);
 	const [error, setError] = useState<string | null>(null);
 	const [pending, setPending] = useState<LoginMethod | null>(null);
 	const [retrySecondsLeft, setRetrySecondsLeft] = useState(0);
 	const [hasPasskeys, setHasPasskeys] = useState(false);
 	const [hasPassword, setHasPassword] = useState(false);
-	const [ready, setReady] = useState(false);
+	const [check, setCheck] = useState<StatusCheck>("waiting");
 	const [pairing] = useState(pairingParams);
 	const [pairOpen, setPairOpen] = useState(pairing.open);
 
-	useEffect(() => {
+	function checkStatus(): void {
+		setCheck("waiting");
 		fetch("/api/auth/status")
-			.then((r) => (r.ok ? r.json() : null))
-			.then((data: AuthStatus | null) => {
-				if (!data) return;
+			.then((r) => {
+				if (!r.ok) throw new Error(`HTTP ${r.status}`);
+				return r.json();
+			})
+			.then((data: AuthStatus) => {
 				if (data.authenticated) {
 					location.href = "/";
 					return;
 				}
 				setHasPasskeys(!!data.has_passkeys);
 				setHasPassword(!!data.has_password);
-				setReady(true);
+				setCheck("ready");
 			})
-			.catch(() => setReady(true));
-	}, []);
+			.catch((err: unknown) => {
+				console.warn("[login] auth status failed", err);
+				setCheck("failed");
+			});
+	}
+
+	useEffect(checkStatus, []);
 
 	useEffect(() => {
 		if (retrySecondsLeft <= 0) return undefined;
@@ -286,10 +321,16 @@ function LoginApp(): VNode {
 		return () => clearInterval(timer);
 	}, [retrySecondsLeft]);
 
+	function onPasswordInput(value: string): void {
+		setPassword(value);
+		setPasswordError(null);
+	}
+
 	function onPasswordLogin(e: Event): void {
 		e.preventDefault();
 		if (pending || retrySecondsLeft > 0) return;
 		setError(null);
+		setPasswordError(null);
 		setPending("password");
 		fetch("/api/auth/login", {
 			method: "POST",
@@ -305,9 +346,8 @@ function LoginApp(): VNode {
 				const failure = await parseLoginFailure(r);
 				if (failure.type === "retry") {
 					setRetrySecondsLeft(failure.retryAfter || 1);
-					setError(t("login:wrongPassword"));
 				} else if (failure.type === "invalid_password") {
-					setError(t("login:invalidPassword"));
+					setPasswordError(t("login:wrongPassword"));
 				} else {
 					setError(failure.message || null);
 				}
@@ -320,14 +360,23 @@ function LoginApp(): VNode {
 	}
 
 	function onPasskeyLogin(): void {
+		setPasswordError(null);
 		startPasskeyLogin(setError, setPending);
 	}
 
-	if (!ready) {
+	if (check === "waiting") {
 		return (
-			<div className="auth-card">
-				<Loading className="justify-center" />
-			</div>
+			<AuthCard>
+				<Loading block />
+			</AuthCard>
+		);
+	}
+
+	if (check === "failed") {
+		return (
+			<AuthCard title={APP_NAME}>
+				<UnreachableNotice onRetry={checkStatus} />
+			</AuthCard>
 		);
 	}
 
@@ -338,22 +387,23 @@ function LoginApp(): VNode {
 	}
 
 	const showPassword = hasPassword || !hasPasskeys;
-	const showPasskeys = hasPasskeys;
-	const showDivider = showPassword && showPasskeys;
 
-	return renderLoginCard({
-		showPassword,
-		showPasskeys,
-		showDivider,
-		password,
-		setPassword,
-		onPasswordLogin,
-		onPasskeyLogin,
-		pending,
-		retrySecondsLeft,
-		error,
-		onPair: () => setPairOpen(true),
-	});
+	return (
+		<LoginCard
+			showPassword={showPassword}
+			showPasskeys={hasPasskeys}
+			showDivider={showPassword && hasPasskeys}
+			password={password}
+			setPassword={onPasswordInput}
+			onPasswordLogin={onPasswordLogin}
+			onPasskeyLogin={onPasskeyLogin}
+			pending={pending}
+			retrySecondsLeft={retrySecondsLeft}
+			passwordError={passwordError}
+			error={retrySecondsLeft > 0 ? t("login:tooManyAttempts") : error}
+			onPair={() => setPairOpen(true)}
+		/>
+	);
 }
 
 // ── Base64url helpers for WebAuthn ───────────────────────────

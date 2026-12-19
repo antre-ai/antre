@@ -13,6 +13,7 @@ import { Section } from "../../components/ui/Page";
 import { Loading } from "../../components/ui/States";
 import { get as getGon } from "../../gon";
 import { t } from "../../i18n";
+import { agentDisplayName } from "../../identity-utils";
 import { activeSessionKey } from "../../state";
 import { fetchPhrase } from "../../tts-phrases";
 import { voiceProviderDescription, voiceProviderHint } from "../../voice-provider-text";
@@ -159,8 +160,8 @@ function OnboardingVoiceRow({
 						{description}
 						{!isConfiguring && keyLink ? (
 							<>
-								{" \u2014 "}
-								{t("onboarding:voice.getKeyAtPrefix")} {keyLink}
+								{" "}
+								{t("onboarding:voice.getKeyAtLabel")} {keyLink}
 							</>
 						) : null}
 					</>
@@ -445,7 +446,7 @@ export function VoiceStep({ onNext, onBack }: { onNext: () => void; onBack: () =
 			try {
 				const identity = getGon("identity") as IdentityInfo | null;
 				const user = identity?.user_name || "friend";
-				const bot = identity?.name || "Antre";
+				const bot = agentDisplayName(identity?.name);
 				const ttsText = await fetchPhrase("onboarding", user, bot);
 				const res = (await testTts(ttsText, providerId)) as {
 					ok?: boolean;
@@ -645,7 +646,7 @@ export function VoiceStep({ onNext, onBack }: { onNext: () => void; onBack: () =
 
 			{error && !configuring ? <ErrorPanel message={error} /> : null}
 			<StepActions onBack={onBack} onSkip={onNext}>
-				<Button variant="primary" size="lg" onClick={onNext}>
+				<Button variant={configuring ? "neutral" : "primary"} size="lg" onClick={onNext}>
 					{t("common:actions.continue")}
 				</Button>
 			</StepActions>

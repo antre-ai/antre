@@ -1,4 +1,4 @@
-// ── Onboarding English strings ──────────────────────────────
+// ── Onboarding French strings ──────────────────────────────
 
 export default {
 	brand: {
@@ -22,15 +22,14 @@ export default {
 	// ── Auth step ────────────────────────────────────────────
 	auth: {
 		secureYourInstance: "Sécurisez votre instance",
-		authenticationConfigured: "L'authentification est déjà configurée.",
-		next: "Suivant",
+		authenticationConfigured: "L’authentification est déjà configurée.",
 		chooseHowToSecureWithVault:
 			"Choisissez comment sécuriser votre instance, ou ignorez cette étape pour le moment. Définir un mot de passe active également le coffre-fort chiffré, qui protège les clés API et les secrets stockés dans la base de données.",
 		chooseHowToSecureRequired: "Choisissez comment sécuriser votre instance.",
 		setupCode: "Code de configuration",
-		setupCodeHint: "Ce code figure dans le journal du processus antre (stdout).",
-		setupCodePrefilledHint: "Prérempli à partir du lien ouvert par antre.",
-		enterSetupCode: "Saisissez le code de configuration affiché dans le journal du processus (stdout).",
+		setupCodeHint: "Antre affiche ce code dans le terminal où il tourne, et dans son journal.",
+		setupCodePrefilledHint: "Prérempli à partir du lien ouvert par Antre.",
+		enterSetupCode: "Saisissez le code de configuration affiché dans le terminal où tourne Antre.",
 		setupFailed: "Échec de la configuration",
 		passkey: "Clé d’accès",
 		recommended: "Recommandé",
@@ -40,7 +39,7 @@ export default {
 		passkeyOrigins: "Les clés d’accès fonctionneront sur : {{origins}}",
 		registering: "Enregistrement…",
 		registerPasskey: "Enregistrer une clé d’accès",
-		passkeyRegistered: "Clé d’accès enregistrée !",
+		passkeyRegistered: "Clé d’accès enregistrée",
 		passkeyRegistrationFailed: "Impossible de démarrer l’enregistrement de la clé d’accès",
 		passkeyRegistrationError: "Échec de l’enregistrement de la clé d’accès",
 		passkeyRegistrationCancelled: "L’enregistrement de la clé d’accès a été annulé.",
@@ -51,15 +50,14 @@ export default {
 		recoveryKey: "Clé de récupération",
 		recoveryKeyWarning:
 			"Conservez cette clé de récupération en lieu sûr. Elle ne sera plus affichée. Vous en aurez besoin pour déverrouiller le coffre-fort si vous oubliez votre mot de passe.",
-		skip: "Ignorer",
 		passwordLabel: "Mot de passe",
 		passwordPlaceholder: "Au moins 12 caractères",
-		optionalOnLocalhost: "Facultatif sur localhost",
 		confirmPassword: "Confirmer le mot de passe",
 		confirmPasswordPlaceholder: "Répétez le mot de passe",
 		settingUp: "Configuration…",
 		setting: "Enregistrement…",
 		setPassword: "Définir le mot de passe",
+		passwordFirst: "Saisissez d’abord un mot de passe",
 		setPasswordAndContinue: "Définir le mot de passe et continuer",
 		failedToSetPassword: "Impossible de définir le mot de passe",
 		passwordMinLength: "Le mot de passe doit contenir au moins 12 caractères.",
@@ -68,7 +66,7 @@ export default {
 		passkeyDisabledDomain: "Nécessite un nom de domaine",
 		passkeyDisabledBrowser: "Navigateur non pris en charge",
 		passkeyDisabledServer: "Indisponible sur ce serveur",
-		setupCodeFromTerminal: "Code affiché dans le terminal d’antre",
+		setupCodeFromTerminal: "Code affiché dans le terminal d’Antre",
 	},
 
 	// ── Identity step ────────────────────────────────────────
@@ -80,8 +78,8 @@ export default {
 		agentName: "Nom de l’agent",
 		agentNamePlaceholder: "ex. Rex",
 		emoji: "Emoji",
-		theme: "Thème",
-		themePlaceholder: "chouette sage, renard détendu, robot facétieux…",
+		personality: "Personnalité",
+		personalityHint: "Facultatif. Par exemple : chouette sage, renard détendu, robot facétieux.",
 	},
 
 	// ── Provider step ────────────────────────────────────────
@@ -154,7 +152,7 @@ export default {
 		textToSpeech: "Synthèse vocale",
 		fromEnv: "(depuis l’environnement)",
 		fromLlmProvider: "(depuis le fournisseur de LLM)",
-		needsKey: "clé requise",
+		needsKey: "Clé requise",
 		testVoiceOutput: "Tester la sortie vocale",
 		testVoiceInput: "Tester l’entrée vocale",
 		speakNow: "Parlez, puis cliquez sur Arrêter quand vous avez fini",
@@ -170,7 +168,6 @@ export default {
 		noMicFound: "Aucun microphone trouvé",
 		checkingProviders: "Vérification des fournisseurs de voix…",
 		stop: "Arrêter",
-		getKeyAtPrefix: "obtenez votre clé sur",
 		baseUrl: "URL de base",
 		baseUrlHint:
 			"Pour un serveur local ou compatible OpenAI. Laissez la clé API vide si le point de terminaison n’en demande pas.",
@@ -190,13 +187,16 @@ export default {
 		title: "Connectez un canal",
 		description:
 			"Connectez un canal de messagerie pour discuter depuis votre téléphone ou l’espace de votre équipe. Vous pourrez le faire plus tard dans Canaux.",
+		storageTitle: "Où les canaux sont enregistrés",
+		matrixEncryption: "Les discussions chiffrées exigent OIDC ou un mot de passe",
+		matrixEncryptionMore: "Pourquoi, et comment vérifier l’appareil",
 	},
 
 	// ── Skills step ──────────────────────────────────────────
 	skills: {
 		title: "Compétences incluses",
 		description:
-			"Antre inclut des compétences dans de nombreux domaines. Désactivez les catégories dont vous n'avez pas besoin pour garder l'agent concentré. Vous pouvez modifier cela plus tard dans les Paramètres.",
+			"Antre inclut des compétences dans de nombreux domaines. Désactivez les catégories dont vous n’avez pas besoin pour garder l’agent concentré. Vous pouvez modifier cela plus tard dans les Paramètres.",
 		enableAll: "Tout activer",
 		disableAll: "Tout désactiver",
 		enabledSummary: "{{categories}} catégories sur {{totalCategories}} ({{skills}} compétences sur {{totalSkills}})",
@@ -205,6 +205,7 @@ export default {
 		tabCategories: "Catégories",
 		tabRepositories: "Dépôts",
 		repository: "Dépôt de compétences",
+		repositoryHint: "propriétaire/dépôt, ou l’URL complète du dépôt.",
 	},
 
 	// ── Summary step ─────────────────────────────────────────
@@ -221,6 +222,7 @@ export default {
 		noLlmsConfigured: "Aucun fournisseur de LLM configuré",
 		channelsLabel: "Canaux",
 		noChannelsConfigured: "Aucun canal configuré",
+		channelError: "Erreur",
 		systemMemory: "Mémoire système",
 		totalMemory: "Total : {{size}}",
 		availableMemory: "Disponible : {{size}}",
@@ -241,7 +243,7 @@ export default {
 		sttProviders: "Reconnaissance : {{providers}}",
 		ttsProviders: "Synthèse : {{providers}}",
 		reportingForDuty: "{{emoji}} {{name}}, au rapport",
-		yourAgent: "Votre agent",
+		startChatting: "Commencer à discuter",
 		acpOnly: "Aucun fournisseur de LLM configuré ; les agents ACP restent disponibles pour discuter.",
 		acpAgentsLabel: "Agents ACP",
 		acpAvailable: "Disponibles à côté des modèles dans chaque zone de saisie.",
@@ -276,7 +278,7 @@ export default {
 		ngrokIntro: "HTTPS public sans installer de binaire externe. Pratique pour les démos, les tests partagés et Teams.",
 		loadingNgrok: "Chargement de l’état de ngrok…",
 		authtoken: "Jeton d’authentification",
-		pasteNgrokToken: "Collez votre jeton d’authentification ngrok",
+		pasteNgrokToken: "Collez le jeton",
 		authtokenFrom: "Créez ou copiez un jeton depuis le",
 		ngrokDashboard: "tableau de bord ngrok",
 		reservedDomain: "Domaine réservé (facultatif)",
@@ -289,7 +291,7 @@ export default {
 		cloudflareIntro: "HTTPS public via Cloudflare Tunnel. Pratique quand votre DNS public est géré par Cloudflare.",
 		loadingCloudflare: "Chargement de l’état de Cloudflare Tunnel…",
 		tunnelToken: "Jeton du tunnel",
-		pasteCloudflareToken: "Collez votre jeton Cloudflare Tunnel",
+		pasteCloudflareToken: "Collez le jeton",
 		publicHostname: "Nom d’hôte public (facultatif)",
 		publicHostnameHint: "Indiquez un nom d’hôte pour que l’interface affiche tout de suite l’URL stable du tunnel.",
 		visitorsSetupWarning:
@@ -305,6 +307,8 @@ export default {
 		funnelEnabled: "Tailscale Funnel est activé.",
 		funnelDisabled: "Tailscale Funnel est désactivé.",
 		startTailscale: "Démarrez Tailscale avant d’activer Funnel.",
+		installFirst: "Installez d’abord {{name}}",
+		startFirst: "Démarrez d’abord {{name}}",
 		disableFunnel: "Désactiver Funnel",
 		enableFunnel: "Activer Funnel",
 		ngrokEnabled: "ngrok est activé.",
@@ -323,8 +327,7 @@ export default {
 		keepToken: "Laissez vide pour garder le jeton actuel",
 	},
 	identityErrors: {
-		both: "Le nom de l’agent et votre nom sont obligatoires.",
-		agent: "Le nom de l’agent est obligatoire.",
-		user: "Votre nom est obligatoire.",
+		agent: "Donnez un nom à votre agent.",
+		user: "Saisissez votre nom.",
 	},
 };

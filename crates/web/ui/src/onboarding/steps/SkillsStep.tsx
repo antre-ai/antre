@@ -13,7 +13,8 @@ import { Button } from "../../components/ui/Button";
 import { Actions } from "../../components/ui/Card";
 import { MultiChoiceCards } from "../../components/ui/ChoiceCards";
 import { ExternalLink } from "../../components/ui/ExternalLink";
-import { TextField } from "../../components/ui/Input";
+import { Field } from "../../components/ui/Field";
+import { Input } from "../../components/ui/Input";
 import { Avatar, List, ListRow } from "../../components/ui/List";
 import { Section } from "../../components/ui/Page";
 import { Loading } from "../../components/ui/States";
@@ -179,6 +180,7 @@ function RepositoriesTab(): VNode {
 		installingRepo.value = null;
 		if (res?.ok) {
 			showToast(t("onboarding:skills.installed", { source }), "success");
+			setSource((typed) => (typed.trim() === source ? "" : typed));
 			fetchRepos();
 		} else {
 			showToast(
@@ -192,7 +194,7 @@ function RepositoriesTab(): VNode {
 		event.preventDefault();
 		const typed = source.trim();
 		if (!typed || installingRepo.value !== null) return;
-		installRepo(typed).then(() => setSource(""));
+		installRepo(typed);
 	}
 
 	function orgAvatarUrl(source: string): string {
@@ -202,20 +204,23 @@ function RepositoriesTab(): VNode {
 
 	return (
 		<>
-			<form onSubmit={installCustom} className="flex flex-wrap items-end gap-2">
-				<TextField
-					label={t("onboarding:skills.repository")}
-					className="min-w-[200px] flex-1"
-					mono
-					autoCapitalize="off"
-					spellcheck={false}
-					placeholder={t("skills:installPlaceholder")}
-					value={source}
-					onInput={setSource}
-				/>
-				<Button type="submit" busy={installingRepo.value !== null}>
-					{installingRepo.value === null ? t("skills:install") : t("skills:installing")}
-				</Button>
+			<form onSubmit={installCustom}>
+				<Field label={t("onboarding:skills.repository")} hint={t("onboarding:skills.repositoryHint")}>
+					<div className="flex gap-2">
+						<Input
+							className="flex-1"
+							mono
+							autoCapitalize="off"
+							spellcheck={false}
+							placeholder="anthropics/skills"
+							value={source}
+							onInput={setSource}
+						/>
+						<Button type="submit" busy={installingRepo.value !== null}>
+							{installingRepo.value === null ? t("skills:install") : t("skills:installing")}
+						</Button>
+					</div>
+				</Field>
 			</form>
 
 			<Section title={t("skills:featuredTitle")}>

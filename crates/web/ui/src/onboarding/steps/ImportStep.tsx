@@ -153,7 +153,7 @@ export function ImportStep({ onNext, onBack }: { onNext: () => void; onBack?: ((
 				renderTab(activeTab)
 			)}
 			<StepActions onBack={onBack} onSkip={onNext}>
-				<Button variant="primary" size="lg" onClick={onNext}>
+				<Button size="lg" onClick={onNext}>
 					{t("common:actions.continue")}
 				</Button>
 			</StepActions>

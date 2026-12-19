@@ -4,10 +4,9 @@ import type { ComponentChildren, VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { StatusDot } from "../../components/ui/Badge";
 import { Button, ButtonLink } from "../../components/ui/Button";
-import { Actions } from "../../components/ui/Card";
 import { ExternalLink } from "../../components/ui/ExternalLink";
 import { TextField } from "../../components/ui/Input";
-import { FormMessage, Notice } from "../../components/ui/Notice";
+import { Notice } from "../../components/ui/Notice";
 import { Loading } from "../../components/ui/States";
 import { type Tab, TabBar, TabPanel } from "../../components/ui/Tabs";
 import { t } from "../../i18n";
@@ -113,6 +112,32 @@ export function preferredPublicBaseUrl({
 	return "";
 }
 
+interface ConnectorState {
+	name?: string;
+	loading: boolean;
+	/** The server said how the connector is. */
+	known: boolean;
+	error: string | null;
+	installed?: boolean;
+	running?: boolean;
+}
+
+/** Why the connector cannot be turned on or off for now. */
+function blockedReason({
+	name,
+	loading,
+	known,
+	error,
+	installed = true,
+	running = true,
+}: ConnectorState): string | undefined {
+	if (loading) return t("common:status.loading");
+	if (!known) return error ?? undefined;
+	if (!installed) return t("onboarding:remote.installFirst", { name });
+	if (!running) return t("onboarding:remote.startFirst", { name });
+	return undefined;
+}
+
 // ── Panel of one connector ──────────────────────────────────
 
 type Connector = "tailscale" | "ngrok" | "netbird" | "cloudflare";
@@ -135,14 +160,16 @@ function ConnectorPanel({ intro, loading, enabled, state, url, error, warning, c
 	return (
 		<>
 			<p className="text-small text-ink-muted">{intro}</p>
-			{loading ? (
-				<Loading label={loading} />
-			) : (
-				<div className="flex items-center gap-2 text-body text-ink-strong">
-					<StatusDot tone={enabled ? "ok" : "neutral"} />
-					{state}
-				</div>
-			)}
+			<div aria-live="polite">
+				{loading ? (
+					<Loading label={loading} />
+				) : (
+					<div className="flex items-center gap-2 text-body text-ink-strong">
+						<StatusDot tone={enabled ? "ok" : "neutral"} />
+						{state}
+					</div>
+				)}
+			</div>
 			{url ? (
 				<ExternalLink href={url} className="self-start break-all">
 					{url}
@@ -170,7 +197,6 @@ export function RemoteAccessStep({ onNext, onBack }: { onNext: () => void; onBac
 	const [ngError, setNgError] = useState<string | null>(null);
 	const [ngLoading, setNgLoading] = useState(true);
 	const [ngSaving, setNgSaving] = useState(false);
-	const [ngMsg, setNgMsg] = useState<string | null>(null);
 	const [nbStatus, setNbStatus] = useState<NetbirdStatus | null>(null);
 	const [nbError, setNbError] = useState<string | null>(null);
 	const [nbLoading, setNbLoading] = useState(true);
@@ -179,7 +205,6 @@ export function RemoteAccessStep({ onNext, onBack }: { onNext: () => void; onBac
 	const [cfError, setCfError] = useState<string | null>(null);
 	const [cfLoading, setCfLoading] = useState(true);
 	const [cfSaving, setCfSaving] = useState(false);
-	const [cfMsg, setCfMsg] = useState<string | null>(null);
 	const [ngForm, setNgForm] = useState<NgrokForm>({
 		enabled: false,
 		authtoken: "",
@@ -312,10 +337,9 @@ export function RemoteAccessStep({ onNext, onBack }: { onNext: () => void; onBac
 		setTailscaleMode(nextMode);
 	}
 
-	function applyNgrokConfig(nextForm: NgrokForm, successMessage: string): void {
+	function applyNgrokConfig(nextForm: NgrokForm): void {
 		setNgSaving(true);
 		setNgError(null);
-		setNgMsg(null);
 		fetch("/api/ngrok/config", {
 			method: "POST",
 			headers: { "Content-Type": "application/json" },
@@ -339,7 +363,6 @@ export function RemoteAccessStep({ onNext, onBack }: { onNext: () => void; onBac
 				}
 
 				const status = (data.status as NgrokStatus) || null;
-				setNgMsg(successMessage);
 				setNgStatus(status);
 				setNgForm({
 					enabled: Boolean(status?.enabled),
@@ -359,10 +382,7 @@ export function RemoteAccessStep({ onNext, onBack }: { onNext: () => void; onBac
 			enabled: !ngForm.enabled,
 		};
 		setNgForm(nextForm);
-		applyNgrokConfig(
-			nextForm,
-			nextForm.enabled ? t("onboarding:remote.ngrokEnabled") : t("onboarding:remote.ngrokDisabled"),
-		);
+		applyNgrokConfig(nextForm);
 	}
 
 	function setNetbirdMode(mode: string): void {
@@ -397,10 +417,9 @@ export function RemoteAccessStep({ onNext, onBack }: { onNext: () => void; onBac
 		setNetbirdMode(nbStatus?.mode === "serve" ? "off" : "serve");
 	}
 
-	function applyCloudflareTunnelConfig(nextForm: CloudflareTunnelForm, successMessage: string): void {
+	function applyCloudflareTunnelConfig(nextForm: CloudflareTunnelForm): void {
 		setCfSaving(true);
 		setCfError(null);
-		setCfMsg(null);
 		fetch("/api/cloudflare-tunnel/config", {
 			method: "POST",
 			headers: { "Content-Type": "application/json" },
@@ -424,7 +443,6 @@ export function RemoteAccessStep({ onNext, onBack }: { onNext: () => void; onBac
 				}
 
 				const status = (data.status as CloudflareTunnelStatus) || null;
-				setCfMsg(successMessage);
 				setCfStatus(status);
 				setCfForm({
 					enabled: Boolean(status?.enabled),
@@ -444,22 +462,21 @@ export function RemoteAccessStep({ onNext, onBack }: { onNext: () => void; onBac
 			enabled: !cfForm.enabled,
 		};
 		setCfForm(nextForm);
-		applyCloudflareTunnelConfig(
-			nextForm,
-			nextForm.enabled ? t("onboarding:remote.cloudflareEnabled") : t("onboarding:remote.cloudflareDisabled"),
-		);
+		applyCloudflareTunnelConfig(nextForm);
 	}
 
-	const tailscaleAvailable = tsStatus !== null;
 	const tailscaleFunnelEnabled = tsStatus?.mode === "funnel";
 	const tailscaleInstalled = tsStatus?.installed !== false;
-	const tailscaleBlocked = !(tailscaleAvailable && tailscaleInstalled) || tsStatus?.tailscale_up === false;
-	const ngrokAvailable = ngStatus !== null;
-	const netbirdAvailable = nbStatus !== null;
+	const funnelBlocked = blockedReason({
+		name: "Tailscale",
+		loading: tsLoading,
+		known: tsStatus !== null,
+		error: tsError,
+		installed: tailscaleInstalled,
+		running: tsStatus?.tailscale_up !== false,
+	});
 	const netbirdServeEnabled = nbStatus?.mode === "serve";
 	const netbirdInstalled = nbStatus?.installed !== false;
-	const netbirdBlocked = !(netbirdAvailable && netbirdInstalled) || nbStatus?.netbird_up === false;
-	const cloudflareAvailable = cfStatus !== null;
 	const activePublicUrl = preferredPublicBaseUrl({
 		cloudflareStatus: cfStatus,
 		ngrokStatus: ngStatus,
@@ -511,19 +528,25 @@ export function RemoteAccessStep({ onNext, onBack }: { onNext: () => void; onBac
 						error={tsError}
 						warning={tsWarning}
 					>
-						{tsStatus?.installed === false ? (
+						{tailscaleInstalled ? null : (
 							<ButtonLink href="https://tailscale.com/download" external className="self-start">
 								{t("onboarding:remote.installTailscale")}
 							</ButtonLink>
-						) : null}
-						{tsStatus?.tailscale_up === false ? (
+						)}
+						{tailscaleInstalled && tsStatus?.tailscale_up === false ? (
 							<Notice tone="warn">{t("onboarding:remote.startTailscale")}</Notice>
 						) : null}
-						{authReady ? null : <Notice tone="warn">{t("onboarding:remote.funnelAuthWarning")}</Notice>}
+						{authReady || funnelBlocked ? null : (
+							<Notice tone="warn">
+								{tailscaleFunnelEnabled
+									? t("onboarding:remote.visitorsSetupWarning")
+									: t("onboarding:remote.funnelAuthWarning")}
+							</Notice>
+						)}
 						<Button
 							className="self-start"
 							busy={configuringTailscale}
-							disabled={tsLoading || tailscaleBlocked}
+							disabledReason={funnelBlocked}
 							onClick={toggleTailscaleFunnel}
 						>
 							{configuringTailscale
@@ -550,18 +573,18 @@ export function RemoteAccessStep({ onNext, onBack }: { onNext: () => void; onBac
 							type="password"
 							mono
 							label={t("onboarding:remote.authtoken")}
-							placeholder={
-								ngStatus?.authtoken_source ? t("onboarding:remote.keepToken") : t("onboarding:remote.pasteNgrokToken")
-							}
+							placeholder={ngStatus?.authtoken_source ? undefined : t("onboarding:remote.pasteNgrokToken")}
 							value={ngForm.authtoken}
 							onInput={(authtoken) => setNgForm({ ...ngForm, authtoken })}
 							hint={
 								<>
+									{ngStatus?.authtoken_source ? (
+										<span className="block">{t("onboarding:remote.keepToken")}</span>
+									) : null}
 									{t("onboarding:remote.authtokenFrom")}{" "}
 									<ExternalLink href="https://dashboard.ngrok.com/get-started/your-authtoken">
 										{t("onboarding:remote.ngrokDashboard")}
 									</ExternalLink>
-									.
 								</>
 							}
 						/>
@@ -574,16 +597,18 @@ export function RemoteAccessStep({ onNext, onBack }: { onNext: () => void; onBac
 							value={ngForm.domain}
 							onInput={(domain) => setNgForm({ ...ngForm, domain })}
 						/>
-						<Actions>
-							<Button busy={ngSaving} disabled={!ngrokAvailable || ngLoading} onClick={toggleNgrokEnabled}>
-								{ngSaving
-									? t("onboarding:remote.applying")
-									: ngForm.enabled
-										? t("onboarding:remote.disableNgrok")
-										: t("onboarding:remote.enableNgrok")}
-							</Button>
-							<FormMessage success={ngMsg} />
-						</Actions>
+						<Button
+							className="self-start"
+							busy={ngSaving}
+							disabledReason={blockedReason({ loading: ngLoading, known: ngStatus !== null, error: ngError })}
+							onClick={toggleNgrokEnabled}
+						>
+							{ngSaving
+								? t("onboarding:remote.applying")
+								: ngForm.enabled
+									? t("onboarding:remote.disableNgrok")
+									: t("onboarding:remote.enableNgrok")}
+						</Button>
 					</ConnectorPanel>
 				)}
 
@@ -596,11 +621,11 @@ export function RemoteAccessStep({ onNext, onBack }: { onNext: () => void; onBac
 						url={nbStatus?.url}
 						error={nbError}
 					>
-						{nbStatus?.installed === false ? (
+						{netbirdInstalled ? null : (
 							<ButtonLink href="https://docs.netbird.io/how-to/installation" external className="self-start">
 								{t("onboarding:remote.installNetbird")}
 							</ButtonLink>
-						) : null}
+						)}
 						{nbStatus?.netbird_up === false ? (
 							<Notice tone="warn">
 								{t("onboarding:remote.netbirdConnectBefore")} <code className="font-code">netbird up</code>{" "}
@@ -610,7 +635,14 @@ export function RemoteAccessStep({ onNext, onBack }: { onNext: () => void; onBac
 						<Button
 							className="self-start"
 							busy={nbConfiguring}
-							disabled={nbLoading || netbirdBlocked}
+							disabledReason={blockedReason({
+								name: "NetBird",
+								loading: nbLoading,
+								known: nbStatus !== null,
+								error: nbError,
+								installed: netbirdInstalled,
+								running: nbStatus?.netbird_up !== false,
+							})}
 							onClick={toggleNetbirdServe}
 						>
 							{nbConfiguring
@@ -639,9 +671,8 @@ export function RemoteAccessStep({ onNext, onBack }: { onNext: () => void; onBac
 							type="password"
 							mono
 							label={t("onboarding:remote.tunnelToken")}
-							placeholder={
-								cfStatus?.token_source ? t("onboarding:remote.keepToken") : t("onboarding:remote.pasteCloudflareToken")
-							}
+							placeholder={cfStatus?.token_source ? undefined : t("onboarding:remote.pasteCloudflareToken")}
+							hint={cfStatus?.token_source ? t("onboarding:remote.keepToken") : undefined}
 							value={cfForm.token}
 							onInput={(token) => setCfForm({ ...cfForm, token })}
 						/>
@@ -655,20 +686,18 @@ export function RemoteAccessStep({ onNext, onBack }: { onNext: () => void; onBac
 							onInput={(hostname) => setCfForm({ ...cfForm, hostname })}
 						/>
 						{authReady ? null : <Notice tone="warn">{t("onboarding:remote.visitorsSetupWarning")}</Notice>}
-						<Actions>
-							<Button
-								busy={cfSaving}
-								disabled={!cloudflareAvailable || cfLoading}
-								onClick={toggleCloudflareTunnelEnabled}
-							>
-								{cfSaving
-									? t("onboarding:remote.applying")
-									: cfForm.enabled
-										? t("onboarding:remote.disableCloudflare")
-										: t("onboarding:remote.enableCloudflare")}
-							</Button>
-							<FormMessage success={cfMsg} />
-						</Actions>
+						<Button
+							className="self-start"
+							busy={cfSaving}
+							disabledReason={blockedReason({ loading: cfLoading, known: cfStatus !== null, error: cfError })}
+							onClick={toggleCloudflareTunnelEnabled}
+						>
+							{cfSaving
+								? t("onboarding:remote.applying")
+								: cfForm.enabled
+									? t("onboarding:remote.disableCloudflare")
+									: t("onboarding:remote.enableCloudflare")}
+						</Button>
 					</ConnectorPanel>
 				)}
 			</TabPanel>

@@ -1,21 +1,28 @@
 import type { ComponentChildren, VNode } from "preact";
 import type { RootProps } from "./components/ui/root-props";
+import { EntryBrand } from "./entry-brand";
 
 interface AuthCardProps extends Omit<RootProps, "title"> {
-	title: string;
-	subtitle: string;
+	/** Left out while the page does not know yet what to ask. */
+	title?: string;
+	subtitle?: string;
 	children: ComponentChildren;
 }
 
-/** The one card of the signed-out page. */
+/** The one card of the signed-out page, under the logo. */
 export function AuthCard({ title, subtitle, children, ...rest }: AuthCardProps): VNode {
 	return (
-		<div {...rest} className="auth-card an-type-body">
-			<div className="flex flex-col gap-1 text-center">
-				<h1 className="an-type-title text-ink-strong">{title}</h1>
-				<p className="text-ink-muted">{subtitle}</p>
+		<>
+			<EntryBrand />
+			<div {...rest} className="entry-card auth-card an-type-body">
+				{title ? (
+					<div className="flex flex-col gap-1 text-center">
+						<h1 className="an-type-title text-ink-strong">{title}</h1>
+						{subtitle ? <p className="text-ink-muted">{subtitle}</p> : null}
+					</div>
+				) : null}
+				{children}
 			</div>
-			{children}
-		</div>
+		</>
 	);
 }

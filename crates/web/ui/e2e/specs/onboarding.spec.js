@@ -414,7 +414,7 @@ test.describe("Onboarding wizard", () => {
 		const startedTime = onboardingCard(page).locator("time[data-epoch-ms]").first();
 		await expect(startedTime).toBeVisible();
 		await expect.poll(async () => ((await startedTime.textContent()) || "").trim(), { timeout: 10_000 }).not.toBe("");
-		await expect(onboardingCard(page)).toContainText("Version v");
+		await expect(onboardingCard(page)).toContainText(/Version \d/);
 
 		expect(pageErrors).toEqual([]);
 	});
@@ -425,7 +425,7 @@ test.describe("Onboarding wizard", () => {
 		await page.goto("/onboarding");
 		await page.waitForLoadState("networkidle");
 
-		const brand = page.getByTestId("onboarding-brand");
+		const brand = page.getByTestId("entry-brand");
 		await expect(brand.locator("svg")).toBeVisible();
 		await expect(brand.getByText(/Nothing leaves this machine/)).toBeVisible();
 		const card = onboardingCard(page);
@@ -463,12 +463,12 @@ test.describe("Onboarding wizard", () => {
 		expect(importIdx).toBeLessThan(llmIdx);
 	});
 
-	test("step indicator orders Remote before Channel", async ({ page }) => {
+	test("step indicator orders Remote access before Channel", async ({ page }) => {
 		await page.goto("/onboarding");
 		await page.waitForLoadState("networkidle");
 
 		const labels = await stepNames(page);
-		const remoteAccessIdx = labels.indexOf("Remote");
+		const remoteAccessIdx = labels.indexOf("Remote access");
 		const channelIdx = labels.indexOf("Channel");
 
 		expect(remoteAccessIdx).toBeGreaterThan(-1);
@@ -1106,7 +1106,7 @@ test.describe("Onboarding wizard", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
-	test("a toast shows in the wizard", async ({ page }) => {
+	test("a repository that cannot be installed is said in a toast, and stays in its field", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await mockRpcs(page, { "skills.install": { __error: "This repository does not exist" } });
 		await page.goto("/onboarding");
@@ -1128,6 +1128,7 @@ test.describe("Onboarding wizard", () => {
 		await page.getByLabel("Skill repository", { exact: true }).fill("nobody/nothing");
 		await page.getByRole("button", { name: "Install", exact: true }).first().click();
 		await expect(page.getByTestId("toast")).toContainText(/^Failed: /);
+		await expect(page.getByLabel("Skill repository", { exact: true })).toHaveValue("nobody/nothing");
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -1160,7 +1161,10 @@ test.describe("Onboarding wizard", () => {
 			return;
 		}
 
-		await expect(page.getByText(/stored in Antre's internal database \(.+antre\.db\)/)).toBeVisible();
+		const storage = page.getByText(/stored in Antre's internal database \(.+antre\.db\)/);
+		await expect(storage).toBeHidden();
+		await page.getByText("Where channels are stored", { exact: true }).click();
+		await expect(storage).toBeVisible();
 
 		const matrixSelectBtn = page.getByRole("button", { name: "Matrix", exact: true });
 		if (await isVisible(matrixSelectBtn)) {
@@ -1172,6 +1176,8 @@ test.describe("Onboarding wizard", () => {
 			test.skip(true, "Matrix onboarding option is not available in this run");
 			return;
 		}
+		await expect(page.getByText("Encrypted chats need OIDC or a password", { exact: true })).toBeVisible();
+		await page.getByText("Why, and how to verify the device", { exact: true }).click();
 		await expect(
 			page.getByText("Encrypted Matrix chats require OIDC or Password auth.", { exact: false }),
 		).toBeVisible();
@@ -1472,7 +1478,7 @@ test.describe("Onboarding wizard", () => {
 		await page.waitForLoadState("networkidle");
 
 		expect(await moveToVoiceStep(page)).toBe(true);
-		const badge = providerRow(page, "OpenAI Whisper").getByText("needs key", { exact: true }).locator("..");
+		const badge = providerRow(page, "OpenAI Whisper").getByText("Key needed", { exact: true }).locator("..");
 		await expect(badge).toBeVisible();
 		const style = await badge.evaluate((node) => {
 			const { backgroundColor, borderTopLeftRadius } = window.getComputedStyle(node);
@@ -1571,6 +1577,164 @@ test.describe("Onboarding wizard", () => {
 			provider: "whisper",
 			baseUrl: "http://127.0.0.1:8001/v1",
 		});
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("a step opens at its title, which takes the focus", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await page.setViewportSize({ width: 390, height: 600 });
+		await page.goto("/onboarding");
+		await page.waitForLoadState("networkidle");
+		expect(await moveToLlmStep(page)).toBeTruthy();
+
+		const llmTitle = page.getByRole("heading", { name: LLM_STEP_HEADING });
+		const skip = page.getByRole("button", { name: "Skip for now", exact: true });
+		await skip.scrollIntoViewIfNeeded();
+		await expect(llmTitle).not.toBeInViewport();
+		await skip.click();
+		await expect(llmTitle).toHaveCount(0);
+		const title = onboardingCard(page).getByRole("heading", { level: 2 });
+		await expect(title).toBeInViewport();
+		await expect(title).toBeFocused();
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("the wizard says in French that the server does not answer, and tries again", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await page.addInitScript(() => localStorage.setItem("antre-locale", "fr"));
+		let answers = false;
+		await page.route("**/api/auth/status", (route) =>
+			answers ? route.continue() : route.fulfill({ status: 500, body: "broken" }),
+		);
+		await page.goto("/onboarding");
+		await expect(page.getByRole("alert")).toContainText("Antre ne répond pas");
+		answers = true;
+		await page.getByRole("button", { name: "Réessayer", exact: true }).click();
+		await expect(onboardingCard(page).getByRole("heading", { level: 2 })).toBeVisible();
+		await expect(page.getByRole("alert")).toHaveCount(0);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("on the machine itself, the security step is skipped by its own button", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await page.route("**/api/auth/status", (route) =>
+			route.fulfill({ json: { authenticated: false, setup_required: true, localhost_only: true } }),
+		);
+		const setups = [];
+		await page.route("**/api/auth/setup", (route) => {
+			setups.push(route.request().postDataJSON());
+			return route.fulfill({ json: {} });
+		});
+		await page.goto("/onboarding");
+		await page.getByRole("radio", { name: /^Password/ }).click();
+
+		const submit = page.getByRole("button", { name: "Set password", exact: true });
+		await expect(submit).toHaveAttribute("aria-disabled", "true");
+		await expect(submit).toHaveAccessibleDescription("Type a password first");
+		await page.getByLabel("Password", { exact: true }).fill("a-long-password");
+		await expect(submit).not.toHaveAttribute("aria-disabled");
+		await page.getByLabel("Password", { exact: true }).fill("");
+		await expect(submit).toHaveAttribute("aria-disabled", "true");
+
+		await page.getByRole("button", { name: "Skip for now", exact: true }).click();
+		await expect(page.getByRole("heading", { name: "Secure your instance", exact: true })).toHaveCount(0);
+		expect(setups).toEqual([{}]);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("a provider that needs no key is said to be local", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await mockRpcs(page, {
+			"providers.available": [
+				{ name: "openai", displayName: "OpenAI", authType: "api-key", configured: false },
+				{ name: "ollama", displayName: "Ollama", authType: "api-key", keyOptional: true, configured: false },
+			],
+		});
+		await page.goto("/onboarding");
+		expect(await moveToLlmStep(page)).toBeTruthy();
+		await expect(providerRow(page, "Ollama").getByText("Local", { exact: true })).toBeVisible();
+		await expect(providerRow(page, "Ollama").getByText("API key", { exact: true })).toHaveCount(0);
+		await expect(providerRow(page, "OpenAI").getByText("API key", { exact: true })).toBeVisible();
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("remote access says once that a tunnel is on, and why another cannot be", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await page.route("**/api/tailscale/status", (route) =>
+			route.fulfill({ json: { installed: false, tailscale_up: false, mode: "off" } }),
+		);
+		await page.route("**/api/ngrok/status", (route) =>
+			route.fulfill({ json: { enabled: false, authtoken_source: "config" } }),
+		);
+		await page.route("**/api/ngrok/config", (route) =>
+			route.fulfill({ json: { ok: true, status: { enabled: true, public_url: "https://team-gateway.ngrok.app" } } }),
+		);
+		await page.goto("/onboarding");
+		expect(await moveToRemoteAccessStep(page)).toBeTruthy();
+
+		const funnel = page.getByRole("button", { name: "Enable Funnel", exact: true });
+		await expect(funnel).toHaveAttribute("aria-disabled", "true");
+		await expect(funnel).toHaveAccessibleDescription("Install Tailscale first");
+		await expect(page.getByText("Start Tailscale before enabling Funnel.", { exact: true })).toHaveCount(0);
+		await expect(page.getByText(/^Funnel can be enabled now/)).toHaveCount(0);
+
+		await page.getByRole("tab", { name: /ngrok/ }).click();
+		await expect(page.getByLabel("Authtoken", { exact: true })).toHaveAccessibleDescription(
+			/^Leave blank to keep the current token/,
+		);
+		await page.getByRole("button", { name: "Enable ngrok", exact: true }).click();
+		await expect(page.getByRole("button", { name: "Disable ngrok", exact: true })).toBeVisible();
+		await expect(page.getByText("ngrok is enabled.", { exact: true })).toHaveCount(1);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("the identity step asks for each missing name beside its field", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await page.goto("/onboarding");
+		await page.waitForLoadState("networkidle");
+		expect(await moveToChannelStep(page)).toBe(true);
+		await page.getByRole("button", { name: "Skip for now", exact: true }).click();
+		await expect(page.getByRole("heading", { name: "Set up your identity", exact: true })).toBeVisible();
+
+		await expect(page.getByLabel("Personality", { exact: true })).toHaveAccessibleDescription(/wise owl/);
+		await page.getByPlaceholder("e.g. Alice").fill("");
+		await page.getByPlaceholder("e.g. Rex").fill("");
+		await page.getByRole("button", { name: "Continue", exact: true }).click();
+		await expect(page.getByPlaceholder("e.g. Alice")).toBeFocused();
+		await expect(page.getByPlaceholder("e.g. Alice")).toHaveAccessibleDescription("Enter your name.");
+		await expect(page.getByPlaceholder("e.g. Rex")).toHaveAccessibleDescription("Give your agent a name.");
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("the summary names the channels, says how they are, and lists the voices that work", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await mockRpcs(page, {
+			"channels.status": {
+				channels: [
+					{ type: "msteams", account_id: "app-1", name: "Team bot", status: "connected" },
+					{ type: "telegram", account_id: "home_bot", status: "disconnected" },
+				],
+			},
+			"voice.providers.all": {
+				stt: [
+					{ id: "whisper", name: "OpenAI Whisper", category: "cloud", available: true, enabled: true },
+					{ id: "groq", name: "Groq", category: "cloud", available: false, enabled: true },
+				],
+				tts: [],
+			},
+		});
+		await page.goto("/onboarding");
+		expect(await moveToSummaryStep(page)).toBeTruthy();
+
+		const channels = onboardingCard(page)
+			.getByRole("listitem")
+			.filter({ has: page.getByText("Channels", { exact: true }) });
+		await expect(channels.getByText("Microsoft Teams", { exact: true })).toBeVisible();
+		await expect(channels.getByText("Connected", { exact: true })).toBeVisible();
+		await expect(channels.getByText("home_bot", { exact: true })).toBeVisible();
+		await expect(channels.getByText("Disconnected", { exact: true })).toBeVisible();
+		await expect(page.getByText("Speech to text: OpenAI Whisper", { exact: true })).toBeVisible();
+		await expect(page.getByRole("button", { name: "Start chatting", exact: true })).toBeVisible();
 		expect(pageErrors).toEqual([]);
 	});
 });

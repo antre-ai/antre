@@ -725,9 +725,40 @@ test.describe("Login page", () => {
 		await page.getByPlaceholder("Enter password").fill("wrong-password");
 		await page.getByRole("button", { name: "Sign in", exact: true }).click();
 
-		await expect(page.getByRole("alert")).toContainText("Invalid password");
+		const password = page.getByLabel("Password", { exact: true });
+		await expect(password).toHaveAccessibleDescription("Wrong password");
+		await expect(password).toHaveAttribute("aria-invalid", "true");
+		await expect(password).toBeFocused();
+		await password.fill("another-password");
+		await expect(page.getByText("Wrong password", { exact: true })).toHaveCount(0);
+		await expect(password).not.toHaveAttribute("aria-invalid");
 		expect(pageErrors).toEqual([]);
 	});
+
+	for (const { locale, title, retry, signIn } of [
+		{ locale: "en", title: "Antre does not answer", retry: "Retry", signIn: "Sign in to continue" },
+		{ locale: "fr", title: "Antre ne répond pas", retry: "Réessayer", signIn: "Connectez-vous pour continuer" },
+	]) {
+		test(`login page says that the server does not answer, and tries again (${locale})`, async ({ page }) => {
+			const pageErrors = watchPageErrors(page);
+			await page.addInitScript((value) => localStorage.setItem("antre-locale", value), locale);
+			let answers = false;
+			await page.route("**/api/auth/status", (route) =>
+				answers
+					? route.fulfill({ json: { authenticated: false, has_password: true, has_passkeys: false } })
+					: route.fulfill({ status: 500, body: "broken" }),
+			);
+			await page.goto("/login");
+
+			await expect(page.getByTestId("entry-brand").locator("svg")).toBeVisible();
+			await expect(page.getByRole("alert")).toContainText(title);
+			answers = true;
+			await page.getByRole("button", { name: retry, exact: true }).click();
+			await expect(page.getByText(signIn, { exact: true })).toBeVisible();
+			await expect(page.getByRole("alert")).toHaveCount(0);
+			expect(pageErrors).toEqual([]);
+		});
+	}
 
 	test("login page shows retry countdown and disables submit when rate limited", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
@@ -779,8 +810,10 @@ test.describe("Login page", () => {
 		await signInBtn.click();
 
 		const error = page.getByRole("alert");
-		await expect(error).toContainText("Wrong password");
+		await expect(error).toContainText("Too many attempts");
 		await expect(error).not.toContainText("retry in");
+		// The server did not look at the password: it is not said to be wrong.
+		await expect(page.getByText("Wrong password")).toHaveCount(0);
 		await expect(signInBtn).toBeDisabled();
 		await expect(signInBtn).toContainText("Retry in 4s");
 

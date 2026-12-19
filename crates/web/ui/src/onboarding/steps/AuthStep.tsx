@@ -17,6 +17,75 @@ import { bufferToBase64, ErrorPanel, ensureWsConnected, Step, StepActions } from
 
 type AuthMethod = "passkey" | "password";
 
+const MIN_PASSWORD_LENGTH = 12;
+
+const SETUP_CODE_ID = "onboarding-setup-code";
+const PASSWORD_ID = "onboarding-password";
+const PASSKEY_PASSWORD_ID = "onboarding-passkey-password";
+
+/** What is wrong with each field of the form. */
+interface AuthFieldErrors {
+	code?: string;
+	password?: string;
+	confirm?: string;
+}
+
+function checkNewPassword(password: string, confirm: string): AuthFieldErrors {
+	if (password.length < MIN_PASSWORD_LENGTH) return { password: t("onboarding:auth.passwordMinLength") };
+	if (password !== confirm) return { confirm: t("onboarding:auth.passwordsDoNotMatch") };
+	return {};
+}
+
+interface NewPasswordFieldsProps {
+	/** Of the password; the confirmation adds `-confirm`. */
+	id: string;
+	required?: boolean;
+	password: string;
+	confirm: string;
+	errors: AuthFieldErrors;
+	onPassword: (value: string) => void;
+	onConfirm: (value: string) => void;
+}
+
+function NewPasswordFields({
+	id,
+	required,
+	password,
+	confirm,
+	errors,
+	onPassword,
+	onConfirm,
+}: NewPasswordFieldsProps): VNode {
+	return (
+		<>
+			<TextField
+				id={id}
+				type="password"
+				name="password"
+				autoComplete="new-password"
+				label={t("onboarding:auth.passwordLabel")}
+				required={required}
+				error={errors.password}
+				value={password}
+				onInput={onPassword}
+				placeholder={t("onboarding:auth.passwordPlaceholder")}
+			/>
+			<TextField
+				id={`${id}-confirm`}
+				type="password"
+				name="confirm_password"
+				autoComplete="new-password"
+				label={t("onboarding:auth.confirmPassword")}
+				required={required}
+				error={errors.confirm}
+				value={confirm}
+				onInput={onConfirm}
+				placeholder={t("onboarding:auth.confirmPasswordPlaceholder")}
+			/>
+		</>
+	);
+}
+
 // biome-ignore lint/complexity/noExcessiveCognitiveComplexity: auth step handles passkey+password+code flows
 export function AuthStep({ onNext, skippable }: { onNext: () => void; skippable: boolean }): VNode {
 	const { t: authT } = useTranslation("onboarding");
@@ -30,6 +99,7 @@ export function AuthStep({ onNext, skippable }: { onNext: () => void; skippable:
 	const [localhostOnly, setLocalhostOnly] = useState(false);
 	const [webauthnAvailable, setWebauthnAvailable] = useState(false);
 	const [error, setError] = useState<string | null>(null);
+	const [fieldErrors, setFieldErrors] = useState<AuthFieldErrors>({});
 	const [saving, setSaving] = useState(false);
 	const [loading, setLoading] = useState(true);
 	const [passkeyOrigins, setPasskeyOrigins] = useState<string[]>([]);
@@ -72,27 +142,35 @@ export function AuthStep({ onNext, skippable }: { onNext: () => void; skippable:
 		if (passkeyEnabled && method === null) setMethod("passkey");
 	}, [passkeyEnabled]);
 
-	// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: password+code validation
+	/** Shows what is wrong beside its field, and says whether everything is right. */
+	function accept(errors: AuthFieldErrors): boolean {
+		setError(null);
+		setFieldErrors(errors);
+		if (Object.keys(errors).length === 0) return true;
+		const passwordId = passkeyDone ? PASSKEY_PASSWORD_ID : PASSWORD_ID;
+		const wrong = errors.code ? SETUP_CODE_ID : errors.password ? passwordId : `${passwordId}-confirm`;
+		document.getElementById(wrong)?.focus();
+		return false;
+	}
+
+	function checkSetupCode(): AuthFieldErrors {
+		return codeRequired && setupCode.trim().length === 0 ? { code: authT("auth.enterSetupCode") } : {};
+	}
+
 	function onPasswordSubmit(e: Event): void {
 		e.preventDefault();
 		if (saving) return;
-		setError(null);
-		if (password.length > 0 || !localhostOnly) {
-			if (password.length < 12) {
-				setError(authT("auth.passwordMinLength"));
-				return;
-			}
-			if (password !== confirm) {
-				setError(authT("auth.passwordsDoNotMatch"));
-				return;
-			}
-		}
-		if (codeRequired && setupCode.trim().length === 0) {
-			setError(authT("auth.enterSetupCode"));
-			return;
-		}
+		if (accept({ ...checkNewPassword(password, confirm), ...checkSetupCode() })) setUp(password);
+	}
+
+	/** On the machine itself, the setup may end without a password. */
+	function setUpWithoutPassword(): void {
+		if (!saving && accept(checkSetupCode())) setUp("");
+	}
+
+	function setUp(newPassword: string): void {
 		setSaving(true);
-		const body: Record<string, string> = password ? { password } : {};
+		const body: Record<string, string> = newPassword ? { password: newPassword } : {};
 		if (codeRequired) body.setup_code = setupCode.trim();
 		fetch("/api/auth/setup", {
 			method: "POST",
@@ -127,11 +205,7 @@ export function AuthStep({ onNext, skippable }: { onNext: () => void; skippable:
 	}
 
 	function onPasskeyRegister(): void {
-		setError(null);
-		if (codeRequired && setupCode.trim().length === 0) {
-			setError(authT("auth.enterSetupCode"));
-			return;
-		}
+		if (!accept(checkSetupCode())) return;
 		setSaving(true);
 		const codeBody: Record<string, string> = codeRequired ? { setup_code: setupCode.trim() } : {};
 		let requestedRpId: string | null = null;
@@ -218,16 +292,7 @@ export function AuthStep({ onNext, skippable }: { onNext: () => void; skippable:
 
 	function onOptionalPassword(e: Event): void {
 		e.preventDefault();
-		if (optPwSaving) return;
-		setError(null);
-		if (optPw.length < 12) {
-			setError(authT("auth.passwordMinLength"));
-			return;
-		}
-		if (optPw !== optPwConfirm) {
-			setError(authT("auth.passwordsDoNotMatch"));
-			return;
-		}
+		if (optPwSaving || !accept(checkNewPassword(optPw, optPwConfirm))) return;
 		setOptPwSaving(true);
 		fetch("/api/auth/password/change", {
 			method: "POST",
@@ -258,7 +323,7 @@ export function AuthStep({ onNext, skippable }: { onNext: () => void; skippable:
 
 	const title = authT("auth.secureYourInstance");
 
-	if (loading) return <Loading label={authT("auth.checkingAuth")} />;
+	if (loading) return <Loading block label={authT("auth.checkingAuth")} />;
 
 	// Setup already complete (passkeys/password configured) — let user proceed.
 	if (setupComplete) {
@@ -267,7 +332,7 @@ export function AuthStep({ onNext, skippable }: { onNext: () => void; skippable:
 				<Notice tone="ok">{authT("auth.authenticationConfigured")}</Notice>
 				<StepActions>
 					<Button variant="primary" size="lg" onClick={goOn}>
-						{authT("auth.next")}
+						{t("common:actions.continue")}
 					</Button>
 				</StepActions>
 			</Step>
@@ -277,10 +342,14 @@ export function AuthStep({ onNext, skippable }: { onNext: () => void; skippable:
 	// ── Recovery key display after vault initialization ────
 	if (recoveryKey) {
 		return (
-			<Step title={title}>
+			<Step key="recovery-key" title={title}>
 				<Notice tone="ok">{authT("auth.passwordSetVaultInitialized")}</Notice>
-				<CodeBlock label={authT("auth.recoveryKey")} text={recoveryKey} showLabel wrap data-testid="recovery-key" />
-				<Notice tone="warn">{authT("auth.recoveryKeyWarning")}</Notice>
+				<Notice tone="warn" title={authT("auth.recoveryKey")}>
+					<div className="flex flex-col gap-3">
+						<p>{authT("auth.recoveryKeyWarning")}</p>
+						<CodeBlock label={authT("auth.recoveryKey")} text={recoveryKey} wrap data-testid="recovery-key" />
+					</div>
+				</Notice>
 				<StepActions>
 					<Button variant="primary" size="lg" onClick={onNext}>
 						{t("common:actions.continue")}
@@ -304,37 +373,33 @@ export function AuthStep({ onNext, skippable }: { onNext: () => void; skippable:
 	// ── After passkey registration: optional password ────────
 	if (passkeyDone) {
 		return (
-			<Step title={title}>
+			<Step key="passkey-done" title={title}>
 				<Notice tone="ok">{authT("auth.passkeyRegistered")}</Notice>
 				<p className="text-body text-ink-muted">{authT("auth.optionalPasswordAfterPasskey")}</p>
-				<form onSubmit={onOptionalPassword} className="flex flex-col gap-4">
-					<TextField
-						id="onboarding-passkey-password"
-						type="password"
-						name="password"
-						autoComplete="new-password"
-						label={authT("auth.passwordLabel")}
-						value={optPw}
-						onInput={setOptPw}
-						placeholder={authT("auth.passwordPlaceholder")}
-						autofocus
-					/>
-					<TextField
-						id="onboarding-passkey-password-confirm"
-						type="password"
-						name="confirm_password"
-						autoComplete="new-password"
-						label={authT("auth.confirmPassword")}
-						value={optPwConfirm}
-						onInput={setOptPwConfirm}
-						placeholder={authT("auth.confirmPasswordPlaceholder")}
+				<form onSubmit={onOptionalPassword} noValidate className="flex flex-col gap-4">
+					<NewPasswordFields
+						id={PASSKEY_PASSWORD_ID}
+						password={optPw}
+						confirm={optPwConfirm}
+						errors={fieldErrors}
+						onPassword={(value) => {
+							setOptPw(value);
+							setFieldErrors({});
+						}}
+						onConfirm={(value) => {
+							setOptPwConfirm(value);
+							setFieldErrors({});
+						}}
 					/>
 					{error && <ErrorPanel message={error} />}
-					<StepActions>
-						<Button size="lg" variant="ghost" onClick={goOn}>
-							{authT("auth.skip")}
-						</Button>
-						<Button type="submit" variant="primary" size="lg" busy={optPwSaving}>
+					<StepActions onSkip={goOn}>
+						<Button
+							type="submit"
+							variant="primary"
+							size="lg"
+							busy={optPwSaving}
+							disabledReason={optPw ? undefined : authT("auth.passwordFirst")}
+						>
 							{optPwSaving ? authT("auth.setting") : authT("auth.setPasswordAndContinue")}
 						</Button>
 					</StepActions>
@@ -344,7 +409,7 @@ export function AuthStep({ onNext, skippable }: { onNext: () => void; skippable:
 	}
 
 	// ── Method selection ─────────────────────────────────────
-	const onSkip = skippable ? onNext : null;
+	const onSkip = skippable ? onNext : localhostOnly ? setUpWithoutPassword : null;
 	return (
 		<Step
 			title={title}
@@ -352,7 +417,9 @@ export function AuthStep({ onNext, skippable }: { onNext: () => void; skippable:
 		>
 			{codeRequired && (
 				<TextField
+					id={SETUP_CODE_ID}
 					label={authT("auth.setupCode")}
+					error={fieldErrors.code}
 					hint={
 						launchSetupCode && setupCode === launchSetupCode
 							? authT("auth.setupCodePrefilledHint")
@@ -361,7 +428,10 @@ export function AuthStep({ onNext, skippable }: { onNext: () => void; skippable:
 					autoCapitalize="characters"
 					autoComplete="off"
 					value={setupCode}
-					onInput={setSetupCode}
+					onInput={(value) => {
+						setSetupCode(value);
+						setFieldErrors({});
+					}}
 					placeholder={authT("auth.setupCodeFromTerminal")}
 				/>
 			)}
@@ -407,42 +477,37 @@ export function AuthStep({ onNext, skippable }: { onNext: () => void; skippable:
 
 			{method === "password" && (
 				<form onSubmit={onPasswordSubmit} noValidate className="flex flex-col gap-4">
-					<TextField
-						id="onboarding-password"
-						type="password"
-						name="password"
-						autoComplete="new-password"
-						label={authT("auth.passwordLabel")}
+					<NewPasswordFields
+						id={PASSWORD_ID}
 						required={!localhostOnly}
-						value={password}
-						onInput={setPassword}
-						placeholder={localhostOnly ? authT("auth.optionalOnLocalhost") : authT("auth.passwordPlaceholder")}
-						autofocus
-					/>
-					<TextField
-						id="onboarding-password-confirm"
-						type="password"
-						name="confirm_password"
-						autoComplete="new-password"
-						label={authT("auth.confirmPassword")}
-						required={!localhostOnly}
-						value={confirm}
-						onInput={setConfirm}
-						placeholder={authT("auth.confirmPasswordPlaceholder")}
+						password={password}
+						confirm={confirm}
+						errors={fieldErrors}
+						onPassword={(value) => {
+							setPassword(value);
+							setFieldErrors({});
+						}}
+						onConfirm={(value) => {
+							setConfirm(value);
+							setFieldErrors({});
+						}}
 					/>
 					{error && <ErrorPanel message={error} />}
 					<StepActions onSkip={onSkip}>
-						<Button type="submit" variant="primary" size="lg" busy={saving}>
-							{saving
-								? authT("auth.settingUp")
-								: localhostOnly && !password
-									? authT("auth.skip")
-									: authT("auth.setPassword")}
+						<Button
+							type="submit"
+							variant="primary"
+							size="lg"
+							busy={saving}
+							disabledReason={password ? undefined : authT("auth.passwordFirst")}
+						>
+							{saving ? authT("auth.settingUp") : authT("auth.setPassword")}
 						</Button>
 					</StepActions>
 				</form>
 			)}
 
+			{method === null && error && <ErrorPanel message={error} />}
 			{method === null && onSkip && <StepActions onSkip={onSkip} />}
 		</Step>
 	);

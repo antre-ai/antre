@@ -30,6 +30,7 @@ import { Button } from "../../components/ui/Button";
 import { Actions } from "../../components/ui/Card";
 import { Checkbox } from "../../components/ui/Checkbox";
 import { CopyField } from "../../components/ui/CopyButton";
+import { Disclosure } from "../../components/ui/Disclosure";
 import { ExternalLink } from "../../components/ui/ExternalLink";
 import { Field } from "../../components/ui/Field";
 import { TextField } from "../../components/ui/Input";
@@ -47,7 +48,7 @@ import { ErrorPanel, Step, StepActions } from "../shared";
 import type { ChannelFormProps } from "./channel-forms";
 import {
 	AdvancedConfigPatchField,
-	ChannelStorageNotice,
+	ChannelStorageDetails,
 	ChannelSuccess,
 	ChannelTypeSelector,
 	ConnectButton,
@@ -169,8 +170,12 @@ function MatrixForm({ onConnected, error, setError }: ChannelFormProps): VNode {
 					<GuideText text={t("channels:matrix.stepAccountId")} />,
 				]}
 			/>
-			<Notice tone="info" title={t("channels:matrix.encryptedNeedsPassword")}>
-				{matrixEncryptionGuidance()}
+			<Notice tone="info" title={t("onboarding:channel.matrixEncryption")}>
+				<Disclosure label={t("onboarding:channel.matrixEncryptionMore")}>
+					<p>
+						<RichText text={matrixEncryptionGuidance().replace(/`([^`]+)`/g, "<code>$1</code>")} />
+					</p>
+				</Disclosure>
 			</Notice>
 			<TextField
 				{...VERBATIM}
@@ -180,7 +185,6 @@ function MatrixForm({ onConnected, error, setError }: ChannelFormProps): VNode {
 				value={homeserver}
 				onInput={setHomeserver}
 				placeholder={MATRIX_DEFAULT_HOMESERVER}
-				autofocus
 			/>
 			<SelectField
 				label={t("channels:matrix.authLabel")}
@@ -595,7 +599,6 @@ function SlackForm({ onConnected, error, setError }: ChannelFormProps): VNode {
 				value={accountId}
 				onInput={setAccountId}
 				placeholder={t("channels:slack.accountIdPlaceholder")}
-				autofocus
 			/>
 			<TextField
 				{...VERBATIM_SECRET}
@@ -814,7 +817,6 @@ function TeamsForm({ onConnected, error, setError }: ChannelFormProps): VNode {
 				value={appId}
 				onInput={setAppId}
 				placeholder={t("channels:teams.appIdPlaceholder")}
-				autofocus
 			/>
 			<TextField
 				{...VERBATIM_SECRET}
@@ -910,8 +912,11 @@ export function ChannelStep({ onNext, onBack }: { onNext: () => void; onBack: ()
 	const showBackSelector = phase === "form" && !singleType;
 
 	return (
-		<Step title={t("onboarding:channel.title")} description={t("onboarding:channel.description")}>
-			<ChannelStorageNotice />
+		<Step
+			key={`${phase}/${selectedType}`}
+			title={t("onboarding:channel.title")}
+			description={t("onboarding:channel.description")}
+		>
 			{phase === "select" && <ChannelTypeSelector onSelect={onSelectType} offered={offered} />}
 			{phase === "form" && selectedType === "telegram" && (
 				<TelegramForm onConnected={onConnected} error={channelError} setError={setChannelError} />
@@ -940,7 +945,11 @@ export function ChannelStep({ onNext, onBack }: { onNext: () => void; onBack: ()
 			{phase === "success" && connectedType && (
 				<ChannelSuccess channelName={connectedName} channelType={connectedType} onAnother={onAnother} />
 			)}
-			<StepActions onBack={showBackSelector ? () => setPhase("select") : onBack} onSkip={onNext}>
+			<ChannelStorageDetails />
+			<StepActions
+				onBack={showBackSelector ? () => setPhase("select") : onBack}
+				onSkip={phase === "success" ? null : onNext}
+			>
 				{phase === "success" && (
 					<Button variant="primary" size="lg" onClick={onNext}>
 						{t("common:actions.continue")}

@@ -1,6 +1,7 @@
 // ── Shared helpers for onboarding sub-modules ────────────────
 
 import type { ComponentChildren, VNode } from "preact";
+import { useEffect, useRef } from "preact/hooks";
 import { Button } from "../components/ui/Button";
 import { Actions, PageHeader } from "../components/ui/Card";
 import { Notice } from "../components/ui/Notice";
@@ -39,10 +40,34 @@ interface StepProps {
 	children?: ComponentChildren;
 }
 
-/** One screen of the wizard: its title, what it is for, its content. Ends with `StepActions`. */
+/** The browser already puts the first screen at its top, and leaves the focus to the user. */
+let firstScreen = true;
+
+/** Starts a screen at its title, for the eye and for a screen reader. */
+function useScreenStart() {
+	const ref = useRef<HTMLDivElement>(null);
+	useEffect(() => {
+		if (firstScreen) {
+			firstScreen = false;
+			return;
+		}
+		ref.current?.closest(".onboarding-page")?.scrollTo(0, 0);
+		const heading = ref.current?.querySelector("h2");
+		if (!heading) return;
+		heading.tabIndex = -1;
+		heading.focus({ preventScroll: true });
+	}, []);
+	return ref;
+}
+
+/**
+ * One screen of the wizard: its title, what it is for, its content. Ends with `StepActions`.
+ * A step with several screens gives each its own `key`.
+ */
 export function Step({ title, description, headerActions, children }: StepProps): VNode {
+	const ref = useScreenStart();
 	return (
-		<div className="flex flex-col gap-4">
+		<div ref={ref} className="flex flex-col gap-4">
 			<PageHeader title={title} subtitle={description} actions={headerActions} />
 			{children}
 		</div>
@@ -56,16 +81,17 @@ interface StepActionsProps {
 	children?: ComponentChildren;
 }
 
+/** On a phone the buttons share the width, so that the main one is not left alone at the start of a line. */
 export function StepActions({ onBack, onSkip, children }: StepActionsProps): VNode {
 	return (
-		<Actions>
+		<Actions className="max-md:*:grow">
 			{onBack ? (
 				<Button size="lg" onClick={onBack}>
 					{t("common:actions.back")}
 				</Button>
 			) : null}
 			{onSkip ? (
-				<Button size="lg" variant="ghost" onClick={onSkip}>
+				<Button size="lg" variant={onBack || children ? "ghost" : "neutral"} onClick={onSkip}>
 					{t("common:actions.skip")}
 				</Button>
 			) : null}

@@ -319,7 +319,7 @@ export function OnboardingProviderRow(props: OnboardingProviderRowProps): VNode 
 					<Badge>
 						{provider.authType === "oauth"
 							? t("onboarding:provider.oauth")
-							: provider.authType === "local"
+							: provider.authType === "local" || provider.keyOptional
 								? t("onboarding:provider.local")
 								: t("onboarding:provider.apiKey")}
 					</Badge>
@@ -1121,7 +1121,12 @@ export function ProviderStep({ onNext, onBack }: { onNext: () => void; onBack?: 
 			) : null}
 			{error && !configuring && !oauthProvider && !localProvider ? <ErrorPanel message={error} /> : null}
 			<StepActions onBack={onBack} onSkip={onNext}>
-				<Button variant="primary" size="lg" onClick={onContinue} disabled={phase === "validating" || savingModels}>
+				<Button
+					variant={configuring ? "neutral" : "primary"}
+					size="lg"
+					onClick={onContinue}
+					disabled={phase === "validating" || savingModels}
+				>
 					{t("common:actions.continue")}
 				</Button>
 			</StepActions>
