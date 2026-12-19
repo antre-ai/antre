@@ -288,11 +288,8 @@ async function installConnectorsRpcMock(page) {
 	await expect(page.getByRole("button", { name: "Add Himalaya connection", exact: true })).toBeEnabled();
 }
 
-function cardForHeading(page, name) {
-	return page
-		.getByRole("heading", { name, exact: true })
-		.locator("xpath=ancestor::div[contains(@class, 'rounded-corner-l')][1]");
-}
+const rowNamed = (page, name) =>
+	page.getByRole("listitem").filter({ has: page.getByRole("heading", { name, exact: true }) });
 
 test.describe("Settings > Connectors", () => {
 	test("hides connector settings when the server feature is disabled", async ({ page }) => {
@@ -345,7 +342,7 @@ test.describe("Settings > Connectors", () => {
 		await modal.getByLabel("Timeout (seconds)", { exact: true }).fill("45");
 		await modal.getByRole("button", { name: "Add connection", exact: true }).click();
 
-		const accountCard = cardForHeading(page, "Work CalDAV");
+		const accountCard = rowNamed(page, "Work CalDAV");
 		await expect(accountCard).toBeVisible();
 		await expect(accountCard.getByText("https://cal.example.test/dav", { exact: true })).toBeVisible();
 		await expect(accountCard.getByText("Password configured", { exact: true })).toBeVisible();
@@ -365,7 +362,7 @@ test.describe("Settings > Connectors", () => {
 		modal = page.getByRole("dialog").filter({
 			has: page.getByRole("heading", { name: "Add CalDAV dataset", exact: true }),
 		});
-		await expect(modal.getByRole("button", { name: /Work CalDAV/ })).toHaveAttribute("aria-pressed", "true");
+		await expect(modal.getByRole("radio", { name: /Work CalDAV/ })).toBeChecked();
 		const instruction =
 			"Keep accepted events from every work calendar between August and December, sync hourly, and export JSONL and Markdown.";
 		const revisedInstruction = `${instruction} Include calendars added later.`;
@@ -421,7 +418,7 @@ test.describe("Settings > Connectors", () => {
 		await expect(compiledPreview).toContainText("Every 90 minutes");
 		await modal.getByRole("button", { name: "Create dataset", exact: true }).click();
 
-		const datasetCard = cardForHeading(page, "Calendar archive");
+		const datasetCard = rowNamed(page, "Calendar archive");
 		await expect(datasetCard).toContainText("Every 90 minutes");
 		await expect(datasetCard.getByText("Needs sync", { exact: true })).toBeVisible();
 		const addDatasetRequest = await page.evaluate(() =>
@@ -470,7 +467,7 @@ test.describe("Settings > Connectors", () => {
 		modal = page.getByRole("dialog").filter({
 			has: page.getByRole("heading", { name: "Dataset preview", exact: true }),
 		});
-		await expect(modal.locator("pre")).toContainText("Planning review");
+		await expect(modal.getByRole("group", { name: /^calendar_event/ })).toContainText("Planning review");
 		const itemQuery = await page.evaluate(() =>
 			window.__connectorRpcState.requests.find((request) => request.method === "connectors.items.query"),
 		);
@@ -483,7 +480,7 @@ test.describe("Settings > Connectors", () => {
 		await expect(page.getByText("1 upserted, 0 deleted, 1 active", { exact: true })).toBeVisible();
 
 		await page.getByRole("tab", { name: "Connections", exact: true }).click();
-		const renamedAccountCard = cardForHeading(page, "Work CalDAV");
+		const renamedAccountCard = rowNamed(page, "Work CalDAV");
 		await renamedAccountCard.getByRole("button", { name: "Edit", exact: true }).click();
 		modal = page.getByRole("dialog").filter({
 			has: page.getByRole("heading", { name: "Edit CalDAV connection", exact: true }),
@@ -491,14 +488,14 @@ test.describe("Settings > Connectors", () => {
 		await expect(modal.getByLabel("Password", { exact: true })).toHaveValue("");
 		await modal.getByLabel("Connection name", { exact: true }).fill("Work CalDAV updated");
 		await modal.getByRole("button", { name: "Save connection", exact: true }).click();
-		await expect(cardForHeading(page, "Work CalDAV updated")).toBeVisible();
+		await expect(rowNamed(page, "Work CalDAV updated")).toBeVisible();
 		const updateRequest = await page.evaluate(() =>
 			window.__connectorRpcState.requests.findLast((request) => request.method === "connectors.accounts.update"),
 		);
 		expect(updateRequest.params).not.toHaveProperty("password");
 
 		await page.getByRole("tab", { name: "Datasets", exact: true }).click();
-		await cardForHeading(page, "Calendar archive").getByRole("button", { name: "Remove", exact: true }).click();
+		await rowNamed(page, "Calendar archive").getByRole("button", { name: "Remove", exact: true }).click();
 		modal = page.getByRole("alertdialog", {
 			name: "Remove dataset Calendar archive and its synchronized items?",
 			exact: true,
@@ -507,7 +504,7 @@ test.describe("Settings > Connectors", () => {
 		await expect(page.getByText("No connector datasets configured.", { exact: true })).toBeVisible();
 
 		await page.getByRole("tab", { name: "Connections", exact: true }).click();
-		await cardForHeading(page, "Work CalDAV updated").getByRole("button", { name: "Remove", exact: true }).click();
+		await rowNamed(page, "Work CalDAV updated").getByRole("button", { name: "Remove", exact: true }).click();
 		modal = page.getByRole("alertdialog", { name: "Remove connection Work CalDAV updated?", exact: true });
 		await expect(
 			modal.getByText("Its datasets and synchronized items will also be removed.", { exact: true }),
@@ -529,10 +526,10 @@ test.describe("Settings > Connectors", () => {
 			has: page.getByRole("heading", { name: "Add channel history connection", exact: true }),
 		});
 		await modal.getByLabel("Connection name", { exact: true }).fill("Support Slack");
-		await expect(modal.getByRole("button", { name: /Acme Slack/ })).toHaveAttribute("aria-pressed", "true");
+		await expect(modal.getByRole("radio", { name: /Acme Slack/ })).toBeChecked();
 		await modal.getByRole("button", { name: "Add connection", exact: true }).click();
 
-		const accountCard = cardForHeading(page, "Support Slack");
+		const accountCard = rowNamed(page, "Support Slack");
 		await expect(accountCard).toContainText("slack · slack-team-1");
 		await accountCard.getByRole("button", { name: "Test connection", exact: true }).click();
 		modal = page.getByRole("dialog").filter({
@@ -581,7 +578,7 @@ test.describe("Settings > Connectors", () => {
 			enabled: true,
 		});
 
-		const datasetCard = cardForHeading(page, "Escalation thread");
+		const datasetCard = rowNamed(page, "Escalation thread");
 		await expect(datasetCard).toContainText("Channel C0123456789 · thread 1722942000.123456 · up to 25 messages");
 		await datasetCard.getByRole("button", { name: "Run now", exact: true }).click();
 		await expect(datasetCard.getByText("1 items", { exact: true })).toBeVisible();
@@ -589,7 +586,9 @@ test.describe("Settings > Connectors", () => {
 		modal = page.getByRole("dialog").filter({
 			has: page.getByRole("heading", { name: "Dataset preview", exact: true }),
 		});
-		await expect(modal.locator("pre")).toContainText("Please escalate this support issue");
+		await expect(modal.getByRole("group", { name: /^channel_message/ })).toContainText(
+			"Please escalate this support issue",
+		);
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -615,7 +614,7 @@ test.describe("Settings > Connectors", () => {
 		await modal.getByLabel("Connection name", { exact: true }).fill("Primary Gmail");
 		await modal.getByRole("button", { name: "Add connection", exact: true }).click();
 
-		const gmailCard = cardForHeading(page, "Primary Gmail");
+		const gmailCard = rowNamed(page, "Primary Gmail");
 		await expect(gmailCard).toBeVisible();
 		await expect(gmailCard.getByText("Gmail", { exact: true })).toBeVisible();
 		await expect(gmailCard.getByText("Google Workspace credentials", { exact: true })).toBeVisible();
@@ -629,7 +628,7 @@ test.describe("Settings > Connectors", () => {
 		await modal.getByLabel("Storage backend", { exact: true }).selectOption("jmap");
 		await modal.getByRole("button", { name: "Add connection", exact: true }).click();
 
-		const himalayaCard = cardForHeading(page, "Archive Mail");
+		const himalayaCard = rowNamed(page, "Archive Mail");
 		await expect(himalayaCard).toBeVisible();
 		await expect(himalayaCard.getByText("Himalaya", { exact: true })).toBeVisible();
 		await expect(himalayaCard.getByText("jmap · archive-work", { exact: true })).toBeVisible();
@@ -707,29 +706,26 @@ test.describe("Settings > Connectors", () => {
 			has: page.getByRole("heading", { name: "Add email dataset", exact: true }),
 		});
 		await expect(modal).toBeVisible();
-		await expect(modal.getByRole("button", { name: "Primary Gmail Google Workspace", exact: true })).toHaveAttribute(
-			"aria-pressed",
-			"true",
-		);
+		await expect(modal.getByRole("radio", { name: "Primary Gmail Google Workspace", exact: true })).toBeChecked();
 		await modal.getByLabel("Dataset name", { exact: true }).fill("Priority Gmail");
 		await modal.getByLabel("Search query", { exact: true }).fill("from:alerts@example.test is:unread");
 		await modal.getByLabel("Message limit", { exact: true }).fill("40");
 		await modal.getByLabel("Store bounded message bodies", { exact: true }).uncheck();
 		await modal.getByRole("button", { name: "Create dataset", exact: true }).click();
 
-		const gmailDatasetCard = cardForHeading(page, "Priority Gmail");
+		const gmailDatasetCard = rowNamed(page, "Priority Gmail");
 		await expect(gmailDatasetCard).toContainText("Gmail query from:alerts@example.test is:unread · up to 40 messages");
 
 		await page.getByRole("button", { name: "Add dataset", exact: true }).click();
 		modal = page.getByRole("dialog").filter({
 			has: page.getByRole("heading", { name: "Add email dataset", exact: true }),
 		});
-		const himalayaAccount = modal.getByRole("button", {
+		const himalayaAccount = modal.getByRole("radio", {
 			name: "Archive Mail jmap · archive-work",
 			exact: true,
 		});
 		await himalayaAccount.click();
-		await expect(himalayaAccount).toHaveAttribute("aria-pressed", "true");
+		await expect(himalayaAccount).toBeChecked();
 		await modal.getByLabel("Dataset name", { exact: true }).fill("Invoice Archive");
 		await modal.getByLabel("Mailboxes", { exact: true }).fill("INBOX\nArchive, 2026");
 		await modal.getByLabel("Search query", { exact: true }).fill("subject:invoice");
@@ -737,7 +733,7 @@ test.describe("Settings > Connectors", () => {
 		await modal.getByLabel("Store bounded message bodies", { exact: true }).check();
 		await modal.getByRole("button", { name: "Create dataset", exact: true }).click();
 
-		const himalayaDatasetCard = cardForHeading(page, "Invoice Archive");
+		const himalayaDatasetCard = rowNamed(page, "Invoice Archive");
 		await expect(himalayaDatasetCard).toContainText("Mailboxes INBOX, Archive, 2026 · up to 125 messages");
 
 		const addDatasetRequests = await page.evaluate(() =>
@@ -792,7 +788,7 @@ test.describe("Settings > Connectors", () => {
 		modal = page.getByRole("dialog").filter({
 			has: page.getByRole("heading", { name: "Add email dataset", exact: true }),
 		});
-		await modal.getByRole("button", { name: "Archive Mail gmail · archive-work", exact: true }).click();
+		await modal.getByRole("radio", { name: "Archive Mail gmail · archive-work", exact: true }).click();
 		await expect(modal.getByLabel("Search query", { exact: true })).toHaveCount(0);
 		await modal.getByRole("button", { name: "Cancel", exact: true }).click();
 		expect(pageErrors).toEqual([]);
@@ -841,7 +837,7 @@ test.describe("Settings > Connectors", () => {
 		});
 		await page.getByRole("button", { name: "Refresh", exact: true }).click();
 
-		const accountCard = cardForHeading(page, "Configured calendar");
+		const accountCard = rowNamed(page, "Configured calendar");
 		await expect(accountCard.getByText("Managed by antre.toml", { exact: true })).toBeVisible();
 		await expect(accountCard.getByRole("button", { name: "Test connection", exact: true })).toBeDisabled();
 		await expect(accountCard.getByRole("button", { name: "Remove", exact: true })).toBeDisabled();
@@ -866,7 +862,7 @@ test.describe("Settings > Connectors", () => {
 		expect(updateRequest.params).not.toHaveProperty("password");
 
 		await page.getByRole("tab", { name: "Datasets", exact: true }).click();
-		const datasetCard = cardForHeading(page, "Configured archive");
+		const datasetCard = rowNamed(page, "Configured archive");
 		await expect(datasetCard.getByRole("button", { name: "Run now", exact: true })).toBeDisabled();
 		expect(pageErrors).toEqual([]);
 	});

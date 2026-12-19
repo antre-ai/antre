@@ -3,6 +3,7 @@ export default {
 	subtitle: "將外部資料整理成可長期保留且可搜尋的資料集。",
 	refresh: "重新整理",
 	refreshFailed: "變更已儲存，但無法重新整理連接器清單。",
+	requestFailed: "連接器請求「{{method}}」失敗。",
 	tabs: {
 		connections: "連線",
 		datasets: "資料集",

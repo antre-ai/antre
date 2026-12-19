@@ -44,6 +44,20 @@ function startMockMcpServer(args = []) {
 	});
 }
 
+const popularServer = (page, name) =>
+	page
+		.getByRole("list", { name: "Popular MCP servers", exact: true })
+		.getByRole("listitem")
+		.filter({ has: page.getByText(name, { exact: true }) });
+
+const configuredServer = (page, name) =>
+	page
+		.getByRole("list", { name: "Configured MCP servers", exact: true })
+		.getByRole("listitem")
+		.filter({ has: page.getByRole("button", { name, exact: true }) });
+
+const customServer = (page) => page.getByRole("region", { name: "Add custom MCP server", exact: true });
+
 test.describe("MCP page", () => {
 	test("MCP page loads", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
@@ -56,9 +70,9 @@ test.describe("MCP page", () => {
 	test("featured servers shown", async ({ page }) => {
 		await navigateAndWait(page, "/settings/mcp");
 
-		// MCP page should display featured servers or server list
-		const content = page.locator("#pageContent");
-		await expect(content).not.toBeEmpty();
+		for (const name of ["filesystem", "memory", "github", "linear"]) {
+			await expect(popularServer(page, name)).toBeVisible();
+		}
 	});
 
 	test("linear remote server is available in featured list", async ({ page }) => {
@@ -66,8 +80,7 @@ test.describe("MCP page", () => {
 		await navigateAndWait(page, "/settings/mcp");
 
 		await expect(page.getByRole("heading", { name: "Popular MCP servers", exact: true })).toBeVisible();
-		await expect(page.getByText("linear", { exact: true })).toBeVisible();
-		await expect(page.getByText("sse remote")).toBeVisible();
+		await expect(popularServer(page, "linear").getByText("SSE (remote)", { exact: true })).toBeVisible();
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -75,11 +88,8 @@ test.describe("MCP page", () => {
 		const pageErrors = watchPageErrors(page);
 		await navigateAndWait(page, "/settings/mcp");
 
-		const requestTimeoutSection = page
-			.getByRole("heading", { name: "Request timeout", exact: true })
-			.locator("..")
-			.locator("..");
-		const timeoutInput = requestTimeoutSection.locator('input[type="number"][min="1"]');
+		const requestTimeoutSection = page.getByRole("region", { name: "Request timeout", exact: true });
+		const timeoutInput = requestTimeoutSection.getByRole("spinbutton", { name: "Timeout (seconds)", exact: true });
 		await expect(requestTimeoutSection.getByRole("heading", { name: "Request timeout", exact: true })).toBeVisible();
 		await expect(
 			requestTimeoutSection.getByText("Controls how long Antre waits for an MCP server response", { exact: false }),
@@ -93,7 +103,7 @@ test.describe("MCP page", () => {
 		const pageErrors = watchPageErrors(page);
 		await navigateAndWait(page, "/settings/mcp");
 
-		await page.getByRole("button", { name: "SSE (remote)", exact: true }).click();
+		await customServer(page).getByRole("radio", { name: "SSE (remote)", exact: true }).click();
 		await expect(page.getByPlaceholder("https://mcp.linear.app/mcp")).toBeVisible();
 		await expect(page.getByPlaceholder("Authorization=Bearer ...")).toBeVisible();
 		await expect(page.getByText("Request headers (optional, KEY=VALUE per line)", { exact: true })).toBeVisible();
@@ -107,10 +117,31 @@ test.describe("MCP page", () => {
 		const pageErrors = watchPageErrors(page);
 		await navigateAndWait(page, "/settings/mcp");
 
-		await page.getByRole("button", { name: "Streamable HTTP", exact: true }).click();
+		await customServer(page).getByRole("radio", { name: "Streamable HTTP", exact: true }).click();
 		await expect(page.getByPlaceholder("https://mcp.linear.app/mcp")).toBeVisible();
 		await expect(page.getByPlaceholder("Authorization=Bearer ...")).toBeVisible();
 		await expect(page.getByText("Request headers (optional, KEY=VALUE per line)", { exact: true })).toBeVisible();
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("the popular servers and the transports are named in the language of the page", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await page.route("**/api/mcp", (route) =>
+			route.fulfill({
+				json: [
+					{ name: "agenda", state: "running", enabled: true, tool_count: 2, transport: "sse", url: "https://a.test" },
+				],
+			}),
+		);
+		await page.addInitScript(() => localStorage.setItem("antre-locale", "fr"));
+		await navigateAndWait(page, "/settings/mcp");
+
+		const popular = page.getByRole("list", { name: "Serveurs MCP populaires", exact: true });
+		await expect(popular.getByText("SSE (distant)", { exact: true })).toBeVisible();
+		await expect(popular.getByText("Stdio (local)", { exact: true })).toHaveCount(3);
+		const server = page.getByRole("list", { name: "Serveurs MCP configurés", exact: true }).getByRole("listitem");
+		await expect(server.getByTestId("mcp-server-state")).toHaveText("En marche");
+		await expect(server).toContainText("SSE (distant) · 2 outils");
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -301,7 +332,7 @@ test.describe("MCP page", () => {
 			};
 		});
 		const add = async () => {
-			const card = page.locator(".provider-item").filter({ has: page.getByText("filesystem", { exact: true }) });
+			const card = popularServer(page, "filesystem");
 			await card.getByRole("button", { name: "Configure", exact: true }).click();
 			await card.getByRole("button", { name: "Confirm", exact: true }).click();
 		};
@@ -348,9 +379,9 @@ test.describe("MCP page", () => {
 		});
 
 		await navigateAndWait(page, "/settings/mcp");
-		const notes = page.locator(".skills-repo-card").filter({ has: page.getByText("notes", { exact: true }) });
-		await expect(notes.getByText("Ask, then remember", { exact: true })).toBeVisible();
-		await notes.getByText("notes", { exact: true }).click();
+		const notes = configuredServer(page, "notes");
+		await expect(notes).toContainText("Ask, then remember");
+		await notes.getByRole("button", { name: "notes", exact: true }).click();
 
 		const policy = notes.getByRole("group", { name: "Tool approval" });
 		await expect(policy.getByRole("radio", { name: "Ask, then remember" })).toBeChecked();
@@ -358,9 +389,9 @@ test.describe("MCP page", () => {
 		await expect(notes.getByRole("list", { name: "Always allowed tools" }).getByText("search")).toBeVisible();
 		await expect(notes.getByRole("button", { name: "Forget search", exact: true })).toBeVisible();
 
-		const files = page.locator(".skills-repo-card").filter({ has: page.getByText("files", { exact: true }) });
-		await expect(files.getByText("Allow read-only tools", { exact: true })).toBeVisible();
-		await files.getByText("files", { exact: true }).click();
+		const files = configuredServer(page, "files");
+		await expect(files).toContainText("Allow read-only tools");
+		await files.getByRole("button", { name: "files", exact: true }).click();
 		await expect(
 			files.getByRole("group", { name: "Tool approval" }).getByRole("radio", { name: "Allow read-only tools" }),
 		).toBeChecked();
@@ -395,11 +426,11 @@ test.describe("MCP page", () => {
 			var pageErrors = watchPageErrors(page);
 			await navigateAndWait(page, "/settings/mcp");
 			await waitForWsConnected(page);
-			var customServerSection = page.getByRole("heading", { name: "Add custom MCP server", exact: true }).locator("..");
+			var customServerSection = customServer(page);
 			var expectedServerName = "127";
 
 			// Fill out the Streamable HTTP custom server form
-			await customServerSection.getByRole("button", { name: "Streamable HTTP", exact: true }).click();
+			await customServerSection.getByRole("radio", { name: "Streamable HTTP", exact: true }).click();
 			await customServerSection.getByPlaceholder("https://mcp.linear.app/mcp").fill(`http://127.0.0.1:${mockMcp.port}`);
 			await customServerSection
 				.getByPlaceholder("Authorization=Bearer ...")
@@ -421,18 +452,11 @@ test.describe("MCP page", () => {
 			// Find the server entry and check its status badge.
 			// The mock server responds to POST (tools work) but returns 405 for GET.
 			// After the fix for #732, is_alive() treats any HTTP response as alive.
-			var serverEntry = page.locator(".skills-repo-card").filter({
-				has: page.getByText(expectedServerName, { exact: true }),
-			});
+			var serverEntry = configuredServer(page, expectedServerName);
 			await expect(serverEntry).toBeVisible({ timeout: 10_000 });
 
-			// Check the state badge text — should be "running" now that #732 is fixed.
-			// Use toHaveText with retry to avoid flakes during status transitions.
-			var stateBadge = serverEntry
-				.locator("span")
-				.filter({ hasText: /^(running|dead|stopped|connecting)$/ })
-				.first();
-			await expect(stateBadge).toHaveText("running", { timeout: 15_000 });
+			// "Running" now that #732 is fixed; the state may still change when the page opens.
+			await expect(serverEntry.getByTestId("mcp-server-state")).toHaveText("Running", { timeout: 15_000 });
 
 			// Verify the server has 1 tool (mock_echo) — proves POST connection worked
 			await expect(serverEntry.getByText("1 tool", { exact: false })).toBeVisible();

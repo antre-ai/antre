@@ -1,6 +1,11 @@
 import type { VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
-import { Badge, EmptyState, Loading, SelectField, SettingsCard, StatusMessage } from "../../components/forms";
+import { Badge, type Tone } from "../../components/ui/Badge";
+import { Button } from "../../components/ui/Button";
+import { List, ListRow } from "../../components/ui/List";
+import { Notice } from "../../components/ui/Notice";
+import { SelectField } from "../../components/ui/Select";
+import { EmptyState, Loading } from "../../components/ui/States";
 import { formatDateTime } from "../../format";
 import { useTranslation } from "../../i18n";
 import type { ConnectorDataset, ConnectorRun, ConnectorRunStatus } from "../../types/connector";
@@ -13,11 +18,7 @@ interface ActivityTabProps {
 	datasets: ConnectorDataset[];
 }
 
-function statusVariant(status: ConnectorRunStatus): "running" | "configured" | "error" {
-	if (status === "running") return "running";
-	if (status === "succeeded") return "configured";
-	return "error";
-}
+const STATUS_TONES: Record<ConnectorRunStatus, Tone> = { running: "info", succeeded: "ok", failed: "error" };
 
 export function ActivityTab({ datasets }: ActivityTabProps): VNode {
 	const { t } = useTranslation("connectors");
@@ -61,11 +62,11 @@ export function ActivityTab({ datasets }: ActivityTabProps): VNode {
 		};
 	}, [selectedId, refreshVersion]);
 
-	if (datasets.length === 0) return <EmptyState message={t("activity.emptyDatasets")} />;
+	if (datasets.length === 0) return <EmptyState title={t("activity.emptyDatasets")} />;
 
 	return (
-		<div className="flex flex-col gap-3">
-			<div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+		<div className="flex flex-col gap-4">
+			<div className="flex flex-wrap items-end gap-3">
 				<SelectField
 					id="connector-activity-dataset"
 					label={t("activity.dataset")}
@@ -74,38 +75,40 @@ export function ActivityTab({ datasets }: ActivityTabProps): VNode {
 					className="min-w-0 flex-1 sm:max-w-sm"
 					options={datasets.map((dataset) => ({ value: dataset.id, label: dataset.name }))}
 				/>
-				<button
-					type="button"
-					className="provider-btn provider-btn-secondary mb-3"
-					disabled={loading}
-					onClick={() => setRefreshVersion((value) => value + 1)}
-				>
+				<Button busy={loading} onClick={() => setRefreshVersion((value) => value + 1)}>
 					{t("activity.refresh")}
-				</button>
+				</Button>
 			</div>
-			{loading ? <Loading message={t("activity.loading")} /> : null}
-			<StatusMessage error={error} />
-			{!(loading || error) && runs.length === 0 ? <EmptyState message={t("activity.emptyRuns")} /> : null}
-			{runs.map((run) => (
-				<SettingsCard key={run.id} className="bg-raised border border-line rounded-corner-l p-4">
-					<div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-						<div>
-							<div className="flex items-center gap-2">
-								<Badge label={t(`status.${run.status}`)} variant={statusVariant(run.status)} />
-								<span className="font-code text-xs text-ink-muted">{run.id}</span>
-							</div>
-							<div className="mt-2 text-xs text-ink-muted">
-								{t("activity.started", { time: formatDateTime(run.startedAt) })}
-								{run.finishedAt ? ` · ${t("activity.finished", { time: formatDateTime(run.finishedAt) })}` : ""}
-							</div>
-							<div className="mt-1 text-xs text-ink-muted">
-								{t("activity.counts", { upserted: run.upserted, deleted: run.deleted, active: run.active })}
-							</div>
-							{run.error ? <StatusMessage error={run.error} className="mt-2 text-xs" /> : null}
-						</div>
-					</div>
-				</SettingsCard>
-			))}
+			{loading ? <Loading label={t("activity.loading")} /> : null}
+			{error ? <Notice tone="error">{error}</Notice> : null}
+			{!(loading || error) && runs.length === 0 ? <EmptyState title={t("activity.emptyRuns")} /> : null}
+			{runs.length > 0 ? (
+				<List label={t("tabs.activity")}>
+					{runs.map((run) => (
+						<ListRow
+							key={run.id}
+							title={<span>{t("activity.started", { time: formatDateTime(run.startedAt) })}</span>}
+							badges={
+								<Badge size="sm" dot tone={STATUS_TONES[run.status]}>
+									{t(`status.${run.status}`)}
+								</Badge>
+							}
+							meta={
+								<>
+									{run.finishedAt ? (
+										<div>{t("activity.finished", { time: formatDateTime(run.finishedAt) })}</div>
+									) : null}
+									<div>
+										{t("activity.counts", { upserted: run.upserted, deleted: run.deleted, active: run.active })}
+									</div>
+									<div className="font-code">{run.id}</div>
+								</>
+							}
+							error={run.error}
+						/>
+					))}
+				</List>
+			) : null}
 		</div>
 	);
 }

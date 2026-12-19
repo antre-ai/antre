@@ -29,16 +29,17 @@ export default {
 	sourceBuiltin: "Built-in",
 
 	// ── Card detail labels ──────────────────────────────────
-	eventsLabel: "Events:",
-	commandLabel: "Command:",
-	priorityLabel: "Priority: {{value}}",
-	timeoutLabel: "Timeout: {{value}}s",
-	clickToCopyPath: "Click to copy path",
+	eventsLabel: "Events",
+	commandLabel: "Command",
+	priorityLabel: "Priority",
+	timeoutLabel: "Timeout",
+	pathLabel: "Path",
 
 	// ── Card stats ──────────────────────────────────────────
-	callCountTitle: "Calls",
+	callCount_one: "{{count}} call",
+	callCount_other: "{{count}} calls",
 	failedCount: "{{count}} failed",
-	avgLatency: "{{value}}ms avg",
+	avgLatency: "{{value}} avg",
 
 	// ── Missing requirements ────────────────────────────────
 	missingOs: "OS not supported",
@@ -50,9 +51,10 @@ export default {
 	// ── Tabs ────────────────────────────────────────────────
 	tabPreview: "Preview",
 	tabSource: "Source",
+	noDocumentation: "This hook has no documentation.",
 
 	// ── Built-in card ───────────────────────────────────────
-	viewSourceOnGitHub: "View source on GitHub \u2197",
+	viewSourceOnGitHub: "View source on GitHub",
 
 	// ── Toasts ──────────────────────────────────────────────
 	hookEnabled: 'Hook "{{name}}" enabled',
@@ -60,11 +62,10 @@ export default {
 	failedAction: "Failed: {{error}}",
 	savedHook: 'Saved "{{name}}"',
 	failedToSave: "Failed to save: {{error}}",
-	pathCopied: "Path copied",
 	hooksReloaded: "Hooks reloaded",
 	reloadFailed: "Reload failed: {{error}}",
 	unknownError: "unknown error",
-	copyPathFailed: "Could not copy path",
+	emptyTitle: "No hooks yet",
 	emptyState:
-		"No hooks discovered. Create a <code>HOOK.md</code> file in <code>.antre/hooks/my-hook/</code> or <code>~/.antre/hooks/my-hook/</code> to get started.",
+		"Create a <code>HOOK.md</code> file in <code>.antre/hooks/my-hook/</code> or <code>~/.antre/hooks/my-hook/</code> to get started.",
 };

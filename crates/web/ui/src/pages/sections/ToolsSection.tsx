@@ -1,8 +1,14 @@
-// ── Tools section ─────────────────────────────────────────────
-
-import type { VNode } from "preact";
+import type { ComponentChildren, VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { RichText } from "../../components/RichText";
+import { Badge } from "../../components/ui/Badge";
+import { Button } from "../../components/ui/Button";
+import { Card, PageHeader } from "../../components/ui/Card";
+import { KeyValue } from "../../components/ui/KeyValue";
+import { List, ListRow } from "../../components/ui/List";
+import { Notice } from "../../components/ui/Notice";
+import { Page, Section } from "../../components/ui/Page";
+import { EmptyState } from "../../components/ui/States";
 import { sendRpc } from "../../helpers";
 import { t } from "../../i18n";
 import type { RpcResponse } from "./_shared";
@@ -84,6 +90,15 @@ function summarizeRemoteExecInventory(entries: NodeInventoryEntry[]): RemoteExec
 	return summary;
 }
 
+function Fact({ children, detail }: { children: ComponentChildren; detail: ComponentChildren }): VNode {
+	return (
+		<div className="flex flex-col gap-1 py-1">
+			<div className="flex flex-wrap items-center gap-2 text-ink-strong">{children}</div>
+			<div className="an-type-small text-ink-muted">{detail}</div>
+		</div>
+	);
+}
+
 export function ToolsSection(): VNode {
 	const [loadingTools, setLoadingTools] = useState(true);
 	const [toolData, setToolData] = useState<ToolsContextData | null>(null);
@@ -144,106 +159,111 @@ export function ToolsSection(): VNode {
 	}
 
 	return (
-		<div className="flex-1 flex flex-col min-w-0 p-4 gap-4 overflow-y-auto">
-			<div className="flex items-start justify-between gap-3 flex-wrap max-w-[1100px]">
-				<div className="min-w-0">
-					<h2 className="text-lg font-medium text-ink-strong">{t("settings:nav.items.tools")}</h2>
-					<p className="text-xs text-ink-muted mt-1 max-w-[900px] leading-relaxed">{t("settings:tools.intro")}</p>
-				</div>
-				<button
-					type="button"
-					className="provider-btn provider-btn-secondary"
-					onClick={loadToolsOverview}
-					disabled={loadingTools}
-				>
-					{loadingTools ? t("settings:tools.refreshing") : t("skills:refresh")}
-				</button>
-			</div>
+		<div className="flex-1 min-h-0 min-w-0 overflow-y-auto">
+			<Page>
+				<PageHeader
+					title={t("settings:nav.items.tools")}
+					subtitle={t("settings:tools.intro")}
+					actions={
+						<Button icon="refresh" busy={loadingTools} onClick={loadToolsOverview}>
+							{loadingTools ? t("settings:tools.refreshing") : t("skills:refresh")}
+						</Button>
+					}
+				/>
 
-			{toolsErr ? <div className="text-xs text-state-error max-w-[1100px]">{toolsErr}</div> : null}
+				{toolsErr ? <Notice tone="error">{toolsErr}</Notice> : null}
 
-			<div className="grid gap-4 md:grid-cols-2 max-w-[1100px]">
-				<div className="rounded border border-line bg-raised p-4">
-					<div className="text-xs uppercase tracking-wide text-ink-muted">{t("settings:tools.toolCalling")}</div>
-					<div className="mt-2 flex items-center gap-2 flex-wrap">
-						<span className={`provider-item-badge ${data.supportsTools === false ? "warning" : "configured"}`}>
-							{data.supportsTools === false ? t("common:status.disabled") : t("common:status.enabled")}
-						</span>
-						<span className="text-sm font-medium text-ink">
-							{t("settings:tools.registeredCount", { count: tools.length })}
-						</span>
-					</div>
-					<div className="text-xs text-ink-muted mt-2 leading-relaxed">
-						{data.supportsTools === false ? t("settings:tools.chatOnly") : t("settings:tools.available")}
-					</div>
-				</div>
+				<Card>
+					<KeyValue
+						items={[
+							{
+								label: t("settings:tools.toolCalling"),
+								value: (
+									<Fact
+										detail={data.supportsTools === false ? t("settings:tools.chatOnly") : t("settings:tools.available")}
+									>
+										<Badge size="sm" tone={data.supportsTools === false ? "warn" : "ok"}>
+											{data.supportsTools === false ? t("common:status.disabled") : t("common:status.enabled")}
+										</Badge>
+										<span>{t("settings:tools.registeredCount", { count: tools.length })}</span>
+									</Fact>
+								),
+							},
+							{
+								label: t("settings:tools.activeModel"),
+								value: (
+									<Fact
+										detail={
+											<>
+												{session.provider
+													? t("chat:provider", { name: session.provider })
+													: t("settings:tools.autoProvider")}
+												{session.label ? ` ${t("settings:tools.sessionLabel", { label: session.label })}` : ""}
+											</>
+										}
+									>
+										{session.model || t("settings:tools.defaultModel")}
+									</Fact>
+								),
+							},
+							{
+								label: t("settings:tools.executionRoutes"),
+								value: (
+									<Fact
+										detail={
+											<>
+												{sandbox.enabled
+													? `${t("settings:tools.sandboxBackend", { backend: sandbox.backend || t("common:status.configured") })} `
+													: ""}
+												{execution.promptSymbol
+													? `${t("settings:tools.promptSymbol", { symbol: execution.promptSymbol })} `
+													: ""}
+												<RichText text={t("settings:tools.execRoutes")} />
+											</>
+										}
+									>
+										{routeDetails.join(" \u00b7 ")}
+									</Fact>
+								),
+							},
+						]}
+					/>
+				</Card>
 
-				<div className="rounded border border-line bg-raised p-4">
-					<div className="text-xs uppercase tracking-wide text-ink-muted">{t("settings:tools.activeModel")}</div>
-					<div className="mt-2 text-sm font-medium text-ink break-words">
-						{session.model || t("settings:tools.defaultModel")}
-					</div>
-					<div className="text-xs text-ink-muted mt-2 leading-relaxed">
-						{session.provider ? t("chat:provider", { name: session.provider }) : t("settings:tools.autoProvider")}
-						{session.label ? ` ${t("settings:tools.sessionLabel", { label: session.label })}` : ""}
-					</div>
-				</div>
-
-				<div className="rounded border border-line bg-raised p-4">
-					<div className="text-xs uppercase tracking-wide text-ink-muted">{t("settings:tools.executionRoutes")}</div>
-					<div className="mt-2 text-sm font-medium text-ink">{routeDetails.join(" \u00b7 ")}</div>
-					<div className="text-xs text-ink-muted mt-2 leading-relaxed">
-						{sandbox.enabled
-							? `${t("settings:tools.sandboxBackend", { backend: sandbox.backend || t("common:status.configured") })} `
-							: ""}
-						{execution.promptSymbol ? `${t("settings:tools.promptSymbol", { symbol: execution.promptSymbol })} ` : ""}
-						<RichText text={t("settings:tools.execRoutes")} />
-					</div>
-				</div>
-			</div>
-
-			{data.supportsTools === false ? (
-				<div className="rounded border border-state-warn bg-raised-2 p-3 max-w-[1100px]">
-					<div className="text-xs text-ink-muted leading-relaxed">
+				{data.supportsTools === false ? (
+					<Notice tone="warn">
 						<RichText text={t("settings:tools.unavailable")} />
-					</div>
-				</div>
-			) : null}
+					</Notice>
+				) : null}
 
-			<div className="rounded border border-line bg-raised p-4 max-w-[1100px]">
-				<div className="flex items-center justify-between gap-2 flex-wrap">
-					<h3 className="text-sm font-medium text-ink-strong m-0">{t("settings:tools.registered")}</h3>
-					<span className="provider-item-badge muted">{tools.length}</span>
-				</div>
-				{toolGroups.length > 0 ? (
-					<div className="mt-3 flex flex-col gap-3">
-						{toolGroups.map((group) => (
-							<div key={group.label}>
-								<div className="text-xs uppercase tracking-wide text-ink-muted mb-2">
-									{group.label} {"\u00b7"} {group.tools.length}
+				<Section title={t("settings:tools.registered")} actions={<Badge>{tools.length}</Badge>}>
+					{toolGroups.length === 0 ? (
+						<EmptyState compact title={t("settings:tools.noneExposed")} />
+					) : (
+						<div className="flex flex-col gap-6">
+							{toolGroups.map((group) => (
+								<div key={group.label} className="flex flex-col gap-2">
+									<h4 className="an-type-label text-ink-muted">
+										{group.label} {"\u00b7"} {group.tools.length}
+									</h4>
+									<List label={group.label}>
+										{group.tools.map((tool) => (
+											<ListRow
+												key={tool.name}
+												title={<span className="font-code">{tool.name}</span>}
+												badges={
+													tool.name?.startsWith("mcp__") ? <Badge size="sm">{t("settings:nav.items.mcp")}</Badge> : null
+												}
+												meta={tool.description || t("settings:tools.noDescription")}
+											/>
+										))}
+									</List>
 								</div>
-								<div className="flex flex-col gap-2">
-									{group.tools.map((tool) => (
-										<div key={tool.name} className="rounded border border-line bg-raised-2 p-3">
-											<div className="flex items-center justify-between gap-2 flex-wrap">
-												<div className="text-xs font-medium text-ink break-words">{tool.name}</div>
-												{tool.name?.startsWith("mcp__") ? (
-													<span className="provider-item-badge configured">{t("settings:nav.items.mcp")}</span>
-												) : null}
-											</div>
-											<div className="text-xs text-ink-muted mt-1 leading-relaxed">
-												{tool.description || t("settings:tools.noDescription")}
-											</div>
-										</div>
-									))}
-								</div>
-							</div>
-						))}
-					</div>
-				) : (
-					<div className="text-xs text-ink-muted mt-3">{t("settings:tools.noneExposed")}</div>
-				)}
-			</div>
+							))}
+						</div>
+					)}
+				</Section>
+			</Page>
 		</div>
 	);
 }

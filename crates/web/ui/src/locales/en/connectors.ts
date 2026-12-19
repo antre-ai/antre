@@ -3,6 +3,7 @@ export default {
 	subtitle: "Bring external data into durable, searchable datasets.",
 	refresh: "Refresh",
 	refreshFailed: "The change was saved, but the connector list could not be refreshed.",
+	requestFailed: "The connector request “{{method}}” failed.",
 	tabs: {
 		connections: "Connections",
 		datasets: "Datasets",

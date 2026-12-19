@@ -276,7 +276,7 @@ Each completed request broadcasts `mcp.sampling.completed`.
 
 Each server has a `trust` setting that decides when its tools ask for
 approval, and what else the server may do. Set it in **Settings → MCP**
-(open a server and pick a card under *Tool approval*) or in the config:
+(open a server and choose under *Tool approval*) or in the config:
 
 | `trust` | Tool calls |
 |---|---|

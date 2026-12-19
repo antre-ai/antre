@@ -11,7 +11,7 @@ export default {
 
 	// ── Featured servers section ─────────────────────────────
 	popularTitle: "Popular MCP servers",
-	browseAll: "Browse all servers on GitHub \u2192",
+	browseAll: "Browse all servers on GitHub",
 	adding: "Adding\u2026",
 	confirm: "Confirm",
 
@@ -34,14 +34,20 @@ export default {
 	sseRemote: "SSE (remote)",
 	commandLabel: "Command",
 	serverUrlLabel: "Server URL",
-	hideEnvVars: "Hide env vars",
-	showEnvVars: "+ Environment variables",
+	envVars: "Environment variables",
 
 	// ── Server card ─────────────────────────────────────────
 	edit: "Edit",
 	restart: "Restart",
 	loadingTools: "Loading tools\u2026",
 	noTools: "No tools exposed by this server.",
+	state: {
+		running: "Running",
+		connecting: "Connecting",
+		authenticating: "Waiting for sign-in",
+		dead: "Not responding",
+		stopped: "Stopped",
+	},
 
 	// ── Configured servers section ──────────────────────────
 	configuredTitle: "Configured MCP servers",
@@ -107,8 +113,12 @@ export default {
 		"Stored values are hidden. Leave values blank to preserve existing env vars; enter values only for keys you want to replace.",
 	timeoutOverride: "Timeout override (seconds)",
 	hidden: "(hidden)",
-	headersShort: "HEADERS",
-	readOnly: "read-only",
+	noneConfigured: "None",
+	configuredCount_one: "{{count}} configured",
+	configuredCount_other: "{{count}} configured",
+	namesWithTotal: "{{names}} ({{count}} total)",
+	headersShort: "Headers",
+	readOnly: "Read-only",
 	noServers: "No MCP tools configured.",
 	requestTimeout: "Request timeout",
 	requestTimeoutHint: "Controls how long Antre waits for an MCP server response.",
@@ -132,8 +142,10 @@ export default {
 		untrusted: "Untrusted",
 		untrustedHint: "Every call asks, results are flagged, no sampling or questions.",
 		title: "Tool approval",
+		saved: '"{{name}}": {{policy}}',
 		alwaysAllowed: "Always allowed tools",
 		alwaysAllowedEmpty: "None yet. Choose “Always allow” when a tool asks for approval.",
 	},
 	forgetTool: "Forget {{tool}}",
+	willAskAgain: '"{{tool}}" will ask again',
 };

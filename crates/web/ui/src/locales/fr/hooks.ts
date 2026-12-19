@@ -29,16 +29,17 @@ export default {
 	sourceBuiltin: "Intégré",
 
 	// ── Card detail labels ──────────────────────────────────
-	eventsLabel: "Événements :",
-	commandLabel: "Commande :",
-	priorityLabel: "Priorité : {{value}}",
-	timeoutLabel: "Délai : {{value}} s",
-	clickToCopyPath: "Cliquez pour copier le chemin",
+	eventsLabel: "Événements",
+	commandLabel: "Commande",
+	priorityLabel: "Priorité",
+	timeoutLabel: "Délai",
+	pathLabel: "Chemin",
 
 	// ── Card stats ──────────────────────────────────────────
-	callCountTitle: "Appels",
+	callCount_one: "{{count}} appel",
+	callCount_other: "{{count}} appels",
 	failedCount: "{{count}} échecs",
-	avgLatency: "{{value}} ms en moyenne",
+	avgLatency: "{{value}} en moyenne",
 
 	// ── Missing requirements ────────────────────────────────
 	missingOs: "Système non pris en charge",
@@ -50,9 +51,10 @@ export default {
 	// ── Tabs ────────────────────────────────────────────────
 	tabPreview: "Aperçu",
 	tabSource: "Source",
+	noDocumentation: "Ce hook n’a pas de documentation.",
 
 	// ── Built-in card ───────────────────────────────────────
-	viewSourceOnGitHub: "Voir la source sur GitHub ↗",
+	viewSourceOnGitHub: "Voir la source sur GitHub",
 
 	// ── Toasts ──────────────────────────────────────────────
 	hookEnabled: "Hook « {{name}} » activé",
@@ -60,11 +62,10 @@ export default {
 	failedAction: "Échec : {{error}}",
 	savedHook: "« {{name}} » enregistré",
 	failedToSave: "Échec de l’enregistrement : {{error}}",
-	pathCopied: "Chemin copié",
 	hooksReloaded: "Hooks rechargés",
 	reloadFailed: "Échec du rechargement : {{error}}",
 	unknownError: "erreur inconnue",
-	copyPathFailed: "Impossible de copier le chemin",
+	emptyTitle: "Aucun hook pour l’instant",
 	emptyState:
-		"Aucun hook trouvé. Créez un fichier <code>HOOK.md</code> dans <code>.antre/hooks/my-hook/</code> ou <code>~/.antre/hooks/my-hook/</code> pour commencer.",
+		"Créez un fichier <code>HOOK.md</code> dans <code>.antre/hooks/my-hook/</code> ou <code>~/.antre/hooks/my-hook/</code> pour commencer.",
 };

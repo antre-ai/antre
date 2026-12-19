@@ -27,16 +27,17 @@ export default {
 	sourceBuiltin: "內建",
 
 	// ── Card detail labels ──────────────────────────────────
-	eventsLabel: "事件：",
-	commandLabel: "指令：",
-	priorityLabel: "優先順序：{{value}}",
-	timeoutLabel: "逾時：{{value}} 秒",
-	clickToCopyPath: "按一下以複製路徑",
+	eventsLabel: "事件",
+	commandLabel: "指令",
+	priorityLabel: "優先順序",
+	timeoutLabel: "逾時",
+	pathLabel: "路徑",
 
 	// ── Card stats ──────────────────────────────────────────
-	callCountTitle: "呼叫次數",
+	callCount_one: "{{count}} 次呼叫",
+	callCount_other: "{{count}} 次呼叫",
 	failedCount: "{{count}} 次失敗",
-	avgLatency: "平均 {{value}}ms",
+	avgLatency: "平均 {{value}}",
 
 	// ── Missing requirements ────────────────────────────────
 	missingOs: "不支援此作業系統",
@@ -48,9 +49,10 @@ export default {
 	// ── Tabs ────────────────────────────────────────────────
 	tabPreview: "預覽",
 	tabSource: "原始碼",
+	noDocumentation: "此 hook 沒有說明文件。",
 
 	// ── Built-in card ───────────────────────────────────────
-	viewSourceOnGitHub: "在 GitHub 上檢視原始碼 \u2197",
+	viewSourceOnGitHub: "在 GitHub 上檢視原始碼",
 
 	// ── Toasts ──────────────────────────────────────────────
 	hookEnabled: "已啟用 hook「{{name}}」",
@@ -58,11 +60,10 @@ export default {
 	failedAction: "失敗：{{error}}",
 	savedHook: "已儲存「{{name}}」",
 	failedToSave: "儲存失敗：{{error}}",
-	pathCopied: "已複製路徑",
 	hooksReloaded: "已重新載入 hooks",
 	reloadFailed: "重新載入失敗：{{error}}",
 	unknownError: "未知的錯誤",
-	copyPathFailed: "無法複製路徑",
+	emptyTitle: "還沒有 hook",
 	emptyState:
-		"未發現 hook。在 <code>.antre/hooks/my-hook/</code> 或 <code>~/.antre/hooks/my-hook/</code> 中建立 <code>HOOK.md</code> 檔案即可開始。",
+		"在 <code>.antre/hooks/my-hook/</code> 或 <code>~/.antre/hooks/my-hook/</code> 中建立 <code>HOOK.md</code> 檔案即可開始。",
 };

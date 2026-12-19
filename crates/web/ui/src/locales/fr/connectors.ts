@@ -2,6 +2,7 @@ import connectors from "../en/connectors";
 
 export default {
 	...connectors,
+	requestFailed: "La requête « {{method}} » des connecteurs a échoué.",
 	connections: {
 		...connectors.connections,
 		addGmail: "Ajouter une connexion Gmail",

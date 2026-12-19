@@ -11,7 +11,7 @@ export default {
 
 	// ── Featured servers section ─────────────────────────────
 	popularTitle: "Serveurs MCP populaires",
-	browseAll: "Voir tous les serveurs sur GitHub →",
+	browseAll: "Voir tous les serveurs sur GitHub",
 	adding: "Ajout…",
 	confirm: "Confirmer",
 
@@ -34,14 +34,20 @@ export default {
 	sseRemote: "SSE (distant)",
 	commandLabel: "Commande",
 	serverUrlLabel: "URL du serveur",
-	hideEnvVars: "Masquer les variables d’environnement",
-	showEnvVars: "+ Variables d’environnement",
+	envVars: "Variables d’environnement",
 
 	// ── Server card ─────────────────────────────────────────
 	edit: "Modifier",
 	restart: "Redémarrer",
 	loadingTools: "Chargement des outils…",
 	noTools: "Ce serveur n’expose aucun outil.",
+	state: {
+		running: "En marche",
+		connecting: "Connexion en cours",
+		authenticating: "En attente de connexion",
+		dead: "Ne répond plus",
+		stopped: "Arrêté",
+	},
 
 	// ── Configured servers section ──────────────────────────
 	configuredTitle: "Serveurs MCP configurés",
@@ -107,8 +113,12 @@ export default {
 		"Les valeurs enregistrées sont masquées. Laissez vide pour garder les variables existantes ; ne renseignez que les clés à remplacer.",
 	timeoutOverride: "Délai spécifique (secondes)",
 	hidden: "(masqué)",
-	headersShort: "EN-TÊTES",
-	readOnly: "lecture seule",
+	noneConfigured: "Rien de configuré",
+	configuredCount_one: "{{count}} configuré",
+	configuredCount_other: "{{count}} configurés",
+	namesWithTotal: "{{names}} ({{count}} au total)",
+	headersShort: "En-têtes",
+	readOnly: "Lecture seule",
 	noServers: "Aucun outil MCP configuré.",
 	requestTimeout: "Délai des requêtes",
 	requestTimeoutHint: "Durée pendant laquelle Antre attend la réponse d’un serveur MCP.",
@@ -133,9 +143,11 @@ export default {
 		untrusted: "Non fiable",
 		untrustedHint: "Chaque appel demande, les résultats sont signalés, ni échantillonnage ni questions.",
 		title: "Approbation des outils",
+		saved: "« {{name}} » : {{policy}}",
 		alwaysAllowed: "Outils toujours autorisés",
 		alwaysAllowedEmpty:
 			"Aucun pour l’instant. Choisissez « Toujours autoriser » quand un outil demande une approbation.",
 	},
 	forgetTool: "Oublier {{tool}}",
+	willAskAgain: "« {{tool}} » demandera à nouveau",
 };

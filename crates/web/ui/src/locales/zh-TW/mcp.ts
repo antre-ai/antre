@@ -11,7 +11,7 @@ export default {
 
 	// ── Featured servers section ─────────────────────────────
 	popularTitle: "熱門 MCP 伺服器",
-	browseAll: "在 GitHub 上瀏覽所有伺服器 \u2192",
+	browseAll: "在 GitHub 上瀏覽所有伺服器",
 	adding: "新增中\u2026",
 	confirm: "確認",
 
@@ -34,14 +34,20 @@ export default {
 	sseRemote: "SSE（遠端）",
 	commandLabel: "指令",
 	serverUrlLabel: "伺服器 URL",
-	hideEnvVars: "隱藏環境變數",
-	showEnvVars: "+ 環境變數",
+	envVars: "環境變數",
 
 	// ── Server card ─────────────────────────────────────────
 	edit: "編輯",
 	restart: "重新啟動",
 	loadingTools: "載入工具中\u2026",
 	noTools: "此伺服器未提供任何工具。",
+	state: {
+		running: "執行中",
+		connecting: "連線中",
+		authenticating: "等待登入",
+		dead: "沒有回應",
+		stopped: "已停止",
+	},
 
 	// ── Configured servers section ──────────────────────────
 	configuredTitle: "已設定的 MCP 伺服器",
@@ -106,6 +112,10 @@ export default {
 	envHint: "已儲存的值會被隱藏。留空可保留現有環境變數；只為需要取代的鍵填寫值。",
 	timeoutOverride: "逾時覆寫（秒）",
 	hidden: "（已隱藏）",
+	noneConfigured: "無",
+	configuredCount_one: "已設定 {{count}} 個",
+	configuredCount_other: "已設定 {{count}} 個",
+	namesWithTotal: "{{names}}（共 {{count}} 個）",
 	headersShort: "請求標頭",
 	readOnly: "唯讀",
 	noServers: "未設定 MCP 工具。",
@@ -130,8 +140,10 @@ export default {
 		untrusted: "不受信任",
 		untrustedHint: "每次呼叫都會詢問，結果會被標記，不進行取樣或提問。",
 		title: "工具審核",
+		saved: "「{{name}}」：{{policy}}",
 		alwaysAllowed: "一律允許的工具",
 		alwaysAllowedEmpty: "尚無。工具請求審核時選擇「一律允許」。",
 	},
 	forgetTool: "忘記 {{tool}}",
+	willAskAgain: "「{{tool}}」將再次詢問",
 };

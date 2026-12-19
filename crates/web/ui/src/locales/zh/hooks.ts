@@ -27,16 +27,17 @@ export default {
 	sourceBuiltin: "内置",
 
 	// ── Card detail labels ──────────────────────────────────
-	eventsLabel: "事件：",
-	commandLabel: "命令：",
-	priorityLabel: "优先级：{{value}}",
-	timeoutLabel: "超时：{{value}}s",
-	clickToCopyPath: "点击复制路径",
+	eventsLabel: "事件",
+	commandLabel: "命令",
+	priorityLabel: "优先级",
+	timeoutLabel: "超时",
+	pathLabel: "路径",
 
 	// ── Card stats ──────────────────────────────────────────
-	callCountTitle: "调用次数",
+	callCount_one: "{{count}} 次调用",
+	callCount_other: "{{count}} 次调用",
 	failedCount: "{{count}} 次失败",
-	avgLatency: "平均 {{value}}ms",
+	avgLatency: "平均 {{value}}",
 
 	// ── Missing requirements ────────────────────────────────
 	missingOs: "不支持此操作系统",
@@ -48,9 +49,10 @@ export default {
 	// ── Tabs ────────────────────────────────────────────────
 	tabPreview: "预览",
 	tabSource: "源代码",
+	noDocumentation: "此钩子没有文档。",
 
 	// ── Built-in card ───────────────────────────────────────
-	viewSourceOnGitHub: "在 GitHub 上查看源代码 \u2197",
+	viewSourceOnGitHub: "在 GitHub 上查看源代码",
 
 	// ── Toasts ──────────────────────────────────────────────
 	hookEnabled: '钩子 "{{name}}" 已启用',
@@ -58,11 +60,10 @@ export default {
 	failedAction: "失败：{{error}}",
 	savedHook: '已保存 "{{name}}"',
 	failedToSave: "保存失败：{{error}}",
-	pathCopied: "路径已复制",
 	hooksReloaded: "钩子已重新加载",
 	reloadFailed: "重新加载失败：{{error}}",
 	unknownError: "未知错误",
-	copyPathFailed: "无法复制路径",
+	emptyTitle: "还没有钩子",
 	emptyState:
-		"未发现 hook。在 <code>.antre/hooks/my-hook/</code> 或 <code>~/.antre/hooks/my-hook/</code> 中创建 <code>HOOK.md</code> 文件即可开始。",
+		"在 <code>.antre/hooks/my-hook/</code> 或 <code>~/.antre/hooks/my-hook/</code> 中创建 <code>HOOK.md</code> 文件即可开始。",
 };

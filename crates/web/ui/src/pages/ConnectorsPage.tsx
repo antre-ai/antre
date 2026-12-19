@@ -1,7 +1,12 @@
 import type { VNode } from "preact";
 import { render } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { Loading, SectionHeading, StatusMessage, TabBar } from "../components/forms";
+import { Button } from "../components/ui/Button";
+import { PageHeader } from "../components/ui/Card";
+import { Notice } from "../components/ui/Notice";
+import { Page } from "../components/ui/Page";
+import { Loading } from "../components/ui/States";
+import { TabBar, TabPanel } from "../components/ui/Tabs";
 import { useTranslation } from "../i18n";
 import { settingsPath } from "../routes";
 import type {
@@ -18,6 +23,7 @@ import { connectorRpc } from "./connectors/rpc";
 type ConnectorsTab = "connections" | "datasets" | "activity";
 
 const VALID_TABS = new Set<ConnectorsTab>(["connections", "datasets", "activity"]);
+const TABS_ID = "connectors";
 
 let connectorsContainer: HTMLElement | null = null;
 
@@ -74,54 +80,54 @@ function ConnectorsPage({ initialTab }: ConnectorsPageProps): VNode {
 		void load();
 	}, []);
 
-	function selectTab(id: string): void {
-		if (!VALID_TABS.has(id as ConnectorsTab)) return;
-		const next = id as ConnectorsTab;
+	function selectTab(next: ConnectorsTab): void {
 		setActiveTab(next);
 		history.replaceState(null, "", settingsPath(`connectors/${next}`));
 	}
 
 	return (
-		<div className="flex-1 overflow-y-auto p-4 sm:p-6">
-			<div className="mx-auto w-full max-w-5xl">
-				<SectionHeading title={t("title")} subtitle={t("subtitle")}>
-					<button
-						type="button"
-						className="provider-btn provider-btn-secondary"
-						disabled={loading}
-						onClick={() => void load()}
-					>
-						{t("refresh")}
-					</button>
-				</SectionHeading>
-				<TabBar
-					className="mb-4 flex overflow-x-auto border-b border-line text-xs"
+		<div className="flex-1 min-h-0 overflow-y-auto">
+			<Page>
+				<PageHeader
+					title={t("title")}
+					subtitle={t("subtitle")}
+					actions={
+						<Button icon="refresh" busy={loading} onClick={() => void load()}>
+							{t("refresh")}
+						</Button>
+					}
+				/>
+				<TabBar<ConnectorsTab>
+					idBase={TABS_ID}
+					label={t("title")}
 					tabs={[
-						{ id: "connections", label: t("tabs.connections"), badge: accounts.length },
-						{ id: "datasets", label: t("tabs.datasets"), badge: datasets.length },
+						{ id: "connections", label: t("tabs.connections"), count: accounts.length },
+						{ id: "datasets", label: t("tabs.datasets"), count: datasets.length },
 						{ id: "activity", label: t("tabs.activity") },
 					]}
 					active={activeTab}
 					onChange={selectTab}
 				/>
-				{loading && accounts.length === 0 && datasets.length === 0 ? <Loading message={t("loading")} /> : null}
-				<StatusMessage error={error} className="mb-3 text-xs" />
-				{activeTab === "connections" ? (
-					<ConnectionsTab
-						accounts={accounts}
-						caldavAvailable={available.some((connector) => connector.kind === "caldav")}
-						channelHistoryAvailable={available.some((connector) => connector.kind === "channel_history")}
-						gmailAvailable={available.some((connector) => connector.kind === "gmail")}
-						himalayaAvailable={available.some((connector) => connector.kind === "himalaya")}
-						channelSources={channelSources}
-						onChanged={refreshAfterMutation}
-					/>
-				) : null}
-				{activeTab === "datasets" ? (
-					<DatasetsTab accounts={accounts} datasets={datasets} onChanged={refreshAfterMutation} />
-				) : null}
-				{activeTab === "activity" ? <ActivityTab datasets={datasets} /> : null}
-			</div>
+				{loading && accounts.length === 0 && datasets.length === 0 ? <Loading label={t("loading")} /> : null}
+				{error ? <Notice tone="error">{error}</Notice> : null}
+				<TabPanel idBase={TABS_ID} tab={activeTab}>
+					{activeTab === "connections" ? (
+						<ConnectionsTab
+							accounts={accounts}
+							caldavAvailable={available.some((connector) => connector.kind === "caldav")}
+							channelHistoryAvailable={available.some((connector) => connector.kind === "channel_history")}
+							gmailAvailable={available.some((connector) => connector.kind === "gmail")}
+							himalayaAvailable={available.some((connector) => connector.kind === "himalaya")}
+							channelSources={channelSources}
+							onChanged={refreshAfterMutation}
+						/>
+					) : null}
+					{activeTab === "datasets" ? (
+						<DatasetsTab accounts={accounts} datasets={datasets} onChanged={refreshAfterMutation} />
+					) : null}
+					{activeTab === "activity" ? <ActivityTab datasets={datasets} /> : null}
+				</TabPanel>
+			</Page>
 		</div>
 	);
 }

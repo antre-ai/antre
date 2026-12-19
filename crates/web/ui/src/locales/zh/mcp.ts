@@ -11,7 +11,7 @@ export default {
 
 	// ── Featured servers section ─────────────────────────────
 	popularTitle: "热门 MCP 服务器",
-	browseAll: "在 GitHub 上浏览所有服务器 \u2192",
+	browseAll: "在 GitHub 上浏览所有服务器",
 	adding: "添加中\u2026",
 	confirm: "确认",
 
@@ -34,14 +34,20 @@ export default {
 	sseRemote: "SSE（远程）",
 	commandLabel: "命令",
 	serverUrlLabel: "服务器 URL",
-	hideEnvVars: "隐藏环境变量",
-	showEnvVars: "+ 环境变量",
+	envVars: "环境变量",
 
 	// ── Server card ─────────────────────────────────────────
 	edit: "编辑",
 	restart: "重启",
 	loadingTools: "加载工具中\u2026",
 	noTools: "此服务器未暴露任何工具。",
+	state: {
+		running: "运行中",
+		connecting: "连接中",
+		authenticating: "等待登录",
+		dead: "无响应",
+		stopped: "已停止",
+	},
 
 	// ── Configured servers section ──────────────────────────
 	configuredTitle: "已配置的 MCP 服务器",
@@ -106,6 +112,10 @@ export default {
 	envHint: "已存储的值会被隐藏。留空可保留现有环境变量；只为需要替换的键填写值。",
 	timeoutOverride: "超时覆盖（秒）",
 	hidden: "（已隐藏）",
+	noneConfigured: "无",
+	configuredCount_one: "已配置 {{count}} 个",
+	configuredCount_other: "已配置 {{count}} 个",
+	namesWithTotal: "{{names}}（共 {{count}} 个）",
 	headersShort: "请求头",
 	readOnly: "只读",
 	noServers: "未配置 MCP 工具。",
@@ -130,8 +140,10 @@ export default {
 		untrusted: "不可信",
 		untrustedHint: "每次调用都会询问，结果会被标记，不进行采样或提问。",
 		title: "工具审批",
+		saved: "“{{name}}”：{{policy}}",
 		alwaysAllowed: "始终允许的工具",
 		alwaysAllowedEmpty: "暂无。工具请求审批时选择“始终允许”。",
 	},
 	forgetTool: "忘记 {{tool}}",
+	willAskAgain: "“{{tool}}”将再次询问",
 };

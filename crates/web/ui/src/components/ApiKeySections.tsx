@@ -1,8 +1,5 @@
-// ── Sessions created through the OpenAI-compatible API ──────
-//
-// Each `/v1` request in agent mode runs in a session of its own. Those
-// sessions are kept (audit trail) but listed apart, one section per API
-// key, collapsed until opened.
+// Each `/v1` request in agent mode runs in a session of its own, kept as an audit trail: they are
+// listed apart from the conversations, one section per API key.
 
 import type { VNode } from "preact";
 import { useTranslation } from "../i18n";
@@ -47,10 +44,10 @@ export function ApiKeySections({ groups, activeKey, renderTree }: ApiKeySections
 					id={apiKeySectionId(group.id)}
 					title={group.name ? t("groups.apiKey", { name: group.name }) : t("groups.apiKeyFallback", { id: group.id })}
 					count={group.sessions.length}
-					collapsedByDefault={true}
-					forceOpen={group.sessions.some((s) => s.key === activeKey)}
+					collapsedByDefault
+					forceOpen={group.sessions.some((session) => session.key === activeKey)}
 				>
-					{group.sessions.map((s) => renderTree(s, 0))}
+					{group.sessions.map((session) => renderTree(session, 0))}
 				</SessionSection>
 			))}
 		</>

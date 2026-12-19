@@ -1,17 +1,28 @@
-// ── Hooks page ─────────────────────────────────────────────
-
 import { signal, useSignal } from "@preact/signals";
 import type { VNode } from "preact";
 import { render } from "preact";
-import { useEffect, useRef } from "preact/hooks";
-import { Loading } from "../components/forms";
+import { useEffect } from "preact/hooks";
+import { FlowSteps } from "../components/FlowSteps";
 import { RichText } from "../components/RichText";
+import { Badge } from "../components/ui/Badge";
+import { Button } from "../components/ui/Button";
+import { Actions, Card, PageHeader } from "../components/ui/Card";
+import { ExternalLink } from "../components/ui/ExternalLink";
+import { useUniqueId } from "../components/ui/hooks";
+import { KeyValue } from "../components/ui/KeyValue";
+import { Avatar, List, ListRow } from "../components/ui/List";
+import { Page } from "../components/ui/Page";
+import { PathText } from "../components/ui/PathText";
+import { Prose } from "../components/ui/Prose";
+import { SaveButton } from "../components/ui/SaveButton";
+import { EmptyState, Loading } from "../components/ui/States";
+import { TabBar, TabPanel } from "../components/ui/Tabs";
+import { TextAreaField } from "../components/ui/Textarea";
 import { onEvent } from "../events";
+import { formatDuration } from "../format";
 import { sendRpc } from "../helpers";
 import { t } from "../i18n";
-import { copyToClipboard, showToast } from "../ui";
-
-// ── Types ───────────────────────────────────────────────────
+import { showToast } from "../ui";
 
 interface Hook {
 	name: string;
@@ -37,11 +48,9 @@ interface Hook {
 	broken?: string;
 }
 
-// ── Signals ─────────────────────────────────────────────────
 const hooks = signal<Hook[]>([]);
 const loading = signal(false);
 
-// ── Helpers ─────────────────────────────────────────────────
 async function refreshHooks(): Promise<void> {
 	loading.value = true;
 	try {
@@ -57,63 +66,85 @@ async function refreshHooks(): Promise<void> {
 	loading.value = false;
 }
 
-// ── Components ──────────────────────────────────────────────
-
 function StatusBadge({ hook }: { hook: Hook }): VNode {
 	if (hook.broken || hook.missing_files?.length) {
-		return <span className="tier-badge">{t("hooks:statusBroken")}</span>;
+		return (
+			<Badge size="sm" tone="error">
+				{t("hooks:statusBroken")}
+			</Badge>
+		);
 	}
 	if (!hook.eligible) {
-		return <span className="tier-badge">{t("hooks:statusIneligible")}</span>;
+		return (
+			<Badge size="sm" tone="warn">
+				{t("hooks:statusIneligible")}
+			</Badge>
+		);
 	}
-	if (!hook.enabled) {
-		return <span className="tier-badge">{t("common:status.disabled")}</span>;
-	}
-	return <span className="recommended-badge">{t("hooks:statusActive")}</span>;
-}
-
-function SourceBadge({ source }: { source: string }): VNode {
-	const label =
-		source === "project" ? "Project" : source === "user" ? "User" : source === "builtin" ? "Built-in" : source;
-	return <span className="tier-badge">{label}</span>;
-}
-
-// Safe: body_html is server-rendered trusted HTML produced by the Rust gateway
-// (pulldown-cmark), NOT user-supplied browser input. Same pattern as page-skills.js
-// which also renders server-produced HTML.
-function MarkdownPreview({ html: serverHtml }: { html: string }): VNode {
-	const divRef = useRef<HTMLDivElement>(null);
-	useEffect(() => {
-		// Server-rendered trusted HTML from pulldown-cmark; safe to assign directly.
-		if (divRef.current) divRef.current.innerHTML = serverHtml || "";
-	}, [serverHtml]);
+	if (!hook.enabled) return <Badge size="sm">{t("common:status.disabled")}</Badge>;
 	return (
-		<div
-			ref={divRef}
-			className="skill-body-md text-sm bg-raised-2 border border-line rounded-corner-s p-3 overflow-y-auto"
-			style={{ minHeight: "120px", maxHeight: "400px" }}
+		<Badge size="sm" tone="ok">
+			{t("hooks:statusActive")}
+		</Badge>
+	);
+}
+
+function sourceLabel(source: string): string {
+	if (source === "project") return t("hooks:sourceProject");
+	if (source === "user") return t("hooks:sourceUser");
+	return source === "builtin" ? t("hooks:sourceBuiltin") : source;
+}
+
+/** Why the hook does not run. */
+function problems(hook: Hook): string[] {
+	const found: string[] = [];
+	if (hook.missing_os) found.push(t("hooks:missingOs"));
+	if (hook.missing_bins.length > 0) found.push(t("hooks:missingBins", { bins: hook.missing_bins.join(", ") }));
+	if (hook.missing_env.length > 0) found.push(t("hooks:missingEnv", { vars: hook.missing_env.join(", ") }));
+	if (hook.missing_files?.length) found.push(t("hooks:missingFiles", { files: hook.missing_files.join(", ") }));
+	if (hook.broken) found.push(t("hooks:brokenReason", { reason: hook.broken }));
+	return found;
+}
+
+function HookFacts({ hook }: { hook: Hook }): VNode {
+	const events = hook.events.map((event) => (
+		<Badge key={event} size="sm" outline>
+			{event}
+		</Badge>
+	));
+	return (
+		<KeyValue
+			items={[
+				{ label: t("hooks:eventsLabel"), value: events },
+				...(hook.command ? [{ label: t("hooks:commandLabel"), value: hook.command, mono: true }] : []),
+				{ label: t("hooks:priorityLabel"), value: hook.priority },
+				{ label: t("hooks:timeoutLabel"), value: formatDuration(hook.timeout * 1000) },
+				{
+					label: t("hooks:pathLabel"),
+					value: <PathText path={hook.source_path} />,
+					mono: true,
+					copy: hook.source_path,
+				},
+			]}
 		/>
 	);
 }
 
-// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: Card component with expand/collapse, stats, and editor
-function HookCard({ hook }: { hook: Hook }): VNode {
-	const expanded = useSignal(false);
+type HookTab = "preview" | "source";
+
+/** The documentation of a hook, and the file it comes from. */
+function HookEditor({ hook }: { hook: Hook }): VNode {
+	const tabs = useUniqueId();
 	const editContent = useSignal(hook.body);
 	const saving = useSignal(false);
 	const dirty = useSignal(false);
-	const tab = useSignal<"preview" | "source">("preview");
-	const textareaRef = useRef<HTMLTextAreaElement>(null);
+	const tab = useSignal<HookTab>("preview");
 
 	// Reset content when hook body changes (e.g. after reload).
 	useEffect(() => {
 		editContent.value = hook.body;
 		dirty.value = false;
 	}, [hook.body]);
-
-	function handleToggle(): void {
-		expanded.value = !expanded.value;
-	}
 
 	async function handleEnableDisable(): Promise<void> {
 		const method = hook.enabled ? "hooks.disable" : "hooks.enable";
@@ -140,165 +171,108 @@ function HookCard({ hook }: { hook: Hook }): VNode {
 		}
 	}
 
-	function handleInput(e: Event): void {
-		const target = e.target as HTMLTextAreaElement;
-		editContent.value = target.value;
-		dirty.value = target.value !== hook.body;
-	}
-
-	const missingInfo: string[] = [];
-	if (hook.missing_os) missingInfo.push("OS not supported");
-	if (hook.missing_bins.length > 0) missingInfo.push(`Missing: ${hook.missing_bins.join(", ")}`);
-	if (hook.missing_env.length > 0) missingInfo.push(`Env: ${hook.missing_env.join(", ")}`);
-	if (hook.missing_files?.length) missingInfo.push(t("hooks:missingFiles", { files: hook.missing_files.join(", ") }));
-	if (hook.broken) missingInfo.push(t("hooks:brokenReason", { reason: hook.broken }));
-
 	return (
-		<div className="bg-raised border border-line rounded-corner-m overflow-hidden">
-			<div className="flex items-center gap-3 px-4 py-3 cursor-pointer hover:bg-raised-2" onClick={handleToggle}>
-				{hook.emoji ? <span className="text-base">{hook.emoji}</span> : null}
-				<div className="flex-1 min-w-0">
-					<div className="flex items-center gap-2">
-						<span className="text-sm font-medium text-ink-strong">{hook.name}</span>
-						<StatusBadge hook={hook} />
-						<SourceBadge source={hook.source} />
-					</div>
-					{hook.description ? <div className="text-xs text-ink-muted mt-0.5 truncate">{hook.description}</div> : null}
-				</div>
-				<div className="flex items-center gap-2 text-xs text-ink-muted shrink-0">
-					{hook.enabled && hook.call_count > 0 ? (
-						<>
-							<span title={t("hooks:callCountTitle")}>
-								{hook.call_count} {t("hooks:callCountTitle")}
-							</span>
-							{hook.failure_count > 0 ? (
-								<span className="text-state-error">{t("hooks:failedCount", { count: hook.failure_count })}</span>
-							) : null}
-							{hook.avg_latency_ms > 0 ? <span>{t("hooks:avgLatency", { value: hook.avg_latency_ms })}</span> : null}
-						</>
-					) : null}
-					<span className={`icon icon-chevron-down transition-transform ${expanded.value ? "rotate-180" : ""}`} />
-				</div>
-			</div>
-
-			{expanded.value ? (
-				<div className="border-t border-line px-4 py-3 flex flex-col gap-3">
-					<div className="flex flex-wrap gap-2 text-xs">
-						<span className="text-ink-muted">{t("hooks:eventsLabel")}</span>
-						{hook.events.map((ev) => (
-							<span key={ev} className="tier-badge">
-								{ev}
-							</span>
-						))}
-					</div>
-					{hook.command ? (
-						<div className="flex items-center gap-2 text-xs">
-							<span className="text-ink-muted">{t("hooks:commandLabel")}</span>
-							<code className="font-code text-ink">{hook.command}</code>
-						</div>
-					) : null}
-					<div className="flex items-center gap-2 text-xs text-ink-muted">
-						<span>{t("hooks:priorityLabel", { value: hook.priority })}</span>
-						<span>{t("hooks:timeoutLabel", { value: hook.timeout })}</span>
-						<span
-							className="truncate cursor-pointer hover:text-ink transition-colors"
-							title={t("hooks:clickToCopyPath")}
-							onClick={(e) => {
-								e.stopPropagation();
-								copyToClipboard(hook.source_path, "", "").then((ok) =>
-									showToast(ok ? t("hooks:pathCopied") : t("hooks:copyPathFailed"), ok ? "success" : "error"),
-								);
+		<>
+			<div>
+				<TabBar
+					label={hook.name}
+					idBase={tabs}
+					active={tab.value}
+					tabs={[
+						{ id: "preview", label: t("hooks:tabPreview") },
+						{ id: "source", label: t("hooks:tabSource") },
+					]}
+					onChange={(id) => {
+						tab.value = id;
+					}}
+				/>
+				<TabPanel idBase={tabs} tab={tab.value} className="pt-3">
+					{tab.value === "source" ? (
+						<TextAreaField
+							mono
+							hideLabel
+							label={t("hooks:tabSource")}
+							rows={16}
+							value={editContent.value}
+							onInput={(value) => {
+								editContent.value = value;
+								dirty.value = value !== hook.body;
 							}}
-						>
-							{hook.source_path}
-						</span>
-					</div>
-					{missingInfo.length > 0 ? (
-						<div className="text-xs text-state-warn bg-state-warn-wash border border-state-warn rounded-corner-s px-3 py-2">
-							{missingInfo.join(" \u2022 ")}
+						/>
+					) : hook.body_html ? (
+						<div className="max-h-100 overflow-y-auto">
+							{/* Safe: HTML the gateway makes from HOOK.md (pulldown-cmark), not browser input. */}
+							<Prose size="sm" dangerouslySetInnerHTML={{ __html: hook.body_html }}>
+								{null}
+							</Prose>
 						</div>
+					) : (
+						<EmptyState compact title={t("hooks:noDocumentation")} />
+					)}
+				</TabPanel>
+			</div>
+			<Actions>
+				<Button size="sm" onClick={handleEnableDisable}>
+					{hook.enabled ? t("common:actions.disable") : t("common:actions.enable")}
+				</Button>
+				{dirty.value ? <SaveButton size="sm" saving={saving.value} onClick={handleSave} /> : null}
+			</Actions>
+		</>
+	);
+}
+
+function HookRow({ hook }: { hook: Hook }): VNode {
+	const expanded = useSignal(false);
+	const called = hook.enabled && hook.call_count > 0;
+	const found = problems(hook);
+	const stats = called
+		? [
+				t("hooks:callCount", { count: hook.call_count }),
+				hook.avg_latency_ms > 0 ? t("hooks:avgLatency", { value: formatDuration(hook.avg_latency_ms) }) : "",
+			]
+		: [];
+	return (
+		<ListRow
+			leading={hook.emoji ? <Avatar>{hook.emoji}</Avatar> : "hook"}
+			title={hook.name}
+			badges={
+				<>
+					<StatusBadge hook={hook} />
+					<Badge size="sm">{sourceLabel(hook.source)}</Badge>
+					{called && hook.failure_count > 0 ? (
+						<Badge size="sm" tone="error">
+							{t("hooks:failedCount", { count: hook.failure_count })}
+						</Badge>
 					) : null}
-
-					<div className="flex flex-col gap-1">
-						{hook.source === "builtin" ? null : (
-							<div className="flex items-center gap-1 border-b border-line px-1">
-								<button
-									className={
-										"px-3 py-1.5 text-xs font-medium rounded-t-corner-s transition-colors -mb-px " +
-										(tab.value === "preview"
-											? "bg-raised-2 border border-line border-b-raised-2 text-ink-strong"
-											: "text-ink-muted hover:text-ink hover:bg-raised-2 border border-transparent")
-									}
-									onClick={() => {
-										tab.value = "preview";
-									}}
-								>
-									{t("hooks:tabPreview")}
-								</button>
-								<button
-									className={
-										"px-3 py-1.5 text-xs font-medium rounded-t-corner-s transition-colors -mb-px " +
-										(tab.value === "source"
-											? "bg-raised-2 border border-line border-b-raised-2 text-ink-strong"
-											: "text-ink-muted hover:text-ink hover:bg-raised-2 border border-transparent")
-									}
-									onClick={() => {
-										tab.value = "source";
-									}}
-								>
-									{t("hooks:tabSource")}
-								</button>
-							</div>
-						)}
-						{hook.source === "builtin" ? (
-							<div
-								className="skill-body-md text-sm bg-raised-2 border border-line rounded-corner-s p-3 overflow-y-auto"
-								style={{ minHeight: "60px", maxHeight: "400px" }}
-							>
-								<p>{hook.description}</p>
-								<p className="mt-2">
-									<a
-										href={`https://github.com/antre-ai/antre/blob/main/${hook.source_path}`}
-										target="_blank"
-										rel="noopener noreferrer"
-										className="text-lake hover:underline"
-									>
-										{t("hooks:viewSourceOnGitHub")}
-									</a>
-								</p>
-							</div>
-						) : tab.value === "source" ? (
-							<textarea
-								ref={textareaRef}
-								className="w-full font-code text-xs bg-raised-2 border border-line rounded-corner-s p-3 text-ink focus:outline-none focus:border-line-strong resize-y"
-								rows={16}
-								spellcheck={false}
-								value={editContent.value}
-								onInput={handleInput}
-							/>
-						) : (
-							<MarkdownPreview html={hook.body_html || ""} />
-						)}
-					</div>
-
-					<div className="flex items-center gap-2">
-						{hook.source === "builtin" ? null : (
-							<button
-								className={`provider-btn provider-btn-sm ${hook.enabled ? "provider-btn-secondary" : ""}`}
-								onClick={handleEnableDisable}
-							>
-								{hook.enabled ? t("common:actions.disable") : t("common:actions.enable")}
-							</button>
-						)}
-						{dirty.value ? (
-							<button className="provider-btn provider-btn-sm" onClick={handleSave} disabled={saving.value}>
-								{saving.value ? t("common:actions.saving") : t("common:actions.save")}
-							</button>
-						) : null}
-					</div>
+				</>
+			}
+			meta={
+				<>
+					{hook.description ? <div>{hook.description}</div> : null}
+					{called ? <div>{stats.filter(Boolean).join(" · ")}</div> : null}
+				</>
+			}
+			error={found.join(" \u2022 ")}
+			expanded={expanded.value}
+			onSelect={() => {
+				expanded.value = !expanded.value;
+			}}
+		>
+			{expanded.value ? (
+				<div className="flex flex-col gap-4 py-1">
+					<HookFacts hook={hook} />
+					{hook.source === "builtin" ? (
+						<div className="an-type-small">
+							<ExternalLink href={`https://github.com/antre-ai/antre/blob/main/${hook.source_path}`}>
+								{t("hooks:viewSourceOnGitHub")}
+							</ExternalLink>
+						</div>
+					) : (
+						<HookEditor hook={hook} />
+					)}
 				</div>
 			) : null}
-		</div>
+		</ListRow>
 	);
 }
 
@@ -328,58 +302,45 @@ function HooksPageComponent(): VNode {
 	}
 
 	return (
-		<>
-			<div className="flex-1 flex flex-col min-w-0 p-4 gap-4 overflow-y-auto">
-				<div className="flex items-center gap-3">
-					<h2 className="text-lg font-medium text-ink-strong">{t("hooks:title")}</h2>
-					<button
-						className="provider-btn provider-btn-secondary provider-btn-sm"
-						onClick={handleReload}
-						disabled={loading.value}
-					>
-						{loading.value ? t("hooks:reloading") : t("common:actions.reload")}
-					</button>
-				</div>
-
-				<div className="max-w-[600px] bg-raised-2 border border-line rounded-corner-m px-5 py-4 leading-relaxed">
-					<p className="text-sm text-ink mb-2.5">
-						<strong className="text-ink-strong">{t("hooks:title")}</strong> {t("hooks:introDescriptionBody")}{" "}
-						<code className="font-code text-xs">.antre/hooks/</code> {t("hooks:introDescriptionSuffix")}
+		<div className="flex-1 min-h-0 overflow-y-auto">
+			<Page>
+				<PageHeader
+					title={t("hooks:title")}
+					actions={
+						<Button icon="refresh" busy={loading.value} onClick={handleReload}>
+							{loading.value ? t("hooks:reloading") : t("common:actions.reload")}
+						</Button>
+					}
+				/>
+				<Card>
+					<p className="an-type-body">
+						<strong>{t("hooks:title")}</strong> {t("hooks:introDescriptionBody")}{" "}
+						<code className="font-code">.antre/hooks/</code> {t("hooks:introDescriptionSuffix")}
 					</p>
-					<div className="flex items-center gap-2 my-3 px-3.5 py-2.5 bg-raised rounded-corner-s font-code text-xs text-ink-strong">
-						<span className="opacity-50">{t("hooks:flowEvent")}</span>
-						<span className="text-lake">{"\u2192"}</span>
-						<span>{t("hooks:flowHookScript")}</span>
-						<span className="text-lake">{"\u2192"}</span>
-						<span>{t("hooks:flowResult")}</span>
-					</div>
-					<p className="text-xs text-ink-muted">
+					<FlowSteps steps={[t("hooks:flowEvent"), t("hooks:flowHookScript"), t("hooks:flowResult")]} />
+					<p className="an-type-small text-ink-muted">
 						{t("hooks:introHookMdPrefix")} <code className="font-code">HOOK.md</code> {t("hooks:introHookMdMiddle")}{" "}
 						<strong>{t("common:actions.save")}</strong> {t("hooks:introHookMdSuffix")}
 					</p>
-				</div>
-
-				{hooks.value.length === 0 && !loading.value ? (
-					<div className="max-w-[600px] text-sm text-ink-muted px-1">
+				</Card>
+				{hooks.value.length > 0 ? (
+					<List label={t("hooks:title")}>
+						{hooks.value.map((hook) => (
+							<HookRow key={hook.name} hook={hook} />
+						))}
+					</List>
+				) : loading.value ? (
+					<Loading block label={t("hooks:loadingHooks")} />
+				) : (
+					<EmptyState icon="hook" title={t("hooks:emptyTitle")}>
 						<RichText text={t("hooks:emptyState")} />
-					</div>
-				) : null}
-
-				<div className="max-w-[900px] flex flex-col gap-3">
-					{hooks.value.map((h) => (
-						<HookCard key={h.name} hook={h} />
-					))}
-				</div>
-
-				{loading.value && hooks.value.length === 0 ? (
-					<Loading message={t("hooks:loadingHooks")} className="p-6 text-center text-ink-muted text-sm" />
-				) : null}
-			</div>
-		</>
+					</EmptyState>
+				)}
+			</Page>
+		</div>
 	);
 }
 
-// ── Exported init/teardown for settings integration ─────────
 let _hooksContainer: HTMLElement | null = null;
 
 export function initHooks(container: HTMLElement): void {

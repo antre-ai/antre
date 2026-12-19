@@ -1,31 +1,21 @@
 import type { VNode } from "preact";
-import { useEffect, useState } from "preact/hooks";
-import {
-	Badge,
-	CheckboxField,
-	EmptyState,
-	Loading,
-	SaveButton,
-	SelectField,
-	SettingsCard,
-	StatusMessage,
-	TextField,
-} from "../../components/forms";
+import { useRef, useState } from "preact/hooks";
+import { focusListAfterRemoval } from "../../components/list-focus";
+import { Badge } from "../../components/ui/Badge";
+import { Button } from "../../components/ui/Button";
+import { Actions } from "../../components/ui/Card";
 import { IconButton } from "../../components/ui/IconButton";
+import { List, ListRow } from "../../components/ui/List";
+import { Notice } from "../../components/ui/Notice";
+import { EmptyState } from "../../components/ui/States";
 import { confirmAction } from "../../confirm";
-import { t, useTranslation } from "../../i18n";
-import type {
-	CalDavConnectorAccount,
-	ChannelHistoryConnectorAccount,
-	ConnectorAccount,
-	ConnectorCalendar,
-	ConnectorChannelSource,
-	GmailConnectorAccount,
-	HimalayaBackend,
-	HimalayaConnectorAccount,
-} from "../../types/connector";
-import { Modal, showToast } from "../../ui";
+import { formatDuration } from "../../format";
+import { useTranslation } from "../../i18n";
+import type { ConnectorAccount, ConnectorChannelSource, ConnectorKind } from "../../types/connector";
+import { showToast } from "../../ui";
+import { CalDavConnectionDialog, ChannelConnectionDialog, EmailConnectionDialog } from "./ConnectionDialogs";
 import { connectorRpc } from "./rpc";
+import { TestConnectionDialog } from "./TestConnectionDialog";
 
 interface ConnectionsTabProps {
 	accounts: ConnectorAccount[];
@@ -37,143 +27,8 @@ interface ConnectionsTabProps {
 	onChanged: () => Promise<void>;
 }
 
-interface EmailConnectionFormModalProps {
-	kind: "gmail" | "himalaya";
-	account: GmailConnectorAccount | HimalayaConnectorAccount | null;
-	onClose: () => void;
-	onSaved: () => Promise<void>;
-}
-
-const HIMALAYA_BACKENDS: Array<{ value: HimalayaBackend; label: string }> = [
-	{ value: "imap", label: "IMAP" },
-	{ value: "jmap", label: "JMAP" },
-	{ value: "gmail", label: "Gmail API" },
-	{ value: "msgraph", label: "Microsoft Graph" },
-	{ value: "maildir", label: "Maildir" },
-	{ value: "m2dir", label: "M2dir" },
-];
-
-function EmailConnectionFormModal({ kind, account, onClose, onSaved }: EmailConnectionFormModalProps): VNode {
-	const { t } = useTranslation("connectors");
-	const [name, setName] = useState(account?.name ?? "");
-	const himalaya = account?.kind === "himalaya" ? account : null;
-	const [accountName, setAccountName] = useState(himalaya?.himalayaAccountName ?? "");
-	const [backend, setBackend] = useState<HimalayaBackend>(himalaya?.himalayaBackend ?? "imap");
-	const [enabled, setEnabled] = useState(account?.enabled ?? true);
-	const [saving, setSaving] = useState(false);
-	const [error, setError] = useState<string | null>(null);
-
-	async function submit(event: Event): Promise<void> {
-		event.preventDefault();
-		if (!name.trim() || (kind === "himalaya" && !accountName.trim())) {
-			setError(t("connections.emailRequired"));
-			return;
-		}
-		setSaving(true);
-		setError(null);
-		try {
-			if (account) {
-				await connectorRpc("connectors.accounts.update", {
-					id: account.id,
-					name: name.trim(),
-					enabled,
-				});
-			} else if (kind === "gmail") {
-				await connectorRpc("connectors.accounts.add", { kind, name: name.trim(), enabled });
-			} else {
-				await connectorRpc("connectors.accounts.add", {
-					kind,
-					name: name.trim(),
-					himalayaAccountName: accountName.trim(),
-					himalayaBackend: backend,
-					enabled,
-				});
-			}
-			await onSaved();
-			showToast(t("connections.saved"), "success");
-			onClose();
-		} catch (caught: unknown) {
-			setError(caught instanceof Error ? caught.message : String(caught));
-		} finally {
-			setSaving(false);
-		}
-	}
-
-	return (
-		<Modal
-			show={true}
-			onClose={onClose}
-			title={t(kind === "gmail" ? "connections.addGmailTitle" : "connections.addHimalayaTitle")}
-		>
-			<form onSubmit={submit} className="flex flex-col gap-1">
-				<TextField
-					id="connector-email-connection-name"
-					label={t("connections.name")}
-					value={name}
-					onInput={setName}
-					placeholder={t("connections.emailNamePlaceholder")}
-					required
-				/>
-				{kind === "himalaya" ? (
-					<>
-						<TextField
-							id="connector-himalaya-account"
-							label={t("connections.himalayaAccount")}
-							value={accountName}
-							onInput={setAccountName}
-							required
-							disabled={Boolean(account)}
-						/>
-						<SelectField
-							id="connector-himalaya-backend"
-							label={t("connections.himalayaBackend")}
-							value={backend}
-							onChange={(value) => setBackend(value as HimalayaBackend)}
-							options={HIMALAYA_BACKENDS}
-							disabled={Boolean(account)}
-						/>
-					</>
-				) : (
-					<div className="mb-3 rounded border border-line bg-ground p-3 text-xs text-ink-muted">
-						{t("connections.gmailCredentialHelp")}
-					</div>
-				)}
-				<CheckboxField label={t("connections.enabled")} checked={enabled} onChange={setEnabled} />
-				<StatusMessage error={error} />
-				<div className="mt-2 flex justify-end gap-2">
-					<button type="button" className="provider-btn provider-btn-secondary" onClick={onClose}>
-						{t("cancel")}
-					</button>
-					<SaveButton type="submit" saving={saving} label={account ? t("connections.save") : t("connections.create")} />
-				</div>
-			</form>
-		</Modal>
-	);
-}
-
-interface ConnectionFormModalProps {
-	account: CalDavConnectorAccount | null;
-	onClose: () => void;
-	onSaved: () => Promise<void>;
-}
-
-enum HttpProtocol {
-	Http = "http:",
-	Https = "https:",
-}
-
-function parseHttpProtocol(protocol: string): HttpProtocol | null {
-	switch (protocol) {
-		case HttpProtocol.Http:
-			return HttpProtocol.Http;
-		case HttpProtocol.Https:
-			return HttpProtocol.Https;
-		default:
-			return null;
-	}
-}
-
-function safeServerUrl(value: string): string {
+/** The address without what could be a secret in it; nothing when it cannot be read. */
+function safeServerUrl(value: string): string | null {
 	try {
 		const url = new URL(value);
 		url.username = "";
@@ -182,391 +37,136 @@ function safeServerUrl(value: string): string {
 		url.hash = "";
 		return url.toString();
 	} catch {
-		return t("common:errors.invalidServerUrl");
+		return null;
 	}
 }
 
-function ConnectionFormModal({ account, onClose, onSaved }: ConnectionFormModalProps): VNode {
+function AccountBadges({ account }: { account: ConnectorAccount }): VNode {
 	const { t } = useTranslation("connectors");
-	const [name, setName] = useState(account?.name ?? "");
-	const [serverUrl, setServerUrl] = useState(account?.serverUrl ?? "https://");
-	const [username, setUsername] = useState(account?.username ?? "");
-	const [password, setPassword] = useState("");
-	const [timeout, setTimeoutValue] = useState(String(account?.timeoutSeconds ?? 30));
-	const [allowInsecureHttp, setAllowInsecureHttp] = useState(account?.allowInsecureHttp ?? false);
-	const [allowPrivateNetwork, setAllowPrivateNetwork] = useState(account?.allowPrivateNetwork ?? false);
-	const [enabled, setEnabled] = useState(account?.enabled ?? true);
-	const [saving, setSaving] = useState(false);
-	const [error, setError] = useState<string | null>(null);
-	const managed = account?.managed === true;
-
-	function validate(): number | null {
-		if (!(name.trim() && serverUrl.trim() && username.trim() && (account || password))) {
-			setError(t("connections.required"));
-			return null;
-		}
-		let parsed: URL;
-		try {
-			parsed = new URL(serverUrl.trim());
-		} catch {
-			setError(t("connections.invalidUrl"));
-			return null;
-		}
-		const protocol = parseHttpProtocol(parsed.protocol);
-		if (protocol === null) {
-			setError(t("connections.invalidUrl"));
-			return null;
-		}
-		if (parsed.search || parsed.hash) {
-			setError(t("connections.urlSuffixUnsupported"));
-			return null;
-		}
-		if (protocol === HttpProtocol.Http && !allowInsecureHttp) {
-			setError(t("connections.httpsRequired"));
-			return null;
-		}
-		const timeoutSeconds = Number(timeout);
-		if (!(Number.isSafeInteger(timeoutSeconds) && timeoutSeconds > 0 && timeoutSeconds <= 300)) {
-			setError(t("connections.timeoutInvalid"));
-			return null;
-		}
-		return timeoutSeconds;
-	}
-
-	async function submit(event: Event): Promise<void> {
-		event.preventDefault();
-		const timeoutSeconds = validate();
-		if (timeoutSeconds === null) return;
-		setSaving(true);
-		setError(null);
-		let saved = false;
-		try {
-			if (account) {
-				await connectorRpc("connectors.accounts.update", {
-					id: account.id,
-					name: name.trim(),
-					serverUrl: serverUrl.trim(),
-					username: username.trim(),
-					...(password ? { password } : {}),
-					timeoutSeconds,
-					allowInsecureHttp,
-					allowPrivateNetwork,
-					enabled,
-				});
-			} else {
-				await connectorRpc("connectors.accounts.add", {
-					kind: "caldav",
-					name: name.trim(),
-					serverUrl: serverUrl.trim(),
-					username: username.trim(),
-					password,
-					timeoutSeconds,
-					allowInsecureHttp,
-					allowPrivateNetwork,
-					enabled,
-				});
-			}
-			saved = true;
-			await onSaved();
-			showToast(t("connections.saved"), "success");
-			onClose();
-		} catch (caught: unknown) {
-			if (saved) {
-				showToast(t("refreshFailed"), "error");
-				onClose();
-			} else {
-				setError(caught instanceof Error ? caught.message : String(caught));
-			}
-		} finally {
-			setSaving(false);
-		}
-	}
-
 	return (
-		<Modal show={true} onClose={onClose} title={account ? t("connections.editTitle") : t("connections.addTitle")}>
-			<form onSubmit={submit} className="flex flex-col gap-1">
-				{managed ? (
-					<div className="mb-3 rounded border border-line bg-ground p-3 text-xs text-ink-muted">
-						{t("connections.managedHelp")}
-					</div>
-				) : null}
-				<TextField
-					id="connector-connection-name"
-					label={t("connections.name")}
-					value={name}
-					onInput={setName}
-					placeholder={t("connections.namePlaceholder")}
-					required
-					disabled={managed}
-				/>
-				<TextField
-					id="connector-server-url"
-					label={t("connections.serverUrl")}
-					value={serverUrl}
-					onInput={setServerUrl}
-					placeholder="https://caldav.example.com"
-					help={t("connections.serverHelp")}
-					autoComplete="url"
-					required
-					disabled={managed}
-				/>
-				<TextField
-					id="connector-username"
-					label={t("connections.username")}
-					value={username}
-					onInput={setUsername}
-					autoComplete="username"
-					required
-					disabled={managed}
-				/>
-				<TextField
-					id="connector-password"
-					label={t("connections.password")}
-					type="password"
-					value={password}
-					onInput={setPassword}
-					autoComplete="new-password"
-					help={account ? t("connections.passwordEditHelp") : undefined}
-					required={!account}
-					disabled={managed}
-				/>
-				<CheckboxField label={t("connections.enabled")} checked={enabled} onChange={setEnabled} disabled={managed} />
-				<details className="mb-3 rounded border border-line bg-ground p-3">
-					<summary className="cursor-pointer text-sm font-medium text-ink">{t("connections.advanced")}</summary>
-					<div className="mt-3">
-						<TextField
-							id="connector-timeout"
-							label={t("connections.timeout")}
-							type="number"
-							value={timeout}
-							onInput={setTimeoutValue}
-							disabled={managed}
-						/>
-						<CheckboxField
-							label={t("connections.allowHttp")}
-							checked={allowInsecureHttp}
-							onChange={setAllowInsecureHttp}
-						/>
-						<CheckboxField
-							label={t("connections.allowPrivate")}
-							checked={allowPrivateNetwork}
-							onChange={setAllowPrivateNetwork}
-						/>
-					</div>
-				</details>
-				<StatusMessage error={error} />
-				<div className="mt-2 flex justify-end gap-2">
-					<button type="button" className="provider-btn provider-btn-secondary" onClick={onClose}>
-						{t("cancel")}
-					</button>
-					<SaveButton type="submit" saving={saving} label={account ? t("connections.save") : t("connections.create")} />
-				</div>
-			</form>
-		</Modal>
+		<>
+			<Badge size="sm" dot tone={account.enabled ? "ok" : "neutral"}>
+				{account.enabled ? t("status.enabled") : t("status.disabled")}
+			</Badge>
+			{account.managed ? <Badge size="sm">{t("connections.managed")}</Badge> : null}
+			{account.kind === "caldav" ? (
+				<Badge size="sm" tone={account.hasPassword ? "neutral" : "warn"}>
+					{account.hasPassword ? t("connections.passwordConfigured") : t("connections.passwordMissing")}
+				</Badge>
+			) : account.kind === "channel_history" ? (
+				<Badge size="sm">{t("connections.channelHistory")}</Badge>
+			) : (
+				<Badge size="sm">{account.kind === "gmail" ? "Gmail" : "Himalaya"}</Badge>
+			)}
+			{account.kind === "caldav" && account.allowInsecureHttp ? (
+				<Badge size="sm" tone="warn">
+					{t("connections.allowHttp")}
+				</Badge>
+			) : null}
+			{account.kind === "caldav" && account.allowPrivateNetwork ? (
+				<Badge size="sm" tone="warn">
+					{t("connections.allowPrivate")}
+				</Badge>
+			) : null}
+		</>
 	);
 }
 
-interface ChannelConnectionFormModalProps {
-	account: ChannelHistoryConnectorAccount | null;
-	sources: ConnectorChannelSource[];
+function AccountDetail({ account }: { account: ConnectorAccount }): VNode {
+	const { t } = useTranslation("connectors");
+	if (account.kind === "caldav") {
+		return (
+			<>
+				<div>{safeServerUrl(account.serverUrl) ?? t("common:errors.invalidServerUrl")}</div>
+				<div>
+					{account.username} · {formatDuration(account.timeoutSeconds * 1000)}
+				</div>
+			</>
+		);
+	}
+	if (account.kind === "channel_history") {
+		return (
+			<>
+				{account.channelType} · {account.channelAccountId}
+			</>
+		);
+	}
+	if (account.kind === "gmail") return <>{t("connections.googleWorkspaceCredentials")}</>;
+	return (
+		<>
+			{account.himalayaBackend} · {account.himalayaAccountName}
+		</>
+	);
+}
+
+interface ConnectionRowProps {
+	account: ConnectorAccount;
+	onTest: () => void;
+	onEdit: () => void;
+	onRemove: () => void;
+}
+
+function ConnectionRow({ account, onTest, onEdit, onRemove }: ConnectionRowProps): VNode {
+	const { t } = useTranslation("connectors");
+	return (
+		<ListRow
+			title={<h3>{account.name}</h3>}
+			badges={<AccountBadges account={account} />}
+			meta={<AccountDetail account={account} />}
+			actions={
+				<>
+					<Button
+						size="sm"
+						disabled={!(account.enabled && (account.kind !== "caldav" || account.hasPassword))}
+						onClick={onTest}
+					>
+						{t("connections.test")}
+					</Button>
+					<IconButton icon="edit" label={t("connections.edit")} onClick={onEdit} />
+					<IconButton
+						icon="trash"
+						tone="danger"
+						label={t("connections.remove")}
+						disabledReason={account.managed ? t("connections.managedRemove") : undefined}
+						onClick={onRemove}
+					/>
+				</>
+			}
+		/>
+	);
+}
+
+interface ConnectionDialogProps {
+	/** The connection to change, or the kind of the one to add. */
+	editing: ConnectorAccount | ConnectorKind;
+	channelSources: ConnectorChannelSource[];
 	onClose: () => void;
 	onSaved: () => Promise<void>;
 }
 
-function ChannelConnectionFormModal({ account, sources, onClose, onSaved }: ChannelConnectionFormModalProps): VNode {
-	const { t } = useTranslation("connectors");
-	const initialSource = account
-		? sources.find(
-				(source) => source.channelType === account.channelType && source.accountId === account.channelAccountId,
-			)
-		: sources[0];
-	const [name, setName] = useState(account?.name ?? "");
-	const [sourceKey, setSourceKey] = useState(
-		initialSource ? `${initialSource.channelType}:${initialSource.accountId}` : "",
-	);
-	const [enabled, setEnabled] = useState(account?.enabled ?? true);
-	const [saving, setSaving] = useState(false);
-	const [error, setError] = useState<string | null>(null);
-
-	async function submit(event: Event): Promise<void> {
-		event.preventDefault();
-		const source = sources.find((candidate) => `${candidate.channelType}:${candidate.accountId}` === sourceKey);
-		if (!(name.trim() && (account || source))) {
-			setError(t("connections.channelRequired"));
-			return;
-		}
-		setSaving(true);
-		setError(null);
-		let saved = false;
-		try {
-			if (account) {
-				await connectorRpc("connectors.accounts.update", { id: account.id, name: name.trim(), enabled });
-			} else if (source) {
-				await connectorRpc("connectors.accounts.add", {
-					kind: "channel_history",
-					name: name.trim(),
-					channelType: source.channelType,
-					channelAccountId: source.accountId,
-					enabled,
-				});
-			}
-			saved = true;
-			await onSaved();
-			showToast(t("connections.saved"), "success");
-			onClose();
-		} catch (caught: unknown) {
-			if (saved) {
-				showToast(t("refreshFailed"), "error");
-				onClose();
-			} else {
-				setError(caught instanceof Error ? caught.message : String(caught));
-			}
-		} finally {
-			setSaving(false);
-		}
-	}
-
-	return (
-		<Modal
-			show={true}
-			onClose={onClose}
-			title={account ? t("connections.editChannelTitle") : t("connections.addChannelTitle")}
-		>
-			<form onSubmit={submit} className="flex flex-col gap-1">
-				<TextField
-					id="connector-channel-connection-name"
-					label={t("connections.name")}
-					value={name}
-					onInput={setName}
-					placeholder={t("connections.channelNamePlaceholder")}
-					required
+function ConnectionDialog({ editing, channelSources, ...dialog }: ConnectionDialogProps): VNode {
+	const account = typeof editing === "string" ? null : editing;
+	const kind = typeof editing === "string" ? editing : editing.kind;
+	switch (kind) {
+		case "caldav":
+			return <CalDavConnectionDialog {...dialog} account={account?.kind === "caldav" ? account : null} />;
+		case "channel_history":
+			return (
+				<ChannelConnectionDialog
+					{...dialog}
+					account={account?.kind === "channel_history" ? account : null}
+					sources={channelSources}
 				/>
-				<fieldset className="mb-3" disabled={Boolean(account)}>
-					<legend className="mb-2 text-xs text-ink-muted">{t("connections.channelSource")}</legend>
-					<div className="grid gap-2 sm:grid-cols-2">
-						{sources.map((source) => {
-							const key = `${source.channelType}:${source.accountId}`;
-							return (
-								<button
-									key={key}
-									type="button"
-									aria-pressed={sourceKey === key}
-									className={`backend-card ${sourceKey === key ? "selected" : ""} block w-full p-3 text-left`}
-									onClick={() => setSourceKey(key)}
-								>
-									<div className="text-sm font-medium text-ink">{source.displayName}</div>
-									<div className="mt-1 text-xs text-ink-muted">
-										{source.channelType} · {source.accountId}
-									</div>
-								</button>
-							);
-						})}
-					</div>
-					{sources.length === 0 ? <EmptyState message={t("connections.noChannelSources")} /> : null}
-				</fieldset>
-				<div className="mb-3 rounded border border-line bg-ground p-3 text-xs text-ink-muted">
-					{t("connections.channelSourceHelp")}
-				</div>
-				<CheckboxField label={t("connections.enabled")} checked={enabled} onChange={setEnabled} />
-				<StatusMessage error={error} />
-				<div className="mt-2 flex justify-end gap-2">
-					<button type="button" className="provider-btn provider-btn-secondary" onClick={onClose}>
-						{t("cancel")}
-					</button>
-					<SaveButton
-						type="submit"
-						saving={saving}
-						disabled={!account && sources.length === 0}
-						label={account ? t("connections.save") : t("connections.create")}
-					/>
-				</div>
-			</form>
-		</Modal>
-	);
-}
-
-interface TestConnectionModalProps {
-	account: ConnectorAccount;
-	onClose: () => void;
-}
-
-function TestConnectionModal({ account, onClose }: TestConnectionModalProps): VNode {
-	const { t } = useTranslation("connectors");
-	const [calendars, setCalendars] = useState<ConnectorCalendar[] | null>(null);
-	const [channelReady, setChannelReady] = useState(false);
-	const [emailReady, setEmailReady] = useState(false);
-	const [emailAddress, setEmailAddress] = useState<string | undefined>();
-	const [mailboxes, setMailboxes] = useState<Array<{ id: string; displayName?: string }>>([]);
-	const [error, setError] = useState<string | null>(null);
-
-	useEffect(() => {
-		let active = true;
-		connectorRpc("connectors.accounts.test", { id: account.id })
-			.then((payload) => {
-				if (!active) return;
-				if ("calendars" in payload) setCalendars(payload.calendars);
-				else if ("channelReady" in payload) setChannelReady(payload.channelReady);
-				else {
-					setEmailReady(payload.emailReady);
-					setEmailAddress(payload.emailAddress);
-					setMailboxes(payload.mailboxes ?? []);
-				}
-			})
-			.catch((caught: unknown) => {
-				if (active) setError(caught instanceof Error ? caught.message : String(caught));
-			});
-		return () => {
-			active = false;
-		};
-	}, [account.id]);
-
-	return (
-		<Modal
-			show={true}
-			onClose={onClose}
-			title={
-				account.kind === "caldav"
-					? t("connections.testTitle")
-					: account.kind === "channel_history"
-						? t("connections.testChannelTitle")
-						: t("connections.testEmailTitle")
-			}
-		>
-			<div className="flex flex-col gap-3">
-				<div className="text-xs text-ink-muted">{account.name}</div>
-				{calendars || channelReady || emailReady || error ? null : <Loading message={t("connections.testing")} />}
-				<StatusMessage error={error} />
-				{channelReady ? <StatusMessage success={t("connections.channelReady")} /> : null}
-				{emailReady ? (
-					<StatusMessage
-						success={
-							emailAddress ? t("connections.emailReadyAddress", { email: emailAddress }) : t("connections.emailReady")
-						}
-					/>
-				) : null}
-				{mailboxes.map((mailbox) => (
-					<div key={mailbox.id} className="rounded border border-line bg-ground p-3 text-sm text-ink">
-						{mailbox.displayName || mailbox.id}
-					</div>
-				))}
-				{calendars?.length === 0 ? <EmptyState message={t("connections.noCalendars")} /> : null}
-				{calendars?.map((calendar) => (
-					<div key={calendar.href} className="rounded border border-line bg-ground p-3">
-						<div className="flex items-center justify-between gap-2">
-							<div className="text-sm font-medium text-ink">{calendar.displayName || calendar.href}</div>
-							{calendar.supportsSync ? <Badge label={t("connections.supportsSync")} variant="configured" /> : null}
-						</div>
-						{calendar.description ? <div className="mt-1 text-xs text-ink-muted">{calendar.description}</div> : null}
-					</div>
-				))}
-				<div className="flex justify-end">
-					<button type="button" className="provider-btn provider-btn-secondary" onClick={onClose}>
-						{t("close")}
-					</button>
-				</div>
-			</div>
-		</Modal>
-	);
+			);
+		default:
+			return (
+				<EmailConnectionDialog
+					{...dialog}
+					kind={kind}
+					account={account?.kind === "gmail" || account?.kind === "himalaya" ? account : null}
+				/>
+			);
+	}
 }
 
 export function ConnectionsTab({
@@ -579,10 +179,9 @@ export function ConnectionsTab({
 	onChanged,
 }: ConnectionsTabProps): VNode {
 	const { t } = useTranslation("connectors");
-	const [editing, setEditing] = useState<ConnectorAccount | "caldav" | "channel_history" | "gmail" | "himalaya" | null>(
-		null,
-	);
+	const [editing, setEditing] = useState<ConnectorAccount | ConnectorKind | null>(null);
 	const [testing, setTesting] = useState<ConnectorAccount | null>(null);
+	const listBox = useRef<HTMLDivElement>(null);
 
 	async function remove(account: ConnectorAccount): Promise<void> {
 		const confirmed = await confirmAction({
@@ -597,6 +196,7 @@ export function ConnectionsTab({
 			await connectorRpc("connectors.accounts.remove", { id: account.id });
 			removed = true;
 			await onChanged();
+			focusListAfterRemoval(listBox.current);
 			showToast(t("connections.removed"), "success");
 		} catch (caught: unknown) {
 			showToast(removed ? t("refreshFailed") : caught instanceof Error ? caught.message : String(caught), "error");
@@ -604,138 +204,55 @@ export function ConnectionsTab({
 	}
 
 	return (
-		<div className="flex flex-col gap-3">
-			<div className="flex flex-wrap justify-end gap-2">
-				<button type="button" className="provider-btn" disabled={!caldavAvailable} onClick={() => setEditing("caldav")}>
+		<div className="flex flex-col gap-4">
+			<Actions>
+				<Button icon="plus" disabled={!caldavAvailable} onClick={() => setEditing("caldav")}>
 					{t("connections.add")}
-				</button>
-				<button
-					type="button"
-					className="provider-btn"
+				</Button>
+				<Button
+					icon="plus"
 					disabled={!channelHistoryAvailable || channelSources.length === 0}
 					onClick={() => setEditing("channel_history")}
 				>
 					{t("connections.addChannel")}
-				</button>
-				<button type="button" className="provider-btn" disabled={!gmailAvailable} onClick={() => setEditing("gmail")}>
+				</Button>
+				<Button icon="plus" disabled={!gmailAvailable} onClick={() => setEditing("gmail")}>
 					{t("connections.addGmail")}
-				</button>
-				<button
-					type="button"
-					className="provider-btn"
-					disabled={!himalayaAvailable}
-					onClick={() => setEditing("himalaya")}
-				>
+				</Button>
+				<Button icon="plus" disabled={!himalayaAvailable} onClick={() => setEditing("himalaya")}>
 					{t("connections.addHimalaya")}
-				</button>
-			</div>
-			{caldavAvailable ? null : <StatusMessage error={t("connections.unavailable")} />}
+				</Button>
+			</Actions>
+			{caldavAvailable ? null : <Notice tone="error">{t("connections.unavailable")}</Notice>}
 			{channelHistoryAvailable && channelSources.length === 0 ? (
-				<StatusMessage error={t("connections.noChannelSources")} />
+				<Notice tone="warn">{t("connections.noChannelSources")}</Notice>
 			) : null}
-			{accounts.length === 0 ? <EmptyState message={t("connections.empty")} /> : null}
-			{accounts.map((account) => (
-				<SettingsCard key={account.id} className="bg-raised border border-line rounded-corner-l p-4">
-					<div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-						<div className="min-w-0">
-							<div className="flex flex-wrap items-center gap-2">
-								<h3 className="text-sm font-medium text-ink-strong">{account.name}</h3>
-								<Badge
-									label={account.enabled ? t("status.enabled") : t("status.disabled")}
-									variant={account.enabled ? "configured" : "muted"}
-								/>
-								{account.managed ? <Badge label={t("connections.managed")} variant="muted" /> : null}
-								{account.kind === "caldav" ? (
-									<Badge
-										label={account.hasPassword ? t("connections.passwordConfigured") : t("connections.passwordMissing")}
-										variant={account.hasPassword ? "configured" : "warning"}
-									/>
-								) : account.kind === "channel_history" ? (
-									<Badge label={t("connections.channelHistory")} variant="configured" />
-								) : (
-									<Badge label={account.kind === "gmail" ? "Gmail" : "Himalaya"} variant="configured" />
-								)}
-							</div>
-							{account.kind === "caldav" ? (
-								<>
-									<div className="mt-2 break-all text-xs text-ink-muted">{safeServerUrl(account.serverUrl)}</div>
-									<div className="mt-1 text-xs text-ink-muted">
-										{account.username} · {account.timeoutSeconds}s
-									</div>
-								</>
-							) : account.kind === "channel_history" ? (
-								<div className="mt-2 text-xs text-ink-muted">
-									{account.channelType} · {account.channelAccountId}
-								</div>
-							) : (
-								<div className="mt-2 text-xs text-ink-muted">
-									{account.kind === "gmail"
-										? t("connections.googleWorkspaceCredentials")
-										: `${account.himalayaBackend} · ${account.himalayaAccountName}`}
-								</div>
-							)}
-							{account.kind === "caldav" && (account.allowInsecureHttp || account.allowPrivateNetwork) ? (
-								<div className="mt-2 flex flex-wrap gap-2">
-									{account.allowInsecureHttp ? <Badge label={t("connections.allowHttp")} variant="warning" /> : null}
-									{account.allowPrivateNetwork ? (
-										<Badge label={t("connections.allowPrivate")} variant="warning" />
-									) : null}
-								</div>
-							) : null}
-						</div>
-						<div className="flex flex-wrap gap-2">
-							<button
-								type="button"
-								className="provider-btn provider-btn-secondary"
-								disabled={!(account.enabled && (account.kind !== "caldav" || account.hasPassword))}
-								onClick={() => setTesting(account)}
-							>
-								{t("connections.test")}
-							</button>
-							<IconButton icon="edit" label={t("connections.edit")} onClick={() => setEditing(account)} />
-							<IconButton
-								icon="trash"
-								tone="danger"
-								label={t("connections.remove")}
-								title={account.managed ? t("connections.managedRemove") : undefined}
-								disabled={account.managed}
-								onClick={() => void remove(account)}
+			<div ref={listBox} tabIndex={-1}>
+				{accounts.length === 0 ? (
+					<EmptyState icon="plug" title={t("connections.empty")} />
+				) : (
+					<List label={t("tabs.connections")}>
+						{accounts.map((account) => (
+							<ConnectionRow
+								key={account.id}
+								account={account}
+								onTest={() => setTesting(account)}
+								onEdit={() => setEditing(account)}
+								onRemove={() => void remove(account)}
 							/>
-						</div>
-					</div>
-				</SettingsCard>
-			))}
-			{editing && (editing === "caldav" || (typeof editing === "object" && editing.kind === "caldav")) ? (
-				<ConnectionFormModal
-					key={editing === "caldav" ? "new-caldav" : editing.id}
-					account={editing === "caldav" ? null : editing}
+						))}
+					</List>
+				)}
+			</div>
+			{editing ? (
+				<ConnectionDialog
+					editing={editing}
+					channelSources={channelSources}
 					onClose={() => setEditing(null)}
 					onSaved={onChanged}
 				/>
 			) : null}
-			{editing &&
-			(editing === "gmail" ||
-				editing === "himalaya" ||
-				(typeof editing === "object" && (editing.kind === "gmail" || editing.kind === "himalaya"))) ? (
-				<EmailConnectionFormModal
-					key={typeof editing === "string" ? `new-${editing}` : editing.id}
-					kind={typeof editing === "string" ? editing : editing.kind}
-					account={typeof editing === "string" ? null : editing}
-					onClose={() => setEditing(null)}
-					onSaved={onChanged}
-				/>
-			) : null}
-			{editing &&
-			(editing === "channel_history" || (typeof editing === "object" && editing.kind === "channel_history")) ? (
-				<ChannelConnectionFormModal
-					key={editing === "channel_history" ? "new-channel" : editing.id}
-					account={editing === "channel_history" ? null : editing}
-					sources={channelSources}
-					onClose={() => setEditing(null)}
-					onSaved={onChanged}
-				/>
-			) : null}
-			{testing ? <TestConnectionModal account={testing} onClose={() => setTesting(null)} /> : null}
+			{testing ? <TestConnectionDialog account={testing} onClose={() => setTesting(null)} /> : null}
 		</div>
 	);
 }

@@ -1,7 +1,9 @@
-// ── MCP server approval policy ──────────────────────────────
+// What the tools of an MCP server may do without asking.
 
 import { useSignal } from "@preact/signals";
 import type { VNode } from "preact";
+import { RadioGroup } from "../../components/ui/Checkbox";
+import { Chip } from "../../components/ui/Chip";
 import { sendRpc } from "../../helpers";
 import { t } from "../../i18n";
 
@@ -66,7 +68,7 @@ interface ApprovalPolicyProps {
 
 export function ApprovalPolicy({ serverName, trust, alwaysAllow, onSaved }: ApprovalPolicyProps): VNode {
 	const saving = useSignal(false);
-	const current = trust || DEFAULT_TRUST_TIER;
+	const current = (trust || DEFAULT_TRUST_TIER) as McpTrustTier;
 
 	async function update(payload: Record<string, unknown>, success: string): Promise<void> {
 		saving.value = true;
@@ -81,67 +83,45 @@ export function ApprovalPolicy({ serverName, trust, alwaysAllow, onSaved }: Appr
 		}
 	}
 
+	function forget(tool: string): void {
+		if (saving.value) return;
+		void update({ always_allow: alwaysAllow.filter((name) => name !== tool) }, t("mcp:willAskAgain", { tool }));
+	}
+
 	return (
-		<div className="py-2">
-			<fieldset className="border-0 p-0 m-0" disabled={saving.value}>
-				<legend className="text-xs text-ink-muted mb-1">{t("mcp:policy.title")}</legend>
-				<div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-					{policyOptions().map((option) => {
-						const selected = option.tier === current;
-						return (
-							<label
-								key={option.tier}
-								className={`backend-card ${selected ? "selected" : ""} ${saving.value ? "disabled" : ""}`}
-							>
-								<span className="flex items-center gap-2">
-									<input
-										type="radio"
-										name={`mcp-policy-${serverName}`}
-										value={option.tier}
-										checked={selected}
-										onChange={() => void update({ trust: option.tier }, `"${serverName}": ${option.label}`)}
-									/>
-									<span className="text-sm font-medium text-ink-strong">{option.label}</span>
-								</span>
-								<span className="text-xs text-ink-muted">{option.description}</span>
-							</label>
-						);
-					})}
-				</div>
-			</fieldset>
-			{remembersApprovals(current) && (
-				<div className="mt-2">
-					<div className="text-xs text-ink-muted mb-1">{t("mcp:policy.alwaysAllowed")}</div>
+		<>
+			<RadioGroup
+				label={t("mcp:policy.title")}
+				value={current}
+				busy={saving.value}
+				options={policyOptions().map((option) => ({
+					value: option.tier,
+					label: option.label,
+					hint: option.description,
+				}))}
+				onChange={(tier) => {
+					const label = policyLabel(tier);
+					void update({ trust: tier }, t("mcp:policy.saved", { name: serverName, policy: label }));
+				}}
+			/>
+			{remembersApprovals(current) ? (
+				<div className="flex flex-col gap-2">
+					<div className="an-type-label">{t("mcp:policy.alwaysAllowed")}</div>
 					{alwaysAllow.length === 0 ? (
-						<div className="text-xs text-ink-muted">{t("mcp:policy.alwaysAllowedEmpty")}</div>
+						<div className="an-type-caption text-ink-muted">{t("mcp:policy.alwaysAllowedEmpty")}</div>
 					) : (
-						<ul className="flex flex-wrap gap-1.5" aria-label={t("mcp:policy.alwaysAllowed")}>
+						<ul className="flex flex-wrap gap-2" aria-label={t("mcp:policy.alwaysAllowed")}>
 							{alwaysAllow.map((tool) => (
-								<li
-									key={tool}
-									className="flex items-center gap-1 rounded-full bg-raised-2 px-2 py-0.5 text-xs font-code"
-								>
-									{tool}
-									<button
-										type="button"
-										className="text-ink-muted hover:text-ink-strong"
-										aria-label={t("mcp:forgetTool", { tool })}
-										disabled={saving.value}
-										onClick={() =>
-											void update(
-												{ always_allow: alwaysAllow.filter((name) => name !== tool) },
-												`"${tool}" will ask again`,
-											)
-										}
-									>
-										{"×"}
-									</button>
+								<li key={tool}>
+									<Chip look="mono" removeLabel={t("mcp:forgetTool", { tool })} onRemove={() => forget(tool)}>
+										{tool}
+									</Chip>
 								</li>
 							))}
 						</ul>
 					)}
 				</div>
-			)}
-		</div>
+			) : null}
+		</>
 	);
 }

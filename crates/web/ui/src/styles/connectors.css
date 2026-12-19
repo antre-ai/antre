@@ -1,16 +1,1 @@
-@layer components {
-  /* MCP */
-
-  .skills-warn {
-    border: 1px solid var(--state-error);
-    border-radius: var(--corner-s);
-    background: color-mix(in srgb, var(--state-error) 8%, var(--raised));
-    padding: 12px 14px;
-    font-size: 0.78rem;
-    line-height: 1.5;
-    color: var(--ink);
-    position: relative;
-  }
-
-  .skills-warn-title { font-weight: 600; margin-bottom: 4px; color: var(--state-error); }
-}
+/* MCP servers, connectors, hooks and tools need no rule of their own: the library draws them. */

@@ -1,4 +1,5 @@
 import { sendRpc } from "../../helpers";
+import { t } from "../../i18n";
 import type {
 	AvailableConnectorsResponse,
 	ChannelType,
@@ -137,5 +138,7 @@ export async function connectorRpc<M extends ConnectorRpcMethod>(
 		timeoutMs: CONNECTOR_RPC_TIMEOUT_MS[method],
 	});
 	if (response.ok && response.payload !== undefined) return response.payload;
-	throw new Error(response.error?.serverMessage || response.error?.message || `Connector request failed: ${method}`);
+	throw new Error(
+		response.error?.serverMessage || response.error?.message || t("connectors:requestFailed", { method }),
+	);
 }
