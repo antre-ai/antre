@@ -950,6 +950,8 @@ export default {
 		target: "执行目标：{{name}}",
 	},
 	media: {
+		play: "播放",
+		pause: "暂停",
 		copyCode: "复制代码",
 		screenshot: "浏览器截图",
 		fullSize: "点击查看原图",

@@ -954,6 +954,8 @@ export default {
 		target: "Execution target: {{name}}",
 	},
 	media: {
+		play: "Play",
+		pause: "Pause",
 		copyCode: "Copy code",
 		screenshot: "Browser screenshot",
 		fullSize: "Click to view full size",

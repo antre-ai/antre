@@ -36,7 +36,7 @@ crates/web/
 │   ├── assets/                  # Served static assets
 │   │   ├── dist/                # Vite build output (generated)
 │   │   ├── css/                 # style.css (generated), xterm and uPlot sheets
-│   │   ├── js/                  # E2E test shims + share page
+│   │   ├── js/                  # E2E test shims, theme of the share page
 │   │   ├── icons/               # Favicons & PWA icons (generated from assets/brand/)
 │   │   └── sw.js                # Service worker
 │   └── templates/               # Askama HTML templates
@@ -47,11 +47,12 @@ crates/web/
 ### TypeScript → JavaScript (Vite)
 
 Source files in `ui/src/` are compiled and bundled by Vite into
-`src/assets/dist/`. Three entry points produce three bundles:
+`src/assets/dist/`. Four entry points produce four bundles:
 
 - `dist/main.js` — main app (chat, settings, all pages)
 - `dist/login.js` — login page
 - `dist/onboarding.js` — onboarding wizard
+- `dist/share.js` — page of a shared conversation
 
 ```bash
 cd crates/web/ui

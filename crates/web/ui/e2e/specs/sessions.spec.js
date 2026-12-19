@@ -850,19 +850,15 @@ test.describe("Session management", () => {
 
 		await expect(page.locator("main")).toBeVisible();
 		await expect(page.locator("a[href='https://antre-ai.github.io']")).toBeVisible();
-		const shareFooter = page.locator(".share-page-footer");
-		await expect(shareFooter).toContainText("Get your AI assistant at");
-		await expect(shareFooter.locator("strong")).toHaveCount(0);
+		await expect(page.getByRole("contentinfo")).toContainText("Get your AI assistant at");
+		await expect(page.getByText("Private link", { exact: true })).toBeVisible();
 		await expect(page.locator("#chatInput")).toHaveCount(0);
 		await expect(page.locator("meta[property='og:image']")).toHaveCount(1);
-		await expect(page.locator(".theme-toggle")).toBeVisible();
-		await expect(page.locator('.theme-btn[data-theme-val="light"]')).toBeVisible();
-		await expect(page.locator('.theme-btn[data-theme-val="dark"]')).toBeVisible();
-		await expect(page.locator("script[nonce]")).toHaveCount(0);
-		await expect(page.locator(".share-time")).toHaveCount(0);
-		const imageViewer = page.locator('[data-image-viewer="true"]');
-		await expect(imageViewer).toHaveCount(1);
-		await expect(imageViewer).toHaveAttribute("aria-hidden", "true");
+		const themes = page.getByRole("radiogroup", { name: "Theme", exact: true });
+		await expect(themes.getByRole("radio", { name: "Light theme", exact: true })).toBeVisible();
+		await expect(themes.getByRole("radio", { name: "Dark theme", exact: true })).toBeVisible();
+		await expect(page.locator("script:not([src]):not([type='application/json'])")).toHaveCount(0);
+		await expect(page.getByRole("dialog")).toHaveCount(0);
 
 		expect(pageErrors).toEqual([]);
 	});

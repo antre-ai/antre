@@ -14,8 +14,8 @@ const TOKENS: &str = include_str!("tokens.css");
 const STYLE: &str = include_str!("page.css");
 const THEME_SCRIPT: &str = include_str!("theme.js");
 const SCRIPT: &str = include_str!("page.js");
-/// The mark of `icons/icon.svg`.
-const ICON: &str = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='120' fill='%230d1214'/%3E%3Cg transform='translate(96 88) scale(10)'%3E%3Cpath d='M7 25.5V16a9 9 0 0 1 18 0v9.5M4 25.5h24' fill='none' stroke='%23f0f5f6' stroke-width='3.2' stroke-linecap='round'/%3E%3Ccircle cx='16' cy='20' r='2.6' fill='%23e9b04f'/%3E%3C/g%3E%3C/svg%3E";
+/// The mark of `icons/icon.svg`, for a page that loads no image.
+pub const ICON: &str = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='120' fill='%230d1214'/%3E%3Cg transform='translate(96 88) scale(10)'%3E%3Cpath d='M7 25.5V16a9 9 0 0 1 18 0v9.5M4 25.5h24' fill='none' stroke='%23f0f5f6' stroke-width='3.2' stroke-linecap='round'/%3E%3Ccircle cx='16' cy='20' r='2.6' fill='%23e9b04f'/%3E%3C/g%3E%3C/svg%3E";
 /// Reloads the page, with or without scripts.
 const SAME_PAGE: &str = "";
 

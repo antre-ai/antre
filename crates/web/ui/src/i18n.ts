@@ -14,6 +14,7 @@
 import type { ReadonlySignal } from "@preact/signals";
 import { signal, useComputed } from "@preact/signals";
 import i18next from "i18next";
+import { readStored, writeStored } from "./browser-storage";
 
 const STORAGE_KEY = "antre-locale";
 let initPromise: Promise<void> | null = null;
@@ -50,7 +51,7 @@ function resolveSupportedLocale(value: string | null | undefined): string {
 }
 
 export function getPreferredLocale(): string {
-	const stored = localStorage.getItem(STORAGE_KEY);
+	const stored = readStored(STORAGE_KEY);
 	if (stored) {
 		return resolveSupportedLocale(stored);
 	}
@@ -201,7 +202,7 @@ export function useTranslation(ns: string): {
  */
 export function setLocale(lng: string): Promise<void> {
 	const normalized = resolveSupportedLocale(lng);
-	localStorage.setItem(STORAGE_KEY, normalized);
+	writeStored(STORAGE_KEY, normalized);
 	return loadLanguage(normalized).then(() =>
 		i18next.changeLanguage(normalized).then(() => {
 			locale.value = normalized;

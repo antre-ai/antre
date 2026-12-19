@@ -1,7 +1,7 @@
 //! Share page and social image handlers.
 
 use {
-    antre_common::outside_page::OutsidePage,
+    antre_common::outside_page::{Language, OutsidePage},
     antre_httpd::AppState,
     axum::{
         extract::{Path, Query, State},
@@ -15,7 +15,10 @@ use {
     tracing::warn,
 };
 
-use crate::templates::ShareAccessQuery;
+use crate::{
+    share_render::{SharePage, render_share_og_svg},
+    templates::{ShareAccessQuery, build_asset_prefix},
+};
 
 fn not_found_share_response() -> axum::response::Response {
     (StatusCode::NOT_FOUND, "share not found").into_response()
@@ -74,13 +77,6 @@ pub async fn share_page_handler(
         return not_found();
     };
     let share_id = parsed_share_id.to_string();
-
-    let static_path = antre_config::data_dir()
-        .join("shares")
-        .join(format!("{share_id}.html"));
-    if let Ok(html) = tokio::fs::read_to_string(&static_path).await {
-        return serve_static_share_html(html);
-    }
 
     let Some(ref share_store) = state.gateway.services.session_share_store else {
         return not_found();
@@ -154,14 +150,16 @@ pub async fn share_page_handler(
         .unwrap_or_default();
     let share_image_url = share_social_image_url(&headers, state.gateway.tls_active, &share.id);
 
-    let body = match crate::share_render::render_share_html(
-        &snapshot,
-        &identity,
-        &share_id,
-        share.visibility,
+    let page = SharePage {
+        snapshot: &snapshot,
+        identity: &identity,
+        visibility: share.visibility,
         view_count,
-        &share_image_url,
-    ) {
+        image_url: &share_image_url,
+        asset_prefix: &build_asset_prefix(),
+        language: Language::of_request(&headers),
+    };
+    let body = match page.render() {
         Ok(html) => html,
         Err(e) => {
             warn!(share_id, error = %e, "failed to render share template");
@@ -169,10 +167,10 @@ pub async fn share_page_handler(
         },
     };
 
-    serve_static_share_html(body)
+    share_page_response(body)
 }
 
-fn serve_static_share_html(body: String) -> axum::response::Response {
+fn share_page_response(body: String) -> axum::response::Response {
     let mut response = Html(body).into_response();
     let headers = response.headers_mut();
     if let Ok(value) = "no-store".parse() {
@@ -187,12 +185,15 @@ fn serve_static_share_html(body: String) -> axum::response::Response {
             value,
         );
     }
+    // Images only from the page itself: a diagram could make the browser of a signed-in reader
+    // ask for any address of this server.
     let csp = "default-src 'none'; \
                script-src 'self'; \
-               style-src 'unsafe-inline'; \
-               img-src 'self' data:; \
-               media-src 'self' data:; \
-               connect-src 'self' data:; \
+               style-src 'self' 'unsafe-inline'; \
+               font-src 'self' data:; \
+               img-src data:; \
+               media-src data:; \
+               connect-src data:; \
                base-uri 'none'; \
                frame-ancestors 'none'; \
                form-action 'none'; \
@@ -208,18 +209,12 @@ pub async fn share_social_image_handler(
     Query(query): Query<ShareAccessQuery>,
     jar: CookieJar,
     State(state): State<AppState>,
+    headers: axum::http::HeaderMap,
 ) -> axum::response::Response {
     let Some(parsed_share_id) = parse_share_id(&share_id) else {
         return not_found_share_response();
     };
     let share_id = parsed_share_id.to_string();
-
-    let static_path = antre_config::data_dir()
-        .join("shares")
-        .join(format!("{share_id}-og.svg"));
-    if let Ok(svg) = tokio::fs::read_to_string(&static_path).await {
-        return serve_static_share_svg(svg);
-    }
 
     let Some(ref share_store) = state.gateway.services.session_share_store else {
         return not_found_share_response();
@@ -271,11 +266,11 @@ pub async fn share_social_image_handler(
         .ok()
         .and_then(|v| serde_json::from_value(v).ok())
         .unwrap_or_default();
-    let svg = crate::share_render::render_share_og_svg(&snapshot, &identity);
-    serve_static_share_svg(svg)
+    let svg = render_share_og_svg(&snapshot, &identity, Language::of_request(&headers));
+    share_image_response(svg)
 }
 
-fn serve_static_share_svg(svg: String) -> axum::response::Response {
+fn share_image_response(svg: String) -> axum::response::Response {
     let mut response = (StatusCode::OK, svg).into_response();
     let headers = response.headers_mut();
     if let Ok(value) = "image/svg+xml".parse() {
@@ -294,4 +289,27 @@ fn serve_static_share_svg(svg: String) -> axum::response::Response {
         headers.insert(axum::http::header::CONTENT_SECURITY_POLICY, value);
     }
     response
+}
+
+#[allow(clippy::unwrap_used, clippy::expect_used)]
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn policy_of_the_page_refuses_inline_scripts() {
+        let response = share_page_response(String::new());
+        let policy = response.headers()[axum::http::header::CONTENT_SECURITY_POLICY]
+            .to_str()
+            .unwrap();
+        let directives: Vec<&str> = policy.split(';').map(str::trim).collect();
+        assert!(directives.contains(&"default-src 'none'"));
+        assert!(directives.contains(&"script-src 'self'"));
+        assert!(directives.contains(&"img-src data:"));
+        assert!(directives.contains(&"frame-ancestors 'none'"));
+        assert_eq!(
+            response.headers()[axum::http::header::CACHE_CONTROL],
+            "no-store"
+        );
+    }
 }

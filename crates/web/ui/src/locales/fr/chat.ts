@@ -960,6 +960,8 @@ export default {
 		target: "Cible d’exécution : {{name}}",
 	},
 	media: {
+		play: "Lire",
+		pause: "Mettre en pause",
 		copyCode: "Copier le code",
 		screenshot: "Capture du navigateur",
 		fullSize: "Cliquez pour voir en taille réelle",

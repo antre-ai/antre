@@ -31,6 +31,17 @@ impl Language {
         }
     }
 
+    /// Value of `og:locale`.
+    #[must_use]
+    pub const fn open_graph(self) -> &'static str {
+        match self {
+            Self::English => "en_US",
+            Self::French => "fr_FR",
+            Self::Chinese => "zh_CN",
+            Self::TraditionalChinese => "zh_TW",
+        }
+    }
+
     /// The preferred language of the request that Antre speaks, else English.
     #[must_use]
     pub fn of_request(headers: &HeaderMap) -> Self {

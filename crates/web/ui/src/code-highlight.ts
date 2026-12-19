@@ -10,6 +10,12 @@ import type { BundledLanguage, BundledTheme, HighlighterGeneric } from "shiki";
 let highlighter: HighlighterGeneric<BundledLanguage, BundledTheme> | null = null;
 let highlighterInitPromise: Promise<void> | null = null;
 const languageLoadPromises: Map<string, Promise<void>> = new Map();
+let withoutWasm = false;
+
+/** For a page whose policy forbids WebAssembly, which the default engine needs. Call before the first highlight. */
+export function highlightWithoutWasm(): void {
+	withoutWasm = true;
+}
 
 /**
  * Initialize the Shiki highlighter. Call once at app startup (fire-and-forget).
@@ -28,6 +34,8 @@ export async function initHighlighter(): Promise<HighlighterGeneric<BundledLangu
 			highlighter = await shiki.createHighlighter({
 				themes: ["github-dark", "github-light"],
 				langs: [],
+				// Shiki takes an undefined engine for a choice, not for the default one.
+				...(withoutWasm && { engine: shiki.createJavaScriptRegexEngine({ forgiving: true }) }),
 			});
 		} catch (err) {
 			console.warn("[shiki] failed to initialize highlighter:", err);

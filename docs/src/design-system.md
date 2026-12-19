@@ -229,7 +229,8 @@ Two different questions, two media queries:
 - **Touch**, `(max-width: 767px), (pointer: coarse)`: fingers. Controls grow and
   every target is about 44 px high, if needed with an invisible margin. The one
   exception is a field of size `sm`, 36 px, for toolbars. Fields use 16 px text,
-  or iOS zooms in.
+  or iOS zooms in. That margin is the `::before` of a small or link button: an
+  icon written in a stylesheet goes on an element of its own.
 
 Nothing to do in a page: the components and the `--control-*` heights follow.
 Write no `min-height` for touch. Nothing may exist on hover only. At 390 px
@@ -271,6 +272,14 @@ it also works offline and on the small server that waits for a sign-in, and
 - `npm run build:theme` writes the tokens that `page.css` uses in `tokens.css`.
 - The page has the language of the request, and takes the one the application
   stored in the browser when there is one.
+
+The page of a shared conversation is written by `share_render.rs` and
+`templates/share.html`, with its texts in the same table. `src/share-app.tsx`
+then draws the Markdown with the renderer of the chat. Its content is hostile:
+its policy refuses inline scripts and every image that is not in the page. It
+loads nothing of the application, so it uses only the components that take
+their texts as props, and its Markdown gets code blocks and images from
+`MarkdownParts`.
 
 ## Code that builds DOM by hand
 

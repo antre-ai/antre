@@ -1,4 +1,4 @@
-use super::{ActionTexts, Message, OfflineTexts, SignInTexts, Texts};
+use super::{ActionTexts, Message, Noun, OfflineTexts, ShareTexts, SignInTexts, Texts};
 
 pub(super) const TEXTS: Texts = Texts {
     actions: ActionTexts {
@@ -49,5 +49,38 @@ pub(super) const TEXTS: Texts = Texts {
     share_not_found: Message {
         title: "找不到对话",
         paragraphs: &["此链接不完整，或对话已停止分享。请向发送者索取新的链接。"],
+    },
+    share: ShareTexts {
+        view: Noun {
+            one: "次查看",
+            many: "次查看",
+        },
+        message: Noun {
+            one: "条消息",
+            many: "条消息",
+        },
+        conversation: "共享的对话",
+        public: "公开链接",
+        private: "私密链接",
+        theme: "主题",
+        light_theme: "浅色主题",
+        system_theme: "跟随系统",
+        dark_theme: "深色主题",
+        user: "用户",
+        tool: "工具",
+        done: "已完成",
+        failed: "失败",
+        reasoning: "推理",
+        empty: "此对话没有可显示的消息。",
+        image: "共享的图片",
+        open_image: "打开图片",
+        close_image: "关闭图片",
+        play: "播放",
+        pause: "暂停",
+        copy_code: "复制代码",
+        copy: "复制",
+        copied: "已复制",
+        copy_failed: "浏览器拒绝了复制。请选中文本后自行复制。",
+        footer: "获取你的 AI 助手：",
     },
 };

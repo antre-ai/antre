@@ -10,5 +10,5 @@ pub mod texts;
 
 pub use {
     language::Language,
-    page::{OutsidePage, PageServer, SignInFailure},
+    page::{ICON, OutsidePage, PageServer, SignInFailure},
 };

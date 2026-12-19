@@ -26,6 +26,7 @@ export default defineConfig({
         main: resolve(__dirname, "src/app.tsx"),
         login: resolve(__dirname, "src/login-app.tsx"),
         onboarding: resolve(__dirname, "src/onboarding-app.tsx"),
+        share: resolve(__dirname, "src/share-app.tsx"),
       },
       output: {
         entryFileNames: "[name].js",

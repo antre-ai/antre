@@ -1,5 +1,9 @@
 // ── Theme ────────────────────────────────────────────────────
 
+import { readStored, writeStored } from "./browser-storage";
+
+const STORAGE_KEY = "antre-theme";
+
 function getSystemTheme(): "dark" | "light" {
 	return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
 }
@@ -14,23 +18,21 @@ export type ThemeMode = "light" | "dark" | "system";
 
 /** The theme mode the user picked, "system" when none. */
 export function themeMode(): ThemeMode {
-	const saved = localStorage.getItem("antre-theme");
+	const saved = readStored(STORAGE_KEY);
 	return saved === "light" || saved === "dark" ? saved : "system";
 }
 
 /** Apply and remember a theme mode. */
 export function setThemeMode(mode: ThemeMode): void {
-	localStorage.setItem("antre-theme", mode);
+	writeStored(STORAGE_KEY, mode);
 	applyTheme(mode);
 }
 
 export function initTheme(): void {
-	const saved = localStorage.getItem("antre-theme") || "system";
-	applyTheme(saved);
+	applyTheme(themeMode());
 	const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
 	const onSystemThemeChange = (): void => {
-		const current = localStorage.getItem("antre-theme") || "system";
-		if (current === "system") applyTheme("system");
+		if (themeMode() === "system") applyTheme("system");
 	};
 	if (typeof mediaQuery.addEventListener === "function") {
 		mediaQuery.addEventListener("change", onSystemThemeChange);

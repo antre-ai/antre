@@ -831,7 +831,7 @@ pub(crate) fn identity_name(identity: &antre_config::ResolvedIdentity) -> &str {
     }
 }
 
-fn build_asset_prefix() -> String {
+pub(crate) fn build_asset_prefix() -> String {
     if is_dev_assets() {
         let ts = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)

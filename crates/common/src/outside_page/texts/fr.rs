@@ -1,4 +1,4 @@
-use super::{ActionTexts, Message, OfflineTexts, SignInTexts, Texts};
+use super::{ActionTexts, Message, Noun, OfflineTexts, ShareTexts, SignInTexts, Texts};
 
 pub(super) const TEXTS: Texts = Texts {
     actions: ActionTexts {
@@ -57,5 +57,38 @@ pub(super) const TEXTS: Texts = Texts {
         paragraphs: &[
             "Ce lien est incomplet, ou la conversation n’est plus partagée. Demandez-en un nouveau à la personne qui vous l’a envoyé.",
         ],
+    },
+    share: ShareTexts {
+        view: Noun {
+            one: "vue",
+            many: "vues",
+        },
+        message: Noun {
+            one: "message",
+            many: "messages",
+        },
+        conversation: "Conversation partagée",
+        public: "Lien public",
+        private: "Lien privé",
+        theme: "Thème",
+        light_theme: "Thème clair",
+        system_theme: "Thème système",
+        dark_theme: "Thème sombre",
+        user: "Utilisateur",
+        tool: "Outil",
+        done: "Terminé",
+        failed: "Échec",
+        reasoning: "Raisonnement",
+        empty: "Cette conversation n’a aucun message à afficher.",
+        image: "Image partagée",
+        open_image: "Ouvrir l’image",
+        close_image: "Fermer l’image",
+        play: "Lire",
+        pause: "Mettre en pause",
+        copy_code: "Copier le code",
+        copy: "Copier",
+        copied: "Copié",
+        copy_failed: "Le navigateur a refusé la copie. Sélectionnez le texte et copiez-le vous-même.",
+        footer: "Votre assistant IA vous attend sur",
     },
 };

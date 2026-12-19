@@ -950,6 +950,8 @@ export default {
 		target: "執行目標：{{name}}",
 	},
 	media: {
+		play: "播放",
+		pause: "暫停",
 		copyCode: "複製程式碼",
 		screenshot: "瀏覽器截圖",
 		fullSize: "點擊檢視原尺寸",

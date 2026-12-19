@@ -1,4 +1,4 @@
-use super::{ActionTexts, Message, OfflineTexts, SignInTexts, Texts};
+use super::{ActionTexts, Message, Noun, OfflineTexts, ShareTexts, SignInTexts, Texts};
 
 pub(super) const TEXTS: Texts = Texts {
     actions: ActionTexts {
@@ -53,5 +53,38 @@ pub(super) const TEXTS: Texts = Texts {
         paragraphs: &[
             "This link is incomplete, or the conversation is no longer shared. Ask the person who sent it for a new one.",
         ],
+    },
+    share: ShareTexts {
+        view: Noun {
+            one: "view",
+            many: "views",
+        },
+        message: Noun {
+            one: "message",
+            many: "messages",
+        },
+        conversation: "Shared conversation",
+        public: "Public link",
+        private: "Private link",
+        theme: "Theme",
+        light_theme: "Light theme",
+        system_theme: "System theme",
+        dark_theme: "Dark theme",
+        user: "User",
+        tool: "Tool",
+        done: "Done",
+        failed: "Failed",
+        reasoning: "Reasoning",
+        empty: "This conversation has no message to show.",
+        image: "Shared image",
+        open_image: "Open the image",
+        close_image: "Close the image",
+        play: "Play",
+        pause: "Pause",
+        copy_code: "Copy code",
+        copy: "Copy",
+        copied: "Copied",
+        copy_failed: "The browser refused to copy. Select the text and copy it yourself.",
+        footer: "Get your AI assistant at",
     },
 };
