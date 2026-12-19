@@ -1143,7 +1143,6 @@ export default {
 		dropFiles: "Drop the files to attach them",
 		play: "Play",
 		pause: "Pause",
-		copyCode: "Copy code",
 		screenshot: "Browser screenshot",
 		fullSize: "Click to view full size",
 		downloadScreenshot: "Download screenshot",

@@ -8,7 +8,7 @@ import { writeClipboard } from "../clipboard";
 import { CodeFence } from "../markdown/CodeFence";
 import {
 	type CodeProps,
-	type ImageProps,
+	LinkedImage,
 	MarkdownBlocks,
 	MarkdownParts,
 	type MarkdownPartsValue,
@@ -38,16 +38,6 @@ function SharedCode(props: CodeProps): VNode {
 				</p>
 			) : null}
 		</>
-	);
-}
-
-/** Loading an image of another site would tell it who reads the conversation. */
-function LinkedImage({ src, alt, linked }: ImageProps): VNode {
-	if (linked) return <>{alt || src}</>;
-	return (
-		<a href={src} target="_blank" rel="noopener noreferrer">
-			{alt || src}
-		</a>
 	);
 }
 

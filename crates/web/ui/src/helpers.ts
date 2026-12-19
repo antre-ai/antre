@@ -4,8 +4,6 @@ import { renderAudioPlayer as renderPlayer } from "./audio-player";
 import { formatCompact, formatNumber } from "./format";
 import * as gon from "./gon";
 import { hasTranslation, t } from "./i18n";
-import { type HtmlOptions, markdownHtml } from "./markdown/html";
-import { parseMarkdown } from "./markdown/streaming";
 import { type ReasonsKind, reasonsText } from "./pages/chat/provider-status";
 import { connected } from "./signals";
 import * as S from "./state";
@@ -119,18 +117,6 @@ export function nextId(): string {
 	return `ui-${S.reqId}`;
 }
 
-export function esc(s: string): string {
-	return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-}
-
-const markdownHtmlOptions: HtmlOptions = {
-	codeTools(lang) {
-		const badge = lang ? `<span class="code-lang-badge">${esc(lang)}</span>` : "";
-		const copyLabel = t("chat:media.copyCode");
-		const copy = `<button type="button" class="code-copy-btn" aria-label="${copyLabel}" title="${copyLabel}">${t("common:actions.copy")}</button>`;
-		return `<div class="code-block-tools">${badge}${copy}</div>`;
-	},
-};
 const RPC_TIMEOUT_MS = 5_000;
 /** chat.send prepares the whole turn (hooks, attachments, prompt) before it answers. */
 export const CHAT_SEND_TIMEOUT_MS = 5 * 60_000;
@@ -143,11 +129,6 @@ function rpcTimeoutMs(requested?: number): number {
 	// server.rpc_timeout_ms via gon; ignore a misconfigured 0/negative.
 	const configured = gon.get("rpc_timeout_ms");
 	return typeof configured === "number" && configured > 0 ? configured : RPC_TIMEOUT_MS;
-}
-
-/** Markdown as an escaped HTML string, for the pages that take one. The chat renders `<Markdown>`. */
-export function renderMarkdown(raw: string): string {
-	return markdownHtml(parseMarkdown(raw), markdownHtmlOptions);
 }
 
 export interface RpcOptions {
@@ -493,24 +474,6 @@ function summarizeGenericTool(name: string, args: ToolCallArgs): string {
 			return hint ? `${name} ${hint}` : name;
 		}
 	}
-}
-
-/**
- * Return an icon string for a given MIME type / filename extension.
- */
-export function documentIcon(mimeType?: string, filename?: string): string {
-	const ext = (filename || "").split(".").pop()?.toLowerCase() || "";
-	if (mimeType === "application/pdf" || ext === "pdf") return "\uD83D\uDCC4"; // 📄
-	if ((mimeType || "").startsWith("text/") || /^(txt|md|ics|json|xml|log)$/.test(ext)) return "\uD83D\uDCDD"; // 📝
-	if ((mimeType || "").startsWith("image/")) return "\uD83D\uDDBC\uFE0F"; // 🖼️
-	if ((mimeType || "").startsWith("audio/")) return "\uD83C\uDFB5"; // 🎵
-	if ((mimeType || "").startsWith("video/")) return "\uD83C\uDFA5"; // 🎥
-	if (mimeType === "application/zip" || mimeType === "application/gzip" || ext === "zip" || ext === "gz")
-		return "\uD83D\uDCE6"; // 📦
-	if (/spreadsheet|csv|xls/.test(mimeType || "") || /^(csv|xls|xlsx)$/.test(ext)) return "\uD83D\uDCCA"; // 📊
-	if (/wordprocessing|msword|rtf/.test(mimeType || "") || /^(doc|docx|rtf)$/.test(ext)) return "\uD83D\uDCC3"; // 📃
-	if (/presentation|ppt/.test(mimeType || "") || /^(ppt|pptx)$/.test(ext)) return "\uD83D\uDCCA"; // 📊
-	return "\uD83D\uDCC1"; // 📁
 }
 
 export { formatAudioDuration, warmAudioPlayback } from "./audio-player";

@@ -15,7 +15,5 @@ export const formatAssistantTokenUsage = (...args) => M.formatAssistantTokenUsag
 export const formatTokens = (...args) => M.formatTokens?.(...args);
 export const formatBytes = (...args) => M.formatBytes?.(...args);
 export const sendRpc = (...args) => M.sendRpc?.(...args);
-export const renderMarkdown = (...args) => M.renderMarkdown?.(...args);
-export const esc = (...args) => M.esc?.(...args);
 export const toolCallSummary = (...args) => M.toolCallSummary?.(...args);
 export const formatAudioDuration = (...args) => M.formatAudioDuration?.(...args);

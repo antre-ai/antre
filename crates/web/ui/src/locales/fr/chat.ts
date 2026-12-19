@@ -1150,7 +1150,6 @@ export default {
 		dropFiles: "Déposez les fichiers pour les joindre",
 		play: "Lire",
 		pause: "Mettre en pause",
-		copyCode: "Copier le code",
 		screenshot: "Capture du navigateur",
 		fullSize: "Cliquez pour voir en taille réelle",
 		downloadScreenshot: "Télécharger la capture",

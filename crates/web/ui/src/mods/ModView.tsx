@@ -27,8 +27,8 @@ import { EmptyState } from "../components/ui/States";
 import { Table } from "../components/ui/Table";
 import { TextAreaField } from "../components/ui/Textarea";
 import { confirmAction } from "../confirm";
-import { renderMarkdown } from "../helpers";
 import { t } from "../i18n";
+import { Markdown } from "../markdown/MarkdownView";
 import { type Emphasis, isNode, type Tone, type UiEventPayload, type ViewNode } from "./types";
 
 export interface ViewActions {
@@ -77,12 +77,6 @@ const BUTTON_VARIANTS: Record<Tone, ButtonVariant> = {
 	warning: "neutral",
 	danger: "danger",
 };
-
-/** Mod markdown: same sanitizer as chat, and images become plain links so a
- * view cannot make the browser fetch a remote URL by itself. */
-function modMarkdown(text: string): string {
-	return renderMarkdown(text.replace(/!\[/g, "["));
-}
 
 async function openLink(href: string): Promise<void> {
 	if (!/^https?:\/\//i.test(href.trim())) return;
@@ -256,10 +250,8 @@ function Node({ node, ctx }: { node: ViewNode; ctx: Ctx }): VNode | null {
 			return <p className={textClass(node.tone, node.emphasis)}>{node.text}</p>;
 		case "markdown":
 			return (
-				// renderMarkdown escapes raw HTML and sanitizes link targets, as for chat messages.
-				// biome-ignore lint/security/noDangerouslySetInnerHtml: sanitized by renderMarkdown
-				<Prose size="sm" dangerouslySetInnerHTML={{ __html: modMarkdown(node.text) }}>
-					{null}
+				<Prose size="sm">
+					<Markdown text={node.text} foreign />
 				</Prose>
 			);
 		case "code":

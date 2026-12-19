@@ -263,8 +263,9 @@ autolinked; reference-style links (`[a][1]` with `[1]: url` later) are not
 resolved, since a later definition would change a finished block; HTML blocks
 are not recognised (their text renders as paragraphs).
 
-`renderMarkdown` in `helpers.ts` serializes the same blocks to an escaped HTML
-string (`html.ts`) for the pages outside the chat. Unit tests live in `unit/`
+The views of mods use the same component with `foreign`: an image is a link, so
+that a mod cannot make the browser load an address, and code has no preview.
+Unit tests live in `unit/`
 (`markdown.test.ts` for constructs, `markdown-stream.test.ts` for streaming:
 every pause position and random chunkings of a corpus must equal the one-shot
 parse, plus linear-cost and pathological-input checks) and run with

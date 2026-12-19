@@ -21,39 +21,12 @@ async function openChatWithCode(page, messageIndex) {
 }
 
 test.describe("Code block syntax highlighting", () => {
-	test("code blocks get data-lang attribute and language badge", async ({ page }) => {
-		const pageErrors = await navigateAndWait(page, "/");
-		await waitForWsConnected(page);
+	test("a code block names its language", async ({ page }) => {
+		const pageErrors = await openChatWithCode(page, 993000);
 
-		// Inject a message with a code block into the chat via renderMarkdown
-		await page.evaluate(async () => {
-			var appScript = document.querySelector('script[type="module"][src*="js/app.js"]');
-			if (!appScript) throw new Error("app module script not found");
-			var appUrl = new URL(appScript.src, window.location.origin);
-			var prefix = appUrl.href.slice(0, appUrl.href.length - "js/app.js".length);
-			var helpers = await import(`${prefix}js/helpers.js`);
-			var markdown = 'Here is some code:\n```rust\nfn main() {\n    println!("hello");\n}\n```';
-			var existing = document.getElementById("e2e-code-highlight-fixture");
-			if (existing) existing.remove();
-			var fixture = document.createElement("div");
-			fixture.id = "e2e-code-highlight-fixture";
-			fixture.className = "msg assistant";
-			fixture.innerHTML = helpers.renderMarkdown(markdown); // eslint-disable-line no-unsanitized/property
-			document.body.appendChild(fixture);
-		});
-
-		// Verify data-lang attribute is present
-		var codeEl = page.locator("#e2e-code-highlight-fixture pre code[data-lang='rust']");
-		await expect(codeEl).toBeVisible({ timeout: 5000 });
-
-		// Verify language badge is displayed
-		var badge = page.locator("#e2e-code-highlight-fixture .code-lang-badge");
-		await expect(badge).toBeVisible();
-		await expect(badge).toHaveText("rust");
-
-		// Verify the pre has the code-block class
-		var pre = page.locator("#e2e-code-highlight-fixture pre.code-block");
-		await expect(pre).toBeVisible();
+		const block = page.locator("#messages .msg.assistant pre.code-block");
+		await expect(block.locator("code")).toHaveAttribute("data-lang", "javascript");
+		await expect(block.getByText("javascript", { exact: true })).toBeVisible();
 
 		expect(pageErrors).toEqual([]);
 	});

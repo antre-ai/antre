@@ -1139,7 +1139,6 @@ export default {
 		dropFiles: "放開即可附加檔案",
 		play: "播放",
 		pause: "暫停",
-		copyCode: "複製程式碼",
 		screenshot: "瀏覽器截圖",
 		fullSize: "點擊檢視原尺寸",
 		downloadScreenshot: "下載截圖",

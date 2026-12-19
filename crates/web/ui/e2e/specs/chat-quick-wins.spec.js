@@ -263,7 +263,10 @@ test.describe("Chat quick wins", () => {
 			text: "Here:\n\n```sh\necho copied\n```",
 			messageIndex: 9001,
 		});
-		const button = page.locator("#messages pre.code-block .code-copy-btn").last();
+		const button = page
+			.locator("#messages pre.code-block")
+			.last()
+			.getByRole("button", { name: "Copy code", exact: true });
 		await expect(button).toHaveCount(1);
 		await button.click();
 		await expect(button).toHaveText("Copied");

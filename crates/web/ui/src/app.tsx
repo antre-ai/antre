@@ -4,7 +4,6 @@ import { effect, signal } from "@preact/signals";
 import { render } from "preact";
 import { initAppShell } from "./app-shell";
 import * as _chatUi from "./chat-ui";
-import { installCodeCopyHandler } from "./code-copy";
 import { initHighlighter } from "./code-highlight";
 import { CommandPalette } from "./components/CommandPalette";
 import { NestDialog } from "./components/NestDialog";
@@ -282,7 +281,6 @@ if (commandPaletteBtn) {
 // A session shown inside another one's side dock: the chat alone.
 if (new URLSearchParams(location.search).has("embed")) document.body.classList.add("is-embedded");
 initAppShell();
-installCodeCopyHandler();
 mountHosts();
 // These render translated labels, so wait for the locale bundles.
 void i18nReady.then(() => {

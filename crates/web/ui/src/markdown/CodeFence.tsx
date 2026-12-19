@@ -41,14 +41,9 @@ function CopyButton({ text, copyTexts, onCopy }: CopyProps & { text: string }) {
 			variant="ghost"
 			size="sm"
 			icon={copied ? "check" : "copy"}
-			className="code-copy-btn"
 			aria-label={copyTexts.label}
 			title={copyTexts.label}
-			onClick={(event) => {
-				// The document-level handler serves HTML-string markdown elsewhere.
-				event.stopPropagation();
-				void onCopy(text).then((ok) => setCopied(ok));
-			}}
+			onClick={() => void onCopy(text).then(setCopied)}
 		>
 			{copied ? copyTexts.copied : copyTexts.copy}
 		</Button>

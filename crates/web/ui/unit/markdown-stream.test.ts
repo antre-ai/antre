@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { markdownHtml } from "../src/markdown/html";
+import { markdownHtml } from "./markdown-html";
 import { inlineStats } from "../src/markdown/inline";
 import type { Block } from "../src/markdown/model";
 import { BlockStream, type MarkdownBlock, parseMarkdown } from "../src/markdown/streaming";

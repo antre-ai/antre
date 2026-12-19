@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { decodeEntities } from "../src/markdown/entities";
-import { markdownHtml } from "../src/markdown/html";
+import { markdownHtml } from "./markdown-html";
 import { parseInline } from "../src/markdown/inline";
 import { safeHref, safeImageSrc } from "../src/markdown/links";
 import { parseMarkdown } from "../src/markdown/streaming";

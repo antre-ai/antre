@@ -1,18 +1,11 @@
 // ── Markdown blocks as an HTML string ───────────────────────
 //
-// For the few pages that still take an HTML string (`renderMarkdown`). Every
-// text is escaped and URLs go through the same filters as the chat view, so
-// the string is safe to assign to `innerHTML`.
+// Lets a test read what the parser understood. The app draws the blocks with `MarkdownBlocks`.
 
-import { safeHref, safeImageSrc } from "./links";
-import type { Align, Block, Inline, ListBlock, TableBlock } from "./model";
+import { safeHref, safeImageSrc } from "../src/markdown/links";
+import type { Align, Block, Inline, ListBlock, TableBlock } from "../src/markdown/model";
 
-export interface HtmlOptions {
-	/** Markup placed before `<code>` in a code block (badge, copy button). */
-	codeTools?: (lang: string) => string;
-}
-
-export function escapeHtml(text: string): string {
+function escapeHtml(text: string): string {
 	return text
 		.replace(/&/g, "&amp;")
 		.replace(/</g, "&lt;")
@@ -69,23 +62,23 @@ function tableHtml(table: TableBlock): string {
 	return `<div class="msg-table-wrap"><table class="msg-table">${head}${body}</table></div>`;
 }
 
-function listHtml(list: ListBlock, options: HtmlOptions): string {
+function listHtml(list: ListBlock): string {
 	const items = list.items.map((item) => {
 		const box = item.task === null ? "" : `<input type="checkbox" disabled${item.task ? " checked" : ""}> `;
 		const [first, ...others] = item.children;
 		if (box && first?.type === "paragraph") {
 			const lead = `${box}${inlineHtml(first.children)}`;
-			const rest = blocksHtml(others, options, !list.loose);
+			const rest = blocksHtml(others, !list.loose);
 			return `<li class="task-list-item">${list.loose ? `<p>${lead}</p>` : lead}${rest}</li>`;
 		}
-		const content = blocksHtml(item.children, options, !list.loose);
+		const content = blocksHtml(item.children, !list.loose);
 		return box ? `<li class="task-list-item">${box}${content}</li>` : `<li>${content}</li>`;
 	});
 	if (!list.ordered) return `<ul>${items.join("")}</ul>`;
 	return `<ol${list.start === 1 ? "" : ` start="${list.start}"`}>${items.join("")}</ol>`;
 }
 
-function blockHtml(block: Block, options: HtmlOptions, tight: boolean): string {
+function blockHtml(block: Block, tight: boolean): string {
 	switch (block.type) {
 		case "paragraph":
 			return tight ? inlineHtml(block.children) : `<p>${inlineHtml(block.children)}</p>`;
@@ -93,17 +86,16 @@ function blockHtml(block: Block, options: HtmlOptions, tight: boolean): string {
 			return `<h${block.depth}>${inlineHtml(block.children)}</h${block.depth}>`;
 		case "code": {
 			const lang = block.lang ? ` data-lang="${escapeHtml(block.lang)}"` : "";
-			const tools = options.codeTools?.(block.lang) ?? "";
-			return `<pre class="code-block">${tools}<code${lang}>${escapeHtml(block.text)}</code></pre>`;
+			return `<pre class="code-block"><code${lang}>${escapeHtml(block.text)}</code></pre>`;
 		}
 		case "math": {
 			const tex = escapeHtml(block.tex);
 			return `<div class="math-display" data-tex="${tex}">${tex}</div>`;
 		}
 		case "blockquote":
-			return `<blockquote>${blocksHtml(block.children, options, false)}</blockquote>`;
+			return `<blockquote>${blocksHtml(block.children, false)}</blockquote>`;
 		case "list":
-			return listHtml(block, options);
+			return listHtml(block);
 		case "table":
 			return tableHtml(block);
 		case "hr":
@@ -111,10 +103,10 @@ function blockHtml(block: Block, options: HtmlOptions, tight: boolean): string {
 	}
 }
 
-function blocksHtml(blocks: Block[], options: HtmlOptions, tight: boolean): string {
-	return blocks.map((block) => blockHtml(block, options, tight)).join("\n");
+function blocksHtml(blocks: Block[], tight: boolean): string {
+	return blocks.map((block) => blockHtml(block, tight)).join("\n");
 }
 
-export function markdownHtml(blocks: Block[], options: HtmlOptions = {}): string {
-	return blocksHtml(blocks, options, false);
+export function markdownHtml(blocks: Block[]): string {
+	return blocksHtml(blocks, false);
 }

@@ -43,6 +43,16 @@ export function WebImage({ src, alt, title }: ImageProps) {
 	return <img src={src} alt={alt} title={title} loading="lazy" />;
 }
 
+/** For a text of somebody else: loading an image would tell its site who reads the page. */
+export function LinkedImage({ src, alt, linked }: ImageProps) {
+	if (linked) return <>{alt || src}</>;
+	return (
+		<a href={src} target="_blank" rel="noopener noreferrer">
+			{alt || src}
+		</a>
+	);
+}
+
 function PlainCode({ text }: CodeProps) {
 	return (
 		<pre>

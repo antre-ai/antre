@@ -24,6 +24,18 @@ function card(page, id) {
 	return page.getByTestId("mod").and(page.locator(`[data-mod-id="${id}"]`));
 }
 
+/** Opens the pane of a mod whose view is `node`. */
+async function openMockedPanel(page, node) {
+	const panels = [{ id: "main", title: "Rows", icon: "list" }];
+	await mockRpcs(page, {
+		"mods.ui": { mods: [{ id: DEMO, name: "Kit", panels, status: [], commands: [], hasSettings: false }] },
+		"mods.render": { view: { type: "stack", children: [node] } },
+	});
+	await openChat(page);
+	await openPaneFromMenu(page, "Rows · Kit");
+	return page.locator('.mod-surface[data-surface="panel.main"]');
+}
+
 test.describe("App-drawn mod UI", () => {
 	test.beforeEach(async ({ page }) => {
 		await navigateAndWait(page, "/settings/mods");
@@ -266,38 +278,14 @@ test.describe("App-drawn mod UI", () => {
 		test(`lines the rest of a row up with the box of a field, on ${screen}`, async ({ page }) => {
 			await page.setViewportSize({ width, height: 800 });
 			const options = [{ value: "a", label: "Open" }];
-			await mockRpcs(page, {
-				"mods.ui": {
-					mods: [
-						{
-							id: DEMO,
-							name: "Kit",
-							panels: [{ id: "main", title: "Rows", icon: "list" }],
-							status: [],
-							commands: [],
-							hasSettings: false,
-						},
-					],
-				},
-				"mods.render": {
-					view: {
-						type: "stack",
-						children: [
-							{
-								type: "row",
-								children: [
-									{ type: "select", name: "state", label: "State", options, value: "a", action: "pick" },
-									{ type: "toggle", name: "mine", label: "Only mine", value: true, action: "mine" },
-									{ type: "button", label: "Go", action: "go" },
-								],
-							},
-						],
-					},
-				},
+			const panel = await openMockedPanel(page, {
+				type: "row",
+				children: [
+					{ type: "select", name: "state", label: "State", options, value: "a", action: "pick" },
+					{ type: "toggle", name: "mine", label: "Only mine", value: true, action: "mine" },
+					{ type: "button", label: "Go", action: "go" },
+				],
 			});
-			await openChat(page);
-			await openPaneFromMenu(page, "Rows · Kit");
-			const panel = page.locator('.mod-surface[data-surface="panel.main"]');
 			const middle = async (control) => {
 				const box = await control.boundingBox();
 				return box.y + box.height / 2;
@@ -311,6 +299,28 @@ test.describe("App-drawn mod UI", () => {
 			}
 		});
 	}
+
+	test("the Markdown of a mod loads no image and runs no code", async ({ page, context }) => {
+		const pageErrors = watchPageErrors(page);
+		await context.grantPermissions(["clipboard-read", "clipboard-write"]).catch(() => undefined);
+		const asked = [];
+		page.on("request", (request) => asked.push(request.url()));
+		const text = "A ![chart](https://example.com/chart.png) and <b>tags</b>\n\n```html\n<h1>![x](y)</h1>\n```";
+		const panel = await openMockedPanel(page, { type: "markdown", text });
+
+		await expect(panel.getByRole("link", { name: "chart", exact: true })).toHaveAttribute(
+			"href",
+			"https://example.com/chart.png",
+		);
+		await expect(panel.getByText("<b>tags</b>")).toBeVisible();
+		await expect(panel.locator("pre code")).toHaveText("<h1>![x](y)</h1>");
+		await panel.getByRole("button", { name: "Copy code", exact: true }).click();
+		await expect(panel.getByRole("button", { name: "Copy code", exact: true })).toHaveText("Copied");
+		await expect(panel.getByRole("button")).toHaveCount(1);
+		await expect(panel.locator("img, iframe, b")).toHaveCount(0);
+		expect(asked.filter((url) => url.includes("example.com"))).toEqual([]);
+		expect(pageErrors).toEqual([]);
+	});
 
 	test("events and renders for undeclared surfaces are refused", async ({ page }) => {
 		const demo = await rpcPayload(page, "mods.install", { path: DEMO_DIR });

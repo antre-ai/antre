@@ -537,18 +537,6 @@
   .mermaid-diagram { margin: 0; text-align: center; }
   .mermaid-diagram svg { max-width: 100%; height: auto; }
 
-  /* Code of a mod's markdown, which is an HTML string. */
-  .code-copy-btn {
-    padding: 5px var(--space-2);
-    border-radius: var(--corner-s);
-    color: var(--ink);
-    font-family: var(--font-display);
-    font-weight: 500;
-    cursor: pointer;
-  }
-
-  .code-copy-btn:hover { background: var(--raised-2); }
-
   /* Chapters and next steps */
 
   .chapter-divider {

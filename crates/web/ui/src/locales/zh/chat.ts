@@ -1139,7 +1139,6 @@ export default {
 		dropFiles: "松开即可添加附件",
 		play: "播放",
 		pause: "暂停",
-		copyCode: "复制代码",
 		screenshot: "浏览器截图",
 		fullSize: "点击查看原图",
 		downloadScreenshot: "下载截图",
