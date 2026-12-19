@@ -7,47 +7,27 @@ async function openProvidersPage(page) {
 	await expect(page.locator("#providersTitle")).toBeVisible();
 }
 
+function setupDialog(page) {
+	return page.getByRole("dialog", { name: "Add LLM", exact: true });
+}
+
 async function openProviderPicker(page) {
 	await waitForWsConnected(page);
-	await page.locator("#providersAddLlmBtn").click();
-	await expect(page.locator("#providerModal")).toBeVisible();
-	const providerItems = page.locator("#providerModalBody .provider-item");
-	await expect(providerItems.first()).toBeVisible();
-	return providerItems;
+	await page.getByTestId("providers-add-llm").click();
+	const providers = setupDialog(page).getByTestId("provider-choice");
+	await expect(providers.first()).toBeVisible();
+	return providers;
 }
 
-function apiKeyProviderItems(page) {
-	return page.locator("#providerModalBody .provider-item").filter({
-		has: page.locator("#providerModalBody .provider-item-badge", { hasText: /^API Key$/ }),
-	});
-}
-
-async function openApiKeyProviderForm(page) {
-	const items = apiKeyProviderItems(page);
-	if ((await items.count()) === 0) return false;
-	await items.first().click();
-	await expect(page.getByRole("button", { name: "Save", exact: true })).toBeVisible();
-	return true;
-}
-
-async function openRequiredApiKeyProviderForm(page) {
-	const items = apiKeyProviderItems(page);
-	const count = await items.count();
-	for (let index = 0; index < count; index++) {
-		await items.nth(index).click();
-		const saveButton = page.getByRole("button", { name: "Save", exact: true });
-		if (!(await saveButton.isVisible().catch(() => false))) {
-			await page.getByRole("button", { name: "Back", exact: true }).click();
-			continue;
-		}
-		const optionalHint = page.getByText(/API key is optional/i);
-		if (await optionalHint.isVisible().catch(() => false)) {
-			await page.getByRole("button", { name: "Back", exact: true }).click();
-			continue;
-		}
-		return true;
-	}
-	return false;
+/** The form of a provider that takes an API key. */
+async function openApiKeyForm(page, name) {
+	const providers = await openProviderPicker(page);
+	const choice = providers.and(page.locator(`[data-value="${name}"]`));
+	await expect(choice.getByText("API key", { exact: true })).toBeVisible();
+	await choice.click();
+	const form = page.getByTestId("provider-setup");
+	await expect(form.getByRole("button", { name: "Save", exact: true })).toBeVisible();
+	return form;
 }
 
 test.describe("Provider setup page", () => {
@@ -59,7 +39,7 @@ test.describe("Provider setup page", () => {
 
 	test("add provider button exists", async ({ page }) => {
 		await openProvidersPage(page);
-		await expect(page.locator("#providersAddLlmBtn")).toBeVisible();
+		await expect(page.getByTestId("providers-add-llm")).toBeVisible();
 	});
 
 	test("refresh all models button exists", async ({ page }) => {
@@ -84,13 +64,12 @@ test.describe("Provider setup page", () => {
 	test("provider modal honors configured provider order", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await openProvidersPage(page);
-		await openProviderPicker(page);
+		const providers = await openProviderPicker(page);
 
-		const providerNames = page.locator("#providerModalBody .provider-item .provider-item-name");
-		await expect(providerNames.first()).toBeVisible();
-		const names = await providerNames.allTextContents();
-		const preferredOrder = ["GitHub Copilot", "Anthropic", "OpenAI", "Ollama", "Local LLM (offline)"];
+		const names = await providers.evaluateAll((cards) => cards.map((card) => card.dataset.value));
+		const preferredOrder = ["github-copilot", "anthropic", "openai", "ollama", "local-llm"];
 		const expectedVisible = preferredOrder.filter((name) => names.includes(name));
+		expect(expectedVisible.length).toBeGreaterThan(1);
 		const actualVisible = names.filter((name) => expectedVisible.includes(name));
 		expect(actualVisible).toEqual(expectedVisible);
 		expect(pageErrors).toEqual([]);
@@ -99,32 +78,29 @@ test.describe("Provider setup page", () => {
 	test("api key forms include provider key source hints", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await openProvidersPage(page);
-		await openProviderPicker(page);
+		const form = await openApiKeyForm(page, "openai");
+		await expect(form.getByText(/Get your key at/)).toBeVisible();
+		await expect(form.getByRole("link", { name: /OpenAI Platform/ })).toHaveAttribute(
+			"href",
+			"https://platform.openai.com/api-keys",
+		);
 
-		if (await openApiKeyProviderForm(page)) {
-			const sourceHint = page.locator("#providerModalBody a, #providerModalBody div").filter({
-				hasText: /Get your key at|Get your API key from|API key is optional/i,
-			});
-			await expect(sourceHint.first()).toBeVisible();
-		}
-
+		await form.getByRole("button", { name: "Back", exact: true }).click();
+		await setupDialog(page).getByTestId("provider-choice").and(page.locator('[data-value="ollama"]')).click();
+		await expect(form.getByText(/API key is optional/)).toBeVisible();
 		expect(pageErrors).toEqual([]);
 	});
 
-	test("provider validation errors render in danger panel", async ({ page }) => {
+	test("a missing key is said in its field, and nothing is sent", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await openProvidersPage(page);
-		await openProviderPicker(page);
+		const form = await openApiKeyForm(page, "openai");
+		await form.getByRole("button", { name: "Save", exact: true }).click();
 
-		if (await openRequiredApiKeyProviderForm(page)) {
-			await page.getByRole("button", { name: "Save", exact: true }).click();
-
-			const errorPanel = page.locator("#providerModal .alert-error-text");
-			await expect(errorPanel).toBeVisible();
-			await expect(errorPanel).toContainText("Error:");
-			await expect(errorPanel).toContainText("API key is required");
-		}
-
+		const key = form.getByLabel("API key", { exact: true });
+		await expect(key).toHaveAttribute("aria-invalid", "true");
+		await expect(key).toHaveAccessibleDescription(/API key is required\./);
+		await expect(key).toBeFocused();
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -166,7 +142,10 @@ test.describe("Provider setup page", () => {
 				},
 			});
 
-			providers.showModelDownloadProgress({ id: "custom-test", displayName: "Custom.gguf" }, { name: "local-llm" });
+			providers.showModelDownloadProgress(
+				{ id: "custom-test", displayName: "Custom.gguf" },
+				{ name: "local-llm", displayName: "Local LLM (offline)" },
+			);
 
 			const listeners = events.eventListeners["local-llm.download"] || [];
 			for (const listener of listeners.slice()) {
@@ -181,9 +160,9 @@ test.describe("Provider setup page", () => {
 
 		await expect(page.getByText("Downloading Custom.gguf...", { exact: true })).toBeVisible();
 		await expect(page.getByText("50 MB / 100 MB", { exact: true })).toBeVisible();
-		await expect
-			.poll(async () => page.locator("#providerModalBody").textContent())
-			.toContain("Custom.gguf configured successfully!");
+		const dialog = page.getByRole("dialog", { name: "Local LLM (offline)", exact: true });
+		await expect(dialog.getByText("Custom.gguf configured successfully!", { exact: true })).toBeVisible();
+		await expect(dialog).toHaveCount(0);
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -269,7 +248,7 @@ test.describe("Provider setup page", () => {
 			)
 			.toEqual([{ method: "models.detect_supported", params: { provider: "openai" } }]);
 
-		await page.getByRole("button", { name: "Show OpenAI models", exact: true }).click();
+		await openai.getByRole("button", { name: "OpenAI", exact: true }).click();
 		const models = openai.getByTestId("provider-model");
 		await expect(models).toHaveCount(7);
 		await expect(models.first()).toHaveAttribute("data-model-id", "openai::gpt-b");

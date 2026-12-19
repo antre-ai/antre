@@ -51,7 +51,7 @@ function normalizeOAuthStartResponse(res: RpcResponse<OAuthStartPayload> | null)
 		if (!(verificationUrl && payload.userCode)) {
 			return {
 				status: "error",
-				error: "OAuth device flow response is missing verification data.",
+				error: t("providers:oauthCodeMissing"),
 			};
 		}
 		return {

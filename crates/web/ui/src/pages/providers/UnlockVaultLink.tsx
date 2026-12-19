@@ -1,18 +1,14 @@
-// ── LLMs page: link to the vault's unlock form ───────────────
-
 import type { VNode } from "preact";
+import { Button } from "../../components/ui/Button";
 import { t } from "../../i18n";
 import { navigate } from "../../router";
 import { settingsPath } from "../../routes";
 
+/** Leads to the form that unlocks the vault. */
 export function UnlockVaultLink(): VNode {
 	return (
-		<button
-			type="button"
-			className="border-0 bg-transparent p-0 text-xs text-lake underline cursor-pointer"
-			onClick={() => navigate(settingsPath("vault"))}
-		>
+		<Button variant="link" size="sm" onClick={() => navigate(settingsPath("vault"))}>
 			{t("providers:accounts.unlockVault")}
-		</button>
+		</Button>
 	);
 }

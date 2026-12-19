@@ -1,4 +1,4 @@
-// ── LLMs page: accounts of a provider ────────────────────────
+// Accounts of a provider: what the server holds, and the calls that change it.
 
 import { signal } from "@preact/signals";
 import { sendRpc } from "../../helpers";

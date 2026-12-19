@@ -1,0 +1,205 @@
+// What adds, changes or signs in an account, inside the row of its provider.
+
+import type { VNode } from "preact";
+import { useState } from "preact/hooks";
+import { Button } from "../../components/ui/Button";
+import { Actions } from "../../components/ui/Card";
+import { Checkbox } from "../../components/ui/Checkbox";
+import { ExternalLink } from "../../components/ui/ExternalLink";
+import { TextField } from "../../components/ui/Input";
+import { Notice } from "../../components/ui/Notice";
+import { t } from "../../i18n";
+import {
+	type AccountDraft,
+	type AccountLogin,
+	cancelAccountLogin,
+	completeAccountLogin,
+	saveAccount,
+	startAccountLogin,
+} from "./accounts";
+import { useFormFocus } from "./focus";
+
+interface NameFieldProps {
+	value: string;
+	onInput: (value: string) => void;
+}
+
+function NameField(props: NameFieldProps): VNode {
+	return (
+		<TextField
+			label={t("providers:accounts.label")}
+			placeholder={t("providers:accounts.labelPlaceholder")}
+			{...props}
+		/>
+	);
+}
+
+interface AccountFormProps {
+	provider: string;
+	initial: AccountDraft;
+	onDone: () => void;
+}
+
+export function AccountForm({ provider, initial, onDone }: AccountFormProps): VNode {
+	const [draft, setDraft] = useState<AccountDraft>(initial);
+	const [busy, setBusy] = useState(false);
+	const form = useFormFocus();
+	const isNew = !initial.id;
+
+	async function submit(event: Event): Promise<void> {
+		event.preventDefault();
+		if (busy) return;
+		setBusy(true);
+		const ok = await saveAccount(provider, draft);
+		setBusy(false);
+		if (ok) onDone();
+	}
+
+	return (
+		<form
+			ref={form}
+			className="flex flex-col gap-4 py-1"
+			data-testid="provider-account-form"
+			noValidate
+			onSubmit={(event) => void submit(event)}
+		>
+			<NameField value={draft.label} onInput={(label) => setDraft({ ...draft, label })} />
+			{initial.oauth ? null : (
+				<>
+					<TextField
+						type="password"
+						mono
+						label={t("providers:accounts.apiKey")}
+						hint={isNew ? undefined : t("providers:accounts.apiKeyKeep")}
+						placeholder="sk-..."
+						value={draft.apiKey}
+						onInput={(apiKey) => setDraft({ ...draft, apiKey })}
+					/>
+					<TextField
+						mono
+						label={t("providers:endpointOptional")}
+						hint={t("providers:endpointHint")}
+						placeholder="https://api.example.com/v1"
+						value={draft.baseUrl}
+						onInput={(baseUrl) => setDraft({ ...draft, baseUrl })}
+					/>
+				</>
+			)}
+			<Checkbox
+				label={t("providers:accounts.standby")}
+				hint={t("providers:accounts.standbyHint")}
+				checked={draft.standby}
+				onChange={(standby) => setDraft({ ...draft, standby })}
+			/>
+			<Actions>
+				<Button onClick={onDone}>{t("common:actions.cancel")}</Button>
+				<Button type="submit" variant="primary" busy={busy} disabled={isNew && !draft.apiKey.trim()}>
+					{t("providers:accounts.save")}
+				</Button>
+			</Actions>
+		</form>
+	);
+}
+
+interface LoginFormProps {
+	provider: string;
+	onDone: () => void;
+}
+
+/** Name a new account, then start its OAuth login. */
+export function LoginForm({ provider, onDone }: LoginFormProps): VNode {
+	const [label, setLabel] = useState("");
+	const form = useFormFocus();
+	function submit(event: Event): void {
+		event.preventDefault();
+		void startAccountLogin(provider, { newAccount: true, label: label.trim() });
+		onDone();
+	}
+	return (
+		<form ref={form} className="flex flex-col gap-4 py-1" data-testid="provider-login-form" onSubmit={submit}>
+			<NameField value={label} onInput={setLabel} />
+			<Actions>
+				<Button onClick={onDone}>{t("common:actions.cancel")}</Button>
+				<Button type="submit" variant="primary">
+					{t("providers:accounts.loginStart")}
+				</Button>
+			</Actions>
+		</form>
+	);
+}
+
+function CallbackForm({ provider }: { provider: string }): VNode {
+	const [callback, setCallback] = useState("");
+	function submit(event: Event): void {
+		event.preventDefault();
+		if (callback.trim()) void completeAccountLogin(provider, callback.trim());
+	}
+	return (
+		<form className="flex flex-col items-start gap-2" onSubmit={submit}>
+			<TextField
+				className="w-full"
+				mono
+				label={t("providers:accounts.loginCallback")}
+				placeholder="http://localhost:1455/auth/callback?code=...&state=..."
+				value={callback}
+				onInput={setCallback}
+			/>
+			<Button type="submit" size="sm" disabled={!callback.trim()}>
+				{t("onboarding:provider.submitCallback")}
+			</Button>
+		</form>
+	);
+}
+
+interface LoginProgressProps {
+	provider: string;
+	login: AccountLogin;
+}
+
+/** Where a login stands: the page or code to use, a callback to paste, or why it failed. */
+export function LoginProgress({ provider, login }: LoginProgressProps): VNode {
+	if (login.error) {
+		return (
+			<Notice
+				key="failed"
+				tone="error"
+				title={t("providers:accounts.loginError", { error: login.error })}
+				actions={
+					<Button size="sm" onClick={() => cancelAccountLogin(provider)}>
+						{t("providers:accounts.loginDismiss")}
+					</Button>
+				}
+				data-testid="provider-login-progress"
+			/>
+		);
+	}
+	return (
+		<Notice
+			key="waiting"
+			title={t("providers:accounts.loginWaiting")}
+			actions={
+				<Button size="sm" onClick={() => cancelAccountLogin(provider)}>
+					{t("common:actions.cancel")}
+				</Button>
+			}
+			data-testid="provider-login-progress"
+		>
+			<div className="flex flex-col gap-3">
+				{login.code ? (
+					<p>
+						{t("providers:accounts.loginCode")}{" "}
+						<strong className="font-code" data-testid="provider-login-code">
+							{login.code}
+						</strong>
+					</p>
+				) : null}
+				{login.url ? (
+					<p>
+						<ExternalLink href={login.url}>{t("providers:accounts.loginOpen")}</ExternalLink>
+					</p>
+				) : null}
+				{login.url && !login.code ? <CallbackForm provider={provider} /> : null}
+			</div>
+		</Notice>
+	);
+}

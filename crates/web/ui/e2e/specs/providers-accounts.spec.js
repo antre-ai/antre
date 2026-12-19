@@ -117,7 +117,7 @@ async function openAccounts(page, options = {}) {
 }
 
 async function expand(page) {
-	await page.getByRole("button", { name: "Show Kimi Code models", exact: true }).click();
+	await page.getByRole("button", { name: "Kimi Code", exact: true }).click();
 	const section = page.getByTestId("provider-accounts");
 	await expect(section.getByText("Accounts", { exact: true })).toBeVisible();
 	return section;
@@ -220,10 +220,7 @@ test.describe("Provider accounts", () => {
 
 		const toggle = page.getByRole("switch", { name: "Disable Work", exact: true });
 		await toggle.click();
-		await expect(page.getByRole("switch", { name: "Enable Work", exact: true })).toHaveAttribute(
-			"aria-checked",
-			"false",
-		);
+		await expect(page.getByRole("switch", { name: "Enable Work", exact: true })).not.toBeChecked();
 		expect(rpc.params("providers.accounts.save").at(-1)).toEqual({
 			provider: "kimi-code",
 			id: "acc_work",
@@ -250,12 +247,14 @@ test.describe("Provider accounts", () => {
 		const form = page.getByTestId("provider-account-form");
 		const name = form.getByRole("textbox", { name: "Account name", exact: true });
 		await expect(name).toHaveValue("Work");
+		await expect(name).toBeFocused();
 		await name.fill("Work plan");
 		await form.getByRole("button", { name: "Save account", exact: true }).click();
 		await expect
 			.poll(() => rpc.params("providers.accounts.save"))
 			.toEqual([{ provider: "kimi-code", label: "Work plan", standby: false, baseUrl: "", id: "acc_work" }]);
-		await expect(page.getByText("Work plan", { exact: true })).toBeVisible();
+		await expect(form).toHaveCount(0);
+		await expect(page.getByRole("button", { name: "Change Work plan", exact: true })).toBeFocused();
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -275,10 +274,10 @@ test.describe("Provider accounts", () => {
 		const pageErrors = watchPageErrors(page);
 		const rpc = await openAccounts(page);
 		await expand(page);
-		const first = page.getByRole("button", { name: "Always the first", exact: true });
-		await expect(page.getByRole("button", { name: "Rotate", exact: true })).toHaveAttribute("aria-pressed", "true");
+		const first = page.getByRole("radio", { name: "Always the first", exact: true });
+		await expect(page.getByRole("radio", { name: "Rotate", exact: true })).toBeChecked();
 		await first.click();
-		await expect(first).toHaveAttribute("aria-pressed", "true");
+		await expect(first).toBeChecked();
 		expect(rpc.params("providers.accounts.automatic")).toEqual([{ provider: "kimi-code", automatic: "first" }]);
 		expect(pageErrors).toEqual([]);
 	});
@@ -287,7 +286,7 @@ test.describe("Provider accounts", () => {
 		const pageErrors = watchPageErrors(page);
 		await openAccounts(page, { automatic: "first", automaticReadOnly: true });
 		await expand(page);
-		await expect(page.getByRole("button", { name: "Rotate", exact: true })).toBeDisabled();
+		await expect(page.getByRole("radio", { name: "Rotate", exact: true })).toBeDisabled();
 		await expect(page.getByTestId("provider-automatic")).toContainText("Set in antre.toml.");
 		expect(pageErrors).toEqual([]);
 	});

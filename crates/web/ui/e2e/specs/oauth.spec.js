@@ -72,30 +72,24 @@ async function openProvidersSettingsPage(page) {
 
 async function openProviderPicker(page) {
 	await waitForWsConnected(page);
-	await page.locator("#providersAddLlmBtn").click();
-	var codexCard = page.locator("#providerModalBody .provider-item").filter({ hasText: "OpenAI Codex" }).first();
+	await page.getByTestId("providers-add-llm").click();
+	var codexCard = page.getByTestId("provider-choice").and(page.locator('[data-value="openai-codex"]'));
 	await expect(codexCard).toBeVisible();
 	return codexCard;
 }
 
+/** The window says so, then closes, or offers the models of the account. */
 async function waitForOAuthConnectionComplete(page) {
-	var successBanner = page.getByText(/connected successfully/i);
-	var modalTitle = page.locator("#providerModalTitle");
-	var modelPickerHint = page.getByText("Select models to add", { exact: true });
+	var connected = page.getByText(/connected successfully/i);
+	var modelChoice = page.getByRole("dialog", { name: /Select models/ });
+	await expect(connected.or(modelChoice).first()).toBeVisible({ timeout: 15_000 });
+}
 
-	await expect
-		.poll(
-			async () => {
-				if (await successBanner.isVisible().catch(() => false)) return true;
-				if (await modalTitle.isVisible().catch(() => false)) {
-					var titleText = (await modalTitle.textContent()) || "";
-					if (/Select Models?/i.test(titleText)) return true;
-				}
-				return modelPickerHint.isVisible().catch(() => false);
-			},
-			{ timeout: 15_000 },
-		)
-		.toBe(true);
+async function closeSetup(page) {
+	var dialog = page.getByTestId("provider-setup");
+	var close = dialog.getByRole("button", { name: "Close", exact: true });
+	if (await close.isVisible().catch(() => false)) await close.click();
+	await expect(dialog).toHaveCount(0);
 }
 
 test.describe("OAuth provider connection", () => {
@@ -119,7 +113,7 @@ test.describe("OAuth provider connection", () => {
 
 		// Click "Add LLM" to see available providers.
 		var codexCard = await openProviderPicker(page);
-		await expect(codexCard.locator(".provider-item-badge.oauth")).toHaveText("OAuth");
+		await expect(codexCard.getByText("OAuth", { exact: true })).toBeVisible();
 
 		expect(pageErrors).toEqual([]);
 	});
@@ -195,7 +189,7 @@ test.describe("OAuth provider connection", () => {
 			.toBe(true);
 
 		await callbackInput.fill(redirectUrl);
-		await page.getByRole("button", { name: "Submit Callback" }).click();
+		await page.getByRole("button", { name: "Submit callback", exact: true }).click();
 
 		await waitForOAuthConnectionComplete(page);
 
@@ -214,14 +208,11 @@ test.describe("OAuth provider connection", () => {
 		await codexCard.click();
 		await page.getByRole("button", { name: "Connect", exact: true }).click();
 		await waitForOAuthConnectionComplete(page);
-		var modalClose = page.locator("#providerModalClose");
-		if (await modalClose.isVisible().catch(() => false)) {
-			await modalClose.click();
-		}
+		await closeSetup(page);
 
 		await openProvidersSettingsPage(page);
 		await expectPageContentMounted(page);
-		await page.getByRole("button", { name: "Show OpenAI Codex models", exact: true }).click();
+		await page.getByRole("button", { name: "OpenAI Codex", exact: true }).click();
 		var section = page.getByTestId("provider-accounts");
 		var rows = section.getByTestId("provider-account");
 		await expect(rows).toHaveCount(1);
@@ -238,7 +229,7 @@ test.describe("OAuth provider connection", () => {
 		await expect(rows).toHaveCount(2, { timeout: 15_000 });
 		await expect(rows.nth(0)).toHaveAttribute("data-account-id", firstId);
 		await expect(rows.nth(0).getByTestId("provider-account-detail")).toHaveText("user-1@example.com");
-		await expect(rows.nth(1).getByText("Work", { exact: true })).toBeVisible();
+		await expect(rows.nth(1).getByRole("button", { name: "Remove Work", exact: true })).toBeVisible();
 		await expect(rows.nth(1).getByTestId("provider-account-detail")).toHaveText("user-2@example.com");
 
 		var accounts = await codexAccounts(page);
@@ -290,30 +281,21 @@ test.describe("OAuth provider connection", () => {
 		// Observe connection state, not the short-lived success popup.
 		await waitForOAuthConnectionComplete(page);
 
-		// Close the modal if a model picker is still open.
-		var modalClose = page.locator("#providerModalClose");
-		if (await modalClose.isVisible().catch(() => false)) {
-			await modalClose.click();
-		}
-		await expect(page.locator("#providerModal")).toHaveClass(/hidden/);
+		await closeSetup(page);
 
 		// Navigate to providers page to see the connected provider.
 		await openProvidersSettingsPage(page);
 		await expectPageContentMounted(page);
 
 		// The provider should appear in the list. Delete it and confirm.
-		var configuredList = page.locator("#pageContent");
-		var codexHeading = configuredList.getByRole("heading", { name: "OpenAI Codex" });
-		await expect(codexHeading).toBeVisible();
-		await configuredList
-			.getByRole("region", { name: "OpenAI Codex" })
-			.getByRole("button", { name: "Remove OpenAI Codex", exact: true })
-			.click();
+		var codexRow = page.getByTestId("provider-row").and(page.locator('[data-provider="openai-codex"]'));
+		await expect(codexRow).toBeVisible();
+		await codexRow.getByRole("button", { name: "Remove OpenAI Codex", exact: true }).click();
 		await page
 			.getByRole("alertdialog", { name: "Remove OpenAI Codex and all its credentials?", exact: true })
 			.getByRole("button", { name: "Remove the provider", exact: true })
 			.click();
-		await expect(configuredList.getByRole("heading", { name: "OpenAI Codex" })).toHaveCount(0);
+		await expect(codexRow).toHaveCount(0);
 
 		expect(pageErrors).toEqual([]);
 	});

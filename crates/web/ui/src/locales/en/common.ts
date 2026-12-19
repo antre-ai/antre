@@ -110,9 +110,6 @@ export default {
 		unfolded: "unfolded",
 		newTab: "Opens in a new tab",
 	},
-	modals: {
-		addProvider: "Add Provider",
-	},
 	errors: {
 		unknown: "unknown error",
 		failed: "Failed: {{error}}",

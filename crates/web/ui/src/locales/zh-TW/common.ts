@@ -105,9 +105,6 @@ export default {
 		unfolded: "已展開",
 		newTab: "在新分頁中開啟",
 	},
-	modals: {
-		addProvider: "新增供應商",
-	},
 	sidebar: {
 		resize: "調整側邊欄寬度",
 		expand: "展開側邊欄",

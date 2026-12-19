@@ -142,7 +142,7 @@ test.describe("Provider OAuth accounts", () => {
 		await waitForWsConnected(page);
 		await mockLoginsBackend(page);
 
-		await page.getByRole("button", { name: "Show OpenAI Codex models", exact: true }).click();
+		await page.getByRole("button", { name: "OpenAI Codex", exact: true }).click();
 		const section = page.getByTestId("provider-accounts");
 		const rows = section.getByTestId("provider-account");
 		await expect(rows).toHaveCount(1);
@@ -207,7 +207,7 @@ test.describe("Provider OAuth accounts", () => {
 		await navigateAndWait(page, "/settings/providers");
 		await waitForWsConnected(page);
 		await mockLoginsBackend(page);
-		await page.getByRole("button", { name: "Show OpenAI Codex models", exact: true }).click();
+		await page.getByRole("button", { name: "OpenAI Codex", exact: true }).click();
 		const section = page.getByTestId("provider-accounts");
 		await section.getByRole("button", { name: "Log in another account", exact: true }).click();
 		await section.getByTestId("provider-login-form").getByRole("button", { name: "Log in", exact: true }).click();

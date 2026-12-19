@@ -1,15 +1,23 @@
-// ── LLMs page (Preact + Signals) ──────────────────────────────
-
 import type { VNode } from "preact";
 import { render } from "preact";
-import { useEffect } from "preact/hooks";
+import { useEffect, useRef } from "preact/hooks";
+import { Button } from "../components/ui/Button";
+import { PageHeader } from "../components/ui/Card";
 import { IconButton } from "../components/ui/IconButton";
+import { List } from "../components/ui/List";
+import { Notice } from "../components/ui/Notice";
+import { Page } from "../components/ui/Page";
+import { Progress } from "../components/ui/Progress";
+import { EmptyState, Loading } from "../components/ui/States";
 import { onEvent } from "../events";
 import { t } from "../i18n";
 import { openProviderModal } from "../providers";
+import { ProviderSetupDialog } from "../providers/SetupDialog";
+import { closeProviderSetup } from "../providers/setup";
 import { connected } from "../signals";
 import * as S from "../state";
 import { fetchKeyFiles, refreshLoadedAccounts } from "./providers/accounts";
+import { focusAfterRemoval } from "./providers/focus";
 import { KeyBackups, PendingKeyImport } from "./providers/KeyBackups";
 import { ProviderRow } from "./providers/ProviderRow";
 import {
@@ -26,68 +34,74 @@ import {
 } from "./providers/state";
 
 function RefreshProgress(): VNode | null {
-	if (detecting.value) {
-		const progress = detectProgress.value;
-		const total = progress?.total || 0;
-		const percent = total > 0 ? Math.round(((progress?.checked || 0) / total) * 100) : 0;
-		return (
-			<div className="an-row providers-progress" role="status">
-				<div
-					className="flex-1 h-1.5 overflow-hidden rounded-corner-pill bg-raised-2"
-					role="progressbar"
-					aria-valuemin={0}
-					aria-valuemax={100}
-					aria-valuenow={percent}
-					aria-label={t("providers:page.refreshing")}
-				>
-					<div className="h-full bg-lake transition-all duration-150" style={{ width: `${percent}%` }} />
-				</div>
-				<span className="an-item__sub tabular-nums">
-					{t("providers:probingModels", { checked: progress?.checked || 0, total, pct: percent })}
-				</span>
-				<IconButton icon="stop" label={t("providers:stopDetection")} onClick={() => void cancelRefresh()} />
-			</div>
-		);
-	}
-	const summary = detectSummary.value;
-	if (!summary) return null;
+	if (!detecting.value) return null;
+	const { checked = 0, total = 0 } = detectProgress.value ?? {};
+	const percent = total > 0 ? Math.round((checked / total) * 100) : 0;
 	return (
-		<div className="an-item__sub" role="status">
-			{t("providers:detectSummary", {
-				supported: summary.supported,
-				unsupported: summary.unsupported,
-				total: summary.total,
-			})}
+		<div className="flex items-end gap-2">
+			<Progress
+				className="min-w-0 flex-1"
+				label={t("providers:page.refreshing")}
+				value={percent}
+				detail={t("providers:probingModels", { checked, total, pct: percent })}
+			/>
+			<IconButton icon="stop" label={t("providers:stopDetection")} onClick={() => void cancelRefresh()} />
 		</div>
 	);
 }
 
-function ProviderList(): VNode {
-	const groups = groupProviders();
-	if (groups.length === 0) {
-		if (loading.value) {
-			return (
-				<div id="providersLoadingState" className="an-item__sub">
-					{t("common:status.loading")}
-				</div>
-			);
-		}
-		return (
-			<div id="providersEmptyState" data-testid="providers-empty-state" className="an-list an-empty">
-				<span className="an-i an-i-cpu an-i--lg" aria-hidden="true" />
-				<div>{t("providers:noProvidersConfigured")}</div>
-				<button type="button" className="an-btn an-btn--primary" onClick={() => openProviderModal()}>
-					<span className="an-i an-i-plus" aria-hidden="true" />
-					{t("providers:addLlm")}
-				</button>
-			</div>
-		);
-	}
+/** What the last refresh found. */
+function RefreshSummary(): VNode {
+	const summary = detecting.value ? null : detectSummary.value;
 	return (
-		<div id="providersConfiguredList" data-testid="providers-configured-list" className="an-col providers-list gap-3">
-			{groups.map((group) => (
-				<ProviderRow key={group.provider} group={group} />
-			))}
+		<div role="status" className="text-small text-ink-muted empty:hidden">
+			{summary
+				? t("providers:detectSummary", {
+						supported: summary.supported,
+						unsupported: summary.unsupported,
+						total: summary.total,
+					})
+				: null}
+		</div>
+	);
+}
+
+function AddProviderButton({ testId }: { testId: string }): VNode {
+	return (
+		<Button
+			variant="primary"
+			icon="plus"
+			data-testid={testId}
+			onClick={() => {
+				if (connected.value) openProviderModal();
+			}}
+		>
+			{t("providers:addLlm")}
+		</Button>
+	);
+}
+
+function ProviderList(): VNode {
+	const box = useRef<HTMLDivElement>(null);
+	const groups = groupProviders();
+	return (
+		<div ref={box} tabIndex={-1}>
+			{groups.length > 0 ? (
+				<List label={t("providers:title")} data-testid="providers-configured-list">
+					{groups.map((group) => (
+						<ProviderRow key={group.provider} group={group} onRemoved={() => focusAfterRemoval(box.current)} />
+					))}
+				</List>
+			) : loading.value ? (
+				<Loading block />
+			) : (
+				<EmptyState
+					icon="cpu"
+					title={t("providers:noProvidersConfigured")}
+					action={<AddProviderButton testId="providers-add-first" />}
+					data-testid="providers-empty-state"
+				/>
+			)}
 		</div>
 	);
 }
@@ -108,52 +122,42 @@ function ProvidersPageComponent(): VNode {
 	});
 
 	return (
-		<>
-			<div className="an-root flex-1 flex flex-col min-w-0 overflow-y-auto">
-				<div className="providers-page an-col w-full max-w-[880px] gap-4 px-4 py-6 md:px-8">
-					<header className="an-row providers-header items-start gap-2">
-						<div className="an-grow">
-							<h2 id="providersTitle" className="an-page-title">
-								{t("providers:title")}
-							</h2>
-							<p className="an-page-sub">{t("providers:description")}</p>
-						</div>
-						<IconButton
-							icon="refresh"
-							size="md"
-							label={t("providers:page.refreshAll")}
-							busy={detecting.value}
-							disabled={!connected.value}
-							onClick={() => void refreshAll()}
-							testId="providers-detect-models"
-							className="providers-refresh-all"
-						/>
-						<button
-							id="providersAddLlmBtn"
-							type="button"
-							data-testid="providers-add-llm"
-							className="an-btn an-btn--primary"
-							onClick={() => {
-								if (connected.value) openProviderModal();
-							}}
-						>
-							<span className="an-i an-i-plus" aria-hidden="true" />
-							{t("providers:addLlm")}
-						</button>
-					</header>
-					{pageError.value ? (
-						<div className="an-banner an-banner--warn" role="alert">
-							<span className="an-i an-i-warn" aria-hidden="true" />
-							<span>{pageError.value}</span>
-						</div>
-					) : null}
-					<RefreshProgress />
+		<div className="min-h-0 min-w-0 flex-1 overflow-y-auto">
+			<Page>
+				<PageHeader
+					id="providersTitle"
+					title={t("providers:title")}
+					subtitle={t("providers:description")}
+					actions={
+						<>
+							<IconButton
+								icon="refresh"
+								size="md"
+								label={t("providers:page.refreshAll")}
+								busy={detecting.value}
+								disabled={!connected.value}
+								onClick={() => void refreshAll()}
+								testId="providers-detect-models"
+							/>
+							<AddProviderButton testId="providers-add-llm" />
+						</>
+					}
+				/>
+				{pageError.value ? (
+					<Notice tone="warn" live="alert">
+						{pageError.value}
+					</Notice>
+				) : null}
+				<RefreshProgress />
+				<RefreshSummary />
+				<div aria-live="polite" className="empty:hidden">
 					<PendingKeyImport />
-					<KeyBackups />
-					<ProviderList />
 				</div>
-			</div>
-		</>
+				<KeyBackups />
+				<ProviderList />
+			</Page>
+			<ProviderSetupDialog />
+		</div>
 	);
 }
 
@@ -167,6 +171,7 @@ export function initProviders(container: HTMLElement): void {
 
 export function teardownProviders(): void {
 	S.setRefreshProvidersPage(null);
+	closeProviderSetup();
 	if (providersContainer) render(null, providersContainer);
 	providersContainer = null;
 }

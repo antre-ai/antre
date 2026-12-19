@@ -1,13 +1,4 @@
-// ── Shared types for provider sub-modules ────────────────────
-
 import type { ProviderAccountSummary } from "../types/account";
-
-export interface ProviderModalElements {
-	modal: HTMLElement;
-	body: HTMLElement;
-	title: HTMLElement;
-	close: HTMLElement;
-}
 
 export interface ProviderInfo {
 	name: string;
@@ -29,18 +20,6 @@ export interface ModelEntry {
 	provider?: string;
 	supportsTools?: boolean;
 	createdAt?: number;
-}
-
-export interface ValidationProgressState {
-	progress: HTMLElement;
-	progressBar: HTMLElement;
-	progressText: HTMLElement;
-	value: number;
-}
-
-export interface ValidationProgressUpdate {
-	value: number;
-	message: string;
 }
 
 export interface ValidationEventPayload {
@@ -114,12 +93,4 @@ export interface ModelStateEntry {
 	memory_bytes: number;
 	last_activity: number;
 	idle_timeout_secs: number | null;
-}
-
-// Model selector wrapper with attached properties
-export interface ModelSelectorWrapper extends HTMLElement {
-	_errorArea?: HTMLElement;
-	_resetSelection?: () => void;
-	_renderModelsForBackend?: (backend: string) => void;
-	_updateFilenameVisibility?: (backend: string) => void;
 }

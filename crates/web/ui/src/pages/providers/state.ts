@@ -1,4 +1,4 @@
-// ── LLMs page: data, signals and actions ─────────────────────
+// Providers and their models: what the server holds, and the calls that change it.
 
 import { signal } from "@preact/signals";
 import { modelVersionScore, sendRpc } from "../../helpers";

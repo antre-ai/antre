@@ -1,53 +1,57 @@
-// ── LLMs page: one account of a provider ─────────────────────
-
 import type { VNode } from "preact";
 import { accountLabel, currentStatus, runningLimits } from "../../account-choices";
 import { keyHintText, limitText, originText } from "../../account-format";
+import { Badge, type Tone } from "../../components/ui/Badge";
+import { Switch } from "../../components/ui/Checkbox";
 import { IconButton } from "../../components/ui/IconButton";
+import { ListRow } from "../../components/ui/List";
 import { confirmAction } from "../../confirm";
 import { t } from "../../i18n";
 import type { AccountStatus, ProviderAccount } from "../../types/account";
+import { AccountForm } from "./AccountForms";
 import { movedAccounts, removeAccount, reorderAccounts, setAccountEnabled, startAccountLogin } from "./accounts";
 import { UnlockVaultLink } from "./UnlockVaultLink";
 
-const STATUS_TONE: Record<AccountStatus, string> = {
-	ready: "an-badge--ok",
-	limited: "an-badge--warn",
-	disabled: "",
-	missing: "an-badge--error",
-	locked: "an-badge--warn",
-	ignored: "an-badge--warn",
+const STATUS_TONE: Record<AccountStatus, Tone> = {
+	ready: "ok",
+	limited: "warn",
+	disabled: "neutral",
+	missing: "error",
+	locked: "warn",
+	ignored: "warn",
 };
 
-function StatusBadges({ account }: { account: ProviderAccount }): VNode {
-	const limits = runningLimits(account.limits);
+function StatusBadge({ account }: { account: ProviderAccount }): VNode {
 	const status = currentStatus(account);
-	if (status === "limited" && limits.length > 0) {
-		return (
-			<>
-				{limits.map((limit) => (
-					<span
-						key={limit.kind}
-						className="an-badge an-badge--warn"
-						data-testid="provider-account-limit"
-						title={limit.message}
-					>
-						<span className="an-i an-i-clock an-i--sm" aria-hidden="true" />
-						{limitText(limit)}
-					</span>
-				))}
-			</>
-		);
-	}
 	const loggedOut = status === "missing" && account.credential === "oauth";
 	return (
-		<span className={`an-badge ${STATUS_TONE[status]}`} data-testid="provider-account-status" data-status={status}>
+		<Badge
+			size="sm"
+			tone={STATUS_TONE[status]}
+			icon={status === "limited" ? "clock" : undefined}
+			data-testid="provider-account-status"
+			data-status={status}
+		>
 			{loggedOut ? t("providers:accounts.notLoggedIn") : t(`providers:accounts.status.${status}`)}
-		</span>
+		</Badge>
 	);
 }
 
-/** What the badges cannot say: why an account is not used, and how to fix it. */
+/** Lines of text and not badges: with the date they are too long for a phone. */
+function LimitNotes({ account }: { account: ProviderAccount }): VNode {
+	const limits = currentStatus(account) === "limited" ? runningLimits(account.limits) : [];
+	return (
+		<>
+			{limits.map((limit) => (
+				<div key={limit.kind} className="text-state-warn" data-testid="provider-account-limit" title={limit.message}>
+					{limitText(limit)}
+				</div>
+			))}
+		</>
+	);
+}
+
+/** What the badge cannot say: why an account is not used, and how to fix it. */
 function AccountNotes({ account }: { account: ProviderAccount }): VNode {
 	const notes = [
 		account.standby ? t("providers:accounts.standbyHint") : "",
@@ -58,12 +62,12 @@ function AccountNotes({ account }: { account: ProviderAccount }): VNode {
 	return (
 		<>
 			{notes.map((note) => (
-				<div key={note} className="an-item__sub" data-testid="provider-account-note">
+				<div key={note} data-testid="provider-account-note">
 					{note}
 				</div>
 			))}
 			{account.status === "locked" ? (
-				<div className="an-item__sub" data-testid="provider-account-note">
+				<div data-testid="provider-account-note">
 					{t("providers:accounts.lockedHint")} <UnlockVaultLink />
 				</div>
 			) : null}
@@ -76,10 +80,14 @@ interface AccountRowProps {
 	account: ProviderAccount;
 	/** Every account of the provider, in order. */
 	accounts: ProviderAccount[];
-	onEdit: () => void;
+	editing: boolean;
+	/** Opens or closes the form. */
+	onEdit: (open: boolean) => void;
+	/** Once the row is gone, with the button that had the focus. */
+	onRemoved: () => void;
 }
 
-function AccountActions({ provider, account, accounts, onEdit }: AccountRowProps): VNode | null {
+function AccountActions({ provider, account, accounts, editing, onEdit, onRemoved }: AccountRowProps): VNode | null {
 	const name = accountLabel(account);
 	const canLogin = account.credential === "oauth" && (account.origin === "ui" || account.origin === "config");
 	const relogin = canLogin ? (
@@ -93,24 +101,22 @@ function AccountActions({ provider, account, accounts, onEdit }: AccountRowProps
 	if (account.readOnly) return relogin;
 	const up = movedAccounts(accounts, account.id, -1);
 	const down = movedAccounts(accounts, account.id, 1);
-	const toggle = t(account.enabled ? "providers:accounts.disable" : "providers:accounts.enable", { name });
 
-	function onRemove(): void {
-		void confirmAction({
+	async function onRemove(): Promise<void> {
+		const yes = await confirmAction({
 			title: t("providers:accounts.removeConfirm", { name }),
 			confirmLabel: t("providers:accounts.removeConfirmLabel"),
 			tone: "danger",
-		}).then((yes) => {
-			if (yes) void removeAccount(provider, account.id);
 		});
+		if (yes && (await removeAccount(provider, account.id))) onRemoved();
 	}
 
 	return (
-		<div className="ml-auto flex items-center gap-1">
+		<>
 			{up || down ? (
 				<>
 					<IconButton
-						icon="arrow-up"
+						icon="chevron-up"
 						label={t("providers:accounts.moveUp", { name })}
 						disabled={!up}
 						onClick={() => up && void reorderAccounts(provider, up)}
@@ -129,55 +135,71 @@ function AccountActions({ provider, account, accounts, onEdit }: AccountRowProps
 			<IconButton
 				icon="edit"
 				label={t("providers:accounts.edit", { name })}
-				onClick={onEdit}
+				expanded={editing}
+				onClick={() => onEdit(!editing)}
 				testId="provider-account-edit"
 			/>
 			<IconButton
 				icon="trash"
 				tone="danger"
 				label={t("providers:accounts.remove", { name })}
-				onClick={onRemove}
+				onClick={() => void onRemove()}
 				testId="provider-account-remove"
 			/>
-			<button
-				type="button"
-				role="switch"
-				className={`an-switch${account.enabled ? " is-on" : ""}`}
-				aria-checked={account.enabled}
-				aria-label={toggle}
-				title={toggle}
-				onClick={() => void setAccountEnabled(provider, account.id, !account.enabled)}
+			<Switch
+				hideLabel
+				label={t(account.enabled ? "providers:accounts.disable" : "providers:accounts.enable", { name })}
+				checked={account.enabled}
+				onChange={(enabled) => void setAccountEnabled(provider, account.id, enabled)}
 			/>
-		</div>
+		</>
 	);
 }
 
 export function AccountRow(props: AccountRowProps): VNode {
-	const { account } = props;
+	const { provider, account, editing, onEdit } = props;
 	const origin = account.origin === "ui" ? "" : originText(account);
 	const login = account.login === account.label ? null : account.login;
 	const details = [origin, login, keyHintText(account.keyHint), account.endpoint].filter(Boolean);
 	return (
-		<div
-			className="an-item providers-account"
+		<ListRow
 			data-testid="provider-account"
 			data-account-id={account.id}
 			data-status={currentStatus(account)}
-		>
-			<div className="grow min-w-0 basis-60">
-				<div className="flex items-center gap-x-2 gap-y-1 flex-wrap">
-					<span className="an-item__title truncate">{accountLabel(account)}</span>
+			title={accountLabel(account)}
+			badges={
+				<>
 					{account.standby ? (
-						<span className="an-badge an-badge--outline">{t("providers:accounts.standby")}</span>
+						<Badge size="sm" outline>
+							{t("providers:accounts.standby")}
+						</Badge>
 					) : null}
-					<StatusBadges account={account} />
-				</div>
-				<div className="an-item__sub wrap-anywhere" data-testid="provider-account-detail">
-					{details.join(" · ")}
-				</div>
-				<AccountNotes account={account} />
-			</div>
-			<AccountActions {...props} />
-		</div>
+					<StatusBadge account={account} />
+				</>
+			}
+			meta={
+				<>
+					<div data-testid="provider-account-detail">{details.join(" · ")}</div>
+					<LimitNotes account={account} />
+					<AccountNotes account={account} />
+				</>
+			}
+			actions={<AccountActions {...props} />}
+		>
+			{editing ? (
+				<AccountForm
+					provider={provider}
+					initial={{
+						id: account.id,
+						label: account.label,
+						apiKey: "",
+						baseUrl: account.endpoint || "",
+						standby: account.standby,
+						oauth: account.credential === "oauth",
+					}}
+					onDone={() => onEdit(false)}
+				/>
+			) : null}
+		</ListRow>
 	);
 }

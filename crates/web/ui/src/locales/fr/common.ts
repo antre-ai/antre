@@ -112,9 +112,6 @@ export default {
 		unfolded: "déplié",
 		newTab: "S’ouvre dans un nouvel onglet",
 	},
-	modals: {
-		addProvider: "Ajouter un fournisseur",
-	},
 	errors: {
 		unknown: "erreur inconnue",
 		failed: "Échec : {{error}}",

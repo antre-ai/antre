@@ -1,26 +1,6 @@
 @layer components {
-  /* Head */
+  /* Bar of the sandbox downloads in the conversation (src/ws/sandbox-handlers.ts) */
 
-  @media (max-width: 767px) {
-    .providers-header {
-      padding-left: calc(6px + var(--safe-left));
-      padding-right: calc(6px + var(--safe-right));
-    }
-  }
-
-  /* Local models */
-
-  .install-hint {
-    font-size: 0.7rem;
-    padding: 6px 8px;
-    margin-top: 4px;
-    background: var(--raised-2);
-    border-radius: var(--corner-s);
-    color: var(--ink-muted);
-    font-family: var(--font-code);
-  }
-
-  .install-hint code { background: var(--raised); padding: 1px 4px; border-radius: 3px; color: var(--ink); }
   .download-progress { height: 4px; background: var(--raised-2); border-radius: 2px; overflow: hidden; }
 
   .download-progress.indeterminate .download-progress-bar {

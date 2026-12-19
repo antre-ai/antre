@@ -1,40 +1,9 @@
-// ── Provider modal shared utilities and state ────────────────
-
-import { onEvent } from "../events";
 import { t } from "../i18n";
-import { ensureProviderModal } from "../modals";
+import { fetchModels } from "../models";
 import * as S from "../state";
-import type {
-	ProviderInfo,
-	ProviderModalElements,
-	ValidationEventPayload,
-	ValidationProgressState,
-	ValidationProgressUpdate,
-} from "./types";
+import type { ProviderInfo } from "./types";
 
-// ── Module state ────────────────────────────────────────────
-
-let _els: ProviderModalElements | null = null;
-
-export function els(): ProviderModalElements {
-	if (!_els) {
-		ensureProviderModal();
-		_els = {
-			modal: S.$("providerModal")!,
-			body: S.$("providerModalBody")!,
-			title: S.$("providerModalTitle")!,
-			close: S.$("providerModalClose")!,
-		};
-		_els.close.addEventListener("click", closeProviderModal);
-		_els.modal.addEventListener("click", (e: MouseEvent) => {
-			if (e.target === _els?.modal) closeProviderModal();
-		});
-	}
-	return _els;
-}
-
-// ── Constants ───────────────────────────────────────────────
-
+/** Providers whose endpoint can be replaced by another one with the same API. */
 export const OPENAI_COMPATIBLE_PROVIDERS: string[] = [
 	"openai",
 	"mistral",
@@ -47,59 +16,11 @@ export const OPENAI_COMPATIBLE_PROVIDERS: string[] = [
 	"ollama",
 ];
 
+/** Providers that do not list their models: the user names one. */
 export const BYOM_PROVIDERS: string[] = ["venice"];
-const VALIDATION_HINT_TEXT = "";
-const VALIDATION_PROGRESS_EVENT = "providers.validate.progress";
 
-// ── OAuth status timer ──────────────────────────────────────
-
-let oauthStatusTimer: ReturnType<typeof setInterval> | null = null;
-
-export function clearOAuthStatusTimer(): void {
-	if (!oauthStatusTimer) return;
-	clearInterval(oauthStatusTimer);
-	oauthStatusTimer = null;
-}
-
-export function setOAuthStatusTimer(timer: ReturnType<typeof setInterval>): void {
-	oauthStatusTimer = timer;
-}
-
-// ── Modal lifecycle ─────────────────────────────────────────
-
-// Lazy import to avoid circular dependency at module level.
-// openProviderModal needs showApiKeyForm/showOAuthFlow/showLocalModelFlow/showCustomProviderForm,
-// and those modules need openProviderModal for "Back" buttons.
-export function openProviderModal(): void {
-	// Dynamic import breaks the cycle.
-	import("./open-modal").then((mod) => mod.openProviderModalImpl());
-}
-
-export function openProviderSetup(provider: ProviderInfo): void {
-	import("./open-modal").then((mod) => mod.openProviderSetupImpl(provider));
-}
-
-export function closeProviderModal(): void {
-	clearOAuthStatusTimer();
-	els().modal.classList.add("hidden");
-}
-
-// ── Shared utilities ────────────────────────────────────────
-
-export function setFormError(errorPanel: HTMLElement | null, message: string | null): void {
-	if (!errorPanel) return;
-	if (!message) {
-		errorPanel.style.display = "none";
-		errorPanel.textContent = "";
-		return;
-	}
-	errorPanel.textContent = `Error: ${message}`;
-	errorPanel.style.display = "";
-}
-
-export function normalizeEndpointForCompare(rawUrl: string | null | undefined): string | null {
-	if (!rawUrl) return null;
-	const trimmed = rawUrl.trim();
+function normalizeEndpointForCompare(rawUrl: string | null | undefined): string | null {
+	const trimmed = rawUrl?.trim();
 	if (!trimmed) return null;
 	try {
 		const parsed = new URL(trimmed);
@@ -110,145 +31,26 @@ export function normalizeEndpointForCompare(rawUrl: string | null | undefined): 
 	}
 }
 
-export function shouldUseCustomProviderForOpenAi(
-	provider: ProviderInfo | null | undefined,
-	endpointVal: string | null | undefined,
-): boolean {
-	if (provider?.name !== "openai") return false;
-	const normalizedEndpoint = normalizeEndpointForCompare(endpointVal);
-	if (!normalizedEndpoint) return false;
-	const normalizedDefault = normalizeEndpointForCompare(provider.defaultBaseUrl || "https://api.openai.com/v1");
-	return normalizedDefault !== null && normalizedEndpoint !== normalizedDefault;
+/** OpenAI with another endpoint is saved as a custom provider, so it does not replace the real one. */
+export function shouldUseCustomProviderForOpenAi(provider: ProviderInfo, endpoint: string | null): boolean {
+	if (provider.name !== "openai") return false;
+	const normalized = normalizeEndpointForCompare(endpoint);
+	if (!normalized) return false;
+	return normalized !== normalizeEndpointForCompare(provider.defaultBaseUrl || "https://api.openai.com/v1");
 }
 
 export function stripModelNamespace(modelId: string | null | undefined): string {
-	if (!modelId || typeof modelId !== "string") return modelId || "";
+	if (!modelId) return "";
 	const sep = modelId.lastIndexOf("::");
 	return sep >= 0 ? modelId.slice(sep + 2) : modelId;
 }
 
-// ── Validation progress helpers ─────────────────────────────
-
-export function createValidationProgress(form: HTMLElement, marginClass?: string): ValidationProgressState {
-	const wrapper = document.createElement("div");
-	wrapper.className = `flex flex-col gap-2 ${marginClass || "mt-2"}`;
-
-	const progress = document.createElement("div");
-	progress.className = "download-progress";
-
-	const progressBar = document.createElement("div");
-	progressBar.className = "download-progress-bar";
-	progressBar.style.width = "0%";
-	progress.appendChild(progressBar);
-	wrapper.appendChild(progress);
-
-	const progressText = document.createElement("div");
-	progressText.className = "text-xs text-ink-muted";
-	progressText.textContent = VALIDATION_HINT_TEXT;
-	wrapper.appendChild(progressText);
-
-	form.appendChild(wrapper);
-
-	return {
-		progress,
-		progressBar,
-		progressText,
-		value: 0,
-	};
+/** Shows what a setup changed, in the model picker and in the settings. */
+export function refreshProviderViews(): void {
+	void fetchModels();
+	S.refreshProvidersPage?.();
 }
 
-function clampProgressPercent(value: number): number {
-	if (!Number.isFinite(value)) return 0;
-	return Math.max(0, Math.min(100, value));
-}
-
-export function setValidationProgress(state: ValidationProgressState | null, value: number, message?: string): void {
-	if (!state) return;
-	const next = clampProgressPercent(value);
-	state.value = Math.max(state.value, next);
-	state.progress.classList.remove("indeterminate");
-	state.progressBar.style.width = `${state.value.toFixed(1)}%`;
-	if (message) {
-		state.progressText.textContent = message;
-	}
-}
-
-export function resetValidationProgress(state: ValidationProgressState | null): void {
-	if (!state) return;
-	state.value = 0;
-	state.progress.classList.remove("indeterminate");
-	state.progressBar.style.width = "0%";
-	state.progressText.textContent = VALIDATION_HINT_TEXT;
-}
-
-export function completeValidationProgress(state: ValidationProgressState | null, text?: string): void {
-	if (!state) return;
-	setValidationProgress(state, 100, text || t("common:errors.validationComplete"));
-}
-
-export function createValidationRequestId(): string {
-	const nonce = Math.random().toString(36).slice(2, 10);
-	return `validate-${Date.now()}-${nonce}`;
-}
-
-function normalizeAttempt(value: number | undefined, fallback: number): number {
-	if (!Number.isFinite(value)) return fallback;
-	return Math.max(1, Math.floor(value!));
-}
-
-// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: maps backend validation phases to progress UI updates.
-function progressFromValidationEvent(
-	payload: ValidationEventPayload | null | undefined,
-): ValidationProgressUpdate | null {
-	if (!payload?.phase) return null;
-	const phase = payload.phase;
-	if (phase === "start") {
-		return { value: 8, message: payload.message || t("common:errors.validationStarting") };
-	}
-	if (phase === "candidates_discovered") {
-		const count = Number.isFinite(payload.modelCount) ? payload.modelCount : null;
-		const message =
-			count == null ? t("providers:progress.discoveredAny") : t("providers:progress.discovered", { count });
-		return { value: 24, message };
-	}
-	if (phase === "probe_started" || phase === "probe_failed" || phase === "probe_timeout") {
-		const total = normalizeAttempt(payload.totalAttempts, 1);
-		const attempt = Math.min(normalizeAttempt(payload.attempt, 1), total);
-		const value = 24 + (attempt / total) * 62;
-		const modelName = stripModelNamespace(payload.modelId);
-		const defaultMessage = modelName
-			? t("providers:progress.probingNamed", { model: modelName, attempt, total })
-			: t("providers:progress.probing", { attempt, total });
-		return {
-			value,
-			message: payload.message || defaultMessage,
-		};
-	}
-	if (phase === "probe_succeeded") {
-		return { value: 94, message: payload.message || t("common:errors.modelProbeOk") };
-	}
-	if (phase === "complete") {
-		return { value: 100, message: payload.message || t("common:errors.validationComplete") };
-	}
-	if (phase === "error") {
-		return { value: 98, message: payload.message || t("common:errors.validationFailed") };
-	}
-	return null;
-}
-
-export function bindValidationProgressEvents(
-	state: ValidationProgressState | null,
-	requestId: string | undefined,
-): () => void {
-	if (!(state && requestId)) return () => undefined;
-	const off = onEvent(VALIDATION_PROGRESS_EVENT, (payload: unknown) => {
-		const p = payload as ValidationEventPayload;
-		if (!p || p.requestId !== requestId) return;
-		const update = progressFromValidationEvent(p);
-		if (!update) return;
-		setValidationProgress(state, update.value, update.message);
-	});
-	return () => {
-		off();
-	};
+export function errorText(error: unknown, fallback: string): string {
+	return (error instanceof Error && error.message) || t(fallback);
 }

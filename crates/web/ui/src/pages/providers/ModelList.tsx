@@ -1,11 +1,14 @@
-// ── LLMs page: a provider's models ───────────────────────────
-
 import type { VNode } from "preact";
 import { useState } from "preact/hooks";
+import { Badge } from "../../components/ui/Badge";
+import { Switch } from "../../components/ui/Checkbox";
+import { CopyButton } from "../../components/ui/CopyButton";
 import { IconButton } from "../../components/ui/IconButton";
+import { SearchInput } from "../../components/ui/Input";
+import { List, ListRow } from "../../components/ui/List";
+import { EmptyState } from "../../components/ui/States";
 import { t } from "../../i18n";
-import { targetValue } from "../../typed-events";
-import { copyToClipboard } from "../../ui";
+import { DetailSection } from "./DetailSection";
 import {
 	type ConfiguredModel,
 	filterModels,
@@ -28,55 +31,47 @@ function ModelRow({ group, model }: ModelRowProps): VNode {
 	const starred = isStarred(group, model.id);
 	const enabled = !model.disabled;
 	return (
-		<div
-			className={`an-item providers-model flex-nowrap${model.disabled ? " opacity-60" : ""}`}
+		<ListRow
 			data-testid="provider-model"
 			data-model-id={model.id}
-		>
-			<IconButton
-				icon={starred ? "star-filled" : "star"}
-				label={starred ? t("providers:page.unstar", { model: name }) : t("providers:page.star", { model: name })}
-				tone={starred ? "active" : "default"}
-				pressed={starred}
-				onClick={() => void toggleStar(group, model)}
-				testId="provider-model-star"
-			/>
-			<div className="an-grow">
-				<div className="flex items-center gap-2 min-w-0 flex-wrap">
-					<span className="an-item__title truncate">{name}</span>
+			disabled={model.disabled}
+			leading={
+				<IconButton
+					icon={starred ? "star-filled" : "star"}
+					label={starred ? t("providers:page.unstar", { model: name }) : t("providers:page.star", { model: name })}
+					tone={starred ? "active" : "default"}
+					pressed={starred}
+					onClick={() => void toggleStar(group, model)}
+					testId="provider-model-star"
+				/>
+			}
+			title={name}
+			badges={
+				<>
 					{model.unsupported ? (
-						<span className="an-badge an-badge--error" title={model.unsupportedReason || undefined}>
-							<span className="an-i an-i-x an-i--sm" aria-hidden="true" />
+						<Badge size="sm" tone="error" icon="x">
 							{t("providers:unsupported")}
-						</span>
+						</Badge>
 					) : null}
-					{model.supportsTools === false ? <span className="an-badge">{t("providers:chatOnly")}</span> : null}
-				</div>
-				<div className="flex items-center gap-1 min-w-0">
-					<span className="an-mono text-ink-muted truncate">{model.id}</span>
-					<IconButton
-						icon="copy"
-						label={t("providers:page.copyId", { model: name })}
-						className="providers-model__copy"
-						onClick={() => void copyToClipboard(model.id, t("providers:page.copied"))}
-					/>
-				</div>
-				{model.unsupported && model.unsupportedReason ? (
-					<div className="an-item__sub text-state-error">{model.unsupportedReason}</div>
-				) : null}
-			</div>
-			<button
-				type="button"
-				role="switch"
-				className={`an-switch${enabled ? " is-on" : ""}`}
-				aria-checked={enabled}
-				aria-label={
-					enabled ? t("providers:page.disable", { model: name }) : t("providers:page.enable", { model: name })
-				}
-				title={enabled ? t("providers:page.disable", { model: name }) : t("providers:page.enable", { model: name })}
-				onClick={() => void setModelEnabled(model, !enabled)}
-			/>
-		</div>
+					{model.supportsTools === false ? <Badge size="sm">{t("providers:chatOnly")}</Badge> : null}
+				</>
+			}
+			meta={
+				<span className="flex items-center gap-1">
+					<span className="font-code">{model.id}</span>
+					<CopyButton iconOnly text={model.id} label={t("providers:page.copyId", { model: name })} />
+				</span>
+			}
+			error={model.unsupported ? model.unsupportedReason : null}
+			actions={
+				<Switch
+					hideLabel
+					label={enabled ? t("providers:page.disable", { model: name }) : t("providers:page.enable", { model: name })}
+					checked={enabled}
+					onChange={(checked) => void setModelEnabled(model, checked)}
+				/>
+			}
+		/>
 	);
 }
 
@@ -86,31 +81,34 @@ interface ModelListProps {
 
 export function ModelList({ group }: ModelListProps): VNode {
 	const [query, setQuery] = useState("");
+	const title = t("providers:page.models");
 	if (group.models.length === 0) {
-		return <div className="an-item an-item__sub">{t("providers:page.noModelsYet")}</div>;
+		return (
+			<DetailSection title={title}>
+				<EmptyState compact title={t("providers:page.noModelsYet")} />
+			</DetailSection>
+		);
 	}
 	const shown = filterModels(group.models, query);
 	return (
-		<div className="providers-models" data-testid="provider-models">
+		<DetailSection title={title} hint={t("providers:page.preferredHint")} data-testid="provider-models">
 			{group.models.length > SEARCH_THRESHOLD ? (
-				<div className="an-item">
-					<span className="an-i an-i-search text-ink-muted" aria-hidden="true" />
-					<input
-						type="search"
-						className="an-input an-grow"
-						placeholder={t("providers:page.searchModels")}
-						aria-label={t("providers:page.searchModelsIn", { name: group.displayName })}
-						value={query}
-						onInput={(event) => setQuery(targetValue(event))}
-					/>
-				</div>
+				<SearchInput
+					label={t("providers:page.searchModelsIn", { name: group.displayName })}
+					placeholder={t("providers:page.searchModels")}
+					value={query}
+					onInput={setQuery}
+				/>
 			) : null}
-			<div className="an-item an-item__sub">{t("providers:page.preferredHint")}</div>
 			{shown.length === 0 ? (
-				<div className="an-item an-item__sub">{t("providers:page.noMatches")}</div>
+				<EmptyState compact title={t("providers:page.noMatches")} />
 			) : (
-				shown.map((model) => <ModelRow key={model.id} group={group} model={model} />)
+				<List label={title}>
+					{shown.map((model) => (
+						<ModelRow key={model.id} group={group} model={model} />
+					))}
+				</List>
 			)}
-		</div>
+		</DetailSection>
 	);
 }

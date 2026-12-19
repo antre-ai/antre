@@ -1,7 +1,5 @@
 import { t } from "./i18n";
 
-// ── API key help text for providers ───────────────────────
-
 interface KeySource {
 	url: string;
 	label: string;
@@ -98,6 +96,6 @@ export function providerApiKeyHelp(provider: ProviderInfo | null): ApiKeyHelp | 
 	}
 
 	return {
-		text: `Get your API key from the ${provider.displayName} dashboard.`,
+		text: t("providers:keyHelp.getKeyFrom", { provider: provider.displayName }),
 	};
 }

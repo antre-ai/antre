@@ -1,4 +1,4 @@
-// ── Names of providers ───────────────────────────────────────
+// Names of providers.
 
 import { hasTranslation, t } from "../i18n";
 import { idKey } from "../server-text";

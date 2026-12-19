@@ -1,7 +1,9 @@
-// ── LLMs page: key files of an earlier version ─────────────
+// What an update to the database left behind: keys not imported yet, files with keys in plain text.
 
 import type { VNode } from "preact";
 import { useState } from "preact/hooks";
+import { Button } from "../../components/ui/Button";
+import { FormMessage, Notice } from "../../components/ui/Notice";
 import { confirmAction } from "../../confirm";
 import { t } from "../../i18n";
 import { deleteKeyBackups, keyFiles } from "./accounts";
@@ -11,28 +13,23 @@ import { UnlockVaultLink } from "./UnlockVaultLink";
 export function PendingKeyImport(): VNode | null {
 	const pending = keyFiles.value.pendingImport;
 	if (!pending) return null;
-	const locked = pending.reason === "vault_locked";
+	if (pending.reason === "failed") {
+		return (
+			<Notice tone="warn" title={t("providers:pendingImport.failedTitle")} data-testid="pending-key-import">
+				<p>{t("providers:pendingImport.failedHint")}</p>
+				<p className="wrap-anywhere">{pending.detail}</p>
+			</Notice>
+		);
+	}
 	return (
-		<div className="an-list" data-testid="pending-key-import" role="status">
-			<div className="an-item">
-				<span className="an-i an-i-warn shrink-0 text-state-warn" aria-hidden="true" />
-				<div className="grow basis-56 min-w-0">
-					<div className="an-item__title">
-						{t(locked ? "providers:pendingImport.lockedTitle" : "providers:pendingImport.failedTitle")}
-					</div>
-					{pending.reason === "failed" ? (
-						<>
-							<div className="an-item__sub">{t("providers:pendingImport.failedHint")}</div>
-							<div className="an-item__sub wrap-anywhere">{pending.detail}</div>
-						</>
-					) : (
-						<div className="an-item__sub">
-							{t("providers:pendingImport.lockedHint")} <UnlockVaultLink />
-						</div>
-					)}
-				</div>
-			</div>
-		</div>
+		<Notice
+			tone="warn"
+			title={t("providers:pendingImport.lockedTitle")}
+			actions={<UnlockVaultLink />}
+			data-testid="pending-key-import"
+		>
+			{t("providers:pendingImport.lockedHint")}
+		</Notice>
 	);
 }
 
@@ -56,28 +53,27 @@ export function KeyBackups(): VNode | null {
 	}
 
 	return (
-		<div className="an-list" data-testid="key-backups">
-			<div className="an-item">
-				<span className="an-i an-i-warn shrink-0 text-state-warn" aria-hidden="true" />
-				<div className="grow basis-56 min-w-0">
-					<div className="an-item__title">{t("providers:backups.title")}</div>
-					<div className="an-item__sub">{t("providers:backups.hint")}</div>
-					{paths.map((path) => (
-						<div key={path} className="an-item__sub an-mono wrap-anywhere">
-							{path}
-						</div>
-					))}
-					{error ? (
-						<div className="an-item__sub text-state-error" role="alert">
-							{error}
-						</div>
-					) : null}
-				</div>
-				<button type="button" className="an-btn an-btn--sm" disabled={busy} onClick={() => void onDelete()}>
-					<span className="an-i an-i-trash an-i--sm" aria-hidden="true" />
-					{t("providers:backups.delete")}
-				</button>
-			</div>
-		</div>
+		<Notice
+			tone="warn"
+			title={t("providers:backups.title")}
+			actions={
+				<>
+					<Button size="sm" icon="trash" busy={busy} onClick={() => void onDelete()}>
+						{t("providers:backups.delete")}
+					</Button>
+					<FormMessage error={error} />
+				</>
+			}
+			data-testid="key-backups"
+		>
+			<p>{t("providers:backups.hint")}</p>
+			<ul>
+				{paths.map((path) => (
+					<li key={path} className="font-code wrap-anywhere">
+						{path}
+					</li>
+				))}
+			</ul>
+		</Notice>
 	);
 }

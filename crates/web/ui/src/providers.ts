@@ -1,6 +1,5 @@
-// ── Provider modal — thin re-export barrel ──────────────────
-//
-// All implementation lives in ./providers/ sub-modules.
+// What the rest of the app uses of ./providers/. The window is drawn by the providers page.
 
-export { initModelLifecycleTracking, showModelDownloadProgress } from "./providers/local-models";
-export { openProviderModal, openProviderSetup } from "./providers/shared";
+export { showModelDownloadProgress } from "./providers/LocalDownload";
+export { initModelLifecycleTracking } from "./providers/local-lifecycle";
+export { openProviderModal, openProviderSetup } from "./providers/ProviderPicker";

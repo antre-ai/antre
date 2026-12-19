@@ -214,7 +214,7 @@ an [account](provider-accounts.md) of `anthropic`.
 ### Via Web UI (Recommended)
 
 1. Open Antre in your browser.
-2. Go to **Settings** → **LLMs** and click **Add LLM**.
+2. Go to **Settings** → **Models & providers** and click **Add LLM**.
 3. Choose a provider.
 4. Complete OAuth or enter your API key.
 
@@ -225,8 +225,8 @@ Each configured provider then gets one row, with:
   quota comes back (shown while a run waits for that reset, see
   [Rate limits and quotas](rate-limits.md)); or **No models**.
 - icon buttons, each with a tooltip: refresh this provider's models, test it
-  (sends one short message), change its key or sign in again, remove it, and
-  show its models.
+  (sends one short message), change its key or sign in again, and remove it.
+- its name, which opens its [accounts](provider-accounts.md) and its models.
 
 The refresh button at the top of the page refreshes every provider. A refresh
 asks the provider API for new models, then checks which models answer.
