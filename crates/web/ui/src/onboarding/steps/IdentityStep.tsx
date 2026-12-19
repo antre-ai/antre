@@ -2,7 +2,6 @@
 
 import type { VNode } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { APP_NAME } from "../../branding";
 import { Button } from "../../components/ui/Button";
 import { EmojiField } from "../../components/ui/EmojiField";
 import { TextField } from "../../components/ui/Input";
@@ -14,6 +13,8 @@ import type { IdentityInfo } from "../types";
 
 /** The agent's own emoji until the user picks one. */
 const DEFAULT_EMOJI = "\u{1f916}";
+
+type IdentityField = "userName" | "name" | "emoji" | "theme";
 
 const USER_NAME_ID = "onboarding-user-name";
 const AGENT_NAME_ID = "onboarding-agent-name";
@@ -28,20 +29,19 @@ export function IdentityStep({ onNext, onBack }: { onNext: () => void; onBack?: 
 	const [error, setError] = useState<string | null>(null);
 	const [fieldErrors, setFieldErrors] = useState<IdentityErrors>({});
 
-	/** The user wrote in a name: what the server knows no longer replaces it. */
-	const typed = useRef(false);
+	/** What the user has written, even emptied: what the server knows no longer replaces it. */
+	const touched = useRef(new Set<IdentityField>());
 
 	useEffect(() => {
 		let cancelled = false;
 		refreshGon().then(() => {
-			if (cancelled || typed.current) return;
+			if (cancelled) return;
 			const refreshed = (getGon("identity") as IdentityInfo) || {};
-			if (refreshed.user_name) setUserName((prev: string) => prev || refreshed.user_name || "");
-			if (refreshed.name) {
-				setName((prev: string) => (prev && prev !== APP_NAME ? prev : agentDisplayName(refreshed.name)));
-			}
-			if (refreshed.emoji) setEmoji((prev: string) => (prev && prev !== DEFAULT_EMOJI ? prev : refreshed.emoji || ""));
-			if (refreshed.theme) setTheme((prev: string) => prev || refreshed.theme || "");
+			const untouched = (field: IdentityField): boolean => !touched.current.has(field);
+			if (refreshed.user_name && untouched("userName")) setUserName(refreshed.user_name);
+			if (refreshed.name && untouched("name")) setName(agentDisplayName(refreshed.name));
+			if (refreshed.emoji && untouched("emoji")) setEmoji(refreshed.emoji);
+			if (refreshed.theme && untouched("theme")) setTheme(refreshed.theme);
 		});
 		return () => {
 			cancelled = true;
@@ -88,7 +88,7 @@ export function IdentityStep({ onNext, onBack }: { onNext: () => void; onBack?: 
 					error={fieldErrors.userName}
 					value={userName}
 					onInput={(value) => {
-						typed.current = true;
+						touched.current.add("userName");
 						setUserName(value);
 						setFieldErrors((prev) => ({ ...prev, userName: undefined }));
 					}}
@@ -102,19 +102,29 @@ export function IdentityStep({ onNext, onBack }: { onNext: () => void; onBack?: 
 						error={fieldErrors.name}
 						value={name}
 						onInput={(value) => {
-							typed.current = true;
+							touched.current.add("name");
 							setName(value);
 							setFieldErrors((prev) => ({ ...prev, name: undefined }));
 						}}
 						placeholder={t("onboarding:identity.agentNamePlaceholder")}
 					/>
-					<EmojiField label={t("onboarding:identity.emoji")} value={emoji} onChange={setEmoji} />
+					<EmojiField
+						label={t("onboarding:identity.emoji")}
+						value={emoji}
+						onChange={(value) => {
+							touched.current.add("emoji");
+							setEmoji(value);
+						}}
+					/>
 				</div>
 				<TextField
 					label={t("onboarding:identity.personality")}
 					hint={t("onboarding:identity.personalityHint")}
 					value={theme}
-					onInput={setTheme}
+					onInput={(value) => {
+						touched.current.add("theme");
+						setTheme(value);
+					}}
 				/>
 				{error && <ErrorPanel message={error} />}
 				<StepActions onBack={onBack}>

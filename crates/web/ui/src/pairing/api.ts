@@ -1,6 +1,7 @@
 // ── Device pairing API (/api/auth/pairing, /api/auth/devices) ──
 
 import { useEffect, useState } from "preact/hooks";
+import { t } from "../i18n";
 
 export type DeviceKind = "desktop" | "mobile" | "browser";
 
@@ -61,6 +62,15 @@ export class PairingError extends Error {
 	) {
 		super(message);
 	}
+}
+
+/** Why pairing failed, in the user's language when the server's answer is a known one. */
+export function pairingFailureText(failure: unknown): string {
+	if (failure instanceof PairingError) {
+		if (failure.status === 429) return t("login:pairing.tooManyAttempts");
+		if (failure.code === "PAIRING_UNAVAILABLE") return t("login:pairing.unavailable");
+	}
+	return failure instanceof Error ? failure.message : String(failure);
 }
 
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
@@ -165,7 +175,9 @@ export function useCountdown(expiresIn: number | null, startedAt: number | null)
 		return () => clearInterval(timer);
 	}, [expiresIn, startedAt]);
 	if (expiresIn === null || startedAt === null) return 0;
-	return Math.max(0, Math.ceil(expiresIn - (now - startedAt) / 1000));
+	// Until its first tick, `now` is the time the page was opened.
+	const elapsed = Math.max(0, now - startedAt);
+	return Math.max(0, Math.ceil(expiresIn - elapsed / 1000));
 }
 
 export function formatCountdown(seconds: number): string {

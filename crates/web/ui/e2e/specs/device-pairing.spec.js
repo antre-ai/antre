@@ -67,6 +67,7 @@ test.describe("Device pairing", () => {
 		const code = (await owner.page.getByTestId("pairing-code").textContent()).trim();
 		expect(code).toMatch(/^[0-9A-Z]{4}-[0-9A-Z]{4}$/);
 		await expect(owner.page.getByRole("img", { name: "QR code to connect a new device" })).toBeVisible();
+		await expect(owner.page.getByTestId("pairing-code")).toBeFocused();
 
 		const laptop = uniqueName("E2E laptop");
 		const device = await newDevicePage(browser, baseURL);
@@ -76,6 +77,8 @@ test.describe("Device pairing", () => {
 		await expectSignedIn(device.page);
 
 		await expect(owner.page.getByText(`${laptop} is connected.`, { exact: true })).toBeVisible();
+		// The code had the focus, and it is gone: the keyboard goes on from the button that showed it.
+		await expect(owner.page.getByRole("button", { name: "Connect a device", exact: true })).toBeFocused();
 		await expect(owner.page.getByTestId("device-list")).toContainText(laptop);
 
 		const reused = await newDevicePage(browser, baseURL, `?pair=${code}`);
@@ -140,6 +143,77 @@ test.describe("Device pairing", () => {
 		await context.close();
 	});
 
+	test("pairing that the server does not offer is said in French", async ({ browser, baseURL }) => {
+		const refusal = {
+			status: 409,
+			json: { code: "PAIRING_UNAVAILABLE", error: "set a password or passkey before pairing devices" },
+		};
+		const reason = "L’appairage est disponible une fois un mot de passe ou une clé d’accès définis.";
+		const context = await signedInContext(browser, baseURL);
+		await context.addInitScript(() => localStorage.setItem("antre-locale", "fr"));
+		await context.route("**/api/auth/pairing/**", (route) => route.fulfill(refusal));
+		const page = await context.newPage();
+		const errors = watchPageErrors(page);
+		await page.goto("/settings/devices");
+		await expectPageContentMounted(page);
+
+		const connect = page.getByTestId("connect-device");
+		await connect.getByRole("button").click();
+		await expect(connect.getByText(reason, { exact: true })).toBeVisible();
+		const approve = page.getByTestId("approve-device");
+		await approve.getByRole("textbox").fill("AAAA-AAAA");
+		await approve.getByRole("button").click();
+		await expect(approve.getByText(reason, { exact: true })).toBeVisible();
+		expect(errors).toEqual([]);
+		await context.close();
+	});
+
+	test("the time left of a code does not count the time the page was open", async ({ browser, baseURL }) => {
+		const context = await browser.newContext({ baseURL });
+		const page = await context.newPage();
+		const errors = watchPageErrors(page);
+		await page.clock.install();
+		await page.route("**/api/auth/pairing/requests", (route) =>
+			route.fulfill({ json: { code: "ABCD-1234", poll_token: "token", expires_in: 300 } }),
+		);
+		await page.route("**/api/auth/pairing/requests/poll", (route) => route.fulfill({ json: { status: "pending" } }));
+		await page.goto("/login?pair");
+		await page.getByRole("tab", { name: "Show a code" }).click();
+		await page.clock.pauseAt(Date.now() + 120_000);
+		await page.getByRole("button", { name: "Show a code", exact: true }).click();
+		await expect(page.getByTestId("pairing-code-card")).toContainText("Expires in 5:00");
+		await page.clock.runFor(2000);
+		await expect(page.getByTestId("pairing-code-card")).toContainText("Expires in 4:58");
+		expect(errors).toEqual([]);
+		await context.close();
+	});
+
+	for (const { screen, width, height } of [
+		{ screen: "a phone with its keyboard open", width: 375, height: 553 },
+		{ screen: "a phone held sideways", width: 667, height: 320 },
+	]) {
+		test(`the whole pairing card can be reached on ${screen}`, async ({ browser, baseURL }) => {
+			const device = await newDevicePage(browser, baseURL);
+			await device.page.setViewportSize({ width, height });
+			await device.page.getByRole("tab", { name: "Show a code" }).click();
+			await device.page.getByRole("button", { name: "Show a code", exact: true }).click();
+			await expect(device.page.getByTestId("pairing-code")).toBeVisible();
+
+			const card = device.page.getByTestId("pair-this-device");
+			await device.page.mouse.move(width / 2, height / 2);
+			await device.page.mouse.wheel(0, -5000);
+			await expect(device.page.getByTestId("entry-brand").locator("svg")).toBeInViewport({ ratio: 1 });
+			await device.page.mouse.wheel(0, 5000);
+			const last = card.getByRole("button").last();
+			await expect(last).toBeInViewport({ ratio: 1 });
+			await expect
+				.poll(() => card.evaluate((box) => window.innerHeight - box.getBoundingClientRect().bottom))
+				.toBeGreaterThanOrEqual(0);
+			expect(device.errors).toEqual([]);
+			await device.context.close();
+		});
+	}
+
 	test("a denied device is told so and stays signed out", async ({ browser, baseURL }) => {
 		const tablet = uniqueName("Unknown tablet");
 		const device = await newDevicePage(browser, baseURL);
@@ -151,10 +225,13 @@ test.describe("Device pairing", () => {
 		const owner = await signedInPage(browser, baseURL);
 		await owner.page.getByLabel("Code shown on the new device").fill(code);
 		await owner.page.getByRole("button", { name: "Check", exact: true }).click();
+		await expect(owner.page.getByRole("region", { name: tablet, exact: true })).toBeFocused();
 		await owner.page.getByRole("button", { name: "Deny", exact: true }).click();
 		await expect(owner.page.getByText(`${tablet} was denied.`, { exact: true })).toBeVisible();
+		await expect(owner.page.getByLabel("Code shown on the new device")).toBeFocused();
 
 		await expect(device.page.getByText("The request was denied.", { exact: true })).toBeVisible();
+		await expect(device.page.getByRole("button", { name: "Show a code", exact: true })).toBeFocused();
 		const status = await device.page.request.get("/api/auth/status");
 		expect((await status.json()).authenticated).toBeFalsy();
 

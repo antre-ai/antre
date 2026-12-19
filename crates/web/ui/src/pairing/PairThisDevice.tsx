@@ -11,24 +11,26 @@ import { Loading } from "../components/ui/States";
 import { TabBar, TabPanel } from "../components/ui/Tabs";
 import { focusToRetype } from "../focus-to-retype";
 import { t } from "../i18n";
-import { type DeviceView, PairingError, type PairingRequest, POLL_INTERVAL_MS, pairingApi, useCountdown } from "./api";
+import { useNextFocus } from "../next-focus";
+import {
+	type DeviceView,
+	PairingError,
+	type PairingRequest,
+	POLL_INTERVAL_MS,
+	pairingApi,
+	pairingFailureText,
+	useCountdown,
+} from "./api";
 import { PairingCodeCard } from "./PairingQr";
 
 type Mode = "enter" | "show";
+
+const SHOW_CODE_ID = "pair-show-code";
 
 interface PairThisDeviceProps {
 	initialCode: string;
 	initialDevice: DeviceView;
 	onBack: () => void;
-}
-
-function failureMessage(error: unknown): string {
-	if (error instanceof PairingError) {
-		if (error.status === 429) return t("login:pairing.tooManyAttempts");
-		if (error.code === "PAIRING_UNAVAILABLE") return t("login:pairing.unavailable");
-		return error.message;
-	}
-	return error instanceof Error ? error.message : String(error);
 }
 
 /** Poll the request until it is approved (then sign in) or ends. */
@@ -68,10 +70,12 @@ export function PairThisDevice({ initialCode, initialDevice, onBack }: PairThisD
 	const [startedAt, setStartedAt] = useState<number | null>(null);
 	const secondsLeft = useCountdown(request?.expires_in ?? null, startedAt);
 	const codeFormRef = useRef<HTMLFormElement>(null);
+	const focusNext = useNextFocus();
 	const device: DeviceView = { name: deviceName.trim(), kind: initialDevice.kind };
 
 	useRequestPolling(request, (ending) => {
 		setRequest(null);
+		focusNext(SHOW_CODE_ID);
 		setError(ending === "denied" ? t("login:pairing.denied") : t("login:pairing.expired"));
 	});
 
@@ -96,7 +100,7 @@ export function PairThisDevice({ initialCode, initialDevice, onBack }: PairThisD
 			})
 			.catch((failure: unknown) => {
 				if (failure instanceof PairingError && failure.status === 401) setCodeError(t("login:pairing.invalidCode"));
-				else setError(failureMessage(failure));
+				else setError(pairingFailureText(failure));
 				setBusy(false);
 			});
 	}
@@ -110,7 +114,7 @@ export function PairThisDevice({ initialCode, initialDevice, onBack }: PairThisD
 				setRequest(created);
 				setStartedAt(Date.now());
 			})
-			.catch((failure: unknown) => setError(failureMessage(failure)))
+			.catch((failure: unknown) => setError(pairingFailureText(failure)))
 			.finally(() => setBusy(false));
 	}
 
@@ -179,7 +183,15 @@ export function PairThisDevice({ initialCode, initialDevice, onBack }: PairThisD
 				) : (
 					<>
 						<p className="an-type-small text-ink-muted">{t("login:pairing.showIntro")}</p>
-						<Button variant="primary" size="lg" block busy={busy} disabled={nameMissing} onClick={onShowCode}>
+						<Button
+							id={SHOW_CODE_ID}
+							variant="primary"
+							size="lg"
+							block
+							busy={busy}
+							disabled={nameMissing}
+							onClick={onShowCode}
+						>
 							{t("login:pairing.showCode")}
 						</Button>
 					</>

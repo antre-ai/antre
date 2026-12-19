@@ -39,18 +39,27 @@
 
   /* Login and pairing */
 
+  /* The page is locked to the height of the window: this box scrolls. */
   .auth-page {
     display: flex;
     flex-direction: column;
     align-items: center;
-    justify-content: center;
     gap: var(--space-5);
     width: 100%;
-    min-height: 100vh;
-    min-height: 100dvh;
-    padding: var(--space-4);
+    height: 100vh;
+    height: 100dvh;
+    padding:
+      max(var(--space-4), env(safe-area-inset-top))
+      max(var(--space-4), env(safe-area-inset-right))
+      max(var(--space-4), env(safe-area-inset-bottom))
+      max(var(--space-4), env(safe-area-inset-left));
+    overflow: hidden auto;
     background: var(--ground);
   }
+
+  /* Centred without `justify-content`, which puts the top of a tall card out of reach. */
+  .auth-page > :first-child { margin-top: auto; }
+  .auth-page > :last-child { margin-bottom: auto; }
 
   .auth-card { gap: var(--space-4); max-width: 360px; }
 

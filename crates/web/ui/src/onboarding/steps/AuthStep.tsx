@@ -23,6 +23,18 @@ const SETUP_CODE_ID = "onboarding-setup-code";
 const PASSWORD_ID = "onboarding-password";
 const PASSKEY_PASSWORD_ID = "onboarding-passkey-password";
 
+interface AuthStatus {
+	authenticated?: boolean;
+	setup_code_required?: boolean;
+	localhost_only?: boolean;
+	webauthn_available?: boolean;
+	passkey_origins?: string[];
+	setup_complete?: boolean;
+}
+
+/** Leaves the passkey registration once its refusal is on the screen. */
+class RefusalShown extends Error {}
+
 /** What is wrong with each field of the form. */
 interface AuthFieldErrors {
 	code?: string;
@@ -114,27 +126,24 @@ export function AuthStep({ onNext, skippable }: { onNext: () => void; skippable:
 	const passkeyEnabled = webauthnAvailable && browserSupportsWebauthn && !isIpAddress;
 
 	const [setupComplete, setSetupComplete] = useState(false);
+	const [signedOut, setSignedOut] = useState(false);
+
+	function readStatus(): Promise<AuthStatus> {
+		return fetch("/api/auth/status")
+			.then((r) => r.json())
+			.then((data: AuthStatus) => {
+				if (data.setup_code_required) setCodeRequired(true);
+				if (data.localhost_only) setLocalhostOnly(true);
+				if (data.webauthn_available) setWebauthnAvailable(true);
+				if (data.passkey_origins) setPasskeyOrigins(data.passkey_origins);
+				if (data.setup_complete) setSetupComplete(true);
+				return data;
+			})
+			.catch(() => ({}));
+	}
 
 	useEffect(() => {
-		fetch("/api/auth/status")
-			.then((r) => r.json())
-			.then(
-				(data: {
-					setup_code_required?: boolean;
-					localhost_only?: boolean;
-					webauthn_available?: boolean;
-					passkey_origins?: string[];
-					setup_complete?: boolean;
-				}) => {
-					if (data.setup_code_required) setCodeRequired(true);
-					if (data.localhost_only) setLocalhostOnly(true);
-					if (data.webauthn_available) setWebauthnAvailable(true);
-					if (data.passkey_origins) setPasskeyOrigins(data.passkey_origins);
-					if (data.setup_complete) setSetupComplete(true);
-					setLoading(false);
-				},
-			)
-			.catch(() => setLoading(false));
+		readStatus().then(() => setLoading(false));
 	}, []);
 
 	// Pre-select passkey when available (easier than passwords)
@@ -155,6 +164,25 @@ export function AuthStep({ onNext, skippable }: { onNext: () => void; skippable:
 
 	function checkSetupCode(): AuthFieldErrors {
 		return codeRequired && setupCode.trim().length === 0 ? { code: authT("auth.enterSetupCode") } : {};
+	}
+
+	/** The server answers a refusal in English, or with JSON. */
+	async function showRefusal(response: Response, fallback: string): Promise<void> {
+		const text = await response.text();
+		// A 403 is a wrong code, or a setup that somebody else has done since.
+		const status = response.status === 403 ? await readStatus() : {};
+		setSaving(false);
+		if (status.setup_complete) {
+			setSignedOut(!status.authenticated);
+		} else if (response.status === 403 && (codeRequired || status.setup_code_required)) {
+			accept({ code: authT("auth.wrongSetupCode") });
+		} else if (response.status === 410) {
+			accept({ code: authT("auth.setupCodeExpired") });
+		} else if (response.status === 429) {
+			setError(t("login:pairing.tooManyAttempts"));
+		} else {
+			setError(text || fallback);
+		}
 	}
 
 	function onPasswordSubmit(e: Event): void {
@@ -191,12 +219,8 @@ export function AuthStep({ onNext, skippable }: { onNext: () => void; skippable:
 							}
 						})
 						.catch(() => onNext());
-				} else {
-					return r.text().then((txt: string) => {
-						setError(txt || authT("auth.setupFailed"));
-						setSaving(false);
-					});
 				}
+				return showRefusal(r, authT("auth.setupFailed"));
 			})
 			.catch((err: Error) => {
 				setError(err.message);
@@ -214,12 +238,10 @@ export function AuthStep({ onNext, skippable }: { onNext: () => void; skippable:
 			headers: { "Content-Type": "application/json" },
 			body: JSON.stringify(codeBody),
 		})
-			.then((r) => {
-				if (!r.ok)
-					return r
-						.text()
-						.then((txt: string) => Promise.reject(new Error(txt || authT("auth.passkeyRegistrationFailed"))));
-				return r.json();
+			.then(async (r) => {
+				if (r.ok) return r.json();
+				await showRefusal(r, authT("auth.passkeyRegistrationFailed"));
+				throw new RefusalShown();
 			})
 			.then((data: { options: Record<string, unknown>; challenge_id: string }) => {
 				const pk = data.options.publicKey as Record<string, unknown>;
@@ -262,18 +284,13 @@ export function AuthStep({ onNext, skippable }: { onNext: () => void; skippable:
 				});
 			})
 			.then((r) => {
-				if (r.ok) {
-					ensureWsConnected();
-					setSaving(false);
-					setPasskeyDone(true);
-				} else {
-					return r.text().then((txt: string) => {
-						setError(txt || authT("auth.passkeyRegistrationError"));
-						setSaving(false);
-					});
-				}
+				if (!r.ok) return showRefusal(r, authT("auth.passkeyRegistrationError"));
+				ensureWsConnected();
+				setSaving(false);
+				setPasskeyDone(true);
 			})
 			.catch((err: Error & { name?: string }) => {
+				if (err instanceof RefusalShown) return;
 				if (err.name === "NotAllowedError") {
 					setError(authT("auth.passkeyRegistrationCancelled"));
 				} else {
@@ -321,6 +338,10 @@ export function AuthStep({ onNext, skippable }: { onNext: () => void; skippable:
 		onNext();
 	}
 
+	function signIn(): void {
+		window.location.assign("/login");
+	}
+
 	const title = authT("auth.secureYourInstance");
 
 	if (loading) return <Loading block label={authT("auth.checkingAuth")} />;
@@ -328,11 +349,11 @@ export function AuthStep({ onNext, skippable }: { onNext: () => void; skippable:
 	// Setup already complete (passkeys/password configured) — let user proceed.
 	if (setupComplete) {
 		return (
-			<Step title={title}>
+			<Step key="configured" title={title}>
 				<Notice tone="ok">{authT("auth.authenticationConfigured")}</Notice>
 				<StepActions>
-					<Button variant="primary" size="lg" onClick={goOn}>
-						{t("common:actions.continue")}
+					<Button variant="primary" size="lg" onClick={signedOut ? signIn : goOn}>
+						{signedOut ? t("login:signIn") : t("common:actions.continue")}
 					</Button>
 				</StepActions>
 			</Step>

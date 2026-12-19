@@ -135,7 +135,6 @@ interface SummaryProvider {
 interface SummaryChannel {
 	type: string;
 	account_id: string;
-	name?: string;
 	status: string;
 }
 
@@ -383,7 +382,7 @@ function SummaryStep({ onBack, onFinish }: { onBack: () => void; onFinish: () =>
 							{data.channels.map((ch) => (
 								<div key={`${ch.type}/${ch.account_id}`} className="flex flex-wrap items-center gap-x-2 gap-y-1">
 									<span className="font-medium text-ink">{channelDisplayLabel(ch.type)}</span>
-									<span className="break-all">{ch.name || ch.account_id}</span>
+									<span className="break-all">{ch.account_id}</span>
 									<ChannelState status={ch.status} />
 								</div>
 							))}

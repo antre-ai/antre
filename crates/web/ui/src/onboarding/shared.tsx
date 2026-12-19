@@ -1,7 +1,7 @@
 // ── Shared helpers for onboarding sub-modules ────────────────
 
 import type { ComponentChildren, VNode } from "preact";
-import { useEffect, useRef } from "preact/hooks";
+import { useLayoutEffect, useRef } from "preact/hooks";
 import { Button } from "../components/ui/Button";
 import { Actions, PageHeader } from "../components/ui/Card";
 import { Notice } from "../components/ui/Notice";
@@ -46,7 +46,8 @@ let firstScreen = true;
 /** Starts a screen at its title, for the eye and for a screen reader. */
 function useScreenStart() {
 	const ref = useRef<HTMLDivElement>(null);
-	useEffect(() => {
+	// Before the screen is drawn: a frame later, the title would take the focus from a field.
+	useLayoutEffect(() => {
 		if (firstScreen) {
 			firstScreen = false;
 			return;

@@ -15,6 +15,7 @@ import {
 	MATRIX_DEFAULT_HOMESERVER,
 	MATRIX_DOCS_URL,
 	matrixAuthModeGuidance,
+	matrixCredentialError,
 	matrixCredentialLabel,
 	matrixCredentialPlaceholder,
 	matrixEncryptionGuidance,
@@ -23,7 +24,6 @@ import {
 	normalizeMatrixOtpCooldown,
 	normalizeMatrixOwnershipMode,
 	parseChannelConfigPatch,
-	validateChannelFields,
 } from "../../channel-utils";
 import { RichText } from "../../components/RichText";
 import { Button } from "../../components/ui/Button";
@@ -43,10 +43,13 @@ import { onEvent } from "../../events";
 import { get as getGon } from "../../gon";
 import { sendRpc } from "../../helpers";
 import { t } from "../../i18n";
+import { takeLostFocus } from "../../next-focus";
 import { WsEventName } from "../../types/ws-events";
+import { useFieldErrors } from "../field-errors";
 import { ErrorPanel, Step, StepActions } from "../shared";
 import type { ChannelFormProps } from "./channel-forms";
 import {
+	ADVANCED_CONFIG,
 	AdvancedConfigPatchField,
 	ChannelStorageDetails,
 	ChannelSuccess,
@@ -63,6 +66,7 @@ import {
 	VERBATIM_SECRET,
 } from "./channel-forms";
 import {
+	type CloudflareTunnelStatus,
 	fetchRemoteAccessStatus,
 	type NgrokStatus,
 	preferredPublicBaseUrl,
@@ -88,6 +92,9 @@ function MatrixForm({ onConnected, error, setError }: ChannelFormProps): VNode {
 	const [roomAllowlist, setRoomAllowlist] = useState("");
 	const [advancedConfig, setAdvancedConfig] = useState("");
 	const [saving, setSaving] = useState(false);
+	const { field, accept } = useFieldErrors();
+
+	const usesPassword = authMode === "password";
 
 	function splitLines(value: string): string[] {
 		return value
@@ -100,24 +107,15 @@ function MatrixForm({ onConnected, error, setError }: ChannelFormProps): VNode {
 	function onSubmit(e: Event): void {
 		e.preventDefault();
 		const accountId = deriveMatrixAccountId({ userId, homeserver });
-		const v = validateChannelFields("matrix", accountId, credential, {
-			matrixAuthMode: authMode,
-			matrixUserId: userId,
-		});
-		if (!v.valid) {
-			setError(v.error);
-			return;
-		}
-		if (!homeserver.trim()) {
-			setError(t("channels:matrix.homeserverRequired"));
-			return;
-		}
 		const advancedPatch = parseChannelConfigPatch(advancedConfig);
-		if (!advancedPatch.ok) {
-			setError(advancedPatch.error);
-			return;
-		}
 		setError(null);
+		const right = accept(e.currentTarget as HTMLFormElement, {
+			matrix_homeserver: homeserver.trim() ? null : t("channels:matrix.homeserverRequired"),
+			matrix_user_id: userId.trim() || !usesPassword ? null : t("channels:matrix.userIdRequiredForPassword"),
+			matrix_credential: credential.trim() ? null : matrixCredentialError(authMode),
+			[ADVANCED_CONFIG]: advancedPatch.ok ? null : advancedPatch.error,
+		});
+		if (!(right && advancedPatch.ok)) return;
 		setSaving(true);
 		const config: Record<string, unknown> = {
 			homeserver: homeserver.trim(),
@@ -155,8 +153,6 @@ function MatrixForm({ onConnected, error, setError }: ChannelFormProps): VNode {
 		});
 	}
 
-	const usesPassword = authMode === "password";
-
 	return (
 		<form onSubmit={onSubmit} className="flex flex-col gap-4">
 			<Guide
@@ -171,6 +167,7 @@ function MatrixForm({ onConnected, error, setError }: ChannelFormProps): VNode {
 				]}
 			/>
 			<Notice tone="info" title={t("onboarding:channel.matrixEncryption")}>
+				<p>{t("onboarding:channel.matrixOidcLater")}</p>
 				<Disclosure label={t("onboarding:channel.matrixEncryptionMore")}>
 					<p>
 						<RichText text={matrixEncryptionGuidance().replace(/`([^`]+)`/g, "<code>$1</code>")} />
@@ -180,10 +177,9 @@ function MatrixForm({ onConnected, error, setError }: ChannelFormProps): VNode {
 			<TextField
 				{...VERBATIM}
 				mono
-				name="matrix_homeserver"
+				{...field("matrix_homeserver", setHomeserver)}
 				label={t("channels:matrix.homeserverLabel")}
 				value={homeserver}
-				onInput={setHomeserver}
 				placeholder={MATRIX_DEFAULT_HOMESERVER}
 			/>
 			<SelectField
@@ -209,19 +205,17 @@ function MatrixForm({ onConnected, error, setError }: ChannelFormProps): VNode {
 			<TextField
 				{...VERBATIM}
 				mono
-				name="matrix_user_id"
+				{...field("matrix_user_id", setUserId)}
 				label={usesPassword ? t("channels:matrix.userIdRequired") : t("channels:matrix.userIdOptional")}
 				value={userId}
-				onInput={setUserId}
 				placeholder="@bot:example.com"
 			/>
 			<TextField
 				{...VERBATIM_SECRET}
 				type="password"
-				name="matrix_credential"
+				{...field("matrix_credential", setCredential)}
 				label={matrixCredentialLabel(authMode)}
 				value={credential}
-				onInput={setCredential}
 				placeholder={matrixCredentialPlaceholder(authMode)}
 				hint={
 					<>
@@ -310,7 +304,7 @@ function MatrixForm({ onConnected, error, setError }: ChannelFormProps): VNode {
 				onInput={setRoomAllowlist}
 				placeholder="!room:example.com"
 			/>
-			<AdvancedConfigPatchField value={advancedConfig} onInput={setAdvancedConfig} />
+			<AdvancedConfigPatchField value={advancedConfig} {...field(ADVANCED_CONFIG, setAdvancedConfig)} />
 			{error && <ErrorPanel message={error} />}
 			<ConnectButton saving={saving}>{t("channels:matrix.connect")}</ConnectButton>
 		</form>
@@ -325,6 +319,7 @@ function WhatsAppForm({ onConnected, error, setError }: ChannelFormProps): VNode
 	const [allowlist, setAllowlist] = useState("");
 	const [advancedConfig, setAdvancedConfig] = useState("");
 	const [saving, setSaving] = useState(false);
+	const { field, accept } = useFieldErrors();
 	const [pairingStarted, setPairingStarted] = useState(false);
 	const [qrData, setQrData] = useState<string | null>(null);
 	const [qrSvg, setQrSvg] = useState<string | null>(null);
@@ -332,6 +327,7 @@ function WhatsAppForm({ onConnected, error, setError }: ChannelFormProps): VNode
 	const [pairingError, setPairingError] = useState<string | null>(null);
 	const unsubRef = useRef<(() => void) | null>(null);
 	const hadQrRef = useRef(false);
+	const pairingRef = useRef<HTMLElement>(null);
 
 	useEffect(() => {
 		return () => {
@@ -397,14 +393,28 @@ function WhatsAppForm({ onConnected, error, setError }: ChannelFormProps): VNode
 
 	function onStartPairing(e: Event): void {
 		e.preventDefault();
-		const id = accountId.trim() || "main";
 		const advancedPatch = parseChannelConfigPatch(advancedConfig);
-		if (!advancedPatch.ok) {
-			setError(advancedPatch.error);
-			return;
-		}
 		setError(null);
+		const right = accept(e.currentTarget as HTMLFormElement, {
+			[ADVANCED_CONFIG]: advancedPatch.ok ? null : advancedPatch.error,
+		});
+		if (right && advancedPatch.ok) startPairing(advancedPatch.value);
+	}
+
+	/** The server keeps the account whose pairing failed, and would not show a new code for it. */
+	function onRetryPairing(): void {
+		const advancedPatch = parseChannelConfigPatch(advancedConfig);
+		if (!advancedPatch.ok) return;
 		setSaving(true);
+		sendRpc("channels.remove", { type: "whatsapp", account_id: accountId.trim() || "main" }).then(() =>
+			startPairing(advancedPatch.value),
+		);
+	}
+
+	function startPairing(advanced: Record<string, unknown>): void {
+		const id = accountId.trim() || "main";
+		setSaving(true);
+		hadQrRef.current = false;
 		setQrData(null);
 		setQrSvg(null);
 		setPairingError(null);
@@ -416,7 +426,7 @@ function WhatsAppForm({ onConnected, error, setError }: ChannelFormProps): VNode
 				setQrSvg((p.qr_svg as string) || null);
 			}
 			if (p.kind === "pairing_complete") onConnected(id, "whatsapp");
-			if (p.kind === "pairing_failed") setPairingError((p.reason as string) || t("channels:whatsapp.pairingFailed"));
+			if (p.kind === "pairing_failed") setPairingError((p.reason as string) || "");
 		});
 		const allowlistEntries = allowlist
 			.trim()
@@ -424,7 +434,7 @@ function WhatsAppForm({ onConnected, error, setError }: ChannelFormProps): VNode
 			.map((s) => s.trim())
 			.filter(Boolean);
 		const config: Record<string, unknown> = { dm_policy: dmPolicy, allowlist: allowlistEntries };
-		Object.assign(config, advancedPatch.value);
+		Object.assign(config, advanced);
 		(
 			addChannel("whatsapp", id, config) as Promise<{ ok?: boolean; error?: { message?: string; detail?: string } }>
 		).then((res) => {
@@ -436,30 +446,57 @@ function WhatsAppForm({ onConnected, error, setError }: ChannelFormProps): VNode
 					unsubRef.current();
 					unsubRef.current = null;
 				}
+				setPairingStarted(false);
 				setError((res?.error && (res.error.message || res.error.detail)) || t("channels:whatsapp.startFailed"));
 			}
 		});
 	}
 
+	// The button that started the pairing is gone with its form.
+	useEffect(() => {
+		if (pairingStarted) takeLostFocus(pairingRef.current);
+	}, [pairingStarted, pairingError]);
+
 	if (pairingStarted) {
 		return (
-			<div className="flex flex-col items-center gap-4 text-center">
-				{pairingError ? (
-					<ErrorPanel message={pairingError} />
-				) : qrData ? (
-					qrSvgUrl ? (
-						<img src={qrSvgUrl} alt={t("channels:whatsapp.qrAlt")} className="size-[200px] rounded-corner-m" />
-					) : (
-						<div className="max-h-[180px] w-[200px] overflow-hidden break-all text-code-sm text-ink-muted">
-							{qrData.substring(0, 200)}
-						</div>
-					)
+			<section
+				ref={pairingRef}
+				aria-label={t("channels:whatsapp.linkTitle")}
+				className="flex flex-col items-center gap-4"
+			>
+				{pairingError === null ? (
+					<>
+						{qrData === null ? (
+							<Loading label={t("channels:whatsapp.waitingQr")} />
+						) : (
+							<>
+								{qrSvgUrl ? (
+									<img src={qrSvgUrl} alt={t("channels:whatsapp.qrAlt")} className="size-[200px] rounded-corner-m" />
+								) : (
+									<div className="max-h-[180px] w-[200px] overflow-hidden break-all text-code-sm text-ink-muted">
+										{qrData.substring(0, 200)}
+									</div>
+								)}
+								<p className="text-center text-small text-ink">{t("onboarding:channel.whatsappScan")}</p>
+							</>
+						)}
+						<p className="text-center text-caption text-ink-muted">{t("channels:whatsapp.onlyNew")}</p>
+					</>
 				) : (
-					<Loading label={t("channels:whatsapp.waitingQr")} />
+					<Notice
+						tone="error"
+						className="w-full"
+						title={t("channels:whatsapp.pairingFailed")}
+						actions={
+							<Button size="sm" icon="refresh" busy={saving} onClick={onRetryPairing}>
+								{t("common:actions.retry")}
+							</Button>
+						}
+					>
+						{pairingError}
+					</Notice>
 				)}
-				<p className="text-small text-ink">{t("channels:whatsapp.scanHint")}</p>
-				<p className="text-caption text-ink-muted">{t("channels:whatsapp.onlyNew")}</p>
-			</div>
+			</section>
 		);
 	}
 
@@ -492,7 +529,7 @@ function WhatsAppForm({ onConnected, error, setError }: ChannelFormProps): VNode
 				onInput={setAllowlist}
 				placeholder={t("channels:whatsapp.allowlistPlaceholder")}
 			/>
-			<AdvancedConfigPatchField value={advancedConfig} onInput={setAdvancedConfig} />
+			<AdvancedConfigPatchField value={advancedConfig} {...field(ADVANCED_CONFIG, setAdvancedConfig)} />
 			{error && <ErrorPanel message={error} />}
 			<ConnectButton saving={saving} savingLabel={t("channels:whatsapp.starting")}>
 				{t("channels:whatsapp.startPairing")}
@@ -515,31 +552,22 @@ function SlackForm({ onConnected, error, setError }: ChannelFormProps): VNode {
 	const [allowlist, setAllowlist] = useState("");
 	const [advancedConfig, setAdvancedConfig] = useState("");
 	const [saving, setSaving] = useState(false);
+	const { field, accept } = useFieldErrors();
 
 	function onSubmit(e: Event): void {
 		e.preventDefault();
-		if (!accountId.trim()) {
-			setError(t("channels:form.accountIdRequired"));
-			return;
-		}
-		if (!botToken.trim()) {
-			setError(t("channels:slack.botTokenRequired"));
-			return;
-		}
-		if (connectionMode === "socket_mode" && !appToken.trim()) {
-			setError(t("channels:slack.appTokenRequired"));
-			return;
-		}
-		if (connectionMode === "events_api" && !signingSecret.trim()) {
-			setError(t("channels:slack.signingSecretRequired"));
-			return;
-		}
 		const advancedPatch = parseChannelConfigPatch(advancedConfig);
-		if (!advancedPatch.ok) {
-			setError(advancedPatch.error);
-			return;
-		}
 		setError(null);
+		const right = accept(e.currentTarget as HTMLFormElement, {
+			slack_account_id: accountId.trim() ? null : t("channels:form.accountIdRequired"),
+			slack_bot_token: botToken.trim() ? null : t("channels:slack.botTokenRequired"),
+			slack_app_token:
+				connectionMode !== "socket_mode" || appToken.trim() ? null : t("channels:slack.appTokenRequired"),
+			slack_signing_secret:
+				connectionMode !== "events_api" || signingSecret.trim() ? null : t("channels:slack.signingSecretRequired"),
+			[ADVANCED_CONFIG]: advancedPatch.ok ? null : advancedPatch.error,
+		});
+		if (!(right && advancedPatch.ok)) return;
 		setSaving(true);
 		const allowlistEntries = allowlist
 			.trim()
@@ -594,20 +622,18 @@ function SlackForm({ onConnected, error, setError }: ChannelFormProps): VNode {
 			/>
 			<TextField
 				{...VERBATIM}
-				name="slack_account_id"
+				{...field("slack_account_id", setAccountId)}
 				label={t("channels:form.accountId")}
 				value={accountId}
-				onInput={setAccountId}
 				placeholder={t("channels:slack.accountIdPlaceholder")}
 			/>
 			<TextField
 				{...VERBATIM_SECRET}
 				type="password"
 				mono
-				name="slack_bot_token"
+				{...field("slack_bot_token", setBotToken)}
 				label={t("channels:slack.botToken")}
 				value={botToken}
-				onInput={setBotToken}
 				placeholder="xoxb-..."
 			/>
 			<SelectField
@@ -625,10 +651,9 @@ function SlackForm({ onConnected, error, setError }: ChannelFormProps): VNode {
 					key="app-token"
 					type="password"
 					mono
-					name="slack_app_token"
+					{...field("slack_app_token", setAppToken)}
 					label={t("channels:slack.appToken")}
 					value={appToken}
-					onInput={setAppToken}
 					placeholder="xapp-..."
 				/>
 			)}
@@ -638,10 +663,9 @@ function SlackForm({ onConnected, error, setError }: ChannelFormProps): VNode {
 					key="signing-secret"
 					type="password"
 					mono
-					name="slack_signing_secret"
+					{...field("slack_signing_secret", setSigningSecret)}
 					label={t("channels:slack.signingSecret")}
 					value={signingSecret}
-					onInput={setSigningSecret}
 					placeholder={t("channels:slack.signingSecretPlaceholder")}
 				/>
 			)}
@@ -677,7 +701,7 @@ function SlackForm({ onConnected, error, setError }: ChannelFormProps): VNode {
 				onInput={setAllowlist}
 				placeholder="slack_username"
 			/>
-			<AdvancedConfigPatchField value={advancedConfig} onInput={setAdvancedConfig} />
+			<AdvancedConfigPatchField value={advancedConfig} {...field(ADVANCED_CONFIG, setAdvancedConfig)} />
 			{error && <ErrorPanel message={error} />}
 			<ConnectButton saving={saving}>{t("channels:slack.connect")}</ConnectButton>
 		</form>
@@ -694,6 +718,7 @@ function TeamsForm({ onConnected, error, setError }: ChannelFormProps): VNode {
 	const [bootstrapEndpoint, setBootstrapEndpoint] = useState("");
 	const [advancedConfig, setAdvancedConfig] = useState("");
 	const [saving, setSaving] = useState(false);
+	const { field, accept } = useFieldErrors();
 
 	useEffect(() => {
 		let cancelled = false;
@@ -702,11 +727,13 @@ function TeamsForm({ onConnected, error, setError }: ChannelFormProps): VNode {
 		Promise.all([
 			fetchRemoteAccessStatus("/api/ngrok/status", t("onboarding:remote.ngrokNotBuilt")),
 			fetchRemoteAccessStatus("/api/tailscale/status", t("onboarding:remote.tailscaleNotBuilt")),
-		]).then(([nextNgrokStatus, nextTailscaleStatus]) => {
+			fetchRemoteAccessStatus("/api/cloudflare-tunnel/status", t("onboarding:remote.cloudflareNotBuilt")),
+		]).then(([nextNgrokStatus, nextTailscaleStatus, nextCloudflareStatus]) => {
 			if (cancelled) return;
 			const nextPublicBaseUrl = preferredPublicBaseUrl({
 				ngrokStatus: nextNgrokStatus as NgrokStatus | null,
 				tailscaleStatus: nextTailscaleStatus as TailscaleStatus | null,
+				cloudflareStatus: nextCloudflareStatus as CloudflareTunnelStatus | null,
 			});
 			if (nextPublicBaseUrl) setBaseUrl(nextPublicBaseUrl);
 		});
@@ -715,39 +742,31 @@ function TeamsForm({ onConnected, error, setError }: ChannelFormProps): VNode {
 		};
 	}, [baseUrl]);
 
-	function onBootstrap(): void {
+	function onBootstrap(form: HTMLFormElement | null): void {
 		const id = appId.trim();
-		if (!id) {
-			setError(t("channels:teams.appIdFirst"));
-			return;
-		}
+		setError(null);
+		if (!accept(form, { teams_app_id: id ? null : t("channels:teams.appIdFirst") })) return;
 		let secret = webhookSecret.trim();
 		if (!secret) {
 			secret = generateWebhookSecretHex();
 			setWebhookSecret(secret);
 		}
 		const endpoint = buildTeamsEndpoint(baseUrl, id, secret);
-		if (!endpoint) {
-			setError(t("channels:teams.invalidBaseUrl"));
-			return;
+		if (accept(form, { teams_base_url: endpoint ? null : t("channels:teams.invalidBaseUrl") })) {
+			setBootstrapEndpoint(endpoint);
 		}
-		setBootstrapEndpoint(endpoint);
-		setError(null);
 	}
 
 	function onSubmit(e: Event): void {
 		e.preventDefault();
-		const v = validateChannelFields("msteams", appId, appPassword);
-		if (!v.valid) {
-			setError(v.error);
-			return;
-		}
 		const advancedPatch = parseChannelConfigPatch(advancedConfig);
-		if (!advancedPatch.ok) {
-			setError(advancedPatch.error);
-			return;
-		}
 		setError(null);
+		const right = accept(e.currentTarget as HTMLFormElement, {
+			teams_app_id: appId.trim() ? null : t("channels:teams.appIdFirst"),
+			teams_app_password: appPassword.trim() ? null : t("channels:teams.appPasswordRequired"),
+			[ADVANCED_CONFIG]: advancedPatch.ok ? null : advancedPatch.error,
+		});
+		if (!(right && advancedPatch.ok)) return;
 		setSaving(true);
 		const config: Record<string, unknown> = {
 			app_id: appId.trim(),
@@ -812,20 +831,18 @@ function TeamsForm({ onConnected, error, setError }: ChannelFormProps): VNode {
 			<TextField
 				{...VERBATIM}
 				mono
-				name="teams_app_id"
+				{...field("teams_app_id", setAppId)}
 				label={t("channels:teams.appId")}
 				value={appId}
-				onInput={setAppId}
 				placeholder={t("channels:teams.appIdPlaceholder")}
 			/>
 			<TextField
 				{...VERBATIM_SECRET}
 				type="password"
 				mono
-				name="teams_app_password"
+				{...field("teams_app_password", setAppPassword)}
 				label={t("channels:teams.appPassword")}
 				value={appPassword}
-				onInput={setAppPassword}
 				placeholder={t("channels:teams.clientSecretPlaceholder")}
 			/>
 			<TextField
@@ -841,6 +858,7 @@ function TeamsForm({ onConnected, error, setError }: ChannelFormProps): VNode {
 				placeholder={t("channels:teams.autoGenerate")}
 			/>
 			<TextField
+				{...field("teams_base_url", setBaseUrl)}
 				mono
 				label={
 					<>
@@ -850,18 +868,19 @@ function TeamsForm({ onConnected, error, setError }: ChannelFormProps): VNode {
 				}
 				hint={isLocalUrl ? <span className="text-state-warn">{t("channels:teams.localAddress")}</span> : undefined}
 				value={baseUrl}
-				onInput={setBaseUrl}
 				placeholder="https://bot.example.com"
 			/>
 			<Actions>
-				<Button onClick={onBootstrap}>{t("channels:teams.generateEndpoint")}</Button>
+				<Button onClick={(event) => onBootstrap(event.currentTarget.form)}>
+					{t("channels:teams.generateEndpoint")}
+				</Button>
 			</Actions>
 			{bootstrapEndpoint && (
 				<Field label={t("onboarding:channel.endpoint")} hint={t("onboarding:channel.endpointHint")}>
 					<CopyField label={t("onboarding:channel.endpoint")} value={bootstrapEndpoint} />
 				</Field>
 			)}
-			<AdvancedConfigPatchField value={advancedConfig} onInput={setAdvancedConfig} />
+			<AdvancedConfigPatchField value={advancedConfig} {...field(ADVANCED_CONFIG, setAdvancedConfig)} />
 			{error && <ErrorPanel message={error} />}
 			<ConnectButton saving={saving}>{t("channels:teams.connect")}</ConnectButton>
 		</form>

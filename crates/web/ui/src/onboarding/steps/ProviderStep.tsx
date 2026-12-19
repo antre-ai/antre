@@ -14,9 +14,10 @@ import { List, ListRow } from "../../components/ui/List";
 import { Notice } from "../../components/ui/Notice";
 import { Section } from "../../components/ui/Page";
 import { EmptyState, Loading } from "../../components/ui/States";
-import { formatCompact } from "../../format";
+import { formatBytes, formatCompact } from "../../format";
 import { modelVersionScore, sendRpc } from "../../helpers";
 import { t } from "../../i18n";
+import { takeLostFocus } from "../../next-focus";
 import { providerApiKeyHelp } from "../../provider-key-help";
 import { completeProviderOAuth, startProviderOAuth } from "../../provider-oauth";
 import {
@@ -28,6 +29,7 @@ import {
 	validateProviderKey,
 } from "../../provider-validation";
 import { localizeProviderNames } from "../../providers/names";
+import { serverText } from "../../server-text";
 import { ErrorPanel, Step, StepActions } from "../shared";
 import type {
 	ExternalAgentInfo,
@@ -175,6 +177,15 @@ function modelChoice(model: ModelSelectorRow, probe: string | ProbeResult | unde
 	};
 }
 
+/** The server writes the tier as "small (8GB)". */
+function memoryTierText(tier: string): string {
+	return serverText(`onboarding:provider.tiers.${tier.split(" ")[0]}`, tier);
+}
+
+function configureButtonId(providerName: string): string {
+	return `onboarding-configure-${providerName}`;
+}
+
 // ── OnboardingProviderRow ───────────────────────────────────
 
 interface OnboardingProviderRowProps {
@@ -275,6 +286,11 @@ export function OnboardingProviderRow(props: OnboardingProviderRowProps): VNode 
 		if (isExpanded && rowRef.current) rowRef.current.scrollIntoView({ behavior: "smooth", block: "nearest" });
 	}, [isExpanded]);
 
+	// The button that opened this screen of the row is gone, and the key has no field here.
+	useEffect(() => {
+		if (isModelSelect || isOAuth || isLocal) takeLostFocus(rowRef.current);
+	}, [isModelSelect, isOAuth, isLocal]);
+
 	const supportsEndpoint = OPENAI_COMPATIBLE.includes(provider.name);
 	const needsModel = BYOM_PROVIDERS.includes(provider.name);
 	const keyHelp = providerApiKeyHelp(provider) as KeyHelp | null;
@@ -328,7 +344,7 @@ export function OnboardingProviderRow(props: OnboardingProviderRowProps): VNode 
 			error={validationResult?.ok === false && !isExpanded ? validationResult.message : null}
 			actions={
 				isExpanded ? null : (
-					<Button size="sm" onClick={() => onStartConfigure(provider.name)}>
+					<Button id={configureButtonId(provider.name)} size="sm" onClick={() => onStartConfigure(provider.name)}>
 						{provider.configured ? t("onboarding:provider.chooseModel") : t("common:actions.configure")}
 					</Button>
 				)
@@ -481,7 +497,7 @@ export function OnboardingProviderRow(props: OnboardingProviderRowProps): VNode 
 								<>
 									<div className="flex flex-wrap gap-x-4 gap-y-1 text-small text-ink-muted">
 										<span>{t("onboarding:provider.ram", { totalRamGb: sysInfo.totalRamGb })}</span>
-										<span>{t("onboarding:provider.tier", { memoryTier: sysInfo.memoryTier })}</span>
+										<span>{t("onboarding:provider.tier", { memoryTier: memoryTierText(sysInfo.memoryTier) })}</span>
 										{sysInfo.hasGpu ? (
 											<span className="text-state-ok">{t("onboarding:provider.gpuAvailable")}</span>
 										) : null}
@@ -527,7 +543,7 @@ export function OnboardingProviderRow(props: OnboardingProviderRowProps): VNode 
 													meta: t("onboarding:provider.contextTokens", { tokens: formatCompact(mdl.contextWindow) }),
 													badges: (
 														<>
-															<Badge>{mdl.minRamGb}GB</Badge>
+															<Badge>{formatBytes(mdl.minRamGb * 1024 ** 3)}</Badge>
 															{mdl.suggested ? <Badge tone="info">{t("onboarding:provider.recommended")}</Badge> : null}
 														</>
 													),
@@ -619,6 +635,15 @@ export function ProviderStep({ onNext, onBack }: { onNext: () => void; onBack?: 
 		};
 	}, []);
 
+	// A row that closes takes its form away: its button gets the focus back, also once
+	// the row has moved among the configured ones.
+	const openRow = configuring || oauthProvider || localProvider;
+	const lastOpenRow = useRef<string | null>(null);
+	useEffect(() => {
+		if (openRow) lastOpenRow.current = openRow;
+		else if (lastOpenRow.current) takeLostFocus(document.getElementById(configureButtonId(lastOpenRow.current)));
+	}, [openRow, providers]);
+
 	useEffect(() => {
 		return () => {
 			if (oauthTimerRef.current) {
@@ -675,6 +700,7 @@ export function ProviderStep({ onNext, onBack }: { onNext: () => void; onBack?: 
 
 	async function onStartConfigure(name: string): Promise<void> {
 		closeAll();
+		lastOpenRow.current = name;
 		const p = providers.find((pr) => pr.name === name);
 		if (!p) return;
 		if (p.authType === "api-key") {

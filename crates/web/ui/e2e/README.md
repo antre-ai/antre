@@ -56,7 +56,7 @@ single-project processes so each one starts only its own web server.
 | `default` | Random free port (`ANTRE_E2E_PORT`) | All except isolated project specs, or one CI shard when `ANTRE_E2E_PROCESS_SHARD_INDEX` is set | Seeded identity, no password |
 | `agents` | Local: same as `default`; CI: random free port (`ANTRE_E2E_AGENTS_PORT`) | `agents.spec.js` | CI uses isolated runtime state |
 | `auth` | Local: same as `default`; CI: random free port (`ANTRE_E2E_AUTH_PORT`) | `auth.spec.js` | CI uses isolated runtime state |
-| `onboarding` | Random free port (`ANTRE_E2E_ONBOARDING_PORT`) | `onboarding.spec.js` | Separate server without seeded identity |
+| `onboarding` | Random free port (`ANTRE_E2E_ONBOARDING_PORT`) | `onboarding.spec.js`, `onboarding-openai.spec.js`, `onboarding-recovery.spec.js` | Separate server without seeded identity |
 | `onboarding-auth` | Random free port (`ANTRE_E2E_ONBOARDING_AUTH_PORT`) | `onboarding-auth.spec.js` | Separate server with remote-auth simulation |
 | `onboarding-anthropic` | Random free port (`ANTRE_E2E_ONBOARDING_ANTHROPIC_PORT`) | `onboarding-anthropic.spec.js` | Separate server proving first-run Anthropic onboarding with zero providers at startup |
 | `openai-live` | Random free port (`ANTRE_E2E_OPENAI_LIVE_PORT`) | `openai-live.spec.js` | Separate server that preserves only the existing OpenAI env and proves a real OpenAI chat turn works |
@@ -81,6 +81,7 @@ single-project processes so each one starts only its own web server.
 | `monitoring.spec.js` | 3 | Monitoring dashboard, time range selector |
 | `auth.spec.js` | 6 | Password setup, login, wrong password, Bearer auth |
 | `onboarding.spec.js` | 5 | Onboarding redirect, steps, skip, identity input |
+| `onboarding-recovery.spec.js` | 25 | What the wizard says and keeps when something is missing, refused or lost |
 | `onboarding-auth.spec.js` | 1 | Remote onboarding auth flow with setup code and identity save |
 | `onboarding-anthropic.spec.js` | 1 | Anthropic onboarding from empty startup, model discovery, model selection |
 | `openai-live.spec.js` | 1 | Live OpenAI provider smoke test using the existing env and a real chat turn |

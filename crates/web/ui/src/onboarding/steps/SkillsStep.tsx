@@ -82,6 +82,11 @@ function CategoriesTab(): VNode {
 			if (succeeded.size > 0) {
 				setCategories((prev) => prev.map((c) => (succeeded.has(c.name) ? { ...c, enabled } : c)));
 			}
+			const refused = names.filter((name) => !succeeded.has(name)).map(categoryLabel);
+			if (refused.length > 0) {
+				const key = enabled ? "onboarding:skills.enableFailed" : "onboarding:skills.disableFailed";
+				showToast(t(key, { names: refused.join(", ") }), "error");
+			}
 		});
 	}
 
@@ -152,10 +157,13 @@ function CategoriesTab(): VNode {
 
 // ── Repositories tab ─────────────────────────────────────────
 
+const REPOSITORY_ID = "onboarding-skill-repository";
+
 function RepositoriesTab(): VNode {
 	const installedRepos = useSignal<RepoSummary[]>([]);
 	const installingRepo = useSignal<string | null>(null);
 	const [source, setSource] = useState("");
+	const [sourceMissing, setSourceMissing] = useState(false);
 
 	useEffect(() => {
 		fetchRepos();
@@ -192,9 +200,11 @@ function RepositoriesTab(): VNode {
 
 	function installCustom(event: Event): void {
 		event.preventDefault();
+		if (installingRepo.value !== null) return;
 		const typed = source.trim();
-		if (!typed || installingRepo.value !== null) return;
-		installRepo(typed);
+		setSourceMissing(!typed);
+		if (typed) installRepo(typed);
+		else document.getElementById(REPOSITORY_ID)?.focus();
 	}
 
 	function orgAvatarUrl(source: string): string {
@@ -205,7 +215,12 @@ function RepositoriesTab(): VNode {
 	return (
 		<>
 			<form onSubmit={installCustom}>
-				<Field label={t("onboarding:skills.repository")} hint={t("onboarding:skills.repositoryHint")}>
+				<Field
+					id={REPOSITORY_ID}
+					label={t("onboarding:skills.repository")}
+					hint={t("onboarding:skills.repositoryHint")}
+					error={sourceMissing ? t("onboarding:skills.repositoryRequired") : null}
+				>
 					<div className="flex gap-2">
 						<Input
 							className="flex-1"
@@ -214,7 +229,10 @@ function RepositoriesTab(): VNode {
 							spellcheck={false}
 							placeholder="anthropics/skills"
 							value={source}
-							onInput={setSource}
+							onInput={(value) => {
+								setSource(value);
+								setSourceMissing(false);
+							}}
 						/>
 						<Button type="submit" busy={installingRepo.value !== null}>
 							{installingRepo.value === null ? t("skills:install") : t("skills:installing")}

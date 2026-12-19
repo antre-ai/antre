@@ -1,6 +1,6 @@
 // ── Voice step (TTS/STT configuration) ───────────────────────
 
-import type { VNode } from "preact";
+import type { ComponentChildren, VNode } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { Badge, StatusDot } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
@@ -14,6 +14,7 @@ import { Loading } from "../../components/ui/States";
 import { get as getGon } from "../../gon";
 import { t } from "../../i18n";
 import { agentDisplayName } from "../../identity-utils";
+import { takeLostFocus } from "../../next-focus";
 import { activeSessionKey } from "../../state";
 import { fetchPhrase } from "../../tts-phrases";
 import { voiceProviderDescription, voiceProviderHint } from "../../voice-provider-text";
@@ -103,9 +104,13 @@ function OnboardingVoiceRow({
 }: OnboardingVoiceRowProps): VNode {
 	const isConfiguring = configuring === provider.id;
 	const formRef = useRef<HTMLFormElement>(null);
+	const configureRef = useRef<HTMLButtonElement>(null);
+	const wasConfiguring = useRef(false);
 
 	useEffect(() => {
 		if (isConfiguring) formRef.current?.querySelector("input")?.focus();
+		else if (wasConfiguring.current) takeLostFocus(configureRef.current);
+		wasConfiguring.current = isConfiguring;
 	}, [isConfiguring]);
 
 	const supportsBaseUrl = provider.capabilities?.baseUrl === true;
@@ -138,8 +143,14 @@ function OnboardingVoiceRow({
 		testState?.phase === "recording" ||
 		testState?.phase === "transcribing" ||
 		(testState?.phase === "testing" && type === "tts") ||
-		!!voiceTestResult ||
 		isConfiguring;
+
+	let testSuccess: ComponentChildren = null;
+	if (voiceTestResult?.text) {
+		testSuccess = t("onboarding:voice.transcribed", { text: voiceTestResult.text });
+	} else if (voiceTestResult?.success) {
+		testSuccess = t("onboarding:voice.audioPlayedSuccessfully");
+	}
 
 	return (
 		<ListRow
@@ -155,22 +166,22 @@ function OnboardingVoiceRow({
 				</>
 			}
 			meta={
-				description ? (
-					<>
-						{description}
-						{!isConfiguring && keyLink ? (
-							<>
-								{" "}
-								{t("onboarding:voice.getKeyAtLabel")} {keyLink}
-							</>
-						) : null}
-					</>
-				) : null
+				<>
+					{description}
+					{description && !isConfiguring && keyLink ? (
+						<>
+							{" "}
+							{t("onboarding:voice.getKeyAtLabel")} {keyLink}
+						</>
+					) : null}
+					{/* In the row from the start: a status that comes with its text is not announced. */}
+					<FormMessage className="mt-1" error={voiceTestResult?.error} success={testSuccess} />
+				</>
 			}
 			actions={
 				<>
 					{isConfiguring ? null : (
-						<Button size="sm" onClick={() => onStartConfigure(provider.id)}>
+						<Button ref={configureRef} size="sm" onClick={() => onStartConfigure(provider.id)}>
 							{t("common:actions.configure")}
 						</Button>
 					)}
@@ -179,6 +190,7 @@ function OnboardingVoiceRow({
 							size="sm"
 							onClick={onTest}
 							busy={testBtnDisabled}
+							disabled={voiceTesting !== null && !testState}
 							title={type === "tts" ? t("onboarding:voice.testVoiceOutput") : t("onboarding:voice.testVoiceInput")}
 						>
 							{testBtnText}
@@ -200,17 +212,6 @@ function OnboardingVoiceRow({
 					{testState?.phase === "transcribing" ? <Loading label={t("onboarding:voice.transcribing")} /> : null}
 					{testState?.phase === "testing" && type === "tts" ? (
 						<Loading label={t("onboarding:voice.playingAudio")} />
-					) : null}
-					{voiceTestResult?.text ? (
-						<div className="text-small text-ink">
-							<span className="text-ink-muted">{t("onboarding:voice.transcribed")}</span> "{voiceTestResult.text}"
-						</div>
-					) : null}
-					{voiceTestResult ? (
-						<FormMessage
-							error={voiceTestResult.error}
-							success={voiceTestResult.success === true ? t("onboarding:voice.audioPlayedSuccessfully") : null}
-						/>
 					) : null}
 					{isConfiguring ? (
 						<form ref={formRef} onSubmit={onSaveKey} className="flex flex-col gap-4">
@@ -272,7 +273,8 @@ export function VoiceStep({ onNext, onBack }: { onNext: () => void; onBack: () =
 	const [error, setError] = useState<string | null>(null);
 	const [voiceTesting, setVoiceTesting] = useState<VoiceTesting | null>(null);
 	const [voiceTestResults, setVoiceTestResults] = useState<Record<string, VoiceTestResult>>({});
-	const [activeRecorder, setActiveRecorder] = useState<MediaRecorder | null>(null);
+	const recorderRef = useRef<MediaRecorder | null>(null);
+	const leftRef = useRef(false);
 	const [enableSaving, setEnableSaving] = useState(false);
 
 	/** False when the server has no voice, or did not answer. */
@@ -293,6 +295,14 @@ export function VoiceStep({ onNext, onBack }: { onNext: () => void; onBack: () =
 		});
 		return () => {
 			cancelled = true;
+		};
+	}, []);
+
+	// The microphone must not stay open behind the next steps.
+	useEffect(() => {
+		return () => {
+			leftRef.current = true;
+			stopRecording();
 		};
 	}, []);
 
@@ -394,22 +404,20 @@ export function VoiceStep({ onNext, onBack }: { onNext: () => void; onBack: () =
 		});
 	}
 
-	// Stop active STT recording
-	function stopSttRecording(): void {
-		if (activeRecorder) {
-			activeRecorder.stop();
-		}
+	function stopRecording(): void {
+		if (recorderRef.current?.state === "recording") recorderRef.current.stop();
 	}
 
 	// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: test function handles TTS playback and STT mic recording flows
 	async function testVoiceProvider(providerId: string, type: string): Promise<void> {
 		// If already recording for this provider, stop it
 		if (voiceTesting?.id === providerId && voiceTesting?.type === "stt" && voiceTesting?.phase === "recording") {
-			stopSttRecording();
+			stopRecording();
 			return;
 		}
 
 		setError(null);
+		setVoiceTestResults(({ [providerId]: _previous, ...others }) => others);
 		setVoiceTesting({ id: providerId, type, phase: "testing" });
 
 		// Auto-enable the provider if it's available but not yet enabled
@@ -453,6 +461,7 @@ export function VoiceStep({ onNext, onBack }: { onNext: () => void; onBack: () =
 					payload?: { audio?: string; mimeType?: string; content_type?: string; format?: string };
 					error?: { message?: string };
 				};
+				if (leftRef.current) return;
 				if (res?.ok && res.payload?.audio) {
 					const bytes = decodeBase64Safe(res.payload.audio);
 					const audioMime = res.payload.mimeType || res.payload.content_type || "audio/mpeg";
@@ -492,6 +501,10 @@ export function VoiceStep({ onNext, onBack }: { onNext: () => void; onBack: () =
 			// STT: record then transcribe
 			try {
 				const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+				if (leftRef.current) {
+					for (const track of stream.getTracks()) track.stop();
+					return;
+				}
 				const mimeType = MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
 					? "audio/webm;codecs=opus"
 					: "audio/webm";
@@ -503,12 +516,12 @@ export function VoiceStep({ onNext, onBack }: { onNext: () => void; onBack: () =
 				};
 
 				mediaRecorder.start();
-				setActiveRecorder(mediaRecorder);
+				recorderRef.current = mediaRecorder;
 				setVoiceTesting({ id: providerId, type, phase: "recording" });
 
 				mediaRecorder.onstop = async () => {
-					setActiveRecorder(null);
 					for (const track of stream.getTracks()) track.stop();
+					if (leftRef.current) return;
 					setVoiceTesting({ id: providerId, type, phase: "transcribing" });
 
 					const audioBlob = new Blob(audioChunks, {

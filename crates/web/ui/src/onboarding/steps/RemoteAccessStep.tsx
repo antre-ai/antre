@@ -55,16 +55,17 @@ export interface CloudflareTunnelStatus {
 }
 
 interface NgrokForm {
-	enabled: boolean;
 	authtoken: string;
 	domain: string;
 }
 
 interface CloudflareTunnelForm {
-	enabled: boolean;
 	token: string;
 	hostname: string;
 }
+
+const NGROK_TOKEN_ID = "onboarding-ngrok-authtoken";
+const CLOUDFLARE_TOKEN_ID = "onboarding-cloudflare-token";
 
 // ── Helpers ─────────────────────────────────────────────────
 
@@ -205,16 +206,20 @@ export function RemoteAccessStep({ onNext, onBack }: { onNext: () => void; onBac
 	const [cfError, setCfError] = useState<string | null>(null);
 	const [cfLoading, setCfLoading] = useState(true);
 	const [cfSaving, setCfSaving] = useState(false);
+	const [ngTokenError, setNgTokenError] = useState<string | null>(null);
+	const [cfTokenError, setCfTokenError] = useState<string | null>(null);
 	const [ngForm, setNgForm] = useState<NgrokForm>({
-		enabled: false,
 		authtoken: "",
 		domain: "",
 	});
 	const [cfForm, setCfForm] = useState<CloudflareTunnelForm>({
-		enabled: false,
 		token: "",
 		hostname: "",
 	});
+
+	// What the server says, never what was asked of it: a refusal changes nothing.
+	const ngrokEnabled = ngStatus?.enabled === true;
+	const cloudflareEnabled = cfStatus?.enabled === true;
 
 	function loadAuthStatus(): Promise<void> {
 		return fetch("/api/auth/status")
@@ -251,7 +256,6 @@ export function RemoteAccessStep({ onNext, onBack }: { onNext: () => void; onBac
 				setNgError(data?.error || null);
 				setNgLoading(false);
 				setNgForm((current) => ({
-					enabled: Boolean(data?.enabled),
 					authtoken: current.authtoken,
 					domain: current.domain || (data?.domain as string) || "",
 				}));
@@ -284,7 +288,6 @@ export function RemoteAccessStep({ onNext, onBack }: { onNext: () => void; onBac
 				setCfError(data?.error || null);
 				setCfLoading(false);
 				setCfForm((current) => ({
-					enabled: Boolean(data?.enabled),
 					token: current.token,
 					hostname: current.hostname || (data?.hostname as string) || "",
 				}));
@@ -337,17 +340,23 @@ export function RemoteAccessStep({ onNext, onBack }: { onNext: () => void; onBac
 		setTailscaleMode(nextMode);
 	}
 
-	function applyNgrokConfig(nextForm: NgrokForm): void {
+	function toggleNgrok(): void {
+		const enabled = !ngrokEnabled;
+		if (enabled && !(ngForm.authtoken.trim() || ngStatus?.authtoken_source)) {
+			setNgTokenError(t("onboarding:remote.ngrokTokenFirst"));
+			document.getElementById(NGROK_TOKEN_ID)?.focus();
+			return;
+		}
 		setNgSaving(true);
 		setNgError(null);
 		fetch("/api/ngrok/config", {
 			method: "POST",
 			headers: { "Content-Type": "application/json" },
 			body: JSON.stringify({
-				enabled: nextForm.enabled,
-				authtoken: nextForm.authtoken,
+				enabled,
+				authtoken: ngForm.authtoken,
 				clear_authtoken: false,
-				domain: nextForm.domain,
+				domain: ngForm.domain,
 			}),
 		})
 			.then((response) =>
@@ -357,32 +366,18 @@ export function RemoteAccessStep({ onNext, onBack }: { onNext: () => void; onBac
 			)
 			.then(({ ok, data }) => {
 				setNgSaving(false);
+				const status = data.status as NgrokStatus | undefined;
+				if (status) setNgStatus(status);
 				if (!ok || data.error) {
 					setNgError((data.error as string) || t("onboarding:remote.ngrokFailed"));
 					return;
 				}
-
-				const status = (data.status as NgrokStatus) || null;
-				setNgStatus(status);
-				setNgForm({
-					enabled: Boolean(status?.enabled),
-					authtoken: "",
-					domain: status?.domain || nextForm.domain || "",
-				});
+				setNgForm((current) => ({ authtoken: "", domain: status?.domain || current.domain }));
 			})
 			.catch((err: Error) => {
 				setNgSaving(false);
 				setNgError(err.message);
 			});
-	}
-
-	function toggleNgrokEnabled(): void {
-		const nextForm = {
-			...ngForm,
-			enabled: !ngForm.enabled,
-		};
-		setNgForm(nextForm);
-		applyNgrokConfig(nextForm);
 	}
 
 	function setNetbirdMode(mode: string): void {
@@ -417,17 +412,23 @@ export function RemoteAccessStep({ onNext, onBack }: { onNext: () => void; onBac
 		setNetbirdMode(nbStatus?.mode === "serve" ? "off" : "serve");
 	}
 
-	function applyCloudflareTunnelConfig(nextForm: CloudflareTunnelForm): void {
+	function toggleCloudflareTunnel(): void {
+		const enabled = !cloudflareEnabled;
+		if (enabled && !(cfForm.token.trim() || cfStatus?.token_source)) {
+			setCfTokenError(t("onboarding:remote.tunnelTokenFirst"));
+			document.getElementById(CLOUDFLARE_TOKEN_ID)?.focus();
+			return;
+		}
 		setCfSaving(true);
 		setCfError(null);
 		fetch("/api/cloudflare-tunnel/config", {
 			method: "POST",
 			headers: { "Content-Type": "application/json" },
 			body: JSON.stringify({
-				enabled: nextForm.enabled,
-				token: nextForm.token,
+				enabled,
+				token: cfForm.token,
 				clear_token: false,
-				hostname: nextForm.hostname,
+				hostname: cfForm.hostname,
 			}),
 		})
 			.then((response) =>
@@ -437,32 +438,18 @@ export function RemoteAccessStep({ onNext, onBack }: { onNext: () => void; onBac
 			)
 			.then(({ ok, data }) => {
 				setCfSaving(false);
+				const status = data.status as CloudflareTunnelStatus | undefined;
+				if (status) setCfStatus(status);
 				if (!ok || data.error) {
 					setCfError((data.error as string) || t("onboarding:remote.cloudflareFailed"));
 					return;
 				}
-
-				const status = (data.status as CloudflareTunnelStatus) || null;
-				setCfStatus(status);
-				setCfForm({
-					enabled: Boolean(status?.enabled),
-					token: "",
-					hostname: status?.hostname || nextForm.hostname || "",
-				});
+				setCfForm((current) => ({ token: "", hostname: status?.hostname || current.hostname }));
 			})
 			.catch((err: Error) => {
 				setCfSaving(false);
 				setCfError(err.message);
 			});
-	}
-
-	function toggleCloudflareTunnelEnabled(): void {
-		const nextForm = {
-			...cfForm,
-			enabled: !cfForm.enabled,
-		};
-		setCfForm(nextForm);
-		applyCloudflareTunnelConfig(nextForm);
 	}
 
 	const tailscaleFunnelEnabled = tsStatus?.mode === "funnel";
@@ -475,6 +462,14 @@ export function RemoteAccessStep({ onNext, onBack }: { onNext: () => void; onBac
 		installed: tailscaleInstalled,
 		running: tsStatus?.tailscale_up !== false,
 	});
+	const ngrokTokenSource = (
+		<>
+			{t("onboarding:remote.authtokenFrom")}{" "}
+			<ExternalLink href="https://dashboard.ngrok.com/get-started/your-authtoken">
+				{t("onboarding:remote.ngrokDashboard")}
+			</ExternalLink>
+		</>
+	);
 	const netbirdServeEnabled = nbStatus?.mode === "serve";
 	const netbirdInstalled = nbStatus?.installed !== false;
 	const activePublicUrl = preferredPublicBaseUrl({
@@ -507,9 +502,9 @@ export function RemoteAccessStep({ onNext, onBack }: { onNext: () => void; onBac
 				idBase="remote-access"
 				tabs={[
 					tab("tailscale", "Tailscale", !tsLoading && tailscaleFunnelEnabled),
-					tab("ngrok", "ngrok", !ngLoading && ngForm.enabled),
+					tab("ngrok", "ngrok", !ngLoading && ngrokEnabled),
 					tab("netbird", "NetBird", !nbLoading && netbirdServeEnabled),
-					tab("cloudflare", "Cloudflare", !cfLoading && cfForm.enabled),
+					tab("cloudflare", "Cloudflare", !cfLoading && cloudflareEnabled),
 				]}
 				active={remoteTab}
 				onChange={setRemoteTab}
@@ -562,29 +557,37 @@ export function RemoteAccessStep({ onNext, onBack }: { onNext: () => void; onBac
 					<ConnectorPanel
 						intro={t("onboarding:remote.ngrokIntro")}
 						loading={ngLoading ? t("onboarding:remote.loadingNgrok") : null}
-						enabled={ngForm.enabled}
-						state={ngForm.enabled ? t("onboarding:remote.ngrokEnabled") : t("onboarding:remote.ngrokDisabled")}
+						enabled={ngrokEnabled}
+						state={ngrokEnabled ? t("onboarding:remote.ngrokEnabled") : t("onboarding:remote.ngrokDisabled")}
 						url={ngStatus?.public_url}
 						error={ngError}
 						warning={ngStatus?.passkey_warning}
 					>
 						<TextField
-							id="onboarding-ngrok-authtoken"
+							id={NGROK_TOKEN_ID}
 							type="password"
 							mono
 							label={t("onboarding:remote.authtoken")}
 							placeholder={ngStatus?.authtoken_source ? undefined : t("onboarding:remote.pasteNgrokToken")}
 							value={ngForm.authtoken}
-							onInput={(authtoken) => setNgForm({ ...ngForm, authtoken })}
+							onInput={(authtoken) => {
+								setNgForm({ ...ngForm, authtoken });
+								setNgTokenError(null);
+							}}
+							error={
+								ngTokenError ? (
+									<>
+										<span className="block">{ngTokenError}</span>
+										{ngrokTokenSource}
+									</>
+								) : undefined
+							}
 							hint={
 								<>
 									{ngStatus?.authtoken_source ? (
 										<span className="block">{t("onboarding:remote.keepToken")}</span>
 									) : null}
-									{t("onboarding:remote.authtokenFrom")}{" "}
-									<ExternalLink href="https://dashboard.ngrok.com/get-started/your-authtoken">
-										{t("onboarding:remote.ngrokDashboard")}
-									</ExternalLink>
+									{ngrokTokenSource}
 								</>
 							}
 						/>
@@ -601,11 +604,11 @@ export function RemoteAccessStep({ onNext, onBack }: { onNext: () => void; onBac
 							className="self-start"
 							busy={ngSaving}
 							disabledReason={blockedReason({ loading: ngLoading, known: ngStatus !== null, error: ngError })}
-							onClick={toggleNgrokEnabled}
+							onClick={toggleNgrok}
 						>
 							{ngSaving
 								? t("onboarding:remote.applying")
-								: ngForm.enabled
+								: ngrokEnabled
 									? t("onboarding:remote.disableNgrok")
 									: t("onboarding:remote.enableNgrok")}
 						</Button>
@@ -658,23 +661,27 @@ export function RemoteAccessStep({ onNext, onBack }: { onNext: () => void; onBac
 					<ConnectorPanel
 						intro={t("onboarding:remote.cloudflareIntro")}
 						loading={cfLoading ? t("onboarding:remote.loadingCloudflare") : null}
-						enabled={cfForm.enabled}
+						enabled={cloudflareEnabled}
 						state={
-							cfForm.enabled ? t("onboarding:remote.cloudflareEnabled") : t("onboarding:remote.cloudflareDisabled")
+							cloudflareEnabled ? t("onboarding:remote.cloudflareEnabled") : t("onboarding:remote.cloudflareDisabled")
 						}
 						url={cfStatus?.public_url}
 						error={cfError}
 						warning={cfStatus?.passkey_warning}
 					>
 						<TextField
-							id="onboarding-cloudflare-token"
+							id={CLOUDFLARE_TOKEN_ID}
 							type="password"
 							mono
 							label={t("onboarding:remote.tunnelToken")}
 							placeholder={cfStatus?.token_source ? undefined : t("onboarding:remote.pasteCloudflareToken")}
 							hint={cfStatus?.token_source ? t("onboarding:remote.keepToken") : undefined}
 							value={cfForm.token}
-							onInput={(token) => setCfForm({ ...cfForm, token })}
+							onInput={(token) => {
+								setCfForm({ ...cfForm, token });
+								setCfTokenError(null);
+							}}
+							error={cfTokenError ?? undefined}
 						/>
 						<TextField
 							id="onboarding-cloudflare-hostname"
@@ -690,11 +697,11 @@ export function RemoteAccessStep({ onNext, onBack }: { onNext: () => void; onBac
 							className="self-start"
 							busy={cfSaving}
 							disabledReason={blockedReason({ loading: cfLoading, known: cfStatus !== null, error: cfError })}
-							onClick={toggleCloudflareTunnelEnabled}
+							onClick={toggleCloudflareTunnel}
 						>
 							{cfSaving
 								? t("onboarding:remote.applying")
-								: cfForm.enabled
+								: cloudflareEnabled
 									? t("onboarding:remote.disableCloudflare")
 									: t("onboarding:remote.enableCloudflare")}
 						</Button>

@@ -7,8 +7,18 @@ import { CopyField } from "../components/ui/CopyButton";
 import { FormMessage } from "../components/ui/Notice";
 import { Section } from "../components/ui/Page";
 import { useTranslation } from "../i18n";
-import { type DeviceView, type PairingOffer, POLL_INTERVAL_MS, pairingApi, useCountdown } from "./api";
+import { useNextFocus } from "../next-focus";
+import {
+	type DeviceView,
+	type PairingOffer,
+	POLL_INTERVAL_MS,
+	pairingApi,
+	pairingFailureText,
+	useCountdown,
+} from "./api";
 import { PairingCodeCard } from "./PairingQr";
+
+const START_ID = "connect-device-start";
 
 interface ConnectDeviceProps {
 	onConnected: (device: DeviceView) => void;
@@ -22,6 +32,12 @@ export function ConnectDevice({ onConnected }: ConnectDeviceProps): VNode {
 	const [error, setError] = useState<string | null>(null);
 	const [busy, setBusy] = useState(false);
 	const secondsLeft = useCountdown(offer?.expires_in ?? null, startedAt);
+	const focusNext = useNextFocus();
+
+	function closeOffer(): void {
+		setOffer(null);
+		focusNext(START_ID);
+	}
 
 	useEffect(() => {
 		if (!offer) return undefined;
@@ -32,11 +48,11 @@ export function ConnectDevice({ onConnected }: ConnectDeviceProps): VNode {
 				.then((status) => {
 					if (stopped) return;
 					if (status.status === "used") {
-						setOffer(null);
+						closeOffer();
 						setConnected(status.device);
 						onConnected(status.device);
 					} else if (status.status === "gone") {
-						setOffer(null);
+						closeOffer();
 						setError(t("devices.codeExpired"));
 					}
 				})
@@ -58,13 +74,13 @@ export function ConnectDevice({ onConnected }: ConnectDeviceProps): VNode {
 				setOffer(created);
 				setStartedAt(Date.now());
 			})
-			.catch((failure: unknown) => setError(failure instanceof Error ? failure.message : String(failure)))
+			.catch((failure: unknown) => setError(pairingFailureText(failure)))
 			.finally(() => setBusy(false));
 	}
 
 	function cancel(): void {
 		if (offer) pairingApi.cancelOffer(offer.id);
-		setOffer(null);
+		closeOffer();
 	}
 
 	return (
@@ -82,7 +98,7 @@ export function ConnectDevice({ onConnected }: ConnectDeviceProps): VNode {
 					<Button onClick={cancel}>{t("devices.cancel")}</Button>
 				</div>
 			) : (
-				<Button variant="primary" className="self-start" busy={busy} onClick={start}>
+				<Button id={START_ID} variant="primary" className="self-start" busy={busy} onClick={start}>
 					{t("devices.connectButton")}
 				</Button>
 			)}

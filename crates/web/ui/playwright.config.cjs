@@ -59,6 +59,7 @@ function defaultSpecFiles() {
 		/auth\.spec\.js$/,
 		/onboarding\.spec\.js$/,
 		/onboarding-openai\.spec\.js$/,
+		/onboarding-recovery\.spec\.js$/,
 		/onboarding-auth\.spec\.js$/,
 		/device-pairing\.spec\.js$/,
 		/previews-devices\.spec\.js$/,
@@ -170,6 +171,7 @@ const defaultProjectIgnore = [
 	/auth\.spec/,
 	/onboarding\.spec/,
 	/onboarding-openai\.spec/,
+	/onboarding-recovery\.spec/,
 	/onboarding-auth\.spec/,
 	/device-pairing\.spec/,
 	/previews-devices\.spec/,
@@ -238,7 +240,7 @@ const projects = defaultProjects.concat(
 		includeProject("onboarding")
 			? {
 					name: "onboarding",
-					testMatch: /onboarding(?:-openai)?\.spec/,
+					testMatch: /onboarding(?:-openai|-recovery)?\.spec/,
 					use: {
 						baseURL: onboardingBaseURL,
 					},

@@ -9,7 +9,11 @@ import { Input } from "../components/ui/Input";
 import { FormMessage, Notice } from "../components/ui/Notice";
 import { Section } from "../components/ui/Page";
 import { useTranslation } from "../i18n";
-import { type DeviceView, PairingError, pairingApi, type RequestDetails } from "./api";
+import { useNextFocus } from "../next-focus";
+import { type DeviceView, PairingError, pairingApi, pairingFailureText, type RequestDetails } from "./api";
+
+const CODE_ID = "approve-code";
+const DETAILS_ID = "approve-details";
 
 interface ApproveDeviceProps {
 	initialCode: string;
@@ -23,10 +27,11 @@ export function ApproveDevice({ initialCode, onApproved }: ApproveDeviceProps): 
 	const [message, setMessage] = useState<string | null>(null);
 	const [error, setError] = useState<string | null>(null);
 	const [busy, setBusy] = useState<"check" | "approve" | "deny" | null>(null);
+	const focusNext = useNextFocus();
 
 	function failureText(failure: unknown): string {
 		if (failure instanceof PairingError && failure.status === 404) return t("devices.noSuchRequest");
-		return failure instanceof Error ? failure.message : String(failure);
+		return pairingFailureText(failure);
 	}
 
 	function inspect(event?: Event): void {
@@ -36,7 +41,10 @@ export function ApproveDevice({ initialCode, onApproved }: ApproveDeviceProps): 
 		setBusy("check");
 		pairingApi
 			.inspectRequest(code)
-			.then(setDetails)
+			.then((found) => {
+				setDetails(found);
+				if (event) focusNext(DETAILS_ID);
+			})
 			.catch((failure: unknown) => {
 				setDetails(null);
 				setError(failureText(failure));
@@ -55,6 +63,7 @@ export function ApproveDevice({ initialCode, onApproved }: ApproveDeviceProps): 
 			.then(({ device }) => {
 				setDetails(null);
 				setCode("");
+				focusNext(CODE_ID);
 				setMessage(approve ? t("devices.approved", { name: device.name }) : t("devices.denied", { name: device.name }));
 				if (approve) onApproved(device);
 			})
@@ -66,6 +75,8 @@ export function ApproveDevice({ initialCode, onApproved }: ApproveDeviceProps): 
 		<Section title={t("devices.approveTitle")} hint={t("devices.approveHelp")} data-testid="approve-device">
 			{details ? (
 				<Card
+					id={DETAILS_ID}
+					aria-label={details.device.name}
 					className="max-w-[480px]"
 					title={details.device.name}
 					meta={
@@ -94,7 +105,7 @@ export function ApproveDevice({ initialCode, onApproved }: ApproveDeviceProps): 
 				</Card>
 			) : (
 				<form onSubmit={inspect}>
-					<Field id="approve-code" label={t("devices.code")}>
+					<Field id={CODE_ID} label={t("devices.code")}>
 						<Actions>
 							<Input
 								mono

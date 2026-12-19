@@ -5,13 +5,7 @@
 
 import type { ComponentChildren, VNode } from "preact";
 import { useState } from "preact/hooks";
-import {
-	addChannel,
-	channelStorageNote,
-	deriveSignalAccountId,
-	parseChannelConfigPatch,
-	validateChannelFields,
-} from "../../channel-utils";
+import { addChannel, channelStorageNote, deriveSignalAccountId, parseChannelConfigPatch } from "../../channel-utils";
 import { RichText } from "../../components/RichText";
 import { Button } from "../../components/ui/Button";
 import { ActionCards } from "../../components/ui/ChoiceCards";
@@ -24,6 +18,7 @@ import { SelectField } from "../../components/ui/Select";
 import { Steps } from "../../components/ui/Steps";
 import { TextAreaField } from "../../components/ui/Textarea";
 import { t } from "../../i18n";
+import { useFieldErrors } from "../field-errors";
 import { ErrorPanel } from "../shared";
 
 // ── Types ───────────────────────────────────────────────────
@@ -124,22 +119,24 @@ export function DmPolicyField({ value, onChange, recommended }: DmPolicyFieldPro
 	);
 }
 
+export const ADVANCED_CONFIG = "channel_advanced_config";
+
 interface AdvancedConfigPatchFieldProps {
+	name: string;
 	value: string;
+	error: string | null;
 	onInput: (v: string) => void;
 }
 
-export function AdvancedConfigPatchField({ value, onInput }: AdvancedConfigPatchFieldProps): VNode {
+export function AdvancedConfigPatchField(field: AdvancedConfigPatchFieldProps): VNode {
 	return (
 		<Disclosure label={t("channels:form.advancedTitle")}>
 			<TextAreaField
+				{...field}
 				label={t("channels:form.advancedLabel")}
 				hint={t("channels:form.advancedHint")}
-				name="channel_advanced_config"
 				mono
 				rows={6}
-				value={value}
-				onInput={onInput}
 				placeholder={'{"reply_to_message": true}'}
 			/>
 		</Disclosure>
@@ -246,20 +243,18 @@ export function TelegramForm({ onConnected, error, setError }: ChannelFormProps)
 	const [allowlist, setAllowlist] = useState("");
 	const [advancedConfig, setAdvancedConfig] = useState("");
 	const [saving, setSaving] = useState(false);
+	const { field, accept } = useFieldErrors();
 
 	function onSubmit(e: Event): void {
 		e.preventDefault();
-		const v = validateChannelFields("telegram", accountId, token);
-		if (!v.valid) {
-			setError(v.error);
-			return;
-		}
 		const advancedPatch = parseChannelConfigPatch(advancedConfig);
-		if (!advancedPatch.ok) {
-			setError(advancedPatch.error);
-			return;
-		}
 		setError(null);
+		const right = accept(e.currentTarget as HTMLFormElement, {
+			telegram_bot_username: accountId.trim() ? null : t("onboarding:channel.botUsernameRequired"),
+			telegram_bot_token: token.trim() ? null : t("channels:slack.botTokenRequired"),
+			[ADVANCED_CONFIG]: advancedPatch.ok ? null : advancedPatch.error,
+		});
+		if (!(right && advancedPatch.ok)) return;
 		setSaving(true);
 		const allowlistEntries = allowlist
 			.trim()
@@ -300,20 +295,18 @@ export function TelegramForm({ onConnected, error, setError }: ChannelFormProps)
 			/>
 			<TextField
 				{...VERBATIM}
-				name="telegram_bot_username"
+				{...field("telegram_bot_username", setAccountId)}
 				label={t("channels:add.botUsernameLabel")}
 				value={accountId}
-				onInput={setAccountId}
 				placeholder={t("channels:add.botUsernamePlaceholder")}
 			/>
 			<TextField
 				{...VERBATIM_SECRET}
 				type="password"
 				mono
-				name="telegram_bot_token"
+				{...field("telegram_bot_token", setToken)}
 				label={t("channels:add.botTokenLabel")}
 				value={token}
-				onInput={setToken}
 				placeholder="123456:ABC-DEF..."
 			/>
 			<DmPolicyField value={dmPolicy} onChange={setDmPolicy} recommended />
@@ -325,7 +318,7 @@ export function TelegramForm({ onConnected, error, setError }: ChannelFormProps)
 				onInput={setAllowlist}
 				placeholder="your_username"
 			/>
-			<AdvancedConfigPatchField value={advancedConfig} onInput={setAdvancedConfig} />
+			<AdvancedConfigPatchField value={advancedConfig} {...field(ADVANCED_CONFIG, setAdvancedConfig)} />
 			{error && <ErrorPanel message={error} />}
 			<ConnectButton saving={saving}>{t("channels:add.connectBtn")}</ConnectButton>
 		</form>
@@ -355,20 +348,18 @@ export function DiscordForm({ onConnected, error, setError }: ChannelFormProps):
 	const [channelPatterns, setChannelPatterns] = useState("");
 	const [advancedConfig, setAdvancedConfig] = useState("");
 	const [saving, setSaving] = useState(false);
+	const { field, accept } = useFieldErrors();
 
 	function onSubmit(e: Event): void {
 		e.preventDefault();
-		const v = validateChannelFields("discord", accountId, token);
-		if (!v.valid) {
-			setError(v.error);
-			return;
-		}
 		const advancedPatch = parseChannelConfigPatch(advancedConfig);
-		if (!advancedPatch.ok) {
-			setError(advancedPatch.error);
-			return;
-		}
 		setError(null);
+		const right = accept(e.currentTarget as HTMLFormElement, {
+			discord_account_id: accountId.trim() ? null : t("channels:form.accountIdRequired"),
+			discord_bot_token: token.trim() ? null : t("channels:slack.botTokenRequired"),
+			[ADVANCED_CONFIG]: advancedPatch.ok ? null : advancedPatch.error,
+		});
+		if (!(right && advancedPatch.ok)) return;
 		setSaving(true);
 		const allowlistEntries = allowlist
 			.trim()
@@ -419,20 +410,18 @@ export function DiscordForm({ onConnected, error, setError }: ChannelFormProps):
 			/>
 			<TextField
 				{...VERBATIM}
-				name="discord_account_id"
+				{...field("discord_account_id", setAccountId)}
 				label={t("channels:form.accountId")}
 				value={accountId}
-				onInput={setAccountId}
 				placeholder={t("channels:discord.accountIdPlaceholder")}
 			/>
 			<TextField
 				{...VERBATIM_SECRET}
 				type="password"
 				mono
-				name="discord_bot_token"
+				{...field("discord_bot_token", setToken)}
 				label={t("channels:discord.botToken")}
 				value={token}
-				onInput={setToken}
 				placeholder={t("channels:discord.botTokenPlaceholder")}
 			/>
 			{inviteUrl && (
@@ -460,7 +449,7 @@ export function DiscordForm({ onConnected, error, setError }: ChannelFormProps):
 				onInput={setChannelPatterns}
 				placeholder="ticket-*"
 			/>
-			<AdvancedConfigPatchField value={advancedConfig} onInput={setAdvancedConfig} />
+			<AdvancedConfigPatchField value={advancedConfig} {...field(ADVANCED_CONFIG, setAdvancedConfig)} />
 			{error && <ErrorPanel message={error} />}
 			<ConnectButton saving={saving}>{t("channels:add.connectBtn")}</ConnectButton>
 		</form>
@@ -477,23 +466,18 @@ export function NostrForm({ onConnected, error, setError }: ChannelFormProps): V
 	const [allowlist, setAllowlist] = useState("");
 	const [advancedConfig, setAdvancedConfig] = useState("");
 	const [saving, setSaving] = useState(false);
+	const { field, accept } = useFieldErrors();
 
 	function onSubmit(e: Event): void {
 		e.preventDefault();
-		if (!accountId.trim()) {
-			setError(t("channels:form.accountIdRequired"));
-			return;
-		}
-		if (!secretKey.trim()) {
-			setError(t("channels:nostr.secretKeyRequired"));
-			return;
-		}
 		const advancedPatch = parseChannelConfigPatch(advancedConfig);
-		if (!advancedPatch.ok) {
-			setError(advancedPatch.error);
-			return;
-		}
 		setError(null);
+		const right = accept(e.currentTarget as HTMLFormElement, {
+			nostr_account_id: accountId.trim() ? null : t("channels:form.accountIdRequired"),
+			nostr_secret_key: secretKey.trim() ? null : t("channels:nostr.secretKeyRequired"),
+			[ADVANCED_CONFIG]: advancedPatch.ok ? null : advancedPatch.error,
+		});
+		if (!(right && advancedPatch.ok)) return;
 		setSaving(true);
 		const relayList = relays
 			.split(",")
@@ -539,20 +523,18 @@ export function NostrForm({ onConnected, error, setError }: ChannelFormProps): V
 			/>
 			<TextField
 				{...VERBATIM}
-				name="nostr_account_id"
+				{...field("nostr_account_id", setAccountId)}
 				label={t("channels:form.accountId")}
 				value={accountId}
-				onInput={setAccountId}
 				placeholder={t("channels:nostr.accountIdPlaceholder")}
 			/>
 			<TextField
 				{...VERBATIM_SECRET}
 				type="password"
 				mono
-				name="nostr_secret_key"
+				{...field("nostr_secret_key", setSecretKey)}
 				label={t("channels:nostr.secretKey")}
 				value={secretKey}
-				onInput={setSecretKey}
 				placeholder={t("channels:nostr.secretKeyPlaceholder")}
 			/>
 			<TextField
@@ -572,7 +554,7 @@ export function NostrForm({ onConnected, error, setError }: ChannelFormProps): V
 				onInput={setAllowlist}
 				placeholder={"npub1abc123...\nnpub1def456..."}
 			/>
-			<AdvancedConfigPatchField value={advancedConfig} onInput={setAdvancedConfig} />
+			<AdvancedConfigPatchField value={advancedConfig} {...field(ADVANCED_CONFIG, setAdvancedConfig)} />
 			{error && <ErrorPanel message={error} />}
 			<ConnectButton saving={saving}>{t("channels:nostr.connect")}</ConnectButton>
 		</form>
@@ -590,6 +572,7 @@ export function SignalForm({ onConnected, error, setError }: ChannelFormProps): 
 	const [groupAllowlist, setGroupAllowlist] = useState("");
 	const [advancedConfig, setAdvancedConfig] = useState("");
 	const [saving, setSaving] = useState(false);
+	const { field, accept } = useFieldErrors();
 
 	function splitLines(value: string): string[] {
 		return value
@@ -601,20 +584,14 @@ export function SignalForm({ onConnected, error, setError }: ChannelFormProps): 
 
 	function onSubmit(e: Event): void {
 		e.preventDefault();
-		if (!account.trim()) {
-			setError(t("channels:signal.accountRequired"));
-			return;
-		}
-		if (!httpUrl.trim()) {
-			setError(t("channels:signal.daemonRequired"));
-			return;
-		}
 		const advancedPatch = parseChannelConfigPatch(advancedConfig);
-		if (!advancedPatch.ok) {
-			setError(advancedPatch.error);
-			return;
-		}
 		setError(null);
+		const right = accept(e.currentTarget as HTMLFormElement, {
+			signal_account: account.trim() ? null : t("channels:signal.accountRequired"),
+			signal_http_url: httpUrl.trim() ? null : t("channels:signal.daemonRequired"),
+			[ADVANCED_CONFIG]: advancedPatch.ok ? null : advancedPatch.error,
+		});
+		if (!(right && advancedPatch.ok)) return;
 		setSaving(true);
 		const accountId = deriveSignalAccountId(account);
 		const config: Record<string, unknown> = {
@@ -655,19 +632,17 @@ export function SignalForm({ onConnected, error, setError }: ChannelFormProps): 
 			</Notice>
 			<TextField
 				{...VERBATIM}
-				name="signal_account"
+				{...field("signal_account", setAccount)}
 				label={t("channels:signal.account")}
 				value={account}
-				onInput={setAccount}
 				placeholder="+15551234567"
 			/>
 			<TextField
 				type="url"
 				mono
-				name="signal_http_url"
+				{...field("signal_http_url", setHttpUrl)}
 				label={t("channels:signal.daemonUrl")}
 				value={httpUrl}
-				onInput={setHttpUrl}
 				placeholder="http://127.0.0.1:8080"
 			/>
 			<DmPolicyField value={dmPolicy} onChange={setDmPolicy} />
@@ -697,7 +672,7 @@ export function SignalForm({ onConnected, error, setError }: ChannelFormProps): 
 				onInput={setGroupAllowlist}
 				placeholder={t("channels:signal.groupIdPlaceholder")}
 			/>
-			<AdvancedConfigPatchField value={advancedConfig} onInput={setAdvancedConfig} />
+			<AdvancedConfigPatchField value={advancedConfig} {...field(ADVANCED_CONFIG, setAdvancedConfig)} />
 			{error && <ErrorPanel message={error} />}
 			<ConnectButton saving={saving}>{t("channels:signal.connect")}</ConnectButton>
 		</form>
