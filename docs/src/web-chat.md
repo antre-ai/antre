@@ -84,8 +84,10 @@ The left sidebar holds everything outside the conversation:
   dark switch, links and, when a password or passkey is set, **Log out**.
 
 The chat header starts with the session's agent, then its title. Click the
-agent to give the session another one, and the title for the session menu. On
-a phone only the agent's avatar is shown.
+agent to give the session another one, and the title for the session menu.
+When room is short, the texts of the header give way before the title: the
+project, the branch and the permission mode become icons, then the agent its
+avatar. On a phone the project and the sandbox image are in the session menu.
 
 ### Organizing the session list
 
@@ -309,10 +311,10 @@ return `files: { restored, paths, errors, missingSnapshot }`.
 
 ## Sending while a reply runs
 
-A message sent while a reply runs waits in a tray above the composer. While
-there is text in the composer, a bar above it offers the three ways to send:
+A message can be sent in three ways while a reply runs:
 
-- **Send after** (Enter): the message waits and is sent when the reply ends.
+- **Enter**: the message waits in a tray above the composer, and is sent when
+  the reply ends.
 - **Send now** (Alt+Enter): the running reply gets the message between two of
   its steps, as guidance, and keeps going. It shows in the conversation,
   marked *Sent during the reply*, once the model has read it. If the reply

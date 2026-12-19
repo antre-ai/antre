@@ -251,6 +251,22 @@ test.describe("Voice notes in the composer", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	test("the note follows a change of language while it is recorded", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await noLiveStream(page);
+		await fakeMicrophone(page);
+		const mic = await openChatWithMic(page);
+		await mic.click();
+		const note = page.getByRole("group", { name: "Voice note", exact: true });
+		await expect(note.getByRole("status")).toHaveText("Recording");
+		await page.evaluate(() => window.__antre_modules.i18n.setLocale("fr"));
+		const french = page.getByRole("group", { name: "Note vocale", exact: true });
+		await expect(french.getByRole("status")).toHaveText("Enregistrement");
+		await french.getByRole("button", { name: "Annuler", exact: true }).click();
+		await expect(french).toHaveCount(0);
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("a clip is transcribed into the composer and its recording attached on request", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await noLiveStream(page);

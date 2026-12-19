@@ -326,6 +326,28 @@ test.describe("Artifact list", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	test("'Show in the chat' stays on what it shows while a reply is written", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const write = (text) =>
+			expectRpcOk(page, "system-event", {
+				event: "chat",
+				payload: { sessionKey: "main", state: "delta", runId: "run-growing", text },
+			});
+		await agentReply(page, "run-snippet", SNIPPET_REPLY, 994601);
+		await agentReply(page, "run-long", "A long reply.\n\n".repeat(60), 994602);
+		await write("A reply that grows.\n\n");
+		const card = page.getByTestId("snippet-card");
+		await expect(card).not.toBeInViewport();
+		await page.getByTestId("canvas-toggle").click();
+		await page.getByRole("button", { name: "Show Pricing card in the chat", exact: true }).click();
+		for (let line = 0; line < 5; line++) await write("One more line.\n\n");
+		await expect(page.locator("#messages .msg.assistant.streaming")).toContainText("One more line.");
+		await expect(card).toBeInViewport();
+		await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+		await expect(card).toBeInViewport();
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("'Show in the chat' unfolds the calls that hide an app view", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await mockApp(page);

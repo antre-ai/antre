@@ -11,7 +11,7 @@ import { signal } from "@preact/signals";
 import { Button } from "../../components/ui/Button";
 import { Checkbox } from "../../components/ui/Checkbox";
 import { Icon } from "../../components/ui/Icon";
-import { t } from "../../i18n";
+import { t, useTranslation } from "../../i18n";
 import { sessionMediaUrl } from "../../session-media";
 import * as S from "../../state";
 
@@ -217,17 +217,18 @@ export function resetVoiceNote(): void {
 }
 
 const PHASE_TEXT: Record<VoiceNotePhase, string> = {
-	recording: "chat:voiceNote.recording",
-	transcribing: "chat:voiceNote.transcribing",
-	ready: "chat:voiceNote.ready",
+	recording: "voiceNote.recording",
+	transcribing: "voiceNote.transcribing",
+	ready: "voiceNote.ready",
 };
 
 export function VoiceNoteBar() {
+	const { t } = useTranslation("chat");
 	const state = voiceNoteState.value;
 	if (!state) return null;
 	const ready = state.phase === "ready";
 	return (
-		<fieldset className="voice-note" aria-label={t("chat:voiceNote.label")}>
+		<fieldset className="voice-note" aria-label={t("voiceNote.label")}>
 			<span className="voice-note-phase">
 				<Icon name="mic" size="sm" />
 				<span role="status" aria-live="polite">
@@ -237,7 +238,7 @@ export function VoiceNoteBar() {
 			<span className="voice-note-actions">
 				{ready ? (
 					<Checkbox
-						label={t("chat:voiceNote.attach")}
+						label={t("voiceNote.attach")}
 						checked={state.attach}
 						onChange={(attach) => {
 							voiceNoteState.value = { ...state, attach };
@@ -245,7 +246,7 @@ export function VoiceNoteBar() {
 					/>
 				) : null}
 				<Button size="sm" onClick={ready ? dropVoiceNoteRecording : () => cancelVoiceNote()}>
-					{ready ? t("chat:voiceNote.dismiss") : t("chat:voiceNote.cancel")}
+					{ready ? t("voiceNote.dismiss") : t("voiceNote.cancel")}
 				</Button>
 			</span>
 		</fieldset>

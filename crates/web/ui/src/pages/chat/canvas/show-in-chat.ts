@@ -1,3 +1,4 @@
+import { showInThread } from "../transcript/thread-scroll";
 import type { TranscriptArtifact } from "./artifacts";
 import { coversChat, uncoverChat } from "./store";
 
@@ -23,7 +24,7 @@ function bringToView(node: HTMLElement, takeFocus: boolean): void {
 	unframe();
 	node.classList.add("canvas-found");
 	found = { node, timer: setTimeout(unframe, FOUND_MS) };
-	node.scrollIntoView({ block: "center", behavior: "smooth" });
+	showInThread(node, "center");
 	if (!takeFocus) return;
 	node.tabIndex = -1;
 	node.focus({ preventScroll: true });
