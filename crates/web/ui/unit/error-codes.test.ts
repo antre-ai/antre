@@ -33,6 +33,6 @@ describe("the text of a refusal", () => {
 
 	test("the locked vault, which has no code, is said in words", () => {
 		const text = helpers.localizedApiErrorMessage({ error: helpers.VAULT_SEALED }, "");
-		assert.equal(text, "The encryption vault is locked. Unlock it first.");
+		assert.equal(text, "The vault is locked. Unlock it first.");
 	});
 });

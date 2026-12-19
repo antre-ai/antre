@@ -4,6 +4,7 @@ import { render } from "preact";
 import { useEffect } from "preact/hooks";
 import { FlowSteps } from "../components/FlowSteps";
 import { RichText } from "../components/RichText";
+import { SettingsHint } from "../components/SettingsHint";
 import { Badge } from "../components/ui/Badge";
 import { Button } from "../components/ui/Button";
 import { Actions, PageHeader } from "../components/ui/Card";
@@ -79,7 +80,7 @@ async function refreshHooks(): Promise<void> {
 	else {
 		const res = await sendRpc<{ hooks?: Hook[] }>("hooks.list", {});
 		if (res.ok) showHooks(res.payload?.hooks || []);
-		else listError.value = res.error?.message || t("hooks:unknownError");
+		else listError.value = res.error?.message || t("common:errors.unknown");
 	}
 	loading.value = false;
 }
@@ -88,7 +89,11 @@ async function refreshHooks(): Promise<void> {
 async function setEnabled(hook: Hook, enabled: boolean): Promise<void> {
 	const res = await sendRpc(enabled ? "hooks.enable" : "hooks.disable", { name: hook.name });
 	if (res.ok) showToast(t(enabled ? "hooks:hookEnabled" : "hooks:hookDisabled", { name: hook.name }), "success");
-	else showToast(t("hooks:failedAction", { error: res.error?.message || t("hooks:unknownError") }), "error");
+	else
+		showToast(
+			t("hooks:failedAction", { name: hook.name, error: res.error?.message || t("common:errors.unknown") }),
+			"error",
+		);
 }
 
 function StatusBadge({ hook }: { hook: Hook }): VNode {
@@ -116,7 +121,7 @@ function StatusBadge({ hook }: { hook: Hook }): VNode {
 	if (!hook.enabled) return <Badge size="sm">{t("common:status.disabled")}</Badge>;
 	return (
 		<Badge size="sm" tone="ok">
-			{t("hooks:statusActive")}
+			{t("common:status.enabled")}
 		</Badge>
 	);
 }
@@ -269,7 +274,10 @@ function HookEditor({ hook, draft }: HookBodyProps): VNode {
 			dirty.value = false;
 			showToast(t("hooks:savedHook", { name: hook.name }), "success");
 		} else {
-			showToast(t("hooks:failedToSave", { error: res?.error?.message || t("hooks:unknownError") }), "error");
+			showToast(
+				t("hooks:failedToSave", { name: hook.name, error: res?.error?.message || t("common:errors.unknown") }),
+				"error",
+			);
 		}
 	}
 
@@ -333,14 +341,20 @@ function HookBody({ hook, draft }: HookBodyProps): VNode {
 	if (hook.source === "config" || hook.source === "mod") {
 		return (
 			<p className="an-type-small text-ink-muted">
-				<RichText text={t(hook.source === "config" ? "hooks:configHook" : "hooks:modHook")} />
+				{hook.source === "config" ? (
+					<RichText text={t("hooks:configHook")} />
+				) : (
+					<SettingsHint text={t("hooks:modHook")} section="mods" />
+				)}
 			</p>
 		);
 	}
 	if (hook.source === "plugin") {
 		return (
 			<>
-				<p className="an-type-small text-ink-muted">{t("hooks:pluginHook")}</p>
+				<p className="an-type-small text-ink-muted">
+					<SettingsHint text={t("hooks:pluginHook")} section="mods" />
+				</p>
 				{hook.body_html ? <HookProse html={hook.body_html} /> : null}
 			</>
 		);
@@ -456,7 +470,7 @@ function HooksPageComponent(): VNode {
 		loading.value = true;
 		const res = await sendRpc("hooks.reload", {});
 		if (res?.ok) showToast(t("hooks:hooksReloaded"), "success");
-		else showToast(t("hooks:reloadFailed", { error: res?.error?.message || t("hooks:unknownError") }), "error");
+		else showToast(t("hooks:reloadFailed", { error: res?.error?.message || t("common:errors.unknown") }), "error");
 		await refreshHooks();
 	}
 
@@ -468,7 +482,7 @@ function HooksPageComponent(): VNode {
 					subtitle={<RichText text={t("hooks:intro")} />}
 					actions={
 						<Button icon="refresh" busy={loading.value} onClick={handleReload}>
-							{loading.value ? t("hooks:reloading") : t("common:actions.reload")}
+							{loading.value ? t("hooks:reloading") : t("hooks:reload")}
 						</Button>
 					}
 				/>

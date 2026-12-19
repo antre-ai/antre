@@ -217,8 +217,10 @@ test.describe("i18n", () => {
 			};
 		});
 
-		expect(localized.fromKeys.title).toBe("Rate limited");
-		expect(localized.fromKeys.detail).toBe("Too many requests. Please wait a moment and try again.");
+		expect(localized.fromKeys.title).toBe("Too many requests");
+		expect(localized.fromKeys.detail).toBe(
+			"The provider limits the number of requests. Wait a moment, then try again.",
+		);
 		expect(localized.fromFallback.title).toBe("Fallback title");
 		expect(localized.fromFallback.detail).toBe("Fallback detail");
 

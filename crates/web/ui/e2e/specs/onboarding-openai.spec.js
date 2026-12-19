@@ -118,7 +118,7 @@ test.describe("Onboarding OpenAI provider", () => {
 		const openaiRow = openaiProviderRow(page);
 
 		await expect(openaiRow).toBeVisible();
-		await expect(openaiRow.getByText("configured", { exact: true })).toBeVisible();
+		await expect(openaiRow.getByText("Configured", { exact: true })).toBeVisible();
 		await expect(openaiRow.getByRole("button", { name: "Choose model", exact: true })).toBeVisible();
 		expect(await scrollsInside(page.getByRole("list", { name: "Recommended", exact: true }))).toBe(false);
 

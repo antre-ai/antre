@@ -71,7 +71,7 @@ async function selectModelAndSave(anthropicRow) {
 	await modelCards.first().click();
 	await expect(modelCards.first()).toBeChecked({ timeout: 5_000 });
 	await anthropicRow.getByRole("button", { name: "Save", exact: true }).click();
-	await expect(anthropicRow.getByText("configured", { exact: true })).toBeVisible({ timeout: 45_000 });
+	await expect(anthropicRow.getByText("Configured", { exact: true })).toBeVisible({ timeout: 45_000 });
 }
 
 test.describe("Onboarding Anthropic provider", () => {
@@ -99,7 +99,7 @@ test.describe("Onboarding Anthropic provider", () => {
 		const anthropicRow = anthropicProviderRow(page);
 		await expect(anthropicRow).toBeVisible();
 		await expect(anthropicRow.getByRole("button", { name: "Configure", exact: true })).toBeVisible();
-		await expect(anthropicRow.getByText("configured", { exact: true })).toHaveCount(0);
+		await expect(anthropicRow.getByText("Configured", { exact: true })).toHaveCount(0);
 
 		await anthropicRow.getByRole("button", { name: "Configure", exact: true }).click();
 		await anthropicRow.getByLabel("API key", { exact: true }).fill(ANTHROPIC_API_KEY);
@@ -109,7 +109,7 @@ test.describe("Onboarding Anthropic provider", () => {
 		await selectModelAndSave(anthropicRow);
 
 		// Successful save + model probe collapses the form and marks provider configured.
-		await expect(anthropicRow.getByText("configured", { exact: true })).toBeVisible({ timeout: 45_000 });
+		await expect(anthropicRow.getByText("Configured", { exact: true })).toBeVisible({ timeout: 45_000 });
 		await expect(anthropicRow.getByRole("button", { name: "Choose model", exact: true })).toBeVisible();
 		await expect(page.getByText("Detected LLM providers", { exact: true })).toBeVisible();
 
@@ -153,7 +153,7 @@ test.describe("Onboarding Anthropic provider", () => {
 
 		const anthropicRowAfter = anthropicProviderRow(page);
 		await expect(anthropicRowAfter).toBeVisible();
-		await expect(anthropicRowAfter.getByText("configured", { exact: true })).toBeVisible({ timeout: 45_000 });
+		await expect(anthropicRowAfter.getByText("Configured", { exact: true })).toBeVisible({ timeout: 45_000 });
 		await expect(anthropicRowAfter.getByRole("button", { name: "Choose model", exact: true })).toBeVisible();
 
 		expect(pageErrors).toEqual([]);

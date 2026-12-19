@@ -4,18 +4,18 @@ export default {
 	install: {
 		title: "將 Antre 安裝至裝置",
 		quickAccessTitle: "安裝 Antre 以快速存取",
-		quickAccessDesc: "享有原生應用程式體驗，並支援離線使用。",
+		quickAccessDesc: "Antre 會有自己的圖示和視窗，離線時也能開啟。",
 	},
 	ios: {
-		step1: "點選 ",
+		step1: "點擊",
 		step1Button: "分享",
-		step1After: " 按鈕 ",
-		step2: "向下捲動並點選「加入主畫面」",
-		safariTip: "提示：使用 Safari 開啟此頁面可獲得最佳體驗。",
+		step1After: "按鈕",
+		step2: "向下捲動並點擊「加入主畫面」",
+		safariTip: "如果找不到，請在 Safari 中開啟此頁面。",
 	},
 	android: {
-		step1: "點選選單按鈕 ",
-		step2: "選取「加入主畫面」或「安裝應用程式」",
+		step1: "點擊選單按鈕",
+		step2: "選擇「加入主畫面」或「安裝應用程式」",
 	},
 	notification: {
 		show: "檢視",

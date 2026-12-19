@@ -6,6 +6,7 @@ import { RadioGroup } from "../../components/ui/Checkbox";
 import { Chip } from "../../components/ui/Chip";
 import { sendRpc } from "../../helpers";
 import { t } from "../../i18n";
+import { failureReason } from "./servers";
 
 /** Mirrors `McpTrustTier` in `crates/config/src/schema/runtime.rs`. */
 export type McpTrustTier = "read-only" | "remember" | "ask" | "trusted" | "untrusted";
@@ -75,8 +76,8 @@ export function ApprovalPolicy({ serverName, trust, alwaysAllow, onSaved }: Appr
 		try {
 			const res = await sendRpc("mcp.update", { name: serverName, ...payload });
 			onSaved(
-				res?.ok ? success : t("common:errors.failed", { error: res?.error?.message || t("common:errors.unknown") }),
-				Boolean(res?.ok),
+				res.ok ? success : t("mcp:policy.notSaved", { name: serverName, error: failureReason(res.error) }),
+				res.ok,
 			);
 		} finally {
 			saving.value = false;

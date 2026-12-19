@@ -24,7 +24,7 @@ function refuseMain(page, time) {
 			runId: `run-refused-${time}`,
 			error: {
 				type: "quota_wait",
-				title: "Waiting for quota",
+				title: "Waiting for the quota",
 				title_key: "errors:chat.quotaWait.title",
 				detail: "fallback",
 				detail_key: "errors:chat.quotaWait.detailUnknown",
@@ -119,7 +119,7 @@ test.describe("quota wait", () => {
 			"data-row-slot",
 			"quotaWait",
 		);
-		await expect(page.getByText("Cancelled: the run will not resume.", { exact: true })).toBeVisible();
+		await expect(page.getByText("Canceled: the run will not resume.", { exact: true })).toBeVisible();
 
 		// "Stop waiting" with nothing parked on the server drops the stale state.
 		await parkMain(page, Date.now() + 10 * 60 * 1000);
@@ -158,7 +158,7 @@ test.describe("quota wait", () => {
 		const reasons = [{ provider: "openai", reason: "auth" }];
 		await failMain(page, {
 			type: "quota_wait",
-			title: "Waiting for quota",
+			title: "Waiting for the quota",
 			title_key: "errors:chat.quotaWait.title",
 			detail_key: "errors:chat.quotaWait.detailSooner",
 			detail_params: { window: "5h", provider: "kimi-code", time: "12:01 CET", reset: "2026-11-27 15:00 CET" },

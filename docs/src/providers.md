@@ -627,7 +627,7 @@ Local LLM runs GGUF models directly on your machine.
 
 ## Troubleshooting
 
-### "Model not available"
+### "Model not found"
 
 - Check provider auth is still valid.
 - Check model ID spelling.

@@ -77,10 +77,7 @@ export function refusalText(res: RpcResponse | null | undefined, failed: string)
 }
 
 export function isMissingMethodError(res: RpcResponse | null): boolean {
-	const message = res?.error?.message;
-	if (typeof message !== "string") return false;
-	const lower = message.toLowerCase();
-	return lower.includes("method") && (lower.includes("not found") || lower.includes("unknown"));
+	return res?.error?.code === "UNKNOWN_METHOD";
 }
 
 export function fetchMainIdentity(): Promise<RpcResponse> {

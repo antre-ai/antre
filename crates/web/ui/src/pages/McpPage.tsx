@@ -79,7 +79,7 @@ function TimeoutSection(): VNode {
 			hint={t("mcp:requestTimeoutHint")}
 			actions={
 				<Button size="sm" onClick={refreshConfig} busy={configLoading.value} disabled={configSaving.value}>
-					{configLoading.value ? t("common:status.loading") : t("common:actions.reload")}
+					{configLoading.value ? t("common:status.loading") : t("mcp:refreshTimeout")}
 				</Button>
 			}
 		>

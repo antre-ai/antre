@@ -4,11 +4,11 @@ export default {
 	// ── Page header ─────────────────────────────────────────
 	title: "Skills",
 	refresh: "Refresh",
-	emergencyDisable: "Emergency disable",
-	howToWriteSkill: "How to write a skill?",
+	emergencyDisable: "Disable third-party skills",
+	howToWriteSkill: "How to write a skill",
 
 	// ── Emergency disable ───────────────────────────────────
-	emergencyDisableFailed: "Emergency disable failed: {{error}}",
+	emergencyDisableFailed: "Could not disable the third-party skills: {{error}}",
 	disabledCount_one: "{{count}} skill disabled",
 	disabledCount_other: "{{count}} skills disabled",
 
@@ -17,16 +17,16 @@ export default {
 	installPlaceholder: "owner/repo or full URL (e.g. anthropics/skills)",
 	install: "Install",
 	installing: "Installing\u2026",
-	installFailed: "{{name}} was not installed: {{error}}",
-	failedGeneric: "Failed: {{error}}",
+	installFailed: "Could not install {{name}}: {{error}}",
+	openFailed: "Could not open the skill: {{error}}",
 
 	// ── Loading ─────────────────────────────────────────────
-	loadingSkills: "Loading skills\u2026",
-	loadFailed: "The skills could not be loaded",
+	loadingSkills: "Loading the skills…",
+	loadFailed: "Could not load the skills",
 	invalid: {
-		title_one: "{{count}} skill could not be loaded",
-		title_other: "{{count}} skills could not be loaded",
-		hint: "Fix the SKILL.md frontmatter below; the skill loads again on the next refresh.",
+		title_one: "Could not load {{count}} skill",
+		title_other: "Could not load {{count}} skills",
+		hint: "Fix the header of each SKILL.md file below, then refresh.",
 	},
 
 	// ── Featured section ────────────────────────────────────
@@ -35,15 +35,15 @@ export default {
 	// ── Repos section ───────────────────────────────────────
 	reposTitle: "Installed repositories",
 	skillsOf: "Skills in {{source}}",
-	noRepos: "No repositories installed",
+	noRepos: "No repositories yet",
 	noSkillsInRepo: "No skills in this repository",
-	repoUnreadable: "The skills of this repository could not be read",
+	repoUnreadable: "Could not read the skills of this repository",
 	orphaned:
 		"This folder is not in the list of installed repositories, so its skills are not used. Remove it, or install the repository again.",
 	actionsFor: "Actions for {{name}}",
 	remove: "Remove",
 	removing: "Removing…",
-	removeFailed: "{{name}} was not removed: {{error}}",
+	removeFailed: "Could not remove {{name}}: {{error}}",
 
 	// ── Skills of this machine ────────────────────────────────
 	availableTitle: "Available skills",
@@ -51,7 +51,7 @@ export default {
 	enabledOf_one: "{{count}} of {{total}} enabled",
 	enabledOf_other: "{{count}} of {{total}} enabled",
 	category: "Category",
-	noMatch: "No matching skills",
+	noMatch: "No skills match",
 	showAll: "Show all skills",
 	noneYet: "No skills yet",
 	noneYetText: "Install a repository of skills, or find one on ClawHub.",
@@ -62,7 +62,7 @@ export default {
 		registry: "Repository",
 		bundled: "Built-in",
 	},
-	deleting: "Deleting...",
+	deleting: "Deleting…",
 
 	// ── Skill detail panel ──────────────────────────────────
 	protectedCannotDelete: "{{name}} is protected and cannot be deleted here.",
@@ -73,27 +73,27 @@ export default {
 
 	// ── Badges ──────────────────────────────────────────────
 	on: "Enabled",
-	off: "Off",
+	off: "Disabled",
 	protected: "Protected",
 	trusted: "Trusted",
 	trustedOf: "{{count}} of {{total}} trusted",
 
 	// ── Bundled categories ──────────────────────────────────
 	bundledTitle: "Categories of built-in skills",
-	bundledDescription: "Agents do not see the skills of a category that is off.",
+	bundledDescription: "Agents do not see the skills of a disabled category.",
 	noCategories: "No built-in skills",
-	categoriesFailed: "The categories could not be loaded",
-	categoryFailed: "{{name}} was not changed: {{error}}",
+	categoriesFailed: "Could not load the categories",
+	categoryFailed: "Could not change {{name}}: {{error}}",
 
 	// ── Featured skill descriptions ─────────────────────────
 	installedBadge: "Installed",
 	installedReview_one: "{{source}} installed, with {{count}} skill. Review it, then enable it if you need it.",
 	installedReview_other: "{{source}} installed, with {{count}} skills. Review them, then enable the ones you need.",
 	exported: "{{source}} exported",
-	exportFailed: "{{name}} was not exported: {{error}}",
-	bundlePath: "Path of the bundle",
+	exportFailed: "Could not export {{name}}: {{error}}",
+	bundlePath: "Path of the archive",
 	quarantineCleared: "{{source}} is out of quarantine",
-	quarantineKept: "{{name}} is still in quarantine: {{error}}",
+	quarantineKept: "Could not clear the quarantine of {{name}}: {{error}}",
 	installingSource: "Installing {{source}}…",
 	mayTakeWhile: "This may take a while.",
 	recipeHint: "{{title}} — ask the agent: “run the {{name}} setup recipe”",
@@ -101,15 +101,15 @@ export default {
 	author: "Author",
 	version: "Version",
 	homepage: "Website",
-	enableSkillFailed: "{{name}} was not enabled: {{error}}",
-	disableSkillFailed: "{{name}} was not disabled: {{error}}",
-	deleteSkillFailed: "{{name}} was not deleted: {{error}}",
+	enableSkillFailed: "Could not enable {{name}}: {{error}}",
+	disableSkillFailed: "Could not disable {{name}}: {{error}}",
+	deleteSkillFailed: "Could not delete {{name}}: {{error}}",
 	enabledCount_one: "{{count}} skill enabled",
 	enabledCount_other: "{{count}} skills enabled",
 	enableAll: "Enable all",
 	exporting: "Exporting…",
 	export: "Export",
-	clearQuarantine: "Clear quarantine",
+	clearQuarantine: "Clear the quarantine",
 	quarantined: "Quarantined",
 	quarantinedCannotEnable: "Clear the quarantine first.",
 	originalSource: "Original source",
@@ -118,7 +118,7 @@ export default {
 	view: "View",
 	searchSkills: "Search skills…",
 	allCount: "All categories ({{count}})",
-	skillMdBased: "SKILL.md-based skills.",
+	skillMdBased: "A skill teaches the agents how to do a task, in a SKILL.md file.",
 	clawhub: {
 		securityScan: "Security scan: {{status}}",
 		verdict: {
@@ -129,14 +129,13 @@ export default {
 			pending: "In progress",
 			unknown: "Unknown",
 		},
-		hasWarnings: "(has warnings)",
+		hasWarnings: "{{verdict}} (has warnings)",
 		viewReport: "View the report",
 		aiAnalysis: "AI analysis",
-		loadFailed: "This skill could not be loaded from ClawHub",
+		loadFailed: "Could not load this skill from ClawHub",
 		installed: "Installed",
-		installFailed: "{{name}} was not installed: {{error}}",
-		installedNews: "{{name}} is installed. It stays off until you enable it.",
-		installedText: "It stays off until you enable it in Settings › Skills.",
+		installedNews: "{{name}} is installed. It stays disabled until you enable it.",
+		installedText: "It stays disabled until you enable it in the Skills tab.",
 		openPage: "View on ClawHub",
 		usage: "Usage",
 		stars_one: "{{value}} star",
@@ -148,7 +147,7 @@ export default {
 		changelog: "Changelog (v{{version}})",
 		license: "License",
 		searchFailed: "The search on ClawHub failed",
-		tagline: "52k+ community skills from <link>clawhub.ai</link>",
+		tagline: "Over 52,000 community skills from <link>clawhub.ai</link>",
 		searchPlaceholder: "Search ClawHub skills (e.g. csv, weather, github)…",
 		searching: "Searching…",
 		search: "Search",
@@ -156,17 +155,18 @@ export default {
 	},
 	extra: {
 		deleteConfirm: "Delete the skill “{{name}}”?",
-		deleteConfirmText: "Its whole folder is deleted: SKILL.md and the files beside it.",
-		disableAllConfirm: "Disable all third-party skills now?",
+		deleteConfirmText: "Its whole folder is deleted: SKILL.md and the files beside it. This cannot be undone.",
+		deleteSkill: "Delete the skill",
+		disableAllConfirm: "Disable all third-party skills?",
 		disableAllText:
 			"Skills from repositories and from ClawHub stop at once. Built-in skills and your own stay as they are.",
 		disableAll: "Disable all",
 		enableAllConfirm_one: "Enable {{count}} skill of {{source}}?",
 		enableAllConfirm_other: "Enable {{count}} skills of {{source}}?",
 		enableAllText: "Agents will follow their instructions: enable only what you trust.",
-		clearQuarantineConfirm: "Clear quarantine for {{source}}?",
+		clearQuarantineConfirm: "Clear the quarantine of {{source}}?",
 		clearQuarantineText:
-			"Its skills can then be enabled. Review them first: they come from an imported bundle or have changed since you trusted them.",
+			"Its skills can then be enabled. Review them first: they come from an imported archive or have changed since you trusted them.",
 		removeRepoConfirm: "Remove {{source}}?",
 		removeRepoText_one: "Its skill is deleted and agents can no longer use it.",
 		removeRepoText_other: "Its {{count}} skills are deleted and agents can no longer use them.",
@@ -178,10 +178,10 @@ export default {
 		enabled: "{{name}} enabled",
 	},
 	repos: {
-		anthropic: "Official Anthropic agent skills",
-		vercelAgent: "Vercel agent skills collection",
-		vercel: "Vercel skills toolkit",
-		gbrain: "Knowledge graph with hybrid search for agent memory",
+		anthropic: "Official skills by Anthropic",
+		vercelAgent: "Collection of skills by Vercel",
+		vercel: "Skills toolkit by Vercel",
+		gbrain: "Knowledge graph with hybrid search for the memory of agents",
 	},
 	categories: {
 		apple: {

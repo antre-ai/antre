@@ -9,7 +9,7 @@ const {
 
 function isNoProvidersConfiguredResponse(response) {
 	// `localizeRpcError` in helpers.js replaces `error.message` with a locale
-	// string (e.g. "An internal server error occurred.") and moves the original
+	// string (e.g. "Something failed in Antre. Look at the logs.") and moves the original
 	// backend message to `serverMessage`. Check both so the test still skips
 	// when providers are unconfigured.
 	const err = response?.error;
@@ -223,7 +223,7 @@ async function openFullContextWithRetry(page) {
 	const sessionMenuButton = page.getByRole("button", { name: /^Session actions: / });
 	const panel = page.locator("#fullContextPanel");
 	const copyBtn = panel.getByRole("button", { name: "Copy", exact: true });
-	const copiedBtn = panel.getByRole("button", { name: "Copied!", exact: true });
+	const copiedBtn = panel.getByRole("button", { name: "Copied", exact: true });
 	const downloadBtn = panel.getByRole("button", { name: "Download", exact: true });
 	const llmOutputBtn = panel.getByRole("button", { name: "LLM output", exact: true });
 	const failedMsg = panel.getByText("Failed to build the context");
@@ -511,7 +511,7 @@ test.describe("Chat input and slash commands", () => {
 		await chatInput.fill("hello");
 		await chatInput.press("Enter");
 
-		await expect(page.locator("#messages")).toContainText("Request failed");
+		await expect(page.locator("#messages")).toContainText("The request failed");
 		await expect(sendBtn).toHaveAttribute("data-mode", "send");
 		await expect(sendBtn).toHaveAttribute("aria-label", "Send");
 		expect(pageErrors).toEqual([]);

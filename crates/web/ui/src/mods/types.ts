@@ -171,7 +171,7 @@ export interface PendingUpdateView {
 	missing: CapabilityView[];
 }
 
-export type TrustTier = "core" | "verified" | "registry" | "unlisted" | "local";
+export type TrustTier = "verified" | "registry" | "local";
 
 export interface ModSourceView {
 	kind: "local_path" | "registry";

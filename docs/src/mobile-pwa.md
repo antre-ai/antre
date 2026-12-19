@@ -12,7 +12,7 @@ Tauri shell is in preview and not published yet (see
 
 1. Open antre in Safari
 2. Tap the Share button (box with arrow)
-3. Scroll down and tap "Add to Home Screen"
+3. Scroll down and tap “Add to Home Screen”
 4. Tap "Add" to confirm
 
 The app will appear on your home screen with the antre icon.

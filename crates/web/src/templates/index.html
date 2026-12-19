@@ -50,13 +50,13 @@
 <!-- Git branch banner (shown when running on a non-main branch) -->
 <div id="branchBanner" class="an-banner an-banner--warn an-banner--compact app-banner branch-banner" style="display:none">
   <i class="an-i an-i-branch" aria-hidden="true"></i>
-  <div class="an-banner__text"><div><span data-i18n="common:branch.runningOn">Running on:</span> <strong id="branchName"></strong></div></div>
+  <div class="an-banner__text"><div><span data-i18n="common:branch.runningOn">Antre runs the branch</span> <strong id="branchName"></strong></div></div>
 </div>
 
 <!-- Auth disabled warning banner (shown by JS when auth is removed) -->
 <div id="authDisabledBanner" class="an-banner an-banner--error an-banner--compact app-banner" style="display:none">
   <i class="an-i an-i-warn" aria-hidden="true"></i>
-  <div class="an-banner__text" data-i18n="common:banners.authDisabled">Authentication is disabled. Anyone with network access can control Antre and your computer.</div>
+  <div class="an-banner__text" data-i18n="common:banners.authDisabled">Authentication is off. Anyone who can reach Antre on the network can control it and your computer.</div>
   <div class="an-actions"><a href="{{ routes.security }}" class="an-btn an-btn--sm" data-i18n="common:banners.setupAuthentication">Set up authentication</a></div>
 </div>
 
@@ -66,7 +66,7 @@
   <div class="an-banner__text"><div><span data-i18n="common:banners.updateAvailable">An update is available</span> <strong id="updateLatestVersion"></strong></div></div>
   <div class="an-actions">
     <button id="updateDismissBtn" type="button" class="an-btn an-btn--ghost an-btn--sm" data-i18n="common:banners.dismiss">Dismiss</button>
-    <a id="updateReleaseLink" href="https://github.com/antre-ai/antre/releases/latest" target="_blank" rel="noopener noreferrer" class="an-btn an-btn--sm" data-i18n="common:banners.viewRelease">View release</a>
+    <a id="updateReleaseLink" href="https://github.com/antre-ai/antre/releases/latest" target="_blank" rel="noopener noreferrer" class="an-btn an-btn--sm" data-i18n="common:banners.viewRelease">View the release</a>
     <button id="updateNowBtn" type="button" class="an-btn an-btn--primary an-btn--sm" data-i18n="common:banners.updateNow">Update now</button>
   </div>
 </div>
@@ -74,8 +74,8 @@
 <!-- Vault sealed banner (shown when vault is locked after restart) -->
 <div id="vaultBanner" class="an-banner an-banner--warn an-banner--compact app-banner" style="display:none">
   <i class="an-i an-i-lock" aria-hidden="true"></i>
-  <span class="an-banner__text" data-i18n="common:banners.vaultLocked">Your encryption vault is locked — API keys are unavailable until unlocked.</span>
-  <div class="an-actions"><a href="{{ routes.settings }}/vault" class="an-btn an-btn--sm" data-i18n="common:banners.unlockVault">Unlock vault</a></div>
+  <span class="an-banner__text" data-i18n="common:banners.vaultLocked">The vault is locked. API keys are unavailable until you unlock it.</span>
+  <div class="an-actions"><a href="{{ routes.settings }}/vault" class="an-btn an-btn--sm" data-i18n="common:banners.unlockVault">Unlock the vault</a></div>
 </div>
 
 <!-- PWA install banner (filled by pwa-install.ts on phones) -->
@@ -113,7 +113,7 @@
     <div class="app-sidebar-footer">
       <div id="sidebarAccountMount"></div>
       <div class="app-sidebar-footer-row">
-        <span id="memoryInfo" class="app-memory-info" title="Process memory · System free memory" data-i18n-title="common:labels.memoryInfo"></span>
+        <span id="memoryInfo" class="app-memory-info" title="Memory used by Antre · Free memory of this machine" data-i18n-title="common:labels.memoryInfo"></span>
       </div>
     </div>
   </aside>

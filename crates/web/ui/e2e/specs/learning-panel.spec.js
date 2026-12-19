@@ -103,7 +103,7 @@ test.describe("Learned changes panel", () => {
 		await expect(detail.getByTestId("learning-diff")).toContainText("+- Releases are cut from main.");
 
 		await detail.getByRole("button", { name: "Approve", exact: true }).click();
-		await expect(page.getByText("Change applied.", { exact: true })).toBeVisible();
+		await expect(page.getByText("Change applied", { exact: true })).toBeVisible();
 		await expect(row).toHaveCount(0);
 		await expect(detail).toHaveCount(0);
 		expect(fs.readFileSync(path.join(dataDir, file), "utf8")).toContain("Releases are cut from main.");
@@ -122,7 +122,7 @@ test.describe("Learned changes panel", () => {
 		const dialog = page.getByRole("alertdialog", { name: `Roll back this change to ${file}?`, exact: true });
 		await dialog.getByRole("button", { name: "Roll back", exact: true }).click();
 
-		await expect(page.getByText("Change rolled back.", { exact: true })).toBeVisible();
+		await expect(page.getByText("Change rolled back", { exact: true })).toBeVisible();
 		await expect(
 			history
 				.getByRole("listitem")
@@ -144,20 +144,20 @@ test.describe("Learned changes panel", () => {
 		await page.getByRole("menuitem", { name: "Edit", exact: true }).click();
 
 		const detail = pane(page, file);
-		const editor = detail.getByRole("textbox", { name: "Text the change adds", exact: true });
+		const editor = detail.getByRole("textbox", { name: "Text that the change adds", exact: true });
 		await expect(editor).toHaveValue("- The CI uses Linux.");
 		await editor.fill("- The CI uses Linux and macOS runners.");
-		await detail.getByRole("button", { name: "Save changes", exact: true }).click();
+		await detail.getByRole("button", { name: "Save the change", exact: true }).click();
 
-		await expect(page.getByText("Change updated.", { exact: true })).toBeVisible();
+		await expect(page.getByText("Change saved", { exact: true })).toBeVisible();
 		await expect(detail.getByTestId("learning-diff")).toContainText("+- The CI uses Linux and macOS runners.");
 		const staged = JSON.parse(fs.readFileSync(path.join(pendingDir, `${id}.json`), "utf8"));
 		expect(staged.change.text).toBe("- The CI uses Linux and macOS runners.");
 
 		await detail.getByRole("button", { name: "Reject", exact: true }).click();
 		await detail.getByRole("textbox", { name: /Why\?/ }).fill("too specific");
-		await detail.getByRole("button", { name: "Reject change", exact: true }).click();
-		await expect(page.getByText("Change rejected.", { exact: true })).toBeVisible();
+		await detail.getByRole("button", { name: "Reject the change", exact: true }).click();
+		await expect(page.getByText("Change rejected", { exact: true })).toBeVisible();
 		await expect(row).toHaveCount(0);
 		expect(fs.existsSync(path.join(pendingDir, `${id}.json`))).toBe(false);
 		expect(pageErrors).toEqual([]);
@@ -170,7 +170,7 @@ test.describe("Learned changes panel", () => {
 		await waitForWsConnected(page);
 
 		const detail = pane(page, file);
-		const editor = detail.getByRole("textbox", { name: "Text the change adds", exact: true });
+		const editor = detail.getByRole("textbox", { name: "Text that the change adds", exact: true });
 		await rowFor(reviewList(page), file)
 			.getByRole("button", { name: `Actions for ${file}`, exact: true })
 			.click();
@@ -226,7 +226,7 @@ test.describe("Learned changes panel", () => {
 		await expect(page.locator(":focus").getByRole("listitem").filter({ hasText: edited })).toBeVisible();
 
 		await choose(edited, "Edit");
-		const editor = pane(page, edited).getByRole("textbox", { name: "Text the change adds", exact: true });
+		const editor = pane(page, edited).getByRole("textbox", { name: "Text that the change adds", exact: true });
 		await expect(editor).toBeFocused();
 		const other = uniqueNote();
 		const id = seedPending({ file: other, text: "- Three.", reason: "three" });
@@ -280,12 +280,12 @@ test.describe("Learned changes panel", () => {
 		});
 		await choose(approved, "Approve");
 		await choose(edited, "Edit");
-		const editor = pane(page, edited).getByRole("textbox", { name: "Text the change adds", exact: true });
+		const editor = pane(page, edited).getByRole("textbox", { name: "Text that the change adds", exact: true });
 		await editor.fill("- Two, in better words.");
 		await expect.poll(() => page.evaluate((key) => window.__heldAnswers.has(key), id)).toBe(true);
 		await page.evaluate((key) => window.__heldAnswers.get(key)(), id);
 
-		await expect(page.getByText("Change applied.", { exact: true })).toBeVisible();
+		await expect(page.getByText("Change applied", { exact: true })).toBeVisible();
 		await expect(rowFor(reviewList(page), approved)).toHaveCount(0);
 		await expect(editor).toHaveValue("- Two, in better words.");
 		await expect(editor).toBeFocused();
@@ -303,9 +303,9 @@ test.describe("Learned changes panel", () => {
 			.click();
 		const detail = pane(page, file);
 		await detail.getByRole("button", { name: "Edit", exact: true }).click();
-		const editor = detail.getByRole("textbox", { name: "Text the change adds", exact: true });
+		const editor = detail.getByRole("textbox", { name: "Text that the change adds", exact: true });
 		await editor.fill("-----BEGIN RSA PRIVATE KEY----- abc");
-		await detail.getByRole("button", { name: "Save changes", exact: true }).click();
+		await detail.getByRole("button", { name: "Save the change", exact: true }).click();
 		await expect(editor).toHaveAccessibleDescription(/seems to contain a password or a key/);
 		await expect(page.getByTestId("toast")).toHaveCount(0);
 		await detail.getByRole("button", { name: "Cancel", exact: true }).click();
@@ -330,7 +330,7 @@ test.describe("Learned changes panel", () => {
 		await toast.getByRole("button", { name: "Review", exact: true }).click();
 		await expect(page).toHaveURL(/\/settings\/learning$/);
 		await expect(reviewList(page).getByRole("listitem")).toHaveCount(2);
-		await expect(page.getByRole("link", { name: "Learning Changes await review", exact: true })).toBeVisible();
+		await expect(page.getByRole("link", { name: "Learning Changes await your review", exact: true })).toBeVisible();
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -402,13 +402,11 @@ test.describe("Learned changes panel", () => {
 		await expect(model).toContainText("Automatic");
 
 		await model.click();
-		await page.getByRole("combobox", { name: "Search, or type the id of a model…", exact: true }).fill("acme::tiny");
+		await page.getByRole("combobox", { name: "Search, or enter the ID of a model…", exact: true }).fill("acme::tiny");
 		await page.getByRole("option", { name: /^Use “acme::tiny”/ }).click();
 		await expect(model).toContainText("acme::tiny");
 		await page.getByRole("button", { name: "Save", exact: true }).click();
-		await expect(
-			page.getByText("Saved. Restart Antre for these settings to take effect.", { exact: true }),
-		).toBeVisible();
+		await expect(page.getByText("Saved. Restart Antre to apply these settings.", { exact: true })).toBeVisible();
 		const saved = await sendRpcFromPage(page, "learning.config.get", {});
 		expect(saved.payload.config.model).toBe("acme::tiny");
 
@@ -425,12 +423,10 @@ test.describe("Learned changes panel", () => {
 		const enabled = page.getByRole("checkbox", { name: "Learn from conversations", exact: true });
 		await expect(enabled).not.toBeChecked();
 		await enabled.check();
-		await page.getByRole("spinbutton", { name: "Most changes per review", exact: true }).fill("5");
+		await page.getByRole("spinbutton", { name: "Maximum changes per review", exact: true }).fill("5");
 		await page.getByRole("button", { name: "Save", exact: true }).click();
 
-		await expect(
-			page.getByText("Saved. Restart Antre for these settings to take effect.", { exact: true }),
-		).toBeVisible();
+		await expect(page.getByText("Saved. Restart Antre to apply these settings.", { exact: true })).toBeVisible();
 		const saved = await sendRpcFromPage(page, "learning.config.get", {});
 		expect(saved.payload.config.enabled).toBe(true);
 		expect(saved.payload.config.review.max_changes).toBe(5);
@@ -475,13 +471,13 @@ test.describe("Learned changes panel in French", () => {
 		seedPending({ file: lost, change: { op: "replace", old: "absent", new: "- Autre." }, reason: "fait" });
 		const pageErrors = await navigateAndWait(page, "/settings/learning");
 		await waitForWsConnected(page);
-		const list = page.getByRole("list", { name: "Changements à relire", exact: true });
+		const list = page.getByRole("list", { name: "Modifications à relire", exact: true });
 
 		await rowFor(list, lost)
 			.getByRole("button", { name: new RegExp(`^${escapeRegExp(lost)}`) })
 			.click();
 		const problem = pane(page, lost).getByRole("alert");
-		await expect(problem).toContainText("Ce changement ne peut pas s’appliquer tel quel");
+		await expect(problem).toContainText("Cette modification ne peut pas s’appliquer telle quelle");
 		await expect(problem).toContainText("Le fichier n’existe plus.");
 		const wanted = pane(page, lost).getByRole("figure", { name: "Ce que l’agent voulait changer", exact: true });
 		await expect(wanted).toContainText("-absent");
@@ -497,7 +493,7 @@ test.describe("Learned changes panel in French", () => {
 		await page.getByRole("menuitem", { name: "Modifier", exact: true }).click();
 		const editor = pane(page, file).getByRole("textbox");
 		await editor.fill("-----BEGIN RSA PRIVATE KEY----- abc");
-		await pane(page, file).getByRole("button", { name: "Enregistrer", exact: true }).click();
+		await pane(page, file).getByRole("button", { name: "Enregistrer la modification", exact: true }).click();
 		await expect(editor).toHaveAccessibleDescription(/Le texte semble contenir un mot de passe ou une clé/);
 		expect(pageErrors).toEqual([]);
 	});
@@ -508,7 +504,7 @@ test.describe("Learned changes panel in French", () => {
 		const pageErrors = await navigateAndWait(page, "/settings/learning/history");
 		await waitForWsConnected(page);
 		await expectRpcOk(page, "learning.pending.approve", { id });
-		const row = rowFor(page.getByRole("list", { name: "Changements effectués", exact: true }), file);
+		const row = rowFor(page.getByRole("list", { name: "Modifications effectuées", exact: true }), file);
 		await row.getByRole("button", { name: `Actions pour ${file}`, exact: true }).click();
 		await page.getByRole("menuitem", { name: "Rétablir la version précédente", exact: true }).click();
 		const dialog = page.getByRole("alertdialog", {
@@ -516,7 +512,7 @@ test.describe("Learned changes panel in French", () => {
 			exact: true,
 		});
 		await dialog.getByRole("button", { name: "Rétablir la version précédente", exact: true }).click();
-		await expect(page.getByText("Version précédente rétablie.", { exact: true })).toBeVisible();
+		await expect(page.getByText("Version précédente rétablie", { exact: true })).toBeVisible();
 		expect(fs.existsSync(path.join(dataDir, file))).toBe(false);
 		expect(pageErrors).toEqual([]);
 	});

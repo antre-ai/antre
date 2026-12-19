@@ -7,7 +7,7 @@ function accountButton(page) {
 	return page.getByRole("button", { name: "Settings and account", exact: true });
 }
 
-/** Reports auth as enabled with a passkey, so the menu offers Sign out. */
+/** Reports auth as enabled with a passkey, so the menu offers Log out. */
 async function mockSignedIn(page) {
 	await page.addInitScript(() => {
 		const origFetch = window.fetch;
@@ -115,15 +115,15 @@ test.describe("Account menu", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
-	test("without auth there is no Sign out", async ({ page }) => {
+	test("without auth there is no Log out", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await accountButton(page).click();
 		await expect(page.getByRole("menu").getByRole("menuitem", { name: "Settings", exact: true })).toBeVisible();
-		await expect(page.getByRole("menuitem", { name: "Sign out", exact: true })).toHaveCount(0);
+		await expect(page.getByRole("menuitem", { name: "Log out", exact: true })).toHaveCount(0);
 		expect(pageErrors).toEqual([]);
 	});
 
-	test("Sign out logs out when auth is on", async ({ page }) => {
+	test("Log out ends the login when auth is on", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await mockSignedIn(page);
 		let loggedOut = false;
@@ -134,7 +134,7 @@ test.describe("Account menu", () => {
 		await page.reload();
 		await expectPageContentMounted(page);
 		await accountButton(page).click();
-		await page.getByRole("menuitem", { name: "Sign out", exact: true }).click();
+		await page.getByRole("menuitem", { name: "Log out", exact: true }).click();
 		await expect.poll(() => loggedOut).toBe(true);
 		expect(pageErrors).toEqual([]);
 	});

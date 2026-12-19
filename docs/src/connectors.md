@@ -74,7 +74,7 @@ operator and agent allowed to read the dataset.
 
 Message bodies are stored in plaintext in `connectors.db` and any enabled
 projection files. Removing the source channel account prevents future fetches
-but does not automatically delete the connector dataset. Remove the dataset or
+but does not automatically delete the connector dataset. Delete the dataset or
 connector connection when its retained data is no longer needed.
 
 For CalDAV-specific setup, planning, filtering, and credential behavior, see

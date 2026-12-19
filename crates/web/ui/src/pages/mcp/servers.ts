@@ -139,7 +139,7 @@ export async function saveConfig(): Promise<void> {
 			requestTimeoutSecs.value = String(res.payload?.request_timeout_secs || parsed.value);
 			configDirty.value = false;
 			showToast(t("mcp:settingsSaved"), "success");
-		} else timeoutError.value = t("common:errors.failed", { error: failureReason(res.error) });
+		} else timeoutError.value = t("mcp:timeoutNotSaved", { error: failureReason(res.error) });
 	} finally {
 		configSaving.value = false;
 	}

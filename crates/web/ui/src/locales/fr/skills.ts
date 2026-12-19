@@ -4,11 +4,11 @@ export default {
 	// ── Page header ─────────────────────────────────────────
 	title: "Compétences",
 	refresh: "Actualiser",
-	emergencyDisable: "Désactivation d’urgence",
-	howToWriteSkill: "Comment écrire une compétence ?",
+	emergencyDisable: "Désactiver les compétences tierces",
+	howToWriteSkill: "Comment écrire une compétence",
 
 	// ── Emergency disable ───────────────────────────────────
-	emergencyDisableFailed: "Échec de la désactivation d’urgence : {{error}}",
+	emergencyDisableFailed: "Impossible de désactiver les compétences tierces : {{error}}",
 	disabledCount_one: "{{count}} compétence désactivée",
 	disabledCount_other: "{{count}} compétences désactivées",
 
@@ -17,16 +17,16 @@ export default {
 	installPlaceholder: "propriétaire/dépôt ou URL complète (ex. anthropics/skills)",
 	install: "Installer",
 	installing: "Installation…",
-	installFailed: "{{name}} n’a pas été installé : {{error}}",
-	failedGeneric: "Échec : {{error}}",
+	installFailed: "Impossible d’installer {{name}} : {{error}}",
+	openFailed: "Impossible d’ouvrir la compétence : {{error}}",
 
 	// ── Loading ─────────────────────────────────────────────
 	loadingSkills: "Chargement des compétences…",
-	loadFailed: "Les compétences n’ont pas pu être chargées",
+	loadFailed: "Impossible de charger les compétences",
 	invalid: {
-		title_one: "{{count}} compétence n’a pas pu être chargée",
-		title_other: "{{count}} compétences n’ont pas pu être chargées",
-		hint: "Corrigez l’en-tête du SKILL.md ci-dessous ; la compétence se recharge à la prochaine actualisation.",
+		title_one: "Impossible de charger {{count}} compétence",
+		title_other: "Impossible de charger {{count}} compétences",
+		hint: "Corrigez l’en-tête de chaque fichier SKILL.md ci-dessous, puis actualisez.",
 	},
 
 	// ── Featured section ────────────────────────────────────
@@ -35,15 +35,15 @@ export default {
 	// ── Repos section ───────────────────────────────────────
 	reposTitle: "Dépôts installés",
 	skillsOf: "Compétences de {{source}}",
-	noRepos: "Aucun dépôt installé",
+	noRepos: "Aucun dépôt pour l’instant",
 	noSkillsInRepo: "Aucune compétence dans ce dépôt",
-	repoUnreadable: "Les compétences de ce dépôt n’ont pas pu être lues",
+	repoUnreadable: "Impossible de lire les compétences de ce dépôt",
 	orphaned:
 		"Ce dossier ne figure pas parmi les dépôts installés : ses compétences ne sont pas utilisées. Retirez-le ou réinstallez le dépôt.",
 	actionsFor: "Actions pour {{name}}",
 	remove: "Retirer",
-	removing: "Suppression…",
-	removeFailed: "{{name}} n’a pas été retiré : {{error}}",
+	removing: "Retrait…",
+	removeFailed: "Impossible de retirer {{name}} : {{error}}",
 
 	// ── Skills of this machine ────────────────────────────────
 	availableTitle: "Compétences disponibles",
@@ -51,7 +51,7 @@ export default {
 	enabledOf_one: "{{count}} activée sur {{total}}",
 	enabledOf_other: "{{count}} activées sur {{total}}",
 	category: "Catégorie",
-	noMatch: "Aucune compétence trouvée",
+	noMatch: "Aucune compétence ne correspond",
 	showAll: "Afficher toutes les compétences",
 	noneYet: "Aucune compétence pour l’instant",
 	noneYetText: "Installez un dépôt de compétences ou cherchez-en une sur ClawHub.",
@@ -82,8 +82,8 @@ export default {
 	bundledTitle: "Catégories de compétences intégrées",
 	bundledDescription: "Les agents ne voient pas les compétences d’une catégorie désactivée.",
 	noCategories: "Aucune compétence intégrée",
-	categoriesFailed: "Les catégories n’ont pas pu être chargées",
-	categoryFailed: "{{name}} n’a pas changé : {{error}}",
+	categoriesFailed: "Impossible de charger les catégories",
+	categoryFailed: "Impossible de modifier {{name}} : {{error}}",
 
 	// ── Featured skill descriptions ─────────────────────────
 	installedBadge: "Installé",
@@ -91,21 +91,21 @@ export default {
 		"{{source}} est installé, avec {{count}} compétence. Relisez-la, puis activez-la si elle vous est utile.",
 	installedReview_other:
 		"{{source}} est installé, avec {{count}} compétences. Relisez-les, puis activez celles dont vous avez besoin.",
-	exported: "{{source}} est exporté",
-	exportFailed: "{{name}} n’a pas été exporté : {{error}}",
+	exported: "{{source}} exporté",
+	exportFailed: "Impossible d’exporter {{name}} : {{error}}",
 	bundlePath: "Chemin de l’archive",
 	quarantineCleared: "{{source}} n’est plus en quarantaine",
-	quarantineKept: "{{name}} est toujours en quarantaine : {{error}}",
+	quarantineKept: "Impossible de lever la quarantaine de {{name}} : {{error}}",
 	installingSource: "Installation de {{source}}…",
 	mayTakeWhile: "Cela peut prendre un moment.",
-	recipeHint: "{{title}} — demandez à l’agent : « lance la recette d’installation {{name}} »",
-	setupAvailable: "Installation disponible",
+	recipeHint: "{{title}} — demandez à l’agent : « lance la recette de configuration {{name}} »",
+	setupAvailable: "Configuration disponible",
 	author: "Auteur",
 	version: "Version",
 	homepage: "Site web",
-	enableSkillFailed: "{{name}} n’a pas été activée : {{error}}",
-	disableSkillFailed: "{{name}} n’a pas été désactivée : {{error}}",
-	deleteSkillFailed: "{{name}} n’a pas été supprimée : {{error}}",
+	enableSkillFailed: "Impossible d’activer {{name}} : {{error}}",
+	disableSkillFailed: "Impossible de désactiver {{name}} : {{error}}",
+	deleteSkillFailed: "Impossible de supprimer {{name}} : {{error}}",
 	enabledCount_one: "{{count}} compétence activée",
 	enabledCount_other: "{{count}} compétences activées",
 	enableAll: "Tout activer",
@@ -120,25 +120,24 @@ export default {
 	view: "Voir",
 	searchSkills: "Rechercher une compétence…",
 	allCount: "Toutes les catégories ({{count}})",
-	skillMdBased: "Compétences fondées sur SKILL.md.",
+	skillMdBased: "Une compétence apprend aux agents à faire une tâche, dans un fichier SKILL.md.",
 	clawhub: {
 		securityScan: "Analyse de sécurité : {{status}}",
 		verdict: {
-			benign: "Aucune menace",
-			clean: "Aucune menace",
+			benign: "Aucune menace trouvée",
+			clean: "Aucune menace trouvée",
 			suspicious: "Compétence suspecte",
 			malicious: "Compétence malveillante",
 			pending: "En cours",
 			unknown: "Résultat inconnu",
 		},
-		hasWarnings: "(avec avertissements)",
+		hasWarnings: "{{verdict}} (avec avertissements)",
 		viewReport: "Voir le rapport",
 		aiAnalysis: "Analyse IA",
-		loadFailed: "Cette compétence n’a pas pu être chargée depuis ClawHub",
+		loadFailed: "Impossible de charger cette compétence depuis ClawHub",
 		installed: "Installée",
-		installFailed: "{{name}} n’a pas été installée : {{error}}",
 		installedNews: "{{name}} est installée. Elle reste désactivée tant que vous ne l’activez pas.",
-		installedText: "Elle reste désactivée tant que vous ne l’activez pas dans Paramètres › Compétences.",
+		installedText: "Elle reste désactivée tant que vous ne l’activez pas dans l’onglet Compétences.",
 		openPage: "Voir sur ClawHub",
 		usage: "Utilisation",
 		stars_one: "{{value}} étoile",
@@ -158,8 +157,10 @@ export default {
 	},
 	extra: {
 		deleteConfirm: "Supprimer la compétence « {{name}} » ?",
-		deleteConfirmText: "Tout son dossier sera effacé.",
-		disableAllConfirm: "Désactiver toutes les compétences tierces maintenant ?",
+		deleteConfirmText:
+			"Tout son dossier est supprimé : SKILL.md et les fichiers qui l’accompagnent. Cette action est irréversible.",
+		deleteSkill: "Supprimer la compétence",
+		disableAllConfirm: "Désactiver toutes les compétences tierces ?",
 		disableAllText:
 			"Les compétences des dépôts et de ClawHub s’arrêtent aussitôt. Les compétences intégrées et les vôtres ne changent pas.",
 		disableAll: "Tout désactiver",
@@ -180,10 +181,10 @@ export default {
 		enabled: "{{name}} activée",
 	},
 	repos: {
-		anthropic: "Compétences d’agent officielles d’Anthropic",
-		vercelAgent: "Collection de compétences d’agent de Vercel",
-		vercel: "Boîte à outils de compétences Vercel",
-		gbrain: "Graphe de connaissances avec recherche hybride pour la mémoire de l’agent",
+		anthropic: "Compétences officielles d’Anthropic",
+		vercelAgent: "Collection de compétences de Vercel",
+		vercel: "Boîte à outils de compétences de Vercel",
+		gbrain: "Graphe de connaissances avec recherche hybride pour la mémoire des agents",
 	},
 	categories: {
 		apple: {

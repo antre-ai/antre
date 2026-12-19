@@ -337,7 +337,7 @@ async function createTerminalWindow(): Promise<void> {
 				headers: { Accept: "application/json", "Content-Type": "application/json" },
 				body: JSON.stringify({}),
 			},
-			t("common:errors.createNewTabFailed"),
+			t("common:errors.createTabFailed"),
 		);
 		if (shuttingDown || view.target.value) return;
 		const cid = p?.window?.id || p?.windowId || null;

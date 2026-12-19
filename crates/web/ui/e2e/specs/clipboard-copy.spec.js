@@ -1,8 +1,8 @@
 // Tests for the copy button of the component library (CopyButton).
 //
 // Three behavioural cases matter after the insecure-context fix:
-//   1. Clipboard API available   → writeText() is called, button shows "Copied!"
-//   2. Clipboard API undefined   → execCommand("copy") fallback runs, button shows "Copied!"
+//   1. Clipboard API available   → writeText() is called, button shows "Copied"
+//   2. Clipboard API undefined   → execCommand("copy") fallback runs, button shows "Copied"
 //   3. Both APIs fail            → the button says that the copy failed
 //
 // We exercise these via the SSH "Copy the public key" button because it is
@@ -24,7 +24,7 @@ async function generateSshKey(page) {
 
 /** Locate the copy button scoped to a specific key's container.
  *  This prevents the locator from jumping to a different key's button
- *  when the clicked button's text changes from "Copy the public key" to "Copied!". */
+ *  when the clicked button's text changes from "Copy the public key" to "Copied". */
 function copyBtnForKey(page, keyName) {
 	return page.getByRole("listitem").filter({ hasText: keyName }).getByRole("button").first();
 }
@@ -40,8 +40,8 @@ test.describe("Copy button", () => {
 		await expect(copyBtn).toBeVisible();
 		await copyBtn.click();
 
-		// Button label should flip to "Copied!" for ~2 s then revert
-		await expect(copyBtn).toHaveText("Copied!", { timeout: 2_000 });
+		// Button label should flip to "Copied" for ~2 s then revert
+		await expect(copyBtn).toHaveText("Copied", { timeout: 2_000 });
 
 		// The written text must be the public key (begins with the key type)
 		const clipText = await page.evaluate(() => navigator.clipboard.readText());
@@ -71,8 +71,8 @@ test.describe("Copy button", () => {
 		await expect(copyBtn).toBeVisible();
 		await copyBtn.click();
 
-		// execCommand path should still produce "Copied!" feedback on the button
-		await expect(copyBtn).toHaveText("Copied!", { timeout: 2_000 });
+		// execCommand path should still produce "Copied" feedback on the button
+		await expect(copyBtn).toHaveText("Copied", { timeout: 2_000 });
 
 		const execCommandWasCalled = await page.evaluate(() => window.__execCommandCopyCalled);
 		expect(execCommandWasCalled).toBe(true);
@@ -95,8 +95,8 @@ test.describe("Copy button", () => {
 		await expect(copyBtn).toBeVisible();
 		await copyBtn.click();
 
-		// It must not claim "Copied!", and the key stays on screen to be copied by hand.
-		await expect(copyBtn).toHaveText("Could not copy. Copy it manually.", { timeout: 2_000 });
+		// It must not claim "Copied", and the key stays on screen to be copied by hand.
+		await expect(copyBtn).toHaveText("Could not copy. Select the text and copy it.", { timeout: 2_000 });
 		await expect(page.getByRole("group", { name: `Public key of ${keyName}`, exact: true })).toContainText("ssh-");
 		await expect(copyBtn).toHaveText("Copy the public key");
 	});

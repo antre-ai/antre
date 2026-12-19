@@ -88,17 +88,15 @@ function Verdict({ verdict }: { verdict?: string }): VNode {
 
 function SecurityScan({ scan }: { scan: ScanData }): VNode {
 	const clean = scan.status === "clean";
+	const verdict = verdictText(scan.status);
 	const { vt, llm } = scan.scanners ?? {};
 	return (
 		<Notice
 			tone={clean ? "ok" : scan.status === "malicious" ? "error" : "warn"}
 			live="off"
-			title={
-				<>
-					{t("skills:clawhub.securityScan", { status: verdictText(scan.status) })}
-					{!clean && scan.hasWarnings ? ` ${t("skills:clawhub.hasWarnings")}` : ""}
-				</>
-			}
+			title={t("skills:clawhub.securityScan", {
+				status: !clean && scan.hasWarnings ? t("skills:clawhub.hasWarnings", { verdict }) : verdict,
+			})}
 		>
 			<div className="flex flex-col gap-1">
 				{vt ? (
@@ -216,7 +214,7 @@ function ClawHubDetail({ result }: { result: ClawHubResult }): VNode {
 
 	async function install(): Promise<JobEnd> {
 		const res = await sendRpc("skills.clawhub.install", { reference }, INSTALL_TIMEOUT_MS);
-		if (!res?.ok) return { failures: [t("skills:clawhub.installFailed", { name, error: reasonOf(res) })] };
+		if (!res?.ok) return { failures: [t("skills:installFailed", { name, error: reasonOf(res) })] };
 		await fetchAllAsync();
 		return { result: reference, news: t("skills:clawhub.installedNews", { name }) };
 	}

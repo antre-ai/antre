@@ -93,7 +93,7 @@ test.describe("Projects page", () => {
 
 		await remove.click();
 		await question.getByRole("button", { name: "Retirer le projet", exact: true }).click();
-		await expect(page.getByText(/requête est invalide/)).toBeVisible();
+		await expect(page.getByText(/Antre a refusé cette demande/)).toBeVisible();
 		await expect(page.getByText("/work/atlas", { exact: true })).toBeVisible();
 		expect(params("projects.delete")).toEqual([{ id: "atlas" }]);
 		expect(pageErrors).toEqual([]);

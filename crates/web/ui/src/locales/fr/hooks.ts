@@ -3,7 +3,8 @@
 export default {
 	// ── Page header & intro ─────────────────────────────────
 	title: "Hooks",
-	reloading: "Rechargement…",
+	reload: "Relire les hooks",
+	reloading: "Relecture…",
 	intro:
 		"Les <strong>hooks</strong> exécutent des commandes shell quand quelque chose se passe : un appel d’outil, un message, le début d’une session. Ils se trouvent dans les dossiers <code>.antre/hooks/</code>.",
 	howItWorks: "Comment ça marche",
@@ -11,7 +12,7 @@ export default {
 		"Chaque hook est un dossier avec un fichier <code>HOOK.md</code> : un en-tête TOML (événements, commande, prérequis) et, si vous le souhaitez, sa documentation. Pour modifier ce fichier ici, ouvrez le hook puis son onglet <strong>Source</strong>.",
 	flowEvent: "Événement",
 	flowHookScript: "Script du hook",
-	flowResult: "Continuer / modifier / bloquer",
+	flowResult: "Continuer, modifier ou bloquer",
 
 	// ── Empty & loading states ──────────────────────────────
 	loadingHooks: "Chargement des hooks…",
@@ -20,7 +21,6 @@ export default {
 	// ── Status badges ───────────────────────────────────────
 	statusIneligible: "Prérequis manquants",
 	statusBroken: "Cassé",
-	statusActive: "Actif",
 	statusNeedsApproval: "À approuver",
 	needsApprovalNew:
 		"Ce hook est nouveau. Il reste désactivé tant que vous ne l’approuvez pas : lisez d’abord sa commande et ses fichiers.",
@@ -35,7 +35,7 @@ export default {
 	sourceUser: "Utilisateur",
 	sourceBuiltin: "Intégré",
 	sourceBundled: "Fourni avec Antre",
-	sourceConfig: "Dans antre.toml",
+	sourceConfig: "Vient d’antre.toml",
 	sourceMod: "Vient d’un mod",
 	sourcePlugin: "Vient d’un plugin",
 
@@ -43,7 +43,7 @@ export default {
 	eventsLabel: "Événements",
 	commandLabel: "Commande",
 	priorityLabel: "Priorité",
-	timeoutLabel: "Délai",
+	timeoutLabel: "Délai maximal",
 	pathLabel: "Chemin",
 
 	// ── Card stats ──────────────────────────────────────────
@@ -65,10 +65,9 @@ export default {
 	tabSource: "Source",
 	notSaved: "Modification non enregistrée",
 	noDocumentation: "Ce hook n’a pas de documentation.",
-	configHook:
-		"Ce hook est déclaré dans <code>antre.toml</code> : modifiez-le dans ce fichier, puis rechargez les hooks.",
-	modHook: "Ce hook vient d’un mod : voir Paramètres → Mods.",
-	pluginHook: "Ce hook vient d’un plugin Claude Code : voir Paramètres → Mods.",
+	configHook: "Ce hook est déclaré dans <code>antre.toml</code> : modifiez-le dans ce fichier, puis relisez les hooks.",
+	modHook: "Ce hook vient d’un mod : voir <link>Paramètres › Mods</link>.",
+	pluginHook: "Ce hook vient d’un plugin Claude Code : voir <link>Paramètres › Mods</link>.",
 
 	// ── Built-in card ───────────────────────────────────────
 	viewSourceOnGitHub: "Voir la source sur GitHub",
@@ -76,12 +75,11 @@ export default {
 	// ── Toasts ──────────────────────────────────────────────
 	hookEnabled: "Hook « {{name}} » activé",
 	hookDisabled: "Hook « {{name}} » désactivé",
-	failedAction: "Échec : {{error}}",
+	failedAction: "Impossible de modifier « {{name}} » : {{error}}",
 	savedHook: "« {{name}} » enregistré",
-	failedToSave: "Échec de l’enregistrement : {{error}}",
-	hooksReloaded: "Hooks rechargés",
-	reloadFailed: "Échec du rechargement : {{error}}",
-	unknownError: "erreur inconnue",
+	failedToSave: "Impossible d’enregistrer « {{name}} » : {{error}}",
+	hooksReloaded: "Hooks relus",
+	reloadFailed: "Impossible de relire les hooks : {{error}}",
 	emptyTitle: "Aucun hook pour l’instant",
 	emptyState:
 		"Créez un fichier <code>HOOK.md</code> dans <code>.antre/hooks/my-hook/</code> ou <code>~/.antre/hooks/my-hook/</code> pour commencer.",

@@ -87,9 +87,9 @@ export function reasonOf(res: RpcResponse | undefined): string {
 	return error?.message || t("common:errors.unknown");
 }
 
-/** What a row or a panel says when what it opens cannot be read. */
+/** What a row or a panel says when the skill it opens cannot be read. */
 export function failureText(res: RpcResponse | undefined): string {
-	return t("skills:failedGeneric", { error: reasonOf(res) });
+	return t("skills:openFailed", { error: reasonOf(res) });
 }
 
 let lastChange: Promise<unknown> = Promise.resolve();
@@ -139,7 +139,7 @@ export function confirmDeleteSkill(name: string): Promise<Answer> {
 	return confirmAction({
 		title: t("skills:extra.deleteConfirm", { name }),
 		text: t("skills:extra.deleteConfirmText"),
-		confirmLabel: t("common:actions.delete"),
+		confirmLabel: t("skills:extra.deleteSkill"),
 		tone: "danger",
 	});
 }

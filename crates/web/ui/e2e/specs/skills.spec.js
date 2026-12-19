@@ -147,7 +147,7 @@ test.describe("Skills page", () => {
 		const pageErrors = watchPageErrors(page);
 		await navigateAndWait(page, "/skills");
 
-		const section = page.getByRole("region", { name: "1 skill could not be loaded", exact: true });
+		const section = page.getByRole("region", { name: "Could not load 1 skill", exact: true });
 		await expect(section).toBeVisible();
 		await expect(section.getByText("deploy-flow", { exact: true })).toBeVisible();
 		await expect(section.getByText("/data/skills/deploy-flow/SKILL.md", { exact: true })).toBeVisible();
@@ -214,7 +214,7 @@ test.describe("Skills page", () => {
 		await page.getByPlaceholder("Search ClawHub skills (e.g. csv, weather, github)…").fill("csv");
 
 		const failure = page.getByRole("alert").filter({ hasText: "The search on ClawHub failed" });
-		await expect(failure.getByText("The request timed out. Please try again.", { exact: true })).toBeVisible();
+		await expect(failure.getByText("The request took too long. Try again.", { exact: true })).toBeVisible();
 		await expect(page.getByTestId("toast")).toHaveCount(0);
 		await failure.getByRole("button", { name: "Retry", exact: true }).click();
 		await expect.poll(() => page.evaluate(() => window.__clawHubSearchRequests)).toEqual(["csv", "csv"]);
@@ -422,7 +422,7 @@ test.describe("Skills page", () => {
 		const row = skillRow(page, "XLSX");
 		await row.getByRole("button", { name: "Enable", exact: true }).click();
 
-		await expect(row.getByRole("alert")).toHaveText("xlsx was not enabled: skill 'xlsx' is not trusted");
+		await expect(row.getByRole("alert")).toHaveText("Could not enable xlsx: skill 'xlsx' is not trusted");
 		await expect(page.getByTestId("toast")).toHaveCount(0);
 		expect(pageErrors).toEqual([]);
 	});
@@ -501,7 +501,7 @@ test.describe("Skills page", () => {
 		await expect(page.getByText("Daily notes", { exact: true })).toBeVisible();
 		await expect(name).toBeHidden();
 		await page.getByRole("searchbox", { name: "Search skills…" }).fill("zzz");
-		await expect(page.getByText("No matching skills", { exact: true })).toBeVisible();
+		await expect(page.getByText("No skills match", { exact: true })).toBeVisible();
 		await page.getByRole("button", { name: "Show all skills", exact: true }).click();
 		await expect(name).toBeVisible();
 		await expect(page.getByText("Daily notes", { exact: true })).toBeVisible();
@@ -683,7 +683,7 @@ test.describe("Skills page", () => {
 		// Repos are behind the Repositories tab
 		await page.getByRole("tab", { name: /Repositories/ }).click();
 		await page.getByRole("button", { name: "portable/bundle", exact: true }).click();
-		await expect(page.getByRole("button", { name: "Clear quarantine", exact: true })).toBeVisible();
+		await expect(page.getByRole("button", { name: "Clear the quarantine", exact: true })).toBeVisible();
 		await page.getByRole("button", { name: "Actions for portable/bundle", exact: true }).click();
 		await expect(page.getByRole("menuitem", { name: "Export", exact: true })).toBeVisible();
 		await expect(page.getByRole("menuitem", { name: "Remove", exact: true })).toBeVisible();
@@ -718,7 +718,7 @@ test.describe("Skills page", () => {
 		await remove();
 		repos = [];
 		await dialog.getByRole("button", { name: "Remove the repository", exact: true }).click();
-		await expect(page.getByText("No repositories installed", { exact: true })).toBeVisible();
+		await expect(page.getByText("No repositories yet", { exact: true })).toBeVisible();
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -748,7 +748,7 @@ test.describe("Skills page", () => {
 		);
 		const pageErrors = watchPageErrors(page);
 		await navigateAndWait(page, "/skills");
-		const failure = page.getByRole("alert").filter({ hasText: "The skills could not be loaded" });
+		const failure = page.getByRole("alert").filter({ hasText: "Could not load the skills" });
 		await expect(failure).toBeVisible();
 		await expect(page.getByText("No skills yet", { exact: true })).toHaveCount(0);
 
@@ -770,10 +770,10 @@ test.describe("Skills page", () => {
 		const pageErrors = watchPageErrors(page);
 		await navigateAndWait(page, "/skills");
 		const row = page.getByRole("listitem").filter({ has: page.getByRole("button", { name: "csv", exact: true }) });
-		await expect(row.getByText("Off", { exact: true })).toBeVisible();
+		await expect(row.getByText("Disabled", { exact: true })).toBeVisible();
 		enabled = true;
 		await row.getByRole("button", { name: "Enable", exact: true }).click();
-		await expect(row.getByText("Off", { exact: true })).toHaveCount(0);
+		await expect(row.getByText("Disabled", { exact: true })).toHaveCount(0);
 		await expect(row.getByRole("button", { name: "Actions for csv", exact: true })).toBeVisible();
 		expect(pageErrors).toEqual([]);
 	});
@@ -791,7 +791,7 @@ test.describe("Skills page", () => {
 		await page.getByRole("button", { name: "Actions for test-org/skills", exact: true }).click();
 		await page.getByRole("menuitem", { name: "Export", exact: true }).click();
 		await expect(page.getByText("test-org/skills exported", { exact: true })).toBeVisible();
-		await expect(page.getByRole("textbox", { name: "Path of the bundle", exact: true })).toHaveValue(
+		await expect(page.getByRole("textbox", { name: "Path of the archive", exact: true })).toHaveValue(
 			"/data/exports/skills.tar.gz",
 		);
 		expect(pageErrors).toEqual([]);
@@ -808,7 +808,7 @@ test.describe("Skills page", () => {
 		await page.getByRole("tab", { name: "Categories", exact: true }).click();
 		await expect(field).toHaveCount(0);
 
-		const reason = "big/repo was not installed: no space left";
+		const reason = "Could not install big/repo: no space left";
 		await install.answer({ ok: false, error: { code: "INTERNAL", message: "no space left" } });
 		await expect(page.getByTestId("toast")).toContainText(reason);
 		await page.getByRole("tab", { name: /Repositories/ }).click();
@@ -946,14 +946,14 @@ test.describe("Skills page", () => {
 		await button.click();
 		await name.click();
 		await install.answer({ ok: false, error: { code: "INTERNAL", message: "download refused" } });
-		await expect(toast).toContainText("CSV was not installed: download refused");
+		await expect(toast).toContainText("Could not install CSV: download refused");
 
 		await name.click();
 		await button.click();
 		await name.click();
 		installed = [{ name: "csv", source: "clawhub:@ivan/csv", enabled: false }];
 		await install.answer({ ok: true, payload: {} });
-		await expect(toast.filter({ hasText: "CSV is installed. It stays off until you enable it." })).toBeVisible();
+		await expect(toast.filter({ hasText: "CSV is installed. It stays disabled until you enable it." })).toBeVisible();
 		await expect(row.getByText("Installed", { exact: true })).toBeVisible();
 		await name.click();
 		await expect(row.getByRole("link", { name: "View on ClawHub", exact: true })).toBeVisible();
@@ -965,8 +965,8 @@ test.describe("Skills page", () => {
 		await mockRpc(page, "skills.emergency_disable", { ok: true, payload: { disabled: 3 } });
 		const pageErrors = watchPageErrors(page);
 		await navigateAndWait(page, "/skills");
-		await page.getByRole("button", { name: "Emergency disable", exact: true }).click();
-		const dialog = page.getByRole("alertdialog", { name: "Disable all third-party skills now?", exact: true });
+		await page.getByRole("button", { name: "Disable third-party skills", exact: true }).click();
+		const dialog = page.getByRole("alertdialog", { name: "Disable all third-party skills?", exact: true });
 		await dialog.getByRole("button", { name: "Disable all", exact: true }).click();
 		await expect(page.getByText("3 skills disabled", { exact: true })).toBeVisible();
 		expect(pageErrors).toEqual([]);
@@ -1020,7 +1020,7 @@ test.describe("Skills page in French", () => {
 		const row = page.getByRole("list", { name: "ClawHub", exact: true }).getByRole("listitem");
 		await row.getByRole("button", { name: "@ivan / CSV", exact: true }).click();
 		await expect(row.getByText("Analyse de sécurité\u00a0: Compétence suspecte", { exact: true })).toBeVisible();
-		await expect(row.getByText("Aucune menace", { exact: true })).toBeVisible();
+		await expect(row.getByText("Aucune menace trouvée", { exact: true })).toBeVisible();
 		await expect(row.getByText("Compétence suspecte", { exact: true })).toBeVisible();
 		expect(pageErrors).toEqual([]);
 	});

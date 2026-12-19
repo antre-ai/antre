@@ -4,6 +4,7 @@ import { type Signal, useSignal } from "@preact/signals";
 import type { VNode } from "preact";
 import { useRef } from "preact/hooks";
 import { RichText } from "../../components/RichText";
+import { SettingsHint } from "../../components/SettingsHint";
 import { Badge } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
 import { Actions } from "../../components/ui/Card";
@@ -314,7 +315,7 @@ export function CustomServerSection(): VNode {
 							key="url"
 							mono
 							label={t("mcp:serverUrlLabel")}
-							hint={<RichText text={t("mcp:sseUrlHint")} />}
+							hint={<SettingsHint text={t("mcp:sseUrlHint")} section="environment" />}
 							placeholder="https://mcp.linear.app/mcp"
 							value={url.value}
 							onInput={(value) => {

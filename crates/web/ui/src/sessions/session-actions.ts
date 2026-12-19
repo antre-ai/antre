@@ -20,7 +20,7 @@ const DELETE_UNDO_MS = 5000;
 /** Sessions whose deletion can still be undone. */
 export const pendingDeleteKeys = signal<Set<string>>(new Set());
 
-/** What the server said went wrong: the text of its error code alone is "The request was invalid". */
+/** What the server said went wrong: the text of its error code alone does not say which session, or why. */
 export function failureReason(res: RpcResponse | null | undefined, fallback: string): string {
 	return res?.error?.serverMessage || res?.error?.message || fallback;
 }

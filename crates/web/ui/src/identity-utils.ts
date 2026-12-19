@@ -43,10 +43,7 @@ export function agentDisplayName(name: string | undefined): string {
 }
 
 function isMissingMethodError(res: RpcResponse | null | undefined): boolean {
-	const message = res?.error?.message;
-	if (typeof message !== "string") return false;
-	const lower = message.toLowerCase();
-	return lower.includes("method") && (lower.includes("not found") || lower.includes("unknown"));
+	return res?.error?.code === "UNKNOWN_METHOD";
 }
 
 /**

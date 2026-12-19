@@ -204,7 +204,7 @@ test.describe("Authentication", () => {
 		await expectPageContentMounted(page);
 		await page.getByRole("button", { name: "Settings and account", exact: true }).click();
 		await expect(page.getByRole("menu")).toBeVisible();
-		await expect(page.getByRole("menuitem", { name: "Sign out", exact: true })).toHaveCount(0);
+		await expect(page.getByRole("menuitem", { name: "Log out", exact: true })).toHaveCount(0);
 		await page.keyboard.press("Escape");
 
 		await page.goto("/settings/security");
@@ -521,7 +521,7 @@ test.describe("Authentication", () => {
 		await expectPageContentMounted(page);
 
 		const accountBtn = page.getByRole("button", { name: "Settings and account", exact: true });
-		const signOut = page.getByRole("menuitem", { name: "Sign out", exact: true });
+		const signOut = page.getByRole("menuitem", { name: "Log out", exact: true });
 		await accountBtn.click();
 		await expect(signOut).toHaveCount(0);
 		await page.keyboard.press("Escape");

@@ -177,7 +177,7 @@ test.describe("Compact tool rows", () => {
 		const copyCommand = input.getByRole("button", { name: "Copy command", exact: true });
 		await copyCommand.click();
 		expect(await lastCopied(page)).toBe("git status --short");
-		await expect(input.getByRole("button", { name: "Copied!", exact: true })).toBeVisible();
+		await expect(input.getByRole("button", { name: "Copied", exact: true })).toBeVisible();
 
 		const output = row.getByTestId("tool-output");
 		await output.hover();

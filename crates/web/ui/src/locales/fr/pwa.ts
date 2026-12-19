@@ -4,14 +4,14 @@ export default {
 	install: {
 		title: "Installer Antre sur votre appareil",
 		quickAccessTitle: "Installer Antre pour y accéder rapidement",
-		quickAccessDesc: "Profitez d’une application native qui fonctionne hors ligne.",
+		quickAccessDesc: "Antre a sa propre icône et sa propre fenêtre, et s’ouvre même hors ligne.",
 	},
 	ios: {
 		step1: "Touchez le bouton ",
 		step1Button: "Partager",
 		step1After: " ",
 		step2: "Faites défiler et touchez « Sur l’écran d’accueil »",
-		safariTip: "Astuce : ouvrez cette page dans Safari pour une meilleure expérience.",
+		safariTip: "Si vous ne le trouvez pas, ouvrez cette page dans Safari.",
 	},
 	android: {
 		step1: "Touchez le bouton de menu ",

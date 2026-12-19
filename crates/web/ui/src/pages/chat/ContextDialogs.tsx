@@ -140,7 +140,7 @@ function prettyJson(text: string): string {
 }
 
 function ToolCall({ call }: { call: ContextToolCall }): VNode {
-	const name = call.function?.name || t("common:errors.unknown");
+	const name = call.function?.name || t("common:labels.unknown");
 	return (
 		<CodeBlock
 			showLabel

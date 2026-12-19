@@ -43,6 +43,9 @@ test.describe("Encryption page", () => {
 		await navigateAndWait(page, "/settings/vault");
 		await waitForWsConnected(page);
 		const banner = page.locator("#vaultBanner");
+		const notice = page
+			.locator("#pageContent")
+			.getByText("The vault is off. Restart Antre to finish.", { exact: true });
 		await expect(banner).toBeHidden();
 		const disable = page.getByRole("button", { name: "Decrypt the secrets and disable the vault", exact: true });
 		const question = page.getByRole("alertdialog", {
@@ -58,7 +61,7 @@ test.describe("Encryption page", () => {
 		await disable.click();
 		await question.getByRole("button", { name: "Decrypt the secrets and disable the vault", exact: true }).click();
 
-		await expect(page.getByText("The vault is off. Restart Antre to finish.", { exact: true })).toBeVisible();
+		await expect(notice).toBeVisible();
 		await expect(
 			page.getByRole("button", { name: "Decrypt the secrets and disable the vault", exact: true }),
 		).toHaveCount(0);
@@ -66,11 +69,11 @@ test.describe("Encryption page", () => {
 		await expect(banner).toBeHidden();
 		await page.getByRole("link", { name: "Memory", exact: true }).click();
 		await expect(banner).toBeVisible();
-		await expect(banner).toContainText("The encryption vault is off. Restart Antre to finish.");
+		await expect(banner).toContainText("The vault is off. Restart Antre to finish.");
 		await expect(banner).not.toContainText("locked");
 		await page.getByRole("link", { name: "Encryption", exact: true }).click();
 		await expect(page).toHaveURL(/\/settings\/vault$/);
-		await expect(page.getByText("The vault is off. Restart Antre to finish.", { exact: true })).toBeVisible();
+		await expect(notice).toBeVisible();
 		await expect(banner).toBeHidden();
 		expect(pageErrors).toEqual([]);
 	});
@@ -88,7 +91,9 @@ test.describe("Encryption page", () => {
 		await navigateAndWait(page, "/settings/vault");
 		await waitForWsConnected(page);
 		await expect(
-			page.getByText("Le coffre est désactivé. Redémarrez Antre pour terminer.", { exact: true }),
+			page
+				.locator("#pageContent")
+				.getByText("Le coffre est désactivé. Redémarrez Antre pour terminer.", { exact: true }),
 		).toBeVisible();
 		await page.getByRole("button", { name: "Redémarrer Antre", exact: true }).click();
 		await expect(page.getByText("supervisor refused", { exact: true })).toBeVisible();
@@ -98,7 +103,7 @@ test.describe("Encryption page", () => {
 		await expect(banner).toBeHidden();
 		await page.getByRole("link", { name: "Mémoire", exact: true }).click();
 		await expect(banner).toBeVisible();
-		await expect(banner).toContainText("Le coffre chiffré est désactivé. Redémarrez Antre pour terminer.");
+		await expect(banner).toContainText("Le coffre est désactivé. Redémarrez Antre pour terminer.");
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -185,8 +190,8 @@ test.describe("Encryption page", () => {
 		await mockVaultStatus(page, { vault: "sealed" });
 		await navigateAndWait(page, "/settings/profile");
 		await waitForWsConnected(page);
-		await expect(page.locator("#vaultBanner")).toContainText("Your encryption vault is locked");
-		await expect(page.locator("#vaultBanner").getByRole("link")).toHaveText("Unlock vault");
+		await expect(page.locator("#vaultBanner")).toContainText("The vault is locked");
+		await expect(page.locator("#vaultBanner").getByRole("link")).toHaveText("Unlock the vault");
 		expect(pageErrors).toEqual([]);
 	});
 });

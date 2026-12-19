@@ -19,8 +19,7 @@ import { restartAndReload } from "../../restart";
 import { clearAllSessions } from "../../sessions";
 import { connected } from "../../signals";
 import { showToast } from "../../ui";
-import type { RpcResponse } from "./_shared";
-import { rerender } from "./_shared";
+import { type RpcResponse, rerender } from "./_shared";
 import { SectionPage } from "./SectionPage";
 
 interface ConfigSaveResponse {
@@ -219,7 +218,7 @@ export function ConfigSection(): VNode {
 						}
 					});
 				}
-				return r.json().catch(() => ({ error: t("common:errors.invalidJsonServer") }));
+				return r.json().catch(() => ({ error: t("common:errors.invalidJson") }));
 			})
 			.then((d: { error?: string; toml?: string; path?: string }) => {
 				if (d.error) {

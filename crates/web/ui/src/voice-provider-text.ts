@@ -33,7 +33,7 @@ export function voxtralIssueText(code: string, facts: VoxtralFacts): string {
 	const key = `settings:voiceProviders.voxtral.${idKey(code.replace(/_/g, "-"))}`;
 	if (!hasTranslation(key)) return code;
 	return t(key, {
-		version: facts.python?.version || t("common:errors.unknown"),
+		version: facts.python?.version || t("common:labels.unknown"),
 		memory: facts.cuda?.memory_mb ?? 0,
 	});
 }

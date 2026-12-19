@@ -106,13 +106,13 @@ export interface ContextData {
 function memoryMode(mode: string | undefined): string {
 	if (mode === "frozen-at-session-start") return t("chat:ctx.frozen");
 	if (mode === "live-reload") return t("chat:ctx.liveReload");
-	return mode || t("common:errors.unknown");
+	return mode || t("common:labels.unknown");
 }
 
 function memorySource(source: string | undefined): string {
 	if (source === "agent_workspace") return t("chat:ctx.agentWorkspace");
 	if (source === "root_workspace") return t("chat:ctx.rootWorkspace");
-	return source || t("common:errors.unknown");
+	return source || t("common:labels.unknown");
 }
 
 export function promptMemorySummary(memory: PromptMemoryData | null | undefined): string {
@@ -170,7 +170,7 @@ function SessionPart({ data }: PartProps): VNode {
 		<Facts title={t("chat:ctx.sec.session")}>
 			<KeyValue
 				items={known([
-					{ label: t("chat:ctx.row.key"), value: key || t("common:errors.unknown"), mono: true },
+					{ label: t("chat:ctx.row.key"), value: key || t("common:labels.unknown"), mono: true },
 					{ label: t("chat:ctx.row.messages"), value: formatNumber(messageCount || 0) },
 					{ label: t("chat:ctx.row.model"), value: model || t("chat:ctx.default"), mono: true },
 					provider && { label: t("chat:ctx.row.provider"), value: provider, mono: true },

@@ -253,15 +253,8 @@ async function waitForChatSessionReady(page) {
 }
 
 function isRetryableRpcError(error) {
-	// The client localizes its own errors before returning them, so
-	// "WebSocket not connected" reaches us as "Service temporarily
-	// unavailable. Please try again." Matching the raw English here made this
-	// retry dead code, and the flake it exists to absorb surfaced as a failed
-	// assertion instead. The code survives localization, so match on that.
-	if (error?.code === "UNAVAILABLE") return true;
-	const message = error?.message;
-	if (typeof message !== "string") return false;
-	return message.includes("WebSocket not connected") || message.includes("WebSocket disconnected");
+	// The client says a lost connection in the language of the app: only the code is stable.
+	return error?.code === "UNAVAILABLE" || error?.code === "DISCONNECTED";
 }
 
 /**

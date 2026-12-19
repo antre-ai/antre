@@ -190,7 +190,7 @@ function RepositoriesTab(): VNode {
 			fetchRepos();
 		} else {
 			showToast(
-				t("skills:failedGeneric", { error: res?.error?.message || t("onboarding:skills.unknownError") }),
+				t("skills:installFailed", { name: source, error: res?.error?.message || t("onboarding:skills.unknownError") }),
 				"error",
 			);
 		}

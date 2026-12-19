@@ -4,18 +4,18 @@ export default {
 	install: {
 		title: "Install Antre on your device",
 		quickAccessTitle: "Install Antre for quick access",
-		quickAccessDesc: "Get a native app experience with offline support.",
+		quickAccessDesc: "Antre gets its own icon and its own window, and opens even offline.",
 	},
 	ios: {
 		step1: "Tap the ",
 		step1Button: "Share",
 		step1After: " button ",
-		step2: 'Scroll down and tap "Add to Home Screen"',
-		safariTip: "Tip: Open this page in Safari for the best experience.",
+		step2: "Scroll down and tap “Add to Home Screen”",
+		safariTip: "If you do not find it, open this page in Safari.",
 	},
 	android: {
 		step1: "Tap the menu button ",
-		step2: 'Select "Add to Home Screen" or "Install App"',
+		step2: "Choose “Add to Home Screen” or “Install App”",
 	},
 	notification: {
 		show: "Show",

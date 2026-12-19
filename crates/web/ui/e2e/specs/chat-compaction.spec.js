@@ -97,7 +97,7 @@ test.describe("Auto-compaction", () => {
 		await runSlash(page, "/compact");
 		await expect.poll(() => page.evaluate(() => window.__compactSent)).toBe(true);
 		await page.clock.runFor(60_000);
-		await expect(page.getByText("The request timed out. Please try again.")).toHaveCount(0);
+		await expect(page.getByText("The request took too long. Try again.")).toHaveCount(0);
 		expect(pageErrors).toEqual([]);
 	});
 

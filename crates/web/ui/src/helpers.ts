@@ -157,8 +157,7 @@ function nextConnection(): Promise<void> {
 }
 
 function unavailable<T>(): RpcResponse<T> {
-	const message = localizedRpcErrorMessage({ code: "UNAVAILABLE", message: "WebSocket not connected" });
-	return { ok: false, error: { code: "UNAVAILABLE", message } };
+	return { ok: false, error: { code: "UNAVAILABLE", message: t("errors:wsNotConnected") } };
 }
 
 function request<T>(method: string, params: unknown, timeoutMs: number): Promise<RpcResponse<T>> {
@@ -373,7 +372,7 @@ function parseHttpStatusError(message: string): ParsedError | null {
 	if (code === 429)
 		return {
 			title: t("errors:rateLimited.title"),
-			detail: t("errors:rateLimited.detailShort"),
+			detail: t("errors:rateLimited.detail"),
 			resetsAt: null,
 		};
 	if (code >= 500)

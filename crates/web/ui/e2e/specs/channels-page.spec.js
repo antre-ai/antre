@@ -92,7 +92,7 @@ const listOf = (...channels) => ({ ok: true, payload: { channels } });
 /** As the page receives it: the text of the code hides the reason, which is kept beside it. */
 const refusal = (reason) => ({
 	ok: false,
-	error: { code: "INTERNAL", message: "An internal server error occurred.", serverMessage: reason },
+	error: { code: "INTERNAL", message: "Something failed in Antre. Look at the logs.", serverMessage: reason },
 });
 
 test.describe("Channels page", () => {

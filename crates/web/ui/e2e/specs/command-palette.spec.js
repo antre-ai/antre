@@ -133,7 +133,7 @@ test.describe("Command palette", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
-	test("keeps Ask agent selected when pending session results arrive", async ({ page }) => {
+	test("keeps Ask the agent selected when pending session results arrive", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await navigateAndWait(page, "/");
 		await page.evaluate(() => {
@@ -156,7 +156,7 @@ test.describe("Command palette", () => {
 		await page.keyboard.press("Control+k");
 		await searchField(page).fill("xyznonexistent");
 
-		const askAgent = page.getByRole("option", { name: /Ask agent/ });
+		const askAgent = page.getByRole("option", { name: /Ask the agent/ });
 		await expect(askAgent).toContainText("xyznonexistent");
 		await expectActive(page, askAgent);
 		await expect.poll(() => page.evaluate(() => window.__paletteSessionSearchId)).not.toBeNull();
@@ -207,7 +207,7 @@ test.describe("Command palette", () => {
 
 		await page.keyboard.press("Control+k");
 		await searchField(page).fill("Plan a weekend in Lisbon");
-		await expect(page.getByRole("option", { name: /Ask agent/ })).toBeVisible();
+		await expect(page.getByRole("option", { name: /Ask the agent/ })).toBeVisible();
 		await page.keyboard.press("Enter");
 
 		await expect(page.getByText("Plan a weekend in Lisbon", { exact: true })).toBeVisible();

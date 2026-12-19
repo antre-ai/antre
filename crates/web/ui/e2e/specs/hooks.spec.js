@@ -182,7 +182,7 @@ test.describe("Hooks page", () => {
 		const row = hookRow(page, plugin.name);
 		await expect(row.getByText("Vient d’un plugin", { exact: true })).toBeVisible();
 		await row.getByRole("button", { name: plugin.name, exact: true }).click();
-		await expect(row).toContainText(/Ce hook vient d’un plugin Claude Code\s: voir Paramètres → Mods\./);
+		await expect(row).toContainText(/Ce hook vient d’un plugin Claude Code\s: voir Paramètres › Mods\./);
 		await expect(row.getByText("Write|Edit", { exact: true })).toBeVisible();
 		await expect(row.getByRole("tab")).toHaveCount(0);
 		await expect(row.getByRole("textbox")).toHaveCount(0);
@@ -210,7 +210,7 @@ test.describe("Hooks page", () => {
 		await navigateAndWait(page, "/settings/hooks");
 
 		const problem = page.locator("#pageContent").getByRole("alert");
-		await expect(problem).toContainText("The list of hooks could not be read");
+		await expect(problem).toContainText("Could not read the list of hooks");
 		await expect(page.getByText("No hooks yet", { exact: true })).toHaveCount(0);
 		answer = { hooks: [editableHook] };
 		await problem.getByRole("button", { name: "Retry", exact: true }).click();

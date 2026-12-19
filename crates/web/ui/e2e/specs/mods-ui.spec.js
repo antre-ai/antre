@@ -137,7 +137,7 @@ test.describe("App-drawn mod UI", () => {
 		await rpcPayload(page, "mods.disable", { id: DEMO });
 		await expect(card(page, ADDON).getByText("Disabled", { exact: true })).toBeVisible();
 		await expect(
-			card(page, ADDON).getByText("Turned off because acme.ui-demo was turned off", { exact: true }),
+			card(page, ADDON).getByText("Disabled because acme.ui-demo was disabled", { exact: true }),
 		).toBeVisible();
 
 		expect(pageErrors).toEqual([]);
@@ -156,7 +156,7 @@ test.describe("App-drawn mod UI", () => {
 
 		await choose("Revoke the permissions");
 		const revoke = page.getByRole("alertdialog", { name: "Revoke the permissions of UI demo?", exact: true });
-		await expect(revoke).toContainText("only this mod is turned back on");
+		await expect(revoke).toContainText("only this mod is enabled again");
 		await expect(revoke).toContainText("Its settings and data are kept.");
 		await revoke.getByRole("button", { name: "Cancel", exact: true }).click();
 		await expect(demo.getByText("Enabled", { exact: true })).toBeVisible();
@@ -169,7 +169,7 @@ test.describe("App-drawn mod UI", () => {
 		const uninstall = page.getByRole("alertdialog", { name: "Uninstall UI demo?", exact: true });
 		await expect(uninstall).toContainText("Its files, its settings and the data it stored are deleted.");
 		await uninstall.getByRole("button", { name: "Uninstall", exact: true }).click();
-		await expect(page.getByText("No mods installed", { exact: true })).toBeVisible();
+		await expect(page.getByText("No mods yet", { exact: true })).toBeVisible();
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -221,7 +221,7 @@ test.describe("App-drawn mod UI", () => {
 		await page.getByRole("button", skills).or(page.getByRole("link", skills)).click();
 		await expect(field).toHaveCount(0);
 		await page.evaluate(() => window.__refuseInstall());
-		await expect(page.getByTestId("toast")).toContainText("/mods/clock was not installed: the disk is full");
+		await expect(page.getByTestId("toast")).toContainText("Could not install /mods/clock: the disk is full");
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -254,8 +254,8 @@ test.describe("App-drawn mod UI", () => {
 		});
 		const pageErrors = await navigateAndWait(page, "/settings/mods");
 		await waitForWsConnected(page);
-		await page.getByRole("button", { name: "Browse", exact: true }).click();
-		const failure = page.getByRole("alert").filter({ hasText: "The registry could not be read" });
+		await page.getByRole("button", { name: "Browse the registry", exact: true }).click();
+		const failure = page.getByRole("alert").filter({ hasText: "Could not read the registry" });
 		await expect(failure).toBeVisible();
 		const raw = failure.getByText("dns error: failed to lookup address", { exact: true });
 		await expect(raw).toBeHidden();
@@ -267,7 +267,7 @@ test.describe("App-drawn mod UI", () => {
 		await expect(failure).toHaveCount(0);
 		// The gateway refuses to install from an expired index.
 		const install = clock.getByRole("button", { name: "Install", exact: true });
-		await expect(install).toHaveAccessibleDescription("The registry index has expired");
+		await expect(install).toHaveAccessibleDescription("The list of the registry has expired");
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -352,7 +352,7 @@ test.describe("App-drawn mod UI in French", () => {
 		await cleanUp(page);
 		const installed = await rpcPayload(page, "mods.install", { path: DEMO_DIR });
 		const demo = card(page, DEMO);
-		await expect(demo.getByText(/\d+ panneaux? · /)).toBeVisible();
+		await expect(demo.getByText(/\d+ volets? · /)).toBeVisible();
 		await expect(demo.getByText(/\((s|x)\)/)).toHaveCount(0);
 
 		const addon = await rpcPayload(page, "mods.install", { path: ADDON_DIR });

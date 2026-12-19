@@ -98,7 +98,7 @@ async function dismissRecoveryKeyIfShown(page) {
 		});
 
 		await page.getByRole("button", { name: "Copy Recovery key", exact: true }).click();
-		await expect(page.getByRole("button", { name: "Copied!", exact: true })).toBeVisible();
+		await expect(page.getByRole("button", { name: "Copied", exact: true })).toBeVisible();
 		expect(await page.evaluate(() => window.__recoveryKeyCopied)).toBe(keyText);
 
 		if (await clickFirstVisibleButton(page, { name: /^Continue$/ })) return true;

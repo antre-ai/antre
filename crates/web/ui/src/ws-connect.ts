@@ -1,6 +1,6 @@
 // ── Shared WebSocket connection with JSON-RPC handshake and reconnect ──
 import { localizeRpcError, nextId, sendRpc } from "./helpers";
-import { getPreferredLocale } from "./i18n";
+import { getPreferredLocale, t } from "./i18n";
 import * as S from "./state";
 import type { RpcResponse } from "./types";
 import type { WsFrame as EventWsFrame } from "./types/ws-events";
@@ -181,7 +181,7 @@ export function connectWs(opts: ConnectOptions): void {
 		const wasConnected = S.connected;
 		S.setConnected(false);
 		for (const id in S.pending) {
-			S.pending[id]({ ok: false, error: { code: "DISCONNECTED", message: "WebSocket disconnected" } });
+			S.pending[id]({ ok: false, error: { code: "DISCONNECTED", message: t("errors:wsNotConnected") } });
 			delete S.pending[id];
 		}
 		if (opts.onDisconnected) opts.onDisconnected(wasConnected);

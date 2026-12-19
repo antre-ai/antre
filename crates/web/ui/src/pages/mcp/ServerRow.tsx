@@ -3,6 +3,7 @@
 import { useSignal } from "@preact/signals";
 import type { VNode } from "preact";
 import { useEffect, useRef } from "preact/hooks";
+import { SettingsHint } from "../../components/SettingsHint";
 import { Badge, type Tone } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
 import { IconButton } from "../../components/ui/IconButton";
@@ -107,7 +108,7 @@ function ToolList({ server }: { server: McpServer }): VNode {
 function ServerDetail({ server }: { server: McpServer }): VNode {
 	const facts = isRemote(server.transport)
 		? [
-				{ label: t("mcp:serverUrlLabel"), value: server.url?.trim() || t("mcp:hidden"), mono: true },
+				{ label: t("mcp:serverUrlLabel"), value: server.url?.trim() || t("mcp:urlHidden"), mono: true },
 				{ label: t("mcp:headersShort"), value: remoteHeaderSummary(server), mono: true },
 			]
 		: [
@@ -117,7 +118,9 @@ function ServerDetail({ server }: { server: McpServer }): VNode {
 	return (
 		<>
 			{server.managed ? (
-				<Notice tone="neutral">{t("mcp:fromModHint")}</Notice>
+				<Notice tone="neutral">
+					<SettingsHint text={t("mcp:fromModHint")} section="mods" />
+				</Notice>
 			) : (
 				<ApprovalPolicy
 					serverName={server.name}
@@ -248,7 +251,7 @@ export function ServerRow({ server, onRemoved }: ServerRowProps): VNode {
 	const state = server.state || "stopped";
 	const asksSignIn = needsSignIn(server);
 	const notStarted = server.enabled && !asksSignIn && state === "stopped" ? server.last_error : undefined;
-	const modOnly = server.managed ? t("mcp:fromModHint") : undefined;
+	const modOnly = server.managed ? t("mcp:fromModOnly") : undefined;
 	const facts = [
 		name === server.name ? "" : server.name,
 		transportLabel(server.transport),
