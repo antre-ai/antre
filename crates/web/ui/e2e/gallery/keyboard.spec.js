@@ -412,6 +412,22 @@ test.describe("buttons", () => {
 		await expect(page.getByRole("button", { name: "Connecting…" })).toHaveAttribute("aria-busy", "true");
 	});
 
+	test("the reason stays on screen when the focus scrolls to its control", async ({ page }) => {
+		await page.setViewportSize({ width: 1280, height: 320 });
+		await openGallery(page, "actions");
+		const start = page.getByRole("button", { name: "Start" });
+		await expect(start).not.toBeInViewport();
+		await start.focus();
+		await expect(start).toBeInViewport();
+		// The browser tells about the scroll at its next frame.
+		await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+		await expect(page.getByRole("tooltip")).toHaveText("Connect a provider first");
+		const [tip, control] = await Promise.all([page.getByRole("tooltip").boundingBox(), start.boundingBox()]);
+		expect(Math.abs(tip.y - control.y)).toBeLessThan(60);
+		await page.evaluate(() => window.scrollTo(0, 0));
+		await expect(page.getByRole("tooltip")).toBeHidden();
+	});
+
 	test("copying says so", async ({ page, context }) => {
 		await context.grantPermissions(["clipboard-read", "clipboard-write"]);
 		await openGallery(page, "actions");

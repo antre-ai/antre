@@ -2,16 +2,25 @@
 
 import type { VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
-import { Loading } from "../../components/forms";
+import { Button } from "../../components/ui/Button";
+import { Actions, Card } from "../../components/ui/Card";
+import { Switch } from "../../components/ui/Checkbox";
+import { ExternalLink } from "../../components/ui/ExternalLink";
+import { KeyValue } from "../../components/ui/KeyValue";
+import { FormMessage, Notice } from "../../components/ui/Notice";
+import { PathText } from "../../components/ui/PathText";
+import { Loading } from "../../components/ui/States";
+import { TextAreaField } from "../../components/ui/Textarea";
+import { confirmAction } from "../../confirm";
 import { sendRpc } from "../../helpers";
 import { t } from "../../i18n";
 import { restartAndReload } from "../../restart";
 import { clearAllSessions } from "../../sessions";
 import { connected } from "../../signals";
-import { targetChecked, targetValue } from "../../typed-events";
 import { showToast } from "../../ui";
 import type { RpcResponse } from "./_shared";
 import { rerender } from "./_shared";
+import { SectionPage } from "./SectionPage";
 
 interface ConfigSaveResponse {
 	ok?: boolean;
@@ -39,7 +48,7 @@ export function GraphqlSection(): VNode {
 	const [loadingConfig, setLoadingConfig] = useState(true);
 	const [enabled, setEnabled] = useState(false);
 	const [saving, setSaving] = useState(false);
-	const [msg, setMsg] = useState<string | null>(null);
+	const [warning, setWarning] = useState<string | null>(null);
 	const [err, setErr] = useState<string | null>(null);
 	const origin = window.location.origin;
 	const wsProtocol = window.location.protocol === "https:" ? "wss:" : "ws:";
@@ -76,18 +85,18 @@ export function GraphqlSection(): VNode {
 		} else {
 			setLoadingConfig(true);
 			setSaving(false);
-			setMsg(null);
+			setWarning(null);
 		}
 	}, [connected.value]);
 
 	function onToggle(nextEnabled: boolean): void {
 		if (!connected.value) {
-			setErr("WebSocket not connected");
+			setErr(t("common:errors.serverUnreachable"));
 			rerender();
 			return;
 		}
 		setSaving(true);
-		setMsg(null);
+		setWarning(null);
 		setErr(null);
 		rerender();
 
@@ -98,7 +107,7 @@ export function GraphqlSection(): VNode {
 					const payload = res.payload as { enabled?: boolean; persisted?: boolean };
 					setEnabled(payload?.enabled !== false);
 					if (payload?.persisted === false) {
-						setMsg("GraphQL updated for this runtime, but failed to persist to config. It may revert on restart.");
+						setWarning(t("settings:config.graphqlNotPersisted"));
 					}
 				} else {
 					setErr((res?.error as { message?: string })?.message || t("common:errors.graphqlUpdateFailed"));
@@ -112,86 +121,49 @@ export function GraphqlSection(): VNode {
 			});
 	}
 
-	if (!connected.value) {
+	const title = t("settings:nav.items.graphql");
+	if (!connected.value || loadingConfig) {
 		return (
-			<div className="flex-1 flex flex-col min-w-0 p-4 gap-4 overflow-y-auto">
-				<Loading message={t("common:status.connecting")} />
-			</div>
-		);
-	}
-
-	if (loadingConfig) {
-		return (
-			<div className="flex-1 flex flex-col min-w-0 p-4 gap-4 overflow-y-auto">
-				<Loading />
-			</div>
+			<SectionPage title={title} width="full">
+				<Loading label={connected.value ? undefined : t("common:status.connecting")} />
+			</SectionPage>
 		);
 	}
 
 	return (
-		<div className="flex-1 flex flex-col min-w-0 p-4 gap-4 overflow-y-auto">
-			<div
-				style={{
-					maxWidth: "900px",
-					padding: "12px 14px",
-					borderRadius: "8px",
-					border: "1px solid var(--line)",
-					background: "var(--raised)",
-				}}
-			>
-				<div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px" }}>
-					<div>
-						<div className="text-sm font-medium text-ink-strong">{t("settings:config.graphqlServer")}</div>
-						{enabled ? (
-							<div className="text-xs text-ink-muted" style={{ marginTop: "8px" }}>
-								<div>
-									{t("settings:config.httpEndpoint")} <code>{httpEndpoint}</code>
-								</div>
-								<div style={{ marginTop: "2px" }}>
-									{t("settings:config.wsEndpoint")} <code>{wsEndpoint}</code>
-								</div>
-							</div>
-						) : null}
-					</div>
-					<label id="graphqlToggleSwitch" className="toggle-switch">
-						<input
-							id="graphqlEnabledToggle"
-							type="checkbox"
-							checked={enabled}
-							disabled={saving || loadingConfig || !connected.value}
-							onChange={(e: Event) => onToggle(targetChecked(e))}
-						/>
-						<span className="toggle-slider" />
-					</label>
-				</div>
-				{saving ? (
-					<div className="text-xs text-ink-muted" style={{ marginTop: "8px" }}>
-						{t("onboarding:remote.applying")}
-					</div>
+		<SectionPage title={title} width="full">
+			<Card>
+				<Switch
+					id="graphqlEnabledToggle"
+					label={t("settings:config.graphqlServer")}
+					hint={saving ? t("onboarding:remote.applying") : undefined}
+					checked={enabled}
+					busy={saving}
+					onChange={onToggle}
+				/>
+				{enabled ? (
+					<KeyValue
+						items={[
+							{ label: t("settings:config.httpEndpoint"), value: httpEndpoint, mono: true, copy: httpEndpoint },
+							{ label: t("settings:config.wsEndpoint"), value: wsEndpoint, mono: true, copy: wsEndpoint },
+						]}
+					/>
 				) : null}
-				{msg ? (
-					<div className="text-xs text-state-ok" style={{ marginTop: "8px" }}>
-						{msg}
-					</div>
-				) : null}
-				{err ? (
-					<div className="text-xs text-state-error" style={{ marginTop: "8px" }}>
-						{err}
-					</div>
-				) : null}
-			</div>
+				{warning ? <Notice tone="warn">{warning}</Notice> : null}
+				{err ? <FormMessage error={err} /> : null}
+			</Card>
 
 			{enabled ? (
-				<div className="flex-1 min-h-0 overflow-hidden rounded-corner-m border border-line bg-raised">
+				<div className="flex flex-1 min-h-96 overflow-hidden rounded-corner-m border border-line bg-raised">
 					<iframe
 						src="/graphql"
-						className="h-full w-full border-0"
+						className="flex-1 border-0"
 						title={t("settings:config.graphiql")}
 						allow="clipboard-write"
 					/>
 				</div>
 			) : null}
-		</div>
+		</SectionPage>
 	);
 }
 
@@ -321,7 +293,7 @@ export function ConfigSection(): VNode {
 
 	function onRestart(): void {
 		setRestarting(true);
-		setMsg(t("settings:config.restartingAntre"));
+		setMsg(null);
 		setErr(null);
 		rerender();
 
@@ -329,7 +301,6 @@ export function ConfigSection(): VNode {
 			if (!error) return;
 			setRestarting(false);
 			setErr(error);
-			setMsg(null);
 			rerender();
 		});
 	}
@@ -341,10 +312,13 @@ export function ConfigSection(): VNode {
 		setWarnings([]);
 	}
 
-	function onResetToTemplate(): void {
-		if (!confirm(t("settings:config.resetConfirm"))) {
-			return;
-		}
+	async function onResetToTemplate(): Promise<void> {
+		const answer = await confirmAction({
+			title: t("settings:config.resetConfirm"),
+			text: t("settings:config.resetConfirmText"),
+			confirmLabel: t("settings:config.resetConfirmAction"),
+		});
+		if (!answer) return;
 		setResettingTemplate(true);
 		setMsg(null);
 		setErr(null);
@@ -379,161 +353,102 @@ export function ConfigSection(): VNode {
 			});
 	}
 
+	const title = t("settings:config.title");
 	if (configLoading) {
 		return (
-			<div className="flex-1 flex flex-col min-w-0 p-4 gap-4 overflow-y-auto">
-				<h2 className="text-lg font-medium text-ink-strong">{t("settings:config.title")}</h2>
+			<SectionPage title={title}>
 				<Loading />
-			</div>
+			</SectionPage>
 		);
 	}
 
-	return (
-		<div className="flex-1 flex flex-col min-w-0 p-4 gap-4 overflow-y-auto">
-			<h2 className="text-lg font-medium text-ink-strong">{t("settings:config.title")}</h2>
-			<p className="text-xs text-ink-muted leading-relaxed" style={{ maxWidth: "700px", margin: 0 }}>
-				{t("settings:config.descriptionShort")}{" "}
-				<a
-					href="https://antre-ai.github.io/docs/configuration"
-					target="_blank"
-					rel="noopener"
-					style={{ color: "var(--lake)", textDecoration: "underline" }}
-				>
-					{t("settings:config.viewDocs")}
-				</a>
-			</p>
-			{configPath ? (
-				<div className="text-xs text-ink-muted" style={{ fontFamily: "var(--font-code)" }}>
-					<span style={{ opacity: 0.7 }}>{t("settings:config.fileLabel")}</span> {configPath}
-				</div>
-			) : null}
+	const running = saving || testing || resettingTemplate || restarting;
 
-			<form onSubmit={onSave} style={{ maxWidth: "800px" }}>
-				<div style={{ marginBottom: "12px" }}>
-					<textarea
-						className="provider-key-input"
-						rows={20}
-						style={{
-							width: "100%",
-							minHeight: "320px",
-							resize: "vertical",
-							fontFamily: "var(--font-code)",
-							fontSize: ".78rem",
-							lineHeight: 1.5,
-							whiteSpace: "pre",
-							overflowWrap: "normal",
-							overflowX: "auto",
-						}}
-						value={toml}
-						onInput={(e: Event) => {
-							setToml(targetValue(e));
-							setMsg(null);
-							setErr(null);
-							setWarnings([]);
-						}}
-						spellcheck={false}
-					/>
-				</div>
+	return (
+		<SectionPage
+			title={title}
+			subtitle={
+				<>
+					{t("settings:config.descriptionShort")}{" "}
+					<ExternalLink href="https://antre-ai.github.io/docs/configuration">
+						{t("settings:config.viewDocs")}
+					</ExternalLink>
+				</>
+			}
+		>
+			<form className="flex flex-col gap-4" onSubmit={onSave}>
+				<TextAreaField
+					label={t("settings:config.fileLabel")}
+					labelEnd={configPath ? <PathText path={configPath} className="font-code text-ink-muted" /> : undefined}
+					mono
+					wrap="off"
+					rows={20}
+					value={toml}
+					onInput={(value) => {
+						setToml(value);
+						setMsg(null);
+						setErr(null);
+						setWarnings([]);
+					}}
+				/>
 
 				{warnings.length > 0 ? (
-					<div
-						style={{
-							marginBottom: "12px",
-							padding: "10px 12px",
-							background: "color-mix(in srgb, orange 10%, transparent)",
-							border: "1px solid orange",
-							borderRadius: "6px",
-						}}
-					>
-						<div className="text-xs font-medium" style={{ color: "orange", marginBottom: "6px" }}>
-							{t("settings:config.warnings")}
-						</div>
-						<ul style={{ margin: 0, paddingLeft: "16px" }}>
-							{warnings.map((w, i) => (
-								<li key={i} className="text-xs text-ink-muted" style={{ margin: "4px 0" }}>
-									{w}
-								</li>
+					<Notice tone="warn" title={t("settings:config.warnings")}>
+						<ul className="flex flex-col gap-1 list-disc pl-4">
+							{warnings.map((warning) => (
+								<li key={warning}>{warning}</li>
 							))}
 						</ul>
-					</div>
+					</Notice>
 				) : null}
 
-				<div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
-					<button
-						type="button"
-						className="provider-btn provider-btn-secondary"
-						onClick={onTest}
-						disabled={testing || saving || resettingTemplate || restarting}
-					>
-						{testing ? t("settings:config.testingBtn") : t("settings:config.testBtn")}
-					</button>
-					<button
-						type="button"
-						className="provider-btn provider-btn-secondary"
-						onClick={onReset}
-						disabled={saving || testing || resettingTemplate || restarting}
-					>
-						{t("settings:config.reloadBtn")}
-					</button>
-					<button
-						type="button"
-						className="provider-btn provider-btn-secondary"
-						onClick={onResetToTemplate}
-						disabled={saving || testing || resettingTemplate || restarting}
-					>
-						{resettingTemplate ? t("settings:config.resetting") : t("settings:config.resetToDefaults")}
-					</button>
-					<button
-						type="button"
-						className="provider-btn provider-btn-danger"
-						onClick={onRestart}
-						disabled={saving || testing || resettingTemplate || restarting}
-					>
-						{restarting ? t("settings:config.restarting") : t("settings:config.restartBtn")}
-					</button>
-					<div style={{ flex: 1 }} />
-					<button
-						type="submit"
-						className="provider-btn"
-						disabled={saving || testing || resettingTemplate || restarting}
-					>
+				<div className="flex flex-wrap gap-2">
+					<Actions>
+						<Button onClick={onTest} busy={testing} disabled={running && !testing}>
+							{testing ? t("settings:config.testingBtn") : t("settings:config.testBtn")}
+						</Button>
+						<Button onClick={onReset} disabled={running}>
+							{t("settings:config.reloadBtn")}
+						</Button>
+						<Button
+							onClick={() => void onResetToTemplate()}
+							busy={resettingTemplate}
+							disabled={running && !resettingTemplate}
+						>
+							{resettingTemplate ? t("settings:config.resetting") : t("settings:config.resetToDefaults")}
+						</Button>
+						<Button variant="danger" onClick={onRestart} busy={restarting} disabled={running && !restarting}>
+							{restarting ? t("settings:config.restarting") : t("settings:config.restartBtn")}
+						</Button>
+					</Actions>
+					<Button type="submit" variant="primary" className="ml-auto" busy={saving} disabled={running && !saving}>
 						{saving ? t("settings:config.savingBtn") : t("settings:config.saveBtn")}
-					</button>
+					</Button>
 				</div>
 
-				{msg ? (
-					<div className="text-xs" style={{ marginTop: "8px", color: "var(--lake)" }}>
-						{msg}
-					</div>
-				) : null}
+				{/* Always there, for screen readers to announce what comes into it. */}
+				<div aria-live="polite" className="empty:absolute">
+					{restarting ? (
+						<Notice tone="info" title={t("settings:config.restartingAntre")}>
+							{t("settings:config.autoReloadHint")}
+						</Notice>
+					) : msg ? (
+						<Notice tone="ok">{msg}</Notice>
+					) : null}
+				</div>
 				{err ? (
-					<div
-						className="text-xs"
-						style={{
-							marginTop: "8px",
-							color: "var(--state-error)",
-							whiteSpace: "pre-wrap",
-							fontFamily: "var(--font-code)",
-						}}
-					>
-						{err}
-					</div>
-				) : null}
-				{restarting ? (
-					<div className="text-xs text-ink-muted" style={{ marginTop: "8px" }}>
-						{t("settings:config.autoReloadHint")}
-					</div>
+					<Notice tone="error">
+						<span className="whitespace-pre-wrap font-code">{err}</span>
+					</Notice>
 				) : null}
 			</form>
 
-			<div style={{ maxWidth: "800px", marginTop: "8px", paddingTop: "16px", borderTop: "1px solid var(--line)" }}>
-				<p className="text-xs text-ink-muted leading-relaxed">
-					<strong>{t("settings:config.tipLabel")}</strong> {t("settings:config.templateTip")}
-				</p>
-			</div>
+			<Notice tone="neutral" title={t("settings:config.tipLabel")}>
+				{t("settings:config.templateTip")}
+			</Notice>
 
 			<DeleteAllSessionsCard />
-		</div>
+		</SectionPage>
 	);
 }
 
@@ -557,29 +472,16 @@ function DeleteAllSessionsCard(): VNode {
 	}
 
 	return (
-		<div
-			style={{
-				maxWidth: "800px",
-				marginTop: "16px",
-				paddingTop: "16px",
-				borderTop: "1px solid var(--line)",
-			}}
+		<Card
+			tone="danger"
+			title={t("settings:security.dangerZone")}
+			footer={
+				<Button variant="danger" icon="trash" onClick={onDelete} busy={deleting}>
+					{deleting ? t("skills:deleting") : t("settings:config.deleteSessions")}
+				</Button>
+			}
 		>
-			<div className="text-sm font-medium text-ink-strong" style={{ marginBottom: "6px" }}>
-				{t("settings:security.dangerZone")}
-			</div>
-			<p className="text-xs text-ink-muted leading-relaxed" style={{ margin: "0 0 10px" }}>
-				{t("settings:config.deleteSessionsHint")}
-			</p>
-			<button
-				type="button"
-				className="provider-btn provider-btn-danger provider-btn-sm inline-flex items-center gap-1.5"
-				onClick={onDelete}
-				disabled={deleting}
-			>
-				<span className="icon icon-sm icon-x-circle shrink-0" />
-				{deleting ? t("skills:deleting") : t("settings:config.deleteSessions")}
-			</button>
-		</div>
+			<p className="text-body">{t("settings:config.deleteSessionsHint")}</p>
+		</Card>
 	);
 }

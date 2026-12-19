@@ -9,13 +9,19 @@
 
 import type { VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
-import { Badge, Loading, SectionHeading, StatusMessage, SubHeading } from "../../components/forms";
 import { RichText } from "../../components/RichText";
-import { formatDateTime } from "../../format";
+import { Badge } from "../../components/ui/Badge";
+import { Button } from "../../components/ui/Button";
+import { Actions, Card } from "../../components/ui/Card";
+import { KeyValue, type KeyValueItem } from "../../components/ui/KeyValue";
+import { FormMessage, Notice } from "../../components/ui/Notice";
+import { Loading } from "../../components/ui/States";
+import { formatDateTime, formatNumber } from "../../format";
 import { sendRpc } from "../../helpers";
 import { t } from "../../i18n";
 import { connected } from "../../signals";
 import { rerender } from "./_shared";
+import { SectionPage } from "./SectionPage";
 
 type ContentMode = "full" | "metadata_only" | "none";
 
@@ -90,23 +96,13 @@ const CONTENT_LABEL_KEYS: Record<ContentMode, string> = {
 	none: "settings:instrumentation.contentNone",
 };
 
-// ── Read-only field rows ────────────────────────────────────
-
-interface RowProps {
-	label: string;
-	value: string;
-	hint?: string;
-}
-
-function Row({ label, value, hint }: RowProps): VNode {
+/** A value with what it means under it. */
+function explained(value: string, hint: string): VNode {
 	return (
-		<div className="flex items-baseline justify-between gap-4 py-1 border-b border-line last:border-0">
-			<span className="text-xs text-ink-muted shrink-0">{label}</span>
-			<span className="text-xs text-right break-all">
-				{value}
-				{hint ? <span className="block text-ink-muted">{hint}</span> : null}
-			</span>
-		</div>
+		<span>
+			{value}
+			<span className="block text-caption text-ink-muted">{hint}</span>
+		</span>
 	);
 }
 
@@ -119,46 +115,36 @@ function deliveryLabel(name: string): string {
 }
 
 function formatDeliveryTime(value?: string | null): string {
-	if (!value) return "never";
+	if (!value) return t("settings:instrumentation.never");
 	const parsed = new Date(value);
 	return Number.isNaN(parsed.getTime()) ? value : formatDateTime(parsed);
 }
 
-interface DeliveryRowsProps {
-	delivery: DeliveryStats[];
-}
-
-function DeliveryRows({ delivery }: DeliveryRowsProps): VNode {
+function deliveryItems(delivery: DeliveryStats[]): KeyValueItem[] {
 	if (delivery.length === 0) {
-		return <Row label={t("crons:jobs.delivery")} value={t("settings:instrumentation.noExporters")} />;
+		return [{ label: t("crons:jobs.delivery"), value: t("settings:instrumentation.noExporters") }];
 	}
-
-	return (
-		<>
-			{delivery.map((stats) => {
-				const failures = t("settings:instrumentation.failures", {
-					drops: stats.dropped_queue_full,
-					failed: stats.dropped_failed,
-					retries: stats.retries,
-				});
-				const latest = stats.last_error
-					? t("settings:instrumentation.latestWithError", {
-							success: formatDeliveryTime(stats.last_success_at),
-							error: stats.last_error,
-							errorAt: formatDeliveryTime(stats.last_error_at),
-						})
-					: t("settings:instrumentation.latest", { success: formatDeliveryTime(stats.last_success_at) });
-				return (
-					<Row
-						key={stats.name}
-						label={deliveryLabel(stats.name)}
-						value={`${stats.accepted} enqueued, ${stats.delivered} delivered`}
-						hint={`${failures}. ${latest}`}
-					/>
-				);
-			})}
-		</>
-	);
+	return delivery.map((stats) => {
+		const failures = t("settings:instrumentation.failures", {
+			drops: stats.dropped_queue_full,
+			failed: stats.dropped_failed,
+			retries: stats.retries,
+		});
+		const latest = stats.last_error
+			? t("settings:instrumentation.latestWithError", {
+					success: formatDeliveryTime(stats.last_success_at),
+					error: stats.last_error,
+					errorAt: formatDeliveryTime(stats.last_error_at),
+				})
+			: t("settings:instrumentation.latest", { success: formatDeliveryTime(stats.last_success_at) });
+		return {
+			label: deliveryLabel(stats.name),
+			value: explained(
+				t("settings:instrumentation.deliveryCounts", { accepted: stats.accepted, delivered: stats.delivered }),
+				`${failures}. ${latest}`,
+			),
+		};
+	});
 }
 
 interface BackendCardProps {
@@ -167,44 +153,51 @@ interface BackendCardProps {
 	enabled: boolean;
 	running: boolean;
 	skippedReason?: string;
-	children: VNode | VNode[];
+	facts: KeyValueItem[];
+	children?: VNode;
 }
 
-function BackendCard({ title, purpose, enabled, running, skippedReason, children }: BackendCardProps): VNode {
+function BackendCard({ title, purpose, enabled, running, skippedReason, facts, children }: BackendCardProps): VNode {
 	return (
-		<div className="rounded border border-line p-3 flex flex-col gap-2">
-			<div className="flex items-center justify-between gap-2">
-				<span className="font-medium text-sm">{title}</span>
-				{running ? (
-					<Badge label={t("crons:jobs.statusRunning")} variant="running" />
+		<Card
+			title={title}
+			meta={purpose}
+			actions={
+				running ? (
+					<Badge tone="ok">{t("crons:jobs.statusRunning")}</Badge>
 				) : enabled ? (
-					<Badge label={t("settings:instrumentation.notRunning")} variant="error" />
+					<Badge tone="error">{t("settings:instrumentation.notRunning")}</Badge>
 				) : (
-					<Badge label={t("settings:memory.off")} variant="muted" />
-				)}
-			</div>
-			<p className="text-xs text-ink-muted">{purpose}</p>
+					<Badge>{t("settings:memory.off")}</Badge>
+				)
+			}
+		>
 			{skippedReason ? (
-				<p className="text-xs text-state-error">
-					{t("settings:instrumentation.didNotStart", { reason: skippedReason })}
-				</p>
+				<Notice tone="error">{t("settings:instrumentation.didNotStart", { reason: skippedReason })}</Notice>
 			) : null}
+			<KeyValue items={facts} />
 			{children}
-		</div>
+		</Card>
 	);
 }
 
 // ── Section ─────────────────────────────────────────────────
 
+interface TestOutcome {
+	error?: string;
+	success?: string;
+}
+
 interface BackendsProps {
 	config: InstrumentationConfig;
 	status: InstrumentationStatus;
 	testing: boolean;
+	outcome: TestOutcome | null;
 	onTestLangfuse: () => void;
 }
 
 /** The three backend cards, extracted so the section body stays readable. */
-function Backends({ config, status, testing, onTestLangfuse }: BackendsProps): VNode {
+function Backends({ config, status, testing, outcome, onTestLangfuse }: BackendsProps): VNode {
 	const skippedFor = (name: string): string | undefined => status.skipped.find((s) => s.name === name)?.reason;
 	const isRunning = (name: string): boolean => status.backends.includes(name);
 
@@ -217,6 +210,8 @@ function Backends({ config, status, testing, onTestLangfuse }: BackendsProps): V
 			.filter(Boolean)
 			.join(", ") || t("settings:instrumentation.structureOnly");
 
+	const notSet = t("settings:instrumentation.notSet");
+
 	return (
 		<>
 			<BackendCard
@@ -225,25 +220,26 @@ function Backends({ config, status, testing, onTestLangfuse }: BackendsProps): V
 				enabled={config.langfuse.enabled}
 				running={isRunning("langfuse")}
 				skippedReason={skippedFor("langfuse")}
+				facts={[
+					{ label: t("crons:jobs.host"), value: config.langfuse.host || notSet },
+					{ label: t("settings:instrumentation.publicKey"), value: config.langfuse.public_key || notSet },
+					{
+						label: t("channels:nostr.secretKey"),
+						value: config.langfuse.secret_key_set ? t("common:status.configured") : notSet,
+					},
+					{ label: t("settings:instrumentation.captures"), value: captures },
+				]}
 			>
-				<Row label={t("crons:jobs.host")} value={config.langfuse.host || t("settings:instrumentation.notSet")} />
-				<Row
-					label={t("settings:instrumentation.publicKey")}
-					value={config.langfuse.public_key || t("settings:instrumentation.notSet")}
-				/>
-				<Row
-					label={t("channels:nostr.secretKey")}
-					value={config.langfuse.secret_key_set ? t("common:status.configured") : t("settings:instrumentation.notSet")}
-				/>
-				<Row label={t("settings:instrumentation.captures")} value={captures} />
-				<button
-					type="button"
-					className="provider-btn self-start"
-					disabled={testing || !config.langfuse.enabled}
-					onClick={onTestLangfuse}
-				>
-					{testing ? t("common:status.testing") : t("settings:instrumentation.testConnection")}
-				</button>
+				<Actions>
+					<Button
+						busy={testing}
+						disabledReason={config.langfuse.enabled ? undefined : t("settings:instrumentation.testNeedsLangfuse")}
+						onClick={onTestLangfuse}
+					>
+						{testing ? t("common:status.testing") : t("settings:instrumentation.testConnection")}
+					</Button>
+					<FormMessage error={outcome?.error} success={outcome?.success} />
+				</Actions>
 			</BackendCard>
 
 			<BackendCard
@@ -252,20 +248,17 @@ function Backends({ config, status, testing, onTestLangfuse }: BackendsProps): V
 				enabled={config.otlp.enabled}
 				running={isRunning("otlp")}
 				skippedReason={skippedFor("otlp")}
-			>
-				<Row
-					label={t("settings:instrumentation.endpoint")}
-					value={config.otlp.endpoint || t("settings:instrumentation.notSet")}
-				/>
-				<Row label={t("settings:instrumentation.sends")} value={t(CONTENT_LABEL_KEYS[config.otlp.content])} />
-				<Row
-					label={t("settings:instrumentation.endUserId")}
-					value={
-						config.otlp.emit_user_id ? t("settings:instrumentation.included") : t("settings:instrumentation.omitted")
-					}
-					hint={config.otlp.emit_user_id ? undefined : t("settings:instrumentation.highCardinality")}
-				/>
-			</BackendCard>
+				facts={[
+					{ label: t("settings:instrumentation.endpoint"), value: config.otlp.endpoint || notSet },
+					{ label: t("settings:instrumentation.sends"), value: t(CONTENT_LABEL_KEYS[config.otlp.content]) },
+					{
+						label: t("settings:instrumentation.endUserId"),
+						value: config.otlp.emit_user_id
+							? t("settings:instrumentation.included")
+							: explained(t("settings:instrumentation.omitted"), t("settings:instrumentation.highCardinality")),
+					},
+				]}
+			/>
 
 			<BackendCard
 				title="Datadog"
@@ -273,30 +266,19 @@ function Backends({ config, status, testing, onTestLangfuse }: BackendsProps): V
 				enabled={config.datadog.enabled}
 				running={isRunning("datadog")}
 				skippedReason={skippedFor("datadog")}
-			>
-				<Row
-					label={t("settings:instrumentation.endpoint")}
-					value={config.datadog.endpoint || t("settings:instrumentation.notSet")}
-				/>
-				<Row label={t("settings:instrumentation.service")} value={config.datadog.service} />
-				<Row
-					label={t("settings:voice.apiKeyLabel")}
-					value={config.datadog.api_key_set ? t("common:status.configured") : t("settings:instrumentation.notSet")}
-					hint={config.datadog.api_key_set ? undefined : t("settings:instrumentation.noAgentKey")}
-				/>
-				<Row label={t("settings:instrumentation.sends")} value={t(CONTENT_LABEL_KEYS[config.datadog.content])} />
-			</BackendCard>
+				facts={[
+					{ label: t("settings:instrumentation.endpoint"), value: config.datadog.endpoint || notSet },
+					{ label: t("settings:instrumentation.service"), value: config.datadog.service },
+					{
+						label: t("settings:voice.apiKeyLabel"),
+						value: config.datadog.api_key_set
+							? t("common:status.configured")
+							: explained(notSet, t("settings:instrumentation.noAgentKey")),
+					},
+					{ label: t("settings:instrumentation.sends"), value: t(CONTENT_LABEL_KEYS[config.datadog.content]) },
+				]}
+			/>
 		</>
-	);
-}
-
-/** Explains why backends receive different data. */
-function ProfileExplainer(): VNode {
-	return (
-		<div className="rounded border border-line p-3 flex flex-col gap-1">
-			<SubHeading title={t("settings:instrumentation.whatReceives")} />
-			<p className="text-xs text-ink-muted">{t("settings:instrumentation.whatReceivesText")}</p>
-		</div>
 	);
 }
 
@@ -304,7 +286,7 @@ export function InstrumentationSection(): VNode {
 	const [status, setStatus] = useState<InstrumentationStatus | null>(null);
 	const [loading, setLoading] = useState(true);
 	const [error, setError] = useState<string | null>(null);
-	const [success, setSuccess] = useState<string | null>(null);
+	const [outcome, setOutcome] = useState<TestOutcome | null>(null);
 	const [testing, setTesting] = useState(false);
 
 	useEffect(() => {
@@ -325,66 +307,66 @@ export function InstrumentationSection(): VNode {
 
 	function onTestLangfuse(): void {
 		setTesting(true);
-		setError(null);
-		setSuccess(null);
+		setOutcome(null);
 		rerender();
 		sendRpc<TestResult>("instrumentation.test", { backend: "langfuse" })
 			.then((res) => {
-				if (res.payload?.ok) setSuccess(t("settings:instrumentation.langfuseOk"));
-				else setError(res.payload?.error ?? res.error?.message ?? t("common:errors.connectionTestFailed"));
+				if (res.payload?.ok) setOutcome({ success: t("settings:instrumentation.langfuseOk") });
+				else
+					setOutcome({
+						error: res.payload?.error ?? res.error?.message ?? t("common:errors.connectionTestFailed"),
+					});
 			})
-			.catch((e: Error) => setError(e.message))
+			.catch((e: Error) => setOutcome({ error: e.message }))
 			.finally(() => {
 				setTesting(false);
 				rerender();
 			});
 	}
 
-	if (loading) return <Loading />;
-	if (!status) {
+	const title = t("settings:nav.items.instrumentation");
+	if (loading || !status) {
 		return (
-			<div className="flex-1 flex flex-col min-w-0 p-4 gap-4 overflow-y-auto">
-				<SectionHeading title={t("settings:nav.items.instrumentation")} />
-				<StatusMessage error={error} success={success} />
-			</div>
+			<SectionPage title={title} width="narrow">
+				{loading ? <Loading /> : <Notice tone="error">{error}</Notice>}
+			</SectionPage>
 		);
 	}
 
 	const { config } = status;
 
 	return (
-		<div className="flex-1 flex flex-col min-w-0 p-4 gap-4 overflow-y-auto">
-			<SectionHeading title={t("settings:nav.items.instrumentation")} />
+		<SectionPage title={title} subtitle={<RichText text={t("settings:instrumentation.intro")} />} width="narrow">
+			{config.enabled ? null : <Notice tone="neutral">{t("settings:instrumentation.off")}</Notice>}
+			{error ? <Notice tone="error">{error}</Notice> : null}
 
-			<p className="text-xs text-ink-muted">
-				<RichText text={t("settings:instrumentation.intro")} />
-			</p>
+			<Card title={t("settings:instrumentation.whatReceives")}>
+				<p className="text-body">{t("settings:instrumentation.whatReceivesText")}</p>
+			</Card>
 
-			{config.enabled ? null : <p className="text-xs text-ink-muted">{t("settings:instrumentation.off")}</p>}
-
-			<StatusMessage error={error} success={success} />
-			<ProfileExplainer />
-
-			<div className="rounded border border-line p-3 flex flex-col gap-1">
-				<SubHeading title={t("settings:memory.statusHeading")} />
-				<Row
-					label={t("settings:instrumentation.active")}
-					value={status.active ? t("common:status.yes") : t("common:status.no")}
+			<Card title={t("settings:memory.statusHeading")}>
+				<KeyValue
+					items={[
+						{
+							label: t("settings:instrumentation.active"),
+							value: status.active ? t("common:status.yes") : t("common:status.no"),
+						},
+						{
+							label: t("settings:instrumentation.backends"),
+							value: status.backends.length > 0 ? status.backends.join(", ") : t("settings:memory.modelNone"),
+						},
+						{ label: t("settings:nav.items.environment"), value: config.environment },
+						{
+							label: t("settings:instrumentation.sampleRate"),
+							value: t("settings:instrumentation.sampleRateValue", { pct: Math.round(config.sample_rate * 100) }),
+						},
+						{ label: t("settings:instrumentation.queueCapacity"), value: formatNumber(config.queue_capacity) },
+						...deliveryItems(status.delivery),
+					]}
 				/>
-				<Row
-					label={t("settings:instrumentation.backends")}
-					value={status.backends.length > 0 ? status.backends.join(", ") : t("settings:memory.modelNone")}
-				/>
-				<Row label={t("settings:nav.items.environment")} value={config.environment} />
-				<Row
-					label={t("settings:instrumentation.sampleRate")}
-					value={t("settings:instrumentation.sampleRateValue", { pct: Math.round(config.sample_rate * 100) })}
-				/>
-				<Row label={t("settings:instrumentation.queueCapacity")} value={String(config.queue_capacity)} />
-				<DeliveryRows delivery={status.delivery} />
-			</div>
+			</Card>
 
-			<Backends config={config} status={status} testing={testing} onTestLangfuse={onTestLangfuse} />
-		</div>
+			<Backends config={config} status={status} testing={testing} outcome={outcome} onTestLangfuse={onTestLangfuse} />
+		</SectionPage>
 	);
 }

@@ -290,12 +290,19 @@ test.describe("Authentication", () => {
 				{ exact: true },
 			),
 		).toBeVisible();
+		let resets = 0;
+		await page.route("**/api/auth/reset", (route) => {
+			resets += 1;
+			return route.fulfill({ status: 500, body: "not in this test" });
+		});
 		await page.getByRole("button", { name: "Remove all authentication", exact: true }).click();
-		await expect(page.getByText("Are you sure? This cannot be undone.", { exact: true })).toBeVisible();
-		await expect(page.getByRole("button", { name: "Yes, remove all auth", exact: true })).toBeVisible();
-		await page.getByRole("button", { name: "Cancel", exact: true }).click();
+		const question = page.getByRole("alertdialog", { name: "Remove all authentication?", exact: true });
+		await expect(question).toContainText("This cannot be undone.");
+		await expect(question.getByRole("button", { name: "Remove all authentication", exact: true })).toBeVisible();
+		await question.getByRole("button", { name: "Cancel", exact: true }).click();
+		await expect(question).toHaveCount(0);
 		await expect(page.getByRole("button", { name: "Remove all authentication", exact: true })).toBeVisible();
-		await expect(page.getByRole("button", { name: "Yes, remove all auth", exact: true })).toHaveCount(0);
+		expect(resets).toBe(0);
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -352,7 +359,7 @@ test.describe("Authentication", () => {
 			page.getByText("Localhost-only access is safe, but localhost bypass is active.", { exact: false }),
 		).toBeVisible();
 		await expect(page.getByText("Sign out has no effect.", { exact: false })).toBeVisible();
-		await expect(page.locator(".alert-info-text")).toHaveCount(0);
+		await expect(page.getByText(/^Localhost bypass is active\./)).toHaveCount(0);
 		await expect(page.getByRole("heading", { name: "Set password" })).toBeVisible();
 		await expect(page.getByRole("heading", { name: "Passkeys" })).toBeVisible();
 		await expect(page.getByRole("button", { name: "Set up authentication" })).toHaveCount(0);
@@ -444,7 +451,9 @@ test.describe("Authentication", () => {
 		await passwordInputs.nth(1).fill("testpass1234");
 		await passwordForm.getByRole("button", { name: "Set password" }).click();
 		await expect(page.getByText("Vault initialized — save this recovery key", { exact: true })).toBeVisible();
-		await expect(page.locator("code.select-all")).toContainText("test-recovery-key-1234");
+		await expect(page.getByRole("group", { name: "Recovery key", exact: true })).toContainText(
+			"test-recovery-key-1234",
+		);
 		await expect.poll(() => new URL(page.url()).pathname).toBe("/settings/security");
 		await expect(page.getByRole("button", { name: "Continue to sign in", exact: true })).toBeVisible();
 		await page.evaluate(async () => {
@@ -464,7 +473,9 @@ test.describe("Authentication", () => {
 				{ exact: true },
 			),
 		).toBeVisible();
-		await expect(page.locator("code.select-all")).toContainText("test-recovery-key-1234");
+		await expect(page.getByRole("group", { name: "Clé de récupération", exact: true })).toContainText(
+			"test-recovery-key-1234",
+		);
 		await page.getByRole("button", { name: "Continuer vers la connexion", exact: true }).click();
 		await expect.poll(() => new URL(page.url()).pathname).toBe("/login");
 		expect(pageErrors).toEqual([]);

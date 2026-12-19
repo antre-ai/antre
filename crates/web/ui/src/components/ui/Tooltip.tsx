@@ -42,6 +42,11 @@ interface OpenTip {
 	anchor: HTMLElement;
 }
 
+function isOnScreen(anchor: HTMLElement): boolean {
+	const { top, bottom } = anchor.getBoundingClientRect();
+	return bottom > 0 && top < window.innerHeight;
+}
+
 function tipTarget(event: Event): HTMLElement | null {
 	const anchor = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-tip]") : null;
 	return anchor?.hasAttribute("data-tip-cut") && !isCut(anchor) ? null : anchor;
@@ -63,14 +68,17 @@ export function TooltipHost(): VNode | null {
 			shown = null;
 			setTip(null);
 		};
-		// Only what moves the control: a chat that is being written scrolls all the time.
-		const onScroll = (event: Event): void => {
-			if (shown && (event.target as Node).contains(shown)) hide();
-		};
 		const show = (anchor: HTMLElement): void => {
 			shown = anchor;
 			const text = anchor.dataset.tip;
 			if (text && anchor.isConnected) setTip({ text, anchor });
+		};
+		// Only what moves the control: a chat that is being written scrolls all the time.
+		const onScroll = (event: Event): void => {
+			if (!(shown && (event.target as Node).contains(shown))) return;
+			// The Tab key scrolls to a control out of sight: its tip then follows it.
+			if (shown.matches(":focus-visible") && isOnScreen(shown)) show(shown);
+			else hide();
 		};
 		const onPointerOver = (event: PointerEvent): void => {
 			const anchor = tipTarget(event);

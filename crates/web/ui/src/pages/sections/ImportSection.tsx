@@ -1,21 +1,24 @@
-// ── Imports section — tabs for each detected import source ────
+// Backup and restore of Antre's own data, and one tab per other tool found on this machine.
 
 import type { VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
-import { TabBar } from "../../components/forms";
+import type { IconName } from "../../components/ui/Icon";
+import { TabBar, TabPanel } from "../../components/ui/Tabs";
 import * as gon from "../../gon";
 import { sendRpc } from "../../helpers";
+import { t } from "../../i18n";
 import type { RpcResponse } from "./_shared";
 import { AntreDataSection } from "./AntreDataSection";
 import { ClaudeImportSection } from "./ClaudeImportSection";
 import { CodexImportSection } from "./CodexImportSection";
 import { HermesImportSection } from "./HermesImportSection";
 import { OpenClawImportSection } from "./OpenClawImportSection";
+import { SectionPage } from "./SectionPage";
 
 interface ImportTabDef {
 	id: string;
 	label: string;
-	icon: VNode;
+	icon: IconName;
 	detected: boolean;
 	detectRpc: string;
 	countFn: (payload: Record<string, unknown>) => number;
@@ -61,7 +64,7 @@ function getAllTabs(): ImportTabDef[] {
 		{
 			id: "openclaw",
 			label: "OpenClaw",
-			icon: <span className="icon icon-openclaw" />,
+			icon: "agent",
 			detected: gon.get("openclaw_detected") === true,
 			detectRpc: "openclaw.scan",
 			countFn: countOpenClaw,
@@ -69,7 +72,7 @@ function getAllTabs(): ImportTabDef[] {
 		{
 			id: "claude",
 			label: "Claude Code",
-			icon: <span className="icon icon-terminal-cmd" />,
+			icon: "terminal",
 			detected: gon.get("claude_detected") === true,
 			detectRpc: "claude.detect",
 			countFn: countClaude,
@@ -77,7 +80,7 @@ function getAllTabs(): ImportTabDef[] {
 		{
 			id: "codex",
 			label: "Codex CLI",
-			icon: <span className="icon icon-code" />,
+			icon: "code",
 			detected: gon.get("codex_detected") === true,
 			detectRpc: "codex.detect",
 			countFn: countCodex,
@@ -85,7 +88,7 @@ function getAllTabs(): ImportTabDef[] {
 		{
 			id: "hermes",
 			label: "Hermes",
-			icon: <span className="icon icon-globe" />,
+			icon: "globe",
 			detected: gon.get("hermes_detected") === true,
 			detectRpc: "hermes.detect",
 			countFn: countHermes,
@@ -94,9 +97,9 @@ function getAllTabs(): ImportTabDef[] {
 }
 
 export function ImportSection(): VNode {
-	const detectedTabs = getAllTabs().filter((t) => t.detected);
+	const detectedTabs = getAllTabs().filter((tab) => tab.detected);
 	const [activeTab, setActiveTab] = useState("antre");
-	const [badges, setBadges] = useState<Record<string, number>>({});
+	const [counts, setCounts] = useState<Record<string, number>>({});
 
 	useEffect(() => {
 		for (const tab of detectedTabs) {
@@ -104,42 +107,38 @@ export function ImportSection(): VNode {
 				if (res?.ok && res.payload) {
 					const count = tab.countFn(res.payload as Record<string, unknown>);
 					if (count > 0) {
-						setBadges((prev) => ({ ...prev, [tab.id]: count }));
+						setCounts((prev) => ({ ...prev, [tab.id]: count }));
 					}
 				}
 			});
 		}
 	}, []);
 
-	// Antre tab is always first, then detected external sources.
-	const antreTab = {
-		id: "antre",
-		label: "Antre",
-		icon: <span className="icon icon-download" />,
-		badge: undefined as number | undefined,
-	};
-
-	const externalTabs = detectedTabs.map((t) => ({
-		id: t.id,
-		label: t.label,
-		icon: t.icon,
-		badge: badges[t.id] as number | undefined,
-	}));
-
-	const tabs = [antreTab, ...externalTabs];
-
-	// Only Antre tab — render directly without tab bar
-	if (tabs.length === 1) {
-		return <div className="flex-1 flex flex-col min-w-0 p-4 gap-4 overflow-y-auto">{renderTab(tabs[0].id)}</div>;
+	const title = t("settings:nav.items.import");
+	if (detectedTabs.length === 0) {
+		return (
+			<SectionPage title={title} width="narrow">
+				<AntreDataSection />
+			</SectionPage>
+		);
 	}
 
 	return (
-		<div className="flex-1 flex flex-col min-w-0 overflow-y-auto">
-			<div className="px-4 pt-4">
-				<TabBar tabs={tabs} active={activeTab} onChange={setActiveTab} />
-			</div>
-			<div className="p-4 flex flex-col gap-4">{renderTab(activeTab)}</div>
-		</div>
+		<SectionPage title={title} width="narrow">
+			<TabBar
+				label={title}
+				idBase="import"
+				tabs={[
+					{ id: "antre", label: "Antre", icon: "download" },
+					...detectedTabs.map((tab) => ({ id: tab.id, label: tab.label, icon: tab.icon, count: counts[tab.id] })),
+				]}
+				active={activeTab}
+				onChange={setActiveTab}
+			/>
+			<TabPanel key={activeTab} idBase="import" tab={activeTab}>
+				{renderTab(activeTab)}
+			</TabPanel>
+		</SectionPage>
 	);
 }
 

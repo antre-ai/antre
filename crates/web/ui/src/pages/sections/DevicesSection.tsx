@@ -2,18 +2,29 @@
 
 import type { VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
-import { Badge, EmptyState, ListItem, Loading } from "../../components/forms";
+import { Badge } from "../../components/ui/Badge";
+import { Button } from "../../components/ui/Button";
+import { List, ListRow } from "../../components/ui/List";
+import { Notice } from "../../components/ui/Notice";
+import { Section } from "../../components/ui/Page";
+import { EmptyState, Loading } from "../../components/ui/States";
 import { confirmAction } from "../../confirm";
 import { useTranslation } from "../../i18n";
 import { ApproveDevice } from "../../pairing/ApproveDevice";
 import { type DeviceSession, pairingApi } from "../../pairing/api";
 import { ConnectDevice } from "../../pairing/ConnectDevice";
+import { SectionPage } from "./SectionPage";
 
 const LIST_REFRESH_MS = 5000;
 
 /** `?approve=CODE`, set by the QR code a new device shows. */
 function approveCodeFromUrl(): string {
 	return new URLSearchParams(window.location.search).get("approve") || "";
+}
+
+/** The server writes "2026-12-19 02:35:11", in UTC. */
+function UtcTime({ value }: { value: string }): VNode {
+	return <time dateTime={`${value.replace(" ", "T")}Z`}>{value}</time>;
 }
 
 export function DevicesSection(): VNode {
@@ -62,57 +73,50 @@ export function DevicesSection(): VNode {
 	}
 
 	return (
-		<div className="flex-1 flex flex-col min-w-0 p-4 gap-5 overflow-y-auto" data-testid="devices-section">
-			<div className="flex flex-col gap-1">
-				<h2 className="text-lg font-medium text-ink-strong">{t("devices.title")}</h2>
-				<p className="text-xs text-ink-muted leading-relaxed max-w-[760px]" style={{ margin: 0 }}>
-					{t("devices.intro")}
-				</p>
-			</div>
+		<SectionPage title={t("devices.title")} subtitle={t("devices.intro")} width="narrow" data-testid="devices-section">
 			<ConnectDevice onConnected={load} />
 			<ApproveDevice initialCode={approveCodeFromUrl()} onApproved={load} />
-			<div className="flex flex-col gap-2">
-				<h3 className="text-sm font-medium text-ink-strong">{t("devices.signedInTitle")}</h3>
+			<Section title={t("devices.signedInTitle")}>
 				{devices === null && !error ? <Loading /> : null}
-				{devices && devices.length === 0 ? <EmptyState message={t("devices.none")} /> : null}
+				{devices && devices.length === 0 ? <EmptyState compact title={t("devices.none")} /> : null}
 				{devices && devices.length > 0 ? (
-					<div className="flex flex-col gap-1.5 max-w-[760px]" data-testid="device-list">
+					<List label={t("devices.signedInTitle")} data-testid="device-list">
 						{devices.map((device) => (
-							<ListItem
+							<ListRow
 								key={device.id}
-								name={device.device_name || t("devices.unnamed")}
-								badges={[
-									...(device.device_kind ? [<Badge key="kind" label={t(`devices.kind.${device.device_kind}`)} />] : []),
-									...(device.current
-										? [<Badge key="current" label={t("devices.thisDevice")} variant="configured" />]
-										: []),
-								]}
+								title={device.device_name || t("devices.unnamed")}
+								badges={
+									<>
+										{device.device_kind ? <Badge size="sm">{t(`devices.kind.${device.device_kind}`)}</Badge> : null}
+										{device.current ? (
+											<Badge size="sm" tone="ok">
+												{t("devices.thisDevice")}
+											</Badge>
+										) : null}
+									</>
+								}
 								meta={
-									<span>
-										{t("devices.signedIn")} <time dateTime={`${device.created_at}Z`}>{device.created_at}</time>
+									<>
+										{t("devices.signedIn")} <UtcTime value={device.created_at} />
 										{device.last_seen_at ? (
 											<>
 												{" · "}
-												{t("devices.lastSeen")} <time dateTime={`${device.last_seen_at}Z`}>{device.last_seen_at}</time>
+												{t("devices.lastSeen")} <UtcTime value={device.last_seen_at} />
 											</>
 										) : null}
-									</span>
+									</>
 								}
 								actions={
-									<button
-										type="button"
-										className="provider-btn provider-btn-sm provider-btn-danger"
-										onClick={() => revoke(device)}
-									>
+									<Button variant="danger" size="sm" onClick={() => revoke(device)}>
 										{t("devices.revoke")}
-									</button>
+									</Button>
 								}
 							/>
 						))}
-					</div>
+					</List>
 				) : null}
-				{error ? <p className="text-xs text-state-error">{error}</p> : null}
-			</div>
-		</div>
+				{error ? <Notice tone="error">{error}</Notice> : null}
+			</Section>
+		</SectionPage>
 	);
 }

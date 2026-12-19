@@ -556,8 +556,7 @@ test.describe("Settings navigation", () => {
 		if (hasVault) {
 			await expect(heading).toBeVisible();
 			// Should show a status badge
-			const badges = page.locator(".provider-item-badge");
-			await expect(badges.first()).toBeVisible();
+			await expect(page.getByText(/^(Unlocked|Locked|Off)$/)).toBeVisible();
 		}
 	});
 
@@ -609,7 +608,7 @@ test.describe("Settings navigation", () => {
 		await graphQlNavItem.click();
 		await expect(page).toHaveURL(/\/settings\/graphql$/);
 
-		const toggleSwitch = page.locator("#graphqlToggleSwitch");
+		const toggleSwitch = page.getByRole("switch", { name: "GraphQL server", exact: true });
 		const toggle = page.locator("#graphqlEnabledToggle");
 		await expect(toggleSwitch).toBeVisible();
 		const initial = await toggle.isChecked();

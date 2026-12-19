@@ -267,35 +267,5 @@
     .settings-content-wrap .logs-toolbar { padding-inline: var(--space-8); }
   }
 
-  /* Remote access */
-
-  .ts-mode-active {
-    border-color: var(--lake) !important;
-    color: var(--lake) !important;
-    background: color-mix(in srgb, var(--lake) 10%, transparent) !important;
-  }
-
-  .ts-mode-configuring {
-    border-color: var(--lake) !important;
-    color: var(--lake) !important;
-    display: inline-flex;
-    align-items: center;
-    gap: 0.35rem;
-  }
-
-  .ts-spinner {
-    display: inline-block;
-    width: 12px;
-    height: 12px;
-    border: 2px solid color-mix(in srgb, var(--lake) 30%, transparent);
-    border-top-color: var(--lake);
-    border-radius: 50%;
-    animation: ts-spin 0.6s linear infinite;
-  }
-
-  @keyframes ts-spin {
-    to { transform: rotate(360deg); }
-  }
-
   .settings-content-wrap h3 { font-family: var(--font-display); font-weight: 600; color: var(--ink-strong); }
 }

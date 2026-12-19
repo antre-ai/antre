@@ -356,10 +356,10 @@ on restart and unlocks on login.
 | **Sealed** | Amber ("Locked") | Log in or unlock below to access your encrypted keys. |
 | **Uninitialized** | Gray ("Off") | Set a password, or initialize the vault if password authentication already exists. |
 
-When the vault is **sealed**, both unlock forms are shown in the same
-panel (password and recovery key, separated by an "or" divider). Submitting
-calls `POST /api/auth/vault/unlock` or `POST /api/auth/vault/recovery`,
-then refreshes gon data to update the status badge.
+When the vault is **sealed**, the page shows two unlock forms, each in its
+own card: one for the password and one for the recovery key. Submitting calls
+`POST /api/auth/vault/unlock` or `POST /api/auth/vault/recovery`, then
+refreshes gon data to update the status badge.
 
 ### Encrypted badges on environment variables
 

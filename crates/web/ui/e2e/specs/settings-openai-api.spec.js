@@ -47,7 +47,7 @@ test.describe("OpenAI API settings", () => {
 		await expect(page.getByRole("heading", { name: "OpenAI-compatible API", exact: true })).toBeVisible();
 		await expect(page.getByLabel("Serve the /v1 endpoints")).not.toBeChecked();
 		await expect(page.getByText("No OpenAI API key yet.", { exact: true })).toBeVisible();
-		await expect(page.getByText(/\/v1$/).first()).toBeVisible();
+		await expect(page.getByRole("textbox", { name: "Base URL", exact: true })).toHaveValue(/\/v1$/);
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -73,10 +73,10 @@ test.describe("OpenAI API settings", () => {
 
 		const newKey = page.getByTestId("openai-new-key");
 		await expect(newKey).toBeVisible();
-		const key = (await newKey.locator("code").textContent()).trim();
+		const key = (await newKey.getByRole("group", { name: "New key", exact: true }).textContent()).trim();
 		expect(key).toMatch(/^mk_/);
-		await expect(page.getByText("Cursor", { exact: true })).toBeVisible();
-		await expect(page.getByText("Provider models", { exact: true }).first()).toBeVisible();
+		await expect(page.getByRole("listitem").filter({ hasText: "Cursor" })).toBeVisible();
+		await expect(page.getByRole("listitem").getByText("Provider models", { exact: true })).toBeVisible();
 
 		// Off by default: the key exists but /v1 answers like an unknown route.
 		expect((await callV1(page, "/v1/models", key)).status).toBe(404);
@@ -103,11 +103,11 @@ test.describe("OpenAI API settings", () => {
 
 		await page.getByLabel("Name", { exact: true }).fill("Bot");
 		await page.getByLabel(/^Provider models/).uncheck();
-		await page.getByLabel(/^Agent .*agent:main/).check();
+		await page.getByRole("checkbox", { name: /^Agent .*agent:main/ }).check();
 		await page.getByRole("button", { name: "Create key", exact: true }).click();
 
 		await expect(page.getByTestId("openai-new-key")).toBeVisible();
-		await expect(page.getByText("Bot", { exact: true })).toBeVisible();
+		await expect(page.getByRole("listitem").filter({ hasText: "Bot" })).toBeVisible();
 		await expect(page.getByTestId("openai-key-usage")).toHaveText("30 days: 0 requests, 0 tokens, 0 errors");
 	});
 

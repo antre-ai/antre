@@ -6,7 +6,11 @@
 
 import type { VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
-import { EmptyState, ListItem, Loading } from "../../../components/forms";
+import { Button } from "../../../components/ui/Button";
+import { List, ListRow } from "../../../components/ui/List";
+import { Notice } from "../../../components/ui/Notice";
+import { Section } from "../../../components/ui/Page";
+import { EmptyState, Loading } from "../../../components/ui/States";
 import { sendRpc } from "../../../helpers";
 import { useTranslation } from "../../../i18n";
 
@@ -47,43 +51,38 @@ export function ExecAllowlist(): VNode {
 	}
 
 	return (
-		<section
-			className="max-w-[600px] border-t border-line pt-4"
-			aria-labelledby="exec-allowlist-title"
+		<Section
+			title={t("security.execAllowlist")}
+			hint={t("security.execAllowlistDescription")}
 			data-testid="exec-allowlist"
 		>
-			<h3 id="exec-allowlist-title" className="text-sm font-medium text-ink-strong mb-1">
-				{t("security.execAllowlist")}
-			</h3>
-			<p className="text-xs text-ink-muted leading-relaxed mt-0 mb-3">{t("security.execAllowlistDescription")}</p>
-			{error ? <div className="text-xs text-state-error mb-2">{error}</div> : null}
+			{error ? <Notice tone="error">{error}</Notice> : null}
 			{entries === null ? (
 				<Loading />
 			) : entries.length === 0 ? (
-				<EmptyState message={t("security.execAllowlistEmpty")} />
+				<EmptyState compact title={t("security.execAllowlistEmpty")} />
 			) : (
-				<ul className="flex flex-col gap-1.5 list-none m-0 p-0" aria-label={t("security.execAllowlist")}>
+				<List label={t("security.execAllowlist")}>
 					{entries.map((entry) => (
-						<li key={entry}>
-							<ListItem
-								name={<code className="font-code text-xs break-all">{entry}</code>}
-								meta={entry.endsWith("*") ? t("security.execAllowlistPattern") : undefined}
-								actions={
-									<button
-										type="button"
-										className="provider-btn provider-btn-danger"
-										disabled={busy === entry}
-										aria-label={t("security.execAllowlistRevokeEntry", { entry })}
-										onClick={() => void revoke(entry)}
-									>
-										{t("security.revoke")}
-									</button>
-								}
-							/>
-						</li>
+						<ListRow
+							key={entry}
+							title={<code className="font-code break-all">{entry}</code>}
+							meta={entry.endsWith("*") ? t("security.execAllowlistPattern") : undefined}
+							actions={
+								<Button
+									variant="danger"
+									size="sm"
+									busy={busy === entry}
+									aria-label={t("security.execAllowlistRevokeEntry", { entry })}
+									onClick={() => void revoke(entry)}
+								>
+									{t("security.revoke")}
+								</Button>
+							}
+						/>
 					))}
-				</ul>
+				</List>
 			)}
-		</section>
+		</Section>
 	);
 }

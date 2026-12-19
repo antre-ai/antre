@@ -1,15 +1,24 @@
 // ── Security section ─────────────────────────────────────────
 
 import type { VNode } from "preact";
-import { useEffect, useState } from "preact/hooks";
-import { DangerZone, EmptyState, ListItem, Loading } from "../../components/forms";
+import { useEffect, useRef, useState } from "preact/hooks";
+import { Button } from "../../components/ui/Button";
+import { Actions, Card } from "../../components/ui/Card";
+import { InlineEdit } from "../../components/ui/InlineEdit";
+import { TextField } from "../../components/ui/Input";
+import { List, ListRow } from "../../components/ui/List";
+import { FormMessage, Notice } from "../../components/ui/Notice";
+import { Section } from "../../components/ui/Page";
+import { EmptyState, Loading } from "../../components/ui/States";
+import { confirmAction } from "../../confirm";
 import { refresh as refreshGon } from "../../gon";
 import { t as translate, useTranslation } from "../../i18n";
 import { detectPasskeyName } from "../../passkey-detect";
-import { targetValue } from "../../typed-events";
-import { copyToClipboard } from "../../ui";
 import { prepareCreationOptions } from "../../webauthn-helpers";
 import { rerender } from "./_shared";
+import { SecretShownOnce } from "./SecretShownOnce";
+import { SectionPage } from "./SectionPage";
+import { ApiKeys } from "./security/ApiKeys";
 import { ExecAllowlist } from "./security/ExecAllowlist";
 
 // ── b64/buf helpers (used by passkey registration) ──────────
@@ -27,23 +36,7 @@ interface PasskeyEntry {
 	created_at?: string;
 }
 
-interface ApiKeyEntry {
-	id: string;
-	label: string;
-	key_prefix?: string;
-	created_at?: string;
-	scopes?: string[];
-}
-
-interface AkScopes {
-	"operator.read": boolean;
-	"operator.write": boolean;
-	"operator.approvals": boolean;
-	"operator.pairing": boolean;
-	[key: string]: boolean;
-}
-
-// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: Large component managing auth, passwords, passkeys, and API keys
+// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: the password, the passkeys and the sign-in state depend on each other.
 export function SecuritySection(): VNode {
 	const { t } = useTranslation("settings");
 	const [authDisabled, setAuthDisabled] = useState(false);
@@ -61,28 +54,15 @@ export function SecuritySection(): VNode {
 	const [pwSaving, setPwSaving] = useState(false);
 	const [pwAwaitingReauth, setPwAwaitingReauth] = useState(false);
 	const [pwRecoveryKey, setPwRecoveryKey] = useState<string | null>(null);
-	const [pwRecoveryCopied, setPwRecoveryCopied] = useState(false);
 
 	const [passkeys, setPasskeys] = useState<PasskeyEntry[]>([]);
 	const [pkName, setPkName] = useState("");
 	const [pkMsg, setPkMsg] = useState<string | null>(null);
+	const [pkErr, setPkErr] = useState<string | null>(null);
 	const [pkLoading, setPkLoading] = useState(true);
 	const [editingPk, setEditingPk] = useState<string | null>(null);
-	const [editingPkName, setEditingPkName] = useState("");
 	const [passkeyOrigins, setPasskeyOrigins] = useState<string[]>([]);
 	const [passkeyHostUpdateHosts, setPasskeyHostUpdateHosts] = useState<string[]>([]);
-
-	const [apiKeys, setApiKeys] = useState<ApiKeyEntry[]>([]);
-	const [akLabel, setAkLabel] = useState("");
-	const [akNew, setAkNew] = useState<string | null>(null);
-	const [akLoading, setAkLoading] = useState(true);
-	const [akFullAccess, setAkFullAccess] = useState(true);
-	const [akScopes, setAkScopes] = useState<AkScopes>({
-		"operator.read": false,
-		"operator.write": false,
-		"operator.approvals": false,
-		"operator.pairing": false,
-	});
 
 	function notifyAuthStatusChanged(): void {
 		window.dispatchEvent(new CustomEvent("antre:auth-status-changed"));
@@ -159,14 +139,6 @@ export function SecuritySection(): VNode {
 				rerender();
 			})
 			.catch(() => setPkLoading(false));
-		fetch("/api/auth/api-keys")
-			.then((r) => (r.ok ? r.json() : { api_keys: [] }))
-			.then((d: { api_keys?: ApiKeyEntry[] }) => {
-				setApiKeys(d.api_keys || []);
-				setAkLoading(false);
-				rerender();
-			})
-			.catch(() => setAkLoading(false));
 	}, []);
 
 	function onChangePw(e: Event): void {
@@ -241,10 +213,12 @@ export function SecuritySection(): VNode {
 			});
 	}
 
-	function onAddPasskey(): void {
+	function onAddPasskey(event: Event): void {
+		event.preventDefault();
 		setPkMsg(null);
+		setPkErr(null);
 		if (/^\d+\.\d+\.\d+\.\d+$/.test(location.hostname) || location.hostname.startsWith("[")) {
-			setPkMsg(t("security.passkeyRequiresDomain", { hostname: location.hostname }));
+			setPkErr(t("security.passkeyRequiresDomain", { hostname: location.hostname }));
 			rerender();
 			return;
 		}
@@ -301,7 +275,7 @@ export function SecuritySection(): VNode {
 					});
 				}
 				return r.text().then((responseText) => {
-					setPkMsg(responseText);
+					setPkErr(responseText);
 					rerender();
 				});
 			})
@@ -310,26 +284,22 @@ export function SecuritySection(): VNode {
 				if (requestedRpId) {
 					msg += t("security.passkeyOriginDetails", { rpId: requestedRpId, origin: location.origin });
 				}
-				setPkMsg(msg);
+				setPkErr(msg);
 				rerender();
 			});
 	}
 
-	function onStartRename(id: string, currentName: string): void {
+	function onStartRename(id: string): void {
 		setEditingPk(id);
-		setEditingPkName(currentName);
 		rerender();
 	}
 
 	function onCancelRename(): void {
 		setEditingPk(null);
-		setEditingPkName("");
 		rerender();
 	}
 
-	function onConfirmRename(id: string): void {
-		const name = editingPkName.trim();
-		if (!name) return;
+	function onConfirmRename(id: string, name: string): void {
 		fetch(`/api/auth/passkeys/${id}`, {
 			method: "PATCH",
 			headers: { "Content-Type": "application/json" },
@@ -339,7 +309,6 @@ export function SecuritySection(): VNode {
 			.then((d: { passkeys?: PasskeyEntry[] }) => {
 				setPasskeys(d.passkeys || []);
 				setEditingPk(null);
-				setEditingPkName("");
 				rerender();
 			});
 	}
@@ -357,67 +326,19 @@ export function SecuritySection(): VNode {
 			});
 	}
 
-	function onCreateApiKey(): void {
-		if (!akLabel.trim()) return;
-		setAkNew(null);
-		let scopes: string[] | null = null;
-		if (!akFullAccess) {
-			scopes = Object.entries(akScopes)
-				.filter(([, v]) => v)
-				.map(([k]) => k);
-			if (scopes.length === 0) {
-				return;
-			}
-		}
-		fetch("/api/auth/api-keys", {
-			method: "POST",
-			headers: { "Content-Type": "application/json" },
-			body: JSON.stringify({ label: akLabel.trim(), scopes }),
-		})
-			.then((r) => r.json())
-			.then((d: { key?: string }) => {
-				setAkNew(d.key || null);
-				setAkLabel("");
-				setAkFullAccess(true);
-				setAkScopes({
-					"operator.read": false,
-					"operator.write": false,
-					"operator.approvals": false,
-					"operator.pairing": false,
-				});
-				return fetch("/api/auth/api-keys").then((r2) => r2.json());
-			})
-			.then((d: { api_keys?: ApiKeyEntry[] }) => {
-				setApiKeys(d.api_keys || []);
-				rerender();
-			})
-			.catch(() => rerender());
-	}
-
-	function toggleScope(scope: string): void {
-		setAkScopes((prev) => ({ ...prev, [scope]: !prev[scope] }));
-		rerender();
-	}
-
-	function onRevokeApiKey(id: string): void {
-		fetch(`/api/auth/api-keys/${id}`, { method: "DELETE" })
-			.then(() => fetch("/api/auth/api-keys").then((r) => r.json()))
-			.then((d: { api_keys?: ApiKeyEntry[] }) => {
-				setApiKeys(d.api_keys || []);
-				rerender();
-			});
-	}
-
-	const [resetConfirm, setResetConfirm] = useState(false);
 	const [resetBusy, setResetBusy] = useState(false);
+	const [resetErr, setResetErr] = useState<string | null>(null);
 
-	function onResetAuth(): void {
-		if (!resetConfirm) {
-			setResetConfirm(true);
-			rerender();
-			return;
-		}
+	async function onResetAuth(): Promise<void> {
+		const answer = await confirmAction({
+			title: t("security.removeAllAuthTitle"),
+			text: t("security.removeAllAuthText"),
+			confirmLabel: t("security.removeAllAuth"),
+			tone: "danger",
+		});
+		if (!answer) return;
 		setResetBusy(true);
+		setResetErr(null);
 		rerender();
 		fetch("/api/auth/reset", { method: "POST" })
 			.then((r) => {
@@ -425,139 +346,86 @@ export function SecuritySection(): VNode {
 					window.location.reload();
 				} else {
 					return r.text().then((responseText) => {
-						setPwErr(responseText);
-						setResetConfirm(false);
+						setResetErr(responseText);
 						setResetBusy(false);
 						rerender();
 					});
 				}
 			})
 			.catch((err: Error) => {
-				setPwErr(err.message);
-				setResetConfirm(false);
+				setResetErr(err.message);
 				setResetBusy(false);
 				rerender();
 			});
 	}
 
+	const title = t("security.authentication");
 	if (authLoading) {
 		return (
-			<div className="flex-1 flex flex-col min-w-0 p-4 gap-4 overflow-y-auto">
-				<h2 className="text-lg font-medium text-ink-strong">{t("security.authentication")}</h2>
+			<SectionPage title={title} width="narrow">
 				<Loading />
-			</div>
+			</SectionPage>
 		);
 	}
 
 	if (authDisabled && !localhostOnly) {
 		return (
-			<div className="flex-1 flex flex-col min-w-0 p-4 gap-4 overflow-y-auto">
-				<h2 className="text-lg font-medium text-ink-strong">{t("security.authentication")}</h2>
-				<div
-					style={{
-						maxWidth: "600px",
-						padding: "12px 16px",
-						borderRadius: "6px",
-						border: "1px solid var(--state-error)",
-						background: "color-mix(in srgb, var(--state-error) 5%, transparent)",
-					}}
+			<SectionPage title={title} width="narrow">
+				<Notice
+					tone="error"
+					title={t("security.authDisabled")}
+					actions={
+						<Button variant="primary" size="sm" onClick={() => window.location.assign("/onboarding")}>
+							{t("security.setupAuth")}
+						</Button>
+					}
 				>
-					<strong style={{ color: "var(--state-error)" }}>{t("security.authDisabled")}</strong>
-					<p className="text-xs text-ink-muted" style={{ margin: "8px 0 0" }}>
-						{t("security.authDisabledWarning")}
-					</p>
-					<button
-						type="button"
-						className="provider-btn"
-						style={{ marginTop: "10px" }}
-						onClick={() => {
-							window.location.assign("/onboarding");
-						}}
-					>
-						{t("security.setupAuth")}
-					</button>
-				</div>
-			</div>
+					{t("security.authDisabledWarning")}
+				</Notice>
+			</SectionPage>
 		);
 	}
 
 	return (
-		<div className="flex-1 flex flex-col min-w-0 p-4 gap-4 overflow-y-auto">
-			<h2 className="text-lg font-medium text-ink-strong">{t("security.authentication")}</h2>
-
+		<SectionPage title={title} width="narrow">
 			{authDisabled && localhostOnly ? (
-				<div
-					style={{
-						maxWidth: "600px",
-						padding: "12px 16px",
-						borderRadius: "6px",
-						border: "1px solid var(--state-error)",
-						background: "color-mix(in srgb, var(--state-error) 5%, transparent)",
-					}}
-				>
-					<strong style={{ color: "var(--state-error)" }}>{t("security.authDisabled")}</strong>
-					<p className="text-xs text-ink-muted" style={{ margin: "8px 0 0" }}>
-						{t("security.localhostBypassWarning")}
-					</p>
-				</div>
+				<Notice tone="error" title={t("security.authDisabled")}>
+					{t("security.localhostBypassWarning")}
+				</Notice>
 			) : null}
 
 			{localhostOnly && !hasPassword && !hasPasskeys && !authDisabled ? (
-				<div className="alert-info-text max-w-form">
-					<span className="alert-label-info">{t("security.note")}</span>
-					{t("security.localhostBypassNote")}
-				</div>
+				<Notice tone="info">{t("security.localhostBypassNote")}</Notice>
 			) : null}
 
-			{/* Password */}
-			<div style={{ maxWidth: "600px" }}>
-				<h3 className="text-sm font-medium text-ink-strong" style={{ marginBottom: "8px" }}>
-					{hasPassword ? t("security.changePassword") : t("security.setPasswordTitle")}
-				</h3>
-				<form onSubmit={onChangePw}>
-					<div style={{ display: "flex", flexDirection: "column", gap: "8px", marginBottom: "10px" }}>
-						{hasPassword ? (
-							<div>
-								<div className="text-xs text-ink-muted" style={{ marginBottom: "4px" }}>
-									{t("security.currentPassword")}
-								</div>
-								<input
-									type="password"
-									className="provider-key-input"
-									style={{ width: "100%" }}
-									value={curPw}
-									onInput={(e: Event) => setCurPw(targetValue(e))}
-								/>
-							</div>
-						) : null}
-						<div>
-							<div className="text-xs text-ink-muted" style={{ marginBottom: "4px" }}>
-								{hasPassword ? t("security.newPassword") : t("security.passwordLabel")}
-							</div>
-							<input
-								type="password"
-								className="provider-key-input"
-								style={{ width: "100%" }}
-								value={newPw}
-								onInput={(e: Event) => setNewPw(targetValue(e))}
-								placeholder={t("settings:security.passwordPlaceholder")}
-							/>
-						</div>
-						<div>
-							<div className="text-xs text-ink-muted" style={{ marginBottom: "4px" }}>
-								{hasPassword ? t("security.confirmNewPassword") : t("security.confirmPassword")}
-							</div>
-							<input
-								type="password"
-								className="provider-key-input"
-								style={{ width: "100%" }}
-								value={confirmPw}
-								onInput={(e: Event) => setConfirmPw(targetValue(e))}
-							/>
-						</div>
-					</div>
-					<div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-						<button type="submit" className="provider-btn" disabled={pwSaving}>
+			<Section title={hasPassword ? t("security.changePassword") : t("security.setPasswordTitle")}>
+				<form className="flex flex-col gap-4" onSubmit={onChangePw}>
+					{hasPassword ? (
+						<TextField
+							type="password"
+							autoComplete="current-password"
+							label={t("security.currentPassword")}
+							value={curPw}
+							onInput={setCurPw}
+						/>
+					) : null}
+					<TextField
+						type="password"
+						autoComplete="new-password"
+						label={hasPassword ? t("security.newPassword") : t("security.passwordLabel")}
+						placeholder={t("security.passwordPlaceholder")}
+						value={newPw}
+						onInput={setNewPw}
+					/>
+					<TextField
+						type="password"
+						autoComplete="new-password"
+						label={hasPassword ? t("security.confirmNewPassword") : t("security.confirmPassword")}
+						value={confirmPw}
+						onInput={setConfirmPw}
+					/>
+					<Actions>
+						<Button type="submit" variant="primary" busy={pwSaving}>
 							{pwSaving
 								? hasPassword
 									? t("security.changing")
@@ -565,402 +433,153 @@ export function SecuritySection(): VNode {
 								: hasPassword
 									? t("security.changePasswordBtn")
 									: t("security.setPasswordBtn")}
-						</button>
-						{pwMsg ? (
-							<span className="text-xs" style={{ color: "var(--lake)" }}>
-								{pwMsg}
-							</span>
-						) : null}
-						{pwErr ? (
-							<span className="text-xs" style={{ color: "var(--state-error)" }}>
-								{pwErr}
-							</span>
-						) : null}
-					</div>
+						</Button>
+						<FormMessage error={pwErr} success={pwMsg} />
+					</Actions>
 				</form>
 				{pwRecoveryKey ? (
-					<div
-						style={{
-							marginTop: "12px",
-							padding: "12px 16px",
-							borderRadius: "6px",
-							border: "1px solid var(--line)",
-							background: "var(--ground)",
-						}}
-					>
-						<div className="text-xs text-ink-muted" style={{ marginBottom: "4px" }}>
-							{t("security.vaultRecoveryKey")}
-						</div>
-						<code
-							className="select-all break-all"
-							style={{
-								fontFamily: "var(--font-code)",
-								fontSize: ".8rem",
-								color: "var(--ink-strong)",
-								display: "block",
-								lineHeight: 1.5,
-							}}
-						>
-							{pwRecoveryKey}
-						</code>
-						<div style={{ display: "flex", alignItems: "center", gap: "8px", marginTop: "8px" }}>
-							<button
-								type="button"
-								className="provider-btn provider-btn-secondary"
-								onClick={() => {
-									copyToClipboard(pwRecoveryKey ?? "", "", t("security.copyRecoveryFailed")).then((ok) => {
-										if (!ok) return;
-										setPwRecoveryCopied(true);
-										rerender();
-										setTimeout(() => {
-											setPwRecoveryCopied(false);
-											rerender();
-										}, 2000);
-									});
-								}}
-							>
-								{pwRecoveryCopied ? translate("common:actions.copied") : translate("common:actions.copy")}
-							</button>
-							{pwAwaitingReauth ? (
-								<button
-									type="button"
-									className="provider-btn"
+					<SecretShownOnce
+						title={t("security.vaultRecoveryKey")}
+						text={t("security.recoveryKeyWarning")}
+						label={t("security.recoveryKey")}
+						secret={pwRecoveryKey}
+						actions={
+							pwAwaitingReauth ? (
+								<Button
+									variant="primary"
+									size="sm"
 									onClick={() => {
 										clearPasswordChangedRedirectDeferral();
 										window.location.assign("/login");
 									}}
 								>
 									{t("security.continueToSignIn")}
-								</button>
-							) : null}
-						</div>
-						<div className="text-xs" style={{ color: "var(--state-error)", marginTop: "8px" }}>
-							{t("security.recoveryKeyWarning")}
-						</div>
-					</div>
+								</Button>
+							) : undefined
+						}
+					/>
 				) : null}
-			</div>
+			</Section>
 
-			{/* Passkeys */}
-			<div style={{ maxWidth: "600px", borderTop: "1px solid var(--line)", paddingTop: "16px" }}>
-				<h3 className="text-sm font-medium text-ink-strong" style={{ marginBottom: "8px" }}>
-					{t("security.passkeys")}
-				</h3>
-				{passkeyOrigins.length > 1 && (
-					<div className="text-xs text-ink-muted" style={{ marginBottom: "8px" }}>
-						{t("security.passkeyOrigins", {
-							origins: passkeyOrigins.map((o) => o.replace(/^https?:\/\//, "")).join(", "),
-						})}
-					</div>
-				)}
+			<Section
+				title={t("security.passkeys")}
+				hint={
+					passkeyOrigins.length > 1
+						? t("security.passkeyOrigins", {
+								origins: passkeyOrigins.map((origin) => origin.replace(/^https?:\/\//, "")).join(", "),
+							})
+						: undefined
+				}
+			>
 				{hasPasskeys && passkeyHostUpdateHosts.length > 0 ? (
-					<div className="alert-warning-text max-w-form" style={{ marginBottom: "8px" }}>
-						<span className="alert-label-warning">{t("security.passkeyHostUpdateNeeded")}</span>
+					<Notice tone="warn" title={t("security.passkeyHostUpdateNeeded")}>
 						{t("security.passkeyHostUpdateWarning", { hosts: passkeyHostUpdateHosts.join(", ") })}
-					</div>
+					</Notice>
 				) : null}
 				{pkLoading ? (
 					<Loading />
 				) : (
 					<>
 						{passkeys.length > 0 ? (
-							<div style={{ display: "flex", flexDirection: "column", gap: "6px", marginBottom: "12px" }}>
-								{passkeys.map((pk) =>
-									editingPk === pk.id ? (
-										<div className="provider-item" style={{ marginBottom: 0 }} key={pk.id}>
-											<form
-												style={{ display: "flex", alignItems: "center", gap: "6px", flex: 1 }}
-												onSubmit={(e: Event) => {
-													e.preventDefault();
-													onConfirmRename(pk.id);
-												}}
-											>
-												<input
-													type="text"
-													className="provider-key-input"
-													value={editingPkName}
-													onInput={(e: Event) => setEditingPkName(targetValue(e))}
-													style={{ flex: 1 }}
-												/>
-												<button type="submit" className="provider-btn provider-btn-sm">
-													{translate("common:actions.save")}
-												</button>
-												<button
-													type="button"
-													className="provider-btn provider-btn-sm provider-btn-secondary"
-													onClick={onCancelRename}
-												>
-													{translate("common:actions.cancel")}
-												</button>
-											</form>
-										</div>
-									) : (
-										<ListItem
-											key={pk.id}
-											name={pk.name}
-											meta={<time dateTime={pk.created_at}>{pk.created_at}</time>}
-											actions={[
-												<button
-													key="rename"
-													className="provider-btn provider-btn-sm provider-btn-secondary"
-													onClick={() => onStartRename(pk.id, pk.name)}
-												>
-													{translate("common:actions.rename")}
-												</button>,
-												<button
-													key="remove"
-													className="provider-btn provider-btn-sm provider-btn-danger"
-													onClick={() => onRemovePasskey(pk.id)}
-												>
-													{translate("common:actions.remove")}
-												</button>,
-											]}
-										/>
-									),
-								)}
-							</div>
-						) : (
-							<EmptyState message={t("security.noPasskeys")} />
-						)}
-						<div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
-							<input
-								type="text"
-								className="provider-key-input"
-								value={pkName}
-								onInput={(e: Event) => setPkName(targetValue(e))}
-								placeholder={t("security.passkeyNamePlaceholder")}
-								style={{ flex: 1 }}
-							/>
-							<button type="button" className="provider-btn" onClick={onAddPasskey}>
-								{t("security.addPasskey")}
-							</button>
-						</div>
-						{pkMsg ? (
-							<div className="text-xs text-ink-muted" style={{ marginTop: "6px" }}>
-								{pkMsg}
-							</div>
-						) : null}
-					</>
-				)}
-			</div>
-
-			{/* API Keys */}
-			<div style={{ maxWidth: "600px", borderTop: "1px solid var(--line)", paddingTop: "16px" }}>
-				<h3 className="text-sm font-medium text-ink-strong" style={{ marginBottom: "4px" }}>
-					{t("security.apiKeys")}
-				</h3>
-				<p className="text-xs text-ink-muted leading-relaxed" style={{ margin: "0 0 12px" }}>
-					{t("security.apiKeysProtocolDescription")
-						.split(/(\b(?:api_key|auth|connect)\b)/g)
-						.map((part, index) =>
-							part === "api_key" || part === "auth" || part === "connect" ? (
-								<code key={`${part}-${index}`} style={{ fontFamily: "var(--font-code)", fontSize: ".75rem" }}>
-									{part}
-								</code>
-							) : (
-								part
-							),
-						)}
-				</p>
-				{akLoading ? (
-					<Loading />
-				) : (
-					<>
-						{akNew ? (
-							<div
-								style={{
-									marginBottom: "12px",
-									padding: "10px 12px",
-									background: "var(--ground)",
-									border: "1px solid var(--line)",
-									borderRadius: "6px",
-								}}
-							>
-								<div className="text-xs text-ink-muted" style={{ marginBottom: "4px" }}>
-									{t("security.apiKeyCopyWarning")}
-								</div>
-								<code
-									style={{
-										fontFamily: "var(--font-code)",
-										fontSize: ".78rem",
-										wordBreak: "break-all",
-										color: "var(--ink-strong)",
-									}}
-								>
-									{akNew}
-								</code>
-							</div>
-						) : null}
-						{apiKeys.length > 0 ? (
-							<div style={{ display: "flex", flexDirection: "column", gap: "6px", marginBottom: "12px" }}>
-								{apiKeys.map((ak) => (
-									<ListItem
-										key={ak.id}
-										name={ak.label}
-										meta={
-											<span style={{ display: "flex", gap: "12px", flexWrap: "wrap" }}>
-												<span style={{ fontFamily: "var(--font-code)" }}>{ak.key_prefix}...</span>
-												<span>
-													<time dateTime={ak.created_at}>{ak.created_at}</time>
-												</span>
-												{ak.scopes ? (
-													<span style={{ color: "var(--lake)" }}>{ak.scopes.join(", ")}</span>
-												) : (
-													<span style={{ color: "var(--lake)" }}>{t("security.fullAccess")}</span>
-												)}
-											</span>
-										}
-										actions={
-											<button className="provider-btn provider-btn-danger" onClick={() => onRevokeApiKey(ak.id)}>
-												{t("security.revoke")}
-											</button>
-										}
+							<List label={t("security.passkeys")}>
+								{passkeys.map((pk) => (
+									<PasskeyRow
+										key={pk.id}
+										passkey={pk}
+										editing={editingPk === pk.id}
+										onStartRename={() => onStartRename(pk.id)}
+										onRename={(name) => onConfirmRename(pk.id, name)}
+										onCancelRename={onCancelRename}
+										onRemove={() => onRemovePasskey(pk.id)}
 									/>
 								))}
-							</div>
+							</List>
 						) : (
-							<EmptyState message={t("security.noApiKeys")} />
+							<EmptyState compact title={t("security.noPasskeys")} />
 						)}
-						<div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
-							<div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
-								<input
-									type="text"
-									className="provider-key-input"
-									value={akLabel}
-									onInput={(e: Event) => setAkLabel(targetValue(e))}
-									placeholder={t("security.apiKeyLabelPlaceholder")}
-									style={{ flex: 1 }}
+						<form className="flex flex-col gap-4" onSubmit={onAddPasskey}>
+							<div className="flex flex-wrap items-end gap-2">
+								<TextField
+									className="flex-1 basis-56"
+									label={t("security.passkeyName")}
+									placeholder={t("security.passkeyNamePlaceholder")}
+									value={pkName}
+									onInput={setPkName}
 								/>
+								<Button type="submit" variant="primary">
+									{t("security.addPasskey")}
+								</Button>
 							</div>
-							<div>
-								<label style={{ display: "flex", alignItems: "center", gap: "6px", cursor: "pointer" }}>
-									<input
-										type="checkbox"
-										checked={akFullAccess}
-										onChange={() => {
-											setAkFullAccess(!akFullAccess);
-											rerender();
-										}}
-									/>
-									<span className="text-xs text-ink">{t("security.fullAccessAll")}</span>
-								</label>
-							</div>
-							{akFullAccess ? null : (
-								<div style={{ paddingLeft: "20px", display: "flex", flexDirection: "column", gap: "6px" }}>
-									<div className="text-xs text-ink-muted" style={{ marginBottom: "2px" }}>
-										{t("security.selectPermissions")}
-									</div>
-									<label style={{ display: "flex", alignItems: "center", gap: "6px", cursor: "pointer" }}>
-										<input
-											type="checkbox"
-											checked={akScopes["operator.read"]}
-											onChange={() => toggleScope("operator.read")}
-										/>
-										<span className="text-xs text-ink">{t("security.scopeOperatorRead")}</span>
-										<span className="text-xs text-ink-muted">{t("security.scopeOperatorReadDesc")}</span>
-									</label>
-									<label style={{ display: "flex", alignItems: "center", gap: "6px", cursor: "pointer" }}>
-										<input
-											type="checkbox"
-											checked={akScopes["operator.write"]}
-											onChange={() => toggleScope("operator.write")}
-										/>
-										<span className="text-xs text-ink">{t("security.scopeOperatorWrite")}</span>
-										<span className="text-xs text-ink-muted">{t("security.scopeOperatorWriteDesc")}</span>
-									</label>
-									<label style={{ display: "flex", alignItems: "center", gap: "6px", cursor: "pointer" }}>
-										<input
-											type="checkbox"
-											checked={akScopes["operator.approvals"]}
-											onChange={() => toggleScope("operator.approvals")}
-										/>
-										<span className="text-xs text-ink">{t("security.scopeOperatorApprovals")}</span>
-										<span className="text-xs text-ink-muted">{t("security.scopeOperatorApprovalsDesc")}</span>
-									</label>
-									<label style={{ display: "flex", alignItems: "center", gap: "6px", cursor: "pointer" }}>
-										<input
-											type="checkbox"
-											checked={akScopes["operator.pairing"]}
-											onChange={() => toggleScope("operator.pairing")}
-										/>
-										<span className="text-xs text-ink">{t("security.scopeOperatorPairing")}</span>
-										<span className="text-xs text-ink-muted">{t("security.scopeOperatorPairingDesc")}</span>
-									</label>
-								</div>
-							)}
-							<div>
-								<button
-									type="button"
-									className="provider-btn"
-									onClick={onCreateApiKey}
-									disabled={!(akLabel.trim() && (akFullAccess || Object.values(akScopes).some((v) => v)))}
-								>
-									{t("security.generateKey")}
-								</button>
-							</div>
-						</div>
+							<FormMessage error={pkErr} success={pkMsg} />
+						</form>
 					</>
 				)}
-			</div>
+			</Section>
+
+			<ApiKeys />
 
 			<ExecAllowlist />
 
-			{/* Danger zone (only when auth has been set up) */}
+			{/* Only when there is something to remove. */}
 			{setupComplete ? (
-				<DangerZone title={t("security.dangerZone")}>
-					<div
-						style={{
-							padding: "12px 16px",
-							border: "1px solid var(--state-error)",
-							borderRadius: "6px",
-							background: "color-mix(in srgb, var(--state-error) 5%, transparent)",
-						}}
-					>
-						<strong className="text-sm" style={{ color: "var(--ink-strong)" }}>
-							{t("security.removeAllAuth")}
-						</strong>
-						<p className="text-xs text-ink-muted" style={{ margin: "6px 0 0" }}>
-							{t("security.removeAllAuthWarning")}
-						</p>
-						{resetConfirm ? (
-							<div style={{ display: "flex", alignItems: "center", gap: "8px", marginTop: "10px" }}>
-								<span className="text-xs" style={{ color: "var(--state-error)" }}>
-									{t("security.removeAllAuthConfirm")}
-								</span>
-								<button
-									type="button"
-									className="provider-btn provider-btn-danger"
-									disabled={resetBusy}
-									onClick={onResetAuth}
-								>
-									{resetBusy ? t("security.removing") : t("security.yesRemoveAllAuth")}
-								</button>
-								<button
-									type="button"
-									className="provider-btn"
-									onClick={() => {
-										setResetConfirm(false);
-										rerender();
-									}}
-								>
-									{translate("common:actions.cancel")}
-								</button>
-							</div>
-						) : (
-							<button
-								type="button"
-								className="provider-btn provider-btn-danger"
-								style={{ marginTop: "10px" }}
-								onClick={onResetAuth}
-							>
-								{t("security.removeAllAuth")}
-							</button>
-						)}
-					</div>
-				</DangerZone>
-			) : (
-				""
-			)}
-		</div>
+				<Card
+					tone="danger"
+					title={t("security.dangerZone")}
+					footer={
+						<>
+							<FormMessage error={resetErr} />
+							<Button variant="danger" busy={resetBusy} onClick={() => void onResetAuth()}>
+								{resetBusy ? t("security.removing") : t("security.removeAllAuth")}
+							</Button>
+						</>
+					}
+				>
+					<p className="text-body">{t("security.removeAllAuthWarning")}</p>
+				</Card>
+			) : null}
+		</SectionPage>
+	);
+}
+
+interface PasskeyRowProps {
+	passkey: PasskeyEntry;
+	editing: boolean;
+	onStartRename: () => void;
+	onRename: (name: string) => void;
+	onCancelRename: () => void;
+	onRemove: () => void;
+}
+
+function PasskeyRow({ passkey, editing, onStartRename, onRename, onCancelRename, onRemove }: PasskeyRowProps): VNode {
+	const rename = useRef<HTMLSpanElement>(null);
+	return (
+		<ListRow
+			title={
+				editing ? (
+					<InlineEdit
+						value={passkey.name}
+						label={translate("settings:security.passkeyName")}
+						onCommit={onRename}
+						onCancel={onCancelRename}
+						returnFocus={rename}
+					/>
+				) : (
+					passkey.name
+				)
+			}
+			meta={<time dateTime={passkey.created_at}>{passkey.created_at}</time>}
+			actions={
+				<>
+					<span ref={rename} className="contents">
+						<Button size="sm" onClick={onStartRename}>
+							{translate("common:actions.rename")}
+						</Button>
+					</span>
+					<Button variant="danger" size="sm" onClick={onRemove}>
+						{translate("common:actions.remove")}
+					</Button>
+				</>
+			}
+		/>
 	);
 }

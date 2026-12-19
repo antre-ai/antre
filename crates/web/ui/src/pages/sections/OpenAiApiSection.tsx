@@ -5,25 +5,27 @@
 
 import type { VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
-import {
-	Badge,
-	CheckboxField,
-	CodeDisplay,
-	CopyButton,
-	EmptyState,
-	ListItem,
-	Loading,
-	SaveButton,
-	SectionHeading,
-	SelectField,
-	StatusMessage,
-	SubHeading,
-	TextAreaField,
-	TextField,
-	useSaveState,
-} from "../../components/forms";
+import { Badge } from "../../components/ui/Badge";
+import { Button } from "../../components/ui/Button";
+import { Actions, Card } from "../../components/ui/Card";
+import { Checkbox } from "../../components/ui/Checkbox";
+import { CodeBlock } from "../../components/ui/CodeBlock";
+import { CopyField } from "../../components/ui/CopyButton";
+import { Field, Fieldset } from "../../components/ui/Field";
+import { TextField } from "../../components/ui/Input";
+import { List, ListRow } from "../../components/ui/List";
+import { FormMessage, Notice } from "../../components/ui/Notice";
+import { Section } from "../../components/ui/Page";
+import { SaveButton, useSaveState } from "../../components/ui/SaveButton";
+import { SelectField } from "../../components/ui/Select";
+import { EmptyState, Loading } from "../../components/ui/States";
+import { Table } from "../../components/ui/Table";
+import { TextAreaField } from "../../components/ui/Textarea";
+import { formatNumber } from "../../format";
 import { t } from "../../i18n";
 import { rerender } from "./_shared";
+import { SecretShownOnce } from "./SecretShownOnce";
+import { SectionPage } from "./SectionPage";
 
 type AgentTools = "trusted" | "public" | "none";
 
@@ -115,14 +117,14 @@ function totals(usage: UsageRow[]): { requests: number; errors: number; tokens: 
 	);
 }
 
-// ── Settings card ───────────────────────────────────────────
+// ── Endpoint ────────────────────────────────────────────────
 
-interface SettingsCardProps {
+interface SettingsFormProps {
 	settings: OpenAiApiSettings;
 	onSaved: (settings: OpenAiApiSettings) => void;
 }
 
-function SettingsForm({ settings, onSaved }: SettingsCardProps): VNode {
+function SettingsForm({ settings, onSaved }: SettingsFormProps): VNode {
 	const [enabled, setEnabled] = useState(settings.enabled);
 	const [rpm, setRpm] = useState(String(settings.requests_per_minute));
 	const [timeout, setTimeoutSecs] = useState(String(settings.agent_timeout_secs));
@@ -131,7 +133,8 @@ function SettingsForm({ settings, onSaved }: SettingsCardProps): VNode {
 	const save = useSaveState();
 	const baseUrl = `${window.location.origin}/v1`;
 
-	function onSave(): void {
+	function onSave(event: Event): void {
+		event.preventDefault();
 		save.setSaving(true);
 		save.setError(null);
 		const body = {
@@ -157,60 +160,61 @@ function SettingsForm({ settings, onSaved }: SettingsCardProps): VNode {
 	}
 
 	return (
-		<div className="rounded border border-line p-3 flex flex-col gap-2 max-w-form">
-			<SubHeading title={t("settings:openaiApi.endpointHeading")} />
-			<CheckboxField
-				id="openai-api-enabled"
-				label={t("settings:openaiApi.enable")}
-				checked={enabled}
-				onChange={setEnabled}
-			/>
-			<div className="flex items-center gap-2 flex-wrap">
-				<span className="text-xs text-ink-muted">{t("settings:openaiApi.baseUrl")}</span>
-				<CodeDisplay className="font-code text-xs px-1.5 py-0.5 bg-ground rounded">{baseUrl}</CodeDisplay>
-				<CopyButton text={baseUrl} small={true} />
-			</div>
-			<TextField
-				id="openai-api-rpm"
-				label={t("settings:openaiApi.requestsPerMinute")}
-				type="number"
-				value={rpm}
-				onInput={setRpm}
-				help={t("settings:openaiApi.requestsPerMinuteHelp")}
-			/>
-			<TextField
-				id="openai-api-timeout"
-				label={t("settings:openaiApi.agentTimeout")}
-				type="number"
-				value={timeout}
-				onInput={setTimeoutSecs}
-			/>
-			<SelectField
-				id="openai-api-agent-tools"
-				label={t("settings:openaiApi.agentTools")}
-				value={tools}
-				onChange={(value) => setTools(value as AgentTools)}
-				options={[
-					{ value: "trusted", label: t("settings:openaiApi.agentToolsTrusted") },
-					{ value: "public", label: t("settings:openaiApi.agentToolsPublic") },
-					{ value: "none", label: t("settings:openaiApi.agentToolsNone") },
-				]}
-				help={t("settings:openaiApi.agentToolsHelp")}
-			/>
-			<TextAreaField
-				id="openai-api-origins"
-				label={t("settings:openaiApi.allowedOrigins")}
-				value={origins}
-				onInput={setOrigins}
-				placeholder="https://app.example.com"
-				help={t("settings:openaiApi.allowedOriginsHelp")}
-				monospace={true}
-			/>
-			<div className="flex items-center gap-2">
-				<SaveButton saving={save.saving} saved={save.saved} onClick={onSave} />
-			</div>
-			<StatusMessage error={save.error} />
-		</div>
+		<Section title={t("settings:openaiApi.endpointHeading")}>
+			<form className="flex flex-col gap-4" onSubmit={onSave}>
+				<Checkbox
+					id="openai-api-enabled"
+					label={t("settings:openaiApi.enable")}
+					checked={enabled}
+					onChange={setEnabled}
+				/>
+				<Field label={t("settings:openaiApi.baseUrl")}>
+					<CopyField value={baseUrl} label={t("settings:openaiApi.baseUrl")} />
+				</Field>
+				<TextField
+					id="openai-api-rpm"
+					label={t("settings:openaiApi.requestsPerMinute")}
+					hint={t("settings:openaiApi.requestsPerMinuteHelp")}
+					type="number"
+					min={0}
+					value={rpm}
+					onInput={setRpm}
+				/>
+				<TextField
+					id="openai-api-timeout"
+					label={t("settings:openaiApi.agentTimeout")}
+					type="number"
+					min={0}
+					value={timeout}
+					onInput={setTimeoutSecs}
+				/>
+				<SelectField
+					id="openai-api-agent-tools"
+					label={t("settings:openaiApi.agentTools")}
+					hint={t("settings:openaiApi.agentToolsHelp")}
+					value={tools}
+					onChange={setTools}
+					options={[
+						{ value: "trusted", label: t("settings:openaiApi.agentToolsTrusted") },
+						{ value: "public", label: t("settings:openaiApi.agentToolsPublic") },
+						{ value: "none", label: t("settings:openaiApi.agentToolsNone") },
+					]}
+				/>
+				<TextAreaField
+					id="openai-api-origins"
+					label={t("settings:openaiApi.allowedOrigins")}
+					hint={t("settings:openaiApi.allowedOriginsHelp")}
+					placeholder="https://app.example.com"
+					mono
+					value={origins}
+					onInput={setOrigins}
+				/>
+				<Actions>
+					<SaveButton type="submit" saving={save.saving} saved={save.saved} />
+					<FormMessage error={save.error} />
+				</Actions>
+			</form>
+		</Section>
 	);
 }
 
@@ -234,7 +238,15 @@ function CreateKeyForm({ agents, onCreated }: CreateKeyFormProps): VNode {
 		setAgentIds((current) => (checked ? [...current, id] : current.filter((value) => value !== id)));
 	}
 
-	function onCreate(): void {
+	const missing = label.trim()
+		? scopes.length > 0
+			? undefined
+			: t("settings:openaiApi.needsScope")
+		: t("settings:openaiApi.needsName");
+
+	function onCreate(event: Event): void {
+		event.preventDefault();
+		if (missing || busy) return;
 		setBusy(true);
 		setError(null);
 		requestJson<CreatedKey>("/api/openai-api/keys", {
@@ -253,55 +265,59 @@ function CreateKeyForm({ agents, onCreated }: CreateKeyFormProps): VNode {
 	}
 
 	return (
-		<div className="rounded border border-line p-3 flex flex-col gap-1">
-			<SubHeading title={t("settings:openaiApi.newKey")} />
-			<TextField
-				id="openai-api-key-label"
-				label={t("settings:openaiApi.keyLabel")}
-				value={label}
-				onInput={setLabel}
-				placeholder={t("settings:openaiApi.keyLabelPlaceholder")}
-			/>
-			<div className="text-xs text-ink-muted mb-1">{t("settings:openaiApi.keyCanUse")}</div>
-			<CheckboxField
-				id="openai-api-scope-passthrough"
-				label={t("settings:openaiApi.scopePassthrough")}
-				help={t("settings:openaiApi.scopePassthroughHelp")}
-				checked={passthrough}
-				onChange={setPassthrough}
-			/>
-			<CheckboxField
-				id="openai-api-scope-all-agents"
-				label={t("settings:openaiApi.scopeAllAgents")}
-				checked={allAgents}
-				onChange={setAllAgents}
-			/>
-			{allAgents ? null : (
-				<div className="pl-5 flex flex-col">
-					{agents.map((agent) => (
-						<CheckboxField
-							key={agent.id}
-							id={`openai-api-scope-agent-${agent.id}`}
-							label={t("settings:openaiApi.scopeAgent", { name: agent.name })}
-							help={`agent:${agent.id}`}
-							checked={agentIds.includes(agent.id)}
-							onChange={(checked) => toggleAgent(agent.id, checked)}
-						/>
-					))}
-				</div>
-			)}
-			<div className="flex items-center gap-2 mt-1">
-				<button
-					type="button"
-					className="provider-btn"
-					disabled={busy || !label.trim() || scopes.length === 0}
-					onClick={onCreate}
-				>
-					{t("settings:openaiApi.createKey")}
-				</button>
-			</div>
-			<StatusMessage error={error} />
-		</div>
+		<form onSubmit={onCreate}>
+			<Card
+				title={t("settings:openaiApi.newKey")}
+				footer={
+					<>
+						<FormMessage error={error} />
+						<Button type="submit" variant="primary" busy={busy} disabledReason={missing}>
+							{busy ? t("common:actions.saving") : t("settings:openaiApi.createKey")}
+						</Button>
+					</>
+				}
+			>
+				<TextField
+					id="openai-api-key-label"
+					label={t("settings:openaiApi.keyLabel")}
+					placeholder={t("settings:openaiApi.keyLabelPlaceholder")}
+					value={label}
+					onInput={setLabel}
+				/>
+				<Fieldset legend={t("settings:openaiApi.keyCanUse")}>
+					<Checkbox
+						id="openai-api-scope-passthrough"
+						label={t("settings:openaiApi.scopePassthrough")}
+						hint={t("settings:openaiApi.scopePassthroughHelp")}
+						checked={passthrough}
+						onChange={setPassthrough}
+					/>
+					<Checkbox
+						id="openai-api-scope-all-agents"
+						label={t("settings:openaiApi.scopeAllAgents")}
+						checked={allAgents}
+						onChange={setAllAgents}
+					/>
+					{allAgents
+						? null
+						: agents.map((agent) => (
+								<Checkbox
+									key={agent.id}
+									id={`openai-api-scope-agent-${agent.id}`}
+									className="pl-6"
+									label={
+										<>
+											{t("settings:openaiApi.scopeAgent", { name: agent.name })}{" "}
+											<span className="font-code text-caption text-ink-muted">agent:{agent.id}</span>
+										</>
+									}
+									checked={agentIds.includes(agent.id)}
+									onChange={(checked) => toggleAgent(agent.id, checked)}
+								/>
+							))}
+				</Fieldset>
+			</Card>
+		</form>
 	);
 }
 
@@ -317,54 +333,70 @@ interface KeyRowProps {
 function KeyRow({ apiKey, agents, usageDays, onRevoke }: KeyRowProps): VNode {
 	const sum = totals(apiKey.usage);
 	return (
-		<ListItem
-			name={<span>{apiKey.label}</span>}
+		<ListRow
+			title={apiKey.label}
 			badges={apiKey.scopes.map((scope) => (
-				<Badge key={scope} label={scopeLabel(scope, agents)} variant="configured" />
+				<Badge key={scope} size="sm">
+					{scopeLabel(scope, agents)}
+				</Badge>
 			))}
 			meta={
-				<span className="flex gap-3 flex-wrap">
+				<>
 					<span className="font-code">{apiKey.key_prefix}…</span>
+					{" · "}
 					<time dateTime={apiKey.created_at}>{apiKey.created_at}</time>
+					{" · "}
 					<span data-testid="openai-key-usage">
 						{t("settings:openaiApi.usageSummary", {
 							days: usageDays,
-							requests: sum.requests,
-							tokens: sum.tokens,
-							errors: sum.errors,
+							requests: formatNumber(sum.requests),
+							tokens: formatNumber(sum.tokens),
+							errors: formatNumber(sum.errors),
 						})}
 					</span>
-				</span>
+				</>
 			}
 			actions={
-				<button type="button" className="provider-btn provider-btn-danger" onClick={() => onRevoke(apiKey.id)}>
+				<Button variant="danger" size="sm" onClick={() => onRevoke(apiKey.id)}>
 					{t("settings:openaiApi.revoke")}
-				</button>
+				</Button>
 			}
 		>
 			{apiKey.usage.length > 0 ? (
-				<table className="w-full text-xs mt-2">
-					<thead>
-						<tr className="text-ink-muted text-left">
-							<th className="font-normal pr-2">{t("settings:openaiApi.usageModel")}</th>
-							<th className="font-normal pr-2 text-right">{t("settings:openaiApi.usageRequests")}</th>
-							<th className="font-normal pr-2 text-right">{t("settings:openaiApi.usageTokens")}</th>
-							<th className="font-normal text-right">{t("settings:openaiApi.usageErrors")}</th>
-						</tr>
-					</thead>
-					<tbody>
-						{apiKey.usage.map((row) => (
-							<tr key={row.model}>
-								<td className="font-code pr-2 break-all">{row.model}</td>
-								<td className="pr-2 text-right">{row.requests}</td>
-								<td className="pr-2 text-right">{row.input_tokens + row.output_tokens}</td>
-								<td className="text-right">{row.errors}</td>
-							</tr>
-						))}
-					</tbody>
-				</table>
-			) : undefined}
-		</ListItem>
+				<Table
+					label={t("settings:openaiApi.usageTable", { name: apiKey.label })}
+					stackOnPhone
+					rows={apiKey.usage}
+					rowKey={(row) => row.model}
+					columns={[
+						{
+							id: "model",
+							header: t("settings:openaiApi.usageModel"),
+							cell: (row) => <span className="font-code">{row.model}</span>,
+							wrap: true,
+						},
+						{
+							id: "requests",
+							header: t("settings:openaiApi.usageRequests"),
+							cell: (row) => formatNumber(row.requests),
+							align: "end",
+						},
+						{
+							id: "tokens",
+							header: t("settings:openaiApi.usageTokens"),
+							cell: (row) => formatNumber(row.input_tokens + row.output_tokens),
+							align: "end",
+						},
+						{
+							id: "errors",
+							header: t("settings:openaiApi.usageErrors"),
+							cell: (row) => formatNumber(row.errors),
+							align: "end",
+						},
+					]}
+				/>
+			) : null}
+		</ListRow>
 	);
 }
 
@@ -374,11 +406,9 @@ function UsageExample({ baseUrl }: { baseUrl: string }): VNode {
   -H "Content-Type: application/json" \\
   -d '{"model": "agent:main", "messages": [{"role": "user", "content": "Hello"}]}'`;
 	return (
-		<div className="rounded border border-line p-3 flex flex-col gap-1 max-w-form">
-			<SubHeading title={t("settings:openaiApi.exampleHeading")} />
-			<p className="text-xs text-ink-muted">{t("settings:openaiApi.exampleText")}</p>
-			<pre className="font-code text-xs p-2 bg-ground rounded overflow-x-auto whitespace-pre">{curl}</pre>
-		</div>
+		<Section title={t("settings:openaiApi.exampleHeading")} hint={t("settings:openaiApi.exampleText")}>
+			<CodeBlock label={t("settings:openaiApi.exampleLabel")} text={curl} />
+		</Section>
 	);
 }
 
@@ -417,36 +447,30 @@ export function OpenAiApiSection(): VNode {
 			});
 	}
 
+	const title = t("settings:openaiApi.title");
 	if (!(settings && keys)) {
-		return error ? (
-			<div className="flex-1 flex flex-col min-w-0 p-4 gap-4 overflow-y-auto">
-				<SectionHeading title={t("settings:openaiApi.title")} />
-				<StatusMessage error={error} />
-			</div>
-		) : (
-			<Loading />
+		return (
+			<SectionPage title={title} width="narrow">
+				{error ? <Notice tone="error">{error}</Notice> : <Loading />}
+			</SectionPage>
 		);
 	}
 
 	return (
-		<div className="flex-1 flex flex-col min-w-0 p-4 gap-4 overflow-y-auto">
-			<SectionHeading title={t("settings:openaiApi.title")} subtitle={t("settings:openaiApi.intro")} />
-			<StatusMessage error={error} />
+		<SectionPage title={title} subtitle={t("settings:openaiApi.intro")} width="narrow">
+			{error ? <Notice tone="error">{error}</Notice> : null}
 			<SettingsForm settings={settings} onSaved={setSettings} />
-			<div className="flex flex-col gap-2 max-w-form">
-				<SubHeading title={t("settings:openaiApi.keysHeading")} />
-				<p className="text-xs text-ink-muted">{t("settings:openaiApi.keysIntro")}</p>
+			<Section title={t("settings:openaiApi.keysHeading")} hint={t("settings:openaiApi.keysIntro")}>
 				{created ? (
-					<div className="rounded border border-line bg-ground p-3 flex flex-col gap-1" data-testid="openai-new-key">
-						<div className="text-xs text-ink-muted">{t("settings:openaiApi.copyWarning")}</div>
-						<div className="flex items-center gap-2">
-							<code className="font-code text-xs break-all text-ink-strong">{created.key}</code>
-							<CopyButton text={created.key} small={true} />
-						</div>
-					</div>
+					<SecretShownOnce
+						title={t("settings:openaiApi.copyWarning")}
+						label={t("settings:openaiApi.newKey")}
+						secret={created.key}
+						data-testid="openai-new-key"
+					/>
 				) : null}
 				{keys.keys.length > 0 ? (
-					<div className="flex flex-col gap-1.5">
+					<List label={t("settings:openaiApi.keysHeading")}>
 						{keys.keys.map((apiKey) => (
 							<KeyRow
 								key={apiKey.id}
@@ -456,9 +480,9 @@ export function OpenAiApiSection(): VNode {
 								onRevoke={onRevoke}
 							/>
 						))}
-					</div>
+					</List>
 				) : (
-					<EmptyState message={t("settings:openaiApi.noKeys")} />
+					<EmptyState compact title={t("settings:openaiApi.noKeys")} />
 				)}
 				<CreateKeyForm
 					agents={keys.agents}
@@ -467,8 +491,8 @@ export function OpenAiApiSection(): VNode {
 						loadKeys().catch((e: Error) => setError(e.message));
 					}}
 				/>
-			</div>
+			</Section>
 			<UsageExample baseUrl={`${window.location.origin}/v1`} />
-		</div>
+		</SectionPage>
 	);
 }

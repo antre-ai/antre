@@ -2,40 +2,19 @@
 
 import type { VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
-import { Badge, EmptyState, Loading } from "../../components/forms";
-import { TabBar } from "../../components/forms/Tabs";
-import { RichText } from "../../components/RichText";
+import { FormMessage } from "../../components/ui/Notice";
+import { TabBar, TabPanel } from "../../components/ui/Tabs";
 import * as gon from "../../gon";
 import { localizedApiErrorMessage } from "../../helpers";
 import { t } from "../../i18n";
-import { targetChecked, targetValue } from "../../typed-events";
-import { copyToClipboard, showToast } from "../../ui";
-import { type SshFailure, sshFailureHint } from "../nodes/doctor-text";
+import { showToast } from "../../ui";
+import { sshFailureHint } from "../nodes/doctor-text";
 import { rerender } from "./_shared";
+import { SectionPage } from "./SectionPage";
+import { type KeyDrafts, type KeyImport, type SshKeyEntry, SshKeys } from "./ssh/SshKeys";
+import { type SshTargetEntry, SshTargets, type TargetDraft, type TestResult } from "./ssh/SshTargets";
 
-interface SshKeyEntry {
-	id: number;
-	name: string;
-	fingerprint?: string;
-	public_key?: string;
-	encrypted?: boolean;
-	target_count?: number;
-}
-
-interface SshTargetEntry {
-	id: number;
-	label: string;
-	target: string;
-	port?: number;
-	auth_mode?: string;
-	key_name?: string;
-	known_host?: string;
-	is_default?: boolean;
-}
-
-interface TestResult extends SshFailure {
-	reachable?: boolean;
-}
+const NO_IMPORT: KeyImport = { name: "", privateKey: "", passphrase: "" };
 
 export function SshSection(): VNode {
 	const [loadingSsh, setLoadingSsh] = useState(true);
@@ -44,20 +23,26 @@ export function SshSection(): VNode {
 	const [sshMsg, setSshMsg] = useState<string | null>(null);
 	const [sshErr, setSshErr] = useState<string | null>(null);
 	const [busyAction, setBusyAction] = useState("");
-	const [generateName, setGenerateName] = useState("");
-	const [importName, setImportName] = useState("");
-	const [importPrivateKey, setImportPrivateKey] = useState("");
-	const [importPassphrase, setImportPassphrase] = useState("");
-	const [targetLabel, setTargetLabel] = useState("");
-	const [targetHost, setTargetHost] = useState("");
-	const [targetPort, setTargetPort] = useState("");
-	const [targetKnownHost, setTargetKnownHost] = useState("");
-	const [targetAuthMode, setTargetAuthMode] = useState("managed");
-	const [targetKeyId, setTargetKeyId] = useState("");
-	const [targetIsDefault, setTargetIsDefault] = useState(true);
-	const [copiedKeyId, setCopiedKeyId] = useState<number | null>(null);
+	const [keyDrafts, setKeyDrafts] = useState<KeyDrafts>({ generateName: "", toImport: NO_IMPORT });
+	const [draft, setDraft] = useState<TargetDraft>({
+		label: "",
+		target: "",
+		port: "",
+		authMode: "managed",
+		keyId: "",
+		knownHost: "",
+		isDefault: true,
+	});
 	const [testResults, setTestResults] = useState<Record<number, TestResult>>({});
 	const vaultStatus = gon.get("vault_status");
+
+	function changeKeyDrafts(part: Partial<KeyDrafts>): void {
+		setKeyDrafts((current) => ({ ...current, ...part }));
+	}
+
+	function changeDraft(part: Partial<TargetDraft>): void {
+		setDraft((current) => ({ ...current, ...part }));
+	}
 
 	function setMessage(message: string): void {
 		setSshMsg(message);
@@ -75,8 +60,6 @@ export function SshSection(): VNode {
 	}
 
 	function fetchSshStatus(): Promise<void> {
-		setLoadingSsh(true);
-		rerender();
 		return fetch("/api/ssh")
 			.then(async (response) => {
 				if (!response.ok) {
@@ -87,9 +70,8 @@ export function SshSection(): VNode {
 			.then((data: { keys?: SshKeyEntry[]; targets?: SshTargetEntry[] }) => {
 				setKeys(data.keys || []);
 				setTargets(data.targets || []);
-				if (!targetKeyId && (data.keys || []).length > 0) {
-					setTargetKeyId(String(data.keys?.[0].id));
-				}
+				const firstKey = data.keys?.[0];
+				if (firstKey) setDraft((current) => (current.keyId ? current : { ...current, keyId: String(firstKey.id) }));
 				setLoadingSsh(false);
 				rerender();
 			})
@@ -109,8 +91,7 @@ export function SshSection(): VNode {
 		url: string,
 		payload: Record<string, unknown> | null,
 		successMessage: string,
-		afterSuccess?: (data: unknown) => void | Promise<void>,
-	): Promise<void> {
+	): Promise<boolean> {
 		clearFlash();
 		setBusyAction(actionKey);
 		rerender();
@@ -123,15 +104,13 @@ export function SshSection(): VNode {
 				if (!response.ok) {
 					throw new Error(localizedApiErrorMessage(await response.json(), t("settings:ssh.actionFailed")));
 				}
-				return response.json().catch(() => ({}));
-			})
-			.then(async (data: unknown) => {
-				if (afterSuccess) await afterSuccess(data);
 				setMessage(successMessage);
 				await fetchSshStatus();
+				return true;
 			})
 			.catch((error: Error) => {
 				setError(error.message);
+				return false;
 			})
 			.finally(() => {
 				setBusyAction("");
@@ -139,44 +118,34 @@ export function SshSection(): VNode {
 			});
 	}
 
-	function onGenerateKey(e: Event): void {
-		e.preventDefault();
-		const name = generateName.trim();
+	async function onGenerateKey(): Promise<void> {
+		const name = keyDrafts.generateName.trim();
 		if (!name) {
 			setError(t("settings:ssh.keyNameRequired"));
 			return;
 		}
-		runSshAction("generate-key", "/api/ssh/keys/generate", { name }, t("settings:ssh.keyGenerated"), () => {
-			setGenerateName("");
-		});
+		const done = await runSshAction("generate-key", "/api/ssh/keys/generate", { name }, t("settings:ssh.keyGenerated"));
+		if (done) changeKeyDrafts({ generateName: "" });
 	}
 
-	function onImportKey(e: Event): void {
-		e.preventDefault();
-		const name = importName.trim();
+	async function onImportKey(): Promise<void> {
+		const { privateKey, passphrase } = keyDrafts.toImport;
+		const name = keyDrafts.toImport.name.trim();
 		if (!name) {
 			setError(t("settings:ssh.keyNameRequired"));
 			return;
 		}
-		if (!importPrivateKey.trim()) {
+		if (!privateKey.trim()) {
 			setError(t("settings:ssh.privateKeyRequired"));
 			return;
 		}
-		runSshAction(
+		const done = await runSshAction(
 			"import-key",
 			"/api/ssh/keys/import",
-			{
-				name,
-				private_key: importPrivateKey,
-				passphrase: importPassphrase.trim() ? importPassphrase : null,
-			},
+			{ name, private_key: privateKey, passphrase: passphrase.trim() ? passphrase : null },
 			t("settings:ssh.keyImported"),
-			() => {
-				setImportName("");
-				setImportPrivateKey("");
-				setImportPassphrase("");
-			},
 		);
+		if (done) changeKeyDrafts({ toImport: NO_IMPORT });
 	}
 
 	function onDeleteKey(id: number): void {
@@ -198,12 +167,11 @@ export function SshSection(): VNode {
 			});
 	}
 
-	function onCreateTarget(e: Event): void {
-		e.preventDefault();
-		const label = targetLabel.trim();
-		const target = targetHost.trim();
-		const port = targetPort.trim() ? Number.parseInt(targetPort.trim(), 10) : null;
-		const keyId = targetAuthMode === "managed" && targetKeyId ? Number.parseInt(targetKeyId, 10) : null;
+	async function onCreateTarget(): Promise<void> {
+		const label = draft.label.trim();
+		const target = draft.target.trim();
+		const port = draft.port.trim() ? Number.parseInt(draft.port.trim(), 10) : null;
+		const keyId = draft.authMode === "managed" && draft.keyId ? Number.parseInt(draft.keyId, 10) : null;
 		if (!label) {
 			setError(t("settings:ssh.labelRequired"));
 			return;
@@ -212,7 +180,7 @@ export function SshSection(): VNode {
 			setError(t("settings:ssh.targetRequired"));
 			return;
 		}
-		if (targetAuthMode === "managed" && !keyId) {
+		if (draft.authMode === "managed" && !keyId) {
 			setError(t("settings:ssh.chooseKey"));
 			return;
 		}
@@ -220,32 +188,27 @@ export function SshSection(): VNode {
 			setError(t("settings:ssh.portInvalid"));
 			return;
 		}
-		runSshAction(
+		const isFirst = targets.length === 0;
+		const saved = await runSshAction(
 			"create-target",
 			"/api/ssh/targets",
 			{
 				label,
 				target,
 				port,
-				auth_mode: targetAuthMode,
+				auth_mode: draft.authMode,
 				key_id: keyId,
-				known_host: targetKnownHost.trim() ? targetKnownHost : null,
-				is_default: targetIsDefault,
+				known_host: draft.knownHost.trim() ? draft.knownHost : null,
+				is_default: draft.isDefault,
 			},
 			t("settings:ssh.targetSaved"),
-			() => {
-				setTargetLabel("");
-				setTargetHost("");
-				setTargetPort("");
-				setTargetKnownHost("");
-				setTargetIsDefault(targets.length === 0);
-			},
 		);
+		if (saved) changeDraft({ label: "", target: "", port: "", knownHost: "", isDefault: isFirst });
 	}
 
 	function onScanCreateTargetHost(): void {
-		const target = targetHost.trim();
-		const port = targetPort.trim() ? Number.parseInt(targetPort.trim(), 10) : null;
+		const target = draft.target.trim();
+		const port = draft.port.trim() ? Number.parseInt(draft.port.trim(), 10) : null;
 		if (!target) {
 			setError(t("settings:ssh.targetRequiredScan"));
 			return;
@@ -269,7 +232,7 @@ export function SshSection(): VNode {
 				return response.json();
 			})
 			.then((data: { known_host?: string; host?: string; port?: number }) => {
-				setTargetKnownHost(data.known_host || "");
+				changeDraft({ knownHost: data.known_host || "" });
 				setMessage(t("settings:ssh.scanned", { host: `${data.host}${data.port ? `:${data.port}` : ""}` }));
 				showToast(t("settings:ssh.scannedToast"), "success");
 				rerender();
@@ -400,339 +363,67 @@ export function SshSection(): VNode {
 			});
 	}
 
-	function onCopyPublicKey(entry: SshKeyEntry): void {
-		copyToClipboard(entry.public_key || "", "", t("settings:ssh.copyFailed")).then((ok) => {
-			if (!ok) return;
-			setCopiedKeyId(entry.id);
-			rerender();
-			setTimeout(() => {
-				setCopiedKeyId(null);
-				rerender();
-			}, 1500);
-		});
-	}
-
 	const [sshTab, setSshTab] = useState("keys");
 
-	const sshTabs = [
-		{ id: "keys", label: t("settings:ssh.deployKeys"), badge: keys.length || undefined },
-		{ id: "targets", label: t("settings:ssh.targets"), badge: targets.length || undefined },
-	];
-
 	return (
-		<div className="flex-1 flex flex-col min-w-0 p-4 gap-4 overflow-y-auto">
-			<h2 className="text-lg font-medium text-ink-strong">{t("settings:nav.items.ssh")}</h2>
-			<p className="text-xs text-ink-muted leading-relaxed max-w-[760px]" style={{ margin: 0 }}>
-				{t("settings:ssh.intro")}{" "}
-				<strong className="text-ink">
-					{vaultStatus === "unsealed"
-						? t("settings:ssh.pathVault")
-						: vaultStatus === "sealed"
-							? t("settings:ssh.pathLocked")
-							: t("settings:ssh.pathSystem")}
-				</strong>
-			</p>
-
-			{sshMsg ? <div className="text-xs text-lake">{sshMsg}</div> : null}
-			{sshErr ? <div className="text-xs text-state-error">{sshErr}</div> : null}
-
-			<TabBar tabs={sshTabs} active={sshTab} onChange={setSshTab} />
-
-			{sshTab === "keys" && (
-				<div className="flex flex-col gap-4 max-w-[760px]">
-					<p className="text-xs text-ink-muted m-0">{t("settings:ssh.keysIntro")}</p>
-					<div className="mb-3 rounded border border-line bg-raised-2 p-2 text-xs text-ink-muted leading-relaxed">
-						<RichText text={t("settings:ssh.flow")} />
-					</div>
-					<form onSubmit={onGenerateKey} className="flex flex-col gap-2 mb-4">
-						<label className="text-xs text-ink-muted">{t("settings:ssh.generateKey")}</label>
-						<div className="flex gap-2 flex-wrap">
-							<input
-								className="provider-key-input flex-1 min-w-[180px]"
-								type="text"
-								value={generateName}
-								onInput={(e: Event) => setGenerateName(targetValue(e))}
-								placeholder="production-box"
-							/>
-							<button type="submit" className="provider-btn" disabled={busyAction === "generate-key"}>
-								{busyAction === "generate-key" ? t("settings:ssh.generating") : t("settings:ssh.generate")}
-							</button>
-						</div>
-					</form>
-
-					<form onSubmit={onImportKey} className="flex flex-col gap-2">
-						<label className="text-xs text-ink-muted">{t("settings:ssh.importKey")}</label>
-						<input
-							className="provider-key-input"
-							type="text"
-							value={importName}
-							onInput={(e: Event) => setImportName(targetValue(e))}
-							placeholder="existing-deploy-key"
-						/>
-						<textarea
-							className="provider-key-input min-h-[140px] font-code text-xs"
-							value={importPrivateKey}
-							onInput={(e: Event) => setImportPrivateKey(targetValue(e))}
-							placeholder="-----BEGIN OPENSSH PRIVATE KEY-----"
-						/>
-						<input
-							className="provider-key-input"
-							type="password"
-							value={importPassphrase}
-							onInput={(e: Event) => setImportPassphrase(targetValue(e))}
-							placeholder={t("settings:ssh.passphrase")}
-						/>
-						<button type="submit" className="provider-btn self-start" disabled={busyAction === "import-key"}>
-							{busyAction === "import-key" ? t("settings:ssh.importing") : t("settings:ssh.importBtn")}
-						</button>
-					</form>
-
-					<div className="mt-4 flex flex-col gap-2">
-						{loadingSsh ? (
-							<Loading message={t("settings:ssh.loadingKeys")} />
-						) : keys.length === 0 ? (
-							<EmptyState message={t("settings:ssh.noKeys")} />
-						) : (
-							keys.map((entry) => (
-								<div className="provider-item items-start gap-4" key={entry.id}>
-									<div className="flex-1 min-w-0">
-										<div className="provider-item-name">{entry.name}</div>
-										<div className="text-xs text-ink-muted break-all mt-1">
-											<span className="text-ink">{t("settings:ssh.fingerprint")}</span> {entry.fingerprint}
-										</div>
-										<div className="text-xs text-ink-muted mt-1">
-											{entry.encrypted ? t("settings:ssh.encrypted") : t("settings:ssh.plaintext")}
-											{(entry.target_count ?? 0) > 0 ? t("settings:ssh.usedBy", { count: entry.target_count }) : ""}
-										</div>
-										<pre className="mt-3 whitespace-pre-wrap break-all rounded border border-line bg-raised-2 p-2 text-[11px] leading-relaxed text-ink-muted">
-											{entry.public_key}
-										</pre>
-									</div>
-									<div className="flex flex-col gap-2 shrink-0 self-start">
-										<button
-											type="button"
-											className="provider-btn provider-btn-secondary"
-											onClick={() => onCopyPublicKey(entry)}
-										>
-											{copiedKeyId === entry.id ? t("settings:ssh.copied") : t("settings:ssh.copyPublicKey")}
-										</button>
-										<button
-											type="button"
-											className="provider-btn provider-btn-danger"
-											onClick={() => onDeleteKey(entry.id)}
-											disabled={busyAction === `delete-key:${entry.id}` || (entry.target_count ?? 0) > 0}
-										>
-											{busyAction === `delete-key:${entry.id}`
-												? t("settings:ssh.deleting")
-												: t("common:actions.delete")}
-										</button>
-									</div>
-								</div>
-							))
-						)}
-					</div>
-				</div>
-			)}
-
-			{sshTab === "targets" && (
-				<div className="flex flex-col gap-4 max-w-[760px]">
-					<p className="text-xs text-ink-muted m-0">{t("settings:ssh.targetsIntro")}</p>
-					<form onSubmit={onCreateTarget} className="flex flex-col gap-2 mb-4">
-						<input
-							className="provider-key-input"
-							type="text"
-							value={targetLabel}
-							onInput={(e: Event) => setTargetLabel(targetValue(e))}
-							placeholder="prod-box"
-						/>
-						<input
-							className="provider-key-input"
-							type="text"
-							value={targetHost}
-							onInput={(e: Event) => setTargetHost(targetValue(e))}
-							placeholder="deploy@example.com"
-						/>
-						<div className="flex gap-2 flex-wrap">
-							<input
-								className="provider-key-input w-[120px]"
-								type="number"
-								min={1}
-								max={65535}
-								value={targetPort}
-								onInput={(e: Event) => setTargetPort(targetValue(e))}
-								placeholder="22"
-							/>
-							<select
-								className="provider-key-input flex-1 min-w-[180px]"
-								value={targetAuthMode}
-								onInput={(e: Event) => setTargetAuthMode(targetValue(e))}
-							>
-								<option value="managed">{t("settings:ssh.managedKey")}</option>
-								<option value="system">{t("settings:ssh.systemOpenssh")}</option>
-							</select>
-						</div>
-						<textarea
-							className="provider-key-input min-h-[96px] font-code text-xs"
-							value={targetKnownHost}
-							onInput={(e: Event) => setTargetKnownHost(targetValue(e))}
-							placeholder={t("settings:ssh.knownHostPlaceholder")}
-						/>
-						<div className="text-xs text-ink-muted">
-							<RichText text={t("settings:ssh.knownHostHint")} />
-						</div>
-						<button
-							type="button"
-							className="provider-btn provider-btn-secondary self-start"
-							onClick={onScanCreateTargetHost}
-							disabled={busyAction === "scan-create-target"}
-						>
-							{busyAction === "scan-create-target" ? t("settings:ssh.scanning") : t("settings:ssh.scanHostKey")}
-						</button>
-						{targetAuthMode === "managed" ? (
-							<select
-								className="provider-key-input"
-								value={targetKeyId}
-								onInput={(e: Event) => setTargetKeyId(targetValue(e))}
-							>
-								<option value="">{t("settings:ssh.chooseManagedKey")}</option>
-								{keys.map((entry) => (
-									<option key={entry.id} value={entry.id}>
-										{entry.name}
-									</option>
-								))}
-							</select>
-						) : null}
-						{targetAuthMode === "managed" && keys.length === 0 ? (
-							<div className="text-xs text-ink-muted">{t("settings:ssh.needKey")}</div>
-						) : null}
-						<label className="text-xs text-ink-muted flex items-center gap-2">
-							<input
-								type="checkbox"
-								checked={targetIsDefault}
-								onInput={(e: Event) => setTargetIsDefault(targetChecked(e))}
-							/>
-							{t("settings:ssh.setDefaultTarget")}
-						</label>
-						<button
-							type="submit"
-							className="provider-btn self-start"
-							disabled={busyAction === "create-target" || (targetAuthMode === "managed" && keys.length === 0)}
-						>
-							{busyAction === "create-target" ? t("common:actions.saving") : t("settings:ssh.addTarget")}
-						</button>
-					</form>
-
-					<div className="flex flex-col gap-2">
-						{loadingSsh ? (
-							<Loading message={t("settings:ssh.loadingTargets")} />
-						) : targets.length === 0 ? (
-							<EmptyState message={t("settings:ssh.noTargets")} />
-						) : (
-							targets.map((entry) => (
-								<div className="provider-item" key={entry.id}>
-									<div className="flex-1 min-w-0">
-										<div className="provider-item-name flex items-center gap-2 flex-wrap">
-											<span>{entry.label}</span>
-											{entry.is_default ? <Badge label={t("settings:ssh.default")} variant="configured" /> : null}
-											<Badge
-												label={
-													entry.auth_mode === "managed" ? t("settings:ssh.managedKey") : t("settings:ssh.systemSsh")
-												}
-											/>
-											{entry.known_host ? (
-												<Badge label={t("settings:ssh.hostPinned")} variant="configured" />
-											) : (
-												<Badge label={t("settings:ssh.globalKnownHosts")} variant="warning" />
-											)}
-										</div>
-										<div className="text-xs text-ink-muted break-all">
-											{entry.target}
-											{entry.port ? `:${entry.port}` : ""}
-										</div>
-										<div className="text-xs text-ink-muted">
-											{entry.key_name
-												? t("settings:ssh.keyName", { name: entry.key_name })
-												: t("settings:ssh.localConfig")}
-										</div>
-										{testResults[entry.id] ? (
-											<div className="mt-1">
-												<div
-													className={`text-xs ${testResults[entry.id].reachable ? "text-lake" : "text-state-error"}`}
-												>
-													{testResults[entry.id].reachable
-														? t("settings:ssh.reachable")
-														: t("settings:ssh.unreachable")}
-												</div>
-												{sshFailureHint(testResults[entry.id]) ? (
-													<div className="text-xs text-ink-muted mt-1">
-														{t("settings:ssh.hint", { hint: sshFailureHint(testResults[entry.id]) })}
-													</div>
-												) : null}
-											</div>
-										) : null}
-									</div>
-									<div className="flex flex-col gap-2">
-										<button
-											type="button"
-											className="provider-btn provider-btn-secondary"
-											onClick={() => onTestTarget(entry.id)}
-											disabled={busyAction === `test-target:${entry.id}`}
-										>
-											{busyAction === `test-target:${entry.id}`
-												? t("settings:ssh.testing")
-												: t("settings:config.testBtn")}
-										</button>
-										<button
-											type="button"
-											className="provider-btn provider-btn-secondary"
-											onClick={() => onScanAndPinTarget(entry)}
-											disabled={busyAction === `pin-target:${entry.id}`}
-										>
-											{busyAction === `pin-target:${entry.id}`
-												? t("settings:ssh.scanning")
-												: entry.known_host
-													? t("settings:ssh.refreshPin")
-													: t("settings:ssh.scanPin")}
-										</button>
-										{entry.known_host ? (
-											<button
-												type="button"
-												className="provider-btn provider-btn-secondary"
-												onClick={() => onClearTargetPin(entry)}
-												disabled={busyAction === `clear-pin:${entry.id}`}
-											>
-												{busyAction === `clear-pin:${entry.id}`
-													? t("settings:ssh.clearing")
-													: t("settings:ssh.clearPin")}
-											</button>
-										) : null}
-										{entry.is_default ? null : (
-											<button
-												type="button"
-												className="provider-btn provider-btn-secondary"
-												onClick={() => onSetDefaultTarget(entry.id)}
-												disabled={busyAction === `default-target:${entry.id}`}
-											>
-												{t("settings:ssh.makeDefault")}
-											</button>
-										)}
-										<button
-											type="button"
-											className="provider-btn provider-btn-danger"
-											onClick={() => onDeleteTarget(entry.id)}
-											disabled={busyAction === `delete-target:${entry.id}`}
-										>
-											{busyAction === `delete-target:${entry.id}`
-												? t("settings:ssh.deleting")
-												: t("common:actions.delete")}
-										</button>
-									</div>
-								</div>
-							))
-						)}
-					</div>
-				</div>
-			)}
-		</div>
+		<SectionPage
+			title={t("settings:nav.items.ssh")}
+			subtitle={
+				<>
+					{t("settings:ssh.intro")}{" "}
+					<strong className="text-ink">
+						{vaultStatus === "unsealed"
+							? t("settings:ssh.pathVault")
+							: vaultStatus === "sealed"
+								? t("settings:ssh.pathLocked")
+								: t("settings:ssh.pathSystem")}
+					</strong>
+				</>
+			}
+			width="narrow"
+		>
+			<FormMessage error={sshErr} success={sshMsg} />
+			<TabBar
+				label={t("settings:nav.items.ssh")}
+				idBase="ssh"
+				tabs={[
+					{ id: "keys", label: t("settings:ssh.deployKeys"), count: keys.length || undefined },
+					{ id: "targets", label: t("settings:ssh.targets"), count: targets.length || undefined },
+				]}
+				active={sshTab}
+				onChange={setSshTab}
+			/>
+			<TabPanel idBase="ssh" tab={sshTab} className="flex flex-col gap-6">
+				{sshTab === "keys" ? (
+					<SshKeys
+						drafts={keyDrafts}
+						onChange={changeKeyDrafts}
+						keys={keys}
+						loading={loadingSsh}
+						busyAction={busyAction}
+						onGenerate={onGenerateKey}
+						onImport={onImportKey}
+						onDelete={onDeleteKey}
+					/>
+				) : (
+					<SshTargets
+						draft={draft}
+						keys={keys}
+						targets={targets}
+						loading={loadingSsh}
+						results={testResults}
+						busyAction={busyAction}
+						onChange={changeDraft}
+						onScan={onScanCreateTargetHost}
+						onSubmit={onCreateTarget}
+						onTest={onTestTarget}
+						onPin={onScanAndPinTarget}
+						onClearPin={onClearTargetPin}
+						onMakeDefault={onSetDefaultTarget}
+						onDelete={onDeleteTarget}
+					/>
+				)}
+			</TabPanel>
+		</SectionPage>
 	);
 }

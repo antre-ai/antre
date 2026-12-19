@@ -3,22 +3,26 @@ const { navigateAndWait, waitForWsConnected, watchPageErrors } = require("../hel
 
 /** The page reads the state of the vault from the data of its HTML, then from /api/gon. */
 async function mockVaultStatus(page, state) {
-	await page.addInitScript((status) => {
-		let data;
-		Object.defineProperty(window, "__ANTRE__", {
-			configurable: true,
-			set(value) {
-				data = { ...value, vault_status: status };
-			},
-			get() {
-				return data;
-			},
-		});
-	}, state.vault);
+	const password = state.hasPassword ? { auth_has_password: true } : {};
+	await page.addInitScript(
+		(mocked) => {
+			let data;
+			Object.defineProperty(window, "__ANTRE__", {
+				configurable: true,
+				set(value) {
+					data = { ...value, ...mocked };
+				},
+				get() {
+					return data;
+				},
+			});
+		},
+		{ ...password, vault_status: state.vault },
+	);
 	await page.route("**/api/gon*", async (route) => {
 		const response = await route.fetch();
 		const json = await response.json();
-		await route.fulfill({ response, json: { ...json, vault_status: state.vault } });
+		await route.fulfill({ response, json: { ...json, ...password, vault_status: state.vault } });
 	});
 }
 
@@ -67,6 +71,73 @@ test.describe("Encryption page", () => {
 		await page.getByRole("button", { name: "Redémarrer Antre", exact: true }).click();
 		await expect(page.getByText("supervisor refused", { exact: true })).toBeVisible();
 		expect(restarts).toBe(1);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("a refused unlock says so on its own form, and the recovery key still works", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const state = { vault: "sealed" };
+		await mockVaultStatus(page, state);
+		let refuse;
+		const refused = new Promise((resolve) => {
+			refuse = resolve;
+		});
+		await page.route("**/api/auth/vault/unlock", async (route) => {
+			await refused;
+			await route.fulfill({ status: 423, body: "wrong password" });
+		});
+		const recoveries = [];
+		await page.route("**/api/auth/vault/recovery", (route) => {
+			recoveries.push(route.request().postDataJSON());
+			state.vault = "unsealed";
+			return route.fulfill({ json: { ok: true } });
+		});
+
+		await navigateAndWait(page, "/settings/vault");
+		await waitForWsConnected(page);
+		const byPassword = page.locator("form").filter({ has: page.getByText("Unlock with password", { exact: true }) });
+		const byKey = page.locator("form").filter({ has: page.getByText("Unlock with recovery key", { exact: true }) });
+
+		await expect(byPassword.getByRole("button", { name: "Unlock", exact: true })).toBeDisabled();
+		await byPassword.getByLabel("Your password", { exact: true }).fill("not-the-password");
+		await byPassword.getByRole("button", { name: "Unlock", exact: true }).click();
+		await expect(byPassword.getByRole("button", { name: "Unlocking…", exact: true })).toBeVisible();
+		await expect(byKey.getByRole("button", { name: "Unlock", exact: true })).toBeVisible();
+		refuse();
+		await expect(byPassword.getByRole("alert")).toHaveText("wrong password");
+		await expect(byKey.getByRole("alert")).toHaveCount(0);
+
+		await byKey.getByLabel("Recovery key", { exact: true }).fill("ABCD-EFGH");
+		await byKey.getByRole("button", { name: "Unlock", exact: true }).click();
+		await expect(page.getByText("Unlocked", { exact: true })).toBeVisible();
+		await expect(byPassword).toHaveCount(0);
+		expect(recoveries).toEqual([{ recovery_key: "ABCD-EFGH" }]);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("a new vault shows its recovery key once, with a copy button", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const state = { vault: "uninitialized", hasPassword: true };
+		await mockVaultStatus(page, state);
+		await page.route("**/api/auth/vault/initialize", (route) => {
+			state.vault = "unsealed";
+			return route.fulfill({ json: { recovery_key: "test-recovery-key-5678", status: "unsealed" } });
+		});
+
+		await navigateAndWait(page, "/settings/vault");
+		await waitForWsConnected(page);
+		await page.getByLabel("Current password", { exact: true }).fill("testpass1234");
+		await page.getByRole("button", { name: "Initialize vault", exact: true }).click();
+
+		await expect(page.getByRole("group", { name: "Recovery key", exact: true })).toHaveText("test-recovery-key-5678");
+		await expect(page.getByRole("button", { name: "Copy Recovery key", exact: true })).toBeVisible();
+		await expect(page.getByRole("button", { name: "Initialize vault", exact: true })).toHaveCount(0);
+
+		// The HTML of the next load says it too.
+		await mockVaultStatus(page, state);
+		await page.reload();
+		await expect(page.getByText("Unlocked", { exact: true })).toBeVisible();
+		await expect(page.getByRole("group", { name: "Recovery key", exact: true })).toHaveCount(0);
 		expect(pageErrors).toEqual([]);
 	});
 
