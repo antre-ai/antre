@@ -28,6 +28,9 @@ policy, so they inherit the session's provider and normal tool access. The
 `coordinator` preset sets `delegate_only = true`, restricting it to delegation,
 session, and task-list tools.
 
+The **Sub-agents** tab of the Agents page lists your own and overridden presets
+first, then the built-in ones, each group by name.
+
 ## Quick Start
 
 ```toml

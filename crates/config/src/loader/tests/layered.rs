@@ -736,6 +736,48 @@ fn preset_provenance_custom_preset() {
 }
 
 #[test]
+fn preset_provenance_lists_the_presets_in_the_same_order_every_time() {
+    let named = |name: &str| crate::AgentPreset {
+        identity: AgentIdentity {
+            name: Some(name.to_string()),
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    let ids = || -> Vec<String> {
+        // A new map each time: its own order changes with it.
+        let mut config = AntreConfig::default();
+        config.agents.presets.extend([
+            ("z-mine".to_string(), named("apple")),
+            ("a-mine".to_string(), named("Zebra")),
+            ("twin-b".to_string(), named("Mango")),
+            ("twin-a".to_string(), named("mango")),
+            ("coder".to_string(), named("My coder")),
+        ]);
+        crate::defaults::compute_preset_provenance(&config.agents)
+            .into_iter()
+            .map(|entry| entry.id)
+            .collect()
+    };
+
+    let first = ids();
+    assert_eq!(first[..5], [
+        "z-mine", "twin-a", "twin-b", "coder", "a-mine"
+    ]);
+    assert_eq!(first[5..], [
+        "coordinator",
+        "docs",
+        "qa",
+        "research",
+        "reviewer",
+        "ux"
+    ]);
+    for _ in 0..8 {
+        assert_eq!(ids(), first);
+    }
+}
+
+#[test]
 fn find_shadowed_defaults_detects_shadows() {
     // User config that overrides a built-in default
     let user = r#"

@@ -314,6 +314,25 @@ test.describe("Agents settings page", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	test("sub-agents keep one order: your own first, then the built-in ones by name", async ({ page }) => {
+		const pageErrors = await navigateAndWait(page, "/settings/agents");
+		await waitForWsConnected(page);
+		const load = async () => (await expectRpcOk(page, "agents.presets_list", {})).payload.presets;
+		const presets = await load();
+		expect((await load()).map((preset) => preset.id)).toEqual(presets.map((preset) => preset.id));
+
+		const group = (preset) => (preset.provenance === "built_in" ? "built-in" : "own");
+		const inOrder = [...presets].sort(
+			(left, right) =>
+				group(right).localeCompare(group(left)) ||
+				left.name.toLowerCase().localeCompare(right.name.toLowerCase()) ||
+				left.id.localeCompare(right.id),
+		);
+		expect(presets.map((preset) => preset.id)).toEqual(inOrder.map((preset) => preset.id));
+		expect(presets.some((preset) => preset.provenance === "built_in")).toBe(true);
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("sub-agent preset can be created edited and deleted", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await navigateAndWait(page, "/settings/agents");

@@ -852,12 +852,14 @@ pub(super) fn register(reg: &mut MethodRegistry) {
 
                     let all_provenance =
                         antre_config::defaults::compute_preset_provenance(&config.agents);
-                    let config_only: Vec<serde_json::Value> = config
-                        .agents
-                        .presets
+                    let config_only: Vec<serde_json::Value> = all_provenance
                         .iter()
-                        .filter(|(name, _)| !persona_ids.contains(*name))
-                        .map(|(name, preset)| {
+                        .filter(|entry| !persona_ids.contains(&entry.id))
+                        .filter_map(|entry| {
+                            let preset = config.agents.presets.get(&entry.id)?;
+                            Some((&entry.id, preset, entry.source))
+                        })
+                        .map(|(name, preset, provenance)| {
                             let toml_str = toml::to_string_pretty(preset).unwrap_or_default();
                             let markdown_path = antre_config::data_dir()
                                 .join("agents")
@@ -866,11 +868,6 @@ pub(super) fn register(reg: &mut MethodRegistry) {
                             let toml_backed = toml_config.agents.presets.get(name).is_some_and(|existing| {
                                 !antre_config::schema::is_default_agent_preset(name, existing)
                             });
-                            let provenance = all_provenance
-                                .iter()
-                                .find(|p| &p.id == name)
-                                .map(|p| p.source)
-                                .unwrap_or(antre_config::defaults::ConfigSource::Custom);
                             serde_json::json!({
                                 "id": name,
                                 "name": preset.identity.name.as_deref().unwrap_or(name),

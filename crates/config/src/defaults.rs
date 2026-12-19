@@ -146,15 +146,33 @@ pub struct PresetProvenance {
     pub source: ConfigSource,
 }
 
+impl PresetProvenance {
+    /// The user's own and changed presets first, then the built-in ones, each
+    /// group by name; the id separates two presets of the same name.
+    fn order(&self, agents: &crate::schema::AgentsConfig) -> (bool, String, String) {
+        let name = agents
+            .presets
+            .get(&self.id)
+            .and_then(|preset| preset.identity.name.as_deref())
+            .unwrap_or(&self.id);
+        (
+            self.source == ConfigSource::BuiltIn,
+            name.to_lowercase(),
+            self.id.clone(),
+        )
+    }
+}
+
 /// Compute provenance for all agent presets in the effective config.
 ///
 /// Compares the effective config's presets against the built-in defaults
-/// to determine which are built-in, overridden, or custom.
+/// to determine which are built-in, overridden, or custom. The presets are
+/// listed in [`PresetProvenance::order`], never in the order of the map.
 pub fn compute_preset_provenance(effective: &crate::schema::AgentsConfig) -> Vec<PresetProvenance> {
     let defaults = AntreConfig::default();
     let default_presets = &defaults.agents.presets;
 
-    effective
+    let mut provenance: Vec<PresetProvenance> = effective
         .presets
         .keys()
         .map(|id| {
@@ -175,7 +193,9 @@ pub fn compute_preset_provenance(effective: &crate::schema::AgentsConfig) -> Vec
                 source,
             }
         })
-        .collect()
+        .collect();
+    provenance.sort_by_cached_key(|entry| entry.order(effective));
+    provenance
 }
 
 /// Check which keys in the user TOML file shadow built-in defaults.

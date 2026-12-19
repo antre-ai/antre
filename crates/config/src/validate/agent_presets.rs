@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use super::{Diagnostic, Severity};
 
@@ -8,7 +8,8 @@ pub(crate) fn check_agent_presets(
     presets: &HashMap<String, AgentPreset>,
     diagnostics: &mut Vec<Diagnostic>,
 ) {
-    for (name, preset) in presets {
+    let in_order: BTreeMap<_, _> = presets.iter().collect();
+    for (name, preset) in in_order {
         if preset.max_iterations == Some(0) {
             diagnostics.push(Diagnostic {
                 severity: Severity::Error,

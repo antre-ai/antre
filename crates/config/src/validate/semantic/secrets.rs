@@ -146,7 +146,8 @@ pub(crate) fn check_file_references(
     {
         known_mcp_servers.extend(servers.keys().cloned());
     }
-    for (preset_name, preset) in &config.agents.presets {
+    let presets: std::collections::BTreeMap<_, _> = config.agents.presets.iter().collect();
+    for (preset_name, preset) in presets {
         let servers = match &preset.mcp {
             crate::schema::PresetMcpPolicy::Allow(s) | crate::schema::PresetMcpPolicy::Deny(s) => s,
             crate::schema::PresetMcpPolicy::All => continue,
