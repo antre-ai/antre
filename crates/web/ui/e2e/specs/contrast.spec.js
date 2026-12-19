@@ -110,7 +110,7 @@ for (const theme of ["light", "dark"]) {
 			const pageErrors = watchPageErrors(page);
 			await navigateAndWait(page, "/chats/main");
 			await waitForWsConnected(page);
-			await page.getByRole("button", { name: "Session actions", exact: true }).click();
+			await page.getByRole("button", { name: /^Session actions: / }).click();
 			await expect(page.getByRole("menu")).toBeVisible();
 			await expectReadableControls(page, `session menu (${theme})`);
 			expect(pageErrors).toEqual([]);

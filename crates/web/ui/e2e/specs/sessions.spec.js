@@ -193,7 +193,7 @@ test.describe("Session management", () => {
 		await waitForWsConnected(page);
 		await createSession(page);
 
-		await expect(await sessionMenuItem(page, "Auto-title")).toBeVisible();
+		await expect(await sessionMenuItem(page, "Generate a title")).toBeVisible();
 
 		expect(pageErrors).toEqual([]);
 	});
@@ -458,14 +458,14 @@ test.describe("Session management", () => {
 		await waitForWsConnected(page);
 		await expectPageContentMounted(page);
 
-		await expect(await sessionMenuItem(page, "Clear session")).toBeVisible();
+		await expect(await sessionMenuItem(page, "Clear messages")).toBeVisible();
 		await expect(await sessionMenuItem(page, "Delete session")).toBeVisible();
 		await expect(await sessionMenuItem(page, "Archive session")).toBeVisible();
 		await page.keyboard.press("Escape");
 
 		await createSession(page);
 
-		await expect(await sessionMenuItem(page, "Clear session")).toHaveCount(0);
+		await expect(await sessionMenuItem(page, "Clear messages")).toHaveCount(0);
 		await expect(await sessionMenuItem(page, "Delete session")).toBeVisible();
 
 		expect(pageErrors).toEqual([]);
@@ -652,7 +652,7 @@ test.describe("Session management", () => {
 		await expect(archivedItem).toHaveCount(0);
 
 		const cronButton = page.getByRole("button", { name: "Cron runs, 1 unread", exact: true });
-		await expect(cronButton).toHaveText("1");
+		await expect(cronButton).toHaveText(/1$/);
 		await expect(page.getByRole("button", { name: "1 archived session", exact: true })).toBeVisible();
 		await cronButton.click();
 		await expect(page.getByRole("heading", { name: "Cron runs", exact: true })).toBeVisible();
@@ -934,7 +934,7 @@ test.describe("Session management", () => {
 			};
 		}, targetKey);
 		await input.fill("Sandbox has been enabled");
-		const hit = palette.getByRole("group", { name: "Sessions" }).getByRole("option");
+		const hit = palette.getByRole("group", { name: "In messages" }).getByRole("option");
 		await expect(hit).toHaveCount(1);
 		await hit.click();
 		await expect(palette).toBeHidden();
@@ -1042,7 +1042,7 @@ test.describe("Session management", () => {
 		await deleteBtn.click();
 
 		// The confirmation dialog should NOT be visible.
-		const confirmModal = page.getByRole("alertdialog", { name: "Delete this session?" });
+		const confirmModal = page.getByRole("alertdialog", { name: /^Delete “.+”\?$/ });
 		await expect(confirmModal).toHaveCount(0);
 
 		// The session should be deleted immediately (no dialog appeared)
@@ -1082,7 +1082,7 @@ test.describe("Session management", () => {
 		await deleteBtn.click();
 
 		// The confirmation dialog SHOULD appear
-		const confirmModal = page.getByRole("alertdialog", { name: "Delete this session?" });
+		const confirmModal = page.getByRole("alertdialog", { name: /^Delete “.+”\?$/ });
 		await expect(confirmModal).toBeVisible({ timeout: 10_000 });
 
 		// Dismiss the dialog by clicking Cancel
@@ -1170,7 +1170,7 @@ test.describe("Session management", () => {
 		await createSession(page);
 
 		const nameMount = page.locator("#sessionNameMount");
-		const titleButton = nameMount.getByRole("button", { name: "Session actions", exact: true });
+		const titleButton = nameMount.getByRole("button", { name: /^Session actions: / });
 		await expect(titleButton).toContainText("New session", { timeout: 5_000 });
 
 		await titleButton.click();
@@ -1210,7 +1210,7 @@ test.describe("Session management", () => {
 
 		// Rename from the session title menu.
 		const nameMount = page.locator("#sessionNameMount");
-		await nameMount.getByRole("button", { name: "Session actions", exact: true }).click();
+		await nameMount.getByRole("button", { name: /^Session actions: / }).click();
 		await page.getByRole("menuitem", { name: "Rename session", exact: true }).click();
 		const renameInput = nameMount.getByRole("textbox");
 		await expect(renameInput).toBeVisible({ timeout: 5_000 });
@@ -1314,9 +1314,9 @@ test.describe("Session management", () => {
 		// Click delete — should show confirmation since it has messages
 		await deleteBtn.click();
 
-		const confirmModal = page.getByRole("alertdialog", { name: "Delete this session?" });
+		const confirmModal = page.getByRole("alertdialog", { name: /^Delete “.+”\?$/ });
 		await expect(confirmModal).toBeVisible({ timeout: 10_000 });
-		await confirmModal.getByRole("button", { name: "Delete", exact: true }).click();
+		await confirmModal.getByRole("button", { name: "Delete session", exact: true }).click();
 		await expect(confirmModal).toHaveCount(0, { timeout: 10_000 });
 
 		// Wait for the delete to propagate to the session store.

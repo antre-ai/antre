@@ -74,8 +74,8 @@ export function SessionTree({ sessions, pinned, nowMs, renderTree }: SessionTree
 		label: projectName(projectId),
 		items: [
 			{
-				id: "new-chat",
-				label: t("tree.newChatHere"),
+				id: "new-session",
+				label: t("tree.newSessionHere"),
 				icon: "plus",
 				onSelect: () => startNewSession(undefined, projectId),
 			},
@@ -92,7 +92,7 @@ export function SessionTree({ sessions, pinned, nowMs, renderTree }: SessionTree
 					id={id}
 					title={node.id ? projectName(node.id) : t("tree.noProject")}
 					count={node.count}
-					level="project"
+					kind="project"
 					menu={node.id ? () => projectMenu(node.id) : undefined}
 					onDropSession={(key) => {
 						unplace(key, pinned);
@@ -115,6 +115,7 @@ export function SessionTree({ sessions, pinned, nowMs, renderTree }: SessionTree
 						id={id}
 						title={agentName(agent.id, sessions)}
 						count={agent.count}
+						kind="agent"
 						onDropSession={(key) => unplace(key, pinned)}
 					>
 						{projects(agent.id, agent.projects)}

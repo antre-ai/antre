@@ -31,7 +31,7 @@ test.describe("Chat keyboard shortcuts", () => {
 		await page.keyboard.press(`${MOD}+Slash`);
 		const dialog = page.getByRole("dialog", { name: "Keyboard shortcuts", exact: true });
 		await expect(dialog).toBeVisible();
-		await expect(dialog.getByText("New chat", { exact: true })).toBeVisible();
+		await expect(dialog.getByText("New session", { exact: true })).toBeVisible();
 		await expect(dialog.getByText("Copy the last reply", { exact: true })).toBeVisible();
 		await expect(
 			dialog.getByText("Steer the running reply (or with the next queued message)", { exact: true }),

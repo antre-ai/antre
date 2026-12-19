@@ -27,7 +27,9 @@ async function mockVaultStatus(page, state) {
 }
 
 test.describe("Encryption page", () => {
-	test("disabling the vault asks first; then the page and the banner ask for a restart", async ({ page }) => {
+	test("after the vault is disabled, the page asks for a restart, and the banner does on the others", async ({
+		page,
+	}) => {
 		const pageErrors = watchPageErrors(page);
 		const state = { vault: "unsealed" };
 		await mockVaultStatus(page, state);
@@ -58,8 +60,16 @@ test.describe("Encryption page", () => {
 
 		await expect(page.getByText("The vault is off. Restart Antre to finish.", { exact: true })).toBeVisible();
 		await expect(page.getByRole("button", { name: "Decrypt secrets and disable vault", exact: true })).toHaveCount(0);
+		// The page says it: the banner over it would only repeat it.
+		await expect(banner).toBeHidden();
+		await page.getByRole("link", { name: "Memory", exact: true }).click();
+		await expect(banner).toBeVisible();
 		await expect(banner).toContainText("The encryption vault is off. Restart Antre to finish.");
 		await expect(banner).not.toContainText("locked");
+		await page.getByRole("link", { name: "Encryption", exact: true }).click();
+		await expect(page).toHaveURL(/\/settings\/vault$/);
+		await expect(page.getByText("The vault is off. Restart Antre to finish.", { exact: true })).toBeVisible();
+		await expect(banner).toBeHidden();
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -78,13 +88,25 @@ test.describe("Encryption page", () => {
 		await expect(
 			page.getByText("Le coffre est désactivé. Redémarrez Antre pour terminer.", { exact: true }),
 		).toBeVisible();
-		await expect(page.locator("#vaultBanner")).toContainText(
-			"Le coffre chiffré est désactivé. Redémarrez Antre pour terminer.",
-		);
-
 		await page.getByRole("button", { name: "Redémarrer Antre", exact: true }).click();
 		await expect(page.getByText("supervisor refused", { exact: true })).toBeVisible();
 		expect(restarts).toBe(1);
+
+		const banner = page.locator("#vaultBanner");
+		await expect(banner).toBeHidden();
+		await page.getByRole("link", { name: "Mémoire", exact: true }).click();
+		await expect(banner).toBeVisible();
+		await expect(banner).toContainText("Le coffre chiffré est désactivé. Redémarrez Antre pour terminer.");
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("a locked vault says so once on the page that unlocks it", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await mockVaultStatus(page, { vault: "sealed" });
+		await navigateAndWait(page, "/settings/vault");
+		await waitForWsConnected(page);
+		await expect(page.locator(".settings-content-wrap").getByText("Locked", { exact: true })).toBeVisible();
+		await expect(page.locator("#vaultBanner")).toBeHidden();
 		expect(pageErrors).toEqual([]);
 	});
 

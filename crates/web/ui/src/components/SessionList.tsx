@@ -2,7 +2,7 @@
 
 import { Fragment, type RefObject, type VNode } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { formatDate, formatDateTime, formatDay, formatTime } from "../format";
+import { formatDateTime } from "../format";
 import { agentDisplayName } from "../helpers";
 import { t, useTranslation } from "../i18n";
 import { ChannelMark } from "../pages/channels/ChannelMark";
@@ -10,6 +10,7 @@ import { quotaWaitChipText, quotaWaitShortText } from "../pages/chat/quota-wait"
 import { currentPrefix, navigate, sessionPath } from "../router";
 import { switchSession } from "../sessions";
 import {
+	branchFilter,
 	editingGroupId,
 	groupOf,
 	PINNED,
@@ -17,12 +18,14 @@ import {
 	SESSION_DRAG_TYPE,
 	sessionGroups,
 	sessionPlacements,
+	statusFilter,
 	UNGROUPED,
 } from "../sessions/organization";
 import { type ChildCounts, rowSlot } from "../sessions/row-status";
 import { pendingDeleteKeys, renameSession, renamingSessionKey } from "../sessions/session-actions";
 import { sessionDisplayName } from "../sessions/session-label";
 import { sessionMenu } from "../sessions/session-menu";
+import { formatSessionTimestamp, millisecondsUntilNextLocalDay } from "../sessions/session-time";
 import { pendingApprovals } from "../stores/approval-store";
 import {
 	ALL_AGENTS,
@@ -38,7 +41,14 @@ import { compareSessionOrder, type Session, sessionStore } from "../stores/sessi
 import { ChannelType } from "../types";
 import { ApiKeySections, groupByApiKey } from "./ApiKeySections";
 import { SessionSecondLine, SessionStateSlot, SessionUnreadCount } from "./SessionRow";
-import { dropHandler, GroupNameInput, matchesFilters, SessionFilters, SessionSection } from "./SessionSections";
+import {
+	dropHandler,
+	GroupNameInput,
+	matchesFilters,
+	NoFilteredSession,
+	SessionFilters,
+	SessionSection,
+} from "./SessionSections";
 import { SessionTree } from "./SessionTree";
 import {
 	archivedQuery,
@@ -69,41 +79,6 @@ function channelSessionType(s: Session): ChannelType | null {
 	} catch (_e) {
 		return null;
 	}
-}
-
-const MILLISECONDS_PER_DAY = 24 * 60 * 60 * 1000;
-
-function startOfLocalDay(date: Date): number {
-	return new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
-}
-
-function millisecondsUntilNextLocalDay(nowMs: number): number {
-	const now = new Date(nowMs);
-	const nextDay = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
-	return Math.max(0, nextDay.getTime() - nowMs);
-}
-
-export function formatSessionTimestamp(epochMs: number, nowMs = Date.now()): string {
-	const date = new Date(epochMs);
-	const now = new Date(nowMs);
-	if (!(Number.isFinite(date.getTime()) && Number.isFinite(now.getTime()))) return "";
-
-	const daysAgo = Math.round((startOfLocalDay(now) - startOfLocalDay(date)) / MILLISECONDS_PER_DAY);
-	if (daysAgo === 0) {
-		return formatTime(date);
-	}
-	if (daysAgo === 1) {
-		return formatDay(-1);
-	}
-	if (daysAgo > 1 && daysAgo < 7) {
-		return formatDate(date, { weekday: "long" });
-	}
-
-	return formatDate(date, {
-		month: "short",
-		day: "numeric",
-		...(date.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }),
-	});
 }
 
 // ── Origin icon (cron, channel) ─────────────────────────────
@@ -387,13 +362,23 @@ interface OrganizedRootsProps {
 	renderTree: (session: Session, depth: number, inAgentSection?: boolean) => VNode;
 	/** Gets the focus back once a new group is named. */
 	newGroupButton: RefObject<HTMLButtonElement | null>;
+	/** With a filter on, a section without a row would only say that something is hidden. */
+	filtering: boolean;
 }
 
 /**
  * Pinned sessions, then each group, then the others by agent, project and
  * date, then the sessions each API key created that were not put elsewhere.
  */
-function OrganizedRoots({ roots, pinned, activeKey, nowMs, renderTree, newGroupButton }: OrganizedRootsProps): VNode {
+function OrganizedRoots({
+	roots,
+	pinned,
+	activeKey,
+	nowMs,
+	renderTree,
+	newGroupButton,
+	filtering,
+}: OrganizedRootsProps): VNode {
 	const { t: sessionsT } = useTranslation("sessions");
 	const groups = sessionGroups.value;
 	void sessionPlacements.value;
@@ -406,6 +391,7 @@ function OrganizedRoots({ roots, pinned, activeKey, nowMs, renderTree, newGroupB
 	const creating = editingGroupId.value === "new";
 	const plain = groups.length === 0 && pinnedRoots.length === 0 && apiKeyGroups.length === 0 && !creating;
 	const tree = <SessionTree sessions={ungrouped} pinned={pinned} nowMs={nowMs} renderTree={renderTree} />;
+	if (filtering && roots.length === 0 && !creating) return <NoFilteredSession />;
 	if (plain) return tree;
 	return (
 		<>
@@ -421,6 +407,7 @@ function OrganizedRoots({ roots, pinned, activeKey, nowMs, renderTree, newGroupB
 			)}
 			{groups.map((group) => {
 				const members = inGroup(group.id);
+				if (filtering && members.length === 0) return null;
 				return (
 					<SessionSection
 						key={group.id}
@@ -439,14 +426,16 @@ function OrganizedRoots({ roots, pinned, activeKey, nowMs, renderTree, newGroupB
 					<GroupNameInput returnFocus={newGroupButton} />
 				</div>
 			)}
-			<SessionSection
-				id={UNGROUPED}
-				title={sessionsT("groups.sessions")}
-				count={ungrouped.length}
-				onDropSession={dropHandler(UNGROUPED, pinned)}
-			>
-				{tree}
-			</SessionSection>
+			{filtering && ungrouped.length === 0 ? null : (
+				<SessionSection
+					id={UNGROUPED}
+					title={sessionsT("groups.sessions")}
+					count={ungrouped.length}
+					onDropSession={dropHandler(UNGROUPED, pinned)}
+				>
+					{tree}
+				</SessionSection>
+			)}
 			<ApiKeySections groups={apiKeyGroups} activeKey={activeKey} renderTree={renderTree} />
 		</>
 	);
@@ -611,6 +600,9 @@ export function SessionList(): VNode {
 				nowMs={nowMs}
 				renderTree={renderTree}
 				newGroupButton={newGroupButton}
+				filtering={
+					statusFilter.value !== "all" || branchFilter.value !== "" || (knownFilter && agentFilter !== ALL_AGENTS)
+				}
 			/>
 		</div>
 	);

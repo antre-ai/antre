@@ -220,7 +220,7 @@ async function fullContextPanelState(copyBtn, copiedBtn, downloadBtn, llmOutputB
 
 async function openFullContextWithRetry(page) {
 	const fullContextModal = page.locator("#fullContextModal");
-	const sessionMenuButton = page.getByRole("button", { name: "Session actions", exact: true });
+	const sessionMenuButton = page.getByRole("button", { name: /^Session actions: / });
 	const panel = page.locator("#fullContextPanel");
 	const copyBtn = panel.getByRole("button", { name: "Copy", exact: true });
 	const copiedBtn = panel.getByRole("button", { name: "Copied!", exact: true });
@@ -541,7 +541,7 @@ test.describe("Chat input and slash commands", () => {
 		await chatInput.press("Enter");
 		await expect.poll(() => page.evaluate(() => window.__delayedChatSendId)).not.toBeNull();
 
-		await page.getByRole("button", { name: "New chat", exact: true }).click();
+		await page.getByRole("button", { name: "New session", exact: true }).click();
 		await expect(page).toHaveURL(/\/chats\/session\/[0-9a-f-]+$/);
 
 		await page.evaluate(async () => {
@@ -601,7 +601,7 @@ test.describe("Chat input and slash commands", () => {
 		await chatInput.press("Enter");
 		await expect.poll(() => page.evaluate(() => window.__delayedChatSendId)).not.toBeNull();
 
-		await page.getByRole("button", { name: "New chat", exact: true }).click();
+		await page.getByRole("button", { name: "New session", exact: true }).click();
 		await expect(page).toHaveURL(/\/chats\/session\/[0-9a-f-]+$/);
 		await page.evaluate(async (errorMessage) => {
 			var appScript = document.querySelector('script[type="module"][src*="js/app.js"]');
@@ -961,7 +961,7 @@ test.describe("Chat input and slash commands", () => {
 		await chatInput.press("Enter");
 		await uploadStarted;
 
-		await page.getByRole("button", { name: "New chat", exact: true }).click();
+		await page.getByRole("button", { name: "New session", exact: true }).click();
 		await expect(page).toHaveURL(/\/chats\/session\/[0-9a-f-]+$/);
 		await waitForWsConnected(page);
 		await waitForChatInputReady(page);

@@ -128,7 +128,7 @@ test.describe("App shell", () => {
 		const box = await palette.boundingBox();
 		expect(box?.width ?? 0).toBeGreaterThanOrEqual(388);
 		expect(Math.round((box?.y ?? 0) + (box?.height ?? 0))).toBeGreaterThanOrEqual(843);
-		// Without a keyboard, the only way out is the page behind it.
+		// The page behind it closes it too.
 		await page.mouse.click(195, 120);
 		await expect(palette).toBeHidden();
 

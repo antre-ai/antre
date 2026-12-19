@@ -57,7 +57,7 @@ test.describe("questions", () => {
 	test("going back to another page answers no", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		const rpc = await openWebhooks(page);
-		await page.getByRole("link", { name: "Crons", exact: true }).click();
+		await page.getByRole("link", { name: "Cron jobs", exact: true }).click();
 		await expect(page).toHaveURL(/\/settings\/crons$/);
 		await page.goBack();
 		await chooseRowAction(page, "Deploys", "Delete");

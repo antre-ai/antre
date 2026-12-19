@@ -126,7 +126,8 @@
 
   .app-brand-mark { width: 22px; height: 22px; flex-shrink: 0; color: var(--ink-strong); }
   .app-brand-dot { fill: var(--lantern); }
-  .app-status-text { font-size: 11px; color: var(--ink-muted); white-space: nowrap; }
+  .app-status-text { font-size: 12px; color: var(--ink-muted); white-space: nowrap; }
+  .app-status-text:empty { display: none; }
 
   .app-icon-btn {
     display: inline-flex;
@@ -154,8 +155,8 @@
 
   .app-icon-btn.active { color: var(--lake); }
   .app-status-dot { display: inline-flex; flex: none; }
-  .app-sidebar-collapse { display: inline-flex; }
-  .app-sidebar-close { display: none; }
+  .app-sidebar-collapse { display: inline-flex; margin-left: auto; }
+  .app-sidebar-close { display: none; margin-left: auto; }
 
   @media (max-width: 767px) {
     .app-sidebar-close { display: inline-flex; }
@@ -197,7 +198,8 @@
   }
 
   .app-memory-info {
-    font-size: 11px;
+    font-size: 12px;
+    line-height: 16px;
     color: var(--ink-muted);
     white-space: nowrap;
     overflow: hidden;
@@ -246,24 +248,27 @@
   .session-menu-btn { display: inline-flex; opacity: 0; }
   .session-label .session-menu-btn { position: absolute; top: 50%; right: -6px; transform: translateY(-50%); }
 
+  @media (hover: hover) {
+    .session-item:hover .session-menu-btn,
+    .session-item:focus-visible .session-menu-btn,
+    .session-item:has(:focus-visible) .session-menu-btn,
+    .session-section-header:is(:hover, :focus-within) .session-menu-btn,
+    .session-menu-btn:has([aria-expanded="true"]) {
+      opacity: 1;
+    }
+
+    .session-item:hover :is(.session-time, .session-unread-count),
+    .session-item:focus-visible :is(.session-time, .session-unread-count),
+    .session-item:has(:focus-visible) :is(.session-time, .session-unread-count),
+    .session-item:has(.session-menu-btn [aria-expanded="true"]) :is(.session-time, .session-unread-count) {
+      visibility: hidden;
+    }
+  }
+
+  /* Without a pointer that hovers the button is always there, beside the time. */
   @media (hover: none) {
-    /* The menu opens on a long press: a tap on the right edge must open the session. */
-    .session-label .session-menu-btn { pointer-events: none; }
-  }
-
-  .session-item:hover .session-menu-btn,
-  .session-item:focus-visible .session-menu-btn,
-  .session-item:has(:focus-visible) .session-menu-btn,
-  .session-section-header:is(:hover, :focus-within) .session-menu-btn,
-  .session-menu-btn:has([aria-expanded="true"]) {
-    opacity: 1;
-  }
-
-  .session-item:hover :is(.session-time, .session-unread-count),
-  .session-item:focus-visible :is(.session-time, .session-unread-count),
-  .session-item:has(:focus-visible) :is(.session-time, .session-unread-count),
-  .session-item:has(.session-menu-btn [aria-expanded="true"]) :is(.session-time, .session-unread-count) {
-    visibility: hidden;
+    .session-menu-btn { opacity: 1; }
+    .session-label .session-menu-btn { position: static; margin: -8px -8px -8px -4px; transform: none; }
   }
 
   .session-item {
@@ -282,7 +287,7 @@
   }
 
   @media (max-width: 767px) {
-    .session-item { padding: 12px 14px; min-height: 56px; }
+    .session-item { padding: 14px; }
   }
 
   .session-item.filtered-context { opacity: 0.55; }
@@ -338,15 +343,29 @@
     background: var(--raised-2);
   }
 
-  .session-section-header { display: flex; align-items: center; gap: var(--space-1); padding: 0 6px; }
+  .session-section-header { display: flex; align-items: center; gap: var(--space-1); margin-top: var(--space-1); padding: 0 var(--space-1); }
   .session-section-toggle { flex: 0 1 auto; min-width: 0; margin-right: auto; }
+  .session-section-toggle > .an-i { color: var(--ink-muted); }
   .session-section-count { color: var(--ink-muted); font-weight: 400; font-variant-numeric: tabular-nums; }
-  .session-section-project .session-section-header { padding-left: var(--space-4); }
-  .session-section-project .session-date-heading { padding-left: 18px; }
+  .session-section-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 
+  /* Capitals are for the parts of the list itself, never for a name that the user wrote. */
+  .session-section:not([data-kind]) > .session-section-header .session-section-title {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--ink-muted);
+  }
+
+  .session-section:is([data-kind="group"], [data-kind="agent"]) > .session-section-header .session-section-title { font-weight: 600; color: var(--ink-strong); }
+  .session-section[data-kind="agent"] > .session-section-header { margin-top: var(--space-2); }
+  .session-section[data-kind="agent"] > .session-section-header .session-section-title { font-size: 13px; }
+
+  /* Where the titles of the rows under it start. */
   .session-date-heading {
     margin: 0;
-    padding: 6px 10px 2px;
+    padding: 6px 10px 2px 34px;
     font-size: 11px;
     font-weight: 500;
     color: var(--ink-muted);
@@ -388,8 +407,7 @@
   }
 
   .session-filters { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); padding: 0 var(--space-1) var(--space-1); }
-  .session-branch-filter { max-width: 10rem; }
-  .session-view-buttons { display: inline-flex; }
+  .session-view-buttons { display: flex; flex: 1 1 100%; gap: var(--space-1); min-width: 0; }
   .session-view-count { font-size: 12px; color: var(--ink-muted); }
   .session-view-header { display: flex; flex-direction: column; gap: 6px; padding: 2px var(--space-1) var(--space-2); }
   .session-view-title-row { display: flex; align-items: center; gap: 6px; }

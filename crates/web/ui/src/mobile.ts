@@ -3,6 +3,23 @@
 let sessionsPanel: HTMLElement | null = null;
 let sessionsOverlay: HTMLElement | null = null;
 
+/** What the drawer covers: the page, and the banners above it. */
+const BEHIND = ".app-main, .app-banner";
+
+/** The page behind the drawer cannot be reached, and its menu button says whether the drawer is open. */
+function reflectDrawer(open: boolean): void {
+	for (const element of document.querySelectorAll<HTMLElement>(BEHIND)) element.inert = open;
+	for (const button of document.querySelectorAll('[aria-controls="sessionsPanel"]')) {
+		button.setAttribute("aria-expanded", String(open));
+	}
+}
+
+/** The page may have drawn its button again while the drawer was open, so it is looked up. */
+function focusMenuButton(): void {
+	const buttons = document.querySelectorAll<HTMLElement>('[aria-controls="sessionsPanel"]');
+	[...buttons].find((button) => button.offsetParent !== null)?.focus({ preventScroll: true });
+}
+
 // Check if we're in mobile view
 function isMobile(): boolean {
 	return window.innerWidth < 768;
@@ -15,14 +32,20 @@ function openSessions(): void {
 	sessionsPanel.classList.remove("hidden");
 	sessionsOverlay.classList.add("visible");
 	document.body.style.overflow = "hidden";
+	reflectDrawer(true);
+	document.getElementById("sidebarCloseBtn")?.focus({ preventScroll: true });
 }
 
 // Close sessions panel
 function closeSessions(): void {
 	if (!(sessionsPanel && sessionsOverlay)) return;
+	const hadFocus = sessionsPanel.contains(document.activeElement) || document.activeElement === document.body;
+	const wasOpen = sessionsPanel.classList.contains("open");
 	sessionsPanel.classList.remove("open");
 	sessionsOverlay.classList.remove("visible");
 	document.body.style.overflow = "";
+	reflectDrawer(false);
+	if (wasOpen && hadFocus) focusMenuButton();
 	// On mobile, also add hidden after transition
 	if (isMobile()) {
 		setTimeout(() => {
@@ -52,6 +75,7 @@ function handleSessionClick(e: Event): void {
 // Handle resize - reset states when switching between mobile/desktop
 function handleResize(): void {
 	if (isMobile()) return;
+	if (sessionsPanel?.classList.contains("open")) reflectDrawer(false);
 	sessionsOverlay?.classList.remove("visible");
 	document.body.style.overflow = "";
 	// Desktop CSS owns the panel's visibility, so only drop the drawer state.

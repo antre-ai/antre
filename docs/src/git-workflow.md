@@ -71,7 +71,7 @@ step that has to wait says why when you point at it, tap it or focus it.
 Pull requests and checks use the GitHub REST API with your token, looked up
 the way the `gh` CLI does:
 
-1. `GH_TOKEN`, then `GITHUB_TOKEN`, in **Settings > Environment**;
+1. `GH_TOKEN`, then `GITHUB_TOKEN`, in **Settings > Environment variables**;
 2. the same variables in the server's environment;
 3. `gh auth token --hostname <host>`, if `gh` is installed and logged in.
 

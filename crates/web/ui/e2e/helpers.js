@@ -367,7 +367,7 @@ async function expectNoPageHorizontalOverflow(page, label = "page", testInfo = n
 async function sessionMenuItem(page, name) {
 	const menu = page.getByRole("menu");
 	if (!(await menu.isVisible().catch(() => false))) {
-		await page.getByRole("button", { name: "Session actions", exact: true }).click();
+		await page.getByRole("button", { name: /^Session actions: / }).click();
 		await expect(menu).toBeVisible();
 	}
 	return menu.getByRole("menuitem", { name, exact: true });

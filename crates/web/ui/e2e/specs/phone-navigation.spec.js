@@ -1,0 +1,117 @@
+const { expect, test } = require("../base-test");
+const {
+	expectRpcOk,
+	navigateAndWait,
+	waitForChatSessionReady,
+	waitForWsConnected,
+	watchPageErrors,
+} = require("../helpers");
+
+test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+const drawer = (page) => page.locator("#sessionsPanel");
+const sectionLink = (page, name) => page.getByRole("link", { name, exact: true });
+
+test.describe("Sessions drawer", () => {
+	test.beforeEach(async ({ page }) => {
+		await navigateAndWait(page, "/chats/main");
+		await waitForWsConnected(page);
+		await waitForChatSessionReady(page);
+	});
+
+	test("takes the focus, covers the page, and gives the focus back", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const menuButton = page.locator("#chatMenuBtn");
+		await menuButton.click();
+		await expect(drawer(page)).toHaveClass(/open/);
+		await expect(page.getByRole("button", { name: "Close sidebar", exact: true })).toBeFocused();
+		await expect(menuButton).toHaveAttribute("aria-expanded", "true");
+		// What is under it can neither be reached with Tab nor read out.
+		await expect(page.locator(".app-main")).toHaveAttribute("inert", "");
+
+		await page.keyboard.press("Escape");
+		await expect(drawer(page)).not.toHaveClass(/open/);
+		await expect(menuButton).toBeFocused();
+		await expect(menuButton).toHaveAttribute("aria-expanded", "false");
+		await expect(page.locator(".app-main")).not.toHaveAttribute("inert", "");
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("leaves the page usable when the window grows while it is open", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await page.locator("#chatMenuBtn").click();
+		await expect(page.locator(".app-main")).toHaveAttribute("inert", "");
+		await page.setViewportSize({ width: 1000, height: 800 });
+		await expect(page.locator(".app-main")).not.toHaveAttribute("inert", "");
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("the … of a row opens its menu over the drawer, which stays open", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const key = `session:phone-${Date.now()}`;
+		await expectRpcOk(page, "sessions.resolve", { key });
+		await page.locator("#chatMenuBtn").click();
+		await page.locator(`#sessionList .session-item[data-session-key="${key}"]`).tap();
+		await expect(drawer(page)).not.toHaveClass(/open/);
+		await page.locator("#chatMenuBtn").click();
+		const row = page.locator('#sessionList .session-item[data-session-key="main"]');
+		const button = row.getByRole("button", { name: /^Actions for / });
+		await expect(button).toBeInViewport();
+		await expect(row.locator(".session-menu-btn")).toHaveCSS("opacity", "1");
+		await button.tap();
+		const menu = page.getByRole("menu");
+		await expect(menu.getByRole("menuitem", { name: "Pin", exact: true })).toBeVisible();
+		await menu.getByRole("button", { name: "Cancel", exact: true }).tap();
+		await expect(menu).toHaveCount(0);
+		await expect(drawer(page)).toHaveClass(/open/);
+		await expect(page).not.toHaveURL(/\/chats\/main$/);
+
+		await row.locator("[data-label-text]").tap();
+		await expect(page).toHaveURL(/\/chats\/main$/);
+		await expect(drawer(page)).not.toHaveClass(/open/);
+		expect(pageErrors).toEqual([]);
+	});
+});
+
+test.describe("List of the settings", () => {
+	test("closes with its button and with the back gesture, on the page it was opened from", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await navigateAndWait(page, "/settings/memory");
+		const open = page.getByRole("button", { name: "Sections", exact: true });
+		const close = page.getByRole("button", { name: "Close", exact: true });
+		const heading = page.getByRole("heading", { name: "Memory", exact: true, level: 2 });
+
+		await open.tap();
+		await expect(sectionLink(page, "Voice")).toBeAttached();
+		await expect(heading).toHaveCount(0);
+		await close.tap();
+		await expect(heading).toBeVisible();
+
+		await open.tap();
+		await expect(close).toBeVisible();
+		await page.goBack();
+		await expect(heading).toBeVisible();
+		await expect(page).toHaveURL(/\/settings\/memory$/);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("shows where one is, and leaves no entry of its own in the history", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await navigateAndWait(page, "/settings/profile");
+		await page.getByRole("button", { name: "Sections", exact: true }).tap();
+		await sectionLink(page, "Logs").tap();
+		await expect(page).toHaveURL(/\/settings\/logs$/);
+
+		await page.getByRole("button", { name: "Sections", exact: true }).tap();
+		// Far down the list: it opens on the entry of the open page.
+		await expect(sectionLink(page, "Logs")).toBeInViewport();
+		await expect(sectionLink(page, "Logs")).toHaveAttribute("aria-current", "page");
+		await sectionLink(page, "Logs").tap();
+		await expect(page.getByRole("heading", { name: "Logs", exact: true })).toBeVisible();
+
+		await page.goBack();
+		await expect(page).toHaveURL(/\/settings\/profile$/);
+		await expect(page.locator(".settings-sidebar")).toHaveCount(0);
+		expect(pageErrors).toEqual([]);
+	});
+});

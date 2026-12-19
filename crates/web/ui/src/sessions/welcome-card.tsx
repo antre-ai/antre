@@ -82,7 +82,11 @@ export function WelcomeCard({ sessionKey }: { sessionKey: string }): VNode {
 				</p>
 			</div>
 			{list ? (
-				<div data-welcome-agents className="flex flex-wrap items-center justify-center gap-2 w-full">
+				<fieldset
+					data-welcome-agents
+					className="flex flex-wrap items-center justify-center gap-2 w-full"
+					aria-label={t("sessions:header.sessionAgent")}
+				>
 					{list.agents.map((agent) => (
 						<ChipButton key={agent.id} pressed={agent.id === activeId} onClick={() => void pick(agent.id)}>
 							{agent.emoji ? `${agent.emoji} ${agent.name}` : agent.name}
@@ -91,7 +95,7 @@ export function WelcomeCard({ sessionKey }: { sessionKey: string }): VNode {
 					<Button variant="ghost" size="sm" icon="plus" onClick={() => navigate(settingsPath("agents/new"))}>
 						{t("welcome.hatch")}
 					</Button>
-				</div>
+				</fieldset>
 			) : null}
 			<ul className="flex flex-col gap-3 w-full text-left text-body text-ink-muted">
 				{FEATURES.map(({ icon, labelKey }) => (

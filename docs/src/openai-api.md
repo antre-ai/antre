@@ -51,7 +51,7 @@ leaves the key's section. The session list returns the creating key as
 
 ## Enable it and create a key
 
-1. **Settings → OpenAI API**: tick *Serve the /v1 endpoints* and save. Or in
+1. **Settings → OpenAI-compatible API**: tick *Serve the /v1 endpoints* and save. Or in
    `antre.toml`:
 
    ```toml
@@ -127,7 +127,7 @@ const reply = await client.chat.completions.create({
 console.log(reply.choices[0].message.content);
 ```
 
-Use your gateway's URL and port; *Settings → OpenAI API* shows the base URL.
+Use your gateway's URL and port; *Settings → OpenAI-compatible API* shows the base URL.
 
 ## Configuration
 

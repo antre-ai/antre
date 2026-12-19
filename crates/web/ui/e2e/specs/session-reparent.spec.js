@@ -59,9 +59,12 @@ test.describe("Nesting sessions from the session menu", () => {
 		const child = await newSession(page, "child");
 
 		await sessionRow(page, child.key).click({ button: "right" });
-		await expect(page.getByRole("menuitem", { name: "Move to top level", exact: true })).toBeDisabled();
+		await expect(page.getByRole("menuitem", { name: "Nest under…", exact: true })).toBeVisible();
+		await expect(page.getByRole("menuitem", { name: "Move to top level", exact: true })).toHaveCount(0);
 		await page.getByRole("menuitem", { name: "Nest under…", exact: true }).click();
-		await page.getByRole("menuitem", { name: parent.label, exact: true }).click();
+		await page.getByRole("dialog").getByRole("combobox", { name: "Find a session" }).fill(parent.label);
+		await page.getByRole("option", { name: parent.label }).click();
+		await expect(page.getByRole("dialog")).toHaveCount(0);
 
 		await expect.poll(() => parentOf(page, child.key)).toBe(parent.key);
 		await expandChildren(page, parent.key);
@@ -103,9 +106,9 @@ test.describe("Nesting sessions from the session menu", () => {
 
 		await sessionRow(page, parent.key).click({ button: "right" });
 		await page.getByRole("menuitem", { name: "Nest under…", exact: true }).click();
-		await expect(page.getByRole("menuitem", { name: other.label, exact: true })).toBeVisible();
-		await expect(page.getByRole("menuitem", { name: child.label, exact: true })).toHaveCount(0);
-		await expect(page.getByRole("menuitem", { name: parent.label, exact: true })).toHaveCount(0);
+		await expect(page.getByRole("option", { name: other.label })).toBeVisible();
+		await expect(page.getByRole("option", { name: child.label })).toHaveCount(0);
+		await expect(page.getByRole("option", { name: parent.label })).toHaveCount(0);
 		await page.keyboard.press("Escape");
 		expect(pageErrors).toEqual([]);
 	});

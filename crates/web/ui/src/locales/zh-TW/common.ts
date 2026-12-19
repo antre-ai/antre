@@ -61,9 +61,8 @@ export default {
 		themeSystem: "系統主題",
 		themeDark: "深色主題",
 		signOut: "登出",
-		discussions: "討論",
+		discussions: "GitHub 論壇",
 		commandPalette: "命令面板",
-		newChat: "新對話",
 		search: "搜尋",
 	},
 	banners: {
@@ -186,13 +185,15 @@ export default {
 	},
 	palette: {
 		askAgent: "詢問代理",
-		chats: "聊天",
+		sessions: "工作階段",
+		searching: "正在搜尋訊息…",
 		toggleTheme: "切換主題",
 		groups: {
 			navigation: "導覽",
 			settings: "設定",
 			actions: "操作",
 			sessions: "工作階段",
+			messages: "訊息內容",
 			agent: "代理",
 		},
 	},

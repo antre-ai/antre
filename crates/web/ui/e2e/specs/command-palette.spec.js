@@ -1,5 +1,11 @@
 const { expect, test } = require("../base-test");
-const { expectPageContentMounted, navigateAndWait, watchPageErrors } = require("../helpers");
+const {
+	expectPageContentMounted,
+	expectRpcOk,
+	navigateAndWait,
+	waitForWsConnected,
+	watchPageErrors,
+} = require("../helpers");
 
 function palette(page) {
 	return page.getByRole("dialog", { name: "Command palette", exact: true });
@@ -101,7 +107,7 @@ test.describe("Command palette", () => {
 		await expect(palette(page).getByRole("group", { name: "Actions", exact: true })).toBeVisible();
 
 		// Should show some commands
-		await expect(palette(page).getByRole("option", { name: "Chats", exact: true })).toBeVisible();
+		await expect(palette(page).getByRole("option", { name: "Sessions", exact: true })).toBeVisible();
 		await expect(palette(page).getByRole("option", { name: /^New session/ })).toBeVisible();
 
 		await page.keyboard.press("Escape");
@@ -121,7 +127,7 @@ test.describe("Command palette", () => {
 		await expect(palette(page).getByRole("option", { name: "Models & providers", exact: true })).toBeVisible();
 
 		// Navigation items that don't match should be gone
-		await expect(palette(page).getByRole("option", { name: "Crons", exact: true })).toHaveCount(0);
+		await expect(palette(page).getByRole("option", { name: "Cron jobs", exact: true })).toHaveCount(0);
 
 		await page.keyboard.press("Escape");
 		expect(pageErrors).toEqual([]);
@@ -371,6 +377,103 @@ test.describe("Command palette", () => {
 		await expect(palette(page).getByRole("option").first()).toBeVisible();
 
 		await page.keyboard.press("Escape");
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("finds a session by its name, without its accents, and opens it", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await navigateAndWait(page, "/chats/main");
+		await waitForWsConnected(page);
+		const key = `session:palette-${Date.now()}`;
+		await expectRpcOk(page, "sessions.resolve", { key });
+		await expectRpcOk(page, "sessions.patch", { key, label: "Réparer l’évier de la cuisine" });
+		await expect(page.locator(`#sessionList .session-item[data-session-key="${key}"]`)).toBeVisible();
+
+		await page.keyboard.press("Control+k");
+		await searchField(page).fill("evier cuisine");
+		const found = palette(page)
+			.getByRole("group", { name: "Sessions", exact: true })
+			.getByRole("option", { name: /^Réparer l’évier de la cuisine/ });
+		await expectActive(page, found);
+		await page.keyboard.press("Enter");
+		await expect(page).toHaveURL(new RegExp(`/chats/${key.replace(":", "/")}$`));
+
+		await expectRpcOk(page, "sessions.delete", { key, force: true });
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("lists every entry of the settings menu, under the same names", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await navigateAndWait(page, "/settings/profile");
+		const names = (await page.locator("a[data-section]").allTextContents()).map((name) => name.trim());
+		expect(names.length).toBeGreaterThan(25);
+
+		await page.keyboard.press("Control+k");
+		const settings = palette(page).getByRole("group", { name: "Settings", exact: true });
+		await expect(settings.getByRole("option")).toHaveText(names);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("finds a page by another word for it, in French", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await page.addInitScript(() => localStorage.setItem("antre-locale", "fr"));
+		await navigateAndWait(page, "/chats/main");
+		await page.keyboard.press("Control+k");
+		const dialog = page.getByRole("dialog", { name: "Palette de commandes", exact: true });
+		const field = dialog.getByRole("combobox");
+		for (const [query, name] of [
+			["thème", "Apparence"],
+			["theme", "Apparence"],
+			["mot de passe", "Authentification"],
+		]) {
+			await field.fill(query);
+			await expect(dialog.getByRole("option", { name, exact: true })).toBeVisible();
+		}
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("says that it searches the messages, then shows what it found last", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		let answer = null;
+		await page.routeWebSocket("**/ws/chat", (socket) => {
+			const server = socket.connectToServer();
+			socket.onMessage((message) => {
+				const request = JSON.parse(message);
+				if (request.method !== "sessions.search") return server.send(message);
+				answer = () =>
+					socket.send(
+						JSON.stringify({
+							type: "res",
+							id: request.id,
+							ok: true,
+							payload: [{ sessionKey: "main", label: "Main", snippet: "the word quasar is here", messageIndex: 0 }],
+						}),
+					);
+			});
+		});
+		await navigateAndWait(page, "/chats/main");
+		await waitForWsConnected(page);
+		await page.keyboard.press("Control+k");
+		await searchField(page).fill("quasar");
+		await expect(palette(page).getByRole("status")).toContainText("Searching the messages");
+		await expect.poll(() => typeof answer).toBe("function");
+		answer();
+		const messages = palette(page).getByRole("group", { name: "In messages", exact: true });
+		await expect(messages.getByRole("option")).toContainText("the word quasar is here");
+		await expect(palette(page).getByRole("status")).not.toContainText("Searching the messages");
+		await expect(palette(page).getByRole("option").last()).toContainText("quasar is here");
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("a phone shows its title and a button that closes it", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await page.setViewportSize({ width: 390, height: 844 });
+		await navigateAndWait(page, "/chats/main");
+		await page.getByRole("button", { name: "Open sidebar" }).click();
+		await page.locator("#commandPaletteBtn").click();
+		await expect(palette(page)).toContainText("Command palette");
+		await palette(page).getByRole("button", { name: "Close", exact: true }).click();
+		await expect(palette(page)).toHaveCount(0);
 		expect(pageErrors).toEqual([]);
 	});
 });

@@ -1,15 +1,14 @@
 // ── Command palette store ────────────────────────────────────
 //
-// Signal-driven state for the command palette. Commands are built
-// dynamically from gon-injected routes so they stay in sync with
-// what the server exposes.
+// Signal-driven state for the command palette. Its settings are those of the
+// settings menu, so that both find the same pages under the same names.
 
 import { signal } from "@preact/signals";
 import type { IconName } from "../components/ui/Icon";
-import * as gon from "../gon";
 import { t } from "../i18n";
 import { modUi, runCommandWithEffects } from "../mods/store";
 import { shortcutsHelpOpen, shortcutText } from "../pages/chat/shortcut-keys";
+import { getVisibleSections, sectionLabel, sectionTexts } from "../pages/settings-sections";
 import { navigate } from "../router";
 import { routes, settingsPath } from "../routes";
 import { setThemeMode } from "../theme";
@@ -57,258 +56,28 @@ function nav(path: string | undefined): () => void {
 	};
 }
 
-function settingsNav(id: string): () => void {
-	return () => navigate(settingsPath(id));
-}
-
 export function buildCommands(): Command[] {
-	const cmds: Command[] = [];
-
-	// ── Navigation ───────────────────────────────────────────
-	cmds.push(
+	const cmds: Command[] = [
 		{
 			id: "nav-chats",
-			label: t("common:palette.chats"),
+			label: t("common:palette.sessions"),
 			group: "navigation",
 			icon: "chat",
-			keywords: ["sessions", "conversation"],
+			keywords: ["sessions", "chats", "conversation"],
 			action: nav(routes.chats),
 		},
-		{
-			id: "nav-providers",
-			label: t("settings:nav.items.providers"),
-			group: "navigation",
-			icon: "spark",
-			keywords: ["llm", "llms", "model", "models", "api", "providers", "modèles", "fournisseurs"],
-			action: nav(routes.providers),
-		},
-		{
-			id: "nav-projects",
-			label: t("settings:nav.items.projects"),
-			group: "navigation",
-			icon: "folder",
-			keywords: ["workspace"],
-			action: settingsNav("projects"),
-		},
-		{
-			id: "nav-skills",
-			label: t("settings:nav.items.skills"),
-			group: "navigation",
-			icon: "book",
-			keywords: ["ability", "tool"],
-			action: settingsNav("skills"),
-		},
-		{
-			id: "nav-crons",
-			label: t("settings:nav.items.crons"),
-			group: "navigation",
-			icon: "clock",
-			keywords: ["schedule", "job", "timer"],
-			action: nav(routes.crons),
-		},
-		{
-			id: "nav-logs",
-			label: t("settings:nav.items.logs"),
-			group: "navigation",
-			icon: "scroll",
-			keywords: ["log", "output"],
-			action: nav(routes.logs),
-		},
-		{
-			id: "nav-metrics",
-			label: t("settings:nav.items.monitoring"),
-			group: "navigation",
-			icon: "activity",
-			keywords: ["monitoring", "dashboard", "stats"],
-			action: settingsNav("monitoring"),
-		},
-	);
+	];
 
 	// ── Settings sections ────────────────────────────────────
-	cmds.push(
-		{
-			id: "set-profile",
-			label: t("settings:nav.items.profile"),
-			group: "settings",
-			icon: "user",
-			keywords: ["identity", "name", "avatar"],
-			action: settingsNav("profile"),
-		},
-		{
-			id: "set-agents",
-			label: t("settings:nav.items.agents"),
-			group: "settings",
-			icon: "users",
-			keywords: ["agent", "preset"],
-			action: settingsNav("agents"),
-		},
-		{
-			id: "set-nodes",
-			label: t("settings:nav.items.nodes"),
-			group: "settings",
-			icon: "cpu",
-			keywords: ["node", "cluster"],
-			action: settingsNav("nodes"),
-		},
-		{
-			id: "set-environment",
-			label: t("settings:nav.items.environment"),
-			group: "settings",
-			icon: "sliders",
-			keywords: ["env", "variable"],
-			action: settingsNav("environment"),
-		},
-		{
-			id: "set-memory",
-			label: t("settings:nav.items.memory"),
-			group: "settings",
-			icon: "brain",
-			keywords: ["knowledge", "context"],
-			action: settingsNav("memory"),
-		},
-		{
-			id: "set-notifications",
-			label: t("settings:nav.items.notifications"),
-			group: "settings",
-			icon: "bell",
-			keywords: ["alert", "notify"],
-			action: settingsNav("notifications"),
-		},
-		{
-			id: "set-webhooks",
-			label: t("settings:nav.items.webhooks"),
-			group: "settings",
-			icon: "webhook",
-			keywords: ["webhook", "hook", "callback"],
-			action: settingsNav("webhooks"),
-		},
-		{
-			id: "set-heartbeat",
-			label: t("settings:nav.items.heartbeat"),
-			group: "settings",
-			icon: "heart",
-			keywords: ["pulse", "health"],
-			action: settingsNav("heartbeat"),
-		},
-		{
-			id: "set-security",
-			label: t("settings:nav.items.security"),
-			group: "settings",
-			icon: "key",
-			keywords: ["password", "passkey", "auth", "security"],
-			action: settingsNav("security"),
-		},
-		{
-			id: "set-vault",
-			label: t("settings:nav.items.vault"),
-			group: "settings",
-			icon: "lock",
-			keywords: ["vault", "encrypt", "secret"],
-			action: settingsNav("vault"),
-		},
-		{
-			id: "set-ssh",
-			label: "SSH",
-			group: "settings",
-			icon: "server",
-			keywords: ["key", "remote"],
-			action: settingsNav("ssh"),
-		},
-		{
-			id: "set-remote",
-			label: t("onboarding:remote.title"),
-			group: "settings",
-			icon: "globe",
-			keywords: ["tailscale", "tunnel"],
-			action: settingsNav("remote-access"),
-		},
-		{
-			id: "set-sandboxes",
-			label: t("settings:nav.items.sandboxes"),
-			group: "settings",
-			icon: "box",
-			keywords: ["container", "docker"],
-			action: settingsNav("sandboxes"),
-		},
-		{
-			id: "set-channels",
-			label: t("settings:nav.items.channels"),
-			group: "settings",
-			icon: "send",
-			keywords: ["telegram", "whatsapp", "slack", "discord"],
-			action: settingsNav("channels"),
-		},
-		{
-			id: "set-hooks",
-			label: t("settings:nav.items.hooks"),
-			group: "settings",
-			icon: "hook",
-			keywords: ["hook", "automation"],
-			action: settingsNav("hooks"),
-		},
-		{
-			id: "set-mcp",
-			label: t("agents:page.mcpServers"),
-			group: "settings",
-			icon: "plug",
-			keywords: ["mcp", "server", "protocol"],
-			action: settingsNav("mcp"),
-		},
-		{
-			id: "set-tools",
-			label: t("settings:nav.items.tools"),
-			group: "settings",
-			icon: "wrench",
-			keywords: ["tool", "function"],
-			action: settingsNav("tools"),
-		},
-		{
-			id: "set-voice",
-			label: t("settings:nav.items.voice"),
-			group: "settings",
-			icon: "mic",
-			keywords: ["speech", "audio", "transcribe"],
-			action: settingsNav("voice"),
-		},
-		{
-			id: "set-config",
-			label: t("settings:nav.items.config"),
-			group: "settings",
-			icon: "settings",
-			keywords: ["toml", "config", "file"],
-			action: settingsNav("config"),
-		},
-	);
-
-	// Conditional settings
-	if (gon.get("terminal_enabled")) {
+	for (const section of getVisibleSections()) {
+		if (section.group !== undefined) continue;
 		cmds.push({
-			id: "set-terminal",
-			label: t("settings:nav.items.terminal"),
+			id: `set-${section.id}`,
+			label: sectionLabel(section),
 			group: "settings",
-			icon: "terminal",
-			keywords: ["shell", "bash", "console"],
-			action: settingsNav("terminal"),
-		});
-	}
-	if (gon.get("graphql_enabled")) {
-		cmds.push({
-			id: "set-graphql",
-			label: t("settings:nav.items.graphql"),
-			group: "settings",
-			icon: "graph",
-			keywords: ["query", "playground"],
-			action: settingsNav("graphql"),
-		});
-	}
-	if (gon.get("connectors_enabled")) {
-		cmds.push({
-			id: "set-connectors",
-			label: t("settings:nav.items.connectors"),
-			group: "settings",
-			icon: "link",
-			keywords: ["connector", "caldav", "calendar", "dataset", "sync"],
-			action: settingsNav("connectors"),
+			icon: section.icon,
+			keywords: sectionTexts(section),
+			action: () => navigate(settingsPath(section.id)),
 		});
 	}
 

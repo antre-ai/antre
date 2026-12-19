@@ -1,7 +1,7 @@
 // ── Cron and archived views of the session list ─────────────
 //
-// Cron runs and archived sessions stay out of the everyday list. Two icon
-// buttons next to the filters open them; each view has a way back.
+// Cron runs and archived sessions stay out of the everyday list. Two buttons
+// under the filters open them; each view has a way back.
 
 import { signal } from "@preact/signals";
 import type { VNode } from "preact";
@@ -48,32 +48,26 @@ export function SessionViewButtons({ sessions, activeKey }: SessionViewButtonsPr
 	const archivedLabel = t("views.archivedCount", { count: archived });
 	return (
 		<div className="session-view-buttons">
-			{unreadCron > 0 ? (
-				<Button
-					variant="ghost"
-					size="sm"
-					icon="clock"
-					aria-label={cronLabel}
-					title={cronLabel}
-					onClick={() => openView("cron")}
-				>
-					<Badge tone="accent" size="sm">
-						{unreadCron}
-					</Badge>
+			{cron.length > 0 && (
+				<Button variant="ghost" size="sm" icon="clock" aria-label={cronLabel} onClick={() => openView("cron")}>
+					<span>{t("views.cron")}</span>
+					{unreadCron > 0 && (
+						<Badge tone="accent" size="sm">
+							{unreadCron}
+						</Badge>
+					)}
 				</Button>
-			) : cron.length > 0 ? (
-				<IconButton icon="clock" label={cronLabel} onClick={() => openView("cron")} />
-			) : null}
+			)}
 			{archived > 0 && (
 				<Button
 					variant="ghost"
 					size="sm"
 					icon="archive"
 					aria-label={archivedLabel}
-					title={archivedLabel}
 					onClick={() => openView("archived")}
 				>
-					{archived}
+					<span>{t("views.archivedTitle")}</span>
+					<span className="session-section-count">{archived}</span>
 				</Button>
 			)}
 		</div>

@@ -88,7 +88,7 @@ export default {
 	unavailable_detached: "HEAD est détachée : passez sur une branche pour ouvrir une pull request.",
 	unavailable_noRemote: "Le dépôt n’a pas de remote GitHub « origin ».",
 	unavailable_noToken:
-		"Pas de jeton GitHub : définissez <code>GH_TOKEN</code> dans Paramètres > Environnement, ou lancez <code>gh auth login</code> sur le serveur.",
+		"Pas de jeton GitHub : définissez <code>GH_TOKEN</code> dans Paramètres > Variables d’environnement, ou lancez <code>gh auth login</code> sur le serveur.",
 	unavailable_noClient: "GitHub est injoignable.",
 	noOrigin: "Le dépôt n’a pas de remote « origin » où pousser.",
 	pushFirst: "Poussez la branche pour ouvrir une pull request.",

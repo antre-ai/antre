@@ -84,7 +84,7 @@ test.describe("Header brand, session agent and tab title", () => {
 		await expect(agent).toContainText(defaultAgent);
 		await expectTitle(page, `${SESSION_TITLE} · ${defaultAgent} — Antre`);
 		const agentBox = await agent.boundingBox();
-		const titleBox = await toolbar.getByRole("button", { name: "Session actions", exact: true }).boundingBox();
+		const titleBox = await toolbar.getByRole("button", { name: /^Session actions: / }).boundingBox();
 		expect(agentBox.x + agentBox.width).toBeLessThanOrEqual(titleBox.x);
 
 		await agent.click();

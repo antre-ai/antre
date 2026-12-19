@@ -204,6 +204,9 @@ export function deleteSessionWithUndo(key: string): void {
 	});
 }
 
+/** The session for which the user picks a parent. */
+export const nestingSessionKey = signal<string | null>(null);
+
 /** The session whose name is being edited in the session list. */
 export const renamingSessionKey = signal<string | null>(null);
 

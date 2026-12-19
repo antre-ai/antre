@@ -494,7 +494,8 @@ export function renderHistory(
 	void restoreQueuedFromServer(key).then((queuedMax) => {
 		if (key === sessionStore.activeSessionKey.value && queuedMax > S.chatSeq) S.setChatSeq(queuedMax);
 	});
-	if (history.length === 0) showWelcomeCard();
+	// Not the length of the history: a change of sandbox leaves entries that are not drawn.
+	if (items.length === 0) showWelcomeCard();
 	// Elements exist once Preact has rendered the new items.
 	requestAnimationFrame(() => {
 		postHistoryLoadActions(key, searchContext, historyElements(history), thinkingText, skipAutoScroll === true);

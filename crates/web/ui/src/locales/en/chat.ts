@@ -29,7 +29,7 @@ export default {
 		greeting: "Hello, {{name}}!",
 		greetingNoName: "Hello!",
 		intro: "I'm {{name}}. How can I help?",
-		hatch: "Hatch a new agent",
+		hatch: "Create an agent",
 		features: {
 			models: "Chat with multiple LLM providers and models",
 			sandbox: "Run commands in a sandboxed environment",
@@ -477,7 +477,7 @@ export default {
 		cancelled: "Cancelled",
 	},
 	a11y: {
-		sessionActions: "Session actions",
+		sessionActions: "Session actions: {{name}}",
 		actionsFor: "Actions for {{name}}",
 		accountMenu: "Settings and account",
 		files: "Files",
@@ -493,7 +493,7 @@ export default {
 		title: "Keyboard shortcuts",
 		joinThen: "then",
 		joinOr: "or",
-		newChat: "New chat",
+		newChat: "New session",
 		focusComposer: "Focus the message box",
 		toggleSidebar: "Show or hide the session list",
 		nextSession: "Next session",

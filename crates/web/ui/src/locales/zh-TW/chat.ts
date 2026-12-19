@@ -421,7 +421,7 @@ export default {
 		cancelled: "已取消",
 	},
 	a11y: {
-		sessionActions: "工作階段操作",
+		sessionActions: "工作階段操作：{{name}}",
 		actionsFor: "{{name}} 的操作",
 		accountMenu: "設定與帳戶",
 		files: "檔案",
@@ -437,7 +437,7 @@ export default {
 		title: "鍵盤快速鍵",
 		joinThen: "然後",
 		joinOr: "或",
-		newChat: "新對話",
+		newChat: "新工作階段",
 		focusComposer: "移至輸入框",
 		toggleSidebar: "顯示或隱藏工作階段清單",
 		nextSession: "下一個工作階段",
@@ -686,7 +686,7 @@ export default {
 		greeting: "你好，{{name}}！",
 		greetingNoName: "你好！",
 		intro: "我是 {{name}}。有什麼可以幫你？",
-		hatch: "孵化一個新代理",
+		hatch: "建立代理",
 		features: {
 			models: "與多個 LLM 供應商和模型對話",
 			sandbox: "在沙盒環境中執行指令",

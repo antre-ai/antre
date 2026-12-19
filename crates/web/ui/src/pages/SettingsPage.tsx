@@ -3,7 +3,7 @@
 import { signal } from "@preact/signals";
 import type { VNode } from "preact";
 import { render } from "preact";
-import { useEffect, useRef } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef } from "preact/hooks";
 import * as gon from "../gon";
 import { t, useTranslation } from "../i18n";
 import { navigate, registerPrefix } from "../router";
@@ -30,7 +30,7 @@ import { initWebhooks, teardownWebhooks } from "./WebhooksPage";
 
 import { RichText } from "../components/RichText";
 import { StatusDot } from "../components/ui/Badge";
-import { Button } from "../components/ui/Button";
+import { Button, ButtonLink } from "../components/ui/Button";
 import { PageHeader } from "../components/ui/Card";
 import { Icon } from "../components/ui/Icon";
 import { SearchInput } from "../components/ui/Input";
@@ -71,7 +71,14 @@ import { SshSection } from "./sections/SshSection";
 import { ToolsSection } from "./sections/ToolsSection";
 import { VaultSection } from "./sections/VaultSection";
 import { VoiceSection } from "./sections/VoiceSection";
-import { filterSections, getVisibleSections, hasSection, type SectionEntry, sectionLabel } from "./settings-sections";
+import {
+	bestSection,
+	filterSections,
+	getVisibleSections,
+	hasSection,
+	type SectionEntry,
+	sectionLabel,
+} from "./settings-sections";
 
 // ── Rerender wiring ──────────────────────────────────────────
 
@@ -84,37 +91,69 @@ function rerender(): void {
 
 const settingsQuery = signal("");
 
-function goToSection(id: string): void {
-	if (isMobileViewport()) {
-		mobileSidebarVisible.value = false;
-		rerender();
+/** On a phone the opened list has a history entry of its own, so that the back gesture closes it. */
+let listInHistory = false;
+
+function openSectionList(): void {
+	history.pushState(null, "", location.pathname);
+	listInHistory = true;
+	mobileSidebarVisible.value = true;
+	rerender();
+}
+
+function closeSectionList(): void {
+	if (listInHistory) {
+		history.back();
+		return;
 	}
-	navigate(settingsPath(id));
+	mobileSidebarVisible.value = false;
+	rerender();
+}
+
+function goToSection(id: string): void {
+	const isShown = id === activeSection.value && !activeSubPath.value;
+	if (isShown && isMobileViewport()) closeSectionList();
+	else navigate(settingsPath(id), { replace: listInHistory });
+}
+
+/** Keeps a plain click on a link in the app; with a modifier key the browser opens a tab. */
+function followInApp(event: MouseEvent, go: () => void): void {
+	if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+	event.preventDefault();
+	go();
 }
 
 function BackToSessions(): VNode {
 	const { t: navT } = useTranslation("settings");
+	const path = routes.chats || "/chats";
 	return (
-		<Button variant="ghost" size="sm" icon="chat" onClick={() => navigate(routes.chats || "/chats")}>
+		<ButtonLink
+			variant="ghost"
+			size="sm"
+			icon="chat"
+			href={path}
+			onClick={(event) => followInApp(event, () => navigate(path))}
+		>
 			{navT("nav.backToChats")}
-		</Button>
+		</ButtonLink>
 	);
 }
 
 function SectionLink({ section }: { section: SectionEntry }): VNode {
 	const { t: navT } = useTranslation("settings");
 	const active = activeSection.value === section.id;
+	const link = useRef<HTMLAnchorElement>(null);
+	useLayoutEffect(() => {
+		if (active) link.current?.scrollIntoView({ block: "nearest" });
+	}, [active]);
 	return (
 		<a
+			ref={link}
 			href={settingsPath(section.id)}
 			className={`settings-nav-item ${active ? "active" : ""}`}
 			aria-current={active ? "page" : undefined}
 			data-section={section.id}
-			onClick={(event) => {
-				if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-				event.preventDefault();
-				goToSection(section.id);
-			}}
+			onClick={(event) => followInApp(event, () => goToSection(section.id))}
 		>
 			<Icon name={section.icon} className={active ? "text-lake" : undefined} />
 			<span className="flex-1 min-w-0">{sectionLabel(section, navT)}</span>
@@ -131,7 +170,7 @@ function SettingsSidebar(): VNode {
 	return (
 		<div className="settings-sidebar">
 			<div className="settings-sidebar-header">
-				<BackToSessions />
+				{isMobileViewport() ? null : <BackToSessions />}
 				<SearchInput
 					label={navT("nav.find")}
 					value={settingsQuery.value}
@@ -140,8 +179,8 @@ function SettingsSidebar(): VNode {
 					}}
 					onKeyDown={(event) => {
 						if (event.key !== "Enter") return;
-						const first = shown.find((item) => item.id !== undefined);
-						if (first?.id) goToSection(first.id);
+						const found = bestSection(shown, settingsQuery.value);
+						if (found) goToSection(found.id);
 					}}
 				/>
 			</div>
@@ -228,25 +267,24 @@ function SettingsPage(): VNode {
 	const showContent = !(mobile && showSidebar);
 
 	return (
-		<div className={`settings-layout ${mobile && !showSidebar ? "settings-layout-mobile-collapsed" : ""}`}>
+		<div className="settings-layout">
+			{mobile ? (
+				<div className="settings-mobile-controls">
+					<BackToSessions />
+					{showSidebar ? (
+						<Button size="sm" icon="x" onClick={closeSectionList}>
+							{t("common:actions.close")}
+						</Button>
+					) : (
+						<Button size="sm" icon="sidebar" onClick={openSectionList}>
+							{settingsT("nav.sections")}
+						</Button>
+					)}
+				</div>
+			) : null}
 			{showSidebar ? <SettingsSidebar /> : null}
 			{showContent ? (
 				<div className="settings-content-wrap">
-					{mobile ? (
-						<div className="settings-mobile-controls">
-							<BackToSessions />
-							<Button
-								size="sm"
-								icon="sidebar"
-								onClick={() => {
-									mobileSidebarVisible.value = true;
-									rerender();
-								}}
-							>
-								{settingsT("nav.sections")}
-							</Button>
-						</div>
-					) : null}
 					{ps ? (
 						section === "terminal" && gon.get("terminal_enabled") !== true ? (
 							<Page>
@@ -301,6 +339,7 @@ registerPrefix(
 	routes.settings!,
 	(container: HTMLElement, param?: string | null) => {
 		setMounted(true);
+		listInHistory = false;
 		setContainerRef(container);
 		setRerenderFn(rerender);
 		container.style.cssText = "flex-direction:row;padding:0;overflow:hidden;";

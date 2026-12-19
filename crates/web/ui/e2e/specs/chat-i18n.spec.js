@@ -103,7 +103,7 @@ test.describe("Chat strings follow the locale", () => {
 			page.locator("#tool-run-fr-fr1").getByRole("button", { name: "Copier la commande", exact: true }),
 		).toBeVisible();
 
-		await expect(page.getByRole("button", { name: "Actions de la session", exact: true })).toBeVisible();
+		await expect(page.getByRole("button", { name: /^Actions de la session : / })).toBeVisible();
 		await expect(
 			page
 				.locator('#sessionList .session-item[data-session-key="main"]')

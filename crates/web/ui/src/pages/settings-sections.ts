@@ -3,6 +3,7 @@
 import type { IconName } from "../components/ui/Icon";
 import * as gon from "../gon";
 import { t } from "../i18n";
+import { textsMatch } from "../text-search";
 
 export interface SectionEntry {
 	id: string;
@@ -27,11 +28,11 @@ const sections: SectionItem[] = [
 	{ id: "nodes", label: "Nodes", icon: "cpu" },
 	{ id: "projects", label: "Projects", icon: "folder" },
 	{ id: "files", label: "Files", icon: "file" },
-	{ id: "environment", label: "Environment", icon: "sliders" },
+	{ id: "environment", label: "Environment variables", icon: "sliders" },
 	{ id: "memory", label: "Memory", icon: "brain" },
 	{ id: "learning", label: "Learning", icon: "layers" },
 	{ id: "notifications", label: "Notifications", icon: "bell" },
-	{ id: "crons", label: "Crons", icon: "clock" },
+	{ id: "crons", label: "Cron jobs", icon: "clock" },
 	{ id: "webhooks", label: "Webhooks", icon: "webhook" },
 	{ id: "heartbeat", label: "Heartbeat", icon: "heart" },
 	{ group: "Security" },
@@ -60,7 +61,7 @@ const sections: SectionItem[] = [
 	{ id: "logs", label: "Logs", icon: "scroll" },
 	{ id: "instrumentation", label: "Instrumentation", icon: "eye" },
 	{ id: "graphql", label: "GraphQL", icon: "graph" },
-	{ id: "openai-api", label: "OpenAI API", icon: "code" },
+	{ id: "openai-api", label: "OpenAI-compatible API", icon: "code" },
 	{ id: "config", label: "Configuration", icon: "settings" },
 ];
 
@@ -90,10 +91,15 @@ export function sectionLabel(
 	return translate(`settings:nav.items.${item.id}`, { defaultValue: item.label });
 }
 
-/** Visible sections whose label matches `query`, under their group headings. */
+/** What a section is found by: its address, then its name and keywords in the language of the app and in English. */
+export function sectionTexts(section: SectionEntry): string[] {
+	const keywords = `settings:nav.keywords.${section.id}`;
+	return [section.id, section.label, sectionLabel(section), t(keywords), t(keywords, { lng: "en" })];
+}
+
+/** Visible sections that `query` finds, under their group headings. */
 export function filterSections(list: SectionItem[], query: string): SectionItem[] {
-	const needle = query.trim().toLowerCase();
-	if (!needle) return list;
+	if (!query.trim()) return list;
 	const out: SectionItem[] = [];
 	let heading: SectionHeading | null = null;
 	for (const item of list) {
@@ -101,8 +107,7 @@ export function filterSections(list: SectionItem[], query: string): SectionItem[
 			heading = item;
 			continue;
 		}
-		const labels = [item.label, sectionLabel(item)];
-		if (!labels.some((label) => label.toLowerCase().includes(needle))) continue;
+		if (!textsMatch(query, sectionTexts(item))) continue;
 		if (heading) {
 			out.push(heading);
 			heading = null;
@@ -110,4 +115,10 @@ export function filterSections(list: SectionItem[], query: string): SectionItem[
 		out.push(item);
 	}
 	return out;
+}
+
+/** The one that Enter opens: named like the query, before one that is only related to it. */
+export function bestSection(shown: SectionItem[], query: string): SectionEntry | undefined {
+	const entries = shown.filter((item) => item.id !== undefined);
+	return entries.find((entry) => textsMatch(query, [sectionLabel(entry), entry.label])) ?? entries[0];
 }

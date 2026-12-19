@@ -364,7 +364,7 @@ refreshes gon data to update the status badge.
 
 ### Encrypted badges on environment variables
 
-Each environment variable in **Settings > Environment** shows a badge
+Each environment variable in **Settings > Environment variables** shows a badge
 indicating its encryption status:
 
 | Badge | Style | Meaning |

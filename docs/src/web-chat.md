@@ -21,7 +21,7 @@ messages while a reply runs.
 | `@` | Composer, session bound to a project | File and folder picker; inserts `@relative/path` (see [Mentions](#mentions)) |
 | ↑ / ↓ | Composer, caret at the start / end | Previous / next message you sent (per browser, last 200) |
 | Ctrl+R | Composer | Search the messages you sent: type to filter, ↑ ↓ or Ctrl+R to move, Enter to use, Esc to close |
-| Cmd/Ctrl+Shift+O | Anywhere | New chat |
+| Cmd/Ctrl+Shift+O | Anywhere | New session |
 | Shift+Esc | Chat page | Focus the message box |
 | Cmd/Ctrl+Shift+S | Chat page | Collapse or expand the sidebar to its icon rail (remembered per browser) |
 | Cmd/Ctrl+B | Anywhere on desktop | Collapse or expand the sidebar |
@@ -65,7 +65,7 @@ from the bottom of the screen.
   another session or move back to the top level, fork, share, archive or
   unarchive, delete. A deleted session can be restored with
   **Undo** for five seconds.
-- **The chat title**: the same session actions plus auto-title, Markdown
+- **The chat title**: the same session actions plus a generated title, Markdown
   export, MCP tools on/off, and the debug and full-context views.
 - **Messages**: copy, edit, fork from here; on replies, regenerate.
 - **Tool cards**: copy the command or target, the output, the arguments;
@@ -76,11 +76,11 @@ from the bottom of the screen.
 The left sidebar holds everything outside the conversation:
 
 - the Antre logo, the host name of the machine it runs on and the connection
-  status, **New chat** and **Search** (the command palette, Cmd/Ctrl+K);
+  status, **New session** and **Search** (the command palette, Cmd/Ctrl+K: the
+  pages of the settings, sessions by name, and words in their messages);
 - the session filters, the cron and archived buttons, then the session list;
-- at the bottom, your account (its menu has settings, theme, links and
-  sign-out), a settings button, the light / system / dark switch and, when a
-  password or passkey is set, sign-out.
+- at the bottom, your account: its menu has the settings, the light / system /
+  dark switch, links and, when a password or passkey is set, sign-out.
 
 The chat header starts with the session's agent, then its title. Click the
 agent to give the session another one, and the title for the session menu. On
@@ -93,7 +93,7 @@ Sessions are shown by agent, then by project, then by date (**Today**,
 more than one value: with a single agent there are no agent headings, and
 project headings appear once some session belongs to a project (the others
 are under **No project**). Projects have no separate filter: a project
-heading's **…** menu starts a new chat in that project, and dragging a session
+heading's **…** menu starts a new session in that project, and dragging a session
 onto a project heading moves it to that project.
 
 Pinned sessions come first, in a **Pinned** section. **New group** (above the
@@ -113,7 +113,8 @@ On the right is the time of the last activity, or the number of unread
 replies, with the name in bold. Cron sessions keep a clock icon and channel
 sessions their channel's icon; sub-sessions are shown by their indentation.
 Hovering the row, or reaching it with the keyboard, replaces the time with its
-**…** menu, the same menu as a right-click or a long press on touch screens.
+**…** menu, the same menu as a right-click. A touch screen always shows the
+**…** beside the time; a long press opens the menu too.
 
 A second line appears only when there is something to say:
 

@@ -421,7 +421,7 @@ export default {
 		cancelled: "已取消",
 	},
 	a11y: {
-		sessionActions: "会话操作",
+		sessionActions: "会话操作：{{name}}",
 		actionsFor: "{{name}} 的操作",
 		accountMenu: "设置和账户",
 		files: "文件",
@@ -437,7 +437,7 @@ export default {
 		title: "键盘快捷键",
 		joinThen: "然后",
 		joinOr: "或",
-		newChat: "新对话",
+		newChat: "新建会话",
 		focusComposer: "聚焦输入框",
 		toggleSidebar: "显示或隐藏会话列表",
 		nextSession: "下一个会话",
@@ -686,7 +686,7 @@ export default {
 		greeting: "你好，{{name}}！",
 		greetingNoName: "你好！",
 		intro: "我是 {{name}}。有什么可以帮你？",
-		hatch: "孵化一个新代理",
+		hatch: "创建代理",
 		features: {
 			models: "与多个 LLM 提供商和模型对话",
 			sandbox: "在沙盒环境中运行命令",

@@ -44,7 +44,7 @@ test.describe("Node selector", () => {
 		await expect.poll(() => rpc.params("node.list").length).toBeGreaterThan(0);
 		await expect(page.getByRole("combobox", { name: "Session node", exact: true })).toBeHidden();
 
-		await page.getByRole("button", { name: "Session actions", exact: true }).click();
+		await page.getByRole("button", { name: /^Session actions: / }).click();
 		await expect(page.getByRole("menuitemradio", { name: /^Local/ })).toHaveAttribute("aria-checked", "true");
 		await page.getByRole("menuitemradio", { name: /^Studio Mac/ }).click();
 		await expect.poll(() => rpc.params("nodes.set_session")).toEqual([{ session_key: "main", node_id: "studio" }]);

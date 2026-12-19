@@ -76,9 +76,11 @@ export function registerMovedPage(prefix: string, section: string): void {
 	});
 }
 
-export function navigate(path: string): void {
+/** `replace` takes the place of the current history entry instead of adding one after it. */
+export function navigate(path: string, { replace = false } = {}): void {
 	if (path === currentPage) return;
-	history.pushState(null, "", path);
+	if (replace) history.replaceState(null, "", path);
+	else history.pushState(null, "", path);
 	mount(path);
 	cancelQuestions();
 }

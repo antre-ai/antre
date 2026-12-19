@@ -64,7 +64,7 @@ test("the welcome card and chat menus follow the interface language", async ({ p
 		await expect(card.getByRole("heading")).toContainText("Bonjour");
 		await expect(card).toContainText("Comment puis-je vous aider ?");
 		await expect(card.getByText("Naviguez sur le web et récupérez du contenu", { exact: true })).toBeVisible();
-		await expect(card.getByRole("button", { name: /Faire éclore un nouvel agent/ })).toBeVisible();
+		await expect(card.getByRole("button", { name: "Créer un agent", exact: true })).toBeVisible();
 		await expect(page.locator("#modelSearchInput")).toHaveAttribute(
 			"placeholder",
 			"Rechercher un modèle ou un agent ACP…",

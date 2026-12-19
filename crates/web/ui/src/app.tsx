@@ -1,11 +1,13 @@
 // ── Entry point ────────────────────────────────────────────
 
+import { effect, signal } from "@preact/signals";
 import { render } from "preact";
 import { initAppShell } from "./app-shell";
 import * as _chatUi from "./chat-ui";
 import { installCodeCopyHandler } from "./code-copy";
 import { initHighlighter } from "./code-highlight";
 import { CommandPalette } from "./components/CommandPalette";
+import { NestDialog } from "./components/NestDialog";
 import { SessionList } from "./components/SessionList";
 import { mountSidebarAccount } from "./components/SidebarAccount";
 import * as _deliveryEvents from "./delivery-events";
@@ -24,6 +26,7 @@ import * as _nodeSelector from "./nodes-selector";
 import * as _channelsPage from "./pages/ChannelsPage";
 import { mountShortcutsDialog } from "./pages/chat/ShortcutsDialog";
 import { installChatShortcuts } from "./pages/chat/shortcuts";
+import { activeSection } from "./pages/sections/_shared";
 import { renderSessionProjectSelect } from "./project-combo";
 import { fetchProjects } from "./projects";
 import * as _providers from "./providers";
@@ -178,6 +181,7 @@ function startAppAfterI18n(): void {
 
 const UPDATE_DISMISS_KEY = "antre-update-dismissed-version";
 let currentUpdateVersion: string | null = null;
+const vaultNeedsUser = signal(false);
 
 // Show git branch banner when running on a non-main branch.
 try {
@@ -475,10 +479,16 @@ function showVaultBanner(status: VaultStatus | null): void {
 	const el = document.getElementById("vaultBanner");
 	if (!el) return;
 	const off = status === "disabled_until_restart";
-	el.style.display = off || status === "sealed" ? "" : "none";
+	vaultNeedsUser.value = off || status === "sealed";
 	setBannerText(el.querySelector("span"), off ? "common:banners.vaultOff" : "common:banners.vaultLocked");
 	setBannerText(el.querySelector("a"), off ? "common:banners.restartInVault" : "common:banners.unlockVault");
 }
+
+/** Not over the page that its button opens: it says the same thing, and holds the way out. */
+effect(() => {
+	const el = document.getElementById("vaultBanner");
+	if (el) el.style.display = vaultNeedsUser.value && activeSection.value !== "vault" ? "" : "none";
+});
 
 /** The attribute keeps the text right when the language changes. */
 function setBannerText(el: HTMLElement | null, key: string): void {
@@ -585,6 +595,7 @@ function startApp(): void {
 		<>
 			<ShareDialogs />
 			<CommandPalette />
+			<NestDialog />
 		</>,
 		dialogRoot,
 	);

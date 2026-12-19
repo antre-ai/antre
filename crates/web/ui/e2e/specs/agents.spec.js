@@ -916,7 +916,7 @@ test.describe("Agents settings page", () => {
 });
 
 test.describe("Welcome card agent picker", () => {
-	test("welcome card shows main agent chip and hatch button with one agent", async ({ page }) => {
+	test("welcome card shows main agent chip and a button to create one", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 
 		// Navigate to a new session and wait for whichever empty chat card is valid for this runtime.
@@ -931,17 +931,15 @@ test.describe("Welcome card agent picker", () => {
 			return;
 		}
 
-		// Agent chips container should be visible with main chip + hatch button
-		const agentsContainer = page.locator("[data-welcome-agents]");
+		const agentsContainer = page.getByRole("group", { name: "Session agent", exact: true });
 		await expect(agentsContainer).toBeVisible();
 
-		// The "Hatch a new agent" discovery button should be present
-		await expect(agentsContainer.getByRole("button", { name: /Hatch a new agent/ })).toBeVisible();
+		await expect(agentsContainer.getByRole("button", { name: "Create an agent", exact: true })).toBeVisible();
 
 		expect(pageErrors).toEqual([]);
 	});
 
-	test("hatch button navigates to agents page with create form open", async ({ page }) => {
+	test("the create button opens the form of the agents page", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 
 		await page.goto("/chats");
@@ -955,10 +953,11 @@ test.describe("Welcome card agent picker", () => {
 			return;
 		}
 
-		// Click the "Hatch a new agent" button
-		const hatchBtn = page.locator("[data-welcome-agents]").getByRole("button", { name: /Hatch a new agent/ });
-		await expect(hatchBtn).toBeVisible();
-		await hatchBtn.click();
+		const createBtn = page
+			.locator("[data-welcome-agents]")
+			.getByRole("button", { name: "Create an agent", exact: true });
+		await expect(createBtn).toBeVisible();
+		await createBtn.click();
 
 		// Should navigate to /settings/agents/new and auto-open the create form
 		await expect(page).toHaveURL(/\/settings\/agents\/new/);

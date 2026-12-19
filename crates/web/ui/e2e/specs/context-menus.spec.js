@@ -199,7 +199,7 @@ test.describe("Context menus", () => {
 
 	test("the chat title menu holds the session and page actions", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
-		await page.getByRole("button", { name: "Session actions", exact: true }).click();
+		await page.getByRole("button", { name: /^Session actions: / }).click();
 		const menu = page.getByRole("menu");
 		await expect(menu.getByRole("menuitem", { name: "Save as Markdown", exact: true })).toBeVisible();
 		await menu.getByRole("menuitem", { name: "Debug context", exact: true }).click();

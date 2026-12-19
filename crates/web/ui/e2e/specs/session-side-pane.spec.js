@@ -14,7 +14,7 @@ test.describe("Session beside the chat", () => {
 
 		const row = page.locator(`.session-item[data-session-key="${otherKey}"]`);
 		await row.locator(".session-menu-btn").click();
-		await page.getByRole("menuitem", { name: "Open beside this chat", exact: true }).click();
+		await page.getByRole("menuitem", { name: "Open beside this session", exact: true }).click();
 
 		const dock = page.getByTestId("side-dock");
 		const frame = dock.locator("iframe");
@@ -38,12 +38,13 @@ test.describe("Session beside the chat", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
-	test("the active session cannot be opened beside itself", async ({ page }) => {
+	test("the open session has no entry to open it beside itself", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await navigateAndWait(page, "/chats/main");
 		await waitForWsConnected(page);
 		await page.locator('.session-item[data-session-key="main"] .session-menu-btn').click();
-		await expect(page.getByRole("menuitem", { name: "Open beside this chat", exact: true })).toBeDisabled();
+		await expect(page.getByRole("menuitem", { name: "Pin", exact: true })).toBeVisible();
+		await expect(page.getByRole("menuitem", { name: "Open beside this session", exact: true })).toHaveCount(0);
 		await page.keyboard.press("Escape");
 		expect(pageErrors).toEqual([]);
 	});

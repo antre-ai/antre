@@ -636,11 +636,11 @@ test.describe("Settings navigation", () => {
 			"Nodes",
 			"Projects",
 			"Files",
-			"Environment",
+			"Environment variables",
 			"Memory",
 			"Learning",
 			"Notifications",
-			"Crons",
+			"Cron jobs",
 			"Webhooks",
 			"Heartbeat",
 			"Authentication",
@@ -664,7 +664,7 @@ test.describe("Settings navigation", () => {
 			"Logs",
 			"Instrumentation",
 			...presentOptionalItems(["GraphQL"]),
-			"OpenAI API",
+			"OpenAI-compatible API",
 			"Configuration",
 		];
 		expect(navItems).toEqual(expected);

@@ -26,12 +26,17 @@ import {
 	toggleSectionCollapsed,
 	UNGROUPED,
 } from "../sessions/organization";
+import { ALL_AGENTS, setSessionAgentFilter } from "../stores/external-agents-store";
 import type { Session } from "../stores/session-store";
 import { Button } from "./ui/Button";
+import { Icon } from "./ui/Icon";
+import { IconButton } from "./ui/IconButton";
 import { InlineEdit } from "./ui/InlineEdit";
-import { MenuButton, type MenuSpec } from "./ui/Menu";
+import { Avatar } from "./ui/List";
+import { contextMenuTrigger, MenuButton, type MenuSpec } from "./ui/Menu";
 import { Segmented } from "./ui/Segmented";
 import { Select } from "./ui/Select";
+import { EmptyState } from "./ui/States";
 
 // ── Filters ─────────────────────────────────────────────────
 
@@ -63,7 +68,7 @@ interface SessionFiltersProps {
 	children?: ComponentChildren;
 }
 
-/** The status filter, a branch picker once sessions have branches, and New group. */
+/** The status filter and New group; under them the other views, and a branch picker once sessions have branches. */
 export function SessionFilters({ sessions, newGroupButton, children }: SessionFiltersProps): VNode {
 	const { t } = useTranslation("sessions");
 	const branches = [...new Set(sessions.map((s) => s.worktree_branch).filter((b): b is string => !!b))].sort();
@@ -79,11 +84,20 @@ export function SessionFilters({ sessions, newGroupButton, children }: SessionFi
 				}}
 				options={STATUSES.map((value) => ({ value, label: t(`filters.${value}`) }))}
 			/>
+			<IconButton
+				ref={newGroupButton}
+				icon="list-plus"
+				label={t("groups.new")}
+				className="ml-auto"
+				onClick={() => {
+					pendingGroupSession.value = null;
+					editingGroupId.value = "new";
+				}}
+			/>
 			{children}
 			{(branches.length > 0 || branch) && (
 				<Select
 					size="sm"
-					className="session-branch-filter"
 					aria-label={t("filters.branch")}
 					value={branch}
 					placeholder={branch}
@@ -96,20 +110,32 @@ export function SessionFilters({ sessions, newGroupButton, children }: SessionFi
 					]}
 				/>
 			)}
-			<Button
-				ref={newGroupButton}
-				variant="ghost"
-				size="sm"
-				icon="list-plus"
-				className="ml-auto"
-				onClick={() => {
-					pendingGroupSession.value = null;
-					editingGroupId.value = "new";
-				}}
-			>
-				{t("groups.new")}
-			</Button>
 		</div>
+	);
+}
+
+/** Nothing passes the filters: which one, and the way back. */
+export function NoFilteredSession(): VNode {
+	const { t } = useTranslation("sessions");
+	const status = statusFilter.value;
+	const onlyStatus = status !== "all" && !branchFilter.value;
+	return (
+		<EmptyState
+			compact
+			title={t(onlyStatus ? `filters.none.${status}` : "filters.none.other")}
+			action={
+				<Button
+					size="sm"
+					onClick={() => {
+						statusFilter.value = "all";
+						branchFilter.value = "";
+						setSessionAgentFilter(ALL_AGENTS);
+					}}
+				>
+					{t("filters.showAll")}
+				</Button>
+			}
+		/>
 	);
 }
 
@@ -160,9 +186,15 @@ interface SectionProps {
 	group?: SessionGroup;
 	/** Menu of a section that is not a group. */
 	menu?: () => MenuSpec;
-	/** A project inside an agent section is indented one step. */
-	level?: "project";
+	/** What the section stands for. Without one it is a part of the list itself: Pinned, Sessions. */
+	kind?: "agent" | "project";
 	children: ComponentChildren;
+}
+
+/** An agent shows its initial and a project its folder, so that one sees which of the two holds the other. */
+function SectionMark({ kind, title }: Pick<SectionProps, "kind" | "title">): VNode | null {
+	if (kind === "agent") return <Avatar size="sm">{[...title.trim()][0]?.toUpperCase()}</Avatar>;
+	return kind === "project" ? <Icon name="folder" size="sm" className="text-ink-muted" /> : null;
 }
 
 function groupMenu(group: SessionGroup, index: number, total: number, t: (key: string) => string): MenuSpec {
@@ -212,7 +244,7 @@ export function SessionSection({
 	forceOpen = false,
 	group,
 	menu,
-	level,
+	kind,
 	children,
 }: SectionProps): VNode {
 	const { t } = useTranslation("sessions");
@@ -227,8 +259,9 @@ export function SessionSection({
 	const accepts = (e: DragEvent): boolean => !!onDropSession && !!e.dataTransfer?.types.includes(SESSION_DRAG_TYPE);
 	return (
 		<section
-			className={`session-section${level ? ` session-section-${level}` : ""}${dropping ? " drop-target" : ""}`}
+			className={`session-section${dropping ? " drop-target" : ""}`}
 			data-section={id}
+			data-kind={kind ?? (group ? "group" : undefined)}
 			aria-label={title}
 			onDragOver={(e) => {
 				if (!accepts(e)) return;
@@ -246,19 +279,25 @@ export function SessionSection({
 				onDropSession(key);
 			}}
 		>
-			<div className="session-section-header" ref={header}>
+			<div
+				className="session-section-header"
+				ref={header}
+				{...(sectionMenu && !renaming ? contextMenuTrigger(sectionMenu) : {})}
+			>
 				{renaming ? (
 					<GroupNameInput group={group} returnFocus={header} />
 				) : (
 					<Button
 						variant="ghost"
 						size="sm"
-						icon={collapsed ? "chevron-right" : "chevron-down"}
+						icon={<SectionMark kind={kind} title={title} />}
+						iconEnd={collapsed ? "chevron-right" : "chevron-down"}
 						className="session-section-toggle"
 						aria-expanded={!collapsed}
+						title={title}
 						onClick={() => toggleSectionCollapsed(id, collapsedByDefault)}
 					>
-						<span className="truncate">{title}</span>
+						<span className="session-section-title">{title}</span>
 						<span className="session-section-count">{count}</span>
 					</Button>
 				)}

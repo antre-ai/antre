@@ -22,7 +22,7 @@ import {
 	switchSession,
 } from "../sessions";
 import { setSessionAgent } from "../sessions/session-actions";
-import { sessionDisplayName } from "../sessions/session-label";
+import { hasGeneratedKey, sessionDisplayName } from "../sessions/session-label";
 import { saveSessionAsMarkdown } from "../sessions/session-markdown";
 import { shareLinkDialog, shareVisibilityDialog } from "../share-dialogs";
 import { sessionStore } from "../stores/session-store";
@@ -121,6 +121,7 @@ export function SessionHeader({ nameMount, selectorsMount, extraMenuItems }: Ses
 	const initialDefaultAgentId = typeof gonAgentsPayload?.defaultId === "string" ? gonAgentsPayload.defaultId : "main";
 
 	const [renamingKey, setRenamingKey] = useState<string | null>(null);
+	const renaming = renamingKey === currentKey;
 	const [clearing, setClearing] = useState(false);
 	const [savingMarkdown, setSavingMarkdown] = useState(false);
 	const [switchingAgent, setSwitchingAgent] = useState(false);
@@ -134,8 +135,9 @@ export function SessionHeader({ nameMount, selectorsMount, extraMenuItems }: Ses
 	toolbar.current = nameMount?.parentElement ?? null;
 	const narrow = useNarrow(toolbar, 640);
 
-	const fullName = session ? sessionDisplayName(session) : currentKey;
-	const displayName = fullName.length > 20 ? `${fullName.slice(0, 20)}\u2026` : fullName;
+	// Until the list has come, a generated key tells nothing about the session.
+	const named = !!session || !hasGeneratedKey(currentKey);
+	const fullName = named ? sessionDisplayName(session ?? { key: currentKey }) : t("common:status.loading");
 
 	const isMain = currentKey === "main";
 	const isCron = currentKey.startsWith("cron:");
@@ -231,8 +233,9 @@ export function SessionHeader({ nameMount, selectorsMount, extraMenuItems }: Ses
 				if (res && !res.ok && typeof err === "string" && err.indexOf("uncommitted changes") !== -1) {
 					fetchSessions();
 					confirmAction({
-						title: sessionT("header.deleteWorktreeConfirm"),
-						confirmLabel: t("common:actions.delete"),
+						title: sessionT("header.deleteWorktreeConfirm", { name: fullName }),
+						text: sessionT("header.deleteWorktreeText"),
+						confirmLabel: sessionT("header.deleteTooltip"),
 						tone: "danger",
 					}).then((yes) => {
 						if (!yes) return;
@@ -251,9 +254,13 @@ export function SessionHeader({ nameMount, selectorsMount, extraMenuItems }: Ses
 		};
 		const isUnmodifiedFork = currentSession && currentSession.forkPoint != null && msgCount <= currentSession.forkPoint;
 		if (msgCount > 0 && !isUnmodifiedFork) {
+			const below = sessionStore.sessions.value.filter((other) => other.parentSessionKey === currentKey).length;
+			const losses = [sessionT("header.deletedMessages", { count: msgCount })];
+			if (below > 0) losses.push(sessionT("header.keptSubSessions", { count: below }));
 			confirmAction({
-				title: sessionT("header.deleteConfirm"),
-				confirmLabel: t("common:actions.delete"),
+				title: sessionT("header.deleteConfirm", { name: fullName }),
+				text: losses.join(" "),
+				confirmLabel: sessionT("header.deleteTooltip"),
 				tone: "danger",
 			}).then((yes) => {
 				if (yes) runDelete(false);
@@ -261,7 +268,7 @@ export function SessionHeader({ nameMount, selectorsMount, extraMenuItems }: Ses
 		} else {
 			runDelete(false);
 		}
-	}, [currentKey, sessionDataVersion]);
+	}, [currentKey, fullName, sessionDataVersion]);
 
 	const onClear = useCallback(() => {
 		if (clearing) return;
@@ -477,14 +484,6 @@ export function SessionHeader({ nameMount, selectorsMount, extraMenuItems }: Ses
 				disabled: clearing,
 				onSelect: onClear,
 			});
-		items.push({
-			id: "delete",
-			label: sessionT("header.deleteTooltip"),
-			icon: "trash",
-			danger: true,
-			separatorBefore: true,
-			onSelect: onDelete,
-		});
 		const extra = extraMenuItems();
 		if (extra.length) items.push({ ...extra[0], separatorBefore: true }, ...extra.slice(1));
 		// The toolbar of a phone has no room for the picker.
@@ -501,6 +500,14 @@ export function SessionHeader({ nameMount, selectorsMount, extraMenuItems }: Ses
 				});
 			}
 		}
+		items.push({
+			id: "delete",
+			label: sessionT("header.deleteTooltip"),
+			icon: "trash",
+			danger: true,
+			separatorBefore: true,
+			onSelect: onDelete,
+		});
 		return { label: fullName || t("chat:ctx.sec.session"), items };
 	};
 
@@ -509,7 +516,7 @@ export function SessionHeader({ nameMount, selectorsMount, extraMenuItems }: Ses
 			{nameMount
 				? createPortal(
 						<div className="flex items-center gap-1 min-w-0">
-							<div className="flex max-w-56 shrink-0">
+							<div className={renaming && narrow ? "hidden" : "flex max-w-56 shrink-0"}>
 								<SessionAgent
 									agentId={currentAgentId}
 									name={agentDisplayName(currentAgentId)}
@@ -521,11 +528,13 @@ export function SessionHeader({ nameMount, selectorsMount, extraMenuItems }: Ses
 									onSelect={onAgentChange}
 								/>
 							</div>
-							<span className="shrink-0 text-ink-faint" aria-hidden="true">
-								/
-							</span>
-							<div className="flex items-center min-w-0" ref={title}>
-								{renamingKey === currentKey ? (
+							{renaming && narrow ? null : (
+								<span className="shrink-0 text-ink-faint" aria-hidden="true">
+									/
+								</span>
+							)}
+							<div className={`flex items-center min-w-0 md:max-w-80 ${renaming ? "flex-1" : ""}`} ref={title}>
+								{renaming ? (
 									<InlineEdit
 										value={fullName}
 										label={sessionT("list.sessionName")}
@@ -536,11 +545,11 @@ export function SessionHeader({ nameMount, selectorsMount, extraMenuItems }: Ses
 								) : (
 									<MenuButton
 										variant="ghost"
-										className="min-w-0"
-										label={t("chat:a11y.sessionActions")}
+										className="min-w-0 -outline-offset-2"
+										label={t("chat:a11y.sessionActions", { name: fullName })}
 										getMenu={sessionMenu}
 									>
-										{displayName}
+										{fullName}
 									</MenuButton>
 								)}
 							</div>

@@ -1,6 +1,6 @@
 // ── Command palette ──────────────────────────────────────────
 //
-// Cmd+K / Ctrl+K: pages, actions and session search in one list.
+// Cmd+K / Ctrl+K: pages, actions and sessions in one list.
 
 import type { VNode } from "preact";
 import { useEffect, useMemo, useState } from "preact/hooks";
@@ -8,13 +8,19 @@ import { sendRpc } from "../helpers";
 import { useTranslation } from "../i18n";
 import { currentPrefix, navigate, sessionPath } from "../router";
 import { switchSession } from "../sessions";
+import { pendingDeleteKeys } from "../sessions/session-actions";
+import { sessionDisplayName } from "../sessions/session-label";
+import { sessionOption } from "../sessions/session-option";
 import { buildCommands, type Command, closePalette, paletteOpen, startAgentPrompt } from "../stores/command-store";
+import { compareSessionOrder, type Session, sessionStore } from "../stores/session-store";
+import { textsMatch } from "../text-search";
+import { PickerDialog } from "./PickerDialog";
+import { isCronSession } from "./SessionViews";
 import type { ComboboxOption } from "./ui/combobox-options";
-import { Dialog } from "./ui/Dialog";
 import { Kbd } from "./ui/Kbd";
-import { OptionList } from "./ui/OptionList";
+import { Spinner } from "./ui/Spinner";
 
-interface SessionHit {
+interface MessageHit {
 	label?: string;
 	sessionKey: string;
 	snippet: string;
@@ -25,12 +31,18 @@ interface PaletteOption extends ComboboxOption {
 	run: () => void;
 }
 
-const COMMAND_GROUPS: ReadonlyArray<Command["group"]> = ["navigation", "settings", "actions"];
+const COMMAND_GROUPS: ReadonlyArray<Command["group"]> = ["navigation", "actions", "settings"];
 const SEARCH_DELAY_MS = 300;
 const MAX_HITS = 5;
+const MAX_SESSIONS = 8;
+
+function openSession(key: string): void {
+	if (currentPrefix === "/chats") switchSession(key);
+	else navigate(sessionPath(key));
+}
 
 /** Open a search hit; in the chat view, scroll to and highlight the matching message. */
-function openSessionHit(hit: SessionHit, query: string): void {
+function openMessageHit(hit: MessageHit, query: string): void {
 	if (currentPrefix === "/chats" && typeof hit.messageIndex === "number") {
 		switchSession(hit.sessionKey, { query: query.trim(), messageIndex: hit.messageIndex });
 	} else {
@@ -38,54 +50,86 @@ function openSessionHit(hit: SessionHit, query: string): void {
 	}
 }
 
+interface MessageSearch {
+	hits: MessageHit[];
+	searching: boolean;
+}
+
 /** Sessions whose messages contain `query`, once the typing pauses. */
-function useSessionHits(query: string): SessionHit[] {
-	const [hits, setHits] = useState<SessionHit[]>([]);
+function useMessageSearch(query: string): MessageSearch {
+	const [search, setSearch] = useState<MessageSearch>({ hits: [], searching: false });
 	useEffect(() => {
-		setHits([]);
-		if (query.length < 2) return;
+		const searching = query.length >= 2;
+		setSearch({ hits: [], searching });
+		if (!searching) return;
 		let stale = false;
+		const show = (hits: MessageHit[]): void => {
+			if (!stale) setSearch({ hits, searching: false });
+		};
 		const timer = setTimeout(() => {
-			sendRpc<SessionHit[]>("sessions.search", { query, includeArchived: false })
-				.then((res) => {
-					if (!stale && res?.ok && Array.isArray(res.payload)) setHits(res.payload.slice(0, MAX_HITS));
-				})
-				.catch(() => undefined);
+			sendRpc<MessageHit[]>("sessions.search", { query, includeArchived: false })
+				.then((res) => show(res?.ok && Array.isArray(res.payload) ? res.payload.slice(0, MAX_HITS) : []))
+				.catch(() => show([]));
 		}, SEARCH_DELAY_MS);
 		return () => {
 			stale = true;
 			clearTimeout(timer);
 		};
 	}, [query]);
-	return hits;
+	return search;
 }
 
-function matches(command: Command, groupName: string, query: string): boolean {
-	const needle = query.toLowerCase();
-	const texts = [command.label, command.group, groupName, ...(command.keywords ?? [])];
-	return texts.some((text) => text.toLowerCase().includes(needle));
+/** The server searches the messages only: the names are looked up here, at once. */
+function sessionsNamed(query: string): Session[] {
+	return sessionStore.sessions.value
+		.filter((session) => !(session.archived || isCronSession(session) || pendingDeleteKeys.value.has(session.key)))
+		.filter((session) => textsMatch(query, [sessionDisplayName(session)]))
+		.sort(compareSessionOrder)
+		.slice(0, MAX_SESSIONS);
 }
 
 function Palette(): VNode {
 	const { t } = useTranslation("common");
 	const [query, setQuery] = useState("");
 	const commands = useMemo(buildCommands, []);
-	const hits = useSessionHits(query);
 	const prompt = query.trim();
+	const { hits, searching } = useMessageSearch(prompt);
 
-	const options: PaletteOption[] = COMMAND_GROUPS.flatMap((id) => {
+	const named: PaletteOption[] = [];
+	const others: PaletteOption[] = [];
+	for (const id of COMMAND_GROUPS) {
 		const group = t(`palette.groups.${id}`);
-		return commands
-			.filter((command) => command.group === id && (!query || matches(command, group, query)))
-			.map((command) => ({
+		const byName = (command: Command): boolean => textsMatch(prompt, [command.label]);
+		const matching = commands.filter(
+			(command) =>
+				command.group === id && (byName(command) || textsMatch(prompt, [id, group, ...(command.keywords ?? [])])),
+		);
+		const inOrder = [...matching.filter(byName), ...matching.filter((command) => !byName(command))];
+		(matching.some(byName) ? named : others).push(
+			...inOrder.map((command) => ({
 				value: `command:${command.id}`,
 				label: command.label,
 				icon: command.icon,
 				badges: command.shortcut ? <Kbd>{command.shortcut}</Kbd> : undefined,
 				group,
 				run: command.action,
-			}));
-	});
+			})),
+		);
+	}
+
+	// What has the words in its name comes before what is only related to them.
+	const options = [...named];
+	if (prompt) {
+		for (const session of sessionsNamed(prompt)) {
+			options.push({
+				...sessionOption(session),
+				value: `session:${session.key}`,
+				group: t("palette.groups.sessions"),
+				run: () => openSession(session.key),
+			});
+		}
+	}
+	options.push(...others);
 	if (prompt) {
 		options.push({
 			value: "agent:ask",
@@ -99,29 +143,36 @@ function Palette(): VNode {
 	// Last: what arrives while one types must not move what Enter picks.
 	for (const hit of hits) {
 		options.push({
-			value: `session:${hit.sessionKey}`,
-			label: hit.label || hit.sessionKey,
+			value: `message:${hit.sessionKey}`,
+			label: sessionDisplayName({ key: hit.sessionKey, label: hit.label }),
 			icon: "chat",
-			meta: hit.snippet,
-			group: t("palette.groups.sessions"),
-			run: () => openSessionHit(hit, query),
+			description: hit.snippet,
+			group: t("palette.groups.messages"),
+			run: () => openMessageHit(hit, query),
 		});
 	}
 
 	return (
-		<Dialog bare open size="lg" title={t("header.commandPalette")} onClose={closePalette}>
-			<OptionList
-				className="max-md:max-h-[75dvh]"
-				label={t("header.commandPalette")}
-				searchLabel={t("actions.search")}
-				options={options}
-				onSearch={setQuery}
-				onPick={(value) => {
-					closePalette();
-					options.find((option) => option.value === value)?.run();
-				}}
-			/>
-		</Dialog>
+		<PickerDialog
+			size="lg"
+			title={t("header.commandPalette")}
+			searchLabel={t("actions.search")}
+			options={options}
+			status={
+				searching ? (
+					<span className="inline-flex items-center gap-2">
+						<Spinner />
+						{t("palette.searching")}
+					</span>
+				) : undefined
+			}
+			onSearch={setQuery}
+			onClose={closePalette}
+			onPick={(value) => {
+				closePalette();
+				options.find((option) => option.value === value)?.run();
+			}}
+		/>
 	);
 }
 

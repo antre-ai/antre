@@ -415,7 +415,7 @@ If a variable is set both via `docker -e` and `[env]`, the Docker/host
 environment value wins — `[env]` never overwrites existing variables.
 
 ```admonish info title="Settings UI env vars"
-Environment variables set through the Settings UI (Settings > Environment)
+Environment variables set through the Settings UI (Settings > Environment variables)
 are stored in SQLite. At startup, Antre injects them into the process
 environment so they are available to all features (search, embeddings,
 provider API calls), not just sandbox commands.

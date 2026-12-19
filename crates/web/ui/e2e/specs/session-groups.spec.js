@@ -75,7 +75,8 @@ test.describe("Session list groups, pins and filters", () => {
 
 		await sessionRow(page, key).click({ button: "right" });
 		await page.getByRole("menuitem", { name: "Move to group…", exact: true }).click();
-		await page.getByRole("menuitem", { name: "Work", exact: true }).click();
+		await expect(page.getByRole("menuitemradio", { name: "No group", exact: true })).toBeChecked();
+		await page.getByRole("menuitemradio", { name: "Work", exact: true }).click();
 		await expect(rowIn(section(page, "Work"), key)).toBeVisible();
 
 		await page.reload();
