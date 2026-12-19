@@ -92,7 +92,7 @@
             fileset = ./Cargo.lock;
           };
           name = "antre-cargo-deps";
-          hash = "sha256-ciC9ZeQNY5iG/0Ru7mIB9l/ygsQqxrB7ECIz4NpmE9I=";
+          hash = "sha256-yV2SyLm41iHDGrp5KP7benssgXaOI9SuNBrvt7ptdE4=";
         };
 
         # Self-hosted builds favour build time over the last few percent of
@@ -206,7 +206,7 @@
           npmRoot = "crates/web/ui";
           npmDeps = pkgs.fetchNpmDeps {
             src = ./crates/web/ui;
-            hash = "sha256-SFRL+FGXJKRSsof7Ztt8EDh0+sO2LsONyiA4fRzi6hs=";
+            hash = "sha256-oXA3EOBnrKgVRKUP/bJeN57gDLYwehPhV/jaBHJNCo0=";
           };
           buildPhase = ''
             runHook preBuild

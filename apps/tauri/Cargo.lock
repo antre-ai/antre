@@ -506,8 +506,10 @@ dependencies = [
 name = "antre-common"
 version = "0.1.0"
 dependencies = [
+ "askama",
  "async-trait",
  "futures",
+ "http 1.5.0",
  "ipnet",
  "process-wrap",
  "reqwest 0.13.5",
@@ -1292,6 +1294,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sqlx",
+ "tempfile",
  "thiserror 2.0.21",
  "tokio",
  "toml 1.2.3+spec-1.1.0",
@@ -1698,6 +1701,7 @@ dependencies = [
  "antre-auth",
  "antre-browser",
  "antre-channels",
+ "antre-common",
  "antre-config",
  "antre-cron",
  "antre-gateway",
