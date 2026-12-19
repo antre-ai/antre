@@ -354,12 +354,14 @@
   .git-letter:is(.git-letter--added, .git-letter--untracked) { color: var(--state-ok); }
   .git-letter:is(.git-letter--deleted, .git-letter--unmerged) { color: var(--state-error); }
 
-  /* The chip of the branch in the header */
+  /* The chip of the branch in the header. When the header is narrow the branch is cut first:
+     its column counts for nothing in the least width, the pull request and the checks do. */
 
-  .git-head { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  #gitStatusMount { min-width: min-content; }
+
+  .git-head { display: grid; grid-template-columns: minmax(0, auto); grid-auto-flow: column; align-items: center; gap: 6px; }
 
   .git-head__branch {
-    min-width: 0;
     max-width: 22ch;
     overflow: hidden;
     font-family: var(--font-code);
@@ -367,6 +369,7 @@
   }
 
   @media (max-width: 640px) {
+    .git-head { grid-template-columns: none; }
     .git-head__branch { display: none; }
   }
 }

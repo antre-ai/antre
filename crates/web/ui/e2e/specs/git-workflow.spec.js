@@ -359,9 +359,14 @@ test.describe("Session git workflow", () => {
 			"https://github.com/o/r/pull/42",
 		);
 		await expect(panel.getByRole("list", { name: "Checks", exact: true }).getByRole("listitem")).toHaveCount(2);
-		await expect(
-			page.getByRole("button", { name: "Git: antre/e2e · #42 Open · checks failed", exact: true }),
-		).toBeVisible();
+		const chip = page.getByRole("button", { name: "Git: antre/e2e · #42 Open · checks failed", exact: true });
+		await expect(chip).toBeVisible();
+		// The pane leaves little room in the header: the branch is cut, the pull request is not.
+		const cut = await chip.getByText("#42", { exact: true }).evaluate((badge) => {
+			const button = badge.closest("button");
+			return badge.getBoundingClientRect().right - button.getBoundingClientRect().right;
+		});
+		expect(cut).toBeLessThan(0);
 		expect(pageErrors).toEqual([]);
 	});
 

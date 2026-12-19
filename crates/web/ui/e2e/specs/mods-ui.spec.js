@@ -86,7 +86,7 @@ test.describe("App-drawn mod UI", () => {
 		await expect.poll(() => panel.evaluate((box) => box.scrollHeight > box.clientHeight)).toBe(true);
 		await hello.scrollIntoViewIfNeeded();
 		await expect(hello).toBeInViewport({ ratio: 1 });
-		await page.setViewportSize({ width: 1280, height: 720 });
+		await page.setViewportSize({ width: 1280, height: 800 });
 
 		await hello.click();
 		await expect(panel.getByText("Hello, Ada", { exact: true })).toBeVisible();
