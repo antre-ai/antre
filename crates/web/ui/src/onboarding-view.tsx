@@ -560,34 +560,6 @@ function OnboardingPage(): VNode {
 	const [authNeeded, setAuthNeeded] = useState(false);
 	const [authSkippable, setAuthSkippable] = useState(false);
 	const [voiceAvailable] = useState(() => getGon("voice_enabled") === true);
-	const headerRef = useRef<HTMLElement | null>(null);
-	const navRef = useRef<HTMLElement | null>(null);
-	const sessionsPanelRef = useRef<HTMLElement | null>(null);
-
-	// Hide nav, header, and banners for standalone experience
-	useEffect(() => {
-		const header = document.querySelector("header") as HTMLElement | null;
-		const nav = document.getElementById("navPanel");
-		const sessions = document.getElementById("sessionsPanel");
-		const burger = document.getElementById("burgerBtn");
-		const authBanner = document.getElementById("authDisabledBanner");
-		headerRef.current = header;
-		navRef.current = nav;
-		sessionsPanelRef.current = sessions;
-
-		if (header) header.style.display = "none";
-		if (nav) nav.style.display = "none";
-		if (sessions) sessions.style.display = "none";
-		if (burger) burger.style.display = "none";
-		if (authBanner) authBanner.style.display = "none";
-
-		return () => {
-			if (header) header.style.display = "";
-			if (nav) nav.style.display = "";
-			if (sessions) sessions.style.display = "";
-			if (burger) burger.style.display = "";
-		};
-	}, []);
 
 	// Check auth status to decide whether to show step 0
 	useEffect(() => {
@@ -733,16 +705,8 @@ function OnboardingShell(): VNode {
 
 // ── Page registration ───────────────────────────────────────
 
-let containerRef: HTMLElement | null = null;
-
 export function mountOnboarding(container: HTMLElement): void {
-	containerRef = container;
 	container.style.cssText =
 		"display:flex;align-items:flex-start;justify-content:center;min-height:100vh;padding:max(0.75rem, env(safe-area-inset-top)) max(0.75rem, env(safe-area-inset-right)) max(0.75rem, env(safe-area-inset-bottom)) max(0.75rem, env(safe-area-inset-left));box-sizing:border-box;width:100%;max-width:100vw;overflow-x:hidden;overflow-y:auto;";
 	render(<OnboardingShell />, container);
-}
-
-export function unmountOnboarding(): void {
-	if (containerRef) render(null, containerRef);
-	containerRef = null;
 }

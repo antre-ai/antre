@@ -7,19 +7,6 @@ const MODEL_TEST_RETRY_ATTEMPTS = 40;
 const MODEL_TEST_RETRY_DELAY_MS = 250;
 const COMPLETION_ENDPOINT_SUFFIXES = ["/chat/completions", "/responses"];
 
-interface ProbeResult {
-	status?: string;
-	error?: string;
-}
-
-interface DetectPayload {
-	results?: ProbeResult[];
-	total?: number;
-	supported?: number;
-	unsupported?: number;
-	errors?: number;
-}
-
 interface ValidateKeyPayload {
 	valid?: boolean;
 	models?: ValidatedModel[];
@@ -44,11 +31,6 @@ export interface TestModelResult {
 	error?: string;
 }
 
-export interface ValidateConnectionResult {
-	ok: boolean;
-	message: string | null;
-}
-
 export function providerBaseUrlError(baseUrl: string | null | undefined): string | null {
 	const trimmed = baseUrl?.trim().replace(/\/+$/, "") || "";
 	if (!trimmed) return null;
@@ -65,16 +47,6 @@ export function providerBaseUrlError(baseUrl: string | null | undefined): string
 	if (!suffix) return null;
 	const suggested = trimmed.slice(0, -suffix.length) || trimmed;
 	return t("providers:validation.basePath", { suggested, trimmed });
-}
-
-function firstProbeFailure(payload: DetectPayload | undefined): string | null {
-	const results = Array.isArray(payload?.results) ? payload?.results : [];
-	const failed = results.find((r) => r?.status === "error" || r?.status === "unsupported");
-	if (!failed) return null;
-	if (typeof failed.error === "string" && failed.error.trim()) {
-		return failed.error.trim();
-	}
-	return null;
 }
 
 /**
@@ -225,49 +197,4 @@ export function saveProviderKey(
 ): Promise<RpcResponse> {
 	const payload = buildSaveKeyPayload(providerName, apiKey, baseUrl, model);
 	return sendRpc("providers.save_key", payload);
-}
-
-export async function validateProviderConnection(providerName: string): Promise<ValidateConnectionResult> {
-	const res = await sendRpc("models.detect_supported", {
-		provider: providerName,
-		reason: "provider_credentials_validation",
-	});
-
-	if (!res?.ok) {
-		return {
-			ok: false,
-			message: res?.error?.message || t("common:errors.validateProviderFailed"),
-		};
-	}
-
-	const payload = (res.payload || {}) as DetectPayload;
-	const total = payload.total || 0;
-	const supported = payload.supported || 0;
-	const unsupported = payload.unsupported || 0;
-	const errors = payload.errors || 0;
-
-	if (supported > 0) {
-		return {
-			ok: true,
-			message: null,
-		};
-	}
-
-	// No probe targets usually means no model is configured yet.
-	if (total === 0) {
-		return {
-			ok: true,
-			message: null,
-		};
-	}
-
-	let reason = firstProbeFailure(payload);
-	if (!reason) {
-		reason = `0/${total} models responded successfully (unsupported: ${unsupported}, errors: ${errors}).`;
-	}
-
-	return {
-		ok: false,
-		message: t("providers:validation.savedButFailed", { reason }),
-	};
 }

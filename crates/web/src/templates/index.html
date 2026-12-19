@@ -96,7 +96,7 @@
   <!-- Sidebar: brand, new chat, search, sessions, account. A drawer on phones. -->
   <aside class="app-sidebar hidden" id="sessionsPanel" aria-label="Sessions">
     <div class="app-sidebar-brand">
-      <a href="{{ routes.chats }}" id="titleLink" class="app-brand"><svg class="app-brand-mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M7 25.5V16a9 9 0 0 1 18 0v9.5" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/><path d="M4 25.5h24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/><circle class="app-brand-dot" cx="16" cy="20" r="2.6"/></svg><span id="titleName">Antre</span>{% if !instance_name.is_empty() %}<span id="instanceName" class="app-brand-instance">{{ instance_name }}</span>{% endif %}</a>
+      <a href="{{ routes.chats }}" id="titleLink" class="app-brand"><svg class="app-brand-mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M7 25.5V16a9 9 0 0 1 18 0v9.5" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/><path d="M4 25.5h24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/><circle class="app-brand-dot" cx="16" cy="20" r="2.6"/></svg><span id="titleName">Antre</span>{% if !instance_name.is_empty() %}<span class="app-brand-instance">{{ instance_name }}</span>{% endif %}</a>
       <span class="status-dot" id="statusDot" title="Connection"></span>
       <span class="app-status-text" id="statusText">disconnected</span>
       <span class="flex-1"></span>
@@ -120,19 +120,6 @@
       </button>
     </div>
     <div class="app-sidebar-body">
-      <!-- Project selector -->
-      <div id="projectSelectWrapper" class="px-3 pb-2 hidden">
-        <div id="projectFilterCombo" class="model-combo">
-          <button id="projectFilterBtn" class="model-combo-btn" type="button" style="width:100%;max-width:none;justify-content:space-between">
-            <span id="projectFilterLabel">All sessions</span>
-            <span class="icon icon-sm icon-chevron-down model-combo-chevron"></span>
-          </button>
-          <div id="projectFilterDropdown" class="model-dropdown hidden" style="width:100%">
-            <input id="projectFilterSearch" type="text" placeholder="Search projects…" data-i18n-placeholder="common:sessions.searchProjects" class="model-search-input" autocomplete="off" />
-            <div id="projectFilterList" class="model-dropdown-list"></div>
-          </div>
-        </div>
-      </div>
       <div class="flex-1 overflow-y-auto" id="sessionList"></div>
     </div>
     <div class="app-sidebar-footer">
@@ -149,7 +136,7 @@
       <button id="mobileMenuBtn" type="button" class="app-icon-btn" title="Menu" aria-label="Open sidebar" data-i18n-title="common:labels.menu" data-i18n-aria-label="common:labels.openSidebar" aria-controls="sessionsPanel">
         <span class="icon icon-md icon-burger-mobile"></span>
       </button>
-      <span class="app-topbar-title" id="mobileTitle">Antre</span>
+      <span class="app-topbar-title">Antre</span>
     </header>
     <!-- Page content (swapped by router) -->
     <div id="pageContent" class="flex-1 flex flex-col min-w-0 overflow-hidden"></div>
@@ -276,46 +263,6 @@ endpoint = "http://localhost:8080"</code>
 </div>
 
 <!-- Templates -->
-<template id="tpl-thinking-dots">
-  <span class="thinking-dots"><span></span><span></span><span></span></span>
-</template>
-
-
-<template id="tpl-exec-card">
-  <div class="msg exec-card running">
-    <div class="exec-prompt">
-      <span class="exec-prompt-char">$</span>
-      <span data-cmd></span>
-    </div>
-    <div class="exec-status">running…</div>
-  </div>
-</template>
-
-<template id="tpl-approval-card">
-  <div class="msg approval-card">
-    <div class="approval-label">Command requires approval:</div>
-    <code class="approval-cmd"></code>
-    <div class="approval-btns">
-      <button class="approval-btn approval-allow">Allow</button>
-      <button class="approval-btn approval-deny">Deny</button>
-    </div>
-    <div class="approval-countdown"></div>
-  </div>
-</template>
-
-<template id="tpl-session-item">
-  <div class="session-item">
-    <div class="session-info">
-      <div class="session-label">
-        <span class="session-icon"></span>
-        <span data-label-text></span>
-        <span class="session-actions"></span>
-      </div>
-      <div class="session-meta"></div>
-    </div>
-  </div>
-</template>
-
 <template id="tpl-install-hint">
   <div class="install-hint">
     <div data-install-label data-i18n="providers:localModels.installWithAny">Install with any of:</div>

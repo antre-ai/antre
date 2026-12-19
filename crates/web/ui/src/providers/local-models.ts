@@ -56,11 +56,6 @@ async function refreshModelStates(): Promise<void> {
 	}
 }
 
-/** Get the cached lifecycle state for a model. */
-export function getModelState(modelId: string): ModelStateEntry | undefined {
-	return modelStates[modelId];
-}
-
 export function showLocalModelFlow(provider: ProviderInfo): void {
 	const m = els();
 	m.title.textContent = provider.displayName;

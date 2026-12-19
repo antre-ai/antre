@@ -1155,11 +1155,6 @@ export function teardownVoiceInput(): void {
 	isRecording = false;
 }
 
-/** Re-check STT status (can be called externally). */
-export function refreshVoiceStatus(): void {
-	checkSttStatus();
-}
-
 /** Update PTT key at runtime. */
 export function setPttKey(key: string): void {
 	pttKey = key;
@@ -1170,11 +1165,6 @@ export function setPttKey(key: string): void {
 /** Get current PTT key. */
 export function getPttKey(): string {
 	return pttKey;
-}
-
-/** Check if VAD is currently active. */
-export function isVadModeActive(): boolean {
-	return vadActive;
 }
 
 /** Update VAD sensitivity at runtime (0-100). */

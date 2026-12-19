@@ -180,7 +180,6 @@ test.describe("Session list groups, pins and filters", () => {
 			const key = await activeSessionKey(page);
 			await page.reload();
 			await waitForWsConnected(page);
-			await expect(page.locator("#projectSelectWrapper")).toBeHidden();
 			const list = page.locator("#sessionList");
 			await expect(list.getByRole("heading", { name: "Today", exact: true }).first()).toBeVisible();
 

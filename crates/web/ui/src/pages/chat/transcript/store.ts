@@ -5,13 +5,10 @@
 // addressed by id, never by position, so a placeholder removed later can
 // never take another node with it.
 
-import { batch, signal } from "@preact/signals";
+import { signal } from "@preact/signals";
 import { THINKING_ITEM_ID, type TranscriptItem } from "./model";
 
 export const transcriptItems = signal<TranscriptItem[]>([]);
-
-/** True when the session has no message yet (shows the welcome card). */
-export const transcriptEmpty = signal<boolean>(false);
 
 export function getItem<K extends TranscriptItem["kind"]>(
 	id: string,
@@ -35,17 +32,8 @@ export function appendItem(item: TranscriptItem): string {
 	} else {
 		items.push(item);
 	}
-	batch(() => {
-		transcriptItems.value = items;
-		transcriptEmpty.value = false;
-	});
+	transcriptItems.value = items;
 	return item.id;
-}
-
-export function prependItems(items: TranscriptItem[]): void {
-	if (items.length === 0) return;
-	const ids = new Set(items.map((item) => item.id));
-	transcriptItems.value = [...items, ...transcriptItems.value.filter((entry) => !ids.has(entry.id))];
 }
 
 export function updateItem<K extends TranscriptItem["kind"]>(
@@ -74,26 +62,12 @@ export function removeItems(predicate: (item: TranscriptItem) => boolean): void 
 }
 
 export function replaceItems(items: TranscriptItem[]): void {
-	batch(() => {
-		transcriptItems.value = items;
-		transcriptEmpty.value = false;
-	});
+	transcriptItems.value = items;
 }
 
 export function clearTranscript(): void {
 	cancelPendingDeltas();
-	batch(() => {
-		transcriptItems.value = [];
-		transcriptEmpty.value = false;
-	});
-}
-
-export function lastItem(): TranscriptItem | undefined {
-	const items = transcriptItems.value;
-	for (let index = items.length - 1; index >= 0; index--) {
-		if (items[index].id !== THINKING_ITEM_ID) return items[index];
-	}
-	return undefined;
+	transcriptItems.value = [];
 }
 
 // ── Delta batching ───────────────────────────────────────────

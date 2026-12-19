@@ -4,8 +4,6 @@ export default {
 	title: "Dépôts",
 	description:
 		"Les projets lient des sessions à un dossier de code. Quand une session est liée à un projet, ses fichiers de contexte (CLAUDE.md, AGENTS.md, .cursorrules et dossiers de règles) sont chargés automatiquement, analysés pour repérer les injections de prompt risquées, puis ajoutés au prompt système. Activez le worktree automatique pour donner à chaque session sa propre branche git.",
-	autoDetectDescription:
-		'<strong class="text-[var(--text)]">Auto-detect</strong> scans common directories under your home folder (<code class="font-mono text-xs">~/Projects</code>, <code class="font-mono text-xs">~/Developer</code>, <code class="font-mono text-xs">~/src</code>, <code class="font-mono text-xs">~/code</code>, <code class="font-mono text-xs">~/repos</code>, <code class="font-mono text-xs">~/workspace</code>, <code class="font-mono text-xs">~/dev</code>, <code class="font-mono text-xs">~/git</code>) and Superset worktrees (<code class="font-mono text-xs">~/.superset/worktrees</code>) for git repositories and adds them as projects.',
 	clearAllHint: "Tout effacer ne retire que les dépôts de la liste d’Antre ; rien n’est supprimé du disque.",
 	noProjectsConfigured: "Aucun projet configuré. Ajoutez un dossier ci-dessus ou utilisez la détection automatique.",
 	confirmClearAll:

@@ -5,7 +5,6 @@ export default {
 	placeholder: "Reply, or type / for commands and @ for files",
 	placeholderShort: "Message, / commands, @ files",
 	commandPlaceholder: "Run shell command…",
-	sendBtn: "Send",
 	micTooltip: "Click to start recording",
 	working: "Working · {{elapsed}}",
 	quotaWait: {
@@ -69,33 +68,20 @@ export default {
 	voiceTranscriptionFailed: "Transcription failed: {{error}}",
 	voiceUploadFailed: "Upload failed: {{error}}",
 
-	// ── Slash commands ───────────────────────────────────────
-	slashClear: "Clear conversation history",
-	slashCompact: "Summarize conversation to save tokens",
-	slashContext: "Show session context and project info",
-
 	// ── Message labels ───────────────────────────────────────
 	viaChannel: "via {{label}}",
 	provider: "Provider: {{name}}",
 	allowed: "Allowed",
 	denied: "Denied",
-	expired: "expired",
-	queued: "Queued",
 
 	// ── Sandbox / MCP labels ─────────────────────────────────
 	sandboxed: "sandboxed",
 	sandboxDirect: "direct",
-	sandboxDisabled: "disabled",
 	sandboxUnavailable: "unavailable",
 	sandboxDisabledHint:
 		"Sandboxes are disabled on cloud deploys without a container runtime. Install on a VM with Docker or Apple Container to enable this feature.",
 	sandboxToggleTooltip: "Toggle sandbox mode",
 	sandboxImageTooltip: "Sandbox image",
-	mcpEnabled: "MCP",
-	mcpEnabledTooltip: "MCP tools enabled \u2014 click to disable for this session",
-	mcpDisabled: "MCP off",
-	mcpDisabledTooltip: "MCP tools disabled \u2014 click to enable for this session",
-	mcpToggleTooltip: "Toggle MCP tools for this session",
 
 	// ── Reasoning toggle ─────────────────────────────────────
 	reasoningTooltip: "Reasoning effort",
@@ -131,17 +117,6 @@ export default {
 		supportsReasoning: "Supports reasoning",
 	},
 
-	// ── Debug panel ──────────────────────────────────────────
-	debugTooltip: "Show context debug info",
-	debugLabel: "Debug",
-	contextTooltip: "Show full LLM context (system prompt + history)",
-	contextLabel: "Context",
-	loadingContext: "Loading context\u2026",
-	failedToLoadContext: "Failed to load context",
-	buildingContext: "Building full context\u2026",
-	failedToBuildContext: "Failed to build context",
-	copyBtn: "Copy",
-
 	// ── Context card ─────────────────────────────────────────
 	context: {
 		windowTitle: "Context window",
@@ -163,53 +138,13 @@ export default {
 			messages: "Messages",
 			free: "Free space",
 		},
-		title: "Context",
-		session: "Session",
-		key: "Key",
-		unknown: "unknown",
-		messages: "Messages",
 		model: "Model",
-		defaultModel: "default",
-		providerLabel: "Provider",
-		label: "Label",
-		toolSupport: "Tool support",
-		enabled: "Enabled",
-		disabled: "Disabled",
-		project: "Project",
-		projectName: "Name",
-		unnamed: "(unnamed)",
-		directory: "Directory",
-		systemPrompt: "System prompt",
 		charsCount: "{{count}} chars",
-		contextFiles: "Context files ({{count}})",
-		noProject: "No project bound to this session",
-		tools: "Tools",
-		toolsDisabledNoSupport: "Tools disabled \u2014 model doesn't support tool calling",
-		noTools: "No tools registered",
-		skillsAndPlugins: "Skills & plugins",
-		skillsDisabledNoSupport: "Skills disabled \u2014 model doesn't support tool calling",
-		pluginPrefix: "[Plugin] ",
-		skillPrefix: "[Skill] ",
-		noSkillsOrPlugins: "No skills or plugins enabled",
-		mcpTools: "MCP tools",
-		mcpToolsDisabledNoSupport: "MCP tools disabled \u2014 model doesn't support tool calling",
-		mcpToolsDisabledSession: "MCP tools disabled for this session",
-		toolCount: "{{count}} tool",
-		toolCount_plural: "{{count}} tools",
-		noMcpTools: "No MCP tools running",
-		sandbox: "Sandbox",
 		backend: "Backend",
 		mode: "Mode",
 		scope: "Scope",
-		workspaceMount: "Workspace mount",
 		image: "Image",
 		container: "Container",
-		tokenUsage: "Token usage",
-		input: "Input",
-		output: "Output",
-		total: "Total",
-		contextLeft: "Context left",
-		contextPct: "{{pct}}% of {{total}}",
 	},
 
 	// ── Compact card ─────────────────────────────────────────
@@ -222,67 +157,11 @@ export default {
 			"Compacted by an earlier version: the messages it summarised were removed. The model still reads this summary.",
 	},
 
-	compact: {
-		title: "Conversation compacted",
-		beforeCompact: "Before compact",
-		messages: "Messages",
-		totalTokens: "Total tokens",
-		contextUsage: "Context usage",
-		usageFormat: "{{pct}}% of {{total}}",
-		afterCompact: "After compact",
-		summaryMessage: "Summary + recent messages",
-		status: "Status",
-		statusMessage: "Model continues from a summary; earlier messages stay visible",
-	},
-
 	// ── Warnings ─────────────────────────────────────────────
-	toolsDisabledWarning:
-		"Tools disabled \u2014 the current model doesn't support tool calling. Running in chat-only mode.",
-	unknown: "unknown",
 	unknownError: "unknown error",
 	done: "done",
-	compactingConversation: "Compacting conversation\u2026",
-	autoCompactContextLimit: "Compacting conversation (context limit reached)\u2026",
-	autoCompactFailed: "Auto-compact failed: {{error}}",
-	compactFailed: "Compact failed",
-	contextFailed: "Context failed",
-	sandboxImageBuildStart: "Building sandbox image (installing packages)\u2026",
-	sandboxImageReady: "Sandbox image ready: {{tag}}",
-	sandboxImageCached: "Sandbox image already cached: {{tag}}",
-	sandboxImageBuildFailed: "Sandbox image build failed: {{error}}",
-	sandboxProvisionStart: "Provisioning sandbox packages\u2026",
-	sandboxProvisionDone: "Sandbox packages provisioned",
-	sandboxProvisionFailed: "Sandbox provisioning failed: {{error}}",
-	sandboxHostInstallStart: "Installing {{count}} packages on host\u2026",
-	sandboxHostInstalledCount: "{{count}} installed",
-	sandboxHostAlreadyPresentCount: "{{count}} already present",
-	sandboxHostReady: "Host packages ready ({{details}})",
-	sandboxHostInstallFailed: "Host package install failed: {{error}}",
 	browserContainer: "browser container",
-	browserImagePullStart: "Pulling browser container image ({{image}})\u2026 This may take a few minutes on first run.",
-	browserImageReady: "Browser container image ready: {{image}}",
-	browserImagePullFailed: "Browser container image pull failed: {{error}}",
-	downloadFailed: "Failed to download {{modelName}}: {{error}}",
-	downloadReady: "{{modelName}} ready",
-	downloadingModel: "Downloading {{modelName}}\u2026",
-	downloadProgressWithTotal: "{{downloaded}} / {{total}} MB",
-	downloadProgressNoTotal: "{{downloaded}} MB",
-	connectedToGateway: "Connected to antre gateway v{{version}} at {{time}}",
-	statusHandshakeFailed: "handshake failed",
-	handshakeFailed: "Handshake failed: {{reason}}",
-	statusDisconnectedReconnecting: "disconnected \u2014 reconnecting\u2026",
 	statusConnecting: "connecting...",
-	geolocationNotSupported: "Geolocation not supported",
-	renderError: "Render error: {{message}}",
-
-	// ── Token bar ────────────────────────────────────────────
-	tokenBar: {
-		inLabel: " in / ",
-		outLabel: " out \u00b7 ",
-		tokensSuffix: " tokens",
-		contextLeft: " \u00b7 Context left before auto-compact: {{pct}}%",
-		toolsDisabled: " \u00b7 Tools: disabled",
-	},
 
 	// ── Share dialog ─────────────────────────────────────────
 	share: {
@@ -300,27 +179,12 @@ export default {
 		linkCopied: "Share link copied",
 	},
 
-	// ── Roles ────────────────────────────────────────────────
-	roles: {
-		you: "You",
-		assistant: "Assistant",
-		unknown: "unknown",
-	},
-
 	// ── Full context panel ───────────────────────────────────
 	fullContext: {
-		chars: "chars",
 		toolCall: "tool call",
 		toolCall_plural: "tool calls",
-		id: "id",
-		copied: "Copied!",
-		messagesSummary: "{{count}} messages \xb7 system prompt {{systemChars}} chars \xb7 total {{totalChars}} chars",
 	},
 
-	// ── Queued messages ──────────────────────────────────────
-	queuedMessages: {
-		cancelAllTooltip: "Cancel all queued",
-	},
 	// ── Context menus ────────────────────────────────────────
 	menu: {
 		copied: "Copied",
@@ -442,7 +306,6 @@ export default {
 		jsonLabel: "Answer (JSON object)",
 		jsonInvalid: 'Enter a JSON object, like {"name": "value"}',
 		missingField: "Fill in {{field}}",
-		required: "required",
 		transcriptQuestion: "Question",
 		transcriptAnswer: "Answer",
 		cancelled: "Cancelled",
@@ -497,13 +360,11 @@ export default {
 		title: "Edit message",
 		pickTitle: "Edit an earlier message",
 		close: "Close",
-		buttonTitle: "Go back to this message and edit it",
 		noFiles: "No file changes after this message",
 		attachmentsNote: "Its attachments are not put back.",
 		attachmentsDropped: "The message's attachments were not put back",
 		confirm: "Edit message",
 		empty: "No message to edit yet.",
-		hasChanges: " · changed files",
 		attachment: "(attachment)",
 		notSaved: "This message is not in the saved history yet",
 		stopFirst: "Stop the running reply before editing a message",
@@ -520,13 +381,8 @@ export default {
 		regenerateAttachments: "This message has attachments; edit it to send it again instead",
 		modeLabel: "What to go back to",
 		modeBoth: "Conversation and code",
-		modeBothHint:
-			"The conversation returns to before this message and the file changes made since are undone. The text goes back in the message box; the current version stays available with the arrows under the message.",
 		modeConversation: "Conversation only",
-		modeConversationHint:
-			"The conversation returns to before this message; the files stay as they are. The current version stays available with the arrows under the message.",
 		modeCode: "Code only",
-		modeCodeHint: "The file changes made since this message are undone; the conversation stays as it is.",
 		confirmCode: "Undo the file changes",
 		codeDone_one: "Undid {{count}} file checkpoint",
 		codeDone_other: "Undid {{count}} file checkpoints",
@@ -621,7 +477,6 @@ export default {
 		cancelled: "Cancelled",
 	},
 	a11y: {
-		moreActions: "More actions",
 		sessionActions: "Session actions",
 		actionsFor: "Actions for {{name}}",
 		accountMenu: "Settings and account",
@@ -633,7 +488,6 @@ export default {
 		thoughtFor: "Thought for {{seconds}}s",
 		loadingSession: "Loading session…",
 		pinned: "Pinned",
-		unread: "Unread",
 	},
 	shortcuts: {
 		title: "Keyboard shortcuts",
@@ -1054,12 +908,6 @@ export default {
 	},
 	msgVoice: {
 		footer: "TTS: {{provider}} ({{id}})",
-		noSessionKey: "Cannot generate voice: the session key is missing.",
-		noVoice: "Cannot generate voice for this message.",
-		voicing: "Voicing…",
-		retry: "Retry voice",
-		failed: "Voice generation failed.",
-		renderFailed: "Voice audio was generated but could not be played.",
 	},
 	feedback: {
 		good: "Good response",
@@ -1072,15 +920,7 @@ export default {
 	commandPromptSymbol: "Command prompt symbol",
 	fastShort: "Fast",
 	page: {
-		pmUnavailable: "Prompt memory unavailable",
 		pmSummary: "Prompt memory: {{summary}}",
-		memory: "Memory",
-		memoryFrozen: "Memory frozen",
-		memoryLive: "Memory live",
-		memoryLoading: "Memory…",
-		pmLoading: "Loading prompt memory status",
-		pmRefresh: "Refresh frozen prompt memory",
-		pmRefreshUnavailable: "Refresh unavailable",
 		pmRefreshFailed: "Failed to refresh prompt memory",
 		compaction: {
 			deterministic: "Deterministic",
@@ -1125,25 +965,8 @@ export default {
 		openInMaps: 'Open "{{place}}" in maps',
 		uploadFailed: "File upload failed",
 	},
-	run: {
-		overview: "Overview",
-		actions: "Actions",
-		messages: "Messages",
-		userMessages: "User messages:",
-		toolCalls: "Tool calls:",
-		assistantMessages: "Assistant messages:",
-		model: "Model:",
-		tokens: "Tokens:",
-		noToolCalls: "No tool calls in this run.",
-		noMessages: "No messages.",
-		inOut: "{{input}} in / {{output}} out",
-		details: "Run details",
-		ok: "ok",
-		error: "error",
-	},
 	ui: {
 		newMessages: "New messages",
-		reasoning: "Reasoning",
 		provider: "Provider: {{provider}}",
 		commandInput: "Command input",
 		chatInput: "Chat input",

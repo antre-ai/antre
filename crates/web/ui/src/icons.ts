@@ -29,32 +29,8 @@ export function makeMatrixIcon(): HTMLSpanElement {
 	return el;
 }
 
-export function makeNostrIcon(): HTMLSpanElement {
-	const el = document.createElement("span");
-	el.className = "icon icon-nostr";
-	return el;
-}
-
 export function makeCronIcon(): HTMLSpanElement {
 	const el = document.createElement("span");
 	el.className = "icon icon-cron";
-	return el;
-}
-
-export function makeBranchIcon(): HTMLSpanElement {
-	const el = document.createElement("span");
-	el.className = "icon icon-branch";
-	return el;
-}
-
-export function makeProjectIcon(): HTMLSpanElement {
-	const el = document.createElement("span");
-	el.className = "icon icon-xs icon-folder";
-	return el;
-}
-
-export function makeChatIcon(): HTMLSpanElement {
-	const el = document.createElement("span");
-	el.className = "icon icon-chat";
 	return el;
 }

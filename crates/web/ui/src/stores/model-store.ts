@@ -51,11 +51,6 @@ export function parseReasoningSuffix(modelId: string): ReasoningSuffix {
 	return { baseId: modelId.substring(0, idx), effort: modelId.substring(idx + REASONING_SEP.length) };
 }
 
-/** True if a model ID is a @reasoning-* virtual variant. */
-export function isReasoningVariant(modelId: string): boolean {
-	return modelId.indexOf(REASONING_SEP) !== -1;
-}
-
 // ── Methods ──────────────────────────────────────────────────
 
 /** Replace the full model list (e.g. after fetch or bootstrap). */
@@ -116,7 +111,6 @@ export const modelStore = {
 	supportsReasoning,
 	effectiveModelId,
 	parseReasoningSuffix,
-	isReasoningVariant,
 	setAll,
 	fetch,
 	select,

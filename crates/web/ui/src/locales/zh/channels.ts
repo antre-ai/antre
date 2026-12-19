@@ -4,27 +4,17 @@ export default {
 	// ── Page & tabs ─────────────────────────────────────────
 	title: "频道",
 	tabs: {
-		channels: "频道",
 		senders: "发送者",
 	},
-	addTelegramBot: "+ 添加 Telegram 机器人",
 
 	// ── Channel card ────────────────────────────────────────
 	card: {
-		defaultName: "Telegram",
-		unknownStatus: "未知",
-		editTitle: "编辑 {{name}}",
-		removeTitle: "移除 {{name}}",
-		noActiveSession: "无活跃会话",
 		sessionInfo: "{{label}} ({{count}} 条消息)",
 		removeConfirm: "移除 {{name}}？",
-		fallbackName: "频道",
 	},
 
 	// ── Empty states ────────────────────────────────────────
 	empty: {
-		noBotsConnected: "未连接 Telegram 机器人。",
-		addBotHint: '点击"+ 添加 Telegram 机器人"使用 @BotFather 的令牌连接一个。',
 		noChannelsConfigured: "未配置频道。",
 	},
 
@@ -56,28 +46,18 @@ export default {
 
 	// ── Add channel modal ───────────────────────────────────
 	add: {
-		modalTitle: "添加 Telegram 机器人",
 		helpHeading: "如何创建 Telegram 机器人",
-		helpStep1: "1. 在 Telegram 中打开 {{link}}",
 		helpStep2: "2. 发送 /newbot 并按提示选择名称和用户名",
-		helpStep3: "3. 复制机器人令牌（格式如 123456:ABC-DEF...）并粘贴到下方",
-		helpSeeMore: "详见 {{link}}。",
-		botFather: "@BotFather",
-		telegramBotTutorial: "Telegram 机器人教程",
 		botUsernameLabel: "机器人用户名",
 		botUsernamePlaceholder: "例如 my_assistant_bot",
 		botTokenLabel: "机器人令牌（来自 @BotFather）",
-		botTokenPlaceholder: "123456:ABC-DEF...",
-		connectingBtn: "连接中\u2026",
 		connectBtn: "连接机器人",
 		failedToConnect: "连接机器人失败。",
 	},
 
 	// ── Edit channel modal ──────────────────────────────────
 	edit: {
-		modalTitle: "编辑 Telegram 机器人",
 		saveChangesBtn: "保存更改",
-		failedToUpdate: "更新机器人失败。",
 		appPasswordKeep: "App Password（可选：留空则保留现有值）",
 		streaming: "流式输出",
 		streamEditLive: "原地编辑（实时更新）",
@@ -451,8 +431,6 @@ export default {
 		connectWhatsApp: "连接 WhatsApp",
 		noChannels: "未连接任何渠道。",
 		whatsappConnected: "WhatsApp 已连接！",
-		sessionMsgs_one: "{{label}}（{{count}} 条消息）",
-		sessionMsgs_other: "{{label}}（{{count}} 条消息）",
 		noActiveSession: "没有活跃会话",
 		editTitle: "编辑 {{name}}",
 		removeTitle: "移除 {{name}}",

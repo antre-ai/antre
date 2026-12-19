@@ -97,15 +97,14 @@ interface InputBoxProps {
 	copyLabel: string;
 	/** Shell prompt shown before the text, never copied. */
 	prompt?: string;
-	title?: string;
 }
 
 /** What the call was given (a command, a path), in a rounded box with its own copy button. */
-export function InputBox({ text, copyLabel, prompt, title }: InputBoxProps) {
+export function InputBox({ text, copyLabel, prompt }: InputBoxProps) {
 	if (!text) return null;
 	return (
 		<div className="tool-input">
-			<code className="tool-input-text" title={title}>
+			<code className="tool-input-text">
 				{prompt ? <span className="exec-prompt-char">{`${prompt} `}</span> : null}
 				<span data-cmd>{text}</span>
 			</code>

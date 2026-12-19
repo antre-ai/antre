@@ -4,28 +4,17 @@ export default {
 	// ── Page & tabs ─────────────────────────────────────────
 	title: "Canaux",
 	tabs: {
-		channels: "Canaux",
 		senders: "Expéditeurs",
 	},
-	addTelegramBot: "+ Ajouter un bot Telegram",
 
 	// ── Channel card ────────────────────────────────────────
 	card: {
-		defaultName: "Telegram",
-		unknownStatus: "inconnu",
-		editTitle: "Modifier {{name}}",
-		removeTitle: "Retirer {{name}}",
-		noActiveSession: "Aucune session active",
 		sessionInfo: "{{label}} ({{count}} messages)",
 		removeConfirm: "Retirer {{name}} ?",
-		fallbackName: "canal",
 	},
 
 	// ── Empty states ────────────────────────────────────────
 	empty: {
-		noBotsConnected: "Aucun bot Telegram connecté.",
-		addBotHint:
-			"Cliquez sur « + Ajouter un bot Telegram » pour en connecter un avec un jeton obtenu auprès de @BotFather.",
 		noChannelsConfigured: "Aucun canal configuré.",
 	},
 
@@ -57,28 +46,18 @@ export default {
 
 	// ── Add channel modal ───────────────────────────────────
 	add: {
-		modalTitle: "Ajouter un bot Telegram",
 		helpHeading: "Créer un bot Telegram",
-		helpStep1: "1. Ouvrez {{link}} dans Telegram",
 		helpStep2: "2. Envoyez /newbot et suivez les instructions pour choisir un nom et un nom d’utilisateur",
-		helpStep3: "3. Copiez le jeton du bot (du type 123456:ABC-DEF...) et collez-le ci-dessous",
-		helpSeeMore: "Voir le {{link}} pour plus de détails.",
-		botFather: "@BotFather",
-		telegramBotTutorial: "tutoriel des bots Telegram",
 		botUsernameLabel: "Nom d’utilisateur du bot",
 		botUsernamePlaceholder: "ex. mon_assistant_bot",
 		botTokenLabel: "Jeton du bot (fourni par @BotFather)",
-		botTokenPlaceholder: "123456:ABC-DEF...",
-		connectingBtn: "Connexion…",
 		connectBtn: "Connecter le bot",
 		failedToConnect: "Impossible de connecter le bot.",
 	},
 
 	// ── Edit channel modal ──────────────────────────────────
 	edit: {
-		modalTitle: "Modifier le bot Telegram",
 		saveChangesBtn: "Enregistrer les modifications",
-		failedToUpdate: "Impossible de mettre à jour le bot.",
 		appPasswordKeep: "App Password (facultatif : laissez vide pour garder l’actuel)",
 		streaming: "Diffusion",
 		streamEditLive: "Modification sur place (mises à jour en direct)",
@@ -483,8 +462,6 @@ export default {
 		connectWhatsApp: "Connecter WhatsApp",
 		noChannels: "Aucun canal connecté.",
 		whatsappConnected: "WhatsApp connecté !",
-		sessionMsgs_one: "{{label}} ({{count}} message)",
-		sessionMsgs_other: "{{label}} ({{count}} messages)",
 		noActiveSession: "Aucune session active",
 		editTitle: "Modifier {{name}}",
 		removeTitle: "Retirer {{name}}",

@@ -10,7 +10,6 @@ import { IconButton } from "../components/ui/IconButton";
 import { formatBytes } from "../format";
 import { localizedApiErrorMessage } from "../helpers";
 import { t } from "../i18n";
-import { updateNavCount } from "../nav-counts";
 import { sandboxInfo } from "../signals";
 import type { SandboxGonInfo } from "../types/gon";
 
@@ -100,7 +99,6 @@ const sharedHomeSaving = signal(false);
 const sharedHomeMsg = signal("");
 const sharedHomeErr = signal("");
 const remoteConfig = signal<RemoteBackendsConfig | null>(null);
-const remoteLoading = signal(false);
 const remoteSaving = signal("");
 const remoteMsg = signal("");
 const remoteErr = signal("");
@@ -146,7 +144,6 @@ function fetchImages(): void {
 		.then((r) => (r.ok ? r.json() : { images: [] }))
 		.then((data) => {
 			images.value = data.images || [];
-			updateNavCount("images", images.value.length);
 		})
 		.catch(() => {
 			images.value = [];
@@ -416,7 +413,6 @@ function saveSharedHomeConfig(): void {
 }
 
 function fetchRemoteBackends(): void {
-	remoteLoading.value = true;
 	remoteErr.value = "";
 	fetch("/api/sandbox/remote-backends")
 		.then(async (r) => {
@@ -431,9 +427,6 @@ function fetchRemoteBackends(): void {
 		})
 		.catch((e: Error) => {
 			remoteErr.value = e.message;
-		})
-		.finally(() => {
-			remoteLoading.value = false;
 		});
 }
 
@@ -1378,7 +1371,6 @@ export function initImages(container: HTMLElement): void {
 	activeTab.value = "general";
 	availableBackendsList.value = [];
 	remoteConfig.value = null;
-	remoteLoading.value = false;
 	remoteSaving.value = "";
 	remoteMsg.value = "";
 	remoteErr.value = "";

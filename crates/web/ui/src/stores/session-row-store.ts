@@ -119,7 +119,3 @@ export function clearUnreadReplies(key: string): void {
 	if (!row || row.unreadReplies === 0) return;
 	setRow(key, { ...row, unreadReplies: 0 });
 }
-
-export function resetSessionRowStore(): void {
-	sessionRows.value = {};
-}

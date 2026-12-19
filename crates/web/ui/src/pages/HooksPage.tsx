@@ -9,7 +9,6 @@ import { RichText } from "../components/RichText";
 import { onEvent } from "../events";
 import { sendRpc } from "../helpers";
 import { t } from "../i18n";
-import { updateNavCount } from "../nav-counts";
 import { copyToClipboard } from "../ui";
 
 // ── Types ───────────────────────────────────────────────────
@@ -72,7 +71,6 @@ async function refreshHooks(): Promise<void> {
 		if (rpc.ok) hooks.value = (rpc.payload as { hooks?: Hook[] })?.hooks || [];
 	}
 	loading.value = false;
-	updateNavCount("hooks", hooks.value.length);
 }
 
 // ── Components ──────────────────────────────────────────────
@@ -353,7 +351,6 @@ function HooksPageComponent(): VNode {
 			const data = payload as { hooks?: Hook[] };
 			if (data?.hooks) {
 				hooks.value = data.hooks;
-				updateNavCount("hooks", data.hooks.length);
 			} else {
 				refreshHooks();
 			}

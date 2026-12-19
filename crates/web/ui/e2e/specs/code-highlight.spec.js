@@ -1,5 +1,24 @@
 const { expect, test } = require("../base-test");
-const { navigateAndWait, waitForWsConnected } = require("../helpers");
+const { expectRpcOk, navigateAndWait, waitForChatSessionReady, waitForWsConnected } = require("../helpers");
+
+async function openChatWithCode(page, messageIndex) {
+	const pageErrors = await navigateAndWait(page, "/chats/main");
+	await waitForWsConnected(page);
+	await waitForChatSessionReady(page);
+	await expectRpcOk(page, "chat.clear", {});
+	await expectRpcOk(page, "system-event", {
+		event: "chat",
+		payload: {
+			sessionKey: "main",
+			state: "final",
+			runId: `run-code-${messageIndex}`,
+			text: "```javascript\nconst x = 42;\n```",
+			messageIndex,
+			replyMedium: "text",
+		},
+	});
+	return pageErrors;
+}
 
 test.describe("Code block syntax highlighting", () => {
 	test("code blocks get data-lang attribute and language badge", async ({ page }) => {
@@ -39,73 +58,32 @@ test.describe("Code block syntax highlighting", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
-	test("shiki highlighter applies syntax classes after init", async ({ page }) => {
-		const pageErrors = await navigateAndWait(page, "/");
-		await waitForWsConnected(page);
+	test("a code block of a reply is highlighted once the reply is done", async ({ page }) => {
+		const pageErrors = await openChatWithCode(page, 993001);
 
-		// Add a message and highlight it
-		await page.evaluate(async () => {
-			var appScript = document.querySelector('script[type="module"][src*="js/app.js"]');
-			var appUrl = new URL(appScript.src, window.location.origin);
-			var prefix = appUrl.href.slice(0, appUrl.href.length - "js/app.js".length);
-			var helpers = await import(`${prefix}js/helpers.js`);
-			var codeHighlight = await import(`${prefix}js/code-highlight.js`);
-			await codeHighlight.initHighlighter();
-			var markdown = "```javascript\nconst x = 42;\n```";
-			var existing = document.getElementById("e2e-shiki-fixture");
-			if (existing) existing.remove();
-			var fixture = document.createElement("div");
-			fixture.id = "e2e-shiki-fixture";
-			fixture.className = "msg assistant";
-			fixture.innerHTML = helpers.renderMarkdown(markdown); // eslint-disable-line no-unsanitized/property
-			document.body.appendChild(fixture);
-			await codeHighlight.highlightCodeBlocks(fixture);
-		});
-
-		// Verify Shiki classes are applied
-		var shikiCode = page.locator("#e2e-shiki-fixture code.shiki");
-		await expect(shikiCode).toBeVisible({ timeout: 5000 });
-
-		// Verify spans with style attributes are present (Shiki token coloring)
-		var coloredSpan = page.locator("#e2e-shiki-fixture code.shiki span[style]");
-		await expect(coloredSpan.first()).toBeVisible();
+		const code = page.locator("#messages .msg.assistant pre.code-block code.shiki[data-lang='javascript']");
+		await expect(code).toHaveText("const x = 42;", { timeout: 15_000 });
+		await expect(code.locator("span[style]").first()).toBeVisible();
 
 		expect(pageErrors).toEqual([]);
 	});
 
 	test("light theme keeps computed syntax colors", async ({ page }) => {
-		const pageErrors = await navigateAndWait(page, "/");
-		await waitForWsConnected(page);
-
-		await page.evaluate(async () => {
+		const pageErrors = await openChatWithCode(page, 993002);
+		await page.evaluate(() => {
 			document.documentElement.setAttribute("data-theme", "light");
 			document.documentElement.style.colorScheme = "light";
-			var appScript = document.querySelector('script[type="module"][src*="js/app.js"]');
-			if (!appScript) throw new Error("app module script not found");
-			var appUrl = new URL(appScript.src, window.location.origin);
-			var prefix = appUrl.href.slice(0, appUrl.href.length - "js/app.js".length);
-			var helpers = await import(`${prefix}js/helpers.js`);
-			var codeHighlight = await import(`${prefix}js/code-highlight.js`);
-			await codeHighlight.initHighlighter();
-			var markdown = "```javascript\nconst x = 42;\n```";
-			var existing = document.getElementById("e2e-shiki-light-fixture");
-			if (existing) existing.remove();
-			var fixture = document.createElement("div");
-			fixture.id = "e2e-shiki-light-fixture";
-			fixture.className = "msg assistant";
-			fixture.innerHTML = helpers.renderMarkdown(markdown); // eslint-disable-line no-unsanitized/property
-			document.body.appendChild(fixture);
-			await codeHighlight.highlightCodeBlocks(fixture);
 		});
 
-		var colorInfo = await page.locator("#e2e-shiki-light-fixture code.shiki").evaluate((codeEl) => {
-			var codeColor = getComputedStyle(codeEl).color;
-			var tokenColors = Array.from(codeEl.querySelectorAll("span"))
+		const code = page.locator("#messages .msg.assistant code.shiki");
+		await expect(code).toBeVisible({ timeout: 15_000 });
+		const tokenColors = await code.evaluate((codeEl) => {
+			const codeColor = getComputedStyle(codeEl).color;
+			return Array.from(codeEl.querySelectorAll("span"))
 				.map((span) => getComputedStyle(span).color)
 				.filter((color) => color !== codeColor && color !== "rgb(0, 0, 0)");
-			return { codeColor, tokenColors };
 		});
-		expect(new Set(colorInfo.tokenColors).size).toBeGreaterThanOrEqual(1);
+		expect(new Set(tokenColors).size).toBeGreaterThanOrEqual(1);
 
 		expect(pageErrors).toEqual([]);
 	});

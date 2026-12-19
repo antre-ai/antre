@@ -69,10 +69,3 @@ export interface QuestionResolvedPayload {
 	sessionKey?: string;
 	outcome: QuestionOutcome;
 }
-
-/** The `ask_user` tool's result, as persisted with the tool call. */
-export type UserAnswer =
-	| { status: "chose"; option_index: number; answer: string }
-	| { status: "answered"; answer: string }
-	| { status: "cancelled" }
-	| { status: "timed_out" };

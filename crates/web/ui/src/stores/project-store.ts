@@ -1,6 +1,6 @@
 // ── Project store (signal-based) ─────────────────────────────
 //
-// Single source of truth for project data and sidebar filter state.
+// Single source of truth for project data.
 
 import { signal } from "@preact/signals";
 import { sendRpc } from "../helpers";
@@ -8,8 +8,6 @@ import type { ProjectInfo, RpcResponse } from "../types";
 
 // ── Signals ──────────────────────────────────────────────────
 export const projects = signal<ProjectInfo[]>([]);
-export const activeProjectId = signal<string>(localStorage.getItem("antre-project") || "");
-export const projectFilterId = signal<string>(localStorage.getItem("antre-project-filter") || "");
 
 // ── Methods ──────────────────────────────────────────────────
 
@@ -27,21 +25,6 @@ export function fetch(): Promise<void> {
 	});
 }
 
-/** Set the active project id (bound to the active session's project). */
-export function setActiveProjectId(id: string): void {
-	activeProjectId.value = id || "";
-}
-
-/** Set the sidebar filter project id. Persists to localStorage. */
-export function setFilterId(id: string): void {
-	projectFilterId.value = id || "";
-	if (id) {
-		localStorage.setItem("antre-project-filter", id);
-	} else {
-		localStorage.removeItem("antre-project-filter");
-	}
-}
-
 /** Look up a project by id. */
 export function getById(id: string): ProjectInfo | null {
 	return projects.value.find((p) => p.id === id) || null;
@@ -49,11 +32,6 @@ export function getById(id: string): ProjectInfo | null {
 
 export const projectStore = {
 	projects,
-	activeProjectId,
-	projectFilterId,
-	setAll,
 	fetch,
-	setActiveProjectId,
-	setFilterId,
 	getById,
 };

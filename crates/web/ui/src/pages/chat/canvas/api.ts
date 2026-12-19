@@ -50,11 +50,6 @@ export async function getDesign(designId: string): Promise<{ design: Design; ver
 	return call("canvas.get", { designId });
 }
 
-export async function listVersions(designId: string): Promise<DesignVersion[]> {
-	const payload = await call<{ versions: DesignVersion[] }>("canvas.versions", { designId, limit: 200 });
-	return payload.versions;
-}
-
 export async function previewUrl(designId: string, version: number | null): Promise<PreviewLink> {
 	const target = await linkTarget();
 	return withAbsoluteUrl(
@@ -124,9 +119,4 @@ export async function deleteComment(designId: string, commentId: string): Promis
 export function exportUrl(designId: string, format: ExportFormat, version: number | null): string {
 	const query = version ? `?version=${version}` : "";
 	return `/api/canvas/designs/${encodeURIComponent(designId)}/export/${format}${query}`;
-}
-
-export async function createDesign(title: string, sessionKey: string, html?: string): Promise<Design> {
-	const payload = await call<{ design: Design }>("canvas.create", { title, sessionKey, html });
-	return payload.design;
 }

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { branchFacts, childCounts, prTone, rowSlot, slotKinds, toolText } from "../src/sessions/row-status";
+import { branchFacts, prTone, rowSlot, slotKinds, toolText } from "../src/sessions/row-status";
 import type { RowPullRequest } from "../src/stores/session-row-store";
 
 const pr = (fields: Partial<RowPullRequest>): RowPullRequest => ({
@@ -60,11 +60,4 @@ test("branchFacts leaves the diff out when nothing changed", () => {
 	const base = { name: "feat/x", added: 0, removed: 0, files: 0, commits: 0, unpushed: 0, pushed: false };
 	assert.deepEqual(branchFacts(base), { name: "feat/x", diff: "", unpushed: 0 });
 	assert.equal(branchFacts({ ...base, added: 412, removed: 380, unpushed: 3 }).diff, "+412 \u2212380");
-});
-
-test("childCounts counts running sub-sessions", () => {
-	assert.deepEqual(
-		childCounts([1, 2, 3], (n) => n !== 2),
-		{ total: 3, running: 2 },
-	);
 });

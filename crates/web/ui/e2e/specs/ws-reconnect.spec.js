@@ -7,8 +7,8 @@ const { navigateAndWait, waitForChatSessionReady, waitForWsConnected, watchPageE
 
 /**
  * Close the page's socket the way a proxy would, then wait for the client to
- * finish its reconnect handler: `logs.status` is the last RPC it sends there,
- * right where it used to remount the chat page.
+ * finish its reconnect handler: `sessions.switch` is the last RPC it sends on a
+ * chat page, whether it resumes the page in place or remounts it.
  */
 async function dropAndReconnect(page) {
 	const nextSocket = page.waitForEvent("websocket", (candidate) => candidate.url().endsWith("/ws/chat"));
@@ -20,7 +20,7 @@ async function dropAndReconnect(page) {
 	});
 	const socket = await nextSocket;
 	await socket.waitForEvent("framesent", {
-		predicate: (frame) => String(frame.payload).includes('"method":"logs.status"'),
+		predicate: (frame) => String(frame.payload).includes('"method":"sessions.switch"'),
 		timeout: 15_000,
 	});
 	// One more round trip so the rest of that handler's task has run.

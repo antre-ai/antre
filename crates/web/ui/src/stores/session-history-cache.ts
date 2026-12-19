@@ -180,10 +180,6 @@ export function getHistoryRevision(key: string): number {
 	return revisionByKey.get(key) || 0;
 }
 
-export function hasSessionHistory(key: string): boolean {
-	return historyByKey.has(key);
-}
-
 export function getSessionHistory(key: string): HistoryMessage[] | null {
 	const history = historyByKey.get(key) || null;
 	if (history) touchHistoryKey(key);

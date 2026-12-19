@@ -1,7 +1,7 @@
 // ── SessionHeader Preact component ───────────────────────────
 //
-// Replaces the imperative updateChatSessionHeader() with a reactive
-// Preact component reading sessionStore.activeSession.
+// The agent, the name and the "…" menu of the active session, and its node
+// selector, in the toolbar of the chat page.
 
 import type { VNode } from "preact";
 import { createPortal } from "preact/compat";
@@ -18,8 +18,6 @@ import {
 	isArchivableSession,
 	isChannelUnbindableSession,
 	removeSessionFromClientState,
-	setSessionActiveRunId,
-	setSessionReplying,
 	switchSession,
 } from "../sessions";
 import { sessionDisplayName } from "../sessions/session-label";
@@ -48,38 +46,15 @@ interface SharePayload {
 	accessKey?: string;
 }
 
+/**
+ * Draws into two regions of the toolbar from one instance: one set of RPCs and
+ * subscriptions instead of one per region.
+ */
 export interface SessionHeaderProps {
-	showSelectors?: boolean;
-	showName?: boolean;
-	showShare?: boolean;
-	showSaveMarkdown?: boolean;
-	showFork?: boolean;
-	showStop?: boolean;
-	showClear?: boolean;
-	showDelete?: boolean;
-	showArchive?: boolean;
-	nameOwnLine?: boolean;
-	showRenameButton?: boolean;
-	actionButtonClass?: string;
-	onBeforeShare?: (() => void) | null;
-	onBeforeArchive?: (() => void) | null;
-	onBeforeDelete?: (() => void) | null;
-	/**
-	 * Render the agent and name, the node selector and the action buttons into
-	 * three separate elements from one instance (one set of RPCs and
-	 * subscriptions instead of one per toolbar region).
-	 */
-	slots?: SessionHeaderSlots | null;
-}
-
-export interface SessionHeaderSlots {
-	name?: HTMLElement | null;
-	selectors?: HTMLElement | null;
-	actions?: HTMLElement | null;
-	/** Put the session actions in a "…" menu next to the name instead of buttons. */
-	actionsAsMenu?: boolean;
-	/** More items for that menu (page toggles), appended after the session actions. */
-	extraMenuItems?: () => MenuItem[];
+	nameMount: HTMLElement | null;
+	selectorsMount: HTMLElement | null;
+	/** Items of the page, after those of the session in its menu. */
+	extraMenuItems: () => MenuItem[];
 }
 
 // ── Helpers ──────────────────────────────────────────────────
@@ -131,24 +106,7 @@ async function copyShareUrl(url: string, visibility: string): Promise<void> {
 
 // ── Component ────────────────────────────────────────────────
 
-export function SessionHeader({
-	showSelectors = true,
-	showName = true,
-	showShare = true,
-	showSaveMarkdown = false,
-	showFork = true,
-	showStop = true,
-	showClear = true,
-	showDelete = true,
-	showArchive = true,
-	nameOwnLine = false,
-	showRenameButton = false,
-	actionButtonClass = "chat-session-btn",
-	onBeforeShare = null,
-	onBeforeArchive = null,
-	onBeforeDelete = null,
-	slots = null,
-}: SessionHeaderProps = {}): VNode {
+export function SessionHeader({ nameMount, selectorsMount, extraMenuItems }: SessionHeaderProps): VNode {
 	const { t: sessionT } = useTranslation("sessions");
 	const session = sessionStore.activeSession.value;
 	const sessionDataVersion = session?.dataVersion.value || 0;
@@ -162,7 +120,6 @@ export function SessionHeader({
 	const [renaming, setRenaming] = useState(false);
 	const [clearing, setClearing] = useState(false);
 	const [savingMarkdown, setSavingMarkdown] = useState(false);
-	const [stopping, setStopping] = useState(false);
 	const [switchingAgent, setSwitchingAgent] = useState(false);
 	const [agentOptions, setAgentOptions] = useState<AgentOption[]>(initialAgentOptions);
 	const [defaultAgentId, setDefaultAgentId] = useState(initialDefaultAgentId);
@@ -172,14 +129,11 @@ export function SessionHeader({
 	const inputRef = useRef<HTMLInputElement>(null);
 
 	const fullName = session ? sessionDisplayName(session) : currentKey;
-	const displayName = nameOwnLine ? fullName : fullName.length > 20 ? `${fullName.slice(0, 20)}\u2026` : fullName;
-	const replying = session?.replying.value;
-	const activeRunId = session?.activeRunId.value || null;
+	const displayName = fullName.length > 20 ? `${fullName.slice(0, 20)}\u2026` : fullName;
 
 	const isMain = currentKey === "main";
 	const isCron = currentKey.startsWith("cron:");
 	const canRename = !(isMain || isCron);
-	const canStop = !isCron && replying;
 	const canArchive = !!session && isArchivableSession(session.toMeta());
 	const canUnbindChannel = !!session && isChannelUnbindableSession(session.toMeta());
 	const boundChannelLabel = session ? channelBindingLabel(session.toMeta()) : "";
@@ -289,9 +243,6 @@ export function SessionHeader({
 	}, [currentKey]);
 
 	const onDelete = useCallback(() => {
-		if (typeof onBeforeDelete === "function") {
-			onBeforeDelete();
-		}
 		const currentSession = sessionStore.getByKey(currentKey);
 		const msgCount = currentSession ? currentSession.messageCount || 0 : 0;
 		const nextKey = nextSessionKey(currentKey);
@@ -329,7 +280,7 @@ export function SessionHeader({
 		} else {
 			runDelete(false);
 		}
-	}, [currentKey, onBeforeDelete, sessionDataVersion]);
+	}, [currentKey, sessionDataVersion]);
 
 	const onClear = useCallback(() => {
 		if (clearing) return;
@@ -338,25 +289,6 @@ export function SessionHeader({
 			setClearing(false);
 		});
 	}, [clearing]);
-
-	const onStop = useCallback(() => {
-		if (stopping) return;
-		const params: Record<string, unknown> = { sessionKey: currentKey };
-		if (activeRunId) params.runId = activeRunId;
-		setStopping(true);
-		sendRpc("chat.abort", params)
-			.then((res) => {
-				if (!res?.ok) {
-					showToast((res?.error as { message?: string })?.message || sessionT("header.stopFailed"), "error");
-					return;
-				}
-				setSessionActiveRunId(currentKey, null);
-				setSessionReplying(currentKey, false);
-			})
-			.finally(() => {
-				setStopping(false);
-			});
-	}, [activeRunId, currentKey, stopping]);
 
 	const shareSnapshot = useCallback(
 		async (visibility: string) => {
@@ -381,14 +313,11 @@ export function SessionHeader({
 	);
 
 	const onShare = useCallback(() => {
-		if (typeof onBeforeShare === "function") {
-			onBeforeShare();
-		}
 		shareVisibilityDialog().then((visibility) => {
 			if (!visibility) return;
 			void shareSnapshot(visibility);
 		});
-	}, [onBeforeShare, shareSnapshot]);
+	}, [shareSnapshot]);
 
 	const onSaveMarkdown = useCallback(() => {
 		if (savingMarkdown) return;
@@ -404,9 +333,6 @@ export function SessionHeader({
 
 	const onArchive = useCallback(() => {
 		if (!(session && canArchive)) return;
-		if (typeof onBeforeArchive === "function") {
-			onBeforeArchive();
-		}
 		const nextArchived = !session.archived;
 		sendRpc("sessions.patch", { key: currentKey, archived: nextArchived }).then((res) => {
 			if (!res?.ok) {
@@ -422,7 +348,7 @@ export function SessionHeader({
 			}
 			fetchSessions();
 		});
-	}, [canArchive, currentKey, onBeforeArchive, session]);
+	}, [canArchive, currentKey, session]);
 
 	// A session attached to a chat runs every turn as an untrusted public turn:
 	// no tools, no memory, no project context, because the chat's history holds
@@ -532,177 +458,6 @@ export function SessionHeader({
 		];
 	}
 
-	const nameStyle: Record<string, string> = { cursor: canRename ? "pointer" : "default" };
-	if (nameOwnLine) {
-		nameStyle.color = "var(--text-strong)";
-		nameStyle.wordBreak = "break-word";
-	}
-	const renameInputStyle = nameOwnLine ? { maxWidth: "none", width: "100%" } : undefined;
-
-	const nameControl =
-		showName &&
-		(renaming ? (
-			<input
-				ref={inputRef}
-				className="chat-session-rename-input"
-				style={renameInputStyle}
-				onBlur={commitRename}
-				onKeyDown={onKeyDown}
-			/>
-		) : (
-			<span
-				className="chat-session-name min-w-0 truncate"
-				style={nameStyle}
-				title={canRename ? sessionT("header.renameTooltip") : ""}
-				onClick={startRename}
-			>
-				{displayName}
-			</span>
-		));
-
-	const renameCta = showName && showRenameButton && canRename && !renaming && (
-		<div className="flex items-center gap-1">
-			<button
-				type="button"
-				className={actionButtonClass}
-				onClick={startRename}
-				title={sessionT("header.renameSessionTooltip")}
-			>
-				{t("common:actions.rename")}
-			</button>
-			<button
-				type="button"
-				className={actionButtonClass}
-				onClick={onGenerateTitle}
-				disabled={generatingTitle}
-				title={sessionT("header.generateTitleTooltip")}
-			>
-				{generatingTitle ? "..." : sessionT("header.autoTitle")}
-			</button>
-		</div>
-	);
-
-	const agentControl = showSelectors && (
-		<SessionAgent
-			agentId={currentAgentId}
-			name={agentDisplayName(currentAgentId)}
-			agents={agentOptions}
-			defaultAgentId={defaultAgentId}
-			canSwitch={canSwitchAgent}
-			switching={switchingAgent}
-			onSelect={onAgentChange}
-		/>
-	);
-
-	const selectors = (
-		<>
-			{showSelectors && shouldShowNodePicker && (
-				<ComboSelect
-					options={nodeSelectOptions}
-					value={currentNodeId}
-					onChange={onNodeChange}
-					placeholder={sessionT("header.sessionNode")}
-					searchable={false}
-					allowEmpty={false}
-					fullWidth={false}
-					disabled={switchingNode}
-				/>
-			)}
-		</>
-	);
-	const actions = (
-		<>
-			{showArchive && canArchive && (
-				<button
-					className={actionButtonClass}
-					onClick={onArchive}
-					title={session?.archived ? sessionT("header.unarchiveTooltip") : sessionT("header.archiveTooltip")}
-				>
-					{session?.archived ? sessionT("header.unarchive") : sessionT("header.archive")}
-				</button>
-			)}
-			{canUnbindChannel && (
-				<button
-					className={actionButtonClass}
-					onClick={onUnbindChannel}
-					disabled={unbinding}
-					data-testid="session-unbind-channel"
-					title={
-						boundChannelLabel
-							? sessionT("header.attachedToNamedChannel", { channel: boundChannelLabel })
-							: sessionT("header.attachedToChannel")
-					}
-				>
-					{unbinding ? sessionT("header.releasing") : sessionT("header.releaseChannel")}
-				</button>
-			)}
-			{showFork && !isCron && (
-				<button
-					className={`${actionButtonClass} inline-flex items-center gap-1.5`}
-					onClick={onFork}
-					title={sessionT("header.forkTooltip")}
-				>
-					<span className="icon icon-sm icon-layers shrink-0" />
-					{sessionT("header.fork")}
-				</button>
-			)}
-			{showShare && !isCron && (
-				<button
-					className={`${actionButtonClass} inline-flex items-center gap-1.5`}
-					onClick={onShare}
-					title={sessionT("header.shareTooltip")}
-				>
-					<span className="icon icon-sm icon-share shrink-0" />
-					{sessionT("header.share")}
-				</button>
-			)}
-			{showSaveMarkdown && (
-				<button
-					type="button"
-					className={`${actionButtonClass} inline-flex items-center gap-1.5`}
-					onClick={onSaveMarkdown}
-					title={sessionT("header.saveMarkdownTooltip")}
-					aria-label={sessionT("header.saveMarkdownTooltip")}
-					aria-busy={savingMarkdown}
-					disabled={savingMarkdown}
-				>
-					<span className="icon icon-sm icon-document shrink-0" />
-					<span className="hidden md:inline">{sessionT("header.saveMarkdownLabel")}</span>
-				</button>
-			)}
-			{showDelete && (
-				<button
-					className={`${actionButtonClass} chat-session-btn-danger inline-flex items-center gap-1.5`}
-					onClick={onDelete}
-					title={sessionT("header.deleteTooltip")}
-				>
-					<span className="icon icon-sm icon-x-circle shrink-0" />
-					{sessionT("header.delete")}
-				</button>
-			)}
-			{showStop && canStop && (
-				<button
-					className={actionButtonClass}
-					onClick={onStop}
-					title={sessionT("header.stopTooltip")}
-					disabled={stopping}
-				>
-					{stopping ? sessionT("header.stopping") : t("common:actions.stop")}
-				</button>
-			)}
-			{showClear && isMain && (
-				<button
-					className={actionButtonClass}
-					onClick={onClear}
-					title={sessionT("header.clearTooltip")}
-					disabled={clearing}
-				>
-					{clearing ? sessionT("header.clearing") : sessionT("header.clear")}
-				</button>
-			)}
-		</>
-	);
-
 	const sessionMenu = (): MenuSpec => {
 		const items: MenuItem[] = [];
 		if (canRename) {
@@ -721,20 +476,18 @@ export function SessionHeader({
 				onSelect: onGenerateTitle,
 			});
 		}
-		if (showFork && !isCron)
+		if (!isCron)
 			items.push({ id: "fork", label: sessionT("header.forkTooltip"), icon: "icon-layers", onSelect: onFork });
-		if (showShare && !isCron)
+		if (!isCron)
 			items.push({ id: "share", label: sessionT("header.shareTooltip"), icon: "icon-share", onSelect: onShare });
-		if (showSaveMarkdown) {
-			items.push({
-				id: "markdown",
-				label: sessionT("header.saveMarkdownTooltip"),
-				icon: "icon-document",
-				disabled: savingMarkdown,
-				onSelect: onSaveMarkdown,
-			});
-		}
-		if (showArchive && canArchive) {
+		items.push({
+			id: "markdown",
+			label: sessionT("header.saveMarkdownTooltip"),
+			icon: "icon-document",
+			disabled: savingMarkdown,
+			onSelect: onSaveMarkdown,
+		});
+		if (canArchive) {
 			items.push({
 				id: "archive",
 				label: session?.archived ? sessionT("header.unarchiveTooltip") : sessionT("header.archiveTooltip"),
@@ -754,7 +507,7 @@ export function SessionHeader({
 				onSelect: onUnbindChannel,
 			});
 		}
-		if (showClear && isMain)
+		if (isMain)
 			items.push({
 				id: "clear",
 				label: sessionT("header.clearTooltip"),
@@ -762,82 +515,84 @@ export function SessionHeader({
 				disabled: clearing,
 				onSelect: onClear,
 			});
-		if (showDelete) {
-			items.push({
-				id: "delete",
-				label: sessionT("header.deleteTooltip"),
-				icon: "icon-x-circle",
-				danger: true,
-				separatorBefore: true,
-				onSelect: onDelete,
-			});
-		}
-		const extra = slots?.extraMenuItems?.() || [];
+		items.push({
+			id: "delete",
+			label: sessionT("header.deleteTooltip"),
+			icon: "icon-x-circle",
+			danger: true,
+			separatorBefore: true,
+			onSelect: onDelete,
+		});
+		const extra = extraMenuItems();
 		if (extra.length) items.push({ ...extra[0], separatorBefore: true }, ...extra.slice(1));
 		return { label: fullName || t("chat:ctx.sec.session"), items };
 	};
 
-	if (slots) {
-		return (
-			<>
-				{slots.name
-					? createPortal(
-							<div className="flex items-center gap-1 min-w-0">
-								{agentControl}
-								{agentControl && showName ? (
-									<span className="shrink-0 text-ink-faint" aria-hidden="true">
-										/
-									</span>
-								) : null}
-								{slots.actionsAsMenu && showName && !renaming ? (
-									<div className="session-title-stack">
-										<MenuButton
-											bare
-											className="session-title-btn"
-											label={t("chat:a11y.sessionActions")}
-											getMenu={sessionMenu}
-										>
-											<span className="chat-session-name min-w-0 truncate" style={nameStyle}>
-												{displayName}
-											</span>
-											<span className="icon icon-sm icon-chevron-down shrink-0" aria-hidden="true" />
-										</MenuButton>
-									</div>
-								) : (
-									<>
-										{nameControl}
-										{slots.actionsAsMenu ? null : renameCta}
-									</>
-								)}
-							</div>,
-							slots.name,
-						)
-					: null}
-				{slots.selectors
-					? createPortal(<div className="flex items-center gap-2">{selectors}</div>, slots.selectors)
-					: null}
-				{slots.actions && !slots.actionsAsMenu
-					? createPortal(<div className="flex items-center gap-1.5">{actions}</div>, slots.actions)
-					: null}
-			</>
-		);
-	}
-
 	return (
-		<div className={nameOwnLine ? "flex flex-col gap-2 w-full" : "flex items-center gap-2"}>
-			{nameOwnLine && showName && (
-				<div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 w-full">
-					<div className="min-w-0">{nameControl}</div>
-					<div className="justify-self-end">{renameCta}</div>
-				</div>
-			)}
-			<div className={nameOwnLine ? "flex flex-wrap items-center gap-2" : "flex items-center gap-2"}>
-				{agentControl}
-				{selectors}
-				{!nameOwnLine && showName && nameControl}
-				{!nameOwnLine && renameCta}
-				{actions}
-			</div>
-		</div>
+		<>
+			{nameMount
+				? createPortal(
+						<div className="flex items-center gap-1 min-w-0">
+							<SessionAgent
+								agentId={currentAgentId}
+								name={agentDisplayName(currentAgentId)}
+								agents={agentOptions}
+								defaultAgentId={defaultAgentId}
+								canSwitch={canSwitchAgent}
+								switching={switchingAgent}
+								onSelect={onAgentChange}
+							/>
+							<span className="shrink-0 text-ink-faint" aria-hidden="true">
+								/
+							</span>
+							{renaming ? (
+								<input
+									ref={inputRef}
+									className="chat-session-rename-input"
+									onBlur={commitRename}
+									onKeyDown={onKeyDown}
+								/>
+							) : (
+								<div className="session-title-stack">
+									<MenuButton
+										bare
+										className="session-title-btn"
+										label={t("chat:a11y.sessionActions")}
+										getMenu={sessionMenu}
+									>
+										<span
+											className="chat-session-name min-w-0 truncate"
+											style={{ cursor: canRename ? "pointer" : "default" }}
+										>
+											{displayName}
+										</span>
+										<span className="icon icon-sm icon-chevron-down shrink-0" aria-hidden="true" />
+									</MenuButton>
+								</div>
+							)}
+						</div>,
+						nameMount,
+					)
+				: null}
+			{selectorsMount
+				? createPortal(
+						<div className="flex items-center gap-2">
+							{shouldShowNodePicker && (
+								<ComboSelect
+									options={nodeSelectOptions}
+									value={currentNodeId}
+									onChange={onNodeChange}
+									placeholder={sessionT("header.sessionNode")}
+									searchable={false}
+									allowEmpty={false}
+									fullWidth={false}
+									disabled={switchingNode}
+								/>
+							)}
+						</div>,
+						selectorsMount,
+					)
+				: null}
+		</>
 	);
 }

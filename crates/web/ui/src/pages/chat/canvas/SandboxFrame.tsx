@@ -58,7 +58,6 @@ interface SandboxFrameProps {
 	/** Messages whose `source` is this frame; parse them with the right protocol. */
 	onMessage?: (event: MessageEvent) => void;
 	onFrame?: (frame: HTMLIFrameElement | null) => void;
-	onLoad?: () => void;
 	lazy?: boolean;
 	testId?: string;
 }
@@ -70,7 +69,6 @@ export function SandboxFrame({
 	style,
 	onMessage,
 	onFrame,
-	onLoad,
 	lazy = false,
 	testId,
 }: SandboxFrameProps) {
@@ -106,7 +104,6 @@ export function SandboxFrame({
 			loading={lazy ? "lazy" : "eager"}
 			className={className}
 			style={style}
-			onLoad={onLoad}
 			data-testid={testId}
 		/>
 	);

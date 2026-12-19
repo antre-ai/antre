@@ -163,29 +163,6 @@ export function removeThinking(): void {
 	hideThinking();
 }
 
-export function appendReasoningDisclosure(
-	messageEl: HTMLElement | null,
-	reasoningText: string | null | undefined,
-): HTMLDetailsElement | null {
-	if (!messageEl) return null;
-	const normalized = String(reasoningText || "").trim();
-	if (!normalized) return null;
-	const existing = messageEl.querySelector(".msg-reasoning");
-	if (existing) existing.remove();
-	const details = document.createElement("details");
-	details.className = "msg-reasoning";
-	const summary = document.createElement("summary");
-	summary.className = "msg-reasoning-summary";
-	summary.textContent = t("chat:ui.reasoning");
-	details.appendChild(summary);
-	const body = document.createElement("div");
-	body.className = "msg-reasoning-body";
-	body.textContent = normalized;
-	details.appendChild(body);
-	messageEl.appendChild(details);
-	return details;
-}
-
 export function chatAddErrorCard(err: ErrorCardData): HTMLElement | null {
 	if (!S.chatMsgBox) return null;
 	clearChatEmptyState();
@@ -297,12 +274,6 @@ export function highlightTermInElement(el: HTMLElement, query: string): void {
 		if (pos < text.length) frag.appendChild(document.createTextNode(text.substring(pos)));
 		textNode.parentNode?.replaceChild(frag, textNode);
 	});
-}
-
-export function chatAutoResize(): void {
-	if (!S.chatInput) return;
-	S.chatInput.style.height = "auto";
-	S.chatInput.style.height = `${Math.min(S.chatInput.scrollHeight, 120)}px`;
 }
 
 export function updateCommandInputUI(): void {

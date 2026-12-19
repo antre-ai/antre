@@ -390,11 +390,6 @@ export function postHistoryLoadActions(
 	}
 }
 
-/** No-op -- the Preact SessionHeader component auto-updates from signals. */
-export function updateChatSessionHeader(): void {
-	// Retained for backward compat call sites; Preact handles rendering.
-}
-
 export function renderWelcomeAgentPicker(
 	card: HTMLElement,
 	activeAgentId: string,

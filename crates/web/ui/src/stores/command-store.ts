@@ -36,10 +36,6 @@ export function togglePalette(): void {
 	paletteOpen.value = !paletteOpen.value;
 }
 
-export function openPalette(): void {
-	paletteOpen.value = true;
-}
-
 export function closePalette(): void {
 	paletteOpen.value = false;
 }

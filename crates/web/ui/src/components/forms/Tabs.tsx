@@ -1,7 +1,7 @@
 // ── Reusable tab bar component ───────────────────────────────
 //
 // Horizontal tab bar with active state management. Used across
-// Channels, Metrics, Nodes, Terminal, and RunDetail pages.
+// Channels, Metrics, Nodes and Terminal pages.
 
 import type { VNode } from "preact";
 

@@ -5,7 +5,6 @@ export default {
 	placeholder: "Répondez, ou tapez / pour les commandes et @ pour les fichiers",
 	placeholderShort: "Message, / commandes, @ fichiers",
 	commandPlaceholder: "Commande shell…",
-	sendBtn: "Envoyer",
 	micTooltip: "Cliquez pour enregistrer",
 	working: "En cours · {{elapsed}}",
 	quotaWait: {
@@ -70,33 +69,20 @@ export default {
 	voiceTranscriptionFailed: "Échec de la transcription : {{error}}",
 	voiceUploadFailed: "Échec du téléversement : {{error}}",
 
-	// ── Slash commands ───────────────────────────────────────
-	slashClear: "Effacer l’historique de la conversation",
-	slashCompact: "Résumer la conversation pour économiser des jetons",
-	slashContext: "Afficher le contexte de la session et du projet",
-
 	// ── Message labels ───────────────────────────────────────
 	viaChannel: "via {{label}}",
 	provider: "Fournisseur : {{name}}",
 	allowed: "Autorisé",
 	denied: "Refusé",
-	expired: "expiré",
-	queued: "En attente",
 
 	// ── Sandbox / MCP labels ─────────────────────────────────
 	sandboxed: "isolé",
 	sandboxDirect: "direct",
-	sandboxDisabled: "désactivé",
 	sandboxUnavailable: "indisponible",
 	sandboxDisabledHint:
 		"Les sandboxes sont désactivées sur les déploiements cloud sans moteur de conteneurs. Installez antre sur une VM avec Docker ou Apple Container pour en profiter.",
 	sandboxToggleTooltip: "Activer ou désactiver la sandbox",
 	sandboxImageTooltip: "Image de la sandbox",
-	mcpEnabled: "MCP",
-	mcpEnabledTooltip: "Outils MCP activés — cliquez pour les désactiver dans cette session",
-	mcpDisabled: "MCP coupé",
-	mcpDisabledTooltip: "Outils MCP désactivés — cliquez pour les activer dans cette session",
-	mcpToggleTooltip: "Activer ou désactiver les outils MCP dans cette session",
 
 	// ── Reasoning toggle ─────────────────────────────────────
 	reasoningTooltip: "Effort de raisonnement",
@@ -132,17 +118,6 @@ export default {
 		supportsReasoning: "Prend en charge le raisonnement",
 	},
 
-	// ── Debug panel ──────────────────────────────────────────
-	debugTooltip: "Afficher les informations de débogage du contexte",
-	debugLabel: "Débogage",
-	contextTooltip: "Afficher le contexte LLM complet (prompt système et historique)",
-	contextLabel: "Contexte",
-	loadingContext: "Chargement du contexte…",
-	failedToLoadContext: "Impossible de charger le contexte",
-	buildingContext: "Construction du contexte complet…",
-	failedToBuildContext: "Impossible de construire le contexte",
-	copyBtn: "Copier",
-
 	// ── Context card ─────────────────────────────────────────
 	context: {
 		windowTitle: "Fenêtre de contexte",
@@ -165,53 +140,13 @@ export default {
 			messages: "Messages",
 			free: "Espace libre",
 		},
-		title: "Contexte",
-		session: "Session",
-		key: "Clé",
-		unknown: "inconnu",
-		messages: "Messages",
 		model: "Modèle",
-		defaultModel: "par défaut",
-		providerLabel: "Fournisseur",
-		label: "Libellé",
-		toolSupport: "Appel d’outils",
-		enabled: "Activé",
-		disabled: "Désactivé",
-		project: "Projet",
-		projectName: "Nom",
-		unnamed: "(sans nom)",
-		directory: "Dossier",
-		systemPrompt: "Prompt système",
 		charsCount: "{{count}} caractères",
-		contextFiles: "Fichiers de contexte ({{count}})",
-		noProject: "Aucun projet lié à cette session",
-		tools: "Outils",
-		toolsDisabledNoSupport: "Outils désactivés — le modèle ne gère pas l’appel d’outils",
-		noTools: "Aucun outil enregistré",
-		skillsAndPlugins: "Compétences et plugins",
-		skillsDisabledNoSupport: "Compétences désactivées — le modèle ne gère pas l’appel d’outils",
-		pluginPrefix: "[Plugin] ",
-		skillPrefix: "[Compétence] ",
-		noSkillsOrPlugins: "Aucune compétence ni plugin activé",
-		mcpTools: "Outils MCP",
-		mcpToolsDisabledNoSupport: "Outils MCP désactivés — le modèle ne gère pas l’appel d’outils",
-		mcpToolsDisabledSession: "Outils MCP désactivés pour cette session",
-		toolCount: "{{count}} outil",
-		toolCount_plural: "{{count}} outils",
-		noMcpTools: "Aucun outil MCP en cours d’exécution",
-		sandbox: "Sandbox",
 		backend: "Moteur",
 		mode: "Mode",
 		scope: "Portée",
-		workspaceMount: "Montage de l’espace de travail",
 		image: "Image",
 		container: "Conteneur",
-		tokenUsage: "Utilisation des jetons",
-		input: "Entrée",
-		output: "Sortie",
-		total: "Total",
-		contextLeft: "Contexte restant",
-		contextPct: "{{pct}} % de {{total}}",
 	},
 
 	// ── Compact card ─────────────────────────────────────────
@@ -224,67 +159,11 @@ export default {
 			"Compacté par une version précédente : les messages résumés ont été supprimés. Le modèle lit toujours ce résumé.",
 	},
 
-	compact: {
-		title: "Conversation compactée",
-		beforeCompact: "Avant compactage",
-		messages: "Messages",
-		totalTokens: "Total des jetons",
-		contextUsage: "Utilisation du contexte",
-		usageFormat: "{{pct}} % de {{total}}",
-		afterCompact: "Après compactage",
-		summaryMessage: "Résumé + messages récents",
-		status: "État",
-		statusMessage: "Le modèle repart d'un résumé ; les messages précédents restent visibles",
-	},
-
 	// ── Warnings ─────────────────────────────────────────────
-	toolsDisabledWarning: "Outils désactivés — le modèle actuel ne gère pas l’appel d’outils. Mode discussion seule.",
-	unknown: "inconnu",
 	unknownError: "erreur inconnue",
 	done: "terminé",
-	compactingConversation: "Compactage de la conversation…",
-	autoCompactContextLimit: "Compression de la conversation (limite de contexte atteinte)\u2026",
-	autoCompactFailed: "Échec de la compression automatique : {{error}}",
-	compactFailed: "Échec du compactage",
-	contextFailed: "Échec du contexte",
-	sandboxImageBuildStart: "Construction de l'image sandbox (installation des paquets)\u2026",
-	sandboxImageReady: "Image sandbox prête : {{tag}}",
-	sandboxImageCached: "Image sandbox déjà en cache : {{tag}}",
-	sandboxImageBuildFailed: "Échec de construction de l'image sandbox : {{error}}",
-	sandboxProvisionStart: "Provisionnement des paquets sandbox\u2026",
-	sandboxProvisionDone: "Paquets sandbox provisionnés",
-	sandboxProvisionFailed: "Échec du provisionnement sandbox : {{error}}",
-	sandboxHostInstallStart: "Installation de {{count}} paquets sur l'hôte\u2026",
-	sandboxHostInstalledCount: "{{count}} installés",
-	sandboxHostAlreadyPresentCount: "{{count}} déjà présents",
-	sandboxHostReady: "Paquets hôte prêts ({{details}})",
-	sandboxHostInstallFailed: "Échec de l'installation des paquets hôte : {{error}}",
 	browserContainer: "conteneur navigateur",
-	browserImagePullStart:
-		"Récupération de l'image du conteneur navigateur ({{image}})\u2026 Cela peut prendre quelques minutes au premier lancement.",
-	browserImageReady: "Image du conteneur navigateur prête : {{image}}",
-	browserImagePullFailed: "Échec du téléchargement de l'image du conteneur navigateur : {{error}}",
-	downloadFailed: "Échec du téléchargement de {{modelName}} : {{error}}",
-	downloadReady: "{{modelName}} prêt",
-	downloadingModel: "Téléchargement de {{modelName}}\u2026",
-	downloadProgressWithTotal: "{{downloaded}} / {{total}} Mo",
-	downloadProgressNoTotal: "{{downloaded}} Mo",
-	connectedToGateway: "Connecté à la passerelle antre v{{version}} à {{time}}",
-	statusHandshakeFailed: "échec de l'initialisation",
-	handshakeFailed: "Initialisation échouée : {{reason}}",
-	statusDisconnectedReconnecting: "déconnecté \u2014 reconnexion\u2026",
 	statusConnecting: "connexion...",
-	geolocationNotSupported: "La géolocalisation n'est pas prise en charge",
-	renderError: "Erreur d’affichage : {{message}}",
-
-	// ── Token bar ────────────────────────────────────────────
-	tokenBar: {
-		inLabel: " en entrée / ",
-		outLabel: " en sortie · ",
-		tokensSuffix: " jetons",
-		contextLeft: " · Contexte restant avant compactage automatique : {{pct}} %",
-		toolsDisabled: " · Outils : désactivés",
-	},
 
 	// ── Share dialog ─────────────────────────────────────────
 	share: {
@@ -302,27 +181,12 @@ export default {
 		linkCopied: "Lien de partage copié",
 	},
 
-	// ── Roles ────────────────────────────────────────────────
-	roles: {
-		you: "Vous",
-		assistant: "Assistant",
-		unknown: "inconnu",
-	},
-
 	// ── Full context panel ───────────────────────────────────
 	fullContext: {
-		chars: "caractères",
 		toolCall: "appel d’outil",
 		toolCall_plural: "appels d’outils",
-		id: "id",
-		copied: "Copié !",
-		messagesSummary: "{{count}} messages · prompt système {{systemChars}} caractères · total {{totalChars}} caractères",
 	},
 
-	// ── Queued messages ──────────────────────────────────────
-	queuedMessages: {
-		cancelAllTooltip: "Tout annuler",
-	},
 	// ── Context menus ────────────────────────────────────────
 	menu: {
 		copied: "Copié",
@@ -444,7 +308,6 @@ export default {
 		jsonLabel: "Réponse (objet JSON)",
 		jsonInvalid: 'Saisissez un objet JSON, par exemple {"nom": "valeur"}',
 		missingField: "Remplissez {{field}}",
-		required: "obligatoire",
 		transcriptQuestion: "Question",
 		transcriptAnswer: "Réponse",
 		cancelled: "Annulée",
@@ -500,13 +363,11 @@ export default {
 		title: "Modifier le message",
 		pickTitle: "Modifier un message précédent",
 		close: "Fermer",
-		buttonTitle: "Revenir à ce message pour le modifier",
 		noFiles: "Aucune modification de fichier après ce message",
 		attachmentsNote: "Ses pièces jointes ne sont pas remises.",
 		attachmentsDropped: "Les pièces jointes du message n’ont pas été remises",
 		confirm: "Modifier le message",
 		empty: "Aucun message à modifier pour l’instant.",
-		hasChanges: " · fichiers modifiés",
 		attachment: "(pièce jointe)",
 		notSaved: "Ce message n’est pas encore dans l’historique enregistré",
 		stopFirst: "Arrêtez la réponse en cours avant de modifier un message",
@@ -523,14 +384,8 @@ export default {
 		regenerateAttachments: "Ce message a des pièces jointes : modifiez-le pour le renvoyer",
 		modeLabel: "Revenir en arrière sur",
 		modeBoth: "La conversation et le code",
-		modeBothHint:
-			"La conversation revient à avant ce message et les modifications de fichiers faites depuis sont annulées. Le texte retourne dans la zone de saisie ; la version actuelle reste accessible avec les flèches sous le message.",
 		modeConversation: "La conversation seulement",
-		modeConversationHint:
-			"La conversation revient à avant ce message ; les fichiers restent tels quels. La version actuelle reste accessible avec les flèches sous le message.",
 		modeCode: "Le code seulement",
-		modeCodeHint:
-			"Les modifications de fichiers faites depuis ce message sont annulées ; la conversation reste telle quelle.",
 		confirmCode: "Annuler les modifications de fichiers",
 		codeDone_one: "{{count}} point de restauration de fichiers annulé",
 		codeDone_other: "{{count}} points de restauration de fichiers annulés",
@@ -625,7 +480,6 @@ export default {
 		cancelled: "Annulé",
 	},
 	a11y: {
-		moreActions: "Plus d’actions",
 		sessionActions: "Actions de la session",
 		actionsFor: "Actions pour {{name}}",
 		accountMenu: "Réglages et compte",
@@ -637,7 +491,6 @@ export default {
 		thoughtFor: "Réflexion : {{seconds}} s",
 		loadingSession: "Chargement de la session…",
 		pinned: "Épinglée",
-		unread: "Non lue",
 	},
 	shortcuts: {
 		title: "Raccourcis clavier",
@@ -1061,12 +914,6 @@ export default {
 	},
 	msgVoice: {
 		footer: "Voix : {{provider}} ({{id}})",
-		noSessionKey: "Impossible de générer la voix : clé de session manquante.",
-		noVoice: "Impossible de générer la voix de ce message.",
-		voicing: "Lecture…",
-		retry: "Relancer la voix",
-		failed: "Échec de la génération de la voix.",
-		renderFailed: "L’audio a été généré mais n’a pas pu être lu.",
 	},
 	feedback: {
 		good: "Bonne réponse",
@@ -1079,15 +926,7 @@ export default {
 	commandPromptSymbol: "Symbole de l’invite de commande",
 	fastShort: "Rapide",
 	page: {
-		pmUnavailable: "Mémoire du prompt indisponible",
 		pmSummary: "Mémoire du prompt : {{summary}}",
-		memory: "Mémoire",
-		memoryFrozen: "Mémoire figée",
-		memoryLive: "Mémoire en direct",
-		memoryLoading: "Mémoire…",
-		pmLoading: "Chargement de l’état de la mémoire du prompt",
-		pmRefresh: "Actualiser la mémoire figée du prompt",
-		pmRefreshUnavailable: "Actualisation indisponible",
 		pmRefreshFailed: "Échec de l’actualisation de la mémoire du prompt",
 		compaction: {
 			deterministic: "Déterministe",
@@ -1132,25 +971,8 @@ export default {
 		openInMaps: "Ouvrir « {{place}} » dans les cartes",
 		uploadFailed: "Échec de l’envoi du fichier",
 	},
-	run: {
-		overview: "Vue d’ensemble",
-		actions: "Actions",
-		messages: "Messages",
-		userMessages: "Messages utilisateur :",
-		toolCalls: "Appels d’outils :",
-		assistantMessages: "Messages de l’assistant :",
-		model: "Modèle :",
-		tokens: "Tokens :",
-		noToolCalls: "Aucun appel d’outil dans cette exécution.",
-		noMessages: "Aucun message.",
-		inOut: "{{input}} en entrée / {{output}} en sortie",
-		details: "Détails de l’exécution",
-		ok: "ok",
-		error: "erreur",
-	},
 	ui: {
 		newMessages: "Nouveaux messages",
-		reasoning: "Raisonnement",
 		provider: "Fournisseur : {{provider}}",
 		commandInput: "Saisie de commande",
 		chatInput: "Saisie du message",

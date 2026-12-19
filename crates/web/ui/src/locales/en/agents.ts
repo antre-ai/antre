@@ -38,7 +38,6 @@ export default {
 		saveFailed: "Could not save the agent: {{error}}",
 		removeFailed: "Could not remove the agent: {{error}}",
 		empty: "No coding agent is installed yet.",
-		close: "Close",
 	},
 	filter: {
 		label: "Filter sessions by agent",

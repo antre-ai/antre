@@ -38,7 +38,7 @@ test.describe("i18n", () => {
 				cancel: i18n.t("common:actions.cancel"),
 				errorTitle: i18n.t("errors:generic.title"),
 				pwaInstallTitle: i18n.t("pwa:install.title"),
-				sessionGreeting: i18n.t("sessions:welcome.greetingWithName", { name: "Sam" }),
+				greeting: i18n.t("chat:welcome.greeting", { name: "Sam" }),
 				locale: i18n.locale.value,
 			};
 		});
@@ -46,7 +46,7 @@ test.describe("i18n", () => {
 		expect(translated.cancel).toBe("Cancel");
 		expect(translated.errorTitle).toBe("Error");
 		expect(translated.pwaInstallTitle).toBe("Install antre on your device");
-		expect(translated.sessionGreeting).toBe("Hello, Sam!");
+		expect(translated.greeting).toBe("Hello, Sam!");
 		// Default locale should be English (or start with "en").
 		expect(translated.locale).toMatch(/^en/);
 		await expect(page.locator("#modelComboBtn")).toHaveAttribute("title", "Select model or ACP agent");

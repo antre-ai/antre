@@ -12,8 +12,6 @@ export const SkillSource = {
 	Bundled: "bundled",
 } as const;
 
-export type SkillSourceValue = (typeof SkillSource)[keyof typeof SkillSource];
-
 /** Sources that are stored as local files (can be deleted, not just disabled). */
 export function isDiscoveredSource(source: string | undefined): boolean {
 	return source === SkillSource.Personal || source === SkillSource.Project;

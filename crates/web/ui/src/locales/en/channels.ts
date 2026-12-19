@@ -4,27 +4,17 @@ export default {
 	// ── Page & tabs ─────────────────────────────────────────
 	title: "Channels",
 	tabs: {
-		channels: "Channels",
 		senders: "Senders",
 	},
-	addTelegramBot: "+ Add Telegram bot",
 
 	// ── Channel card ────────────────────────────────────────
 	card: {
-		defaultName: "Telegram",
-		unknownStatus: "unknown",
-		editTitle: "Edit {{name}}",
-		removeTitle: "Remove {{name}}",
-		noActiveSession: "No active session",
 		sessionInfo: "{{label}} ({{count}} msgs)",
 		removeConfirm: "Remove {{name}}?",
-		fallbackName: "channel",
 	},
 
 	// ── Empty states ────────────────────────────────────────
 	empty: {
-		noBotsConnected: "No Telegram bots connected.",
-		addBotHint: 'Click "+ Add Telegram bot" to connect one using a token from @BotFather.',
 		noChannelsConfigured: "No channels configured.",
 	},
 
@@ -56,28 +46,18 @@ export default {
 
 	// ── Add channel modal ───────────────────────────────────
 	add: {
-		modalTitle: "Add Telegram bot",
 		helpHeading: "How to create a Telegram bot",
-		helpStep1: "1. Open {{link}} in Telegram",
 		helpStep2: "2. Send /newbot and follow the prompts to choose a name and username",
-		helpStep3: "3. Copy the bot token (looks like 123456:ABC-DEF...) and paste it below",
-		helpSeeMore: "See the {{link}} for more details.",
-		botFather: "@BotFather",
-		telegramBotTutorial: "Telegram bot tutorial",
 		botUsernameLabel: "Bot username",
 		botUsernamePlaceholder: "e.g. my_assistant_bot",
 		botTokenLabel: "Bot token (from @BotFather)",
-		botTokenPlaceholder: "123456:ABC-DEF...",
-		connectingBtn: "Connecting\u2026",
 		connectBtn: "Connect bot",
 		failedToConnect: "Failed to connect bot.",
 	},
 
 	// ── Edit channel modal ──────────────────────────────────
 	edit: {
-		modalTitle: "Edit Telegram bot",
 		saveChangesBtn: "Save changes",
-		failedToUpdate: "Failed to update bot.",
 		appPasswordKeep: "App password (optional: leave blank to keep existing)",
 		streaming: "Streaming",
 		streamEditLive: "Edit-in-place (live updates)",
@@ -470,8 +450,6 @@ export default {
 		connectWhatsApp: "Connect WhatsApp",
 		noChannels: "No channels connected.",
 		whatsappConnected: "WhatsApp connected!",
-		sessionMsgs_one: "{{label}} ({{count}} message)",
-		sessionMsgs_other: "{{label}} ({{count}} messages)",
 		noActiveSession: "No active session",
 		editTitle: "Edit {{name}}",
 		removeTitle: "Remove {{name}}",

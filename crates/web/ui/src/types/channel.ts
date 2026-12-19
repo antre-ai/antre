@@ -81,22 +81,8 @@ export interface ChannelDescriptor {
 }
 
 /**
- * Where to send the LLM response back.
- * Mirrors `ChannelReplyTarget` in `crates/channels/src/plugin.rs`.
- * Stored as JSON in `SessionMeta.channelBinding`.
- */
-export interface ChannelReplyTarget {
-	channel_type: ChannelType;
-	account_id: string;
-	chat_id: string;
-	message_id?: string;
-	thread_id?: string;
-}
-
-/**
  * Client-side channel binding attached to a session.
- * A looser shape than `ChannelReplyTarget`, used by the session store
- * when the exact target fields are not needed.
+ * A looser shape than `ChannelReplyTarget` of `crates/channels/src/plugin.rs`.
  */
 export interface ChannelBinding {
 	type: string;

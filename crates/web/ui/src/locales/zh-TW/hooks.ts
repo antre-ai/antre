@@ -14,8 +14,6 @@ export default {
 	flowResult: "繼續 / 修改 / 封鎖",
 
 	// ── Empty & loading states ──────────────────────────────
-	emptyStatePrefix: "未偵測到 hook。請建立",
-	emptyStateSuffix: "以開始使用。",
 	loadingHooks: "載入 hooks 中\u2026",
 
 	// ── Status badges ───────────────────────────────────────
@@ -36,7 +34,6 @@ export default {
 	clickToCopyPath: "按一下以複製路徑",
 
 	// ── Card stats ──────────────────────────────────────────
-	callCount: "{{count}} 次呼叫",
 	callCountTitle: "呼叫次數",
 	failedCount: "{{count}} 次失敗",
 	avgLatency: "平均 {{value}}ms",

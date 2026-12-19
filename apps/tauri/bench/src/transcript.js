@@ -1,8 +1,8 @@
 // Opening a session with ~2,000 messages: render all of them through the
 // chat's Markdown path, highlight code, then scroll the whole log.
 
-import { highlightCodeBlocks } from "../../../../crates/web/ui/src/code-highlight.ts";
 import { transcript } from "./fixtures.js";
+import { highlightCodeBlocks } from "./highlight.js";
 import {
 	environment,
 	FrameMonitor,

@@ -122,8 +122,6 @@ export function setChatBatchLoading(v) { state().setChatBatchLoading?.(v); }
 export function setHostExecIsRoot(v) { state().setHostExecIsRoot?.(v); }
 export function setLogsEventHandler(v) { state().setLogsEventHandler?.(v); }
 export function setNetworkAuditEventHandler(v) { state().setNetworkAuditEventHandler?.(v); }
-export function setUnseenErrors(v) { state().setUnseenErrors?.(v); }
-export function setUnseenWarns(v) { state().setUnseenWarns?.(v); }
 export function setReconnectDelay(v) { state().setReconnectDelay?.(v); }
 export function setNodeCombo(v) { state().setNodeCombo?.(v); nodeCombo = v; }
 export function setNodeComboBtn(v) { state().setNodeComboBtn?.(v); nodeComboBtn = v; }

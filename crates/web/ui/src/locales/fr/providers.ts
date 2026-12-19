@@ -1,10 +1,6 @@
 // ── Providers page English strings ──────────────────────────
 
 export default {
-	catalogMismatch: {
-		missing: "Modèles statiques qui ne sont plus servis (retirés) : {{models}}",
-		unknown: "Modèles servis sans entrée statique (ajoutés) : {{models}}",
-	},
 	title: "Modèles et fournisseurs",
 	addLlm: "Ajouter un LLM",
 	description:
@@ -23,42 +19,25 @@ export default {
 	unsupported: "Non pris en charge",
 	modelNotSupported: "Ce modèle n’est pas disponible pour ce compte",
 	chatOnly: "Discussion seule",
-	disabled: "Désactivé",
-	saveAndValidate: "Enregistrer",
-	validating: "Enregistrement\u2026",
 	apiKey: "Clé API",
-	apiKeyPlaceholder: "sk-...",
-	apiKeyOptional: "(facultatif)",
 	apiKeyRequired: "La clé API est obligatoire.",
 	modelId: "ID du modèle",
-	modelIdPlaceholder: "id-du-modele",
-	modelIdRequired: "L’ID du modèle est obligatoire.",
 	endpointOptional: "Point de terminaison (facultatif)",
-	endpointPlaceholder: "https://api.example.com/v1",
 	endpointHint: "Laissez vide pour utiliser le point de terminaison par défaut.",
-	validationFailed: "Échec de la validation. Vérifiez vos identifiants.",
 	validationError: "Échec de la validation.",
 	failedToSave: "Impossible d’enregistrer les identifiants.",
 	failedToSaveModelPreferences: "Impossible d’enregistrer les préférences de modèles.",
 	modelTestFailed: "Échec du test du modèle. Essayez-en un autre.",
-	configured: "configuré",
 	oauth: "OAuth",
 	local: "Local",
-	oauthOpenUri: "Ouvrez {{uri}} et saisissez le code :",
-	oauthWaiting: "En attente de l’authentification…",
 	oauthAuthenticateWith: "Cliquez ci-dessous pour vous authentifier auprès de {{provider}} via OAuth.",
 	oauthAlreadyConnected: "{{provider}} est déjà connecté (identifiants importés trouvés).",
 	oauthWaitingForAuth: "En attente de l’authentification…",
-	oauthGoTo: "Allez sur ",
-	oauthEnterCode: " et saisissez le code : ",
 	failedToStartOAuth: "Impossible de démarrer OAuth",
 	oauthTimedOut: "Délai OAuth dépassé. Réessayez.",
 	oauthConnectedSuccessfully: "{{provider}} connecté !",
 	selectModel: {
-		title: "{{provider}} — Choisir un modèle",
-		chooseModel: "Choisissez le modèle à utiliser",
 		noMatches: "Aucun modèle ne correspond à votre recherche.",
-		testing: "Test…",
 	},
 	localModels: {
 		loadingSystemInfo: "Chargement des informations système…",
@@ -241,11 +220,7 @@ export default {
 		apiKey: "Clé API",
 		oauth: "OAuth",
 		local: "Local",
-		configured: "configuré",
 		tools: "Outils",
-	},
-	errors: {
-		errorPrefix: "Erreur : {{message}}",
 	},
 	modal: {
 		custom: "Personnalisé",
@@ -300,7 +275,6 @@ export default {
 		modelNotFound: "Modèle introuvable sur ce point de terminaison. Vérifiez qu’il est installé et réessayez.",
 		basePath:
 			"L’URL doit être l’URL de base de l’API, pas le chemin de complétion. Utilisez « {{suggested}} » au lieu de « {{trimmed}} ».",
-		savedButFailed: "Les identifiants sont enregistrés, mais la validation a échoué : {{reason}}",
 		endpointRequired: "L’URL du point de terminaison est obligatoire.",
 		modelIdRequired: "L’ID du modèle est obligatoire.",
 		noneSelected: "Aucun modèle sélectionné",

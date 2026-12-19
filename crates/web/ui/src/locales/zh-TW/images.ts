@@ -3,12 +3,6 @@
 export default {
 	// ── Page-level ──────────────────────────────────────────
 	title: "沙盒",
-	description:
-		"Antre 會快取沙盒使用的容器映像檔。您可以刪除個別映像檔、全部清除，或使用基底映像檔與 apt 套件建置自訂映像檔。",
-	appleContainerNote:
-		"Apple Container 會在虛擬機器中提供隔離環境，但無法建置映像檔。若要建置及快取自訂映像檔，還需安裝 Docker（或 OrbStack）。沙盒指令使用 Apple Container 執行，映像檔則由 Docker 建置。",
-	sandboxDisabledHint:
-		"在沒有容器執行環境的雲端部署中，沙盒功能已停用。請在具有 Docker 或 Apple Container 的 VM 上安裝以啟用此功能。",
 	noCachedImages: "沒有快取的映像檔。",
 
 	// ── Prune ──────────────────────────────────────────────
@@ -36,24 +30,11 @@ export default {
 		checkingPackages: "檢查基底映像檔中的套件\u2026",
 		noPackages: "請至少指定一個套件。",
 		builtTag: "已建置：{{tag}}",
-		errorPrefix: "錯誤：{{message}}",
 		allPresent: "所有請求的套件已存在於 {{base}} 中：{{packages}}。無須建置映像檔。",
-		alreadyInBase: "已存在於 {{base}} 中：{{present}}。僅安裝：{{missing}}。",
 		partial: "{{base}} 中已有：{{present}}。僅安裝：{{missing}}。",
 		deleteFailed: "刪除 {{name}} 失敗：{{error}}",
 		cleanFailed: "清理容器失敗：{{error}}",
 		restartFailed: "重新啟動常駐程式失敗：{{error}}",
-	},
-
-	// ── Backend labels ─────────────────────────────────────
-	backend: {
-		appleContainer: "Apple Container（VM 隔離）",
-		docker: "Docker",
-		cgroup: "cgroup (systemd-run)",
-		restrictedHost: "受限主機（env + rlimits）",
-		wasm: "Wasmtime（WASM 隔離）",
-		none: "無（主機直接執行）",
-		containerBackendLabel: "容器後端：",
 	},
 
 	// ── Recommendations ────────────────────────────────────
@@ -69,9 +50,6 @@ export default {
 		restrictedHostTip: "目前使用受限主機執行（env 清除、rlimits）。如需更強的隔離，請安裝 Docker 或 Apple Container。",
 		wasmTip: "目前使用 WASM 沙盒搭配檔案系統隔離。如需容器等級的隔離，請安裝 Docker 或 Apple Container。",
 	},
-
-	// ── Memory backends ─────────────────────────────────────
-	zvec: "Zvec（高速向量）",
 
 	// ── Alert labels ───────────────────────────────────────
 	alertWarning: "警告：",

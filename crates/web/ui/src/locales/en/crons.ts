@@ -3,36 +3,26 @@
 export default {
 	// ── Sidebar ─────────────────────────────────────────────
 	sidebar: {
-		cronJobs: "Cron jobs",
 		heartbeat: "Heartbeat",
 	},
 
 	// ── Heartbeat section ───────────────────────────────────
 	heartbeat: {
-		title: "Heartbeat",
 		enable: "Enable",
 		runNow: "Run now",
 		running: "Running\u2026",
 		description: "Periodic AI check-in that monitors your environment and reports status.",
 		inactiveLabel: "Heartbeat inactive:",
-		blockedDisabled: "Heartbeat is disabled. Enable it to allow manual runs.",
-		blockedNoPrompt:
-			"Heartbeat is inactive because no prompt is configured. Add a custom prompt or write actionable content in HEARTBEAT.md.",
-		blockedNoJob: "Heartbeat has no active cron job yet. Save the heartbeat settings to recreate it.",
 		lastLabel: "Last:",
 		nextLabel: "Next:",
 		// Schedule
 		scheduleTitle: "Schedule",
 		intervalLabel: "Interval",
 		modelLabel: "Model",
-		modelDefaultPlaceholder: "(default: {{model}})",
-		modelServerDefault: "(server default)",
 		// Prompt
 		promptTitle: "Prompt",
 		customPromptLabel: "Custom prompt (optional)",
 		customPromptPlaceholder: "Leave blank to use default heartbeat prompt",
-		customPromptHint:
-			"Leave this empty to use HEARTBEAT.md in your workspace root. If that file exists but is empty/comments-only, heartbeat LLM runs are skipped to save tokens.",
 		promptSourceLabel: "Effective prompt source:",
 		promptSourceConfig: "config custom prompt",
 		promptSourceMd: "HEARTBEAT.md",
@@ -56,8 +46,6 @@ export default {
 		recentRunsTitle: "Recent runs",
 		noRunsYet: "No runs yet.",
 		// Token display
-		tokenIn: "{{count}} in",
-		tokenOut: "{{count}} out",
 		deliveryHint: "Send heartbeat replies to a channel/chat destination.",
 		deliverToChannel: "Deliver to channel",
 		deliveryRequired:
@@ -73,14 +61,8 @@ export default {
 		noCronJobs: "No cron jobs configured.",
 		// Status bar
 		statusRunning: "Running",
-		statusStopped: "Stopped",
-		jobCount: "{{count}} job",
-		jobCountPlural: "{{count}} jobs",
-		enabledCount: "{{count}} enabled",
-		nextRun: "next: {{time}}",
 		// Table headers
 		headerName: "Name",
-		headerSchedule: "Schedule",
 		headerNextRun: "Next run",
 		headerLastStatus: "Last status",
 		headerActions: "Actions",
@@ -89,16 +71,9 @@ export default {
 		edit: "Edit",
 		run: "Run",
 		history: "History",
-		// Schedule formatting
-		scheduleAt: "At {{time}}",
-		scheduleEveryHours: "Every {{count}}h",
-		scheduleEveryMinutes: "Every {{count}}m",
-		scheduleEverySeconds: "Every {{count}}s",
 		// Run history panel
 		runHistoryTitle: "Run history: {{name}}",
-		noRunsYet: "No runs yet.",
 		// Delete confirmation
-		deleteConfirm: "Delete job '{{name}}'?",
 		delivery: "Delivery",
 		channelAccount: "Channel account",
 		chatId: "Chat ID",
@@ -125,20 +100,16 @@ export default {
 	modal: {
 		addJobTitle: "Add job",
 		editJobTitle: "Edit job",
-		nameLabel: "Name",
 		namePlaceholder: "Job name",
 		scheduleTypeLabel: "Schedule type",
-		scheduleAtOption: "At (one-shot)",
 		scheduleEveryOption: "Every (interval)",
 		scheduleCronOption: "Cron (expression)",
 		everyPlaceholder: "Interval in seconds",
-		cronPlaceholder: "*/5 * * * *",
 		timezonePlaceholder: "Timezone (optional, e.g. Europe/Paris)",
 		payloadTypeLabel: "Payload type",
 		systemEventOption: "System event",
 		agentTurnOption: "Agent turn",
 		messageLabel: "Message",
-		messagePlaceholder: "Message text",
 		sessionTargetLabel: "Session target",
 		targetIsolated: "Isolated",
 		targetMain: "Main",

@@ -75,8 +75,3 @@ export interface ChildCounts {
 	total: number;
 	running: number;
 }
-
-/** Sub-sessions under a row, and how many of them run now. */
-export function childCounts<T>(descendants: T[], isRunning: (child: T) => boolean): ChildCounts {
-	return { total: descendants.length, running: descendants.filter(isRunning).length };
-}

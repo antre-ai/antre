@@ -27,11 +27,6 @@ test.describe("Projects page", () => {
 		await expect(page.getByText(/scans common directories/i)).toBeVisible();
 	});
 
-	test("projects route is hidden from nav", async ({ page }) => {
-		await navigateAndWait(page, "/projects");
-		await expect(page.locator('a.nav-link[href="/projects"]')).toHaveCount(0);
-	});
-
 	test("projects accessible from settings sidebar", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await navigateAndWait(page, "/settings/projects");

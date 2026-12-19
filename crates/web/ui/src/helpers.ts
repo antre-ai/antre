@@ -105,13 +105,6 @@ interface ParsedAgentsList {
 	agents: AgentEntry[];
 }
 
-interface CreateElAttrs {
-	className?: string;
-	textContent?: string;
-	style?: string;
-	[key: string]: string | undefined;
-}
-
 /**
  * Extract the highest version number from a model ID for sorting.
  * e.g. "gpt-5.4-mini" -> 5.4, "claude-opus-4-6-20260301" -> 20260301, "o4-mini" -> 4
@@ -1132,24 +1125,4 @@ export function agentDisplayName(id: string): string {
 	const name = agents.find((agent) => agent?.id === id)?.name;
 	if (typeof name === "string" && name) return name;
 	return (id === "main" && gon.get("identity")?.name) || id;
-}
-
-export function createEl(tag: string, attrs?: CreateElAttrs | null, children?: (HTMLElement | null)[]): HTMLElement {
-	const el = document.createElement(tag);
-	if (attrs) {
-		Object.keys(attrs).forEach((k) => {
-			const value = attrs[k];
-			if (value === undefined) return;
-			if (k === "className") el.className = value;
-			else if (k === "textContent") el.textContent = value;
-			else if (k === "style") el.style.cssText = value;
-			else el.setAttribute(k, value);
-		});
-	}
-	if (children) {
-		children.forEach((c) => {
-			if (c) el.appendChild(c);
-		});
-	}
-	return el;
 }

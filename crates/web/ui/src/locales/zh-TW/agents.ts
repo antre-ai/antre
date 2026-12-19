@@ -37,7 +37,6 @@ export default {
 		saveFailed: "無法儲存代理：{{error}}",
 		removeFailed: "無法移除代理：{{error}}",
 		empty: "尚未安裝任何程式代理。",
-		close: "關閉",
 	},
 	filter: {
 		label: "依代理篩選工作階段",

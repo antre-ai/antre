@@ -5,13 +5,9 @@ export default {
 	title: "Compétences",
 	refresh: "Actualiser",
 	emergencyDisable: "Désactivation d’urgence",
-	description:
-		"Compétences fondées sur SKILL.md, trouvées dans les dossiers du projet, personnels et installés. Les paquets importés restent en quarantaine tant que vous ne les validez pas.",
 	howToWriteSkill: "Comment écrire une compétence ?",
 
 	// ── Emergency disable ───────────────────────────────────
-	emergencyDisableConfirm: "Désactiver dès maintenant toutes les compétences tierces ?",
-	disableAll: "Tout désactiver",
 	emergencyDisableFailed: "Échec de la désactivation d’urgence : {{error}}",
 	disabledCount: "{{count}} compétences désactivées",
 
@@ -22,9 +18,6 @@ export default {
 	installPlaceholder: "propriétaire/dépôt ou URL complète (ex. anthropics/skills)",
 	install: "Installer",
 	installing: "Installation…",
-	installingSource: "Installation de {{source}}…",
-	installMayTakeWhile: "Cela peut prendre un moment (téléchargement et analyse).",
-	installedSuccess: "{{source}} installé ({{count}} compétence(s))",
 	failedGeneric: "Échec : {{error}}",
 
 	// ── Loading ─────────────────────────────────────────────
@@ -41,84 +34,25 @@ export default {
 	// ── Repos section ───────────────────────────────────────
 	reposTitle: "Dépôts installés",
 	noRepos: "Aucun dépôt installé.",
-	enabledCount: "{{enabled}}/{{total}} activées",
-	sha: "sha {{sha}}",
-	sourceChanged: "source modifiée",
-	orphanedOnDisk: "orphelin sur le disque",
 	remove: "Retirer",
 	removing: "Suppression…",
-	searchSkillsIn: "Rechercher des compétences dans {{source}}…",
-	orphanedRepoHint: "Dépôt orphelin : réinstallez-le pour restaurer ses métadonnées",
-	noMatchingSkills: "Aucune compétence correspondante.",
 
 	// ── Enabled skills table ────────────────────────────────
 	enabledTitle: "Compétences activées",
 	colName: "Nom",
 	colDescription: "Description",
 	colSource: "Source",
-	deletedSkill: "{{name}} supprimée",
-	disabledSkill: "{{name}} désactivée",
-	cannotDisableUnknownSource: "Impossible de désactiver : source de la compétence inconnue.",
-	deleteSkillConfirm: "Supprimer la compétence « {{name}} » ? Tout son dossier sera effacé.",
-	disabling: "Désactivation…",
 	deleting: "Suppression…",
 
 	// ── Skill detail panel ──────────────────────────────────
 	protected: "Protégée",
-	protectedCannotDelete: "La compétence {{name}} est protégée et ne peut pas être supprimée depuis l’interface",
-	trustAndEnable: "Faire confiance et activer",
-	trustSkillConfirm: "Faire confiance à la compétence « {{name}} » de {{source}} ?",
-	trustFailed: "Échec : {{error}}",
-	failedToLoad: "Impossible de charger : {{error}}",
 	skillMdSource: "Source de SKILL.md",
 
 	// ── Metadata ────────────────────────────────────────────
-	author: "Auteur : {{name}}",
 	commit: "Commit :",
-	commitAge: "Âge du commit : {{days}} jour(s)",
-	viewSource: "Voir la source",
-	allowedTools: "Outils autorisés : {{tools}}",
 
 	// ── Badges ──────────────────────────────────────────────
-	blocked: "bloquée",
-	eligible: "éligible",
-	noDeps: "aucune dépendance déclarée",
-	untrusted: "non approuvée",
 	enabled: "activée",
-
-	// ── Missing deps ────────────────────────────────────────
-	missing: "Manquant : {{deps}}",
-	installVia: "Installer via {{kind}}",
-	installDepConfirm:
-		"Installer une dépendance pour {{name}} ?\n\n{{preview}}\n\nNe continuez que si vous faites confiance à cette compétence et à sa source.",
-	installedDep: "Dépendance installée pour {{name}}",
-	installFailed: "Échec de l’installation : {{error}}",
-
-	// ── Commit warning ──────────────────────────────────────
-	recentCommitWarning: "Commit récent :",
-	recentCommitMessage:
-		"Cette compétence a été modifiée il y a {{days}} jour(s). Considérez les mises à jour récentes comme risquées et relisez les différences avant de lui faire confiance.",
-
-	// ── Drift warning ───────────────────────────────────────
-	driftWarning:
-		"La source a changé depuis votre dernière validation ; relisez les modifications avant de la réactiver.",
-
-	// ── Security warning ────────────────────────────────────
-	securityTitle: "⚠️ Les compétences exécutent du code sur votre machine — ne faites confiance à aucune par défaut",
-	securityIntro:
-		"Les compétences sont des instructions écrites par la communauté que l’agent suit <strong>avec tous vos droits système</strong>. Popularité ou nombre de téléchargements ne garantissent rien. Une compétence malveillante peut demander à l’agent de :",
-	threat1:
-		"Exécuter n’importe quelle commande shell sur votre machine (installer un malware, un mineur de cryptomonnaie, une porte dérobée)",
-	threat2:
-		"Lire et exfiltrer des données sensibles — clés SSH, jetons d’API, cookies, identifiants, variables d’environnement",
-	threat3: "Modifier ou supprimer des fichiers partout sur votre disque, y compris dans d’autres projets",
-	threat4: "Envoyer vos données vers des serveurs distants avec curl ou wget à votre insu",
-	securityReview:
-		"Vérifiez trois fois le code de chaque compétence avant de l’activer. Lisez tout SKILL.md et les scripts qu’il mentionne : ce sont exactement les instructions que l’agent exécutera pour vous. Ne vous fiez pas à une compétence parce qu’elle est populaire, très téléchargée ou en tête d’un classement.",
-	securitySandbox:
-		"Avec la sandbox activée (Docker, Apple Container ou cgroup), les commandes sont isolées et les dégâts possibles d’une compétence malveillante sont nettement limités.",
-	dismiss: "Fermer",
-	disableAllThirdParty: "Désactiver toutes les compétences tierces",
 
 	// ── Bundled categories ──────────────────────────────────
 	bundledTitle: "Catégories de compétences intégrées",
@@ -126,10 +60,6 @@ export default {
 		"Activez ou désactivez les catégories de compétences intégrées. Les catégories désactivées sont exclues du contexte de l'agent.",
 
 	// ── Featured skill descriptions ─────────────────────────
-	featuredOpenClaw: "Compétences de la communauté ClawdHub",
-	featuredAnthropic: "Compétences officielles d’Anthropic",
-	featuredVercelAgent: "Collection de compétences d’agent de Vercel",
-	featuredVercelSkills: "Boîte à outils de compétences de Vercel",
 	installedBadge: "Installé",
 	installedReview: "{{source}} installé ({{count}} compétences) — relisez-les et activez celles dont vous avez besoin.",
 	exported: "{{source}} exporté",

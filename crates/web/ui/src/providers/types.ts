@@ -116,11 +116,6 @@ export interface ModelStateEntry {
 	idle_timeout_secs: number | null;
 }
 
-export interface ProbeResult {
-	error?: string;
-	timeout?: boolean;
-}
-
 // Model selector wrapper with attached properties
 export interface ModelSelectorWrapper extends HTMLElement {
 	_errorArea?: HTMLElement;

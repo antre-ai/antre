@@ -1,6 +1,4 @@
 // ── Shared emoji picker component ──────────────────────────
-//
-// Used by page-settings.js and page-onboarding.js.
 
 import type { VNode } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
@@ -10,10 +8,9 @@ import { t } from "./i18n";
 interface EmojiPickerProps {
 	value: string;
 	onChange: (value: string) => void;
-	onSelect?: (emoji: string) => void;
 }
 
-export function EmojiPicker({ value, onChange, onSelect }: EmojiPickerProps): VNode {
+export function EmojiPicker({ value, onChange }: EmojiPickerProps): VNode {
 	const [open, setOpen] = useState(false);
 	const wrapRef = useRef<HTMLDivElement>(null);
 
@@ -46,7 +43,6 @@ export function EmojiPicker({ value, onChange, onSelect }: EmojiPickerProps): VN
 							class={`settings-emoji-btn ${value === em ? "active" : ""}`}
 							onClick={() => {
 								onChange(em);
-								if (onSelect) onSelect(em);
 								setOpen(false);
 							}}
 						>

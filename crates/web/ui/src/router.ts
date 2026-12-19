@@ -1,7 +1,7 @@
 // ── Router ──────────────────────────────────────────────────
 
 import { signal } from "@preact/signals";
-import { clearLogsAlert } from "./logs-alert";
+import { sendRpc } from "./helpers";
 import { routes } from "./routes";
 import * as S from "./state";
 
@@ -95,15 +95,6 @@ function findPageRoute(path: string): RouteMatch {
 	return { page: pages["/"] || null, matchedPrefix: null, param: null };
 }
 
-function updateNavActiveState(path: string): void {
-	const links = document.querySelectorAll(".nav-link");
-	links.forEach((a) => {
-		const href = a.getAttribute("href");
-		const active = href === path || (href !== "/" && href != null && path.indexOf(href) === 0);
-		a.classList.toggle("active", active);
-	});
-}
-
 export function mount(path: string): void {
 	const route = findPageRoute(path);
 	const page = route.page;
@@ -118,16 +109,14 @@ export function mount(path: string): void {
 	currentPage = path;
 	currentPrefix = route.matchedPrefix;
 
-	updateNavActiveState(path);
-
 	// Show sessions panel on chat pages
 	const onChatPage = route.matchedPrefix === routes.chats || path === routes.chats;
 	chatPageOpen.value = onChatPage;
 	sessionsPanel.classList.toggle("hidden", !onChatPage);
 	document.body.classList.toggle("on-chat-page", onChatPage);
 
-	// Clear unseen logs alert when viewing the logs page
-	if (path === "/logs" || path === routes.logs) clearLogsAlert();
+	// Opening the logs page marks the new entries as seen on the server
+	if (S.connected && path === routes.logs) sendRpc("logs.ack", {});
 
 	if (page) page.init(pageContent, route.param);
 }
@@ -135,26 +124,6 @@ export function mount(path: string): void {
 window.addEventListener("popstate", () => {
 	mount(location.pathname);
 });
-
-// ── Nav panel (burger toggle) ────────────────────────────────
-const burgerBtn = S.$("burgerBtn");
-const navPanel = S.$("navPanel");
-
-if (burgerBtn && navPanel) {
-	burgerBtn.addEventListener("click", () => {
-		navPanel.classList.toggle("hidden");
-	});
-}
-
-if (navPanel) {
-	navPanel.addEventListener("click", (e: Event) => {
-		const link = (e.target as HTMLElement).closest("[data-nav]");
-		if (!link) return;
-		e.preventDefault();
-		const href = link.getAttribute("href");
-		if (href) navigate(href);
-	});
-}
 
 const titleLink = document.getElementById("titleLink");
 if (titleLink) {

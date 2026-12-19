@@ -39,7 +39,6 @@ export default {
 		saveFailed: "Impossible d’enregistrer l’agent : {{error}}",
 		removeFailed: "Impossible de retirer l’agent : {{error}}",
 		empty: "Aucun agent de code n’est encore installé.",
-		close: "Fermer",
 	},
 	filter: {
 		label: "Filtrer les sessions par agent",

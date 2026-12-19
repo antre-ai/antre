@@ -1,16 +1,6 @@
 // ── Sessions English strings ─────────────────────────────────
 
 export default {
-	// Welcome card
-	welcome: {
-		greeting: "Bonjour !",
-		greetingWithName: "Bonjour, {{name}} !",
-		noProviders: {
-			title: "Aucun fournisseur de LLM configuré",
-			description: "Configurez au moins un fournisseur pour commencer à discuter.",
-		},
-	},
-
 	// Session list tabs
 	views: {
 		cron: "Exécutions cron",
@@ -30,11 +20,6 @@ export default {
 	// Session list
 	list: {
 		newSession: "Nouvelle session",
-		clearAll: "Effacer",
-		clearAllConfirm: "Supprimer {{count}} session ? Les sessions principale, Telegram et cron sont conservées.",
-		clearAllConfirmPlural: "Supprimer {{count}} sessions ? Les sessions principale, Telegram et cron sont conservées.",
-		clearing: "Effacement…",
-		waitingApproval: "En attente d’approbation",
 		sessionName: "Nom de la session",
 		collapse: "Replier les sous-sessions",
 		expand: "Déplier les sous-sessions",
@@ -83,24 +68,17 @@ export default {
 	header: {
 		fork: "Bifurquer",
 		forkTooltip: "Bifurquer la session",
-		share: "Partager",
 		shareTooltip: "Partager un instantané",
-		clear: "Effacer",
 		clearTooltip: "Effacer la session",
-		clearing: "Effacement…",
 		delete: "Supprimer",
 		deleteTooltip: "Supprimer la session",
 		deleteConfirm: "Supprimer cette session ?",
 		deleteWorktreeConfirm: "Le worktree contient des modifications non commitées. Forcer la suppression ?",
-		renameTooltip: "Cliquez pour renommer",
 		renameSessionTooltip: "Renommer la session",
 		generateTitleTooltip: "Générer automatiquement un titre à partir de la conversation",
 		generateTitleFailed: "Échec de la génération automatique du titre",
 		autoTitle: "Titre automatique",
 		deleteFailed: "Échec de la suppression de la session",
-		stopFailed: "Échec de l'arrêt de la réponse",
-		stopTooltip: "Arrêter la génération",
-		stopping: "Arrêt en cours\u2026",
 		archive: "Archiver",
 		archiveTooltip: "Archiver la session",
 		unarchive: "Désarchiver",
@@ -109,9 +87,7 @@ export default {
 		markdownSaved: "Session enregistrée au format Markdown",
 		markdownSaveFailed: "Échec de l'enregistrement de la session au format Markdown",
 		saveMarkdownTooltip: "Enregistrer au format Markdown",
-		saveMarkdownLabel: "Enregistrer en .md",
 		releaseChannel: "Détacher du canal",
-		releasing: "Détachement en cours\u2026",
 		releaseFailed: "Échec du détachement du canal",
 		attachedToNamedChannel:
 			"Rattachée à {{channel}}. Fonctionne sans outils ni contexte privé tant qu'elle y est rattachée.",
@@ -130,24 +106,6 @@ export default {
 		sessionNode: "Nœud de la session",
 	},
 
-	// Session item (list)
-	item: {
-		activeTelegram: "Session Telegram active",
-		inactiveTelegram: "Session Telegram (inactive)",
-		fork: "fork@{{point}}",
-	},
-
-	// Session metadata (footer)
-	meta: {
-		tokenUsage: "{{inTokens}} en entrée / {{outTokens}} en sortie",
-		modelProvider: "{{provider}} / {{model}}",
-	},
-
-	// Session actions
-	actions: {
-		clearFailed: "Échec de l’effacement",
-	},
-
 	// Share
 	share: {
 		linkCopied: "Lien de partage copié",
@@ -155,18 +113,6 @@ export default {
 		createFailed: "Impossible de créer le lien de partage",
 	},
 
-	// Search
-	search: {
-		noResults: "Aucun résultat",
-		placeholder: "Rechercher une session…",
-	},
-
-	// Projects
-	projects: {
-		allSessions: "Toutes les sessions",
-		noMatching: "Aucun projet correspondant",
-		filterTooltip: "Filtrer les sessions par projet",
-	},
 	// ── Context menus ────────────────────────────────────────
 	menu: {
 		renameFailed: "Échec du renommage",

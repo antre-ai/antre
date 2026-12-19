@@ -96,7 +96,6 @@ export let channelEventUnsub: (() => void) | null = null;
 export let cachedChannels: unknown | null = null;
 export function setCachedChannels(v: unknown | null): void {
 	cachedChannels = v;
-	sig.cachedChannels.value = v;
 }
 
 // Sandbox
@@ -107,11 +106,6 @@ export let logsEventHandler: ((payload?: unknown) => void) | null = null;
 
 // Network audit
 export let networkAuditEventHandler: ((payload?: unknown) => void) | null = null;
-export let unseenErrors = 0;
-export let unseenWarns = 0;
-
-// Project filter
-export let projectFilterId: string = localStorage.getItem("antre-project-filter") || "";
 
 // DOM shorthand
 export function $<T extends HTMLElement = HTMLElement>(id: string): T | null {
@@ -325,17 +319,6 @@ export function setLogsEventHandler(v: ((payload?: unknown) => void) | null): vo
 }
 export function setNetworkAuditEventHandler(v: ((payload?: unknown) => void) | null): void {
 	networkAuditEventHandler = v;
-}
-export function setUnseenErrors(v: number): void {
-	unseenErrors = v;
-	sig.unseenErrors.value = v;
-}
-export function setUnseenWarns(v: number): void {
-	unseenWarns = v;
-	sig.unseenWarns.value = v;
-}
-export function setProjectFilterId(v: string): void {
-	projectFilterId = v;
 }
 export function setSandboxInfo(v: unknown | null): void {
 	sandboxInfo = v;

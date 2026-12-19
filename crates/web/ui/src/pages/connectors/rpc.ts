@@ -1,12 +1,23 @@
 import { sendRpc } from "../../helpers";
 import type {
+	AvailableConnectorsResponse,
 	ChannelType,
+	ConnectorAccount,
+	ConnectorAccountsResponse,
+	ConnectorAccountTestResponse,
+	ConnectorChannelSourcesResponse,
+	ConnectorDataset,
+	ConnectorDatasetCompileResponse,
 	ConnectorDatasetConfig,
+	ConnectorDatasetsResponse,
+	ConnectorItemsResponse,
 	ConnectorProjections,
+	ConnectorRemovedResponse,
+	ConnectorRun,
+	ConnectorRunsResponse,
 	HimalayaBackend,
 	JsonValue,
 } from "../../types/connector";
-import type { RpcMethodMap } from "../../types/rpc-methods";
 
 export interface ConnectorRpcParams {
 	"connectors.available": Record<string, never>;
@@ -91,6 +102,25 @@ export interface ConnectorRpcParams {
 	};
 }
 
+/** What each method answers. */
+interface ConnectorRpcResults {
+	"connectors.available": AvailableConnectorsResponse;
+	"connectors.accounts.list": ConnectorAccountsResponse;
+	"connectors.accounts.add": ConnectorAccount;
+	"connectors.accounts.update": ConnectorAccount;
+	"connectors.accounts.remove": ConnectorRemovedResponse;
+	"connectors.accounts.test": ConnectorAccountTestResponse;
+	"connectors.channel_sources.list": ConnectorChannelSourcesResponse;
+	"connectors.datasets.list": ConnectorDatasetsResponse;
+	"connectors.datasets.compile": ConnectorDatasetCompileResponse;
+	"connectors.datasets.add": ConnectorDataset;
+	"connectors.datasets.update": ConnectorDataset;
+	"connectors.datasets.remove": ConnectorRemovedResponse;
+	"connectors.datasets.sync": ConnectorRun;
+	"connectors.runs.list": ConnectorRunsResponse;
+	"connectors.items.query": ConnectorItemsResponse;
+}
+
 export type ConnectorRpcMethod = keyof ConnectorRpcParams;
 
 const CONNECTOR_RPC_TIMEOUT_MS: Partial<Record<ConnectorRpcMethod, number>> = {
@@ -102,8 +132,10 @@ const CONNECTOR_RPC_TIMEOUT_MS: Partial<Record<ConnectorRpcMethod, number>> = {
 export async function connectorRpc<M extends ConnectorRpcMethod>(
 	method: M,
 	params: ConnectorRpcParams[M],
-): Promise<RpcMethodMap[M]> {
-	const response = await sendRpc<RpcMethodMap[M]>(method, params, { timeoutMs: CONNECTOR_RPC_TIMEOUT_MS[method] });
+): Promise<ConnectorRpcResults[M]> {
+	const response = await sendRpc<ConnectorRpcResults[M]>(method, params, {
+		timeoutMs: CONNECTOR_RPC_TIMEOUT_MS[method],
+	});
 	if (response.ok && response.payload !== undefined) return response.payload;
 	throw new Error(response.error?.serverMessage || response.error?.message || `Connector request failed: ${method}`);
 }

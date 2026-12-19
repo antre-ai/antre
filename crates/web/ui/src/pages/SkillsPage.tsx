@@ -10,7 +10,6 @@ import { TabBar } from "../components/forms/Tabs";
 import { onEvent } from "../events";
 import { sendRpc } from "../helpers";
 import { t } from "../i18n";
-import { updateNavCount } from "../nav-counts";
 import { registerPage } from "../router";
 import { routes } from "../routes";
 import * as S from "../state";
@@ -173,7 +172,6 @@ function fetchAllAsync(): Promise<void> {
 			if (data.repos) repos.value = data.repos;
 			invalidSkills.value = Array.isArray(data.invalid) ? data.invalid : [];
 			loading.value = false;
-			updateNavCount("skills", (data.skills || []).length);
 		})
 		.catch(() => {
 			loading.value = false;
@@ -608,7 +606,6 @@ function RepoCard({ repo }: { repo: RepoSummary }): VNode {
 	const allSkills = useSignal<SkillSummary[]>([]);
 	const searching = useSignal(false);
 	const activeDetail = useSignal<SkillDetail | null>(null);
-	const detailLoading = useSignal(false);
 	const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 	const removingRepo = useSignal(false);
 	const exportingRepo = useSignal(false);
@@ -646,9 +643,7 @@ function RepoCard({ repo }: { repo: RepoSummary }): VNode {
 		}, 200);
 	}
 	function loadDetail(s: SkillSummary): void {
-		detailLoading.value = true;
 		sendRpc("skills.skill.detail", { source: repo.source, skill: s.name }).then((r) => {
-			detailLoading.value = false;
 			if (r?.ok) activeDetail.value = r.payload as SkillDetail;
 			else showToast(t("skills:failedGeneric", { error: r?.error?.message || t("common:errors.unknown") }), "error");
 		});
@@ -974,14 +969,12 @@ function RepoCard({ repo }: { repo: RepoSummary }): VNode {
 }
 
 const bundledCategories = signal<BundledCategory[]>([]);
-const bundledTotal = signal(0);
 
 function fetchBundledCategories(): void {
 	sendRpc("skills.bundled.categories", {}).then((res) => {
 		if (res?.ok) {
-			const payload = res.payload as { categories?: BundledCategory[]; total_skills?: number };
+			const payload = res.payload as { categories?: BundledCategory[] };
 			bundledCategories.value = payload.categories || [];
-			bundledTotal.value = payload.total_skills || 0;
 		}
 	});
 }
@@ -1081,7 +1074,6 @@ function EnabledSkillsTable(): VNode | null {
 	const s = enabledSkills.value;
 	const map = skillRepoMap.value;
 	const activeDetail = useSignal<SkillDetail | null>(null);
-	const detailLoading = useSignal(false);
 	const pending = useSignal<string | null>(null);
 	const activeCategory = useSignal<string | null>(null);
 	const searchQuery = useSignal("");
@@ -1142,9 +1134,7 @@ function EnabledSkillsTable(): VNode | null {
 			activeDetail.value = null;
 			return;
 		}
-		detailLoading.value = true;
 		sendRpc("skills.skill.detail", { source: map[sk.name] || sk.source, skill: sk.name }).then((r) => {
-			detailLoading.value = false;
 			if (r?.ok) activeDetail.value = r.payload as SkillDetail;
 		});
 	}

@@ -14,7 +14,6 @@ import * as gon from "../gon";
 import { refresh as refreshGon } from "../gon";
 import { sendRpc } from "../helpers";
 import { t } from "../i18n";
-import { updateNavCount } from "../nav-counts";
 import { connected } from "../signals";
 import { models as modelsSig } from "../stores/model-store";
 import { ComboSelect, ConfirmDialog, Modal, requestConfirm } from "../ui";
@@ -110,10 +109,8 @@ interface ChannelAccount {
 
 // ── Signals ──────────────────────────────────────────────────
 
-const initialCrons = (gon.get("crons") as CronJob[] | null) || [];
-const cronJobs = signal<CronJob[]>(initialCrons);
+const cronJobs = signal<CronJob[]>((gon.get("crons") as CronJob[] | null) || []);
 const cronStatus = signal<CronStatusInfo | null>(gon.get("cron_status") as CronStatusInfo | null);
-if (initialCrons.length) updateNavCount("crons", initialCrons.filter((j) => j.enabled).length);
 const runsHistory = signal<RunsHistory | null>(null);
 const showModal = signal(false);
 const editingJob = signal<CronJob | null>(null);
@@ -188,10 +185,7 @@ function loadStatus(): void {
 }
 function loadJobs(): void {
 	sendRpc("cron.list", {}).then((res) => {
-		if (res?.ok) {
-			cronJobs.value = (res.payload as CronJob[]) || [];
-			updateNavCount("crons", cronJobs.value.filter((j) => j.enabled).length);
-		}
+		if (res?.ok) cronJobs.value = (res.payload as CronJob[]) || [];
 	});
 }
 

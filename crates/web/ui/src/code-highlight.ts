@@ -37,11 +37,6 @@ export async function initHighlighter(): Promise<HighlighterGeneric<BundledLangu
 	return highlighter;
 }
 
-/** Returns whether the highlighter has finished loading. */
-export function isReady(): boolean {
-	return highlighter !== null;
-}
-
 async function ensureLanguageLoaded(lang: string): Promise<boolean> {
 	if (!(highlighter && lang)) return false;
 	const loadedLangs = highlighter.getLoadedLanguages();
@@ -60,54 +55,6 @@ async function ensureLanguageLoaded(lang: string): Promise<boolean> {
 	}
 	await inFlight;
 	return highlighter.getLoadedLanguages().includes(lang);
-}
-
-function applyShikiMarkupToCode(codeEl: HTMLElement, shikiPre: HTMLElement): void {
-	const shikiCode = shikiPre.querySelector("code");
-	if (!shikiCode) return;
-	// Safe: codeToHtml produces deterministic syntax-highlighted markup
-	// from plain-text code content. Shiki does not pass through raw user HTML.
-	codeEl.textContent = "";
-	while (shikiCode.firstChild) {
-		codeEl.appendChild(shikiCode.firstChild);
-	}
-	codeEl.classList.add("shiki");
-	for (const cls of shikiPre.classList) {
-		if (cls !== "shiki") codeEl.classList.add(cls);
-	}
-}
-
-function parseShikiPre(highlightedHtml: string): HTMLElement | null {
-	const temp = document.createElement("div");
-	// Safe: codeToHtml produces deterministic syntax-highlighted markup
-	// from plain-text code content. The input (codeEl.textContent) is
-	// already HTML-escaped by renderMarkdown(). Shiki does not pass
-	// through raw user HTML -- it tokenizes and wraps in <span> tags.
-	const range = document.createRange();
-	const fragment = range.createContextualFragment(highlightedHtml);
-	temp.appendChild(fragment);
-	return temp.querySelector("pre.shiki") as HTMLElement | null;
-}
-
-async function highlightCodeElement(codeEl: HTMLElement): Promise<void> {
-	if (codeEl.querySelector(".shiki") || codeEl.classList.contains("shiki")) return;
-	const lang = codeEl.getAttribute("data-lang") || "";
-	if (!(await ensureLanguageLoaded(lang))) return;
-	const raw = codeEl.textContent || "";
-	try {
-		const highlightedHtml = highlighter?.codeToHtml(raw, {
-			lang: lang,
-			themes: {
-				light: "github-light",
-				dark: "github-dark",
-			},
-		});
-		const shikiPre = parseShikiPre(highlightedHtml ?? "");
-		if (!shikiPre) return;
-		applyShikiMarkupToCode(codeEl, shikiPre);
-	} catch (_err) {
-		// Highlighting failed for this block -- leave it as plain text.
-	}
 }
 
 /** A highlighted token: its text and the inline colors for both themes. */
@@ -130,15 +77,5 @@ export async function highlightToTokens(code: string, lang: string): Promise<Cod
 		);
 	} catch {
 		return null;
-	}
-}
-
-export async function highlightCodeBlocks(containerEl: HTMLElement | null): Promise<void> {
-	if (!containerEl) return;
-	await initHighlighter();
-	if (!highlighter) return;
-	const codeEls = containerEl.querySelectorAll("pre code[data-lang]");
-	for (const codeEl of codeEls) {
-		await highlightCodeElement(codeEl as HTMLElement);
 	}
 }

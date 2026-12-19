@@ -1,9 +1,9 @@
 // ── Entry point ────────────────────────────────────────────
 
 import { render } from "preact";
+import { initAppShell } from "./app-shell";
 import * as _chatUi from "./chat-ui";
 import { installCodeCopyHandler } from "./code-copy";
-import * as _codeHighlight from "./code-highlight";
 import { initHighlighter } from "./code-highlight";
 import { SessionList } from "./components/SessionList";
 import { mountSidebarAccount } from "./components/SidebarAccount";
@@ -13,22 +13,18 @@ import * as _events from "./events";
 import { onEvent } from "./events";
 import { formatBytes } from "./format";
 import * as gon from "./gon";
-import { mountShortcutsDialog } from "./pages/chat/ShortcutsDialog";
-import { installChatShortcuts } from "./pages/chat/shortcuts";
-import { loadOrganization } from "./sessions/organization";
-import "./github-stats";
-import { initAppShell } from "./app-shell";
 import * as _helpers from "./helpers";
 import * as _i18n from "./i18n";
 import { init as initI18n, t, translateStaticElements } from "./i18n";
 import { initMobile } from "./mobile";
 import { fetchModels, updateModelComboAvailability } from "./models";
 import { startModUi } from "./mods/store";
-import { updateNavCounts } from "./nav-counts";
 import * as _nodeSelector from "./nodes-selector";
 import * as _channelsPage from "./pages/ChannelsPage";
+import { mountShortcutsDialog } from "./pages/chat/ShortcutsDialog";
+import { installChatShortcuts } from "./pages/chat/shortcuts";
 import { renderSessionProjectSelect } from "./project-combo";
-import { fetchProjects, renderProjectSelect } from "./projects";
+import { fetchProjects } from "./projects";
 import * as _providers from "./providers";
 import { initModelLifecycleTracking } from "./providers";
 import { initPWA } from "./pwa";
@@ -43,6 +39,7 @@ import {
 	renderSessionList,
 	startNewSession,
 } from "./sessions";
+import { loadOrganization } from "./sessions/organization";
 import { initSidebarResize } from "./sidebar-resize";
 
 import * as S from "./state";
@@ -75,7 +72,6 @@ window.__antre_modules = {
 	"chat-ui": _chatUi,
 	sessions: _sessions,
 	gon,
-	"code-highlight": _codeHighlight,
 	"ws-connect": _wsConnect,
 	"nodes-selector": _nodeSelector,
 	providers: _providers,
@@ -98,7 +94,6 @@ import "./pages/MetricsPage";
 import "./pages/SettingsPage"; // also imports channels, providers, mcp, hooks, images, logs
 
 // Import side-effect modules
-import "./nav-counts";
 import "./time-format";
 
 // ── Types ────────────────────────────────────────────────────
@@ -126,7 +121,6 @@ interface BootstrapData {
 	models?: ModelEntry[];
 	projects?: ProjectEntry[];
 	sandbox?: unknown;
-	counts?: Record<string, number>;
 }
 
 interface ModelEntry {
@@ -548,7 +542,6 @@ function fetchBootstrap(): void {
 				projectStore.setAll(bootProjects as never[]);
 				// Dual-write to state.js for backward compat
 				S.setProjects(bootProjects);
-				renderProjectSelect();
 				renderSessionProjectSelect();
 				// Show/hide project combo — matches fetchProjects() pattern
 				if (S.projectCombo) {
@@ -560,7 +553,6 @@ function fetchBootstrap(): void {
 			// This fixes the race where the chat page renders before bootstrap completes.
 			updateSandboxUI(S.sessionSandboxEnabled);
 			updateSandboxImageUI(S.sessionSandboxImage);
-			if (boot.counts) updateNavCounts(boot.counts);
 		})
 		.catch(() => {
 			// If bootstrap fails, hydrate from dedicated lightweight endpoints.

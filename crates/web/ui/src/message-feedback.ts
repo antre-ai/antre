@@ -29,11 +29,6 @@ export function feedbackStatus(): Promise<FeedbackStatus | null> {
 	return statusPromise;
 }
 
-/** Reset the cached status, for tests and after a settings change. */
-export function resetFeedbackStatus(): void {
-	statusPromise = null;
-}
-
 export interface FeedbackContext {
 	sessionKey: string;
 	runId?: string;

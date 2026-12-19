@@ -120,15 +120,3 @@ export interface CommentsChangedEvent {
 	designId: string;
 	commentsVersion?: number;
 }
-
-export interface PublishedEvent {
-	designId: string;
-	shareId: string;
-	version: number;
-	visibility: "public" | "private";
-}
-
-export interface ExportedEvent {
-	designId: string;
-	export: ExportRecord;
-}

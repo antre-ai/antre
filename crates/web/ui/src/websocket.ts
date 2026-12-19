@@ -4,12 +4,12 @@ import { chatAddMsg } from "./chat-ui";
 import { eventListeners } from "./events";
 import { formatTime } from "./format";
 import { sendRpc } from "./helpers";
-import { clearLogsAlert, updateLogsAlert } from "./logs-alert";
 import { fetchModels } from "./models";
 import { prefetchChannels } from "./pages/ChannelsPage";
 import { resumeChatSession } from "./pages/ChatPage";
 import { fetchProjects } from "./projects";
 import { currentPage, currentPrefix, mount } from "./router";
+import { routes } from "./routes";
 import { fetchSessions } from "./sessions";
 import { loadOrganization } from "./sessions/organization";
 import * as S from "./state";
@@ -175,15 +175,7 @@ const connectOpts: ConnectOptions = {
 			fetchProjects();
 			prefetchChannels();
 		}
-		sendRpc("logs.status", {}).then((res) => {
-			if (res?.ok) {
-				const p = (res.payload || {}) as Record<string, unknown>;
-				S.setUnseenErrors((p.unseen_errors as number) || 0);
-				S.setUnseenWarns((p.unseen_warns as number) || 0);
-				if (currentPage === "/logs") clearLogsAlert();
-				else updateLogsAlert();
-			}
-		});
+		if (currentPage === routes.logs) sendRpc("logs.ack", {});
 		if (currentPage === "/chats" || currentPrefix === "/chats") {
 			if (!resumeChatSession()) mount(currentPage || "");
 			// A chat page that mounted before the socket opened asked for models

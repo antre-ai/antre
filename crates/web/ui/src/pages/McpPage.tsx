@@ -9,7 +9,6 @@ import { IconButton } from "../components/ui/IconButton";
 import { onEvent } from "../events";
 import { sendRpc } from "../helpers";
 import { t } from "../i18n";
-import { updateNavCount } from "../nav-counts";
 import { ConfirmDialog, requestConfirm } from "../ui";
 import { ApprovalPolicy, policyLabel } from "./mcp/ApprovalPolicy";
 
@@ -91,7 +90,6 @@ async function refreshServers(): Promise<void> {
 		if (rpc.ok) servers.value = (rpc.payload as McpServer[]) || [];
 	}
 	loading.value = false;
-	updateNavCount("mcp", servers.value.filter((s) => s.state === "running").length);
 }
 
 async function refreshConfig(): Promise<void> {
@@ -1191,10 +1189,7 @@ function McpPageComponent(): VNode {
 		refreshServers();
 		refreshConfig();
 		const off = onEvent("mcp.status", (payload: unknown) => {
-			if (Array.isArray(payload)) {
-				servers.value = payload as McpServer[];
-				updateNavCount("mcp", (payload as McpServer[]).filter((s) => s.state === "running").length);
-			}
+			if (Array.isArray(payload)) servers.value = payload as McpServer[];
 		});
 		return off;
 	}, []);

@@ -8,7 +8,7 @@
 import { effect } from "@preact/signals";
 import { findPane, registerPane } from "../../../../contrib/panes";
 import { sessionPath } from "../../../../router";
-import { closePane, dockState, dockWidth, openPane, setDockWidth } from "../store";
+import { dockState, dockWidth, openPane, setDockWidth } from "../store";
 
 const PANE_PREFIX = "core/pane.session.";
 
@@ -54,10 +54,6 @@ export function openSessionInPane(sessionKey: string, title: string): void {
 	const main = document.querySelector<HTMLElement>("#pageContent");
 	const half = Math.round((main?.clientWidth ?? window.innerWidth) / 2);
 	if (dockWidth.value < half) setDockWidth(half);
-}
-
-export function closeSessionPane(sessionKey: string): void {
-	closePane(sessionPaneId(sessionKey));
 }
 
 /** Drops session panes once their tab is closed; returns the disposer. */

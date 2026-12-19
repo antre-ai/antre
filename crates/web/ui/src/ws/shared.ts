@@ -13,11 +13,6 @@ export { clearChatEmptyState } from "../chat-ui";
 
 // ── Thinking UI helpers ───────────────────────────────────────
 
-export function makeThinkingDots(): Element {
-	const tpl = S.$<HTMLTemplateElement>("tpl-thinking-dots")!;
-	return (tpl.content.cloneNode(true) as DocumentFragment).firstElementChild!;
-}
-
 // ── Session helpers ───────────────────────────────────────────
 
 export function updateSessionRunId(sessionKey: string, runId: string | undefined): void {

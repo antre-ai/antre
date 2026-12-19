@@ -9,7 +9,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { useTranslation } from "../../../../i18n";
 import { clamp, gestureInput, keyInput, type ScreenInput, type ScreenMode, wheelInput } from "./input";
 
-export type { ScreenInput, ScreenMode } from "./input";
+export type { ScreenInput } from "./input";
 
 type ViewState = "connecting" | "live" | "unavailable" | "closed";
 

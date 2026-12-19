@@ -37,7 +37,6 @@ export default {
 		saveFailed: "无法保存代理：{{error}}",
 		removeFailed: "无法移除代理：{{error}}",
 		empty: "尚未安装任何编码代理。",
-		close: "关闭",
 	},
 	filter: {
 		label: "按代理筛选会话",

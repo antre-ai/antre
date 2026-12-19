@@ -181,10 +181,6 @@ export function listVoicePersonas(): Promise<PersonaListPayload> {
 	return sendRpc("voice.personas.list", {}).then((r) => r.payload as PersonaListPayload);
 }
 
-export function getVoicePersona(id: string): Promise<VoicePersonaResponse> {
-	return sendRpc("voice.personas.get", { id }).then((r) => r.payload as VoicePersonaResponse);
-}
-
 export function createVoicePersona(params: {
 	id: string;
 	label: string;

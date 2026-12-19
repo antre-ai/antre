@@ -21,12 +21,3 @@ export interface RpcResponse<T = unknown> {
 	payload?: T;
 	error?: RpcError;
 }
-
-/**
- * Full RPC frame as received over the WebSocket.
- * Extends the response envelope with the wire-level fields.
- */
-export interface RpcFrame<T = unknown> extends RpcResponse<T> {
-	type: "res";
-	id: string;
-}

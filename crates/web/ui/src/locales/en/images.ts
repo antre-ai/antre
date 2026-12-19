@@ -3,12 +3,6 @@
 export default {
 	// ── Page-level ──────────────────────────────────────────
 	title: "Sandboxes",
-	description:
-		"Container images cached by antre for sandbox execution. You can delete individual images or prune all. Build custom images from a base with apt packages.",
-	appleContainerNote:
-		"Apple Container provides VM-isolated execution but does not support building images. Docker (or OrbStack) is required alongside Apple Container to build and cache custom images. Sandboxed commands run via Apple Container; image builds use Docker.",
-	sandboxDisabledHint:
-		"Sandboxes are disabled on cloud deploys without a container runtime. Install on a VM with Docker or Apple Container to enable this feature.",
 	noCachedImages: "No cached images.",
 
 	// ── Prune ──────────────────────────────────────────────
@@ -37,24 +31,11 @@ export default {
 		checkingPackages: "Checking packages in base image\u2026",
 		noPackages: "Please specify at least one package.",
 		builtTag: "Built: {{tag}}",
-		errorPrefix: "Error: {{message}}",
 		allPresent: "All requested packages are already present in {{base}}: {{packages}}. No image build needed.",
-		alreadyInBase: "Already in {{base}}: {{present}}. Only installing: {{missing}}.",
 		partial: "Already in {{base}}: {{present}}. Only installing: {{missing}}.",
 		deleteFailed: "Failed to delete {{name}}: {{error}}",
 		cleanFailed: "Failed to clean containers: {{error}}",
 		restartFailed: "Failed to restart the daemon: {{error}}",
-	},
-
-	// ── Backend labels ─────────────────────────────────────
-	backend: {
-		appleContainer: "Apple Container (VM-isolated)",
-		docker: "Docker",
-		cgroup: "cgroup (systemd-run)",
-		restrictedHost: "Restricted Host (env + rlimits)",
-		wasm: "Wasmtime (WASM-isolated)",
-		none: "None (host execution)",
-		containerBackendLabel: "Container backend:",
 	},
 
 	// ── Recommendations ────────────────────────────────────
@@ -73,9 +54,6 @@ export default {
 		wasmTip:
 			"Using WASM sandbox with filesystem isolation. For container-level isolation, install Docker or Apple Container.",
 	},
-
-	// ── Memory backends ─────────────────────────────────────
-	zvec: "Zvec (fast vector)",
 
 	// ── Alert labels ───────────────────────────────────────
 	alertWarning: "Warning: ",

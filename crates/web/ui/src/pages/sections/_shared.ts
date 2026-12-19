@@ -46,10 +46,6 @@ export const mobileSidebarVisible = signal(true);
 let _mounted = false;
 let _containerRef: HTMLElement | null = null;
 
-export function isMounted(): boolean {
-	return _mounted;
-}
-
 export function setMounted(v: boolean): void {
 	_mounted = v;
 }
@@ -81,15 +77,6 @@ export function rerender(): void {
 
 export function isMobileViewport(): boolean {
 	return window.innerWidth < 768;
-}
-
-export function isSafariBrowser(): boolean {
-	if (typeof navigator === "undefined") return false;
-	const ua = navigator.userAgent || "";
-	const vendor = navigator.vendor || "";
-	if (!ua.includes("Safari/")) return false;
-	if (/(Chrome|CriOS|Chromium|Edg|OPR|FxiOS|Firefox|SamsungBrowser)/.test(ua)) return false;
-	return /Apple/i.test(vendor) || ua.includes("Safari/");
 }
 
 export function isMissingMethodError(res: RpcResponse | null): boolean {

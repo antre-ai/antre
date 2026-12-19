@@ -580,9 +580,8 @@ test.describe("Login page", () => {
 		await page.goto("/login");
 		await expect(page.locator(".auth-card")).toBeVisible();
 
-		// Login page is standalone — no header, nav, or sessions panel in the DOM
+		// Login page is standalone — no header or sessions panel in the DOM
 		expect(await page.locator("header").count()).toBe(0);
-		expect(await page.locator("#navPanel").count()).toBe(0);
 		expect(await page.locator("#sessionsPanel").count()).toBe(0);
 
 		expect(pageErrors).toEqual([]);

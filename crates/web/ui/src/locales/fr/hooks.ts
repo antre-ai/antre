@@ -16,8 +16,6 @@ export default {
 	flowResult: "Continuer / modifier / bloquer",
 
 	// ── Empty & loading states ──────────────────────────────
-	emptyStatePrefix: "Aucun hook trouvé. Créez un fichier",
-	emptyStateSuffix: "pour commencer.",
 	loadingHooks: "Chargement des hooks…",
 
 	// ── Status badges ───────────────────────────────────────
@@ -38,7 +36,6 @@ export default {
 	clickToCopyPath: "Cliquez pour copier le chemin",
 
 	// ── Card stats ──────────────────────────────────────────
-	callCount: "{{count}} appels",
 	callCountTitle: "Appels",
 	failedCount: "{{count}} échecs",
 	avgLatency: "{{value}} ms en moyenne",

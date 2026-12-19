@@ -19,7 +19,6 @@ import { onEvent } from "../events";
 import { get as getGon } from "../gon";
 import { sendRpc } from "../helpers";
 import { t } from "../i18n";
-import { updateNavCount } from "../nav-counts";
 import { connected } from "../signals";
 import * as S from "../state";
 import { ConfirmDialog, copyToClipboard, requestConfirm, showToast } from "../ui";
@@ -285,15 +284,9 @@ export function ConnectionModeHint({ type }: ConnectionModeHintProps): VNode | n
 	);
 }
 
-interface ChannelStorageNoticeProps {
-	compact?: boolean;
-}
-
-function ChannelStorageNotice({ compact = false }: ChannelStorageNoticeProps): VNode {
+function ChannelStorageNotice(): VNode {
 	return (
-		<div
-			className={`rounded-md border border-[var(--border)] bg-[var(--surface2)] px-3 py-2 text-xs text-[var(--muted)] ${compact ? "" : "max-w-3xl"}`}
-		>
+		<div className="rounded-md border border-[var(--border)] bg-[var(--surface2)] px-3 py-2 text-xs text-[var(--muted)] max-w-3xl">
 			<span className="font-medium text-[var(--text-strong)]">{t("channels:form.storageNote")}</span>{" "}
 			{channelStorageNote()}
 		</div>
@@ -525,7 +518,6 @@ export function loadChannels(): void {
 			const ch = r.payload?.channels || [];
 			channels.value = ch;
 			S.setCachedChannels(ch);
-			updateNavCount("channels", ch.length);
 		}
 	});
 }

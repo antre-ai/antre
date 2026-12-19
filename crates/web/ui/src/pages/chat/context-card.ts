@@ -63,14 +63,6 @@ export interface TokenUsageData {
 	compactCeiling?: number | null;
 }
 
-export interface WorkspaceFile {
-	name?: string;
-	truncated?: boolean;
-	original_chars?: number;
-	limit_chars?: number;
-	truncated_chars?: number;
-}
-
 export interface PromptMemoryData {
 	mode?: string;
 	present?: boolean;

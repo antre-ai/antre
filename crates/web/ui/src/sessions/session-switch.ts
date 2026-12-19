@@ -14,7 +14,6 @@ import { sessionPath } from "../router";
 import { defaultSessionSandbox, updateSandboxImageUI, updateSandboxUI } from "../sandbox";
 import * as S from "../state";
 import { modelStore } from "../stores/model-store";
-import { projectStore } from "../stores/project-store";
 import { setSessionQuestions } from "../stores/question-store";
 import {
 	clearSessionHistory,
@@ -42,7 +41,6 @@ import {
 	renderHistory,
 	type SearchContext,
 	showSessionLoadIndicator,
-	updateChatSessionHeader,
 } from "./session-render";
 
 /** Focus the chat input unless the user is editing a text field (e.g. rename
@@ -107,7 +105,6 @@ function restoreMcpToggle(mcpEnabled: boolean): void {
 
 export function restoreSessionState(entry: SessionMeta, projectId?: string): void {
 	const effectiveProjectId = entry.projectId || projectId || "";
-	projectStore.setActiveProjectId(effectiveProjectId);
 	S.setActiveProjectId(effectiveProjectId);
 	localStorage.setItem("antre-project", effectiveProjectId);
 	updateSessionProjectSelect(effectiveProjectId);
@@ -135,7 +132,6 @@ export function restoreSessionState(entry: SessionMeta, projectId?: string): voi
 	restoreMcpToggle(!entry.mcpDisabled);
 	restoreNodeSelection(entry.node_id || null);
 	updateModelComboAvailability();
-	updateChatSessionHeader();
 }
 
 // ── Switch request tracking ─────────────────────────────────

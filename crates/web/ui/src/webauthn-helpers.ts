@@ -40,22 +40,3 @@ export function prepareCreationOptions(serverPk: Record<string, unknown>): Publi
 	// above, satisfying the PublicKeyCredentialCreationOptions contract.
 	return serverPk as unknown as PublicKeyCredentialCreationOptions;
 }
-
-/**
- * Convert server-provided request options JSON to the browser
- * PublicKeyCredentialRequestOptions format.
- *
- * Mutates the publicKey object in-place, converting base64 strings
- * to ArrayBuffers for challenge and allowCredentials[].id.
- */
-export function prepareRequestOptions(serverPk: Record<string, unknown>): PublicKeyCredentialRequestOptions {
-	serverPk.challenge = base64ToArrayBuffer(serverPk.challenge as string);
-	if (serverPk.allowCredentials) {
-		for (const c of serverPk.allowCredentials as Array<Record<string, unknown>>) {
-			c.id = base64ToArrayBuffer(c.id as string);
-		}
-	}
-	// Bridge assertion: server JSON fields have been converted to ArrayBuffer
-	// above, satisfying the PublicKeyCredentialRequestOptions contract.
-	return serverPk as unknown as PublicKeyCredentialRequestOptions;
-}

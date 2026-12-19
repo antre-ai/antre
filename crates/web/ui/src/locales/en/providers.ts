@@ -1,10 +1,6 @@
 // ── Providers page English strings ──────────────────────────
 
 export default {
-	catalogMismatch: {
-		missing: "Static models no longer served (dropped): {{models}}",
-		unknown: "Served models without a static entry (added): {{models}}",
-	},
 	title: "Models & providers",
 	addLlm: "Add LLM",
 	description:
@@ -23,42 +19,25 @@ export default {
 	unsupported: "Unsupported",
 	modelNotSupported: "Model is not supported for this account",
 	chatOnly: "Chat only",
-	disabled: "Disabled",
-	saveAndValidate: "Save",
-	validating: "Saving\u2026",
 	apiKey: "API key",
-	apiKeyPlaceholder: "sk-...",
-	apiKeyOptional: "(optional)",
 	apiKeyRequired: "API key is required.",
 	modelId: "Model ID",
-	modelIdPlaceholder: "model-id",
-	modelIdRequired: "Model ID is required.",
 	endpointOptional: "Endpoint (optional)",
-	endpointPlaceholder: "https://api.example.com/v1",
 	endpointHint: "Leave empty to use the default endpoint.",
-	validationFailed: "Validation failed. Please check your credentials.",
 	validationError: "Validation failed.",
 	failedToSave: "Failed to save credentials.",
 	failedToSaveModelPreferences: "Failed to save model preferences.",
 	modelTestFailed: "Model test failed. Try another model.",
-	configured: "configured",
 	oauth: "OAuth",
 	local: "Local",
-	oauthOpenUri: "Open {{uri}} and enter code:",
-	oauthWaiting: "Waiting for authentication\u2026",
 	oauthAuthenticateWith: "Click below to authenticate with {{provider}} via OAuth.",
 	oauthAlreadyConnected: "{{provider}} is already connected (imported credentials found).",
 	oauthWaitingForAuth: "Waiting for auth...",
-	oauthGoTo: "Go to ",
-	oauthEnterCode: " and enter code: ",
 	failedToStartOAuth: "Failed to start OAuth",
 	oauthTimedOut: "OAuth timed out. Please try again.",
 	oauthConnectedSuccessfully: "{{provider}} connected successfully!",
 	selectModel: {
-		title: "{{provider}} — Select model",
-		chooseModel: "Choose a model to use",
 		noMatches: "No models match your search.",
-		testing: "Testing\u2026",
 	},
 	localModels: {
 		loadingSystemInfo: "Loading system info...",
@@ -239,11 +218,7 @@ export default {
 		apiKey: "API key",
 		oauth: "OAuth",
 		local: "Local",
-		configured: "configured",
 		tools: "Tools",
-	},
-	errors: {
-		errorPrefix: "Error: {{message}}",
 	},
 	modal: {
 		custom: "Custom",
@@ -296,7 +271,6 @@ export default {
 		modelNotFound: "Model not found at this endpoint. Make sure it is installed and try again.",
 		basePath:
 			"Endpoint URL should be the API base URL, not the completion path. Use '{{suggested}}' instead of '{{trimmed}}'.",
-		savedButFailed: "Credentials were saved, but validation failed: {{reason}}",
 		endpointRequired: "Endpoint URL is required.",
 		modelIdRequired: "Model ID is required.",
 		noneSelected: "No models selected",

@@ -4,7 +4,6 @@ import { signal } from "@preact/signals";
 import { modelVersionScore, sendRpc } from "../../helpers";
 import { t } from "../../i18n";
 import { fetchModels } from "../../models";
-import { updateNavCount } from "../../nav-counts";
 import { testModel } from "../../provider-validation";
 import { stripModelNamespace } from "../../providers/shared";
 import type { ProviderInfo } from "../../providers/types";
@@ -135,7 +134,6 @@ export async function fetchProviders(): Promise<void> {
 	if (statusRes?.ok) {
 		quotaResets.value = new Map(rows(statusRes.payload).map((row) => [row.provider, row.quotaResetsAt]));
 	}
-	updateNavCount("providers", groupProviders().length);
 }
 
 function starIndex(starred: string[], modelId: string): number {

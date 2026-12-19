@@ -3,9 +3,8 @@
 import { chatAddErrorMsg } from "../chat-ui";
 import { sendRpc } from "../helpers";
 import { t } from "../i18n";
-import { updateLogsAlert } from "../logs-alert";
 import { fetchModels } from "../models";
-import { currentPage, currentPrefix } from "../router";
+import { currentPrefix } from "../router";
 import { fetchSessions } from "../sessions";
 import * as S from "../state";
 import { fetchAccountChoices } from "../stores/account-store";
@@ -19,16 +18,6 @@ import type {
 
 export function handleLogEntry(payload: LogEntryPayload): void {
 	if (S.logsEventHandler) S.logsEventHandler(payload);
-	if (currentPage !== "/logs") {
-		const ll = (payload.level || "").toUpperCase();
-		if (ll === "ERROR") {
-			S.setUnseenErrors(S.unseenErrors + 1);
-			updateLogsAlert();
-		} else if (ll === "WARN") {
-			S.setUnseenWarns(S.unseenWarns + 1);
-			updateLogsAlert();
-		}
-	}
 }
 
 export function handleWsError(payload: WsErrorPayload): void {

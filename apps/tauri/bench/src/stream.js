@@ -2,8 +2,8 @@
 // re-renders the whole accumulated Markdown into the message element, then
 // scrolls to the bottom (ws/chat-handlers.ts handleChatDelta).
 
-import { highlightCodeBlocks } from "../../../../crates/web/ui/src/code-highlight.ts";
 import { longReply, tokenize } from "./fixtures.js";
+import { highlightCodeBlocks } from "./highlight.js";
 import {
 	environment,
 	FrameMonitor,

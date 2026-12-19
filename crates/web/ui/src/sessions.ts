@@ -4,10 +4,8 @@ import { sendRpc } from "./helpers";
 import { t } from "./i18n";
 import { currentPrefix, navigate, sessionPath } from "./router";
 import { clearSessionHistoryCache } from "./sessions/session-history";
-import { updateChatSessionHeader } from "./sessions/session-render";
 import { switchSession } from "./sessions/session-switch";
 import * as S from "./state";
-import { projectStore } from "./stores/project-store";
 import { clearSessionHistory } from "./stores/session-history-cache";
 import { markSessionRunStateChanged, type Session, sessionStore } from "./stores/session-store";
 import type { SessionMeta } from "./types";
@@ -23,10 +21,7 @@ export {
 	clearSessionHistoryCache,
 } from "./sessions/session-history";
 export type { SearchContext } from "./sessions/session-render";
-export {
-	refreshWelcomeCardIfNeeded,
-	updateChatSessionHeader,
-} from "./sessions/session-render";
+export { refreshWelcomeCardIfNeeded } from "./sessions/session-render";
 
 export { clearActiveSession, switchSession } from "./sessions/session-switch";
 
@@ -204,7 +199,6 @@ function applySessionList(sessions: SessionMeta[]): void {
 	// Dual-write to state.js for backward compat
 	S.setSessions(sessions);
 	renderSessionList();
-	updateChatSessionHeader();
 }
 
 function applySessionListPaging(page: SessionListPage): void {
@@ -465,9 +459,8 @@ export function startNewSession(initialMessage?: string, projectId?: string): vo
 				(Number(c) ^ (crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (Number(c) / 4)))).toString(16),
 			);
 	const key = `session:${id}`;
-	const inProject = projectId ?? projectStore.projectFilterId.value;
 	if (currentPrefix === "/chats") {
-		switchSession(key, null, inProject || undefined);
+		switchSession(key, null, projectId || undefined);
 	} else {
 		navigate(sessionPath(key));
 	}
@@ -563,6 +556,3 @@ export function clearAllSessions(): Promise<{ ok: boolean; skipped?: boolean; ca
 		});
 	});
 }
-
-// ── Re-render session list on project filter change ─────────
-document.addEventListener("antre:render-session-list", renderSessionList);

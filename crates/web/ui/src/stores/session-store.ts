@@ -375,20 +375,6 @@ export function markSessionRunStateChanged(key: string): void {
 	runStateRevisions.set(key, getSessionRunStateRevision(key) + 1);
 }
 
-/** Fetch sessions from the server via HTTP (gzip-friendly). */
-export function fetch(): Promise<void> {
-	return window
-		.fetch("/api/sessions", {
-			headers: { Accept: "application/json" },
-		})
-		.then((response) => (response.ok ? response.json() : null))
-		.then((payload: SessionMeta[] | null) => {
-			if (!Array.isArray(payload)) return;
-			setAll(payload);
-		})
-		.catch(() => {});
-}
-
 /** Notify Preact that session data changed (triggers re-render). */
 export function notify(): void {
 	sessions.value = [...sessions.value];
@@ -426,14 +412,11 @@ export const sessionStore = {
 	refreshInProgressKey,
 	sessionListView,
 	expandedSessionKeys,
-	Session,
 	setAll,
 	upsert,
 	remove,
-	fetch,
 	getByKey,
 	setActive,
-	setSessionListView,
 	toggleSessionExpanded,
 	notify,
 };

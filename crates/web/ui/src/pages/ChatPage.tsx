@@ -95,88 +95,7 @@ import { resetVoiceNote, VoiceNoteBar } from "./chat/VoiceNote";
 import { trackVersions } from "./chat/versions";
 
 // ── Module state ─────────────────────────────────────────────
-let promptMemoryToolbarRequestId = 0;
 let contextModalsKeydownHandler: ((e: KeyboardEvent) => void) | null = null;
-
-// ── Prompt memory toolbar helpers ─────────────────────────────
-
-function promptMemoryToolbarTitle(promptMemory: PromptMemoryData | null): string {
-	if (!promptMemory) return t("chat:page.pmUnavailable");
-	const parts = [t("chat:page.pmSummary", { summary: buildPromptMemorySummary(promptMemory) })];
-	const dp = promptMemoryDetailParts(promptMemory);
-	if (dp.length > 0) parts.push(dp.join(" \u00b7 "));
-	return parts.join("\n");
-}
-
-function promptMemoryToolbarLabel(promptMemory: PromptMemoryData | null): string {
-	if (!promptMemory) return t("chat:page.memory");
-	if (promptMemory.mode === "frozen-at-session-start") return t("chat:page.memoryFrozen");
-	if (promptMemory.mode === "live-reload") return t("chat:page.memoryLive");
-	return t("chat:page.memory");
-}
-
-function setPromptMemoryToolbarState(pm: PromptMemoryData | null, loading: boolean, refreshing: boolean): void {
-	const toolbar = S.$("promptMemoryToolbar") as HTMLElement | null;
-	const statusBtn = S.$("promptMemoryStatusBtn") as HTMLButtonElement | null;
-	const statusLabel = S.$("promptMemoryStatusLabel") as HTMLElement | null;
-	const refreshBtn = S.$("promptMemoryRefreshBtn") as HTMLButtonElement | null;
-	if (!(toolbar && statusBtn && statusLabel && refreshBtn)) return;
-	toolbar.classList.remove("hidden");
-	toolbar.classList.add("inline-flex");
-	statusBtn.disabled = !!loading;
-	refreshBtn.disabled = !!refreshing;
-	if (loading) {
-		statusLabel.textContent = t("chat:page.memoryLoading");
-		statusBtn.title = t("chat:page.pmLoading");
-		refreshBtn.classList.add("hidden");
-		return;
-	}
-	statusLabel.textContent = promptMemoryToolbarLabel(pm);
-	statusBtn.title = promptMemoryToolbarTitle(pm);
-	refreshBtn.classList.toggle("hidden", pm?.mode !== "frozen-at-session-start");
-	refreshBtn.title =
-		pm?.mode === "frozen-at-session-start" ? t("chat:page.pmRefresh") : t("chat:page.pmRefreshUnavailable");
-}
-
-function refreshPromptMemoryToolbarFromPayload(pm: PromptMemoryData | null): void {
-	setPromptMemoryToolbarState(pm || null, false, false);
-}
-
-function refreshPromptMemoryToolbar(): Promise<PromptMemoryData | null> {
-	if (!S.connected) {
-		setPromptMemoryToolbarState(null, false, false);
-		return Promise.resolve(null);
-	}
-	const requestId = ++promptMemoryToolbarRequestId;
-	setPromptMemoryToolbarState(null, true, false);
-	return sendRpc("chat.context", {}).then((res: any) => {
-		if (requestId !== promptMemoryToolbarRequestId) return null;
-		if (res?.ok && res.payload) {
-			const pm = res.payload.promptMemory || null;
-			refreshPromptMemoryToolbarFromPayload(pm);
-			return pm;
-		}
-		setPromptMemoryToolbarState(null, false, false);
-		return null;
-	});
-}
-
-function refreshPromptMemoryToolbarSnapshot(): Promise<PromptMemoryData | null> {
-	setPromptMemoryToolbarState(null, false, true);
-	return sendRpc("chat.prompt_memory.refresh", {})
-		.then((res: any) => {
-			if (!(res?.ok && res.payload)) throw new Error(res?.error?.message || t("chat:page.pmRefreshFailed"));
-			const pm = res.payload.promptMemory || null;
-			refreshPromptMemoryToolbarFromPayload(pm);
-			maybeRefreshFullContext();
-			return pm;
-		})
-		.catch((error: any) => {
-			refreshPromptMemoryToolbar();
-			chatAddMsg("error", error?.message || t("chat:page.pmRefreshFailed"));
-			return null;
-		});
-}
 
 // ── Compact card ─────────────────────────────────────────────
 
@@ -327,7 +246,6 @@ function refreshDebugPanel(): void {
 		renderContextSandboxSection(panel, res.payload);
 		renderContextPromptMemorySection(panel, res.payload);
 		renderContextTokensSection(panel, res.payload);
-		refreshPromptMemoryToolbarFromPayload(res.payload.promptMemory || null);
 	});
 }
 
@@ -557,10 +475,16 @@ function wireFullContextLlmOutputToggle(button: HTMLElement, panel: HTMLElement)
 function refreshFullContextMemory(refreshBtn: HTMLButtonElement): void {
 	refreshBtn.disabled = true;
 	refreshBtn.textContent = t("settings:nodes.refreshing");
-	refreshPromptMemoryToolbarSnapshot().then(() => {
-		refreshBtn.disabled = false;
-		refreshBtn.textContent = t("chat:page.refreshMemory");
-	});
+	sendRpc("chat.prompt_memory.refresh", {})
+		.then((res: any) => {
+			if (!(res?.ok && res.payload)) throw new Error(res?.error?.message || t("chat:page.pmRefreshFailed"));
+			maybeRefreshFullContext();
+		})
+		.catch((error: any) => chatAddMsg("error", error?.message || t("chat:page.pmRefreshFailed")))
+		.finally(() => {
+			refreshBtn.disabled = false;
+			refreshBtn.textContent = t("chat:page.refreshMemory");
+		});
 }
 
 function refreshFullContextPanel(): void {
@@ -575,7 +499,6 @@ function refreshFullContextPanel(): void {
 			return;
 		}
 		const pm = res.payload.promptMemory || null;
-		refreshPromptMemoryToolbarFromPayload(pm);
 		const pmBox = buildFullContextPromptMemoryBox(pm);
 		if (pmBox) panel.appendChild(pmBox);
 		appendFullContextWorkspaceWarnings(panel, res.payload);
@@ -761,26 +684,16 @@ function unmountApprovalControls(): void {
 let sessionHeaderHost: HTMLElement | null = null;
 let unbindComposerDrafts: (() => void) | null = null;
 
-/** One SessionHeader instance renders into the three toolbar regions. */
 function mountSessionHeaderControls(): void {
 	sessionHeaderHost = document.createElement("div");
 	sessionHeaderHost.className = "hidden";
-	S.$("sessionActionsMount")?.after(sessionHeaderHost);
+	const selectorsMount = S.$("sessionHeaderToolbarMount");
+	selectorsMount?.after(sessionHeaderHost);
 	render(
 		<SessionHeader
-			showRenameButton={true}
-			showSaveMarkdown={true}
-			showStop={false}
-			actionButtonClass={
-				"text-xs border border-line px-2 py-1 rounded-md transition-colors cursor-pointer bg-transparent font-text text-ink-muted"
-			}
-			slots={{
-				name: S.$("sessionNameMount"),
-				selectors: S.$("sessionHeaderToolbarMount"),
-				actions: S.$("sessionActionsMount"),
-				actionsAsMenu: true,
-				extraMenuItems: chatMenuItems,
-			}}
+			nameMount={S.$("sessionNameMount")}
+			selectorsMount={selectorsMount}
+			extraMenuItems={chatMenuItems}
 		/>,
 		sessionHeaderHost,
 	);
@@ -1093,8 +1006,7 @@ const chatPageHTML =
 	'<div id="chatWidthToggleMount" class="chat-badge-desktop-only flex items-center"></div>' +
 	'<div id="panesToggleMount" class="flex items-center"></div>' +
 	'<div id="approvalsBadgeMount" class="flex items-center"></div>' +
-	'<div id="sessionHeaderToolbarMount" class="flex items-center gap-1.5"></div>' +
-	'<div id="sessionActionsMount" class="flex items-center gap-1.5"></div></div>' +
+	'<div id="sessionHeaderToolbarMount" class="flex items-center gap-1.5"></div></div>' +
 	'<div id="debugModal" class="provider-modal-backdrop hidden"><div class="provider-modal" style="width:min(980px,96vw);max-width:96vw;max-height:88vh;"><div class="provider-modal-header"><div class="provider-item-name" data-i18n="chat:menu.debugContext">Debug context</div><button id="debugModalCloseBtn" type="button" class="provider-btn provider-btn-secondary provider-btn-sm" data-i18n="common:actions.close">Close</button></div><div class="provider-modal-body" style="padding:0;overflow:hidden;"><div id="debugPanel" class="px-4 py-3 overflow-y-auto" style="max-height:72vh;"></div></div></div></div>' +
 	'<div id="fullContextModal" class="provider-modal-backdrop hidden"><div class="provider-modal" style="width:min(1080px,96vw);max-width:96vw;max-height:88vh;"><div class="provider-modal-header"><div class="provider-item-name" data-i18n="chat:menu.fullContext">Full context</div><button id="fullContextModalCloseBtn" type="button" class="provider-btn provider-btn-secondary provider-btn-sm" data-i18n="common:actions.close">Close</button></div><div class="provider-modal-body" style="padding:0;overflow:hidden;"><div id="fullContextPanel" class="px-4 py-3 overflow-y-auto" style="max-height:72vh;"></div></div></div></div>' +
 	'<div class="p-4 flex flex-col gap-2" id="messages" role="log" aria-label="Chat messages" data-i18n-aria-label="chat:messagesLog" style="grid-row:3;overflow-y:auto;min-height:0;min-width:0"></div>' +

@@ -3,12 +3,6 @@
 export default {
 	// ── Page-level ──────────────────────────────────────────
 	title: "Sandboxes",
-	description:
-		"Images de conteneur mises en cache par antre pour la sandbox. Vous pouvez supprimer une image ou tout nettoyer, et construire des images personnalisées à partir d’une base avec des paquets apt.",
-	appleContainerNote:
-		"Apple Container isole l’exécution dans une VM mais ne sait pas construire d’images. Docker (ou OrbStack) est nécessaire en plus pour construire et mettre en cache des images personnalisées. Les commandes isolées passent par Apple Container ; les constructions d’images par Docker.",
-	sandboxDisabledHint:
-		"Les sandboxes sont désactivées sur les déploiements cloud sans moteur de conteneurs. Installez antre sur une VM avec Docker ou Apple Container pour en profiter.",
 	noCachedImages: "Aucune image en cache.",
 
 	// ── Prune ──────────────────────────────────────────────
@@ -37,24 +31,11 @@ export default {
 		checkingPackages: "Vérification des paquets dans l’image de base…",
 		noPackages: "Indiquez au moins un paquet.",
 		builtTag: "Construite : {{tag}}",
-		errorPrefix: "Erreur : {{message}}",
 		allPresent: "Tous les paquets demandés sont déjà dans {{base}} : {{packages}}. Inutile de construire une image.",
-		alreadyInBase: "Déjà dans {{base}} : {{present}}. Installation de : {{missing}}.",
 		partial: "Déjà dans {{base}} : {{present}}. Installation uniquement de : {{missing}}.",
 		deleteFailed: "Échec de la suppression de {{name}} : {{error}}",
 		cleanFailed: "Échec du nettoyage des conteneurs : {{error}}",
 		restartFailed: "Échec du redémarrage du démon : {{error}}",
-	},
-
-	// ── Backend labels ─────────────────────────────────────
-	backend: {
-		appleContainer: "Apple Container (isolé par VM)",
-		docker: "Docker",
-		cgroup: "cgroup (systemd-run)",
-		restrictedHost: "Hôte restreint (env + rlimits)",
-		wasm: "Wasmtime (isolé par WASM)",
-		none: "Aucun (exécution sur l'hôte)",
-		containerBackendLabel: "Backend de conteneur :",
 	},
 
 	// ── Recommendations ────────────────────────────────────
@@ -73,9 +54,6 @@ export default {
 		wasmTip:
 			"Utilisation de la sandbox WASM avec isolation du système de fichiers. Pour une isolation conteneur, installez Docker ou Apple Container.",
 	},
-
-	// ── Backends mémoire ────────────────────────────────────
-	zvec: "Zvec (vecteurs rapides)",
 
 	// ── Alert labels ───────────────────────────────────────
 	alertWarning: "Attention : ",

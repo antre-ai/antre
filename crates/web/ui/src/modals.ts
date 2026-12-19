@@ -49,27 +49,9 @@ export function ensureProviderModal(): HTMLElement {
 	return el;
 }
 
-export function ensureChannelModal(): HTMLElement {
-	const el = createModal("channelModal", "channelModalTitle", "channelModalBody", "channelModalClose");
-	const title = document.getElementById("channelModalTitle");
-	if (title) title.textContent = t("common:modals.addChannel");
-	return el;
-}
-
-export function ensureProjectModal(): HTMLElement {
-	const el = createModal("projectModal", "projectModalTitle", "projectModalBody", "projectModalClose");
-	const title = document.getElementById("projectModalTitle");
-	if (title) title.textContent = t("common:modals.manageProjects");
-	return el;
-}
-
 function refreshModalTitles(): void {
 	const provider = document.getElementById("providerModalTitle");
 	if (provider) provider.textContent = t("common:modals.addProvider");
-	const channel = document.getElementById("channelModalTitle");
-	if (channel) channel.textContent = t("common:modals.addChannel");
-	const project = document.getElementById("projectModalTitle");
-	if (project) project.textContent = t("common:modals.manageProjects");
 }
 
 window.addEventListener("antre:locale-changed", refreshModalTitles);

@@ -4,7 +4,7 @@
 // request with `exec.approval.requested` and its end, whatever caused it
 // (a client, a channel /approve, the timeout), with `exec.approval.resolved`.
 
-import { computed, signal } from "@preact/signals";
+import { signal } from "@preact/signals";
 import { sendRpc } from "../helpers";
 import { t } from "../i18n";
 
@@ -52,8 +52,6 @@ interface PendingRequestView {
 }
 
 export const pendingApprovals = signal<PendingApproval[]>([]);
-
-export const pendingApprovalCount = computed(() => pendingApprovals.value.length);
 
 export function approvalsForSession(sessionKey: string): PendingApproval[] {
 	return pendingApprovals.value.filter((a) => a.sessionKey === sessionKey || a.sessionKey === null);
@@ -147,8 +145,4 @@ export async function resolvePendingApproval(requestId: string, choice: Approval
 	}
 	removeApproval(requestId);
 	return true;
-}
-
-export function resetApprovalStore(): void {
-	pendingApprovals.value = [];
 }

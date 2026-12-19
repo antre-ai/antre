@@ -110,31 +110,6 @@ export function setupNotificationHandler(callback?: (url: string) => void): void
 	});
 }
 
-// Request notification permission
-export async function requestNotificationPermission(): Promise<NotificationPermission> {
-	if (!("Notification" in window)) {
-		return "denied";
-	}
-
-	if (Notification.permission === "granted") {
-		return "granted";
-	}
-
-	if (Notification.permission === "denied") {
-		return "denied";
-	}
-
-	return await Notification.requestPermission();
-}
-
-// Get current notification permission
-export function getNotificationPermission(): NotificationPermission {
-	if (!("Notification" in window)) {
-		return "denied";
-	}
-	return Notification.permission;
-}
-
 /**
  * Tell the service worker whether this app is running installed.
  *

@@ -73,7 +73,6 @@ interface TimeRange {
 }
 
 interface InitMonitoringOptions {
-	pathBase?: string;
 	syncPath?: boolean;
 }
 
@@ -86,7 +85,6 @@ const error = signal<string | null>(null);
 const isLive = signal(false);
 let unsubscribe: (() => void) | null = null;
 let _monitoringContainer: HTMLElement | null = null;
-let monitoringPathBase = routes.monitoring;
 let monitoringSyncPath = true;
 
 // Time range options (in seconds)
@@ -912,7 +910,7 @@ function MonitoringPage({ initialTab }: { initialTab: string }): VNode {
 	function handleTabChange(tab: string): void {
 		setActiveTab(tab);
 		if (monitoringSyncPath) {
-			const newPath = tab === "overview" ? monitoringPathBase : `${monitoringPathBase}/${tab}`;
+			const newPath = tab === "overview" ? routes.monitoring : `${routes.monitoring}/${tab}`;
 			if (window.location.pathname !== newPath) {
 				history.pushState(null, "", newPath);
 			}
@@ -1002,7 +1000,6 @@ function MonitoringPage({ initialTab }: { initialTab: string }): VNode {
 export function initMonitoring(container: HTMLElement, param?: string | null, options?: InitMonitoringOptions): void {
 	// param is "charts" for /monitoring/charts, null for /monitoring
 	_monitoringContainer = container;
-	monitoringPathBase = options?.pathBase || routes.monitoring;
 	monitoringSyncPath = options?.syncPath !== false;
 	const initialTab = param === "charts" ? "charts" : param === "insights" ? "insights" : "overview";
 	render(<MonitoringPage initialTab={initialTab} />, container);
@@ -1018,7 +1015,6 @@ export function teardownMonitoring(): void {
 	loading.value = true;
 	error.value = null;
 	isLive.value = false;
-	monitoringPathBase = routes.monitoring;
 	monitoringSyncPath = true;
 	if (_monitoringContainer) render(null, _monitoringContainer);
 	_monitoringContainer = null;

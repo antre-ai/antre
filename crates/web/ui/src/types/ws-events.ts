@@ -66,13 +66,6 @@ export interface ToolResult {
 	map_links?: MapLinks;
 }
 
-export interface ToolError {
-	detail?: string;
-	message?: string;
-	retryAfterMs?: number;
-	type?: string;
-}
-
 export interface MapLinks {
 	url?: string;
 	google_maps?: string;
@@ -86,19 +79,6 @@ export interface MapPoint {
 	latitude?: number;
 	longitude?: number;
 	map_links?: MapLinks;
-}
-
-export interface ToolCallPayload {
-	runId?: string;
-	toolCallId?: string;
-	toolName?: string;
-	arguments?: Record<string, unknown>;
-	executionMode?: string;
-	messageIndex?: number;
-	sessionKey?: string;
-	success?: boolean;
-	result?: ToolResult;
-	error?: ToolError;
 }
 
 export interface ChatError {

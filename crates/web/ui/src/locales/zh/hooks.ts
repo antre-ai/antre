@@ -14,8 +14,6 @@ export default {
 	flowResult: "继续 / 修改 / 阻止",
 
 	// ── Empty & loading states ──────────────────────────────
-	emptyStatePrefix: "未发现钩子。创建一个",
-	emptyStateSuffix: "来开始使用。",
 	loadingHooks: "加载钩子中\u2026",
 
 	// ── Status badges ───────────────────────────────────────
@@ -36,7 +34,6 @@ export default {
 	clickToCopyPath: "点击复制路径",
 
 	// ── Card stats ──────────────────────────────────────────
-	callCount: "{{count}} 次调用",
 	callCountTitle: "调用次数",
 	failedCount: "{{count}} 次失败",
 	avgLatency: "平均 {{value}}ms",
