@@ -88,7 +88,7 @@ it imports the theme and one file per area from `ui/src/styles/`:
 | `composer.css` | Composer, its menus and trays, approvals, chat header |
 | `panes.css` | Side panes: dock, files, changes, notes, browser, terminal, git |
 | `canvas.css` | Canvas, artifacts, model viewer |
-| `agents.css`, `channels.css`, `connectors.css`, `skills.css`, `work.css`, `providers.css` | The pages of the settings |
+| `channels.css`, `connectors.css`, `skills.css`, `work.css`, `providers.css` | The pages of the settings |
 | `entry.css` | Login, onboarding, pairing |
 | `legacy.css` | What the component library replaces |
 

@@ -43,8 +43,8 @@ test.describe("Texts of the server in the language of the app", () => {
 		const builtInModes = modes.filter((mode) => mode.builtIn);
 		expect(builtInModes.length).toBeGreaterThan(5);
 		await page.getByRole("tab", { name: /Modes/ }).click();
-		const modesPanel = page.getByLabel("Panneau des modes");
-		const concise = modesPanel.locator(".backend-card").filter({ hasText: "concise" });
+		const modesPanel = page.getByRole("tabpanel", { name: "Modes", exact: true });
+		const concise = modesPanel.getByRole("listitem").filter({ hasText: "concise" });
 		await expect(concise.getByText("Concis", { exact: true })).toBeVisible();
 		await expect(concise.getByText("Réponses brèves et directes", { exact: true })).toBeVisible();
 		const modesText = await modesPanel.innerText();
@@ -54,7 +54,7 @@ test.describe("Texts of the server in the language of the app", () => {
 		const builtInPresets = presets.filter((preset) => preset.provenance === "built_in");
 		expect(builtInPresets.length).toBeGreaterThan(3);
 		await page.getByRole("tab", { name: /Sous-agents/ }).click();
-		const presetsPanel = page.getByLabel("Panneau des sous-agents");
+		const presetsPanel = page.getByRole("tabpanel", { name: "Sous-agents", exact: true });
 		await expect(presetsPanel.getByText("Relecteur", { exact: true })).toBeVisible();
 		const presetsText = await presetsPanel.innerText();
 		for (const preset of builtInPresets) expect(presetsText, preset.id).not.toContain(preset.theme);
@@ -70,8 +70,8 @@ test.describe("Texts of the server in the language of the app", () => {
 		const reviewer = presets.find((preset) => preset.id === "reviewer");
 		await page.getByRole("tab", { name: /Sous-agents/ }).click();
 		const card = page
-			.getByLabel("Panneau des sous-agents")
-			.locator(".backend-card")
+			.getByRole("tabpanel", { name: "Sous-agents", exact: true })
+			.getByRole("listitem")
 			.filter({ has: page.getByText("Relecteur", { exact: true }) });
 		await card.getByRole("button", { name: "Ajouter au chat", exact: true }).click();
 		await expect(card).toHaveCount(0);

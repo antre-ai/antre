@@ -940,11 +940,11 @@ export default {
 	ssh,
 	nodes,
 	webhooks: {
-		create: "+ Create webhook",
+		create: "Create webhook",
 		none: "No webhooks configured.",
 		testHint:
 			"Use the “Copy test command” button on each webhook, or the <link>Hoppscotch desktop app</link>, to test.",
-		copyCurlTitle: "Copy a curl command to test this webhook",
+		address: "Webhook address",
 		copyTest: "Copy test command",
 		generic: "Generic",
 		agentLabel: "Agent: {{id}}",
@@ -952,7 +952,6 @@ export default {
 		deliveryCount_other: "{{count}} deliveries",
 		active: "active",
 		paused: "paused",
-		pause: "Pause webhook",
 		enable: "Enable webhook",
 		deliveries: "Deliveries",
 		edit: "Edit",

@@ -415,7 +415,7 @@ that was active when they were received.
 
 ### Disabling
 
-The toggle on each webhook card pauses it — the endpoint returns `404` but
+The switch on each webhook pauses it — the endpoint returns `404` but
 configuration and delivery history are preserved.
 
 ### Deleting

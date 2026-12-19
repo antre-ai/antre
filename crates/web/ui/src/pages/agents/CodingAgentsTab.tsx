@@ -6,12 +6,23 @@
 
 import type { VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
-import { Badge, TextAreaField, TextField } from "../../components/forms";
-import { IconButton } from "../../components/ui/IconButton";
+import { Badge } from "../../components/ui/Badge";
+import { Button } from "../../components/ui/Button";
+import { Dialog } from "../../components/ui/Dialog";
+import { TextField } from "../../components/ui/Input";
+import { List, ListRow } from "../../components/ui/List";
+import { MenuButton, type MenuItem } from "../../components/ui/Menu";
+import { Notice } from "../../components/ui/Notice";
+import { Section } from "../../components/ui/Page";
+import { PathText } from "../../components/ui/PathText";
+import { SaveButton } from "../../components/ui/SaveButton";
+import { EmptyState, Loading } from "../../components/ui/States";
+import { TextAreaField } from "../../components/ui/Textarea";
 import { confirmAction } from "../../confirm";
 import { formatDateTime } from "../../format";
 import { useTranslation } from "../../i18n";
 import { navigate, sessionPath } from "../../router";
+import { useRowFocus } from "../../row-focus";
 import {
 	externalAgents,
 	externalAgentsLoaded,
@@ -23,7 +34,7 @@ import {
 	startAgentSession,
 } from "../../stores/external-agents-store";
 import type { ExternalAgentInfo, ExternalSessionSummary } from "../../types";
-import { Modal, showToast } from "../../ui";
+import { showToast } from "../../ui";
 
 function errorText(error: unknown): string {
 	return error instanceof Error ? error.message : String(error);
@@ -71,43 +82,51 @@ function ResumeDialog({ agent, onClose }: ResumeDialogProps): VNode {
 		}
 	}
 
-	return (
-		<Modal show={true} onClose={onClose} title={t("coding.resumeTitle", { name: agent.name })}>
-			<p className="text-xs text-ink-muted leading-relaxed mt-0 mb-3">{t("coding.resumeIntro")}</p>
-			{error ? (
-				<p className="text-xs text-state-error m-0" role="alert">
-					{t("coding.sessionsFailed", { error })}
-				</p>
-			) : sessions === null ? (
-				<p className="text-xs text-ink-muted m-0">{t("coding.loadingSessions")}</p>
-			) : sessions.length === 0 ? (
-				<p className="text-xs text-ink-muted m-0">{t("coding.noSessions")}</p>
-			) : (
-				<ul
-					className="flex flex-col gap-2 list-none p-0 m-0"
-					aria-label={t("coding.resumeTitle", { name: agent.name })}
-				>
-					{sessions.map((summary) => (
-						<li key={summary.sessionId} className="backend-card flex items-center gap-3">
-							<div className="flex-1 min-w-0">
-								<div className="text-sm text-ink-strong truncate">{summary.title || t("coding.untitled")}</div>
-								<div className="text-xs text-ink-muted truncate font-code">
-									{[summary.cwd, formatDateTime(summary.updatedAt)].filter(Boolean).join(" · ")}
-								</div>
-							</div>
-							<button
-								type="button"
-								className="provider-btn provider-btn-sm"
-								disabled={busyId !== null}
+	function content(): VNode {
+		if (error) return <Notice tone="error">{t("coding.sessionsFailed", { error })}</Notice>;
+		if (sessions === null) return <Loading label={t("coding.loadingSessions")} />;
+		if (sessions.length === 0) return <EmptyState icon="clock" title={t("coding.noSessions")} />;
+		return (
+			<List label={t("coding.resumeTitle", { name: agent.name })}>
+				{sessions.map((summary) => (
+					<ListRow
+						key={summary.sessionId}
+						title={summary.title || t("coding.untitled")}
+						meta={
+							<>
+								{summary.cwd ? (
+									<div>
+										<PathText path={summary.cwd} />
+									</div>
+								) : null}
+								{formatDateTime(summary.updatedAt)}
+							</>
+						}
+						actions={
+							<Button
+								size="sm"
+								busy={busyId === summary.sessionId}
+								disabled={busyId !== null && busyId !== summary.sessionId}
 								onClick={() => void resume(summary)}
 							>
 								{t("coding.resumeAction")}
-							</button>
-						</li>
-					))}
-				</ul>
-			)}
-		</Modal>
+							</Button>
+						}
+					/>
+				))}
+			</List>
+		);
+	}
+
+	return (
+		<Dialog
+			open
+			onClose={onClose}
+			title={t("coding.resumeTitle", { name: agent.name })}
+			subtitle={t("coding.resumeIntro")}
+		>
+			{content()}
+		</Dialog>
 	);
 }
 
@@ -120,8 +139,7 @@ function AddAgentDialog({ onClose }: { onClose: () => void }): VNode {
 	const [args, setArgs] = useState("");
 	const [saving, setSaving] = useState(false);
 
-	async function onSubmit(event: Event): Promise<void> {
-		event.preventDefault();
+	async function save(): Promise<void> {
 		setSaving(true);
 		try {
 			await saveCustomAgent({
@@ -141,52 +159,48 @@ function AddAgentDialog({ onClose }: { onClose: () => void }): VNode {
 	}
 
 	return (
-		<Modal show={true} onClose={onClose} title={t("coding.addTitle")}>
-			<form onSubmit={(event) => void onSubmit(event)}>
-				<p className="text-xs text-ink-muted leading-relaxed mt-0 mb-3">{t("coding.addIntro")}</p>
-				<TextField id="custom-agent-name" label={t("coding.name")} value={name} onInput={setName} required />
-				<TextField
-					id="custom-agent-command"
-					label={t("coding.command")}
-					value={command}
-					onInput={setCommand}
-					help={t("coding.commandHint")}
-					monospace
-					required
-				/>
-				<TextAreaField
-					id="custom-agent-args"
-					label={t("coding.args")}
-					value={args}
-					onInput={setArgs}
-					rows={3}
-					monospace
-				/>
-				<div className="flex gap-2 justify-end">
-					<button type="button" className="provider-btn provider-btn-secondary provider-btn-sm" onClick={onClose}>
-						{t("coding.cancel")}
-					</button>
-					<button
+		<Dialog
+			open
+			onClose={onClose}
+			title={t("coding.addTitle")}
+			subtitle={t("coding.addIntro")}
+			onSubmit={() => void save()}
+			footer={
+				<>
+					<Button onClick={onClose}>{t("coding.cancel")}</Button>
+					<SaveButton
 						type="submit"
-						className="provider-btn provider-btn-sm"
-						disabled={saving || !name.trim() || !command.trim()}
-					>
-						{t("coding.save")}
-					</button>
-				</div>
-			</form>
-		</Modal>
+						saving={saving}
+						label={t("coding.save")}
+						disabled={!(name.trim() && command.trim())}
+					/>
+				</>
+			}
+		>
+			<TextField id="custom-agent-name" label={t("coding.name")} value={name} onInput={setName} required />
+			<TextField
+				id="custom-agent-command"
+				label={t("coding.command")}
+				value={command}
+				onInput={setCommand}
+				hint={t("coding.commandHint")}
+				mono
+				required
+			/>
+			<TextAreaField id="custom-agent-args" label={t("coding.args")} value={args} onInput={setArgs} rows={3} mono />
+		</Dialog>
 	);
 }
 
-// ── Agent card ──────────────────────────────────────────────
+// ── Agent row ───────────────────────────────────────────────
 
-interface CodingAgentCardProps {
+interface CodingAgentRowProps {
 	agent: ExternalAgentInfo;
 	onResume: (agent: ExternalAgentInfo) => void;
+	onRemove: (agent: ExternalAgentInfo) => void;
 }
 
-function CodingAgentCard({ agent, onResume }: CodingAgentCardProps): VNode {
+function CodingAgentRow({ agent, onResume, onRemove }: CodingAgentRowProps): VNode {
 	const { t } = useTranslation("agents");
 	const [starting, setStarting] = useState(false);
 
@@ -202,68 +216,54 @@ function CodingAgentCard({ agent, onResume }: CodingAgentCardProps): VNode {
 		}
 	}
 
-	async function remove(): Promise<void> {
-		if (!agent.agentId) return;
-		const yes = await confirmAction({
-			title: t("coding.removeConfirm", { name: agent.name }),
-			text: t("coding.removeConfirmText"),
-			confirmLabel: t("coding.remove"),
-			tone: "danger",
-		});
-		if (!yes) return;
-		try {
-			await removeCustomAgent(agent.agentId);
-		} catch (err) {
-			showToast(t("coding.removeFailed", { error: errorText(err) }), "error");
-		}
-	}
-
 	const command = agent.custom ? [agent.command, ...(agent.args || [])].filter(Boolean).join(" ") : agent.kind;
+	const menu: MenuItem[] = [];
+	if (agent.installed && agent.isAcp) {
+		menu.push({ id: "resume", label: t("coding.resume"), icon: "clock", onSelect: () => onResume(agent) });
+	}
+	if (agent.custom) {
+		menu.push({
+			id: "remove",
+			label: t("coding.remove"),
+			icon: "trash",
+			danger: true,
+			onSelect: () => onRemove(agent),
+		});
+	}
+	const menuLabel = t("chat:a11y.actionsFor", { name: agent.name });
 
 	return (
-		<li className="backend-card flex flex-col gap-2" data-agent={infoIdentity(agent)}>
-			<div className="flex items-center gap-2 flex-wrap">
-				<span className="text-sm font-medium text-ink-strong">{agent.name}</span>
-				<Badge
-					label={agent.installed ? t("coding.installed") : t("coding.notInstalled")}
-					variant={agent.installed ? "configured" : "muted"}
-				/>
-				{agent.isAcp && <Badge label={t("coding.acp")} />}
-				{agent.custom && <Badge label={t("coding.custom")} />}
-			</div>
-			<code className="text-xs text-ink-muted break-all">{command}</code>
-			{agent.installed ? (
-				<div className="flex gap-2 flex-wrap">
-					<button
-						type="button"
-						className="provider-btn provider-btn-sm"
-						disabled={starting}
-						onClick={() => void start()}
-					>
-						{t("coding.start")}
-					</button>
-					{agent.isAcp && (
-						<button
-							type="button"
-							className="provider-btn provider-btn-secondary provider-btn-sm"
-							onClick={() => onResume(agent)}
-						>
-							{t("coding.resume")}
-						</button>
-					)}
-					{agent.custom && (
-						<IconButton icon="trash" tone="danger" label={t("coding.remove")} onClick={() => void remove()} />
-					)}
-				</div>
-			) : (
-				<div className="flex items-center gap-2 flex-wrap">
-					<span className="text-xs text-ink-muted">{t("coding.notInstalledHint")}</span>
-					{agent.custom && (
-						<IconButton icon="trash" tone="danger" label={t("coding.remove")} onClick={() => void remove()} />
-					)}
-				</div>
-			)}
-		</li>
+		<ListRow
+			data-agent={infoIdentity(agent)}
+			title={agent.name}
+			badges={
+				<>
+					<Badge tone={agent.installed ? "ok" : "neutral"}>
+						{agent.installed ? t("coding.installed") : t("coding.notInstalled")}
+					</Badge>
+					{agent.isAcp ? <Badge outline>{t("coding.acp")}</Badge> : null}
+					{agent.custom ? <Badge outline>{t("coding.custom")}</Badge> : null}
+				</>
+			}
+			meta={
+				<>
+					<code className="font-code">{command}</code>
+					{agent.installed ? null : <div>{t("coding.notInstalledHint")}</div>}
+				</>
+			}
+			actions={
+				<>
+					{agent.installed ? (
+						<Button size="sm" busy={starting} onClick={() => void start()}>
+							{t("coding.start")}
+						</Button>
+					) : null}
+					{menu.length > 0 ? (
+						<MenuButton label={menuLabel} getMenu={() => ({ label: menuLabel, items: menu })} />
+					) : null}
+				</>
+			}
+		/>
 	);
 }
 
@@ -280,28 +280,54 @@ export function CodingAgentsTab(): VNode {
 
 	// Installed agents first; the server's order is kept within each group.
 	const agents = [...externalAgents.value].sort((a, b) => Number(b.installed) - Number(a.installed));
+	const { listRef, leaving } = useRowFocus(agents.map(infoIdentity));
+
+	async function remove(agent: ExternalAgentInfo): Promise<void> {
+		if (!agent.agentId) return;
+		const yes = await confirmAction({
+			title: t("coding.removeConfirm", { name: agent.name }),
+			text: t("coding.removeConfirmText"),
+			confirmLabel: t("coding.remove"),
+			tone: "danger",
+		});
+		if (!yes) return;
+		leaving(infoIdentity(agent));
+		try {
+			await removeCustomAgent(agent.agentId);
+		} catch (err) {
+			showToast(t("coding.removeFailed", { error: errorText(err) }), "error");
+		}
+	}
 
 	return (
-		<section className="flex flex-col gap-3 max-w-[600px]" aria-label={t("coding.title")}>
-			<div className="flex flex-col gap-1">
-				<div className="flex items-center gap-2">
-					<h3 className="text-xs font-medium text-ink-muted m-0">{t("coding.title")}</h3>
-					<button type="button" className="provider-btn provider-btn-sm ml-auto" onClick={() => setAdding(true)}>
-						{t("coding.add")}
-					</button>
-				</div>
-				<p className="text-xs text-ink-muted leading-relaxed m-0">{t("coding.intro")}</p>
+		<Section
+			title={t("coding.title")}
+			hint={t("coding.intro")}
+			actions={
+				<Button variant="primary" icon="plus" onClick={() => setAdding(true)}>
+					{t("coding.add")}
+				</Button>
+			}
+		>
+			{externalAgentsLoaded.value && !agents.some((agent) => agent.installed) ? (
+				<EmptyState icon="terminal" title={t("coding.empty")} />
+			) : null}
+			<div ref={listRef}>
+				{agents.length > 0 ? (
+					<List label={t("coding.title")}>
+						{agents.map((agent) => (
+							<CodingAgentRow
+								key={infoIdentity(agent)}
+								agent={agent}
+								onResume={setResuming}
+								onRemove={(removed) => void remove(removed)}
+							/>
+						))}
+					</List>
+				) : null}
 			</div>
-			{externalAgentsLoaded.value && !agents.some((agent) => agent.installed) && (
-				<div className="backend-card text-xs text-ink-muted">{t("coding.empty")}</div>
-			)}
-			<ul className="flex flex-col gap-2 list-none p-0 m-0">
-				{agents.map((agent) => (
-					<CodingAgentCard key={infoIdentity(agent)} agent={agent} onResume={setResuming} />
-				))}
-			</ul>
-			{resuming && <ResumeDialog agent={resuming} onClose={() => setResuming(null)} />}
-			{adding && <AddAgentDialog onClose={() => setAdding(false)} />}
-		</section>
+			{resuming ? <ResumeDialog agent={resuming} onClose={() => setResuming(null)} /> : null}
+			{adding ? <AddAgentDialog onClose={() => setAdding(false)} /> : null}
+		</Section>
 	);
 }

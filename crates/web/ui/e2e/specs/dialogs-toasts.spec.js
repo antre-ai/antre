@@ -1,6 +1,7 @@
 const { expect, test } = require("../base-test");
 const { navigateAndWait, waitForWsConnected, watchPageErrors } = require("../helpers");
 const { mockRpcs, MODELS } = require("../account-mocks");
+const { chooseRowAction } = require("../row-menu");
 
 const WEBHOOK = {
 	id: 7,
@@ -35,8 +36,7 @@ test.describe("questions", () => {
 	test("a question starts on Cancel, and Escape answers no and gives the focus back", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		const rpc = await openWebhooks(page);
-		const trash = page.getByRole("button", { name: "Delete", exact: true });
-		await trash.click();
+		await chooseRowAction(page, "Deploys", "Delete");
 
 		const question = page.getByRole("alertdialog", { name: 'Delete webhook "Deploys"?', exact: true });
 		await expect(question.getByRole("button", { name: "Cancel", exact: true })).toBeFocused();
@@ -44,10 +44,10 @@ test.describe("questions", () => {
 
 		await page.keyboard.press("Escape");
 		await expect(question).toHaveCount(0);
-		await expect(trash).toBeFocused();
+		await expect(page.getByRole("button", { name: "Actions for Deploys", exact: true })).toBeFocused();
 		expect(rpc.params("webhooks.delete")).toEqual([]);
 
-		await trash.click();
+		await chooseRowAction(page, "Deploys", "Delete");
 		await question.getByRole("button", { name: "Delete", exact: true }).click();
 		await expect(question).toHaveCount(0);
 		await expect.poll(() => rpc.params("webhooks.delete")).toEqual([{ id: 7 }]);
@@ -63,7 +63,7 @@ test.describe("questions", () => {
 			.click();
 		await expect(page).toHaveURL(/\/settings\/crons$/);
 		await page.goBack();
-		await page.getByRole("button", { name: "Delete", exact: true }).click();
+		await chooseRowAction(page, "Deploys", "Delete");
 		await expect(page.getByRole("alertdialog")).toBeVisible();
 		await page.goForward();
 		await expect(page).toHaveURL(/\/settings\/crons$/);
@@ -75,7 +75,7 @@ test.describe("questions", () => {
 	test("opening another page with the command palette answers no", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		const rpc = await openWebhooks(page);
-		await page.getByRole("button", { name: "Delete", exact: true }).click();
+		await chooseRowAction(page, "Deploys", "Delete");
 		await expect(page.getByRole("alertdialog")).toBeVisible();
 		await page.keyboard.press("Control+k");
 		await page.locator(".cmd-palette-input").fill("crons");
@@ -90,7 +90,7 @@ test.describe("questions", () => {
 		const pageErrors = watchPageErrors(page);
 		await openWebhooks(page);
 		await page.evaluate((models) => window.__antre_stores.modelStore.setAll(models), MODELS);
-		await page.getByRole("button", { name: "+ Create webhook", exact: true }).click();
+		await page.getByRole("button", { name: "Create webhook", exact: true }).click();
 
 		const form = page.getByRole("dialog", { name: "Create webhook", exact: true });
 		const model = form.getByRole("combobox", { name: "Model", exact: true });
@@ -112,7 +112,7 @@ test.describe("questions", () => {
 	test("Enter in a text field of a form that has no default button does nothing", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		const rpc = await openWebhooks(page);
-		await page.getByRole("button", { name: "+ Create webhook", exact: true }).click();
+		await page.getByRole("button", { name: "Create webhook", exact: true }).click();
 		const form = page.getByRole("dialog", { name: "Create webhook", exact: true });
 		await form.getByRole("textbox").first().press("Enter");
 		await expect(form).toBeVisible();

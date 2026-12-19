@@ -2,11 +2,18 @@ const { expect, test } = require("../base-test");
 const {
 	createSession,
 	expectPageContentMounted,
+	expectRpcOk,
 	navigateAndWait,
 	sendRpcFromPage,
 	waitForWsConnected,
 	watchPageErrors,
 } = require("../helpers");
+const { chooseRowAction, openRowMenu } = require("../row-menu");
+
+/** A row of the chat agents, the sub-agents or the modes: the tab in front. */
+function row(page, text) {
+	return page.getByRole("tabpanel").getByRole("listitem").filter({ hasText: text });
+}
 
 async function waitForWelcomeOrNoProvidersCard(page) {
 	await page.waitForSelector("#welcomeCard, #noProvidersCard", {
@@ -36,14 +43,11 @@ async function waitForWelcomeOrNoProvidersCard(page) {
 
 async function deleteAgentByName(page, agentName) {
 	await navigateAndWait(page, "/settings/agents");
-	const testCard = page
-		.locator(".backend-card")
-		.filter({ hasText: agentName })
-		.filter({ has: page.getByRole("button", { name: "Delete", exact: true }) });
-	await expect(testCard).toBeVisible({ timeout: 10_000 });
-	await testCard.getByRole("button", { name: "Delete", exact: true }).click();
+	const agentRow = row(page, agentName);
+	await expect(agentRow).toBeVisible({ timeout: 10_000 });
+	await chooseRowAction(page, agentName, "Delete");
 	await page.getByRole("alertdialog").getByRole("button", { name: "Delete", exact: true }).click();
-	await expect(testCard).toHaveCount(0, { timeout: 10_000 });
+	await expect(agentRow).toHaveCount(0, { timeout: 10_000 });
 }
 
 async function mockExternalAgentsRpc(page, listPayload, modelsPayload, bindFailures = 0, holdBackendSwitches = false) {
@@ -185,6 +189,11 @@ async function expectActiveSessionExternalAgent(page, kind) {
 }
 
 test.describe("Agents settings page", () => {
+	// The list of sessions is asked for again at any time: a handler may still read an answer when the test ends.
+	test.afterEach(async ({ page }) => {
+		await page.unrouteAll({ behavior: "ignoreErrors" });
+	});
+
 	test("settings/agents loads and retries modes after a timeout", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await page.addInitScript(() => {
@@ -225,31 +234,28 @@ test.describe("Agents settings page", () => {
 		await expect(page.getByRole("tab", { name: /Sub-agents/ })).toBeVisible();
 		await expect(page.getByRole("tab", { name: /Modes/ })).toBeVisible();
 
-		const chatPanel = page.getByLabel("Chat agents panel");
+		const chatPanel = page.getByRole("tabpanel", { name: "Chat agents", exact: true });
 		await expect(chatPanel.getByText("Persistent identities with their own memory", { exact: false })).toBeVisible();
 
 		await page.getByRole("tab", { name: /Modes/ }).click();
-		const modesPanel = page.getByLabel("Modes panel");
+		const modesPanel = page.getByRole("tabpanel", { name: "Modes", exact: true });
 		await expect(modesPanel.getByText("Temporary per-session prompt overlays", { exact: false })).toBeVisible();
-		await expect(modesPanel.locator(".backend-card").filter({ hasText: "Concise" })).toBeVisible({
-			timeout: 10_000,
-		});
-		await expect(modesPanel.locator(".backend-card").filter({ hasText: "Review" })).toBeVisible();
+		await expect(modesPanel.getByRole("listitem").filter({ hasText: "Concise" })).toBeVisible({ timeout: 10_000 });
+		await expect(modesPanel.getByRole("listitem").filter({ hasText: "Review" })).toBeVisible();
 		await expect.poll(() => page.evaluate(() => window.__agentsModesListAttempts)).toBe(2);
 
 		expect(pageErrors).toEqual([]);
 	});
 
-	test("main agent card is shown with Default badge", async ({ page }) => {
+	test("the main agent is the default one, and cannot be deleted", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await navigateAndWait(page, "/settings/agents");
 
-		const mainCard = page.locator(".backend-card").filter({ hasText: "Default" });
-		await expect(mainCard).toBeVisible();
-
-		// Main agent has Edit but no Delete (cannot delete the main agent)
-		await expect(mainCard.getByRole("button", { name: "Edit", exact: true })).toBeVisible();
-		await expect(mainCard.getByRole("button", { name: "Delete", exact: true })).toHaveCount(0);
+		const mainRow = page.locator('[data-agent-id="main"]');
+		await expect(mainRow.getByText("Default", { exact: true })).toBeVisible();
+		await expect(mainRow.getByRole("button", { name: "Edit", exact: true })).toBeVisible();
+		// Its menu would hold "Set as default" and "Delete": it has neither.
+		await expect(mainRow.getByRole("button")).toHaveCount(1);
 
 		expect(pageErrors).toEqual([]);
 	});
@@ -285,27 +291,21 @@ test.describe("Agents settings page", () => {
 			timeout: 10_000,
 		});
 		await expect(page.getByText("spawn_agent can use these roles", { exact: false })).toBeVisible();
-		const presetCard = page
-			.locator(".backend-card")
-			.filter({ hasText: "Coder" })
-			.filter({ hasText: "Built-in" })
-			.first();
+		const presetCard = row(page, "Coder").filter({ hasText: "Built-in" });
 		await expect(presetCard).toBeVisible({ timeout: 10_000 });
 		await presetCard.getByRole("button", { name: "Add to chat", exact: true }).click();
 		await expect(presetCard).toHaveCount(0, { timeout: 10_000 });
 		await page.getByRole("tab", { name: /Chat agents/ }).click();
 
-		const agentCard = page
-			.locator(".backend-card")
-			.filter({ hasText: "Coder" })
-			.filter({ has: page.getByRole("button", { name: "Edit", exact: true }) })
-			.first();
+		const agentCard = row(page, "Coder");
 		await expect(agentCard).toBeVisible({ timeout: 10_000 });
 
 		try {
 			await agentCard.getByRole("button", { name: "Edit", exact: true }).click();
 			await expect(page.getByText("Edit Coder", { exact: true })).toBeVisible({ timeout: 10_000 });
-			await expect(page.locator("textarea").first()).toHaveValue(/Implement scoped code changes/);
+			await expect(page.getByLabel("Soul (system prompt personality)", { exact: true })).toHaveValue(
+				/Implement scoped code changes/,
+			);
 			await page.getByRole("button", { name: "Cancel", exact: true }).click();
 		} finally {
 			await deleteAgentByName(page, "Coder");
@@ -351,22 +351,68 @@ test.describe("Agents settings page", () => {
 		await page.getByPlaceholder("Read, Glob, Grep, web_search").fill("Read, Grep");
 		await page.getByRole("button", { name: "Create", exact: true }).click();
 
-		const presetCard = page.locator(".backend-card").filter({ hasText: "E2E Sub Agent" });
+		const presetCard = row(page, "E2E Sub Agent");
 		await expect(presetCard).toBeVisible({ timeout: 10_000 });
 		await expect(presetCard.getByText("Custom", { exact: true })).toBeVisible();
 		await expect(presetCard.getByText("Checks evidence for claims", { exact: true })).toBeVisible();
 
-		await presetCard.getByRole("button", { name: "Edit", exact: true }).click();
+		await chooseRowAction(page, "E2E Sub Agent", "Edit");
 		await expect(page.getByText("Edit E2E Sub Agent", { exact: true })).toBeVisible();
 		await page.getByPlaceholder("Research specialist").fill("E2E Edited Sub Agent");
 		await page.getByRole("button", { name: "Save", exact: true }).click();
-		const editedCard = page.locator(".backend-card").filter({ hasText: "E2E Edited Sub Agent" });
+		const editedCard = row(page, "E2E Edited Sub Agent");
 		await expect(editedCard).toBeVisible({ timeout: 10_000 });
 
-		await editedCard.getByRole("button", { name: "Delete", exact: true }).click();
+		await chooseRowAction(page, "E2E Edited Sub Agent", "Delete");
 		await page.getByRole("alertdialog").getByRole("button", { name: "Delete", exact: true }).click();
 		await expect(editedCard).toHaveCount(0, { timeout: 10_000 });
 
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("a mode shows its prompt, and a sub-agent its file", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await navigateAndWait(page, "/settings/agents");
+		await waitForWsConnected(page);
+		const { modes } = (await expectRpcOk(page, "modes.list", {})).payload;
+		const { prompt } = modes.find((mode) => mode.id === "concise");
+		await page.getByRole("tab", { name: /Modes/ }).click();
+		const concise = page.locator('[data-mode-id="concise"]');
+		await expect(concise.getByText(prompt, { exact: true })).toHaveCount(0);
+		await concise.getByRole("button", { name: "Concise", exact: true }).click();
+		await expect(concise.getByText(prompt, { exact: true })).toBeVisible();
+
+		await page.getByRole("tab", { name: /Sub-agents/ }).click();
+		const reviewer = page.locator('[data-preset-id="reviewer"]');
+		const title = reviewer.getByRole("button", { name: "Reviewer", exact: true });
+		await title.click();
+		await expect(title).toHaveAttribute("aria-expanded", "true");
+		await expect(reviewer.getByText("system_prompt_suffix", { exact: false })).toBeVisible();
+		await title.click();
+		await expect(reviewer.getByText("system_prompt_suffix", { exact: false })).toHaveCount(0);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("on a phone in French, the buttons of a sub-agent stay inside its row", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await page.addInitScript(() => localStorage.setItem("antre-locale", "fr"));
+		await page.setViewportSize({ width: 390, height: 844 });
+		await navigateAndWait(page, "/settings/agents");
+		const tab = page.getByRole("tab", { name: /Sous-agents/ });
+		await tab.click();
+		const rows = page.getByRole("tabpanel").getByRole("listitem");
+		await expect(rows.first()).toBeVisible();
+		const outside = await rows.evaluateAll((items) =>
+			items.flatMap((item) => {
+				const { left, right } = item.getBoundingClientRect();
+				return [...item.querySelectorAll("button")]
+					.map((button) => button.getBoundingClientRect())
+					.filter((box) => box.left < left || box.right > right);
+			}),
+		);
+		expect(outside).toEqual([]);
+		// One line of text: two would be taller.
+		expect((await tab.boundingBox()).height).toBeLessThan(52);
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -402,10 +448,11 @@ test.describe("Agents settings page", () => {
 
 		// Should return to the list and show the new agent
 		await expect(page.getByRole("heading", { name: "Agents", exact: true })).toBeVisible({ timeout: 10_000 });
-		const agentCard = page.locator(".backend-card").filter({ hasText: "E2E Test Agent" });
+		const agentCard = row(page, "E2E Test Agent");
 		await expect(agentCard).toBeVisible();
-		await expect(agentCard.getByRole("button", { name: "Edit", exact: true })).toBeVisible();
-		await expect(agentCard.getByRole("button", { name: "Delete", exact: true })).toBeVisible();
+		const menu = await openRowMenu(page, "E2E Test Agent");
+		await expect(menu.getByRole("menuitem")).toHaveText(["Set as default", "Delete"]);
+		await page.keyboard.press("Escape");
 
 		// Edit the agent
 		await agentCard.getByRole("button", { name: "Edit", exact: true }).click();
@@ -417,15 +464,18 @@ test.describe("Agents settings page", () => {
 
 		// Should return to the list with updated name
 		await expect(page.getByRole("heading", { name: "Agents", exact: true })).toBeVisible({ timeout: 10_000 });
-		const renamedCard = page.locator(".backend-card").filter({ hasText: "E2E Renamed Agent" });
+		const renamedCard = row(page, "E2E Renamed Agent");
 		await expect(renamedCard).toBeVisible();
 
 		// Delete the agent
-		await renamedCard.getByRole("button", { name: "Delete", exact: true }).click();
+		await chooseRowAction(page, "E2E Renamed Agent", "Delete");
 		await page.getByRole("alertdialog").getByRole("button", { name: "Delete", exact: true }).click();
 
-		// Agent should be removed from the list
+		// Agent should be removed from the list, and the focus goes to the row that took its place
 		await expect(renamedCard).toHaveCount(0, { timeout: 10_000 });
+		await expect(
+			page.getByRole("tabpanel").getByRole("listitem").getByRole("button").and(page.locator(":focus")),
+		).toHaveCount(1);
 
 		expect(pageErrors).toEqual([]);
 	});
@@ -442,7 +492,7 @@ test.describe("Agents settings page", () => {
 			await page.getByPlaceholder("e.g. writer, coder, researcher").fill("selector-test");
 			await page.getByPlaceholder("Creative writer").fill("Selector Test Agent");
 			await page.getByRole("button", { name: "Create", exact: true }).click();
-			await expect(page.locator('.backend-card[data-agent-id="selector-test"]')).toBeVisible({ timeout: 10_000 });
+			await expect(page.locator('[data-agent-id="selector-test"]')).toBeVisible({ timeout: 10_000 });
 			agentCreated = true;
 
 			await page.goto("/chats");
@@ -804,12 +854,17 @@ test.describe("Agents settings page", () => {
 
 		// Submit with empty fields
 		await page.getByRole("button", { name: "Create", exact: true }).click();
+		const name = page.getByRole("textbox", { name: "Name", exact: true });
 		await expect(page.getByText("Name is required.", { exact: true })).toBeVisible();
+		await expect(name).toHaveAttribute("aria-invalid", "true");
+		await expect(name).toBeFocused();
 
 		// Fill name but not ID
-		await page.getByPlaceholder("Creative writer").fill("Test");
+		await name.fill("Test");
+		await expect(page.getByText("Name is required.", { exact: true })).toHaveCount(0);
 		await page.getByRole("button", { name: "Create", exact: true }).click();
 		await expect(page.getByText("ID is required.", { exact: true })).toBeVisible();
+		await expect(page.getByPlaceholder("e.g. writer, coder, researcher")).toBeFocused();
 
 		expect(pageErrors).toEqual([]);
 	});
@@ -818,11 +873,10 @@ test.describe("Agents settings page", () => {
 		const pageErrors = watchPageErrors(page);
 		await navigateAndWait(page, "/settings/agents");
 
-		const mainCard = page.locator('.backend-card[data-agent-id="main"]');
+		const mainCard = page.locator('[data-agent-id="main"]');
 		await mainCard.getByRole("button", { name: "Edit", exact: true }).click();
 
-		// The edit form should appear (heading begins with "Edit")
-		await expect(page.getByText(/^Edit\s/, { exact: false })).toBeVisible({ timeout: 10_000 });
+		await expect(page.getByRole("heading", { name: /^Edit\s/ })).toBeVisible({ timeout: 10_000 });
 
 		expect(pageErrors).toEqual([]);
 	});
@@ -848,7 +902,7 @@ test.describe("Agents settings page", () => {
 			expect(setResponse?.ok).toBe(true);
 
 			await navigateAndWait(page, "/settings/agents");
-			const mainCard = page.locator('.backend-card[data-agent-id="main"]');
+			const mainCard = page.locator('[data-agent-id="main"]');
 			await expect(mainCard).toContainText("AGENTS.md", { timeout: 10_000 });
 			await expect(mainCard).toContainText("truncated by", { timeout: 10_000 });
 		} finally {
@@ -932,7 +986,7 @@ test.describe("Welcome card agent picker", () => {
 
 		// Wait for the agent to appear in the list
 		await expect(page.getByRole("heading", { name: "Agents", exact: true })).toBeVisible({ timeout: 10_000 });
-		await expect(page.locator(".backend-card").filter({ hasText: testAgentName })).toBeVisible();
+		await expect(row(page, testAgentName)).toBeVisible();
 
 		// Navigate to chats and create a new session — welcome card should show agent chips
 		await page.goto("/chats");

@@ -4,7 +4,8 @@ import type { VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { AccountSelect } from "../../components/AccountSelect";
 import { compactionModelOptions, modelLabel } from "../../components/compaction-model-options";
-import { SelectField, TextAreaField } from "../../components/forms";
+import { SelectField } from "../../components/ui/Select";
+import { TextAreaField } from "../../components/ui/Textarea";
 import { sendRpc } from "../../helpers";
 import { t } from "../../i18n";
 import { connected } from "../../signals";
@@ -47,12 +48,11 @@ export function AgentCompactionFields({ value, onChange, disabled }: AgentCompac
 		<>
 			<SelectField
 				id="agentCompactionModel"
-				className=""
 				label={t("settings:compaction.model")}
 				value={value.model}
 				onChange={(model) => onChange({ ...value, model, account: keepAccount(value.model, model, value.account) })}
 				options={compactionModelOptions(t("agents:page.compactionInherited", { model: inheritedModel }), value.model)}
-				help={t("agents:page.compactionModelHelp")}
+				hint={t("agents:page.compactionModelHelp")}
 				disabled={disabled}
 			/>
 			<AccountSelect
@@ -66,13 +66,12 @@ export function AgentCompactionFields({ value, onChange, disabled }: AgentCompac
 			/>
 			<TextAreaField
 				id="agentCompactionInstructions"
-				className=""
 				label={t("agents:page.compactionInstructions")}
 				value={value.instructions}
 				onInput={(instructions) => onChange({ ...value, instructions })}
 				rows={2}
 				placeholder={inherited.instructions || t("settings:compaction.instructionsPlaceholder")}
-				help={t("agents:page.compactionInstructionsHelp")}
+				hint={t("agents:page.compactionInstructionsHelp")}
 				disabled={disabled}
 			/>
 		</>

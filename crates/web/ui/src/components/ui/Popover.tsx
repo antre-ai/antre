@@ -24,6 +24,12 @@ interface PopoverProps {
 	className?: string;
 }
 
+function scrolledAround(element: HTMLElement): number {
+	let total = 0;
+	for (let box = element.parentElement; box; box = box.parentElement) total += box.scrollTop;
+	return total;
+}
+
 /**
  * A box that hangs from a control: a sheet on phones. Closes on Escape, a Tab
  * past its last control, a click beside and a scroll that moves its anchor. For actions use a menu, for
@@ -89,10 +95,12 @@ export function Popover({
 
 	useEffect(() => {
 		if (sheet) return;
-		const openedAt = anchor.getBoundingClientRect();
+		const openedAt = { top: anchor.getBoundingClientRect().top, scrolled: scrolledAround(anchor) };
 		// A scroll that ends just after the click must not close it: only one that moves the anchor away.
+		// A dialog that is still rising moves it too, without any scroll.
 		const onScroll = (event: Event): void => {
 			if (!(event.target as Node).contains(anchor)) return;
+			if (scrolledAround(anchor) === openedAt.scrolled) return;
 			if (Math.abs(anchor.getBoundingClientRect().top - openedAt.top) > 2) latestClose.current();
 		};
 		window.addEventListener("scroll", onScroll, true);

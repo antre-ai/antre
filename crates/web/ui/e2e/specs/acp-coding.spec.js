@@ -1,6 +1,7 @@
 const path = require("node:path");
 const { expect, test } = require("../base-test");
 const { expectRpcOk, navigateAndWait, waitForWsConnected, watchPageErrors } = require("../helpers");
+const { chooseRowAction } = require("../row-menu");
 
 const MOCK_AGENT = path.resolve(__dirname, "../mock-acp-agent.js");
 const AGENT_NAME = "Mock ACP";
@@ -117,7 +118,7 @@ test.describe("ACP coding agents", () => {
 	test("an earlier agent session resumes with its history", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await openCodingAgents(page);
-		await agentCard(page).getByRole("button", { name: "Resume…", exact: true }).click();
+		await chooseRowAction(page, AGENT_NAME, "Resume…");
 		const dialog = page.getByRole("dialog", { name: `Resume a ${AGENT_NAME} session` });
 		const past = dialog.getByRole("listitem").filter({ hasText: "Fix the login bug" });
 		await past.getByRole("button", { name: "Resume", exact: true }).click();

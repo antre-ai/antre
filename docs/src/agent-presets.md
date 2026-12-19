@@ -212,8 +212,8 @@ The web UI uses the user-global markdown location for sub-agent preset edits:
 
 - Open **Settings → Agents → Sub-Agents**.
 - Choose **New Sub-Agent** to create `~/.antre/agents/<id>.md`.
-- Choose **Edit** on a built-in preset to create a user-global markdown override.
-- Choose **Delete** on a custom/overridden preset to remove that markdown file.
+- Choose **Override** in the menu of a built-in preset to create a user-global markdown override.
+- Choose **Delete** in the menu of a custom/overridden preset to remove that markdown file.
 
 This keeps `antre.toml` small while still leaving every web-created sub-agent
 editable on disk. If a preset with the same name exists in `antre.toml`, the

@@ -1,5 +1,6 @@
 const { expect, test } = require("../base-test");
 const { expectRpcOk, navigateAndWait, sendRpcFromPage, waitForWsConnected, watchPageErrors } = require("../helpers");
+const { chooseRowAction } = require("../row-menu");
 
 const AGENT = "e2e-compaction-agent";
 const PRESET = "e2e-compaction-preset";
@@ -98,8 +99,7 @@ test.describe("Compaction model of an agent", () => {
 		await picker(page).selectOption(MODEL.id);
 		await page.getByRole("button", { name: "Create", exact: true }).click();
 
-		const card = page.locator(".backend-card").filter({ hasText: "E2E Compaction Preset" });
-		await card.getByRole("button", { name: "Edit", exact: true }).click();
+		await chooseRowAction(page, "E2E Compaction Preset", "Edit");
 		await expect(picker(page)).toHaveValue(MODEL.id);
 		expect(pageErrors).toEqual([]);
 	});

@@ -59,6 +59,25 @@ test.describe("a list", () => {
 		await expect(model).toBeFocused();
 	});
 
+	test("stays open when its dialog is still rising as a scroll before the click ends", async ({ page }) => {
+		await page.setViewportSize({ width: 1280, height: 400 });
+		const scrolled = await page.getByRole("combobox", { name: "Remote model" }).evaluate(async (button) => {
+			const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+			button.parentElement.animate({ transform: ["translateY(80px)", "none"] }, 200);
+			// It stands still until its second frame.
+			await nextFrame();
+			await nextFrame();
+			const before = window.scrollY;
+			window.scrollBy(0, 40);
+			button.click();
+			return window.scrollY - before;
+		});
+		expect(scrolled).toBe(40);
+		await expect(page.getByRole("listbox")).toBeVisible();
+		await settled(page);
+		await expect(page.getByRole("listbox")).toBeVisible();
+	});
+
 	test("shows when its owner starts it open", async ({ page }) => {
 		await page.getByRole("button", { name: "Show an open list" }).click();
 		await expect(page.getByRole("listbox")).toBeVisible();

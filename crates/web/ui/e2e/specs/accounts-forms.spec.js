@@ -1,6 +1,7 @@
 const { expect, test } = require("../base-test");
 const { expectNoPageHorizontalOverflow, navigateAndWait, waitForWsConnected, watchPageErrors } = require("../helpers");
 const { mockRpcs, MODELS } = require("../account-mocks");
+const { chooseRowAction } = require("../row-menu");
 
 const KIMI = "kimi-code::kimi-k3";
 const OK = { ok: true };
@@ -34,7 +35,7 @@ test.describe("the account next to a model in forms", () => {
 		const pageErrors = watchPageErrors(page);
 		const rpc = await open(page, "/settings/crons", { "cron.add": OK });
 		await offerModels(page);
-		await page.getByRole("button", { name: "+ Add job", exact: true }).click();
+		await page.getByRole("button", { name: "Add job", exact: true }).click();
 		const modal = page.getByRole("dialog");
 		await modal.locator('[data-field="name"]').fill("Digest");
 		await modal.locator('[data-field="payloadKind"]').selectOption("agentTurn");
@@ -62,7 +63,7 @@ test.describe("the account next to a model in forms", () => {
 		const pageErrors = watchPageErrors(page);
 		const rpc = await open(page, "/settings/heartbeat", { "heartbeat.update": OK });
 		await offerModels(page);
-		const form = page.locator(".heartbeat-form");
+		const form = page.locator("form");
 		await pickModel(form, "Kimi K3");
 		await accountField(form).selectOption({ label: "Work" });
 		await form.getByRole("button", { name: "Save", exact: true }).click();
@@ -91,7 +92,7 @@ test.describe("the account next to a model in forms", () => {
 			"webhooks.update": OK,
 		});
 		await offerModels(page);
-		await page.getByRole("button", { name: "+ Create webhook", exact: true }).click();
+		await page.getByRole("button", { name: "Create webhook", exact: true }).click();
 		const modal = page.getByRole("dialog");
 		await pickModel(modal, "Kimi K3");
 		await accountField(modal).selectOption({ label: "Work" });
@@ -100,7 +101,7 @@ test.describe("the account next to a model in forms", () => {
 		await expect.poll(() => rpc.params("webhooks.create").length).toBe(1);
 		expect(rpc.params("webhooks.create")[0]).toMatchObject({ model: KIMI, accountId: "acc_work" });
 
-		await page.getByRole("button", { name: "Edit", exact: true }).click();
+		await chooseRowAction(page, "Deploys", "Edit");
 		await expect(accountField(modal).locator("option:checked")).toHaveText("Deleted account");
 		await expect(modal.getByText("This account no longer exists: Automatic is used.", { exact: true })).toBeVisible();
 		await accountField(modal).selectOption("");
@@ -226,7 +227,7 @@ test.describe("the account next to a model in forms", () => {
 		await expect(deletedNotice(page)).toBeInViewport({ ratio: 1 });
 		await expectNoPageHorizontalOverflow(page, "deleted account of a job");
 
-		await page.getByRole("button", { name: "Edit", exact: true }).click();
+		await chooseRowAction(page, "Digest", "Edit");
 		const modal = page.getByRole("dialog");
 		await expect(accountField(modal)).toHaveCount(0);
 		await expect(deletedNotice(modal)).toHaveText(DELETED);
@@ -261,14 +262,14 @@ test.describe("the account next to a model in forms", () => {
 			},
 		});
 		await offerModels(page);
-		await expect(page.getByText("Deploys", { exact: true })).toBeVisible();
+		await expect(page.getByRole("listitem").filter({ hasText: "Deploys" })).toBeVisible();
 		await expect(deletedNotice(page)).toHaveCount(0);
 		webhook = { ...webhook, accountRemovedLabel: "Old" };
 		rpc.emit("providers.accounts.changed");
 		await expect(deletedNotice(page)).toHaveText(DELETED);
 		await expect(deletedNotice(page)).toBeInViewport({ ratio: 1 });
 
-		await page.getByRole("button", { name: "Edit", exact: true }).click();
+		await chooseRowAction(page, "Deploys", "Edit");
 		const modal = page.getByRole("dialog");
 		await expect(accountField(modal)).toHaveCount(0);
 		await expect(deletedNotice(modal)).toHaveText(DELETED);
@@ -300,7 +301,7 @@ test.describe("the account next to a model in forms", () => {
 				return OK;
 			},
 		});
-		const form = page.locator(".heartbeat-form");
+		const form = page.locator("form");
 		await expect(deletedNotice(form)).toHaveText(DELETED);
 		await form.getByRole("button", { name: "Save", exact: true }).click();
 		await expect.poll(() => rpc.params("heartbeat.update").length).toBe(1);
