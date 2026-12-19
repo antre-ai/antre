@@ -156,26 +156,42 @@
 
   /* Page */
 
-  .chat-column { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow: hidden; }
+  .chat-column { --side: 16px; flex: 1; min-width: 0; display: flex; flex-direction: column; overflow: hidden; }
   .chat-column > * { flex: none; }
-  .chat-column > #messages { flex: 1 1 0; min-width: 0; min-height: 0; overflow-y: auto; }
+  .chat-column > #messages { flex: 1 1 0; min-width: 0; min-height: min(6rem, 12dvh); overflow-y: auto; }
 
-  /* What stands between the thread and the composer is as wide as the thread. */
-  .composer-dock {
-    width: min(calc(100% - 32px), var(--thread-width));
-    box-sizing: border-box;
-    margin: 0 auto 8px;
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-2);
+  @media (max-width: 767px) {
+    .chat-column { --side: 6px; }
   }
 
-  .composer-dock:empty { display: none; }
-  .composer-dock > * { flex: none; }
+  /* What stands between the thread and the composer: as wide as the composer, one step apart, with its corners.
+     Without room for all of it, the work and the queue scroll first, down to one line each, then what waits for an
+     answer: the composer stays on the screen, and so do the buttons of each card in view. */
+  .chat-column > .chat-shelf {
+    flex: 0 1000 auto;
+    min-height: var(--control-m);
+    margin-top: var(--space-2);
+    padding-inline: calc(var(--side) + var(--safe-left)) calc(var(--side) + var(--safe-right));
+    overflow-y: auto;
+  }
 
-  /* Without room for all of it, what waits for an answer scrolls: the composer stays on the screen, and so do the
-     buttons of each card in view. */
-  .chat-column > .chat-requests { flex: 0 1 auto; min-height: 0; overflow-y: auto; scroll-padding-bottom: 8rem; }
+  .chat-column > .chat-shelf:empty { display: none; }
+
+  .chat-shelf > * {
+    width: min(100%, var(--thread-width));
+    box-sizing: border-box;
+    margin: 0 auto;
+  }
+
+  .chat-shelf > * + * { margin-top: var(--space-2); }
+  .chat-shelf--queue { --corner-m: var(--corner-l); }
+
+  @media (max-width: 767px) {
+    .chat-shelf { --corner-l: var(--corner-xl); }
+  }
+
+  .chat-column > .chat-requests { flex-shrink: 1; min-height: 0; scroll-padding-bottom: 8rem; }
+  .composer-dock { display: flex; flex-direction: column; gap: var(--space-2); }
 
   .chat-requests .an-card__foot {
     position: sticky;
@@ -201,13 +217,13 @@
   }
 
   .chat-command-prompt-hidden { display: none; }
-  .chat-input-row { min-width: 0; padding: 16px 24px 18px; background: var(--ground); }
+  .chat-input-row { min-width: 0; padding: var(--space-2) var(--side) 18px; background: var(--ground); }
 
   @media (max-width: 767px) {
     .chat-input-row {
-      padding-right: calc(6px + var(--safe-right));
+      padding-right: calc(var(--side) + var(--safe-right));
       padding-bottom: calc(8px + var(--safe-bottom));
-      padding-left: calc(6px + var(--safe-left));
+      padding-left: calc(var(--side) + var(--safe-left));
     }
   }
 
@@ -314,12 +330,11 @@
   .dictation {
     display: flex;
     align-items: center;
-    gap: var(--space-1);
+    gap: var(--space-2);
     margin-bottom: var(--space-2);
-    padding-left: var(--space-1);
   }
 
-  .dictation > fieldset { flex: 1; flex-wrap: wrap; }
+  .dictation > fieldset { flex: 1; }
 
   .dictation__time {
     display: flex;
@@ -424,12 +439,6 @@
 
   /* Queue */
 
-  .queued-tray {
-    width: min(calc(100% - 32px), var(--thread-width));
-    box-sizing: border-box;
-    margin: 0 auto 8px;
-  }
-
   .queued-tray .queued-icon { color: var(--ink-muted); }
   .queued-tray .queued-label { flex: 0 1 auto; min-width: 0; }
   .queued-tray .queued-actions { display: flex; flex: none; }
@@ -442,17 +451,6 @@
     .queued-tray .queued-actions { order: 1; }
     .queued-tray [data-steering="true"] .queued-actions { display: none; }
   }
-
-  /* Everything above the composer */
-
-  /* Plan, goal, loop and background work sit in the thread column like the messages. */
-  .session-work > * {
-    width: min(calc(100% - 32px), var(--thread-width));
-    box-sizing: border-box;
-    margin: 0 auto 8px;
-  }
-
-  .session-work:empty { display: none; }
 
   .session-work > .plan-card {
     gap: 6px;
@@ -552,7 +550,7 @@
     align-items: center;
     gap: var(--space-1) var(--space-3);
     min-width: 0;
-    padding: 2px 0 0 2px;
+    padding-top: 2px;
   }
 
   .thread-status:empty { display: none; }

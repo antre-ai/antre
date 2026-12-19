@@ -327,7 +327,7 @@
   .agent-plan,
   .run-banner {
     border: 1px solid var(--line);
-    border-radius: var(--corner-m);
+    border-radius: var(--corner-l);
     background: var(--raised);
     font-size: 13px;
     line-height: 19px;
@@ -402,17 +402,18 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: var(--space-1) var(--space-3);
+    gap: var(--space-1) var(--space-2);
     min-width: 0;
     margin: 0;
-    padding: var(--space-1) var(--space-2);
+    padding: 0;
     border: 0;
     color: var(--ink-muted);
     font-size: 12px;
     line-height: 16px;
   }
 
-  .voice-note-phase { display: flex; flex: 1 1 auto; align-items: center; gap: 6px; min-width: 0; }
+  .voice-note-phase { display: flex; flex: 1 0 auto; align-items: center; gap: 6px; max-width: 100%; }
+  .voice-note-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); min-width: 0; }
 
   .msg.voice-transcribing {
     align-self: flex-end;

@@ -606,3 +606,130 @@ test.describe("Chat layout — no horizontal overflow (#945)", () => {
 		expect(pageErrors).toEqual([]);
 	});
 });
+
+test.describe("Chat layout — between the thread and the composer", () => {
+	const HOUR = 3_600_000;
+
+	/** A session with a goal, a plan, a loop and two messages in the queue, while a reply runs. */
+	async function openBusySession(page) {
+		const now = Date.now();
+		const rpc = await mockRpcs(page, {
+			"sessions.switch": { entry: { key: "main", label: "main", messageCount: 0 }, history: [], replying: true },
+			"goal.get": {
+				goal: {
+					sessionKey: "main",
+					objective: "Make every spec green",
+					criteria: "each passes three times",
+					checkCommand: null,
+					status: "active",
+					maxTurns: 20,
+					turnsUsed: 4,
+					createdAtMs: now,
+					updatedAtMs: now,
+					lastReason: null,
+				},
+			},
+			"plan.get": {
+				plan: {
+					steps: [
+						{ content: "Read the failing test", status: "completed" },
+						{ content: "Fix the parser", status: "in_progress" },
+						{ content: "Run the suite", status: "pending" },
+					],
+					explanation: null,
+					updatedAtMs: 1,
+				},
+			},
+			"loop.get": {
+				loop: {
+					sessionKey: "main",
+					prompt: "check the deploy",
+					intervalSecs: 600,
+					nextAt: now + HOUR,
+					iterations: 2,
+					createdAt: now,
+					expiresAt: now + 24 * HOUR,
+					reason: null,
+				},
+			},
+			"chat.queued": {
+				messages: ["Then update the changelog", "Push when everything is green"].map((text, index) => ({
+					seq: 900 + index,
+					text,
+					steering: false,
+				})),
+			},
+		});
+		await navigateAndWait(page, "/chats/main");
+		await waitForWsConnected(page);
+		await waitForChatSessionReady(page);
+		await expect(page.getByText("Push when everything is green", { exact: true })).toBeVisible();
+		return rpc;
+	}
+
+	const box = (locator) =>
+		locator.evaluate((element) => {
+			const { left, right, top, bottom } = element.getBoundingClientRect();
+			return { left: Math.round(left), right: Math.round(right), top: Math.round(top), bottom: Math.round(bottom) };
+		});
+
+	for (const [screen, size] of [
+		["a desktop", { width: 1280, height: 900 }],
+		["a phone", { width: 390, height: 844 }],
+	]) {
+		test(`on ${screen} the plan, the loop and the queue have the width of the composer, one step apart`, async ({
+			page,
+		}) => {
+			const pageErrors = watchPageErrors(page);
+			await page.setViewportSize(size);
+			await openBusySession(page);
+			const boxes = [];
+			for (const part of [
+				page.getByTestId("plan-card"),
+				page.getByTestId("loop-banner"),
+				page.locator("#queuedMessages"),
+				page.locator("#chatComposer"),
+			]) {
+				boxes.push(await box(part));
+			}
+			const composer = boxes.at(-1);
+			for (const [index, part] of boxes.entries()) {
+				expect([part.left, part.right]).toEqual([composer.left, composer.right]);
+				if (index > 0) expect(part.top - boxes[index - 1].bottom).toBe(8);
+			}
+			expect(composer.bottom).toBeLessThanOrEqual(size.height);
+			expect(pageErrors).toEqual([]);
+		});
+
+		test(`on ${screen} a request keeps its buttons and the composer on the screen above all the rest`, async ({
+			page,
+		}) => {
+			const pageErrors = watchPageErrors(page);
+			await page.setViewportSize({ ...size, height: 720 });
+			const rpc = await openBusySession(page);
+			rpc.emit("exec.approval.requested", {
+				requestId: "req-shelf",
+				command: "npm run build",
+				sessionKey: "main",
+				expiresAtMs: Date.now() + HOUR,
+				alwaysOptions: ["npm run build", "npm run *"],
+			});
+			const card = page.locator('[data-request-id="req-shelf"]');
+			for (const part of [
+				card.getByText("npm run build", { exact: true }).first(),
+				card.getByRole("button", { name: "Deny", exact: true }),
+				card.getByRole("button", { name: "Allow once", exact: true }),
+				page.locator("#chatInput"),
+				page.locator("#sendBtn"),
+			]) {
+				await expect(part).toBeInViewport({ ratio: 1 });
+			}
+			const [request, composer] = [await box(card), await box(page.locator("#chatComposer"))];
+			expect([request.left, request.right]).toEqual([composer.left, composer.right]);
+			const thread = await box(page.locator("#messages"));
+			expect(thread.bottom - thread.top).toBeGreaterThanOrEqual(80);
+			await card.getByRole("button", { name: "Deny", exact: true }).click({ trial: true });
+			expect(pageErrors).toEqual([]);
+		});
+	}
+});

@@ -129,14 +129,16 @@ export function ChatLayout({ menuItems, onSend }: ChatLayoutProps): VNode {
 			>
 				<Toolbar menuItems={menuItems} />
 				<div id="messages" className="flex flex-col gap-2 p-4" role="log" aria-label={t("messagesLog")} />
-				<div id="sessionWorkMount" className="session-work">
+				<div id="sessionWorkMount" className="chat-shelf">
 					<SessionWork />
 				</div>
-				<div className="chat-requests">
+				<div className="chat-shelf chat-requests">
 					<ApprovalDock />
 					<QuestionDock />
 				</div>
-				<QueueTray />
+				<div className="chat-shelf chat-shelf--queue">
+					<QueueTray />
+				</div>
 				<Composer onSend={onSend} />
 			</DropArea>
 			<div id="canvasPaneMount" className="contents" />

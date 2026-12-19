@@ -234,18 +234,20 @@ export function VoiceNoteBar() {
 					{t(PHASE_TEXT[state.phase])}
 				</span>
 			</span>
-			{ready ? (
-				<Checkbox
-					label={t("chat:voiceNote.attach")}
-					checked={state.attach}
-					onChange={(attach) => {
-						voiceNoteState.value = { ...state, attach };
-					}}
-				/>
-			) : null}
-			<Button size="sm" onClick={ready ? dropVoiceNoteRecording : () => cancelVoiceNote()}>
-				{ready ? t("chat:voiceNote.dismiss") : t("chat:voiceNote.cancel")}
-			</Button>
+			<span className="voice-note-actions">
+				{ready ? (
+					<Checkbox
+						label={t("chat:voiceNote.attach")}
+						checked={state.attach}
+						onChange={(attach) => {
+							voiceNoteState.value = { ...state, attach };
+						}}
+					/>
+				) : null}
+				<Button size="sm" onClick={ready ? dropVoiceNoteRecording : () => cancelVoiceNote()}>
+					{ready ? t("chat:voiceNote.dismiss") : t("chat:voiceNote.cancel")}
+				</Button>
+			</span>
 		</fieldset>
 	);
 }

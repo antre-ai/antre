@@ -269,7 +269,7 @@ test.describe("Background commands", () => {
 		await emitTaskUpdate(page, task({}));
 		const tray = page.getByTestId("shell-task-tray");
 		await expect(tray).toBeVisible();
-		await expect(page.locator(".session-work [data-testid='shell-task-tray']")).toHaveCount(0);
+		await expect(page.locator("#sessionWorkMount").getByTestId("shell-task-tray")).toHaveCount(0);
 		await page.evaluate(() => {
 			window.__antre_modules["stores/session-store"].sessionStore.activeSession.value.replying.value = true;
 		});
