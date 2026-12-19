@@ -14,12 +14,13 @@
     background: var(--ground);
   }
 
+  /* An id would win over the width of each part. */
   .chat-toolbar > *,
-  .chat-toolbar > #sessionNameMount > * { flex: none; display: flex; align-items: center; min-width: 0; }
+  .chat-toolbar > :where(#sessionNameMount) > * { flex: none; display: flex; align-items: center; min-width: 0; }
 
   .chat-toolbar > #sessionNameMount { display: contents; }
 
-  .chat-toolbar :is(.chat-toolbar__agent, .chat-toolbar__title, .chat-toolbar__project, #gitStatusMount, #modStatusMount) {
+  .chat-toolbar :where(.chat-toolbar__agent, .chat-toolbar__title, .chat-toolbar__project, #gitStatusMount, #modStatusMount) {
     --room: 150px;
     flex: 100 1 var(--room);
     max-width: max-content;
@@ -27,7 +28,6 @@
 
   .chat-toolbar .chat-toolbar__agent { --room: 120px; }
   .chat-toolbar .chat-toolbar__title { --room: 200px; }
-  .chat-toolbar .chat-toolbar__title.is-renaming { max-width: 320px; }
   .chat-toolbar > #gitStatusMount { --room: 220px; }
   .chat-toolbar > #modStatusMount { overflow: hidden; }
   .chat-toolbar .chat-toolbar__slash { margin-inline: calc(-1 * var(--space-1)); color: var(--ink-faint); }
@@ -43,7 +43,12 @@
   .chat-toolbar[data-without~="branch"] .chat-toolbar__branch,
   .chat-toolbar[data-without~="places"] > :is(.chat-toolbar__project, .chat-toolbar__image, #sessionHeaderToolbarMount),
   .chat-toolbar[data-without~="pull"] .chat-toolbar__pull,
-  .chat-toolbar[data-without~="permissions"] > #permissionModeMount { display: none; }
+  .chat-toolbar[data-without~="permissions"] > #permissionModeMount,
+  .chat-toolbar[data-without~="sandbox"] > .chat-toolbar__sandbox,
+  .chat-toolbar[data-without~="canvas"] > #canvasToggleMount,
+  .chat-toolbar[data-without~="changes"] > #gitStatusMount { display: none; }
+  /* Whole buttons only go for what it takes to tell the session from another. */
+  .chat-toolbar[data-without~="pull"] .chat-toolbar__title { --room: 110px; }
   .chat-toolbar[data-without~="mode"] { gap: var(--space-1); }
   .chat-toolbar[data-without~="mode"] .chat-toolbar__slash { margin-inline: 0; }
 
@@ -60,6 +65,8 @@
     .chat-toolbar > :is(.chat-toolbar__project, .chat-toolbar__image, #sessionHeaderToolbarMount) { display: none; }
   }
 
+  .chat-toolbar .chat-toolbar__title.is-renaming { --room: 240px; max-width: 320px; }
+
   /* Page */
 
   .chat-column { --side: 16px; flex: 1; min-width: 0; display: flex; flex-direction: column; overflow: hidden; }
@@ -72,7 +79,7 @@
 
   /* What stands between the thread and the composer: as wide as the composer, one step apart, with its corners.
      Without room for all of it, the work and the queue scroll first, down to one line each, then what waits for an
-     answer: the composer stays on the screen, and so do the buttons of each card in view. */
+     answer, under its buttons. */
   .chat-column > .chat-shelf {
     flex: 0 1000 auto;
     min-height: var(--control-m);
@@ -96,7 +103,7 @@
     .chat-shelf { --corner-l: var(--corner-xl); }
   }
 
-  .chat-column > .chat-requests { flex-shrink: 1; min-height: 0; scroll-padding-bottom: 8rem; }
+  .chat-column > .chat-requests { --start: 5rem; flex-shrink: 1; min-height: 7rem; scroll-padding-bottom: 8rem; }
   .composer-dock { display: flex; flex-direction: column; gap: var(--space-2); }
 
   .chat-requests .an-card__foot {
@@ -104,12 +111,29 @@
     bottom: 0;
     /* Its margin stays in the card: buttons never cover the title and the start of what they answer. At the sides
        and below, the frame of the card shows. */
-    margin: 8rem 1px 1px;
+    margin: var(--start) 1px 1px;
     border-radius: 0 0 calc(var(--corner-l) - 2px) calc(var(--corner-l) - 2px);
     background: var(--raised);
   }
 
-  .chat-requests .an-card__body { margin-bottom: -8rem; }
+  .chat-requests .an-card__body { margin-bottom: calc(-1 * var(--start)); }
+
+  /* A low screen has no room for all of it, and a phone less, where the buttons take two lines. A request is answered
+     first: until then it takes the place of the work and of the queue, then of the thread and of the goal. */
+  @media (max-height: 699px), (max-width: 479px) and (max-height: 799px) {
+    .chat-column:has(> .chat-requests:not(:empty)) > .chat-shelf:not(.chat-requests) { display: none; }
+    .chat-column:has(> .chat-requests:not(:empty)) > #messages { min-height: 0; padding-block: var(--space-2); }
+  }
+
+  @media (max-height: 559px) {
+    .chat-toolbar { min-height: 44px; }
+    /* What still has no room scrolls under the composer. */
+    .chat-column { overflow: hidden auto; }
+    .chat-column > #messages { min-height: 2.5rem; padding-block: var(--space-2); }
+    .chat-column > .chat-requests { --start: 4rem; }
+    .chat-column:has(> .chat-requests:not(:empty)) > #messages { padding-block: 0; }
+    .chat-column:has(> .chat-requests:not(:empty)) .run-banner--attached { display: none; }
+  }
 
   /* Composer */
 
@@ -154,6 +178,18 @@
   }
 
   .chat-composer:focus-within { box-shadow: var(--elev-2); }
+
+  /* On a low screen the tools go beside the text where they leave it some room. */
+  @media (max-height: 559px) {
+    .chat-column > .chat-input-row { position: sticky; bottom: 0; padding-bottom: calc(8px + var(--safe-bottom)); }
+    .chat-composer { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding-block: 6px; }
+    .chat-composer > * { flex: 1 0 100%; min-width: 0; }
+    .chat-composer > :empty { display: none; }
+    .chat-composer > .chat-composer-input-line { flex: 1000 1 16rem; }
+    .chat-composer > .chat-composer-footer { flex: 1 1 auto; margin-top: 0; }
+    .chat-composer .chat-composer-textarea { min-height: 23px; max-height: 69px; }
+    .chat-composer > .run-banner--attached { margin-block: -6px 0; }
+  }
   .chat-composer-input-line { display: flex; align-items: flex-start; gap: 10px; min-width: 0; }
 
   .chat-composer-textarea {
@@ -267,6 +303,12 @@
   }
 
   .composer-attachments > li { display: flex; min-width: 0; max-width: min(100%, 260px); }
+
+  @media (max-height: 559px) {
+    .composer-attachments { flex-wrap: nowrap; margin-bottom: 0; overflow: auto hidden; }
+    .composer-attachments > li { flex: none; }
+  }
+
   .composer-attachments__thumb { flex: none; width: 32px; height: 32px; border-radius: var(--corner-xs); object-fit: cover; }
 
   /* Queue */
@@ -337,11 +379,24 @@
 
   /* Approvals and questions */
 
-  @media (max-width: 767px) { .approval-once { flex: 1 0 100%; } }
+  @media (max-width: 479px) { .approval-once { flex: 1 0 100%; } }
   .approval-countdown { margin-right: auto; color: var(--ink-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 }
 
 /* Outside the layer: what must win over a library part or a vendor sheet. */
+
+/* Requests */
+
+.an-card__foot > .approval-scope { flex: 1 0 100%; flex-flow: row wrap; align-items: center; gap: 0 var(--space-4); }
+/* Floated, the title of a fieldset takes its place in the row. */
+.approval-scope > legend.an-label { float: left; margin: 0; }
+
+@media (max-height: 559px) {
+  .chat-requests .an-card__head { padding: var(--space-2) var(--space-3) 0; }
+  .chat-requests .an-card__head .an-h { font-size: 14px; line-height: 20px; }
+  .chat-requests .an-card__body { gap: var(--space-2); padding: var(--space-2) var(--space-3); }
+  .chat-requests .an-card__foot { gap: var(--space-1) var(--space-2); padding: 6px var(--space-3); }
+}
 
 /* Send button: the only round one, and the main action of the page. Every selector weighs as much as the hover of the
    library, which comes after. */

@@ -11,7 +11,8 @@ import { FormMessage } from "../../../components/ui/Notice";
 import { TextAreaField } from "../../../components/ui/Textarea";
 import { useTranslation } from "../../../i18n";
 import { answerQuestion, type PendingQuestion } from "../../../stores/question-store";
-import type { ElicitationQuestion } from "../../../types/questions";
+import type { ElicitationQuestion, QuestionReply } from "../../../types/questions";
+import { keepFocus } from "../keep-focus";
 import { TimeLeft } from "../TimeLeft";
 import {
 	buildContent,
@@ -23,6 +24,7 @@ import {
 	initialValues,
 	parseJsonContent,
 } from "./form-model";
+import { useStartedAnswer } from "./started";
 
 interface FieldProps {
 	control: FormControl;
@@ -115,13 +117,18 @@ interface ElicitationCardProps {
 export function ElicitationCard({ pending, question, expired, now }: ElicitationCardProps) {
 	const { t } = useTranslation("chat");
 	const controls = useMemo(() => formControls(question.schema), [question.schema]);
-	const [values, setValues] = useState<FormValues>(() => (controls ? initialValues(question.schema, controls) : {}));
-	const [json, setJson] = useState(() => initialJson(question.schema));
+	const [firstValues] = useState<FormValues>(() => (controls ? initialValues(question.schema, controls) : {}));
+	const [values, setValues] = useState(firstValues);
+	const [firstJson] = useState(() => initialJson(question.schema));
+	const [json, setJson] = useState(firstJson);
 	/** By name of control, or under `JSON_ANSWER`. */
 	const [errors, setErrors] = useState<Record<string, string>>({});
 	const [refusals, setRefusals] = useState(0);
 	const form = useRef<HTMLFormElement>(null);
 	const disabled = pending.submitting || expired;
+	const isStarted = json !== firstJson || JSON.stringify(values) !== JSON.stringify(firstValues);
+	useStartedAnswer(question.id, isStarted);
+	const answer = (reply: QuestionReply): void => void keepFocus(() => answerQuestion(question.id, reply));
 
 	const refuse = (found: Record<string, string>): void => {
 		setErrors(found);
@@ -141,7 +148,7 @@ export function ElicitationCard({ pending, question, expired, now }: Elicitation
 				return;
 			}
 			setErrors({});
-			void answerQuestion(question.id, { type: "form", content });
+			answer({ type: "form", content });
 			return;
 		}
 		const { content, missing } = buildContent(controls, values);
@@ -152,13 +159,13 @@ export function ElicitationCard({ pending, question, expired, now }: Elicitation
 			return;
 		}
 		setErrors({});
-		void answerQuestion(question.id, { type: "form", content });
+		answer({ type: "form", content });
 	};
 	const onKeyDown = (e: KeyboardEvent) => {
 		if (e.key !== "Escape" || disabled) return;
 		e.preventDefault();
 		e.stopPropagation();
-		void answerQuestion(question.id, { type: "cancel" });
+		if (!isStarted) answer({ type: "cancel" });
 	};
 
 	return (
@@ -171,14 +178,10 @@ export function ElicitationCard({ pending, question, expired, now }: Elicitation
 				footer={
 					<>
 						<TimeLeft expiresAtMs={question.expiresAtMs} now={now} />
-						<Button
-							disabled={disabled}
-							title={t("questions.cancelKey")}
-							onClick={() => void answerQuestion(question.id, { type: "cancel" })}
-						>
+						<Button disabled={disabled} title={t("questions.cancelKey")} onClick={() => answer({ type: "cancel" })}>
 							{t("questions.cancel")}
 						</Button>
-						<Button disabled={disabled} onClick={() => void answerQuestion(question.id, { type: "decline" })}>
+						<Button disabled={disabled} onClick={() => answer({ type: "decline" })}>
 							{t("questions.decline")}
 						</Button>
 						<Button type="submit" variant="primary" disabled={disabled}>

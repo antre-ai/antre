@@ -12,11 +12,12 @@ messages while a reply runs.
 | Alt+Enter | While a reply runs | Send the message now, without stopping the reply (empty composer: the next queued one) |
 | Cmd/Ctrl+Enter | While a reply runs | Stop the reply and send the message now (empty composer: the next queued one) |
 | Esc | Recording or transcribing a voice note | Discard the note and restore the message box ([Voice](voice.md#voice-notes-in-the-web-chat)) |
-| Esc | While a reply runs | Stop the reply |
 | Esc | A menu or picker is open | Close it, and nothing else |
+| Esc | Another text field, a terminal, or a browser or device you control | Belongs to it: it does not refuse a request or stop the reply |
+| Esc | A command approval is pending, nothing typed in the composer | Deny |
+| Esc | While a reply runs, and none of the above applies | Stop the reply |
 | Esc Esc | Idle, empty composer | Pick an earlier message to edit |
 | Enter / A | A command approval is pending, focus outside text fields | Allow once / always allow. Enter on a focused button or link, and both in an open menu or dialog, keep their usual effect |
-| Esc | A command approval is pending, composer empty | Deny |
 | `/` | Composer | Slash command menu, with your [custom commands](commands.md#custom-commands): Enter runs a command without arguments, Tab inserts it |
 | `@` | Composer | File and folder picker of the session's project; inserts `@relative/path` (see [Mentions](#mentions)) |
 | ↑ / ↓ | Composer, caret at the start / end | Previous / next message you sent (per browser, last 200) |
@@ -87,7 +88,9 @@ The chat header starts with the session's agent, then its title. Click the
 agent to give the session another one, and the title for the session menu.
 When room is short, the texts of the header give way before the title: the
 project, the branch and the permission mode become icons, then the agent its
-avatar. On a phone the project and the sandbox image are in the session menu.
+avatar. With still less room, the permission mode, the sandbox switch, the
+design preview and the changes go to the session menu. On a phone the project
+and the sandbox image are always there.
 
 ### Organizing the session list
 
@@ -201,14 +204,17 @@ and marked in the session list.
 - **Deny** refuses it; the agent gets an error.
 
 You can write and send your next message while a request waits: nothing typed
-in the composer allows a command.
+in the composer allows a command. On a low screen, such as a phone held
+sideways, the request takes the place of the plan, the loop and the queue, then
+of the thread and the goal, until it is answered.
 
 A request answered elsewhere (another tab, a channel `/approve`) or timed out
 disappears from every open page.
 
-The **Permissions** control in the composer switches the session between Ask
-and Auto. In Auto a fast model reviews each request first and only risky ones
-show a card, with the reason the model gave. See
+The **Permissions** control in the header sets the
+[permission mode](permission-modes.md) of the session. In Auto a fast model
+reviews each request first and only risky ones show a card, with the reason the
+model gave. See
 [Isolation and approvals](isolation-and-approvals.md#auto-permission-mode).
 
 ## Tool calls

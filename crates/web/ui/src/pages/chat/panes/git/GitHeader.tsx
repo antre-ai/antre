@@ -4,8 +4,9 @@ import { useEffect } from "preact/hooks";
 import { Badge, StatusDot } from "../../../../components/ui/Badge";
 import { ChipButton } from "../../../../components/ui/Chip";
 import { Icon } from "../../../../components/ui/Icon";
+import type { MenuItem } from "../../../../components/ui/Menu";
 import { onEvent } from "../../../../events";
-import { useTranslation } from "../../../../i18n";
+import { t as translate, useTranslation } from "../../../../i18n";
 import { connected } from "../../../../signals";
 import { activeSessionKey } from "../../../../stores/session-store";
 import { WsEventName } from "../../../../types/ws-events";
@@ -19,6 +20,35 @@ const CHECKS_POLL_MS = 60_000;
 
 function quietly(promise: Promise<unknown>): void {
 	promise.catch(() => undefined);
+}
+
+function stateText(sessionKey: string): string {
+	const { pr: pull, checks } = gitPulls.value[sessionKey] ?? {};
+	return [
+		gitRepos.value[sessionKey]?.branch ?? translate("git:detached"),
+		pull ? `#${pull.number} ${translate(`git:pr_${pull.state}`)}` : null,
+		checks ? translate(`git:checks_${checks.state}`) : null,
+	]
+		.filter(Boolean)
+		.join(" · ");
+}
+
+function openChanges(sessionKey: string): void {
+	showGit(sessionKey);
+	openPane(CHANGES_PANE);
+}
+
+/** The same in the menu of the session, where the header has no room. */
+export function changesMenuItem(): MenuItem | null {
+	const sessionKey = activeSessionKey.value;
+	if (!(sessionKey && gitRepos.value[sessionKey])) return null;
+	return {
+		id: "changes",
+		label: translate("panes:changes"),
+		description: stateText(sessionKey),
+		icon: "branch",
+		onSelect: () => openChanges(sessionKey),
+	};
 }
 
 export function GitHeader() {
@@ -77,23 +107,14 @@ export function GitHeader() {
 
 	if (!(sessionKey && repo)) return null;
 	const pull = info?.pr ?? null;
-	const label = [
-		repo.branch ?? t("detached"),
-		pull ? `#${pull.number} ${t(`pr_${pull.state}`)}` : null,
-		checksState ? t(`checks_${checksState}`) : null,
-	]
-		.filter(Boolean)
-		.join(" · ");
+	const label = stateText(sessionKey);
 
 	return (
 		<ChipButton
 			icon="branch"
 			label={t("openGit", { label })}
 			title={label}
-			onClick={() => {
-				showGit(sessionKey);
-				openPane(CHANGES_PANE);
-			}}
+			onClick={() => openChanges(sessionKey)}
 			marks={
 				<>
 					{repo.files.length > 0 ? <StatusDot tone="warn" label={t("uncommitted")} /> : null}

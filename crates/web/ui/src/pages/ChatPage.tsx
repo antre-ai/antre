@@ -26,7 +26,7 @@ import { mountCanvas, unmountCanvas } from "./chat/canvas/mount";
 import { chatAutoResize, handleHistoryDown, handleHistoryUp, sendChat } from "./chat/chat-send";
 import { mcpToolsEnabled } from "./chat/chat-toggles";
 import { bindComposerDrafts } from "./chat/composer-drafts";
-import { queueModeForKey, submitComposer } from "./chat/composer-modes";
+import { submitWithKey } from "./chat/composer-modes";
 import { reportEditError } from "./chat/EditDialog";
 import { closeMentions, mentionHandleInput } from "./chat/FileMentions";
 import { keepsEscape } from "./chat/key-target";
@@ -115,7 +115,7 @@ function bindChatComposer(): () => void {
 		}
 		if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
 			e.preventDefault();
-			submitComposer(queueModeForKey(e));
+			submitWithKey(e);
 			return;
 		}
 		if (e.key === "ArrowUp" && chatInput.selectionStart === 0 && !e.shiftKey) {

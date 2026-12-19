@@ -27,7 +27,7 @@ their session, like approvals:
   yes/no, single-choice and multi-choice fields get their own controls; a
   form with any other field falls back to one JSON text field. **Decline**
   refuses the request.
-- **Cancel** (or Esc when nothing is being typed) dismisses the question; the
+- **Cancel** (or Esc when nothing has been typed) dismisses the question; the
   agent gets `cancelled`.
 
 The card shows how long the question still waits. Stopping the run (the stop

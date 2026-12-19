@@ -409,7 +409,7 @@ test.describe("Chat layout — no horizontal overflow (#945)", () => {
 		});
 
 		async function openSession(page, width) {
-			await mockRpcs(page, {
+			const rpc = await mockRpcs(page, {
 				"git.status": { repo: REPO },
 				"git.pr": PULL,
 				"node.list": [{ nodeId: "studio", displayName: "Studio", platform: "macos" }],
@@ -419,9 +419,34 @@ test.describe("Chat layout — no horizontal overflow (#945)", () => {
 			await waitForWsConnected(page);
 			await waitForChatSessionReady(page);
 			await expect(page.locator("#gitStatusMount button")).toHaveAccessibleName(/#1482/);
+			return rpc;
 		}
 
 		const title = (page) => page.getByRole("button", { name: /^(Session actions|Actions de la session)/ });
+
+		/** A design to show, a mode that warns and a request in another session: the header can take no more. */
+		async function fillHeader(page, rpc) {
+			await page.evaluate(() => {
+				const session = window.__antre_stores.sessionStore.activeSession.value;
+				session.permissionMode = "bypass";
+				session.dataVersion.value += 1;
+			});
+			rpc.emit("chat", {
+				sessionKey: KEY,
+				state: "final",
+				runId: "run-design",
+				text: "Here\n\n```html\n<!doctype html><title>Pricing</title><body><h1>Hi</h1><p>One</p><p>Two</p></body>\n```\n",
+				messageIndex: 9999,
+			});
+			await expect(page.getByTestId("canvas-toggle")).toBeAttached();
+			rpc.emit("exec.approval.requested", {
+				requestId: "req-elsewhere",
+				command: "ls",
+				sessionKey: "main",
+				expiresAtMs: Date.now() + 60_000,
+			});
+			await expect(page.getByTestId("approvals-badge")).toBeVisible();
+		}
 
 		test("the name of the session can be read on every screen", async ({ page }) => {
 			const pageErrors = watchPageErrors(page);
@@ -433,6 +458,58 @@ test.describe("Chat layout — no horizontal overflow (#945)", () => {
 				await expect
 					.poll(async () => (await title(page).boundingBox()).width, { message: `at ${width}px` })
 					.toBeGreaterThan(width < 768 ? 90 : 140);
+			}
+			expect(pageErrors).toEqual([]);
+		});
+
+		test("a request waiting elsewhere, a design and a warning leave the name of the session in the header", async ({
+			page,
+		}) => {
+			const pageErrors = watchPageErrors(page);
+			const rpc = await openSession(page, 1100);
+			await fillHeader(page, rpc);
+			const widthOfTitle = async () => (await title(page).boundingBox()).width;
+			for (const width of [412, 390, 375, 360]) {
+				await page.setViewportSize({ width, height: 844 });
+				await expectHeaderInOrder(page);
+				await expect.poll(widthOfTitle, { message: `at ${width}px` }).toBeGreaterThan(100);
+				await expect(page.getByTestId("approvals-badge")).toBeVisible();
+				await expect(page.locator("#permissionModeMount").getByRole("button")).toBeVisible();
+			}
+			await title(page).click();
+			await expect(page.getByRole("menuitem", { name: /^Changes.*#1482/ })).toBeVisible();
+			await expect(page.getByRole("menuitem", { name: "Toggle sandbox mode direct" })).toBeVisible();
+			await page.getByRole("menuitem", { name: "Show or hide the design preview" }).click();
+			await expect(page.getByTestId("canvas-pane")).toBeVisible();
+
+			await page.setViewportSize({ width: 1100, height: 844 });
+			await page.getByRole("button", { name: "Panes", exact: true }).click();
+			for (const width of [1100, 1000, 900, 768]) {
+				await page.setViewportSize({ width, height: 844 });
+				await expectHeaderInOrder(page);
+				await expect.poll(widthOfTitle, { message: `beside a pane, at ${width}px` }).toBeGreaterThan(100);
+			}
+			expect(pageErrors).toEqual([]);
+		});
+
+		test("a name that is written has the room of the header", async ({ page }) => {
+			const pageErrors = watchPageErrors(page);
+			await openSession(page, 1440);
+			await expect.poll(async () => (await title(page).boundingBox()).width).toBeGreaterThan(200);
+			for (const [width, least] of [
+				[1440, 220],
+				[1100, 220],
+				[390, 200],
+			]) {
+				await page.setViewportSize({ width, height: 844 });
+				await title(page).click();
+				await page.getByRole("menuitem", { name: "Rename session", exact: true }).click();
+				const field = page.getByRole("textbox", { name: "Session name" });
+				await expect
+					.poll(async () => (await field.boundingBox()).width, { message: `at ${width}px` })
+					.toBeGreaterThan(least);
+				await page.keyboard.press("Escape");
+				await expect(title(page)).toBeFocused();
 			}
 			expect(pageErrors).toEqual([]);
 		});
@@ -610,6 +687,14 @@ test.describe("Chat layout — no horizontal overflow (#945)", () => {
 test.describe("Chat layout — between the thread and the composer", () => {
 	const HOUR = 3_600_000;
 
+	const REQUEST = {
+		requestId: "req-shelf",
+		command: "npm run build",
+		sessionKey: "main",
+		expiresAtMs: Date.now() + HOUR,
+		alwaysOptions: ["npm run build", "npm run *"],
+	};
+
 	/** A session with a goal, a plan, a loop and two messages in the queue, while a reply runs. */
 	async function openBusySession(page) {
 		const now = Date.now();
@@ -707,13 +792,7 @@ test.describe("Chat layout — between the thread and the composer", () => {
 			const pageErrors = watchPageErrors(page);
 			await page.setViewportSize({ ...size, height: 720 });
 			const rpc = await openBusySession(page);
-			rpc.emit("exec.approval.requested", {
-				requestId: "req-shelf",
-				command: "npm run build",
-				sessionKey: "main",
-				expiresAtMs: Date.now() + HOUR,
-				alwaysOptions: ["npm run build", "npm run *"],
-			});
+			rpc.emit("exec.approval.requested", REQUEST);
 			const card = page.locator('[data-request-id="req-shelf"]');
 			for (const part of [
 				card.getByText("npm run build", { exact: true }).first(),
@@ -729,6 +808,45 @@ test.describe("Chat layout — between the thread and the composer", () => {
 			const thread = await box(page.locator("#messages"));
 			expect(thread.bottom - thread.top).toBeGreaterThanOrEqual(80);
 			await card.getByRole("button", { name: "Deny", exact: true }).click({ trial: true });
+			expect(pageErrors).toEqual([]);
+		});
+	}
+
+	// Phones held sideways, upright with their keyboard or in a browser with two bars, and a low window.
+	for (const [width, height] of [
+		[844, 390],
+		[667, 320],
+		[390, 440],
+		[390, 664],
+		[1280, 480],
+	]) {
+		test(`at ${width}x${height} a request keeps all its controls on the screen, and the composer stays there`, async ({
+			page,
+		}) => {
+			const pageErrors = watchPageErrors(page);
+			await page.setViewportSize({ width, height });
+			const rpc = await openBusySession(page);
+			const composer = [page.locator("#chatInput"), page.locator("#sendBtn"), page.locator("#attachBtn")];
+			for (const control of composer) await expect(control).toBeInViewport({ ratio: 1 });
+			await page.locator("#sendBtn").click({ trial: true });
+			await expect(page.getByTestId("goal-banner")).toBeInViewport();
+
+			rpc.emit("exec.approval.requested", REQUEST);
+			const card = page.locator('[data-request-id="req-shelf"]');
+			const answers = ["Deny", "Always allow", "Allow once"].map((name) =>
+				card.getByRole("button", { name, exact: true }),
+			);
+			const choices = ["this exact command", "npm run *"].map((name) => card.getByRole("radio", { name }));
+			const command = card.getByText("npm run build", { exact: true }).first();
+			for (const control of [command, ...choices, ...answers, ...composer]) {
+				await expect(control).toBeInViewport({ ratio: 1 });
+			}
+			for (const control of [...choices, ...answers]) await control.click({ trial: true });
+
+			// What it took the place of comes back.
+			rpc.emit("exec.approval.resolved", { requestId: REQUEST.requestId });
+			await expect(page.getByTestId("plan-card")).toBeVisible();
+			await expect(page.getByTestId("goal-banner")).toBeVisible();
 			expect(pageErrors).toEqual([]);
 		});
 	}

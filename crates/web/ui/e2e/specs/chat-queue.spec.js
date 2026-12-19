@@ -126,6 +126,32 @@ test.describe("Queued messages", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	test("the keyboard goes on from the next message once one is removed, then from the message box", async ({
+		page,
+	}) => {
+		const pageErrors = watchPageErrors(page);
+		await queueMessages(page, ["first", "second", "third"]);
+		const remove = (text) => queuedItem(page, text).getByRole("button", { name: "Remove from the queue", exact: true });
+
+		await remove("third").focus();
+		await page.keyboard.press("Shift+Tab");
+		await page.keyboard.press("Tab");
+		await page.keyboard.down("Enter");
+		await expect(queuedItem(page, "third")).toHaveCount(0);
+		await expect(remove("second")).toBeFocused();
+		await page.keyboard.down("Enter");
+		await page.keyboard.up("Enter");
+		expect(await rpcCalls(page, "chat.cancel_queued")).toHaveLength(1);
+		await remove("first").focus();
+		await page.keyboard.press("Enter");
+		await expect(queuedItem(page, "first")).toHaveCount(0);
+		await expect(remove("second")).toBeFocused();
+		await page.keyboard.press("Enter");
+		await expect(page.locator("#queuedMessages")).toHaveCount(0);
+		await expect(page.locator("#chatInput")).toBeFocused();
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("stop and send moves the message first and shows it when replayed", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await queueMessages(page, ["later", "urgent"]);

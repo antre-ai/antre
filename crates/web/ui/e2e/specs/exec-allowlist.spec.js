@@ -182,19 +182,70 @@ test.describe("Exec allowlist", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
-	test("a held Enter on Deny leaves the next command waiting", async ({ page }) => {
+	test("a held Enter on Deny leaves the next command waiting and the message unsent", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await openChat(page);
+		const composer = page.locator("#chatInput");
+		await composer.fill("not finished");
 		const first = await requestApproval(page, "req-held-first");
 		const second = await requestApproval(page, "req-held-second");
 
 		await first.getByRole("button", { name: "Deny", exact: true }).focus();
 		await page.keyboard.down("Enter");
 		await expect(first).toHaveCount(0);
+		await expect(composer).toBeFocused();
 		await page.keyboard.down("Enter");
 		await page.keyboard.up("Enter");
+		await expect(composer).toHaveValue("not finished");
 		await expect(second.getByRole("button", { name: "Allow once", exact: true })).toBeEnabled();
 		expect(await decisions(page)).toEqual([{ requestId: "req-held-first", decision: "denied" }]);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("Escape on a scope denies the command and does not stop the reply", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await openChat(page);
+		await mockRpcs(page, 'return method === "chat.abort" ? {} : undefined;');
+		await broadcast(page, "chat", { sessionKey: "main", state: "thinking", runId: "run-scope-escape" });
+		await expect(page.locator("#sendBtn")).toHaveAttribute("data-mode", "stop");
+		await broadcast(page, "exec.approval.requested", {
+			requestId: "req-scope-escape",
+			command: "npm run build",
+			sessionKey: "main",
+			expiresAtMs: Date.now() + 60_000,
+			alwaysOptions: ["npm run build", "npm run *"],
+		});
+		const card = page.locator('.approval-dock [data-request-id="req-scope-escape"]');
+		await card.getByRole("radio", { name: "npm run *" }).click();
+		await page.keyboard.press("Escape");
+		await expect(card).toHaveCount(0);
+		expect(await decisions(page)).toEqual([{ requestId: "req-scope-escape", decision: "denied" }]);
+		expect(await rpcCalls(page, "chat.abort")).toEqual([]);
+		await broadcast(page, "chat", { sessionKey: "main", state: "aborted", runId: "run-scope-escape" });
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("the keyboard goes on from the message box once a request is answered", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await openChat(page);
+		const composer = page.locator("#chatInput");
+		for (const [name, key] of [
+			["Deny", "Enter"],
+			["Allow once", "Enter"],
+			["Always allow", "Escape"],
+		]) {
+			const card = await requestApproval(page, `req-focus-${name}`);
+			// Reached with Tab, as with a keyboard: the last button of the card comes before the message box.
+			await composer.focus();
+			const button = card.getByRole("button", { name, exact: true });
+			await expect(async () => {
+				await page.keyboard.press("Shift+Tab");
+				await expect(button).toBeFocused({ timeout: 100 });
+			}).toPass({ timeout: 5000 });
+			await page.keyboard.press(key);
+			await expect(card).toHaveCount(0);
+			await expect(composer).toBeFocused();
+		}
 		expect(pageErrors).toEqual([]);
 	});
 

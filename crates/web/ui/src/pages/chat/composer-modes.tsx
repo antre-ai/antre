@@ -18,15 +18,20 @@ function replying(): boolean {
 }
 
 /** The queue mode an Enter key press asks for. */
-export function queueModeForKey(e: KeyboardEvent): QueueMode {
+function queueModeForKey(e: KeyboardEvent): QueueMode {
 	const mod = isMac ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey;
 	if (mod && !e.altKey) return "now";
 	if (e.altKey && !e.metaKey && !e.ctrlKey) return "steer";
 	return "wait";
 }
 
+/** Held since the button of a request, which gave the focus back to the message, Enter sends nothing. */
+export function submitWithKey(e: KeyboardEvent): void {
+	if (!e.repeat) submitComposer(queueModeForKey(e));
+}
+
 /** Send the message box, or act on the next queued message when it is empty. */
-export function submitComposer(mode: QueueMode): void {
+function submitComposer(mode: QueueMode): void {
 	const empty = !((S.chatInput as HTMLTextAreaElement | null)?.value.trim() || hasPendingAttachments());
 	if (!(empty && mode !== "wait" && replying())) {
 		sendChat(mode);

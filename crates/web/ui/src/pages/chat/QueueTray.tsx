@@ -8,16 +8,39 @@ import { IconButton } from "../../components/ui/IconButton";
 import { useTranslation } from "../../i18n";
 import { sessionStore } from "../../stores/session-store";
 import { showToast } from "../../ui";
+import { keepFocus } from "./keep-focus";
 import { applyQueueMode, editQueued, type QueuedEntry, queuedForSession, removeQueued } from "./queue";
 import { shortcutText } from "./shortcut-keys";
+
+/** The button that stands where the focus is, once a message has left the queue: the same one, of the next message. */
+function nextInQueue(): () => HTMLElement | undefined {
+	const rows = (): Element[] => [...document.querySelectorAll("#queuedMessages > .queued")];
+	const buttons = (row?: Element): HTMLButtonElement[] => [...(row?.querySelectorAll("button") ?? [])];
+	const focused = document.activeElement as HTMLButtonElement;
+	const index = rows().findIndex((row) => row.contains(focused));
+	const place = buttons(rows()[index]).indexOf(focused);
+	return () => {
+		const left = buttons(rows().at(Math.min(index, rows().length - 1)));
+		return left[place]?.disabled ? left.find((button) => !button.disabled) : left[place];
+	};
+}
+
+/** The focus goes on to the next message, which a held Enter would remove or send too. */
+function ignoreHeldEnter(e: KeyboardEvent): void {
+	if (e.key === "Enter" && e.repeat) e.preventDefault();
+}
 
 function QueuedItem({ entry, first }: { entry: QueuedEntry; first: boolean }) {
 	const { t } = useTranslation("chat");
 	const [busy, setBusy] = useState(false);
 	const act = async (action: () => Promise<boolean>, failure: string) => {
-		setBusy(true);
-		const ok = await action();
-		setBusy(false);
+		const next = nextInQueue();
+		const ok = await keepFocus(async () => {
+			setBusy(true);
+			const done = await action();
+			setBusy(false);
+			return done;
+		}, next);
 		// A message handed to the reply can only be taken back until the agent reads it.
 		if (!ok) showToast(entry.steering ? t("queue.alreadyRead") : failure, "error");
 	};
@@ -88,7 +111,8 @@ export function QueueTray() {
 	const firstActionable = entries.find((entry) => !entry.steering);
 	if (entries.length === 0) return null;
 	return (
-		<div id="queuedMessages" className="queued-tray an-queue">
+		// biome-ignore lint/a11y/noStaticElementInteractions: it only drops a repeated key of its own buttons.
+		<div id="queuedMessages" className="queued-tray an-queue" onKeyDown={ignoreHeldEnter}>
 			{entries.map((entry) => (
 				<QueuedItem key={entry.seq} entry={entry} first={entry === firstActionable} />
 			))}

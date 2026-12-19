@@ -59,6 +59,21 @@ export function SandboxToggle({ iconOnly }: SandboxChipProps): VNode {
 	);
 }
 
+/** The same in the menu of the session, where the header has no room. */
+export function sandboxMenuItem(): MenuItem {
+	const available = sandboxRuntimeAvailable();
+	const enabled = available && sandboxEnabled.value;
+	return {
+		id: "sandbox",
+		label: t("chat:sandboxToggleTooltip"),
+		description: enabled ? t("chat:sandboxed") : t("chat:sandboxDirect"),
+		icon: enabled ? "lock" : "lock-open",
+		disabled: !available,
+		title: available ? undefined : t("chat:sandboxDisabledHint"),
+		onSelect: () => void toggleSandbox(),
+	};
+}
+
 function backendItem(backend: SandboxBackend, index: number): MenuItem {
 	return {
 		id: `backend:${backend.id}`,

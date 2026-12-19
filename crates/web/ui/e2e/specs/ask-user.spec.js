@@ -332,6 +332,54 @@ test.describe("MCP elicitation forms in the web chat", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	test("Escape cancels an untouched form, and never one that has been started", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await navigateAndWait(page, "/chats/main");
+		await waitForWsConnected(page);
+		await waitForChatSessionReady(page);
+		await recordAnswers(page);
+		const askForm = async (id) => {
+			await broadcastQuestion(page, {
+				id,
+				sessionKey: "main",
+				expiresAtMs: Date.now() + 60_000,
+				kind: "elicitation",
+				server: "tickets",
+				message: "Details for the new ticket",
+				schema: {
+					type: "object",
+					properties: { title: { type: "string", title: "Title" }, urgent: { type: "boolean", title: "Urgent" } },
+				},
+			});
+			return page.locator(`[data-question-id="${id}"]`);
+		};
+		const answers = () => page.evaluate(() => window.__answers.map(({ id, reply }) => ({ id, reply })));
+
+		const started = await askForm("elicit-started");
+		const title = started.getByRole("textbox", { name: "Title" });
+		const urgent = started.getByRole("checkbox", { name: "Urgent" });
+		await title.fill("Broken login");
+		await page.keyboard.press("Escape");
+		await urgent.focus();
+		await page.keyboard.press("Escape");
+		await urgent.blur();
+		await page.keyboard.press("Escape");
+		await expect(title).toHaveValue("Broken login");
+		expect(await answers()).toEqual([]);
+		await started.getByRole("button", { name: "Cancel", exact: true }).click();
+		await expect(started).toHaveCount(0);
+
+		const untouched = await askForm("elicit-untouched");
+		await untouched.getByRole("checkbox", { name: "Urgent" }).focus();
+		await page.keyboard.press("Escape");
+		await expect(untouched).toHaveCount(0);
+		expect(await answers()).toEqual([
+			{ id: "elicit-started", reply: { type: "cancel" } },
+			{ id: "elicit-untouched", reply: { type: "cancel" } },
+		]);
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("a form taller than a phone scrolls, and the composer stays on the screen", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await page.setViewportSize({ width: 390, height: 700 });

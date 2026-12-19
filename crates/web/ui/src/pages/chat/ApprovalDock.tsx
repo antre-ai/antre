@@ -23,9 +23,14 @@ import {
 	resolvePendingApproval,
 } from "../../stores/approval-store";
 import { sessionStore } from "../../stores/session-store";
-import { isTypingTarget, keepsEscape } from "./key-target";
+import { keepFocus } from "./keep-focus";
+import { canRefuseFrom } from "./key-target";
 import { TimeLeft } from "./TimeLeft";
 import { useNow } from "./use-now";
+
+function answer(requestId: string, choice: ApprovalChoice): void {
+	void keepFocus(() => resolvePendingApproval(requestId, choice));
+}
 
 interface ApprovalCardProps {
 	approval: PendingApproval;
@@ -37,7 +42,7 @@ function ApprovalCard({ approval, now, primary }: ApprovalCardProps) {
 	const { t } = useTranslation("chat");
 	const expired = !!approval.expiresAtMs && approval.expiresAtMs <= now;
 	const disabled = approval.resolving || expired;
-	const choose = (choice: ApprovalChoice) => void resolvePendingApproval(approval.requestId, choice);
+	const choose = (choice: ApprovalChoice) => answer(approval.requestId, choice);
 	const entry = approval.alwaysEntry;
 	return (
 		<Card
@@ -50,6 +55,7 @@ function ApprovalCard({ approval, now, primary }: ApprovalCardProps) {
 			aria-label={t("approvals.region")}
 			footer={
 				<>
+					<AlwaysScope approval={approval} disabled={disabled} />
 					<TimeLeft expiresAtMs={approval.expiresAtMs} now={now} />
 					<Button
 						disabled={disabled}
@@ -91,7 +97,6 @@ function ApprovalCard({ approval, now, primary }: ApprovalCardProps) {
 					{t("permissions.flagged", { reason: approval.reason })}
 				</Notice>
 			) : null}
-			<AlwaysScope approval={approval} disabled={disabled} />
 			{approval.error ? <FormMessage error={approval.error} /> : null}
 		</Card>
 	);
@@ -110,6 +115,7 @@ function AlwaysScope({ approval, disabled }: AlwaysScopeProps) {
 	return (
 		<RadioGroup
 			inline
+			className="approval-scope"
 			label={t("approvals.alwaysScope")}
 			value={alwaysEntry ?? alwaysOptions[0]}
 			onChange={(option) => chooseAlwaysEntry(approval.requestId, option)}
@@ -130,7 +136,7 @@ const CLICK_CONTROLS = "a, button, summary";
 function choiceForKey(e: KeyboardEvent, approval: PendingApproval): ApprovalChoice | null {
 	if (e.shiftKey) return null;
 	const focused = e.target instanceof Element ? e.target : null;
-	if (e.key === "Escape") return isTypingTarget(focused) || keepsEscape(focused) ? null : "deny";
+	if (e.key === "Escape") return canRefuseFrom(focused) ? "deny" : null;
 	// A held key outlives the request it answered and would allow the next one.
 	if (e.repeat) return null;
 	const control = focused?.closest(CONTROLS);
@@ -148,7 +154,7 @@ export function handleApprovalShortcut(e: KeyboardEvent): boolean {
 	if (!choice) return false;
 	e.preventDefault();
 	e.stopPropagation();
-	void resolvePendingApproval(first.requestId, choice);
+	answer(first.requestId, choice);
 	return true;
 }
 

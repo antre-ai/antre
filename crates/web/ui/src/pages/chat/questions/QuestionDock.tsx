@@ -13,13 +13,19 @@ import { Textarea } from "../../../components/ui/Textarea";
 import { useTranslation } from "../../../i18n";
 import { answerQuestion, type PendingQuestion, questionsForSession } from "../../../stores/question-store";
 import { sessionStore } from "../../../stores/session-store";
-import type { AskQuestion } from "../../../types/questions";
-import { isTypingTarget, keepsEscape } from "../key-target";
+import type { AskQuestion, QuestionReply } from "../../../types/questions";
+import { keepFocus } from "../keep-focus";
+import { canRefuseFrom } from "../key-target";
 import { TimeLeft } from "../TimeLeft";
 import { useNow } from "../use-now";
 import { ElicitationCard } from "./ElicitationCard";
+import { isAnswerStarted, useStartedAnswer } from "./started";
 
 const MAX_OPTION_KEYS = 9;
+
+function answer(id: string, reply: QuestionReply): void {
+	void keepFocus(() => answerQuestion(id, reply));
+}
 
 interface AskCardProps {
 	pending: PendingQuestion;
@@ -33,11 +39,12 @@ function AskCard({ pending, question, expired, now, primary }: AskCardProps) {
 	const { t } = useTranslation("chat");
 	const [text, setText] = useState("");
 	const disabled = pending.submitting || expired;
+	useStartedAnswer(question.id, text.trim() !== "");
 	const sendText = () => {
 		if (disabled || !text.trim()) return;
-		void answerQuestion(question.id, { type: "text", text });
+		answer(question.id, { type: "text", text });
 	};
-	const cancel = () => void answerQuestion(question.id, { type: "cancel" });
+	const cancel = () => answer(question.id, { type: "cancel" });
 	const onKeyDown = (e: KeyboardEvent) => {
 		if (e.isComposing) return;
 		if (e.key === "Enter" && !e.shiftKey) {
@@ -91,7 +98,7 @@ function AskCard({ pending, question, expired, now, primary }: AskCardProps) {
 									? t("questions.optionKey", { label: option, key: index + 1 })
 									: option
 							}
-							onClick={() => void answerQuestion(question.id, { type: "choice", index })}
+							onClick={() => answer(question.id, { type: "choice", index })}
 						>
 							{option}
 						</Button>
@@ -145,10 +152,10 @@ export function handleQuestionShortcut(e: KeyboardEvent): boolean {
 	const first = questionsForSession(sessionStore.activeSessionKey.value)[0];
 	if (!first || first.submitting) return false;
 	if (e.key === "Escape") {
-		if (isTypingTarget(e.target) || keepsEscape(e.target)) return false;
+		if (!canRefuseFrom(e.target)) return false;
 		e.preventDefault();
 		e.stopPropagation();
-		void answerQuestion(first.question.id, { type: "cancel" });
+		if (!isAnswerStarted(first.question.id)) answer(first.question.id, { type: "cancel" });
 		return true;
 	}
 	if (first.question.kind !== "ask" || isEditable(e.target)) return false;
@@ -158,7 +165,7 @@ export function handleQuestionShortcut(e: KeyboardEvent): boolean {
 	}
 	e.preventDefault();
 	e.stopPropagation();
-	void answerQuestion(first.question.id, { type: "choice", index });
+	answer(first.question.id, { type: "choice", index });
 	return true;
 }
 

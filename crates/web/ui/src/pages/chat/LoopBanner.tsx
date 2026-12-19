@@ -7,6 +7,7 @@ import { useTranslation } from "../../i18n";
 import { connected } from "../../signals";
 import { sessionStore } from "../../stores/session-store";
 import { showToast } from "../../ui";
+import { keepFocus } from "./keep-focus";
 import { loopNextRun, loopPace, refreshLoop, sessionLoop, stopLoop, watchLoop } from "./loop";
 import { RunBanner } from "./RunBanner";
 
@@ -32,7 +33,7 @@ export function LoopBanner() {
 	if (!entry) return null;
 	const stop = async () => {
 		setBusy(true);
-		const ok = await stopLoop(sessionKey);
+		const ok = await keepFocus(() => stopLoop(sessionKey));
 		setBusy(false);
 		if (!ok) showToast(t("loop.stopFailed"), "error");
 	};

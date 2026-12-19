@@ -14,11 +14,8 @@ export function keepsEscape(target: EventTarget | null): boolean {
 	return target.closest(KEY_FORWARDERS) !== null || target.closest(TEXT_FIELDS) !== null;
 }
 
-/** Whether a text has been started there. */
-export function isTypingTarget(target: EventTarget | null): boolean {
-	if (!(target instanceof HTMLElement)) return false;
-	if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) {
-		return target.value.trim().length > 0;
-	}
-	return target.isContentEditable;
+/** Whether Escape there can refuse what the agent asks: not in a field, nor in a message that has been started. */
+export function canRefuseFrom(target: EventTarget | null): boolean {
+	const isStarted = target instanceof HTMLTextAreaElement && target.value.trim().length > 0;
+	return !(isStarted || keepsEscape(target));
 }

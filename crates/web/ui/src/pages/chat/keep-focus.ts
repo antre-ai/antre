@@ -1,0 +1,24 @@
+import { isFocusLost } from "../../components/keep-focus";
+
+/**
+ * Runs what takes its own button away: an answer, a removal. The keyboard then goes on from `next`, else from the
+ * message box, instead of the top of the page. A click needs nothing, and on a phone the message box would open the
+ * keyboard of the screen.
+ */
+export async function keepFocus<Result>(
+	action: () => Result | Promise<Result>,
+	next?: () => HTMLElement | null | undefined,
+): Promise<Result> {
+	const focused = document.activeElement;
+	const byKeyboard = focused instanceof HTMLElement && focused.matches(":focus-visible");
+	const result = await action();
+	if (byKeyboard) {
+		// Once the page is drawn without it.
+		requestAnimationFrame(() => {
+			if (!isFocusLost()) return;
+			const stays = focused.isConnected && !focused.matches(":disabled");
+			(stays ? focused : (next?.() ?? document.getElementById("chatInput")))?.focus();
+		});
+	}
+	return result;
+}
