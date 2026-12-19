@@ -220,8 +220,14 @@ function failed(load: LoadState, error: RpcResponse["error"]): LoadState {
 export const channels: Signal<Channel[]> = signal([]);
 const channelsLoad: Signal<LoadState> = signal(WAITING);
 
+let lastAsked = 0;
+
 export function prefetchChannels(): Promise<void> {
+	lastAsked += 1;
+	const asked = lastAsked;
 	return fetchChannelStatus().then((res: unknown) => {
+		// A channel may have come or gone since: only the last question has the answer of now.
+		if (asked !== lastAsked) return;
 		const r = res as RpcResponse<{ channels?: Channel[] }> | undefined;
 		if (r?.ok) {
 			const list = r.payload?.channels || [];

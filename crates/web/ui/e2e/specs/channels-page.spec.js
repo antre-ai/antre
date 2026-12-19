@@ -115,6 +115,23 @@ test.describe("Channels page", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	test("an answer that comes after a newer one does not replace it", async ({ page }) => {
+		await serve(page, {});
+		await leavePage(page);
+		await comeBack(page);
+		await expect.poll(async () => (await callsOf(page, "channels.status")).length).toBeGreaterThan(1);
+		await page.evaluate(
+			([now, before]) => {
+				const asked = window.__held.filter((call) => call.method === "channels.status");
+				asked.pop().resolve(now);
+				for (const call of asked) call.resolve(before);
+			},
+			[listOf(DISCORD), listOf()],
+		);
+		await expect(page.getByRole("tabpanel").getByText("Team bot", { exact: true })).toBeVisible();
+		await expect(page.getByText("No channels connected", { exact: true })).toHaveCount(0);
+	});
+
 	test("removing a channel says what is lost, and a refusal is not silent", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await serve(page, { "channels.status": listOf(DISCORD), "channels.remove": refusal("channel is busy") });
