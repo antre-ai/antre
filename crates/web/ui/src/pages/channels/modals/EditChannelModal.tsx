@@ -24,86 +24,45 @@ import { models as modelsSig } from "../../../stores/model-store";
 import { targetChecked, targetValue } from "../../../typed-events";
 import { ChannelType } from "../../../types";
 import { Modal } from "../../../ui";
-import { type ChannelConfig, channelLabel, channelType, editingChannel, loadChannels } from "../../ChannelsPage";
+import {
+	type Channel,
+	type ChannelConfig,
+	channelLabel,
+	channelType,
+	editingChannel,
+	loadChannels,
+} from "../../ChannelsPage";
 import { AdvancedConfigPatchField, AllowlistInput, applyModelToConfig } from "../ChannelFields";
 
+interface AgentChoice {
+	id: string;
+	name: string;
+	emoji?: string;
+}
+
 export function EditChannelModal(): VNode | null {
-	const ch = editingChannel.value;
-	const error = useSignal("");
-	const saving = useSignal(false);
-	const editModel = useSignal("");
-	const editAccount = useSignal("");
-	const editAgent = useSignal("");
-	const agentsList = useSignal<Array<{ id: string; name: string; emoji?: string }>>([]);
-	const allowlistItems = useSignal<string[]>([]);
-	const operatorItems = useSignal<string[]>([]);
-	const roomAllowlistItems = useSignal<string[]>([]);
-	const editCredential = useSignal("");
-	const editWebhookSecret = useSignal("");
-	const editStreamMode = useSignal("edit_in_place");
-	const editReplyStyle = useSignal("top_level");
-	const editWelcomeCard = useSignal(true);
-	const editBotName = useSignal("");
-	const editMatrixAuthMode = useSignal("access_token");
-	const editMatrixDeviceDisplayName = useSignal("");
-	const editMatrixOwnershipMode = useSignal("user_managed");
-	const editMatrixOtpSelfApproval = useSignal(true);
-	const editMatrixOtpCooldown = useSignal("300");
-	const editSignalAccount = useSignal("");
-	const editSignalHttpUrl = useSignal("http://127.0.0.1:8080");
-	const editSlackApiBaseUrl = useSignal("https://slack.com/api");
-	const editSlackAckReactions = useSignal(true);
-	const editSlackReactionTriggers = useSignal(false);
-	const editSlackRichBlocks = useSignal(false);
-	const editChannelNamePatterns = useSignal<string[]>([]);
-	const editCategoryAllowlist = useSignal<string[]>([]);
-	const editAdvancedConfigPatch = useSignal("");
+	const agents = useSignal<AgentChoice[]>([]);
 
 	useEffect(() => {
-		editModel.value = (ch?.config?.model as string) || "";
-		editAccount.value = ch?.config?.account_id || "";
-		editAgent.value = (ch?.config?.agent_id as string) || "";
-		allowlistItems.value = (ch?.config?.allowlist ||
-			ch?.config?.user_allowlist ||
-			ch?.config?.allowed_pubkeys ||
-			[]) as string[];
-		operatorItems.value = (ch?.config?.operators || []) as string[];
-		roomAllowlistItems.value = (ch?.config?.room_allowlist || ch?.config?.group_allowlist || []) as string[];
-		editCredential.value = "";
-		editWebhookSecret.value = (ch?.config?.webhook_secret as string) || "";
-		editStreamMode.value = (ch?.config?.stream_mode as string) || "edit_in_place";
-		editReplyStyle.value = (ch?.config?.reply_style as string) || "top_level";
-		editWelcomeCard.value = ch?.config?.welcome_card !== false;
-		editBotName.value = (ch?.config?.bot_name as string) || "";
-		editMatrixAuthMode.value = ch?.config?.password ? "password" : "access_token";
-		editMatrixDeviceDisplayName.value = (ch?.config?.device_display_name as string) || "";
-		editMatrixOwnershipMode.value = normalizeMatrixOwnershipMode(
-			(ch?.config?.ownership_mode as string) || (ch?.config?.password ? "antre_owned" : "user_managed"),
-		);
-		editMatrixOtpSelfApproval.value = ch?.config?.otp_self_approval !== false;
-		editMatrixOtpCooldown.value = String(ch?.config?.otp_cooldown_secs || 300);
-		editSignalAccount.value = (ch?.config?.account as string) || "";
-		editSignalHttpUrl.value = (ch?.config?.http_url as string) || "http://127.0.0.1:8080";
-		editSlackApiBaseUrl.value = (ch?.config?.api_base_url as string) || "https://slack.com/api";
-		editSlackAckReactions.value = ch?.config?.ack_reactions !== false;
-		editSlackReactionTriggers.value = ch?.config?.reaction_triggers === true;
-		editSlackRichBlocks.value = ch?.config?.rich_blocks === true;
-		editChannelNamePatterns.value = (ch?.config?.channel_name_patterns || []) as string[];
-		editCategoryAllowlist.value = (ch?.config?.category_allowlist || []) as string[];
-		editAdvancedConfigPatch.value = "";
-	}, [ch]);
-
-	useEffect(() => {
-		sendRpc("agents.list", {}).then((res) => {
-			if (res?.ok) {
-				const payload = res.payload as { agents?: Array<{ id: string; name: string; emoji?: string }> };
-				agentsList.value = payload?.agents || [];
-			}
+		sendRpc<{ agents?: AgentChoice[] }>("agents.list", {}).then((res) => {
+			if (res?.ok) agents.value = res.payload?.agents || [];
 		});
 	}, []);
 
-	if (!ch) return null;
+	const channel = editingChannel.value;
+	return channel && <EditChannelForm channel={channel} agents={agents.value} />;
+}
 
+interface EditChannelFormProps {
+	channel: Channel;
+	agents: AgentChoice[];
+}
+
+/**
+ * Mounted anew for each opening, so every choice starts from the saved one as it is drawn. An effect that copied
+ * the settings afterwards could undo what was chosen in between.
+ */
+function EditChannelForm({ channel: ch, agents }: EditChannelFormProps): VNode {
 	const cfg = ch.config || {};
 	const chType = channelType(ch.type);
 	const isTeams = chType === ChannelType.MsTeams;
@@ -115,13 +74,49 @@ export function EditChannelModal(): VNode | null {
 	const isNostr = chType === ChannelType.Nostr;
 	const isSignal = chType === ChannelType.Signal;
 
+	const error = useSignal("");
+	const saving = useSignal(false);
+	const editModel = useSignal(cfg.model || "");
+	const editAccount = useSignal(cfg.account_id || "");
+	const editAgent = useSignal((cfg.agent_id as string) || "");
+	const allowlistItems = useSignal<string[]>(cfg.allowlist || cfg.user_allowlist || cfg.allowed_pubkeys || []);
+	const operatorItems = useSignal<string[]>(cfg.operators || []);
+	const roomAllowlistItems = useSignal<string[]>(cfg.room_allowlist || cfg.group_allowlist || []);
+	const editDmPolicy = useSignal(cfg.dm_policy || (isWhatsApp ? "open" : "allowlist"));
+	const editMentionMode = useSignal(cfg.mention_mode || "mention");
+	const editRoomPolicy = useSignal(cfg.room_policy || "allowlist");
+	const editAutoJoin = useSignal(cfg.auto_join || "always");
+	const editGroupPolicy = useSignal(cfg.group_policy || "disabled");
+	const editCredential = useSignal("");
+	const editWebhookSecret = useSignal(cfg.webhook_secret || "");
+	const editStreamMode = useSignal(cfg.stream_mode || "edit_in_place");
+	const editReplyStyle = useSignal(cfg.reply_style || "top_level");
+	const editWelcomeCard = useSignal(cfg.welcome_card !== false);
+	const editBotName = useSignal(cfg.bot_name || "");
+	const editMatrixAuthMode = useSignal(cfg.password ? "password" : "access_token");
+	const editMatrixDeviceDisplayName = useSignal(cfg.device_display_name || "");
+	const editMatrixOwnershipMode = useSignal(
+		normalizeMatrixOwnershipMode(cfg.ownership_mode || (cfg.password ? "antre_owned" : "user_managed")),
+	);
+	const editMatrixOtpSelfApproval = useSignal(cfg.otp_self_approval !== false);
+	const editMatrixOtpCooldown = useSignal(String(cfg.otp_cooldown_secs || 300));
+	const editSignalAccount = useSignal(cfg.account || "");
+	const editSignalHttpUrl = useSignal(cfg.http_url || "http://127.0.0.1:8080");
+	const editSlackApiBaseUrl = useSignal(cfg.api_base_url || "https://slack.com/api");
+	const editSlackAckReactions = useSignal(cfg.ack_reactions !== false);
+	const editSlackReactionTriggers = useSignal(cfg.reaction_triggers === true);
+	const editSlackRichBlocks = useSignal(cfg.rich_blocks === true);
+	const editChannelNamePatterns = useSignal<string[]>((cfg.channel_name_patterns || []) as string[]);
+	const editCategoryAllowlist = useSignal<string[]>((cfg.category_allowlist || []) as string[]);
+	const editAdvancedConfigPatch = useSignal("");
+
 	function addAgentToConfig(config: ChannelConfig): void {
 		config.agent_id = editAgent.value || null;
 	}
 
 	function addChannelCredentials(config: ChannelConfig, form: HTMLElement): void {
 		if (isTeams) {
-			config.app_id = cfg.app_id || ch?.account_id;
+			config.app_id = cfg.app_id || ch.account_id;
 			config.app_password = editCredential.value || cfg.app_password || "";
 			if (editWebhookSecret.value.trim()) config.webhook_secret = editWebhookSecret.value.trim();
 		} else if (isDiscord) {
@@ -160,16 +155,13 @@ export function EditChannelModal(): VNode | null {
 
 	function buildUpdateConfig(form: HTMLElement): ChannelConfig {
 		const updateConfig: ChannelConfig = {};
-		const dmFallback = isWhatsApp ? "open" : "allowlist";
-		updateConfig.dm_policy = (form.querySelector("[data-field=dmPolicy]") as HTMLSelectElement)?.value || dmFallback;
+		updateConfig.dm_policy = editDmPolicy.value;
 		updateConfig.allowlist = allowlistItems.value;
 		updateConfig.operators = operatorItems.value;
 		if (isMatrix) {
 			updateConfig.user_allowlist = allowlistItems.value;
-			updateConfig.room_policy =
-				(form.querySelector("[data-field=roomPolicy]") as HTMLSelectElement)?.value || cfg.room_policy || "allowlist";
-			updateConfig.auto_join =
-				(form.querySelector("[data-field=autoJoin]") as HTMLSelectElement)?.value || cfg.auto_join || "always";
+			updateConfig.room_policy = editRoomPolicy.value;
+			updateConfig.auto_join = editAutoJoin.value;
 			updateConfig.room_allowlist = roomAllowlistItems.value;
 			updateConfig.otp_self_approval = editMatrixOtpSelfApproval.value;
 			updateConfig.otp_cooldown_secs = normalizeMatrixOtpCooldown(editMatrixOtpCooldown.value);
@@ -181,8 +173,7 @@ export function EditChannelModal(): VNode | null {
 			updateConfig.otp_cooldown_secs = cfg.otp_cooldown_secs ?? 300;
 		}
 		if (isSignal) {
-			updateConfig.group_policy =
-				(form.querySelector("[data-field=groupPolicy]") as HTMLSelectElement)?.value || cfg.group_policy || "disabled";
+			updateConfig.group_policy = editGroupPolicy.value;
 			updateConfig.group_allowlist = roomAllowlistItems.value;
 			updateConfig.otp_self_approval = cfg.otp_self_approval !== false;
 			updateConfig.otp_cooldown_secs = cfg.otp_cooldown_secs ?? 300;
@@ -191,8 +182,7 @@ export function EditChannelModal(): VNode | null {
 			if (cfg.account_uuid) updateConfig.account_uuid = cfg.account_uuid as string;
 		}
 		if (!(isWhatsApp || isNostr)) {
-			updateConfig.mention_mode =
-				(form.querySelector("[data-field=mentionMode]") as HTMLSelectElement)?.value || "mention";
+			updateConfig.mention_mode = editMentionMode.value;
 		}
 		if (isDiscord) {
 			updateConfig.channel_name_patterns = editChannelNamePatterns.value;
@@ -229,7 +219,6 @@ export function EditChannelModal(): VNode | null {
 			return;
 		}
 		error.value = "";
-		if (!ch) return;
 		saving.value = true;
 		const updateConfig = buildUpdateConfig(form);
 		Object.assign(updateConfig, advancedPatch.value);
@@ -640,7 +629,10 @@ export function EditChannelModal(): VNode | null {
 				<select
 					data-field="dmPolicy"
 					className="channel-select"
-					value={(cfg.dm_policy as string) || (isWhatsApp ? "open" : "allowlist")}
+					value={editDmPolicy.value}
+					onChange={(e) => {
+						editDmPolicy.value = targetValue(e);
+					}}
 				>
 					{isWhatsApp && <option value="open">{t("channels:form.dmPolicyOpen")}</option>}
 					<option value="allowlist">{t("channels:form.dmPolicyAllowlist")}</option>
@@ -653,7 +645,10 @@ export function EditChannelModal(): VNode | null {
 						<select
 							data-field="mentionMode"
 							className="channel-select"
-							value={(cfg.mention_mode as string) || "mention"}
+							value={editMentionMode.value}
+							onChange={(e) => {
+								editMentionMode.value = targetValue(e);
+							}}
 						>
 							<option value="mention">{t("channels:form.mentionModeMention")}</option>
 							<option value="always">{t("channels:form.mentionModeAlways")}</option>
@@ -690,14 +685,24 @@ export function EditChannelModal(): VNode | null {
 						<select
 							data-field="roomPolicy"
 							className="channel-select"
-							value={(cfg.room_policy as string) || "allowlist"}
+							value={editRoomPolicy.value}
+							onChange={(e) => {
+								editRoomPolicy.value = targetValue(e);
+							}}
 						>
 							<option value="allowlist">{t("channels:matrix.roomAllowlistShort")}</option>
 							<option value="open">{t("channels:matrix.roomOpen")}</option>
 							<option value="disabled">{t("channels:form.dmPolicyDisabled")}</option>
 						</select>
 						<label className="text-xs text-ink-muted">{t("channels:matrix.autoJoin")}</label>
-						<select data-field="autoJoin" className="channel-select" value={(cfg.auto_join as string) || "always"}>
+						<select
+							data-field="autoJoin"
+							className="channel-select"
+							value={editAutoJoin.value}
+							onChange={(e) => {
+								editAutoJoin.value = targetValue(e);
+							}}
+						>
 							<option value="always">{t("channels:matrix.autoJoinAlways")}</option>
 							<option value="allowlist">{t("channels:matrix.autoJoinAllowlist")}</option>
 							<option value="off">{t("channels:matrix.autoJoinOff")}</option>
@@ -710,7 +715,10 @@ export function EditChannelModal(): VNode | null {
 						<select
 							data-field="groupPolicy"
 							className="channel-select"
-							value={(cfg.group_policy as string) || "disabled"}
+							value={editGroupPolicy.value}
+							onChange={(e) => {
+								editGroupPolicy.value = targetValue(e);
+							}}
 						>
 							<option value="disabled">{t("channels:form.dmPolicyDisabled")}</option>
 							<option value="allowlist">{t("channels:form.dmPolicyAllowlist")}</option>
@@ -738,7 +746,7 @@ export function EditChannelModal(): VNode | null {
 					}}
 				>
 					<option value="">{t("channels:edit.defaultAgent")}</option>
-					{agentsList.value.map((a) => (
+					{agents.map((a) => (
 						<option key={a.id} value={a.id}>
 							{a.emoji ? `${a.emoji} ` : ""}
 							{a.name}

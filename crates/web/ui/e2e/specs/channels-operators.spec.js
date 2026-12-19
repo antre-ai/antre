@@ -193,3 +193,81 @@ test.describe("Sender approval role", () => {
 		expect(pageErrors).toEqual([]);
 	});
 });
+
+// The policies decide who may write to the bot: a choice must survive what redraws the dialog after it.
+test.describe("Policies in the edit dialog", () => {
+	async function openEditDialog(page, channel) {
+		await navigateAndWait(page, "/settings/channels");
+		await waitForWsConnected(page);
+		await installChannelMock(page, { account_id: "test-bot", name: "Test bot", status: "connected", ...channel });
+		await page.getByRole("button", { name: "Edit", exact: true }).click();
+		return page.getByRole("dialog");
+	}
+
+	async function savedConfig(page, modal) {
+		await modal.getByRole("button", { name: "Save changes", exact: true }).click();
+		await expect.poll(() => page.evaluate(() => window.__channelUpdateRequest)).not.toBeNull();
+		return page.evaluate(() => window.__channelUpdateRequest.config);
+	}
+
+	test("the choices for a Signal channel stay while another field is edited", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const modal = await openEditDialog(page, {
+			type: "signal",
+			config: { account: "+15550100", dm_policy: "allowlist", group_policy: "allowlist", mention_mode: "always" },
+		});
+
+		await modal.locator('select[data-field="dmPolicy"]').selectOption("disabled");
+		await modal.locator('select[data-field="groupPolicy"]').selectOption("disabled");
+		await modal.locator('select[data-field="mentionMode"]').selectOption("none");
+		await modal.getByPlaceholder("+15551234567").fill("+15550199");
+
+		await expect(modal.locator('select[data-field="dmPolicy"]')).toHaveValue("disabled");
+		await expect(modal.locator('select[data-field="groupPolicy"]')).toHaveValue("disabled");
+		await expect(modal.locator('select[data-field="mentionMode"]')).toHaveValue("none");
+		expect(await savedConfig(page, modal)).toMatchObject({
+			account: "+15550199",
+			dm_policy: "disabled",
+			group_policy: "disabled",
+			mention_mode: "none",
+		});
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("the choices for a Matrix channel stay while another field is edited", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const modal = await openEditDialog(page, {
+			type: "matrix",
+			config: { homeserver: "https://matrix.example.com", access_token: "t", room_policy: "open", auto_join: "always" },
+		});
+
+		await modal.locator('select[data-field="dmPolicy"]').selectOption("open");
+		await modal.locator('select[data-field="roomPolicy"]').selectOption("disabled");
+		await modal.locator('select[data-field="autoJoin"]').selectOption("off");
+		await modal.locator('input[type="number"]').fill("60");
+
+		await expect(modal.locator('select[data-field="roomPolicy"]')).toHaveValue("disabled");
+		expect(await savedConfig(page, modal)).toMatchObject({
+			dm_policy: "open",
+			room_policy: "disabled",
+			auto_join: "off",
+			otp_cooldown_secs: 60,
+		});
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("the untouched policies of a channel are saved as they were", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const modal = await openEditDialog(page, {
+			type: "signal",
+			config: { account: "+15550100", dm_policy: "open", group_policy: "open", mention_mode: "always" },
+		});
+
+		expect(await savedConfig(page, modal)).toMatchObject({
+			dm_policy: "open",
+			group_policy: "open",
+			mention_mode: "always",
+		});
+		expect(pageErrors).toEqual([]);
+	});
+});
