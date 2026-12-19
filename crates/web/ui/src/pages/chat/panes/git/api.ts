@@ -135,17 +135,34 @@ export function showGit(sessionKey: string): void {
 	changesMode.value = { ...changesMode.value, [sessionKey]: "git" };
 }
 
-export async function refreshStatus(sessionKey: string): Promise<GitRepo | null> {
-	const payload = await rpc<{ repo: GitRepo | null }>("git.status", { sessionKey });
-	gitRepos.value = { ...gitRepos.value, [sessionKey]: payload.repo };
-	gitVersions.value = { ...gitVersions.value, [sessionKey]: (gitVersions.value[sessionKey] ?? 0) + 1 };
-	return payload.repo;
+let reads = 0;
+const shownReads = new Map<string, number>();
+
+/** Reads of a session overlap and their answers can cross: one asked before the one on screen is not shown. */
+async function read<T>(method: string, sessionKey: string, show: (answer: T) => void): Promise<T> {
+	reads += 1;
+	const order = reads;
+	const answer = await rpc<T>(method, { sessionKey });
+	const subject = `${method} ${sessionKey}`;
+	if (order > (shownReads.get(subject) ?? 0)) {
+		shownReads.set(subject, order);
+		show(answer);
+	}
+	return answer;
 }
 
-export async function refreshPull(sessionKey: string): Promise<PrInfo> {
-	const info = await rpc<PrInfo>("git.pr", { sessionKey });
-	gitPulls.value = { ...gitPulls.value, [sessionKey]: info };
-	return info;
+export async function refreshStatus(sessionKey: string): Promise<GitRepo | null> {
+	const { repo } = await read<{ repo: GitRepo | null }>("git.status", sessionKey, (status) => {
+		gitRepos.value = { ...gitRepos.value, [sessionKey]: status.repo };
+		gitVersions.value = { ...gitVersions.value, [sessionKey]: (gitVersions.value[sessionKey] ?? 0) + 1 };
+	});
+	return repo;
+}
+
+export function refreshPull(sessionKey: string): Promise<PrInfo> {
+	return read<PrInfo>("git.pr", sessionKey, (info) => {
+		gitPulls.value = { ...gitPulls.value, [sessionKey]: info };
+	});
 }
 
 /** Run a change, then reload the repository state (and the pull request). */

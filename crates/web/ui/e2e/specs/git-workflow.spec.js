@@ -295,6 +295,58 @@ test.describe("Session git workflow", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	test("keeps the last pull request asked for when the answers cross", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		origin = initRepository(project.directory, "antre/e2e");
+		git(project.directory, "push", "-q", "-u", "origin", "antre/e2e");
+		await page.reload();
+		await openChat(page);
+		// Hold every `git.pr` request; the test answers them in the order it wants.
+		await page.evaluate(() => {
+			const state = window.__antre_modules.state;
+			const originalSend = state.ws.send.bind(state.ws);
+			window.__held = [];
+			state.ws.send = (raw) => {
+				const parsed = JSON.parse(raw);
+				if (parsed?.method !== "git.pr") return originalSend(raw);
+				window.__held.push((title) => {
+					state.pending[parsed.id]({
+						ok: true,
+						payload: {
+							pr: {
+								number: 42,
+								url: "https://github.com/o/r/pull/42",
+								title,
+								state: "open",
+								base: "main",
+								headSha: "abc",
+							},
+							checks: null,
+							unavailable: null,
+						},
+					});
+					delete state.pending[parsed.id];
+				});
+			};
+		});
+		const held = () => page.evaluate(() => window.__held.length);
+		await openGit(page);
+		await expect.poll(held).toBe(1);
+		await dock(page).getByRole("button", { name: "Agent edits", exact: true }).click();
+		await dock(page).getByRole("button", { name: "Git", exact: true }).click();
+		await expect.poll(held).toBe(2);
+
+		const panel = dock(page).getByRole("region", { name: "Pull request", exact: true });
+		await page.evaluate(() => window.__held[1]("asked last"));
+		await expect(panel.getByRole("link", { name: "#42 asked last", exact: true })).toBeVisible();
+		await page.evaluate(async () => {
+			window.__held[0]("asked first");
+			await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+		});
+		await expect(panel.getByRole("link")).toHaveText("#42 asked last");
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("follows the pull request: auto-fix switch, review comments and wrap-up", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		origin = initRepository(project.directory, "antre/e2e");
