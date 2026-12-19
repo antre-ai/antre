@@ -320,7 +320,7 @@ test.describe("the account in the chat", () => {
 		await page.setViewportSize({ width: 375, height: 812 });
 		const rpc = await openChat(page);
 		await expect(chip(page)).toBeHidden();
-		const open = page.locator("#chatComposer").getByTitle("Message settings", { exact: true });
+		const open = page.locator("#chatComposer").getByRole("button", { description: "Message settings", exact: true });
 		await open.click();
 		const group = page.getByRole("dialog").getByRole("group", { name: "Account", exact: true });
 		await expect(group.getByRole("radio")).toHaveCount(3);

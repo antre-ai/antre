@@ -77,7 +77,7 @@ test.describe("Projects page", () => {
 		await page.addInitScript(() => localStorage.setItem("antre-locale", "fr"));
 		const { params } = await mockRpcs(page, {
 			"projects.list": [ATLAS],
-			"projects.delete": { __error: "closed" },
+			"projects.delete": { __error: "the database is locked" },
 		});
 		await navigateAndWait(page, "/settings/projects");
 
@@ -93,7 +93,7 @@ test.describe("Projects page", () => {
 
 		await remove.click();
 		await question.getByRole("button", { name: "Retirer le projet", exact: true }).click();
-		await expect(page.getByText(/Antre a refusé cette demande/)).toBeVisible();
+		await expect(page.getByText(/the database is locked/)).toBeVisible();
 		await expect(page.getByText("/work/atlas", { exact: true })).toBeVisible();
 		expect(params("projects.delete")).toEqual([{ id: "atlas" }]);
 		expect(pageErrors).toEqual([]);
@@ -144,12 +144,16 @@ test.describe("Projects page", () => {
 		await navigateAndWait(page, "/settings/projects");
 
 		const edit = page.getByRole("button", { name: "Edit the project", exact: true });
-		await edit.click();
+		await edit.press("Enter");
 		await expect(edit).toHaveAttribute("aria-expanded", "true");
+		// The keyboard crosses another button of the row to reach the form.
+		await page.keyboard.press("Tab");
+		await expect(page.getByRole("button", { name: "Remove the project", exact: true })).toBeFocused();
+		await page.keyboard.press("Tab");
 		// As in every dialog: what cancels first, the main action last.
 		const row = page.getByRole("listitem").filter({ hasText: "/work/atlas" });
 		await expect(row.locator("form").getByRole("button")).toHaveText(["Cancel", "Save"]);
-		await page.getByRole("button", { name: "Cancel", exact: true }).click();
+		await page.getByRole("button", { name: "Cancel", exact: true }).press("Enter");
 		await expect(edit).toBeFocused();
 		await expect(page.getByRole("button", { name: "Save", exact: true })).toHaveCount(0);
 

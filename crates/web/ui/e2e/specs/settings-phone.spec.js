@@ -1,54 +1,6 @@
 const { expect, test } = require("../base-test");
 const { navigateAndWait, waitForWsConnected, watchPageErrors } = require("../helpers");
-const { mockRpc, paramsOf } = require("../mock-rpc");
-
-async function mockPhoneProviders(page, providers) {
-	await expect.poll(() => new URL(page.url()).pathname).toBe("/settings/phone");
-	await expect(page.getByRole("heading", { name: "Phone", exact: true })).toBeVisible();
-	await page.waitForFunction(() => !!document.querySelector('script[type="module"][src*="js/app.js"]'));
-	await page.evaluate(async (mockProviders) => {
-		const appScript = document.querySelector('script[type="module"][src*="js/app.js"]');
-		if (!appScript) throw new Error("app.js script not found");
-		const appUrl = new URL(appScript.src, window.location.origin).href;
-		const marker = "js/app.js";
-		const markerIdx = appUrl.indexOf(marker);
-		if (markerIdx < 0) throw new Error("app.js marker not found in script URL");
-		const prefix = appUrl.slice(0, markerIdx);
-		const state = await import(`${prefix}js/state.js`);
-		const wsOpen = typeof WebSocket === "undefined" ? 1 : WebSocket.OPEN;
-		window.__phoneSettingsRequests = [];
-		state.setConnected(false);
-		state.setWs({
-			readyState: wsOpen,
-			send(raw) {
-				const req = JSON.parse(raw || "{}");
-				const resolver = state.pending[req.id];
-				if (!resolver) return;
-				window.__phoneSettingsRequests.push({
-					method: req.method,
-					params: req.params || {},
-				});
-				if (req.method === "phone.providers.all") {
-					resolver({ ok: true, payload: { providers: mockProviders } });
-				} else if (
-					req.method === "phone.config.save_key" ||
-					req.method === "phone.config.save_settings" ||
-					req.method === "phone.provider.toggle" ||
-					req.method === "phone.config.remove_key"
-				) {
-					resolver({ ok: true, payload: { ok: true } });
-				} else {
-					resolver({
-						ok: false,
-						error: { message: `unexpected rpc in phone settings test: ${req.method}` },
-					});
-				}
-				delete state.pending[req.id];
-			},
-		});
-		state.setConnected(true);
-	}, providers);
-}
+const { mockRpcs } = require("../mock-rpc");
 
 test.describe("Settings > Phone", () => {
 	const providers = [
@@ -84,9 +36,8 @@ test.describe("Settings > Phone", () => {
 
 	test("phone providers live under the separate Phone settings page", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
+		await mockRpcs(page, { "phone.providers.all": { providers } });
 		await navigateAndWait(page, "/settings/phone");
-		await waitForWsConnected(page);
-		await mockPhoneProviders(page, providers);
 
 		await expect(page.getByText("Twilio", { exact: true })).toBeVisible();
 		await expect(page.getByText("Telnyx", { exact: true })).toBeVisible();
@@ -106,9 +57,8 @@ test.describe("Settings > Phone", () => {
 
 	test("telnyx setup uses API Key and Connection ID labels", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
+		const rpc = await mockRpcs(page, { "phone.providers.all": { providers }, "phone.config.save_key": { ok: true } });
 		await navigateAndWait(page, "/settings/phone");
-		await waitForWsConnected(page);
-		await mockPhoneProviders(page, providers);
 
 		const telnyxRow = page.getByRole("listitem").filter({ has: page.getByText("Telnyx", { exact: true }) });
 		await telnyxRow.getByRole("button", { name: "Add the credentials", exact: true }).click();
@@ -128,17 +78,8 @@ test.describe("Settings > Phone", () => {
 		await modal.locator('input[placeholder="https://your-domain.com"]').fill("https://phone.example.com");
 		await modal.getByRole("button", { name: "Save", exact: true }).click();
 
-		await expect
-			.poll(() =>
-				page.evaluate(
-					() => window.__phoneSettingsRequests.find((req) => req.method === "phone.config.save_key") || null,
-				),
-			)
-			.not.toBeNull();
-		const saveRequest = await page.evaluate(() =>
-			window.__phoneSettingsRequests.find((req) => req.method === "phone.config.save_key"),
-		);
-		expect(saveRequest.params).toMatchObject({
+		await expect.poll(() => rpc.count("phone.config.save_key")).toBe(1);
+		expect(rpc.params("phone.config.save_key")[0]).toMatchObject({
 			provider: "telnyx",
 			account_sid: "KEY_test",
 			auth_token: "conn_test",
@@ -148,17 +89,35 @@ test.describe("Settings > Phone", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	test("says a refusal beside the buttons, in view on a short screen", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await page.setViewportSize({ width: 390, height: 664 });
+		await page.addInitScript(() => localStorage.setItem("antre-locale", "fr"));
+		await mockRpcs(page, {
+			"phone.providers.all": { providers: [providers[0]] },
+			"phone.config.save_key": { __error: { code: "INTERNAL", message: "the disk is full" } },
+		});
+		await navigateAndWait(page, "/settings/phone");
+		await page.getByRole("button", { name: "Ajouter les identifiants", exact: true }).click();
+		const dialog = page.getByRole("dialog", { name: "Configurer Twilio" });
+		await dialog.getByLabel("Account SID", { exact: true }).fill("AC123");
+		await dialog.getByLabel("Jeton d’authentification", { exact: true }).fill("secret");
+		await dialog.getByRole("button", { name: "Enregistrer", exact: true }).click();
+
+		const said = dialog.getByRole("alert");
+		await expect(said).toHaveText("Impossible d’enregistrer : the disk is full");
+		await expect(said).toBeInViewport({ ratio: 1 });
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("asks for both credentials, and for a yes before it removes them", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		let available = true;
-		const calls = await mockRpc(page, {
-			"phone.providers.all": () => ({
-				ok: true,
-				payload: { providers: [{ ...providers[0], available }, providers[1]] },
-			}),
+		const rpc = await mockRpcs(page, {
+			"phone.providers.all": () => ({ providers: [{ ...providers[0], available }, providers[1]] }),
 			"phone.config.remove_key": () => {
 				available = false;
-				return { ok: true, payload: { ok: true } };
+				return { ok: true };
 			},
 		});
 		await navigateAndWait(page, "/settings/phone");
@@ -177,10 +136,10 @@ test.describe("Settings > Phone", () => {
 		await remove.click();
 		await expect(question).toContainText("Twilio");
 		await question.getByRole("button", { name: "Cancel", exact: true }).click();
-		expect(paramsOf(calls, "phone.config.remove_key")).toEqual([]);
+		expect(rpc.params("phone.config.remove_key")).toEqual([]);
 		await remove.click();
 		await question.getByRole("button", { name: "Delete the credentials", exact: true }).click();
-		await expect.poll(() => paramsOf(calls, "phone.config.remove_key")).toEqual([{ provider: "twilio" }]);
+		await expect.poll(() => rpc.params("phone.config.remove_key")).toEqual([{ provider: "twilio" }]);
 		// The button that was pressed is gone: the keyboard goes on from the same row.
 		await expect(remove).toHaveCount(0);
 		await expect(twilioRow.getByRole("button", { name: "Add the credentials", exact: true })).toBeFocused();

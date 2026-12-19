@@ -3,29 +3,19 @@ const path = require("node:path");
 const { expect, test } = require("../base-test");
 const {
 	createSession,
+	escapeRegExp,
 	expectRpcOk,
 	navigateAndWait,
 	waitForChatSessionReady,
 	waitForWsConnected,
 	watchPageErrors,
 } = require("../helpers");
-
-const DESIGN_HTML =
-	'<!doctype html><html><head><meta charset="utf-8"><title>Landing</title></head>' +
-	'<body><h1 data-mid="hero">Hello canvas</h1><p data-mid="lede">Welcome to the preview</p></body></html>';
-
-async function createDesign(page, title) {
-	const response = await expectRpcOk(page, "canvas.create", { title, sessionKey: "main", html: DESIGN_HTML });
-	return response.payload.design;
-}
+const { mockRpcs } = require("../mock-rpc");
+const { createDesign, DESIGN_HTML, designPane } = require("../canvas-helpers");
 
 const TAILWIND_HTML =
 	'<!doctype html><html><head><meta charset="utf-8"><script src="/_vendor/tailwind.js"></script></head>' +
 	'<body><h1 data-mid="hero" class="text-[rgb(200,30,40)] font-bold">Tailwind heading</h1></body></html>';
-
-function escapeRegExp(text) {
-	return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
 
 /** The `frame-ancestors` directive a render page is served with. */
 async function frameAncestors(page, url) {
@@ -38,73 +28,8 @@ async function frameAncestors(page, url) {
 		.find((directive) => directive.startsWith("frame-ancestors"));
 }
 
-function pane(page) {
-	return page.getByRole("complementary", { name: "Design preview", exact: true });
-}
-
 function designFrame(page) {
 	return page.frameLocator('[data-testid="canvas-frame"]');
-}
-
-/** Capture outgoing `chat.send` texts and answer them locally. */
-async function captureChatSends(page) {
-	await page.evaluate(() => {
-		const state = window.__antre_modules.state;
-		const ws = state.ws;
-		const originalSend = ws.send.bind(ws);
-		window.__canvasSent = [];
-		ws.send = (raw) => {
-			const parsed = JSON.parse(raw);
-			if (parsed?.method === "chat.send") {
-				window.__canvasSent.push(parsed.params.text);
-				const resolve = state.pending?.[parsed.id];
-				if (typeof resolve === "function") {
-					delete state.pending[parsed.id];
-					resolve({ ok: true, payload: { runId: `canvas-${window.__canvasSent.length}` } });
-				}
-				return;
-			}
-			originalSend(raw);
-		};
-	});
-}
-
-async function sentTexts(page) {
-	return page.evaluate(() => window.__canvasSent || []);
-}
-
-/** Counts the requests that stop the agent. */
-async function countAborts(page) {
-	await page.evaluate(() => {
-		const { ws } = window.__antre_modules.state;
-		const originalSend = ws.send.bind(ws);
-		window.__aborts = 0;
-		ws.send = (raw) => {
-			if (JSON.parse(raw).method === "chat.abort") window.__aborts += 1;
-			originalSend(raw);
-		};
-	});
-	return () => page.evaluate(() => window.__aborts);
-}
-
-/** Answer `method` RPCs with an error until the returned function is called. */
-async function failRpc(page, method, message) {
-	await page.evaluate(
-		({ failing, reason }) => {
-			const { state } = window.__antre_modules;
-			const originalSend = state.ws.send.bind(state.ws);
-			window.__failing = failing;
-			state.ws.send = (raw) => {
-				const { id, method: asked } = JSON.parse(raw);
-				if (asked !== window.__failing) return originalSend(raw);
-				const resolve = state.pending[id];
-				delete state.pending[id];
-				resolve({ ok: false, error: { code: "INTERNAL", message: reason } });
-			};
-		},
-		{ failing: method, reason: message },
-	);
-	return () => page.evaluate(() => (window.__failing = null));
 }
 
 /** The agent starts to work in the chat on screen. */
@@ -134,32 +59,9 @@ async function newVersion(page, design, version) {
 	});
 }
 
-/** Answer `method` RPCs locally with `payload` for the rest of the test. */
-async function mockRpc(page, method, payload) {
-	await page.evaluate(
-		({ targetMethod, responsePayload }) => {
-			const state = window.__antre_modules.state;
-			const ws = state.ws;
-			const originalSend = ws.send.bind(ws);
-			ws.send = (raw) => {
-				const parsed = JSON.parse(raw);
-				if (parsed?.method === targetMethod) {
-					const resolve = state.pending?.[parsed.id];
-					if (typeof resolve === "function") {
-						delete state.pending[parsed.id];
-						resolve({ ok: true, payload: responsePayload });
-					}
-					return;
-				}
-				originalSend(raw);
-			};
-		},
-		{ targetMethod: method, responsePayload: payload },
-	);
-}
-
 test.describe("Design canvas pane", () => {
 	test.beforeEach(async ({ page }) => {
+		await mockRpcs(page);
 		await navigateAndWait(page, "/chats/main");
 		await waitForWsConnected(page);
 		await waitForChatSessionReady(page);
@@ -170,7 +72,7 @@ test.describe("Design canvas pane", () => {
 		const pageErrors = watchPageErrors(page);
 		await createDesign(page, "E2E landing");
 
-		await expect(pane(page)).toBeVisible();
+		await expect(designPane(page)).toBeVisible();
 		await expect(page.getByTestId("canvas-title")).toHaveText("E2E landing");
 		await expect(designFrame(page).getByText("Hello canvas", { exact: true })).toBeVisible();
 
@@ -182,15 +84,15 @@ test.describe("Design canvas pane", () => {
 		expect(src).toContain(`#host=${encodeURIComponent(pageOrigin)}`);
 
 		await page.getByRole("button", { name: "Close the preview", exact: true }).click();
-		await expect(pane(page)).toBeHidden();
+		await expect(designPane(page)).toBeHidden();
 		await page.getByTestId("canvas-toggle").click();
-		await expect(pane(page)).toBeVisible();
+		await expect(designPane(page)).toBeVisible();
 		expect(pageErrors).toEqual([]);
 	});
 
 	test("reloads on new versions, shows past versions and reverts", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
-		const design = await createDesign(page, "Versions");
+		const { design } = await createDesign(page, "Versions");
 		await expect(designFrame(page).getByText("Hello canvas", { exact: true })).toBeVisible();
 
 		const details = await expectRpcOk(page, "canvas.get", { designId: design.id });
@@ -225,7 +127,7 @@ test.describe("Design canvas pane", () => {
 		await createDesign(page, "Second design");
 		const title = page.getByTestId("canvas-title");
 		await expect(title).toHaveText("Second design");
-		const menu = pane(page).getByRole("button", { name: "Designs of this session", exact: true });
+		const menu = designPane(page).getByRole("button", { name: "Designs of this session", exact: true });
 		await menu.click();
 		await expect(page.getByRole("menuitemradio", { name: "Second design", exact: true }).first()).toBeChecked();
 		await page.getByRole("menuitemradio", { name: first, exact: true }).click();
@@ -237,7 +139,7 @@ test.describe("Design canvas pane", () => {
 		const pageErrors = watchPageErrors(page);
 		await page.setViewportSize({ width: 390, height: 844 });
 		await createDesign(page, "A design with quite a long title to cut");
-		await expect.poll(async () => (await pane(page).boundingBox())?.width).toBe(390);
+		await expect.poll(async () => (await designPane(page).boundingBox())?.width).toBe(390);
 		await expect(page.getByRole("button", { name: "Full screen", exact: true })).toBeHidden();
 		const tab = page.getByRole("tab", { name: "Artifacts", exact: true });
 		const close = page.getByRole("button", { name: "Close the preview", exact: true });
@@ -258,10 +160,10 @@ test.describe("Design canvas pane", () => {
 		// Two lines of tools at most, the main action last.
 		const middles = [];
 		for (const tool of [
-			pane(page).getByRole("combobox", { name: "Version", exact: true }),
-			pane(page).getByRole("radiogroup", { name: "Screen size", exact: true }),
+			designPane(page).getByRole("combobox", { name: "Version", exact: true }),
+			designPane(page).getByRole("radiogroup", { name: "Screen size", exact: true }),
 			...["Select", "Comment", "Export", "Publish"].map((name) =>
-				pane(page).getByRole("button", { name, exact: true }),
+				designPane(page).getByRole("button", { name, exact: true }),
 			),
 		]) {
 			const box = await tool.boundingBox();
@@ -279,7 +181,7 @@ test.describe("Design canvas pane", () => {
 		const pageErrors = watchPageErrors(page);
 		await createDesign(page, "Pick");
 		await expect(designFrame(page).getByText("Hello canvas", { exact: true })).toBeVisible();
-		await captureChatSends(page);
+		const rpc = await mockRpcs(page, { "chat.send": { runId: "canvas-run" } });
 
 		await page.getByRole("button", { name: "Select", exact: true }).click();
 		await designFrame(page).getByText("Hello canvas", { exact: true }).click();
@@ -288,8 +190,8 @@ test.describe("Design canvas pane", () => {
 
 		await page.locator("#chatInput").fill("Make this bigger");
 		await page.locator("#chatInput").press("Enter");
-		await expect.poll(() => sentTexts(page)).toHaveLength(1);
-		const [text] = await sentTexts(page);
+		await expect.poll(() => rpc.count("chat.send")).toBe(1);
+		const [{ text }] = rpc.params("chat.send");
 		expect(text).toContain("Make this bigger");
 		expect(text).toContain('`[data-mid="hero"]` <h1> "Hello canvas"');
 		expect(text).toContain('design "Pick"');
@@ -301,7 +203,7 @@ test.describe("Design canvas pane", () => {
 		const pageErrors = watchPageErrors(page);
 		await createDesign(page, "Comments");
 		await expect(designFrame(page).getByText("Hello canvas", { exact: true })).toBeVisible();
-		await captureChatSends(page);
+		const rpc = await mockRpcs(page, { "chat.send": { runId: "canvas-run" } });
 
 		await page.getByRole("button", { name: "Comment", exact: true }).click();
 		await designFrame(page).getByText("Welcome to the preview", { exact: true }).click();
@@ -321,8 +223,8 @@ test.describe("Design canvas pane", () => {
 		await expect(page.getByRole("button", { name: "Comment", exact: true })).toBeFocused();
 
 		await page.getByRole("button", { name: "Send to the agent", exact: true }).click();
-		await expect.poll(() => sentTexts(page)).toHaveLength(1);
-		const [text] = await sentTexts(page);
+		await expect.poll(() => rpc.count("chat.send")).toBe(1);
+		const [{ text }] = rpc.params("chat.send");
 		expect(text).toContain("Please address these comments");
 		expect(text).toContain('1. On `[data-mid="lede"]` ("Welcome to the preview"): Warmer tone here');
 		await expect(comments.getByText("Warmer tone here", { exact: true })).toBeHidden();
@@ -332,7 +234,7 @@ test.describe("Design canvas pane", () => {
 
 	test("several comments are discarded together, after a question", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
-		const design = await createDesign(page, "Discard");
+		const { design } = await createDesign(page, "Discard");
 		for (const body of ["First remark", "Second remark"]) {
 			await expectRpcOk(page, "canvas.comments.add", { designId: design.id, mid: "hero", body });
 		}
@@ -353,38 +255,37 @@ test.describe("Design canvas pane", () => {
 
 	test("comments that could not be sent stay, and a phone says why", async ({ page }) => {
 		await page.setViewportSize({ width: 390, height: 844 });
-		const design = await createDesign(page, "Not sent");
+		const { design } = await createDesign(page, "Not sent");
 		await expectRpcOk(page, "canvas.comments.add", { designId: design.id, mid: "hero", body: "Keep this" });
 		const send = page.getByRole("button", { name: "Send to the agent", exact: true });
 		await expect(send).toBeVisible();
-		const stopFailing = await failRpc(page, "chat.send", "no model is configured");
+		await mockRpcs(page, { "chat.send": { __error: "no model is configured" } });
 		await send.click();
 		await expect(page.getByTestId("toast")).toContainText("no model is configured");
-		await expect(pane(page).getByText("Keep this", { exact: true })).toBeVisible();
+		await expect(designPane(page).getByText("Keep this", { exact: true })).toBeVisible();
 
-		await stopFailing();
-		await captureChatSends(page);
+		await mockRpcs(page, { "chat.send": { runId: "canvas-run" } });
 		await send.click();
 		await expect(page.getByTestId("toast").filter({ hasText: "Comment sent to the agent" })).toBeVisible();
-		await expect(pane(page).getByText("Keep this", { exact: true })).toBeHidden();
+		await expect(designPane(page).getByText("Keep this", { exact: true })).toBeHidden();
 	});
 
 	test("a design that cannot be opened says so and can be asked again", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
-		const stopFailing = await failRpc(page, "canvas.get", "the design could not be read");
+		const rpc = await mockRpcs(page, { "canvas.get": { __error: "the design could not be read" } });
 		await createDesign(page, "Unreadable");
-		const alert = pane(page).getByRole("alert");
+		const alert = designPane(page).getByRole("alert");
 		await expect(alert).toContainText("Could not open this design");
 		await expect(alert).toContainText("the design could not be read");
-		await expect(pane(page).getByText("Loading…", { exact: true })).toBeHidden();
+		await expect(designPane(page).getByText("Loading…", { exact: true })).toBeHidden();
 		const retry = alert.getByRole("button", { name: "Retry", exact: true });
 		await retry.press("Enter");
 		await expect(retry).toBeFocused();
-		await stopFailing();
+		rpc.release("canvas.get");
 		await retry.press("Enter");
 		await expect(designFrame(page).getByText("Hello canvas", { exact: true })).toBeVisible();
 		await expect(alert).toBeHidden();
-		await expect(pane(page).getByRole("combobox", { name: "Version", exact: true })).toBeFocused();
+		await expect(designPane(page).getByRole("combobox", { name: "Version", exact: true })).toBeFocused();
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -392,11 +293,11 @@ test.describe("Design canvas pane", () => {
 		const pageErrors = watchPageErrors(page);
 		await createDesign(page, "Shown first");
 		await expect(page.getByTestId("canvas-title")).toHaveText("Shown first");
-		await failRpc(page, "canvas.get", "the design could not be read");
+		await mockRpcs(page, { "canvas.get": { __error: "the design could not be read" } });
 		await createDesign(page, "Unreadable elsewhere");
-		await expect(pane(page).getByRole("alert")).toContainText("Could not open this design");
+		await expect(designPane(page).getByRole("alert")).toContainText("Could not open this design");
 		await createSession(page);
-		await expect(pane(page)).toBeHidden();
+		await expect(designPane(page)).toBeHidden();
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -405,16 +306,16 @@ test.describe("Design canvas pane", () => {
 		await createDesign(page, "Cancel");
 		await expect(designFrame(page).getByText("Hello canvas", { exact: true })).toBeVisible();
 		await startAgent(page, "run-canvas-pick");
-		const aborts = await countAborts(page);
+		const rpc = await mockRpcs(page);
 		const select = page.getByRole("button", { name: "Select", exact: true });
 		await select.click();
 		await expect(select).toHaveAttribute("aria-pressed", "true");
 		await page.keyboard.press("Escape");
 		await expect(select).toHaveAttribute("aria-pressed", "false");
-		expect(await aborts()).toBe(0);
+		expect(await rpc.count("chat.abort")).toBe(0);
 
 		await select.click();
-		await pane(page).getByRole("button", { name: "Cancel", exact: true }).click();
+		await designPane(page).getByRole("button", { name: "Cancel", exact: true }).click();
 		await expect(select).toHaveAttribute("aria-pressed", "false");
 		await expect(select).toBeFocused();
 
@@ -422,7 +323,7 @@ test.describe("Design canvas pane", () => {
 		await select.click();
 		await page.getByRole("tab", { name: /Artifacts/ }).click();
 		await page.keyboard.press("Escape");
-		await expect.poll(aborts).toBe(1);
+		await expect.poll(() => rpc.count("chat.abort")).toBe(1);
 		await page.getByRole("tab", { name: "Cancel", exact: true }).click();
 		await expect(select).toHaveAttribute("aria-pressed", "true");
 		expect(pageErrors).toEqual([]);
@@ -434,11 +335,11 @@ test.describe("Design canvas pane", () => {
 		await expect(designFrame(page).getByText("Hello canvas", { exact: true })).toBeVisible();
 		await page.getByRole("button", { name: "Select", exact: true }).click();
 		await createSession(page);
-		await expect(pane(page)).toBeHidden();
+		await expect(designPane(page)).toBeHidden();
 		await startAgent(page, "run-canvas-other-chat");
-		const aborts = await countAborts(page);
+		const rpc = await mockRpcs(page);
 		await page.keyboard.press("Escape");
-		await expect.poll(aborts).toBe(1);
+		await expect.poll(() => rpc.count("chat.abort")).toBe(1);
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -466,9 +367,11 @@ test.describe("Design canvas pane", () => {
 		await createDesign(page, "Pick on a phone");
 		await expect(designFrame(page).getByText("Hello canvas", { exact: true })).toBeVisible();
 		await page.getByRole("button", { name: "Select", exact: true }).click();
-		await expect(pane(page).getByText("Tap an element in the preview to attach it to your message.")).toBeVisible();
+		await expect(
+			designPane(page).getByText("Tap an element in the preview to attach it to your message."),
+		).toBeVisible();
 		await designFrame(page).getByText("Hello canvas", { exact: true }).click();
-		await expect(pane(page)).toBeHidden();
+		await expect(designPane(page)).toBeHidden();
 		const chips = page.getByRole("list", { name: "Elements attached to your message", exact: true });
 		await expect(chips.getByText("Hello canvas", { exact: true })).toBeVisible();
 		await page.getByTestId("canvas-toggle").click();
@@ -479,7 +382,7 @@ test.describe("Design canvas pane", () => {
 	test("on a phone, a new version does not cover the message being written", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await page.setViewportSize({ width: 390, height: 844 });
-		const design = await createDesign(page, "Written over");
+		const { design } = await createDesign(page, "Written over");
 		await page.getByRole("button", { name: "Select", exact: true }).click();
 		await designFrame(page).getByText("Hello canvas", { exact: true }).click();
 		const message = page.locator("#chatInput");
@@ -488,16 +391,16 @@ test.describe("Design canvas pane", () => {
 		await newVersion(page, design, 2);
 		await createDesign(page, "Another one");
 		await expect(page.getByTestId("canvas-toggle")).toBeVisible();
-		await expect(pane(page)).toBeHidden();
+		await expect(designPane(page)).toBeHidden();
 		await message.pressSequentially("bigger");
 		await expect(message).toHaveValue("Make this bigger");
 
 		// Once it is sent, the pane follows the agent again.
-		await captureChatSends(page);
+		const rpc = await mockRpcs(page, { "chat.send": { runId: "canvas-run" } });
 		await message.press("Enter");
-		await expect.poll(() => sentTexts(page)).toHaveLength(1);
+		await expect.poll(() => rpc.count("chat.send")).toBe(1);
 		await newVersion(page, design, 3);
-		await expect(pane(page)).toBeVisible();
+		await expect(designPane(page)).toBeVisible();
 		await expect(message).not.toBeFocused();
 		expect(pageErrors).toEqual([]);
 	});
@@ -520,7 +423,7 @@ test.describe("Design canvas pane", () => {
 
 		const other = `Made meanwhile ${Date.now()}`;
 		await createDesign(page, other);
-		await pane(page).getByRole("button", { name: "Designs of this session", exact: true }).click();
+		await designPane(page).getByRole("button", { name: "Designs of this session", exact: true }).click();
 		await expect(page.getByRole("menuitemradio", { name: other, exact: true })).toBeVisible();
 		await page.keyboard.press("Escape");
 		await expect(body).toHaveValue("half a comment");
@@ -529,7 +432,7 @@ test.describe("Design canvas pane", () => {
 
 	test("a comment can be copied, and its place shown in the preview", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
-		const design = await createDesign(page, "To copy");
+		const { design } = await createDesign(page, "To copy");
 		await expectRpcOk(page, "canvas.comments.add", {
 			designId: design.id,
 			mid: "lede",
@@ -557,7 +460,7 @@ test.describe("Design canvas pane", () => {
 		await page.evaluate(() => localStorage.setItem("antre-locale", "fr"));
 		await page.reload();
 		await waitForWsConnected(page);
-		const design = await createDesign(page, "Page d’accueil");
+		const { design } = await createDesign(page, "Page d’accueil");
 		await expect(designFrame(page).getByText("Hello canvas", { exact: true })).toBeVisible();
 		await page.getByRole("button", { name: "Commenter", exact: true }).click();
 		await designFrame(page).getByText("Hello canvas", { exact: true }).click();
@@ -579,23 +482,23 @@ test.describe("Design canvas pane", () => {
 		const body = page.getByRole("textbox", { name: /^Comment on the paragraph/ });
 		await expect(body).toBeFocused();
 		await startAgent(page, "run-canvas-escape");
-		const aborts = await countAborts(page);
+		const rpc = await mockRpcs(page);
 
 		await body.press("Escape");
 		await expect(body).toBeHidden();
 		await expect(page.getByRole("button", { name: "Comment", exact: true })).toBeFocused();
-		expect(await aborts()).toBe(0);
+		expect(await rpc.count("chat.abort")).toBe(0);
 
 		// The next one is for the chat again.
 		await page.keyboard.press("Escape");
-		await expect.poll(aborts).toBe(1);
+		await expect.poll(() => rpc.count("chat.abort")).toBe(1);
 		expect(pageErrors).toEqual([]);
 	});
 
 	test("the pane is resized from the keyboard and keeps its width", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await createDesign(page, "Width");
-		const handle = pane(page).getByRole("separator", { name: "Resize the design preview", exact: true });
+		const handle = designPane(page).getByRole("separator", { name: "Resize the design preview", exact: true });
 		const before = Number(await handle.getAttribute("aria-valuenow"));
 		await handle.press("ArrowLeft");
 		await expect(handle).toHaveAttribute("aria-valuenow", String(before + 24));
@@ -611,7 +514,7 @@ test.describe("Design canvas pane", () => {
 
 	test("deleting a comment keeps the keyboard in the list", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
-		const design = await createDesign(page, "Cleanup");
+		const { design } = await createDesign(page, "Cleanup");
 		for (const body of ["First remark", "Second remark"]) {
 			await expectRpcOk(page, "canvas.comments.add", { designId: design.id, mid: "hero", body });
 		}
@@ -625,7 +528,7 @@ test.describe("Design canvas pane", () => {
 
 	test("a late answer does not bring back an older list of comments", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
-		const design = await createDesign(page, "Late answer");
+		const { design } = await createDesign(page, "Late answer");
 		await expect(designFrame(page).getByText("Hello canvas", { exact: true })).toBeVisible();
 		// Keeps the first list that is asked for from now on, to give it after the next one.
 		await page.evaluate(() => {
@@ -660,7 +563,7 @@ test.describe("Design canvas pane", () => {
 
 	test("viewport toggle, fullscreen and exports", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
-		const design = await createDesign(page, "Layout");
+		const { design } = await createDesign(page, "Layout");
 		await expect(designFrame(page).getByText("Hello canvas", { exact: true })).toBeVisible();
 
 		await page
@@ -679,14 +582,16 @@ test.describe("Design canvas pane", () => {
 				.evaluate(() => window.innerWidth);
 		await expect.poll(inner).toBe(768);
 		const shown = (await page.getByTestId("canvas-frame").boundingBox()).width;
-		expect(shown).toBeLessThan((await pane(page).boundingBox()).width);
+		expect(shown).toBeLessThan((await designPane(page).boundingBox()).width);
 		await expect(page.getByTestId("canvas-scale")).toContainText(`${Math.round((shown / 768) * 100)}%`);
 		await page.getByRole("radio", { name: "Full width", exact: true }).click();
 		await expect(page.getByTestId("canvas-scale")).toBeHidden();
 
 		await page.getByRole("button", { name: "Full screen", exact: true }).click();
 		const viewportSize = page.viewportSize();
-		await expect.poll(async () => Math.round((await pane(page).boundingBox())?.width ?? 0)).toBe(viewportSize.width);
+		await expect
+			.poll(async () => Math.round((await designPane(page).boundingBox())?.width ?? 0))
+			.toBe(viewportSize.width);
 		await page.keyboard.press("Escape");
 		await expect(page.getByRole("button", { name: "Full screen", exact: true })).toBeVisible();
 
@@ -711,6 +616,7 @@ test.describe("Design canvas pane", () => {
 
 test.describe("Design canvas render origin", () => {
 	test.beforeEach(async ({ page }) => {
+		await mockRpcs(page);
 		await navigateAndWait(page, "/chats/main");
 		await waitForWsConnected(page);
 		await waitForChatSessionReady(page);
@@ -773,6 +679,7 @@ test.describe("Design canvas render origin", () => {
 
 test.describe("Inline sandboxed frames", () => {
 	test.beforeEach(async ({ page }) => {
+		await mockRpcs(page);
 		await navigateAndWait(page, "/chats/main");
 		await waitForWsConnected(page);
 		await waitForChatSessionReady(page);
@@ -818,14 +725,14 @@ test.describe("Inline sandboxed frames", () => {
 			});
 			send({ jsonrpc: "2.0", id: 1, method: "ui/initialize", params: { protocolVersion: "2026-01-26" } });
 		</script></body></html>`;
-		await mockRpc(page, "mcp.tools", [
-			{ name: "chart", inputSchema: {}, _meta: { ui: { resourceUri: "ui://demo/chart" } } },
-		]);
-		await mockRpc(page, "mcp.apps.resource", {
-			server: "demo",
-			uri: "ui://demo/chart",
-			mimeType: "text/html;profile=mcp-app",
-			html: appHtml,
+		await mockRpcs(page, {
+			"mcp.tools": [{ name: "chart", inputSchema: {}, _meta: { ui: { resourceUri: "ui://demo/chart" } } }],
+			"mcp.apps.resource": {
+				server: "demo",
+				uri: "ui://demo/chart",
+				mimeType: "text/html;profile=mcp-app",
+				html: appHtml,
+			},
 		});
 		const base = { sessionKey: "main", runId: "run-app", toolCallId: "app-1", toolName: "mcp__demo__chart" };
 		await expectRpcOk(page, "system-event", {

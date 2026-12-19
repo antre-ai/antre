@@ -117,6 +117,18 @@ test.describe("3D model previews", () => {
 		expect(outside).toEqual([]);
 	});
 
+	test("a damaged model is not said to be a server that does not answer", async ({ page }) => {
+		project = await bindProject(page, {
+			"broken.gltf":
+				'{"asset":{"version":"2.0"},"meshes":[{"primitives":[{}]}],"nodes":[{"mesh":0}],"scenes":[{"nodes":[0]}],"scene":0}',
+		});
+		await openPaneFromMenu(page, "Files");
+		await dock(page).getByRole("button", { name: "broken.gltf", exact: true }).click();
+		const viewer = dock(page).getByTestId("model-viewer");
+		await expect(viewer).toHaveAttribute("data-state", "error");
+		await expect(viewer).not.toContainText("Antre does not answer");
+	});
+
 	test("the raw route serves models only, from inside the workspace", async ({ page }) => {
 		project = await bindProject(page, {
 			"m.obj": "v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n",

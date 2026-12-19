@@ -1,5 +1,6 @@
 const { test, expect } = require("@playwright/test");
 const { navigateAndWait, watchPageErrors } = require("../helpers");
+const { chooseRowAction } = require("../row-menu");
 
 /** Lists longer than the window, so that a message anywhere but beside its button is out of view. */
 const LONG_LISTS = {
@@ -67,19 +68,16 @@ test.describe("SSH settings", () => {
 		await expect(targetCard.getByText("Key managed by Antre", { exact: true })).toBeVisible();
 		await expect(targetCard.getByText("Host pinned", { exact: true })).toBeVisible();
 
-		await targetCard.getByRole("button", { name: `Actions for ${targetLabel}`, exact: true }).click();
-		await page.getByRole("menuitem", { name: "Unpin the host", exact: true }).click();
+		await chooseRowAction(page, targetLabel, "Unpin the host");
 		await expect(targetCard.getByText("Host not pinned", { exact: true })).toBeVisible({
 			timeout: 15_000,
 		});
 
-		await targetCard.getByRole("button", { name: `Actions for ${targetLabel}`, exact: true }).click();
-		await page.getByRole("menuitem", { name: "Delete", exact: true }).click();
+		await chooseRowAction(page, targetLabel, "Delete");
 		const targetQuestion = page.getByRole("alertdialog", { name: `Delete the target “${targetLabel}”?`, exact: true });
 		await targetQuestion.getByRole("button", { name: "Cancel", exact: true }).click();
 		await expect(targetCard).toBeVisible();
-		await targetCard.getByRole("button", { name: `Actions for ${targetLabel}`, exact: true }).click();
-		await page.getByRole("menuitem", { name: "Delete", exact: true }).click();
+		await chooseRowAction(page, targetLabel, "Delete");
 		await targetQuestion.getByRole("button", { name: "Delete the target", exact: true }).click();
 		await expect(targetCard).toHaveCount(0);
 
@@ -148,7 +146,7 @@ test.describe("SSH settings", () => {
 		await navigateAndWait(page, "/settings/ssh");
 		await page.getByPlaceholder("production-box").fill("paris");
 		await page.getByRole("button", { name: "Générer la clé", exact: true }).click();
-		await expect(page.getByRole("alert")).toHaveText("Échec de l’action SSH a key named paris already exists");
+		await expect(page.getByRole("alert")).toHaveText("Impossible d’enregistrer a key named paris already exists");
 		await expect(page.getByRole("alert")).toBeInViewport();
 
 		await page.getByRole("tab", { name: /Cibles/ }).click();
@@ -241,8 +239,7 @@ test.describe("SSH settings", () => {
 		await page.getByRole("tab", { name: /Targets/ }).click();
 		server.refusal = "no route to host";
 		const target = page.getByRole("listitem").filter({ hasText: "box-8" });
-		await target.getByRole("button", { name: "Actions for box-8", exact: true }).click();
-		await page.getByRole("menuitem", { name: "Pin the host again", exact: true }).click();
+		await chooseRowAction(page, "box-8", "Pin the host again");
 		await expect(target.getByRole("alert")).toContainText("no route to host");
 		await expect(target.getByRole("alert")).toBeInViewport();
 		expect(pageErrors).toEqual([]);

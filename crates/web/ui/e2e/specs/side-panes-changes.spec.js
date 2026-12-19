@@ -1,32 +1,9 @@
 const path = require("node:path");
 const fs = require("node:fs");
-const { mockRpcs } = require("../account-mocks");
 const { expect, test } = require("../base-test");
 const { watchPageErrors } = require("../helpers");
 const { bindProject, dock, openChat, openPaneFromMenu, recordAgentEdit } = require("../side-panes-helpers");
-
-/** Capture outgoing `chat.send` texts and answer them locally. */
-async function captureChatSends(page) {
-	await page.evaluate(() => {
-		const state = window.__antre_modules.state;
-		const ws = state.ws;
-		const originalSend = ws.send.bind(ws);
-		window.__panesSent = [];
-		ws.send = (raw) => {
-			const parsed = JSON.parse(raw);
-			if (parsed?.method === "chat.send") {
-				window.__panesSent.push(parsed.params.text);
-				const resolve = state.pending?.[parsed.id];
-				if (typeof resolve === "function") {
-					delete state.pending[parsed.id];
-					resolve({ ok: true, payload: { runId: "panes-run" } });
-				}
-				return;
-			}
-			originalSend(raw);
-		};
-	});
-}
+const { mockRpcs } = require("../mock-rpc");
 
 /** The diff of a file whose function starts at `first`, with its last line deleted or changed. */
 function diffAt(first, { changed = true } = {}) {
@@ -64,6 +41,7 @@ test.describe("Changes pane", () => {
 	let project = null;
 
 	test.beforeEach(async ({ page }) => {
+		await mockRpcs(page);
 		await openChat(page);
 		project = await bindProject(page, { "notes/plan.txt": "one\nTWO\nthree\n", "kept.txt": "same\n" });
 		recordAgentEdit(path.join(project.directory, "notes/plan.txt"), "one\ntwo\nthree\n");
@@ -95,7 +73,7 @@ test.describe("Changes pane", () => {
 
 	test("sends line comments to the agent in one message", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
-		await captureChatSends(page);
+		const rpc = await mockRpcs(page, { "chat.send": { runId: "panes-run" } });
 		await openPaneFromMenu(page, "Changes");
 		await dock(page)
 			.getByRole("button", { name: /^Modified notes\/plan\.txt/ })
@@ -106,8 +84,8 @@ test.describe("Changes pane", () => {
 		await expect(dock(page).getByText("1 comment not sent", { exact: true })).toBeVisible();
 
 		await dock(page).getByRole("button", { name: "Send the comment to the agent", exact: true }).click();
-		await expect.poll(() => page.evaluate(() => window.__panesSent)).toHaveLength(1);
-		const [text] = await page.evaluate(() => window.__panesSent);
+		await expect.poll(() => rpc.count("chat.send")).toBe(1);
+		const [{ text }] = rpc.params("chat.send");
 		expect(text).toContain("**notes/plan.txt** line 2");
 		expect(text).toContain("> TWO");
 		expect(text).toContain("Keep it lowercase");
@@ -253,22 +231,12 @@ test.describe("Changes pane", () => {
 	});
 
 	test("offers to try again when the list cannot be read", async ({ page }) => {
-		await page.evaluate(() => {
-			const state = window.__antre_modules.state;
-			const originalSend = state.ws.send.bind(state.ws);
-			state.ws.send = (raw) => {
-				const parsed = JSON.parse(raw);
-				if (parsed?.method !== "changes.list" || window.__listWorks) return originalSend(raw);
-				state.pending[parsed.id]({ ok: false, error: { code: "UNAVAILABLE", message: "No answer" } });
-				delete state.pending[parsed.id];
-			};
-		});
+		const refusal = { code: "UNAVAILABLE", message: "No answer" };
+		const rpc = await mockRpcs(page, { "changes.list": { __error: refusal } });
 		await openPaneFromMenu(page, "Changes");
 		await expect(dock(page).getByRole("alert")).toBeVisible();
 		await expect(dock(page).getByText("Loading…", { exact: true })).toHaveCount(0);
-		await page.evaluate(() => {
-			window.__listWorks = true;
-		});
+		rpc.release("changes.list");
 		await dock(page).getByRole("button", { name: "Retry", exact: true }).click();
 		await expect(dock(page).getByRole("list", { name: "Changed files", exact: true })).toBeVisible();
 		await expect(dock(page).getByRole("alert")).toHaveCount(0);

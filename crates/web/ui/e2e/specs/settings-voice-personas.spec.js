@@ -1,6 +1,7 @@
 const { expect, test } = require("../base-test");
 const { navigateAndWait, waitForWsConnected, watchPageErrors } = require("../helpers");
-const { mockRpc, paramsOf } = require("../mock-rpc");
+const { mockRpcs } = require("../mock-rpc");
+const { mockSound } = require("../sound-mocks");
 
 const ALFRED = {
 	persona: {
@@ -19,16 +20,8 @@ const ALFRED = {
 	updatedAt: 1,
 };
 
-/** The browser of the tests has no sound: playing succeeds, or fails as the browser would. */
-async function mockSound(page, refusal = null) {
-	await page.addInitScript((name) => {
-		HTMLMediaElement.prototype.play = () =>
-			name ? Promise.reject(new DOMException("refused", name)) : Promise.resolve();
-	}, refusal);
-}
-
-const refused = (message) => ({ ok: false, error: { code: "INTERNAL", message } });
-const SOUND = { ok: true, payload: { audio: "AAAA", mimeType: "audio/mpeg" } };
+const refused = (message) => ({ __error: message });
+const SOUND = { audio: "AAAA", mimeType: "audio/mpeg" };
 
 async function openPersonas(page, tab = "Personas") {
 	await navigateAndWait(page, "/settings/voice");
@@ -45,12 +38,12 @@ test.describe("Settings > Voice > Personas", () => {
 		const pageErrors = watchPageErrors(page);
 		let personas = [ALFRED];
 		let broken = true;
-		const requests = await mockRpc(page, {
-			"voice.personas.list": () => ({ ok: true, payload: { personas, active: "alfred" } }),
+		const rpc = await mockRpcs(page, {
+			"voice.personas.list": () => ({ personas, active: "alfred" }),
 			"voice.personas.delete": () => {
 				if (broken) return refused("database is locked");
 				personas = [];
-				return { ok: true, payload: { ok: true } };
+				return { ok: true };
 			},
 		});
 		await openPersonas(page);
@@ -62,7 +55,7 @@ test.describe("Settings > Voice > Personas", () => {
 		await remove.click();
 		await expect(question).toContainText("they will go back to the default voice");
 		await question.getByRole("button", { name: "Cancel", exact: true }).click();
-		expect(paramsOf(requests, "voice.personas.delete")).toEqual([]);
+		expect(rpc.params("voice.personas.delete")).toEqual([]);
 
 		await remove.click();
 		await question.getByRole("button", { name: "Delete the persona", exact: true }).click();
@@ -81,8 +74,8 @@ test.describe("Settings > Voice > Personas", () => {
 		await page.addInitScript(() => localStorage.setItem("antre-locale", "fr"));
 		await mockSound(page, "NotAllowedError");
 		let answer = refused("TTS is not enabled");
-		await mockRpc(page, {
-			"voice.personas.list": () => ({ ok: true, payload: { personas: [ALFRED], active: "alfred" } }),
+		await mockRpcs(page, {
+			"voice.personas.list": () => ({ personas: [ALFRED], active: "alfred" }),
 			"tts.convert": () => answer,
 		});
 		await openPersonas(page, "Personas");
@@ -100,9 +93,9 @@ test.describe("Settings > Voice > Personas", () => {
 	test("tests a persona with what is typed, and saves only on Save", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await mockSound(page);
-		const requests = await mockRpc(page, {
-			"voice.personas.list": () => ({ ok: true, payload: { personas: [ALFRED], active: "alfred" } }),
-			"voice.personas.update": () => ({ ok: true, payload: ALFRED }),
+		const rpc = await mockRpcs(page, {
+			"voice.personas.list": () => ({ personas: [ALFRED], active: "alfred" }),
+			"voice.personas.update": () => ALFRED,
 			"tts.convert": () => SOUND,
 		});
 		await openPersonas(page);
@@ -110,18 +103,18 @@ test.describe("Settings > Voice > Personas", () => {
 		const dialog = page.getByRole("dialog", { name: "Edit Alfred" });
 		await dialog.getByLabel("Pace", { exact: true }).fill("Slow");
 		await dialog.getByRole("button", { name: "Test the voice", exact: true }).click();
-		await expect.poll(() => paramsOf(requests, "tts.convert").length).toBe(1);
-		expect(paramsOf(requests, "tts.convert")[0].persona).toMatchObject({
+		await expect.poll(() => rpc.params("tts.convert").length).toBe(1);
+		expect(rpc.params("tts.convert")[0].persona).toMatchObject({
 			id: "alfred",
 			prompt: { profile: "A wise British butler", pacing: "Slow" },
 		});
 		await expect(dialog.getByRole("button", { name: "Test the voice", exact: true })).toBeVisible();
-		expect(paramsOf(requests, "voice.personas.update")).toEqual([]);
+		expect(rpc.params("voice.personas.update")).toEqual([]);
 
 		await dialog.getByRole("button", { name: "Save", exact: true }).click();
 		await expect(dialog).toHaveCount(0);
 		// What the dialog does not show is kept.
-		expect(paramsOf(requests, "voice.personas.update")).toEqual([
+		expect(rpc.params("voice.personas.update")).toEqual([
 			expect.objectContaining({
 				id: "alfred",
 				prompt: { profile: "A wise British butler", scene: "A quiet library", pacing: "Slow" },
@@ -136,8 +129,8 @@ test.describe("Settings > Voice > Personas", () => {
 
 	test("keeps the dialog of a new persona open when it is refused", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
-		await mockRpc(page, {
-			"voice.personas.list": () => ({ ok: true, payload: { personas: [], active: null } }),
+		await mockRpcs(page, {
+			"voice.personas.list": () => ({ personas: [], active: null }),
 			"voice.personas.create": () => refused("persona 'alfred' already exists"),
 		});
 		await openPersonas(page);
@@ -159,9 +152,8 @@ test.describe("Settings > Voice > Personas", () => {
 	test("keeps what is typed when the connection comes back and the list is refused", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		let broken = false;
-		const requests = await mockRpc(page, {
-			"voice.personas.list": () =>
-				broken ? refused("database is locked") : { ok: true, payload: { personas: [ALFRED], active: "alfred" } },
+		const rpc = await mockRpcs(page, {
+			"voice.personas.list": () => (broken ? refused("database is locked") : { personas: [ALFRED], active: "alfred" }),
 		});
 		await openPersonas(page);
 		await page.getByRole("button", { name: "Create a persona", exact: true }).click();
@@ -169,9 +161,9 @@ test.describe("Settings > Voice > Personas", () => {
 		await name.fill("Sally");
 
 		broken = true;
-		const reads = paramsOf(requests, "voice.personas.list").length;
+		const reads = rpc.params("voice.personas.list").length;
 		await page.evaluate(() => window.__antre_modules.state.ws.close());
-		await expect.poll(() => paramsOf(requests, "voice.personas.list").length).toBeGreaterThan(reads);
+		await expect.poll(() => rpc.params("voice.personas.list").length).toBeGreaterThan(reads);
 		const alert = page.getByRole("alert").filter({ hasText: "Could not load the personas" });
 		await expect(alert).toHaveCount(1);
 		await expect(name).toHaveValue("Sally");

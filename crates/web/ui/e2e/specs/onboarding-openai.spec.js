@@ -1,12 +1,8 @@
 const { expect, test } = require("../base-test");
 const { watchPageErrors } = require("../helpers");
+const { LLM_STEP_HEADING, moveToLlmStep, onboardingCard } = require("../onboarding-steps");
 
-const LLM_STEP_HEADING = "Add a model";
 const OPENAI_API_KEY = process.env.ANTRE_E2E_OPENAI_API_KEY || process.env.OPENAI_API_KEY || "";
-
-function onboardingCard(page) {
-	return page.getByTestId("onboarding-card");
-}
 
 function openaiProviderRow(page) {
 	return onboardingCard(page)
@@ -22,76 +18,6 @@ function scrollsInside(locator) {
 		const { overflowY } = window.getComputedStyle(box);
 		return (overflowY === "auto" || overflowY === "scroll") && box.scrollHeight > box.clientHeight;
 	});
-}
-
-function isVisible(locator) {
-	return locator.isVisible().catch(() => false);
-}
-
-async function clickFirstVisibleButton(page, roleQuery) {
-	const buttons = onboardingCard(page).getByRole("button", roleQuery);
-	const count = await buttons.count();
-	for (let i = 0; i < count; i++) {
-		const button = buttons.nth(i);
-		if (!(await isVisible(button))) continue;
-		await button.click();
-		return true;
-	}
-	return false;
-}
-
-async function waitForOnboardingStepLoaded(page) {
-	await expect(onboardingCard(page)).toBeVisible();
-	await expect(page.getByText("Loading…")).toHaveCount(0, { timeout: 10_000 });
-}
-
-async function maybeSkipAuth(page) {
-	const authHeading = page.getByRole("heading", { name: "Protect Antre", exact: true });
-	if (!(await isVisible(authHeading))) return false;
-
-	return clickFirstVisibleButton(page, { name: /skip/i });
-}
-
-async function maybeCompleteIdentity(page) {
-	const identityHeading = page.getByRole("heading", { name: "Set up your identity", exact: true });
-	if (!(await isVisible(identityHeading))) return false;
-
-	await page.getByPlaceholder("e.g. Alice").fill("E2E User");
-	const agentInput = page.getByPlaceholder("e.g. Rex");
-	if (await isVisible(agentInput)) {
-		await agentInput.fill("E2E Bot");
-	}
-	await page.getByRole("button", { name: "Continue", exact: true }).click();
-	return true;
-}
-
-async function maybeSkipImport(page) {
-	const importHeading = page.getByRole("heading", { name: /^Import (from OpenClaw|your data)$/ });
-	if (!(await isVisible(importHeading))) return false;
-
-	return clickFirstVisibleButton(page, { name: /^Skip/ });
-}
-
-async function moveToLlmStep(page) {
-	const llmHeading = page.getByRole("heading", { name: LLM_STEP_HEADING });
-	for (let i = 0; i < 40; i++) {
-		await waitForOnboardingStepLoaded(page);
-		if (await isVisible(llmHeading)) return;
-
-		if (await maybeSkipAuth(page)) continue;
-		if (await maybeSkipImport(page)) continue;
-		if (await maybeCompleteIdentity(page)) continue;
-
-		const backButton = onboardingCard(page).getByRole("button", { name: "Back", exact: true }).first();
-		if (await isVisible(backButton)) {
-			await backButton.click();
-			continue;
-		}
-
-		await page.waitForTimeout(500);
-	}
-
-	await expect(llmHeading).toBeVisible({ timeout: 45_000 });
 }
 
 test.describe("Onboarding OpenAI provider", () => {

@@ -2,10 +2,10 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { execFileSync } = require("node:child_process");
-const { mockRpcs } = require("../account-mocks");
 const { expect, test } = require("../base-test");
 const { expectRpcOk, watchPageErrors } = require("../helpers");
 const { bindProject, dock, openChat, openPaneFromMenu } = require("../side-panes-helpers");
+const { FROM_SERVER, holdRpc, mockRpcs } = require("../mock-rpc");
 
 function git(dir, ...args) {
 	return execFileSync("git", args, { cwd: dir, encoding: "utf8", env: { ...process.env, GIT_TERMINAL_PROMPT: "0" } });
@@ -33,52 +33,6 @@ function initRepository(directory, branch) {
 	git(directory, "push", "-q", "origin", "main");
 	if (branch !== "main") git(directory, "switch", "-q", "-c", branch);
 	return origin;
-}
-
-/** Answer one RPC method in the page instead of the server. */
-async function answerRpc(page, method, payload) {
-	await page.evaluate(
-		({ method: wanted, payload: answer }) => {
-			const state = window.__antre_modules.state;
-			const ws = state.ws;
-			const originalSend = ws.send.bind(ws);
-			ws.send = (raw) => {
-				const parsed = JSON.parse(raw);
-				if (parsed?.method === wanted) {
-					const resolve = state.pending?.[parsed.id];
-					if (typeof resolve === "function") {
-						delete state.pending[parsed.id];
-						resolve({ ok: true, payload: answer });
-					}
-					return;
-				}
-				originalSend(raw);
-			};
-		},
-		{ method, payload },
-	);
-}
-
-/** Hold every call of one RPC method; `window.__held[index](payload)` answers them in the order the test wants. */
-async function holdRpc(page, method) {
-	await page.evaluate((wanted) => {
-		const state = window.__antre_modules.state;
-		const originalSend = state.ws.send.bind(state.ws);
-		window.__held = [];
-		state.ws.send = (raw) => {
-			const parsed = JSON.parse(raw);
-			if (parsed?.method !== wanted) return originalSend(raw);
-			window.__held.push((payload) => {
-				state.pending[parsed.id]({ ok: true, payload });
-				delete state.pending[parsed.id];
-			});
-		};
-	}, method);
-	return {
-		count: () => page.evaluate(() => window.__held.length),
-		answer: (payload, index = 0) =>
-			page.evaluate(([position, answer]) => window.__held[position](answer), [index, payload]),
-	};
 }
 
 async function openGit(page) {
@@ -127,6 +81,7 @@ test.describe("Session git workflow", () => {
 	let origin = null;
 
 	test.beforeEach(async ({ page }) => {
+		await mockRpcs(page);
 		await openChat(page);
 		project = await bindProject(page, { "long.txt": LONG, "notes.md": "notes\n" });
 	});
@@ -137,6 +92,22 @@ test.describe("Session git workflow", () => {
 		if (origin) fs.rmSync(origin, { recursive: true, force: true });
 		project = null;
 		origin = null;
+	});
+
+	test("a commit that a hook refuses says all of what the hook answered", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const staged = [{ path: "long.txt", staged: "modified", unstaged: null, untracked: false, conflicted: false }];
+		const answer = "husky - pre-commit hook\nsrc/app.ts: 'total' is not defined\nhusky - exited with code 1";
+		await openMockedGit(page, {
+			"git.status": { repo: { ...REPO, files: staged } },
+			"git.commit": { __error: { code: "INTERNAL", message: answer } },
+		});
+		await dock(page).getByRole("textbox", { name: "Commit message", exact: true }).fill("feat: total");
+		await dock(page).getByRole("button", { name: "Commit", exact: true }).click();
+		await expect(page.getByRole("alert").filter({ hasText: "pre-commit hook" })).toContainText(
+			"src/app.ts: 'total' is not defined",
+		);
+		expect(pageErrors).toEqual([]);
 	});
 
 	test("explains a session without a repository", async ({ page }) => {
@@ -386,7 +357,7 @@ test.describe("Session git workflow", () => {
 		await page.reload();
 		await openChat(page);
 		await openGit(page);
-		await answerRpc(page, "git.draft", { title: "docs: expand the notes", body: "They were too short." });
+		await mockRpcs(page, { "git.draft": { title: "docs: expand the notes", body: "They were too short." } });
 		await dock(page).getByRole("button", { name: "Draft with the agent", exact: true }).click();
 		await expect(dock(page).getByRole("textbox", { name: "Commit message", exact: true })).toHaveValue(
 			"docs: expand the notes\n\nThey were too short.",
@@ -565,23 +536,25 @@ test.describe("Session git workflow", () => {
 		const panel = dock(page).getByRole("region", { name: "Pull request", exact: true });
 		await expect(panel.getByText(/no GitHub remote named “origin”/)).toBeVisible();
 
-		await answerRpc(page, "git.pr", {
-			pr: {
-				number: 42,
-				url: "https://github.com/o/r/pull/42",
-				title: "feat: e2e",
-				state: "open",
-				base: "main",
-				headSha: "abc",
+		await mockRpcs(page, {
+			"git.pr": {
+				pr: {
+					number: 42,
+					url: "https://github.com/o/r/pull/42",
+					title: "feat: e2e",
+					state: "open",
+					base: "main",
+					headSha: "abc",
+				},
+				checks: {
+					state: "failure",
+					items: [
+						{ name: "lint", state: "success", url: null },
+						{ name: "test", state: "failure", url: "https://github.com/o/r/runs/1" },
+					],
+				},
+				unavailable: null,
 			},
-			checks: {
-				state: "failure",
-				items: [
-					{ name: "lint", state: "success", url: null },
-					{ name: "test", state: "failure", url: "https://github.com/o/r/runs/1" },
-				],
-			},
-			unavailable: null,
 		});
 		// Switching views remounts the panel, which reloads the pull request.
 		await dock(page).getByRole("radio", { name: "Agent edits", exact: true }).click();
@@ -676,81 +649,45 @@ test.describe("Session git workflow", () => {
 		await openChat(page);
 		await openGit(page);
 		// Stand in for GitHub: `git.pr` reflects the switch and the pull request state.
-		await page.evaluate(() => {
-			const state = window.__antre_modules.state;
-			const originalSend = state.ws.send.bind(state.ws);
-			window.__pr = { autofix: false, state: "open", toggles: [], archived: [] };
-			const answer = (id, payload) => {
-				const resolve = state.pending?.[id];
-				if (typeof resolve === "function") {
-					delete state.pending[id];
-					resolve({ ok: true, payload });
-				}
-			};
-			const pull = () => ({
-				number: 42,
-				url: "https://github.com/o/r/pull/42",
-				title: "feat: e2e",
-				state: window.__pr.state,
-				base: "main",
-				headSha: "abc",
-				conflicted: window.__pr.state === "open",
-			});
-			const watch = () => ({
-				number: 42,
-				url: "https://github.com/o/r/pull/42",
-				autofix: window.__pr.autofix,
-				status: window.__pr.state,
-				wakes: 0,
-			});
-			state.ws.send = (raw) => {
-				const parsed = JSON.parse(raw);
-				if (parsed?.method === "git.pr") {
-					answer(parsed.id, {
-						pr: pull(),
-						checks: { state: "success", items: [{ name: "test", state: "success", url: null }] },
-						comments: [
-							{
-								id: 3,
-								kind: "inline",
-								author: "reviewer",
-								body: "Rename this function.",
-								path: "src/lib.rs",
-								line: 12,
-								url: "https://github.com/o/r/pull/42#discussion_r3",
-								createdAt: "2026-12-01T10:00:00Z",
-								changesRequested: false,
-							},
-							{
-								id: 9,
-								kind: "conversation",
-								author: "me",
-								body: "Renamed in abc1234.\n\n<!-- antre:agent -->",
-								path: null,
-								line: null,
-								url: "https://github.com/o/r/pull/42#issuecomment-9",
-								createdAt: "2026-12-01T10:05:00Z",
-								changesRequested: false,
-							},
-						],
-						watch: watch(),
-						unavailable: null,
-					});
-					return;
-				}
-				if (parsed?.method === "git.pr.autofix") {
-					window.__pr.autofix = parsed.params.enabled;
-					window.__pr.toggles.push(parsed.params.enabled);
-					answer(parsed.id, watch());
-					return;
-				}
-				if (parsed?.method === "sessions.patch" && parsed.params.archived) {
-					window.__pr.archived.push(parsed.params.key);
-					answer(parsed.id, { ok: true });
-					return;
-				}
-				originalSend(raw);
-			};
+		const link = { number: 42, url: "https://github.com/o/r/pull/42" };
+		let state = "open";
+		let isWatched = false;
+		const watch = () => ({ ...link, autofix: isWatched, status: state, wakes: 0 });
+		const comment = { path: null, line: null, changesRequested: false };
+		const rpc = await mockRpcs(page, {
+			"git.pr": () => ({
+				pr: { ...link, title: "feat: e2e", state, base: "main", headSha: "abc", conflicted: state === "open" },
+				checks: { state: "success", items: [{ name: "test", state: "success", url: null }] },
+				comments: [
+					{
+						...comment,
+						id: 3,
+						kind: "inline",
+						author: "reviewer",
+						body: "Rename this function.",
+						path: "src/lib.rs",
+						line: 12,
+						url: `${link.url}#discussion_r3`,
+						createdAt: "2026-12-01T10:00:00Z",
+					},
+					{
+						...comment,
+						id: 9,
+						kind: "conversation",
+						author: "me",
+						body: "Renamed in abc1234.\n\n<!-- antre:agent -->",
+						url: `${link.url}#issuecomment-9`,
+						createdAt: "2026-12-01T10:05:00Z",
+					},
+				],
+				watch: watch(),
+				unavailable: null,
+			}),
+			"git.pr.autofix": ({ enabled }) => {
+				isWatched = enabled;
+				return watch();
+			},
+			"sessions.patch": ({ archived }) => (archived ? { ok: true } : FROM_SERVER),
 		});
 		await dock(page).getByRole("radio", { name: "Agent edits", exact: true }).click();
 		await dock(page).getByRole("radio", { name: "Git", exact: true }).click();
@@ -771,11 +708,9 @@ test.describe("Session git workflow", () => {
 		await expect(autofix).toBeChecked();
 		await expect(panel.getByText(/^On: the agent fixes CI failures/)).toBeVisible();
 		await expect(panel.getByRole("alert")).toHaveText("This pull request has conflicts with main.");
-		expect(await page.evaluate(() => window.__pr.toggles)).toEqual([true]);
+		expect(rpc.params("git.pr.autofix").map(({ enabled }) => enabled)).toEqual([true]);
 
-		await page.evaluate(() => {
-			window.__pr.state = "merged";
-		});
+		state = "merged";
 		await dock(page).getByRole("radio", { name: "Agent edits", exact: true }).click();
 		await dock(page).getByRole("radio", { name: "Git", exact: true }).click();
 		await expect(
@@ -785,7 +720,7 @@ test.describe("Session git workflow", () => {
 		await panel.getByRole("button", { name: "Archive the session", exact: true }).click();
 		await expect(panel.getByRole("status")).toHaveText("Session archived");
 		await expect(panel.getByRole("button", { name: "Archive the session", exact: true })).toHaveCount(0);
-		expect(await page.evaluate(() => window.__pr.archived)).toEqual(["main"]);
+		expect(rpc.params("sessions.patch").map(({ key }) => key)).toEqual(["main"]);
 		expect(pageErrors).toEqual([]);
 	});
 

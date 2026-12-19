@@ -1,19 +1,15 @@
 const path = require("node:path");
 const { mockRpcs } = require("../account-mocks");
 const { expect, test } = require("../base-test");
-const { navigateAndWait, sendRpcFromPage, waitForWsConnected, watchPageErrors } = require("../helpers");
+const { expectRpcOk, navigateAndWait, sendRpcFromPage, waitForWsConnected, watchPageErrors } = require("../helpers");
 const { openChat, openPaneFromMenu } = require("../side-panes-helpers");
+const { holdRpc } = require("../mock-rpc");
+const { chooseRowAction } = require("../row-menu");
 
 const DEMO_DIR = path.resolve(__dirname, "../fixtures/mods/ui-demo");
 const ADDON_DIR = path.resolve(__dirname, "../fixtures/mods/ui-addon");
 const DEMO = "acme.ui-demo";
 const ADDON = "acme.ui-addon";
-
-async function rpcPayload(page, method, params) {
-	const res = await sendRpcFromPage(page, method, params);
-	expect(res?.ok, `${method}: ${JSON.stringify(res?.error)}`).toBe(true);
-	return res.payload;
-}
 
 async function cleanUp(page) {
 	await sendRpcFromPage(page, "mods.uninstall", { id: ADDON });
@@ -111,7 +107,7 @@ test.describe("App-drawn mod UI", () => {
 		await page.keyboard.press("Escape");
 
 		// Revoking takes everything away at once.
-		await rpcPayload(page, "mods.revoke", { id: DEMO });
+		await expectRpcOk(page, "mods.revoke", { id: DEMO });
 		await expect(strip.locator(".mod-status-item")).toHaveCount(0);
 		await expect(page.locator('.mod-surface[data-surface="panel.main"]')).toHaveCount(0);
 
@@ -120,8 +116,8 @@ test.describe("App-drawn mod UI", () => {
 
 	test("dependencies and refusal reasons are shown on the card", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
-		const addon = await rpcPayload(page, "mods.install", { path: ADDON_DIR });
-		await rpcPayload(page, "mods.grant", { id: ADDON, consentHash: addon.consent.consent_hash });
+		const { payload: addon } = await expectRpcOk(page, "mods.install", { path: ADDON_DIR });
+		await expectRpcOk(page, "mods.grant", { id: ADDON, consentHash: addon.consent.consent_hash });
 		const refused = await sendRpcFromPage(page, "mods.enable", { id: ADDON });
 		expect(refused.ok).toBe(false);
 		expect(refused.error.serverMessage || refused.error.message).toContain("needs acme.ui-demo ^0.2");
@@ -129,12 +125,12 @@ test.describe("App-drawn mod UI", () => {
 		await page.reload();
 		await expect(card(page, ADDON).getByText("Needs acme.ui-demo ^0.2, not installed", { exact: true })).toBeVisible();
 
-		const demo = await rpcPayload(page, "mods.install", { path: DEMO_DIR });
-		await rpcPayload(page, "mods.grant", { id: DEMO, consentHash: demo.consent.consent_hash, enable: true });
-		await rpcPayload(page, "mods.enable", { id: ADDON });
+		const { payload: demo } = await expectRpcOk(page, "mods.install", { path: DEMO_DIR });
+		await expectRpcOk(page, "mods.grant", { id: DEMO, consentHash: demo.consent.consent_hash, enable: true });
+		await expectRpcOk(page, "mods.enable", { id: ADDON });
 		await expect(card(page, ADDON).getByText("Uses acme.ui-demo ^0.2", { exact: true })).toBeVisible();
 
-		await rpcPayload(page, "mods.disable", { id: DEMO });
+		await expectRpcOk(page, "mods.disable", { id: DEMO });
 		await expect(card(page, ADDON).getByText("Disabled", { exact: true })).toBeVisible();
 		await expect(
 			card(page, ADDON).getByText("Disabled because acme.ui-demo was disabled", { exact: true }),
@@ -145,14 +141,11 @@ test.describe("App-drawn mod UI", () => {
 
 	test("revoking and uninstalling ask first and say what is lost", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
-		const installed = await rpcPayload(page, "mods.install", { path: DEMO_DIR });
-		await rpcPayload(page, "mods.grant", { id: DEMO, consentHash: installed.consent.consent_hash, enable: true });
+		const { payload: installed } = await expectRpcOk(page, "mods.install", { path: DEMO_DIR });
+		await expectRpcOk(page, "mods.grant", { id: DEMO, consentHash: installed.consent.consent_hash, enable: true });
 		const demo = card(page, DEMO);
 		await expect(demo.getByText("Enabled", { exact: true })).toBeVisible();
-		const choose = async (name) => {
-			await demo.getByRole("button", { name: "Actions for UI demo", exact: true }).click();
-			await page.getByRole("menuitem", { name, exact: true }).click();
-		};
+		const choose = (action) => chooseRowAction(page, "UI demo", action);
 
 		await choose("Revoke the permissions");
 		const revoke = page.getByRole("alertdialog", { name: "Revoke the permissions of UI demo?", exact: true });
@@ -181,8 +174,8 @@ test.describe("App-drawn mod UI", () => {
 		await expect(field).toHaveAttribute("aria-invalid", "true");
 		await expect(field).toHaveValue("/no/such/mod");
 
-		const addon = await rpcPayload(page, "mods.install", { path: ADDON_DIR });
-		await rpcPayload(page, "mods.grant", { id: ADDON, consentHash: addon.consent.consent_hash });
+		const { payload: addon } = await expectRpcOk(page, "mods.install", { path: ADDON_DIR });
+		await expectRpcOk(page, "mods.grant", { id: ADDON, consentHash: addon.consent.consent_hash });
 		const row = card(page, ADDON);
 		await row.getByRole("switch", { name: "Enable UI demo add-on" }).click();
 		await expect(row.getByRole("alert")).toContainText("needs acme.ui-demo ^0.2");
@@ -199,19 +192,26 @@ test.describe("App-drawn mod UI", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	test("a review left without an answer gives the keyboard back to its button", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await expectRpcOk(page, "mods.install", { path: DEMO_DIR });
+		const demo = card(page, DEMO);
+		const open = demo.getByRole("button", { name: "Review permissions", exact: true });
+		await open.press("Enter");
+		const cancel = demo.getByRole("button", { name: "Cancel", exact: true });
+		await expect(cancel).toBeVisible();
+		// The menu of the row stands between the button and the review.
+		await page.keyboard.press("Tab");
+		await expect(demo.getByRole("button", { name: "Actions for UI demo", exact: true })).toBeFocused();
+		await page.keyboard.press("Tab");
+		await cancel.press("Enter");
+		await expect(cancel).toHaveCount(0);
+		await expect(open).toBeFocused();
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("an installation that fails after the page is left says so", async ({ page }) => {
-		await page.addInitScript(() => {
-			const originalSend = WebSocket.prototype.send;
-			WebSocket.prototype.send = function (payload) {
-				const frame = typeof payload === "string" && payload.startsWith("{") ? JSON.parse(payload) : null;
-				if (frame?.method !== "mods.install") return originalSend.call(this, payload);
-				window.__refuseInstall = () => {
-					const error = { code: "INTERNAL", message: "the disk is full" };
-					const data = JSON.stringify({ type: "res", id: frame.id, ok: false, error });
-					this.onmessage?.(new MessageEvent("message", { data }));
-				};
-			};
-		});
+		const install = await holdRpc(page, "mods.install");
 		const pageErrors = await navigateAndWait(page, "/settings/mods");
 		await waitForWsConnected(page);
 		const field = page.getByLabel("Install from a folder", { exact: true });
@@ -220,38 +220,17 @@ test.describe("App-drawn mod UI", () => {
 		const skills = { name: "Skills", exact: true };
 		await page.getByRole("button", skills).or(page.getByRole("link", skills)).click();
 		await expect(field).toHaveCount(0);
-		await page.evaluate(() => window.__refuseInstall());
+		await install.answer({ __error: { code: "INTERNAL", message: "the disk is full" } });
 		await expect(page.getByTestId("toast")).toContainText("Could not install /mods/clock: the disk is full");
 		expect(pageErrors).toEqual([]);
 	});
 
 	test("a registry that cannot be read says so, keeps the raw text aside and can be tried again", async ({ page }) => {
-		await page.addInitScript(() => {
-			const originalSend = WebSocket.prototype.send;
-			WebSocket.prototype.send = function (payload) {
-				const frame = typeof payload === "string" && payload.startsWith("{") ? JSON.parse(payload) : null;
-				if (frame?.method !== "mods.registry.list") return originalSend.call(this, payload);
-				window.__registryReads = (window.__registryReads ?? 0) + 1;
-				const clock = {
-					id: "acme.clock",
-					name: "Clock",
-					tier: "registry",
-					latest: { version: "1.0.0", sdk: "0.2" },
-					signer: { minisign: true },
-				};
-				const answer =
-					window.__registryReads === 1
-						? { ok: false, error: { code: "INTERNAL", message: "dns error: failed to lookup address" } }
-						: {
-								ok: true,
-								payload: { index: { url: "", serial: 1, expires: "2026-01-01T00:00:00Z", stale: true }, mods: [clock] },
-							};
-				setTimeout(() => {
-					const data = JSON.stringify({ type: "res", id: frame.id, ...answer });
-					this.onmessage?.(new MessageEvent("message", { data }));
-				}, 0);
-			};
-		});
+		const index = { url: "", serial: 1, expires: "2026-01-01T00:00:00Z", stale: true };
+		const latest = { version: "1.0.0", sdk: "0.2" };
+		const listed = { id: "acme.clock", name: "Clock", tier: "registry", latest, signer: { minisign: true } };
+		const answers = [{ __error: { code: "INTERNAL", message: "dns error: failed to lookup address" } }];
+		await mockRpcs(page, { "mods.registry.list": () => answers.pop() ?? { index, mods: [listed] } });
 		const pageErrors = await navigateAndWait(page, "/settings/mods");
 		await waitForWsConnected(page);
 		await page.getByRole("button", { name: "Browse the registry", exact: true }).click();
@@ -323,12 +302,12 @@ test.describe("App-drawn mod UI", () => {
 	});
 
 	test("events and renders for undeclared surfaces are refused", async ({ page }) => {
-		const demo = await rpcPayload(page, "mods.install", { path: DEMO_DIR });
-		await rpcPayload(page, "mods.grant", { id: DEMO, consentHash: demo.consent.consent_hash, enable: true });
-		const ui = await rpcPayload(page, "mods.ui", {});
+		const { payload: demo } = await expectRpcOk(page, "mods.install", { path: DEMO_DIR });
+		await expectRpcOk(page, "mods.grant", { id: DEMO, consentHash: demo.consent.consent_hash, enable: true });
+		const { payload: ui } = await expectRpcOk(page, "mods.ui", {});
 		expect(ui.mods.map((entry) => entry.id)).toContain(DEMO);
 
-		const view = await rpcPayload(page, "mods.render", { id: DEMO, surface: "panel.main" });
+		const { payload: view } = await expectRpcOk(page, "mods.render", { id: DEMO, surface: "panel.main" });
 		expect(view.view.type).toBe("stack");
 		for (const surface of ["panel.other", "status.count", "../x"]) {
 			const res = await sendRpcFromPage(page, "mods.render", { id: DEMO, surface });
@@ -350,20 +329,20 @@ test.describe("App-drawn mod UI in French", () => {
 		const pageErrors = await navigateAndWait(page, "/settings/mods");
 		await waitForWsConnected(page);
 		await cleanUp(page);
-		const installed = await rpcPayload(page, "mods.install", { path: DEMO_DIR });
+		const { payload: installed } = await expectRpcOk(page, "mods.install", { path: DEMO_DIR });
 		const demo = card(page, DEMO);
 		await expect(demo.getByText(/\d+ volets? · /)).toBeVisible();
 		await expect(demo.getByText(/\((s|x)\)/)).toHaveCount(0);
 
-		const addon = await rpcPayload(page, "mods.install", { path: ADDON_DIR });
-		await rpcPayload(page, "mods.grant", { id: ADDON, consentHash: addon.consent.consent_hash });
-		await rpcPayload(page, "mods.grant", { id: DEMO, consentHash: installed.consent.consent_hash, enable: true });
-		await rpcPayload(page, "mods.enable", { id: ADDON });
-		await rpcPayload(page, "mods.disable", { id: DEMO });
+		const { payload: addon } = await expectRpcOk(page, "mods.install", { path: ADDON_DIR });
+		await expectRpcOk(page, "mods.grant", { id: ADDON, consentHash: addon.consent.consent_hash });
+		await expectRpcOk(page, "mods.grant", { id: DEMO, consentHash: installed.consent.consent_hash, enable: true });
+		await expectRpcOk(page, "mods.enable", { id: ADDON });
+		await expectRpcOk(page, "mods.disable", { id: DEMO });
 		await expect(
 			card(page, ADDON).getByText("Désactivé parce que acme.ui-demo a été désactivé", { exact: true }),
 		).toBeVisible();
-		await rpcPayload(page, "mods.uninstall", { id: ADDON });
+		await expectRpcOk(page, "mods.uninstall", { id: ADDON });
 
 		await demo.getByRole("button", { name: "Actions pour UI demo", exact: true }).click();
 		await page.getByRole("menuitem", { name: "Désinstaller", exact: true }).click();

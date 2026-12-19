@@ -1,5 +1,6 @@
 const { expect, test } = require("../base-test");
 const { navigateAndWait, watchPageErrors } = require("../helpers");
+const { chooseRowAction } = require("../row-menu");
 
 function entry(name, kind, options = {}) {
 	return {
@@ -24,7 +25,7 @@ async function mockFileRoutes(page, handler) {
 			await route.fulfill({
 				status: 500,
 				contentType: "application/json",
-				body: JSON.stringify({ message: "Unexpected files API request" }),
+				body: JSON.stringify({ error: "Unexpected files API request" }),
 			});
 		}
 	});
@@ -37,12 +38,6 @@ async function fulfillEntries(route, path, entries) {
 async function openFiles(page) {
 	await navigateAndWait(page, "/settings/files");
 	await expect(page.getByRole("heading", { name: "Files", exact: true })).toBeVisible();
-}
-
-/** Rename, move and delete are in the menu of the row. */
-async function chooseAction(page, name, action) {
-	await page.getByRole("button", { name: `Actions for ${name}`, exact: true }).click();
-	await page.getByRole("menuitem", { name: action, exact: true }).click();
 }
 
 function refusal(status, code, error) {
@@ -203,7 +198,7 @@ test.describe("Settings > Files", () => {
 					await route.fulfill({
 						status: 409,
 						contentType: "application/json",
-						body: JSON.stringify({ message: "File exists" }),
+						body: JSON.stringify({ error: "File exists" }),
 					});
 				} else {
 					await route.fulfill({ status: 204, body: "" });
@@ -234,7 +229,7 @@ test.describe("Settings > Files", () => {
 		const uploads = [];
 		const deletions = [];
 		let refuseRename = null;
-		const conflict = { status: 409, contentType: "application/json", body: JSON.stringify({ message: "Conflict" }) };
+		const conflict = { status: 409, contentType: "application/json", body: JSON.stringify({ error: "Conflict" }) };
 		await mockFileRoutes(page, async (route, request) => {
 			const pathname = new URL(request.url()).pathname;
 			if (request.method() === "GET" && pathname === "/api/files/entries") {
@@ -268,7 +263,7 @@ test.describe("Settings > Files", () => {
 		await navigateAndWait(page, "/settings/profile");
 
 		await openFilesFromMenu();
-		await chooseAction(page, "a.txt", "Delete");
+		await chooseRowAction(page, "a.txt", "Delete");
 		await expect(question).toBeVisible();
 		await page.keyboard.press("Control+k");
 		await page.getByRole("dialog", { name: "Command palette" }).getByRole("combobox").fill("crons");
@@ -291,7 +286,7 @@ test.describe("Settings > Files", () => {
 
 		// The new name turns out to be taken once the page is gone.
 		await openFilesFromMenu();
-		await chooseAction(page, "a.txt", "Rename");
+		await chooseRowAction(page, "a.txt", "Rename");
 		const dialog = page.getByRole("dialog");
 		await dialog.getByRole("textbox").fill("b.txt");
 		await dialog.getByRole("button", { name: "Rename", exact: true }).click();
@@ -322,7 +317,7 @@ test.describe("Settings > Files", () => {
 				await route.fulfill({
 					status: 500,
 					contentType: "application/json",
-					body: JSON.stringify({ message: "Download unavailable" }),
+					body: JSON.stringify({ error: "Download unavailable" }),
 				});
 				return true;
 			}
@@ -338,7 +333,7 @@ test.describe("Settings > Files", () => {
 					await route.fulfill({
 						status: 409,
 						contentType: "application/json",
-						body: JSON.stringify({ message: "Destination exists" }),
+						body: JSON.stringify({ error: "Destination exists" }),
 					});
 				} else {
 					await route.fulfill({ status: 204, body: "" });
@@ -361,7 +356,7 @@ test.describe("Settings > Files", () => {
 		await dialog.getByRole("button", { name: "Create", exact: true }).click();
 		await expect.poll(() => directoryRequests).toContainEqual({ path: "archive" });
 
-		await chooseAction(page, "report.txt", "Rename");
+		await chooseRowAction(page, "report.txt", "Rename");
 		dialog = page.getByRole("dialog", { name: "Rename report.txt" });
 		await dialog.getByLabel("New name").fill("summary.txt");
 		await dialog.getByRole("button", { name: "Rename", exact: true }).click();
@@ -369,7 +364,7 @@ test.describe("Settings > Files", () => {
 			.poll(() => moveRequests)
 			.toContainEqual({ source: "report.txt", destination: "summary.txt", overwrite: false });
 
-		await chooseAction(page, "report.txt", "Move");
+		await chooseRowAction(page, "report.txt", "Move");
 		dialog = page.getByRole("dialog", { name: "Move report.txt" });
 		await dialog.getByLabel("Destination folder", { exact: true }).fill("archive");
 		await dialog.getByRole("button", { name: "Move", exact: true }).click();
@@ -384,13 +379,13 @@ test.describe("Settings > Files", () => {
 				overwrite: true,
 			});
 
-		await chooseAction(page, "docs", "Delete");
+		await chooseRowAction(page, "docs", "Delete");
 		const deleteFolder = page.getByRole("alertdialog", { name: "Delete docs?" });
 		await expect(deleteFolder).toContainText("The folder and everything in it will be deleted.");
 		await deleteFolder.getByRole("button", { name: "Delete the folder", exact: true }).click();
 		await expect.poll(() => deleteRequests).toEqual([{ path: "docs", recursive: true }]);
 
-		await chooseAction(page, "report.txt", "Delete");
+		await chooseRowAction(page, "report.txt", "Delete");
 		await page
 			.getByRole("alertdialog", { name: "Delete report.txt?" })
 			.getByRole("button", { name: "Delete the file", exact: true })
@@ -507,6 +502,21 @@ test.describe("Settings > Files", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	test("says in French where to look when the server cannot read the folder", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await page.addInitScript(() => localStorage.setItem("antre-locale", "fr"));
+		await mockFileRoutes(page, async (route, request) => {
+			if (request.method() !== "GET") return false;
+			await route.fulfill(refusal(500, "FILES_STORAGE_FAILED", "file storage failed"));
+			return true;
+		});
+		await navigateAndWait(page, "/settings/files");
+		const alert = page.getByRole("alert").filter({ hasText: "journaux" });
+		await expect(alert).toBeVisible();
+		await expect(alert).not.toContainText("file storage failed");
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("keeps the dialog open with the reason in French when a folder exists already", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await page.addInitScript(() => localStorage.setItem("antre-locale", "fr"));
@@ -556,7 +566,7 @@ test.describe("Settings > Files", () => {
 			return true;
 		});
 		await openFiles(page);
-		await chooseAction(page, "notes.txt", "Move");
+		await chooseRowAction(page, "notes.txt", "Move");
 		const dialog = page.getByRole("dialog", { name: "Move notes.txt" });
 		const submit = dialog.getByRole("button", { name: "Move", exact: true });
 		await expect(submit).toBeDisabled();
@@ -567,7 +577,7 @@ test.describe("Settings > Files", () => {
 		await expect(dialog).toHaveCount(0);
 		expect(moves).toEqual([{ source: "notes.txt", destination: "archive/notes.txt", overwrite: false }]);
 
-		await chooseAction(page, "docs", "Move");
+		await chooseRowAction(page, "docs", "Move");
 		await expect(page.getByRole("dialog", { name: "Move docs" }).getByRole("listitem")).toHaveText(["archive"]);
 		expect(pageErrors).toEqual([]);
 	});

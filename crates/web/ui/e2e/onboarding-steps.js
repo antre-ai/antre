@@ -42,7 +42,7 @@ async function clickFirstVisibleButton(page, roleQuery) {
 async function waitForOnboardingStepLoaded(page) {
 	await expect(onboardingCard(page)).toBeVisible();
 	await expect(page.getByText("Loading…")).toHaveCount(0, { timeout: 10_000 });
-	await expect(page.getByText("Scanning OpenClaw installation…", { exact: true })).not.toBeVisible({
+	await expect(page.getByText("Looking for what can be imported…", { exact: true })).not.toBeVisible({
 		timeout: 10_000,
 	});
 	await expect(page.getByText("Checking the voice providers…", { exact: true })).not.toBeVisible({

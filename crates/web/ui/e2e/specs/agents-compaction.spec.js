@@ -1,5 +1,12 @@
 const { expect, test } = require("../base-test");
-const { expectRpcOk, navigateAndWait, sendRpcFromPage, waitForWsConnected, watchPageErrors } = require("../helpers");
+const {
+	expectRpcOk,
+	navigateAndWait,
+	offerModels,
+	sendRpcFromPage,
+	waitForWsConnected,
+	watchPageErrors,
+} = require("../helpers");
 const { chooseRowAction } = require("../row-menu");
 
 const AGENT = "e2e-compaction-agent";
@@ -12,10 +19,6 @@ async function openAgents(page) {
 	await waitForWsConnected(page);
 }
 
-async function offerModels(page) {
-	await page.evaluate((models) => window.__antre_stores.modelStore.setAll(models), [MODEL, GLOBAL_MODEL]);
-}
-
 function picker(page) {
 	return page.getByLabel("Compaction model", { exact: true });
 }
@@ -24,7 +27,7 @@ async function editAgent(page) {
 	const card = page.locator(`[data-agent-id="${AGENT}"]`);
 	await card.getByRole("button", { name: "Edit", exact: true }).click();
 	await expect(picker(page)).toBeEnabled();
-	await offerModels(page);
+	await offerModels(page, [MODEL, GLOBAL_MODEL]);
 }
 
 async function save(page) {
@@ -84,7 +87,7 @@ test.describe("Compaction model of an agent", () => {
 		await expectRpcOk(page, "memory.compaction.update", { model: GLOBAL_MODEL.id });
 		await openAgents(page);
 		await page.getByRole("button", { name: "New agent", exact: true }).click();
-		await offerModels(page);
+		await offerModels(page, [MODEL, GLOBAL_MODEL]);
 		await expect(picker(page).locator("option:checked")).toHaveText("General setting:  E2E Flash (e2e)");
 		expect(pageErrors).toEqual([]);
 	});
@@ -93,7 +96,7 @@ test.describe("Compaction model of an agent", () => {
 		const pageErrors = watchPageErrors(page);
 		await page.getByRole("tab", { name: /Sub-agents/ }).click();
 		await page.getByRole("button", { name: "New sub-agent", exact: true }).click();
-		await offerModels(page);
+		await offerModels(page, [MODEL, GLOBAL_MODEL]);
 		await page.getByPlaceholder("e.g. researcher, reviewer, qa-helper").fill(PRESET);
 		await page.getByPlaceholder("Research specialist").fill("E2E Compaction Preset");
 		await picker(page).selectOption(MODEL.id);

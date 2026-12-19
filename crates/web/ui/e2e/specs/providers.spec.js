@@ -124,6 +124,8 @@ test.describe("Provider setup page", () => {
 	test("custom local model download progress modal renders without JS errors", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await openProvidersPage(page);
+		// The first requests of the page go to the real server: the socket below answers them with nothing.
+		await waitForWsConnected(page);
 
 		await page.evaluate(async () => {
 			const [providers, events, state] = await Promise.all([

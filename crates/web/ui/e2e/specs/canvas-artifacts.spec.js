@@ -6,45 +6,10 @@ const {
 	waitForWsConnected,
 	watchPageErrors,
 } = require("../helpers");
-
-const DESIGN_HTML =
-	'<!doctype html><html><head><meta charset="utf-8"><title>Landing</title></head>' +
-	'<body><h1 data-mid="hero">Hello canvas</h1></body></html>';
+const { mockRpcs } = require("../mock-rpc");
+const { createDesign, designPane } = require("../canvas-helpers");
 
 const SNIPPET_REPLY = "Here it is:\n\n```html\n<title>Pricing card</title>\n<p>Snippet from the agent</p>\n```";
-
-function pane(page) {
-	return page.getByRole("complementary", { name: "Design preview", exact: true });
-}
-
-async function createDesign(page, title) {
-	const response = await expectRpcOk(page, "canvas.create", { title, sessionKey: "main", html: DESIGN_HTML });
-	return response.payload;
-}
-
-/** Answer `method` RPCs locally with `payload` for the rest of the test. */
-async function mockRpc(page, method, payload) {
-	await page.evaluate(
-		({ targetMethod, responsePayload }) => {
-			const state = window.__antre_modules.state;
-			const ws = state.ws;
-			const originalSend = ws.send.bind(ws);
-			ws.send = (raw) => {
-				const parsed = JSON.parse(raw);
-				if (parsed?.method === targetMethod) {
-					const resolve = state.pending?.[parsed.id];
-					if (typeof resolve === "function") {
-						delete state.pending[parsed.id];
-						resolve({ ok: true, payload: responsePayload });
-					}
-					return;
-				}
-				originalSend(raw);
-			};
-		},
-		{ targetMethod: method, responsePayload: payload },
-	);
-}
 
 async function agentReply(page, runId, text, messageIndex) {
 	await expectRpcOk(page, "system-event", {
@@ -78,19 +43,20 @@ const APP_HTML = `<!doctype html><html><body><div id="out">waiting</div><script>
 </script></body></html>`;
 
 async function mockApp(page) {
-	await mockRpc(page, "mcp.tools", [
-		{ name: "chart", inputSchema: {}, _meta: { ui: { resourceUri: "ui://demo/chart" } } },
-	]);
-	await mockRpc(page, "mcp.apps.resource", {
-		server: "demo",
-		uri: "ui://demo/chart",
-		mimeType: "text/html;profile=mcp-app",
-		html: APP_HTML,
+	await mockRpcs(page, {
+		"mcp.tools": [{ name: "chart", inputSchema: {}, _meta: { ui: { resourceUri: "ui://demo/chart" } } }],
+		"mcp.apps.resource": {
+			server: "demo",
+			uri: "ui://demo/chart",
+			mimeType: "text/html;profile=mcp-app",
+			html: APP_HTML,
+		},
 	});
 }
 
 test.describe("Artifacts in the chat", () => {
 	test.beforeEach(async ({ page }) => {
+		await mockRpcs(page);
 		await navigateAndWait(page, "/chats/main");
 		await waitForWsConnected(page);
 		await waitForChatSessionReady(page);
@@ -100,9 +66,9 @@ test.describe("Artifacts in the chat", () => {
 	test("a design tool call leaves a card that opens the design in the pane", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		const { design } = await createDesign(page, "Card landing");
-		await expect(pane(page)).toBeVisible();
+		await expect(designPane(page)).toBeVisible();
 		await page.getByRole("button", { name: "Close the preview", exact: true }).click();
-		await expect(pane(page)).toBeHidden();
+		await expect(designPane(page)).toBeHidden();
 
 		await toolCall(
 			page,
@@ -122,7 +88,7 @@ test.describe("Artifacts in the chat", () => {
 
 		await expect(card.getByText("Open", { exact: true })).toBeVisible();
 		await card.click();
-		await expect(pane(page)).toBeVisible();
+		await expect(designPane(page)).toBeVisible();
 		await expect(page.getByTestId("canvas-title")).toHaveText("Card landing");
 		await expect(
 			page.frameLocator('[data-testid="canvas-frame"]').getByText("Hello canvas", { exact: true }),
@@ -145,8 +111,10 @@ test.describe("Artifacts in the chat", () => {
 			runId: "run-turn",
 			sessionKey: "main",
 		};
-		await mockRpc(page, "canvas.artifacts", {
-			entries: [{ design: { ...design, currentVersion: 2 }, versions: [version, created.version], exports: [] }],
+		await mockRpcs(page, {
+			"canvas.artifacts": {
+				entries: [{ design: { ...design, currentVersion: 2 }, versions: [version, created.version], exports: [] }],
+			},
 		});
 		// Any canvas event reloads the list, now answered by the mock.
 		await createDesign(page, "Trigger reload");
@@ -171,7 +139,7 @@ test.describe("Artifacts in the chat", () => {
 		await expect(card).toContainText("HTML preview");
 
 		await card.getByRole("button", { name: /^Pricing card/ }).click();
-		await expect(pane(page)).toBeVisible();
+		await expect(designPane(page)).toBeVisible();
 		await expect(page.getByTestId("canvas-title")).toHaveText("Pricing card");
 		const paneFrame = page.getByTestId("canvas-snippet-frame");
 		await expect(paneFrame).toHaveAttribute("sandbox", "allow-scripts");
@@ -196,7 +164,7 @@ test.describe("Artifacts in the chat", () => {
 			page.frameLocator('[data-testid="mcp-app-frame"]').getByText("Result: 42", { exact: true }),
 		).toBeVisible();
 		await page.getByRole("button", { name: "Open in the preview", exact: true }).click();
-		await expect(pane(page)).toBeVisible();
+		await expect(designPane(page)).toBeVisible();
 		await expect(page.getByTestId("canvas-title")).toHaveText("chart");
 		await expect(
 			page.frameLocator('[data-testid="canvas-app-frame"]').getByText("Result: 42", { exact: true }),
@@ -207,6 +175,7 @@ test.describe("Artifacts in the chat", () => {
 
 test.describe("Artifact list", () => {
 	test.beforeEach(async ({ page }) => {
+		await mockRpcs(page);
 		await navigateAndWait(page, "/chats/main");
 		await waitForWsConnected(page);
 		await waitForChatSessionReady(page);
@@ -217,7 +186,7 @@ test.describe("Artifact list", () => {
 		const pageErrors = watchPageErrors(page);
 		const title = `Listed design ${Date.now()}`;
 		const { design } = await createDesign(page, title);
-		await expect(pane(page)).toBeVisible();
+		await expect(designPane(page)).toBeVisible();
 		await mockApp(page);
 		await agentReply(page, "run-list", SNIPPET_REPLY, 994201);
 		await toolCall(page, "run-list-app", "app-2", "mcp__demo__chart", { query: "q3" }, { total: 7 });
@@ -275,8 +244,10 @@ test.describe("Artifact list", () => {
 		const pageErrors = watchPageErrors(page);
 		const { design, version } = await createDesign(page, "Long history");
 		const versions = Array.from({ length: 8 }, (_, index) => ({ ...version, version: 8 - index }));
-		await mockRpc(page, "canvas.artifacts", {
-			entries: [{ design: { ...design, currentVersion: 8 }, versions, exports: [] }],
+		await mockRpcs(page, {
+			"canvas.artifacts": {
+				entries: [{ design: { ...design, currentVersion: 8 }, versions, exports: [] }],
+			},
 		});
 		await page.getByRole("tab", { name: /Artifacts/ }).click();
 		// Any canvas event reloads the list, now answered by the mock.
@@ -317,7 +288,7 @@ test.describe("Artifact list", () => {
 		]) {
 			await page.getByTestId("canvas-toggle").click();
 			await list.getByRole("button", { name: `Show ${name} in the conversation`, exact: true }).click();
-			await expect(pane(page)).toBeHidden();
+			await expect(designPane(page)).toBeHidden();
 			await expect(target).toBeInViewport();
 			await expect(target).toBeFocused();
 			await expect(target).toHaveCSS("outline-style", "solid");
@@ -369,7 +340,7 @@ test.describe("Artifact list", () => {
 		await expect(card).toBeHidden();
 		await page.getByTestId("canvas-toggle").click();
 		await show.click();
-		await expect(pane(page)).toBeHidden();
+		await expect(designPane(page)).toBeHidden();
 		await expect(card).toBeInViewport();
 		await expect(card).toBeFocused();
 		expect(pageErrors).toEqual([]);
@@ -380,22 +351,12 @@ test.describe("Artifact list", () => {
 		await agentReply(page, "run-list-error", SNIPPET_REPLY, 994601);
 		await page.getByTestId("canvas-toggle").click();
 		const list = page.getByTestId("canvas-artifacts");
-		await page.evaluate(() => {
-			const { state } = window.__antre_modules;
-			const originalSend = state.ws.send.bind(state.ws);
-			state.ws.send = (raw) => {
-				const { id, method } = JSON.parse(raw);
-				if (method !== "canvas.artifacts") return originalSend(raw);
-				state.ws.send = originalSend;
-				const resolve = state.pending[id];
-				delete state.pending[id];
-				resolve({ ok: false, error: { code: "INTERNAL", message: "the list could not be read" } });
-			};
-		});
+		const rpc = await mockRpcs(page, { "canvas.artifacts": { __error: "the list could not be read" } });
 		// Any canvas event reloads the list.
 		await createDesign(page, "After an error");
 		await page.getByRole("tab", { name: /Artifacts/ }).click();
 		await expect(list.getByRole("alert")).toContainText("the list could not be read");
+		rpc.release("canvas.artifacts");
 		await list.getByRole("button", { name: "Retry", exact: true }).press("Enter");
 		await expect(list.getByRole("alert")).toBeHidden();
 		await expect(list.getByRole("radio", { name: "This session", exact: true })).toBeFocused();
@@ -407,7 +368,7 @@ test.describe("Artifact list", () => {
 		await agentReply(page, "run-toggle", SNIPPET_REPLY, 994301);
 		await expect(page.getByTestId("snippet-card")).toBeVisible();
 		await page.getByTestId("canvas-toggle").click();
-		await expect(pane(page)).toBeVisible();
+		await expect(designPane(page)).toBeVisible();
 		await expect(page.getByRole("tab", { name: /Artifacts/ })).toHaveAttribute("aria-selected", "true");
 		await expect(page.getByTestId("canvas-artifacts").getByText("Pricing card", { exact: true })).toBeVisible();
 		expect(pageErrors).toEqual([]);

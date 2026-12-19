@@ -57,6 +57,33 @@ test.describe("Settings > Environment", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	test("says once, in French, that a variable was refused after the page was left", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await page.addInitScript(() => localStorage.setItem("antre-locale", "fr"));
+		await mockEnv(page, []);
+		let refuse;
+		const left = new Promise((resolve) => {
+			refuse = resolve;
+		});
+		await page.route("**/api/env", async (route) => {
+			if (route.request().method() !== "POST") return route.fallback();
+			await left;
+			return route.fulfill(refusal("ENV_SET_FAILED", "disk full"));
+		});
+		await navigateAndWait(page, "/settings/environment");
+		await page.getByLabel("Nom", { exact: true }).fill("REGION");
+		const asked = page.waitForRequest((request) => request.method() === "POST" && request.url().endsWith("/api/env"));
+		await page.getByRole("button", { name: "Ajouter une variable", exact: true }).click();
+		await asked;
+		await page.locator('.settings-nav-item[data-section="hooks"]').click();
+		await expect(page.getByRole("heading", { name: "Hooks", exact: true })).toBeVisible();
+		refuse();
+		await expect(page.getByRole("alert").filter({ hasText: "disk full" })).toHaveText(
+			"Impossible d’enregistrer la variable d’environnement : disk full",
+		);
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("asks before it deletes a variable, and says when it could not", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		const answers = { DELETE: refusal("ENV_DELETE_FAILED", "disk full") };
@@ -73,14 +100,14 @@ test.describe("Settings > Environment", () => {
 
 		await remove.click();
 		await question.getByRole("button", { name: "Delete the variable", exact: true }).click();
-		await expect(row).toContainText("Could not delete the environment variable.");
+		await expect(row).toContainText("Could not delete the environment variable: disk full");
 
 		// The refusal is not about the value that is typed next.
 		await row.getByRole("button", { name: "Update", exact: true }).click();
 		const value = row.getByLabel("New value", { exact: true });
 		await expect(value).toBeVisible();
 		await expect(value).not.toHaveAttribute("aria-invalid", "true");
-		await expect(row).not.toContainText("Could not delete the environment variable.");
+		await expect(row).not.toContainText("Could not delete the environment variable");
 		await row.getByRole("button", { name: "Cancel", exact: true }).click();
 
 		delete answers.DELETE;

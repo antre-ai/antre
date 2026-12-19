@@ -151,6 +151,22 @@ test.describe("Remote access", () => {
 		});
 	}
 
+	test("what the tool answers is shown whole, with the page that allows it", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await mockStatuses(page);
+		const fix = "https://login.tailscale.com/f/serve?node=e2e";
+		const error = `Serve is not enabled on your tailnet.\nTo enable, visit:\n\n  ${fix}\n\ntailscale exited with code 1`;
+		await page.route("**/api/tailscale/configure", (route) =>
+			route.fulfill({ status: 500, json: { code: "TAILSCALE_CONFIGURE_FAILED", error } }),
+		);
+		await navigateAndWait(page, "/settings/remote-access");
+		await page.getByRole("radio", { name: /^Serve/ }).click();
+		const alert = page.getByRole("alert");
+		await expect(alert).toContainText("To enable, visit:");
+		await expect(alert.getByRole("link", { name: fix })).toHaveAttribute("href", fix);
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("deleting the stored ngrok token asks first, and waits for Save", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await mockStatuses(page);

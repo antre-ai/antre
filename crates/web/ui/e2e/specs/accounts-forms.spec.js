@@ -1,5 +1,11 @@
 const { expect, test } = require("../base-test");
-const { expectNoPageHorizontalOverflow, navigateAndWait, waitForWsConnected, watchPageErrors } = require("../helpers");
+const {
+	expectNoPageHorizontalOverflow,
+	navigateAndWait,
+	offerModels,
+	waitForWsConnected,
+	watchPageErrors,
+} = require("../helpers");
 const { mockRpcs, MODELS } = require("../account-mocks");
 const { chooseRowAction } = require("../row-menu");
 
@@ -11,11 +17,6 @@ async function open(page, path, handlers) {
 	await navigateAndWait(page, path);
 	await waitForWsConnected(page);
 	return rpc;
-}
-
-/** Forms read the shared model list, filled from the bootstrap request. */
-async function offerModels(page) {
-	await page.evaluate((models) => window.__antre_stores.modelStore.setAll(models), MODELS);
 }
 
 async function pickModel(scope, name) {
@@ -34,7 +35,7 @@ test.describe("the account next to a model in forms", () => {
 	test("a scheduled job saves the account id, and another provider resets it", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		const rpc = await open(page, "/settings/crons", { "cron.add": OK });
-		await offerModels(page);
+		await offerModels(page, MODELS);
 		await page.getByRole("button", { name: "Add a job", exact: true }).click();
 		const modal = page.getByRole("dialog");
 		await modal.locator('[data-field="name"]').fill("Digest");
@@ -62,7 +63,7 @@ test.describe("the account next to a model in forms", () => {
 	test("the heartbeat saves the account's name, not its id", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		const rpc = await open(page, "/settings/heartbeat", { "heartbeat.update": OK });
-		await offerModels(page);
+		await offerModels(page, MODELS);
 		const form = page.locator("form");
 		await pickModel(form, "Kimi K3");
 		await accountField(form).selectOption({ label: "Work" });
@@ -91,7 +92,7 @@ test.describe("the account next to a model in forms", () => {
 			"webhooks.create": OK,
 			"webhooks.update": OK,
 		});
-		await offerModels(page);
+		await offerModels(page, MODELS);
 		await page.getByRole("button", { name: "Create a webhook", exact: true }).click();
 		const modal = page.getByRole("dialog");
 		await pickModel(modal, "Kimi K3");
@@ -117,7 +118,7 @@ test.describe("the account next to a model in forms", () => {
 	test("a channel saves the account of its model", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		const rpc = await open(page, "/settings/channels", { "channels.add": OK });
-		await offerModels(page);
+		await offerModels(page, MODELS);
 		await page.getByRole("button", { name: "Connect Telegram", exact: true }).click();
 		const modal = page.getByRole("dialog");
 		await modal.locator('[data-field="accountId"]').fill("my_bot");
@@ -140,7 +141,7 @@ test.describe("the account next to a model in forms", () => {
 			"memory.compaction.get": { model: KIMI, account: "work", instructions: null, maxContextTokens: 0 },
 			"memory.compaction.update": OK,
 		});
-		await offerModels(page);
+		await offerModels(page, MODELS);
 		const form = page.getByTestId("compaction-settings");
 		await expect(accountField(form)).toHaveValue("work");
 		await accountField(form).selectOption("home");
@@ -155,7 +156,7 @@ test.describe("the account next to a model in forms", () => {
 		const rpc = await open(page, "/settings/agents", { "agents.preset.create": OK });
 		await page.getByRole("tab", { name: /Sub-agents/ }).click();
 		await page.getByRole("button", { name: "New sub-agent", exact: true }).click();
-		await offerModels(page);
+		await offerModels(page, MODELS);
 		await page.getByPlaceholder("e.g. researcher, reviewer, qa-helper").fill("reader");
 		await page.getByPlaceholder("Research specialist").fill("Reader");
 		await page.getByRole("textbox", { name: "Model (optional)", exact: true }).fill(KIMI);
@@ -225,7 +226,7 @@ test.describe("the account next to a model in forms", () => {
 				return job;
 			},
 		});
-		await offerModels(page);
+		await offerModels(page, MODELS);
 		await expect(deletedNotice(page)).toHaveText(DELETED);
 		await expect(deletedNotice(page)).toBeInViewport({ ratio: 1 });
 		await expectNoPageHorizontalOverflow(page, "deleted account of a job");
@@ -264,7 +265,7 @@ test.describe("the account next to a model in forms", () => {
 				return webhook;
 			},
 		});
-		await offerModels(page);
+		await offerModels(page, MODELS);
 		await expect(page.getByRole("listitem").filter({ hasText: "Deploys" })).toBeVisible();
 		await expect(deletedNotice(page)).toHaveCount(0);
 		webhook = { ...webhook, accountRemovedLabel: "Old" };

@@ -1,63 +1,11 @@
 const { expect, test } = require("../base-test");
 const { watchPageErrors } = require("../helpers");
+const { isVisible, LLM_STEP_HEADING, moveToLlmStep, onboardingCard } = require("../onboarding-steps");
 
-const LLM_STEP_HEADING = "Add a model";
 const ANTHROPIC_API_KEY = process.env.ANTRE_E2E_ANTHROPIC_API_KEY || process.env.ANTHROPIC_API_KEY || "";
 
-function isVisible(locator) {
-	return locator.isVisible().catch(() => false);
-}
-
-async function maybeSkipAuth(page) {
-	const authHeading = page.getByRole("heading", { name: "Protect Antre", exact: true });
-	if (!(await isVisible(authHeading))) return;
-
-	const authSkip = page.getByRole("button", { name: "Skip for now", exact: true });
-	await expect(authSkip).toBeVisible();
-	await authSkip.click();
-}
-
-async function maybeCompleteIdentity(page) {
-	const identityHeading = page.getByRole("heading", { name: "Set up your identity", exact: true });
-	if (!(await isVisible(identityHeading))) return;
-
-	await page.getByPlaceholder("e.g. Alice").fill("E2E User");
-	const agentInput = page.getByPlaceholder("e.g. Rex");
-	if (await isVisible(agentInput)) {
-		await agentInput.fill("E2E Bot");
-	}
-	await page.getByRole("button", { name: "Continue", exact: true }).click();
-}
-
-async function maybeSkipOpenClawImport(page) {
-	const importHeading = page.getByRole("heading", { name: "Import from OpenClaw", exact: true });
-	if (!(await isVisible(importHeading))) return;
-
-	const skipBtn = page.getByRole("button", { name: /^Skip/ }).first();
-	if (await isVisible(skipBtn)) {
-		await skipBtn.click();
-	}
-}
-
-async function moveToLlmStep(page) {
-	const llmHeading = page.getByRole("heading", { name: LLM_STEP_HEADING });
-	if (await isVisible(llmHeading)) return;
-
-	await maybeSkipAuth(page);
-	if (await isVisible(llmHeading)) return;
-
-	await maybeCompleteIdentity(page);
-	if (await isVisible(llmHeading)) return;
-
-	await maybeSkipOpenClawImport(page);
-	if (await isVisible(llmHeading)) return;
-
-	await expect(llmHeading).toBeVisible({ timeout: 15_000 });
-}
-
 function anthropicProviderRow(page) {
-	return page
-		.getByTestId("onboarding-card")
+	return onboardingCard(page)
 		.getByRole("listitem")
 		.filter({ has: page.getByText("Anthropic", { exact: true }) })
 		.filter({ has: page.getByText("API key", { exact: true }) })

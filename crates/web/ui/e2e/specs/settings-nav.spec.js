@@ -1,5 +1,6 @@
 const { expect, test } = require("../base-test");
 const { navigateAndWait, waitForWsConnected, watchPageErrors } = require("../helpers");
+const { holdRpc } = require("../mock-rpc");
 
 function graphqlHttpStatus(page) {
 	return page.evaluate(async () => {
@@ -498,7 +499,9 @@ test.describe("Settings navigation", () => {
 
 		await userNameInput.fill(nextUserName);
 		await expect(userNameInput).toHaveValue(nextUserName);
-		await userNameInput.blur();
+		await userNameInput.press("Tab");
+		// "Saving…" is drawn while the focus goes to the next control: it must not bring it back.
+		await expect(page.getByRole("combobox", { name: "Interface language", exact: true })).toBeFocused();
 
 		// Wait for the "Saved" flash (confirms autosave round-tripped).
 		await expect(page.getByText("Saved")).toBeVisible({ timeout: 15_000 });
@@ -507,6 +510,27 @@ test.describe("Settings navigation", () => {
 		await page.reload();
 		await expect(page.getByPlaceholder("e.g. Alice")).toHaveValue(nextUserName, { timeout: 10_000 });
 
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("a name that is refused says so under its field, and in a toast once the page was left", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const save = await holdRpc(page, "agents.identity.update");
+		await navigateAndWait(page, "/settings/profile");
+		const name = page.getByRole("textbox", { name: "Your name", exact: true });
+		const said = "Could not save your name: the disk is full";
+		const refused = { __error: { code: "UNAVAILABLE", message: "the disk is full" } };
+
+		await name.fill("Refused once");
+		await name.press("Tab");
+		await save.answer(refused);
+		await expect(name).toHaveAccessibleDescription(said);
+
+		await name.fill("Refused twice");
+		await page.locator('.settings-nav-item[data-section="hooks"]').click();
+		await expect(page.getByRole("heading", { name: "Hooks", exact: true })).toBeVisible();
+		await save.answer(refused);
+		await expect(page.getByRole("alert").filter({ hasText: "the disk is full" })).toHaveText(said);
 		expect(pageErrors).toEqual([]);
 	});
 

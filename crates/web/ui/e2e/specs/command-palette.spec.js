@@ -6,6 +6,7 @@ const {
 	waitForWsConnected,
 	watchPageErrors,
 } = require("../helpers");
+const { holdRpc } = require("../mock-rpc");
 
 function palette(page) {
 	return page.getByRole("dialog", { name: "Command palette", exact: true });
@@ -432,30 +433,13 @@ test.describe("Command palette", () => {
 
 	test("says that it searches the messages, then shows what it found last", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
-		let answer = null;
-		await page.routeWebSocket("**/ws/chat", (socket) => {
-			const server = socket.connectToServer();
-			socket.onMessage((message) => {
-				const request = JSON.parse(message);
-				if (request.method !== "sessions.search") return server.send(message);
-				answer = () =>
-					socket.send(
-						JSON.stringify({
-							type: "res",
-							id: request.id,
-							ok: true,
-							payload: [{ sessionKey: "main", label: "Main", snippet: "the word quasar is here", messageIndex: 0 }],
-						}),
-					);
-			});
-		});
+		const search = await holdRpc(page, "sessions.search");
 		await navigateAndWait(page, "/chats/main");
 		await waitForWsConnected(page);
 		await page.keyboard.press("Control+k");
 		await searchField(page).fill("quasar");
 		await expect(palette(page).getByRole("status")).toContainText("Searching the messages");
-		await expect.poll(() => typeof answer).toBe("function");
-		answer();
+		await search.answer([{ sessionKey: "main", label: "Main", snippet: "the word quasar is here", messageIndex: 0 }]);
 		const messages = palette(page).getByRole("group", { name: "In messages", exact: true });
 		await expect(messages.getByRole("option")).toContainText("the word quasar is here");
 		await expect(palette(page).getByRole("status")).not.toContainText("Searching the messages");

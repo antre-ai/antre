@@ -1,6 +1,6 @@
 const { expect, test } = require("../base-test");
 const { navigateAndWait, watchPageErrors } = require("../helpers");
-const { mockRpc, paramsOf } = require("../mock-rpc");
+const { holdRpc, mockRpcs } = require("../mock-rpc");
 
 test.describe("Settings > Memory page", () => {
 	test("memory settings page loads without errors", async ({ page }) => {
@@ -57,33 +57,35 @@ test.describe("Settings > Memory page", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
-	test("a save that fails after the page was left says so in a toast", async ({ page }) => {
-		let refuse;
-		await page.routeWebSocket("**/ws/chat", (ws) => {
-			const server = ws.connectToServer();
-			ws.onMessage((message) => {
-				const request = JSON.parse(message);
-				if (request.method !== "memory.config.update") return server.send(message);
-				const error = { code: "UNAVAILABLE", message: "the disk is full" };
-				refuse = () => ws.send(JSON.stringify({ type: "res", id: request.id, ok: false, error }));
-			});
+	for (const { method, button, said } of [
+		{
+			method: "memory.config.update",
+			button: "Save the memory settings",
+			said: "Could not save the memory settings: the disk is full",
+		},
+		{
+			method: "memory.compaction.update",
+			button: "Save the compaction settings",
+			said: "Could not save the compaction settings: the disk is full",
+		},
+	]) {
+		test(`a save that fails after the page was left says so once in a toast: ${method}`, async ({ page }) => {
+			const save = await holdRpc(page, method);
+			await navigateAndWait(page, "/settings/memory");
+			await page.getByRole("button", { name: button, exact: true }).click();
+			await expect.poll(save.count).toBe(1);
+			await page.locator('.settings-nav-item[data-section="hooks"]').click();
+			await expect(page.getByRole("heading", { name: "Hooks", exact: true })).toBeVisible();
+			await save.answer({ __error: { code: "UNAVAILABLE", message: "the disk is full" } });
+			await expect(page.getByRole("alert").filter({ hasText: "the disk is full" })).toHaveText(said);
 		});
-		await navigateAndWait(page, "/settings/memory");
-		await page.getByRole("button", { name: "Save memory settings", exact: true }).click();
-		await expect.poll(() => typeof refuse).toBe("function");
-		await page.locator('.settings-nav-item[data-section="hooks"]').click();
-		await expect(page.getByRole("heading", { name: "Hooks", exact: true })).toBeVisible();
-		refuse();
-		await expect(page.getByRole("alert").filter({ hasText: "the disk is full" })).toHaveText(/^Memory: not saved\./);
-	});
+	}
 
 	test("shows no form to save over settings it could not read, and tries again", async ({ page }) => {
 		let refused = true;
-		const calls = await mockRpc(page, {
+		const rpc = await mockRpcs(page, {
 			"memory.config.get": () =>
-				refused
-					? { ok: false, error: { code: "INTERNAL", message: "config is locked" } }
-					: { ok: true, payload: { style: "search-only", backend: "builtin" } },
+				refused ? { __error: "config is locked" } : { style: "search-only", backend: "builtin" },
 		});
 		await navigateAndWait(page, "/settings/memory");
 
@@ -95,18 +97,18 @@ test.describe("Settings > Memory page", () => {
 
 		await expect(page.getByRole("combobox", { name: "Memories in use", exact: true })).toHaveValue("search-only");
 		await expect(page.getByRole("button", { name: "Save the memory settings", exact: true })).toBeVisible();
-		expect(paramsOf(calls, "memory.config.get").length).toBeGreaterThan(1);
+		expect(rpc.params("memory.config.get").length).toBeGreaterThan(1);
 	});
 
 	test("says in French that the compaction settings could not be read, and tries again", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await page.addInitScript(() => localStorage.setItem("antre-locale", "fr"));
 		let refused = true;
-		await mockRpc(page, {
+		await mockRpcs(page, {
 			"memory.compaction.get": () =>
 				refused
-					? { ok: false, error: { code: "INTERNAL", message: "config is locked" } }
-					: { ok: true, payload: { model: "", account: "", instructions: "Garde les dates", maxContextTokens: 1000 } },
+					? { __error: "config is locked" }
+					: { model: "", account: "", instructions: "Garde les dates", maxContextTokens: 1000 },
 		});
 		await navigateAndWait(page, "/settings/memory");
 
@@ -126,18 +128,15 @@ test.describe("Settings > Memory page", () => {
 	});
 
 	test("names the engine in use as its choice does, and says when search is by keywords only", async ({ page }) => {
-		await mockRpc(page, {
+		await mockRpcs(page, {
 			"memory.status": () => ({
-				ok: true,
-				payload: {
-					available: true,
-					backend_type: "sqlite",
-					has_embeddings: false,
-					embedding_model: "none (keyword search only)",
-					total_files: 3,
-					total_chunks: 12,
-					db_size: 4096,
-				},
+				available: true,
+				backend_type: "sqlite",
+				has_embeddings: false,
+				embedding_model: "none (keyword search only)",
+				total_files: 3,
+				total_chunks: 12,
+				db_size: 4096,
 			}),
 		});
 		await navigateAndWait(page, "/settings/memory");
@@ -150,8 +149,8 @@ test.describe("Settings > Memory page", () => {
 
 	test("says in French that the memory is not running, with the reason of the server", async ({ page }) => {
 		await page.addInitScript(() => localStorage.setItem("antre-locale", "fr"));
-		await mockRpc(page, {
-			"memory.status": () => ({ ok: true, payload: { available: false, error: "database is locked" } }),
+		await mockRpcs(page, {
+			"memory.status": () => ({ available: false, error: "database is locked" }),
 		});
 		await navigateAndWait(page, "/settings/memory");
 

@@ -476,7 +476,7 @@ test.describe("Chat input and slash commands", () => {
 		await page.waitForFunction(() => window.innerWidth === 390, { timeout: 5_000 });
 
 		await expect(page.locator("#modelComboBtn")).toBeHidden();
-		await page.locator("#chatComposer").getByTitle("Message settings", { exact: true }).click();
+		await page.locator("#chatComposer").getByRole("button", { description: "Message settings", exact: true }).click();
 
 		const sheet = page.getByRole("dialog", { name: "Message settings", exact: true });
 		await expect(sheet).toBeVisible();
@@ -509,7 +509,7 @@ test.describe("Chat input and slash commands", () => {
 		);
 		expect(overflow).toBe(false);
 		await item.click();
-		await expect(page.locator("#modelComboBtn")).toHaveAttribute("title", fullTitle);
+		await expect(page.locator("#modelComboBtn")).toHaveAccessibleDescription(fullTitle);
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -756,7 +756,7 @@ test.describe("Chat input and slash commands", () => {
 		const pageErrors = watchPageErrors(page);
 		const mic = page.getByRole("button", { name: "Voice input" });
 		await expect(mic).toHaveAttribute("data-setup", "needed");
-		await expect(mic).toHaveAttribute("title", "Set up voice input in Settings");
+		await expect(mic).toHaveAccessibleDescription("Set up voice input in Settings");
 		await mic.click();
 		await expect(page).toHaveURL(/\/settings\/voice$/);
 		expect(pageErrors).toEqual([]);

@@ -1,49 +1,7 @@
 const { expect, test } = require("../base-test");
 const { navigateAndWait, watchPageErrors, waitForWsConnected } = require("../helpers");
 const { mockRpcs } = require("../account-mocks");
-const { fork } = require("node:child_process");
-const path = require("node:path");
-
-/**
- * Start the mock MCP Streamable HTTP server as a child process.
- * Returns { port, process } — caller must kill the process on teardown.
- */
-function startMockMcpServer(args = []) {
-	return new Promise((resolve, reject) => {
-		var serverPath = path.resolve(__dirname, "../mock-mcp-server.js");
-		var child = fork(serverPath, args, { silent: true });
-		var output = "";
-		var timeoutHandle = setTimeout(() => reject(new Error("Mock MCP server startup timeout")), 5000);
-
-		child.stderr.on("data", (chunk) => {
-			process.stderr.write(`[mock-mcp-server] ${chunk}`);
-		});
-
-		child.stdout.on("data", (chunk) => {
-			output += chunk.toString();
-			try {
-				var parsed = JSON.parse(output.trim());
-				if (parsed.port) {
-					clearTimeout(timeoutHandle);
-					resolve({ port: parsed.port, process: child });
-				}
-			} catch {
-				// Not complete JSON yet, keep accumulating
-			}
-		});
-
-		child.on("error", (err) => {
-			clearTimeout(timeoutHandle);
-			reject(err);
-		});
-		child.on("exit", (code) => {
-			if (!output) {
-				clearTimeout(timeoutHandle);
-				reject(new Error(`Mock MCP server exited with code ${code}`));
-			}
-		});
-	});
-}
+const { startMockMcpServer } = require("../start-mcp-server");
 
 const popularServer = (page, name) =>
 	page
@@ -320,28 +278,18 @@ test.describe("MCP page", () => {
 		const notStarted = { state: "stopped", enabled: true, tool_count: 0, transport: "stdio", last_error: reason };
 		const listed = [{ ...notStarted, name: "filesystem", command: "notes-mcp" }];
 		await page.route("**/api/mcp", (route) => route.fulfill({ json: listed }));
+		let answer = "the configuration is not valid";
+		let onAdd = () => undefined;
+		await mockRpcs(page, {
+			"mcp.add": () => {
+				onAdd();
+				return { __error: { code: "INTERNAL", message: answer } };
+			},
+		});
 		await navigateAndWait(page, "/settings/mcp");
 		await waitForWsConnected(page);
 		await expect(page.getByText("Did not start", { exact: true })).toHaveCount(1);
 
-		let answer = "the configuration is not valid";
-		let onAdd = () => undefined;
-		await page.exposeFunction("answerAdd", () => {
-			onAdd();
-			return answer;
-		});
-		await page.evaluate(() => {
-			const send = WebSocket.prototype.send;
-			WebSocket.prototype.send = function (data) {
-				const frame = typeof data === "string" ? JSON.parse(data) : {};
-				if (frame.method !== "mcp.add") return send.call(this, data);
-				window.answerAdd().then((message) => {
-					const error = { code: "INTERNAL", message };
-					const reply = JSON.stringify({ type: "res", id: frame.id, ok: false, error });
-					this.dispatchEvent(new MessageEvent("message", { data: reply }));
-				});
-			};
-		});
 		const add = async () => {
 			if (!(await folder.isVisible())) await card.getByRole("button", { name: "Configure", exact: true }).click();
 			await folder.fill("-y @modelcontextprotocol/server-filesystem /notes");

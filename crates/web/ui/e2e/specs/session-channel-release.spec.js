@@ -84,7 +84,7 @@ test.describe("Releasing a session from its channel", () => {
 		const release = await releaseControl(page);
 		await expect(release).toBeVisible({ timeout: 10_000 });
 		// The label must say what it restores, not just "unbind".
-		await expect(release).toHaveAttribute("title", /without tools or private context/);
+		await expect(release).toHaveAccessibleDescription(/without tools or private context/);
 
 		await captureRpc(page, "sessions.patch");
 		await release.click();

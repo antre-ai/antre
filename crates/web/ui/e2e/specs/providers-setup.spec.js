@@ -106,7 +106,7 @@ test.describe("Provider setup window", () => {
 		await expect(rpc.dialog).toHaveCount(0);
 		await expect(empty).toHaveCount(0);
 		await expect(page.getByTestId("providers-add")).toHaveCount(1);
-		await expect(page.locator("*:focus").getByTestId("provider-row")).toHaveCount(1);
+		await expect(page.getByTestId("provider-row").getByRole("button", { name: "OpenAI", exact: true })).toBeFocused();
 		expect(pageErrors).toEqual([]);
 	});
 

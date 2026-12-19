@@ -18,7 +18,7 @@ test.describe("Composer settings on phones", () => {
 		await page.setViewportSize({ width: 390, height: 844 });
 		await openChat(page);
 
-		const chip = page.locator("#chatComposer").getByTitle("Message settings", { exact: true });
+		const chip = page.locator("#chatComposer").getByRole("button", { description: "Message settings", exact: true });
 		await expect(chip).toBeVisible();
 		await expect(page.locator("#modelComboBtn")).toBeHidden();
 
@@ -54,7 +54,7 @@ test.describe("Composer settings on phones", () => {
 			modelStore.setAll([{ ...first, displayName: "A model whose name is far too long for a phone" }, ...others]);
 			modelStore.setReasoningEffort("high");
 		});
-		const chip = page.locator("#chatComposer").getByTitle("Message settings", { exact: true });
+		const chip = page.locator("#chatComposer").getByRole("button", { description: "Message settings", exact: true });
 		const effort = chip.getByText("· High", { exact: true });
 		await expect(effort).toBeVisible();
 		const [name, effortBox, chipBox] = await Promise.all(
@@ -73,7 +73,9 @@ test.describe("Composer settings on phones", () => {
 		await page.setViewportSize({ width: 1280, height: 800 });
 		await openChat(page);
 
-		await expect(page.locator("#chatComposer").getByTitle("Message settings", { exact: true })).toBeHidden();
+		await expect(
+			page.locator("#chatComposer").getByRole("button", { description: "Message settings", exact: true }),
+		).toBeHidden();
 		await expect(page.locator("#modelComboBtn")).toBeVisible();
 		const radius = await page.locator("#sendBtn").evaluate((element) => getComputedStyle(element).borderTopLeftRadius);
 		expect(Number.parseFloat(radius)).toBeGreaterThanOrEqual(17);

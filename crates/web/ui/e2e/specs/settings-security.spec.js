@@ -152,6 +152,20 @@ test.describe("Authentication settings", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	test("a change that the server never answers says that it cannot be reached", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await mockSecurity(page, { keys: [apiKey(1)] });
+		await navigateAndWait(page, "/settings/security");
+		await page.route("**/api/auth/api-keys/*", (route) => route.abort());
+		await page.getByRole("button", { name: /^Revoke/ }).click();
+		await page
+			.getByRole("alertdialog")
+			.getByRole("button", { name: /^Revoke/ })
+			.click();
+		await expect(page.getByRole("alert")).toContainText("Antre does not answer");
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("saving the name of a passkey leaves the one edited since alone", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		const server = await mockSecurity(page, { passkeys: many(2, passkey) });
@@ -174,6 +188,23 @@ test.describe("Authentication settings", () => {
 		await field.press("Enter");
 		await expect(page.getByRole("listitem").filter({ hasText: "Pho" })).toBeVisible();
 		await expect(field).toHaveCount(0);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("leaving the name of a passkey for another field keeps the user there", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await mockSecurity(page, { passkeys: many(1, passkey) });
+		await navigateAndWait(page, "/settings/security");
+		const passkeys = page.getByRole("list", { name: "Passkeys", exact: true });
+		const password = page.getByLabel("Current password", { exact: true });
+
+		await passkeys.getByRole("button", { name: "Rename", exact: true }).click();
+		await expect(passkeys.getByRole("textbox")).toBeFocused();
+		await password.click();
+		await expect(passkeys.getByRole("textbox")).toHaveCount(0);
+		await page.keyboard.type("typed here");
+		await expect(password).toHaveValue("typed here");
+		await expect(password).toBeFocused();
 		expect(pageErrors).toEqual([]);
 	});
 

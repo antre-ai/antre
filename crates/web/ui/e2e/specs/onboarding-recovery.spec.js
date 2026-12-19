@@ -14,6 +14,7 @@ const {
 	onboardingCard,
 	providerRow,
 } = require("../onboarding-steps");
+const { fakeMicrophone, mockSound, refuseMicrophone } = require("../sound-mocks");
 
 const CHANNELS = ["telegram", "whatsapp", "msteams", "discord", "slack", "matrix", "nostr", "signal"];
 
@@ -104,22 +105,6 @@ const RECOGNISERS = [
 	{ ...VOICE, id: "whisper", name: "OpenAI Whisper", type: "stt" },
 	{ ...VOICE, id: "groq", name: "Groq", type: "stt" },
 ];
-
-/** A microphone that plays a tone; its tracks are kept in `window.__tracks`. */
-async function fakeMicrophone(page) {
-	await page.addInitScript(() => {
-		window.__tracks = [];
-		navigator.mediaDevices.getUserMedia = () => {
-			const context = new AudioContext();
-			const oscillator = context.createOscillator();
-			const destination = context.createMediaStreamDestination();
-			oscillator.connect(destination);
-			oscillator.start();
-			window.__tracks.push(...destination.stream.getTracks());
-			return Promise.resolve(destination.stream);
-		};
-	});
-}
 
 test.describe("Onboarding, when something goes wrong", () => {
 	test.describe.configure({ mode: "serial" });
@@ -277,7 +262,7 @@ test.describe("Onboarding, when something goes wrong", () => {
 	});
 
 	test("leaving the voice step closes the microphone", async ({ page }) => {
-		await fakeMicrophone(page);
+		const microphone = await fakeMicrophone(page);
 		const uploads = [];
 		await page.route("**/upload**", (route) => {
 			uploads.push(route.request().url());
@@ -294,11 +279,11 @@ test.describe("Onboarding, when something goes wrong", () => {
 			for (const region of regions) region.dataset.before = "true";
 		});
 		await whisper.getByRole("button", { name: "Test", exact: true }).click();
-		await expect(whisper.locator("[data-before]").last()).toHaveText("Speak now, then click “Stop”.");
-		expect(await page.evaluate(() => window.__tracks.map((track) => track.readyState))).toEqual(["live"]);
+		await expect(whisper.locator("[data-before]").first()).toHaveText("Speak now, then click “Stop”.");
+		expect(await microphone.states()).toEqual(["live"]);
 		await page.getByRole("button", { name: "Continue", exact: true }).click();
 		await expect(page.getByRole("heading", { name: "Voice (optional)", exact: true })).toHaveCount(0);
-		await expect.poll(() => page.evaluate(() => window.__tracks.map((track) => track.readyState))).toEqual(["ended"]);
+		await expect.poll(microphone.states).toEqual(["ended"]);
 		expect(uploads).toEqual([]);
 	});
 
@@ -315,7 +300,30 @@ test.describe("Onboarding, when something goes wrong", () => {
 		await expect(other).toBeDisabled();
 	});
 
+	for (const { reason, advice } of [
+		{ reason: "NotFoundError", advice: "No microphone found. Connect one, then try again." },
+		{
+			reason: "NotAllowedError",
+			advice: "The browser refused the microphone. Allow it for this page, then try again.",
+		},
+	]) {
+		test(`a microphone that cannot be opened says what to do in its row, ${reason}`, async ({ page }) => {
+			await refuseMicrophone(page, reason);
+			await mockRpcs(page, { "voice.providers.all": { stt: RECOGNISERS, tts: [] } });
+			await page.goto("/onboarding");
+			expect(await moveToVoiceStep(page)).toBe(true);
+
+			const whisper = providerRow(page, "OpenAI Whisper");
+			const test = whisper.getByRole("button", { name: "Test", exact: true });
+			await test.click();
+			await expect(whisper.getByRole("alert")).toHaveText(advice);
+			await expect(page.getByTestId("toast")).toHaveCount(0);
+			await expect(test).toBeEnabled();
+		});
+	}
+
 	test("a voice that works is announced, and its form gives the focus back", async ({ page }) => {
+		await mockSound(page);
 		await mockRpcs(page, {
 			"voice.providers.all": { stt: [], tts: [{ ...VOICE, id: "openai", name: "OpenAI voice", type: "tts" }] },
 			"tts.generate_phrase": { phrase: "Hello" },
@@ -337,7 +345,7 @@ test.describe("Onboarding, when something goes wrong", () => {
 		});
 		await row.getByRole("button", { name: "Test", exact: true }).click();
 		const announced = row.locator("[data-before]");
-		await expect(announced).toHaveText("Audio played");
+		await expect(announced).toHaveText("It works: you should hear the voice.");
 	});
 
 	test("a category that cannot be changed is named", async ({ page }) => {
@@ -354,8 +362,7 @@ test.describe("Onboarding, when something goes wrong", () => {
 		});
 		await openSkillsStep(page);
 		await page.getByRole("button", { name: "Disable all", exact: true }).click();
-		await expect(page.getByTestId("toast")).toContainText("Could not disable: Media");
-		await expect(page.getByTestId("toast")).not.toContainText("Productivity");
+		await expect(page.getByRole("alert")).toHaveText(/^Could not change Media: ?locked$/);
 		await expect(page.getByRole("checkbox", { name: /^Media/ })).toBeChecked();
 		await expect(page.getByRole("checkbox", { name: /^Productivity/ })).not.toBeChecked();
 	});
@@ -364,7 +371,7 @@ test.describe("Onboarding, when something goes wrong", () => {
 		const rpc = await mockRpcs(page, { "skills.install": {} });
 		await openSkillsStep(page);
 		await page.getByRole("tab", { name: "Repositories", exact: true }).click();
-		const repository = page.getByLabel("Skill repository", { exact: true });
+		const repository = page.getByLabel("Install from a repository", { exact: true });
 		await page.getByRole("button", { name: "Install", exact: true }).first().click();
 		await expect(repository).toHaveAccessibleDescription("Enter owner/repo, or the full URL of the repository.");
 		await expect(repository).toHaveAttribute("aria-invalid", "true");
@@ -396,6 +403,18 @@ test.describe("Onboarding, when something goes wrong", () => {
 		await page.getByRole("button", { name: "Enable ngrok", exact: true }).click();
 		await expect(page.getByRole("alert")).toHaveText("Saved, not applied");
 		await expect(page.getByText("ngrok is enabled.", { exact: true })).toBeVisible();
+	});
+
+	test("a tool that this version does not include is said so, without a word about compiling", async ({ page }) => {
+		const tools = { tailscale: "Tailscale", ngrok: "ngrok", netbird: "NetBird", "cloudflare-tunnel": "Cloudflare" };
+		for (const path of Object.keys(tools)) {
+			await page.route(`**/api/${path}/status`, (route) => route.fulfill({ status: 404, body: "" }));
+		}
+		await openStepInFrench(page, "Accès à distance");
+		for (const name of Object.values(tools)) {
+			await page.getByRole("tab", { name: new RegExp(name) }).click();
+			await expect(page.getByRole("alert")).toHaveText(new RegExp(`^Cette version d’Antre n’inclut pas ${name}`));
+		}
 	});
 
 	test("a tunnel without a token asks for it in French", async ({ page }) => {
@@ -542,7 +561,7 @@ test.describe("Onboarding, when something goes wrong", () => {
 				exact: true,
 			}),
 		).toBeVisible();
-		await expect(page.getByText(/from your terminal/)).toHaveCount(0);
+		await expect(pairing.getByText(/terminal/i)).toHaveCount(0);
 
 		rpc.emit("channel", { ...event, kind: "pairing_failed", reason: "The phone refused" });
 		const failure = pairing.getByRole("alert");

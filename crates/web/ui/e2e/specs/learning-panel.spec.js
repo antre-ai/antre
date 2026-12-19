@@ -2,12 +2,14 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { expect, test } = require("../base-test");
 const {
+	escapeRegExp,
 	expectNoPageHorizontalOverflow,
 	expectRpcOk,
 	navigateAndWait,
 	sendRpcFromPage,
 	waitForWsConnected,
 } = require("../helpers");
+const { chooseRowAction, openRowMenu } = require("../row-menu");
 
 const repoRoot = path.resolve(__dirname, "../../../../..");
 const runtimeRoot = process.env.ANTRE_E2E_RUNTIME_DIR || path.join(repoRoot, "target/e2e-runtime");
@@ -15,10 +17,6 @@ const dataDir = path.join(runtimeRoot, "data");
 const pendingDir = path.join(dataDir, "learning", "pending");
 
 let seq = 0;
-
-function escapeRegExp(text) {
-	return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
 
 /** Stage a learned change the way the review does: one JSON file per proposal. */
 function seedPending({ file, text, change = { op: "append", text }, reason }) {
@@ -140,8 +138,7 @@ test.describe("Learned changes panel", () => {
 		await waitForWsConnected(page);
 
 		const row = rowFor(reviewList(page), file);
-		await row.getByRole("button", { name: `Actions for ${file}`, exact: true }).click();
-		await page.getByRole("menuitem", { name: "Edit", exact: true }).click();
+		await chooseRowAction(page, file, "Edit");
 
 		const detail = pane(page, file);
 		const editor = detail.getByRole("textbox", { name: "Text that the change adds", exact: true });
@@ -171,11 +168,9 @@ test.describe("Learned changes panel", () => {
 
 		const detail = pane(page, file);
 		const editor = detail.getByRole("textbox", { name: "Text that the change adds", exact: true });
-		await rowFor(reviewList(page), file)
-			.getByRole("button", { name: `Actions for ${file}`, exact: true })
-			.click();
+		const menu = await openRowMenu(page, file);
 		// Types as soon as the editor is drawn, before the page has run its first effects.
-		await page.getByRole("menuitem", { name: "Edit", exact: true }).evaluate((item) => {
+		await menu.getByRole("menuitem", { name: "Edit", exact: true }).evaluate((item) => {
 			const typed = new Promise((resolve) => {
 				const watcher = new MutationObserver(() => {
 					const field = document.querySelector("aside textarea");
@@ -206,7 +201,7 @@ test.describe("Learned changes panel", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
-	test("a change that leaves the list gives the focus to it, and never takes it from an open editor", async ({
+	test("a change that leaves the list gives the focus to the next one, and never takes it from an open editor", async ({
 		page,
 	}) => {
 		const [edited, approved] = [uniqueNote(), uniqueNote()];
@@ -214,18 +209,12 @@ test.describe("Learned changes panel", () => {
 		seedPending({ file: approved, text: "- Two.", reason: "two" });
 		const pageErrors = await navigateAndWait(page, "/settings/learning");
 		await waitForWsConnected(page);
-		const choose = async (file, name) => {
-			await rowFor(reviewList(page), file)
-				.getByRole("button", { name: `Actions for ${file}`, exact: true })
-				.click();
-			await page.getByRole("menuitem", { name, exact: true }).click();
-		};
 
-		await choose(approved, "Approve");
+		await chooseRowAction(page, approved, "Approve");
 		await expect(rowFor(reviewList(page), approved)).toHaveCount(0);
-		await expect(page.locator(":focus").getByRole("listitem").filter({ hasText: edited })).toBeVisible();
+		await expect(rowFor(reviewList(page), edited).locator(":focus")).toHaveCount(1);
 
-		await choose(edited, "Edit");
+		await chooseRowAction(page, edited, "Edit");
 		const editor = pane(page, edited).getByRole("textbox", { name: "Text that the change adds", exact: true });
 		await expect(editor).toBeFocused();
 		const other = uniqueNote();
@@ -269,17 +258,11 @@ test.describe("Learned changes panel", () => {
 		await holdAnswers(page, "learning.pending.approve");
 		const pageErrors = await navigateAndWait(page, "/settings/learning");
 		await waitForWsConnected(page);
-		const choose = async (file, name) => {
-			await rowFor(reviewList(page), file)
-				.getByRole("button", { name: `Actions for ${file}`, exact: true })
-				.click();
-			await page.getByRole("menuitem", { name, exact: true }).click();
-		};
 		await page.evaluate(() => {
 			window.__holding = true;
 		});
-		await choose(approved, "Approve");
-		await choose(edited, "Edit");
+		await chooseRowAction(page, approved, "Approve");
+		await chooseRowAction(page, edited, "Edit");
 		const editor = pane(page, edited).getByRole("textbox", { name: "Text that the change adds", exact: true });
 		await editor.fill("- Two, in better words.");
 		await expect.poll(() => page.evaluate((key) => window.__heldAnswers.has(key), id)).toBe(true);
@@ -374,10 +357,7 @@ test.describe("Learned changes panel", () => {
 		const row = rowFor(page.getByRole("list", { name: "Skills the agent maintains", exact: true }), "e2e-release");
 		const pinned = row.getByText("Pinned", { exact: true });
 		const locked = row.getByText("Locked", { exact: true });
-		const choose = async (name) => {
-			await row.getByRole("button", { name: "Actions for e2e-release", exact: true }).click();
-			await page.getByRole("menuitem", { name }).click();
-		};
+		const choose = (action) => chooseRowAction(page, "e2e-release", action);
 		await expect(pinned).toBeVisible();
 		await expect(locked).toHaveCount(0);
 

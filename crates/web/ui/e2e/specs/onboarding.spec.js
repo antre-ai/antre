@@ -18,36 +18,6 @@ const {
 	waitForOnboardingWsOpen,
 } = require("../onboarding-steps");
 
-async function mockOnboardingExternalAgents(page, agents) {
-	await page.addInitScript((externalAgentsListPayload) => {
-		if (window.__onboardingExternalAgentE2EPatched) return;
-		window.__onboardingExternalAgentE2EPatched = true;
-		const originalSend = WebSocket.prototype.send;
-
-		function respond(socket, id, payload) {
-			queueMicrotask(() => {
-				const event = new MessageEvent("message", {
-					data: JSON.stringify({ type: "res", id, ok: true, payload }),
-				});
-				if (typeof socket.onmessage === "function") socket.onmessage(event);
-			});
-		}
-
-		WebSocket.prototype.send = function (payload) {
-			try {
-				const parsed = JSON.parse(payload);
-				if (parsed?.method === "external_agents.list") {
-					respond(this, parsed.id, externalAgentsListPayload);
-					return;
-				}
-			} catch {
-				// Let non-JSON WebSocket traffic pass through unchanged.
-			}
-			return originalSend.call(this, payload);
-		};
-	}, agents);
-}
-
 function horizontalOverflowPx(page) {
 	return page.evaluate(() => Math.max(0, document.documentElement.scrollWidth - document.documentElement.clientWidth));
 }
@@ -296,11 +266,13 @@ test.describe("Onboarding wizard", () => {
 
 	test("summary shows installed ACP agents", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
-		await mockOnboardingExternalAgents(page, [
-			{ kind: "codex", name: "Codex", installed: true, isAcp: false, version: null },
-			{ kind: "acp-copilot", name: "ACP: Copilot", installed: true, isAcp: true, version: null },
-			{ kind: "acp-gemini", name: "ACP: Gemini", installed: false, isAcp: true, version: null },
-		]);
+		await mockRpcs(page, {
+			"external_agents.list": [
+				{ kind: "codex", name: "Codex", installed: true, isAcp: false, version: null },
+				{ kind: "acp-copilot", name: "ACP: Copilot", installed: true, isAcp: true, version: null },
+				{ kind: "acp-gemini", name: "ACP: Gemini", installed: false, isAcp: true, version: null },
+			],
+		});
 
 		await page.goto("/onboarding");
 		await page.waitForLoadState("networkidle");
@@ -322,10 +294,7 @@ test.describe("Onboarding wizard", () => {
 		await page.addInitScript(() => {
 			window.__antreTestRpcTimeoutMs = 800;
 		});
-		await page.routeWebSocket("**/ws/chat", async (socket) => {
-			await new Promise((resolve) => setTimeout(resolve, 4_000));
-			socket.connectToServer();
-		});
+		await mockRpcs(page, {}, { connectAfterMs: 4_000 });
 		await page.goto("/onboarding");
 		expect(await moveToLlmStep(page)).toBeTruthy();
 		await waitForOnboardingWsOpen(page);
@@ -338,7 +307,7 @@ test.describe("Onboarding wizard", () => {
 		await mockRpcs(page, { "providers.available": { __error: "The provider list is locked" } });
 		await page.goto("/onboarding");
 		expect(await moveToLlmStep(page)).toBeTruthy();
-		await expect(page.getByRole("alert")).toContainText("Antre refused this request.");
+		await expect(page.getByRole("alert")).toContainText("The provider list is locked");
 		await expect(page.getByRole("button", { name: "Skip for now", exact: true })).toBeVisible();
 		expect(pageErrors).toEqual([]);
 	});
@@ -365,11 +334,13 @@ test.describe("Onboarding wizard", () => {
 
 	test("LLM step shows detected ACP agents before provider choices", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
-		await mockOnboardingExternalAgents(page, [
-			{ kind: "acp-copilot", name: "ACP: Copilot", installed: true, isAcp: true, version: null },
-			{ kind: "acp-gemini", name: "ACP: Gemini", installed: false, isAcp: true, version: null },
-			{ kind: "codex", name: "Codex", installed: true, isAcp: false, version: null },
-		]);
+		await mockRpcs(page, {
+			"external_agents.list": [
+				{ kind: "acp-copilot", name: "ACP: Copilot", installed: true, isAcp: true, version: null },
+				{ kind: "acp-gemini", name: "ACP: Gemini", installed: false, isAcp: true, version: null },
+				{ kind: "codex", name: "Codex", installed: true, isAcp: false, version: null },
+			],
+		});
 
 		await page.goto("/onboarding");
 		await page.waitForLoadState("networkidle");
@@ -483,34 +454,12 @@ test.describe("Onboarding wizard", () => {
 
 	test("slack native streaming selection persists through onboarding", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
+		const rpc = await mockRpcs(page, { "channels.add": {} });
 		await page.goto("/onboarding");
 		await page.waitForLoadState("networkidle");
 
 		expect(await moveToChannelStep(page)).toBeTruthy();
 		await page.getByRole("button", { name: "Slack", exact: true }).click();
-
-		await page.evaluate(async () => {
-			const onboardingScript = document.querySelector('script[type="module"][src*="js/onboarding-app.js"]');
-			if (!onboardingScript) throw new Error("onboarding-app.js script not found");
-			const appUrl = new URL(onboardingScript.src, window.location.origin).href;
-			const marker = "js/onboarding-app.js";
-			const prefix = appUrl.slice(0, appUrl.indexOf(marker));
-			const state = await import(`${prefix}js/state.js`);
-			const wsOpen = typeof WebSocket === "undefined" ? 1 : WebSocket.OPEN;
-			window.__onboardingSlackAddRequest = null;
-			state.setConnected(true);
-			state.setWs({
-				readyState: wsOpen,
-				send(raw) {
-					const req = JSON.parse(raw || "{}");
-					const resolver = state.pending[req.id];
-					if (!resolver) return;
-					if (req.method === "channels.add") window.__onboardingSlackAddRequest = req.params || null;
-					resolver({ ok: true, payload: {} });
-					delete state.pending[req.id];
-				},
-			});
-		});
 
 		await page.locator('input[name="slack_account_id"]').fill("onboarding-slack");
 		await page.locator('input[name="slack_bot_token"]').fill("xoxb-test");
@@ -522,7 +471,7 @@ test.describe("Onboarding wizard", () => {
 		await page.getByRole("button", { name: "Connect Slack", exact: true }).click();
 
 		await expect
-			.poll(() => page.evaluate(() => window.__onboardingSlackAddRequest))
+			.poll(() => rpc.params("channels.add").at(-1))
 			.toMatchObject({
 				account_id: "onboarding-slack",
 				config: { stream_mode: "native", thread_replies: true, rich_blocks: false },
@@ -573,6 +522,13 @@ test.describe("Onboarding wizard", () => {
 
 	test("whatsapp pairing falls back to polling channels.status for QR", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
+		// The server sends no event here: the code comes from the state that the page asks for.
+		const accountId = "e2e-wa-poll";
+		const pairing = { type: "whatsapp", status: "disconnected", extra: { qr_data: "2@polled_qr_payload" } };
+		await mockRpcs(page, {
+			"channels.add": {},
+			"channels.status": { channels: [{ ...pairing, account_id: accountId }] },
+		});
 		await page.goto("/onboarding");
 		await page.waitForLoadState("networkidle");
 
@@ -590,53 +546,6 @@ test.describe("Onboarding wizard", () => {
 		const accountInput = page.getByLabel("Account ID (optional)", { exact: true });
 		await expect(accountInput).toBeVisible();
 
-		const accountId = "e2e-wa-poll";
-
-		// Mock WebSocket: channels.add succeeds, channels.status returns QR data
-		// (simulating the polling fallback path — no channel event is emitted).
-		await page.evaluate(
-			async ({ accountIdArg }) => {
-				const onboardingScript = document.querySelector('script[type="module"][src*="js/onboarding-app.js"]');
-				if (!onboardingScript) throw new Error("onboarding-app.js script not found");
-				const appUrl = new URL(onboardingScript.src, window.location.origin).href;
-				const marker = "js/onboarding-app.js";
-				const prefix = appUrl.slice(0, appUrl.indexOf(marker));
-				const state = await import(`${prefix}js/state.js`);
-				const wsOpen = typeof WebSocket === "undefined" ? 1 : WebSocket.OPEN;
-				state.setConnected(true);
-				state.setWs({
-					readyState: wsOpen,
-					send(raw) {
-						const req = JSON.parse(raw || "{}");
-						const resolver = state.pending[req.id];
-						if (!resolver) return;
-						if (req.method === "channels.add") {
-							resolver({ ok: true, payload: {} });
-						} else if (req.method === "channels.status") {
-							// Return QR data in the extra field, simulating the polling path.
-							resolver({
-								ok: true,
-								payload: {
-									channels: [
-										{
-											type: "whatsapp",
-											account_id: accountIdArg,
-											status: "disconnected",
-											extra: { qr_data: "2@polled_qr_payload" },
-										},
-									],
-								},
-							});
-						} else {
-							resolver({ ok: false, error: { message: `unexpected rpc: ${req.method}` } });
-						}
-						delete state.pending[req.id];
-					},
-				});
-			},
-			{ accountIdArg: accountId },
-		);
-
 		await accountInput.fill(accountId);
 		await page.getByRole("button", { name: "Start pairing", exact: true }).click();
 
@@ -649,6 +558,11 @@ test.describe("Onboarding wizard", () => {
 
 	test("whatsapp pairing with default account ID polls and renders SVG QR", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
+		const svg =
+			'<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><rect width="100" height="100"/></svg>';
+		const extra = { qr_data: "2@default_poll", qr_svg: svg };
+		const pairing = { type: "whatsapp", account_id: "main", status: "disconnected", extra };
+		await mockRpcs(page, { "channels.add": {}, "channels.status": { channels: [pairing] } });
 		await page.goto("/onboarding");
 		await page.waitForLoadState("networkidle");
 
@@ -696,52 +610,6 @@ test.describe("Onboarding wizard", () => {
 		// Leave account ID empty — the form defaults to "main".
 		// The bug was that the polling useEffect used accountId.trim() (empty)
 		// instead of accountId.trim() || "main", so channel matching failed.
-		const svg =
-			'<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><rect width="100" height="100"/></svg>';
-
-		await page.evaluate(
-			async ({ svgArg }) => {
-				const onboardingScript = document.querySelector('script[type="module"][src*="js/onboarding-app.js"]');
-				if (!onboardingScript) throw new Error("onboarding-app.js script not found");
-				const appUrl = new URL(onboardingScript.src, window.location.origin).href;
-				const marker = "js/onboarding-app.js";
-				const prefix = appUrl.slice(0, appUrl.indexOf(marker));
-				const state = await import(`${prefix}js/state.js`);
-				const wsOpen = typeof WebSocket === "undefined" ? 1 : WebSocket.OPEN;
-				state.setConnected(true);
-				state.setWs({
-					readyState: wsOpen,
-					send(raw) {
-						const req = JSON.parse(raw || "{}");
-						const resolver = state.pending[req.id];
-						if (!resolver) return;
-						if (req.method === "channels.add") {
-							resolver({ ok: true, payload: {} });
-						} else if (req.method === "channels.status") {
-							// Return QR SVG with account_id "main" — the default
-							resolver({
-								ok: true,
-								payload: {
-									channels: [
-										{
-											type: "whatsapp",
-											account_id: "main",
-											status: "disconnected",
-											extra: { qr_data: "2@default_poll", qr_svg: svgArg },
-										},
-									],
-								},
-							});
-						} else {
-							resolver({ ok: false, error: { message: `unexpected rpc: ${req.method}` } });
-						}
-						delete state.pending[req.id];
-					},
-				});
-			},
-			{ svgArg: svg },
-		);
-
 		// Do NOT fill the account input — leave it empty to test the || "main" fallback.
 		await page.getByRole("button", { name: "Start pairing", exact: true }).click();
 
@@ -800,7 +668,7 @@ test.describe("Onboarding wizard", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
-	test("a repository that cannot be installed is said in a toast, and stays in its field", async ({ page }) => {
+	test("a repository that cannot be installed stays in its field, which says why", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await mockRpcs(page, { "skills.install": { __error: "This repository does not exist" } });
 		await page.goto("/onboarding");
@@ -819,10 +687,13 @@ test.describe("Onboarding wizard", () => {
 			.toBe(true);
 
 		await page.getByRole("tab", { name: "Repositories", exact: true }).click();
-		await page.getByLabel("Skill repository", { exact: true }).fill("nobody/nothing");
+		const repository = page.getByLabel("Install from a repository", { exact: true });
+		await repository.fill("nobody/nothing");
 		await page.getByRole("button", { name: "Install", exact: true }).first().click();
-		await expect(page.getByTestId("toast")).toContainText(/^Could not install nobody\/nothing: /);
-		await expect(page.getByLabel("Skill repository", { exact: true })).toHaveValue("nobody/nothing");
+		await expect(repository).toHaveAccessibleDescription(
+			/Could not install nobody\/nothing: This repository does not exist/,
+		);
+		await expect(repository).toHaveValue("nobody/nothing");
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -846,6 +717,7 @@ test.describe("Onboarding wizard", () => {
 
 	test("matrix onboarding exposes advanced config patch and storage note", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
+		const rpc = await mockRpcs(page, { "channels.add": {}, "channels.status": { channels: [] } });
 		await page.goto("/onboarding");
 		await page.waitForLoadState("networkidle");
 
@@ -890,37 +762,6 @@ test.describe("Onboarding wizard", () => {
 		).toBeVisible();
 		await expect(page.getByText("verify yes", { exact: false })).toBeVisible();
 
-		await page.evaluate(async () => {
-			const onboardingScript = document.querySelector('script[type="module"][src*="js/onboarding-app.js"]');
-			if (!onboardingScript) throw new Error("onboarding-app.js script not found");
-			const appUrl = new URL(onboardingScript.src, window.location.origin).href;
-			const marker = "js/onboarding-app.js";
-			const markerIdx = appUrl.indexOf(marker);
-			if (markerIdx < 0) throw new Error("onboarding-app.js marker not found in script URL");
-			const prefix = appUrl.slice(0, markerIdx);
-			const state = await import(`${prefix}js/state.js`);
-			const wsOpen = typeof WebSocket === "undefined" ? 1 : WebSocket.OPEN;
-			window.__matrixOnboardingAddRequest = null;
-			state.setConnected(true);
-			state.setWs({
-				readyState: wsOpen,
-				send(raw) {
-					const req = JSON.parse(raw || "{}");
-					const resolver = state.pending[req.id];
-					if (!resolver) return;
-					if (req.method === "channels.add") {
-						window.__matrixOnboardingAddRequest = req.params || null;
-						resolver({ ok: true, payload: {} });
-					} else if (req.method === "channels.status") {
-						resolver({ ok: true, payload: { channels: [] } });
-					} else {
-						resolver({ ok: false, error: { message: `unexpected rpc in onboarding matrix test: ${req.method}` } });
-					}
-					delete state.pending[req.id];
-				},
-			});
-		});
-
 		const authSelect = page.getByLabel("Authentication", { exact: true });
 		await expect(authSelect).toHaveValue("password");
 		await homeserverInput.fill("https://matrix.example.com");
@@ -933,9 +774,8 @@ test.describe("Onboarding wizard", () => {
 			.fill('{"reply_to_message":true,"stream_mode":"off"}');
 		await page.getByRole("button", { name: "Connect Matrix", exact: true }).click();
 
-		await expect.poll(() => page.evaluate(() => window.__matrixOnboardingAddRequest)).not.toBeNull();
-
-		const sentRequest = await page.evaluate(() => window.__matrixOnboardingAddRequest);
+		await expect.poll(() => rpc.params("channels.add")).toHaveLength(1);
+		const [sentRequest] = rpc.params("channels.add");
 		expect(sentRequest.account_id).toMatch(/^matrix-example-com-[a-z0-9]{6}$/);
 		expect(sentRequest.config).toMatchObject({
 			homeserver: "https://matrix.example.com",
@@ -1185,6 +1025,21 @@ test.describe("Onboarding wizard", () => {
 
 	test("voice onboarding saves whisper base URL without requiring an API key", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
+		const whisper = {
+			id: "whisper",
+			name: "OpenAI Whisper",
+			type: "stt",
+			category: "cloud",
+			available: true,
+			enabled: true,
+			keySource: "config",
+			settings: { baseUrl: "http://127.0.0.1:8001/v1" },
+			capabilities: { baseUrl: true },
+		};
+		const rpc = await mockRpcs(page, {
+			"voice.providers.all": { stt: [whisper], tts: [] },
+			"voice.config.save_settings": { ok: true },
+		});
 		await page.goto("/onboarding");
 		await page.waitForLoadState("networkidle");
 
@@ -1206,67 +1061,12 @@ test.describe("Onboarding wizard", () => {
 			return;
 		}
 
-		await page.evaluate(async () => {
-			const onboardingScript = document.querySelector('script[type="module"][src*="js/onboarding-app.js"]');
-			if (!onboardingScript) throw new Error("onboarding-app.js script not found");
-			const appUrl = new URL(onboardingScript.src, window.location.origin).href;
-			const marker = "js/onboarding-app.js";
-			const markerIdx = appUrl.indexOf(marker);
-			if (markerIdx < 0) throw new Error("onboarding-app.js marker not found in script URL");
-			const prefix = appUrl.slice(0, markerIdx);
-			const state = await import(`${prefix}js/state.js`);
-			const wsOpen = typeof WebSocket === "undefined" ? 1 : WebSocket.OPEN;
-			window.__voiceOnboardingSaveSettingsRequest = null;
-			state.setConnected(true);
-			state.setWs({
-				readyState: wsOpen,
-				send(raw) {
-					const req = JSON.parse(raw || "{}");
-					const resolver = state.pending[req.id];
-					if (!resolver) return;
-					if (req.method === "voice.config.save_settings") {
-						window.__voiceOnboardingSaveSettingsRequest = req.params || null;
-						resolver({ ok: true, payload: { ok: true } });
-					} else if (req.method === "voice.provider.toggle") {
-						resolver({ ok: true, payload: { ok: true } });
-					} else if (req.method === "voice.providers.all") {
-						resolver({
-							ok: true,
-							payload: {
-								stt: [
-									{
-										id: "whisper",
-										name: "OpenAI Whisper",
-										type: "stt",
-										category: "cloud",
-										available: true,
-										enabled: true,
-										keySource: "config",
-										settings: { baseUrl: "http://127.0.0.1:8001/v1" },
-										capabilities: { baseUrl: true },
-									},
-								],
-								tts: [],
-							},
-						});
-					} else {
-						resolver({
-							ok: false,
-							error: { message: `unexpected rpc in onboarding voice test: ${req.method}` },
-						});
-					}
-					delete state.pending[req.id];
-				},
-			});
-		});
-
 		await whisperRow.getByRole("button", { name: "Configure", exact: true }).click();
 		await whisperRow.locator('input[data-field="baseUrl"]').fill("http://127.0.0.1:8001/v1");
 		await whisperRow.getByRole("button", { name: "Save", exact: true }).click();
 
-		await expect.poll(() => page.evaluate(() => window.__voiceOnboardingSaveSettingsRequest)).not.toBeNull();
-
-		const sentRequest = await page.evaluate(() => window.__voiceOnboardingSaveSettingsRequest);
+		await expect.poll(() => rpc.params("voice.config.save_settings")).toHaveLength(1);
+		const [sentRequest] = rpc.params("voice.config.save_settings");
 		expect(sentRequest).toMatchObject({
 			provider: "whisper",
 			baseUrl: "http://127.0.0.1:8001/v1",

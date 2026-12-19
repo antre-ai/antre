@@ -39,7 +39,8 @@ test.describe("Session goals", () => {
 
 		const pause = banner.getByRole("button", { name: "Pause the goal", exact: true });
 		await expect(pause).toHaveText("");
-		await expect(pause).toHaveAttribute("title", "Pause the goal");
+		await pause.hover();
+		await expect(page.getByRole("tooltip")).toHaveText("Pause the goal");
 		await expect(banner.getByRole("button", { name: "Stop the goal", exact: true })).toHaveText("");
 		await pause.click();
 		await expect(banner.getByText("Paused", { exact: true })).toBeVisible();

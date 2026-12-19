@@ -1,5 +1,6 @@
 const { expect, test } = require("../base-test");
 const { navigateAndWait, waitForWsConnected, watchPageErrors } = require("../helpers");
+const { openChannels } = require("../channel-mocks");
 
 test.describe("Nostr channel", () => {
 	test("connect button visible when nostr is offered", async ({ page }) => {
@@ -139,56 +140,21 @@ test.describe("Nostr channel", () => {
 
 	test("nostr channel displayed in channel list", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
-		await navigateAndWait(page, "/settings/channels");
-		await waitForWsConnected(page);
-
-		// Mock channels.status to return a nostr channel
-		await page.evaluate(async () => {
-			const appScript = document.querySelector('script[type="module"][src*="js/app.js"]');
-			if (!appScript) throw new Error("app.js script not found");
-			const appUrl = new URL(appScript.src, window.location.origin).href;
-			const marker = "js/app.js";
-			const markerIdx = appUrl.indexOf(marker);
-			if (markerIdx < 0) throw new Error("app.js marker not found in script URL");
-			const prefix = appUrl.slice(0, markerIdx);
-			const state = await import(`${prefix}js/state.js`);
-			const wsOpen = typeof WebSocket === "undefined" ? 1 : WebSocket.OPEN;
-			state.setConnected(true);
-			state.setWs({
-				readyState: wsOpen,
-				send(raw) {
-					const req = JSON.parse(raw || "{}");
-					const resolver = state.pending[req.id];
-					if (!resolver) return;
-					if (req.method === "channels.status") {
-						resolver({
-							ok: true,
-							payload: {
-								channels: [
-									{
-										type: "nostr",
-										account_id: "my-nostr-bot",
-										name: "my-nostr-bot",
-										status: "connected",
-										details: "2/3 relays connected",
-										sessions: [],
-										config: {
-											dm_policy: "allowlist",
-											allowed_pubkeys: ["npub1test123"],
-											relays: ["wss://relay.damus.io", "wss://nos.lol", "wss://relay.nostr.band"],
-										},
-									},
-								],
-							},
-						});
-					} else if (req.method === "channels.senders.list") {
-						resolver({ ok: true, payload: { senders: [] } });
-					}
+		await openChannels(page, [
+			{
+				type: "nostr",
+				account_id: "my-nostr-bot",
+				name: "my-nostr-bot",
+				status: "connected",
+				details: "2/3 relays connected",
+				sessions: [],
+				config: {
+					dm_policy: "allowlist",
+					allowed_pubkeys: ["npub1test123"],
+					relays: ["wss://relay.damus.io", "wss://nos.lol", "wss://relay.nostr.band"],
 				},
-			});
-			const channelsPage = await import(`${prefix}js/page-channels.js`);
-			await channelsPage.prefetchChannels();
-		});
+			},
+		]);
 
 		// Wait for the channel to appear
 		const row = page.getByRole("list", { name: "Channels", exact: true }).getByRole("listitem");

@@ -312,6 +312,10 @@ async function expectRpcOk(page, method, params) {
 	return response;
 }
 
+function escapeRegExp(text) {
+	return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
 async function expectNoPageHorizontalOverflow(page, label = "page", testInfo = null) {
 	const overflow = await page.evaluate(() => {
 		const doc = document.documentElement;
@@ -368,6 +372,11 @@ async function sessionMenuItem(page, name) {
 	return menu.getByRole("menuitem", { name, exact: true });
 }
 
+/** The models that the fields of the page offer from now on. */
+async function offerModels(page, models) {
+	await page.evaluate((offered) => window.__antre_stores.modelStore.setAll(offered), models);
+}
+
 /** Offer two models, so that Enter in the empty picker search selects none. */
 async function offerMockModels(page) {
 	await page.evaluate(async () => {
@@ -385,6 +394,7 @@ async function offerMockModels(page) {
 
 module.exports = {
 	offerMockModels,
+	offerModels,
 	sessionMenuItem,
 	expectPageContentMounted,
 	watchPageErrors,
@@ -395,4 +405,5 @@ module.exports = {
 	sendRpcFromPage,
 	expectRpcOk,
 	expectNoPageHorizontalOverflow,
+	escapeRegExp,
 };

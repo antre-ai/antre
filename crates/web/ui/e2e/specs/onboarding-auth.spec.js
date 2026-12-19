@@ -1,29 +1,14 @@
 const { expect, test } = require("../base-test");
 const { watchPageErrors } = require("../helpers");
+const { clickFirstVisibleButton, isVisible, onboardingCard } = require("../onboarding-steps");
 
 const SETUP_CODE_HINT = "Antre shows this code in the terminal where it runs, and in its logs.";
-
-function isVisible(locator) {
-	return locator.isVisible().catch(() => false);
-}
-
-async function clickFirstVisibleButton(page, roleQuery) {
-	const buttons = page.getByTestId("onboarding-card").getByRole("button", roleQuery);
-	const count = await buttons.count();
-	for (let i = 0; i < count; i++) {
-		const button = buttons.nth(i);
-		if (!(await isVisible(button))) continue;
-		await button.click();
-		return true;
-	}
-	return false;
-}
 
 async function detectOnboardingStep(page) {
 	const pathname = new URL(page.url()).pathname;
 	if (/^\/chats\//.test(pathname)) return "chats";
 
-	const currentHeading = page.getByTestId("onboarding-card").getByRole("heading", { level: 2 }).first();
+	const currentHeading = onboardingCard(page).getByRole("heading", { level: 2 }).first();
 	if (!(await isVisible(currentHeading))) return "pending";
 	const headingText = ((await currentHeading.textContent()) || "").trim();
 

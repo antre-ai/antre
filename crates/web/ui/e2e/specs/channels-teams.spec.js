@@ -1,27 +1,6 @@
 const { expect, test } = require("../base-test");
-const { navigateAndWait, waitForWsConnected, watchPageErrors } = require("../helpers");
-
-async function installTeamsMock(page) {
-	await page.evaluate(async () => {
-		const { href } = new URL(document.querySelector('script[type="module"][src*="js/app.js"]').src);
-		const state = await import(`${href.slice(0, href.indexOf("js/app.js"))}js/state.js`);
-		window.__teamsAddRequest = null;
-		state.setConnected(true);
-		state.setWs({
-			readyState: WebSocket.OPEN,
-			send(raw) {
-				const { id, method, params } = JSON.parse(raw);
-				const resolver = state.pending[id];
-				if (!resolver) return;
-				if (method === "channels.add") window.__teamsAddRequest = params;
-				if (method === "channels.update") window.__teamsUpdateRequest = params;
-				const channels = window.__teamsChannels || [];
-				resolver({ ok: true, payload: method === "channels.status" ? { channels } : {} });
-				delete state.pending[id];
-			},
-		});
-	});
-}
+const { watchPageErrors } = require("../helpers");
+const { openChannels } = require("../channel-mocks");
 
 test.describe("Microsoft Teams channel settings", () => {
 	test("the dialog generates the endpoint to paste in the bot and saves what was typed", async ({ page }) => {
@@ -29,15 +8,13 @@ test.describe("Microsoft Teams channel settings", () => {
 		await page.route("**/api/tailscale/status", (route) =>
 			route.fulfill({ json: { installed: false, tailscale_up: false, mode: "off" } }),
 		);
-		await navigateAndWait(page, "/settings/channels");
-		await waitForWsConnected(page);
+		const rpc = await openChannels(page);
 		// Not among the channels offered by default.
 		await page.evaluate(async () => {
 			const { href } = new URL(document.querySelector('script[type="module"][src*="js/app.js"]').src);
 			const gon = await import(`${href.slice(0, href.indexOf("js/app.js"))}js/gon.js`);
 			gon.set("channels_offered", ["msteams"]);
 		});
-		await installTeamsMock(page);
 		await page.getByRole("tab", { name: "Senders" }).click();
 		await page.getByRole("tab", { name: "Channels" }).click();
 
@@ -66,7 +43,7 @@ test.describe("Microsoft Teams channel settings", () => {
 		await modal.locator('select[data-field="dmPolicy"]').selectOption("open");
 		await modal.getByRole("button", { name: "Connect Microsoft Teams", exact: true }).click();
 		await expect
-			.poll(() => page.evaluate(() => window.__teamsAddRequest))
+			.poll(() => rpc.params("channels.add").at(-1))
 			.toMatchObject({
 				account_id: "bot-2",
 				config: { app_id: "bot-2", app_password: "client-secret", dm_policy: "open", mention_mode: "mention" },
@@ -77,22 +54,15 @@ test.describe("Microsoft Teams channel settings", () => {
 
 	test("the webhook secret is never shown, and stays when it is not typed again", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
-		await navigateAndWait(page, "/settings/channels");
-		await waitForWsConnected(page);
-		await installTeamsMock(page);
-		await page.evaluate(() => {
-			// The server sends this word in place of a secret, and leaves the secret alone when it comes back.
-			const config = { app_id: "bot-1", app_password: "[REDACTED]", webhook_secret: "[REDACTED]" };
-			window.__teamsChannels = [{ type: "msteams", account_id: "bot-1", name: "Team", status: "connected", config }];
-		});
-		await page.locator('[data-section="notifications"]').click();
-		await expect(page).toHaveURL(/\/settings\/notifications$/);
-		await page.locator('[data-section="channels"]').click();
+		// The server sends this word in place of a secret, and leaves the secret alone when it comes back.
+		const config = { app_id: "bot-1", app_password: "[REDACTED]", webhook_secret: "[REDACTED]" };
+		const team = { type: "msteams", account_id: "bot-1", name: "Team", status: "connected", config };
+		const rpc = await openChannels(page, [team]);
 		const edit = page.getByRole("button", { name: "Edit bot-1", exact: true });
 		const modal = page.getByRole("dialog", { name: "Edit Team" });
 		const secret = modal.getByLabel("Webhook secret", { exact: true });
 		const save = modal.getByRole("button", { name: "Save changes", exact: true });
-		const savedSecret = () => page.evaluate(() => window.__teamsUpdateRequest?.config.webhook_secret);
+		const savedSecret = () => rpc.params("channels.update").at(-1)?.config.webhook_secret;
 
 		await edit.click();
 		await expect(secret).toHaveValue("");

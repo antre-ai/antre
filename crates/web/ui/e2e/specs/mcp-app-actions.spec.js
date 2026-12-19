@@ -1,7 +1,5 @@
 // MCP App views asking the host to act: tool calls through the approval
 // card, links behind a confirmation, messages left unsent in the composer.
-const { fork } = require("node:child_process");
-const path = require("node:path");
 const { expect, test } = require("../base-test");
 const {
 	expectRpcOk,
@@ -11,28 +9,8 @@ const {
 	waitForWsConnected,
 	watchPageErrors,
 } = require("../helpers");
-
-function startMockMcpServer() {
-	return new Promise((resolve, reject) => {
-		const child = fork(path.resolve(__dirname, "../mock-mcp-server.js"), [], { silent: true });
-		let output = "";
-		const timer = setTimeout(() => reject(new Error("Mock MCP server startup timeout")), 5000);
-		child.stdout.on("data", (chunk) => {
-			output += chunk.toString();
-			try {
-				const parsed = JSON.parse(output.trim());
-				clearTimeout(timer);
-				resolve({ port: parsed.port, process: child });
-			} catch {
-				// Incomplete line.
-			}
-		});
-		child.on("error", (error) => {
-			clearTimeout(timer);
-			reject(error);
-		});
-	});
-}
+const { mockRpcs } = require("../mock-rpc");
+const { startMockMcpServer } = require("../start-mcp-server");
 
 // The view logs every reply it gets, one line each.
 const VIEW_HTML = `<!doctype html><html><body>
@@ -73,40 +51,17 @@ const VIEW_HTML = `<!doctype html><html><body>
 	send({ jsonrpc: "2.0", id: 1, method: "ui/initialize", params: { protocolVersion: "2026-01-26" } });
 </script></body></html>`;
 
-/** Answer `method` RPCs locally with `payload`; other calls reach the server. */
-async function mockRpc(page, method, payload) {
-	await page.evaluate(
-		({ targetMethod, responsePayload }) => {
-			const state = window.__antre_modules.state;
-			const ws = state.ws;
-			const originalSend = ws.send.bind(ws);
-			ws.send = (raw) => {
-				const parsed = JSON.parse(raw);
-				if (parsed?.method === targetMethod) {
-					const resolve = state.pending?.[parsed.id];
-					if (typeof resolve === "function") {
-						delete state.pending[parsed.id];
-						resolve({ ok: true, payload: responsePayload });
-					}
-					return;
-				}
-				if (parsed?.method === "chat.send") window.__chatSends = (window.__chatSends || 0) + 1;
-				originalSend(raw);
-			};
-		},
-		{ targetMethod: method, responsePayload: payload },
-	);
-}
-
 async function showView(page, server) {
-	await mockRpc(page, "mcp.tools", [
-		{ name: "mock_echo", inputSchema: { type: "object" }, _meta: { ui: { resourceUri: "ui://mock/view" } } },
-	]);
-	await mockRpc(page, "mcp.apps.resource", {
-		server,
-		uri: "ui://mock/view",
-		mimeType: "text/html;profile=mcp-app",
-		html: VIEW_HTML,
+	await mockRpcs(page, {
+		"mcp.tools": [
+			{ name: "mock_echo", inputSchema: { type: "object" }, _meta: { ui: { resourceUri: "ui://mock/view" } } },
+		],
+		"mcp.apps.resource": {
+			server,
+			uri: "ui://mock/view",
+			mimeType: "text/html;profile=mcp-app",
+			html: VIEW_HTML,
+		},
 	});
 	await page.evaluate(() => {
 		window.__opened = [];
@@ -132,6 +87,7 @@ async function showView(page, server) {
 test.describe("MCP App view actions", () => {
 	let mockMcp;
 	let server;
+	let rpc;
 
 	test.beforeAll(async () => {
 		mockMcp = await startMockMcpServer();
@@ -142,6 +98,7 @@ test.describe("MCP App view actions", () => {
 	});
 
 	test.beforeEach(async ({ page }) => {
+		rpc = await mockRpcs(page);
 		await navigateAndWait(page, "/chats/main");
 		await waitForWsConnected(page);
 		await waitForChatSessionReady(page);
@@ -227,7 +184,7 @@ test.describe("MCP App view actions", () => {
 		await expect(out).toContainText("ui/message ok {}");
 		await expect(composer).toHaveValue("Summarize the chart");
 		await expect(composer).toBeFocused();
-		expect(await page.evaluate(() => window.__chatSends || 0)).toBe(0);
+		expect(rpc.count("chat.send")).toBe(0);
 
 		await view.getByRole("button", { name: "Other request" }).click();
 		await expect(out).toContainText("ui/request-display-mode error -32601");

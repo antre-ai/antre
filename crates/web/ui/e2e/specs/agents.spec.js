@@ -9,6 +9,7 @@ const {
 	watchPageErrors,
 } = require("../helpers");
 const { chooseRowAction, openRowMenu } = require("../row-menu");
+const { FROM_SERVER, lateAnswer, mockRpcs } = require("../mock-rpc");
 
 /** A row of the chat agents, the sub-agents or the modes: the tab in front. */
 function row(page, text) {
@@ -50,127 +51,64 @@ async function deleteAgentByName(page, agentName) {
 	await expect(agentRow).toHaveCount(0, { timeout: 10_000 });
 }
 
-async function mockExternalAgentsRpc(page, listPayload, modelsPayload, bindFailures = 0, holdBackendSwitches = false) {
-	if (Array.isArray(modelsPayload)) {
-		await page.route(
-			"**/api/bootstrap?**",
-			async (route) => {
-				await route.fulfill({
-					status: 200,
-					contentType: "application/json",
-					body: JSON.stringify({ models: modelsPayload }),
-				});
-			},
-			{ times: 1 },
-		);
+/**
+ * The agents of the computer (`agents`), and the models when given. Binding an agent to a session works after
+ * `bindFailures` refusals, once the promise `bound` is kept.
+ */
+async function mockExternalAgents(page, agents, { models, bindFailures = 0, bound } = {}) {
+	if (models) {
+		await page.route("**/api/bootstrap?**", (route) => route.fulfill({ json: { models } }), { times: 1 });
 	}
+	const bindings = {};
 	await page.route(/\/api\/sessions(?:\?.*)?$/, async (route) => {
 		const response = await route.fetch();
 		const payload = await response.json();
-		const bindings = await page.evaluate(() => window.__externalAgentE2EBindings || {});
-		const sessions = Array.isArray(payload) ? payload : payload.sessions;
-		if (Array.isArray(sessions)) {
-			for (const session of sessions) {
-				if (Object.hasOwn(bindings, session.key)) session.external_agent_kind = bindings[session.key];
-			}
+		for (const session of Array.isArray(payload) ? payload : (payload.sessions ?? [])) {
+			if (Object.hasOwn(bindings, session.key)) session.external_agent_kind = bindings[session.key];
 		}
 		await route.fulfill({ response, json: payload });
 	});
-	await page.addInitScript(
-		({ externalAgentsListPayload, modelListPayload, bindFailureCount, holdSwitches }) => {
-			if (window.__externalAgentE2EPatched) return;
-			window.__externalAgentE2EPatched = true;
-			window.__externalAgentE2ERequests = [];
-			window.__externalAgentE2EBindings = {};
-			window.__externalAgentE2EPendingResponses = [];
-			window.__externalAgentE2EHoldSwitches = holdSwitches;
-			window.__releaseExternalAgentE2EResponses = () => {
-				const pending = window.__externalAgentE2EPendingResponses.splice(0);
-				for (const sendResponse of pending) sendResponse();
-			};
-			let failuresRemaining = bindFailureCount;
-			const agentsPayload = externalAgentsListPayload || [
-				{ kind: "codex", name: "Codex", installed: true, isAcp: false, version: null },
-				{ kind: "claude-code", name: "Claude Code", installed: false, isAcp: false, version: null },
-			];
-			const originalSend = WebSocket.prototype.send;
-
-			function respond(socket, id, payload) {
-				queueMicrotask(() => {
-					const event = new MessageEvent("message", {
-						data: JSON.stringify({ type: "res", id, ok: true, payload }),
-					});
-					if (typeof socket.onmessage === "function") socket.onmessage(event);
-				});
-			}
-
-			function respondError(socket, id, message) {
-				queueMicrotask(() => {
-					const event = new MessageEvent("message", {
-						data: JSON.stringify({ type: "res", id, ok: false, error: { message } }),
-					});
-					if (typeof socket.onmessage === "function") socket.onmessage(event);
-				});
-			}
-
-			function respondToBackendSwitch(sendResponse) {
-				if (window.__externalAgentE2EHoldSwitches) {
-					window.__externalAgentE2EPendingResponses.push(sendResponse);
-					return;
-				}
-				sendResponse();
-			}
-
-			WebSocket.prototype.send = function (payload) {
-				try {
-					var parsed = JSON.parse(payload);
-					if (parsed?.method === "models.list" && Array.isArray(modelListPayload)) {
-						respond(this, parsed.id, modelListPayload);
-						return;
-					}
-					if (parsed?.method === "external_agents.list") {
-						window.__externalAgentE2ERequests.push({ method: parsed.method, params: parsed.params || {} });
-						respond(this, parsed.id, agentsPayload);
-						return;
-					}
-					if (parsed?.method === "external_agents.bind") {
-						window.__externalAgentE2ERequests.push({ method: parsed.method, params: parsed.params || {} });
-						if (failuresRemaining > 0) {
-							failuresRemaining--;
-							respondError(this, parsed.id, "simulated bind failure");
-							return;
-						}
-						respondToBackendSwitch(() => {
-							window.__externalAgentE2EBindings[parsed.params?.sessionKey] = parsed.params?.kind;
-							respond(this, parsed.id, { ok: true });
-						});
-						return;
-					}
-					if (parsed?.method === "external_agents.unbind") {
-						window.__externalAgentE2ERequests.push({ method: parsed.method, params: parsed.params || {} });
-						respondToBackendSwitch(() => {
-							window.__externalAgentE2EBindings[parsed.params?.sessionKey] = null;
-							respond(this, parsed.id, { ok: true });
-						});
-						return;
-					}
-					if (parsed?.method === "sessions.patch") {
-						window.__externalAgentE2ERequests.push({ method: parsed.method, params: parsed.params || {} });
-					}
-				} catch (_err) {
-					// Fall through to the original sender.
-				}
-				return originalSend.call(this, payload);
-			};
-		},
-		{
-			externalAgentsListPayload: listPayload,
-			modelListPayload: modelsPayload,
-			bindFailureCount: bindFailures,
-			holdSwitches: holdBackendSwitches,
-		},
-	);
+	let failuresRemaining = bindFailures;
+	const bind = async (sessionKey, kind) => {
+		await bound;
+		bindings[sessionKey] = kind;
+		return { ok: true };
+	};
+	return await mockRpcs(page, {
+		...(models && { "models.list": models }),
+		"external_agents.list": agents,
+		"external_agents.bind": ({ sessionKey, kind }) =>
+			failuresRemaining-- > 0 ? { __error: "simulated bind failure" } : bind(sessionKey, kind),
+		"external_agents.unbind": ({ sessionKey }) => bind(sessionKey, null),
+	});
 }
+
+const ACP_NAMES = [
+	"Copilot",
+	"Codex",
+	"Claude",
+	"Pi",
+	"opencode",
+	"Gemini",
+	"Augment",
+	"Kiro",
+	"OpenClaw",
+	"OpenHands",
+	"Kimi",
+	"MiniMax Code",
+	"Stakpak",
+	"fast-agent",
+];
+
+const acpAgent = (name, installed = true) => ({
+	kind: `acp-${name.toLowerCase().replace(" ", "-")}`,
+	name: `ACP: ${name}`,
+	installed,
+	isAcp: true,
+	version: null,
+});
+
+const E2E_MODEL = { id: "e2e/model", displayName: "E2E Model", provider: "e2e", supportsReasoning: true };
 
 async function expectActiveSessionExternalAgent(page, kind) {
 	await expect
@@ -196,35 +134,13 @@ test.describe("Agents settings page", () => {
 
 	test("settings/agents loads and retries modes after a timeout", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
-		await page.addInitScript(() => {
-			window.__agentsModesListAttempts = 0;
-			const originalSend = WebSocket.prototype.send;
-			WebSocket.prototype.send = function (payload) {
-				try {
-					const parsed = JSON.parse(typeof payload === "string" ? payload : "");
-					if (parsed?.method === "modes.list") {
-						window.__agentsModesListAttempts++;
-						if (window.__agentsModesListAttempts === 1) {
-							queueMicrotask(() => {
-								this.dispatchEvent(
-									new MessageEvent("message", {
-										data: JSON.stringify({
-											type: "res",
-											id: parsed.id,
-											ok: false,
-											error: { code: "TIMEOUT", message: "RPC request timed out (modes.list)" },
-										}),
-									}),
-								);
-							});
-							return;
-						}
-					}
-				} catch (_err) {
-					// Fall through to the original sender.
-				}
-				return originalSend.call(this, payload);
-			};
+		let refused = false;
+		const rpc = await mockRpcs(page, {
+			"modes.list": () => {
+				if (refused) return FROM_SERVER;
+				refused = true;
+				return { __error: { code: "TIMEOUT", message: "RPC request timed out (modes.list)" } };
+			},
 		});
 		await navigateAndWait(page, "/settings/agents");
 
@@ -242,7 +158,7 @@ test.describe("Agents settings page", () => {
 		await expect(modesPanel.getByText("A mode adds instructions to a session", { exact: false })).toBeVisible();
 		await expect(modesPanel.getByRole("listitem").filter({ hasText: "Concise" })).toBeVisible({ timeout: 10_000 });
 		await expect(modesPanel.getByRole("listitem").filter({ hasText: "Review" })).toBeVisible();
-		await expect.poll(() => page.evaluate(() => window.__agentsModesListAttempts)).toBe(2);
+		expect(rpc.count("modes.list")).toBe(2);
 
 		expect(pageErrors).toEqual([]);
 	});
@@ -521,7 +437,10 @@ test.describe("Agents settings page", () => {
 
 	test("external-agent binding RPC binds and unbinds a session", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
-		await mockExternalAgentsRpc(page);
+		const rpc = await mockExternalAgents(page, [
+			{ kind: "codex", name: "Codex", installed: true, isAcp: false, version: null },
+			{ kind: "claude-code", name: "Claude Code", installed: false, isAcp: false, version: null },
+		]);
 		await page.goto("/chats");
 		await expectPageContentMounted(page);
 		await waitForWsConnected(page);
@@ -530,34 +449,12 @@ test.describe("Agents settings page", () => {
 		const sessionKey = await page.evaluate(() => window.__antre_stores?.sessionStore?.activeSessionKey?.value || "");
 		const bindResponse = await sendRpcFromPage(page, "external_agents.bind", { sessionKey, kind: "codex" });
 		expect(bindResponse?.ok).toBe(true);
-		await expect
-			.poll(
-				async () =>
-					page.evaluate(() =>
-						(window.__externalAgentE2ERequests || []).some(
-							(req) => req.method === "external_agents.bind" && req.params?.kind === "codex",
-						),
-					),
-				{ timeout: 10_000 },
-			)
-			.toBe(true);
+		expect(rpc.params("external_agents.bind")).toEqual([{ sessionKey, kind: "codex" }]);
 		await expectActiveSessionExternalAgent(page, "codex");
 
 		const unbindResponse = await sendRpcFromPage(page, "external_agents.unbind", { sessionKey });
 		expect(unbindResponse?.ok).toBe(true);
-		await expect
-			.poll(
-				async () =>
-					page.evaluate(
-						(key) =>
-							(window.__externalAgentE2ERequests || []).some(
-								(req) => req.method === "external_agents.unbind" && req.params?.sessionKey === key,
-							),
-						sessionKey,
-					),
-				{ timeout: 10_000 },
-			)
-			.toBe(true);
+		expect(rpc.params("external_agents.unbind")).toEqual([{ sessionKey }]);
 		await expectActiveSessionExternalAgent(page, null);
 
 		expect(pageErrors).toEqual([]);
@@ -565,26 +462,8 @@ test.describe("Agents settings page", () => {
 
 	test("composer selector lists and binds named ACP agents", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
-		await mockExternalAgentsRpc(
-			page,
-			[
-				{ kind: "acp-copilot", name: "ACP: Copilot", installed: true, isAcp: true, version: null },
-				{ kind: "acp-codex", name: "ACP: Codex", installed: true, isAcp: true, version: null },
-				{ kind: "acp-claude", name: "ACP: Claude", installed: true, isAcp: true, version: null },
-				{ kind: "acp-pi", name: "ACP: Pi", installed: true, isAcp: true, version: null },
-				{ kind: "acp-opencode", name: "ACP: opencode", installed: true, isAcp: true, version: null },
-				{ kind: "acp-gemini", name: "ACP: Gemini", installed: true, isAcp: true, version: null },
-				{ kind: "acp-augment", name: "ACP: Augment", installed: true, isAcp: true, version: null },
-				{ kind: "acp-kiro", name: "ACP: Kiro", installed: true, isAcp: true, version: null },
-				{ kind: "acp-openclaw", name: "ACP: OpenClaw", installed: true, isAcp: true, version: null },
-				{ kind: "acp-openhands", name: "ACP: OpenHands", installed: true, isAcp: true, version: null },
-				{ kind: "acp-kimi", name: "ACP: Kimi", installed: true, isAcp: true, version: null },
-				{ kind: "acp-minimax-code", name: "ACP: MiniMax Code", installed: true, isAcp: true, version: null },
-				{ kind: "acp-stakpak", name: "ACP: Stakpak", installed: true, isAcp: true, version: null },
-				{ kind: "acp-fast-agent", name: "ACP: fast-agent", installed: true, isAcp: true, version: null },
-			],
-			[{ id: "e2e/model", displayName: "E2E Model", provider: "e2e", supportsReasoning: true }],
-		);
+		const agents = ACP_NAMES.map((name) => acpAgent(name));
+		const rpc = await mockExternalAgents(page, agents, { models: [E2E_MODEL] });
 		await page.goto("/chats");
 		await expectPageContentMounted(page);
 		await waitForWsConnected(page);
@@ -602,148 +481,59 @@ test.describe("Agents settings page", () => {
 		await picker.click();
 		const dropdown = page.getByRole("listbox", { name: "Choose a model or a coding agent", exact: true });
 		await expect(dropdown.getByText("E2E Model", { exact: true })).toBeVisible();
-		await expect(page.getByText("ACP: Copilot", { exact: true })).toBeVisible();
+		for (const { name } of agents) await expect(page.getByText(name, { exact: true })).toBeVisible();
 		await expect(
 			dropdown.getByRole("option", { name: "ACP: Copilot" }).getByText("Coding agent", { exact: true }),
 		).toBeVisible();
-		await expect(page.getByText("ACP: Codex", { exact: true })).toBeVisible();
-		await expect(page.getByText("ACP: Claude", { exact: true })).toBeVisible();
-		await expect(page.getByText("ACP: Pi", { exact: true })).toBeVisible();
-		await expect(page.getByText("ACP: opencode", { exact: true })).toBeVisible();
-		await expect(page.getByText("ACP: Gemini", { exact: true })).toBeVisible();
-		await expect(page.getByText("ACP: Augment", { exact: true })).toBeVisible();
-		await expect(page.getByText("ACP: Kiro", { exact: true })).toBeVisible();
-		await expect(page.getByText("ACP: OpenClaw", { exact: true })).toBeVisible();
-		await expect(page.getByText("ACP: OpenHands", { exact: true })).toBeVisible();
-		await expect(page.getByText("ACP: Kimi", { exact: true })).toBeVisible();
-		await expect(page.getByText("ACP: MiniMax Code", { exact: true })).toBeVisible();
-		await expect(page.getByText("ACP: Stakpak", { exact: true })).toBeVisible();
-		await expect(page.getByText("ACP: fast-agent", { exact: true })).toBeVisible();
 
 		await page.getByText("ACP: Copilot", { exact: true }).click();
-		await expect
-			.poll(
-				async () =>
-					page.evaluate(
-						(key) =>
-							(window.__externalAgentE2ERequests || []).some(
-								(req) =>
-									req.method === "external_agents.bind" &&
-									req.params?.sessionKey === key &&
-									req.params?.kind === "acp-copilot",
-							),
-						sessionKey,
-					),
-				{ timeout: 10_000 },
-			)
-			.toBe(true);
+		await expect.poll(() => rpc.params("external_agents.bind")).toContainEqual({ sessionKey, kind: "acp-copilot" });
 		await expect(picker).toBeEnabled();
 		await expect(page.locator("#modelComboBtn")).toHaveText("ACP: Copilot");
 		await expect(page.locator("#reasoningComboBtn")).toBeHidden();
 
-		const requestsBeforeUnbind = await page.evaluate(() => window.__externalAgentE2ERequests.length);
+		const patched = [];
+		await mockRpcs(page, {
+			"sessions.patch": (params) => {
+				patched.push(params);
+				return FROM_SERVER;
+			},
+		});
 		await picker.click();
 		await dropdown.getByText("E2E Model", { exact: true }).click();
-		await expect
-			.poll(
-				async () =>
-					page.evaluate(
-						(key) =>
-							(window.__externalAgentE2ERequests || []).some(
-								(req) => req.method === "external_agents.unbind" && req.params?.sessionKey === key,
-							),
-						sessionKey,
-					),
-				{ timeout: 10_000 },
-			)
-			.toBe(true);
+		await expect.poll(() => rpc.params("external_agents.unbind")).toContainEqual({ sessionKey });
 		await expect(page.locator("#modelComboBtn")).toHaveText("E2E Model");
 		await expect(page.locator("#reasoningComboBtn")).toBeVisible();
 		await expect(page.locator("#reasoningComboBtn")).toHaveText("High");
 		await expect
-			.poll(
-				async () =>
-					page.evaluate(
-						({ key, start }) =>
-							(window.__externalAgentE2ERequests || [])
-								.slice(start)
-								.some(
-									(req) =>
-										req.method === "sessions.patch" &&
-										req.params?.key === key &&
-										req.params?.model === "e2e/model@reasoning-high",
-								),
-						{ key: sessionKey, start: requestsBeforeUnbind },
-					),
-				{ timeout: 10_000 },
-			)
-			.toBe(true);
+			.poll(() => patched)
+			.toContainEqual(expect.objectContaining({ key: sessionKey, model: "e2e/model@reasoning-high" }));
 
 		expect(pageErrors).toEqual([]);
 	});
 
 	test("composer selector hides unavailable ACP agents", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
-		await mockExternalAgentsRpc(page, [
-			{ kind: "acp-copilot", name: "ACP: Copilot", installed: false, isAcp: true, version: null },
-			{ kind: "acp-codex", name: "ACP: Codex", installed: false, isAcp: true, version: null },
-			{ kind: "acp-opencode", name: "ACP: opencode", installed: false, isAcp: true, version: null },
-			{ kind: "acp-gemini", name: "ACP: Gemini", installed: false, isAcp: true, version: null },
-			{ kind: "acp-augment", name: "ACP: Augment", installed: false, isAcp: true, version: null },
-			{ kind: "acp-kiro", name: "ACP: Kiro", installed: false, isAcp: true, version: null },
-			{ kind: "acp-openclaw", name: "ACP: OpenClaw", installed: false, isAcp: true, version: null },
-			{ kind: "acp-openhands", name: "ACP: OpenHands", installed: false, isAcp: true, version: null },
-			{ kind: "acp-kimi", name: "ACP: Kimi", installed: false, isAcp: true, version: null },
-			{ kind: "acp-minimax-code", name: "ACP: MiniMax Code", installed: false, isAcp: true, version: null },
-			{ kind: "acp-stakpak", name: "ACP: Stakpak", installed: false, isAcp: true, version: null },
-			{ kind: "acp-fast-agent", name: "ACP: fast-agent", installed: false, isAcp: true, version: null },
-		]);
+		const agents = ACP_NAMES.map((name) => acpAgent(name, false));
+		const rpc = await mockExternalAgents(page, agents);
 		await page.goto("/chats");
 		await expectPageContentMounted(page);
 		await waitForWsConnected(page);
 		await createSession(page);
 
-		await expect
-			.poll(
-				async () =>
-					page.evaluate(() =>
-						(window.__externalAgentE2ERequests || []).some((req) => req.method === "external_agents.list"),
-					),
-				{ timeout: 10_000 },
-			)
-			.toBe(true);
+		await expect.poll(() => rpc.params("external_agents.list").length).toBeGreaterThan(0);
 		await expect(page.getByTestId("external-agent-picker")).toHaveCount(0);
 		await page.locator("#modelComboBtn").click();
 		const dropdown = page.getByRole("listbox", { name: "Choose a model or a coding agent", exact: true });
-		for (const name of [
-			"ACP: Copilot",
-			"ACP: Codex",
-			"ACP: opencode",
-			"ACP: Gemini",
-			"ACP: Augment",
-			"ACP: Kiro",
-			"ACP: OpenClaw",
-			"ACP: OpenHands",
-			"ACP: Kimi",
-			"ACP: MiniMax Code",
-			"ACP: Stakpak",
-			"ACP: fast-agent",
-		]) {
-			await expect(dropdown.getByText(name, { exact: true })).toHaveCount(0);
-		}
+		for (const { name } of agents) await expect(dropdown.getByText(name, { exact: true })).toHaveCount(0);
 
 		expect(pageErrors).toEqual([]);
 	});
 
 	test("backend switch only disables the originating session selector", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
-		await mockExternalAgentsRpc(
-			page,
-			[{ kind: "acp-copilot", name: "ACP: Copilot", installed: true, isAcp: true, version: null }],
-			[{ id: "e2e/model", displayName: "E2E Model", provider: "e2e", supportsReasoning: true }],
-			0,
-			true,
-		);
+		const { answer: bound, give: bind } = lateAnswer();
+		await mockExternalAgents(page, [acpAgent("Copilot")], { models: [E2E_MODEL], bound });
 		await page.goto("/chats");
 		await expectPageContentMounted(page);
 		await waitForWsConnected(page);
@@ -767,7 +557,7 @@ test.describe("Agents settings page", () => {
 		expect(secondSessionKey).not.toBe(firstSessionKey);
 		await expect(picker).toBeEnabled();
 
-		await page.evaluate(() => window.__releaseExternalAgentE2EResponses?.());
+		bind();
 		await expect
 			.poll(
 				async () =>
@@ -784,30 +574,15 @@ test.describe("Agents settings page", () => {
 
 	test("ACP-only sessions auto-bind once", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
-		await mockExternalAgentsRpc(
-			page,
-			[{ kind: "acp-copilot", name: "ACP: Copilot", installed: true, isAcp: true, version: null }],
-			[],
-		);
+		const rpc = await mockExternalAgents(page, [acpAgent("Copilot")], { models: [] });
 		await page.goto("/chats");
 		await expectPageContentMounted(page);
 		await waitForWsConnected(page);
 		await createSession(page);
 
 		const sessionKey = await page.evaluate(() => window.__antre_stores?.sessionStore?.activeSessionKey?.value || "");
-		await expect
-			.poll(
-				async () =>
-					page.evaluate(
-						(key) =>
-							(window.__externalAgentE2ERequests || []).filter(
-								(req) => req.method === "external_agents.bind" && req.params?.sessionKey === key,
-							).length,
-						sessionKey,
-					),
-				{ timeout: 10_000 },
-			)
-			.toBe(1);
+		const binds = () => rpc.params("external_agents.bind").filter((asked) => asked.sessionKey === sessionKey);
+		await expect.poll(binds, { timeout: 10_000 }).toHaveLength(1);
 		await expect(page.locator("#modelComboBtn")).toHaveText("ACP: Copilot");
 		await expect(page.locator("#modelComboBtn")).toBeEnabled();
 		expect(pageErrors).toEqual([]);
@@ -815,30 +590,14 @@ test.describe("Agents settings page", () => {
 
 	test("ACP-only sessions continue retrying failed auto-bind attempts", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
-		await mockExternalAgentsRpc(
-			page,
-			[{ kind: "acp-copilot", name: "ACP: Copilot", installed: true, isAcp: true, version: null }],
-			[],
-			3,
-		);
+		const rpc = await mockExternalAgents(page, [acpAgent("Copilot")], { models: [], bindFailures: 3 });
 		await page.goto("/chats");
 		await expectPageContentMounted(page);
 		await waitForWsConnected(page);
 
 		const sessionKey = await page.evaluate(() => window.__antre_stores?.sessionStore?.activeSessionKey?.value || "");
-		await expect
-			.poll(
-				async () =>
-					page.evaluate(
-						(key) =>
-							(window.__externalAgentE2ERequests || []).filter(
-								(req) => req.method === "external_agents.bind" && req.params?.sessionKey === key,
-							).length,
-						sessionKey,
-					),
-				{ timeout: 10_000 },
-			)
-			.toBe(4);
+		const binds = () => rpc.params("external_agents.bind").filter((asked) => asked.sessionKey === sessionKey);
+		await expect.poll(binds, { timeout: 10_000 }).toHaveLength(4);
 		await expect(page.locator("#modelComboBtn")).toHaveText("ACP: Copilot");
 		expect(pageErrors).toEqual([]);
 	});

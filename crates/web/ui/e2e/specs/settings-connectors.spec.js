@@ -1,26 +1,26 @@
 const { expect, test } = require("../base-test");
-const { navigateAndWait, waitForWsConnected, watchPageErrors } = require("../helpers");
-const { mockRpcs } = require("../account-mocks");
+const { navigateAndWait, watchPageErrors } = require("../helpers");
+const { mockRpcs } = require("../mock-rpc");
 
-async function installConnectorsRpcMock(page) {
-	await expect(page.getByRole("heading", { name: "Connectors", exact: true })).toBeVisible();
-	await page.waitForFunction(() => Boolean(document.querySelector('script[type="module"][src*="js/app.js"]')));
-	await page.evaluate(async () => {
-		const appScript = document.querySelector('script[type="module"][src*="js/app.js"]');
-		if (!appScript) throw new Error("app.js script not found");
-		const appUrl = new URL(appScript.src, window.location.origin).href;
-		const markerIndex = appUrl.indexOf("js/app.js");
-		if (markerIndex < 0) throw new Error("app.js marker not found");
-		const stateModule = await import(`${appUrl.slice(0, markerIndex)}js/state.js`);
-		const wsOpen = typeof WebSocket === "undefined" ? 1 : WebSocket.OPEN;
-		const now = "2026-08-06T10:00:00Z";
-		window.__connectorRpcState = {
-			accounts: [],
-			datasets: [],
-			runs: [],
-			items: [],
-			requests: [],
-			channelSources: [{ channelType: "slack", accountId: "slack-team-1", displayName: "Acme Slack" }],
+/** A server that keeps the connections and the datasets: its state can be read and changed, `answers` is for `mockRpcs`. */
+function connectorsServer(state = {}) {
+	const stamps = { createdAt: NOW, updatedAt: NOW };
+	const server = { accounts: [], datasets: [], runs: [], items: [], ...state };
+	const changed = (list, { id, ...params }, changes) => {
+		const found = list.find((one) => one.id === id);
+		return found ? Object.assign(found, params, changes) : { __error: "not found" };
+	};
+	const TESTS = {
+		channel_history: { channelReady: true },
+		gmail: { emailReady: true, emailAddress: "alice@example.test" },
+		himalaya: {
+			emailReady: true,
+			mailboxes: [
+				{ id: "INBOX", displayName: "Inbox" },
+				{ id: "Archive/2026", displayName: "2026 archive" },
+			],
+		},
+		caldav: {
 			calendars: [
 				{
 					href: "/dav/calendars/alice/work/",
@@ -30,263 +30,119 @@ async function installConnectorsRpcMock(page) {
 					collectionEtag: "etag-work",
 					supportsSync: true,
 				},
-				{
-					href: "/dav/calendars/alice/personal/",
-					displayName: "Personal",
-					supportsSync: false,
-				},
+				{ href: "/dav/calendars/alice/personal/", displayName: "Personal", supportsSync: false },
 			],
-		};
+		},
+	};
+	const SOURCES = { gmail: "google_workspace", himalaya: "himalaya" };
+	const ITEMS = {
+		caldav: {
+			remoteId: "event-1",
+			kind: "event",
+			bodyJson: { summary: "Planning review", attendees: ["Alice", "Bob"] },
+		},
+		channel_history: {
+			remoteId: "message-1",
+			kind: "channel_message",
+			bodyJson: { text: "Please escalate this support issue", author: "U123" },
+		},
+	};
 
-		// Keep every mutable contract operation in one dispatcher so request recording and state changes stay atomic.
-		// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: the switch mirrors the finalized RPC surface.
-		function responseFor(request) {
-			const mock = window.__connectorRpcState;
-			const params = request.params || {};
-			mock.requests.push({ method: request.method, params: structuredClone(params) });
-			switch (request.method) {
-				case "connectors.available":
-					return {
-						ok: true,
-						payload: {
-							connectors: [
-								{ kind: "caldav", displayName: "CalDAV" },
-								{ kind: "channel_history", displayName: "Channel history" },
-								{ kind: "gmail", displayName: "Gmail" },
-								{ kind: "himalaya", displayName: "Himalaya" },
-							],
-						},
-					};
-				case "connectors.channel_sources.list":
-					return { ok: true, payload: { sources: structuredClone(mock.channelSources) } };
-				case "connectors.accounts.list":
-					return { ok: true, payload: { accounts: structuredClone(mock.accounts) } };
-				case "connectors.accounts.add": {
-					const shared = {
-						id: `account-${mock.accounts.length + 1}`,
-						kind: params.kind,
-						name: params.name,
-						managed: false,
-						enabled: params.enabled,
-						createdAt: now,
-						updatedAt: now,
-					};
-					let account;
-					if (params.kind === "channel_history") {
-						account = {
-							...shared,
-							channelType: params.channelType,
-							channelAccountId: params.channelAccountId,
-						};
-					} else if (params.kind === "gmail") {
-						account = { ...shared, credentialSource: "google_workspace" };
-					} else if (params.kind === "himalaya") {
-						account = {
-							...shared,
-							himalayaAccountName: params.himalayaAccountName,
-							himalayaBackend: params.himalayaBackend,
-							credentialSource: "himalaya",
-						};
-					} else {
-						account = {
-							...shared,
-							serverUrl: params.serverUrl,
-							username: params.username,
-							timeoutSeconds: params.timeoutSeconds,
-							allowInsecureHttp: params.allowInsecureHttp,
-							allowPrivateNetwork: params.allowPrivateNetwork,
-							hasPassword: Boolean(params.password),
-						};
-					}
-					mock.accounts.push(account);
-					return { ok: true, payload: structuredClone(account) };
-				}
-				case "connectors.accounts.update": {
-					const account = mock.accounts.find((candidate) => candidate.id === params.id);
-					if (!account) return { ok: false, error: { message: "account not found" } };
-					Object.assign(account, { name: params.name, enabled: params.enabled, updatedAt: now });
-					if (account.kind === "caldav") {
-						Object.assign(account, {
-							serverUrl: params.serverUrl,
-							username: params.username,
-							timeoutSeconds: params.timeoutSeconds,
-							allowInsecureHttp: params.allowInsecureHttp,
-							allowPrivateNetwork: params.allowPrivateNetwork,
-						});
-						if (params.password) account.hasPassword = true;
-					}
-					return { ok: true, payload: structuredClone(account) };
-				}
-				case "connectors.accounts.remove":
-					mock.accounts = mock.accounts.filter((account) => account.id !== params.id);
-					mock.datasets = mock.datasets.filter((dataset) => dataset.accountId !== params.id);
-					return { ok: true, payload: { removed: true } };
-				case "connectors.accounts.test": {
-					const kind = mock.accounts.find((account) => account.id === params.id)?.kind;
-					if (kind === "channel_history") return { ok: true, payload: { channelReady: true } };
-					if (kind === "gmail") {
-						return { ok: true, payload: { emailReady: true, emailAddress: "alice@example.test" } };
-					}
-					if (kind === "himalaya") {
-						return {
-							ok: true,
-							payload: {
-								emailReady: true,
-								mailboxes: [
-									{ id: "INBOX", displayName: "Inbox" },
-									{ id: "Archive/2026", displayName: "2026 archive" },
-								],
-							},
-						};
-					}
-					return { ok: true, payload: { calendars: structuredClone(mock.calendars) } };
-				}
-				case "connectors.datasets.list":
-					return { ok: true, payload: { datasets: structuredClone(mock.datasets) } };
-				case "connectors.datasets.compile": {
-					const scheduleMinutes = params.overrides?.scheduleMinutes ?? 60;
-					return {
-						ok: true,
-						payload: {
-							draft: {
-								name: "Calendar archive",
-								config: {
-									schemaVersion: 1,
-									selection: { mode: "all" },
-									filters: {
-										startDate: "2026-08-01",
-										endDate: "2026-12-31",
-										acceptedByAccount: true,
-									},
-								},
-								scheduleMinutes,
-								projections: { jsonl: true, markdown: true },
-								enabled: true,
-							},
-							summary: "Accepted work events will be kept locally and exported in both formats.",
-							warnings: ["New calendars added later will also be included."],
-						},
-					};
-				}
-				case "connectors.datasets.add": {
-					const account = mock.accounts.find((candidate) => candidate.id === params.accountId);
-					const dataset = {
-						id: `dataset-${mock.datasets.length + 1}`,
-						accountId: params.accountId,
-						kind: account?.kind,
-						name: params.name,
-						instruction: params.instruction,
-						config: structuredClone(params.config),
-						scheduleMinutes: params.scheduleMinutes,
-						projections: structuredClone(params.projections),
-						enabled: params.enabled,
-						itemCount: 0,
-						needsSync: true,
-						createdAt: now,
-						updatedAt: now,
-					};
-					mock.datasets.push(dataset);
-					return { ok: true, payload: structuredClone(dataset) };
-				}
-				case "connectors.datasets.update": {
-					const dataset = mock.datasets.find((candidate) => candidate.id === params.id);
-					if (!dataset) return { ok: false, error: { message: "dataset not found" } };
-					Object.assign(dataset, {
-						name: params.name,
-						instruction: params.instruction,
-						config: structuredClone(params.config),
-						scheduleMinutes: params.scheduleMinutes,
-						projections: structuredClone(params.projections),
-						enabled: params.enabled,
-						needsSync: true,
-						updatedAt: now,
-					});
-					return { ok: true, payload: structuredClone(dataset) };
-				}
-				case "connectors.datasets.remove":
-					mock.datasets = mock.datasets.filter((dataset) => dataset.id !== params.id);
-					mock.runs = mock.runs.filter((run) => run.datasetId !== params.id);
-					mock.items = mock.items.filter((item) => item.datasetId !== params.id);
-					return { ok: true, payload: { removed: true } };
-				case "connectors.datasets.sync": {
-					const dataset = mock.datasets.find((candidate) => candidate.id === params.id);
-					if (!dataset) return { ok: false, error: { message: "dataset not found" } };
-					const run = {
-						id: `run-${mock.runs.length + 1}`,
-						datasetId: dataset.id,
-						status: "succeeded",
-						startedAt: now,
-						finishedAt: "2026-08-06T10:00:03Z",
-						upserted: 1,
-						deleted: 0,
-						active: 1,
-					};
-					mock.runs.unshift(run);
-					dataset.itemCount = 1;
-					dataset.lastSyncAt = run.finishedAt;
-					dataset.nextSyncAt = "2026-08-06T11:00:03Z";
-					dataset.needsSync = false;
-					mock.items = [
-						{
-							id: "item-1",
-							datasetId: dataset.id,
-							remoteId: dataset.kind === "channel_history" ? "message-1" : "event-1",
-							kind: dataset.kind === "channel_history" ? "channel_message" : "event",
-							remoteVersion: "v1",
-							occurredAt: "2026-08-07T09:00:00Z",
-							updatedAt: now,
-							bodyJson:
-								dataset.kind === "channel_history"
-									? { text: "Please escalate this support issue", author: "U123" }
-									: { summary: "Planning review", attendees: ["Alice", "Bob"] },
-							contentHash: "hash-1",
-							createdAt: now,
-							storedAt: now,
-						},
-					];
-					return { ok: true, payload: structuredClone(run) };
-				}
-				case "connectors.runs.list":
-					return {
-						ok: true,
-						payload: {
-							runs: structuredClone(
-								mock.runs.filter((run) => run.datasetId === params.datasetId).slice(0, params.limit),
-							),
-						},
-					};
-				case "connectors.items.query":
-					return {
-						ok: true,
-						payload: {
-							items: structuredClone(
-								mock.items
-									.filter((item) => item.datasetId === params.datasetId)
-									.slice(params.offset, params.offset + params.limit),
-							),
-						},
-					};
-				default:
-					return { ok: true, payload: {} };
-			}
-		}
-
-		stateModule.setWs({
-			readyState: wsOpen,
-			send(raw) {
-				const request = JSON.parse(raw || "{}");
-				const resolver = stateModule.pending[request.id];
-				if (!resolver) return;
-				resolver(responseFor(request));
-				delete stateModule.pending[request.id];
+	server.answers = {
+		...CONNECTOR_ANSWERS,
+		"connectors.accounts.list": () => ({ accounts: server.accounts }),
+		"connectors.accounts.add": ({ password, ...params }) => {
+			const account = { id: `account-${server.accounts.length + 1}`, ...params, managed: false, ...stamps };
+			if (params.kind === "caldav") account.hasPassword = Boolean(password);
+			else account.credentialSource = SOURCES[params.kind];
+			server.accounts.push(account);
+			return account;
+		},
+		"connectors.accounts.update": ({ password, ...params }) =>
+			changed(server.accounts, params, password ? { hasPassword: true } : {}),
+		"connectors.accounts.remove": ({ id }) => {
+			server.accounts = server.accounts.filter((account) => account.id !== id);
+			server.datasets = server.datasets.filter((dataset) => dataset.accountId !== id);
+			return { removed: true };
+		},
+		"connectors.accounts.test": ({ id }) => TESTS[server.accounts.find((account) => account.id === id)?.kind],
+		"connectors.datasets.list": () => ({ datasets: server.datasets }),
+		"connectors.datasets.compile": ({ overrides }) => ({
+			draft: {
+				name: "Calendar archive",
+				config: {
+					schemaVersion: 1,
+					selection: { mode: "all" },
+					filters: { startDate: "2026-08-01", endDate: "2026-12-31", acceptedByAccount: true },
+				},
+				scheduleMinutes: overrides?.scheduleMinutes ?? 60,
+				projections: { jsonl: true, markdown: true },
+				enabled: true,
 			},
-		});
-		stateModule.setConnected(true);
-	});
-	await page.getByRole("button", { name: "Refresh", exact: true }).click();
+			summary: "Accepted work events will be kept locally and exported in both formats.",
+			warnings: ["New calendars added later will also be included."],
+		}),
+		"connectors.datasets.add": (params) => {
+			const { kind } = server.accounts.find((account) => account.id === params.accountId) ?? {};
+			const id = `dataset-${server.datasets.length + 1}`;
+			const dataset = { id, kind, ...params, itemCount: 0, needsSync: true, ...stamps };
+			server.datasets.push(dataset);
+			return dataset;
+		},
+		"connectors.datasets.update": (params) => changed(server.datasets, params, { needsSync: true }),
+		"connectors.datasets.remove": ({ id }) => {
+			server.datasets = server.datasets.filter((dataset) => dataset.id !== id);
+			server.runs = server.runs.filter((run) => run.datasetId !== id);
+			server.items = server.items.filter((item) => item.datasetId !== id);
+			return { removed: true };
+		},
+		"connectors.datasets.sync": ({ id }) => {
+			const run = {
+				id: `run-${server.runs.length + 1}`,
+				datasetId: id,
+				status: "succeeded",
+				startedAt: NOW,
+				finishedAt: "2026-08-06T10:00:03Z",
+				upserted: 1,
+				deleted: 0,
+				active: 1,
+			};
+			const synced = { itemCount: 1, lastSyncAt: run.finishedAt, nextSyncAt: "2026-08-06T11:00:03Z", needsSync: false };
+			const { kind } = changed(server.datasets, { id }, synced);
+			server.runs.unshift(run);
+			server.items = [
+				{
+					id: "item-1",
+					datasetId: id,
+					...(ITEMS[kind] ?? ITEMS.caldav),
+					remoteVersion: "v1",
+					occurredAt: "2026-08-07T09:00:00Z",
+					contentHash: "hash-1",
+					storedAt: NOW,
+					...stamps,
+				},
+			];
+			return run;
+		},
+		"connectors.runs.list": ({ datasetId, limit }) => ({
+			runs: server.runs.filter((run) => run.datasetId === datasetId).slice(0, limit),
+		}),
+		"connectors.items.query": ({ datasetId, offset, limit }) => ({
+			items: server.items.filter((item) => item.datasetId === datasetId).slice(offset, offset + limit),
+		}),
+	};
+	return server;
+}
+
+/** The settings page of the connectors, with what the server keeps. */
+async function openConnectors(page, state) {
+	const server = connectorsServer(state);
+	const rpc = await mockRpcs(page, server.answers);
+	await navigateAndWait(page, "/settings/connectors");
 	for (const source of ["CalDAV calendar", "Gmail", "Himalaya email"]) {
 		await expect(sourceCard(page, source)).toBeEnabled();
 	}
+	return { rpc, server };
 }
 
 /** One of the cards that add a connection. */
@@ -373,10 +229,8 @@ test.describe("Settings > Connectors", () => {
 	test("manages CalDAV connections, datasets, previews, and activity", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		const password = "correct-horse-private-secret";
-		await navigateAndWait(page, "/settings/connectors");
+		const { rpc } = await openConnectors(page);
 		await expect(page).toHaveURL(/\/settings\/connectors$/);
-		await waitForWsConnected(page);
-		await installConnectorsRpcMock(page);
 
 		await sourceCard(page, "CalDAV calendar").click();
 		let modal = page.getByRole("dialog").filter({
@@ -431,13 +285,7 @@ test.describe("Settings > Connectors", () => {
 		await expect(
 			modal.getByText("Enter one valid JSON object in the settings in JSON.", { exact: true }),
 		).toBeVisible();
-		expect(
-			await page.evaluate(
-				() =>
-					window.__connectorRpcState.requests.filter((request) => request.method === "connectors.datasets.compile")
-						.length,
-			),
-		).toBe(0);
+		expect(rpc.params("connectors.datasets.compile")).toEqual([]);
 
 		await overrides.fill('{"scheduleMinutes":60}');
 		await modal.getByRole("button", { name: "Check the request", exact: true }).click();
@@ -452,10 +300,8 @@ test.describe("Settings > Connectors", () => {
 		await expect(compiledPreview).toContainText("Enabled");
 		await expect(compiledPreview).toContainText("New calendars added later will also be included.");
 		await expect(saveDataset).toBeEnabled();
-		const firstCompileRequest = await page.evaluate(() =>
-			window.__connectorRpcState.requests.find((request) => request.method === "connectors.datasets.compile"),
-		);
-		expect(firstCompileRequest.params).toEqual({
+		const [firstCompileRequest] = rpc.params("connectors.datasets.compile");
+		expect(firstCompileRequest).toEqual({
 			accountId: "account-1",
 			instruction,
 			overrides: { scheduleMinutes: 60 },
@@ -477,10 +323,8 @@ test.describe("Settings > Connectors", () => {
 		const datasetCard = rowNamed(page, "Calendar archive");
 		await expect(datasetCard).toContainText("Synced every 90 minutes");
 		await expect(datasetCard.getByText("To sync", { exact: true })).toBeVisible();
-		const addDatasetRequest = await page.evaluate(() =>
-			window.__connectorRpcState.requests.find((request) => request.method === "connectors.datasets.add"),
-		);
-		expect(addDatasetRequest.params).toEqual({
+		const [addDatasetRequest] = rpc.params("connectors.datasets.add");
+		expect(addDatasetRequest).toEqual({
 			accountId: "account-1",
 			instruction: revisedInstruction,
 			name: "Calendar archive",
@@ -503,18 +347,14 @@ test.describe("Settings > Connectors", () => {
 		await expect(modal.getByRole("button", { name: "Save the dataset", exact: true })).toBeDisabled();
 		await modal.getByRole("button", { name: "Check the request", exact: true }).click();
 		await modal.getByRole("button", { name: "Save the dataset", exact: true }).click();
-		const editCompileRequest = await page.evaluate(() =>
-			window.__connectorRpcState.requests.findLast((request) => request.method === "connectors.datasets.compile"),
-		);
-		expect(editCompileRequest.params).toEqual({
+		const editCompileRequest = rpc.params("connectors.datasets.compile").at(-1);
+		expect(editCompileRequest).toEqual({
 			accountId: "account-1",
 			datasetId: "dataset-1",
 			instruction: revisedInstruction,
 		});
-		const updateDatasetRequest = await page.evaluate(() =>
-			window.__connectorRpcState.requests.findLast((request) => request.method === "connectors.datasets.update"),
-		);
-		expect(updateDatasetRequest.params.instruction).toBe(revisedInstruction);
+		const updateDatasetRequest = rpc.params("connectors.datasets.update").at(-1);
+		expect(updateDatasetRequest.instruction).toBe(revisedInstruction);
 
 		await datasetCard.getByRole("button", { name: "Sync now", exact: true }).click();
 		await expect(datasetCard).toContainText(/(^|[^\d])1 item · /);
@@ -524,10 +364,8 @@ test.describe("Settings > Connectors", () => {
 			has: page.getByRole("heading", { name: "Dataset preview", exact: true }),
 		});
 		await expect(modal.getByRole("group", { name: /^Event · / })).toContainText("Planning review");
-		const itemQuery = await page.evaluate(() =>
-			window.__connectorRpcState.requests.find((request) => request.method === "connectors.items.query"),
-		);
-		expect(itemQuery.params).toEqual({ datasetId: "dataset-1", limit: 25, offset: 0, includeDeleted: false });
+		const [itemQuery] = rpc.params("connectors.items.query");
+		expect(itemQuery).toEqual({ datasetId: "dataset-1", limit: 25, offset: 0, includeDeleted: false });
 		await modal.getByRole("button", { name: "Close", exact: true }).first().click();
 
 		await page.getByRole("tab", { name: "Activity", exact: true }).click();
@@ -545,10 +383,8 @@ test.describe("Settings > Connectors", () => {
 		await modal.getByLabel("Connection name", { exact: true }).fill("Work CalDAV updated");
 		await modal.getByRole("button", { name: "Save the connection", exact: true }).click();
 		await expect(rowNamed(page, "Work CalDAV updated")).toBeVisible();
-		const updateRequest = await page.evaluate(() =>
-			window.__connectorRpcState.requests.findLast((request) => request.method === "connectors.accounts.update"),
-		);
-		expect(updateRequest.params).not.toHaveProperty("password");
+		const updateRequest = rpc.params("connectors.accounts.update").at(-1);
+		expect(updateRequest).not.toHaveProperty("password");
 
 		await page.getByRole("tab", { name: "Datasets", exact: true }).click();
 		await rowNamed(page, "Calendar archive").getByRole("button", { name: "Delete", exact: true }).click();
@@ -572,9 +408,7 @@ test.describe("Settings > Connectors", () => {
 
 	test("creates and syncs a bounded Slack thread dataset without compiling", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
-		await navigateAndWait(page, "/settings/connectors");
-		await waitForWsConnected(page);
-		await installConnectorsRpcMock(page);
+		const { rpc } = await openConnectors(page);
 
 		await sourceCard(page, "Channel history").click();
 		let modal = page.getByRole("dialog").filter({
@@ -611,16 +445,9 @@ test.describe("Settings > Connectors", () => {
 		await modal.getByLabel("Message limit", { exact: true }).fill("25");
 		await modal.getByRole("button", { name: "Create the dataset", exact: true }).click();
 
-		const compileRequests = await page.evaluate(
-			() =>
-				window.__connectorRpcState.requests.filter((request) => request.method === "connectors.datasets.compile")
-					.length,
-		);
-		expect(compileRequests).toBe(0);
-		const addDatasetRequest = await page.evaluate(() =>
-			window.__connectorRpcState.requests.find((request) => request.method === "connectors.datasets.add"),
-		);
-		expect(addDatasetRequest.params).toEqual({
+		expect(rpc.params("connectors.datasets.compile")).toEqual([]);
+		const [addDatasetRequest] = rpc.params("connectors.datasets.add");
+		expect(addDatasetRequest).toEqual({
 			accountId: "account-1",
 			instruction: "Keep up to 25 messages from channel C0123456789 in thread 1722942000.123456.",
 			name: "Escalation thread",
@@ -649,9 +476,7 @@ test.describe("Settings > Connectors", () => {
 
 	test("adds and tests Gmail and Himalaya email connections", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
-		await navigateAndWait(page, "/settings/connectors");
-		await waitForWsConnected(page);
-		await installConnectorsRpcMock(page);
+		const { rpc } = await openConnectors(page);
 
 		await sourceCard(page, "Gmail").click();
 		let modal = page.getByRole("dialog").filter({
@@ -688,10 +513,8 @@ test.describe("Settings > Connectors", () => {
 		await expect(himalayaCard.getByText("Himalaya", { exact: true })).toBeVisible();
 		await expect(himalayaCard.getByText("Account archive-work · JMAP", { exact: true })).toBeVisible();
 
-		const addAccountRequests = await page.evaluate(() =>
-			window.__connectorRpcState.requests.filter((request) => request.method === "connectors.accounts.add"),
-		);
-		expect(addAccountRequests.map((request) => request.params)).toEqual([
+		const addAccountRequests = rpc.params("connectors.accounts.add");
+		expect(addAccountRequests).toEqual([
 			{ kind: "gmail", name: "Primary Gmail", enabled: true },
 			{
 				kind: "himalaya",
@@ -723,37 +546,31 @@ test.describe("Settings > Connectors", () => {
 
 	test("creates direct Gmail and Himalaya email datasets", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
-		await navigateAndWait(page, "/settings/connectors");
-		await waitForWsConnected(page);
-		await installConnectorsRpcMock(page);
-		await page.evaluate(() => {
-			const now = "2026-08-06T10:00:00Z";
-			window.__connectorRpcState.accounts = [
-				{
-					id: "gmail-account",
-					kind: "gmail",
-					name: "Primary Gmail",
-					credentialSource: "google_workspace",
-					managed: false,
-					enabled: true,
-					createdAt: now,
-					updatedAt: now,
-				},
-				{
-					id: "himalaya-account",
-					kind: "himalaya",
-					name: "Archive Mail",
-					himalayaAccountName: "archive-work",
-					himalayaBackend: "jmap",
-					credentialSource: "himalaya",
-					managed: false,
-					enabled: true,
-					createdAt: now,
-					updatedAt: now,
-				},
-			];
-		});
-		await page.getByRole("button", { name: "Refresh", exact: true }).click();
+		const accounts = [
+			{
+				id: "gmail-account",
+				kind: "gmail",
+				name: "Primary Gmail",
+				credentialSource: "google_workspace",
+				managed: false,
+				enabled: true,
+				createdAt: NOW,
+				updatedAt: NOW,
+			},
+			{
+				id: "himalaya-account",
+				kind: "himalaya",
+				name: "Archive Mail",
+				himalayaAccountName: "archive-work",
+				himalayaBackend: "jmap",
+				credentialSource: "himalaya",
+				managed: false,
+				enabled: true,
+				createdAt: NOW,
+				updatedAt: NOW,
+			},
+		];
+		const { rpc, server } = await openConnectors(page, { accounts });
 		await page.getByRole("tab", { name: "Datasets", exact: true }).click();
 
 		await page.getByRole("button", { name: "Create a dataset", exact: true }).click();
@@ -791,11 +608,9 @@ test.describe("Settings > Connectors", () => {
 		const himalayaDatasetCard = rowNamed(page, "Invoice Archive");
 		await expect(himalayaDatasetCard).toContainText("Mailboxes INBOX, Archive, 2026 · up to 125 messages");
 
-		const addDatasetRequests = await page.evaluate(() =>
-			window.__connectorRpcState.requests.filter((request) => request.method === "connectors.datasets.add"),
-		);
+		const addDatasetRequests = rpc.params("connectors.datasets.add");
 		expect(addDatasetRequests).toHaveLength(2);
-		const [{ params: gmailParams }, { params: himalayaParams }] = addDatasetRequests;
+		const [gmailParams, himalayaParams] = addDatasetRequests;
 		expect(gmailParams.instruction).toEqual(expect.any(String));
 		expect(gmailParams).toEqual({
 			accountId: "gmail-account",
@@ -827,17 +642,9 @@ test.describe("Settings > Connectors", () => {
 			projections: { jsonl: true, markdown: true },
 			enabled: true,
 		});
-		const compileRequestCount = await page.evaluate(
-			() =>
-				window.__connectorRpcState.requests.filter((request) => request.method === "connectors.datasets.compile")
-					.length,
-		);
-		expect(compileRequestCount).toBe(0);
+		expect(rpc.params("connectors.datasets.compile")).toEqual([]);
 
-		await page.evaluate(() => {
-			window.__connectorRpcState.accounts.find((account) => account.id === "himalaya-account").himalayaBackend =
-				"gmail";
-		});
+		server.accounts.find((account) => account.id === "himalaya-account").himalayaBackend = "gmail";
 		await page.getByRole("button", { name: "Refresh", exact: true }).click();
 		await page.getByRole("button", { name: "Create a dataset", exact: true }).click();
 		modal = page.getByRole("dialog").filter({
@@ -853,46 +660,40 @@ test.describe("Settings > Connectors", () => {
 
 	test("protects config-managed connections and disabled datasets", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
-		await navigateAndWait(page, "/settings/connectors");
-		await waitForWsConnected(page);
-		await installConnectorsRpcMock(page);
-		await page.evaluate(() => {
-			const now = "2026-08-06T10:00:00Z";
-			window.__connectorRpcState.accounts = [
-				{
-					id: "managed-account",
-					kind: "caldav",
-					name: "Configured calendar",
-					serverUrl: "https://calendar.example.test",
-					username: "managed@example.test",
-					timeoutSeconds: 45,
-					allowInsecureHttp: false,
-					allowPrivateNetwork: false,
-					hasPassword: false,
-					managed: true,
-					enabled: false,
-					createdAt: now,
-					updatedAt: now,
-				},
-			];
-			window.__connectorRpcState.datasets = [
-				{
-					id: "managed-dataset",
-					accountId: "managed-account",
-					kind: "caldav",
-					name: "Configured archive",
-					instruction: "Keep all calendars",
-					config: { schemaVersion: 1, selection: { mode: "all" }, filters: { acceptedByAccount: false } },
-					projections: { jsonl: false, markdown: false },
-					enabled: true,
-					itemCount: 0,
-					needsSync: true,
-					createdAt: now,
-					updatedAt: now,
-				},
-			];
-		});
-		await page.getByRole("button", { name: "Refresh", exact: true }).click();
+		const accounts = [
+			{
+				id: "managed-account",
+				kind: "caldav",
+				name: "Configured calendar",
+				serverUrl: "https://calendar.example.test",
+				username: "managed@example.test",
+				timeoutSeconds: 45,
+				allowInsecureHttp: false,
+				allowPrivateNetwork: false,
+				hasPassword: false,
+				managed: true,
+				enabled: false,
+				createdAt: NOW,
+				updatedAt: NOW,
+			},
+		];
+		const datasets = [
+			{
+				id: "managed-dataset",
+				accountId: "managed-account",
+				kind: "caldav",
+				name: "Configured archive",
+				instruction: "Keep all calendars",
+				config: { schemaVersion: 1, selection: { mode: "all" }, filters: { acceptedByAccount: false } },
+				projections: { jsonl: false, markdown: false },
+				enabled: true,
+				itemCount: 0,
+				needsSync: true,
+				createdAt: NOW,
+				updatedAt: NOW,
+			},
+		];
+		const { rpc } = await openConnectors(page, { accounts, datasets });
 
 		const accountCard = rowNamed(page, "Configured calendar");
 		await expect(accountCard.getByText("From antre.toml", { exact: true })).toBeVisible();
@@ -914,11 +715,9 @@ test.describe("Settings > Connectors", () => {
 		await expect(modal.getByRole("checkbox")).toHaveCount(2);
 		await modal.getByLabel("Allow addresses of the local network", { exact: true }).check();
 		await modal.getByRole("button", { name: "Save the connection", exact: true }).click();
-		const updateRequest = await page.evaluate(() =>
-			window.__connectorRpcState.requests.findLast((request) => request.method === "connectors.accounts.update"),
-		);
-		expect(updateRequest.params.allowPrivateNetwork).toBe(true);
-		expect(updateRequest.params).not.toHaveProperty("password");
+		const updateRequest = rpc.params("connectors.accounts.update").at(-1);
+		expect(updateRequest.allowPrivateNetwork).toBe(true);
+		expect(updateRequest).not.toHaveProperty("password");
 
 		await page.getByRole("tab", { name: "Datasets", exact: true }).click();
 		const datasetCard = rowNamed(page, "Configured archive");

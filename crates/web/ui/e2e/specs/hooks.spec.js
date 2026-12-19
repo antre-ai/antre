@@ -1,5 +1,5 @@
 const { expect, test } = require("../base-test");
-const { navigateAndWait, waitForWsConnected, watchPageErrors } = require("../helpers");
+const { navigateAndWait, watchPageErrors } = require("../helpers");
 const { mockRpcs } = require("../account-mocks");
 
 async function mockHooksList(page, hooks) {
@@ -84,19 +84,8 @@ test.describe("Hooks page", () => {
 	test("the source of a hook can be changed and the hook turned off", async ({ page }) => {
 		await mockHooksList(page, [editableHook]);
 		const pageErrors = watchPageErrors(page);
+		const rpc = await mockRpcs(page, { "hooks.save": {}, "hooks.disable": {} });
 		await navigateAndWait(page, "/settings/hooks");
-		await waitForWsConnected(page);
-		await page.evaluate(() => {
-			window.hookRequests = [];
-			const send = WebSocket.prototype.send;
-			WebSocket.prototype.send = function (data) {
-				const { id, method, params } = typeof data === "string" ? JSON.parse(data) : {};
-				if (!method?.startsWith("hooks.")) return send.call(this, data);
-				window.hookRequests.push({ method, params });
-				const reply = JSON.stringify({ type: "res", id, ok: true, payload: {} });
-				queueMicrotask(() => this.dispatchEvent(new MessageEvent("message", { data: reply })));
-			};
-		});
 
 		const hook = hookRow(page, "session-notes");
 		await hook.getByRole("button", { name: "session-notes", exact: true }).click();
@@ -107,7 +96,7 @@ test.describe("Hooks page", () => {
 		await expect(hook.getByRole("button", { name: "Save", exact: true })).toHaveCount(0);
 		await hook.getByRole("switch", { name: "session-notes", exact: true }).click();
 		await expect
-			.poll(() => page.evaluate(() => window.hookRequests))
+			.poll(() => rpc.calls.filter(({ method }) => method.startsWith("hooks.")))
 			.toEqual([
 				{ method: "hooks.save", params: { name: "session-notes", content: "# Other notes" } },
 				{ method: "hooks.disable", params: { name: "session-notes" } },
