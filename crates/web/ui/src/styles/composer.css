@@ -278,7 +278,8 @@
   /* Phones: the message with its pencil and its cross, then its state with the two other actions. */
   @media (max-width: 767px) {
     .queued-tray { gap: var(--space-2); }
-    .queued-tray .an-queue__item { flex-wrap: wrap; gap: 0 var(--space-1); }
+    .queued-tray .an-queue__item { flex-wrap: wrap; gap: var(--space-2) var(--space-1); }
+    .queued-tray .an-queue__item + .an-queue__item { padding-top: var(--space-2); border-top: 1px solid var(--line); }
     .queued-tray .queued-label { order: 1; margin-right: auto; }
     .queued-tray .queued-actions { order: 1; }
     .queued-tray [data-steering="true"] .queued-actions { display: none; }
@@ -305,6 +306,10 @@
   }
 
   .thread-status:empty { display: none; }
+
+  @media (max-width: 767px) {
+    .thread-status { row-gap: var(--space-2); }
+  }
 
   .quota-wait-row {
     flex: 1 0 100%;

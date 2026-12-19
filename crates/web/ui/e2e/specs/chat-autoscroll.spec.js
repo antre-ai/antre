@@ -605,4 +605,29 @@ test.describe("Smart auto-scroll", () => {
 		await expect(page.getByTestId("new-messages")).toHaveCount(0);
 		expect(pageErrors).toEqual([]);
 	});
+
+	test("a side pane that makes the thread narrower leaves its end in view", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await navigateAndWait(page, "/chats/main");
+		await waitForWsConnected(page);
+		await waitForChatSessionReady(page);
+		await page.evaluate(async () => {
+			const prefix = document.querySelector('script[type="module"][src*="js/app.js"]').src.split("js/app.js")[0];
+			const { chatAddMsg } = await import(`${prefix}js/chat-ui.js`);
+			const text = "A reply that takes more lines in a narrow column. ".repeat(8);
+			for (let row = 0; row < 12; row++) chatAddMsg("assistant", `${row} ${text}`);
+		});
+		const thread = () =>
+			page.evaluate(() => {
+				const box = document.getElementById("messages");
+				return { width: box.clientWidth, left: Math.round(box.scrollHeight - box.scrollTop - box.clientHeight) };
+			});
+		await expect.poll(async () => (await thread()).left).toBeLessThan(2);
+		const { width } = await thread();
+		await page.getByRole("button", { name: "Panes", exact: true }).click();
+		await expect.poll(async () => (await thread()).width).toBeLessThan(width);
+		await expect.poll(async () => (await thread()).left).toBeLessThan(2);
+		await expect(page.getByTestId("new-messages")).toHaveCount(0);
+		expect(pageErrors).toEqual([]);
+	});
 });

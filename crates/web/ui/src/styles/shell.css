@@ -323,7 +323,9 @@
   /* As high as the text beside it: the row stays as dense as one without sub-sessions. */
   .session-children { margin: -6px 0 -6px calc(-1 * var(--space-2)); }
 
-  .session-agent-badge { display: inline-flex; flex: 0 1 auto; min-width: 0; max-width: 9rem; }
+  .session-agent-badge { display: inline-flex; flex: 0 1 auto; min-width: 2.5rem; max-width: 9rem; }
+  /* The name of the session has more room than the one of its agent. */
+  .session-agent-badge--owner { max-width: 30%; }
   .session-section { border-radius: var(--corner-s); }
 
   .session-section.drop-target {
@@ -333,6 +335,11 @@
   }
 
   .session-section-header { display: flex; align-items: center; gap: var(--space-1); margin-top: var(--space-1); padding: 0 var(--space-1); }
+
+  @media (max-width: 767px) {
+    .session-section-header { padding-block: 3px; }
+  }
+
   .session-section-toggle { flex: 0 1 auto; min-width: 0; margin-right: auto; }
   .session-section-toggle > .an-i { color: var(--ink-muted); }
   .session-section-count { color: var(--ink-muted); font-weight: 400; font-variant-numeric: tabular-nums; }

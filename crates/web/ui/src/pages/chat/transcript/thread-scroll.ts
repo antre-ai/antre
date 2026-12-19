@@ -63,12 +63,18 @@ export function showInThread(target: HTMLElement, block: ScrollLogicalPosition):
 /** Keeps the end in view when the thread or its frame changes height. Returns how to stop. */
 export function followThreadSize(scroller: HTMLElement, column: HTMLElement): () => void {
 	let foldedAt = Number.NEGATIVE_INFINITY;
+	let width = scroller.clientWidth;
+	const noteScroll = () => {
+		// The browser moves the thread when a side pane changes its width: the reader did not leave the end.
+		if (scroller.clientWidth === width) noteEndBeforeRender();
+	};
 	const noteFold = (event: MouseEvent) => {
 		if (event.target instanceof Element && event.target.closest("[aria-expanded], summary")) {
 			foldedAt = performance.now();
 		}
 	};
 	const keepEnd = () => {
+		width = scroller.clientWidth;
 		if (showsWelcome()) return;
 		const folding = performance.now() - foldedAt < FOLD_MS;
 		if (wasAtBottom && !folding) scroller.scrollTop = scroller.scrollHeight;
@@ -77,11 +83,11 @@ export function followThreadSize(scroller: HTMLElement, column: HTMLElement): ()
 	const observer = new ResizeObserver(keepEnd);
 	observer.observe(scroller);
 	observer.observe(column);
-	scroller.addEventListener("scroll", noteEndBeforeRender, { passive: true });
+	scroller.addEventListener("scroll", noteScroll, { passive: true });
 	column.addEventListener("click", noteFold);
 	return () => {
 		observer.disconnect();
-		scroller.removeEventListener("scroll", noteEndBeforeRender);
+		scroller.removeEventListener("scroll", noteScroll);
 		column.removeEventListener("click", noteFold);
 	};
 }

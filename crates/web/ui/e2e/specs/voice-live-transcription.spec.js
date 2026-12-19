@@ -173,6 +173,18 @@ async function noLiveStream(page) {
 	});
 }
 
+/** The texts alone: the box of an element that holds one is taller than its line. */
+function linesOfText(element) {
+	const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+	const range = document.createRange();
+	const bottoms = new Set();
+	while (walker.nextNode()) {
+		range.selectNodeContents(walker.currentNode);
+		for (const rect of range.getClientRects()) if (rect.width > 0) bottoms.add(Math.round(rect.bottom));
+	}
+	return bottoms.size;
+}
+
 test.describe("Voice notes in the composer", () => {
 	test("live text streams into the composer and is only sent with the send button", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
@@ -235,18 +247,7 @@ test.describe("Voice notes in the composer", () => {
 		await expect(parts[0]).toHaveText("Transcrit\u00a0: modifiez, puis envoyez", { useInnerText: true });
 		for (const part of parts) {
 			await expect(part).toBeInViewport({ ratio: 1 });
-			const lines = await part.evaluate((element) => {
-				// The text alone: the box of a label is taller than its line.
-				const range = document.createRange();
-				const texts = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
-				const bottoms = new Set();
-				while (texts.nextNode()) {
-					range.selectNodeContents(texts.currentNode);
-					for (const rect of range.getClientRects()) if (rect.width > 0) bottoms.add(Math.round(rect.bottom));
-				}
-				return bottoms.size;
-			});
-			expect(lines).toBe(1);
+			expect(await part.evaluate(linesOfText)).toBe(1);
 		}
 		expect(pageErrors).toEqual([]);
 	});

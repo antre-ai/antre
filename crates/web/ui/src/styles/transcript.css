@@ -336,6 +336,7 @@
   .agent-plan { padding: var(--space-1) var(--space-3); }
   .agent-plan-progress { color: var(--ink-muted); font-weight: 400; }
   .agent-plan-explanation { color: var(--ink-muted); }
+  .agent-plan .step-list { padding-bottom: var(--space-2); }
 
   /* Goal and loop */
 

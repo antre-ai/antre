@@ -223,22 +223,22 @@ const PHASE_TEXT: Record<VoiceNotePhase, string> = {
 };
 
 export function VoiceNoteBar() {
-	const { t } = useTranslation("chat");
+	const { t: chatT } = useTranslation("chat");
 	const state = voiceNoteState.value;
 	if (!state) return null;
 	const ready = state.phase === "ready";
 	return (
-		<fieldset className="voice-note" aria-label={t("voiceNote.label")}>
+		<fieldset className="voice-note" aria-label={chatT("voiceNote.label")}>
 			<span className="voice-note-phase">
 				<Icon name="mic" size="sm" />
 				<span role="status" aria-live="polite">
-					{t(PHASE_TEXT[state.phase])}
+					{chatT(PHASE_TEXT[state.phase])}
 				</span>
 			</span>
 			<span className="voice-note-actions">
 				{ready ? (
 					<Checkbox
-						label={t("voiceNote.attach")}
+						label={chatT("voiceNote.attach")}
 						checked={state.attach}
 						onChange={(attach) => {
 							voiceNoteState.value = { ...state, attach };
@@ -246,7 +246,7 @@ export function VoiceNoteBar() {
 					/>
 				) : null}
 				<Button size="sm" onClick={ready ? dropVoiceNoteRecording : () => cancelVoiceNote()}>
-					{ready ? t("voiceNote.dismiss") : t("voiceNote.cancel")}
+					{ready ? chatT("voiceNote.dismiss") : chatT("voiceNote.cancel")}
 				</Button>
 			</span>
 		</fieldset>

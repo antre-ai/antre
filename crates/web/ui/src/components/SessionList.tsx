@@ -283,9 +283,11 @@ function SessionItem({
 						<span data-label-text>{sessionDisplayName(session)}</span>
 					)}
 					{showAgentBadge && (
-						<Badge size="sm" outline title={t("sessions:row.agent", { name: agentName })}>
-							@{agentName}
-						</Badge>
+						<span className="session-agent-badge session-agent-badge--owner">
+							<Badge size="sm" outline title={t("sessions:row.agent", { name: agentName })}>
+								@{agentName}
+							</Badge>
+						</span>
 					)}
 					{codingAgent && (
 						<span className="session-agent-badge">
