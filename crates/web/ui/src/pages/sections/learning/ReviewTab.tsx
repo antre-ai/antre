@@ -41,14 +41,14 @@ function PendingDetail({ view, busy, editing, onEdit, onApprove, onReject, onSav
 	const { t } = useTranslation("learning");
 	const { proposal } = view;
 	const editable = addedText(proposal.change);
-	const [draft, setDraft] = useState(editable ?? "");
+	// Null until something is typed, so that an answer that arrives late never replaces typed text.
+	const [typed, setTyped] = useState<string | null>(null);
+	const draft = typed ?? editable ?? "";
 	const [rejecting, setRejecting] = useState(false);
 	const [note, setNote] = useState("");
 	useEffect(() => {
-		setDraft(editable ?? "");
-		setRejecting(false);
-		setNote("");
-	}, [proposal.id, editable]);
+		if (!editing) setTyped(null);
+	}, [editing]);
 
 	const footer = editing ? (
 		<>
@@ -117,7 +117,7 @@ function PendingDetail({ view, busy, editing, onEdit, onApprove, onReject, onSav
 						className="learning-edit"
 						value={draft}
 						rows={12}
-						onInput={(e) => setDraft(targetValue(e))}
+						onInput={(e) => setTyped(targetValue(e))}
 						// biome-ignore lint/a11y/noAutofocus: the editor opens on an explicit Edit click
 						autoFocus
 					/>
@@ -279,6 +279,7 @@ export function ReviewTab(): VNode {
 			</div>
 			{selected ? (
 				<PendingDetail
+					key={selected.proposal.id}
 					view={selected}
 					busy={busy}
 					editing={editing}

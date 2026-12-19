@@ -137,6 +137,49 @@ test.describe("Learned changes panel", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	test("what is typed in a change stays when its text arrives late", async ({ page }) => {
+		const file = uniqueNote();
+		const id = seedPending({ file, text: "- The CI uses Linux.", reason: "environment fact" });
+		const pageErrors = await navigateAndWait(page, "/settings/learning");
+		await waitForWsConnected(page);
+
+		const detail = pane(page, file);
+		const editor = detail.getByRole("textbox", { name: "Text the change adds", exact: true });
+		await rowFor(reviewList(page), file)
+			.getByRole("button", { name: `Actions for ${file}`, exact: true })
+			.click();
+		// Types as soon as the editor is drawn, before the page has run its first effects.
+		await page.getByRole("menuitem", { name: "Edit", exact: true }).evaluate((item) => {
+			const typed = new Promise((resolve) => {
+				const watcher = new MutationObserver(() => {
+					const field = document.querySelector("aside textarea");
+					if (!field) return;
+					watcher.disconnect();
+					field.value = "- Typed at once.";
+					field.dispatchEvent(new Event("input", { bubbles: true }));
+					setTimeout(() => requestAnimationFrame(() => setTimeout(resolve)), 100);
+				});
+				watcher.observe(document.body, { childList: true, subtree: true });
+			});
+			item.click();
+			return typed;
+		});
+		await expect(editor).toHaveValue("- Typed at once.");
+
+		// Another window changes the same proposal while the editor is open. The second row says that the list is new.
+		const other = uniqueNote();
+		seedPending({ file: other, text: "- Another fact.", reason: "other" });
+		await expectRpcOk(page, "learning.pending.update", { id, text: "- The CI uses Linux only." });
+		await expect(rowFor(reviewList(page), other)).toBeVisible();
+		await expect(editor).toHaveValue("- Typed at once.");
+
+		await detail.getByRole("button", { name: "Cancel", exact: true }).click();
+		await expect(detail.getByTestId("learning-diff")).toContainText("+- The CI uses Linux only.");
+		await detail.getByRole("button", { name: "Edit", exact: true }).click();
+		await expect(editor).toHaveValue("- The CI uses Linux only.");
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("an edit the guard refuses keeps the change as proposed", async ({ page }) => {
 		const file = uniqueNote();
 		seedPending({ file, text: "- Deploys run on Fridays.", reason: "habit" });
