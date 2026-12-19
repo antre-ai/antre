@@ -1,13 +1,18 @@
 const { expect, test } = require("../base-test");
 const fs = require("node:fs");
 const path = require("node:path");
-const { navigateAndWait, watchPageErrors, expectPageContentMounted, waitForWsConnected } = require("../helpers");
+const {
+	expectPageContentMounted,
+	expectRpcOk,
+	navigateAndWait,
+	waitForWsConnected,
+	watchPageErrors,
+} = require("../helpers");
 
 // Resolve paths relative to the repo root
 var repoRoot = path.resolve(__dirname, "../../../../..");
 var runtimeRoot = process.env.ANTRE_E2E_OAUTH_RUNTIME_DIR || path.join(repoRoot, "target/e2e-runtime-oauth");
 var runtimeConfigDir = path.join(runtimeRoot, "config");
-var runtimeHomeConfigDir = path.join(runtimeRoot, "home", ".config", "antre");
 
 function getMockPort() {
 	var portFile = path.join(runtimeRoot, "mock-oauth-port");
@@ -44,19 +49,19 @@ async function getLastRedirectUrl(mockPort) {
 	return payload?.redirect_url || "";
 }
 
-function removeIfExists(filePath) {
-	try {
-		fs.rmSync(filePath, { force: true });
-	} catch {
-		// Best-effort cleanup only.
-	}
+async function codexAccounts(page) {
+	var res = await expectRpcOk(page, "providers.accounts.list", { provider: "openai-codex" });
+	return res.payload.accounts;
 }
 
-function resetRuntimeAuthState() {
-	removeIfExists(path.join(runtimeConfigDir, "oauth_tokens.json"));
-	removeIfExists(path.join(runtimeConfigDir, "provider_keys.json"));
-	removeIfExists(path.join(runtimeHomeConfigDir, "oauth_tokens.json"));
-	removeIfExists(path.join(runtimeHomeConfigDir, "provider_keys.json"));
+// Accounts live in the gateway's database and outlive a test.
+async function removeCodexAccounts(page) {
+	await openProvidersSettingsPage(page);
+	await waitForWsConnected(page);
+	if ((await codexAccounts(page)).length > 0) {
+		await expectRpcOk(page, "providers.remove_key", { provider: "openai-codex" });
+	}
+	expect(await codexAccounts(page)).toEqual([]);
 }
 
 async function openProvidersSettingsPage(page) {
@@ -103,8 +108,8 @@ test.describe("OAuth provider connection", () => {
 		}
 	});
 
-	test.beforeEach(async () => {
-		resetRuntimeAuthState();
+	test.beforeEach(async ({ page }) => {
+		await removeCodexAccounts(page);
 		if (mockPort) await resetMockServer(mockPort);
 	});
 
@@ -220,8 +225,8 @@ test.describe("OAuth provider connection", () => {
 		var section = page.getByTestId("provider-accounts");
 		var rows = section.getByTestId("provider-account");
 		await expect(rows).toHaveCount(1);
-		await expect(rows.nth(0)).toHaveAttribute("data-account-id", "default");
 		await expect(rows.nth(0).getByTestId("provider-account-detail")).toHaveText("user-1@example.com");
+		var firstId = await rows.nth(0).getAttribute("data-account-id");
 
 		await section.getByRole("button", { name: "Log in another account", exact: true }).click();
 		var form = section.getByTestId("provider-login-form");
@@ -231,25 +236,24 @@ test.describe("OAuth provider connection", () => {
 		// The popup goes through the mock /authorize back to the gateway's
 		// /auth/callback; the list updates once the flow is reported done.
 		await expect(rows).toHaveCount(2, { timeout: 15_000 });
-		await expect(rows.nth(0)).toHaveAttribute("data-account-id", "default");
-		await expect(rows.nth(1)).toHaveAttribute("data-account-id", "work");
+		await expect(rows.nth(0)).toHaveAttribute("data-account-id", firstId);
+		await expect(rows.nth(0).getByTestId("provider-account-detail")).toHaveText("user-1@example.com");
 		await expect(rows.nth(1).getByText("Work", { exact: true })).toBeVisible();
 		await expect(rows.nth(1).getByTestId("provider-account-detail")).toHaveText("user-2@example.com");
 
-		var tokens = JSON.parse(fs.readFileSync(path.join(runtimeConfigDir, "oauth_tokens.json"), "utf8"));
-		expect(Object.keys(tokens).sort()).toEqual(["openai-codex", "openai-codex#work"]);
-		expect(tokens["openai-codex"].access_token).not.toBe(tokens["openai-codex#work"].access_token);
-		var keys = JSON.parse(fs.readFileSync(path.join(runtimeConfigDir, "provider_keys.json"), "utf8"));
-		expect(keys["openai-codex"].accounts.map((a) => [a.id, a.oauth])).toEqual([
-			["default", true],
-			["work", true],
-		]);
+		var accounts = await codexAccounts(page);
+		expect(new Set(accounts.map((account) => account.id)).size).toBe(2);
+		// The logins are in the database, not in the files of earlier versions.
+		for (const file of ["oauth_tokens.json", "provider_keys.json"]) {
+			var filePath = path.join(runtimeConfigDir, file);
+			var content = fs.existsSync(filePath) ? fs.readFileSync(filePath, "utf8") : "";
+			expect(content).not.toContain("openai-codex");
+		}
 
 		await page.getByRole("button", { name: "Remove Work", exact: true }).click();
 		await page.getByRole("button", { name: "Confirm", exact: true }).click();
 		await expect(rows).toHaveCount(1);
-		tokens = JSON.parse(fs.readFileSync(path.join(runtimeConfigDir, "oauth_tokens.json"), "utf8"));
-		expect(Object.keys(tokens)).toEqual(["openai-codex"]);
+		expect((await codexAccounts(page)).map((account) => account.id)).toEqual([firstId]);
 
 		expect(pageErrors).toEqual([]);
 	});
