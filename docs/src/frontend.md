@@ -88,7 +88,7 @@ it imports the theme and one file per area from `ui/src/styles/`:
 | `composer.css` | Composer, its menus and trays, approvals, chat header |
 | `panes.css` | Side panes: dock, files, changes, notes, browser, terminal, git |
 | `canvas.css` | Canvas, artifacts, model viewer |
-| `channels.css`, `connectors.css`, `skills.css`, `work.css`, `providers.css` | The pages of the settings |
+| `connectors.css`, `skills.css`, `work.css`, `providers.css` | The pages of the settings |
 | `entry.css` | Login, onboarding, pairing |
 | `legacy.css` | What the component library replaces |
 
@@ -120,7 +120,7 @@ The Antre visual identity lives in `crates/web/ui/src/theme/`:
 | `tokens.css` | CSS variables (`--ground`, `--ink`, `--lake`, `--corner-l`…) plus `.an-type-*` text styles. Generated. |
 | `tailwind.css` | Tailwind v4 mapping: `bg-raised`, `text-ink-muted`, `border-line`, `rounded-corner-l`, `shadow-elev-2`, `text-prose`, `font-display`. Generated. |
 | `tokens.ts` | Typed token names and `tokenVar()`. Generated. |
-| `icons.ts` | Typed icon names. Generated from `icons.css`. |
+| `icons.ts` | Typed names of the icons and of the logos of services. Generated from `icons.css`. |
 | `ui.css` | The look of the component library, classes prefixed `an-`. |
 | `components.css`, `icons.css` | Parts of the chat, the shell and the panes (tool cards, diffs, approval card, composer…), and mask icons. |
 

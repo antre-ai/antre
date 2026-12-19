@@ -45,6 +45,7 @@ migrated page and goes with the last one.
 | Kind | Tokens | Use |
 |------|--------|-----|
 | Grounds | `ground-sunken`, `ground`, `raised`, `raised-2`, `overlay`, `scrim` | Wells and footers, page, cards and fields, hover, menus and dialogs, behind a dialog |
+| Paper | `paper` | White in every theme: behind a QR code, behind a page that brings its own colours |
 | Text | `ink-strong`, `ink`, `ink-muted` | Titles and labels, text, secondary text. `ink-faint` is under 4.5:1: decoration only |
 | Lines | `line`, `line-strong` | Between rows and around cards; around controls |
 | Accent | `lake`, `lake-hover`, `on-lake`, `lake-wash` | Fill, hover, text on the fill, selected ground |
@@ -52,7 +53,7 @@ migrated page and goes with the last one.
 | States | `state-ok`, `-warn`, `-error`, `-info`, each with `-wash` | Text and icons; ground |
 | Space | `--space-1` (4) `-2` (8) `-3` (12) `-4` (16) `-6` (24) `-8` (32) | See below |
 | Corners | `--corner-s` (5) `-m` (8) `-l` (12) `-xl` (18) `-pill` | Small controls; controls; cards; dialogs; switches and dots |
-| Heights | `--control-s`, `--control-m`, `--control-l` | 28, 34 and 44 px; 36, 44 and 44 px on touch |
+| Heights | `--control-s`, `--control-m`, `--control-l` | 28, 34 and 44 px; 36, 44 and 44 px on touch. Every control of one size has that height: buttons, fields, pickers, `Segmented`, `TabBar` |
 | Layers | `--layer-sticky`, `-pane`, `-drawer`, `-modal`, `-menu`, `-toast` | No other `z-index` between two parts of the page |
 | Type | `.an-type-title`, `-heading`, `-label`, `-body`, `-small`, `-caption`, `-code` | Page title, card title, label, text, dense text, hint, code |
 
@@ -62,7 +63,8 @@ In Tailwind they are `bg-raised`, `text-ink-muted`, `border-line`,
 **Spacing.** 8 px between controls of a group, 12 px inside a row or a card's
 parts, 16 px between two fields and around a card's content, 24 px between
 cards, 32 px or more between sections. The components have no outer margin: the
-parent spaces them with `gap`.
+parent spaces them with `gap`. `List` sets its own to nothing, so `m-0` on it is
+useless and a margin class on it does not work: space it from its parent.
 
 ## Components
 
@@ -70,15 +72,26 @@ States common to every control: hover, focus, `disabled`, error where it makes
 sense, dark and light, touch. All names below are exported by
 `components/ui/<File>.tsx`. Native attributes (`id`, `data-testid`, `aria-*`)
 go to the root element, or to the control itself for a field and a choice. The
-small marks (`Icon`, `Spinner`, `Kbd`, `Avatar`) take none.
+small marks (`Icon`, `BrandIcon`, `Spinner`, `Kbd`, `Avatar`) take none.
+
+Every field, `Checkbox` and `Switch` take a `ref` to their control, and
+`focusOnMount`: the field of a form that opens. It works each time, where the
+`autofocus` attribute works once per page. `List` and `Actions` take a `ref` too.
 
 `<Kbd keys={["Mod", "Shift", "O"]} />` writes a shortcut as on the user's
 keyboard: symbols on a Mac, translated names elsewhere. `keyCombination` gives
 the same as a text.
 
 `busy` keeps a control in place and focused while it works, and ignores clicks:
-buttons, chips, `Switch`, `Checkbox`, `RadioGroup`, `Segmented`, one option of
-the choice cards.
+buttons, `MenuButton`, chips, `Switch`, `Checkbox`, `RadioGroup`, `Segmented`, one
+option of the choice cards.
+
+`disabledReason` blocks a control and says why: buttons, `MenuButton`, chips,
+`Switch`, `Checkbox`, `Combobox`, an entry of a menu, an option of `Segmented`, of a
+list, or of the choice cards. The control stays in the Tab order, and the arrows
+stop on it, so that a screen reader says the reason. A menu, a list and the cards
+write it under the name; the others show it in their tooltip, which a tap opens on
+touch. Prefer it to `disabled` when the reason is not obvious.
 
 ### Actions
 
@@ -88,14 +101,13 @@ the choice cards.
 | `ButtonLink` | Same looks and sizes, plus `external`, which opens a new tab and adds the arrow; no `pressed`, `busy` or `disabledReason` | Something opens. If it has an address, it is a link |
 | `ExternalLink` | | The same inside a text |
 | `IconButton`, `IconLink` | `sm` (default), `md`, `lg`; `tone` `danger`, `active` | The icon is known to everyone: close, delete, copy, refresh, "…". `label` is required |
-| `MenuButton` | The "…" of a row, a button with a text, or a `chip` | More than two actions on a row, or rare ones |
-| `SaveButton` + `useSaveState` | Ready, saving, saved, `disabledReason` | Saves a form that stays on screen |
-| `CopyButton`, `CopyField` | With text, `iconOnly`; a value in a box | Copies a text. A secret that is shown once is a `CopyField` in a `Notice tone="warn"` whose action says it was copied |
+| `MenuButton` | The "…" of a row, a button with a text, or a `chip`; `busy` while an action of its menu runs | More than two actions on a row, or rare ones |
+| `SaveButton` + `useSaveState` | Ready, saving, saved, `disabledReason` | Saves a form that stays on screen. `useSaveState(name)` says in a toast, with that name, a failure that comes once the form has left the page |
+| `CopyButton`, `CopyField` | With text, `iconOnly`; a value in a box | Copies a text |
 | `FileButton` | Same looks and sizes; `accept`, `multiple`, `folder` | Picks files from the computer. `useFilePicker` does it for an icon button or an entry of a menu |
 
 On a button, `busy` also shows a spinner: change the label with it
-("Connecting…"). `disabledReason` blocks the button but keeps it in the
-Tab order and says why; prefer it to `disabled` when the reason is not obvious.
+("Connecting…").
 
 A label that an agent, a server or the user wrote can be of any length:
 `longLabel="cut"` keeps it on one line, with the whole text in the tooltip, and
@@ -124,7 +136,12 @@ label that is only text: no markup in the children.
   the groups a status and lets them fold: `folded: "auto"` folds all but the group
   of the option in use, until the user chooses. The owner keeps what `onFold` says
   and gives it back as `folded`, else the list forgets it when it closes.
-- `suggestions` on `Input` and `TextField` proposes values and takes any other.
+- The `placeholder` of `Select` shows only when there is nothing to pick. When
+  nothing is picked yet but there are options, add an option with an empty value.
+- `suggestions` on `Input` and `TextField` proposes values and takes any other, in
+  the list of the browser. `allowOther` on `Combobox` does it in ours, with a search
+  and a second text: “Use “…”” takes what was typed, and a value that is in use but
+  not in the list is listed first.
 - An option that cannot be picked now keeps its place, with its
   `disabledReason`, and the arrows stop on it so that a screen reader says why.
   They pass over one that is only `disabled`. An option holds no button: what acts
@@ -140,7 +157,10 @@ label that is only text: no markup in the children.
 - Choices (`Select`, `Checkbox`, `Switch`…) show what their owner holds, and go
   back when it refuses. Keep the value in state: do not read it from the DOM.
 - `layout="row"` puts the label on the left: settings that each stand alone.
-- `FormMessage` gives the outcome of a form beside its buttons.
+- `FormMessage` gives the outcome of a form beside its buttons. `error` says what
+  failed, `reason` why, on a second line. In a dialog it is its `message`.
+- `Fieldset` keeps 16 px between its fields, and its check boxes close to each
+  other: put them in it directly, without a box of your own.
 
 ### Choices
 
@@ -150,8 +170,8 @@ label that is only text: no markup in the children.
 | `Checkbox` | On or off **saved later with the form**, or several items of a list |
 | `RadioGroup` | One of a few, in a form; each option fits on a line. `inline` when they are short |
 | `Segmented` | Two to four views or modes of the same content, applied at once |
-| `TabBar` + `TabPanel` | The parts of a page. In a pane, `size="sm"`, with tabs that close (`onClose`, Delete, middle click) and move (`onReorder`, drag, Alt+Shift+Arrow). `dot` says that something runs or is new inside |
-| `ChoiceCards`, `MultiChoiceCards` | One, or several, among fewer than twelve, when each needs a line of explanation |
+| `TabBar` + `TabPanel` | The parts of a page. In a pane, `size="sm"`, with tabs that close (`onClose`, Delete, middle click) and move (`onReorder`, drag, Alt+Shift+Arrow). `dot` says that something runs or is new inside. Without room the bar scrolls and fades where tabs are hidden; a tab that `shrinks` is cut before that, for the title of a document. On touch, only the open tab has its cross |
+| `ChoiceCards`, `MultiChoiceCards` | One, or several, among fewer than twelve, when each needs a line of explanation. `layout="compact"` keeps two or three short ones on one line on a phone. A card is named by its title only; its text, its badges and its `disabledReason` describe it |
 | `ActionCards` | The same look, but a click acts: "add a channel" |
 | `OptionList` in `<Dialog bare>` | Finds one thing among many from anywhere: the command palette |
 
@@ -162,19 +182,21 @@ choosing has a cost (a network call, a restart): the arrows then only move.
 
 | Component | When |
 |-----------|------|
-| `Page` | The frame of every page: margins, width, space between its parts. `width="narrow"` for a form, `full` for logs or a terminal. Nothing inside sets a width of its own |
-| `PageHeader` | Title, one line under it, the page's main action |
+| `Page` | The frame of every page: margins, width, space between its parts. `width="narrow"` for a form, `full` for logs or a terminal. `scrolls` for a page that scrolls by itself, beside a menu: write no wrapper for it. `title`, `subtitle` and `actions` draw its `PageHeader`. Nothing inside sets a width of its own |
+| `PageHeader` | Title, one line under it, the page's main action, and `onBack` for a page opened from a list. On a phone the action stays on the line of the title when both fit |
 | `Section` | A titled part of a page, with a `hint` and `actions` |
-| `Card` | One thing with its content. `active` for the one in use, `tone="danger"` for a danger zone, `flush` for a list or a table inside. No card in a card |
-| `List` + `ListRow` | Things of one kind. `onSelect` or `href` makes the whole row clickable, and the `actions` stay separate. `expanded` is for a row that opens under itself, `pressed` for one that shows something somewhere else, `selected` for the current one; `trailing` is a short text at the end |
-| `Table` | Figures to compare across rows. `rowAction` makes the rows act, and opens their `detail`: the first cell becomes the button, so it names the row. `stickyHeader` with a height in `className` scrolls the rows under the headers. On phones it scrolls; `stackOnPhone` turns rows into cards |
+| `Card` | One thing with its content. `active` for the one in use, `tone="danger"` for a danger zone, `flush` for a list or a table inside, which loses its own border even in a wrapper. No card in a card |
+| `List` + `ListRow` | Things of one kind. `onSelect` or `href` makes the whole row clickable, and the `actions` stay separate. `expanded` is for a row that opens under itself, `pressed` for one that shows something somewhere else, `selected` for the current one; `trailing` is a short text at the end, with `trailingTone="accent"` when it says what the row does. `download` beside `href` saves the file |
+| `Table` | Figures to compare across rows. `rowAction` makes the rows act, and opens their `detail`: the first cell becomes the button, so it names the row. `stickyHeader` with a height in `className` scrolls the rows under the headers. On phones it scrolls; `stackOnPhone` turns rows into cards, where a column with `card: "title"` is the title, without a label, and one with `card: "actions"` ends its line. `wrap` gives a column of text the lines it needs, from 12 rem; `wrap: "narrow"` from less |
 | `CodeBlock` | A command, JSON or an output, to read and copy. `showLabel` writes its name above, `wrap` breaks the lines, a `max-h-*` makes it scroll. Code written by an agent is drawn by `src/markdown/` |
-| `KeyValue`, `Stat` | Facts about one thing; one figure |
-| `Badge`, `StatusDot` | A state or a kind, in one or two words. Not clickable |
-| `Chip`, `ChipButton` | A thing attached to another (file, branch); a filter that is on or off, or a `popup` in a toolbar. `iconOnly` where there is no room, with `useNarrow` (`hooks.ts`) to know it; `MenuButton` and `Combobox` have it too |
+| `SecretShownOnce` | A new key, a recovery key: the only time it can be read. It is whole, on several lines if needed, with its copy button and one that says it was kept |
+| `KeyValue`, `Stat` | Facts about one thing; one figure. On a phone a short value ends the line of its label, a long one goes under it |
+| `Badge`, `StatusDot` | A state or a kind, in one or two words. Not clickable. A `StatusDot` with children draws its text too, as one live part. `live` says that it goes on: an agent at work, or a recording with `tone="error"` |
+| `Chip`, `ChipButton` | A thing attached to another (file, branch); a filter that is on or off, or a `popup` in a toolbar. `iconOnly` where there is no room, with `useNarrow` (`hooks.ts`) to know it; `MenuButton` and `Combobox` have it too. `marks` is a badge, a dot or an icon after the text, which is cut before them |
+| `BrandIcon` | The logo of a messaging service, from the type of its channel. `Icon` has no brand |
 | `DropArea` | A part of a page that also takes dropped files: a folder, a chat. Always with a `FileButton`. A `DropZone` inside it takes its own files, and an open dialog covers it |
 | `ResizeHandle` | The edge of a side panel, by dragging or with the arrows. Not on phones |
-| `PathText` | A file path or an address on one line: the beginning is cut, and a copy takes it whole. Its full text is in a tooltip only, so put a `CopyField` beside one that has to be read on a phone |
+| `PathText` | A file path on one line, and nothing else: the beginning is cut, as the end says which file it is. A name or a sentence needs its beginning. A copy takes it whole. Its full text is in a tooltip only, so put a `CopyField` beside one that has to be read on a phone |
 | `Prose` | Text from Markdown: a reply, a help text, a skill |
 | `Steps`, `Stepper` | Instructions to follow in order, without typing the numbers; the place in a wizard, which names the current step only: say the next one in the page when it matters |
 | `Disclosure` | What most people never need |
@@ -183,21 +205,21 @@ choosing has a cost (a network call, a restart): the arrows then only move.
 
 | Component | When |
 |-----------|------|
-| `Notice` | Stays in the page until its cause is gone: an error to fix, a warning. `actions` fix it, `details` folds the raw error. `compact` is one line. `live="alert"` interrupts the screen reader; for news that can wait, put the notice in a wrapper with `aria-live="polite"` that is always in the page |
+| `Notice` | Stays in the page until its cause is gone: an error to fix, a warning. `actions` fix it, `details` folds the raw error. `compact` is one line; on a phone its buttons go under the text. `live="alert"` interrupts the screen reader; for news that can wait, put the notice in a wrapper with `aria-live="polite"` that is always in the page |
 | `Toast` | The outcome of something the user just did, when the page does not show it. Never the only trace of an error. A page calls `showToast` (`ui.tsx`) and draws nothing, see below |
-| `EmptyState` | Nothing yet: what would be here, and the button that adds the first one |
+| `EmptyState` | Nothing yet: what would be here, and the button or the `ActionCards` that add the first one. `compact` is one quiet line, as large as the text around it: in a section, a card, a list. It needs a good answer: after a failure, nobody knows that there is nothing |
 | `Loading`, `Spinner`, `Progress` | Waiting. `Progress` as soon as the end is known |
-| `Dialog` | A task that leaves the page in place. Names the task, ends with its verb |
+| `Dialog` | A task that leaves the page in place. Names the task, ends with its verb. `message` is the place of its `FormMessage`, in sight whatever part of the form is |
 | `ConfirmDialog` | Before what cannot be undone. Asks with the name of the thing, says what is lost, repeats the verb: "Delete the key". Prefer an "Undo" toast when it can be undone. A page calls `confirmAction` (`confirm.tsx`) and draws nothing, see below |
-| Menu: `MenuButton`, `contextMenuTrigger` | Actions on one thing. The right click always has a button that does the same |
+| Menu: `MenuButton`, `contextMenuTrigger` | Actions on one thing. The right click always has a button that does the same. An entry with a `disabledReason` keeps its place and says why |
 | `Popover` | A small panel that hangs from a control, when it is neither a menu nor a list of options. A sheet on phones |
 | Tooltip: the `label` or `title` of a button | The name of an icon button. Never the only place for an information |
 
 ### Questions and toasts
 
 Each entry (app, login, onboarding) calls `mountHosts()` (`hosts.tsx`) once: it
-draws the questions, the toasts and the right-click menus of every page. A page
-only asks:
+draws the questions, the toasts, the tooltips and the right-click menus of every
+page. A page only asks:
 
 ```tsx
 const yes = await confirmAction({
@@ -462,10 +484,12 @@ Two different questions, two media queries:
 
 - **Phone**, `(max-width: 767px)`: little room. Dialogs, menus and pickers become
   sheets at the bottom, columns become one, footers stack with the main action on
-  top.
+  top. The buttons of a step of a wizard share the width instead: "Back" and
+  "Continue" stay side by side, where the thumb expects them.
 - **Touch**, `(max-width: 767px), (pointer: coarse)`: fingers. Controls grow and
   every target is about 44 px high, if needed with an invisible margin. The one
-  exception is a field of size `sm`, 36 px, for toolbars. Fields use 16 px text,
+  exception is a text field or a native list of size `sm`, 36 px, for toolbars: the
+  browser draws nothing around them. Fields use 16 px text,
   or iOS zooms in. That margin is the `::before` of a small or link button: an
   icon written in a stylesheet goes on an element of its own.
 
@@ -476,7 +500,9 @@ or a code block.
 
 ## Accessibility
 
-- Every control has a name: a `label`, or `aria-label` when it stands alone.
+- Every control has a name: a `label`, or `aria-label` when it stands alone. The
+  name of a control that shows a path is the path: the marks that keep it in the
+  right order (U+2066…U+2069) are for the eye only, never in an `aria-label`.
 - Focus is a 2 px `lake` ring, 2 px away, or inside where the container clips
   (tabs, segments, menu items, tables); text fields have a halo. The whole app
   has it by default. Never remove it.
@@ -544,7 +570,7 @@ stays in its feature, built from the library.
    and phone rules next to the component.
 3. Show every state in `gallery/pages/`, with a long text.
 4. Cover the keyboard in `e2e/gallery/` (`keyboard.spec.js`, or the file of its
-   subject: `options`, `panes`, `rows`, `files`), then run
+   subject: `blocks`, `forms`, `options`, `panes`, `rows`, `files`), then run
    `npm run build:css && npm run e2e:gallery`. `layout.spec.js` checks heights,
    shapes, touch targets, overflow, names and the contrast of controls for the
    whole gallery. An owner that redraws, refuses or answers late goes in
