@@ -1,5 +1,6 @@
 // ── Files, pictures, recordings and places in the thread ────
 
+import type { TargetedMouseEvent } from "preact";
 import { createPortal } from "preact/compat";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { Button, ButtonLink } from "../../../components/ui/Button";
@@ -73,6 +74,11 @@ export function FileCard({ sessionKey, src, name, mimeType, sizeBytes }: FileCar
 // ── Screenshots ─────────────────────────────────────────────
 
 const SCREENSHOT_FILE = "screenshot.png";
+/** A name of its own for each picture saved. */
+function nameScreenshot(event: TargetedMouseEvent<HTMLAnchorElement>): void {
+	event.currentTarget.download = `screenshot-${Date.now()}.png`;
+}
+
 /** The two paddings of a dialog's body. */
 const DIALOG_PADDING_PX = 40;
 
@@ -110,7 +116,13 @@ export function Screenshot({ src, scale }: ScreenshotProps) {
 					onLoad={(event) => setWidth(Math.round(event.currentTarget.naturalWidth / scale))}
 				/>
 			</button>
-			<IconLink icon="download" label={t("media.downloadScreenshot")} href={src} download={SCREENSHOT_FILE} />
+			<IconLink
+				icon="download"
+				label={t("media.downloadScreenshot")}
+				href={src}
+				download={SCREENSHOT_FILE}
+				onClick={nameScreenshot}
+			/>
 			{createPortal(
 				<Dialog
 					open={open}
@@ -121,7 +133,7 @@ export function Screenshot({ src, scale }: ScreenshotProps) {
 					footer={
 						<>
 							<Button onClick={close}>{t("common:actions.close")}</Button>
-							<ButtonLink icon="download" href={src} download={SCREENSHOT_FILE}>
+							<ButtonLink icon="download" href={src} download={SCREENSHOT_FILE} onClick={nameScreenshot}>
 								{t("settings:files.download")}
 							</ButtonLink>
 						</>

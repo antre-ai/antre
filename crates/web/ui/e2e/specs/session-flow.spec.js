@@ -110,6 +110,14 @@ test.describe("Chapters, next step and session proposals", () => {
 		await tocButton.click();
 		await page.getByRole("menuitem", { name: "Implementation", exact: true }).click();
 		await expect(implementation).toBeInViewport();
+		// The row of the button covers the whole width of the messages, and not the heading.
+		const row = await toc.boundingBox();
+		const heading = await implementation.boundingBox();
+		expect(heading.y).toBeGreaterThanOrEqual(row.y + row.height);
+		const replies = await messages.locator(".msg.assistant").first().boundingBox();
+		expect(row.x).toBeLessThanOrEqual(replies.x);
+		const thread = await messages.boundingBox();
+		expect(Math.round(row.y)).toBe(Math.round(thread.y));
 		// Only the thread scrolls: the header and the composer keep their place.
 		const moved = await messages.evaluate((el) => {
 			const tops = [];

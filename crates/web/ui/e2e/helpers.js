@@ -230,25 +230,25 @@ async function createSession(page) {
 }
 
 async function waitForChatSessionReady(page) {
+	// The predicate stays synchronous: Playwright takes the promise of an async one for a yes.
 	await page.waitForFunction(
-		async () => {
+		() => {
 			var store = window.__antre_stores?.sessionStore;
 			var activeKey = store?.activeSessionKey?.value || "";
 			if (!(activeKey && store?.getByKey?.(activeKey))) return false;
 			if (store?.switchInProgress?.value) return false;
 			// Not started yet, or a thread drawn from the cache that is still being refreshed.
 			if (store?.switchAnswered?.value === false) return false;
+			// The answer sets the run state of the session when its history is in.
+			if (store?.refreshInProgressKey?.value) return false;
 			if (document.getElementById("sessionLoadIndicator")) return false;
 			if (document.querySelector(`.session-item.active.loading[data-session-key="${CSS.escape(activeKey)}"]`))
 				return false;
-			var appScript = document.querySelector('script[type="module"][src*="js/app.js"]');
-			if (!appScript) return false;
-			var appUrl = new URL(appScript.src, window.location.origin);
-			var prefix = appUrl.href.slice(0, appUrl.href.length - "js/app.js".length);
-			var state = await import(`${prefix}js/state.js`);
-			return state.subscribed && !(state.sessionSwitchInProgress || state.chatBatchLoading);
+			var state = window.__antre_state;
+			return Boolean(state?.subscribed && !(state.sessionSwitchInProgress || state.chatBatchLoading));
 		},
-		{ timeout: 5_000 },
+		null,
+		{ timeout: 10_000 },
 	);
 }
 

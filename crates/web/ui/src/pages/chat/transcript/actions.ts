@@ -5,11 +5,14 @@
 // streaming bookkeeping (which assistant item is growing) in one place.
 
 import type { ChannelFooterInfo, DocumentAttachment } from "../../../chat-ui";
+import { t } from "../../../i18n";
+import type { SendError } from "../../../stores/session-store";
 import type { ChatPayload, ToolResult } from "../../../types/ws-events";
 import type { MessageOrigin } from "../shell-tasks";
 import {
 	type AssistantItem,
 	type AssistantUsage,
+	HISTORY_ID_PREFIX,
 	type ImageRef,
 	localItemId,
 	type NoticeItem,
@@ -20,27 +23,30 @@ import {
 	type ToolStatus,
 	type TurnFooter,
 	toolItemId,
+	type UserItem,
 } from "./model";
 import {
 	appendItem,
 	assistantTextWithPending,
 	flushPendingDeltas,
 	getItem,
+	insertItem,
 	queueAssistantDelta,
 	removeItem,
 	transcriptItems,
 	updateItem,
 } from "./store";
+import { textBefore } from "./streamed-text";
 
 // ── Thinking indicator ──────────────────────────────────────
 
-export function showThinking(text = "", tone: ThinkingItem["tone"] = "reasoning"): void {
+export function showThinking(text = "", tone: ThinkingItem["tone"] = "reasoning", retryAt?: number): void {
 	const existing = getItem(THINKING_ITEM_ID, "thinking");
 	if (existing) {
-		updateItem(THINKING_ITEM_ID, "thinking", () => ({ text, tone }));
+		updateItem(THINKING_ITEM_ID, "thinking", () => ({ text, tone, retryAt }));
 		return;
 	}
-	appendItem({ kind: "thinking", id: THINKING_ITEM_ID, text, tone, startedAt: Date.now() });
+	appendItem({ kind: "thinking", id: THINKING_ITEM_ID, text, tone, retryAt, startedAt: Date.now() });
 }
 
 export function hideThinking(): void {
@@ -107,20 +113,38 @@ export function appendAssistantDelta(delta: string, runId?: string): void {
 }
 
 /**
- * Show text an active run streamed before this client connected. Later
- * deltas continue the same bubble.
+ * Show the text an active run streamed before this page followed it. Later
+ * deltas continue the same bubble. The rows that came live since the session was
+ * opened stay: the text goes above them, without what they already show.
  */
 export function resumeStreamedText(text: string): void {
 	if (!text.trim()) return;
 	flushPendingDeltas();
-	const id = streamingAssistantId();
-	if (!id) {
+	const live = transcriptItems.value.filter(
+		(item) =>
+			!item.id.startsWith(HISTORY_ID_PREFIX) &&
+			(item.kind === "tool" ||
+				(item.kind === "assistant" && !item.final) ||
+				(item.kind === "thinking" && item.tone !== "loading")),
+	);
+	if (live.length === 0) {
 		appendAssistantDelta(text);
 		flushPendingDeltas();
 		return;
 	}
-	// The deltas that came before this answer are the end of its text.
-	updateItem(id, "assistant", (item) => (text.endsWith(item.text) ? { text } : {}));
+	const seen = live.map((item) => (item.kind === "assistant" ? item.text : "")).join("");
+	const before = textBefore(text, seen);
+	if (!before.trim()) return;
+	const first = live[0];
+	if (first.kind === "assistant") {
+		updateItem(first.id, "assistant", (item) => ({ text: before + item.text }));
+		return;
+	}
+	insertItem(
+		{ kind: "assistant", id: localItemId("assistant"), text: before, reasoning: "", streaming: false, final: false },
+		"before",
+		first.id,
+	);
 }
 
 /** Text streamed so far for the current reply. */
@@ -285,6 +309,8 @@ export interface ActiveToolCall {
 export function restoreRunningTools(calls: ActiveToolCall[]): void {
 	const known = new Set(transcriptItems.value.flatMap((item) => (item.kind === "tool" ? [item.toolCallId] : [])));
 	const fresh = calls.filter((call) => call.id && !known.has(call.id));
+	// What was written before the call is over: the next words come after it.
+	if (fresh.length > 0) closeStream();
 	for (const call of fresh) {
 		appendItem({
 			kind: "tool",
@@ -363,11 +389,10 @@ export interface UserMessageFields {
 	origin?: MessageOrigin;
 }
 
-export function addUserMessage(fields: UserMessageFields): string {
-	const id = localItemId("user");
-	appendItem({
+export function userRow(fields: UserMessageFields): UserItem {
+	return {
 		kind: "user",
-		id,
+		id: localItemId("user"),
 		text: fields.text,
 		seq: fields.seq,
 		images: fields.images || [],
@@ -378,8 +403,17 @@ export function addUserMessage(fields: UserMessageFields): string {
 		historyIndex: fields.historyIndex,
 		createdAt: fields.createdAt,
 		origin: fields.origin,
-	});
-	return id;
+	};
+}
+
+export function addUserMessage(fields: UserMessageFields): string {
+	return appendItem(userRow(fields));
+}
+
+/** What the server said of a message it refused, with the button that sends it again. */
+export function sendErrorNotice({ id, message, sendAgain }: SendError): NoticeItem {
+	const action = { label: t("common:actions.retry"), run: sendAgain };
+	return { kind: "notice", id, level: "error", text: message, className: "chat-send-error", action };
 }
 
 export function addNotice(level: NoticeItem["level"], text: string, options: Partial<NoticeItem> = {}): string {

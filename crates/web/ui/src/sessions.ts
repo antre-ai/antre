@@ -8,7 +8,13 @@ import { clearSessionHistoryCache } from "./sessions/session-history";
 import { switchSession } from "./sessions/session-switch";
 import * as S from "./state";
 import { clearSessionHistory } from "./stores/session-history-cache";
-import { markSessionRunStateChanged, noteSessionCleared, sessionStore } from "./stores/session-store";
+import {
+	markSessionRunStateChanged,
+	noteSessionCleared,
+	noteSessionRunEnded,
+	type SendError,
+	sessionStore,
+} from "./stores/session-store";
 import type { SessionMeta } from "./types";
 import type { QuotaWaitInfo } from "./types/session";
 
@@ -335,6 +341,7 @@ function ensureSessionListScrollBinding(): void {
 export function markSessionLocallyCleared(key: string): void {
 	if (!key) return;
 	markSessionRunStateChanged(key);
+	noteSessionRunEnded(key);
 	noteSessionCleared(key);
 	const now = Date.now();
 
@@ -346,6 +353,7 @@ export function markSessionLocallyCleared(key: string): void {
 		session.replying.value = false;
 		session.activeRunId.value = null;
 		session.lastHistoryIndex.value = -1;
+		session.sendErrors.value = [];
 		const localVersion = Number.isInteger(session.version) ? session.version : 0;
 		session.version = localVersion + 1;
 		session.dataVersion.value++;
@@ -377,6 +385,7 @@ export function renderSessionList(): void {
 
 export function setSessionReplying(key: string, replying: boolean): void {
 	markSessionRunStateChanged(key);
+	if (!replying) noteSessionRunEnded(key);
 	// Update store signal -- Preact SessionList re-renders automatically.
 	const session = sessionStore.getByKey(key);
 	if (session) {
@@ -395,14 +404,16 @@ export function setSessionQuotaWait(key: string, wait: QuotaWaitInfo | null): vo
 	if (session) session.quotaWait.value = wait;
 }
 
-export function addSessionSendError(key: string, message: string): void {
+export function addSessionSendError(key: string, error: SendError): void {
 	const session = sessionStore.getByKey(key);
-	if (session) session.sendErrors.value = [...session.sendErrors.value.slice(-19), message];
+	if (session) session.sendErrors.value = [...session.sendErrors.value.slice(-19), error];
 }
 
-export function clearSessionSendErrors(key: string): void {
+/** Forget the error `id`, or all of them. */
+export function clearSessionSendErrors(key: string, id?: string): void {
 	const session = sessionStore.getByKey(key);
-	if (session) session.sendErrors.value = [];
+	if (session)
+		session.sendErrors.value = session.sendErrors.value.filter((error) => id !== undefined && error.id !== id);
 }
 
 export function setSessionActiveRunId(key: string, runId: string | null): void {

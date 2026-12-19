@@ -63,6 +63,7 @@ import * as S from "../state";
 import { fetchAccountChoices } from "../stores/account-store";
 import { markSessionRunStateChanged, sessionStore } from "../stores/session-store";
 import type { AbortedPartialState, ChatPayload, CompactPayload } from "../types/ws-events";
+import { hideModelLoading } from "./sandbox-handlers";
 import {
 	hasNonWhitespaceContent,
 	isReasoningAlreadyShown,
@@ -515,13 +516,8 @@ function retryDelayMsFromPayload(p: ChatPayload): number {
 	return 0;
 }
 
-function retryStatusText(p: ChatPayload): string {
-	const retryMs = retryDelayMsFromPayload(p);
-	const retrySecs = Math.max(1, Math.ceil(retryMs / 1000));
-	const rateLimited = p.error?.type === "rate_limit_exceeded";
-	return rateLimited
-		? t("chat:handlers.rateLimitedRetry", { seconds: retrySecs })
-		: t("chat:handlers.tempIssueRetry", { seconds: retrySecs });
+function retryReason(p: ChatPayload): string {
+	return t(p.error?.type === "rate_limit_exceeded" ? "chat:handlers.rateLimited" : "chat:handlers.tempIssue");
 }
 
 function handleChatRetrying(p: ChatPayload, isActive: boolean, isChatPage: boolean, eventSession: string): void {
@@ -529,7 +525,7 @@ function handleChatRetrying(p: ChatPayload, isActive: boolean, isChatPage: boole
 	markReplying(eventSession);
 	if (!(isActive && isChatPage)) return;
 	setComposerStopButton(true, eventSession);
-	showThinking(retryStatusText(p), "retry");
+	showThinking(retryReason(p), "retry", Date.now() + retryDelayMsFromPayload(p));
 }
 
 // ── Error / abort / notice / clear ────────────────────────────
@@ -545,6 +541,7 @@ function handleChatError(p: ChatPayload, isActive: boolean, isChatPage: boolean,
 	}
 	setComposerStopButton(false);
 	hideThinking();
+	hideModelLoading();
 	closeStream();
 	settleRunningTools("cancelled");
 	// A parked run has its own status line, sent as `quota_wait`.
@@ -661,6 +658,7 @@ function handleChatAborted(p: ChatPayload, isActive: boolean, isChatPage: boolea
 	}
 	setComposerStopButton(false);
 	hideThinking();
+	hideModelLoading();
 	removeCompactingStatus(p as CompactPayload);
 	settleRunningTools("cancelled");
 	renderAbortedPartial(p, eventSession, partialState);

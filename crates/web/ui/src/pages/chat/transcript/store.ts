@@ -36,6 +36,18 @@ export function appendItem(item: TranscriptItem): string {
 	return item.id;
 }
 
+/** Put `item` right above or under the row `id`, or at the end when that row is not there. */
+export function insertItem(item: TranscriptItem, side: "before" | "after", id: string): void {
+	const items = [...transcriptItems.value];
+	const index = items.findIndex((entry) => entry.id === id);
+	if (index < 0) {
+		appendItem(item);
+		return;
+	}
+	items.splice(side === "before" ? index : index + 1, 0, item);
+	transcriptItems.value = items;
+}
+
 export function updateItem<K extends TranscriptItem["kind"]>(
 	id: string,
 	kind: K,

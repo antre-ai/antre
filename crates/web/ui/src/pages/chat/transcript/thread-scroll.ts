@@ -3,8 +3,15 @@
 // The view stays at the end when the reader is there, whatever grows: a new
 // message, the line of the working agent, a picture that loads, the composer.
 
-import { isChatAtBottom, scrollChatToBottom, showNewContentIndicator } from "../../../chat-ui";
+import {
+	dropScrollsToBottom,
+	hideNewContentIndicator,
+	isChatAtBottom,
+	scrollChatToBottom,
+	showNewContentIndicator,
+} from "../../../chat-ui";
 import * as S from "../../../state";
+import { sessionStore } from "../../../stores/session-store";
 import { THREAD_EMPTY_CLASS } from "./empty-state";
 import type { TranscriptItem } from "./model";
 
@@ -12,7 +19,8 @@ import type { TranscriptItem } from "./model";
 const FOLD_MS = 400;
 
 let wasAtBottom = true;
-let lastRow: { id?: string; count: number } = { count: 0 };
+/** The rows drawn last, to tell new content from rows drawn again or added above. */
+let drawn: { sessionKey: string; ids: Set<string>; last?: TranscriptItem } = { sessionKey: "", ids: new Set() };
 
 /** The welcome is read from its top, whatever its height. */
 function showsWelcome(): boolean {
@@ -24,19 +32,37 @@ export function noteEndBeforeRender(): void {
 	wasAtBottom = showsWelcome() || isChatAtBottom();
 }
 
-/** Older messages were added above: the end, where new ones show, is the same. */
-function grewAbove(items: TranscriptItem[]): boolean {
+/** How much a row says: it goes up while a reply streams, and when a call ends. */
+function extent(row: TranscriptItem): number {
+	if (row.kind === "assistant") return row.text.trim().length;
+	return row.kind === "tool" && row.status !== "running" ? 1 : 0;
+}
+
+/** Whether the thread says more at its end, where new messages show. */
+function grewAtEnd(items: TranscriptItem[]): boolean {
 	const rows = items.filter((item) => item.kind !== "thinking");
-	const previous = lastRow;
-	lastRow = { id: rows.at(-1)?.id, count: rows.length };
-	return lastRow.count > previous.count && lastRow.id !== undefined && lastRow.id === previous.id;
+	const previous = drawn;
+	const last = rows.at(-1);
+	const sessionKey = sessionStore.activeSessionKey.value;
+	drawn = { sessionKey, ids: new Set(rows.map((row) => row.id)), last };
+	if (!last || previous.ids.size === 0 || previous.sessionKey !== sessionKey) return false;
+	if (last.id === previous.last?.id) return extent(last) > extent(previous.last);
+	return !previous.ids.has(last.id);
 }
 
 export function followNewContent(items: TranscriptItem[]): void {
-	const above = grewAbove(items);
+	const grew = grewAtEnd(items);
 	if (S.chatBatchLoading || showsWelcome()) return;
 	if (S.autoScrollMode === "always" || wasAtBottom) scrollChatToBottom(true);
-	else if (!above) showNewContentIndicator();
+	else if (grew) showNewContentIndicator();
+}
+
+/** Takes the reader to `target` at once: the content that grows meanwhile would stop a smooth scroll. */
+export function showInThread(target: HTMLElement, block: ScrollLogicalPosition): void {
+	dropScrollsToBottom();
+	hideNewContentIndicator();
+	target.scrollIntoView({ behavior: "instant", block });
+	noteEndBeforeRender();
 }
 
 /** Keeps the end in view when the thread or its frame changes height. Returns how to stop. */

@@ -489,7 +489,7 @@ function summarizeGenericTool(name: string, args: ToolCallArgs): string {
 		case "task_list":
 			return [name, stringArg(args, "action"), stringArg(args, "subject")].filter(Boolean).join(" ");
 		default: {
-			const hint = path || stringArg(args, "url", "query", "pattern", "action", "name");
+			const hint = path || stringArg(args, "url", "query", "pattern", "action", "operation", "name");
 			return hint ? `${name} ${hint}` : name;
 		}
 	}

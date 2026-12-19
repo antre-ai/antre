@@ -122,6 +122,66 @@ test.describe("Chat strings follow the locale", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	test("a tool of the app says what it does, not only what it works with", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const server = { name: "github" };
+		const unlock = { operation: "call_service", service_domain: "lock", service: "unlock", entity_id: "lock.door" };
+		const add = { action: "add", job: { name: "backup" } };
+		const calls = [
+			["en", "mcp_remove", server, "Remove an MCP server", "github"],
+			["en", "home_assistant", unlock, "Call a Home Assistant service", "lock.unlock lock.door"],
+			["en", "session_state", { operation: "delete", key: "draft" }, "Delete a session note", "draft"],
+			["en", "cron", add, "Schedule a job", "backup"],
+			// An action without words shows the name of the tool, and the action.
+			["en", "cron", { action: "pause", id: "j1" }, "cron", "pause"],
+			["fr", "mcp_remove", server, "Supprimer un serveur MCP", "github"],
+			["fr", "home_assistant", unlock, "Appeler un service Home Assistant", "lock.unlock lock.door"],
+			["fr", "cron", add, "Planifier une tâche", "backup"],
+			["fr", "voice_call", { action: "end_call" }, "Raccrocher"],
+		];
+		for (const [index, [locale, toolName, args, verb, target]] of calls.entries()) {
+			await setLocale(page, locale);
+			// A message before each: calls that follow each other become one group.
+			await chatEvent(page, { state: "user_message", text: `call ${index}` });
+			const runId = `run-words-${index}`;
+			await chatEvent(page, { state: "tool_call_start", runId, toolCallId: "w", toolName, arguments: args });
+			const row = page.locator(`#tool-${runId}-w`).getByTestId("tool-toggle");
+			await expect(row.getByText(verb, { exact: true })).toBeVisible();
+			if (target) await expect(row.getByText(target, { exact: true })).toBeVisible();
+			await chatEvent(page, { state: "aborted", runId });
+		}
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("the state of a sub-agent and the wait before a new try in French", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await setLocale(page, "fr");
+		const origin = {
+			kind: "sub_agent",
+			taskId: "t-fr",
+			task: "relire le module",
+			outcome: "completed",
+			model: "m",
+			durationMs: 3000,
+			toolCallsMade: 1,
+			result: "Rien à dire.",
+		};
+		await chatEvent(page, { state: "user_message", text: "fini", origin });
+		await expect(page.getByTestId("sub-agent-card").getByText("Terminé", { exact: true })).toBeVisible();
+
+		await chatEvent(page, {
+			state: "retrying",
+			runId: "run-fr-retry",
+			error: { type: "rate_limit_exceeded" },
+			retryAfterMs: 30_000,
+		});
+		await expect(page.getByTestId("working-status")).toHaveText(
+			/^Limite de débit atteinte chez le fournisseur · nouvel essai dans \d+\s?s$/,
+		);
+		await chatEvent(page, { state: "aborted", runId: "run-fr-retry" });
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("queue tray and edit dialog in French", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await setLocale(page, "fr");

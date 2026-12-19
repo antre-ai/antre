@@ -27,6 +27,8 @@ export function clearChatEmptyState(): void {
 
 // Scroll state for rAF-based auto-scroll — prevents re-entrancy during streaming
 let isAutoScrolling = false;
+/** Goes up to drop the scrolls to the bottom that wait for their frame. */
+let droppedScrolls = 0;
 
 // Scroll chat to bottom using requestAnimationFrame to sync with browser paint cycle.
 // When force=false (default), checks isChatAtBottom() BEFORE scheduling to respect
@@ -38,14 +40,22 @@ export function scrollChatToBottom(force = false): void {
 	if (!force && (isAutoScrolling || !isChatAtBottom())) return;
 
 	isAutoScrolling = true;
+	const droppedBefore = droppedScrolls;
 
 	requestAnimationFrame(() => {
+		if (droppedBefore !== droppedScrolls) return;
 		if (S.chatMsgBox) {
 			S.chatMsgBox.scrollTop = S.chatMsgBox.scrollHeight;
 			hideNewContentIndicator();
 		}
 		isAutoScrolling = false;
 	});
+}
+
+/** The reader goes somewhere else than the bottom. */
+export function dropScrollsToBottom(): void {
+	droppedScrolls += 1;
+	isAutoScrolling = false;
 }
 
 /** Returns true when the chat scroll position is within `threshold` px of the bottom. */
@@ -131,11 +141,16 @@ export function chatAddErrorMsg(message: string): void {
 	chatAddErrorCard(parseErrorMessage(message));
 }
 
-export function highlightAndScroll(msgEls: (HTMLElement | null)[], messageIndex: number, query: string): void {
-	let target: HTMLElement | null = null;
-	if (messageIndex >= 0 && messageIndex < msgEls.length && msgEls[messageIndex]) {
-		target = msgEls[messageIndex];
-	}
+/**
+ * Marks `query` in the messages for a few seconds, and returns the one to show:
+ * the message of history index `messageIndex`, or the first that says it.
+ */
+export function highlightSearch(
+	msgEls: (HTMLElement | null)[],
+	messageIndex: number,
+	query: string,
+): HTMLElement | null {
+	let target = msgEls.find((el) => el?.dataset.historyIndex === String(messageIndex)) ?? null;
 	const lowerQ = query.toLowerCase();
 	if (!target || (target.textContent || "").toLowerCase().indexOf(lowerQ) === -1) {
 		for (const candidate of msgEls) {
@@ -145,11 +160,10 @@ export function highlightAndScroll(msgEls: (HTMLElement | null)[], messageIndex:
 			}
 		}
 	}
-	if (!target) return;
+	if (!target) return null;
 	msgEls.forEach((el) => {
 		if (el) highlightTermInElement(el, query);
 	});
-	target.scrollIntoView({ behavior: "smooth", block: "center" });
 	target.classList.add("search-highlight-msg");
 	setTimeout(() => {
 		if (!S.chatMsgBox) return;
@@ -162,6 +176,7 @@ export function highlightAndScroll(msgEls: (HTMLElement | null)[], messageIndex:
 			el.classList.remove("search-highlight-msg");
 		});
 	}, 5000);
+	return target;
 }
 
 export function highlightTermInElement(el: HTMLElement, query: string): void {

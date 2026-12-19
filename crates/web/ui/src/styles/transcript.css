@@ -83,6 +83,7 @@
 
   .msg-user-group > .msg.user { max-width: 100%; }
   .search-highlight-msg { outline: 2px solid var(--lake); outline-offset: var(--space-2); }
+  .search-term-highlight { border-radius: var(--corner-xs); background: var(--lantern-wash); box-shadow: 0 0 0 1px var(--lantern); color: var(--ink-strong); }
 
   /* Under a message */
 
@@ -560,23 +561,24 @@
     line-height: 16px;
     font-weight: 600;
     overflow-wrap: anywhere;
-    scroll-margin-top: 48px;
+    /* Below the row of the chapters button. */
+    scroll-margin-top: 64px;
   }
 
   .chapter-divider::before, .chapter-divider::after { content: ""; flex: 1; min-width: var(--space-3); border-top: 1px solid var(--line); }
 
-  /* Takes no room: the thread scrolls under it. */
+  /* A row of its own, which stays and is opaque: a line that scrolls under it is hidden whole, not half covered. */
   .chapter-toc {
     position: sticky;
-    top: var(--space-2);
+    /* The padding of the thread counts in the place where it stops. */
+    top: calc(-1 * var(--space-6));
     z-index: 5;
     display: flex;
-    align-items: flex-start;
     justify-content: flex-end;
-    pointer-events: none;
+    margin-block: calc(-1 * var(--space-2)) calc(-1 * var(--space-3));
+    padding-block: var(--space-2) var(--space-3);
+    background: linear-gradient(to top, transparent, var(--ground) var(--space-3));
   }
-
-  .chapter-toc > * { pointer-events: auto; box-shadow: var(--elev-1); }
 
   .next-step {
     display: flex;

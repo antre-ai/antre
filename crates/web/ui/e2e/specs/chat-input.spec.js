@@ -619,7 +619,10 @@ test.describe("Chat input and slash commands", () => {
 		await expect
 			.poll(() =>
 				page.evaluate(
-					(message) => window.__antre_stores.sessionStore.getByKey("main")?.sendErrors.value.includes(message) === true,
+					(message) =>
+						window.__antre_stores.sessionStore
+							.getByKey("main")
+							?.sendErrors.value.some((error) => error.message === message) === true,
 					failure,
 				),
 			)
@@ -629,7 +632,8 @@ test.describe("Chat input and slash commands", () => {
 		await page.getByRole("link").and(page.locator('a[href="/chats/main"]')).click();
 		await expect(page).toHaveURL(/\/chats\/main$/);
 		const sendFailure = chatMessages.getByRole("alert").filter({ hasText: failure });
-		await expect(sendFailure).toHaveText(failure);
+		await expect(sendFailure.getByText(failure, { exact: true })).toBeVisible();
+		await expect(sendFailure.getByRole("button", { name: "Retry", exact: true })).toBeVisible();
 
 		const failedRequestId = await page.evaluate(() => window.__delayedChatSendId);
 		await chatInput.fill("retry after failure");

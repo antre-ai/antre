@@ -26,6 +26,7 @@ import {
 	insertSessionInOrder,
 	Session,
 	sessionClearCount,
+	sessionRunEndCount,
 	sessionStore,
 } from "../stores/session-store";
 import type { HistoryMessage, RpcResponse, SessionMeta } from "../types";
@@ -299,6 +300,7 @@ export function switchSession(key: string, searchContext?: SearchContext | null,
 		: null;
 	startSessionRefresh(key, !hasCache);
 	const runStateRevisionAtRequest = getSessionRunStateRevision(key);
+	const runEndCountAtRequest = sessionRunEndCount(key);
 	const clearCountAtRequest = sessionClearCount(key);
 	if (hasCache) {
 		renderHistory(key, cachedHistory!, searchContext || null, null, cachedHistoryCount, false);
@@ -323,7 +325,11 @@ export function switchSession(key: string, searchContext?: SearchContext | null,
 			const switchPayload = res.payload as SwitchPayload;
 			const entry = switchPayload.entry || ({} as SessionMeta);
 			ensureSessionInClientStore(key, entry, projectId);
-			const runStateChanged = (): boolean => getSessionRunStateRevision(key) !== runStateRevisionAtRequest;
+			// The events of a run that goes on agree with an answer that says it runs.
+			const runStateChanged = (): boolean =>
+				switchPayload.replying
+					? sessionRunEndCount(key) !== runEndCountAtRequest
+					: getSessionRunStateRevision(key) !== runStateRevisionAtRequest;
 			if (stillActive && !runStateChanged() && switchPayload.replying) {
 				resumeStreamedText(switchPayload.streamText || "");
 			}

@@ -161,6 +161,8 @@ export interface ThinkingItem {
 	text: string;
 	/** "retry" shows a provider retry notice instead of reasoning. */
 	tone?: "reasoning" | "retry" | "loading";
+	/** Of a "retry": when the next try starts. */
+	retryAt?: number;
 	startedAt?: number;
 }
 

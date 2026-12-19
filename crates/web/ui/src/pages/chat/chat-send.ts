@@ -23,7 +23,7 @@ import {
 } from "../../sessions";
 import * as S from "../../state";
 import { modelStore } from "../../stores/model-store";
-import { sessionStore } from "../../stores/session-store";
+import { type SendError, sessionStore } from "../../stores/session-store";
 import type { RpcResponse } from "../../types/rpc";
 import { showToast } from "../../ui";
 import { withElementContext } from "./canvas/prompts";
@@ -39,8 +39,9 @@ import {
 	shouldHandleSlashLocally,
 	slashHideMenu,
 } from "./slash-commands";
-import { addNotice, addUserMessage, type UserMessageFields } from "./transcript/actions";
-import { removeItem, removeItems } from "./transcript/store";
+import { sendErrorNotice, type UserMessageFields, userRow } from "./transcript/actions";
+import { localItemId, type UserItem } from "./transcript/model";
+import { appendItem, insertItem, removeItem, removeItems } from "./transcript/store";
 import { takeVoiceNoteForSend, type VoiceNoteSend, voiceNoteBusy } from "./VoiceNote";
 
 // ── Types ────────────────────────────────────────────────────
@@ -72,21 +73,30 @@ function forActiveSession<T>(sessionKey: string, action: () => T): T | undefined
 	if (S.activeSessionKey === sessionKey) return action();
 }
 
-function handleChatSendFailure(sessionKey: string, message: string, sendAgain?: () => void): void {
+function handleChatSendFailure(sessionKey: string, error: SendError): void {
 	setSessionReplying(sessionKey, false);
-	addSessionSendError(sessionKey, message);
+	addSessionSendError(sessionKey, error);
 	forActiveSession(sessionKey, () => {
 		setComposerStopButton(false, sessionKey);
-		const action = sendAgain && { label: t("common:actions.retry"), run: sendAgain };
-		addNotice("error", message, { className: "chat-send-error", action });
+		insertItem(sendErrorNotice(error), "after", error.user?.id ?? "");
 	});
 }
 
-function forgetSendErrors(sessionKey: string): void {
-	clearSessionSendErrors(sessionKey);
+/** Take the error `id` out of the session and its thread, or all of them. */
+function forgetSendErrors(sessionKey: string, id?: string): void {
+	clearSessionSendErrors(sessionKey, id);
 	forActiveSession(sessionKey, () => {
-		removeItems((item) => item.kind === "notice" && item.className === "chat-send-error");
+		removeItems(
+			(item) => item.kind === "notice" && item.className === "chat-send-error" && (id === undefined || item.id === id),
+		);
 	});
+}
+
+/** The server puts a message it accepts after the others: so does the thread. */
+function moveToEnd(row: UserItem): void {
+	removeItems((item) => item.kind === "user" && item.seq !== undefined && item.seq === row.seq);
+	appendItem(row);
+	scrollChatToBottom(true);
 }
 
 // ── Auto-resize ─────────────────────────────────────────────
@@ -228,16 +238,15 @@ export function applySelectedModelToChatParams(chatParams: ChatSendParams, sessi
 
 export function handleChatSendRpcResponse(
 	res: RpcResponse<ChatSendPayload>,
-	userItemId: string | null,
+	row: UserItem | null,
 	sessionKey: string,
 	queued: { seq: number; text: string; content?: unknown[] },
-	queueMode: QueueMode = "wait",
-	sendAgain?: () => void,
+	queueMode: QueueMode,
+	sendAgain: (errorId: string) => void,
 ): void {
 	if (res.ok && res.payload?.runId) setSessionActiveRunId(sessionKey, res.payload.runId);
-	if (res.ok) forgetSendErrors(sessionKey);
 	if (res.payload?.queued) {
-		const entry = markMessageQueued(userItemId, sessionKey, queued, res.payload.reason);
+		const entry = markMessageQueued(row?.id ?? null, sessionKey, queued, res.payload.reason);
 		if (queueMode !== "wait") {
 			void applyQueueMode(entry, queueMode).then((ok) => {
 				if (!ok) showToast(t(queueMode === "now" ? "chat:queue.sendNowFailed" : "chat:queue.steerFailed"), "error");
@@ -246,7 +255,13 @@ export function handleChatSendRpcResponse(
 		return;
 	}
 	if (!res.ok && res.error) {
-		handleChatSendFailure(sessionKey, res.error.message || t("common:errors.requestFailed"), sendAgain);
+		const id = localItemId("send-error");
+		handleChatSendFailure(sessionKey, {
+			id,
+			message: res.error.message || t("common:errors.requestFailed"),
+			user: row ?? undefined,
+			sendAgain: () => sendAgain(id),
+		});
 	}
 }
 
@@ -319,27 +334,28 @@ export async function dispatchChatMessage(msg: OutgoingMessage): Promise<RpcResp
 	const shown = msg.displayText === undefined ? msg.text : msg.displayText;
 	const files = msg.withAttachments ? await attachPendingFiles(params, msg.text, sessionKey) : null;
 	msg.onPrepared?.();
-	let userItemId: string | null = null;
-	if (msg.display !== false) {
-		userItemId =
-			forActiveSession(sessionKey, () => {
-				const id = addUserMessage({
+	const row =
+		msg.display === false
+			? null
+			: userRow({
 					text: shown,
 					seq: params._seq,
 					images: files?.images.map((img) => ({ dataUrl: img.dataUrl, name: img.name || "image" })),
 					documents: files?.documents,
 					...(msg.display || {}),
 				});
-				scrollChatToBottom(true);
-				return id;
-			}) ?? null;
+	if (row) {
+		forActiveSession(sessionKey, () => {
+			appendItem(row);
+			scrollChatToBottom(true);
+		});
 	}
 	// A custom command's own model applies to its turn only.
 	if (!params.model) applySelectedModelToChatParams(params, sessionKey);
 	bumpSessionCount(sessionKey, 1);
 	cacheOutgoingUserMessage(sessionKey, params);
 	seedSessionPreviewFromUserText(sessionKey, shown || msg.text);
-	const submit = async (): Promise<RpcResponse<ChatSendPayload>> => {
+	const submit = async (again = false): Promise<RpcResponse<ChatSendPayload>> => {
 		// While a run waits for quota the message only joins the queue.
 		if (!sessionStore.getByKey(sessionKey)?.quotaWait.peek()) {
 			setSessionReplying(sessionKey, true);
@@ -352,11 +368,13 @@ export async function dispatchChatMessage(msg: OutgoingMessage): Promise<RpcResp
 			res = { ok: false, error: { code: "UNAVAILABLE", message: t("common:errors.requestFailed") } };
 		}
 		const sent = { seq: params._seq, text: shown || msg.text, content: params.content };
-		const sendAgain = () => {
-			forgetSendErrors(sessionKey);
-			void submit();
-		};
-		handleChatSendRpcResponse(res, userItemId, sessionKey, sent, msg.queueMode, sendAgain);
+		// Sending one refused message again says nothing of the others.
+		if (res.ok && !again) forgetSendErrors(sessionKey);
+		handleChatSendRpcResponse(res, row, sessionKey, sent, msg.queueMode ?? "wait", (errorId) => {
+			forgetSendErrors(sessionKey, errorId);
+			if (row) forActiveSession(sessionKey, () => moveToEnd(row));
+			void submit(true);
+		});
 		forActiveSession(sessionKey, () => maybeRefreshFullContextFn?.());
 		return res;
 	};

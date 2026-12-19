@@ -1,22 +1,16 @@
 const { expect, test } = require("../base-test");
-const { expectRpcOk, navigateAndWait, sendRpcFromPage, waitForWsConnected, watchPageErrors } = require("../helpers");
+const {
+	expectRpcOk,
+	navigateAndWait,
+	sendRpcFromPage,
+	waitForChatSessionReady,
+	waitForWsConnected,
+	watchPageErrors,
+} = require("../helpers");
 
 async function clearChatAndWait(page) {
 	await expectRpcOk(page, "chat.clear", {});
 	await expect.poll(() => page.locator("#messages .msg").count(), { timeout: 10_000 }).toBe(0);
-}
-async function waitForChatSessionReady(page) {
-	await page.waitForFunction(
-		async () => {
-			var appScript = document.querySelector('script[type="module"][src*="js/app.js"]');
-			if (!appScript) return false;
-			var appUrl = new URL(appScript.src, window.location.origin);
-			var prefix = appUrl.href.slice(0, appUrl.href.length - "js/app.js".length);
-			var state = await import(`${prefix}js/state.js`);
-			return state.subscribed && !(state.sessionSwitchInProgress || state.chatBatchLoading);
-		},
-		{ timeout: 10_000 },
-	);
 }
 
 async function mockRpcErrorResponse(page, method, message) {

@@ -260,6 +260,12 @@ export function handleLocalLlmDownload(payload: LocalLlmDownloadPayload): void {
 
 let lifecycleIndicatorEl: HTMLElement | null = null;
 
+/** The server says nothing of a model that fails to load: the run that needed it ends. */
+export function hideModelLoading(): void {
+	if (lifecycleIndicatorEl) removeNode(lifecycleIndicatorEl);
+	lifecycleIndicatorEl = null;
+}
+
 export function handleLocalLlmLifecycle(raw: Record<string, unknown>): void {
 	const isChatPage = currentPrefix === "/chats";
 	if (!isChatPage) return;
@@ -268,15 +274,10 @@ export function handleLocalLlmLifecycle(raw: Record<string, unknown>): void {
 	const modelName = payload.modelId || "model";
 
 	if (payload.state === "loading") {
-		if (lifecycleIndicatorEl) {
-			removeNode(lifecycleIndicatorEl);
-		}
+		hideModelLoading();
 		lifecycleIndicatorEl = chatAddMsg("busy", t("chat:sandbox.loadingModel", { model: modelName }));
 	} else if (payload.state === "loaded") {
-		if (lifecycleIndicatorEl) {
-			removeNode(lifecycleIndicatorEl);
-			lifecycleIndicatorEl = null;
-		}
+		hideModelLoading();
 		const sizeStr = payload.modelSizeBytes ? ` (${formatBytes(payload.modelSizeBytes)})` : "";
 		chatAddMsg("system", t("chat:sandbox.modelLoaded", { model: modelName, size: sizeStr }));
 	} else if (payload.state === "unloaded") {

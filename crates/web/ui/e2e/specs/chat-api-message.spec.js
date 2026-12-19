@@ -8,7 +8,13 @@
 // (the web UI already renders it optimistically via seq-based dedup).
 
 const { expect, test } = require("../base-test");
-const { expectRpcOk, navigateAndWait, waitForWsConnected, watchPageErrors } = require("../helpers");
+const {
+	expectRpcOk,
+	navigateAndWait,
+	waitForChatSessionReady,
+	waitForWsConnected,
+	watchPageErrors,
+} = require("../helpers");
 
 test.describe("API-sent user messages (GH #729)", () => {
 	// Single pageErrors array shared across beforeEach + test body so errors
@@ -23,17 +29,7 @@ test.describe("API-sent user messages (GH #729)", () => {
 		// Wait for session switch and subscription to finish so
 		// renderHistory() doesn't clear injected DOM elements and
 		// system-event broadcasts are not dropped.
-		await page.waitForFunction(
-			async () => {
-				var appScript = document.querySelector('script[type="module"][src*="js/app.js"]');
-				if (!appScript) return false;
-				var appUrl = new URL(appScript.src, window.location.origin);
-				var prefix = appUrl.href.slice(0, appUrl.href.length - "js/app.js".length);
-				var state = await import(`${prefix}js/state.js`);
-				return state.subscribed && !(state.sessionSwitchInProgress || state.chatBatchLoading);
-			},
-			{ timeout: 10_000 },
-		);
+		await waitForChatSessionReady(page);
 	});
 
 	test("user_message broadcast renders in active session", async ({ page }) => {
@@ -82,20 +78,8 @@ test.describe("API-sent user messages (GH #729)", () => {
 	// handler can detect "I already rendered this" and suppress the echo.
 	test("user_message broadcast is deduplicated for the originating client", async ({ page }) => {
 		await expectRpcOk(page, "chat.clear", {});
-		await page.waitForFunction(
-			async () => {
-				var appScript = document.querySelector('script[type="module"][src*="js/app.js"]');
-				if (!appScript) return false;
-				var appUrl = new URL(appScript.src, window.location.origin);
-				var prefix = appUrl.href.slice(0, appUrl.href.length - "js/app.js".length);
-				var state = await import(`${prefix}js/state.js`);
-				return (
-					!(state.sessionSwitchInProgress || state.chatBatchLoading) &&
-					document.querySelectorAll(".msg.user").length === 0
-				);
-			},
-			{ timeout: 10_000 },
-		);
+		await waitForChatSessionReady(page);
+		await expect(page.locator(".msg.user")).toHaveCount(0);
 
 		// Simulate the web UI having optimistically rendered a message at
 		// seq 1: add the DOM element and advance the client chatSeq.

@@ -304,6 +304,89 @@ test.describe("Chat transcript components", () => {
 			expect(pageErrors).toEqual([]);
 		});
 
+		/** Hold the answer to the next `sessions.switch` until `answerSwitch` gives it. */
+		async function holdSwitch(page) {
+			await page.evaluate(() => {
+				const { state } = window.__antre_modules;
+				const send = state.ws.send.bind(state.ws);
+				state.ws.send = (raw) => {
+					const message = JSON.parse(raw);
+					if (message.method !== "sessions.switch") return send(raw);
+					state.ws.send = send;
+					window.__answerSwitch = (payload) => {
+						const resolve = state.pending[message.id];
+						delete state.pending[message.id];
+						resolve({ ok: true, payload });
+					};
+				};
+			});
+		}
+
+		/** Come back to the main session, seen before: it is drawn from the cache, and its answer is held. */
+		async function returnToMain(page) {
+			for (const key of ["main", "session:elsewhere"]) {
+				await page.evaluate((next) => window.__antre_modules.sessions.switchSession(next), key);
+				await waitForChatSessionReady(page);
+			}
+			await holdSwitch(page);
+			await page.evaluate(() => window.__antre_modules.sessions.switchSession("main"));
+		}
+
+		const answerSwitch = (page, fields) =>
+			page.evaluate((payload) => window.__answerSwitch(payload), {
+				entry: { key: "main", label: "Main", messageCount: 2 },
+				history: [],
+				historyCacheHit: true,
+				replying: true,
+				...fields,
+			});
+
+		/** The texts and the tool calls of the thread, in order. */
+		const thread = (page) =>
+			page
+				.locator("#messages :is(.msg.assistant, [data-tool-state])")
+				.evaluateAll((els) => els.map((el) => (el.dataset.toolState ? "tool" : el.querySelector("p")?.textContent)));
+
+		test("a reply that goes on before the session answers shows its beginning", async ({ page }) => {
+			const pageErrors = watchPageErrors(page);
+			await returnToMain(page);
+			const runId = "run-return";
+			await chatEvent(page, { state: "delta", runId, text: " there was a keeper" });
+			await answerSwitch(page, { streamText: "Once upon a time there was a keeper" });
+			await refreshed(page);
+			await chatEvent(page, { state: "delta", runId, text: " of a lighthouse." });
+			await expect.poll(() => thread(page)).toEqual(["Once upon a time there was a keeper of a lighthouse."]);
+			await expect(page.getByRole("button", { name: "Stop generation", exact: true })).toBeVisible();
+			await chatEvent(page, { state: "aborted", runId });
+			await expect(page.getByTestId("working-status")).toHaveCount(0);
+			expect(pageErrors).toEqual([]);
+		});
+
+		test("a call that starts before the session answers stays under what was said before it", async ({ page }) => {
+			const pageErrors = watchPageErrors(page);
+			await returnToMain(page);
+			const runId = "run-return-tool";
+			await chatEvent(page, { state: "tool_call_start", runId, toolCallId: "r1", toolName: "exec", arguments: {} });
+			await answerSwitch(page, { streamText: "Let me look." });
+			await refreshed(page);
+			await chatEvent(page, { state: "delta", runId, text: "Found it." });
+			await expect.poll(() => thread(page)).toEqual(["Let me look.", "tool", "Found it."]);
+			await chatEvent(page, { state: "aborted", runId });
+			expect(pageErrors).toEqual([]);
+		});
+
+		test("a run that ends before the session answers stays ended", async ({ page }) => {
+			const pageErrors = watchPageErrors(page);
+			await returnToMain(page);
+			const runId = "run-ended";
+			await chatEvent(page, { state: "final", runId, text: "All done.", messageIndex: 2, model: "m", provider: "p" });
+			await answerSwitch(page, { streamText: "All" });
+			await refreshed(page);
+			await expect.poll(() => thread(page)).toEqual(["All done."]);
+			await expect(page.getByTestId("working-status")).toHaveCount(0);
+			expect(pageErrors).toEqual([]);
+		});
+
 		test("does not bring back a thread that was cleared", async ({ page }) => {
 			const pageErrors = watchPageErrors(page);
 			const held = await holdHistory(page);

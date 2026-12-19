@@ -688,8 +688,9 @@ const slashHandlers: Record<SlashCommandName, SlashHandler> = {
 	new: () => switchSession(`session:${crypto.randomUUID()}`),
 
 	reset: () => {
-		chatAddMsg("busy", t("chat:slash.resetting"));
+		const placeholder = chatAddMsg("busy", t("chat:slash.resetting"));
 		sendRpc("sessions.reset", { key: S.activeSessionKey }).then((res) => {
+			removeNode(placeholder);
 			if (res.ok) switchSession(S.activeSessionKey);
 			else chatAddMsg("error", res.error?.message || t("chat:slash.resetFailed"));
 		});

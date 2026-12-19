@@ -5,8 +5,19 @@
 
 import type { Signal } from "@preact/signals";
 import { computed, signal } from "@preact/signals";
+import type { UserItem } from "../pages/chat/transcript/model";
 import type { ChannelBinding, SessionMeta, SessionTokens } from "../types";
 import type { PermissionMode, QuotaWaitInfo } from "../types/session";
+
+/** A message the server refused, with what it needs to be sent again. */
+export interface SendError {
+	id: string;
+	/** What the server said. */
+	message: string;
+	/** The message as the thread shows it, when it does. */
+	user?: UserItem;
+	sendAgain: () => void;
+}
 
 // ── Session class ────────────────────────────────────────────
 
@@ -61,7 +72,7 @@ export class Session {
 	contextWindow: Signal<number>;
 	toolsEnabled: Signal<boolean>;
 	lastToolOutput: Signal<string>;
-	sendErrors: Signal<string[]>;
+	sendErrors: Signal<SendError[]>;
 	badgeCount: Signal<number>;
 	dataVersion: Signal<number>;
 
@@ -112,7 +123,7 @@ export class Session {
 		this.contextWindow = signal(0);
 		this.toolsEnabled = signal(true);
 		this.lastToolOutput = signal("");
-		this.sendErrors = signal<string[]>([]);
+		this.sendErrors = signal<SendError[]>([]);
 		// Reactive mirror of messageCount; compared with lastSeenMessageCount
 		// to decide the sidebar unread dot. Never shown as a number.
 		this.badgeCount = signal(this.messageCount);
@@ -377,6 +388,17 @@ export function noteSessionCleared(key: string): void {
 
 export function sessionClearCount(key: string): number {
 	return clearCounts.get(key) || 0;
+}
+
+/** How many runs of each session ended: what was told of a run before its end is out of date. */
+const runEndCounts = new Map<string, number>();
+
+export function noteSessionRunEnded(key: string): void {
+	runEndCounts.set(key, sessionRunEndCount(key) + 1);
+}
+
+export function sessionRunEndCount(key: string): number {
+	return runEndCounts.get(key) || 0;
 }
 
 export function getSessionRunStateRevision(key: string): number {

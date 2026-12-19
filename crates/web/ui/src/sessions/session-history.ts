@@ -272,16 +272,9 @@ async function loadOlderHistoryPage(key: string): Promise<void> {
 
 	const nextState = { ...paging, loadingOlder: true };
 	sessionHistoryPaging.set(key, nextState);
-	const loadedHistory = getSessionHistory(key) || [];
-	const totalBefore = Number.isInteger(nextState.totalMessages) ? nextState.totalMessages! : loadedHistory.length;
 
 	// Lazy import to avoid circular dependency
 	const { renderHistory } = await import("./session-render");
-	renderHistory(key, loadedHistory, null, null, totalBefore, true);
-
-	const beforeHeight = S.chatMsgBox ? S.chatMsgBox.scrollHeight : 0;
-	const beforeTop = S.chatMsgBox ? S.chatMsgBox.scrollTop : 0;
-
 	try {
 		const payload = await fetchSessionHistoryViaHttp(key, {
 			cursor: nextState.nextCursor as number,
@@ -301,11 +294,13 @@ async function loadOlderHistoryPage(key: string): Promise<void> {
 		const totalCountHint = Number.isInteger(sessionEntry?.messageCount)
 			? (sessionEntry?.messageCount as number)
 			: Number(payload.totalMessages) || merged.length;
+		const beforeHeight = S.chatMsgBox ? S.chatMsgBox.scrollHeight : 0;
+		const beforeTop = S.chatMsgBox ? S.chatMsgBox.scrollTop : 0;
 		renderHistory(key, merged, null, null, totalCountHint, true);
-
-		if (S.chatMsgBox) {
-			const afterHeight = S.chatMsgBox.scrollHeight;
-			S.chatMsgBox.scrollTop = Math.max(0, beforeTop + (afterHeight - beforeHeight));
+		// Preact draws the rows in a microtask: the reader stays at the message that was on screen.
+		await Promise.resolve();
+		if (S.chatMsgBox && sessionStore.activeSessionKey.value === key) {
+			S.chatMsgBox.scrollTop = Math.max(0, beforeTop + (S.chatMsgBox.scrollHeight - beforeHeight));
 		}
 	} catch {
 		if (sessionStore.activeSessionKey.value !== key) return;

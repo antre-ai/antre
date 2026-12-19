@@ -32,7 +32,7 @@ export function SubAgentCard({ notice, item }: SubAgentCardProps) {
 			title={t("delegation.card.title")}
 			actions={
 				<>
-					<Badge tone={OUTCOME_TONES[outcome]}>{t(`delegation.status.${outcome}`)}</Badge>
+					<Badge tone={OUTCOME_TONES[outcome]}>{t(`delegation.card.${outcome}`)}</Badge>
 					<span className="an-type-small text-ink-muted">{formatDuration(notice.durationMs)}</span>
 				</>
 			}

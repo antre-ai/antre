@@ -16,13 +16,20 @@ function awaitedFromUser(sessionKey: string): string | null {
 	return null;
 }
 
+/** A provider refused the last request: why, and when the next one starts. */
+export interface RetryWait {
+	reason: string;
+	at: number;
+}
+
 interface WorkingStatusProps {
 	/** What the agent does now, when more is known than that it works. */
 	step?: string;
+	retry?: RetryWait;
 }
 
 /** "Working · 1m 12s", the one sign in the thread that the agent of the open session is at work. */
-export function WorkingStatus({ step }: WorkingStatusProps): VNode | null {
+export function WorkingStatus({ step, retry }: WorkingStatusProps): VNode | null {
 	const sessionKey = sessionStore.activeSessionKey.value;
 	const working = (sessionStore.activeSession.value?.replying.value ?? false) || step !== undefined;
 	const [since, setSince] = useState<number | null>(null);
@@ -56,13 +63,19 @@ export function WorkingStatus({ step }: WorkingStatusProps): VNode | null {
 		);
 	}
 	const seconds = since === null ? 0 : Math.floor((now - since) / SECOND_MS);
+	const secondsToRetry = retry ? Math.ceil((retry.at - Date.now()) / SECOND_MS) : 0;
+	const waits = retry !== undefined && secondsToRetry > 0;
 	return (
 		<span className="an-working thread-working" data-testid="working-status">
 			<StatusDot tone="agent" live />
 			<span>
-				<span role="status">{step ?? t("chat:working")}</span>
+				<span role="status">{waits ? retry.reason : (step ?? t("chat:working"))}</span>
 				{" · "}
-				<span role="timer">{formatDuration(Math.max(1, seconds) * SECOND_MS)}</span>
+				<span role="timer">
+					{waits
+						? t("chat:handlers.retryIn", { duration: formatDuration(secondsToRetry * SECOND_MS) })
+						: formatDuration(Math.max(1, seconds) * SECOND_MS)}
+				</span>
 			</span>
 		</span>
 	);

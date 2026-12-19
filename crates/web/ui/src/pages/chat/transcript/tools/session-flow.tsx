@@ -21,6 +21,7 @@ import { CHANGES_PANE } from "../../panes/mount";
 import { openPane } from "../../panes/store";
 import type { ToolItem, TranscriptItem } from "../model";
 import { transcriptItems } from "../store";
+import { showInThread } from "../thread-scroll";
 
 export const CHAPTER_TOOL = "mark_chapter";
 export const WRAP_UP_TOOL = "wrap_up";
@@ -72,8 +73,10 @@ export function ChapterToc(): VNode | null {
 		items: list.map((item) => ({
 			id: item.id,
 			label: field(item, "title"),
-			onSelect: () =>
-				document.getElementById(chapterAnchorId(item))?.scrollIntoView({ behavior: "smooth", block: "start" }),
+			onSelect: () => {
+				const heading = document.getElementById(chapterAnchorId(item));
+				if (heading) showInThread(heading, "start");
+			},
 		})),
 	});
 	return (

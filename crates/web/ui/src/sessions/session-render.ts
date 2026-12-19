@@ -3,7 +3,7 @@
 import { type ComponentChild, h, render } from "preact";
 import {
 	type DocumentAttachment,
-	highlightAndScroll,
+	highlightSearch,
 	scrollChatToBottom,
 	stripChannelPrefix,
 	updateCommandInputUI,
@@ -19,6 +19,7 @@ import {
 	hideThinking,
 	restoreRunningTools,
 	resumeThinking,
+	sendErrorNotice,
 	showThinking,
 	usageFromPayload,
 } from "../pages/chat/transcript/actions";
@@ -35,6 +36,7 @@ import {
 	type UserItem,
 } from "../pages/chat/transcript/model";
 import { getItem, hasItem, removeItem, replaceItems, transcriptItems } from "../pages/chat/transcript/store";
+import { showInThread } from "../pages/chat/transcript/thread-scroll";
 import * as S from "../state";
 import { modelStore } from "../stores/model-store";
 import { sessionStore } from "../stores/session-store";
@@ -372,16 +374,18 @@ export function postHistoryLoadActions(
 	});
 	updateTokenBar();
 
-	if (!skipAutoScroll && searchContext?.query && S.chatMsgBox) {
-		highlightAndScroll(msgEls, searchContext.messageIndex, searchContext.query);
-	} else if (!skipAutoScroll) {
-		scrollChatToBottom(true);
-	}
+	const found =
+		!skipAutoScroll && searchContext?.query
+			? highlightSearch(msgEls, searchContext.messageIndex, searchContext.query)
+			: null;
+	const followsEnd = !(skipAutoScroll || found);
+	if (found) showInThread(found, "center");
+	else if (followsEnd) scrollChatToBottom(true);
 
 	const session = sessionStore.getByKey(key);
 	if (session?.replying.value && S.chatMsgBox) {
 		resumeThinking(thinkingText || "");
-		if (!skipAutoScroll) scrollChatToBottom(true);
+		if (followsEnd) scrollChatToBottom(true);
 		void sendRpc<{ toolCalls?: ActiveToolCall[] }>("chat.peek", { sessionKey: key }).then((res) => {
 			const calls = res?.ok ? res.payload?.toolCalls : undefined;
 			if (!(calls?.length && key === sessionStore.activeSessionKey.value && session.replying.value)) return;
@@ -463,8 +467,19 @@ export function hideSessionLoadIndicator(): void {
 	if (item?.tone === "loading") hideThinking();
 }
 
-function shownSendErrors(): number {
-	return transcriptItems.value.filter((item) => item.kind === "notice" && item.className === "chat-send-error").length;
+/** Adds the messages the server refused, each with its error: no history holds them for long. */
+function withSendErrors(items: TranscriptItem[], key: string): TranscriptItem[] {
+	const drawn = [...items];
+	for (const error of sessionStore.getByKey(key)?.sendErrors.value || []) {
+		// Rows on screen keep their place, see `withLiveRows`.
+		if (hasItem(error.id)) continue;
+		const { user } = error;
+		const cached = user?.seq === undefined ? -1 : drawn.findIndex((row) => row.kind === "user" && row.seq === user.seq);
+		const rows = [...(user ? [user] : []), sendErrorNotice(error)];
+		if (cached < 0) drawn.push(...rows);
+		else drawn.splice(cached, 1, ...rows);
+	}
+	return drawn;
 }
 
 /** Draw the history of the session on screen, with the live rows it does not hold yet. */
@@ -480,17 +495,7 @@ export function renderHistory(
 	S.chatMsgBox?.classList.remove("chat-messages-empty");
 	applyHistoryTokenUsage(history);
 	S.setChatBatchLoading(true);
-	const items = historyToItems(history, key);
-	const sendErrors = sessionStore.getByKey(key)?.sendErrors.value || [];
-	for (const error of sendErrors.slice(0, Math.max(0, sendErrors.length - shownSendErrors()))) {
-		items.push({
-			kind: "notice",
-			id: `send-error-${items.length}`,
-			level: "error",
-			text: error,
-			className: "chat-send-error",
-		});
-	}
+	const items = withSendErrors(historyToItems(history, key), key);
 	replaceItems(withLiveRows(items, transcriptItems.value));
 	S.setChatBatchLoading(false);
 	const historyTailIndex = computeHistoryTailIndex(history);
