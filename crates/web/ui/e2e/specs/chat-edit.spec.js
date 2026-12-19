@@ -9,8 +9,8 @@ const {
 
 /**
  * Answer the listed RPC methods locally and record their params in
- * `window.__rpcCalls`. A response can be an object, or an array consumed
- * one entry per call (the last entry repeats).
+ * `window.__rpcCalls`. A response can be an object, `{ __error }` for a
+ * refusal, or an array consumed one entry per call (the last entry repeats).
  */
 async function mockRpcs(page, responses) {
 	await page.evaluate((table) => {
@@ -26,10 +26,10 @@ async function mockRpcs(page, responses) {
 			window.__rpcCalls.push({ method: parsed.method, params: parsed.params });
 			const payload = Array.isArray(entry) ? (entry.length > 1 ? entry.shift() : entry[0]) : entry;
 			const resolve = state.pending?.[parsed.id];
-			if (typeof resolve === "function") {
-				delete state.pending[parsed.id];
-				resolve({ ok: true, payload });
-			}
+			if (typeof resolve !== "function") return;
+			delete state.pending[parsed.id];
+			const error = payload?.__error;
+			resolve({ ok: !error, payload, error });
 		};
 	}, responses);
 }
@@ -237,10 +237,12 @@ test.describe("Edit an earlier message, regenerate", () => {
 		await expect(actions).toHaveCount(3);
 		for (const [index, name] of ["Copy", "Edit the message", "Fork from here"].entries()) {
 			await expect(actions.nth(index)).toHaveAttribute("aria-label", name);
-			await expect(actions.nth(index)).toHaveAttribute("title", name);
 			await expect(actions.nth(index)).toBeVisible();
+			// Before the mouse comes: it must not be what shows them.
 			expect(await actions.nth(index).evaluate((el) => getComputedStyle(el.parentElement).opacity)).toBe("1");
 		}
+		await actions.first().hover();
+		await expect(page.getByRole("tooltip")).toHaveText("Copy");
 		const bubble = await group.locator(".msg.user").boundingBox();
 		const bar = await group.getByTestId("message-actions").boundingBox();
 		expect(bar.y).toBeGreaterThanOrEqual(bubble.y + bubble.height - 1);
@@ -295,6 +297,22 @@ test.describe("Edit an earlier message, regenerate", () => {
 		await expect(dialog.getByRole("button", { name: "Edit the message", exact: true })).toBeVisible();
 		await page.keyboard.press("Escape");
 		await expect(dialog).toHaveCount(0);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("a refusal is said beside the buttons, in view on a short screen", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await page.setViewportSize({ width: 390, height: 500 });
+		await loadHistory(page);
+		await mockRpcs(page, {
+			"sessions.rewind_points": { points: POINTS },
+			"sessions.truncate": { __error: { code: "INTERNAL", message: "the disk is full" } },
+		});
+		const dialog = await openEdit(page, "second question");
+		await dialog.getByRole("button", { name: "Edit the message", exact: true }).click();
+		const refusal = dialog.getByRole("alert").filter({ hasText: "the disk is full" });
+		await expect(refusal).toBeInViewport({ ratio: 1 });
+		await expect(dialog.getByRole("button", { name: "Edit the message", exact: true })).toBeEnabled();
 		expect(pageErrors).toEqual([]);
 	});
 

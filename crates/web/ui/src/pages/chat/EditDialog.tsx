@@ -52,10 +52,9 @@ interface RewindChoiceProps {
 	mode: RewindMode;
 	onMode: (mode: RewindMode) => void;
 	disabled: boolean;
-	error: string | null;
 }
 
-function RewindChoice({ point, hasFileChanges, mode, onMode, disabled, error }: RewindChoiceProps) {
+function RewindChoice({ point, hasFileChanges, mode, onMode, disabled }: RewindChoiceProps) {
 	const { t: chatT } = useTranslation("chat");
 	return (
 		<>
@@ -86,7 +85,6 @@ function RewindChoice({ point, hasFileChanges, mode, onMode, disabled, error }: 
 			<Notice compact tone={point.hasAttachments ? "warn" : "neutral"}>
 				{chatT(point.hasAttachments ? "edit.attachmentsNote" : "edit.keptHint")}
 			</Notice>
-			{error ? <FormMessage error={error} /> : null}
 		</>
 	);
 }
@@ -129,6 +127,7 @@ function OpenEditDialog({ sessionKey, points, target, onClose }: OpenEditDialogP
 			open
 			onClose={onClose}
 			title={chatT(point ? "edit.title" : "edit.pickTitle")}
+			message={<FormMessage error={error} />}
 			footerStart={
 				target ? undefined : (
 					<span aria-hidden="true">
@@ -148,7 +147,7 @@ function OpenEditDialog({ sessionKey, points, target, onClose }: OpenEditDialogP
 			}
 		>
 			{point ? (
-				<RewindChoice {...{ point, hasFileChanges, mode, error }} disabled={busy} onMode={setChosenMode} />
+				<RewindChoice {...{ point, hasFileChanges, mode }} disabled={busy} onMode={setChosenMode} />
 			) : (
 				<TurnList points={points} onPick={setPicked} />
 			)}
